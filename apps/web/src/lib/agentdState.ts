@@ -191,6 +191,7 @@ export function useAgentdPluginCommands() {
     setEnabled: useAtomCommand(agentdEnvironment.pluginsSetEnabled, quiet),
     setup: useAtomCommand(agentdEnvironment.pluginsSetup, quiet),
     setSettings: useAtomCommand(agentdEnvironment.pluginsSetSettings, quiet),
+    refresh: useAtomCommand(agentdEnvironment.pluginsRefresh, quiet),
     addSource: useAtomCommand(agentdEnvironment.pluginsAddSource, quiet),
     removeSource: useAtomCommand(agentdEnvironment.pluginsRemoveSource, quiet),
     setDeveloperMode: useAtomCommand(agentdEnvironment.pluginsSetDeveloperMode, quiet),

@@ -22,6 +22,16 @@ A plugin link only opens a plugin the catalogue lists, and only from that same r
 installed is the version the catalogue pins, whichever branch the link names. A link never adds a
 folder on your computer; use developer mode for that.
 
+## New plugins and versions
+
+Each catalogue is read again once a day, and the list shows when each was last read. To see what a
+catalogue's owner just published, choose **Check for updates**: every catalogue is read again now.
+A catalogue that cannot be reached keeps the list it last read and says so.
+
+If an install fails because the plugin at the pinned commit is not the version listed, LibraOS Next
+reads that catalogue again once before reporting it, so a catalogue its owner has fixed installs at
+once.
+
 ## Private catalogues
 
 A private repository can be read in two ways:

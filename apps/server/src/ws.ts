@@ -3964,6 +3964,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCustomizeSkillRead]: (input) => agentdCustomizeSkills.read(input),
         [WS_METHODS.agentdCustomizeSkillSetEnabled]: (input) =>
           agentdCustomizeSkills.setEnabled(input),
+        [WS_METHODS.agentdPluginsRefresh]: (input) => agentdPlugins.refresh(input),
         [WS_METHODS.agentdPluginsInstall]: (input) => agentdPlugins.install(input),
         [WS_METHODS.agentdPluginsRemove]: (input) => agentdPlugins.remove(input),
         [WS_METHODS.agentdPluginsSetEnabled]: (input) => agentdPlugins.setEnabled(input),

@@ -120,6 +120,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdSkillsInstall]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdSkillsRemove]: AuthEnvironmentMaintainScope,
   // Plugins install under the server's state and their hooks run on every send here.
+  [WS_METHODS.agentdPluginsRefresh]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsInstall]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsRemove]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsSetEnabled]: AuthEnvironmentMaintainScope,

@@ -9,7 +9,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { fakeTimers, render } from "../../../test/render";
 import { AgentdPagePlugins } from "./AgentdPagePlugins";
 
 const ENVIRONMENT = EnvironmentId.make("environment-1");
@@ -31,6 +31,8 @@ const row = (
 const state = vi.hoisted(() => ({
   plugins: null as AgentdPlugins | null,
   commands: {} as Record<string, ReturnType<typeof vi.fn>>,
+  /** How often the page asked for the listing again. */
+  reloads: 0,
   /** The server's GitHub connection as Source control settings reports it. */
   github: { account: null as string | null, signedOut: false, needed: false },
 }));
@@ -48,7 +50,9 @@ vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
     useAgentdPlugins: (() => ({
       data: state.plugins,
       error: null,
-      refresh: () => {},
+      refresh: () => {
+        state.reloads += 1;
+      },
     })) as unknown as typeof actual.useAgentdPlugins,
     useAgentdPluginCommands: (() =>
       state.commands) as unknown as typeof actual.useAgentdPluginCommands,
@@ -105,7 +109,9 @@ const ok = () => vi.fn().mockResolvedValue({ _tag: "Success", value: {} });
 function setup() {
   state.plugins = listing(false);
   state.github = { account: null, signedOut: false, needed: false };
+  state.reloads = 0;
   state.commands = {
+    refresh: ok(),
     install: ok(),
     remove: ok(),
     setEnabled: ok(),
@@ -145,6 +151,58 @@ it("lists catalogues, adds one with a token and removes it; the official one has
     environmentId: ENVIRONMENT,
     input: { repository: "acme/private" },
   });
+});
+
+it("each catalogue says when it was read, and one that could not be read again says so", async () => {
+  setup();
+  using _timers = fakeTimers();
+  vi.setSystemTime(new Date("2026-11-30T12:00:00.000Z"));
+  state.plugins = {
+    ...listing(false),
+    sources: [
+      {
+        repository: "libraos/plugins",
+        official: true,
+        hasToken: false,
+        state: "cache",
+        fetchedAt: "2026-11-30T11:55:00.000Z",
+      },
+      {
+        repository: "acme/private",
+        official: false,
+        hasToken: true,
+        state: "cache",
+        fetchedAt: "2026-11-30T09:00:00.000Z",
+        readFailed: true,
+      },
+    ],
+  };
+  await using screen = await render(<AgentdPagePlugins environmentId={ENVIRONMENT} />);
+  // Assert synchronously: expect.element polls on timers this test fakes.
+  const official = screen.getByText("libraos/plugins").element().parentElement!.textContent;
+  const added = screen.getByText("acme/private").element().parentElement!.textContent;
+  expect(official).toContain("Read 5m ago");
+  expect(official).not.toContain("Could not be reached");
+  expect(added).toContain("Read 3h ago");
+  expect(added).toContain("Could not be reached, showing the last list read");
+});
+
+it("Check for updates reads every catalogue again and the page lists the result", async () => {
+  setup();
+  await using _screen = await render(<AgentdPagePlugins environmentId={ENVIRONMENT} />);
+  const read = Promise.withResolvers<{ _tag: "Success"; value: AgentdPlugins }>();
+  state.commands.refresh = vi.fn(() => read.promise);
+  const check = page.getByRole("button", { name: "Check for updates" });
+  await check.click();
+  expect(state.commands.refresh).toHaveBeenCalledExactlyOnceWith({
+    environmentId: ENVIRONMENT,
+    input: {},
+  });
+  await expect.element(check).toBeDisabled();
+  read.resolve({ _tag: "Success", value: listing(false) });
+  await expect.element(check).toBeEnabled();
+  // The page asks for the listing the server just read, without a restart.
+  expect(state.reloads).toBe(1);
 });
 
 it("shows where each plugin came from, and the install dialog says it too", async () => {

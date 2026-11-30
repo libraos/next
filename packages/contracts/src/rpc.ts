@@ -894,6 +894,7 @@ export const WS_METHODS = {
   agentdSkillsInstall: "agentd.skillsInstall",
   agentdSkillsRemove: "agentd.skillsRemove",
   agentdPluginsList: "agentd.pluginsList",
+  agentdPluginsRefresh: "agentd.pluginsRefresh",
   agentdPluginsInstall: "agentd.pluginsInstall",
   agentdPluginsRemove: "agentd.pluginsRemove",
   agentdPluginsSetEnabled: "agentd.pluginsSetEnabled",
@@ -2905,6 +2906,12 @@ const WsAgentdPluginsListRpc = Rpc.make(WS_METHODS.agentdPluginsList, {
   error: AgentdPluginsRpcError,
 });
 
+const WsAgentdPluginsRefreshRpc = Rpc.make(WS_METHODS.agentdPluginsRefresh, {
+  payload: AgentdPluginsListInput,
+  success: AgentdPlugins,
+  error: AgentdPluginsRpcError,
+});
+
 const WsAgentdPluginsInstallRpc = Rpc.make(WS_METHODS.agentdPluginsInstall, {
   payload: AgentdPluginInput,
   success: AgentdPlugins,
@@ -3429,6 +3436,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdSkillsInstallRpc,
   WsAgentdSkillsRemoveRpc,
   WsAgentdPluginsListRpc,
+  WsAgentdPluginsRefreshRpc,
   WsAgentdPluginsInstallRpc,
   WsAgentdPluginsRemoveRpc,
   WsAgentdPluginsSetEnabledRpc,

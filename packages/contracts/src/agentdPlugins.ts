@@ -114,6 +114,10 @@ export const AgentdPluginSourceListing = Schema.Struct({
   /** Read with the server's GitHub connection (Settings, Source control), as the person confirmed. */
   githubConnection: Schema.optionalKey(Schema.Literal(true)),
   state: AgentdPluginCatalogState,
+  /** When the catalogue last read; absent when it never has. */
+  fetchedAt: Schema.optionalKey(Schema.String),
+  /** The latest read failed: the plugins listed are from the earlier one, if any. */
+  readFailed: Schema.optionalKey(Schema.Literal(true)),
 });
 export type AgentdPluginSourceListing = typeof AgentdPluginSourceListing.Type;
 

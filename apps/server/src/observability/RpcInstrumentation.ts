@@ -321,6 +321,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdCustomizeConnectorRemove]: "agentd",
   [WS_METHODS.agentdCustomizeSkillRead]: "agentd",
   [WS_METHODS.agentdCustomizeSkillSetEnabled]: "agentd",
+  [WS_METHODS.agentdPluginsRefresh]: "agentd",
   [WS_METHODS.agentdPluginsAddSource]: "agentd",
   [WS_METHODS.agentdPluginsRemoveSource]: "agentd",
   [WS_METHODS.agentdPluginsSetDeveloperMode]: "agentd",

@@ -1,7 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  type AgentdPlugins as PluginListing,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -15,6 +20,7 @@ import type * as PlatformError from "effect/PlatformError";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Redacted from "effect/Redacted";
 import * as References from "effect/References";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -191,8 +197,17 @@ interface Seen {
 
 type Reply = { readonly status: number; readonly body?: string | Uint8Array; location?: string };
 
+/**
+ * What a test changes on the fake GitHub: a tampered blob, and a catalogue its owner published
+ * again (a body) or that cannot be reached (null), by URL.
+ */
+interface Changes {
+  blob: boolean;
+  readonly catalogs: Map<string, string | null>;
+}
+
 /** GitHub as far as the app uses it: acme/private answers only with the token, as a private repo. */
-function fakeGithub(seen: Array<Seen>, tamper: { blob: boolean }) {
+function fakeGithub(seen: Array<Seen>, tamper: Changes) {
   const routes = new Map<string, (authorized: boolean) => Reply>();
   const ok = (body: string | Uint8Array) => () => ({ status: 200, body });
   const secret = (body: string | Uint8Array) => (authorized: boolean) =>
@@ -241,9 +256,15 @@ function fakeGithub(seen: Array<Seen>, tamper: { blob: boolean }) {
       seen.push({ url: request.url, authorization });
       const authorized =
         authorization === `Bearer ${TOKEN}` || authorization === `Bearer ${SIGN_IN}`;
-      const reply = routes.get(request.url)?.(authorized) ?? {
-        status: 404,
-      };
+      const changed = tamper.catalogs.get(request.url);
+      const reply =
+        changed === null
+          ? { status: 503 }
+          : changed !== undefined
+            ? routes.get(request.url)?.(authorized).status === 200
+              ? { status: 200, body: changed }
+              : { status: 404 }
+            : (routes.get(request.url)?.(authorized) ?? { status: 404 });
       return HttpClientResponse.fromWeb(
         request,
         new Response(reply.status === 302 ? null : (reply.body ?? ""), {
@@ -281,7 +302,7 @@ const harness = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const seen: Array<Seen> = [];
-  const tamper = { blob: false };
+  const tamper: Changes = { blob: false, catalogs: new Map() };
   const ran: Array<{ readonly cwd: string | undefined; readonly input: string }> = [];
   const connection: Connection = { token: null, asked: [] };
   const runner = Layer.succeed(ProcessRunner.ProcessRunner, {
@@ -331,13 +352,21 @@ const dependencies = ServerSecretStore.layer.pipe(
 );
 
 const PRIVATE_PASS = "gh~acme~private~pass";
+// The test clock starts at the epoch, so a catalogue read in a test is read then.
+const EPOCH = "1970-01-01T00:00:00.000Z";
 
 it.effect("adds a private catalogue with a token, lists its plugins and removes it", () =>
   Effect.gen(function* () {
     const h = yield* harness;
     const before = yield* h.service.list({});
     expect(before.sources).toEqual([
-      { repository: "libraos/plugins", official: true, hasToken: false, state: "fetched" },
+      {
+        repository: "libraos/plugins",
+        official: true,
+        hasToken: false,
+        state: "fetched",
+        fetchedAt: EPOCH,
+      },
     ]);
     expect(before.developerMode).toBe(false);
     expect(before.plugins.map((plugin) => [plugin.id, plugin.origin])).toEqual([
@@ -358,8 +387,20 @@ it.effect("adds a private catalogue with a token, lists its plugins and removes 
     });
     // Read once when added; the listing after it is served from that read.
     expect(added.sources).toEqual([
-      { repository: "libraos/plugins", official: true, hasToken: false, state: "cache" },
-      { repository: "acme/private", official: false, hasToken: true, state: "cache" },
+      {
+        repository: "libraos/plugins",
+        official: true,
+        hasToken: false,
+        state: "cache",
+        fetchedAt: EPOCH,
+      },
+      {
+        repository: "acme/private",
+        official: false,
+        hasToken: true,
+        state: "cache",
+        fetchedAt: EPOCH,
+      },
     ]);
     expect(added.plugins.map((plugin) => [plugin.id, plugin.origin])).toEqual([
       ["pass", { kind: "official" }],
@@ -938,6 +979,7 @@ it.effect(
           hasToken: false,
           githubConnection: true,
           state: "cache",
+          fetchedAt: EPOCH,
         });
         expect(h.connection.asked).toEqual(["acme/private"]);
         expect(yield* readSourcesFile(h)).toMatchObject({
@@ -1039,6 +1081,7 @@ it.effect(
         official: false,
         hasToken: true,
         state: "cache",
+        fetchedAt: EPOCH,
       });
       yield* h.service.install({ id: PRIVATE_PASS });
       // A source with a token never asks the connection.
@@ -1065,8 +1108,141 @@ it.effect("switching a source between a token and the connection keeps one way o
       official: false,
       hasToken: true,
       state: "cache",
+      fetchedAt: EPOCH,
     });
     expect(yield* readSourcesFile(h)).toMatchObject({ github: [{ repository: "acme/private" }] });
     expect((yield* readSourcesFile(h)).github[0].githubConnection).toBeUndefined();
   }).pipe(Effect.provide(dependencies)),
+);
+
+const PRIVATE_CATALOG_URL = "https://api.github.com/repos/acme/private/contents/catalog.json";
+const OPEN_CATALOG_URL = "https://raw.githubusercontent.com/acme/open/HEAD/catalog.json";
+const OPEN_TOOL = "gh~acme~open~open-tool";
+
+/** The catalogue with every entry at `version`, still pinned to the same commits. */
+const publishedAs = (catalog: string, version: string) => {
+  const parsed = JSON.parse(catalog) as { plugins: Array<object> };
+  return JSON.stringify({
+    ...parsed,
+    plugins: parsed.plugins.map((plugin) => ({ ...plugin, version })),
+  });
+};
+const versionOf = (listed: PluginListing, id: string) =>
+  listed.plugins.find((plugin) => plugin.id === id)?.version;
+const sourceOf = (listed: PluginListing, repository: string) =>
+  listed.sources.find((source) => source.repository === repository);
+
+it.effect(
+  "Check for updates reads every catalogue now, and one it cannot reach keeps its last list",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* h.service.addSource({ repository: "acme/private", token: TOKEN });
+      yield* h.service.addSource({ repository: "acme/open" });
+
+      // An hour on, every owner has published 1.1.0; within the day the page still lists 1.0.0.
+      yield* TestClock.adjust("1 hour");
+      const anHourOn = "1970-01-01T01:00:00.000Z";
+      h.tamper.catalogs.set(PLUGIN_CATALOG_URL, publishedAs(OFFICIAL_CATALOG, "1.1.0"));
+      h.tamper.catalogs.set(PRIVATE_CATALOG_URL, publishedAs(PRIVATE_CATALOG, "1.1.0"));
+      h.tamper.catalogs.set(OPEN_CATALOG_URL, publishedAs(OPEN_CATALOG, "1.1.0"));
+      const stale = yield* h.service.list({});
+      expect([PRIVATE_PASS, "pass", OPEN_TOOL].map((id) => versionOf(stale, id))).toEqual([
+        "1.0.0",
+        "1.0.0",
+        "1.0.0",
+      ]);
+
+      const fresh = yield* h.service.refresh({});
+      expect([PRIVATE_PASS, "pass", OPEN_TOOL].map((id) => versionOf(fresh, id))).toEqual([
+        "1.1.0",
+        "1.1.0",
+        "1.1.0",
+      ]);
+      expect(
+        fresh.sources.map((source) => [
+          source.repository,
+          source.state,
+          source.fetchedAt,
+          source.readFailed,
+        ]),
+      ).toEqual([
+        ["libraos/plugins", "fetched", anHourOn, undefined],
+        ["acme/private", "fetched", anHourOn, undefined],
+        ["acme/open", "fetched", anHourOn, undefined],
+      ]);
+      // The listing after it is served from that read.
+      expect(versionOf(yield* h.service.list({}), PRIVATE_PASS)).toBe("1.1.0");
+
+      // A source read with the GitHub connection is read again the same way.
+      h.connection.token = SIGN_IN;
+      yield* h.service.addSource({ repository: "acme/private", useGitHubConnection: true });
+      h.tamper.catalogs.set(PRIVATE_CATALOG_URL, publishedAs(PRIVATE_CATALOG, "1.2.0"));
+      h.connection.asked.length = 0;
+      const connected = yield* h.service.refresh({});
+      expect(versionOf(connected, PRIVATE_PASS)).toBe("1.2.0");
+      expect(sourceOf(connected, "acme/private")).toMatchObject({ githubConnection: true });
+      expect(h.connection.asked).toEqual(["acme/private"]);
+
+      // The official catalogue cannot be reached: its last list stays, and the listing says so.
+      yield* TestClock.adjust("1 hour");
+      h.tamper.catalogs.set(PLUGIN_CATALOG_URL, null);
+      const failed = yield* h.service.refresh({});
+      expect(versionOf(failed, "pass")).toBe("1.1.0");
+      expect(sourceOf(failed, "libraos/plugins")).toEqual({
+        repository: "libraos/plugins",
+        official: true,
+        hasToken: false,
+        state: "cache",
+        fetchedAt: anHourOn,
+        readFailed: true,
+      });
+      expect(sourceOf(failed, "acme/open")?.readFailed).toBeUndefined();
+      expect(sourceOf(yield* h.service.list({}), "libraos/plugins")?.readFailed).toBe(true);
+
+      // Reachable again, the next check clears it.
+      h.tamper.catalogs.delete(PLUGIN_CATALOG_URL);
+      const back = yield* h.service.refresh({});
+      expect(sourceOf(back, "libraos/plugins")).toMatchObject({
+        state: "fetched",
+        fetchedAt: "1970-01-01T02:00:00.000Z",
+      });
+      expect(sourceOf(back, "libraos/plugins")?.readFailed).toBeUndefined();
+    }).pipe(Effect.provide(dependencies)),
+);
+
+it.effect(
+  "an install whose commit does not describe the listed version reads the catalogue again once",
+  () =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      yield* h.service.addSource({ repository: "acme/private", token: TOKEN });
+      const reads = (url: string) => h.seen.filter((seen) => seen.url === url).length;
+
+      for (const [url, catalog, id, commit] of [
+        [PLUGIN_CATALOG_URL, OFFICIAL_CATALOG, "pass", OFFICIAL_COMMIT],
+        [PRIVATE_CATALOG_URL, PRIVATE_CATALOG, PRIVATE_PASS, PRIVATE_COMMIT],
+      ] as const) {
+        // The cached catalogue lists 1.1.0 at a commit that holds 1.0.0.
+        h.tamper.catalogs.set(url, publishedAs(catalog, "1.1.0"));
+        const listed = yield* h.service.refresh({});
+        expect(versionOf(listed, id)).toBe("1.1.0");
+
+        // Still wrong when read again: one more read, then the failure.
+        const before = reads(url);
+        const failed = yield* h.service.install({ id }).pipe(Effect.flip);
+        expect(failed.message).toContain(
+          `The plugin at commit ${commit} does not describe pass 1.1.0.`,
+        );
+        expect(reads(url)).toBe(before + 1);
+
+        // Its owner fixes the catalogue: the install reads it again and succeeds the same day.
+        h.tamper.catalogs.set(url, catalog);
+        const installed = yield* h.service.install({ id });
+        expect(installed.plugins.find((plugin) => plugin.id === id)).toMatchObject({
+          version: "1.0.0",
+          installedVersion: "1.0.0",
+        });
+      }
+    }).pipe(Effect.provide(dependencies)),
 );
