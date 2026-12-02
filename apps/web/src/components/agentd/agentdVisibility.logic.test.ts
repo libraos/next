@@ -97,6 +97,23 @@ describe("workerReadiness", () => {
       missing: "sign-in",
       worker: null,
     });
+    const piMissing = { id: "pi", status: "optional", detail: "not found", fix: null };
+    const withPi = { ...mixed, checks: [...mixed.checks, piMissing] };
+    expect(workerReadiness({ ...base, status: withPi, worker: "pi" })).toMatchObject({
+      missing: "sign-in",
+      worker: "pi",
+      check: piMissing,
+    });
+    expect(workerReadiness({ ...base, status: withPi, worker: "claude" })).toMatchObject({
+      kind: "ready",
+    });
+    expect(
+      workerReadiness({
+        ...base,
+        status: { ...withPi, checks: [...mixed.checks, pass("pi")] },
+        worker: "pi",
+      }),
+    ).toMatchObject({ kind: "ready" });
   });
 
   it("warns about missing Skills without blocking, for the default worker only", () => {
@@ -109,6 +126,38 @@ describe("workerReadiness", () => {
     expect(workerReadiness({ ...base, status: opencode, worker: "opencode" })).toEqual({
       kind: "ready",
       missingSkills: [],
+    });
+  });
+
+  it("starts managed Pi workers independently of interactive Pi MCP registration", () => {
+    const piMcp = {
+      id: "pi-mcp",
+      status: "fail",
+      detail: "not registered",
+      fix: "libraos-core connect pi",
+    };
+    const checks = [...status.checks, pass("pi"), piMcp];
+    const withPi = { ...base, engine: "attention" as const, status: { ...status, checks } };
+    expect(workerReadiness({ ...withPi, worker: "pi" })).toEqual({
+      kind: "ready",
+      missingSkills: [],
+    });
+    expect(workerReadiness(withPi)).toEqual({
+      kind: "setup-failed",
+      missing: "engine",
+      check: piMcp,
+    });
+    const config = { id: "config", status: "fail", detail: "invalid config", fix: null };
+    expect(
+      workerReadiness({
+        ...withPi,
+        worker: "pi",
+        status: { ...status, checks: [...checks, config] },
+      }),
+    ).toEqual({
+      kind: "setup-failed",
+      missing: "engine",
+      check: config,
     });
   });
 
@@ -126,6 +175,7 @@ describe("connectFixFor", () => {
     expect(connectFixFor("codex-mcp")).toBe("codex");
     expect(connectFixFor("codex-approval")).toBe("codex");
     expect(connectFixFor("opencode-mcp")).toBe("opencode");
+    expect(connectFixFor("pi-mcp")).toBe("pi");
   });
 
   it("names none for a check connect does not fix", () => {

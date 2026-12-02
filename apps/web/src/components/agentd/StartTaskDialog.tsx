@@ -39,6 +39,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
+import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 import { GitIdentitySetup } from "./GitIdentitySetup";
 import { BlockedTaskStart } from "./BlockedTaskStart";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
@@ -523,6 +524,7 @@ function StartTaskDialog({
           {filled.goal.trim() !== "" ? <p className="text-sm">{filled.goal.trim()}</p> : null}
           {/* With the inputs open, the cloud section beside them has the install button. */}
           <TaskPlanSummary plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }} />
+          {!cloud.enabled && !cloud.waiting ? <WorkerCapabilityNote worker={worker} /> : null}
           {!showInputs && githubRefusal.reason === null ? (
             <StartTaskGitHubAccess cloud={cloud} id={githubId} />
           ) : null}

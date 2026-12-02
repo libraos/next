@@ -1,7 +1,7 @@
 # Hand a task to a worker
 
 With [LibraOS Engine](https://github.com/libraos/engine) set up, you can hand a task from a
-conversation to a background worker (Claude Code, Codex or opencode). LibraOS Engine runs the worker
+conversation to a background worker (Claude Code, Codex, opencode or Pi). LibraOS Engine runs the worker
 on its own branch and checks the result; the task shows in **Background tasks**.
 
 ## Start a task
@@ -14,7 +14,7 @@ The **Background workers** line at the bottom of the sidebar says whether a work
 from the open project: **Ready**, **Setup required** or **Setup failed**. Ready needs LibraOS
 Engine set up with no failing check, the default worker signed in, and a Git repository. Click
 the line for the reason and its fix. When the failing check is LibraOS Engine's link to Claude Code,
-Codex or opencode (its MCP registration, hooks or approval settings), **Fix** writes that link into
+Codex, opencode or Pi (its MCP registration, hooks or approval settings), **Fix** writes that link into
 the tool's settings again and checks once more; the command it stands for is under **Fix by
 hand**. After fixing something in a terminal, choose **Refresh** there to check again. **Hand to
 a worker** makes the same check and starts nothing until it passes. Missing LibraOS Engine Skills
@@ -62,6 +62,30 @@ for the reason. Use **Start anyway** to retry an eligible task in its listed che
 whose worker asks for your approval also waits there: open its card to read the request and
 the commands that approve or reject it.
 
+## Pi workers
+
+Choose **Pi** under **Worker**, or in a queued task’s **Start with…** menu. The command palette
+and slash menu open the same worker dialog on web and desktop. Native mobile can follow and
+stop local Engine tasks, but does not yet start workers of any kind.
+
+Pi runs as a managed Engine worker, with task checks, budgets and usage reporting. It has no
+sandbox, network restrictions, command rules or permission prompts. Engine refuses a Pi run
+when a role requires a sandbox or network policy, or your rules require asking or blocking a
+specific command. Blocks on whole tools are supported. Publishing restrictions are instructions
+in Pi’s prompt, so Pi cannot enforce them as command rules. Choose another worker if you need
+those protections; the app does not lower your Engine policies to start Pi.
+
+An answered question starts a new Pi session with the answer. Pi workers do not resume a previous
+session. **Retry** retries starting an offered task; it does not resume a Pi session.
+
+Set worker policies in Engine configuration. The task form does not override them.
+
+The native connector editor supports Claude Code and Codex. Manage opencode’s connectors in
+opencode’s own configuration. Pi connectors use the **pi-mcp** extension, which the editor does
+not configure. Engine supplies each Pi worker’s MCP configuration for that run, independently
+of your interactive Pi registration. Use `libraos-core connect pi` to connect interactive Pi to
+Engine.
+
 ## Get a task card from the conversation
 
 In **Hand to a worker**, choose **Draft from this conversation**. The session's agent
@@ -92,8 +116,8 @@ When you set up LibraOS Engine, you choose how much its workers may do without a
 
 - **Ask first.** A worker stops and waits when a command needs permission. The task then says
   it is waiting and shows the command to answer it in a terminal, such as `claude attach`.
-- **Run without asking.** Workers run any command in their own worktree, with network. They
-  still cannot push, merge or open a pull request, and budgets and checks still apply.
+- **Run without asking.** Workers run in their own worktree, with network. They must not push,
+  merge or open a pull request; enforcement depends on the worker. Budgets and checks still apply.
 
 **Settings → Workers** shows the current choice. You can switch to **Ask first** there at any
 time. Going back to **Run without asking** is done in a terminal, with the command Settings

@@ -3,7 +3,12 @@ import * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { AgentdCloudSetup } from "@t3tools/contracts";
+import {
+  AgentdCloudSetup,
+  AgentdStartTaskInput,
+  AgentdRetryStartInput,
+  AgentdWorkerTool,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -28,6 +33,9 @@ import {
 } from "./agentdCloudSubmissions.ts";
 
 const encodeCloudSetup = Schema.encodeEffect(AgentdCloudSetup);
+const decodeStartTask = Schema.decodeEffect(AgentdStartTaskInput);
+const startTaskOption = Schema.decodeUnknownOption(AgentdStartTaskInput);
+const retryStartOption = Schema.decodeUnknownOption(AgentdRetryStartInput);
 
 // Recorded from agentd v0.1.13 (`handoff list --json`, `handoff show ID --json`, `doctor --json`),
 // trimmed; unknown keys stay to show they are ignored.
@@ -199,6 +207,189 @@ function cloudLedger() {
 }
 
 describe("AgentdBridge", () => {
+  it.live("offers and dispatches Pi through a stub Engine process, and reads its result", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const script = path.join(home, "engine.mjs");
+      const log = path.join(home, "calls.jsonl");
+      yield* fs.writeFileString(
+        script,
+        `
+        import { appendFileSync } from "node:fs";
+        const args = process.argv.slice(2);
+        appendFileSync(process.env.ENGINE_CALLS, JSON.stringify(args) + "\\n");
+        if (args[0] === "new" && args[args.indexOf("--worker") + 1] === "pi") {
+          console.log(JSON.stringify({ handoff: "hof-123abc" }));
+        } else if (args.join(" ") === "handoff dispatch hof-123abc --tool pi") {
+          console.log("started");
+        } else if (args.join(" ") === "handoff show hof-123abc --json") {
+          console.log(JSON.stringify({
+            id: "hof-123abc", state: "done", worker_tool: "pi", worker_branch: "worker/pi",
+            check_cmd: "pnpm test", results: [{ check_result: "passed" }],
+          }));
+        } else if (args.join(" ") === "handoff list --limit 20 --json") {
+          console.log(JSON.stringify([{ id: "hof-123abc", state: "done", claimer: "pi-123abc" }]));
+        } else {
+          throw new Error("unexpected Engine call " + args.join(" "));
+        }
+      `,
+      );
+      const runner = yield* ProcessRunner.make();
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) =>
+        runner.run({
+          ...input,
+          args: [script, ...input.args],
+          env: { HOME: home, USERPROFILE: home, ENGINE_CALLS: log },
+        }),
+      );
+      const input = yield* decodeStartTask({
+        goal: "Fix export",
+        accept: ["Preserves rows"],
+        check: "pnpm test",
+        worker: "pi",
+        budget: "30m",
+        cwd: "/work/app",
+        issue: null,
+      });
+      expect(yield* bridge.startTask(input)).toEqual({
+        id: "hof-123abc",
+        started: true,
+        note: null,
+      });
+      expect(yield* bridge.task({ id: "hof-123abc" })).toMatchObject({
+        workerTool: "pi",
+        branch: "worker/pi",
+        check: "pnpm test",
+        state: "done",
+      });
+      expect(yield* Stream.runHead(bridge.subscribeTasks)).toMatchObject({
+        value: [{ workerTool: "pi", workerName: "pi-123abc" }],
+      });
+      const calls = (yield* fs.readFileString(log))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(calls).toEqual([
+        [
+          "new",
+          "Fix export",
+          "--accept",
+          "Preserves rows",
+          "--verify",
+          "pnpm test",
+          "--worker",
+          "pi",
+          "--budget",
+          "30m",
+          "--cwd",
+          "/work/app",
+          "--no-start",
+        ],
+        ["handoff", "dispatch", "hof-123abc", "--tool", "pi"],
+        ["handoff", "show", "hof-123abc", "--json"],
+        ["handoff", "list", "--limit", "20", "--json"],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("rejects unsupported Pi options before offering, dispatching or releasing a task", () =>
+    Effect.gen(function* () {
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>
+        Effect.die("Engine must not run for unsupported options"),
+      );
+      const input = {
+        goal: "Fix export",
+        accept: [],
+        check: "pnpm test",
+        worker: "pi" as const,
+        budget: "30m",
+        cwd: "/work/app",
+        issue: null,
+      };
+      const retry = {
+        id: "hof-123abc",
+        worker: "pi" as const,
+        action: "release" as const,
+        blocking: "hof-456def",
+      };
+      const unsupported = [
+        { sandbox: "workspace-write" },
+        { network: "restricted" },
+        { rules: { block: ["Bash(git push *)"] } },
+        { commandRules: ["Bash(git push *)"] },
+        { permissionMode: "ask" },
+        { resume: "previous-session" },
+        { sandbox: false },
+        { resume: "" },
+        { rules: {} },
+        { commandRules: null },
+        { sandbox: "workspace-write", rules: { ask: ["Bash"] }, resume: "previous-session" },
+      ];
+      for (const extra of unsupported) {
+        expect(startTaskOption({ ...input, ...extra })._tag).toBe("None");
+        expect(retryStartOption({ ...retry, ...extra })._tag).toBe("None");
+        // Bypass the typed client to exercise direct callers with unsupported options.
+        const rawStart = { ...input, ...extra } as unknown as AgentdStartTaskInput;
+        const rawRetry = { ...retry, ...extra } as unknown as AgentdRetryStartInput;
+        expect(yield* Effect.flip(bridge.startTask(rawStart))).toMatchObject({
+          _tag: "AgentdCommandError",
+        });
+        expect(yield* Effect.flip(bridge.retryStart(rawRetry))).toMatchObject({
+          _tag: "AgentdCommandError",
+        });
+      }
+    }),
+  );
+
+  it.effect("reads and configures every worker gateway through Engine", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, ({ args }) => {
+        calls.push(args);
+        if (args.join(" ") === "config --help")
+          return Effect.succeed(output("dispatch.claude_base_url"));
+        if (args[1] === "get") return Effect.succeed(output("worker-model"));
+        return Effect.succeed(output("saved"));
+      });
+      expect(yield* bridge.workerGateway).toEqual({
+        supported: true,
+        models: {
+          claude: "worker-model",
+          codex: "worker-model",
+          opencode: "worker-model",
+          pi: "worker-model",
+        },
+      });
+      for (const worker of AgentdWorkerTool.literals) {
+        calls.length = 0;
+        yield* bridge.setWorkerGateway(worker, {
+          url: "https://gateway.example/v1",
+          keyFile: "/secrets/gateway",
+          model: "worker-model",
+        });
+        expect(calls).toEqual([
+          [
+            "config",
+            "set",
+            `dispatch.${worker}_base_url`,
+            "https://gateway.example/v1",
+            "--key-file",
+            "/secrets/gateway",
+          ],
+          ["config", "set", `dispatch.${worker}_model`, "worker-model"],
+        ]);
+        calls.length = 0;
+        yield* bridge.setWorkerGateway(worker, null);
+        expect(calls).toEqual([
+          ["config", "set", `dispatch.${worker}_base_url`, ""],
+          ["config", "set", `dispatch.${worker}_model`, ""],
+        ]);
+      }
+    }),
+  );
+
   it.effect("serves agentd's status, task list and task through the contract schemas", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
@@ -433,7 +624,7 @@ describe("AgentdBridge", () => {
     'server agentd runs "/Applications/AgentD.app/Contents/Resources/bin/agentd", which is not there',
   ])("connects an agent once whose registration runs a command that is gone: %s", (stale) =>
     Effect.gen(function* () {
-      const doctor = (claude: string, codex: string, opencode: string) =>
+      const doctor = (claude: string, codex: string, opencode: string, pi: string) =>
         output(
           JSON.stringify({
             set_up: true,
@@ -441,12 +632,14 @@ describe("AgentdBridge", () => {
               { id: "claude-mcp", status: claude === "pass" ? "pass" : "fail", detail: claude },
               { id: "codex-mcp", status: codex === "pass" ? "pass" : "fail", detail: codex },
               { id: "opencode-mcp", status: "fail", detail: opencode },
+              { id: "pi-mcp", status: pi === "pass" ? "pass" : "fail", detail: pi },
             ],
           }),
           1,
         );
       const neverRegistered = "agentd is not registered in ~/.config/opencode/opencode.json";
       let claudeFixed = false;
+      let piFixed = false;
       let doctorReads = 0;
       const calls: string[] = [];
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
@@ -457,12 +650,22 @@ describe("AgentdBridge", () => {
             return Effect.succeed(output("agentd v0.1.20\n"));
           case "doctor --json":
             doctorReads += 1;
-            return Effect.succeed(doctor(claudeFixed ? "pass" : stale, stale, neverRegistered));
+            return Effect.succeed(
+              doctor(
+                claudeFixed ? "pass" : stale,
+                stale,
+                neverRegistered,
+                piFixed ? "pass" : stale,
+              ),
+            );
           case "connect claude":
             claudeFixed = true;
             return Effect.succeed(output("registered MCP server agentd"));
           case "connect codex":
             return Effect.succeed(output("agentd: ~/.codex/config.toml is not writable", 1));
+          case "connect pi":
+            piFixed = true;
+            return Effect.succeed(output("registered MCP server agentd"));
           case "config get dispatch.default_tool":
             return Effect.succeed(output("claude\n"));
           case "config get budget.prices":
@@ -480,17 +683,19 @@ describe("AgentdBridge", () => {
       expect(calls.filter((call) => call.startsWith("connect"))).toEqual([
         "connect claude",
         "connect codex",
+        "connect pi",
       ]);
       expect(doctorReads).toBe(2);
       expect(first.checks.map((check) => [check.id, check.status])).toEqual([
         ["claude-mcp", "pass"],
         ["codex-mcp", "fail"],
         ["opencode-mcp", "fail"],
+        ["pi-mcp", "pass"],
       ]);
 
       // codex's failed repair is not tried again in this server run.
       const second = yield* bridge.status;
-      expect(calls.filter((call) => call.startsWith("connect"))).toHaveLength(2);
+      expect(calls.filter((call) => call.startsWith("connect"))).toHaveLength(3);
       expect(doctorReads).toBe(3);
       expect(second.checks.find((check) => check.id === "codex-mcp")?.detail).toBe(stale);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -730,6 +935,7 @@ describe("AgentdBridge", () => {
             case `session join --id agentd-new --tool other --label agentd new --wake pull --cwd ${cwd}`:
             case `handoff dispatch hof-0e3d000001 --tool codex --cwd ${cwd} --session agentd-new`:
             case `handoff dispatch hof-0e3d000001 --tool codex --force --cwd ${cwd} --session agentd-new`:
+            case `handoff dispatch hof-0e3d000001 --tool pi --cwd ${cwd} --session agentd-new`:
               return Effect.succeed(output("{}"));
             default:
               return Effect.die(`unexpected agentd ${line}`);
@@ -737,6 +943,10 @@ describe("AgentdBridge", () => {
         },
       );
       const input = { id: queued.id, worker: "codex", action: "queued" } as const;
+      expect(yield* bridge.retryStart({ ...input, worker: "pi" })).toMatchObject({ started: true });
+      expect(calls.at(-1)).toBe(
+        `handoff dispatch hof-0e3d000001 --tool pi --cwd ${cwd} --session agentd-new`,
+      );
       details = { ...queued, state: "claimed", dispatched: "2026-11-24T09:00:00+00:00" };
       expect(yield* bridge.task({ id: queued.id })).toMatchObject({
         started: "2026-11-24T09:00:00+00:00",

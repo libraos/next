@@ -8,6 +8,7 @@ import { agentdEnvironment, useAgentdCommands, useAgentdPermissionMode } from "~
 import { Button } from "../ui/button";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { SettingsRow } from "../settings/settingsLayout";
+import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 
 // agentd takes raising only from a person at their own terminal; the app shows this, never runs it.
 export const RAISE_PERMISSION_COMMAND = "libraos-core config set dispatch.permission_mode yolo";
@@ -29,8 +30,8 @@ function ModeText({ mode }: { readonly mode: AgentdPermissionMode }) {
       </span>
       <span className="text-muted-foreground">
         <T>
-          Workers run any command in their own worktree, with network. They still cannot push, merge
-          or open a pull request, and budgets and checks still apply.
+          Workers run in their own worktree, with network. They must not push, merge or open a pull
+          request; enforcement depends on the worker. Budgets and checks still apply.
         </T>
       </span>
     </>
@@ -73,6 +74,7 @@ export function PermissionModeChoice({
       <p className="text-muted-foreground text-xs">
         <T>You can change this later in Settings → Workers.</T>
       </p>
+      <WorkerCapabilityNote worker="pi" />
     </fieldset>
   );
 }
@@ -113,6 +115,7 @@ export function WorkerPermissionModeRow({ environmentId }: { environmentId: Envi
       description={
         <span className="flex flex-col gap-1 text-sm">
           <ModeText mode={current.mode} />
+          <WorkerCapabilityNote worker="pi" />
           {current.scopedYolo ? (
             <span className="text-muted-foreground">
               <T>

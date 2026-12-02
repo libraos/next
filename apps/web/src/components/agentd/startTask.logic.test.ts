@@ -191,6 +191,11 @@ it("fills the form only from a completed reply to this draft request", () => {
   expect(taskDraftReply(asked, { ...finished, phase: "commentary" })).toBeNull();
   const noSize = { ...finished, text: format("Fix export").replace(',"size":"feature"', "") };
   expect(taskDraftReply(asked, noSize)).toMatchObject({ size: "" });
+  const pi = {
+    ...finished,
+    text: format("Fix export").replace('"worker":"opencode"', '"worker":"pi"'),
+  };
+  expect(taskDraftReply(asked, pi)).toMatchObject({ worker: "pi" });
 });
 
 it("fills the budget from agentd's estimate, capped by the cloud balance", () => {

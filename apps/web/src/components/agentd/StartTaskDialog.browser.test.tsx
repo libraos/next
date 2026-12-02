@@ -325,6 +325,41 @@ async function fillTask() {
   await userEvent.fill(page.getByLabelText("Budget"), "30m,$2");
 }
 
+it("switches between Pi and the existing workers and sends only supported Pi task fields", async () => {
+  setup("feature/export");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await fillTask();
+  const worker = page.getByRole("combobox", { name: "Worker", exact: true });
+  await worker.click();
+  await page.getByRole("option", { name: "Pi", exact: true }).click();
+  await expect.element(page.getByText(/Pi has no sandbox/)).toBeVisible();
+  for (const name of ["Sandbox", "Command rules", "Resume"]) {
+    await expect.element(page.getByLabelText(name, { exact: true })).not.toBeInTheDocument();
+  }
+  await worker.click();
+  await page.getByRole("option", { name: "Codex", exact: true }).click();
+  await expect.element(page.getByText(/Pi has no sandbox/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/Codex supports a sandbox/)).toBeVisible();
+  await worker.click();
+  await page.getByRole("option", { name: "Pi", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: {
+      cwd: "/repo/worktrees/export",
+      goal: "Fix export",
+      accept: [],
+      check: "pnpm test",
+      worker: "pi",
+      budget: "30m,$2",
+      issue: null,
+    },
+  });
+});
+
 it("shows what is missing, displays a refusal in full, and opens the tasks pane on success", async () => {
   setup("feature/export");
   state.others = [{ person: "Bob", work: "acme/app#42", activity: null, paths: ["src/export.ts"] }];

@@ -64,6 +64,8 @@ function workerName(tool: string | null): string | null {
       return "Codex";
     case "opencode":
       return "opencode";
+    case "pi":
+      return "Pi";
     default:
       return tool;
   }

@@ -32,6 +32,7 @@ const WORKER_SIGN_IN_CHECK = {
   claude: "claude-login",
   codex: "codex-login",
   opencode: "opencode-worker",
+  pi: "pi",
 } as const satisfies Record<AgentdWorkerTool, string>;
 
 const SIGN_IN_CHECKS = new Set<string>(Object.values(WORKER_SIGN_IN_CHECK));
@@ -44,6 +45,7 @@ const CONNECT_FIXES = new Map<string, AgentdWorkerTool>([
   ["codex-mcp", "codex"],
   ["codex-approval", "codex"],
   ["opencode-mcp", "opencode"],
+  ["pi-mcp", "pi"],
 ]);
 
 /** The tool whose `connect` fixes this check, or null when connect does not fix it. */
@@ -89,12 +91,16 @@ export function workerReadiness(input: {
   if (engine === "not-installed" || engine === "not-set-up")
     return { kind: "setup-required", missing: "engine", engine };
   if (status === null) return { kind: "setup-failed", missing: "engine" };
+  const worker = input.worker ?? status.defaultWorker ?? null;
+  // Engine gives managed Pi runs their own MCP config; the interactive registration is separate.
   // A worker's login is its own prerequisite: only the one that would run matters.
   const failing = status.checks.find(
-    (check) => check.status === "fail" && !SIGN_IN_CHECKS.has(check.id),
+    (check) =>
+      check.status === "fail" &&
+      !SIGN_IN_CHECKS.has(check.id) &&
+      !(worker === "pi" && check.id === "pi-mcp"),
   );
   if (failing) return { kind: "setup-failed", missing: "engine", check: failing };
-  const worker = input.worker ?? status.defaultWorker ?? null;
   if (!input.cloud) {
     if (worker === null) return { kind: "setup-required", missing: "sign-in", worker };
     // An agentd without the check cannot say; it refuses the worker itself if it cannot sign in.

@@ -50,10 +50,10 @@ import {
   type AgentdJoinTeamInput,
   type AgentdPeople,
   type AgentdPeopleInput,
-  type AgentdStartTaskInput,
+  AgentdStartTaskInput,
   type AgentdStartTaskResult,
   type AgentdBlockingTask,
-  type AgentdRetryStartInput,
+  AgentdRetryStartInput,
   type AgentdStatus,
   type AgentdStopTaskInput,
   type AgentdTask,
@@ -291,6 +291,8 @@ const decodeNodes = decodeJson(Schema.Array(AgentdNode));
 const decodeWho = decodeJson(AgentdWhoJson);
 const isDefaultWorker = Schema.is(AgentdWorkerTool);
 const decodeInstallRecord = Schema.decodeEffect(Schema.fromJsonString(AgentdInstallRecord));
+const decodeStartTask = Schema.decodeEffect(AgentdStartTaskInput, { onExcessProperty: "error" });
+const decodeRetryStart = Schema.decodeEffect(AgentdRetryStartInput, { onExcessProperty: "error" });
 
 const isArgumentError = Schema.is(AgentdArgumentError);
 
@@ -842,6 +844,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     input: AgentdStartTaskInput | AgentdCloudTaskInput,
   ) {
     if (input.cloud !== undefined) return yield* cloud.startCloudTask(input);
+    yield* decodeStartTask(input).pipe(
+      Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
+    );
     if (input.worker === "claude")
       yield* ensureClaudeTrust(input.cwd, input.trustClaudeFolder === true);
     const created = yield* run(yield* args(() => agentdArgs.new(input))).pipe(
@@ -918,6 +923,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const retryStart = Effect.fn("AgentdBridge.retryStart")(function* (input: AgentdRetryStartInput) {
+    yield* decodeRetryStart(input).pipe(
+      Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
+    );
     const resolvingConflict = "blocking" in input;
     const parked = input.action === "parked";
     const cwd =
@@ -1268,18 +1276,19 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
           Effect.map((stdout) => stdout.trim()),
           Effect.orElseSucceed(() => ""),
         );
-      const [help, claude, codex, opencode] = yield* Effect.all(
+      const [help, claude, codex, opencode, pi] = yield* Effect.all(
         [
           read(agentdArgs.configHelp()),
           read(agentdArgs.workerModel("claude")),
           read(agentdArgs.workerModel("codex")),
           read(agentdArgs.workerModel("opencode")),
+          read(agentdArgs.workerModel("pi")),
         ],
         { concurrency: 4 },
       );
       return {
         supported: help.includes("dispatch.claude_base_url"),
-        models: { claude, codex, opencode },
+        models: { claude, codex, opencode, pi },
       };
     }).pipe(Effect.withSpan("AgentdBridge.workerGateway")),
     setWorkerGateway: Effect.fn("AgentdBridge.setWorkerGateway")(function* (tool, choice) {

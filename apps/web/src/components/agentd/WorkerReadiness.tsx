@@ -89,6 +89,15 @@ export function useWorkerReadinessText(readiness: WorkerReadiness) {
               fix: gt("Choose one in a terminal on the environment:"),
               command: "libraos-core config set dispatch.default_tool claude",
             };
+          if (readiness.worker === "pi")
+            return {
+              label,
+              reason: gt("Pi is not ready: {detail}", {
+                detail: readiness.check?.detail ?? readiness.check?.status ?? "",
+              }),
+              fix: gt("Set up Pi on the environment:"),
+              command: readiness.check?.fix ?? null,
+            };
           return {
             label,
             reason: readiness.check?.detail

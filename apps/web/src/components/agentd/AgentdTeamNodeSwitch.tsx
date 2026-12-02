@@ -14,6 +14,7 @@ import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { TASK_WORKERS } from "./startTask.logic";
+import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 
 // The server repeats this at most once a minute too; agentd keeps each declaration 10 minutes.
 const SIGNAL_EVERY_MS = 60_000;
@@ -177,6 +178,7 @@ export function AgentdTeamNodeSwitch({
               ))}
             </SelectPopup>
           </Select>
+          <WorkerCapabilityNote worker={tool} />
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-repo`}>
