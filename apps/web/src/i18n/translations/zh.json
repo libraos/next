@@ -4696,6 +4696,7 @@
   "e100c30ab0c762bd": "无法连接 LibraOS Engine 以检查 Cloud Workers。",
   "2595e7b187340f8a": "OpenAI 密钥栏中的文件包含 Anthropic 密钥，因此没有提交任何内容。请将每个密钥文件放在其对应提供方的栏中。",
   "c6053d841d41d8bc": "Anthropic 密钥栏中的文件包含 OpenAI 密钥，因此没有提交任何内容。请将每个密钥文件放在其对应提供方的栏中。",
+  "3bf393d89a7ba2b7": "这 {count} 条验收标准共 {length} 个字符，超过 LibraOS Engine 能完整存储的 {limit} 个。云端任务无法从文件读取完整文字，请缩短验收标准。",
   "5f439cc4a9dd4fc2": "这 {count} 条验收标准共 {length} 个字符，超过 LibraOS Engine 能完整存储的 {limit} 个，而目标中也放不下它们的完整文字。请缩短验收标准或目标。",
   "fb683f5224c73aab": "这 {count} 条验收标准共 {length} 个字符，超过 LibraOS Engine 能完整存储的 {limit} 个。可将它们缩短到可以存下：每条的完整文字保留在目标中，worker 会先读目标。",
   "697a6f02afa05ee1": "缩短到可存下",

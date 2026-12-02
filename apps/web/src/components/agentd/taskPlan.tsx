@@ -540,17 +540,20 @@ export function TaskPlanSummary({
  */
 export function TaskAcceptRepair({
   plan,
+  cloud,
   disabled,
   onRepair,
 }: {
   readonly plan: Pick<ReturnType<typeof useTaskPlan>, "filled" | "validation">;
+  /** A cloud job can't read agentd's brief file, so a longer goal is no repair there. */
+  readonly cloud: boolean;
   readonly disabled: boolean;
   readonly onRepair: (fields: TaskFields) => void;
 }) {
   const gt = useGT();
   if (plan.validation.accept !== "too-long") return null;
   const accept = plan.validation.input.accept;
-  const repaired = repairTaskAccept(plan.filled);
+  const repaired = cloud ? null : repairTaskAccept(plan.filled);
   const values = {
     count: accept.length,
     length: storedAcceptLength(accept),
@@ -559,15 +562,20 @@ export function TaskAcceptRepair({
   return (
     <div role="alert" className="min-w-0 space-y-1.5 text-xs">
       <p className="text-destructive-foreground">
-        {repaired === null
+        {cloud
           ? gt(
-              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal.",
+              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. A cloud task can’t read the full text from a file, so shorten the criteria.",
               values,
             )
-          : gt(
-              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
-              values,
-            )}
+          : repaired === null
+            ? gt(
+                "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal.",
+                values,
+              )
+            : gt(
+                "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
+                values,
+              )}
       </p>
       {repaired !== null ? (
         <Button

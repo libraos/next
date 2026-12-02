@@ -125,7 +125,12 @@ export function TaskDraftCard({
       <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">{plan.filled.goal}</p>
       <TaskPlanSummary plan={plan} />
       {startedId === null ? (
-        <TaskAcceptRepair plan={plan} disabled={plan.starting} onRepair={setRepaired} />
+        <TaskAcceptRepair
+          plan={plan}
+          cloud={cloud.enabled || cloud.waiting}
+          disabled={plan.starting}
+          onRepair={setRepaired}
+        />
       ) : null}
       {repaired !== null && startedId === null ? (
         <p role="status" className="text-muted-foreground text-xs">

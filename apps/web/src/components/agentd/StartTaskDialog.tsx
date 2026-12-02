@@ -527,6 +527,7 @@ function StartTaskDialog({
           ) : null}
           <TaskAcceptRepair
             plan={plan}
+            cloud={cloud.enabled || cloud.waiting}
             disabled={starting || drafting || offeredId !== null}
             onRepair={(repaired) => {
               // A suggested check stays a suggestion, as an edit leaves it.

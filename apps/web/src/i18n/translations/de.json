@@ -4697,6 +4697,7 @@
   "e100c30ab0c762bd": "LibraOS Engine war für die Prüfung der Cloud Workers nicht erreichbar.",
   "2595e7b187340f8a": "Die Datei im Feld für den OpenAI-Schlüssel enthält einen Anthropic-Schlüssel, daher wurde nichts übermittelt. Lege jede Schlüsseldatei in das Feld ihres eigenen Anbieters.",
   "c6053d841d41d8bc": "Die Datei im Feld für den Anthropic-Schlüssel enthält einen OpenAI-Schlüssel, daher wurde nichts übermittelt. Lege jede Schlüsseldatei in das Feld ihres eigenen Anbieters.",
+  "3bf393d89a7ba2b7": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. A cloud task can’t read the full text from a file, so shorten the criteria.",
   "5f439cc4a9dd4fc2": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal.",
   "fb683f5224c73aab": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
   "697a6f02afa05ee1": "Shorten to fit",
