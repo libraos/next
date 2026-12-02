@@ -604,7 +604,9 @@ function OpenCommandPaletteDialog(props: {
   const [newProjectFlow, setNewProjectFlow] = useState<{
     readonly environmentId: EnvironmentId;
     readonly sourcesEnvironmentId: EnvironmentId | null;
+    readonly parentDirectory: string | null;
   } | null>(null);
+  const [isChoosingNewProjectFolder, setIsChoosingNewProjectFolder] = useState(false);
   const [newProjectPublishes, setNewProjectPublishes] = useState(false);
   const [newProjectPublishKind, setNewProjectPublishKind] =
     useState<SourceControlProviderKind | null>(null);
@@ -807,7 +809,9 @@ function OpenCommandPaletteDialog(props: {
         )
       : "";
   const canBrowsePaths =
-    browseEnvironmentId !== null && !isRemoteProjectRepositoryStep && newProjectFlow === null;
+    browseEnvironmentId !== null &&
+    !isRemoteProjectRepositoryStep &&
+    (newProjectFlow === null || isChoosingNewProjectFolder);
   const browsePath = getFilesystemBrowsePath(query, browseEnvironmentPlatform, canBrowsePaths);
   const isBrowsing = browsePath.isBrowsing;
   const browseDirectoryPath = browsePath.directoryPath;
@@ -1096,6 +1100,12 @@ function OpenCommandPaletteDialog(props: {
   const popView = useStableCallback((): void => {
     viewGeneration.current += 1;
     browseNavigation.invalidate();
+    if (isChoosingNewProjectFolder) {
+      setIsChoosingNewProjectFolder(false);
+      dispatchSearch({ type: "back" });
+      setHighlightedItemValue(null);
+      return;
+    }
     cloneLookupGeneration.current += 1;
     setIsRemoteProjectLookingUp(false);
     setAddProjectCloneFlow(null);
@@ -1187,7 +1197,8 @@ function OpenCommandPaletteDialog(props: {
   ): void => {
     setAddProjectEnvironmentId(environmentId);
     setAddProjectCloneFlow(null);
-    setNewProjectFlow({ environmentId, sourcesEnvironmentId });
+    setNewProjectFlow({ environmentId, sourcesEnvironmentId, parentDirectory: null });
+    setIsChoosingNewProjectFolder(false);
     setNewProjectPublishes(false);
     setNewProjectPublishKind(null);
     pushPaletteView({
@@ -2345,7 +2356,9 @@ function OpenCommandPaletteDialog(props: {
   const newProjectName = query.trim();
   const canSubmitNewProject =
     newProjectFlow !== null &&
+    !isChoosingNewProjectFolder &&
     newProjectName.length > 0 &&
+    canCreateProject &&
     !isCreatingNewProject &&
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase);
 
@@ -2362,6 +2375,7 @@ function OpenCommandPaletteDialog(props: {
         {
           environmentId: newProjectFlow.environmentId,
           name: newProjectName,
+          parentDirectory: newProjectFlow.parentDirectory,
           publishTo: newProjectPublishes ? newProjectPublishTarget : null,
         },
         (projectRef, project) => openSyncedProject(projectRef, project, projectOpen),
@@ -2665,7 +2679,9 @@ function OpenCommandPaletteDialog(props: {
     group.value === "directories" ? { ...group, label: gt("Select where to clone") } : group,
   );
 
-  const newProjectsRoot = newProjectFlow ? newProjectsRootFor(newProjectFlow.environmentId) : null;
+  const newProjectsRoot = newProjectFlow
+    ? (newProjectFlow.parentDirectory ?? newProjectsRootFor(newProjectFlow.environmentId))
+    : null;
   const newProjectPathPreview =
     newProjectsRoot === null ? null : getNewProjectPathPreview(newProjectsRoot, newProjectName);
   const newProjectPublishToggleValue = "new-project:publish";
@@ -2682,7 +2698,9 @@ function OpenCommandPaletteDialog(props: {
     startAddProjectSourceSelection(environmentId);
   };
   const switchNewProjectEnvironment = (environmentId: EnvironmentId) => {
-    setNewProjectFlow((flow) => (flow === null ? flow : { ...flow, environmentId }));
+    setNewProjectFlow((flow) =>
+      flow === null ? flow : { ...flow, environmentId, parentDirectory: null },
+    );
     setAddProjectEnvironmentId(environmentId);
   };
   const selectedNewProjectEnvironment =
@@ -2746,6 +2764,61 @@ function OpenCommandPaletteDialog(props: {
             },
           ],
         };
+  const newProjectLocationGroup: CommandPaletteView["groups"][number] = {
+    value: "new-project-location",
+    label: gt("Folder"),
+    items: [
+      {
+        kind: "action",
+        value: "new-project:location",
+        searchTerms: [],
+        title: gt("Choose folder"),
+        description: newProjectsRoot ?? "",
+        icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+        disabled: isCreatingNewProject,
+        keepOpen: true,
+        run: async () => {
+          if (newProjectFlow === null) return;
+          setIsChoosingNewProjectFolder(true);
+          pushPaletteView({
+            addonIcon: <FolderIcon className={ADDON_ICON_CLASS} />,
+            groups: [],
+            initialQuery:
+              newProjectFlow.parentDirectory === null
+                ? getAddProjectInitialQueryForEnvironment(newProjectFlow.environmentId)
+                : getAddProjectInitialQuery(newProjectFlow.parentDirectory),
+          });
+        },
+      },
+      ...(newProjectFlow?.parentDirectory == null
+        ? []
+        : [
+            {
+              kind: "action" as const,
+              value: "new-project:location-default",
+              searchTerms: [],
+              title: gt("Use the default folder"),
+              description: newProjectsRootFor(newProjectFlow.environmentId) ?? "",
+              icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+              disabled: isCreatingNewProject,
+              keepOpen: true,
+              run: async () => {
+                setNewProjectFlow((flow) =>
+                  flow === null ? flow : { ...flow, parentDirectory: null },
+                );
+              },
+            },
+          ]),
+    ],
+  };
+  const selectNewProjectFolder = () => {
+    if (!canSubmitBrowsePath || isBrowsePending || browseAccessError !== null) return;
+    setNewProjectFlow((flow) =>
+      flow === null ? flow : { ...flow, parentDirectory: resolvedAddProjectPath },
+    );
+    popView();
+  };
+
   const newProjectOptionGroups: CommandPaletteView["groups"] =
     newProjectPublishTarget === null || newProjectPathPreview === null
       ? []
@@ -2799,9 +2872,12 @@ function OpenCommandPaletteDialog(props: {
         ];
 
   let displayedGroups: CommandPaletteView["groups"] = filteredGroups;
-  if (newProjectFlow !== null) {
+  if (isChoosingNewProjectFolder) {
+    displayedGroups = relativePathNeedsActiveProject ? [] : browseGroups;
+  } else if (newProjectFlow !== null) {
     displayedGroups = [
       ...(newProjectMachineGroup ? [newProjectMachineGroup] : []),
+      newProjectLocationGroup,
       ...newProjectOptionGroups,
       ...(newProjectExistingGroup ? [newProjectExistingGroup] : []),
     ];
@@ -2817,7 +2893,7 @@ function OpenCommandPaletteDialog(props: {
     !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
 
   const inputPlaceholder =
-    newProjectFlow !== null
+    newProjectFlow !== null && !isChoosingNewProjectFolder
       ? gt("Project name")
       : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
         getCommandPaletteInputPlaceholder(paletteMode, messages));
@@ -2841,6 +2917,7 @@ function OpenCommandPaletteDialog(props: {
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase);
   const willCreateProjectPath =
     canSubmitBrowsePath &&
+    !isChoosingNewProjectFolder &&
     !isBrowsePending &&
     browseAccessError === null &&
     query.trim().length > 0 &&
@@ -2856,7 +2933,8 @@ function OpenCommandPaletteDialog(props: {
       ? gt("Create & Add")
       : gt("Add");
   const addShortcutLabel = hasHighlightedBrowseItem ? `${submitModifierLabel} Enter` : "Enter";
-  const hasHighlightedNewProjectItem = newProjectFlow !== null && highlightedItemValue !== null;
+  const hasHighlightedNewProjectItem =
+    newProjectFlow !== null && !isChoosingNewProjectFolder && highlightedItemValue !== null;
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
     : "Enter";
@@ -2874,6 +2952,7 @@ function OpenCommandPaletteDialog(props: {
   const fileManagerName = getLocalFileManagerName(navigator.platform, messages);
   const canOpenProjectFromFileManager =
     isBrowsing &&
+    !isChoosingNewProjectFolder &&
     browseEnvironmentId !== null &&
     (browseEnvironmentId === primaryEnvironmentId ||
       (browseEnvironmentIsDesktopLocal && browseDesktopInstanceId !== null)) &&
@@ -2983,6 +3062,7 @@ function OpenCommandPaletteDialog(props: {
 
     if (
       newProjectFlow !== null &&
+      !isChoosingNewProjectFolder &&
       event.key === "Enter" &&
       (!hasHighlightedNewProjectItem || isPrimaryModifierPressed(event)) &&
       // Enter that confirms an IME composition is part of typing the name.
@@ -3003,7 +3083,9 @@ function OpenCommandPaletteDialog(props: {
 
     if (shouldSubmitBrowsePath) {
       event.preventDefault();
-      if (isCloneDestinationStep) {
+      if (isChoosingNewProjectFolder) {
+        selectNewProjectFolder();
+      } else if (isCloneDestinationStep) {
         void submitAddProjectCloneFlow(resolvedAddProjectPath);
       } else {
         void handleAddProject(resolvedAddProjectPath);
@@ -3264,13 +3346,32 @@ function OpenCommandPaletteDialog(props: {
     newProjectFlow !== null ? (
       <CommandPaletteSubmitButton
         id={submitButtonId}
-        label={isCreatingNewProject ? gt("Creating") : gt("Create")}
-        shortcutLabel={createShortcutLabel}
-        ariaLabel={gt("Create ({shortcut})", { shortcut: createShortcutLabel })}
-        tooltip={gt("Create ({shortcut})", { shortcut: createShortcutLabel })}
-        disabled={!canSubmitNewProject}
+        label={
+          isChoosingNewProjectFolder
+            ? gt("Use this folder")
+            : isCreatingNewProject
+              ? gt("Creating")
+              : gt("Create")
+        }
+        shortcutLabel={isChoosingNewProjectFolder ? addShortcutLabel : createShortcutLabel}
+        ariaLabel={
+          isChoosingNewProjectFolder
+            ? gt("Use this folder")
+            : gt("Create ({shortcut})", { shortcut: createShortcutLabel })
+        }
+        tooltip={
+          isChoosingNewProjectFolder
+            ? gt("Use this folder")
+            : gt("Create ({shortcut})", { shortcut: createShortcutLabel })
+        }
+        disabled={
+          isChoosingNewProjectFolder
+            ? !canSubmitBrowsePath || isBrowsePending || browseAccessError !== null
+            : !canSubmitNewProject
+        }
         onSubmit={() => {
-          void submitNewProject();
+          if (isChoosingNewProjectFolder) selectNewProjectFolder();
+          else void submitNewProject();
         }}
       />
     ) : addProjectCloneFlow?.step === "repository" ? (
@@ -3311,8 +3412,9 @@ function OpenCommandPaletteDialog(props: {
       />
     ) : null;
 
-  const footerActionLabel =
-    newProjectFlow !== null
+  const footerActionLabel = isChoosingNewProjectFolder
+    ? gt("Select")
+    : newProjectFlow !== null
       ? highlightedItemValue === null
         ? gt("Create")
         : highlightedItemValue === newProjectPublishToggleValue
@@ -3352,14 +3454,16 @@ function OpenCommandPaletteDialog(props: {
       inputProps={{
         className: hasHighlightedNewProjectItem
           ? "*:data-[slot=autocomplete-input]:pe-38!"
-          : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
-            ? "*:data-[slot=autocomplete-input]:pe-32!"
-            : isBrowsing
-              ? browseInputEndPaddingClass({
-                  willCreateProjectPath,
-                  hasHighlightedBrowseItem,
-                })
-              : undefined,
+          : isChoosingNewProjectFolder
+            ? "*:data-[slot=autocomplete-input]:pe-56!"
+            : addProjectCloneFlow?.step === "repository" || newProjectFlow !== null
+              ? "*:data-[slot=autocomplete-input]:pe-32!"
+              : isBrowsing
+                ? browseInputEndPaddingClass({
+                    willCreateProjectPath,
+                    hasHighlightedBrowseItem,
+                  })
+                : undefined,
         placeholder: inputPlaceholder,
         "aria-describedby": inputAccessory ? submitButtonId : undefined,
         ...(isSubmenu
@@ -3401,7 +3505,7 @@ function OpenCommandPaletteDialog(props: {
       showBackHint={isSubmenu}
       value={query}
     >
-      {newProjectPathPreview !== null ? (
+      {newProjectPathPreview !== null && !isChoosingNewProjectFolder ? (
         <NewProjectSummary
           name={newProjectName}
           pathPreview={newProjectPathPreview}

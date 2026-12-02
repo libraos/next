@@ -1,3 +1,5 @@
+import "~/index.css";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
@@ -29,6 +31,7 @@ const scopes = vi.hoisted(() => ({
   denied: undefined as string | undefined,
   sourceControl: undefined as unknown,
   isBrowsePending: false,
+  isRemote: false,
   lookupRepository: vi.fn(),
   createNewProject: vi.fn<() => Promise<typeof createdProject>>(),
   openDraft: vi.fn<() => Promise<void>>(),
@@ -37,6 +40,7 @@ const scopes = vi.hoisted(() => ({
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = false) => {
   scopes.denied = deniedScope;
+  scopes.isRemote = false;
   scopes.sourceControl = sourceControl;
   scopes.createNewProject.mockReset().mockResolvedValue(createdProject);
   scopes.openDraft.mockReset().mockResolvedValue(undefined);
@@ -123,10 +127,15 @@ vi.mock("../state/environments", async (original) => ({
   useEnvironments: () => ({
     environments: [
       {
-        environmentId: "local",
-        label: "Local",
+        environmentId: scopes.isRemote ? "remote" : "local",
+        label: scopes.isRemote ? "Remote server" : "Local",
         connection: { phase: "connected" },
-        entry: { target: { _tag: "PrimaryConnectionTarget" } },
+        entry: {
+          target: {
+            _tag: scopes.isRemote ? "BearerConnectionTarget" : "PrimaryConnectionTarget",
+            connectionId: "remote:398",
+          },
+        },
         serverConfig: {
           environment: {
             platform: { os: "linux" },
@@ -138,7 +147,7 @@ vi.mock("../state/environments", async (original) => ({
             },
           },
           settings: { addProjectBaseDirectory: "/workspace/" },
-          newProjectsRoot: "/workspace/",
+          newProjectsRoot: "/managed/projects/",
         },
       },
     ],
@@ -308,6 +317,75 @@ it.each([
   await expect.element(submit).toBeEnabled();
   await userEvent.keyboard("{Tab}");
   await expect.element(submit).toHaveFocus();
+});
+
+it.each([
+  { entry: "palette", desktop: false, remote: true },
+  { entry: "add-project", desktop: true, remote: false },
+])(
+  "chooses the server folder before creating from $entry (desktop: $desktop)",
+  async ({ entry, desktop, remote }) => {
+    setup(undefined, {
+      versionControlSystems: [],
+      sourceControlProviders: [],
+      parentPath: "/srv/code",
+      entries: [{ name: "code", fullPath: "/srv/code" }],
+    });
+    scopes.isRemote = remote;
+    using _bridge = stubGlobal("desktopBridge", desktop ? {} : undefined);
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    await act(() =>
+      openCommandPalette(entry === "add-project" ? { open: "add-project" } : undefined),
+    );
+    await page.getByRole("option", { name: /^New project/ }).click();
+    await expect
+      .element(page.getByText("Goes in /managed/projects/", { exact: true }))
+      .toBeVisible();
+    await page.getByRole("combobox").fill("Pinball Stats");
+    await page.getByRole("option", { name: /^Choose folder/ }).click();
+    await expect.element(page.getByRole("combobox")).toHaveValue("/workspace/");
+    await page.getByRole("combobox").fill("/srv/co");
+    await page.getByRole("option", { name: "code", exact: true }).click();
+    await expect.element(page.getByRole("combobox")).toHaveValue("/srv/code/");
+    await page.getByRole("button", { name: "Use this folder", exact: true }).click();
+    await expect.element(page.getByRole("combobox")).toHaveValue("Pinball Stats");
+    await expect
+      .element(page.getByText("Creates /srv/code/pinball-stats", { exact: true }))
+      .toBeVisible();
+    expect(scopes.createNewProject).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: /^Create \(/ }).click();
+    expect(scopes.createNewProject).toHaveBeenCalledWith({
+      environmentId: remote ? "remote" : "local",
+      input: { name: "Pinball Stats", parentDirectory: "/srv/code" },
+    });
+  },
+);
+
+it("keeps the project name when cancelling a folder selection and can restore the default", async () => {
+  setup();
+  await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+  await act(() => openCommandPalette({ open: "add-project" }));
+  await page.getByRole("option", { name: /^New project/ }).click();
+  await page.getByRole("combobox").fill("Keep my name");
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await page.getByRole("combobox").fill("/srv/cancelled/");
+  await page.getByRole("combobox").fill("");
+  await expect.element(page.getByRole("combobox")).toHaveValue("Keep my name");
+  await expect
+    .element(page.getByText("Creates /managed/projects/keep-my-name", { exact: true }))
+    .toBeVisible();
+  await page.getByRole("option", { name: /^Choose folder/ }).click();
+  await page.getByRole("combobox").fill("/srv/chosen/");
+  await userEvent.keyboard("{Enter}");
+  await page.getByRole("option", { name: /^Use the default folder/ }).click();
+  await expect
+    .element(page.getByText("Creates /managed/projects/keep-my-name", { exact: true }))
+    .toBeVisible();
+  await page.getByRole("button", { name: /^Create \(/ }).click();
+  expect(scopes.createNewProject).toHaveBeenCalledWith({
+    environmentId: "local",
+    input: { name: "Keep my name" },
+  });
 });
 
 it("tells screen readers whether a new project will be published", async () => {
