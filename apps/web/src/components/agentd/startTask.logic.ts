@@ -20,6 +20,12 @@ export const TASK_TEXT_LIMIT = 4000;
 export const TASK_ACCEPT_LIMIT = 20;
 export const TASK_BUDGET_LIMIT = 14;
 export const TASK_ISSUE_LIMIT = 212;
+/**
+ * The criteria agentd stores whole. Its handoff body holds 2000 characters; past that it clips the
+ * other fields, adds a pointer to its brief file (as long as its root path) and refuses criteria it
+ * cannot keep whole, so this leaves room for both.
+ */
+export const TASK_ACCEPT_STORED_LIMIT = 1600;
 export const TASK_WORKERS = {
   claude: "Claude Code",
   codex: "Codex",
@@ -51,6 +57,13 @@ const isBudget = Schema.is(AgentdStartTaskInput.fields.budget);
 const isIssue = Schema.is(AgentdStartTaskInput.fields.issue);
 const isTaskText = (text: string) =>
   text.length <= TASK_TEXT_LIMIT && !text.startsWith("-") && !text.includes("\0");
+
+const characters = (text: string) => [...text].length;
+
+/** The criteria's length as agentd's handoff body stores them: one per line, in characters. */
+export function storedAcceptLength(accept: ReadonlyArray<string>): number {
+  return characters(accept.map((line) => line.replace(/^\* /, "").trim()).join("\n"));
+}
 
 /** The dollars of an agentd budget such as `30m,$5`; null when it names none. */
 export function budgetDollarCap(budget: string): number | null {
@@ -94,9 +107,46 @@ export function prepareTaskFields(
     accept:
       fields.accept.length > TASK_TEXT_LIMIT ||
       accept.length > TASK_ACCEPT_LIMIT ||
-      !accept.every(isTaskText),
+      !accept.every(isTaskText)
+        ? "invalid"
+        : storedAcceptLength(accept) > TASK_ACCEPT_STORED_LIMIT
+          ? "too-long"
+          : null,
     issue: !isIssue(input.issue),
   } as const;
+}
+
+const FULL_CRITERIA_HEADING =
+  "Acceptance criteria in full (the criteria list is shortened to fit the handoff; each item here holds as written):";
+
+/**
+ * A draft whose criteria agentd would refuse as too long to store whole, repaired: every criterion
+ * stays, in order, shortened only as far as needed and pointing at its full text, which moves into
+ * the goal (agentd keeps a long goal whole in its brief file and tells the worker to read it).
+ * Null when the goal would grow past its limit; the draft itself when it already fits.
+ */
+export function repairTaskAccept(fields: TaskFields): TaskFields | null {
+  const { input } = prepareTaskFields(fields);
+  const lines = input.accept;
+  if (storedAcceptLength(lines) <= TASK_ACCEPT_STORED_LIMIT) return fields;
+  const goal = [
+    input.goal,
+    "",
+    FULL_CRITERIA_HEADING,
+    ...lines.map((line, index) => `${index + 1}. ${line}`),
+  ].join("\n");
+  if (goal.length > TASK_TEXT_LIMIT) return null;
+  const longest = Math.max(...lines.map(characters));
+  for (let keep = longest - 1; keep > 0; keep -= 1) {
+    const shortened = lines.map((line, index) =>
+      characters(line) <= keep
+        ? line
+        : `${[...line].slice(0, keep).join("").trimEnd()}… (in full: goal item ${index + 1})`,
+    );
+    if (storedAcceptLength(shortened) <= TASK_ACCEPT_STORED_LIMIT)
+      return { ...fields, goal, accept: shortened.join("\n") };
+  }
+  return null;
 }
 
 export function taskBranchProblem(status: {

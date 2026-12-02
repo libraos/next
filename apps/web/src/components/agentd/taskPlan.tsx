@@ -10,7 +10,7 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { useGT, useLocale } from "gt-react";
+import { T, useGT, useLocale } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -25,6 +25,7 @@ import { useProject, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
+import { Button } from "../ui/button";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { followCloudKeyFiles } from "./PendingCloudKeyFiles";
@@ -35,6 +36,9 @@ import {
   budgetMinutes,
   localBudget,
   prepareTaskFields,
+  repairTaskAccept,
+  storedAcceptLength,
+  TASK_ACCEPT_STORED_LIMIT,
   TASK_WORKERS,
   taskBranchProblem,
   taskMissingInputs,
@@ -352,7 +356,7 @@ export function useTaskPlan({
     !checking &&
     validation.goal === null &&
     (validation.check === null || (cloud.enabled && validation.check === "required")) &&
-    !validation.accept &&
+    validation.accept === null &&
     !cloud.waiting &&
     (cloud.enabled ? cloud.input !== null : validation.budget === null && !validation.issue);
 
@@ -525,6 +529,56 @@ export function TaskPlanSummary({
       {plan.needsGitHubApp && !blocked ? <InstallGitHubAppButton /> : null}
       {plan.needsCredits && !blocked ? (
         <BuyLibraosCreditsButton environmentId={plan.environmentId} variant="outline" />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Criteria agentd would refuse as too long to store whole: why, and a repaired draft to review
+ * before Start, or what to shorten when no repair fits.
+ */
+export function TaskAcceptRepair({
+  plan,
+  disabled,
+  onRepair,
+}: {
+  readonly plan: Pick<ReturnType<typeof useTaskPlan>, "filled" | "validation">;
+  readonly disabled: boolean;
+  readonly onRepair: (fields: TaskFields) => void;
+}) {
+  const gt = useGT();
+  if (plan.validation.accept !== "too-long") return null;
+  const accept = plan.validation.input.accept;
+  const repaired = repairTaskAccept(plan.filled);
+  const values = {
+    count: accept.length,
+    length: storedAcceptLength(accept),
+    limit: TASK_ACCEPT_STORED_LIMIT,
+  };
+  return (
+    <div role="alert" className="min-w-0 space-y-1.5 text-xs">
+      <p className="text-destructive-foreground">
+        {repaired === null
+          ? gt(
+              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal.",
+              values,
+            )
+          : gt(
+              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
+              values,
+            )}
+      </p>
+      {repaired !== null ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onRepair(repaired)}
+        >
+          <T>Shorten to fit</T>
+        </Button>
       ) : null}
     </div>
   );

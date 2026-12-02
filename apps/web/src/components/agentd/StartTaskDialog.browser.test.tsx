@@ -35,7 +35,7 @@ import { ToastProvider } from "../ui/toast";
 import { AgentdPageCloud } from "./AgentdPageCloud";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { openStartTaskDialog, StartTaskDialogHost } from "./StartTaskDialog";
-import { EMPTY_TASK_FIELDS } from "./startTask.logic";
+import { EMPTY_TASK_FIELDS, storedAcceptLength, TASK_ACCEPT_STORED_LIMIT } from "./startTask.logic";
 import { TaskDraftCard } from "./TaskDraftCard";
 
 const state = vi.hoisted(() => ({
@@ -941,6 +941,31 @@ it("shows a drafted task as one summary with Start and its inputs folded under E
   });
 });
 
+it("offers the dialog's oversized criteria shortened for review, and keeps Start off until they fit", async () => {
+  const criteria = Array.from({ length: 17 }, (_, index) =>
+    `Criterion ${index + 1}: the benchmark records tokens per second and peak memory`
+      .padEnd(114, ".")
+      .slice(0, index < 5 ? 113 : 114),
+  );
+  setup("feature/export", { ...drafted, accept: criteria.join("\n") });
+  state.defaults = { estimate, check: null };
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByText(/The 17 acceptance criteria take 1949 characters/))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Shorten to fit" }).click();
+  await expect.element(page.getByText(/acceptance criteria take/)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByLabelText("Goal"))
+    .toHaveValue(expect.stringContaining(`17. ${criteria[16]}`));
+  await expect
+    .element(page.getByLabelText("Acceptance criteria (one per line)"))
+    .toHaveValue(expect.stringContaining("(in full: goal item 17)"));
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
+  expect(state.start).not.toHaveBeenCalled();
+});
+
 it("budgets in minutes only while agentd has no model prices, and flags typed dollars", async () => {
   setup("feature/export", drafted);
   state.defaults = { estimate, check: null };
@@ -1130,6 +1155,53 @@ it("renders a drafted task as a card that starts it or opens the dialog with its
       budget: "60m,$5",
       issue: null,
     },
+  });
+});
+
+it("repairs a drafted task whose criteria agentd can't store whole, and sends it only on Start", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  // 17 criteria, 1,949 characters, that fit every field yet not agentd’s handoff body.
+  const criteria = Array.from({ length: 17 }, (_, index) =>
+    `Criterion ${index + 1}: the benchmark records tokens per second and peak memory`
+      .padEnd(114, ".")
+      .slice(0, index < 5 ? 113 : 114),
+  );
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard
+          threadRef={threadRef}
+          fields={{ ...drafted, goal: "Benchmark local models", accept: criteria.join("\n") }}
+        />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await expect
+    .element(card.getByText(/The 17 acceptance criteria take 1949 characters/))
+    .toBeVisible();
+  await expect.element(card.getByRole("button", { name: "Start" })).toBeDisabled();
+  await card.getByRole("button", { name: "Shorten to fit" }).click();
+  await expect
+    .element(card.getByText(/The acceptance criteria were shortened to fit/))
+    .toBeVisible();
+  expect(state.start).not.toHaveBeenCalled();
+  await card.getByRole("button", { name: "Start" }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledOnce();
+  const sent = state.start.mock.calls[0]?.[0]?.input;
+  expect(sent.accept).toHaveLength(17);
+  expect(storedAcceptLength(sent.accept)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
+  criteria.forEach((criterion, index) => {
+    expect(sent.goal).toContain(`${index + 1}. ${criterion}`);
   });
 });
 

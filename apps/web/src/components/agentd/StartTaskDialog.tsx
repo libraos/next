@@ -71,6 +71,7 @@ import {
   type TaskStartOutcome,
   useTaskDefaults,
   useTaskDirectory,
+  TaskAcceptRepair,
   useTaskPlan,
 } from "./taskPlan";
 
@@ -303,12 +304,13 @@ function StartTaskDialog({
     (plan.dollarBudgets === false
       ? gt("No dollar limit: LibraOS Engine on this machine has no model prices.")
       : null);
-  const acceptReason = validation.accept
-    ? gt(
-        "Use at most {limit} acceptance criteria, one per line, with no leading dashes or NUL characters.",
-        { limit: TASK_ACCEPT_LIMIT },
-      )
-    : null;
+  const acceptReason =
+    validation.accept === "invalid"
+      ? gt(
+          "Use at most {limit} acceptance criteria, one per line, with no leading dashes or NUL characters.",
+          { limit: TASK_ACCEPT_LIMIT },
+        )
+      : null;
   const issueReason = validation.issue ? gt("Use the format OWNER/REPO#123.") : null;
   const keysMissing = cloud.enabled && cloud.modelAccess !== "libraos" && cloud.input === null;
   const showInputs =
@@ -520,7 +522,18 @@ function StartTaskDialog({
                 )}
             </p>
           ) : null}
-          {filled.goal.trim() !== "" ? <p className="text-sm">{filled.goal.trim()}</p> : null}
+          {filled.goal.trim() !== "" ? (
+            <p className="wrap-anywhere whitespace-pre-wrap text-sm">{filled.goal.trim()}</p>
+          ) : null}
+          <TaskAcceptRepair
+            plan={plan}
+            disabled={starting || drafting || offeredId !== null}
+            onRepair={(repaired) => {
+              // A suggested check stays a suggestion, as an edit leaves it.
+              setEditedFields({ ...repaired, check: checkEdited ? filled.check : fields.check });
+              setEditing(true);
+            }}
+          />
           {/* With the inputs open, the cloud section beside them has the install button. */}
           <TaskPlanSummary plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }} />
           {!showInputs && githubRefusal.reason === null ? (
