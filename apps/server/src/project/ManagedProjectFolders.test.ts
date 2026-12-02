@@ -475,6 +475,42 @@ it.effect("starts a named project as a committed repository, and suffixes a take
   ),
 );
 
+it.effect("starts a named project in the folder the person chose", () =>
+  withScratch(({ baseDir }) =>
+    withGitEnv(
+      TEST_IDENTITY,
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const projects = yield* ProjectService.ProjectService;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const chosen = path.join(baseDir, "elsewhere", "code");
+
+        const first = yield* folders.createNamedProject({
+          name: "Pinball Stats",
+          parentDirectory: chosen,
+        });
+        const second = yield* folders.createNamedProject({
+          name: "Pinball Stats",
+          parentDirectory: chosen,
+        });
+
+        assert.equal(first.workspaceRoot, path.join(chosen, "pinball-stats"));
+        assert.equal(second.workspaceRoot, path.join(chosen, "pinball-stats-2"));
+        assert.isFalse(yield* fileSystem.exists(path.join(baseDir, "projects", "pinball-stats")));
+        const project = Option.getOrThrow(yield* projects.getById(first.projectId));
+        assert.equal(project.workspaceRoot, first.workspaceRoot);
+        assert.isTrue(yield* fileSystem.exists(path.join(first.workspaceRoot, "README.md")));
+
+        const relative = yield* Effect.flip(
+          folders.createNamedProject({ name: "Relative", parentDirectory: "some/folder" }),
+        );
+        assert.equal(relative._tag, "NamedProjectFolderError");
+      }),
+    ),
+  ),
+);
+
 it.effect("gives concurrent named projects with the same name distinct folders", () =>
   withScratch(() =>
     withGitEnv(

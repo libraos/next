@@ -60,7 +60,8 @@ vi.mock("./agentd/StartTaskDialog", () => ({
   StartTaskDialogHost: () => null,
   useCanStartTask: () => false,
 }));
-vi.mock("../hooks/useNewProject", () => ({ useNewProject: () => async () => undefined }));
+const createNewProject = vi.hoisted(() => vi.fn(async (_input: unknown) => true));
+vi.mock("../hooks/useNewProject", () => ({ useNewProject: () => createNewProject }));
 vi.mock("../hooks/useHandleNewThread", () => ({
   useHandleNewThread: () => ({
     activeDraftThread: null,
@@ -256,4 +257,40 @@ it("tells screen readers whether a new project will be published", async () => {
   await expect.element(option).toHaveAttribute("aria-checked", "false");
   await option.click();
   await expect.element(option).toHaveAttribute("aria-checked", "true");
+});
+
+it("creates a new project in the folder chosen with the folder picker", async () => {
+  setup();
+  createNewProject.mockClear();
+  const pickFolder = vi.fn(async (_options?: unknown) => "/home/demo/code");
+  window.desktopBridge = {
+    pickFolder,
+    getWslState: async () => null,
+  } as unknown as NonNullable<typeof window.desktopBridge>;
+  try {
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    await act(() => openCommandPalette({ open: "add-project" }));
+    await page.getByText("New project", { exact: true }).click();
+    await page.getByRole("combobox").fill("demo-project");
+    await expect.element(page.getByText("Creates /workspace/demo-project")).toBeVisible();
+
+    await page.getByRole("option", { name: /Choose folder/ }).click();
+    await expect.element(page.getByText("Creates /home/demo/code/demo-project")).toBeVisible();
+    expect(pickFolder).toHaveBeenCalledWith({ initialPath: "/workspace/" });
+
+    await page.getByRole("option", { name: /Use the default folder/ }).click();
+    await expect.element(page.getByText("Creates /workspace/demo-project")).toBeVisible();
+    await page.getByRole("option", { name: /Choose folder/ }).click();
+    await expect.element(page.getByText("Creates /home/demo/code/demo-project")).toBeVisible();
+
+    await expect.element(page.getByRole("button", { name: /^Create \(/ })).toBeEnabled();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await vi.waitFor(() =>
+      expect(createNewProject).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "demo-project", parentDirectory: "/home/demo/code" }),
+      ),
+    );
+  } finally {
+    delete window.desktopBridge;
+  }
 });

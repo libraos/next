@@ -74,11 +74,15 @@ export function useNewProject(openProject: (projectRef: ScopedProjectRef) => Pro
   return async (input: {
     readonly environmentId: EnvironmentId;
     readonly name: string;
+    readonly parentDirectory: string | null;
     readonly publishTo: NewProjectPublishTarget | null;
   }): Promise<boolean> => {
     const result = await createNew({
       environmentId: input.environmentId,
-      input: { name: input.name },
+      input: {
+        name: input.name,
+        ...(input.parentDirectory === null ? {} : { parentDirectory: input.parentDirectory }),
+      },
     });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {

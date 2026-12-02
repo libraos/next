@@ -598,6 +598,8 @@ function OpenCommandPaletteDialog(props: {
   const [newProjectFlow, setNewProjectFlow] = useState<{
     readonly environmentId: EnvironmentId;
     readonly sourcesEnvironmentId: EnvironmentId | null;
+    /** The folder the person picked for it; null keeps the server's new projects root. */
+    readonly parentDirectory: string | null;
   } | null>(null);
   const [newProjectPublishes, setNewProjectPublishes] = useState(false);
   const [newProjectPublishKind, setNewProjectPublishKind] =
@@ -1125,7 +1127,7 @@ function OpenCommandPaletteDialog(props: {
   ): void => {
     setAddProjectEnvironmentId(environmentId);
     setAddProjectCloneFlow(null);
-    setNewProjectFlow({ environmentId, sourcesEnvironmentId });
+    setNewProjectFlow({ environmentId, sourcesEnvironmentId, parentDirectory: null });
     setNewProjectPublishes(false);
     setNewProjectPublishKind(null);
     pushPaletteView({
@@ -2310,6 +2312,7 @@ function OpenCommandPaletteDialog(props: {
       createNewProject({
         environmentId: newProjectFlow.environmentId,
         name: newProjectName,
+        parentDirectory: newProjectFlow.parentDirectory,
         publishTo: newProjectPublishes ? newProjectPublishTarget : null,
       }),
     );
@@ -2592,7 +2595,9 @@ function OpenCommandPaletteDialog(props: {
     group.value === "directories" ? { ...group, label: gt("Select where to clone") } : group,
   );
 
-  const newProjectsRoot = newProjectFlow ? newProjectsRootFor(newProjectFlow.environmentId) : null;
+  const newProjectsRoot = newProjectFlow
+    ? (newProjectFlow.parentDirectory ?? newProjectsRootFor(newProjectFlow.environmentId))
+    : null;
   const newProjectPathPreview =
     newProjectsRoot === null ? null : getNewProjectPathPreview(newProjectsRoot, newProjectName);
   const newProjectPublishToggleValue = "new-project:publish";
@@ -2609,7 +2614,9 @@ function OpenCommandPaletteDialog(props: {
     startAddProjectSourceSelection(environmentId);
   };
   const switchNewProjectEnvironment = (environmentId: EnvironmentId) => {
-    setNewProjectFlow((flow) => (flow === null ? flow : { ...flow, environmentId }));
+    setNewProjectFlow((flow) =>
+      flow === null ? flow : { ...flow, environmentId, parentDirectory: null },
+    );
     setAddProjectEnvironmentId(environmentId);
   };
   const selectedNewProjectEnvironment =
@@ -2673,6 +2680,54 @@ function OpenCommandPaletteDialog(props: {
             },
           ],
         };
+  const canPickNewProjectLocation =
+    newProjectFlow !== null &&
+    browseEnvironmentId === newProjectFlow.environmentId &&
+    (browseEnvironmentId === primaryEnvironmentId ||
+      (browseEnvironmentIsDesktopLocal && browseDesktopInstanceId !== null)) &&
+    typeof window !== "undefined" &&
+    window.desktopBridge !== undefined;
+  const newProjectLocationGroup: CommandPaletteView["groups"][number] | null =
+    !canPickNewProjectLocation || newProjectFlow === null || newProjectsRoot === null
+      ? null
+      : {
+          value: "new-project-location",
+          label: gt("Folder"),
+          items: [
+            {
+              kind: "action",
+              value: "new-project:location",
+              searchTerms: [],
+              title: gt("Choose folder"),
+              description: newProjectsRoot,
+              icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+              ...(isCreatingNewProject || isPickingProjectFolder ? { disabled: true } : {}),
+              keepOpen: true,
+              run: async () => {
+                await handlePickNewProjectLocation(newProjectsRoot);
+              },
+            },
+            ...(newProjectFlow.parentDirectory === null
+              ? []
+              : [
+                  {
+                    kind: "action" as const,
+                    value: "new-project:location-default",
+                    searchTerms: [],
+                    title: gt("Use the default folder"),
+                    description: newProjectsRootFor(newProjectFlow.environmentId) ?? "",
+                    icon: <RotateCcwIcon className={ITEM_ICON_CLASS} />,
+                    ...(isCreatingNewProject ? { disabled: true } : {}),
+                    keepOpen: true,
+                    run: async () => {
+                      setNewProjectFlow((flow) =>
+                        flow === null ? flow : { ...flow, parentDirectory: null },
+                      );
+                    },
+                  },
+                ]),
+          ],
+        };
   const newProjectOptionGroups: CommandPaletteView["groups"] =
     newProjectPublishTarget === null || newProjectPathPreview === null
       ? []
@@ -2729,6 +2784,7 @@ function OpenCommandPaletteDialog(props: {
   if (newProjectFlow !== null) {
     displayedGroups = [
       ...(newProjectMachineGroup ? [newProjectMachineGroup] : []),
+      ...(newProjectLocationGroup ? [newProjectLocationGroup] : []),
       ...newProjectOptionGroups,
       ...(newProjectExistingGroup ? [newProjectExistingGroup] : []),
     ];
@@ -3031,20 +3087,15 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  const handleOpenProjectFromFileManager = async () => {
-    if (!canOpenProjectFromFileManager || isPickingProjectFolder) {
-      return;
-    }
+  const pickFolderInBrowseEnvironment = async (initialPath: string | undefined) => {
     const api = readLocalApi();
     if (!api) {
-      return;
+      return null;
     }
 
     setIsPickingProjectFolder(true);
-    let pickedPath: string | null = null;
-    let desktopWslState: DesktopWslState | null = null;
     try {
-      desktopWslState =
+      const desktopWslState =
         browseEnvironmentId === primaryEnvironmentId && browseEnvironmentPlatform === "Linux"
           ? ((await window.desktopBridge?.getWslState().catch(() => null)) ?? null)
           : null;
@@ -3057,52 +3108,96 @@ function OpenCommandPaletteDialog(props: {
         wslConfiguration: desktopWslState,
       });
       const pickerOptions = {
-        ...(fileManagerInitialPath ? { initialPath: fileManagerInitialPath } : {}),
+        ...(initialPath ? { initialPath } : {}),
         ...(pickerTargetEnvironmentId ? { targetEnvironmentId: pickerTargetEnvironmentId } : {}),
       };
-      pickedPath = await api.dialogs.pickFolder(
+      const pickedPath = await api.dialogs.pickFolder(
         Object.keys(pickerOptions).length > 0 ? pickerOptions : undefined,
       );
+      return pickedPath ? { pickedPath, desktopWslState } : null;
     } catch {
+      return null;
+    } finally {
       setIsPickingProjectFolder(false);
-      return;
     }
-    setIsPickingProjectFolder(false);
-    if (!pickedPath) {
-      return;
-    }
-    if (parseWslUncPath(pickedPath)) {
-      if (desktopWslState === null) {
-        desktopWslState = (await window.desktopBridge?.getWslState().catch(() => null)) ?? null;
-      }
-      let primaryRunningDistro: string | null = null;
-      try {
-        primaryRunningDistro =
-          window.desktopBridge
-            ?.getLocalEnvironmentBootstraps()
-            .find((bootstrap) => bootstrap.id === PRIMARY_LOCAL_ENVIRONMENT_ID)?.runningDistro ??
-          null;
-      } catch {}
-      const selection = resolveWslProjectSelection(
-        pickedPath,
-        applyWslEnvironmentConfiguration(
-          environments.flatMap((environment) => {
-            const backendId = desktopLocalBackendId(environment.entry.target);
-            if (!backendId) {
-              return [];
-            }
+  };
 
-            const bootstrap = desktopLocalBootstraps.find(
-              (candidate) => candidate.httpBaseUrl === environment.displayUrl,
-            );
-            const runningDistro = bootstrap?.runningDistro ?? null;
-            return [{ environmentId: environment.environmentId, backendId, runningDistro }];
+  const resolvePickedWslSelection = async (
+    pickedPath: string,
+    pickedWslState: DesktopWslState | null,
+  ) => {
+    const desktopWslState =
+      pickedWslState ?? (await window.desktopBridge?.getWslState().catch(() => null)) ?? null;
+    let primaryRunningDistro: string | null = null;
+    try {
+      primaryRunningDistro =
+        window.desktopBridge
+          ?.getLocalEnvironmentBootstraps()
+          .find((bootstrap) => bootstrap.id === PRIMARY_LOCAL_ENVIRONMENT_ID)?.runningDistro ??
+        null;
+    } catch {}
+    return resolveWslProjectSelection(
+      pickedPath,
+      applyWslEnvironmentConfiguration(
+        environments.flatMap((environment) => {
+          const backendId = desktopLocalBackendId(environment.entry.target);
+          if (!backendId) {
+            return [];
+          }
+
+          const bootstrap = desktopLocalBootstraps.find(
+            (candidate) => candidate.httpBaseUrl === environment.displayUrl,
+          );
+          const runningDistro = bootstrap?.runningDistro ?? null;
+          return [{ environmentId: environment.environmentId, backendId, runningDistro }];
+        }),
+        primaryEnvironmentId,
+        desktopWslState,
+        primaryRunningDistro,
+      ),
+    );
+  };
+
+  const handlePickNewProjectLocation = async (current: string | null) => {
+    if (newProjectFlow === null || isPickingProjectFolder) {
+      return;
+    }
+    const environmentId = newProjectFlow.environmentId;
+    const picked = await pickFolderInBrowseEnvironment(current ?? undefined);
+    if (!picked) {
+      return;
+    }
+    let parentDirectory = picked.pickedPath;
+    if (parseWslUncPath(parentDirectory)) {
+      const selection = await resolvePickedWslSelection(parentDirectory, picked.desktopWslState);
+      if (!selection || selection.environmentId !== environmentId) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt("Could not use that folder"),
+            description: gt("Choose a folder in the environment the project is created in."),
           }),
-          primaryEnvironmentId,
-          desktopWslState ?? null,
-          primaryRunningDistro,
-        ),
-      );
+        );
+        return;
+      }
+      parentDirectory = selection.linuxPath;
+    }
+    setNewProjectFlow((flow) =>
+      flow?.environmentId === environmentId ? { ...flow, parentDirectory } : flow,
+    );
+  };
+
+  const handleOpenProjectFromFileManager = async () => {
+    if (!canOpenProjectFromFileManager || isPickingProjectFolder) {
+      return;
+    }
+    const picked = await pickFolderInBrowseEnvironment(fileManagerInitialPath);
+    if (!picked) {
+      return;
+    }
+    const { pickedPath } = picked;
+    if (parseWslUncPath(pickedPath)) {
+      const selection = await resolvePickedWslSelection(pickedPath, picked.desktopWslState);
       if (!selection) {
         toastManager.add(
           stackedThreadToast({
