@@ -1,4 +1,5 @@
 import type { ProviderInteractionMode } from "@t3tools/contracts";
+import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 
 const T3_CODE_VISUALS_SECTION = `### Visuals and preview
@@ -6,27 +7,42 @@ const T3_CODE_VISUALS_SECTION = `### Visuals and preview
 - Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
 - Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`;
 
+const delegationGuidance = (nativeSubagents: boolean) => `
+- ${
+  nativeSubagents
+    ? `Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`.`
+    : `Use \`delegate_task\` for subagents, including when the child uses your provider and model. Set \`isolation:"worktree"\` for a separate checkout.`
+}
+- Call \`orchestrator_capabilities\` once per thread, before the first \`delegate_task\`. Again only after an error or a user-named provider change. Settings go in \`target.options\`. Provider or model unavailable: say so. Never switch unasked or fall back to native tools, Workflow or CLIs. Never make a child's checkout in the shell or in \`task\`.
+- Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`thread_send\`. Fix small review findings yourself; start no delegate for them. When told to proceed without a delegate, or to run fewer, \`task_cancel\` the extras. Start no replacement.
+- Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`thread_interrupt\` on a \`childThreadId\`.
+`;
+
+const workerGuidance =
+  "For delegated or background work, use LibraOS Engine workers through the AgentD skill or the agentd MCP tools.";
+const nativeSubagentGuidance =
+  "For subagents within your session, use your provider's native tool when available (Claude `Agent`, Codex `spawn_agent`).";
+
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
 export const t3CodeOrchestrationSections = (nativeSubagents = true): ReadonlyArray<string> => [
   `## LibraOS Next orchestration
 
 Ordinary coding tasks need no AgentD tools.
-
-- ${
-    nativeSubagents
-      ? `Subagents: use your native tool when the child uses your provider, a model it offers and no settings beyond yours (Claude \`Agent\`, \`run_in_background:false\`; Codex \`spawn_agent\`, then wait). Use \`delegate_task\` for another provider's model, user-asked settings, a separate checkout (\`isolation:"worktree"\`), or \`delegate_task\` by name. A native type on another provider's model counts too. Background agent: \`delegate_task\`, never a background \`Agent\`.`
-      : `Use \`delegate_task\` for subagents, including when the child uses your provider and model. Set \`isolation:"worktree"\` for a separate checkout.`
-  } Workflow only when asked.
-- Call \`orchestrator_capabilities\` once per thread, before the first \`delegate_task\`. Again only after an error or a user-named provider change. Settings go in \`target.options\`. Provider or model unavailable: say so. Never switch unasked or fall back to native tools, Workflow or CLIs. Never make a child's checkout in the shell or in \`task\`.
-- Every new delegate review or re-check is a new \`delegate_task\` (brief, findings, objections), never a \`thread_send\`. Fix small review findings yourself; start no delegate for them. When told to proceed without a delegate, or to run fewer, \`task_cancel\` the extras. Start no replacement.
-- Follow a running delegate's \`next\`. Don't poll it (\`task_status\`, \`sleep\`, watchers, Monitor, ScheduleWakeup). Stop a delegate run you replace or no longer need with \`task_cancel\`, never \`thread_interrupt\` on a \`childThreadId\`.
+${
+  automationProductProfile.agentDelegation
+    ? delegationGuidance(nativeSubagents)
+    : `
+- ${workerGuidance}${nativeSubagents ? ` ${nativeSubagentGuidance}` : ""}
+`
+}- Workflow only when asked.
 - As a subagent or child, do the work yourself. Start no subagents unless your task says to.`,
   `- \`thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
 - Given a thread id, \`thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`thread_organize\`.
 - Another machine: \`environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to LibraOS Next tools. Continuing this thread there: \`thread_handoff\`, not a delegate.
 - Unlinked ("delegate this to my vps"): \`environment_link\` with a \`hint\` from the user's words, never a pairing code in chat. No link tools: say to enable Settings → Labs → Linked environments.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
-- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. Asked only to schedule: \`schedule_task\` without running its prompt.
+- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument.
+- ${automationProductProfile.scheduledTasks ? "Asked only to schedule: `schedule_task` without running its prompt." : "For recurring work, use LibraOS Engine schedules, not an app thread."}
 - Adding or changing an MCP server for LibraOS Next's agents: \`mcp_server_update\`, never settings.json.
 - LibraOS Next tools may load late. Try the name once before you call it absent.`,
   T3_CODE_VISUALS_SECTION,
@@ -37,12 +53,6 @@ export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
 ${t3CodeOrchestrationSections().join("\n\n")}
 `;
 
-// AgentD: with orchestration tools off (the default) the T3 task tools are not listed, and the
-// sections above made models report them unavailable and stop instead of using agentd.
-const T3_CODE_AGENTD_WORKER_SECTION = `## LibraOS Next workers
-
-This session has no T3 task tools: \`delegate_task\`, \`orchestrator_capabilities\`, \`task_*\` and \`thread_*\` are not offered here, so do not look for them or report them missing. To hand work to an AgentD worker, track it in AgentD, or run it in the background, use the AgentD skill (\`agentd\`) or the agentd MCP tools; agentd owns tasks, workers and approvals. A subagent inside this session uses your native tool (Claude \`Agent\`, Codex \`spawn_agent\`). If neither the AgentD skill nor agentd tools are available, say so and tell the user to set up AgentD from the AgentD page.`;
-
 /** Sections for a session whose credential does or does not hold `orchestration`. */
 export const t3InstructionSections = (
   orchestration: boolean,
@@ -50,7 +60,12 @@ export const t3InstructionSections = (
 ): ReadonlyArray<string> =>
   orchestration
     ? t3CodeOrchestrationSections(nativeSubagents)
-    : [T3_CODE_AGENTD_WORKER_SECTION, T3_CODE_VISUALS_SECTION];
+    : [
+        `## LibraOS Next workers
+
+This session has no LibraOS Next orchestration tools. ${workerGuidance}${nativeSubagents ? ` ${nativeSubagentGuidance}` : ""} If neither the AgentD skill nor agentd tools are available, say so and tell the user to set up AgentD from the AgentD page.`,
+        T3_CODE_VISUALS_SECTION,
+      ];
 
 export const t3Instructions = (orchestration: boolean): string =>
   orchestration
@@ -83,12 +98,11 @@ export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstr
   ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__agentd-next__${tool}`).join(",")}\`.`,
 );
 
-const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS =
-  "Deferred LibraOS Next tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any LibraOS Next tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `thread_*`, `project_*`, `worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";
+const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS = `Deferred LibraOS Next tools: only core orchestration tools, \`tool_search\`, and \`tool_call\` are declared directly. For any LibraOS Next tool not declared directly (${automationProductProfile.agentDelegation ? "including `delegate_task` if omitted, or " : ""}optional tools like \`preview_*\`, \`device_*\`, \`html_preview\`, \`html_render\`, \`thread_*\`, \`project_*\`, \`worktree_*\`, pull requests, ${automationProductProfile.scheduledTasks ? "`schedule_task`, " : ""}\`request_secret\`, etc.), call \`tool_search\` to get its schema and \`tool_call({ name, arguments })\` to run it.`;
 
 // ACP only: some ACP agents accept the injected MCP server but never expose
 // its tools, so they need the terminal transport other harnesses never use.
-const T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS = `ACP fallback: if the AgentD tools are absent and \`T3_ACP_MCP_NODE\` is present, call them through the terminal: \`ELECTRON_RUN_AS_NODE=1 "$T3_ACP_MCP_NODE" \${T3_ACP_MCP_ENTRYPOINT:+"$T3_ACP_MCP_ENTRYPOINT"} acp-mcp-call orchestrator_capabilities '{}'\` (\`T3_ACP_MCP_ENTRYPOINT\` is unset for a standalone executable). Delegate with \`acp-mcp-call delegate_task '{"task":"...","target":{"providerInstanceId":"...","model":"..."},"mode":"async","clientRequestId":"..."}'\`. On Windows, run \`T3_ACP_MCP_CALL\` instead and pipe the JSON to stdin, as in PowerShell \`'{}' | & $env:T3_ACP_MCP_CALL orchestrator_capabilities -\`, writing non-ASCII characters as \`\\uXXXX\` escapes.`;
+const T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS = `ACP fallback: if the LibraOS Next tools are absent and \`T3_ACP_MCP_NODE\` is present, call them through the terminal: \`ELECTRON_RUN_AS_NODE=1 "$T3_ACP_MCP_NODE" \${T3_ACP_MCP_ENTRYPOINT:+"$T3_ACP_MCP_ENTRYPOINT"} acp-mcp-call orchestrator_capabilities '{}'\` (\`T3_ACP_MCP_ENTRYPOINT\` is unset for a standalone executable).${automationProductProfile.agentDelegation ? ` Delegate with \`acp-mcp-call delegate_task '{"task":"...","target":{"providerInstanceId":"...","model":"..."},"mode":"async","clientRequestId":"..."}'\`.` : ""} On Windows, run \`T3_ACP_MCP_CALL\` instead and pipe the JSON to stdin, as in PowerShell \`'{}' | & $env:T3_ACP_MCP_CALL orchestrator_capabilities -\`, writing non-ASCII characters as \`\\uXXXX\` escapes.`;
 
 const T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS = `## LibraOS Next interaction mode: Default
 

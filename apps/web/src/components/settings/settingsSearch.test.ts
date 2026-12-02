@@ -156,7 +156,8 @@ describe("searchSettings", () => {
 
   it("keeps disabled product areas out of navigation and search", () => {
     const paths = settingsNavGroups(true).flatMap((group) => group.paths);
-    expect(paths).toContain("/settings/scheduled-tasks");
+    expect(paths).not.toContain("/settings/scheduled-tasks");
+    expect(paths).toContain("/settings/workers");
     expect(paths).toContain("/settings/access");
     expect(paths).toContain("/settings/source-control");
     expect(paths).toContain("/settings/diffs");
@@ -164,6 +165,7 @@ describe("searchSettings", () => {
     expect(paths).toContain("/settings/browser");
 
     for (const [query, hiddenId] of [
+      ["scheduled tasks", "scheduled-tasks"],
       ["guest links", "guest-links"],
       ["mobile app", "mobile-app"],
     ] as const) {

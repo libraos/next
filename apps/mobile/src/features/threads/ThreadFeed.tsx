@@ -350,6 +350,7 @@ import {
 } from "./ThreadMarkdownImage";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
+import { mobileProductProfile } from "../agentd/productProfile";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
 import { useOpenLocalPreview } from "../browser/useOpenLocalPreview";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -1784,7 +1785,7 @@ function ThreadAutomationMessageRow(props: {
   const gt = useGT();
   const navigation = useNavigation();
   const tasks = useEnvironmentQuery(
-    props.scheduledTaskId
+    mobileProductProfile.scheduledTasks && props.scheduledTaskId
       ? serverEnvironment.scheduledTasksLive({ environmentId: props.environmentId, input: {} })
       : null,
   );
@@ -1856,7 +1857,7 @@ function ThreadAutomationMessageRow(props: {
       </View>
       {props.expanded ? (
         <View className="mt-1 flex-row items-center justify-end gap-2 pr-0.5">
-          {props.scheduledTaskId ? (
+          {mobileProductProfile.scheduledTasks && props.scheduledTaskId ? (
             <Pressable
               accessibilityRole="link"
               hitSlop={6}

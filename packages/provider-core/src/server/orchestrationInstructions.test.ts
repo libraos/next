@@ -112,7 +112,10 @@ describe("T3 device instructions", () => {
       prompt: "Render a chart.",
       state: { ...state, toolExposure: "deferred-proxy" },
     });
-    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "`thread_launch`");
+    assert.include(withProxy, "LibraOS Engine workers");
+    assert.include(withProxy, "LibraOS Engine schedules");
+    assert.notMatch(withProxy, /\b(delegate_task|task_status|task_cancel|schedule_task)\b/);
     assert.include(withProxy, "tool_call({ name, arguments })");
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });

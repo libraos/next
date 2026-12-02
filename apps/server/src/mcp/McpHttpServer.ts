@@ -30,8 +30,10 @@ import {
   OrchestrationV2LinkedSender,
   ThreadId,
 } from "@t3tools/contracts";
+import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 
 import packageJson from "../../package.json" with { type: "json" };
+import * as AutomationMcpProfile from "../agentd/AutomationMcpProfile.ts";
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as ServerConfig from "../config.ts";
@@ -1431,16 +1433,22 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
   R,
 >(toolkit: Toolkit.Toolkit<Tools>, registration: Effect.Effect<A, E, R>) {
   const server = yield* McpServer.McpServer;
+  const profile = yield* AutomationMcpProfile.AutomationCapabilities;
   const tools: Record<string, Tool.Any> = toolkit.tools;
   const advertisingServer = McpServer.McpServer.of({
     ...server,
     addTool: Effect.fn("McpServer.addTool", { attributes: routineSpan })(function (options) {
       const tool = tools[options.tool.name];
+      const unavailable = AutomationMcpProfile.unavailableToolMessage(options.tool.name, profile);
       return server.addTool(
         tool === undefined
           ? options
           : {
               ...options,
+              annotations:
+                unavailable === undefined
+                  ? options.annotations
+                  : Context.omit(McpSchema.EnabledWhen)(options.annotations),
               tool: new McpSchema.Tool({
                 ...options.tool,
                 inputSchema: advertisedJsonSchema(tool),
@@ -1668,13 +1676,16 @@ const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
+    const profile = yield* AutomationMcpProfile.AutomationCapabilities;
     return McpToolExposure.make(
       () =>
         server.tools.map(({ tool, annotations }) => ({
           name: tool.name,
           description: tool.description ?? "",
           inputSchema: tool.inputSchema,
-          isEnabled: () => isToolRegistrationEnabled(annotations),
+          isEnabled: () =>
+            AutomationMcpProfile.unavailableToolMessage(tool.name, profile) === undefined &&
+            isToolRegistrationEnabled(annotations),
         })),
       () => server.notifications["notifications/tools/list_changed"]({}),
     );
@@ -1924,8 +1935,38 @@ export const layerMilestoneEvents = Layer.effectDiscard(
   Layer.provide(layerWebhookTransport),
 );
 
+export const withAutomationProfile = <ROut, E, RIn>(registrations: Layer.Layer<ROut, E, RIn>) => {
+  const unavailable = (name: string) =>
+    AutomationMcpProfile.unavailableToolMessage(name, automationProductProfile);
+  return Layer.mergeAll(
+    registrations,
+    McpServer.visibility(
+      ({ method, target }) => Effect.succeed(method !== "tools/list" || !unavailable(target)),
+      { global: true },
+    ),
+    McpServer.middleware(
+      (effect, { method, target }) => {
+        if (method !== "tools/call") return effect;
+        const message = unavailable(target);
+        return message === undefined
+          ? Effect.provideService(
+              effect,
+              AutomationMcpProfile.AutomationCapabilities,
+              automationProductProfile,
+            )
+          : Effect.fail(new McpSchema.Forbidden({ message }));
+      },
+      { global: true },
+    ),
+  ).pipe(
+    Layer.provide(
+      Layer.succeed(AutomationMcpProfile.AutomationCapabilities, automationProductProfile),
+    ),
+  );
+};
+
 export const layer = layerMcpTransport(
-  Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents).pipe(
+  withAutomationProfile(Layer.mergeAll(layerTools, layerToolSearch, layerMilestoneEvents)).pipe(
     Layer.provide(ToolFailures.layer),
   ),
 );

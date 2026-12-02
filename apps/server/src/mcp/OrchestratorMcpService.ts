@@ -90,6 +90,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { AutomationCapabilities } from "../agentd/AutomationMcpProfile.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -2879,6 +2880,7 @@ const make = Effect.gen(function* () {
     }),
 
     capabilities: Effect.fn("OrchestratorMcpService.capabilities")(function* (scope, input = {}) {
+      const automation = yield* AutomationCapabilities;
       const { parent, limits } = yield* loadCaller(scope, []);
       const cwd = parent === undefined ? undefined : yield* parentWorkspaceCwd(parent);
       const machineProviders = yield* loadProviders;
@@ -2967,19 +2969,19 @@ const make = Effect.gen(function* () {
             provider.supportedRuntimeModes.length === 0
               ? {}
               : { runtimeModes: [...provider.supportedRuntimeModes] }),
-            canRunChildTask: constraints.length === 0,
-            canRunCrossProviderChildTask: constraints.length === 0,
+            canRunChildTask: automation.agentDelegation && constraints.length === 0,
+            canRunCrossProviderChildTask: automation.agentDelegation && constraints.length === 0,
             constraints: [...constraints],
           };
         }),
         features: {
-          appOwnedSubagents: true,
-          asyncPolling: true,
-          cancellation: true,
+          appOwnedSubagents: automation.agentDelegation,
+          asyncPolling: automation.agentDelegation,
+          cancellation: automation.agentDelegation,
           batchThreadCreation: true,
           threadManagement: true,
           incrementalThreadRead: true,
-          scheduledTasks: true,
+          scheduledTasks: automation.scheduledTasks,
           maxBatchThreads: 20,
         },
       };

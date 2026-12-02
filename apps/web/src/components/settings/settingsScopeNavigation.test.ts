@@ -12,6 +12,7 @@ import { resolveSettingsScope } from "./settingsScope";
 import { retainSettingsScope, validateSettingsRouteSearch } from "./settingsScopeNavigation";
 
 import { Route as ProvidersRoute } from "../../routes/_chat.settings.providers";
+import { Route as ScheduledTasksRoute } from "../../routes/_chat.settings.scheduled-tasks";
 import { validateScheduledTasksSearch } from "./scheduledTasksSettings.logic";
 
 const checkoutSearch = {
@@ -275,6 +276,11 @@ describe("settings scope navigation", () => {
 });
 
 describe("scheduled task scope navigation", () => {
+  it("redirects a direct link in the shipped profile", () => {
+    expect(() => ScheduledTasksRoute.options.beforeLoad?.({} as never)).toThrow(
+      expect.objectContaining({ options: expect.objectContaining({ to: "/", replace: true }) }),
+    );
+  });
   it("opens a task link on its owning environment, then clears the task when changing filters", async () => {
     const router = createSettingsRouter();
     await router.navigate({

@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import { ProviderInstanceId } from "@t3tools/contracts";
 import { McpProviderSessions } from "@t3tools/provider-core/server/McpProviderSessions";
+import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import * as ThreadViewers from "../orchestration-v2/ThreadViewers.ts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -12,6 +13,7 @@ import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import { McpSchema, McpServer } from "effect/ai";
 
 import { AssetSigner } from "../assets/AssetSigner.ts";
+import { unavailableToolMessage } from "../agentd/AutomationMcpProfile.ts";
 import { CustomGateway } from "../gateway/CustomGateway.ts";
 import { ServerSecretStore } from "../auth/ServerSecretStore.ts";
 import { ServerConfig } from "../config.ts";
@@ -172,9 +174,10 @@ it.effect("agent context matches the committed budget", () =>
         JSON.stringify(
           mcp.tools
             // No agent in a thread is offered these, so they cost no agent any context.
-            .filter(({ annotations }) => {
+            .filter(({ tool, annotations }) => {
               const enabledWhen = Context.getOrUndefined(annotations, McpSchema.EnabledWhen);
               return (
+                unavailableToolMessage(tool.name, automationProductProfile) === undefined &&
                 enabledWhen !== McpInvocationContext.hiddenFromThreads &&
                 enabledWhen !== McpInvocationContext.linkedCallersOnly
               );

@@ -11,6 +11,7 @@ import {
   type SearchTermsMatch,
   type ThreadSearchSubject,
 } from "@t3tools/shared/paletteSearch";
+import { mobileProductProfile } from "../agentd/productProfile";
 
 export interface CommandPaletteItem {
   readonly key: string;
@@ -49,7 +50,11 @@ export function filterCommandPaletteItems(
 ): CommandPaletteResult[] {
   const actionsOnly = query.startsWith(">");
   const normalizedQuery = foldSearchQuery(actionsOnly ? query.slice(1) : query);
-  const candidates = actionsOnly ? items.filter((item) => item.kind === "action") : items;
+  const candidates = items.filter(
+    (item) =>
+      (!actionsOnly || item.kind === "action") &&
+      (item.key !== "scheduledTasks" || mobileProductProfile.scheduledTasks),
+  );
   if (!normalizedQuery) return candidates.filter((item) => item.kind !== "project");
 
   // On equal match classes, groups keep this order, as on web.

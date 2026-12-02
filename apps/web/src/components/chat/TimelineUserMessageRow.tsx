@@ -450,7 +450,9 @@ export function useScheduledTaskTitle(
   scheduledTaskId: ScheduledTaskId | undefined,
 ): string | undefined {
   const tasksQuery = useEnvironmentQuery(
-    scheduledTaskId ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} }) : null,
+    productProfile.scheduledTasks && scheduledTaskId
+      ? serverEnvironment.scheduledTasksLive({ environmentId, input: {} })
+      : null,
   );
   return tasksQuery.data?.tasks.find((task) => task.id === scheduledTaskId)?.title;
 }

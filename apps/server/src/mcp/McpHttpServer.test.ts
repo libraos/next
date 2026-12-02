@@ -2475,7 +2475,7 @@ it.effect("lists the media tools to a chat without the task tools", () =>
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("lists optional tools to a deferring client only after tool_search loads them", () =>
+const deferredToolsTest = (productProfile: boolean) =>
   Effect.scoped(
     Effect.gen(function* () {
       const scopeFor = (token: string): McpInvocationContext.McpThreadInvocationScope => ({
@@ -2526,7 +2526,10 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         failureMode: "return",
       });
       const OptionalToolkit = Toolkit.make(
-        tool("delegate_task", "Delegates a task."),
+        tool("delegate_task", "Delegates a task.").annotate(
+          McpSchema.EnabledWhen,
+          McpInvocationContext.hiddenFromOutsideClients,
+        ),
         tool("preview_open", "Opens a browser preview."),
         tool("schedule_task", "Schedules a task."),
         oversizedTool,
@@ -2534,25 +2537,47 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         disabledTool,
       );
       const reads = McpToolAccess.reads(() => Effect.succeed({ ok: true }));
+      const AdditionalHiddenToolkit = Toolkit.make(
+        tool("task_status", "Reads delegated task status."),
+        tool("task_cancel", "Cancels a delegated task."),
+        tool("list_scheduled_tasks", "Lists saved schedules."),
+        tool("delete_scheduled_task", "Deletes a saved schedule."),
+        tool("run_scheduled_task_now", "Runs a saved schedule."),
+      );
       const pngBytes = new Uint8Array([
         137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
       ]);
-      const serverLayer = McpHttpServer.layerMcpTransport(
-        Layer.mergeAll(
-          McpHttpServer.toolkitRegistration(
-            OptionalToolkit,
-            McpToolAccess.toLayer(OptionalToolkit, {
-              delegate_task: reads,
-              preview_open: reads,
-              schedule_task: reads,
-              oversized_budget_tool: reads,
-              small_budget_tool: reads,
-              disabled_secret: reads,
-            }),
-          ),
-          McpHttpServer.layerDeviceToolkit,
-          McpHttpServer.layerToolSearch,
+      const registrations = Layer.mergeAll(
+        McpHttpServer.toolkitRegistration(
+          OptionalToolkit,
+          McpToolAccess.toLayer(OptionalToolkit, {
+            delegate_task: reads,
+            preview_open: reads,
+            schedule_task: reads,
+            oversized_budget_tool: reads,
+            small_budget_tool: reads,
+            disabled_secret: reads,
+          }),
         ),
+        McpHttpServer.layerDeviceToolkit,
+        McpHttpServer.layerToolSearch,
+        ...(productProfile
+          ? [
+              McpHttpServer.toolkitRegistration(
+                AdditionalHiddenToolkit,
+                McpToolAccess.toLayer(AdditionalHiddenToolkit, {
+                  task_status: reads,
+                  task_cancel: reads,
+                  list_scheduled_tasks: reads,
+                  delete_scheduled_task: reads,
+                  run_scheduled_task_now: reads,
+                }),
+              ),
+            ]
+          : []),
+      );
+      const serverLayer = McpHttpServer.layerMcpTransport(
+        productProfile ? McpHttpServer.withAutomationProfile(registrations) : registrations,
       ).pipe(
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
@@ -2669,6 +2694,42 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       const deferring = yield* session("deferringToken", "deferred");
       const proxying = yield* session("proxyToken", "deferred-proxy");
       const other = yield* session("otherToken");
+      if (productProfile) {
+        expect(yield* deferring.listed).toEqual(["tool_search"]);
+        expect(yield* proxying.listed).toEqual(["tool_call", "tool_search"]);
+        expect(yield* other.listed).toContain("preview_open");
+        const listed = yield* other.listed;
+        const hidden = {
+          delegate_task: "workers",
+          task_status: "workers",
+          task_cancel: "workers",
+          schedule_task: "schedules",
+          list_scheduled_tasks: "schedules",
+          delete_scheduled_task: "schedules",
+          run_scheduled_task_now: "schedules",
+        };
+        for (const [name, alternative] of Object.entries(hidden)) {
+          expect(listed).not.toContain(name);
+          expect(
+            (yield* deferring.call("tool_search", { query: name })).result?.structuredContent,
+          ).toEqual({ tools: [] });
+          const message = `Use LibraOS Engine ${alternative} instead.`;
+          expect(yield* other.callRaw(name, {})).toContain(message);
+          expect(yield* proxying.callRaw("tool_call", { name, arguments: {} })).toContain(message);
+        }
+        expect(
+          (yield* proxying.call("tool_search", { query: "remind me tomorrow" })).result
+            ?.structuredContent,
+        ).toEqual({ tools: [] });
+        expect(yield* deferring.callRaw("delegate_task", {})).toContain(
+          "Use LibraOS Engine workers instead.",
+        );
+        expect(
+          (yield* proxying.call("tool_call", { name: "preview_open", arguments: {} })).result
+            ?.structuredContent,
+        ).toEqual({ ok: true });
+        return;
+      }
       expect(yield* deferring.listed).toEqual(["delegate_task", "tool_search"]);
       expect(yield* proxying.listed).toEqual(["delegate_task", "tool_call", "tool_search"]);
       expect(yield* other.listed).toEqual([
@@ -2785,5 +2846,12 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         "small_budget_tool",
       ]);
     }),
-  ).pipe(Effect.provide(NodeHttpServer.layerTest)),
+  ).pipe(Effect.provide(NodeHttpServer.layerTest));
+
+it.effect("lists optional tools to a deferring client only after tool_search loads them", () =>
+  deferredToolsTest(false),
+);
+
+it.effect("hides and refuses scheduled and delegation tools across MCP exposure modes", () =>
+  deferredToolsTest(true),
 );

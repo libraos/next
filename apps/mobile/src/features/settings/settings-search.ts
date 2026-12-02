@@ -2,6 +2,7 @@ import { foldSearchQuery, rankSearchItems, scoreSearchTerms } from "@t3tools/sha
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import { mobileSettingsRouteAvailable } from "../agentd/productProfile";
 
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 
@@ -211,7 +212,11 @@ export function filterSettingsSections<
   Section extends SettingsSearchSection<Row>,
 >(sections: readonly Section[], query: string, resolve: MessageResolver = m): Section[] {
   const normalizedQuery = foldSearchQuery(query);
-  const rows = sections.flatMap((section) =>
+  const available = sections.map((section) => ({
+    ...section,
+    rows: section.rows.filter((row) => mobileSettingsRouteAvailable(row.id)),
+  }));
+  const rows = available.flatMap((section) =>
     section.rows.map((row) => ({ row, section: section.title })),
   );
   const matched = normalizedQuery
@@ -229,7 +234,7 @@ export function filterSettingsSections<
         ).map(({ item }) => item.row),
       )
     : null;
-  return sections.flatMap((section) => {
+  return available.flatMap((section) => {
     const kept = matched ? section.rows.filter((row) => matched.has(row)) : section.rows;
     return kept.length ? [{ ...section, rows: kept }] : [];
   });

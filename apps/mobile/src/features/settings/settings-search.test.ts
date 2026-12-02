@@ -37,6 +37,18 @@ function visible(query: string) {
 }
 
 describe("filterSettingsSections", () => {
+  it("omits scheduled tasks from both Settings and its search", () => {
+    const sections = [
+      {
+        rows: [
+          { id: "SettingsScheduledTasks", label: "Scheduled tasks" },
+          { id: "SettingsEngine", label: "LibraOS Engine" },
+        ],
+      },
+    ];
+    expect(filterSettingsSections(sections, "")).toEqual([{ rows: [sections[0]!.rows[1]] }]);
+    expect(filterSettingsSections(sections, "webhook")).toEqual([]);
+  });
   it.each([
     {
       query: "",

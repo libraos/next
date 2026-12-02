@@ -157,7 +157,7 @@ describe("CodexAdapterV2 assistant message streaming", () => {
 });
 
 describe("CodexAdapterV2 runtime policy", () => {
-  it.effect("routes subscription-sharing subagents through T3 delegation", () =>
+  it.effect("points subscription-sharing sessions to Engine", () =>
     Effect.gen(function* () {
       const build = (subscriptionSharing: boolean) =>
         CodexAdapterV2.buildCodexTurnStartParams({
@@ -171,7 +171,8 @@ describe("CodexAdapterV2 runtime policy", () => {
 
       const sharing = yield* build(true);
       const sharingInstructions = sharing.additionalContext?.["t3_code_orchestration_01"]?.value;
-      assert.include(sharingInstructions, "Use `delegate_task` for subagents");
+      assert.include(sharingInstructions, "LibraOS Engine workers");
+      assert.notInclude(sharingInstructions, "`delegate_task`");
       assert.notInclude(sharingInstructions, "spawn_agent");
 
       const local = yield* build(false);
@@ -5211,7 +5212,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       });
       assert.include(
         params.additionalContext?.t3_code_orchestration_01?.value ?? "",
-        "delegate_task",
+        "LibraOS Engine workers",
       );
       const entries = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt: "work" });
       const transcript = makeCodexReplayTranscript({

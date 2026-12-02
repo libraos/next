@@ -1,5 +1,7 @@
+import { mobileSettingsRouteAvailable } from "../../agentd/productProfile";
+
 /** Settings pages a Settings row opens. */
-export const SETTINGS_PAGE_TARGETS = [
+const ALL_SETTINGS_PAGE_TARGETS = [
   "SettingsEnvironments",
   "SettingsNotifications",
   "SettingsThreads",
@@ -27,6 +29,8 @@ export const SETTINGS_PAGE_TARGETS = [
   "SettingsUsage",
 ] as const;
 
-export type SettingsPageTarget = (typeof SETTINGS_PAGE_TARGETS)[number];
+export type SettingsPageTarget = (typeof ALL_SETTINGS_PAGE_TARGETS)[number];
+
+export const SETTINGS_PAGE_TARGETS = ALL_SETTINGS_PAGE_TARGETS.filter(mobileSettingsRouteAvailable);
 
 export type SettingsLegalDocumentTarget = "SettingsLegal";

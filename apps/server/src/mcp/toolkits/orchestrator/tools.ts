@@ -48,6 +48,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as PeerForwarding from "../../../peer/PeerForwarding.ts";
 import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
+import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -76,8 +77,7 @@ const threadMetadataDependencies = [
 ];
 
 const OrchestratorCapabilitiesTool = Tool.make("orchestrator_capabilities", {
-  description:
-    "List providers, models, options, and runtime modes for `delegate_task`. Short list. `search` finds others. Any catalog model works.",
+  description: `List providers, models, options, and runtime modes${automationProductProfile.agentDelegation ? " for `delegate_task`" : ""}. Short list. \`search\` finds others. Any catalog model works.`,
   parameters: OrchestratorMcpCapabilitiesInput,
   success: OrchestratorMcpCapabilitiesResult,
   failure: OrchestratorMcpFailure,
@@ -312,8 +312,7 @@ const ThreadWaitTool = Tool.make("thread_wait", {
   .annotate(Tool.Idempotent, true);
 
 const ThreadInterruptTool = Tool.make("thread_interrupt", {
-  description:
-    "Interrupt a top-level thread's running turn. No `runId`: newest running turn. No effect when idle. For a delegate, use `task_cancel`.",
+  description: `Interrupt a top-level thread's running turn. No \`runId\`: newest running turn. No effect when idle.${automationProductProfile.agentDelegation ? " For a delegate, use `task_cancel`." : ""}`,
   parameters: OrchestratorMcpThreadInterruptInput,
   success: OrchestratorMcpThreadInterruptResult,
   failure: OrchestratorMcpFailure,
@@ -338,8 +337,7 @@ const ThreadHandoffTool = Tool.make("thread_handoff", {
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileLinksOff);
 
 const EnvironmentLinksTool = Tool.make("environment_links", {
-  description:
-    "List linked environments (the user's other machines) and whether each answers now. Pass one's `environmentId` to a tool to act there; `delegate_task` takes `target.environmentId`. Expired: link it again with `environment_link`.",
+  description: `List linked environments (the user's other machines) and whether each answers now. Pass one's \`environmentId\` to a tool to act there${automationProductProfile.agentDelegation ? "; `delegate_task` takes `target.environmentId`" : ""}. Expired: link it again with \`environment_link\`.`,
   success: OrchestratorMcpEnvironmentLinksResult,
   failure: OrchestratorMcpFailure,
   failureMode: "return",

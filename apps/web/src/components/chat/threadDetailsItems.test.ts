@@ -13,6 +13,16 @@ const usage = THREAD_DETAILS_ITEMS.find((item) => item.id === "usage")!;
 const servers = THREAD_DETAILS_ITEMS.find((item) => item.id === "servers")!;
 
 describe("thread details items", () => {
+  it("hides the Automations control even with a saved preference and keeps Engine workers", () => {
+    expect(THREAD_DETAILS_ITEMS.map((item) => item.id)).not.toContain("automations");
+    expect(THREAD_DETAILS_ITEMS.map((item) => item.id)).toContain("agentdWorkers");
+    expect(
+      resolveThreadDetailsVisibility({
+        threadDetailsItems: { automations: true },
+        threadDetailsUsageEnabled: false,
+      }),
+    ).toMatchObject({ automations: false, agentdWorkers: true });
+  });
   it.each([
     {
       legacy: false,

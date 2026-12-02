@@ -34,7 +34,7 @@ The first time an outside agent connects, approve its sign-in page (via an alrea
 
 ## Available tools and limits
 
-Tools that act as a running LibraOS Next thread (`delegate_task`, `create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `worktree_handoff`) only work for agents running **inside** LibraOS Next.
+Tools that act as a running LibraOS Next thread (`create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `worktree_handoff`) only work for agents running **inside** LibraOS Next.
 
 - Use `thread_launch` + `thread_wait` / `thread_read` to run and follow work.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `thread_list`).

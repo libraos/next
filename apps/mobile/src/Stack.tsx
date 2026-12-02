@@ -143,7 +143,7 @@ import { SettingsProjectGroupingRouteScreen } from "./features/settings/Settings
 import { SettingsProjectOverviewRouteScreen } from "./features/settings/SettingsProjectOverviewRouteScreen";
 import { UsageLimitAccountScreen } from "./features/usage/UsageLimitsPooled";
 import { UsageRouteScreen } from "./features/usage/UsageRouteScreen";
-import { mobileProductProfile } from "./features/agentd/productProfile";
+import { mobileProductProfile, scheduledTaskScreenOptions } from "./features/agentd/productProfile";
 import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
 import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRouteScreen";
@@ -388,7 +388,7 @@ const SETTINGS_SCREENS = {
   }),
   SettingsScheduledTasks: createNativeStackScreen({
     screen: SettingsScheduledTasksRouteScreen,
-    linking: "settings/scheduled-tasks",
+    ...scheduledTaskScreenOptions("settings/scheduled-tasks"),
     options: {
       ...settingsPage(),
       headerTitleStyle: { fontSize: 16, fontWeight: "800" },
@@ -396,23 +396,27 @@ const SETTINGS_SCREENS = {
   }),
   SettingsScheduledTaskNew: createNativeStackScreen({
     screen: SettingsScheduledTaskNewRouteScreen,
-    linking: "settings/scheduled-tasks/new",
+    ...scheduledTaskScreenOptions("settings/scheduled-tasks/new"),
     options: settingsPage(),
   }),
   SettingsScheduledTaskEdit: createNativeStackScreen({
     screen: SettingsScheduledTaskEditRouteScreen,
+    ...scheduledTaskScreenOptions(),
     options: settingsPage(),
   }),
   SettingsScheduledTaskBranch: createNativeStackScreen({
     screen: ScheduledTaskBranchPickerRouteScreen,
+    ...scheduledTaskScreenOptions(),
     options: settingsPage(),
   }),
   SettingsScheduledTaskThread: createNativeStackScreen({
     screen: ScheduledTaskThreadPickerRouteScreen,
+    ...scheduledTaskScreenOptions(),
     options: settingsPage(),
   }),
   SettingsScheduledTaskModel: createNativeStackScreen({
     screen: ScheduledTaskModelPickerRouteScreen,
+    ...scheduledTaskScreenOptions(),
     options: THREAD_SETTINGS_ROUTE,
   }),
   SettingsClientStorage: createNativeStackScreen({

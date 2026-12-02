@@ -1,14 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import { ScheduledTaskUpsertInput } from "@t3tools/contracts";
+import { ProjectId, ScheduledTaskUpsertInput, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import { afterEach, vi } from "vite-plus/test";
 
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as ScheduledTaskProfile from "../agentd/ScheduledTaskProfile.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
@@ -48,6 +50,65 @@ const input = {
   runtimeMode: "full-access",
   interactionMode: "default",
 };
+
+it.effect(
+  "keeps saved schedules and pending deliveries untouched with the product profile off",
+  () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse("2026-12-02T10:00:00Z"));
+      const sql = yield* SqlClient.SqlClient;
+      const decoded = yield* decodeInput({
+        ...input,
+        schedule: { type: "interval", everyMs: 60_000 },
+      });
+      const { task } = yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        return yield* service.upsert(decoded);
+      }).pipe(Effect.provide(serviceLayer), Effect.provideService(ServerActivation, Effect.never));
+      const threadId = ThreadId.make("saved-thread");
+      yield* sql`UPDATE scheduled_tasks SET thread_id = ${threadId} WHERE task_id = ${task.id}`;
+      yield* sql`INSERT INTO scheduled_task_webhook_pending
+      (delivery_id, task_id, coalesce_key, due_at, task_json, request_json, delivery_ids_json)
+      VALUES ('pending', ${task.id}, 'key', 0, '{}', '{}', '[]')`;
+      const rows = yield* sql`SELECT * FROM scheduled_tasks`;
+      const pending = yield* sql`SELECT * FROM scheduled_task_webhook_pending`;
+
+      yield* Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        yield* TestClock.adjust("2 minutes");
+        expect(yield* service.list()).toEqual({ tasks: [] });
+        expect([...(yield* Stream.runCollect(service.subscribeList()))]).toEqual([{ tasks: [] }]);
+        expect((yield* service.runNow({ id: task.id }).pipe(Effect.flip)).message).toContain(
+          "LibraOS Engine",
+        );
+        expect((yield* service.upsert(decoded).pipe(Effect.flip)).message).toContain(
+          "LibraOS Engine",
+        );
+        expect(
+          yield* service.triggerWebhook({
+            hookId: task.id,
+            token: "saved-token",
+            method: "POST",
+            path: "/",
+            query: "",
+            headers: {},
+            body: new Uint8Array(),
+            bodyText: "",
+          }),
+        ).toEqual({ _tag: "disabled" });
+        yield* service.moveThreadTasks({
+          threadIds: [threadId],
+          projectId: ProjectId.make("other-project"),
+        });
+        yield* service.deleteForThread(threadId);
+      }).pipe(
+        Effect.provide(ScheduledTaskProfile.layer.pipe(Layer.provide(dependencies))),
+        Effect.provideService(ServerActivation, Effect.void),
+      );
+      expect(yield* sql`SELECT * FROM scheduled_tasks`).toEqual(rows);
+      expect(yield* sql`SELECT * FROM scheduled_task_webhook_pending`).toEqual(pending);
+    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
 
 it.effect.each([
   {

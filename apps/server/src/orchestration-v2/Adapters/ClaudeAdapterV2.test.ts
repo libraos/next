@@ -1053,7 +1053,8 @@ describe("ClaudeAdapterV2 native protocol logging", () => {
     };
     assert.equal(systemPrompt.type, "preset");
     assert.equal(systemPrompt.preset, "claude_code");
-    assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
+    assert.include(systemPrompt.append ?? "", "LibraOS Engine workers");
+    assert.notInclude(systemPrompt.append ?? "", "`delegate_task`");
     assert.include(systemPrompt.append ?? "", "call `background_wait`");
     assert.notInclude(systemPrompt.append ?? "", "## T3 Code devices");
     const logged = ClaudeAdapterV2.loggedClaudeQueryOptions(options);
@@ -1106,7 +1107,8 @@ describe("ClaudeAdapterV2 T3 tool instructions", () => {
   it("gives a session with device access the device block and the ToolSearch line to load it", () => {
     const text = append({ mcp: true, deviceToolsAvailable: true });
     assert.include(text, T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH);
-    assert.include(text, "Use `delegate_task`");
+    assert.include(text, "`thread_launch`");
+    assert.notInclude(text, "`schedule_task`");
   });
 
   it("replaces the orchestration text with the AgentD skill when the session has no task tools", () => {

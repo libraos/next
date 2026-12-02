@@ -49,8 +49,8 @@ vi.mock(import("../../state/environments"), async (importOriginal) => ({
 
 vi.mock(import("../../state/query"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironmentQuery: (() => ({
-    data: { tasks: [{ id: "task:webhook", title: "PR dispatcher" }] },
+  useEnvironmentQuery: ((query: unknown) => ({
+    data: query ? { tasks: [{ id: "task:webhook", title: "PR dispatcher" }] } : undefined,
   })) as never,
 }));
 
@@ -315,12 +315,12 @@ it("shows who sent a queued message and folds automation and agent prompts", asy
   // Four rows collapse the queue.
   await page.getByRole("button", { name: "Show all 4 queued" }).click();
 
-  const automation = page.getByRole("button", { name: /PR dispatcher/ });
+  const automation = page.getByRole("button", { name: /GitHub labeled a pull request/ });
   await expect.element(automation).toHaveAttribute("aria-expanded", "false");
   await expect.element(page.getByText(/Follow the runbook/)).not.toBeInTheDocument();
   await automation.click();
   await expect.element(page.getByText(/Follow the runbook/)).toBeVisible();
-  await expect.element(page.getByRole("link", { name: "Open automation" })).toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Open automation" })).not.toBeInTheDocument();
 
   await expect.element(page.getByRole("button", { name: /Release lead/ })).toBeVisible();
   await page.getByRole("button", { name: "Open thread" }).nth(0).click({ force: true });
