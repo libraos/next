@@ -34,6 +34,7 @@ import { StopTaskButton } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
   finishedAgentdTaskLabel,
+  isFinishedAgentdTask,
   runningAgentdTaskLabel,
 } from "./backgroundTasks.logic";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
@@ -155,6 +156,8 @@ export function ThreadTaskCard({
     : null;
   const memberKind = member ? memberLimitKind(reason) : null;
   const ended = phase === "ended";
+  // Engine may still hold an ended task open (a worker that exited): Stop closes it.
+  const finished = status !== null && isFinishedAgentdTask(status.state);
   const costUsd = task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null;
   const startedAt = Date.parse(task?.started ?? status?.started ?? "");
   const title = task?.title || task?.goal || status?.title || gt("Task handed to a worker");
@@ -198,7 +201,7 @@ export function ThreadTaskCard({
             ) : null}
           </p>
         </div>
-        {!ended && canOperate ? (
+        {!finished && canOperate ? (
           <StopTaskButton id={id} title={title} environmentId={environmentId} />
         ) : null}
       </div>
@@ -207,11 +210,13 @@ export function ThreadTaskCard({
         <span>
           {status === null
             ? gt("Starting…")
-            : ended
+            : finished
               ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
               : phase === "not-started"
                 ? gt("Not started")
-                : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
+                : ended && status.runsOn === "cloud"
+                  ? gt("Cloud job ended: {state}", { state: status.cloudState ?? "" })
+                  : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
         </span>
         {!ended && Number.isFinite(startedAt) ? <LiveDuration startedAt={startedAt} /> : null}
         {costUsd !== null ? <span>{money(costUsd)}</span> : null}
