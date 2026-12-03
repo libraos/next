@@ -475,6 +475,8 @@ export interface OrchestratorV2Shape {
     readonly signal: string;
     readonly title: string;
     readonly message: string;
+    /** agentd: the notice is a LibraOS Engine task's card in the thread. */
+    readonly agentdHandoff?: string;
   }) => Effect.Effect<void, OrchestratorV2Error>;
   readonly autoArmLimitRecovery: (input: {
     readonly commandId: CommandId;
@@ -18284,6 +18286,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 status: "completed" as const,
                 title: input.title,
                 message: input.message,
+                ...(input.agentdHandoff === undefined
+                  ? {}
+                  : { agentdHandoff: input.agentdHandoff }),
                 startedAt: now,
                 completedAt: now,
                 updatedAt: now,

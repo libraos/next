@@ -1,0 +1,71 @@
+// A LibraOS Engine task offered from a thread, as the thread follows it: whether it has ended, and
+// the fixed message that starts the thread's next turn when it does.
+
+const FINISHED_STATES = new Set(["done", "delivered", "cancelled", "declined"]);
+// A cloud job past these runs no more; Engine's own state follows at its next sync.
+const CLOUD_FINAL_STATES = new Set([
+  "completed",
+  "failed",
+  "failed_verification",
+  "budget_exceeded",
+  "cancelled",
+  "settlement_conflict",
+  "expired",
+]);
+
+export interface ThreadTaskStatus {
+  readonly state: string;
+  readonly workerState: string | null;
+  readonly workerRunning: boolean;
+  readonly runsOn: string;
+  readonly cloudState?: string | null | undefined;
+}
+
+/**
+ * The task has stopped working for the thread: it finished, its cloud job ended, or its local worker
+ * exited or was stopped without finishing. Waiting for a person is not an end: its card asks.
+ */
+export function threadTaskEnded(task: ThreadTaskStatus): boolean {
+  if (FINISHED_STATES.has(task.state)) return true;
+  if (task.runsOn === "cloud") {
+    return task.cloudState != null && CLOUD_FINAL_STATES.has(task.cloudState);
+  }
+  return !task.workerRunning && (task.workerState === "gone" || task.workerState === "stopped");
+}
+
+export interface ThreadTaskEnd {
+  readonly id: string;
+  readonly state: string;
+  readonly runsOn: string;
+  readonly verdict: string | null;
+  /** The check's result, such as "passed" or "failed: …"; only its first word is sent. */
+  readonly check: string | null;
+  readonly branch: string | null;
+  readonly costUsd: number | null;
+}
+
+const BRANCH = /^[\w./-]{1,200}$/;
+const WORD = /^[a-z_]{1,40}/i;
+
+const word = (value: string | null) => (value === null ? null : (WORD.exec(value)?.[0] ?? null));
+
+/**
+ * The turn's message. Only Engine's fixed words, the branch name and numbers go in: free text a
+ * worker wrote could carry names from files and would reach the before-send hooks, so the agent
+ * reads the rest itself with `handoff_show`.
+ */
+export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
+  const verdict = word(task.verdict);
+  const check = word(task.check);
+  const facts = [
+    `state ${word(task.state) ?? "unknown"}`,
+    task.runsOn === "cloud" ? "ran on a Cloud Worker" : "ran on this machine",
+    ...(verdict === null ? [] : [`verdict ${verdict}`]),
+    ...(check === null ? [] : [`check ${check}`]),
+    ...(task.branch !== null && BRANCH.test(task.branch) ? [`branch ${task.branch}`] : []),
+    ...(task.costUsd === null || !Number.isFinite(task.costUsd)
+      ? []
+      : [`cost US$${task.costUsd.toFixed(2)}`]),
+  ];
+  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user the result in a few lines and offer the next step: Pull to local, open a pull request, or fix what its check found. Start no new task unless the user asks for one.`;
+}

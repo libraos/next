@@ -25,10 +25,12 @@ import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
+  agentdHandoffFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
 } from "@t3tools/shared/toolOutput";
+import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
@@ -137,6 +139,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "agentd-task";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly offer: AgentdHandoffOffer;
     }
   | {
       readonly id: string;
@@ -761,6 +770,20 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       continue;
     }
 
+    // agentd: Hand to a worker in this thread leaves a notice that is the task's card.
+    if (item.type === "system_notice" && item.agentdHandoff !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "agentd-task",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        offer: { id: item.agentdHandoff },
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
     if (STANDALONE_V2_ITEM_TYPES.has(item.type)) {
       entries.push({
         id: item.id,
@@ -779,6 +802,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       entry: projectedWorkEntry(row, input.resolve ?? m),
       ...attemptMetadata,
     });
+
+    // agentd: the agent's handoff_offer is followed by the offered task's card.
+    const agentdHandoff =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? agentdHandoffFromToolItem(item)
+        : undefined;
+    if (agentdHandoff !== undefined) {
+      entries.push({
+        id: `agentd-task:${item.id}`,
+        kind: "agentd-task",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        offer: agentdHandoff,
+        ...attemptMetadata,
+      });
+    }
 
     const mcpApp = item.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
     if (mcpApp !== undefined) {

@@ -1,0 +1,515 @@
+import { useAtomValue } from "@effect/atom-react";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import {
+  AgentdCommandError,
+  type AgentdHandoffId,
+  type AgentdTask,
+  type AgentdTaskRow,
+  type AgentdWorkerTool,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
+import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import { useNavigate } from "@tanstack/react-router";
+import { T, useGT, useMessages, Var } from "gt-react";
+import { BotIcon } from "lucide-react";
+import * as Schema from "effect/Schema";
+import { use, useEffect, useRef, useState } from "react";
+
+import { useComposerDraftStore } from "../../composerDraftStore";
+import { requestConfirmDialog } from "../../confirmDialog";
+import {
+  agentdEnvironment,
+  useAgentdCommands,
+  useAgentdStatus,
+  useAgentdTask,
+  useAgentdTasks,
+} from "../../lib/agentdState";
+import { formatEnvironmentQueryError } from "../../state/query";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { LiveDuration } from "../chat/ThreadDetailsBackgroundTasks";
+import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
+import { openBackgroundTasks } from "../chat/useRightPanelActions";
+import { Button } from "../ui/button";
+import { StopTaskButton } from "./AgentdBackgroundTaskRow";
+import {
+  agentdTaskLink,
+  finishedAgentdTaskLabel,
+  runningAgentdTaskLabel,
+} from "./backgroundTasks.logic";
+import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
+import { placementLine } from "./cloudRouting.logic";
+import { ExternalLinkButton } from "./GitHubAppInstall";
+import { useTaskDirectory } from "./taskPlan";
+import {
+  adminLabel,
+  memberLimitKind,
+  threadTaskFixes,
+  threadTaskPhase,
+  threadTaskPlacement,
+  type ThreadTaskFix,
+} from "./threadTaskCard.logic";
+import { useCloudRouting } from "./useCloudRouting";
+
+const isCommandError = Schema.is(AgentdCommandError);
+
+/** The card under the agent's handoff_offer, or Hand to a worker's notice, in a thread's timeline. */
+export function ThreadTaskTimelineRow({
+  row,
+}: {
+  row: Extract<TimelineRow, { kind: "agentd-task" }>;
+}) {
+  const ctx = use(TimelineRowCtx);
+  if (ctx.threadRef === null) return null;
+  return (
+    <div className="min-w-0 px-1">
+      <ThreadTaskCard
+        threadRef={ctx.threadRef}
+        offer={row.offer}
+        canOperate={ctx.canOperateThread}
+      />
+    </div>
+  );
+}
+
+// A task Engine no longer lists (finished long ago) still reads from its own record.
+function statusFromTask(task: AgentdTask): AgentdTaskRow {
+  return {
+    id: task.id,
+    title: task.title,
+    state: task.state,
+    workerState: task.workerState,
+    workerRunning: false,
+    workerTool: task.workerTool,
+    workerName: null,
+    workerCwd: task.startFolder ?? null,
+    runsOn: task.runsOn,
+    project: task.project,
+    issue: null,
+    started: task.started,
+    branch: task.branch,
+    updated: task.updated,
+    cloudState: task.cloud?.state ?? null,
+    a2aState: null,
+    cloudUsd: task.cloud?.totalUsd ?? null,
+    ...(task.placement === undefined ? {} : { placement: task.placement }),
+    ...(task.routeReason === undefined ? {} : { routeReason: task.routeReason }),
+  };
+}
+
+function money(amount: number) {
+  return `US$${amount.toFixed(2)}`;
+}
+
+function ThreadTaskCard({
+  threadRef,
+  offer,
+  canOperate,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly offer: AgentdHandoffOffer;
+  readonly canOperate: boolean;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const navigate = useNavigate();
+  const { environmentId } = threadRef;
+  const id = offer.id as AgentdHandoffId;
+  const listed = useAgentdTasks(environmentId).data?.find((row) => row.id === id) ?? null;
+  const { data: task, refresh } = useAgentdTask(id, environmentId);
+  const status = listed ?? (task === null ? null : statusFromTask(task));
+  const snapshot = JSON.stringify([
+    listed?.state,
+    listed?.updated,
+    listed?.workerState,
+    listed?.workerRunning,
+    listed?.cloudState,
+    listed?.cloudUsd,
+  ]);
+  const lastSnapshot = useRef(snapshot);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- verdict, cost and branch are read from Engine again when its list says the task moved
+  useEffect(() => {
+    if (lastSnapshot.current === snapshot) return;
+    lastSnapshot.current = snapshot;
+    refresh();
+  }, [lastSnapshot, refresh, snapshot]);
+
+  const routing = useCloudRouting(environmentId);
+  const phase = threadTaskPhase(status, task);
+  const placement = threadTaskPlacement(offer, status, routing.route);
+  const reason = placement?.reason ?? null;
+  const member = offer.member === true || routing.route?.member === true;
+  const startProblem = task?.parked ?? task?.note ?? task?.queueBlock ?? null;
+  const fixes = threadTaskFixes({
+    phase,
+    reason,
+    member,
+    offer,
+    route: routing.route,
+    startProblem,
+  });
+  const admin = member
+    ? adminLabel(
+        offer.adminName ?? routing.route?.admin?.name,
+        offer.adminEmail ?? routing.route?.admin?.email,
+      )
+    : null;
+  const memberKind = member ? memberLimitKind(reason) : null;
+  const ended = phase === "ended";
+  const costUsd = task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null;
+  const startedAt = Date.parse(task?.started ?? status?.started ?? "");
+  const title = task?.title || task?.goal || status?.title || gt("Task handed to a worker");
+  const pullRequest = task?.cloud?.pullRequest?.url ?? null;
+  const branch = task?.branch ?? status?.branch ?? null;
+
+  const openDetails = () => {
+    openBackgroundTasks(threadRef);
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(threadRef),
+      ...agentdTaskLink(id),
+      replace: true,
+    });
+  };
+
+  return (
+    <section
+      aria-label={gt("Task handed to a worker")}
+      data-agentd-task={id}
+      data-phase={phase}
+      className="min-w-0 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs"
+    >
+      <div className="flex items-start gap-2">
+        <BotIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{title}</p>
+          <p className="text-muted-foreground">
+            {placement === null ? (
+              <T>Waiting for LibraOS Engine to place it</T>
+            ) : (
+              placementLine(placement, {}, resolve)
+            )}
+            {task?.budget ? (
+              <>
+                {" · "}
+                <T>
+                  cap <Var>{task.budget}</Var>
+                </T>
+              </>
+            ) : null}
+          </p>
+        </div>
+        {!ended && canOperate ? (
+          <StopTaskButton id={id} title={title} environmentId={environmentId} />
+        ) : null}
+      </div>
+
+      <p className="flex flex-wrap gap-x-2 text-muted-foreground" data-testid="thread-task-state">
+        <span>
+          {status === null
+            ? gt("Starting…")
+            : ended
+              ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
+              : phase === "not-started"
+                ? gt("Not started")
+                : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
+        </span>
+        {!ended && Number.isFinite(startedAt) ? <LiveDuration startedAt={startedAt} /> : null}
+        {costUsd !== null ? <span>{money(costUsd)}</span> : null}
+        {ended && task?.verdict?.check ? (
+          <span>
+            <T>
+              check <Var>{task.verdict.check}</Var>
+            </T>
+          </span>
+        ) : null}
+        {ended && branch ? <span className="font-mono">{branch}</span> : null}
+      </p>
+
+      {phase === "not-started" && startProblem ? (
+        <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
+      ) : null}
+      {phase === "waiting" && task?.waitingFor ? (
+        <p className="wrap-anywhere text-warning-foreground">{task.waitingFor}</p>
+      ) : null}
+
+      {memberKind !== null ? (
+        <p className="text-muted-foreground" data-testid="thread-task-member">
+          {memberKind === "member_limit" ? (
+            admin === null ? (
+              <T>
+                Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin
+                to raise it. This task runs on this machine.
+              </T>
+            ) : (
+              <T>
+                Your own limit on the team’s Cloud Workers allowance is reached. Ask your team
+                admin, <Var>{admin}</Var>, to raise it. This task runs on this machine.
+              </T>
+            )
+          ) : admin === null ? (
+            <T>
+              Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This
+              task runs on this machine.
+            </T>
+          ) : (
+            <T>
+              Your team’s Cloud Workers allowance is used up. Ask your team admin,{" "}
+              <Var>{admin}</Var>, to raise it. This task runs on this machine.
+            </T>
+          )}
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {ended && pullRequest ? (
+          <ExternalLinkButton href={pullRequest}>
+            <T>Open PR</T>
+          </ExternalLinkButton>
+        ) : null}
+        {ended && branch && canOperate ? <PullToLocalButton threadRef={threadRef} id={id} /> : null}
+        {ended && branch && canOperate ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              useComposerDraftStore
+                .getState()
+                .setPrompt(
+                  threadRef,
+                  gt("Continue task {id} on its branch {branch}: ", { id, branch }),
+                )
+            }
+          >
+            <T>Continue</T>
+          </Button>
+        ) : null}
+        {canOperate
+          ? fixes.map((fix) => (
+              <FixButton
+                key={fix.kind}
+                fix={fix}
+                threadRef={threadRef}
+                id={id}
+                worker={task?.workerTool ?? null}
+              />
+            ))
+          : null}
+        <Button size="xs" variant="ghost" onClick={openDetails}>
+          <T>Details</T>
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function FixButton({
+  fix,
+  threadRef,
+  id,
+  worker,
+}: {
+  readonly fix: ThreadTaskFix;
+  readonly threadRef: ScopedThreadRef;
+  readonly id: AgentdHandoffId;
+  readonly worker: string | null;
+}) {
+  const navigate = useNavigate();
+  switch (fix.kind) {
+    case "upgrade":
+      return (
+        <ExternalLinkButton href={fix.url}>
+          <T>Upgrade</T>
+        </ExternalLinkButton>
+      );
+    case "buy-credits":
+      return fix.url === null ? (
+        <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
+          <T>Buy credits</T>
+        </Button>
+      ) : (
+        <ExternalLinkButton href={fix.url}>
+          <T>Buy credits</T>
+        </ExternalLinkButton>
+      );
+    case "overage":
+      return (
+        <ExternalLinkButton href={fix.url}>
+          <T>Turn on overage</T>
+        </ExternalLinkButton>
+      );
+    case "install-app":
+      return (
+        <ExternalLinkButton href={fix.url}>
+          <T>Install App</T>
+        </ExternalLinkButton>
+      );
+    case "connect-github":
+      return (
+        <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
+          <T>Connect GitHub</T>
+        </Button>
+      );
+    case "set-up-cloud":
+      return (
+        <Button size="xs" variant="outline" onClick={() => void navigate({ to: "/agentd" })}>
+          <T>Set up Cloud Workers</T>
+        </Button>
+      );
+    case "install-agent":
+      return (
+        <span className="text-muted-foreground">
+          <T>Install Claude Code or Codex on this machine and sign in, then Retry.</T>
+        </span>
+      );
+    case "trust-folder":
+      return <RetryStartButton threadRef={threadRef} id={id} worker={worker} trust />;
+    case "retry":
+      return <RetryStartButton threadRef={threadRef} id={id} worker={worker} />;
+  }
+}
+
+const isWorker = (value: string | null): value is AgentdWorkerTool =>
+  value === "claude" || value === "codex" || value === "opencode" || value === "pi";
+
+/** Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work there. */
+function RetryStartButton({
+  threadRef,
+  id,
+  worker,
+  trust = false,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly id: AgentdHandoffId;
+  readonly worker: string | null;
+  readonly trust?: boolean;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const { environmentId } = threadRef;
+  const canStart = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
+  const defaultWorker = useAgentdStatus(environmentId).data?.defaultWorker ?? null;
+  const { retryStart } = useAgentdCommands();
+  const task = useAgentdTask(id, environmentId).data;
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [folder, setFolder] = useState<string | null>(null);
+  if (!canStart) return null;
+  const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
+
+  const start = async (trustedFolder?: string) => {
+    setFolder(null);
+    setPending(true);
+    setError(null);
+    const result = await retryStart({
+      environmentId,
+      input: {
+        id,
+        action: task?.parked !== undefined ? "parked" : "queued",
+        worker: chosen,
+        ...(trustedFolder ? { trustedFolder } : {}),
+      },
+    });
+    setPending(false);
+    if (result._tag === "Failure") {
+      const failure = squashAtomCommandFailure(result);
+      if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
+        setFolder(failure.untrustedFolder);
+        return;
+      }
+      setError(formatEnvironmentQueryError(result.cause, resolve));
+      return;
+    }
+    if (!result.value.started)
+      setError(result.value.note ?? gt("LibraOS Engine could not start the task."));
+  };
+
+  return (
+    <>
+      <Button size="xs" variant="outline" disabled={pending} onClick={() => void start()}>
+        {trust ? <T>Trust this repository</T> : <T>Retry</T>}
+      </Button>
+      {error ? (
+        <span role="alert" className="wrap-anywhere text-destructive">
+          {error}
+        </span>
+      ) : null}
+      <ClaudeTrustDialog
+        folder={folder}
+        onTrust={() => void start(folder ?? undefined)}
+        onCancel={() => setFolder(null)}
+      />
+    </>
+  );
+}
+
+/** Brings the task's branch into the thread's checkout, asking first over uncommitted work. */
+function PullToLocalButton({
+  threadRef,
+  id,
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly id: AgentdHandoffId;
+}) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const { environmentId } = threadRef;
+  const canPull = useAtomValue(agentdEnvironment.pullTaskBranch.permissionAtom(environmentId));
+  const { pullTaskBranch } = useAgentdCommands();
+  const { cwd } = useTaskDirectory(threadRef);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  if (!canPull || cwd === null) return null;
+
+  const pull = async (overUncommitted: boolean): Promise<void> => {
+    setPending(true);
+    setMessage(null);
+    const result = await pullTaskBranch({ environmentId, input: { id, cwd, overUncommitted } });
+    setPending(false);
+    if (result._tag === "Failure") {
+      setMessage(formatEnvironmentQueryError(result.cause, resolve));
+      return;
+    }
+    const { outcome, branch } = result.value;
+    switch (outcome) {
+      case "uncommitted": {
+        const confirmed = await requestConfirmDialog(
+          gt(
+            "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
+            { branch: branch ?? "" },
+          ),
+        );
+        if (confirmed === true) return pull(true);
+        return;
+      }
+      case "merged":
+        setMessage(gt("{branch} is in this checkout now.", { branch: branch ?? "" }));
+        return;
+      case "current":
+        setMessage(gt("This checkout already has {branch}.", { branch: branch ?? "" }));
+        return;
+      case "conflict":
+        setMessage(
+          gt("{branch} could not be brought in without a conflict; merge it by hand.", {
+            branch: branch ?? "",
+          }),
+        );
+        return;
+      case "no-branch":
+        setMessage(gt("This task has no branch to bring in."));
+        return;
+    }
+  };
+
+  return (
+    <>
+      <Button size="xs" variant="outline" disabled={pending} onClick={() => void pull(false)}>
+        <T>Pull to local</T>
+      </Button>
+      {message ? (
+        <span role="status" className="wrap-anywhere text-muted-foreground">
+          {message}
+        </span>
+      ) : null}
+    </>
+  );
+}

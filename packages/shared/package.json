@@ -171,6 +171,14 @@
       "types": "./src/notebookOutput.ts",
       "import": "./src/notebookOutput.ts"
     },
+    "./agentdThreadTask": {
+      "types": "./src/agentdThreadTask.ts",
+      "import": "./src/agentdThreadTask.ts"
+    },
+    "./agentdHandoffOffer": {
+      "types": "./src/agentdHandoffOffer.ts",
+      "import": "./src/agentdHandoffOffer.ts"
+    },
     "./toolOutput": {
       "types": "./src/toolOutput.ts",
       "import": "./src/toolOutput.ts"

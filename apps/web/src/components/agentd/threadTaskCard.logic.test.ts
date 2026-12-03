@@ -1,0 +1,183 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  adminLabel,
+  memberLimitKind,
+  threadTaskFixes,
+  threadTaskPhase,
+  threadTaskPlacement,
+  type ThreadTaskFixInput,
+} from "./threadTaskCard.logic";
+
+const row = {
+  state: "claimed",
+  workerState: null,
+  workerRunning: true,
+  runsOn: "local" as const,
+  cloudState: null,
+  a2aState: null,
+};
+const details = {
+  parked: undefined,
+  note: null,
+  budgetState: null,
+  waitingFor: undefined,
+  workerTool: "claude",
+};
+const route = {
+  funding: "plan" as const,
+  upgradeUrl: "https://console.example.com/upgrade",
+  creditsUrl: "https://console.example.com/credits",
+  overageUrl: "https://console.example.com/overage",
+};
+const fixes = (input: Partial<ThreadTaskFixInput>) =>
+  threadTaskFixes({
+    phase: "running",
+    reason: null,
+    member: false,
+    offer: { id: "hof-c357b80b83" },
+    route,
+    startProblem: null,
+    ...input,
+  }).map((fix) => fix.kind);
+
+describe("threadTaskPhase", () => {
+  it("starts before Engine lists the task, then runs", () => {
+    expect(threadTaskPhase(null, null)).toBe("starting");
+    expect(threadTaskPhase(row, details)).toBe("running");
+    expect(threadTaskPhase({ ...row, runsOn: "cloud", cloudState: "running" }, null)).toBe(
+      "running",
+    );
+  });
+
+  it("waits for a person when its worker asks", () => {
+    expect(threadTaskPhase({ ...row, workerState: "blocked" }, details)).toBe("waiting");
+  });
+
+  it("ends with a finished task or a final cloud job", () => {
+    expect(threadTaskPhase({ ...row, state: "done", workerRunning: false }, details)).toBe("ended");
+    expect(
+      threadTaskPhase(
+        { ...row, runsOn: "cloud", workerRunning: false, cloudState: "completed" },
+        null,
+      ),
+    ).toBe("ended");
+  });
+
+  it("is not started when a local start failed, never silently offered", () => {
+    const offered = { ...row, state: "offered", workerRunning: false };
+    expect(threadTaskPhase(offered, details)).toBe("starting");
+    expect(
+      threadTaskPhase(offered, { ...details, note: "Claude Code does not trust this folder" }),
+    ).toBe("not-started");
+    expect(threadTaskPhase(offered, { ...details, parked: "dispatch_failed" })).toBe("not-started");
+  });
+});
+
+describe("threadTaskPlacement", () => {
+  it("is the cloud with how it is paid", () => {
+    expect(threadTaskPlacement({ id: "hof-c357b80b83", placement: "cloud" }, null, route)).toEqual({
+      placement: "cloud",
+      reason: null,
+      funding: "plan",
+    });
+  });
+
+  it("is this machine with the offer's reason, else the task's", () => {
+    expect(
+      threadTaskPlacement(
+        { id: "hof-c357b80b83", placement: "local", routeReason: "no_credit" },
+        null,
+        route,
+      ),
+    ).toEqual({ placement: "local", reason: "no_credit", funding: null });
+    expect(
+      threadTaskPlacement(
+        { id: "hof-c357b80b83" },
+        { placement: "local", routeReason: "github_not_ready", runsOn: "local" },
+        route,
+      ),
+    ).toEqual({ placement: "local", reason: "github_not_ready", funding: null });
+  });
+
+  it("is unknown until Engine says", () => {
+    expect(threadTaskPlacement({ id: "hof-c357b80b83" }, null, route)).toBeNull();
+  });
+});
+
+describe("threadTaskFixes", () => {
+  it("offers nothing for a task running in the cloud", () => {
+    expect(fixes({})).toEqual([]);
+  });
+
+  it("offers Upgrade, Buy credits and Turn on overage when the plan is used up", () => {
+    expect(fixes({ reason: "allowance_exhausted" })).toEqual(["upgrade", "buy-credits", "overage"]);
+  });
+
+  it("offers Buy credits with no credit", () => {
+    expect(fixes({ reason: "no_credit" })).toEqual(["buy-credits"]);
+  });
+
+  it("offers Install App with Engine's link, else Connect GitHub", () => {
+    expect(
+      fixes({
+        reason: "github_not_ready",
+        offer: { id: "hof-c357b80b83", installUrl: "https://github.com/apps/x" },
+      }),
+    ).toEqual(["install-app"]);
+    expect(fixes({ reason: "github_not_ready" })).toEqual(["connect-github"]);
+  });
+
+  it("offers Set up Cloud Workers when they are not set up", () => {
+    expect(fixes({ reason: "not_signed_in" })).toEqual(["set-up-cloud"]);
+  });
+
+  it("only says so when Cloud Workers are busy or not enabled", () => {
+    expect(fixes({ reason: "cloud_busy" })).toEqual([]);
+    expect(fixes({ reason: "not_enabled" })).toEqual([]);
+  });
+
+  it("offers Trust this repository and Retry when an untrusted folder kept it from starting", () => {
+    expect(
+      fixes({
+        phase: "not-started",
+        reason: "github_not_ready",
+        startProblem: "dispatch failed: Claude Code has not trusted /work/new-repo",
+      }),
+    ).toEqual(["connect-github", "trust-folder", "retry"]);
+  });
+
+  it("says to install an agent when none could start", () => {
+    expect(fixes({ phase: "not-started", startProblem: "claude: command not found" })).toEqual([
+      "install-agent",
+      "retry",
+    ]);
+  });
+
+  it("shows a team member no money buttons", () => {
+    expect(fixes({ reason: "allowance_exhausted", member: true })).toEqual([]);
+    expect(fixes({ reason: "no_credit", member: true })).toEqual([]);
+    expect(fixes({ reason: "member_limit", member: true })).toEqual([]);
+    expect(
+      fixes({
+        reason: "github_not_ready",
+        member: true,
+        offer: { id: "hof-c357b80b83", installUrl: "https://github.com/apps/x" },
+      }),
+    ).toEqual(["install-app"]);
+  });
+});
+
+describe("team member wording", () => {
+  it("tells a member's own share from the team's pool", () => {
+    expect(memberLimitKind("member_limit")).toBe("member_limit");
+    expect(memberLimitKind("allowance_exhausted")).toBe("team_pool");
+    expect(memberLimitKind("github_not_ready")).toBeNull();
+  });
+
+  it("names the admin as Console does", () => {
+    expect(adminLabel("Ada", "ada@example.com")).toBe("Ada (ada@example.com)");
+    expect(adminLabel(null, "ada@example.com")).toBe("ada@example.com");
+    expect(adminLabel(null, null)).toBeNull();
+  });
+});

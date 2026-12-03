@@ -4391,6 +4391,16 @@
   "e8083256fb86bfc1": "LibraOS 发送给云端 Worker 的任务所用的模型。保存在本机。",
   "aa4d927f6e0f1df0": "交给 Worker 在哪里启动任务。你的 LibraOS 账户会为你所有的设备保存这一设置，你也可以为每个任务单独更改。",
   "ca21fb1712120910": "没有套餐时，云端 Worker 从你的 LibraOS 额度中付费。",
+  "29aa62d2758f79f9": "Your team admin sets this.",
+  "6bd7ce4f51cb6190": [
+    "Your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", sets this."
+  ],
   "ed483e51504adff4": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为优先使用云端 Worker。你在这里交给 Worker 的任务仍在本机运行。",
   "d511fe43a99fd62a": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为本机，因此你交给 Worker 的任务在这里运行。",
   "7af00a32ca27332c": "“交给 worker”启动任务的位置。每个任务都可以单独更改。",
@@ -4601,6 +4611,61 @@
   "f4254947918e18a5": "推送并在云端运行",
   "7177f08b49b1753e": "LibraOS 额度不足以使用云端 Worker。",
   "1cd6128fbcb522f7": "你套餐的云端 Worker 额度已用完。",
+  "6b53936962c8c482": "Task handed to a worker",
+  "cd9e0573b4527cba": "Not started",
+  "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
+  "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
+  "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
+  "d5bc97c9352fe0bc": "This checkout already has {branch}.",
+  "d4606b9b29e84812": "{branch} could not be brought in without a conflict; merge it by hand.",
+  "bbac614a7175610c": "This task has no branch to bring in.",
+  "575574c08e30c52d": "Waiting for LibraOS Engine to place it",
+  "67db39a678203a51": [
+    "cap ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "a0b2d3c5a0cfcaff": [
+    "check ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "8a1729bc226e207c": "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin to raise it. This task runs on this machine.",
+  "ad6f4e0670f9160f": [
+    "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "edf9557d50f7f182": "Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This task runs on this machine.",
+  "a588b1867debcc68": [
+    "Your team’s Cloud Workers allowance is used up. Ask your team admin,",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "9cb196053b09c2b0": "Open PR",
+  "7ac4455553fe632a": "继续",
+  "b90e87f4b7125237": "详情",
+  "3befbe3dae383b10": "Upgrade",
+  "08b417315e005899": "Turn on overage",
+  "86b5fa126492bfed": "Install App",
+  "ed020cb686f15fa7": "Install Claude Code or Codex on this machine and sign in, then Retry.",
+  "31b085a093eb0542": "Trust this repository",
+  "73924a35ae7968c0": "Pull to local",
   "15903f7ea6a43f95": "{action}：{agent}",
   "90192ee368972218": "无需安装代理。通过 LibraOS Gateway 使用模型，按用量付费。",
   "4681c4c9541539a4": "登录",
@@ -4728,6 +4793,7 @@
   "33d20fae30663f4a": "额度已用完，{until} 恢复",
   "f3e497bc68e005f8": "套餐额度已用完",
   "84493284e9d72135": "额度不足",
+  "bfe5e623e0ade23c": "your share of the team’s allowance is used up",
   "7e59b895899cb4d2": "云端 Worker 繁忙",
   "e2d5d1fb8662182d": "你套餐的云端任务已全部在运行",
   "e77c30692663c06e": "接续自云端任务",
@@ -4986,7 +5052,6 @@
   "519dd506361059c9": "命令",
   "b851b1f4c772dea4": "等待中",
   "2188eee8f81b0f51": "打开子智能体",
-  "b90e87f4b7125237": "详情",
   "16dc67f5429d8bae": "后台任务",
   "28bb7ce40dfd349a": "终端输出无法添加到问题回答中。",
   "801cb8edea94b8f6": "先回答或关闭问题，再将其添加到聊天中。",
@@ -7040,7 +7105,6 @@
     " 要求的密码或验证码。LibraOS Next 会将你的回应传给本地 SSH 进程，并保存在内存中供此主机复用。LibraOS Next 不会将其写入磁盘。"
   ],
   "1c26f62937f27d39": "SSH 密钥可以替代密码，但你的服务器仍可能要求输入验证码。",
-  "7ac4455553fe632a": "继续",
   "7f8953447668d0be": "折叠命令超时。",
   "650a0c4c97430f03": "无法更改折叠形态。",
   "7bf0984b4aa3005b": "Android 折叠控制",

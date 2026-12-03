@@ -4390,6 +4390,16 @@
   "e8083256fb86bfc1": "Какие модели использует задача, которую LibraOS отправляет на Cloud Worker. Хранится на этой машине.",
   "aa4d927f6e0f1df0": "Где Hand to a worker запускает задачу. Ваш аккаунт LibraOS хранит это для всех ваших машин, и вы можете изменить это для каждой задачи.",
   "ca21fb1712120910": "Без плана Cloud Workers оплачиваются вашими кредитами LibraOS.",
+  "29aa62d2758f79f9": "Your team admin sets this.",
+  "6bd7ce4f51cb6190": [
+    "Your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", sets this."
+  ],
   "ed483e51504adff4": "Cloud Workers на этой машине используют другой аккаунт LibraOS, в котором выбрано «Сначала Cloud Workers». Задачи, которые вы передаёте здесь через Hand to a worker, остаются на этой машине.",
   "d511fe43a99fd62a": "Cloud Workers на этой машине используют другой аккаунт LibraOS, в котором выбрана эта машина, поэтому задачи, переданные через Hand to a worker, выполняются здесь.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
@@ -4600,6 +4610,61 @@
   "f4254947918e18a5": "Отправить и выполнить в облаке",
   "7177f08b49b1753e": "Недостаточно кредитов LibraOS для Cloud Workers.",
   "1cd6128fbcb522f7": "Лимит Cloud Workers вашего плана исчерпан.",
+  "6b53936962c8c482": "Task handed to a worker",
+  "cd9e0573b4527cba": "Not started",
+  "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
+  "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
+  "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
+  "d5bc97c9352fe0bc": "This checkout already has {branch}.",
+  "d4606b9b29e84812": "{branch} could not be brought in without a conflict; merge it by hand.",
+  "bbac614a7175610c": "This task has no branch to bring in.",
+  "575574c08e30c52d": "Waiting for LibraOS Engine to place it",
+  "67db39a678203a51": [
+    "cap ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "a0b2d3c5a0cfcaff": [
+    "check ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "8a1729bc226e207c": "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin to raise it. This task runs on this machine.",
+  "ad6f4e0670f9160f": [
+    "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "edf9557d50f7f182": "Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This task runs on this machine.",
+  "a588b1867debcc68": [
+    "Your team’s Cloud Workers allowance is used up. Ask your team admin,",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "9cb196053b09c2b0": "Open PR",
+  "7ac4455553fe632a": "Продолжить",
+  "b90e87f4b7125237": "Подробности",
+  "3befbe3dae383b10": "Upgrade",
+  "08b417315e005899": "Turn on overage",
+  "86b5fa126492bfed": "Install App",
+  "ed020cb686f15fa7": "Install Claude Code or Codex on this machine and sign in, then Retry.",
+  "31b085a093eb0542": "Trust this repository",
+  "73924a35ae7968c0": "Pull to local",
   "15903f7ea6a43f95": "{action}: {agent}",
   "90192ee368972218": "Устанавливать агент не нужно. Используйте модели через LibraOS Gateway с оплатой по мере использования.",
   "4681c4c9541539a4": "Войти",
@@ -4727,6 +4792,7 @@
   "33d20fae30663f4a": "лимит исчерпан до {until}",
   "f3e497bc68e005f8": "лимит плана исчерпан",
   "84493284e9d72135": "недостаточно кредитов",
+  "bfe5e623e0ade23c": "your share of the team’s allowance is used up",
   "7e59b895899cb4d2": "Cloud Workers заняты",
   "e2d5d1fb8662182d": "все облачные задачи вашего плана уже выполняются",
   "e77c30692663c06e": "продолжение облачной задачи",
@@ -4985,7 +5051,6 @@
   "519dd506361059c9": "Команда",
   "b851b1f4c772dea4": "Ожидание",
   "2188eee8f81b0f51": "Открыть субагента",
-  "b90e87f4b7125237": "Подробности",
   "16dc67f5429d8bae": "Фоновая работа",
   "28bb7ce40dfd349a": "Вывод терминала нельзя добавить к ответу на вопрос.",
   "801cb8edea94b8f6": "Сначала ответьте на вопрос или закройте его, затем добавьте в чат.",
@@ -7036,7 +7101,6 @@
     ". LibraOS Next передаёт ваш ответ локальному процессу SSH и хранит его в памяти для повторного использования с этим хостом. На диск LibraOS Next его не записывает."
   ],
   "1c26f62937f27d39": "SSH-ключи могут заменить пароль, но сервер всё равно может требовать код проверки.",
-  "7ac4455553fe632a": "Продолжить",
   "7f8953447668d0be": "Истекло время команды складывания.",
   "650a0c4c97430f03": "Не удалось изменить положение складывания.",
   "7bf0984b4aa3005b": "Управление складыванием Android",

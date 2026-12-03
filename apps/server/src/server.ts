@@ -220,6 +220,7 @@ import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
+import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
@@ -837,6 +838,17 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     Layer.provide(AutoContinuationReactor.layer),
     Layer.provide(ProjectionStoreV2.layer),
     // Read optionally by the continuation's before-send check; the same service as dispatch's.
+    Layer.provide(AgentdPlugins.layerLive),
+  ),
+  // agentd: a thread's handed-off tasks, their cards and the turn their end starts.
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* ThreadTasks.ThreadTasks).start();
+    }),
+  ).pipe(
+    Layer.provideMerge(ThreadTasks.layer),
+    Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(ProcessRunner.layer),
     Layer.provide(AgentdPlugins.layerLive),
   ),
   Layer.effectDiscard(

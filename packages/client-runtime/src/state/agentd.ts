@@ -223,6 +223,16 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdContinueTask,
       scheduler,
     }),
+    linkThreadTask: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:link-thread-task",
+      tag: WS_METHODS.agentdLinkThreadTask,
+      scheduler,
+    }),
+    pullTaskBranch: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:pull-task-branch",
+      tag: WS_METHODS.agentdPullTaskBranch,
+      scheduler,
+    }),
     setCloudModelSource: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:set-cloud-model-source",
       tag: WS_METHODS.agentdSetCloudModelSource,

@@ -5,6 +5,11 @@ import {
 import * as Predicate from "effect/Predicate";
 
 import {
+  isAgentdHandoffOfferTool,
+  readAgentdHandoffOffer,
+  type AgentdHandoffOffer,
+} from "./agentdHandoffOffer.ts";
+import {
   HTML_RENDER_TOOL_NAME,
   readHtmlRenderReference,
   type HtmlRenderReference,
@@ -62,6 +67,7 @@ interface CompactToolOutput {
   guides?: Array<{ outcome: "started" | "running" | "failed" }>;
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
+  agentdHandoff?: AgentdHandoffOffer;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -194,6 +200,11 @@ export function compactDynamicToolOutput(
     }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
+    const agentdHandoff =
+      !result.failed && isAgentdHandoffOfferTool(toolName)
+        ? readAgentdHandoffOffer(data)
+        : undefined;
+    if (agentdHandoff !== undefined) output.agentdHandoff = agentdHandoff;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -288,6 +299,15 @@ export function sentMessageFromToolItem(item: {
   }
   const output = compactDynamicToolOutput(item.output);
   return output?.isError ? undefined : output?.sentMessage;
+}
+
+/** The handoff a thread's agent offered through LibraOS Engine's MCP, from raw or wire output. */
+export function agentdHandoffFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): AgentdHandoffOffer | undefined {
+  if (!isAgentdHandoffOfferTool(item.toolName)) return undefined;
+  return compactDynamicToolOutput(item.output, item.toolName)?.agentdHandoff;
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */

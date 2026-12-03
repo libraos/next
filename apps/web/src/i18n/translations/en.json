@@ -4392,6 +4392,16 @@
   "e8083256fb86bfc1": "Which models a task LibraOS sends to a Cloud Worker uses. Kept on this machine.",
   "aa4d927f6e0f1df0": "Where Hand to a worker starts a task. Your LibraOS account keeps this for all your machines, and you can change it for each task.",
   "ca21fb1712120910": "Without a plan, Cloud Workers are paid from your LibraOS credits.",
+  "29aa62d2758f79f9": "Your team admin sets this.",
+  "6bd7ce4f51cb6190": [
+    "Your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", sets this."
+  ],
   "ed483e51504adff4": "Cloud Workers on this machine use another LibraOS account, which is set to Cloud Workers first. Tasks you hand to a worker here stay on this machine.",
   "d511fe43a99fd62a": "Cloud Workers on this machine use another LibraOS account, which is set to this machine, so tasks you hand to a worker run here.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
@@ -4602,6 +4612,61 @@
   "f4254947918e18a5": "Push and run in cloud",
   "7177f08b49b1753e": "There aren’t enough LibraOS credits for Cloud Workers.",
   "1cd6128fbcb522f7": "Your plan’s Cloud Workers allowance is used up.",
+  "6b53936962c8c482": "Task handed to a worker",
+  "cd9e0573b4527cba": "Not started",
+  "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
+  "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
+  "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
+  "d5bc97c9352fe0bc": "This checkout already has {branch}.",
+  "d4606b9b29e84812": "{branch} could not be brought in without a conflict; merge it by hand.",
+  "bbac614a7175610c": "This task has no branch to bring in.",
+  "575574c08e30c52d": "Waiting for LibraOS Engine to place it",
+  "67db39a678203a51": [
+    "cap ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "a0b2d3c5a0cfcaff": [
+    "check ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "8a1729bc226e207c": "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin to raise it. This task runs on this machine.",
+  "ad6f4e0670f9160f": [
+    "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "edf9557d50f7f182": "Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This task runs on this machine.",
+  "a588b1867debcc68": [
+    "Your team’s Cloud Workers allowance is used up. Ask your team admin,",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "9cb196053b09c2b0": "Open PR",
+  "7ac4455553fe632a": "Continue",
+  "b90e87f4b7125237": "Details",
+  "3befbe3dae383b10": "Upgrade",
+  "08b417315e005899": "Turn on overage",
+  "86b5fa126492bfed": "Install App",
+  "ed020cb686f15fa7": "Install Claude Code or Codex on this machine and sign in, then Retry.",
+  "31b085a093eb0542": "Trust this repository",
+  "73924a35ae7968c0": "Pull to local",
   "15903f7ea6a43f95": "{action}: {agent}",
   "90192ee368972218": "No agent to install. Use models through LibraOS Gateway, pay as you go.",
   "4681c4c9541539a4": "Sign in",
@@ -4729,6 +4794,7 @@
   "33d20fae30663f4a": "allowance used until {until}",
   "f3e497bc68e005f8": "plan allowance used up",
   "84493284e9d72135": "not enough credits",
+  "bfe5e623e0ade23c": "your share of the team’s allowance is used up",
   "7e59b895899cb4d2": "Cloud Workers are busy",
   "e2d5d1fb8662182d": "your plan’s cloud tasks are all running",
   "e77c30692663c06e": "continued from a cloud task",
@@ -4987,7 +5053,6 @@
   "519dd506361059c9": "Command",
   "b851b1f4c772dea4": "Waiting",
   "2188eee8f81b0f51": "Open subagent",
-  "b90e87f4b7125237": "Details",
   "16dc67f5429d8bae": "Background work",
   "28bb7ce40dfd349a": "Terminal output can't be added to a question answer.",
   "801cb8edea94b8f6": "Answer or dismiss the question first, then add it to chat.",
@@ -7040,7 +7105,6 @@
     ". LibraOS Next passes your response to the local SSH process and keeps it in memory to reuse for this host. LibraOS Next does not write it to disk."
   ],
   "1c26f62937f27d39": "SSH keys may replace a password, but your server can still require a verification code.",
-  "7ac4455553fe632a": "Continue",
   "7f8953447668d0be": "Fold command timed out.",
   "650a0c4c97430f03": "Could not change fold posture.",
   "7bf0984b4aa3005b": "Android fold controls",

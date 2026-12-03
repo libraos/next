@@ -2140,6 +2140,8 @@ export const OrchestrationV2TurnItem = Schema.Union([
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
     /** The environment context an imported session's agent generated, shown as plain text. */
     importedEnvironment: Schema.optional(Schema.String),
+    /** A LibraOS Engine task offered from this thread outside its agent's tools: shown as its card. */
+    agentdHandoff: Schema.optional(Schema.String),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemBaseFields,
@@ -3054,6 +3056,8 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     mcpSignIn: Schema.optional(OrchestrationV2McpSignIn),
     /** The environment context an imported session's agent generated, shown as plain text. */
     importedEnvironment: Schema.optional(Schema.String),
+    /** A LibraOS Engine task offered from this thread outside its agent's tools: shown as its card. */
+    agentdHandoff: Schema.optional(Schema.String),
   }),
   Schema.Struct({
     ...OrchestrationV2TurnItemJsonBaseFields,

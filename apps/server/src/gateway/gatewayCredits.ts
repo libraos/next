@@ -38,6 +38,12 @@ function parseCloudRoute(value: unknown, origin: string): LibraosCloudRoute | nu
   const setting = value.setting === "auto" || value.setting === "local" ? value.setting : null;
   const percent = value.available_now_percent;
   const maxRunning = value.max_running;
+  const member = value.member === true;
+  const admin = isRecord(value.admin) ? value.admin : null;
+  const adminText = (field: unknown) =>
+    typeof field === "string" && field.trim() !== "" && field.length <= 200 ? field.trim() : null;
+  // A member's money pages are the owner's: never offered, whatever Console sent.
+  const moneyUrl = (field: unknown) => (member ? null : consolePageUrl(field, origin));
   return {
     setting,
     eligible: value.eligible === true,
@@ -47,9 +53,13 @@ function parseCloudRoute(value: unknown, origin: string): LibraosCloudRoute | nu
     maxRunning:
       isAmount(maxRunning) && Number.isInteger(maxRunning) && maxRunning > 0 ? maxRunning : null,
     busy: value.busy === true,
-    upgradeUrl: consolePageUrl(value.upgrade_url, origin),
-    creditsUrl: consolePageUrl(value.credits_url, origin),
-    overageUrl: consolePageUrl(value.overage_url, origin),
+    upgradeUrl: moneyUrl(value.upgrade_url),
+    creditsUrl: moneyUrl(value.credits_url),
+    overageUrl: moneyUrl(value.overage_url),
+    ...(member ? { member } : {}),
+    ...(admin === null
+      ? {}
+      : { admin: { name: adminText(admin.name), email: adminText(admin.email) } }),
   };
 }
 

@@ -142,6 +142,7 @@ export function useAgentdCommands() {
     stopTask: useAtomCommand(agentdEnvironment.stopTask),
     recheckTask: useAtomCommand(agentdEnvironment.recheckTask, { reportFailure: false }),
     continueTask: useAtomCommand(agentdEnvironment.continueTask, { reportFailure: false }),
+    pullTaskBranch: useAtomCommand(agentdEnvironment.pullTaskBranch, { reportFailure: false }),
     setCloudModelSource: useAtomCommand(agentdEnvironment.setCloudModelSource, {
       reportFailure: false,
     }),

@@ -73,6 +73,35 @@ describe("Console route block", () => {
     });
   });
 
+  it("reads a team member's answer: the admin, member_limit, and no money pages", () => {
+    const answer = readCreditsAnswer(
+      200,
+      {
+        ...BALANCE,
+        route: {
+          setting: "auto",
+          eligible: false,
+          reason: "member_limit",
+          funding: "plan",
+          member: true,
+          admin: { name: "Ada", email: "ada@example.com" },
+          upgrade_url: `${ORIGIN}/billing`,
+          credits_url: `${ORIGIN}/credits`,
+          overage_url: `${ORIGIN}/billing#overage`,
+        },
+      },
+      ORIGIN,
+    );
+    expect("credits" in answer && answer.credits?.route).toMatchObject({
+      reason: "member_limit",
+      member: true,
+      admin: { name: "Ada", email: "ada@example.com" },
+      upgradeUrl: null,
+      creditsUrl: null,
+      overageUrl: null,
+    });
+  });
+
   it("says a team member's refused change is the owner's to make", () => {
     expect(readCloudRouteAnswer(204, null)).toEqual({});
     expect(readCloudRouteAnswer(403, { message: "owner only" }).refusal).toMatch(/team's owner/);
