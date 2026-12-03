@@ -4611,6 +4611,7 @@
   "1cd6128fbcb522f7": "プランの Cloud Workers の利用枠を使い切りました。",
   "6b53936962c8c482": "Task handed to a worker",
   "cd9e0573b4527cba": "Not started",
+  "599643b50c24d765": "Cloud job ended: {state}",
   "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
   "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
   "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
