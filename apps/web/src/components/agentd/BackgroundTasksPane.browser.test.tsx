@@ -23,6 +23,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import type * as AgentdState from "../../lib/agentdState";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { agentdTaskLink } from "./backgroundTasks.logic";
 import { BackgroundTasksPane as Pane } from "./BackgroundTasksPane";
 
 function BackgroundTasksPane(props: Parameters<typeof Pane>[0]) {
@@ -520,6 +521,76 @@ it("lists a task waiting on its own approval under Waiting with the answer comma
     .element(screen.getByText("libraos-core approval answer apr-own --reject", { exact: true }))
     .toBeVisible();
   expect(screen.getByText("Merge another task?").all()).toHaveLength(0);
+});
+
+it("opens, scrolls to and focuses the task a link names, once per navigation", async () => {
+  setup();
+  const held: AgentdTaskRow = { ...running, id: "hof-789aaa", title: "Ship the widget" };
+  bridge.useAgentdTasks.mockReturnValue(answer([running, held, finished]));
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === finished.id
+        ? taskDetails(finished, {
+            verdict: {
+              verdict: "verified",
+              check: null,
+              next: "Review the changes.",
+              delivery: null,
+            },
+          })
+        : taskDetails(id === held.id ? held : running, {}),
+    ),
+  );
+  bridge.approvals.mockReturnValue([
+    {
+      id: "apr-held",
+      text: "Edit files in the shared checkout?",
+      handoff: held.id,
+      requester: null,
+      action: null,
+      project: null,
+      ref: null,
+      requiredRole: null,
+      created: null,
+    },
+  ]);
+  const container = document.createElement("div");
+  container.style.height = "160px";
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />, {
+    container,
+    router: `/#agentd-task-${finished.id}`,
+  });
+  const runningRow = screen.getByRole("button", { name: /Build the widget/ });
+  const heldRow = screen.getByRole("button", { name: /Ship the widget Waiting for a person/ });
+  const finishedRow = screen.getByRole("button", { name: /Check the widget/ });
+  await expect.element(finishedRow).toHaveAttribute("aria-expanded", "true");
+  await expect.element(finishedRow).toHaveFocus();
+  await expect.element(screen.getByText("Review the changes.")).toBeVisible();
+  expect(container.querySelector(`#agentd-task-${finished.id}`)).toBe(
+    finishedRow.element().closest("li"),
+  );
+  expect(container.firstElementChild?.scrollTop).toBeGreaterThan(0);
+  await expect.element(runningRow).toHaveAttribute("aria-expanded", "false");
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "false");
+
+  const router = screen.router!;
+  const openHeld = () =>
+    act(() => router.navigate({ to: "/", ...agentdTaskLink(held.id), replace: true }));
+  await openHeld();
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "true");
+  await expect.element(heldRow).toHaveFocus();
+  await expect.element(screen.getByText("Edit files in the shared checkout?")).toBeVisible();
+
+  await userEvent.click(heldRow);
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(runningRow);
+  await screen.rerender(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "false");
+  await expect.element(runningRow).toHaveFocus();
+
+  await openHeld();
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "true");
+  await expect.element(heldRow).toHaveFocus();
 });
 
 it.each([true, false])(
