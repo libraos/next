@@ -108,8 +108,8 @@ export type TaskStartOutcome =
     }
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "github-refused"; readonly reason: AgentdCloudGitHubRefusal }
-  /** Claude Code never ran in folder: nothing started until the person trusts it. */
-  | { readonly kind: "untrusted"; readonly folder: string };
+  /** Claude Code never ran in folder: nothing started until the person trusts it, on this route. */
+  | { readonly kind: "untrusted"; readonly folder: string; readonly route: TaskStartRoute };
 
 /**
  * Everything a Start decides for the person: the fields filled from agentd's estimate and the
@@ -500,7 +500,7 @@ export function useTaskPlan({
       if (isCommandError(failure) && failure.cloudGitHubRefusal !== undefined)
         return { kind: "github-refused", reason: failure.cloudGitHubRefusal };
       if (isCommandError(failure) && failure.untrustedFolder !== undefined)
-        return { kind: "untrusted", folder: failure.untrustedFolder };
+        return { kind: "untrusted", folder: failure.untrustedFolder, route };
       if (isCommandError(failure) && failure.wrongKeyFile !== undefined)
         return {
           kind: "refused",

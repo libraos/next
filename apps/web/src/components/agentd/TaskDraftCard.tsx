@@ -62,7 +62,11 @@ export function TaskDraftCard({
   // A cloud task agentd saved but didn't confirm: followed until the synced list shows it started.
   const [offered, setOffered] = useState<string | null>(null);
   const [replaceSubmission, setReplaceSubmission] = useState<string | null>(null);
-  const [untrustedFolder, setUntrustedFolder] = useState<string | null>(null);
+  // The folder Claude Code needs trusted, and the route the refused Start asked for.
+  const [untrusted, setUntrusted] = useState<{
+    readonly folder: string;
+    readonly route: TaskStartRoute;
+  } | null>(null);
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
 
   function settle(outcome: TaskStartOutcome) {
@@ -98,7 +102,7 @@ export function TaskDraftCard({
         githubRefusal.report(outcome.reason);
         return;
       case "untrusted":
-        setUntrustedFolder(outcome.folder);
+        setUntrusted({ folder: outcome.folder, route: outcome.route });
         return;
       case "failed":
         setReplaceSubmission(outcome.replaceSubmission);
@@ -120,7 +124,7 @@ export function TaskDraftCard({
     setResult(null);
     githubRefusal.clear();
     setReplaceSubmission(null);
-    setUntrustedFolder(null);
+    setUntrusted(null);
     const outcome = await plan.start(replacing, trustClaudeFolder, route);
     if (outcome !== null) settle(outcome);
   }
@@ -154,9 +158,9 @@ export function TaskDraftCard({
         <StartTaskGitHubAccess cloud={cloud} />
       ) : null}
       <ClaudeTrustDialog
-        folder={untrustedFolder}
-        onTrust={() => void start(null, true)}
-        onCancel={() => setUntrustedFolder(null)}
+        folder={untrusted?.folder ?? null}
+        onTrust={() => void start(null, true, untrusted?.route)}
+        onCancel={() => setUntrusted(null)}
       />
       {startedId !== null && blocking !== null && plan.worker !== null ? (
         <div role="status" className="text-xs">

@@ -253,7 +253,11 @@ function StartTaskDialog({
   } | null>(null);
   const [privateFile, setPrivateFile] = useState<string | null>(null);
   const [fixingFile, setFixingFile] = useState(false);
-  const [untrustedFolder, setUntrustedFolder] = useState<string | null>(null);
+  // The folder Claude Code needs trusted, and the route the refused Start asked for.
+  const [untrusted, setUntrusted] = useState<{
+    readonly folder: string;
+    readonly route: TaskStartRoute;
+  } | null>(null);
   const { cloudKeyFileFix, retryStart } = useAgentdCommands();
   const canRetry = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
   const [retrying, setRetrying] = useState(false);
@@ -396,7 +400,7 @@ function StartTaskDialog({
         githubRefusal.report(outcome.reason);
         return;
       case "untrusted":
-        setUntrustedFolder(outcome.folder);
+        setUntrusted({ folder: outcome.folder, route: outcome.route });
         return;
       case "failed":
         setOutcomeUnknown(outcome.outcomeUnknown);
@@ -445,7 +449,7 @@ function StartTaskDialog({
     setReplace(null);
     githubRefusal.clear();
     setPrivateFile(null);
-    setUntrustedFolder(null);
+    setUntrusted(null);
     void plan.start(replacing, trustClaudeFolder, route).then((outcome) => {
       if (outcome !== null) settle(outcome);
     });
@@ -454,7 +458,7 @@ function StartTaskDialog({
   async function retry(trustedFolder?: string) {
     if (!retryable || retrying) return;
     setRetrying(true);
-    setUntrustedFolder(null);
+    setUntrusted(null);
     const result = await retryStart({
       environmentId,
       input: {
@@ -471,7 +475,7 @@ function StartTaskDialog({
     }
     const failure = squashAtomCommandFailure(result);
     if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
-      setUntrustedFolder(failure.untrustedFolder);
+      setUntrusted({ folder: failure.untrustedFolder, route: {} });
       return;
     }
     setStartError(showFailure(failure, gt("LibraOS Engine could not start the task.")));
@@ -874,11 +878,13 @@ function StartTaskDialog({
           )}
         </DialogFooter>
         <ClaudeTrustDialog
-          folder={untrustedFolder}
+          folder={untrusted?.folder ?? null}
           onTrust={() =>
-            offeredId === null ? submit(null, true) : void retry(untrustedFolder ?? undefined)
+            offeredId === null
+              ? submit(null, true, untrusted?.route)
+              : void retry(untrusted?.folder)
           }
-          onCancel={() => setUntrustedFolder(null)}
+          onCancel={() => setUntrusted(null)}
         />
       </DialogPopup>
     </Dialog>

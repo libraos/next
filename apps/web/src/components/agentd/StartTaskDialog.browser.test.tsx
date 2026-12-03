@@ -2903,3 +2903,90 @@ it("reads a Console with no route block as this machine, with the cloud checkbox
   await expect.element(page.getByRole("checkbox", { name: "Run in the cloud" })).not.toBeChecked();
   await expect.element(page.getByLabelText("Run on")).not.toBeInTheDocument();
 });
+
+function untrustedRepo() {
+  return AsyncResult.failure(
+    Cause.fail(
+      new AgentdCommandError({
+        message: "Claude Code hasn’t been allowed to work in /repo yet.",
+        notSetUp: false,
+        untrustedFolder: "/repo",
+      }),
+    ),
+  );
+}
+
+it("keeps Run on this machine through Claude folder trust, even once the commits are pushed", async () => {
+  setupRouting();
+  state.worker = "claude";
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  state.start
+    .mockResolvedValueOnce(untrustedRepo())
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }));
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await page.getByRole("button", { name: "Run on this machine" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect.element(question.getByText("Let Claude Code work in /repo?")).toBeVisible();
+  expect(state.start.mock.lastCall?.[0]?.input).not.toHaveProperty("where");
+
+  // A push that lands while the question is open makes the cloud eligible: still this machine.
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 0 };
+  await question.getByRole("button", { name: "Trust folder" }).click();
+  await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledTimes(2);
+  const trusted = state.start.mock.lastCall?.[0]?.input;
+  expect(trusted).toMatchObject({ worker: "claude", trustClaudeFolder: true });
+  expect(trusted).not.toHaveProperty("where");
+  expect(trusted).not.toHaveProperty("push");
+});
+
+it("keeps Push and run in cloud through Claude folder trust", async () => {
+  setupRouting();
+  state.worker = "claude";
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  state.start
+    .mockResolvedValueOnce(untrustedRepo())
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }));
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await page.getByRole("button", { name: "Push and run in cloud" }).click();
+  const question = page.getByRole("alertdialog");
+  await question.getByRole("button", { name: "Trust folder" }).click();
+  await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledTimes(2);
+  expect(state.start.mock.lastCall?.[0]?.input).toMatchObject({
+    where: "auto",
+    push: true,
+    trustClaudeFolder: true,
+  });
+});
+
+it("keeps a drafted task's Run on this machine through Claude folder trust", async () => {
+  setupRouting();
+  state.worker = "claude";
+  state.git = { hasWorkingTreeChanges: true, hasUpstream: true, aheadCount: 0 };
+  state.start
+    .mockResolvedValueOnce(untrustedRepo())
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }));
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={drafted} />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Run on this machine" }).click();
+  // The changes get committed and pushed while the question is open: still this machine.
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 0 };
+  await page.getByRole("alertdialog").getByRole("button", { name: "Trust folder" }).click();
+  await expect.element(card.getByText("Task hof-aabbcc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledTimes(2);
+  const [first, trusted] = state.start.mock.calls.map((call) => call[0].input);
+  expect(first).not.toHaveProperty("where");
+  expect(trusted).toMatchObject({ worker: "claude", trustClaudeFolder: true });
+  expect(trusted).not.toHaveProperty("where");
+});
