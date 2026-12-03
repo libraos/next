@@ -3982,9 +3982,20 @@
   "5cbcc5885809867a": "これらの手順が終わるまで、タスクはこのマシンで実行されます。モデルの提供元はあとでここで変更できます。",
   "7a53b251f960a6f9": "LibraOS にサインイン",
   "66fc427d7eda17e8": "GitHub に接続し、リポジトリに App をインストール",
+  "50839e978d606ef7": "このマシンの Cloud Workers キーを置き換えたら GitHub に接続してください。",
   "58c78e9853958b33": "サインイン後に GitHub に接続してください。",
   "d5d332c93e764501": "クラウドタスクのモデルの提供元を選ぶ",
   "d95c0ec500affcbd": "非表示",
+  "d783740445a98787": [
+    "この Cloud Workers は ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " を使用しています。GitHub リポジトリへのアクセスは、その運営者が付与します。"
+  ],
+  "ab2ea0d9d8ca30ec": "LibraOS Engine が使用している Cloud Workers サービスを示さなかったため、GitHub 接続を確認できません。",
   "582cb9672eeae3e4": "GitHub 接続済み",
   "55ac0bce7ae32518": [
     {
@@ -4015,9 +4026,12 @@
   ],
   "3d306f61a1b668b6": "LibraOS をもう一度開く",
   "90d23b3eb970f6cd": "ブラウザで続行",
+  "8d02bb5dfcb08999": "LibraOS にサインイン済みです。ブラウザで一度承認すると、LibraOS Engine がこのデバイスの Cloud Workers キーを新しいキーに置き換えます。コピーするものはありません。",
   "cb91c6e544cc9629": "LibraOS にサインイン済みです。ブラウザで一度承認すると、LibraOS Engine がこのデバイスの Cloud Workers キーを受け取ります。コピーするものはありません。",
+  "6f2d012898b9c562": "キーを置き換える",
   "474a37b8cca3dd8f": "Cloud Workers を有効にする",
   "0d620df6c7f9b2ff": "または、自分で作成したアカウントキーを貼り付けてください:",
+  "25911442769b118c": "LibraOS がこのマシンの Cloud Workers キーを拒否したため、タスクをクラウドで実行できません。新しいキーに置き換えてください。",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "ここで Cloud Workers をセットアップするには、この環境の LibraOS Next を更新してから、この画面を開き直してください。",
   "1364adc336d02fec": "LibraOS Engine はこのアプリに Cloud Workers のセットアップを提供しませんでした。代わりにターミナルでセットアップしてください:",
@@ -4769,6 +4783,7 @@
   "12cafaa8907f87d8": "このコンピューターの Git に名前またはメールが設定されていないため、ワーカーが作業をコミットできません。",
   "e7bd169d5b1807de": "Cloud Workers に使える LibraOS のクレジットが足りません。クレジットを購入するか、このタスクをこのマシンで実行してください。",
   "62dfd0d8a2ff0702": "プランの Cloud Workers の利用枠を使い切りました。アップグレードするか、クレジットを購入するか、このタスクをこのマシンで実行してください。",
+  "d55f21fae137d62d": "LibraOS がこのマシンの Cloud Workers キーを拒否しました。クラウドでタスクを実行するにはキーを置き換えてください。",
   "e0fb1011751b53eb": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "0719f5b7f3c689df": "リポジトリを OWNER/REPO の形式で入力してください。",
   "97edf5454d2c58cb": "入力したリポジトリを使うには Enter キーを押してください。",

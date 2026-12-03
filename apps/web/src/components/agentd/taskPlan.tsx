@@ -348,7 +348,11 @@ export function useTaskPlan({
             "Your plan’s Cloud Workers allowance is used up. Upgrade, buy credits, or run this task on this machine.",
           );
     if (cloud.enabled && cloud.setup?.problem === "setup")
-      return gt("Cloud Workers aren’t set up. Check the cloud configuration and account key file.");
+      return cloud.setup.keyRejected === true
+        ? gt(
+            "LibraOS rejected this machine’s Cloud Workers key. Replace it to run tasks in the cloud.",
+          )
+        : gt("Cloud Workers aren’t set up. Check the cloud configuration and account key file.");
     if (cloud.enabled && cloud.setup?.problem === "repository") return repositoryReason;
     if (cloud.enabled && cloud.repositoryProblem === "invalid")
       return gt("Enter the repository as OWNER/REPO.");

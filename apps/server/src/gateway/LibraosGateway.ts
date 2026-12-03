@@ -273,7 +273,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   });
 
   // Where a cloud key from Console may go: LibraOS's own Job API, on an agentd that installs keys
-  // and holds none. A key the person installed, or one for another Job API, is never replaced.
+  // and holds none. A key the person installed, or one for another Job API, is never replaced; one
+  // the Job API rejects (keyRejected) counts as none, since nothing runs on it.
   const cloudKeyDestination = Effect.gen(function* () {
     const setup = yield* bridge
       .cloudSetup({ cwd: null, includeBalance: true })

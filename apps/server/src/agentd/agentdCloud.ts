@@ -40,6 +40,7 @@ import {
   CLOUD_REASONS,
   cloudFailureReason,
   cloudGitHubRefusal,
+  cloudKeyRejected,
   cloudReason,
   cloudSetupProblem,
   cloudSetupReason,
@@ -577,17 +578,22 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     // A checkout without a GitHub origin still reads the account: the task names its repository.
     if (!includeBalance) return { ...emptySetup, ...base, project };
     // A read with no answer (timed out, unreadable) says nothing of whether the account has a key.
+    // A key the Job API refuses is no key: setup, which a new key may replace.
     const readAccount = run(agentdArgs.cloudBalance(), { command }).pipe(
       Effect.map((stdout) => ({ balance: readBalance(stdout), answered: true })),
       Effect.catchTags({
-        AgentdCommandError: (error) =>
-          Effect.succeed({
+        AgentdCommandError: (error) => {
+          const rejected = !error.notSetUp && cloudKeyRejected(error.message);
+          return Effect.succeed({
             balance: {
               ...emptySetup,
-              problem: error.notSetUp ? ("setup" as const) : cloudProblem(error.message),
+              problem:
+                error.notSetUp || rejected ? ("setup" as const) : cloudProblem(error.message),
+              ...(rejected ? { keyRejected: true } : {}),
             },
             answered: !gaveNoAnswer(error.message),
-          }),
+          });
+        },
       }),
     );
     const [{ balance, answered }, subscription, modelSource] = yield* Effect.all(

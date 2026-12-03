@@ -3984,9 +3984,20 @@
   "5cbcc5885809867a": "Until these steps are done, tasks run on this machine. You can change the model source later here.",
   "7a53b251f960a6f9": "Sign in to LibraOS",
   "66fc427d7eda17e8": "Connect GitHub and install the App on the repository",
+  "50839e978d606ef7": "Connect GitHub once this machine’s Cloud Workers key is replaced.",
   "58c78e9853958b33": "Connect GitHub after signing in.",
   "d5d332c93e764501": "Choose the model source for cloud tasks",
   "d95c0ec500affcbd": "Hide",
+  "d783740445a98787": [
+    "These Cloud Workers use ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Whoever runs it gives it access to your GitHub repositories."
+  ],
+  "ab2ea0d9d8ca30ec": "LibraOS Engine didn’t say which Cloud Workers service it uses, so the GitHub connection can’t be checked.",
   "582cb9672eeae3e4": "GitHub connected",
   "55ac0bce7ae32518": [
     "GitHub App installed on ",
@@ -4018,9 +4029,12 @@
   ],
   "3d306f61a1b668b6": "Open LibraOS again",
   "90d23b3eb970f6cd": "Continue in browser",
+  "8d02bb5dfcb08999": "You’re signed in to LibraOS. Approve once in your browser and LibraOS Engine replaces this device’s Cloud Workers key with a new one, with nothing to copy.",
   "cb91c6e544cc9629": "You’re signed in to LibraOS. Approve once in your browser and LibraOS Engine gets this device’s Cloud Workers key, with nothing to copy.",
+  "6f2d012898b9c562": "Replace key",
   "474a37b8cca3dd8f": "Turn on Cloud Workers",
   "0d620df6c7f9b2ff": "Or paste an account key you created yourself:",
+  "25911442769b118c": "LibraOS rejected this machine’s Cloud Workers key, so tasks can’t run in the cloud. Replace it with a new key.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "To set up Cloud Workers here, update LibraOS Next on this environment, then reopen this view.",
   "1364adc336d02fec": "LibraOS Engine didn’t offer Cloud Workers setup to this app. Set it up in a terminal instead:",
@@ -4773,6 +4787,7 @@
   "12cafaa8907f87d8": "Git has no name or email on this computer, so a worker can’t commit its work.",
   "e7bd169d5b1807de": "There aren’t enough LibraOS credits for Cloud Workers. Buy credits, or run this task on this machine.",
   "62dfd0d8a2ff0702": "Your plan’s Cloud Workers allowance is used up. Upgrade, buy credits, or run this task on this machine.",
+  "d55f21fae137d62d": "LibraOS rejected this machine’s Cloud Workers key. Replace it to run tasks in the cloud.",
   "e0fb1011751b53eb": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "0719f5b7f3c689df": "Enter the repository as OWNER/REPO.",
   "97edf5454d2c58cb": "Press Enter to use the repository you typed.",
