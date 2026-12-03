@@ -223,8 +223,11 @@ export function useTaskPlan({
       ? route.reason
       : null;
   const promptKey = allowancePromptKey(window, new Date(nowMs));
+  // A team member can't upgrade or buy: the team's admin does, so the prompt isn't theirs.
   const allowancePrompt =
-    moneyReason !== null && shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
+    moneyReason !== null &&
+    route?.member !== true &&
+    shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
       ? { reason: moneyReason, key: promptKey, until }
       : null;
   // Checked before anything starts: the engine, the worker's sign-in and the repository.
