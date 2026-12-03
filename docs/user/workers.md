@@ -60,12 +60,13 @@ to keep any request local. With **This machine**, the agent edits your checkout 
 
 The card shows where the task runs and why, its cap and **Cancel**; then its state, time and cost;
 and at the end its result, **Open PR**, **Pull to local** and **Continue**. **Pull to local** brings
-the task's branch into your checkout only when you choose it, and asks first if you have
-uncommitted changes. **Continue** starts your next request in the composer, so the follow-up task
-builds on the same branch. When the task ends, the session continues by itself and the agent
-reports the result. If the task ran on your machine instead of the cloud, the card says why and
-offers the fix, such as **Install App**, **Buy credits** or **Trust this repository** and **Retry**.
-On a team, your team admin raises the allowance and sets **Run tasks on**.
+the task's branch into your checkout only when you choose it, asks first if you have uncommitted
+changes, and stops rather than replace a file Git ignores, such as a local config. **Continue**
+starts your next request in the composer, so the follow-up task builds on the same branch. When the
+task ends, the session continues by itself and the agent reports the result. If the task ran on your
+machine instead of the cloud, the card says why and offers the fix, such as **Install App**, **Buy
+credits** or **Trust this repository** and **Retry**. On a team, your team admin raises the
+allowance and sets **Run tasks on**.
 
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to

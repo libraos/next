@@ -79,6 +79,18 @@ export function prunedLinks(links: ReadonlyArray<Link>, now: number): Link[] {
     .slice(-MAX_LINKS);
 }
 
+const nulSeparated = (text: string) => text.split("\0").filter((path) => path !== "");
+
+/** Whether a path the branch adds is, or is inside, or holds an ignored file or folder here. */
+export function replacesIgnored(added: ReadonlyArray<string>, ignored: ReadonlyArray<string>) {
+  const entries = ignored.map((entry) => entry.replace(/\/$/, ""));
+  return added.some((path) =>
+    entries.some(
+      (entry) => path === entry || path.startsWith(`${entry}/`) || entry.startsWith(`${path}/`),
+    ),
+  );
+}
+
 const commandError = (message: string) => new AgentdCommandError({ message, notSetUp: false });
 
 const make = Effect.gen(function* () {
@@ -350,11 +362,37 @@ const make = Effect.gen(function* () {
       const ref = local ? `refs/heads/${branch}` : "FETCH_HEAD";
       if ((yield* git(input.cwd, ["merge-base", "--is-ancestor", ref, "HEAD"])).ok)
         return { outcome: "current", branch };
-      if ((yield* git(input.cwd, ["merge", "--ff-only", ref])).ok)
+      // status --porcelain lists no ignored files, and a merge replaces one the branch starts
+      // tracking (a local config); Git 2.34's merge-ort does so even with --no-overwrite-ignore.
+      const added = yield* git(input.cwd, [
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=A",
+        "-z",
+        "HEAD",
+        ref,
+      ]);
+      const ignored = yield* git(input.cwd, [
+        "ls-files",
+        "-z",
+        "--others",
+        "--ignored",
+        "--exclude-standard",
+        "--directory",
+      ]);
+      if (
+        !added.ok ||
+        !ignored.ok ||
+        replacesIgnored(nulSeparated(added.stdout), nulSeparated(ignored.stdout))
+      )
+        return { outcome: "conflict", branch };
+      if ((yield* git(input.cwd, ["merge", "--ff-only", "--no-overwrite-ignore", ref])).ok)
         return { outcome: "merged", branch };
       // Over uncommitted work only a fast-forward: undoing a merge could not give those changes back.
       if (dirty) return { outcome: "conflict", branch };
-      if ((yield* git(input.cwd, ["merge", "--no-edit", ref], Duration.minutes(1))).ok)
+      const merge = ["merge", "--no-edit", "--no-overwrite-ignore", ref];
+      if ((yield* git(input.cwd, merge, Duration.minutes(1))).ok)
         return { outcome: "merged", branch };
       yield* git(input.cwd, ["merge", "--abort"]);
       return { outcome: "conflict", branch };
