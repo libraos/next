@@ -108,4 +108,43 @@ describe("main app return location", () => {
     router.history.forward();
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(otherThreadPath));
   });
+
+  it("closes Settings after a visit to Join a team onto the page Settings opened over", async () => {
+    await using screen = await render(<ReturnControls />, { router: "/" });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: THREAD_PATH }));
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    // Settings' Join a team link, then Join a team's Back.
+    await settled(
+      router,
+      router.navigate({ to: "/welcome", search: { screen: "team", from: "/settings/general" } }),
+    );
+    expect(router.state.location.href).toBe("/welcome?screen=team&from=%2Fsettings%2Fgeneral");
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.href).toBe(THREAD_PATH));
+
+    router.history.forward();
+    await vi.waitFor(() => expect(router.state.location.href).toBe(THREAD_PATH));
+    router.history.back();
+    await vi.waitFor(() => expect(router.state.location.href).toBe("/"));
+    router.history.forward();
+    await vi.waitFor(() => expect(router.state.location.href).toBe(THREAD_PATH));
+  });
+
+  it("keeps Join a team opened outside Settings as the page to return to", async () => {
+    await using screen = await render(<ReturnControls />, { router: THREAD_PATH });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+
+    await settled(router, router.navigate({ href: "/agentd" }));
+    await settled(router, router.navigate({ href: "/welcome?screen=team" }));
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.href).toBe("/welcome?screen=team"));
+    await userEvent.click(screen.getByRole("button", { name: "Back to app" }));
+    await vi.waitFor(() => expect(router.state.location.href).toBe("/welcome?screen=team"));
+  });
 });
