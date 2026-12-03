@@ -150,6 +150,31 @@ interface CloudFeatures {
   readonly where: boolean;
 }
 
+// The usage form at `start`: up to the next "|" outside brackets, or the first line that is not
+// indented. Engine wraps a form over indented lines, and setup's `[--key-file FILE|- | …]` is one
+// option, not a new form.
+function usageForm(help: string, start: number): string {
+  let depth = 0;
+  for (let at = start; at < help.length; at++) {
+    const char = help[at];
+    if (char === "[" || char === "(" || char === "{") depth++;
+    else if (char === "]" || char === ")" || char === "}") depth = Math.max(0, depth - 1);
+    else if ((char === "|" && depth === 0) || (char === "\n" && !/[ \t]/.test(help[at + 1] ?? "")))
+      return help.slice(start, at);
+  }
+  return help.slice(start);
+}
+
+/** The `help cloud` subcommands the app drives: `setup` with `--key-file`, and `github`. */
+export function cloudCommandsOf(help: string) {
+  return {
+    setup: Array.from(help.matchAll(/(?<=^|[\s|])setup\s+\[/gu)).some((form) =>
+      /--key-file\b/.test(usageForm(help, form.index)),
+    ),
+    github: /(?:^|[\s[|])github(?=[\s|\]]|$)/u.test(help),
+  };
+}
+
 /** `[cloud] model_access`, unset reading as Engine's default (console); null for a value unknown here. */
 function modelSourceOf(value: string | null): AgentdCloudModelSource | null {
   if (value === null || value === "console" || value === "libraos") return "console";
@@ -386,10 +411,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           (help) => /usage/i.test(help),
           () => commandError("LibraOS Engine did not answer the cloud command probe."),
         ),
-        Effect.map((help) => ({
-          setup: /(?:^|[\s|])setup \[[^\n]*--key-file\b/u.test(help),
-          github: /(?:^|[\s[|])github(?=[\s|\]]|$)/u.test(help),
-        })),
+        Effect.map(cloudCommandsOf),
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
   );
