@@ -282,8 +282,14 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       return yield* fail("LibraOS Engine didn't answer. Try again.");
     }
     // Update only for an Engine older than Cloud Workers or `cloud setup`: newer ones have both.
-    if (!setup.supported || setup.canConfigure === false) {
+    // The desktop app's own Engine is that old only in an app that old, so the app is updated.
+    if (!setup.supported || setup.setupNeedsUpgrade === true) {
       return yield* fail("This LibraOS Engine can't set up Cloud Workers. Update LibraOS Engine.");
+    }
+    if (setup.canConfigure === false) {
+      return yield* fail(
+        "This app's LibraOS Engine can't set up Cloud Workers. Update LibraOS Next.",
+      );
     }
     if (setup.canConfigure !== true) {
       return yield* fail(

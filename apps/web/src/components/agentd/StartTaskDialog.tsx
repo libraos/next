@@ -819,6 +819,7 @@ function StartTaskDialog({
                   <CloudWorkersSetup
                     environmentId={environmentId}
                     canConfigure={cloud.setup?.canConfigure}
+                    setupNeedsUpgrade={cloud.setup?.setupNeedsUpgrade}
                     setupUrl={cloud.setup?.setupUrl}
                     onConfigured={cloud.refresh}
                   />

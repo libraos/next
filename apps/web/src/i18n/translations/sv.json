@@ -4007,6 +4007,7 @@
   "474a37b8cca3dd8f": "Slå på Cloud Workers",
   "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
+  "78b928c2e2ecd90e": "Om du vill konfigurera Cloud Workers här uppdaterar du LibraOS Next i den här miljön och öppnar sedan vyn igen.",
   "1364adc336d02fec": "LibraOS Engine erbjöd inte den här appen att konfigurera Cloud Workers. Konfigurera dem i en terminal i stället:",
   "ad4a60d4f1127836": "LibraOS Engine didn’t say where it would send an account key, so none is asked for here.",
   "d4303d9c68fbd944": "This connection can’t set up Cloud Workers.",

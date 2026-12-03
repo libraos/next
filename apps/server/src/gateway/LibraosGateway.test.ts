@@ -1022,7 +1022,10 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.include(failureText(yield* Effect.exit(gateway.signInStart("cloud"))), "Sign in");
     }).pipe(Effect.provide(made.layer));
 
-    const later = setup({ cloudKey: cloudKeyMade, cloudSetup: { canConfigure: false } });
+    const later = setup({
+      cloudKey: cloudKeyMade,
+      cloudSetup: { canConfigure: false, setupNeedsUpgrade: true },
+    });
     yield* Effect.gen(function* () {
       assert.isTrue(Exit.isSuccess(yield* signIn()));
       // Refused before any code is asked for: no browser opens for a key agentd would not take.
@@ -1032,6 +1035,21 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.include(failureText(exit), "Update LibraOS Engine");
       assert.strictEqual(later.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
     }).pipe(Effect.provide(later.layer));
+
+    // The desktop app's own Engine is that old: a newer app brings setup, an upgrade doesn't.
+    const bundledOlder = setup({ cloudKey: cloudKeyMade, cloudSetup: { canConfigure: false } });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = bundledOlder.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "Update LibraOS Next.");
+      assert.notInclude(failureText(exit), "Update LibraOS Engine");
+      assert.strictEqual(
+        bundledOlder.cloud.filter((r) => r.url === "/v1/device/code").length,
+        codes,
+      );
+    }).pipe(Effect.provide(bundledOlder.layer));
 
     // An Engine that didn't answer may need no update: try again.
     const unanswered = setup({ cloudKey: cloudKeyMade, cloudSetup: { unreachable: true } });

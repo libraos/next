@@ -4006,6 +4006,7 @@
   "474a37b8cca3dd8f": "Cloud Workers 켜기",
   "0d620df6c7f9b2ff": "또는 직접 만든 계정 키를 붙여 넣으세요:",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
+  "78b928c2e2ecd90e": "여기에서 Cloud Workers를 설정하려면 이 환경의 LibraOS Next를 업데이트한 다음 이 화면을 다시 여세요.",
   "1364adc336d02fec": "LibraOS Engine이 이 앱에 Cloud Workers 설정을 제공하지 않았습니다. 대신 터미널에서 설정하세요:",
   "ad4a60d4f1127836": "LibraOS Engine didn’t say where it would send an account key, so none is asked for here.",
   "d4303d9c68fbd944": "This connection can’t set up Cloud Workers.",

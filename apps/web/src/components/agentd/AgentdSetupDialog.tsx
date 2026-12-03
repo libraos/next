@@ -215,6 +215,7 @@ function AgentdSetupDialog({
                   <CloudWorkersSetup
                     environmentId={environmentId}
                     canConfigure={setup.canConfigure}
+                    setupNeedsUpgrade={setup.setupNeedsUpgrade}
                     setupUrl={setup.setupUrl}
                     onConfigured={() => {
                       setLinkedHere(true);

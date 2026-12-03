@@ -139,6 +139,9 @@ export const UPGRADE_ROUTING =
   "This version of LibraOS Engine can’t choose where a task runs. Run libraos-core upgrade, then try again.";
 const UPGRADE_SETUP =
   "This version of LibraOS Engine can’t set up Cloud Workers. Run libraos-core upgrade, then try again.";
+// The desktop app runs its own Engine or a newer one, so only a newer app brings `cloud setup`.
+const UPDATE_APP_SETUP =
+  "This app’s LibraOS Engine can’t set up Cloud Workers. Update LibraOS Next, then try again.";
 // Engine answered without the `cloud setup` form the app drives; nothing says an upgrade adds it.
 const SETUP_NOT_OFFERED =
   "LibraOS Engine didn’t offer Cloud Workers setup to this app, so the key wasn’t sent. Run libraos-core cloud setup in a terminal instead.";
@@ -384,8 +387,10 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   readonly platform: string;
   /** Whose key a file on this host holds; null when it can't be read or told. */
   readonly keyProvider: (path: string) => Effect.Effect<"anthropic" | "openai" | null>;
+  /** The desktop app chose agentd: its bundled one, or one on PATH that is newer. */
+  readonly bundled: boolean;
 }) {
-  const { binary, run, runProcess, isAbsolute, args, platform, keyProvider } = deps;
+  const { binary, run, runProcess, isAbsolute, args, platform, keyProvider, bundled } = deps;
   // A second Start for a project waits on agentd's answer to the first, in this server too.
   const inFlight = new Set<string>();
   const capabilities = yield* Cache.makeWith(
@@ -559,8 +564,10 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const setupUrl = destination ?? null;
     const base = {
       supported: true,
-      // Absent unless Engine named `cloud setup`, or is older than it: an upgrade adds it then.
+      // Absent unless Engine named `cloud setup`, or is older than it: an upgrade adds it then,
+      // of Engine or, for the desktop app's own, of the app.
       ...(known !== null && (known.setup || known.older) ? { canConfigure: known.setup } : {}),
+      ...(known?.older === true && !bundled ? { setupNeedsUpgrade: true } : {}),
       setupUrl,
       subscription: null,
       ...(features.where ? { routing: true } : {}),
@@ -622,12 +629,12 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const found = yield* cloudAgentd.pipe(
       Effect.catchTags({ AgentdCommandError: () => Effect.fail(unanswered()) }),
     );
-    if (found === null) return yield* commandError(UPGRADE_SETUP);
+    const older = bundled ? UPDATE_APP_SETUP : UPGRADE_SETUP;
+    if (found === null) return yield* commandError(older);
     const commands = yield* Cache.get(cloudCommands, [found.command, found.version]).pipe(
       Effect.mapError(unanswered),
     );
-    if (!commands.setup)
-      return yield* commandError(commands.older ? UPGRADE_SETUP : SETUP_NOT_OFFERED);
+    if (!commands.setup) return yield* commandError(commands.older ? older : SETUP_NOT_OFFERED);
     // agentd never prints the key; the reason is scrubbed of it all the same.
     const scrub = (message: string) => message.split(secret).join("[redacted]");
     const argv = yield* args(() => agentdArgs.cloudConfigure(url));

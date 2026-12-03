@@ -453,6 +453,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         Effect.map((check) => check.provider),
         Effect.orElseSucceed(() => null),
       ),
+    bundled: env.AGENTD_DESKTOP_BUNDLED === "1",
   });
 
   const readShow = (id: string) =>

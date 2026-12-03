@@ -2247,6 +2247,7 @@ describe("AgentdBridge", () => {
       expect(yield* bridge.cloudSetup({ cwd, includeBalance: true })).toEqual({
         supported: true,
         canConfigure: false,
+        setupNeedsUpgrade: true,
         setupUrl: null,
         subscription: null,
         project: "fork-owner/its-fork",
@@ -3054,6 +3055,7 @@ describe("AgentdBridge", () => {
       expect(yield* setup).toMatchObject({
         supported: true,
         canConfigure: false,
+        setupNeedsUpgrade: true,
         problem: "setup",
       });
       probe = "timeout";
@@ -3068,11 +3070,50 @@ describe("AgentdBridge", () => {
       const unlisted = yield* setup;
       expect(unlisted).toMatchObject({ supported: true, problem: "setup" });
       expect(unlisted).not.toHaveProperty("canConfigure");
+      expect(unlisted).not.toHaveProperty("setupNeedsUpgrade");
       expect(unlisted).not.toHaveProperty("unreachable");
       expect((yield* configure).message).toBe(
         "LibraOS Engine didn’t offer Cloud Workers setup to this app, so the key wasn’t sent. Run libraos-core cloud setup in a terminal instead.",
       );
       expect(keyed()).toEqual([]);
+    }),
+  );
+
+  it.effect("sends a bundled Engine older than cloud setup to an app update, not an upgrade", () =>
+    Effect.gen(function* () {
+      const key = "lcw_live_0123456789abcdefghij";
+      const runs: Array<ProcessRunner.ProcessRunInput> = [];
+      // The desktop app runs its bundled Engine, or a newer one: here one pinned before v0.1.15.
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath, AGENTD_DESKTOP_BUNDLED: "1" },
+        (input) => {
+          runs.push(input);
+          switch (input.args.join(" ")) {
+            case "version":
+              return Effect.succeed(output("agentd v0.1.14"));
+            case "handoff offer --help":
+              return Effect.succeed(output("usage: agentd handoff offer [--cloud]"));
+            case "help cloud":
+              return Effect.succeed({ ...output("", 1), stderr: "error: unknown command help" });
+            case "cloud balance --json":
+              return Effect.succeed({
+                ...output("", 78),
+                stderr: "Cloud Workers are not set up: [cloud] url is missing.",
+              });
+            default:
+              return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+          }
+        },
+      );
+      const answer = yield* bridge.cloudSetup({ cwd: null, includeBalance: true });
+      expect(answer).toMatchObject({ supported: true, canConfigure: false, problem: "setup" });
+      expect(answer).not.toHaveProperty("setupNeedsUpgrade");
+      expect(
+        (yield* Effect.flip(bridge.cloudConfigure({ key, url: HOSTED_JOB_API }))).message,
+      ).toBe(
+        "This app’s LibraOS Engine can’t set up Cloud Workers. Update LibraOS Next, then try again.",
+      );
+      expect(runs.filter(({ stdin }) => stdin !== undefined)).toEqual([]);
     }),
   );
 
