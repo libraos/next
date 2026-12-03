@@ -1106,7 +1106,7 @@ describe("AgentdBridge", () => {
         { state: "claimed" },
         { worker_running: true },
         { worker_state: "blocked" },
-        { start_tool: "claude" },
+        { start_tool: "claude", dispatched: "2026-11-24T09:00:00+00:00" },
         { parked: "Environment setup failed" },
         { worker: "codex" },
         { worker_tool: "codex" },
@@ -1634,6 +1634,85 @@ describe("AgentdBridge", () => {
       expect(yield* ranWith({ early: ["agentd", "libraos-core"], late: ["libraos-engine"] })).toBe(
         path.join("late", "libraos-engine"),
       );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Retry dispatches a task Start offered but agentd's readiness refused", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      // As `new --no-start` leaves it: offered, its start tool named, never dispatched.
+      const held = {
+        id: "hof-1806ec8f61",
+        state: "offered",
+        to_session: "any",
+        start_tool: "claude",
+        worker: null,
+        worker_cwd: repo,
+        origin: { dir: repo },
+        dispatched: null,
+        claimer: null,
+      };
+      let details: Record<string, unknown> = held;
+      const readiness = `error: dispatch readiness: Claude Code does not trust ${repo} ("Workspace not trusted" at start)`;
+      let trusted = false;
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const line = input.args.join(" ");
+        calls.push(line);
+        if (line === `handoff show ${held.id} --json`)
+          return Effect.succeed(output(JSON.stringify(details)));
+        if (line === `handoff dispatch ${held.id} --tool claude`) {
+          return Effect.succeed(
+            trusted
+              ? output("{}")
+              : { ...output(""), code: ChildProcessSpawner.ExitCode(1), stderr: readiness },
+          );
+        }
+        if (line === "handoff list --limit 20 --json") return Effect.succeed(output("[]"));
+        return Effect.die(`unexpected agentd ${line}`);
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      const retry = { id: held.id, worker: "claude", action: "queued" } as const;
+
+      // Claude Code was never trusted here: the app asks, as Start does, before agentd runs.
+      expect(yield* Effect.flip(bridge.retryStart(retry))).toMatchObject({
+        untrustedFolder: repo,
+      });
+      expect(calls).toEqual([`handoff show ${held.id} --json`]);
+      calls.length = 0;
+      // agentd's readiness refuses again: the same actionable reason, the task still offered.
+      const refused = yield* bridge.retryStart({ ...retry, trustedFolder: repo });
+      expect(refused).toMatchObject({ id: held.id, started: false });
+      expect(refused.note).toContain("Workspace not trusted");
+      expect(calls).toEqual([
+        `handoff show ${held.id} --json`,
+        `handoff dispatch ${held.id} --tool claude`,
+      ]);
+      calls.length = 0;
+      trusted = true;
+      expect(yield* bridge.retryStart(retry)).toEqual({ id: held.id, started: true, note: null });
+      // Dispatched once, as Start did: its own worktree, never the app session's checkout.
+      expect(calls.filter((call) => call.startsWith("handoff dispatch"))).toEqual([
+        `handoff dispatch ${held.id} --tool claude`,
+      ]);
+      expect(calls.some((call) => call.startsWith("session join"))).toBe(false);
+
+      // Once a worker has it, it is no longer waiting.
+      for (const changed of [
+        { state: "claimed", claimer: "claude-ab1234" },
+        { dispatched: "2026-12-03T05:50:00+00:00" },
+        { worker_running: true },
+        { cloud_state: "queued" },
+      ]) {
+        details = { ...held, ...changed };
+        expect(yield* Effect.flip(bridge.retryStart(retry))).toMatchObject({
+          queuedStartRefusal: "no-longer-queued",
+        });
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
