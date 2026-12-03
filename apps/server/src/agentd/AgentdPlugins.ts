@@ -361,6 +361,10 @@ export class AgentdPluginsService extends Context.Service<
     readonly list: (
       input: AgentdPluginsListInput,
     ) => Effect.Effect<AgentdPlugins, AgentdPluginError>;
+    /** The listing with every catalogue read now, whatever its age. */
+    readonly refresh: (
+      input: AgentdPluginsListInput,
+    ) => Effect.Effect<AgentdPlugins, AgentdPluginError>;
     readonly install: (input: AgentdPluginInput) => Effect.Effect<AgentdPlugins, AgentdPluginError>;
     readonly remove: (
       input: AgentdPluginRemoveInput,
@@ -481,6 +485,18 @@ interface Served {
   readonly connection: boolean;
   readonly state: AgentdPluginCatalogState;
   readonly catalog: PluginCatalog | undefined;
+  /** When the catalogue last read; undefined when it never has. */
+  readonly fetchedAt: string | undefined;
+  /** The latest read failed, so `catalog` is what an earlier one kept. */
+  readonly readFailed: boolean;
+}
+
+/** An entry whose pinned commit does not describe it. */
+interface PinMismatch {
+  readonly _tag: "PinMismatch";
+  readonly sha: string;
+  readonly version: string;
+  readonly message: string;
 }
 
 interface Catalogs {
@@ -593,6 +609,8 @@ const make = Effect.gen(function* () {
     const cached = {
       state: cache?.catalog === undefined ? ("none" as const) : ("cache" as const),
       catalog: cache?.catalog,
+      fetchedAt: cache?.fetchedAt,
+      readFailed: cache !== null && cache.attemptedAt !== cache.fetchedAt,
       failure: undefined as string | undefined,
     };
     if (!force && !fetchDue(cache, now)) return cached;
@@ -608,10 +626,18 @@ const make = Effect.gen(function* () {
           }
         : { attemptedAt, fetchedAt: attemptedAt, catalog: fetched };
     yield* writeAtomic(file, encodeCache(next)).pipe(Effect.ignore);
-    if (fetched !== null)
-      return { state: "fetched" as const, catalog: fetched, failure: undefined };
+    if (fetched !== null) {
+      return {
+        state: "fetched" as const,
+        catalog: fetched,
+        fetchedAt: attemptedAt,
+        readFailed: false,
+        failure: undefined,
+      };
+    }
     return {
       ...cached,
+      readFailed: true,
       failure:
         result._tag === "Failure" ? result.failure : "catalog.json is not a plugin catalogue",
     };
@@ -700,8 +726,10 @@ const make = Effect.gen(function* () {
     return yield* fetchCatalog(sourceCacheFile(repository), readCatalog(get), force);
   });
 
-  /** Every catalogue: the official one first, then those a person added. */
-  const catalogs = Effect.fn("AgentdPlugins.catalogs")(function* () {
+  /** Every catalogue: the official one first, then those a person added; `force` reads it now. */
+  const catalogs = Effect.fn("AgentdPlugins.catalogs")(function* (
+    force: (origin: PluginOrigin) => boolean = () => false,
+  ) {
     const sources = yield* readSources;
     const official = yield* fetchCatalog(
       catalogFile,
@@ -710,7 +738,7 @@ const make = Effect.gen(function* () {
           Effect.provideService(HttpClient.HttpClient, http),
         ),
       ),
-      false,
+      force({ kind: "official" }),
     );
     const served: Served[] = [
       {
@@ -718,19 +746,25 @@ const make = Effect.gen(function* () {
         repository: OFFICIAL_REPOSITORY,
         hasToken: false,
         connection: false,
-        ...official,
+        state: official.state,
+        catalog: official.catalog,
+        fetchedAt: official.fetchedAt,
+        readFailed: official.readFailed,
       },
     ];
     for (const { repository } of sources.github) {
       const auth = yield* sourceAuth(repository, sources);
-      const read = yield* githubCatalog(repository, auth, false);
+      const origin = { kind: "github", repository } as const;
+      const read = yield* githubCatalog(repository, auth, force(origin));
       served.push({
-        origin: { kind: "github", repository },
+        origin,
         repository,
         hasToken: auth.kind === "token",
         connection: auth.kind === "connection",
         state: read.state,
         catalog: read.catalog,
+        fetchedAt: read.fetchedAt,
+        readFailed: read.readFailed,
       });
     }
     return { sources, served } satisfies Catalogs;
@@ -1365,6 +1399,8 @@ const make = Effect.gen(function* () {
       hasToken: served.hasToken,
       ...(served.connection ? { githubConnection: true as const } : {}),
       state: served.state,
+      ...(served.fetchedAt === undefined ? {} : { fetchedAt: served.fetchedAt }),
+      ...(served.readFailed ? { readFailed: true as const } : {}),
     }));
     return {
       source: all.served[0]?.state ?? "none",
@@ -1377,6 +1413,10 @@ const make = Effect.gen(function* () {
 
   const list = Effect.fn("AgentdPlugins.list")(function* (input: AgentdPluginsListInput) {
     return yield* listing(yield* catalogs(), input.projectId);
+  });
+
+  const refresh = Effect.fn("AgentdPlugins.refresh")(function* (input: AgentdPluginsListInput) {
+    return yield* listing(yield* catalogs(() => true), input.projectId);
   });
 
   const filesystem = (what: string) => () =>
@@ -1423,8 +1463,13 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const installPinned = Effect.fn("AgentdPlugins.installPinned")(function* (
+  /**
+   * Installs the catalogue's entry, or answers the mismatch when its commit does not describe it.
+   * `after`: the entry that mismatched, so its catalogue is read again first.
+   */
+  const installPinnedFrom = Effect.fn("AgentdPlugins.installPinnedFrom")(function* (
     input: AgentdPluginInput,
+    after: PinMismatch | null,
   ) {
     yield* notRunning(input.id);
     const key = parsePluginKey(input.id);
@@ -1435,8 +1480,8 @@ const make = Effect.gen(function* () {
         "A local plugin is read from its folder; nothing is installed.",
       );
     }
-    const all = yield* catalogs();
     const origin = key.origin;
+    const all = yield* catalogs((candidate) => after !== null && sameOrigin(candidate, origin));
     const served = all.served.find((candidate) => sameOrigin(candidate.origin, origin));
     if (served === undefined) {
       return yield* fail("unknown", `${input.id}'s catalogue is no longer a source.`);
@@ -1445,6 +1490,10 @@ const make = Effect.gen(function* () {
     if (entry === undefined) return yield* fail("unknown", `${key.id} is not in the catalogue.`);
     if (!validPluginVersion(entry.version)) {
       return yield* fail("unsafe", `${entry.version} is not a safe version name.`);
+    }
+    // The catalogue read again still lists the same pin: nothing new to download.
+    if (after !== null && after.sha === entry.source.sha && after.version === entry.version) {
+      return after;
     }
     const repository = githubRepository(entry.source.url);
     if (repository === null) {
@@ -1501,13 +1550,15 @@ const make = Effect.gen(function* () {
     });
     const manifest = read._tag === "Valid" ? read.plugin : null;
     if (manifest === null || manifest.id !== entry.id || manifest.version !== entry.version) {
-      return yield* fail(
-        "invalid",
-        [
+      return {
+        _tag: "PinMismatch",
+        sha: entry.source.sha,
+        version: entry.version,
+        message: [
           `The plugin at commit ${entry.source.sha} does not describe ${entry.id} ${entry.version}.`,
           ...(read._tag === "Invalid" ? read.reasons : []),
         ].join("\n"),
-      );
+      } satisfies PinMismatch;
     }
     const before = yield* installed(input.id);
     const pluginFolder = path.join(cacheBase, sourceFolder(origin), input.id);
@@ -1559,6 +1610,17 @@ const make = Effect.gen(function* () {
     if (before !== null && before.folder !== folder)
       yield* removeInstall(before).pipe(Effect.ignore);
     return yield* listing(all);
+  });
+
+  // A catalogue fixed after pinning a version at the wrong commit is read again once, not a day on.
+  const installPinned = Effect.fn("AgentdPlugins.installPinned")(function* (
+    input: AgentdPluginInput,
+  ) {
+    const first = yield* installPinnedFrom(input, null);
+    if (!("_tag" in first)) return first;
+    const second = yield* installPinnedFrom(input, first);
+    if (!("_tag" in second)) return second;
+    return yield* fail("invalid", second.message);
   }, lock.withPermits(1));
 
   /** Gives `to` what the plugin had as `from` (switches, values, secrets, data) and removes `from`. */
@@ -2430,6 +2492,7 @@ const make = Effect.gen(function* () {
     setDeveloperMode,
     addLocal,
     list,
+    refresh,
     install,
     remove,
     setup,

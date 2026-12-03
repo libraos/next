@@ -88,6 +88,11 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdPluginsSetSettings,
       scheduler,
     }),
+    pluginsRefresh: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:plugins-refresh",
+      tag: WS_METHODS.agentdPluginsRefresh,
+      scheduler,
+    }),
     pluginsAddSource: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:plugins-add-source",
       tag: WS_METHODS.agentdPluginsAddSource,

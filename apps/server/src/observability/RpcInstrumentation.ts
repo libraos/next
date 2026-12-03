@@ -333,6 +333,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdCustomizeConnectorRemove]: "agentd",
   [WS_METHODS.agentdCustomizeSkillRead]: "agentd",
   [WS_METHODS.agentdCustomizeSkillSetEnabled]: "agentd",
+  [WS_METHODS.agentdPluginsRefresh]: "agentd",
   [WS_METHODS.agentdHostedKnowledgeStatus]: "agentd",
   [WS_METHODS.agentdHostedKnowledgePreview]: "agentd",
   [WS_METHODS.agentdHostedKnowledgeConnect]: "agentd",

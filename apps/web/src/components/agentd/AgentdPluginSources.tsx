@@ -2,10 +2,11 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { AgentdPluginError, type AgentdPlugins, type EnvironmentId } from "@t3tools/contracts";
 import type * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useAgentdPluginCommands } from "../../lib/agentdState";
+import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { useAgentdGitHubConnection } from "./AgentdGitHubConnection";
 import {
   AlertDialog,
@@ -56,6 +57,7 @@ export function AgentdPluginSources({
   readonly onLinked: (id: string) => void;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const commands = useAgentdPluginCommands();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -111,9 +113,23 @@ export function AgentdPluginSources({
   return (
     <div className="mb-4 flex flex-col gap-3 text-sm">
       <div className="flex flex-col gap-1">
-        <span className="font-medium">
-          <T>Catalogues</T>
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-medium">
+            <T>Catalogues</T>
+          </span>
+          {canChange ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              className="ms-auto"
+              disabled={busy}
+              onClick={() => void run(() => commands.refresh({ environmentId, input: {} }))}
+            >
+              <T>Check for updates</T>
+            </Button>
+          ) : null}
+        </div>
         <ul className="flex flex-col gap-1">
           {data.sources.map((source) => (
             <li key={source.repository} className="flex flex-wrap items-center gap-2">
@@ -137,7 +153,19 @@ export function AgentdPluginSources({
                 <Badge variant="error">
                   <T>Could not be reached</T>
                 </Badge>
+              ) : source.readFailed === true ? (
+                <Badge variant="warning">
+                  <T>Could not be reached, showing the last list read</T>
+                </Badge>
               ) : null}
+              {source.fetchedAt === undefined ? null : (
+                <span className="text-muted-foreground text-xs">
+                  {gt("Read {when}", {
+                    when: formatRelativeTimeLabel(source.fetchedAt, undefined, messages),
+                    $context: "when a plugin catalogue was last read, such as 5m ago",
+                  })}
+                </span>
+              )}
               {source.official ? null : (
                 <Button
                   type="button"
