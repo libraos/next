@@ -95,7 +95,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("~/lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
-  const { useReducer, useSyncExternalStore } = await import("react");
+  const { useReducer, useState, useSyncExternalStore } = await import("react");
   const allowed = Atom.make(true);
   return {
     agentdEnvironment: {
@@ -152,11 +152,20 @@ vi.mock("~/lib/agentdState", async () => {
       };
     },
     useAgentdCloudKeyFile: (path: string | null) => {
-      // A refresh reads the file's state again, as the real query does.
-      const [, refresh] = useReducer((n: number) => n + 1, 0);
-      const denied = path !== null && state.keyFilesDenied.has(path);
+      // As the real query, an answer stays until a refresh reads the file again: a test that
+      // changes the file before Check again must not see it on an unrelated re-render.
+      const read = () => ({
+        path,
+        denied: path !== null && state.keyFilesDenied.has(path),
+        file: path === null ? null : (state.keyFiles[path] ?? null),
+      });
+      const [answer, setAnswer] = useState(read);
+      const current = answer.path === path ? answer : read();
+      if (current !== answer) setAnswer(current);
+      const refresh = () => setAnswer(read());
+      const denied = current.denied;
       return {
-        data: path === null || denied ? null : (state.keyFiles[path] ?? null),
+        data: path === null || denied ? null : current.file,
         error: denied ? "This connection requires filesystem:read." : null,
         failure: denied
           ? new EnvironmentAuthorizationError({
