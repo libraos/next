@@ -432,8 +432,10 @@ export function StopTaskButton(props: {
   readonly id: string;
   readonly title: string;
   readonly environmentId: EnvironmentId;
+  /** A thread's task card says Cancel: the task may not have started yet. */
+  readonly cancel?: boolean;
 }) {
-  const { environmentId, id, title } = props;
+  const { environmentId, id, title, cancel = false } = props;
   const gt = useGT();
   const resolve = useMessages();
   const canStop = useAtomValue(agentdEnvironment.stopTask.permissionAtom(environmentId));
@@ -446,7 +448,9 @@ export function StopTaskButton(props: {
     setStatus("pending");
     setError(null);
     const confirmed = await requestConfirmDialog(
-      gt("Stop this background task?\n{title}", { title }),
+      cancel
+        ? gt("Cancel this task?\n{title}", { title })
+        : gt("Stop this background task?\n{title}", { title }),
       { variant: "destructive" },
     );
     if (confirmed !== true) {
@@ -468,7 +472,17 @@ export function StopTaskButton(props: {
   return (
     <>
       <Button size="xs" variant="ghost-destructive" disabled={status !== "idle"} onClick={stop}>
-        {status === "requested" ? <T>Stop requested</T> : <T>Stop</T>}
+        {status === "requested" ? (
+          cancel ? (
+            <T>Cancel requested</T>
+          ) : (
+            <T>Stop requested</T>
+          )
+        ) : cancel ? (
+          <T>Cancel</T>
+        ) : (
+          <T>Stop</T>
+        )}
       </Button>
       {error ? (
         <p className="max-w-32 wrap-anywhere text-xs text-destructive" role="alert">

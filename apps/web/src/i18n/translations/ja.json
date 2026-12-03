@@ -3247,6 +3247,7 @@
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "このマシンでタスク {taskId} を開始しました。",
+  "cc1d999aa372ac02": "Cancel this task?\n{title}",
   "1e1df8f48c421413": "Stop this background task?\n{title}",
   "b7d61910316f86a9": "Untitled task",
   "465643a63f98226b": "Local worker",
@@ -3354,6 +3355,7 @@
   ],
   "703b05c595a6ff1e": "あなたの承認待ち",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "e21db662b3183ae6": "Cancel requested",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "停止",
   "83124a50609d902e": [

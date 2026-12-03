@@ -205,7 +205,7 @@ export function ThreadTaskCard({
             </p>
           </div>
           {!finished && canOperate ? (
-            <StopTaskButton id={id} title={title} environmentId={environmentId} />
+            <StopTaskButton id={id} title={title} environmentId={environmentId} cancel />
           ) : null}
         </div>
 

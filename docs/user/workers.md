@@ -58,7 +58,7 @@ and its cap, using **Settings → Workers → Default budget**, and the session 
 Questions, reviews, planning and work that needs your machine stay in the chat; say "do it here"
 to keep any request local. With **This machine**, the agent edits your checkout as before.
 
-The card shows where the task runs and why, its cap and **Stop**; then its state, time and cost;
+The card shows where the task runs and why, its cap and **Cancel**; then its state, time and cost;
 and at the end its result, **Open PR**, **Pull to local** and **Continue**. **Pull to local** brings
 the task's branch into your checkout only when you choose it, and asks first if you have
 uncommitted changes. **Continue** starts your next request in the composer, so the follow-up task

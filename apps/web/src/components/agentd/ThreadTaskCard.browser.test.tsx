@@ -135,7 +135,7 @@ it("shows a cloud task at once with where, the cap and Stop, then its state and 
   await expect
     .element(screen.getByText("Cloud Worker · plan allowance · cap 60m,$5"))
     .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
   await expect.element(screen.getByText("Running")).toBeVisible();
   await expect.element(screen.getByText("US$0.04")).toBeVisible();
 });
@@ -234,7 +234,7 @@ it("shows the result with Open PR, Pull to local and Continue, and pulls only wh
   await expect.element(screen.getByText("check passed")).toBeVisible();
   await expect.element(screen.getByRole("link", { name: "Open PR" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Continue" })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   expect(state.pull).not.toHaveBeenCalled();
   await screen.getByRole("button", { name: "Pull to local" }).click();
   expect(state.pull).toHaveBeenCalledWith({
