@@ -390,6 +390,56 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("runs the local self-check only once it is on and DO_NOT_TRACK is unset", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const fs = yield* FileSystem.FileSystem;
+      const logs = yield* fs.makeTempDirectoryScoped();
+      yield* fs.writeFileString(`${logs}/server-child.log`, "ERROR spawn claude ENOENT\n");
+      const selfcheck = JSON.stringify({
+        local: true,
+        release: "v0.1.30",
+        since: "2026-11-26T00:00:00Z",
+        until: "2026-12-03T00:00:00Z",
+        problems: [
+          {
+            fingerprint: "sc-0123456789ab",
+            kind: "log",
+            title: "logs: spawn <cmd> ENOENT",
+            count: 2,
+            first: "2026-12-01T00:00:00Z",
+            latest: "2026-12-02T00:00:00Z",
+            versions: ["0.6.0"],
+            samples: ["spawn <cmd> ENOENT at /home/alice/x"],
+          },
+        ],
+      });
+      const runner: ProcessRunner.ProcessRunner["Service"]["run"] = (input) => {
+        calls.push(input.args);
+        return input.args[0] === "selfcheck"
+          ? Effect.succeed(output(selfcheck))
+          : Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+      };
+
+      const tracked = yield* makeBridge(
+        { AGENTD_BIN: process.execPath, DO_NOT_TRACK: "1" },
+        runner,
+      );
+      expect(yield* tracked.localSelfcheck(logs, true)).toBeNull();
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, runner);
+      expect(yield* bridge.localSelfcheck(logs, false)).toBeNull();
+      expect(calls).toEqual([]);
+
+      const view = yield* bridge.localSelfcheck(logs, true);
+      expect(calls).toEqual([
+        ["selfcheck", "--local", "--json", "--since", "7d", "--log", `${logs}/server-child.log`],
+      ]);
+      expect(view?.summary.problems.map((p) => p.fingerprint)).toEqual(["sc-0123456789ab"]);
+      expect(view?.report).toContain('"fingerprint": "sc-0123456789ab"');
+      expect(view?.report).not.toContain("alice");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("serves agentd's status, task list and task through the contract schemas", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
