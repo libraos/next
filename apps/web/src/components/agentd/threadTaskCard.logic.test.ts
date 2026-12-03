@@ -19,6 +19,7 @@ const row = {
 };
 const details = {
   parked: undefined,
+  created: null,
   note: null,
   budgetState: null,
   waitingFor: undefined,
@@ -71,6 +72,10 @@ describe("threadTaskPhase", () => {
       threadTaskPhase(offered, { ...details, note: "Claude Code does not trust this folder" }),
     ).toBe("not-started");
     expect(threadTaskPhase(offered, { ...details, parked: "dispatch_failed" })).toBe("not-started");
+    const created = "2026-12-03T12:00:00Z";
+    const at = (minutes: number) => Date.parse(created) + minutes * 60_000;
+    expect(threadTaskPhase(offered, { ...details, created }, at(1))).toBe("starting");
+    expect(threadTaskPhase(offered, { ...details, created }, at(3))).toBe("not-started");
   });
 });
 

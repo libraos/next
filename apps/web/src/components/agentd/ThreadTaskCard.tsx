@@ -17,6 +17,7 @@ import { use, useEffect, useRef, useState } from "react";
 
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { requestConfirmDialog } from "../../confirmDialog";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   agentdEnvironment,
   useAgentdCommands,
@@ -135,7 +136,8 @@ export function ThreadTaskCard({
   }, [lastSnapshot, refresh, snapshot]);
 
   const routing = useCloudRouting(environmentId);
-  const phase = threadTaskPhase(status, task);
+  const now = Date.parse(useNowMinute());
+  const phase = threadTaskPhase(status, task, now);
   const placement = threadTaskPlacement(offer, status, routing.route);
   const reason = placement?.reason ?? null;
   const member = offer.member === true || routing.route?.member === true;

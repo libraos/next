@@ -21,13 +21,24 @@ type Row = Pick<
   | "placement"
   | "routeReason"
 >;
-type Details = Pick<AgentdTask, "parked" | "note" | "budgetState" | "waitingFor" | "workerTool">;
+type Details = Pick<
+  AgentdTask,
+  "parked" | "note" | "budgetState" | "waitingFor" | "workerTool" | "created"
+>;
+
+/** How long an offered task may wait for its worker before the card says it didn't start. */
+const START_GRACE_MS = 2 * 60 * 1000;
 
 /**
- * starting: Engine has not listed it yet. not-started: offered here with no worker, the case a
- * person must see (an untrusted folder, a missing agent). waiting: a worker waits for a person.
+ * starting: Engine has not listed it yet, or its worker is still starting. not-started: offered
+ * here with no worker after the grace, the case a person must see (an untrusted folder, a missing
+ * agent, an offer with no worker). waiting: a worker waits for a person.
  */
-export function threadTaskPhase(row: Row | null, details: Details | null): ThreadTaskPhase {
+export function threadTaskPhase(
+  row: Row | null,
+  details: Details | null,
+  nowMs: number = Number.NaN,
+): ThreadTaskPhase {
   if (row === null) return "starting";
   if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
   if (
@@ -39,7 +50,11 @@ export function threadTaskPhase(row: Row | null, details: Details | null): Threa
   )
     return "waiting";
   if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
-    return details?.parked !== undefined || details?.note != null || row.workerState === "gone"
+    const waited = nowMs - Date.parse(details?.created ?? "");
+    return details?.parked !== undefined ||
+      details?.note != null ||
+      row.workerState === "gone" ||
+      waited > START_GRACE_MS
       ? "not-started"
       : "starting";
   }
