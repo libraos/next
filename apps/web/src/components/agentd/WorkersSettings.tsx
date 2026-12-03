@@ -4,7 +4,12 @@ import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { useId, useState } from "react";
 
-import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
+import {
+  updateClientSettings,
+  useClientSettings,
+  usePrimarySettings,
+  useUpdatePrimarySettings,
+} from "~/hooks/useSettings";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -143,8 +148,13 @@ function DefaultBudgetRow({
   const [dollars, setDollars] = useState(budgetDollars(saved?.dollars ?? 5));
   const next = `${minutes.trim()}m,$${dollars.trim()}`;
   const valid = validBudget(next);
+  const updatePrimary = useUpdatePrimarySettings();
+  const onServer = usePrimarySettings((settings) => settings.agentdDefaultBudget);
   const save = () => {
-    if (valid && next !== budget) void updateClientSettings({ agentdDefaultBudget: next });
+    if (!valid) return;
+    if (next !== budget) void updateClientSettings({ agentdDefaultBudget: next });
+    // The server's copy is the cap its chat agents hand code changes off with.
+    if (next !== onServer) void updatePrimary({ agentdDefaultBudget: next });
   };
   return (
     <SettingsRow

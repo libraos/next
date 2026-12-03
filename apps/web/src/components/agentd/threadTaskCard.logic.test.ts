@@ -18,11 +18,9 @@ const row = {
   a2aState: null,
 };
 const details = {
-  parked: undefined,
   created: null,
   note: null,
   budgetState: null,
-  waitingFor: undefined,
   workerTool: "claude",
 };
 const route = {

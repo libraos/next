@@ -221,6 +221,7 @@ import * as DesktopAppUpdate from "./desktopUpdate/DesktopAppUpdate.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
+import * as CloudHandoffRule from "./agentd/cloudHandoffRule.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
@@ -703,6 +704,8 @@ const layerTaskFolders = TaskFolders.layer.pipe(
 const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   // Read optionally by thread dispatch; the same value the RPC handlers get, so one service.
   Layer.provide(AgentdPlugins.layerLive),
+  // agentd: read optionally by turn start, for Run tasks on in a chat agent's turn.
+  Layer.provide(CloudHandoffRule.layer),
   Layer.provide(layerGatewayMcp),
   Layer.provide(
     WorkflowForge.layer.pipe(

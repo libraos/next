@@ -122,6 +122,8 @@ export class AgentdBridge extends Context.Service<
   AgentdBridge,
   {
     readonly status: Effect.Effect<AgentdStatus, AgentdError>;
+    /** `dispatch.default_tool` alone, without the rest of status; null when unset or unread. */
+    readonly defaultWorker: Effect.Effect<AgentdWorkerTool | null>;
     readonly subscribeTasks: Stream.Stream<ReadonlyArray<AgentdTaskRow>, AgentdError>;
     readonly task: (input: AgentdTaskInput) => Effect.Effect<AgentdTask, AgentdError>;
     readonly subscribeTaskOutput: (
@@ -645,6 +647,17 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         (found) => !found.includes(true),
       ),
     );
+
+  const defaultWorker: AgentdBridge["Service"]["defaultWorker"] = run(
+    agentdArgs.defaultWorker(),
+  ).pipe(
+    Effect.map((stdout) => {
+      const worker = stdout.trim();
+      return isDefaultWorker(worker) ? worker : null;
+    }),
+    Effect.orElseSucceed(() => null),
+    Effect.withSpan("AgentdBridge.defaultWorker"),
+  );
 
   const status: AgentdBridge["Service"]["status"] = Effect.gen(function* () {
     // A problem shown is read again, so services the user fixed by hand stop showing on Refresh.
@@ -1252,6 +1265,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
 
   return AgentdBridge.of({
     status,
+    defaultWorker,
     subscribeTasks,
     task: Effect.fn("AgentdBridge.task")(function* (input) {
       const show = yield* readShow(input.id);

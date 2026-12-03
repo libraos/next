@@ -1,0 +1,138 @@
+import {
+  DEFAULT_AGENTD_BUDGET,
+  type AgentdCloudSetup,
+  type LibraosCloudRouteSetting,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { runTasksOnInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import * as Clock from "effect/Clock";
+import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+
+import * as LibraosGateway from "../gateway/LibraosGateway.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { AgentdBridge } from "./AgentdBridge.ts";
+
+// Run tasks on, as a chat agent's turn applies it: Cloud Workers first in a GitHub checkout hands
+// code changes to a worker; This machine keeps today's text. Read again each turn, so a changed
+// setting holds from the next message.
+
+const ACCOUNT_TTL_MS = Duration.toMillis(Duration.seconds(30));
+const READ_TIMEOUT = Duration.seconds(20);
+
+export interface HandoffRuleInput {
+  /** Engine places tasks itself (`--where`). */
+  readonly routing: boolean;
+  /** The setting in the route block Engine reads with its own Cloud Workers key. */
+  readonly engineSetting: LibraosCloudRouteSetting | null | undefined;
+  /** The LibraOS sign-in's setting; unknown when Next isn't signed in. */
+  readonly signedInSetting: LibraosCloudRouteSetting | null | undefined;
+  /** The thread's checkout has a GitHub origin. */
+  readonly githubOrigin: boolean;
+}
+
+/** Cloud only when both accounts allow it and the checkout is on GitHub: This machine from either wins. */
+export function handoffRuleMode(input: HandoffRuleInput): "cloud" | "local" {
+  return input.routing &&
+    input.engineSetting === "auto" &&
+    input.signedInSetting !== "local" &&
+    input.githubOrigin
+    ? "cloud"
+    : "local";
+}
+
+export function handoffRuleInput(
+  setup: Pick<AgentdCloudSetup, "routing" | "routeSetting" | "project" | "checkoutUnknown"> | null,
+  signedInSetting: LibraosCloudRouteSetting | null | undefined,
+): HandoffRuleInput {
+  return {
+    routing: setup?.routing === true,
+    engineSetting: setup?.routeSetting,
+    signedInSetting,
+    githubOrigin:
+      setup !== null && setup.checkoutUnknown !== true && typeof setup.project === "string",
+  };
+}
+
+export class CloudHandoffRule extends Context.Service<
+  CloudHandoffRule,
+  {
+    /** The block a turn's text carries, or undefined for today's text. */
+    readonly forTurn: (input: {
+      readonly threadId: ThreadId;
+      readonly cwd: string | null;
+    }) => Effect.Effect<string | undefined>;
+  }
+>()("t3/agentd/cloudHandoffRule") {}
+
+const make = Effect.gen(function* () {
+  const bridge = yield* AgentdBridge;
+  const settings = yield* ServerSettings.ServerSettingsService;
+  const gateway = yield* Effect.serviceOption(LibraosGateway.LibraosGateway);
+  const accounts = new Map<
+    string,
+    { readonly at: number; readonly setup: AgentdCloudSetup | null }
+  >();
+  let signedIn: { readonly at: number; readonly setting: LibraosCloudRouteSetting | null } | null =
+    null;
+  // The last mode each thread was told, so a switch back to This machine is said once.
+  const told = new Map<ThreadId, "cloud" | "local">();
+
+  const account = Effect.fn("CloudHandoffRule.account")(function* (cwd: string) {
+    const now = yield* Clock.currentTimeMillis;
+    const cached = accounts.get(cwd);
+    if (cached !== undefined && now - cached.at < ACCOUNT_TTL_MS) return cached.setup;
+    const setup = yield* bridge.cloudSetup({ cwd, includeBalance: true }).pipe(
+      Effect.timeout(READ_TIMEOUT),
+      Effect.orElseSucceed(() => null),
+    );
+    accounts.set(cwd, { at: now, setup });
+    return setup;
+  });
+
+  const signedInSetting = Effect.fn("CloudHandoffRule.signedInSetting")(function* () {
+    if (Option.isNone(gateway)) return null;
+    const now = yield* Clock.currentTimeMillis;
+    if (signedIn !== null && now - signedIn.at < ACCOUNT_TTL_MS) return signedIn.setting;
+    const setting = yield* gateway.value.credits.pipe(
+      Effect.timeout(READ_TIMEOUT),
+      Effect.map((credits) => credits?.route?.setting ?? null),
+      Effect.orElseSucceed(() => null),
+    );
+    signedIn = { at: now, setting };
+    return setting;
+  });
+
+  const forTurn: CloudHandoffRule["Service"]["forTurn"] = Effect.fn("CloudHandoffRule.forTurn")(
+    function* ({ threadId, cwd }) {
+      const mode =
+        cwd === null
+          ? "local"
+          : handoffRuleMode(handoffRuleInput(yield* account(cwd), yield* signedInSetting()));
+      const before = told.get(threadId);
+      told.set(threadId, mode);
+      if (mode === "local" || cwd === null)
+        return before === "cloud" ? runTasksOnInstructions({ mode: "local-again" }) : undefined;
+      const budget = yield* settings.getSettings.pipe(
+        Effect.map((value) => value.agentdDefaultBudget),
+        Effect.orElseSucceed(() => undefined),
+      );
+      const worker = yield* bridge.defaultWorker;
+      return runTasksOnInstructions({
+        mode: "cloud",
+        cwd,
+        budget: budget ?? DEFAULT_AGENTD_BUDGET,
+        worker: worker === "claude" || worker === "codex" ? worker : null,
+      });
+    },
+    // A failed read keeps today's text: the turn never waits on it or fails for it.
+    (effect) => effect.pipe(Effect.orElseSucceed(() => undefined)),
+  );
+
+  return { forTurn } satisfies CloudHandoffRule["Service"];
+});
+
+export const layer = Layer.effect(CloudHandoffRule, make);
