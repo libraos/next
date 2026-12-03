@@ -9,6 +9,7 @@ import type {
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import { randomUUID } from "../../lib/utils";
 import { budgetDollarLimit, budgetMinutes } from "./startTask.logic";
 
 function comparablePath(path: string): string {
@@ -57,6 +58,31 @@ export function cloudReviewCheckout(
     return (identity.origin?.canonicalKey ?? identity.canonicalKey).toLowerCase() === wanted;
   });
   return match?.workspaceRoot ?? null;
+}
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    agentdTaskReveal?: string;
+  }
+}
+
+const TASK_ANCHOR_PREFIX = "agentd-task-";
+
+/** The location hash and element id that name one task's card in Background tasks. */
+export function agentdTaskAnchor(id: string): string {
+  return `${TASK_ANCHOR_PREFIX}${id}`;
+}
+
+/** Navigation to a task's card; a fresh reveal opens it again when the hash is already there. */
+export function agentdTaskLink(id: string) {
+  return { hash: agentdTaskAnchor(id), state: { agentdTaskReveal: randomUUID() } };
+}
+
+export function agentdTaskIdFromHash(hash: string): string | null {
+  const anchor = hash.replace(/^#/, "");
+  return anchor.startsWith(TASK_ANCHOR_PREFIX) && anchor.length > TASK_ANCHOR_PREFIX.length
+    ? anchor.slice(TASK_ANCHOR_PREFIX.length)
+    : null;
 }
 
 export function isFinishedAgentdTask(state: string): boolean {

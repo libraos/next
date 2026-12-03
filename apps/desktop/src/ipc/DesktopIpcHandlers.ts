@@ -29,6 +29,7 @@ import {
   ensureSshEnvironment,
   fetchSshEnvironmentDescriptor,
   fetchSshSessionState,
+  releaseSshTunnelClaim,
   resolveSshHost,
   resolveSshPasswordPrompt,
 } from "./methods/sshEnvironment.ts";
@@ -95,6 +96,7 @@ import {
   addCliCommandToPath,
 } from "./methods/cliCommand.ts";
 import { installAgentd } from "./methods/agentdInstall.ts";
+import { desktopProductProfile } from "../agentd/productProfile.ts";
 
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
@@ -143,6 +145,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(resolveSshHost);
   yield* ipc.handle(ensureSshEnvironment);
   yield* ipc.handle(disconnectSshEnvironment);
+  yield* ipc.handle(releaseSshTunnelClaim);
   yield* ipc.handle(fetchSshEnvironmentDescriptor);
   yield* ipc.handle(bootstrapSshBearerSession);
   yield* ipc.handle(fetchSshSessionState);
@@ -195,6 +198,8 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
       Effect.Services<ReturnType<(typeof PreviewIpc.methods)[number]["handler"]>>
     >(previewMethod);
   }
-  yield* ipc.handle(PreviewIpc.listBrowserImportSources);
-  yield* ipc.handle(PreviewIpc.importBrowserCookies);
+  if (desktopProductProfile.browserCookieImport) {
+    yield* ipc.handle(PreviewIpc.listBrowserImportSources);
+    yield* ipc.handle(PreviewIpc.importBrowserCookies);
+  }
 });

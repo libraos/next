@@ -16,6 +16,7 @@ import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import type * as EffectAcpErrors from "effect-acp/errors";
@@ -169,7 +170,9 @@ function nativeCommands(
   });
 }
 
-function isMissingInstallation(error: EffectAcpErrors.AcpError | ProviderSetupError): boolean {
+function isMissingInstallation(
+  error: EffectAcpErrors.AcpError | ProviderSetupError | AntigravityProbeIncompatibility,
+): boolean {
   if (error._tag === "AcpSpawnError") {
     return (
       isCommandMissingCause(error.cause) ||
@@ -188,12 +191,17 @@ interface AntigravityProviderState {
   readonly authRevision: number;
 }
 
+export class AntigravityProbeIncompatibility extends Schema.TaggedError<AntigravityProbeIncompatibility>()(
+  "AntigravityProbeIncompatibility",
+  { version: Schema.String, detail: Schema.String },
+) {}
+
 interface AntigravityProviderOptions {
   readonly environment?: NodeJS.ProcessEnv;
   readonly stampIdentity: (snapshot: ServerProviderDraft) => Effect.Effect<ServerProvider>;
   readonly probe: Effect.Effect<
-    EffectAcpSchema.InitializeResponse,
-    EffectAcpErrors.AcpError | ProviderSetupError
+    EffectAcpSchema.InitializeResponse & { readonly invalidatedVersion?: string },
+    EffectAcpErrors.AcpError | ProviderSetupError | AntigravityProbeIncompatibility
   >;
   readonly supportsTextGeneration: Effect.Effect<boolean>;
   readonly maintenanceCapabilities?: ProviderMaintenanceCapabilities;
@@ -201,6 +209,8 @@ interface AntigravityProviderOptions {
   /** Modes the last session advertised, saved because initialize alone does not report them. */
   readonly rememberedRuntimeModes?: ReadonlyArray<RuntimeMode>;
   readonly rememberRuntimeModes?: (modes: ReadonlyArray<RuntimeMode>) => Effect.Effect<void>;
+  /** Last saved values, because the health check does not run a PATH agy and observes neither. */
+  readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands">;
 }
 
 const RUNTIME_MODES_WITHOUT_AUTO = [
@@ -243,9 +253,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       enabled: settings.enabled,
       checkedAt,
       models: [],
+      slashCommands: options.rememberedMetadata?.slashCommands ?? [],
       probe: {
         installed: false,
-        version: null,
+        version: options.rememberedMetadata?.version ?? null,
         status: "warning",
         auth: { status: "unknown", ...(options.auth ? { type: options.auth.type } : {}) },
         message: settings.enabled
@@ -262,8 +273,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     draft: initialDraft,
     authRevision: 0,
   });
-  // Preserve disk-discovered skills when callbacks replace workspace commands; the registry will not rescan them.
+  // Skills from the registry's last scan of each folder. A folder without them stays pending so it is scanned.
   const discoveredSkills = new Map<string, ServerProvider["skills"]>();
+  // Commands of folders whose draft entry a skill scan dropped, so later scans still report them.
+  const workspaceCommands = new Map<string, ServerProvider["slashCommands"]>();
   const thinkingLevels = new Map<string, ThinkingConfig | null>();
   let defaultModelSlug: string | undefined;
   const observeThinkingLevels = (
@@ -307,14 +320,16 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const result = yield* options.probe.pipe(Effect.timeoutOption(timeoutMs), Effect.result);
     const initialized =
       Result.isSuccess(result) && Option.isSome(result.success) ? result.success.value : undefined;
-    const version = initialized?.agentInfo?.version;
     const failure = Result.isFailure(result) ? result.failure : undefined;
+    const incompatible = failure?._tag === "AntigravityProbeIncompatibility" ? failure : undefined;
+    const version = incompatible?.version ?? initialized?.agentInfo?.version;
     const missingInstallation = failure !== undefined && isMissingInstallation(failure);
+    const detail = failure?._tag === "ProviderSetupError" ? failure.detail : incompatible?.detail;
     const errorMessage =
       initialized !== undefined
         ? undefined
-        : failure?._tag === "ProviderSetupError"
-          ? failure.detail.trim() || "Antigravity could not complete its local health check."
+        : detail !== undefined
+          ? detail.trim() || "Antigravity could not complete its local health check."
           : missingInstallation
             ? "Antigravity ACP runtime is not installed or its executable could not be found."
             : failure
@@ -326,6 +341,8 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     const applyCheck = (state: AntigravityProviderState) => {
       if (state.authRevision !== before.authRevision) return state;
       const { message: _previousMessage, ...draft } = state.draft;
+      const previousVersion =
+        initialized?.invalidatedVersion === draft.version ? null : draft.version;
       const authenticated = draft.auth.status === "authenticated";
       const message =
         errorMessage ??
@@ -340,7 +357,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
           ...draft,
           installed: !missingInstallation,
           // Lightweight custom-launcher probes lack versions; preserve the real handshake's version.
-          version: version === "unknown" ? draft.version : version || draft.version,
+          version: version === "unknown" ? previousVersion : version || previousVersion,
           status: errorMessage ? "error" : authenticated ? "ready" : "warning",
           checkedAt: updatedAt,
           ...(missingInstallation
@@ -419,6 +436,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       const { message: _previousMessage, ...draft } = state.draft;
       const workspaces = draft.workspaceSnapshots ?? [];
       const workspace = cwd ? workspaces.find((entry) => entry.cwd === cwd) : undefined;
+      const skills = cwd ? discoveredSkills.get(cwd) : undefined;
       const next = {
         authRevision: state.authRevision + 1,
         draft: {
@@ -445,8 +463,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
                   {
                     cwd,
                     checkedAt: updatedAt,
-                    slashCommands: workspace?.slashCommands ?? draft.slashCommands,
-                    skills: workspace?.skills ?? discoveredSkills.get(cwd) ?? [],
+                    slashCommands:
+                      workspace?.slashCommands ?? workspaceCommands.get(cwd) ?? draft.slashCommands,
+                    skills: skills ?? workspace?.skills ?? [],
+                    ...(skills ? {} : { slashCommandsPending: true }),
                   },
                 ].slice(-MAX_WORKSPACE_SNAPSHOTS),
               }
@@ -484,6 +504,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     if (!settings.enabled) return;
     const slashCommands = nativeCommands(commands);
     const updatedAt = DateTime.formatIso(yield* DateTime.now);
+    const skills = cwd ? discoveredSkills.get(cwd) : undefined;
     yield* SubscriptionRef.update(metadata, (state) => {
       if (state.draft.auth.status === "unauthenticated") return state;
       return {
@@ -500,9 +521,10 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
                     checkedAt: updatedAt,
                     slashCommands,
                     skills:
+                      skills ??
                       state.draft.workspaceSnapshots?.find((entry) => entry.cwd === cwd)?.skills ??
-                      discoveredSkills.get(cwd) ??
                       [],
+                    ...(skills ? {} : { slashCommandsPending: true }),
                   },
                 ].slice(-MAX_WORKSPACE_SNAPSHOTS),
               }
@@ -539,6 +561,7 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     ]);
     yield* rememberRuntimeModes(previousModes, RUNTIME_MODES_WITHOUT_AUTO);
     discoveredSkills.clear();
+    workspaceCommands.clear();
     thinkingLevels.clear();
     defaultModelSlug = undefined;
   });
@@ -547,27 +570,30 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     cwd: string,
     skills?: ServerProvider["skills"],
   ) {
+    const snapshot = yield* getSnapshot;
+    const workspace = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === cwd);
     if (skills) {
       discoveredSkills.set(cwd, skills);
-      yield* SubscriptionRef.update(metadata, (state) =>
+      if (workspace) workspaceCommands.set(cwd, workspace.slashCommands);
+      // The registry keeps the folder it scans. Changing the entry mid-scan would discard the scan.
+      yield* SubscriptionRef.updateSome(metadata, (state) =>
         state.draft.workspaceSnapshots?.some((entry) => entry.cwd === cwd)
-          ? {
+          ? Option.some({
               ...state,
               draft: {
                 ...state.draft,
-                workspaceSnapshots: state.draft.workspaceSnapshots.map((entry) =>
-                  entry.cwd === cwd ? { ...entry, skills } : entry,
+                workspaceSnapshots: state.draft.workspaceSnapshots.filter(
+                  (entry) => entry.cwd !== cwd,
                 ),
               },
-            }
-          : state,
+            })
+          : Option.none(),
       );
     }
-    const snapshot = yield* getSnapshot;
-    const workspace = snapshot.workspaceSnapshots?.find((entry) => entry.cwd === cwd);
     const resolvedSkills = skills ?? workspace?.skills ?? discoveredSkills.get(cwd) ?? [];
-    return workspace
-      ? { ...snapshot, slashCommands: workspace.slashCommands, skills: resolvedSkills }
+    const slashCommands = workspace?.slashCommands ?? workspaceCommands.get(cwd);
+    return slashCommands
+      ? { ...snapshot, slashCommands, skills: resolvedSkills }
       : { ...snapshot, skills: resolvedSkills };
   });
 

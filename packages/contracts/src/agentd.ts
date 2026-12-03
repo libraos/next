@@ -8,8 +8,19 @@ import { AgentdBackupFileName } from "./assets.ts";
 export const AgentdHandoffId = Schema.String.check(Schema.isPattern(/^hof-[0-9a-f]{6,32}$/));
 export type AgentdHandoffId = typeof AgentdHandoffId.Type;
 
-export const AgentdWorkerTool = Schema.Literals(["claude", "codex", "opencode"]);
+export const AgentdWorkerTool = Schema.Literals(["claude", "codex", "opencode", "pi"]);
 export type AgentdWorkerTool = typeof AgentdWorkerTool.Type;
+
+// Engine's worker-tools.md: capabilities describe enforcement, not whether a tool is installed.
+export const AGENTD_WORKER_CAPABILITIES = {
+  claude: { sandbox: false, commandRules: "hook", permissionBridge: true },
+  codex: { sandbox: true, commandRules: "advisory", permissionBridge: false },
+  opencode: { sandbox: false, commandRules: "deny", permissionBridge: false },
+  pi: { sandbox: false, commandRules: "none", permissionBridge: false },
+} as const satisfies Record<
+  AgentdWorkerTool,
+  { readonly sandbox: boolean; readonly commandRules: string; readonly permissionBridge: boolean }
+>;
 
 export const AgentdCloudGitHubRefusal = Schema.Literals([
   "not_connected",
@@ -556,7 +567,19 @@ export type AgentdTaskInput = typeof AgentdTaskInput.Type;
 export const AgentdStopTaskInput = Schema.Struct({ id: AgentdHandoffId, reason: TaskText });
 export type AgentdStopTaskInput = typeof AgentdStopTaskInput.Type;
 
+// These policies belong to Engine configuration. Explicitly refuse them instead of stripping
+// unknown fields and launching a worker without the caller's requested protection or session.
+const UnsupportedWorkerOptions = {
+  sandbox: Schema.optionalKey(Schema.Never),
+  network: Schema.optionalKey(Schema.Never),
+  rules: Schema.optionalKey(Schema.Never),
+  commandRules: Schema.optionalKey(Schema.Never),
+  permissionMode: Schema.optionalKey(Schema.Never),
+  resume: Schema.optionalKey(Schema.Never),
+};
+
 export const AgentdStartTaskInput = Schema.Struct({
+  ...UnsupportedWorkerOptions,
   goal: TaskText,
   accept: Schema.Array(TaskText).check(Schema.isMaxLength(20)),
   /** Null runs the task with no check (`--no-check`). */
@@ -598,6 +621,7 @@ export type AgentdStartTaskResult = typeof AgentdStartTaskResult.Type;
 /** Dispatch an existing offered task, optionally resolving a conflict from an earlier start. */
 export const AgentdRetryStartInput = Schema.Union([
   Schema.Struct({
+    ...UnsupportedWorkerOptions,
     id: AgentdHandoffId,
     worker: AgentdWorkerTool,
     action: Schema.Literals(["release", "force"]),
@@ -605,6 +629,7 @@ export const AgentdRetryStartInput = Schema.Union([
     queued: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
+    ...UnsupportedWorkerOptions,
     id: AgentdHandoffId,
     worker: AgentdWorkerTool,
     action: Schema.Literals(["queued", "parked"]),
@@ -995,7 +1020,7 @@ export const AgentdTeamNodeStatus = Schema.Struct({
   task: Schema.NullOr(Schema.String),
   /** What agentd said when the worker failed or ended. */
   note: Schema.NullOr(Schema.String),
-  /** Installed agents among claude, codex and opencode. */
+  /** Installed agents supported as Engine workers. */
   tools: Schema.Array(AgentdWorkerTool),
 });
 export type AgentdTeamNodeStatus = typeof AgentdTeamNodeStatus.Type;

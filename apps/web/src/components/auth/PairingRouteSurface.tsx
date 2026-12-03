@@ -10,12 +10,22 @@ import {
   stripPairingTokenFromUrl,
   submitServerAuthCredential,
 } from "../../environments/primary";
-import { markHostedPairingSubmitted, readHostedPairingRequest } from "../../hostedPairing";
+import {
+  isTrustedBackend,
+  markHostedPairingSubmitted,
+  readHostedPairingRequest,
+  rememberTrustedBackend,
+  trustedBackendId,
+} from "../../hostedPairing";
 import {
   isBlockedAsMixedContent,
   relayPairingUrl,
   stripRelayRouteFromLocation,
 } from "../agentd/relay/relayPairingLink";
+import { refusedRelayHostsAtom } from "../agentd/relay/browserRelayTransport";
+import { RelayPlanNotice } from "../agentd/relay/RelayPlanNotice";
+import { readRelayRouteFromUrl, relayHostLabel } from "@t3tools/relay-session/route";
+import { useAtomValue } from "@effect/atom-react";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -153,6 +163,11 @@ export function HostedPairingRouteSurface() {
   });
   const [request] = useState(readHostedPairingRequest);
   const [relayLink] = useState(() => relayPairingUrl(window.location.href));
+  const [relayRoute] = useState(() =>
+    relayLink === null ? null : readRelayRouteFromUrl(relayLink),
+  );
+  const relayLabel = relayRoute === null ? null : relayHostLabel(relayRoute.hostId);
+  const relayRefusal = useAtomValue(refusedRelayHostsAtom).get(relayLabel ?? "") ?? null;
   // The origin shows the scheme along with the host.
   const [origin] = useState(() => {
     if (!request) return null;
@@ -165,8 +180,11 @@ export function HostedPairingRouteSurface() {
     }
   });
   const gt = useGT();
+  const [backendId] = useState(() => (origin ? trustedBackendId(origin, relayRoute) : null));
+  // A backend this browser has already added pairs without asking again.
+  const [trusted] = useState(() => isTrustedBackend(backendId));
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
-    origin ? "confirm" : "error",
+    origin ? (trusted ? "pairing" : "confirm") : "error",
   );
   const [message, setMessage] = useState(() =>
     origin
@@ -211,6 +229,7 @@ export function HostedPairingRouteSurface() {
         : { pairingUrl: relayLink },
     );
     if (result._tag === "Success") {
+      rememberTrustedBackend(backendId);
       setStatus("paired");
       setMessage(
         request.label
@@ -230,6 +249,17 @@ export function HostedPairingRouteSurface() {
       ),
     );
   };
+
+  const autoPair = useEffectEvent(() => {
+    void submitHostedPairingRequest();
+  });
+  const autoPairedRef = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- submits the one-time token to a backend this browser already added, once on load, in place of the confirm click
+  useEffect(() => {
+    if (!trusted || autoPairedRef.current) return;
+    autoPairedRef.current = true;
+    autoPair();
+  }, [trusted]);
 
   return (
     <StandalonePage>
@@ -260,7 +290,9 @@ export function HostedPairingRouteSurface() {
       {status === "error" ? (
         <Alert variant="error" className="mt-5">
           <AlertDescription>
-            {relayLink !== null ? (
+            {relayLink !== null && relayRefusal === "not-allowed" ? (
+              <RelayPlanNotice />
+            ) : relayLink !== null ? (
               <T>
                 Neither the backend nor its relay answered. Check that LibraOS Next is running on
                 that computer and connected to the relay, then request a new pairing link.

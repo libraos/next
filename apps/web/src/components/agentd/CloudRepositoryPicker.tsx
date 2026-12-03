@@ -112,37 +112,71 @@ export function CloudReposUnavailable({ onRetry }: { readonly onRetry: () => voi
   );
 }
 
-/** OWNER/REPO by hand, where Engine can't list repositories: its access check decides. */
+/**
+ * OWNER/REPO by hand, where Engine can't list repositories: its access check decides. The text is
+ * used only on Enter, leaving the field or Use, so a valid prefix such as octo/s never becomes the
+ * destination mid-entry.
+ */
 export function CloudRepositoryField({
   value,
   invalid,
+  entering,
   disabled,
   onValueChange,
+  onCommit,
 }: {
   readonly value: string;
   readonly invalid: boolean;
+  /** The text isn't used yet. */
+  readonly entering: boolean;
   readonly disabled: boolean;
-  readonly onValueChange: (repository: string) => void;
+  readonly onValueChange: (text: string) => void;
+  readonly onCommit: () => void;
 }) {
+  const gt = useGT();
   const id = useId();
+  const typed = value.trim();
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>
         <T>Repository</T>
       </Label>
-      <Input
-        id={id}
-        value={value}
-        // oxlint-disable-next-line t3code/no-untranslated-copy -- GitHub's OWNER/REPO format, typed as is in every language
-        placeholder="OWNER/REPO"
-        maxLength={140}
-        spellCheck={false}
-        autoComplete="off"
-        disabled={disabled}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? `${id}-hint` : undefined}
-        onChange={(event) => onValueChange(event.target.value)}
-      />
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Input
+            id={id}
+            value={value}
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- GitHub's OWNER/REPO format, typed as is in every language
+            placeholder="OWNER/REPO"
+            maxLength={140}
+            spellCheck={false}
+            autoComplete="off"
+            disabled={disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? `${id}-hint` : undefined}
+            onChange={(event) => onValueChange(event.target.value)}
+            onBlur={onCommit}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              onCommit();
+            }}
+          />
+        </div>
+        {entering && isRepository(typed) ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            // Keeps the field focused, so its blur doesn't use the text before this click does.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onCommit}
+          >
+            {gt("Use {repository}", { repository: typed })}
+          </Button>
+        ) : null}
+      </div>
       {invalid ? (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           <T>Enter the repository as OWNER/REPO.</T>
@@ -204,9 +238,9 @@ export function CloudRepositoryPicker({
   const matches = cloudRepositoryMatches(remoteList ?? list, query);
   const listedNames = matches.slice(0, SHOWN).map((repo) => repo.fullName);
   // Console scans a capped number of repositories, so one it left out can still be typed in full.
+  // An exact match comes first in matches, so it is always among the names shown.
   const typed =
-    isRepository(query) &&
-    !matches.some((repo) => repo.fullName.toLowerCase() === query.toLowerCase())
+    isRepository(query) && matches[0]?.fullName.toLowerCase() !== query.toLowerCase()
       ? query
       : null;
   const items = typed === null ? listedNames : [...listedNames, typed];

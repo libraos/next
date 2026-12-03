@@ -11,9 +11,18 @@ import {
 
 describe("T3 device instructions", () => {
   it("route device work through device_open and give Claude the line that loads the tools", () => {
-    for (const intent of ["`device_list`", "`device_open`", "`agent-device`", "ssh", "`hostId`"]) {
+    for (const intent of [
+      "`device_list`",
+      "`device_open`",
+      "`agent-device`",
+      "ssh",
+      "`hostId`",
+      "`deviceId`",
+    ]) {
       assert.include(T3_CODE_DEVICE_TOOL_INSTRUCTIONS, intent);
     }
+    // device_open rejects `id`, which is only device_list's field for the device.
+    assert.notInclude(T3_CODE_DEVICE_TOOL_INSTRUCTIONS, "`id`");
     assert.notInclude(T3_CODE_DEVICE_TOOL_INSTRUCTIONS, "ToolSearch");
     const loadLine =
       " Load them with ToolSearch `select:mcp__agentd-next__device_list,mcp__agentd-next__device_open,mcp__agentd-next__device_screenshot,mcp__agentd-next__device_close`.";
@@ -35,7 +44,7 @@ describe("T3 device instructions", () => {
     // agent-device's DEVICE_IN_USE advice is to rerun with the owner's --session or close it first.
     assert.include(
       T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
-      "follow its advice once, but never reuse or close another session; if it still fails,",
+      "follow its advice once, but never reuse or close another session unless the user explicitly asked; if it still fails,",
     );
   });
 
@@ -99,5 +108,15 @@ describe("T3 device instructions", () => {
       t3AcpPromptWithInstructions({ prompt: "Hi.", state }),
       "## LibraOS Next devices",
     );
+    const withProxy = t3AcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "`thread_launch`");
+    assert.include(withProxy, "LibraOS Engine workers");
+    assert.include(withProxy, "LibraOS Engine schedules");
+    assert.notMatch(withProxy, /\b(delegate_task|task_status|task_cancel|schedule_task)\b/);
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
   });
 });

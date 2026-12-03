@@ -19,6 +19,7 @@ const SECTIONS = [
       { id: "SettingsVoice", label: "Voice" },
     ],
   },
+  { title: "Code", rows: [{ id: "SettingsProjectOverview", label: "Projects" }] },
   {
     title: "Server settings",
     rows: [
@@ -36,6 +37,18 @@ function visible(query: string) {
 }
 
 describe("filterSettingsSections", () => {
+  it("omits scheduled tasks from both Settings and its search", () => {
+    const sections = [
+      {
+        rows: [
+          { id: "SettingsScheduledTasks", label: "Scheduled tasks" },
+          { id: "SettingsEngine", label: "LibraOS Engine" },
+        ],
+      },
+    ];
+    expect(filterSettingsSections(sections, "")).toEqual([{ rows: [sections[0]!.rows[1]] }]);
+    expect(filterSettingsSections(sections, "webhook")).toEqual([]);
+  });
   it.each([
     {
       query: "",
@@ -59,6 +72,9 @@ describe("filterSettingsSections", () => {
       expected: [["Server settings", ["Provider accounts"]]],
     },
     { query: "usage", expected: [[null, ["Usage"]]] },
+    { query: "pin", expected: [["Code", ["Projects"]]] },
+    { query: "pin project", expected: [["Code", ["Projects"]]] },
+    { query: "pinned projects", expected: [["Code", ["Projects"]]] },
     { query: "zzzz", expected: [] },
   ])("$query", ({ query, expected }) => {
     expect(visible(query)).toEqual(expected);

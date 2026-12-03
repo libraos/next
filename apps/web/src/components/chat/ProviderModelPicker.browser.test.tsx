@@ -649,5 +649,10 @@ it("folds every source but the thread's to one row once there are more than two"
   await expect
     .element(page.getByRole("option", { name: /^libraosCodex-a/ }))
     .not.toBeInTheDocument();
-  await expect.element(page.getByRole("option", { name: "Claude: 2 models" })).toBeVisible();
+  await page.getByRole("option", { name: "Claude: 2 models" }).click();
+  await expect.element(page.getByRole("option", { name: /^claudeAgent-a/ })).toBeVisible();
+  await page.getByRole("option", { name: "Show fewer Claude models" }).click();
+  await expect
+    .element(page.getByRole("option", { name: /^claudeAgent-a/ }))
+    .not.toBeInTheDocument();
 });

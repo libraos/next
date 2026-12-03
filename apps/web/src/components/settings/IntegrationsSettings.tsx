@@ -38,6 +38,7 @@ import {
 } from "@t3tools/contracts";
 import { APP_BASE_NAME } from "~/branding";
 import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
+import { productProfile } from "~/productProfile";
 import { isValidSearchUrlTemplate } from "@t3tools/shared/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
 import { MoreVertical, Plus as PlusIcon } from "lucide-react";
@@ -100,7 +101,6 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Switch } from "../ui/switch";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   getClientSettings,
   persistClientSettingsUpdate,
@@ -122,6 +122,7 @@ import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { BrowserImportWizard, type WizardTarget } from "./BrowserImportWizard";
 import type { ImportOutcome } from "./browserImportWizard.logic";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const FILL_VALUE = "fill";
 const RESPONSIVE_VALUE = "responsive";
@@ -470,30 +471,30 @@ function BrowserViewportSetting({ disabled }: { readonly disabled: boolean }) {
                   />
                 </NumberFieldGroup>
               </NumberField>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      size="icon-sm"
-                      variant="ghost-muted"
-                      disabled={disabled}
-                      aria-label={
-                        presentedSize.height >= presentedSize.width
-                          ? gt("Rotate to landscape")
-                          : gt("Rotate to portrait")
-                      }
-                      onClick={() =>
-                        updateSettings({ browserDefaultViewport: rotateViewport(sized) })
-                      }
-                    >
-                      <ScreenRotationIcon />
-                    </Button>
-                  }
-                />
-                <TooltipPopup side="top">
-                  <T>Rotate</T>
-                </TooltipPopup>
-              </Tooltip>
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    disabled={disabled}
+                    aria-label={
+                      presentedSize.height >= presentedSize.width
+                        ? gt("Rotate to landscape")
+                        : gt("Rotate to portrait")
+                    }
+                    onClick={() =>
+                      updateSettings({ browserDefaultViewport: rotateViewport(sized) })
+                    }
+                  >
+                    <ScreenRotationIcon />
+                  </Button>
+                }
+                label={
+                  <>
+                    <T>Rotate</T>
+                  </>
+                }
+              />
             </div>
           ) : null}
         </div>
@@ -1160,7 +1161,7 @@ function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled
       {...searchableSetting("browser-auto-show-floating-preview")}
       devicePreference
       description={gt(
-        "Show the floating preview when an agent opens a browser or device unless the agent says otherwise.",
+        "Show the floating preview when an agent opens a browser or device unless the agent says otherwise, and when you close the right panel.",
       )}
       resetAction={
         !disabled && autoShow !== DEFAULT_BROWSER_AUTO_SHOW_FLOATING_PREVIEW ? (
@@ -1395,7 +1396,7 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
         "Profiles separate cookies and logins. Incognito data is cleared when the app closes.",
       )}
       control={
-        <Menu onOpenChange={(open) => open && loadSources()}>
+        <Menu onOpenChange={(open) => open && productProfile.browserCookieImport && loadSources()}>
           <MenuTrigger
             render={
               <Button
@@ -1420,51 +1421,55 @@ function BrowserProfilesSetting({ disabled }: { readonly disabled: boolean }) {
                 <T>You&rsquo;ve reached the profile limit</T>
               </MenuItem>
             ) : null}
-            <MenuSeparator />
-            <MenuGroup>
-              <MenuGroupLabel>
-                <T>Import from</T>
-              </MenuGroupLabel>
-              {cookieImportDenial !== undefined ? (
-                <MenuItem disabled>{cookieImportDenial}</MenuItem>
-              ) : sources === null ? (
-                <MenuItem disabled>
-                  <T>Looking for browsers…</T>
-                </MenuItem>
-              ) : importableSources.length === 0 ? (
-                <MenuItem disabled>
-                  <T>No supported browsers found</T>
-                </MenuItem>
-              ) : (
-                <>
-                  {importableSources.map((source) => (
-                    <MenuItem
-                      key={source.id}
-                      disabled={!settingsHydrated || primaryEnvironment == null}
-                      onClick={() => {
-                        if (!settingsHydrated || primaryEnvironment == null) return;
-                        setImportSession({
-                          source,
-                          environmentId: primaryEnvironment.environmentId,
-                          environmentName: resolveEnvironmentOptionLabel({
-                            isPrimary: true,
-                            environmentId: primaryEnvironment.environmentId,
-                            runtimeLabel: primaryEnvironment.label,
-                          }),
-                        });
-                      }}
-                    >
-                      {source.name}
-                    </MenuItem>
-                  ))}
-                  {primaryEnvironment == null ? (
+            {productProfile.browserCookieImport ? (
+              <>
+                <MenuSeparator />
+                <MenuGroup>
+                  <MenuGroupLabel>
+                    <T>Import from</T>
+                  </MenuGroupLabel>
+                  {cookieImportDenial !== undefined ? (
+                    <MenuItem disabled>{cookieImportDenial}</MenuItem>
+                  ) : sources === null ? (
                     <MenuItem disabled>
-                      <T>Connect to an environment to import cookies</T>
+                      <T>Looking for browsers…</T>
                     </MenuItem>
-                  ) : null}
-                </>
-              )}
-            </MenuGroup>
+                  ) : importableSources.length === 0 ? (
+                    <MenuItem disabled>
+                      <T>No supported browsers found</T>
+                    </MenuItem>
+                  ) : (
+                    <>
+                      {importableSources.map((source) => (
+                        <MenuItem
+                          key={source.id}
+                          disabled={!settingsHydrated || primaryEnvironment == null}
+                          onClick={() => {
+                            if (!settingsHydrated || primaryEnvironment == null) return;
+                            setImportSession({
+                              source,
+                              environmentId: primaryEnvironment.environmentId,
+                              environmentName: resolveEnvironmentOptionLabel({
+                                isPrimary: true,
+                                environmentId: primaryEnvironment.environmentId,
+                                runtimeLabel: primaryEnvironment.label,
+                              }),
+                            });
+                          }}
+                        >
+                          {source.name}
+                        </MenuItem>
+                      ))}
+                      {primaryEnvironment == null ? (
+                        <MenuItem disabled>
+                          <T>Connect to an environment to import cookies</T>
+                        </MenuItem>
+                      ) : null}
+                    </>
+                  )}
+                </MenuGroup>
+              </>
+            ) : null}
           </MenuPopup>
         </Menu>
       }

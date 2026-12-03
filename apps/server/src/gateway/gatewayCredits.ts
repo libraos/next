@@ -1,11 +1,12 @@
 import {
-  LIBRAOS_CREDITS_URL,
+  LIBRAOS_CLOUD_ORIGIN,
   type LibraosGatewayCheckout,
   type LibraosGatewayCredits,
   type LibraosGatewayPlan,
   type LibraosGatewayPlans,
 } from "@t3tools/contracts";
 
+import { consoleCreditsUrl, consolePageUrl } from "./consoleOrigin.ts";
 import { cloudRefusal } from "./deviceSignIn.ts";
 
 // Console's balance, plans and checkout answers for the connected key. Read here so the service only
@@ -25,7 +26,7 @@ const httpsUrl = (value: unknown): string | null => {
   }
 };
 
-function parseCredits(body: unknown): LibraosGatewayCredits | null {
+function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | null {
   if (!isRecord(body) || !isAmount(body.available_usd)) return null;
   const amounts = Array.isArray(body.amounts_usd)
     ? [...new Set(body.amounts_usd.filter((amount) => isAmount(amount) && amount > 0))]
@@ -36,7 +37,7 @@ function parseCredits(body: unknown): LibraosGatewayCredits | null {
     heldUsd: isAmount(body.held_usd) ? body.held_usd : 0,
     enforced: body.enforced === true,
     amountsUsd: amounts.toSorted((a, b) => a - b),
-    creditsUrl: httpsUrl(body.credits_url) ?? LIBRAOS_CREDITS_URL,
+    creditsUrl: consolePageUrl(body.credits_url, origin) ?? consoleCreditsUrl(origin),
     plan:
       isRecord(plan) && typeof plan.name === "string"
         ? { name: plan.name, overage: plan.overage === true }
@@ -48,8 +49,12 @@ export type CreditsAnswer =
   | { readonly credits: LibraosGatewayCredits | null }
   | { readonly refusal: string };
 
-export function readCreditsAnswer(status: number, body: unknown): CreditsAnswer {
-  if (status >= 200 && status < 300) return { credits: parseCredits(body) };
+export function readCreditsAnswer(
+  status: number,
+  body: unknown,
+  origin: string = LIBRAOS_CLOUD_ORIGIN,
+): CreditsAnswer {
+  if (status >= 200 && status < 300) return { credits: parseCredits(body, origin) };
   if (status === 404 || status === 501) return { credits: null };
   return { refusal: cloudRefusal(status, body, "read the balance") };
 }
@@ -60,12 +65,16 @@ export type CheckoutAnswer = LibraosGatewayCheckout | { readonly refusal: string
  * Stripe Checkout's page, for credits or a plan; Console's Credits page when Console has no
  * checkout or billing is down.
  */
-export function readCheckoutAnswer(status: number, body: unknown): CheckoutAnswer {
+export function readCheckoutAnswer(
+  status: number,
+  body: unknown,
+  origin: string = LIBRAOS_CLOUD_ORIGIN,
+): CheckoutAnswer {
   if (status >= 200 && status < 300) {
     const url = isRecord(body) ? httpsUrl(body.url) : null;
     return url === null ? { refusal: "LibraOS answered with an unreadable checkout." } : { url };
   }
-  if (status === 404 || status === 503) return { url: LIBRAOS_CREDITS_URL };
+  if (status === 404 || status === 503) return { url: consoleCreditsUrl(origin) };
   return { refusal: cloudRefusal(status, body, "start a checkout") };
 }
 
@@ -98,14 +107,14 @@ function parsePlan(value: unknown): LibraosGatewayPlan | null {
   };
 }
 
-function parsePlans(body: unknown): LibraosGatewayPlans | null {
+function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
   if (!isRecord(body) || !Array.isArray(body.plans)) return null;
   const plans = body.plans.flatMap((plan) => parsePlan(plan) ?? []);
   const current = typeof body.current === "string" && body.current !== "" ? body.current : null;
   return {
     plans,
     current,
-    manageUrl: httpsUrl(body.manage_url) ?? LIBRAOS_CREDITS_URL,
+    manageUrl: consolePageUrl(body.manage_url, origin) ?? consoleCreditsUrl(origin),
   };
 }
 
@@ -113,8 +122,12 @@ export type PlansAnswer =
   | { readonly plans: LibraosGatewayPlans | null }
   | { readonly refusal: string };
 
-export function readPlansAnswer(status: number, body: unknown): PlansAnswer {
-  if (status >= 200 && status < 300) return { plans: parsePlans(body) };
+export function readPlansAnswer(
+  status: number,
+  body: unknown,
+  origin: string = LIBRAOS_CLOUD_ORIGIN,
+): PlansAnswer {
+  if (status >= 200 && status < 300) return { plans: parsePlans(body, origin) };
   if (status === 404 || status === 501) return { plans: null };
   return { refusal: cloudRefusal(status, body, "read the plans") };
 }

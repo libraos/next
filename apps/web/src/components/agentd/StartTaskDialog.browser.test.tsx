@@ -35,7 +35,7 @@ import { ToastProvider } from "../ui/toast";
 import { AgentdPageCloud } from "./AgentdPageCloud";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { openStartTaskDialog, StartTaskDialogHost } from "./StartTaskDialog";
-import { EMPTY_TASK_FIELDS } from "./startTask.logic";
+import { EMPTY_TASK_FIELDS, storedAcceptLength, TASK_ACCEPT_STORED_LIMIT } from "./startTask.logic";
 import { TaskDraftCard } from "./TaskDraftCard";
 
 const state = vi.hoisted(() => ({
@@ -50,7 +50,8 @@ const state = vi.hoisted(() => ({
   cloudRefresh: vi.fn(),
   github: null as AgentdCloudGitHubCheck | null,
   // Engine's `cloud repos` answers: "" for the whole list, else per search query.
-  repos: {} as Record<string, AgentdCloudRepos>,
+  // server_outdated: a Next server from before the list, which also drops a chosen repository.
+  repos: {} as Record<string, AgentdCloudRepos | { readonly state: "server_outdated" }>,
   reposAsked: [] as string[],
   githubConnect: vi.fn(),
   githubWait: vi.fn(),
@@ -324,6 +325,41 @@ async function fillTask() {
   await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
   await userEvent.fill(page.getByLabelText("Budget"), "30m,$2");
 }
+
+it("switches between Pi and the existing workers and sends only supported Pi task fields", async () => {
+  setup("feature/export");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await fillTask();
+  const worker = page.getByRole("combobox", { name: "Worker", exact: true });
+  await worker.click();
+  await page.getByRole("option", { name: "Pi", exact: true }).click();
+  await expect.element(page.getByText(/Pi has no sandbox/)).toBeVisible();
+  for (const name of ["Sandbox", "Command rules", "Resume"]) {
+    await expect.element(page.getByLabelText(name, { exact: true })).not.toBeInTheDocument();
+  }
+  await worker.click();
+  await page.getByRole("option", { name: "Codex", exact: true }).click();
+  await expect.element(page.getByText(/Pi has no sandbox/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/Codex supports a sandbox/)).toBeVisible();
+  await worker.click();
+  await page.getByRole("option", { name: "Pi", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: {
+      cwd: "/repo/worktrees/export",
+      goal: "Fix export",
+      accept: [],
+      check: "pnpm test",
+      worker: "pi",
+      budget: "30m,$2",
+      issue: null,
+    },
+  });
+});
 
 it("shows what is missing, displays a refusal in full, and opens the tasks pane on success", async () => {
   setup("feature/export");
@@ -859,6 +895,44 @@ it("asks which GitHub repository a cloud task runs on when the checkout's origin
   });
 });
 
+it("opens a drafted cloud task's inputs when the checkout's origin isn't on GitHub", async () => {
+  setup("feature/export", false);
+  state.cloud = cloudReady({ project: null, githubAvailable: true });
+  state.repos = { "": reposListed({ reason: "token_revoked", repos: [], login: null }) };
+  openStartTaskDialog(threadRef, drafted, { runOn: "cloud" });
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByText(/This checkout’s origin isn’t a GitHub repository/))
+    .toBeVisible();
+  // The list's own step, without opening Edit first.
+  await expect
+    .element(page.getByRole("button", { name: "Reconnect GitHub", exact: true }))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+
+  state.repos = { "": reposListed() };
+  window.dispatchEvent(new Event("focus"));
+  await expect.element(page.getByLabelText("Repository")).toHaveTextContent("Choose a repository");
+});
+
+it("keeps a drafted cloud task's chosen repository and its Reconnect GitHub in view", async () => {
+  setup("feature/export", false);
+  state.cloud = cloudReady({ project: null, githubAvailable: true });
+  state.repos = { "": reposListed() };
+  openStartTaskDialog(threadRef, drafted, { runOn: "cloud" });
+  await using _screen = await renderDialog();
+  await pickRepository("octo/site");
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await expect.element(start).toBeEnabled();
+
+  state.repos = { "": reposListed({ reason: "token_revoked", repos: [], login: null }) };
+  window.dispatchEvent(new Event("focus"));
+  await expect
+    .element(page.getByRole("button", { name: "Reconnect GitHub", exact: true }))
+    .toBeVisible();
+  await expect.element(start).toBeDisabled();
+});
+
 it("does not contact the worker bridge when the checkout is detached before Start", async () => {
   setup("feature/export");
   state.refresh.mockResolvedValue(AsyncResult.success({ isRepo: true, refName: null }));
@@ -939,6 +1013,31 @@ it("shows a drafted task as one summary with Start and its inputs folded under E
       issue: null,
     },
   });
+});
+
+it("offers the dialog's oversized criteria shortened for review, and keeps Start off until they fit", async () => {
+  const criteria = Array.from({ length: 17 }, (_, index) =>
+    `Criterion ${index + 1}: the benchmark records tokens per second and peak memory`
+      .padEnd(114, ".")
+      .slice(0, index < 5 ? 113 : 114),
+  );
+  setup("feature/export", { ...drafted, accept: criteria.join("\n") });
+  state.defaults = { estimate, check: null };
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByText(/The 17 acceptance criteria take 1949 characters/))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Shorten to fit" }).click();
+  await expect.element(page.getByText(/acceptance criteria take/)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByLabelText("Goal"))
+    .toHaveValue(expect.stringContaining(`17. ${criteria[16]}`));
+  await expect
+    .element(page.getByLabelText("Acceptance criteria (one per line)"))
+    .toHaveValue(expect.stringContaining("(in full: goal item 17)"));
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
+  expect(state.start).not.toHaveBeenCalled();
 });
 
 it("budgets in minutes only while agentd has no model prices, and flags typed dollars", async () => {
@@ -1130,6 +1229,53 @@ it("renders a drafted task as a card that starts it or opens the dialog with its
       budget: "60m,$5",
       issue: null,
     },
+  });
+});
+
+it("repairs a drafted task whose criteria agentd can't store whole, and sends it only on Start", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  // 17 criteria, 1,949 characters, that fit every field yet not agentd’s handoff body.
+  const criteria = Array.from({ length: 17 }, (_, index) =>
+    `Criterion ${index + 1}: the benchmark records tokens per second and peak memory`
+      .padEnd(114, ".")
+      .slice(0, index < 5 ? 113 : 114),
+  );
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard
+          threadRef={threadRef}
+          fields={{ ...drafted, goal: "Benchmark local models", accept: criteria.join("\n") }}
+        />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await expect
+    .element(card.getByText(/The 17 acceptance criteria take 1949 characters/))
+    .toBeVisible();
+  await expect.element(card.getByRole("button", { name: "Start" })).toBeDisabled();
+  await card.getByRole("button", { name: "Shorten to fit" }).click();
+  await expect
+    .element(card.getByText(/The acceptance criteria were shortened to fit/))
+    .toBeVisible();
+  expect(state.start).not.toHaveBeenCalled();
+  await card.getByRole("button", { name: "Start" }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledOnce();
+  const sent = state.start.mock.calls[0]?.[0]?.input;
+  expect(sent.accept).toHaveLength(17);
+  expect(storedAcceptLength(sent.accept)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
+  criteria.forEach((criterion, index) => {
+    expect(sent.goal).toContain(`${index + 1}. ${criterion}`);
   });
 });
 
@@ -1515,6 +1661,26 @@ it("takes an OWNER/REPO the scanned list left out, for Engine's access check to 
   });
 });
 
+it("shows the exact OWNER/REPO typed even with more than 100 longer names matching", async () => {
+  setup("feature/export");
+  state.cloud = cloudReady({ githubAvailable: true });
+  state.github = { state: "ready", repository: "acme/app", login: "octo" };
+  const near = Array.from({ length: 100 }, (_, index) => ({
+    fullName: `a${String(index).padStart(3, "0")}-octo/site`,
+    private: false,
+  }));
+  state.repos = {
+    "": reposListed({ repos: [...near, { fullName: "octo/site", private: false }] }),
+  };
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  const picker = page.getByLabelText("Repository");
+  await picker.click();
+  await userEvent.fill(page.getByLabelText("Search repositories"), "octo/site");
+  await page.getByRole("option", { name: "octo/site", exact: true }).click();
+  await expect.element(picker).toHaveTextContent("octo/site");
+});
+
 it("keeps the chosen repository when the list changes, and Start waits on the list's reason", async () => {
   setup("feature/export");
   state.cloud = cloudReady({ githubAvailable: true });
@@ -1700,7 +1866,7 @@ it("explains a connected account whose repositories have no App, with the Settin
     .toHaveAttribute("href", SETTINGS);
 });
 
-it("keeps a free-text repository on the checkout's origin when Engine has no cloud repos", async () => {
+it("keeps a free-text repository field when Engine has no cloud repos, pinning what is typed", async () => {
   setup("feature/export");
   state.cloud = cloudReady({ githubAvailable: true });
   state.github = { state: "ready", repository: "acme/app", login: "octo" };
@@ -1717,16 +1883,133 @@ it("keeps a free-text repository on the checkout's origin when Engine has no clo
   await expect.element(page.getByText("Don’t see your repository?")).not.toBeInTheDocument();
   const start = page.getByRole("button", { name: "Start", exact: true });
   await userEvent.fill(field, "not a repository");
+  await userEvent.keyboard("{Enter}");
   await expect.element(page.getByText("Enter the repository as OWNER/REPO.").first()).toBeVisible();
   await expect.element(start).toBeDisabled();
-  await userEvent.fill(field, "acme/app");
+  // Typed as the checkout's origin, it is still sent: a later origin change can't redirect it.
+  await userEvent.fill(field, "Acme/App");
+  await userEvent.keyboard("{Enter}");
   await start.click();
   expect(state.start).toHaveBeenLastCalledWith({
     environmentId: thread.environmentId,
     input: expect.objectContaining({
-      cloud: expect.not.objectContaining({ project: expect.anything() }),
+      cloud: expect.objectContaining({ project: "Acme/App" }),
     }),
   });
+});
+
+it("uses a typed repository only once it is entered, keeping the field open meanwhile", async () => {
+  setup("feature/export", false);
+  state.cloud = cloudReady({ project: null, githubAvailable: true });
+  state.repos = { "": { state: "unsupported" } };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-abc123", started: true, note: null }),
+  );
+  openStartTaskDialog(threadRef, drafted, { runOn: "cloud" });
+  await using _screen = await renderDialog();
+  const field = page.getByRole("textbox", { name: "Repository" });
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await field.click();
+  // octo/s is a valid OWNER/REPO on the way to octo/site: it must not become the destination.
+  await userEvent.keyboard("octo/site");
+  await expect.element(field).toHaveValue("octo/site");
+  await expect.element(start).toBeDisabled();
+  await expect
+    .element(page.getByText("Press Enter to use the repository you typed."))
+    .toBeVisible();
+
+  await page.getByRole("button", { name: "Use octo/site", exact: true }).click();
+  await expect.element(field).toHaveValue("octo/site");
+  await expect.element(start).toBeEnabled();
+  // Editing it again holds Start until the new text is entered.
+  await userEvent.keyboard("{Backspace}{Backspace}");
+  await expect.element(start).toBeDisabled();
+  await userEvent.keyboard("te{Enter}");
+  await expect.element(field).toBeVisible();
+  await start.click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({
+      cloud: expect.objectContaining({ project: "octo/site" }),
+    }),
+  });
+});
+
+it("keeps a repository still being typed when the list comes back, holding Start until it is used", async () => {
+  setup("feature/export");
+  state.cloud = cloudReady({ githubAvailable: true });
+  state.github = { state: "ready", repository: "acme/app", login: "octo" };
+  state.repos = { "": { state: "unsupported" } };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-abc123", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  const field = page.getByRole("textbox", { name: "Repository" });
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await userEvent.fill(field, "octo/site");
+  await expect.element(start).toBeDisabled();
+
+  // The list recovers while octo/site is unused: it must not fall back to the checkout's acme/app.
+  const repoReads = state.reposAsked.length;
+  state.repos = { "": reposListed() };
+  window.dispatchEvent(new Event("focus"));
+  await expect.poll(() => state.reposAsked.length).toBeGreaterThan(repoReads);
+  await expect.element(field).toHaveValue("octo/site");
+  await expect.element(start).toBeDisabled();
+  await expect
+    .element(page.getByText("Press Enter to use the repository you typed."))
+    .toBeVisible();
+
+  await userEvent.keyboard("{Enter}");
+  await expect.element(field).not.toBeInTheDocument();
+  await expect.element(page.getByLabelText("Repository")).toHaveTextContent("octo/site");
+  await start.click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({
+      cloud: expect.objectContaining({ project: "octo/site" }),
+    }),
+  });
+});
+
+it("runs only on the checkout's origin through a Next server older than the repository list", async () => {
+  setup("feature/export");
+  state.cloud = cloudReady({ githubAvailable: true });
+  state.github = { state: "ready", repository: "acme/app", login: "octo" };
+  state.repos = { "": { state: "server_outdated" } };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-abc123", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect
+    .element(
+      page.getByText("Update this environment’s LibraOS Next server to choose another repository."),
+    )
+    .toBeVisible();
+  // That server drops a chosen repository from Start, so none can be typed.
+  await expect.element(page.getByRole("textbox", { name: "Repository" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  const sent = state.start.mock.lastCall?.[0];
+  expect(sent?.input.cloud).not.toHaveProperty("project");
+});
+
+it("can't run a cloud task from an origin-less checkout through a Next server older than the list", async () => {
+  setup("feature/export");
+  state.cloud = cloudReady({ project: null, githubAvailable: true });
+  state.repos = { "": { state: "server_outdated" } };
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect
+    .element(page.getByText(/Update this environment’s LibraOS Next server to choose the GitHub/))
+    .toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: "Repository" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
 });
 
 it("says a LibraOS cloud task needs the GitHub App on its repository and links its install page", async () => {

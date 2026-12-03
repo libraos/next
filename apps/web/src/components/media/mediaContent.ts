@@ -1,6 +1,7 @@
 import { msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
+import { relayFetch } from "~/components/agentd/relay/relayResources";
 
 /** Resolves web references without inheriting the desktop renderer's custom app scheme. */
 export function resolveProtocolRelativeMediaUrl(src: string): string {
@@ -29,11 +30,12 @@ function readDataUrlBlob(src: string): Blob {
   // A fragment is never part of the payload; a literal `#` in data must be escaped as `%23`.
   const url = src.split("#", 1)[0] ?? src;
   const comma = url.indexOf(",");
-  const [mimeType = "", ...parameters] = url.slice("data:".length, comma).split(";");
+  const header = url.slice("data:".length, comma);
+  const mimeType = (header.split(";", 1)[0] ?? "").trim();
   const payload = url.slice(comma + 1);
   try {
     if (comma < 0) throw new Error(m(msg("Missing data URL payload.")));
-    const isBase64 = parameters.some((parameter) => parameter.trim().toLowerCase() === "base64");
+    const isBase64 = /;\s*base64\s*$/i.test(header);
     // Base64 text is ASCII, so any escape that is not valid UTF-8 is malformed anyway.
     const bytes = isBase64
       ? Uint8Array.from(atob(decodeURIComponent(payload)), (char) => char.charCodeAt(0))
@@ -45,7 +47,7 @@ function readDataUrlBlob(src: string): Blob {
 }
 
 async function fetchMediaBlob(src: string): Promise<Blob> {
-  const response = await fetch(src).catch(() => null);
+  const response = await relayFetch(src).catch(() => null);
   if (response?.ok) return response.blob();
   // An <img> can show media that fetch() may not read (CORS, CSP, cookies); desktop reads it natively.
   const desktop = typeof window === "undefined" ? undefined : window.desktopBridge;

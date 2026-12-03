@@ -151,6 +151,7 @@ function makeInit(
     snapshot: Effect.die("unused"),
     shouldRunScopeWork: () => Effect.succeed(true),
     shouldRunOpportunisticWork: Effect.succeed(true),
+    shouldRunHostWork: Effect.succeed(true),
   });
   const service = Effect.gen(function* () {
     const bridge = yield* AgentdBridge.make();

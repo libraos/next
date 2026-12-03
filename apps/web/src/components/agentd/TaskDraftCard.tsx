@@ -17,6 +17,7 @@ import {
 import { OfferedCloudTask, openStartTaskDialog, replaceQuestion } from "./StartTaskDialog";
 import type { TaskFields } from "./startTask.logic";
 import {
+  TaskAcceptRepair,
   TaskPlanSummary,
   type TaskStartOutcome,
   useTaskDefaults,
@@ -42,7 +43,16 @@ export function TaskDraftCard({
     // The card runs on the checkout's origin; Edit opens the dialog with the repository list.
     listRepositories: false,
   });
-  const plan = useTaskPlan({ threadRef, cwd, fields, checkEdited: true, defaults, cloud });
+  // Criteria shortened to fit, with their full text in the goal: shown for review before Start.
+  const [repaired, setRepaired] = useState<TaskFields | null>(null);
+  const plan = useTaskPlan({
+    threadRef,
+    cwd,
+    fields: repaired ?? fields,
+    checkEdited: true,
+    defaults,
+    cloud,
+  });
   const githubRefusal = useStartTaskGitHubRefusal(cloud);
   const [result, setResult] = useState<string | null>(null);
   const [startedId, setStartedId] = useState<string | null>(null);
@@ -112,8 +122,23 @@ export function TaskDraftCard({
       aria-label={gt("Drafted task")}
       className="my-1 min-w-0 space-y-2 rounded-lg border border-border p-3"
     >
-      <p className="wrap-anywhere text-sm font-medium">{plan.filled.goal}</p>
+      <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">{plan.filled.goal}</p>
       <TaskPlanSummary plan={plan} />
+      {startedId === null ? (
+        <TaskAcceptRepair
+          plan={plan}
+          cloud={cloud.enabled || cloud.waiting}
+          disabled={plan.starting}
+          onRepair={setRepaired}
+        />
+      ) : null}
+      {repaired !== null && startedId === null ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          {gt(
+            "The acceptance criteria were shortened to fit, each with its full text in the goal. Review them with Edit, or Start.",
+          )}
+        </p>
+      ) : null}
       {githubRefusal.reason === null && startedId === null ? (
         <StartTaskGitHubAccess cloud={cloud} />
       ) : null}

@@ -15,7 +15,7 @@ The tile came from the backend, not the relaunch. The backend runs as Node on th
 
 The backend itself stays on the main executable. Moving it to the Helper would change `process.execPath` for the whole server: the installed CLI, written device shims, self-update and the speech worker, and the backend's own hardened-runtime entitlements (the Helper is signed with electron-builder's inherit template, without the camera and microphone entitlements). Moving only the Node children is narrower.
 
-Changed sites run a Node script on our runtime. Left alone: `speech/native.ts` (Speech TCC needs the app's usage descriptions), `process/ProcessLauncher.ts` (Linux only), the CLI install, invocation, self-update and cloud boot paths (they record the app's own executable), and the dev replay instance.
+Changed sites run a Node script on our runtime. The 2026-12-02 sync audit found no new production direct `process.execPath` Node-child launches; upstream snapshot/recovery exceptions retain their own executable identity. Left alone: `speech/native.ts` (Speech TCC needs the app's usage descriptions), `process/ProcessLauncher.ts` (Linux only), the CLI install, invocation, self-update and cloud boot paths (they record the app's own executable), and the dev replay instance.
 
 Upstream files changed:
 

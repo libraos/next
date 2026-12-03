@@ -110,6 +110,9 @@ const authorizeRelayDevice = async (input: {
   return true;
 };
 
+const sameConfig = (a: RelayConfig | null, b: RelayConfig) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 interface OpenSession {
   readonly session: SecureSession;
   deviceKey: string | undefined;
@@ -247,7 +250,12 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
 
   /** Resolves when the control socket closes or the relay settings change. */
   const runControl = (config: RelayConfig, hostKey: KeyPair) =>
-    new Promise<{ readonly opened: boolean; readonly code?: number }>((resolve) => {
+    new Promise<{
+      readonly opened: boolean;
+      readonly code?: number;
+      /** The settings as it last saved them; the relay's hello can add the host id. */
+      readonly config: RelayConfig;
+    }>((resolve) => {
       let current = config;
       let opened = false;
       let ended = false;
@@ -268,13 +276,15 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
         if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
           socket.close();
         }
-        resolve(code === undefined ? { opened } : { opened, code });
+        resolve(
+          code === undefined ? { opened, config: current } : { opened, code, config: current },
+        );
       };
       endControl = () => finish();
       const poll = setInterval(() => {
         void readRelayConfig(options.stateDir)
           .then((next) => {
-            if (JSON.stringify(next) !== JSON.stringify(current)) finish();
+            if (!sameConfig(next, current)) finish();
           })
           .then(closeRevokedSessions)
           .catch(() => {});
@@ -305,6 +315,22 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
     });
 
   const isStopped = () => stopped;
+  /**
+   * Waits `ms`, or less if the relay settings change: turning remote access off and on again after
+   * a refusal must try the new sign-in now, not after the refused backoff.
+   */
+  const waitUnlessConfigChanges = async (ms: number, config: RelayConfig) => {
+    for (let left = ms; left > 0 && !isStopped(); left -= pollMs) {
+      await sleep(Math.min(pollMs, left));
+      const next = await readRelayConfig(options.stateDir).catch(() => config);
+      if (!sameConfig(next, config)) {
+        // The refusal was for the old settings; the page must not keep showing it.
+        reportStatus(false);
+        return;
+      }
+    }
+  };
+
   const run = async () => {
     let delay = backoff.initialMs;
     while (!isStopped()) {
@@ -329,7 +355,7 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
         outcome.code === 4401 || outcome.code === 4403 || outcome.code === RELAY_CLOSE_NOT_ALLOWED;
       const wait = refused ? backoff.maxMs : delay;
       log("warn", "Relay connection closed; reconnecting", { code: outcome.code, delayMs: wait });
-      await sleep(Math.round(wait * (0.8 + Math.random() * 0.4)));
+      await waitUnlessConfigChanges(Math.round(wait * (0.8 + Math.random() * 0.4)), outcome.config);
       delay = Math.min(delay * 2, backoff.maxMs);
     }
   };

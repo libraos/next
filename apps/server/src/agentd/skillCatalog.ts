@@ -173,7 +173,7 @@ export const AGENTD_SKILLS = ["agentd", "agentd-setup"] as const;
 
 /** Where a worker tool finds agentd's Skills; opencode also reads Claude Code's and Codex's. */
 export function workerSkillsDirectories(tool: AgentdWorkerTool, host: HostPaths): string[] {
-  if (tool !== "opencode") return [skillsDirectory(tool, host)];
+  if (tool !== "opencode") return [skillsDirectory(tool === "pi" ? "codex" : tool, host)];
   const path = pathFor(host.platform);
   const config = host.env["XDG_CONFIG_HOME"]?.trim() || path.join(host.home, ".config");
   return [

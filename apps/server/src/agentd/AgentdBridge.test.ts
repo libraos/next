@@ -3,7 +3,12 @@ import * as NodeOS from "node:os";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import { AgentdCloudSetup } from "@t3tools/contracts";
+import {
+  AgentdCloudSetup,
+  AgentdStartTaskInput,
+  AgentdRetryStartInput,
+  AgentdWorkerTool,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -28,6 +33,9 @@ import {
 } from "./agentdCloudSubmissions.ts";
 
 const encodeCloudSetup = Schema.encodeEffect(AgentdCloudSetup);
+const decodeStartTask = Schema.decodeEffect(AgentdStartTaskInput);
+const startTaskOption = Schema.decodeUnknownOption(AgentdStartTaskInput);
+const retryStartOption = Schema.decodeUnknownOption(AgentdRetryStartInput);
 
 // Recorded from agentd v0.1.13 (`handoff list --json`, `handoff show ID --json`, `doctor --json`),
 // trimmed; unknown keys stay to show they are ignored.
@@ -132,6 +140,7 @@ const backgroundPolicy = BackgroundPolicy.BackgroundPolicy.of({
   snapshot: Effect.die("unused"),
   shouldRunScopeWork: () => Effect.succeed(true),
   shouldRunOpportunisticWork: Effect.succeed(true),
+  shouldRunHostWork: Effect.succeed(true),
 });
 
 const makeBridge = (env: NodeJS.ProcessEnv, run: ProcessRunner.ProcessRunner["Service"]["run"]) =>
@@ -198,6 +207,189 @@ function cloudLedger() {
 }
 
 describe("AgentdBridge", () => {
+  it.live("offers and dispatches Pi through a stub Engine process, and reads its result", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const script = path.join(home, "engine.mjs");
+      const log = path.join(home, "calls.jsonl");
+      yield* fs.writeFileString(
+        script,
+        `
+        import { appendFileSync } from "node:fs";
+        const args = process.argv.slice(2);
+        appendFileSync(process.env.ENGINE_CALLS, JSON.stringify(args) + "\\n");
+        if (args[0] === "new" && args[args.indexOf("--worker") + 1] === "pi") {
+          console.log(JSON.stringify({ handoff: "hof-123abc" }));
+        } else if (args.join(" ") === "handoff dispatch hof-123abc --tool pi") {
+          console.log("started");
+        } else if (args.join(" ") === "handoff show hof-123abc --json") {
+          console.log(JSON.stringify({
+            id: "hof-123abc", state: "done", worker_tool: "pi", worker_branch: "worker/pi",
+            check_cmd: "pnpm test", results: [{ check_result: "passed" }],
+          }));
+        } else if (args.join(" ") === "handoff list --limit 20 --json") {
+          console.log(JSON.stringify([{ id: "hof-123abc", state: "done", claimer: "pi-123abc" }]));
+        } else {
+          throw new Error("unexpected Engine call " + args.join(" "));
+        }
+      `,
+      );
+      const runner = yield* ProcessRunner.make();
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) =>
+        runner.run({
+          ...input,
+          args: [script, ...input.args],
+          env: { HOME: home, USERPROFILE: home, ENGINE_CALLS: log },
+        }),
+      );
+      const input = yield* decodeStartTask({
+        goal: "Fix export",
+        accept: ["Preserves rows"],
+        check: "pnpm test",
+        worker: "pi",
+        budget: "30m",
+        cwd: "/work/app",
+        issue: null,
+      });
+      expect(yield* bridge.startTask(input)).toEqual({
+        id: "hof-123abc",
+        started: true,
+        note: null,
+      });
+      expect(yield* bridge.task({ id: "hof-123abc" })).toMatchObject({
+        workerTool: "pi",
+        branch: "worker/pi",
+        check: "pnpm test",
+        state: "done",
+      });
+      expect(yield* Stream.runHead(bridge.subscribeTasks)).toMatchObject({
+        value: [{ workerTool: "pi", workerName: "pi-123abc" }],
+      });
+      const calls = (yield* fs.readFileString(log))
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      expect(calls).toEqual([
+        [
+          "new",
+          "Fix export",
+          "--accept",
+          "Preserves rows",
+          "--verify",
+          "pnpm test",
+          "--worker",
+          "pi",
+          "--budget",
+          "30m",
+          "--cwd",
+          "/work/app",
+          "--no-start",
+        ],
+        ["handoff", "dispatch", "hof-123abc", "--tool", "pi"],
+        ["handoff", "show", "hof-123abc", "--json"],
+        ["handoff", "list", "--limit", "20", "--json"],
+      ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("rejects unsupported Pi options before offering, dispatching or releasing a task", () =>
+    Effect.gen(function* () {
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>
+        Effect.die("Engine must not run for unsupported options"),
+      );
+      const input = {
+        goal: "Fix export",
+        accept: [],
+        check: "pnpm test",
+        worker: "pi" as const,
+        budget: "30m",
+        cwd: "/work/app",
+        issue: null,
+      };
+      const retry = {
+        id: "hof-123abc",
+        worker: "pi" as const,
+        action: "release" as const,
+        blocking: "hof-456def",
+      };
+      const unsupported = [
+        { sandbox: "workspace-write" },
+        { network: "restricted" },
+        { rules: { block: ["Bash(git push *)"] } },
+        { commandRules: ["Bash(git push *)"] },
+        { permissionMode: "ask" },
+        { resume: "previous-session" },
+        { sandbox: false },
+        { resume: "" },
+        { rules: {} },
+        { commandRules: null },
+        { sandbox: "workspace-write", rules: { ask: ["Bash"] }, resume: "previous-session" },
+      ];
+      for (const extra of unsupported) {
+        expect(startTaskOption({ ...input, ...extra })._tag).toBe("None");
+        expect(retryStartOption({ ...retry, ...extra })._tag).toBe("None");
+        // Bypass the typed client to exercise direct callers with unsupported options.
+        const rawStart = { ...input, ...extra } as unknown as AgentdStartTaskInput;
+        const rawRetry = { ...retry, ...extra } as unknown as AgentdRetryStartInput;
+        expect(yield* Effect.flip(bridge.startTask(rawStart))).toMatchObject({
+          _tag: "AgentdCommandError",
+        });
+        expect(yield* Effect.flip(bridge.retryStart(rawRetry))).toMatchObject({
+          _tag: "AgentdCommandError",
+        });
+      }
+    }),
+  );
+
+  it.effect("reads and configures every worker gateway through Engine", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, ({ args }) => {
+        calls.push(args);
+        if (args.join(" ") === "config --help")
+          return Effect.succeed(output("dispatch.claude_base_url"));
+        if (args[1] === "get") return Effect.succeed(output("worker-model"));
+        return Effect.succeed(output("saved"));
+      });
+      expect(yield* bridge.workerGateway).toEqual({
+        supported: true,
+        models: {
+          claude: "worker-model",
+          codex: "worker-model",
+          opencode: "worker-model",
+          pi: "worker-model",
+        },
+      });
+      for (const worker of AgentdWorkerTool.literals) {
+        calls.length = 0;
+        yield* bridge.setWorkerGateway(worker, {
+          url: "https://gateway.example/v1",
+          keyFile: "/secrets/gateway",
+          model: "worker-model",
+        });
+        expect(calls).toEqual([
+          [
+            "config",
+            "set",
+            `dispatch.${worker}_base_url`,
+            "https://gateway.example/v1",
+            "--key-file",
+            "/secrets/gateway",
+          ],
+          ["config", "set", `dispatch.${worker}_model`, "worker-model"],
+        ]);
+        calls.length = 0;
+        yield* bridge.setWorkerGateway(worker, null);
+        expect(calls).toEqual([
+          ["config", "set", `dispatch.${worker}_base_url`, ""],
+          ["config", "set", `dispatch.${worker}_model`, ""],
+        ]);
+      }
+    }),
+  );
+
   it.effect("serves agentd's status, task list and task through the contract schemas", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
@@ -432,7 +624,7 @@ describe("AgentdBridge", () => {
     'server agentd runs "/Applications/AgentD.app/Contents/Resources/bin/agentd", which is not there',
   ])("connects an agent once whose registration runs a command that is gone: %s", (stale) =>
     Effect.gen(function* () {
-      const doctor = (claude: string, codex: string, opencode: string) =>
+      const doctor = (claude: string, codex: string, opencode: string, pi: string) =>
         output(
           JSON.stringify({
             set_up: true,
@@ -440,12 +632,14 @@ describe("AgentdBridge", () => {
               { id: "claude-mcp", status: claude === "pass" ? "pass" : "fail", detail: claude },
               { id: "codex-mcp", status: codex === "pass" ? "pass" : "fail", detail: codex },
               { id: "opencode-mcp", status: "fail", detail: opencode },
+              { id: "pi-mcp", status: pi === "pass" ? "pass" : "fail", detail: pi },
             ],
           }),
           1,
         );
       const neverRegistered = "agentd is not registered in ~/.config/opencode/opencode.json";
       let claudeFixed = false;
+      let piFixed = false;
       let doctorReads = 0;
       const calls: string[] = [];
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
@@ -456,12 +650,22 @@ describe("AgentdBridge", () => {
             return Effect.succeed(output("agentd v0.1.20\n"));
           case "doctor --json":
             doctorReads += 1;
-            return Effect.succeed(doctor(claudeFixed ? "pass" : stale, stale, neverRegistered));
+            return Effect.succeed(
+              doctor(
+                claudeFixed ? "pass" : stale,
+                stale,
+                neverRegistered,
+                piFixed ? "pass" : stale,
+              ),
+            );
           case "connect claude":
             claudeFixed = true;
             return Effect.succeed(output("registered MCP server agentd"));
           case "connect codex":
             return Effect.succeed(output("agentd: ~/.codex/config.toml is not writable", 1));
+          case "connect pi":
+            piFixed = true;
+            return Effect.succeed(output("registered MCP server agentd"));
           case "config get dispatch.default_tool":
             return Effect.succeed(output("claude\n"));
           case "config get budget.prices":
@@ -479,17 +683,19 @@ describe("AgentdBridge", () => {
       expect(calls.filter((call) => call.startsWith("connect"))).toEqual([
         "connect claude",
         "connect codex",
+        "connect pi",
       ]);
       expect(doctorReads).toBe(2);
       expect(first.checks.map((check) => [check.id, check.status])).toEqual([
         ["claude-mcp", "pass"],
         ["codex-mcp", "fail"],
         ["opencode-mcp", "fail"],
+        ["pi-mcp", "pass"],
       ]);
 
       // codex's failed repair is not tried again in this server run.
       const second = yield* bridge.status;
-      expect(calls.filter((call) => call.startsWith("connect"))).toHaveLength(2);
+      expect(calls.filter((call) => call.startsWith("connect"))).toHaveLength(3);
       expect(doctorReads).toBe(3);
       expect(second.checks.find((check) => check.id === "codex-mcp")?.detail).toBe(stale);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
@@ -729,6 +935,7 @@ describe("AgentdBridge", () => {
             case `session join --id agentd-new --tool other --label agentd new --wake pull --cwd ${cwd}`:
             case `handoff dispatch hof-0e3d000001 --tool codex --cwd ${cwd} --session agentd-new`:
             case `handoff dispatch hof-0e3d000001 --tool codex --force --cwd ${cwd} --session agentd-new`:
+            case `handoff dispatch hof-0e3d000001 --tool pi --cwd ${cwd} --session agentd-new`:
               return Effect.succeed(output("{}"));
             default:
               return Effect.die(`unexpected agentd ${line}`);
@@ -736,6 +943,10 @@ describe("AgentdBridge", () => {
         },
       );
       const input = { id: queued.id, worker: "codex", action: "queued" } as const;
+      expect(yield* bridge.retryStart({ ...input, worker: "pi" })).toMatchObject({ started: true });
+      expect(calls.at(-1)).toBe(
+        `handoff dispatch hof-0e3d000001 --tool pi --cwd ${cwd} --session agentd-new`,
+      );
       details = { ...queued, state: "claimed", dispatched: "2026-11-24T09:00:00+00:00" };
       expect(yield* bridge.task({ id: queued.id })).toMatchObject({
         started: "2026-11-24T09:00:00+00:00",
@@ -895,7 +1106,7 @@ describe("AgentdBridge", () => {
         { state: "claimed" },
         { worker_running: true },
         { worker_state: "blocked" },
-        { start_tool: "claude" },
+        { start_tool: "claude", dispatched: "2026-11-24T09:00:00+00:00" },
         { parked: "Environment setup failed" },
         { worker: "codex" },
         { worker_tool: "codex" },
@@ -1423,6 +1634,85 @@ describe("AgentdBridge", () => {
       expect(yield* ranWith({ early: ["agentd", "libraos-core"], late: ["libraos-engine"] })).toBe(
         path.join("late", "libraos-engine"),
       );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Retry dispatches a task Start offered but agentd's readiness refused", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "app");
+      yield* fs.makeDirectory(repo);
+      // As `new --no-start` leaves it: offered, its start tool named, never dispatched.
+      const held = {
+        id: "hof-1806ec8f61",
+        state: "offered",
+        to_session: "any",
+        start_tool: "claude",
+        worker: null,
+        worker_cwd: repo,
+        origin: { dir: repo },
+        dispatched: null,
+        claimer: null,
+      };
+      let details: Record<string, unknown> = held;
+      const readiness = `error: dispatch readiness: Claude Code does not trust ${repo} ("Workspace not trusted" at start)`;
+      let trusted = false;
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const line = input.args.join(" ");
+        calls.push(line);
+        if (line === `handoff show ${held.id} --json`)
+          return Effect.succeed(output(JSON.stringify(details)));
+        if (line === `handoff dispatch ${held.id} --tool claude`) {
+          return Effect.succeed(
+            trusted
+              ? output("{}")
+              : { ...output(""), code: ChildProcessSpawner.ExitCode(1), stderr: readiness },
+          );
+        }
+        if (line === "handoff list --limit 20 --json") return Effect.succeed(output("[]"));
+        return Effect.die(`unexpected agentd ${line}`);
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      const retry = { id: held.id, worker: "claude", action: "queued" } as const;
+
+      // Claude Code was never trusted here: the app asks, as Start does, before agentd runs.
+      expect(yield* Effect.flip(bridge.retryStart(retry))).toMatchObject({
+        untrustedFolder: repo,
+      });
+      expect(calls).toEqual([`handoff show ${held.id} --json`]);
+      calls.length = 0;
+      // agentd's readiness refuses again: the same actionable reason, the task still offered.
+      const refused = yield* bridge.retryStart({ ...retry, trustedFolder: repo });
+      expect(refused).toMatchObject({ id: held.id, started: false });
+      expect(refused.note).toContain("Workspace not trusted");
+      expect(calls).toEqual([
+        `handoff show ${held.id} --json`,
+        `handoff dispatch ${held.id} --tool claude`,
+      ]);
+      calls.length = 0;
+      trusted = true;
+      expect(yield* bridge.retryStart(retry)).toEqual({ id: held.id, started: true, note: null });
+      // Dispatched once, as Start did: its own worktree, never the app session's checkout.
+      expect(calls.filter((call) => call.startsWith("handoff dispatch"))).toEqual([
+        `handoff dispatch ${held.id} --tool claude`,
+      ]);
+      expect(calls.some((call) => call.startsWith("session join"))).toBe(false);
+
+      // Once a worker has it, it is no longer waiting.
+      for (const changed of [
+        { state: "claimed", claimer: "claude-ab1234" },
+        { dispatched: "2026-12-03T05:50:00+00:00" },
+        { worker_running: true },
+        { cloud_state: "queued" },
+      ]) {
+        details = { ...held, ...changed };
+        expect(yield* Effect.flip(bridge.retryStart(retry))).toMatchObject({
+          queuedStartRefusal: "no-longer-queued",
+        });
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -2185,7 +2475,7 @@ describe("AgentdBridge", () => {
         bridge.startTask({ ...replace, cloud: { ...replace.cloud, project: "octo/site" } }),
       );
       expect(elsewhere.message).toBe(
-        "The submission you chose to replace was for another repository, so nothing was submitted. Press Start again.",
+        "LibraOS Engine no longer holds the submission you chose to replace for this repository, so nothing was submitted. Press Start again.",
       );
       expect(offers()).toHaveLength(2);
       failPinAdd = true;
@@ -2266,6 +2556,93 @@ describe("AgentdBridge", () => {
       brokenPins = true;
       expect(yield* Effect.flip(bridge.startTask(other))).toMatchObject({ outcomeUnknown: true });
       expect(offers()).toHaveLength(6);
+    }),
+  );
+
+  it.effect("never offers a delayed Replace once its reservation has a task or a successor", () =>
+    Effect.gen(function* () {
+      const runs: Array<ReadonlyArray<string>> = [];
+      const ledger = cloudLedger();
+      let offer: (args: ReadonlyArray<string>) => ProcessRunner.ProcessRunOutput = () =>
+        output("killed", 137);
+      let failSearch = false;
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        runs.push(input.args);
+        if (failSearch && input.args[0] === "find") return Effect.succeed(output("", 1));
+        const recorded = ledger.answer(input.args);
+        if (recorded !== null) return Effect.succeed(recorded);
+        switch (input.args.slice(0, 2).join(" ")) {
+          case "version":
+            return Effect.succeed(output("agentd v0.1.14"));
+          case "remote get-url":
+            return Effect.succeed(output("https://github.com/acme/app.git"));
+          case "session join":
+            return Effect.succeed(output("{}"));
+          case "handoff offer":
+            return Effect.succeed(
+              input.args.includes("--help")
+                ? output("usage: agentd handoff offer [--cloud]")
+                : offer(input.args),
+            );
+          default:
+            return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        }
+      });
+      const platform = yield* HostProcess.Platform;
+      const input = {
+        cwd: platform === "win32" ? "C:\\work\\app" : "/work/app",
+        goal: "Fix the check",
+        accept: [],
+        check: "pnpm test",
+        cloud: { modelAccess: "libraos", budget: "$5" },
+      } as const;
+      const other = { ...input, goal: "Update the changelog" };
+      const offers = () =>
+        runs.filter((args) => args.includes("--cloud") && !args.includes("--help"));
+      const keys = () => offers().map((args) => args[args.indexOf("--idem") + 1]!);
+
+      // The first window's offer is lost, and a different draft is asked to replace it.
+      expect(yield* Effect.flip(bridge.startTask(input))).toMatchObject({ outcomeUnknown: true });
+      const asked = yield* Effect.flip(bridge.startTask(other));
+      expect(asked).toMatchObject({ replaceSubmission: keys()[0] });
+      const replace = { ...other, cloud: { ...other.cloud, replaceSubmission: keys()[0]! } };
+
+      // Another window retries the first draft until its task is recorded.
+      offer = (args) => {
+        ledger.record(args, "hof-aabbcc", "queued");
+        return output('{"handoff":"hof-aabbcc","cloud":{"state":"queued"}}');
+      };
+      expect(yield* bridge.startTask(input)).toMatchObject({ id: "hof-aabbcc", started: true });
+      expect(offers()).toHaveLength(2);
+
+      // The delayed Replace gets that task back and offers nothing under a new key.
+      expect(yield* bridge.startTask(replace)).toMatchObject({
+        id: "hof-aabbcc",
+        started: false,
+        earlier: true,
+      });
+      expect(offers()).toHaveLength(2);
+
+      // Engine's search failing doesn't make that task's outcome unknown: the reservation names it.
+      failSearch = true;
+      expect(yield* bridge.startTask(replace)).toMatchObject({
+        id: "hof-aabbcc",
+        started: false,
+        earlier: true,
+      });
+      failSearch = false;
+      expect(offers()).toHaveLength(2);
+
+      // A later submission took the project's reservation: the old Replace answers nothing now.
+      offer = () => output("killed", 137);
+      expect(yield* Effect.flip(bridge.startTask(other))).toMatchObject({ outcomeUnknown: true });
+      expect(new Set(keys()).size).toBe(2);
+      const stale = yield* Effect.flip(bridge.startTask(replace));
+      expect(stale.message).toBe(
+        "LibraOS Engine no longer holds the submission you chose to replace for this repository, so nothing was submitted. Press Start again.",
+      );
+      expect(stale).not.toHaveProperty("replaceSubmission");
+      expect(offers()).toHaveLength(3);
     }),
   );
 

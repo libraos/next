@@ -24,6 +24,14 @@ import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command, CliError } from "effect/cli";
 
+import {
+  hostedRelayPairingUrl,
+  readRelayRouteFromUrl,
+  setRelayRouteOnUrl,
+} from "@t3tools/relay-session/route";
+
+import { writeRelayConfig } from "../agentd/relay/relayStore.ts";
+import { startTestRelay, TEST_HOST_ID, TEST_HOST_TOKEN } from "../agentd/relay/testRelay.ts";
 import { cli } from "../binCli.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
@@ -319,6 +327,97 @@ describe("libraos-next pair", () => {
         assert.equal(credentials[0]?.label, "libraos-next pair");
         assert.deepEqual(credentials[0]?.scopes, AuthStandardClientScopes);
       }),
+    ).pipe(
+      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provideService(HostProcess.Environment, {
+        ...process.env,
+        [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify({
+          protocol: SERVICE_LAUNCHER_PROTOCOL,
+          childVersion: packageJson.version,
+        }),
+      }),
+      Effect.provideService(ServiceLauncherClient.ServiceLauncherHostProcess, {
+        connected: false,
+        send: () => false,
+        on: () => undefined,
+        off: () => undefined,
+      }),
+    ),
+  );
+
+  it.effect.each([
+    { build: "a build with a hosted app", hostedAppUrl: "https://next.example.test" },
+    { build: "a build without one", hostedAppUrl: undefined },
+  ])("prints the link Settings makes for the LibraOS relay, in $build", ({ hostedAppUrl }) =>
+    withDescriptorServer((origin) =>
+      Effect.gen(function* () {
+        const relay = yield* Effect.acquireRelease(
+          Effect.promise(() => startTestRelay()),
+          (started) => Effect.promise(() => started.close()),
+        );
+        const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-pair-libraos-"));
+        const stateDir = NodePath.join(baseDir, "userdata");
+        yield* persistServerRuntimeState({
+          path: NodePath.join(stateDir, "server-runtime.json"),
+          state: yield* makePersistedServerRuntimeState({
+            config: { host: "127.0.0.1", devUrl: undefined },
+            port: Number(new URL(origin).port),
+          }),
+        });
+        // As turning on remote access through LibraOS leaves it: the host token in the secret store.
+        yield* Effect.promise(() =>
+          writeRelayConfig(stateDir, {
+            relayUrl: relay.url,
+            token: TEST_HOST_TOKEN,
+            hostId: TEST_HOST_ID,
+            source: "libraos",
+          }),
+        );
+        NodeFS.mkdirSync(NodePath.join(stateDir, "secrets"), { recursive: true });
+        NodeFS.writeFileSync(
+          NodePath.join(stateDir, "secrets", "libraos-relay-host-token.bin"),
+          TEST_HOST_TOKEN,
+        );
+
+        const output = yield* captureStdout(
+          runCli(["pair", "--base-dir", baseDir]).pipe(
+            Effect.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({
+                  env: hostedAppUrl === undefined ? {} : { VITE_HOSTED_APP_URL: hostedAppUrl },
+                }),
+              ),
+            ),
+          ),
+        );
+
+        const link = /^Pairing URL: (\S+)$/m.exec(output)?.[1] ?? "";
+        const token = /^Token: (\S+)$/m.exec(output)?.[1] ?? "";
+        const route = readRelayRouteFromUrl(link);
+        assert.isNotNull(route);
+        assert.strictEqual(route?.hostId, TEST_HOST_ID);
+        // What Settings shares for this credential and route (AuthorizedClientsSettings).
+        const settingsLink =
+          hostedAppUrl === undefined
+            ? setRelayRouteOnUrl(`${origin}/pair#token=${token}`, route!)
+            : hostedRelayPairingUrl({
+                hostedAppUrl,
+                host: origin,
+                credential: token,
+                route: route!,
+              });
+        assert.strictEqual(link, settingsLink);
+        const url = new URL(link);
+        assert.strictEqual(url.origin, hostedAppUrl ?? origin);
+        for (const secret of [token, route!.deviceToken, TEST_HOST_TOKEN]) {
+          assert.notInclude(`${url.pathname}${url.search}`, secret);
+        }
+        assert.strictEqual(new URLSearchParams(url.hash.slice(1)).get("token"), token);
+        if (hostedAppUrl !== undefined) {
+          assert.strictEqual(url.searchParams.get("host"), origin);
+          assert.include(output, "opens the LibraOS web app");
+        }
+      }).pipe(Effect.scoped),
     ).pipe(
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       Effect.provideService(HostProcess.Environment, {

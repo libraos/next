@@ -93,12 +93,14 @@ describe("relay host", () => {
   let host: RelayHost | undefined;
   let hostKey: KeyPair;
 
-  const startHost = async (options: { readonly now?: () => number } = {}) => {
+  const startHost = async (
+    options: { readonly now?: () => number; readonly refusedRetryMs?: number } = {},
+  ) => {
     const connected = relay.nextControl();
     host = startRelayHost({
       stateDir,
       target: { host: "127.0.0.1", port: local.port },
-      backoff: { initialMs: 10, maxMs: 50 },
+      backoff: { initialMs: 10, maxMs: options.refusedRetryMs ?? 50 },
       pollMs: 50,
       now: options.now ?? (() => EPOCH),
     });
@@ -388,6 +390,7 @@ describe("relay host", () => {
     expect(pairing).toEqual({
       pairingUrl: "http://computer.example:3773/pair#token=one-time",
       viaRelay: false,
+      hosted: false,
     });
   });
 
@@ -420,6 +423,27 @@ describe("relay host", () => {
         online: true,
         notAllowed: false,
       }),
+    );
+  });
+
+  it("tries new relay settings at once after a refusal, and stops saying it was refused", async () => {
+    await writeRelayConfig(stateDir, { relayUrl: relay.url, token: HOST_TOKEN, hostId: HOST_ID });
+    await startHost({ refusedRetryMs: 60_000 });
+    relay.setNotAllowed(true);
+    await vi.waitFor(async () =>
+      expect((await readRelayOverview(stateDir)).relay).toMatchObject({ notAllowed: true }),
+    );
+
+    // Turned off and on again with a new sign-in, well inside the refused backoff.
+    relay.setNotAllowed(false);
+    await writeRelayConfig(stateDir, { relayUrl: relay.url, token: HOST_TOKEN, hostId: null });
+    await vi.waitFor(
+      async () =>
+        expect((await readRelayOverview(stateDir)).relay).toMatchObject({
+          online: true,
+          notAllowed: false,
+        }),
+      { timeout: 5_000 },
     );
   });
 

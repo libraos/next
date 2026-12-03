@@ -32,6 +32,8 @@ export interface RelayOverview {
     readonly online: boolean;
     /** The relay refused that server because the person's plans don't include remote access. */
     readonly notAllowed: boolean;
+    /** The LibraOS Console's relay, turned on with a LibraOS sign-in. */
+    readonly libraos: boolean;
   } | null;
   readonly devices: ReadonlyArray<RelayOverviewDevice>;
 }
@@ -55,6 +57,7 @@ export const readRelayOverview = async (stateDir: string): Promise<RelayOverview
             hostKey: toBase64Url((await loadOrCreateHostKey(stateDir)).publicKey),
             online: running && hostStatus.connected,
             notAllowed: running && !hostStatus.connected && hostStatus.notAllowed === true,
+            libraos: config.source === "libraos",
           },
     devices: devices.map((device) => ({
       deviceId: device.deviceId,

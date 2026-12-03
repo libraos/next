@@ -2,7 +2,7 @@ import * as NodeAssert from "node:assert/strict";
 
 import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
-  T3_CODE_ORCHESTRATION_SECTIONS,
+  t3CodeOrchestrationSections,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { describe, it } from "vite-plus/test";
 
@@ -48,24 +48,20 @@ describe("Codex runtime context", () => {
 });
 
 describe("Codex orchestration context", () => {
-  it("routes subagents native first, delegate_task for the rest", () => {
+  it("keeps native subagents and routes background work to Engine", () => {
     const orchestration = Object.entries(buildCodexAdditionalContext({ model: "gpt-6.1-sol" }))
       .filter(([key]) => key.startsWith("t3_code_orchestration_"))
       .map(([, entry]) => entry.value)
       .join("\n");
 
-    NodeAssert.ok(orchestration.includes("use your native tool when the child uses your provider"));
-    NodeAssert.ok(orchestration.includes("`run_in_background:false`"));
-    NodeAssert.ok(orchestration.includes("A native type on another provider's model"));
-    NodeAssert.ok(
-      orchestration.includes("Background agent: `delegate_task`, never a background `Agent`."),
+    NodeAssert.match(orchestration, /LibraOS Engine workers/);
+    NodeAssert.match(orchestration, /LibraOS Engine schedules/);
+    NodeAssert.match(orchestration, /`spawn_agent`/);
+    NodeAssert.match(orchestration, /`thread_launch`/);
+    NodeAssert.doesNotMatch(
+      orchestration,
+      /\b(delegate_task|task_status|task_cancel|schedule_task)\b/,
     );
-    NodeAssert.ok(
-      orchestration.includes("Every new delegate review or re-check is a new `delegate_task`"),
-    );
-    NodeAssert.ok(orchestration.includes("never a `thread_send`"));
-    NodeAssert.ok(!orchestration.includes("inheritedOptions"));
-    NodeAssert.ok(!orchestration.includes("Prefer native"));
     // The ACP terminal fallback is ACP-only; Codex agents never need it.
     NodeAssert.ok(!orchestration.includes("acp-mcp-call"));
   });
@@ -85,7 +81,7 @@ describe("Codex context without orchestration tools", () => {
         .map((entry) => entry.value)
         .join("\n");
 
-    for (const section of T3_CODE_ORCHESTRATION_SECTIONS.slice(0, 2)) {
+    for (const section of t3CodeOrchestrationSections().slice(0, 2)) {
       NodeAssert.ok(context(true).includes(section));
       NodeAssert.ok(!context(false).includes(section));
     }

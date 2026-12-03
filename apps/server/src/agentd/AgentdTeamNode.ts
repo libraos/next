@@ -48,6 +48,7 @@ const NODE_COMMANDS: Record<AgentdWorkerTool, string> = {
     'claude -p "$AGENTD_JOB_GOAL" --dangerously-skip-permissions --disallowedTools WebFetch WebSearch',
   codex: 'codex exec --full-auto "$AGENTD_JOB_GOAL"',
   opencode: 'opencode run "$AGENTD_JOB_GOAL"',
+  pi: 'pi -p --no-session "$AGENTD_JOB_GOAL"',
 };
 
 function teamNodeArgs(tool: AgentdWorkerTool, repo: string): ReadonlyArray<string> {

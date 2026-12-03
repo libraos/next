@@ -35,7 +35,9 @@ import {
   LEGACY_APP_MCP_SERVER_NAME,
   T3_MCP_TOOL_NAMES,
 } from "@t3tools/shared/t3McpToolPresentation";
+import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import packageJson from "../../../package.json" with { type: "json" };
+import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 
 export interface AntigravityAcpRuntimeInput extends Omit<
@@ -86,7 +88,7 @@ export const antigravitySteersWithPrompt = (
   return parsed !== undefined && compareVersions(parsed, PROMPT_STEERING_RELEASE) >= 0;
 };
 
-/** Whether a runtime that reported its version serves T3 Code, not only allowlisted editors. */
+/** Whether a runtime that reported its version serves LibraOS Next, not only allowlisted editors. */
 export const antigravityServesT3Code = (version: string) => {
   const parsed = parseAntigravityVersion(version);
   return parsed === undefined || compareVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
@@ -192,11 +194,22 @@ const ANTIGRAVITY_T3_MCP_TITLE = /^Run mcp_(?:agentd-next|t3-code)_(?<tool>[A-Za
 // rawInput is the tool's own arguments.
 const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
 
-// Sessions started before the rename still name the legacy server and `t3_`-prefixed tools.
-const isAppMcpServerName = (name: unknown) =>
-  name === APP_MCP_SERVER_NAME || name === LEGACY_APP_MCP_SERVER_NAME;
-const isAppMcpToolName = (tool: string) =>
-  T3_MCP_TOOL_NAMES.has(tool.startsWith("t3_") ? tool.slice("t3_".length) : tool);
+const isAntigravityT3McpTool = (
+  tool: string,
+  toolArgs: Record<string, unknown> | undefined,
+): boolean => {
+  const name = tool.startsWith("t3_") ? tool.slice(3) : tool;
+  if (T3_MCP_TOOL_NAMES.has(name) || name === TOOL_SEARCH) return true;
+  if (name !== TOOL_CALL) return false;
+  const rawTarget = typeof toolArgs?.name === "string" ? toolArgs.name.trim() : "";
+  const target = rawTarget.startsWith("t3_") ? rawTarget.slice(3) : rawTarget;
+  return (
+    target.length > 0 &&
+    target !== TOOL_CALL &&
+    target !== TOOL_SEARCH &&
+    T3_MCP_TOOL_NAMES.has(target)
+  );
+};
 
 function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
   const title = request.toolCall.title?.trim() ?? "";
@@ -204,14 +217,15 @@ function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionReq
   const proxiedTool = ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
   if (proxiedTool !== undefined) {
     return (
-      isAppMcpServerName(rawInput?.ServerName) &&
-      rawInput?.ToolName === proxiedTool &&
-      isAppMcpToolName(proxiedTool)
+      (rawInput?.ServerName === APP_MCP_SERVER_NAME ||
+        rawInput?.ServerName === LEGACY_APP_MCP_SERVER_NAME) &&
+      rawInput.ToolName === proxiedTool &&
+      isAntigravityT3McpTool(proxiedTool, unknownRecord(rawInput.Arguments))
     );
   }
   if (typeof rawInput?.CommandLine === "string") return false;
   const tool = ANTIGRAVITY_T3_MCP_TITLE.exec(title)?.groups?.tool;
-  return tool !== undefined && isAppMcpToolName(tool);
+  return tool !== undefined && isAntigravityT3McpTool(tool, rawInput);
 }
 
 export function antigravityPermissionDisposition(
@@ -524,7 +538,11 @@ export const buildAntigravityPrompt = Effect.fn("buildAntigravityPrompt")(functi
       );
     }
     if (image) {
-      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType });
+      blocks.push({
+        type: "image",
+        data: Buffer.from(bytes).toString("base64"),
+        mimeType: imageMimeTypeFromBytes(bytes) ?? mimeType,
+      });
     } else if (audio) {
       blocks.push({ type: "audio", data: Buffer.from(bytes).toString("base64"), mimeType });
     } else {

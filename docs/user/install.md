@@ -91,7 +91,7 @@ sudo apt install ./LibraOS-Next-<version>-amd64.deb
 
 The desktop app includes the `lnext` command-line tool. `libraos-next` (the
 longer name, `libraos-next.cmd` on Windows) and the earlier names `agentd-next`
-and `t3` are installed beside it and run the same command, so scripts that use
+and `lnext` are installed beside it and run the same command, so scripts that use
 them need no change. An update adds `lnext` beside a command installed before
 it the next time the app starts. A
 new install sets it up on first launch; after an update, or any time, choose

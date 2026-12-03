@@ -91,6 +91,13 @@ const CONNECTOR_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 const refuse = (reason: AgentdCustomizeErrorReason, message: string) =>
   new AgentdCustomizeError({ reason, message });
 
+const unsupportedConnectorReason = (driver: string) =>
+  driver === "pi"
+    ? "Pi connectors use the pi-mcp extension, which this editor does not configure. Manage them in pi-mcp. LibraOS Engine supplies its Pi workers’ MCP configuration for each run."
+    : driver === "opencode"
+      ? "This editor supports native connector configuration for Claude Code and Codex only. Manage opencode connectors in opencode’s own configuration."
+      : `This app can’t read or change ${driver} connectors yet; only Claude Code’s and Codex’s.`;
+
 /** A Next plugin's server as a row of an agent that receives it; the Plugins pane changes it. */
 const pluginRow = (connector: AgentdPlugins.PluginConnector): AgentdConnector => {
   const { server } = connector;
@@ -341,7 +348,7 @@ const make = Effect.gen(function* () {
         return Effect.succeed({
           instanceId: instance.id,
           supported: false,
-          reason: `This app can’t read or change ${instance.driver} connectors yet; only Claude Code’s and Codex’s.`,
+          reason: unsupportedConnectorReason(instance.driver),
           connectors: GATEWAY_MCP_DRIVERS.has(instance.driver) ? gatewayRows : [],
         });
     }
@@ -384,9 +391,7 @@ const make = Effect.gen(function* () {
         : Effect.void;
   const unsupported = (instance: Instance) =>
     instance.kind === "other"
-      ? Effect.fail(
-          refuse("unsupported", `This app can’t change ${instance.driver} connectors yet.`),
-        )
+      ? Effect.fail(refuse("unsupported", unsupportedConnectorReason(instance.driver)))
       : Effect.void;
   const needProject = <A>(project: A | null, message: string) =>
     project === null ? Effect.fail(refuse("invalid", message)) : Effect.succeed(project);

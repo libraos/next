@@ -6,6 +6,7 @@ import {
   rootStackState,
   type RootStackNavigation,
 } from "../../lib/root-stack-reset";
+import { mobileSettingsRouteAvailable } from "../agentd/productProfile";
 
 type RootParams = ReactNavigation.RootParamList;
 
@@ -22,7 +23,11 @@ export type SettingsRouteName = Exclude<
 export type SettingsPageName = Exclude<SettingsRouteName, "Settings">;
 
 export function isSettingsRoute(name: string): boolean {
-  return name.startsWith("Settings") && !SETTINGS_MODAL_ROUTES.has(name);
+  return (
+    name.startsWith("Settings") &&
+    !SETTINGS_MODAL_ROUTES.has(name) &&
+    mobileSettingsRouteAvailable(name)
+  );
 }
 
 /**
@@ -78,15 +83,19 @@ export function settingsNavigationState<State extends { readonly routes: readonl
 ) {
   const home = state.routes.find((route) => route.name === "Home") ?? { name: "Home" };
   const list = state.routes.find((route) => route.name === "Settings") ?? { name: "Settings" };
-  const current = page
+  const destination = page !== undefined && mobileSettingsRouteAvailable(page) ? page : undefined;
+  const current = destination
     ? state.routes.find(
-        (route) => route.name === page && JSON.stringify(route.params) === JSON.stringify(params),
+        (route) =>
+          route.name === destination && JSON.stringify(route.params) === JSON.stringify(params),
       )
     : undefined;
   const routes = [
     home,
     list,
-    ...(page ? [current ?? (key ? { key, name: page, params } : { name: page, params })] : []),
+    ...(destination
+      ? [current ?? (key ? { key, name: destination, params } : { name: destination, params })]
+      : []),
   ];
   return { ...state, index: routes.length - 1, routes };
 }

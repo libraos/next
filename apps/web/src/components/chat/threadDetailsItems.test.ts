@@ -2,6 +2,8 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  moveThreadDetailsBlock,
+  resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   setThreadDetailsItem,
   THREAD_DETAILS_ITEMS,
@@ -11,6 +13,16 @@ const usage = THREAD_DETAILS_ITEMS.find((item) => item.id === "usage")!;
 const servers = THREAD_DETAILS_ITEMS.find((item) => item.id === "servers")!;
 
 describe("thread details items", () => {
+  it("hides the Automations control even with a saved preference and keeps Engine workers", () => {
+    expect(THREAD_DETAILS_ITEMS.map((item) => item.id)).not.toContain("automations");
+    expect(THREAD_DETAILS_ITEMS.map((item) => item.id)).toContain("agentdWorkers");
+    expect(
+      resolveThreadDetailsVisibility({
+        threadDetailsItems: { automations: true },
+        threadDetailsUsageEnabled: false,
+      }),
+    ).toMatchObject({ automations: false, agentdWorkers: true });
+  });
   it.each([
     {
       legacy: false,
@@ -39,5 +51,47 @@ describe("thread details items", () => {
 
     const hidden = { threadDetailsItems: { servers: false }, threadDetailsUsageEnabled: false };
     expect(setThreadDetailsItem(hidden, servers, true)).toEqual({});
+  });
+
+  it("orders blocks from the saved list, keeping unknown ids out and missing ones near their default neighbor", () => {
+    expect(
+      resolveThreadDetailsOrder({
+        threadDetailsOrder: ["relationships", "retired", "environment", "branch", "relationships"],
+      }),
+    ).toEqual([
+      "relationships",
+      "tasks",
+      "usage",
+      "context",
+      "outputs",
+      "backgroundTasks",
+      "agentdWorkers",
+      "machineLoad",
+      "environment",
+      "openIn",
+      "scripts",
+      "branch",
+      "git",
+      "repositories",
+      "servers",
+      "automations",
+    ]);
+  });
+
+  it("saves an order equal to the default as empty", () => {
+    const order = resolveThreadDetailsOrder({ threadDetailsOrder: [] });
+    const moved = moveThreadDetailsBlock(order, "usage", "environment");
+    expect(moved[0]).toBe("usage");
+    expect(
+      moveThreadDetailsBlock(
+        resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
+        "usage",
+        "tasks",
+      ),
+    ).toEqual([]);
+    expect(moveThreadDetailsBlock(order, "environment", "openIn").slice(0, 2)).toEqual([
+      "openIn",
+      "environment",
+    ]);
   });
 });

@@ -329,6 +329,8 @@ export const AuthPairingRelayRoute = Schema.Struct({
   hostId: TrimmedNonEmptyString,
   hostKey: TrimmedNonEmptyString,
   deviceToken: TrimmedNonEmptyString,
+  /** The LibraOS Console's relay: a link opens the hosted web app. Not in the link itself. */
+  libraos: Schema.optionalKey(Schema.Boolean),
 });
 export type AuthPairingRelayRoute = typeof AuthPairingRelayRoute.Type;
 

@@ -1,17 +1,29 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { type AgentdCloudReposInput, WS_METHODS } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { request } from "../rpc/client.ts";
 import { applyCommandOutputFrame, EMPTY_COMMAND_OUTPUT } from "./commandOutput.ts";
 import {
   createAtomCommandScheduler,
+  createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
+
+/** What a server that predates `tag` stands for: it answers the request as unknown. */
+export const whenUnknownRequest =
+  <B>(tag: string, fallback: B) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, E, R> =>
+    effect.pipe(
+      Effect.catchDefect((defect) =>
+        defect === `Unknown request tag: ${tag}` ? Effect.succeed(fallback) : Effect.die(defect),
+      ),
+    );
 
 /**
  * agentd on one environment: its status, its tasks and their output, and the commands that start
@@ -241,10 +253,15 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdCloudGitHubCheck,
       staleTimeMs: 0,
     }),
-    cloudRepos: createEnvironmentRpcQueryAtomFamily(runtime, {
+    cloudRepos: createEnvironmentQueryAtomFamily(runtime, {
       label: "environment-data:agentd:cloud-repos",
-      tag: WS_METHODS.agentdCloudRepos,
       staleTimeMs: 60_000,
+      // A server older than the list also drops a chosen repository from Start: only an update
+      // lets the task run anywhere but the checkout's origin.
+      execute: (input: AgentdCloudReposInput) =>
+        request(WS_METHODS.agentdCloudRepos, input).pipe(
+          whenUnknownRequest(WS_METHODS.agentdCloudRepos, { state: "server_outdated" } as const),
+        ),
     }),
     cloudGitHubConnect: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:cloud-github-connect",

@@ -16,7 +16,15 @@ export interface RelayConfig {
   readonly token: string;
   /** Learned from the relay's hello, or given with --host-id. */
   readonly hostId: string | null;
+  /**
+   * "libraos": the LibraOS Console's relay, which this computer registered with its LibraOS
+   * sign-in. Its host token is kept in the server's secret store, not in relay.json.
+   */
+  readonly source?: "libraos";
 }
+
+/** The ServerSecretStore name of the host token the Console gave this computer. */
+export const LIBRAOS_RELAY_TOKEN_SECRET = "libraos-relay-host-token";
 
 export interface RelayDevice {
   readonly deviceId: string;
@@ -37,6 +45,10 @@ const sessionLinksDir = (stateDir: string) => NodePath.join(relayDir(stateDir), 
 const lastConnectedPath = (stateDir: string) =>
   NodePath.join(relayDir(stateDir), "last-connected.json");
 const hostStatusPath = (stateDir: string) => NodePath.join(relayDir(stateDir), "host-status.json");
+// ServerSecretStore's file for a name (ServerConfig's secretsDir, `<name>.bin`), read here because
+// the relay host and the CLI run outside Effect.
+const libraosTokenPath = (stateDir: string) =>
+  NodePath.join(stateDir, "secrets", `${LIBRAOS_RELAY_TOKEN_SECRET}.bin`);
 
 export const toBase64Url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url");
 const fromBase64Url = (text: string) => new Uint8Array(Buffer.from(text, "base64url"));
@@ -72,19 +84,28 @@ export const readRelayConfig = async (stateDir: string): Promise<RelayConfig | n
   const text = await readText(configPath(stateDir));
   if (text === null) return null;
   const value = JSON.parse(text) as Partial<RelayConfig>;
-  if (typeof value.relayUrl !== "string" || typeof value.token !== "string") return null;
-  return {
-    relayUrl: value.relayUrl,
-    token: value.token,
-    hostId: typeof value.hostId === "string" && value.hostId.length > 0 ? value.hostId : null,
-  };
+  if (typeof value.relayUrl !== "string") return null;
+  const hostId = typeof value.hostId === "string" && value.hostId.length > 0 ? value.hostId : null;
+  if (value.source === "libraos") {
+    const token = (await readText(libraosTokenPath(stateDir)))?.trim() ?? "";
+    return token === "" ? null : { relayUrl: value.relayUrl, token, hostId, source: "libraos" };
+  }
+  if (typeof value.token !== "string") return null;
+  return { relayUrl: value.relayUrl, token: value.token, hostId };
 };
 
-export const writeRelayConfig = (stateDir: string, config: RelayConfig) =>
-  writePrivateFile(configPath(stateDir), `${JSON.stringify(config, null, 2)}\n`);
+/** A LibraOS relay's token stays in the secret store, so relay.json never holds it. */
+export const writeRelayConfig = (stateDir: string, config: RelayConfig) => {
+  const { token, ...rest } = config;
+  const stored = config.source === "libraos" ? rest : { ...rest, token };
+  return writePrivateFile(configPath(stateDir), `${JSON.stringify(stored, null, 2)}\n`);
+};
 
-export const removeRelayConfig = (stateDir: string) =>
-  NodeFSP.rm(configPath(stateDir), { force: true });
+/** Removes the relay settings and a LibraOS relay's host token with them. */
+export const removeRelayConfig = async (stateDir: string) => {
+  await NodeFSP.rm(configPath(stateDir), { force: true });
+  await NodeFSP.rm(libraosTokenPath(stateDir), { force: true });
+};
 
 /** The host's static key, made on first use. */
 export const loadOrCreateHostKey = async (stateDir: string): Promise<KeyPair> => {

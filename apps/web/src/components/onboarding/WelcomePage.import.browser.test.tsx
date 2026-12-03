@@ -33,6 +33,7 @@ const state = vi.hoisted(() => ({
   createProject: vi.fn(),
   importThreads: vi.fn(),
   refreshProviders: vi.fn(),
+  mutateProviderInstance: vi.fn(),
   completeOnboarding: vi.fn(),
   onDone: vi.fn(),
   scan: vi.fn(),
@@ -78,6 +79,7 @@ vi.mock(import("../../state/server"), async (original) => {
       providersValueAtom: (() => state.providers) as never,
       configValueAtom: (() => state.config) as never,
       refreshProviders: "refreshProviders" as never,
+      mutateProviderInstance: "mutateProviderInstance" as never,
     },
   };
 });
@@ -172,6 +174,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
       | "createProject"
       | "importThreads"
       | "refreshProviders"
+      | "mutateProviderInstance"
       | "openTerminal"
       | "writeTerminal"
       | "closeTerminal",
@@ -330,12 +333,19 @@ async function pickProjects() {
   await act(async () => importProjects?.click());
 }
 
-async function mountWelcome() {
-  return render(
-    <RegistryContext.Provider value={appAtomRegistry}>
-      <WelcomePage environmentId={primaryId} onDone={state.onDone} />
-    </RegistryContext.Provider>,
+// Agent history is read only after "Find my projects", so most cases press it right away.
+async function mountWelcome({ findProjects = true } = {}) {
+  await using stack = new AsyncDisposableStack();
+  const screen = stack.use(
+    await render(
+      <RegistryContext.Provider value={appAtomRegistry}>
+        <WelcomePage environmentId={primaryId} onDone={state.onDone} />
+      </RegistryContext.Provider>,
+    ),
   );
+  if (findProjects && pageText().includes("Find my projects")) await click("Find my projects");
+  const owned = stack.move();
+  return Object.assign(screen, { [Symbol.asyncDispose]: () => owned.disposeAsync() });
 }
 
 // The mocked modules read `state`, so every test starts by replacing all of it.
@@ -367,6 +377,7 @@ function setup() {
     .mockReset()
     .mockResolvedValue(AsyncResult.success({ importedCount: 1, skippedCount: 0 }));
   state.refreshProviders.mockReset().mockResolvedValue(AsyncResult.success(undefined));
+  state.mutateProviderInstance.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.completeOnboarding.mockReset().mockResolvedValue(undefined);
   state.onDone.mockReset();
   state.scan.mockReset();
@@ -381,6 +392,32 @@ function setup() {
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
   return now;
 }
+
+it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
+  using _now = setup();
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    settings: { providerInstances: {} },
+  });
+  await using _screen = await mountWelcome({ findProjects: false });
+  expect(pageText()).toContain("Bring in your projects");
+  expect(state.scan).not.toHaveBeenCalled();
+
+  await click("Find my projects");
+  expect(state.scan).toHaveBeenCalledWith({ environmentId: primaryId });
+  expect(state.mutateProviderInstance).toHaveBeenCalledWith({
+    environmentId: primaryId,
+    input: {
+      patch: {},
+      providerInstanceMutation: {
+        operation: "upsert",
+        instanceId: readyClaude.instanceId,
+        instance: { driver: readyClaude.driver, usageAccess: "allowed" },
+      },
+    },
+  });
+  await pickProjects();
+  await vi.waitFor(() => button("Import 2 projects and continue"));
+});
 
 it("rechecks after project creation and can retry its history without recreating the project", async () => {
   using _now = setup();
@@ -477,7 +514,7 @@ it("shows LibraOS first, then the three agents in order, and enables Continue wh
   };
   const providers = state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>;
   appAtomRegistry.set(providers, [missingOpenCode, codex]);
-  await using screen = await mountWelcome();
+  await using screen = await mountWelcome({ findProjects: false });
   const rows = screen.getByRole("region", { name: "Agents" }).getByRole("listitem");
   expect(rows.all()).toHaveLength(4);
   const libraos = rows.nth(0);
@@ -506,10 +543,16 @@ it("shows LibraOS first, then the three agents in order, and enables Continue wh
   await expect.element(rows.nth(1).getByText("Ready", { exact: true })).toBeVisible();
   await expect.element(rows.nth(2).getByText("Could not check this CLI.")).toBeVisible();
   expect(rows.nth(2).getByRole("button", { name: "Sign in: Codex" }).all()).toHaveLength(1);
-  await pickProjects();
   await start();
   await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-  expect(state.createProject).toHaveBeenCalledTimes(2);
+  expect(state.createProject).not.toHaveBeenCalled();
+});
+
+it("names only the agents that are turned on", async () => {
+  using _now = setup();
+  await using _screen = await mountWelcome({ findProjects: false });
+  expect(pageText()).toContain("read your Claude Code session history");
+  expect(pageText()).not.toContain("Pi");
 });
 
 it("blocks leaving the page until the imported projects have landed", async () => {
@@ -914,7 +957,7 @@ it("explains an empty scan and still lets a folder be added", async () => {
   using _pickFolder = stubFolderPicker("/elsewhere/notes");
   await using screen = await mountWelcome();
   await expect
-    .element(screen.getByText("No projects found in your Claude Code, Codex, and Pi history."))
+    .element(screen.getByText("No projects found in your Claude Code history."))
     .toBeVisible();
   await screen.getByRole("button", { name: "Why might a project be missing?" }).click();
   await expect

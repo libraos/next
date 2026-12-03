@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
-  LIBRAOS_CONSOLE_API_KEYS_URL,
   type AgentdHostedKnowledgeErrorReason,
   type AgentdHostedKnowledgePreview,
   type AgentdHostedKnowledgeStatus,
   type EnvironmentId,
 } from "@t3tools/contracts";
+import { libraosConsoleUrl } from "./libraosConsole";
 import type * as Cause from "effect/Cause";
 import { T, Var, useGT } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
@@ -103,7 +103,7 @@ function Reason({
         <T>
           Your LibraOS key does not have the <Var>{scope ?? "knowledge"}</Var> scope. Add it on{" "}
           <a
-            href={LIBRAOS_CONSOLE_API_KEYS_URL}
+            href={libraosConsoleUrl("/api-keys")}
             target="_blank"
             rel="noopener noreferrer"
             className="underline underline-offset-4"
@@ -125,7 +125,7 @@ function Reason({
         <T>
           Your workspace refused LibraOS Engine&apos;s key. Check it on{" "}
           <a
-            href={LIBRAOS_CONSOLE_API_KEYS_URL}
+            href={libraosConsoleUrl("/api-keys")}
             target="_blank"
             rel="noopener noreferrer"
             className="underline underline-offset-4"
@@ -245,7 +245,7 @@ function TurnOnDialog({
                     LibraOS Engine has no workspace address yet. Your workspace&apos;s https address
                     is on{" "}
                     <a
-                      href={LIBRAOS_CONSOLE_API_KEYS_URL}
+                      href={libraosConsoleUrl("/api-keys")}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="underline underline-offset-4"

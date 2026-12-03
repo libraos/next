@@ -1,4 +1,4 @@
-import { LIBRAOS_CREDITS_URL, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useId } from "react";
@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { libraosBalance } from "./libraosAccount.logic";
+import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd, isLowLibraosBalance } from "./libraosCredits.logic";
 
 export function ExternalLink({
@@ -52,7 +53,7 @@ export function LibraosCreditsPanel({
       <div className="space-y-1 text-sm">
         {credits.error === null ? null : <p className="text-muted-foreground">{credits.error}</p>}
         <p>
-          <ExternalLink href={LIBRAOS_CREDITS_URL}>{gt("Buy credits")}</ExternalLink>
+          <ExternalLink href={libraosConsoleUrl("/credits")}>{gt("Buy credits")}</ExternalLink>
         </p>
       </div>
     );
@@ -148,7 +149,7 @@ export function BuyLibraosCreditsButton({
         variant={variant}
         render={
           <a
-            href={credits.data?.creditsUrl ?? LIBRAOS_CREDITS_URL}
+            href={credits.data?.creditsUrl ?? libraosConsoleUrl("/credits")}
             target="_blank"
             rel="noreferrer noopener"
           />

@@ -61,6 +61,7 @@ const layerEnrichment = ProjectEnrichmentService.layer.pipe(
 const layerRealGit = GitVcsDriver.layer.pipe(Layer.provide(VcsProcess.layer));
 
 interface HarnessOptions {
+  readonly fileSystem?: (real: FileSystem.FileSystem) => FileSystem.FileSystem;
   readonly vcsProcess?: Layer.Layer<VcsProcess.VcsProcess>;
   readonly git?: typeof layerRealGit;
   readonly projects?: (
@@ -70,6 +71,14 @@ interface HarnessOptions {
 
 const layer = (baseDir: string, options?: HarnessOptions) =>
   ManagedProjectFolders.layer.pipe(
+    Layer.provide(
+      options?.fileSystem === undefined
+        ? Layer.empty
+        : Layer.effect(
+            FileSystem.FileSystem,
+            FileSystem.FileSystem.pipe(Effect.map(options.fileSystem)),
+          ),
+    ),
     Layer.provide(
       options?.projects === undefined
         ? Layer.empty
@@ -475,7 +484,7 @@ it.effect("starts a named project as a committed repository, and suffixes a take
   ),
 );
 
-it.effect("starts a named project in the folder the person chose", () =>
+it.effect("creates a named project in the chosen parent and refuses a taken target", () =>
   withScratch(({ baseDir }) =>
     withGitEnv(
       TEST_IDENTITY,
@@ -484,30 +493,83 @@ it.effect("starts a named project in the folder the person chose", () =>
         const projects = yield* ProjectService.ProjectService;
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const chosen = path.join(baseDir, "elsewhere", "code");
-
-        const first = yield* folders.createNamedProject({
-          name: "Pinball Stats",
-          parentDirectory: chosen,
-        });
-        const second = yield* folders.createNamedProject({
-          name: "Pinball Stats",
-          parentDirectory: chosen,
-        });
-
-        assert.equal(first.workspaceRoot, path.join(chosen, "pinball-stats"));
-        assert.equal(second.workspaceRoot, path.join(chosen, "pinball-stats-2"));
-        assert.isFalse(yield* fileSystem.exists(path.join(baseDir, "projects", "pinball-stats")));
-        const project = Option.getOrThrow(yield* projects.getById(first.projectId));
-        assert.equal(project.workspaceRoot, first.workspaceRoot);
-        assert.isTrue(yield* fileSystem.exists(path.join(first.workspaceRoot, "README.md")));
-
-        const relative = yield* Effect.flip(
-          folders.createNamedProject({ name: "Relative", parentDirectory: "some/folder" }),
+        const parentDirectory = path.join(baseDir, "chosen");
+        yield* fileSystem.makeDirectory(parentDirectory);
+        const input = { name: "Pinball Stats", parentDirectory };
+        const created = yield* folders.createNamedProject(input);
+        assert.equal(created.workspaceRoot, path.join(parentDirectory, "pinball-stats"));
+        assert.equal(
+          Option.getOrThrow(yield* projects.getById(created.projectId)).workspaceRoot,
+          created.workspaceRoot,
         );
-        assert.equal(relative._tag, "NamedProjectFolderError");
+        assert.equal(
+          yield* gitOutput(created.workspaceRoot, ["log", "--format=%s"]),
+          "Initial commit",
+        );
+        const failure = yield* Effect.flip(folders.createNamedProject(input));
+        assert.include(failure.message, "already exists");
+        assert.include(failure.message, created.workspaceRoot);
+        assert.deepEqual(yield* fileSystem.readDirectory(parentDirectory), ["pinball-stats"]);
+        assert.isFalse(yield* fileSystem.exists(folders.namedProjectsRoot));
       }),
     ),
+  ),
+);
+
+it.effect("rejects missing and non-directory destinations without creating them", () =>
+  withScratch(({ baseDir }) =>
+    Effect.gen(function* () {
+      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const projects = yield* ProjectService.ProjectService;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const missing = path.join(baseDir, "missing");
+      const file = path.join(baseDir, "file");
+      yield* fileSystem.writeFileString(file, "keep me");
+      for (const [parentDirectory, message] of [
+        [missing, "does not exist"],
+        [file, "not a folder"],
+        ["relative-folder", "absolute folder path"],
+      ] as const) {
+        const failure = yield* Effect.flip(
+          folders.createNamedProject({ name: "Demo", parentDirectory }),
+        );
+        assert.include(failure.message, message);
+        assert.include(failure.message, parentDirectory);
+      }
+      assert.isFalse(yield* fileSystem.exists(missing));
+      assert.equal(yield* fileSystem.readFileString(file), "keep me");
+      assert.deepEqual((yield* projects.snapshot).projects, []);
+    }),
+  ),
+);
+
+it.effect("explains when the chosen destination cannot be written", () =>
+  withScratch(
+    ({ baseDir }) =>
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        const projects = yield* ProjectService.ProjectService;
+        const input = { name: "Denied", parentDirectory: baseDir };
+        const failure = yield* Effect.flip(folders.createNamedProject(input));
+        assert.include(failure.message, "Cannot write");
+        assert.include(failure.message, baseDir);
+        assert.deepEqual((yield* projects.snapshot).projects, []);
+      }),
+    {
+      fileSystem: (real) => ({
+        ...real,
+        makeDirectory: (folder) =>
+          Effect.fail(
+            PlatformError.systemError({
+              _tag: "PermissionDenied",
+              module: "FileSystem",
+              method: "makeDirectory",
+              pathOrDescriptor: folder,
+            }),
+          ),
+      }),
+    },
   ),
 );
 

@@ -64,7 +64,6 @@
       "entry": [
         "src/bin.ts!",
         "src/claude-history-worker.ts!",
-        "src/process-launcher.ts!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
         "scripts/probe-claude-fork-local-rollback-replay.ts",
@@ -116,16 +115,13 @@
     },
     "apps/web": {
       // Worktree setup (scripts/setup-worktree.ts) runs this directly, and evidence
-      // fixtures run under node. agentdState.ts serves the agentd screens still to come.
-      // Render scenarios run only through scripts/render-metrics.ts, which defines their
-      // vitest project (vite.config.ts), so knip does not see that project.
+      // fixtures run under node.
       "entry": [
-        "test/*.renders.tsx",
-        "test/renderCounter.ts",
+        "src/epubPreviewMain.tsx!",
         "scripts/warm-dep-cache.ts",
         "scripts/verify-built-boot.ts",
-        "test/fixtures/**/*.mjs",
         "src/lib/agentdState.ts",
+        "test/fixtures/**/*.mjs",
       ],
       // UI component modules are copied and adapted as cohesive sets. Keep their
       // named subcomponents even before they have callers; the file audit still

@@ -77,6 +77,7 @@ const backgroundPolicy = BackgroundPolicy.BackgroundPolicy.of({
   snapshot: Effect.die("unused"),
   shouldRunScopeWork: () => Effect.succeed(true),
   shouldRunOpportunisticWork: Effect.succeed(true),
+  shouldRunHostWork: Effect.succeed(true),
 });
 
 /** The service over the real bridge and a fake Engine; `runs` is every command it was given. */

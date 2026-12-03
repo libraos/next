@@ -1,8 +1,4 @@
-import {
-  LIBRAOS_CREDITS_URL,
-  type EnvironmentId,
-  type LibraosGatewayPlan,
-} from "@t3tools/contracts";
+import { type EnvironmentId, type LibraosGatewayPlan } from "@t3tools/contracts";
 import { T, useGT, useLocale } from "gt-react";
 import { useId } from "react";
 
@@ -13,6 +9,7 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { libraosPlansList } from "./libraosAccount.logic";
 import { ExternalLink } from "./LibraosCredits";
+import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 
 /**
@@ -49,7 +46,7 @@ export function LibraosPlansPanel({
               <Button size="sm" variant="outline" onClick={plans.refresh}>
                 <T>Retry</T>
               </Button>
-              <ExternalLink href={LIBRAOS_CREDITS_URL}>{gt("See plans")}</ExternalLink>
+              <ExternalLink href={libraosConsoleUrl("/credits")}>{gt("See plans")}</ExternalLink>
             </div>
           </>
         ) : (
@@ -57,7 +54,7 @@ export function LibraosPlansPanel({
             <p className="text-muted-foreground">
               <T>No plans on offer right now.</T>
             </p>
-            <ExternalLink href={LIBRAOS_CREDITS_URL}>{gt("See plans")}</ExternalLink>
+            <ExternalLink href={libraosConsoleUrl("/credits")}>{gt("See plans")}</ExternalLink>
           </>
         )}
       </div>

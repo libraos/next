@@ -721,11 +721,20 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           };
 
     const current = yield* reservation;
-    // A Replace names this project's unconfirmed submission; with none here it answered a question
-    // about another project, and offering would start a second job beside that one.
-    if (input.cloud.replaceSubmission !== undefined && current === null)
+    // A Replace answers a question about one unconfirmed reservation. Once that one names a task,
+    // or another took its place, offering would start a second paid job beside it.
+    const replacing = input.cloud.replaceSubmission;
+    if (replacing !== undefined && current?.id === replacing && current.handoff !== null) {
+      // The reservation already names its task: a failed search only loses which draft made it.
+      const found = yield* recorded(replacing).pipe(Effect.orElseSucceed(() => undefined));
+      return alreadyRecorded(
+        found?.handoff ?? current.handoff,
+        (found === undefined ? current.fingerprint : found?.draft) !== fingerprint,
+      );
+    }
+    if (replacing !== undefined && current?.id !== replacing)
       return yield* commandError(
-        "The submission you chose to replace was for another repository, so nothing was submitted. Press Start again.",
+        "LibraOS Engine no longer holds the submission you chose to replace for this repository, so nothing was submitted. Press Start again.",
       );
     let submission: string;
     // An offer under an earlier reservation's key, whose task may be an earlier draft's.

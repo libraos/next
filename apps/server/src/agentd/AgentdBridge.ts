@@ -50,10 +50,10 @@ import {
   type AgentdJoinTeamInput,
   type AgentdPeople,
   type AgentdPeopleInput,
-  type AgentdStartTaskInput,
+  AgentdStartTaskInput,
   type AgentdStartTaskResult,
   type AgentdBlockingTask,
-  type AgentdRetryStartInput,
+  AgentdRetryStartInput,
   type AgentdStatus,
   type AgentdStopTaskInput,
   type AgentdTask,
@@ -291,6 +291,8 @@ const decodeNodes = decodeJson(Schema.Array(AgentdNode));
 const decodeWho = decodeJson(AgentdWhoJson);
 const isDefaultWorker = Schema.is(AgentdWorkerTool);
 const decodeInstallRecord = Schema.decodeEffect(Schema.fromJsonString(AgentdInstallRecord));
+const decodeStartTask = Schema.decodeEffect(AgentdStartTaskInput, { onExcessProperty: "error" });
+const decodeRetryStart = Schema.decodeEffect(AgentdRetryStartInput, { onExcessProperty: "error" });
 
 const isArgumentError = Schema.is(AgentdArgumentError);
 
@@ -842,6 +844,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     input: AgentdStartTaskInput | AgentdCloudTaskInput,
   ) {
     if (input.cloud !== undefined) return yield* cloud.startCloudTask(input);
+    yield* decodeStartTask(input).pipe(
+      Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
+    );
     if (input.worker === "claude")
       yield* ensureClaudeTrust(input.cwd, input.trustClaudeFolder === true);
     const created = yield* run(yield* args(() => agentdArgs.new(input))).pipe(
@@ -860,12 +865,27 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     return yield* dispatch(id, input.worker, false);
   });
 
+  const directory = (folder: string | null) =>
+    folder !== null && pathService.isAbsolute(folder)
+      ? fs.stat(folder).pipe(
+          Effect.map((info) => (info.type === "Directory" ? folder : null)),
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null);
+
+  /**
+   * The local checkout a queued task starts in, or `held` for a task `new --no-start` made and
+   * holds for the app's own dispatch: Start's Retry dispatches that one as Start did.
+   */
   const queuedCheckout = Effect.fn("AgentdBridge.queuedCheckout")(function* (
     id: string,
     parked: boolean,
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
+    if (!parked && AgentdJson.heldOffer(show)) {
+      return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
+    }
     if (task.parkAction === "unpark") {
       return yield* commandError(
         "Release this task in a LibraOS Engine terminal with handoff unpark.",
@@ -902,14 +922,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       });
     }
     if (task.queueBlock !== undefined) return yield* commandError(task.queueBlock);
-    const cwd = AgentdJson.queuedStartFolder(show);
-    if (cwd && pathService.isAbsolute(cwd)) {
-      const isDirectory = yield* fs.stat(cwd).pipe(
-        Effect.map((info) => info.type === "Directory"),
-        Effect.orElseSucceed(() => false),
-      );
-      if (isDirectory) return cwd;
-    }
+    const folder = yield* directory(AgentdJson.queuedStartFolder(show));
+    if (folder !== null) return { held: false, folder } as const;
     return yield* new AgentdCommandError({
       message: "No local checkout is available for this task.",
       notSetUp: false,
@@ -918,15 +932,21 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const retryStart = Effect.fn("AgentdBridge.retryStart")(function* (input: AgentdRetryStartInput) {
+    yield* decodeRetryStart(input).pipe(
+      Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
+    );
     const resolvingConflict = "blocking" in input;
     const parked = input.action === "parked";
-    const cwd =
+    const checkout =
       !resolvingConflict || input.queued ? yield* queuedCheckout(input.id, parked) : undefined;
-    if (cwd !== undefined) {
+    // A held task is dispatched as Start did: in a worktree of its own, not as the app session.
+    const cwd = checkout?.held === false ? checkout.folder : undefined;
+    if (checkout !== undefined) {
       const consent = "trustedFolder" in input ? (input.trustedFolder ?? false) : false;
-      if (input.worker === "claude") yield* ensureClaudeTrust(cwd, consent);
-      yield* run(yield* args(() => agentdArgs.appSession(cwd)));
+      if (input.worker === "claude" && checkout.folder !== null)
+        yield* ensureClaudeTrust(checkout.folder, consent);
     }
+    if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {
       return yield* dispatch(input.id, input.worker, input.action !== "queued", cwd).pipe(
         Effect.tap(() => invalidateOlderOffers),
@@ -1268,18 +1288,19 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
           Effect.map((stdout) => stdout.trim()),
           Effect.orElseSucceed(() => ""),
         );
-      const [help, claude, codex, opencode] = yield* Effect.all(
+      const [help, claude, codex, opencode, pi] = yield* Effect.all(
         [
           read(agentdArgs.configHelp()),
           read(agentdArgs.workerModel("claude")),
           read(agentdArgs.workerModel("codex")),
           read(agentdArgs.workerModel("opencode")),
+          read(agentdArgs.workerModel("pi")),
         ],
         { concurrency: 4 },
       );
       return {
         supported: help.includes("dispatch.claude_base_url"),
-        models: { claude, codex, opencode },
+        models: { claude, codex, opencode, pi },
       };
     }).pipe(Effect.withSpan("AgentdBridge.workerGateway")),
     setWorkerGateway: Effect.fn("AgentdBridge.setWorkerGateway")(function* (tool, choice) {

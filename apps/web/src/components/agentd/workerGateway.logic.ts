@@ -25,7 +25,7 @@ export const workerGatewaysFor = (
 
 /**
  * The gateway a tool's workers use now: the one this app set, while agentd still names its URL.
- * agentd has no such line for opencode, so the app's record stands there.
+ * agentd has no such line for opencode or Pi, so the app's record stands there.
  */
 export function workerGatewayNow(
   tool: AgentdWorkerTool,
@@ -38,7 +38,7 @@ export function workerGatewayNow(
   );
   if (gateway === undefined) return null;
   const line = workerGatewayLine(tool, checks);
-  if (tool === "opencode" && line === null) return gateway;
+  if ((tool === "opencode" || tool === "pi") && line === null) return gateway;
   return line?.startsWith(`workers use ${customGatewayWorkerUrl(tool, gateway.url)} `) === true ||
     line?.startsWith(`workers use ${customGatewayWorkerUrl(tool, gateway.url)},`) === true
     ? gateway

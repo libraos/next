@@ -45,8 +45,6 @@ export function workerGatewayChoice(
   };
 }
 
-const TOOLS = ["claude", "codex", "opencode"] as const;
-
 /** The record of which gateway each tool was last given, as stored beside the server's state. */
 export function readWorkerGatewayRecord(text: string): AgentdWorkerGateway["chosen"] {
   let raw: unknown = null;
@@ -57,7 +55,7 @@ export function readWorkerGatewayRecord(text: string): AgentdWorkerGateway["chos
   }
   const entries = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const id = (tool: string) => (typeof entries[tool] === "string" ? entries[tool] : null);
-  return { claude: id(TOOLS[0]), codex: id(TOOLS[1]), opencode: id(TOOLS[2]) };
+  return { claude: id("claude"), codex: id("codex"), opencode: id("opencode"), pi: id("pi") };
 }
 
 export const workerGatewayRecordText = (chosen: AgentdWorkerGateway["chosen"]): string =>

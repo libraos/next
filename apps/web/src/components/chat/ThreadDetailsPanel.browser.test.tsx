@@ -1,6 +1,8 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   AgentdNotFoundError,
   CheckpointRef,
+  AuthSourceControlWriteScope,
   EnvironmentId,
   ProjectId,
   RunId,
@@ -8,8 +10,10 @@ import {
   type AgentdTask,
   type AgentdTaskRow,
   type RepositoryIdentity,
+  type AuthSessionState,
   type ScopedThreadRef,
   type ThreadPullRequestLink,
+  type VcsRef,
 } from "@t3tools/contracts";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { ThreadCheckpointSummary } from "@t3tools/client-runtime/state/thread-checkpoints";
@@ -17,6 +21,7 @@ import {
   deriveLatestContextWindowSnapshot,
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
+import * as Effect from "effect/Effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -35,6 +40,9 @@ const state = vi.hoisted(() => ({
   tasks: null as readonly AgentdTaskRow[] | null,
   taskDetail: null as Pick<AgentdTask, "goal" | "started"> | null,
   stopTask: vi.fn(),
+  hasServerThread: true,
+  statusAtom: null as unknown,
+  refsAtom: null as unknown,
 }));
 
 // The read of t3.json is a cache: a re-read is the only way to see what is on disk now.
@@ -78,25 +86,9 @@ vi.mock(import("~/components/files/projectFilesQueryState"), async (importOrigin
   };
 });
 
-vi.mock(import("~/state/entities"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  useProject: ((ref: unknown) =>
-    ref === null
-      ? null
-      : {
-          id: "project",
-          environmentId: "environment",
-          title: state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain",
-          workspaceRoot: state.workspaceRoot,
-          repositoryIdentity: state.repositoryIdentity,
-          scripts: [],
-        }) as never,
-  useProjects: (() => []) as never,
-  useThreadCheckpointSummaries: () => state.checkpoints,
-  useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
-    ref === null || state.projection === null ? null : { projection: state.projection }) as never,
-  useQuietThreadShell: ((ref: unknown) =>
-    ref === null
+vi.mock(import("~/state/entities"), async (importOriginal) => {
+  const threadShell = (ref: unknown) =>
+    ref === null || !state.hasServerThread
       ? null
       : {
           id: "thread",
@@ -104,24 +96,67 @@ vi.mock(import("~/state/entities"), async (importOriginal) => ({
           projectId: "project",
           worktreePath: state.folder,
           branch: null,
+          runtime: null,
           pullRequests: state.pullRequests,
-        }) as never,
-  useServerConfigs: (() =>
-    new Map(
-      state.configLoaded
-        ? [
-            [
-              EnvironmentId.make("environment"),
-              {
-                scratchWorkspaceRoot: SCRATCH_ROOT,
-                environment: { capabilities: { pullRequests: true } },
-              },
-            ],
-          ]
-        : [],
-    )) as never,
-}));
-
+        };
+  return {
+    ...(await importOriginal()),
+    useProject: ((ref: unknown) =>
+      ref === null
+        ? null
+        : {
+            id: "project",
+            environmentId: "environment",
+            title: state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain",
+            workspaceRoot: state.workspaceRoot,
+            scripts: [],
+            repositoryIdentity: state.repositoryIdentity,
+          }) as never,
+    useProjects: (() => []) as never,
+    useThreadCheckpointSummaries: () => state.checkpoints,
+    useQuietThreadProjection: ((ref: ScopedThreadRef | null) =>
+      ref === null || state.projection === null ? null : { projection: state.projection }) as never,
+    useQuietThreadShell: threadShell as never,
+    readThreadShell: threadShell as never,
+    useServerConfigs: (() =>
+      new Map(
+        state.configLoaded
+          ? [
+              [
+                EnvironmentId.make("environment"),
+                {
+                  scratchWorkspaceRoot: SCRATCH_ROOT,
+                  environment: { capabilities: { pullRequests: true } },
+                },
+              ],
+            ]
+          : [],
+      )) as never,
+  };
+});
+vi.mock(import("~/state/session"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const session = Atom.make(
+    AsyncResult.success({
+      authenticated: true,
+      scopes: [AuthSourceControlWriteScope],
+      auth: {
+        policy: "remote-reachable",
+        bootstrapMethods: ["one-time-token"],
+        sessionMethods: ["bearer-access-token"],
+        sessionCookieName: "t3_session",
+      },
+    } as const satisfies AuthSessionState),
+  );
+  return {
+    ...actual,
+    environmentSession: {
+      ...actual.environmentSession,
+      sessionStateAtom: (() => session) as never,
+    },
+  };
+});
+// Neither folder is a repository by default, which is what the server reports for both.
 vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
   const actual = await importOriginal();
   const permitted = Atom.make(true);
@@ -145,7 +180,6 @@ vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
 vi.mock(import("~/hooks/useNowSecond"), () => ({
   useNowSecond: () => Date.parse("2026-11-18T10:01:33Z"),
 }));
-// Neither folder is a repository, which is what the server reports for both.
 vi.mock(import("~/state/vcs"), async (importOriginal) => {
   const actual = await importOriginal();
   const notARepo = Atom.make(
@@ -165,7 +199,20 @@ vi.mock(import("~/state/vcs"), async (importOriginal) => {
   );
   return {
     ...actual,
-    vcsEnvironment: { ...actual.vcsEnvironment, status: (() => notARepo) as never },
+    vcsEnvironment: {
+      ...actual.vcsEnvironment,
+      status: (() => state.statusAtom ?? notARepo) as never,
+      listRefs: (() => state.refsAtom) as never,
+      refreshLocalStatusForPicker: {
+        ...actual.vcsEnvironment.refreshLocalStatusForPicker,
+        run: () => Effect.void,
+      } as never,
+      switchRef: {
+        ...actual.vcsEnvironment.switchRef,
+        run: (_registry: unknown, target: { input: { refName: string } }) =>
+          Effect.succeed({ refName: target.input.refName }),
+      } as never,
+    },
   };
 });
 
@@ -174,6 +221,7 @@ import { selectThreadDiffPanelSelection, useDiffPanelStore } from "../../diffPan
 import { selectActiveRightPanel, useRightPanelStore } from "../../rightPanelStore";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { PopoverCreateHandle } from "../ui/popover";
 import { ChatCanvasContext } from "./ChatCanvasContext";
 import { resolveChatCanvasLayout } from "./chatCanvasLayout";
@@ -207,6 +255,9 @@ function setup(input: {
   projection?: ThreadStructure;
   tasks?: readonly AgentdTaskRow[];
   taskDetail?: Pick<AgentdTask, "goal" | "started">;
+  hasServerThread?: boolean;
+  repo?: { currentBranch: string; refs: readonly VcsRef[] };
+  draftId?: DraftId;
 }) {
   state.configLoaded = input.configLoaded ?? true;
   state.workspaceRoot = input.workspaceRoot;
@@ -220,13 +271,45 @@ function setup(input: {
   state.stopTask.mockReset();
   useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
   useDiffPanelStore.setState({ byThreadKey: {} });
+  state.hasServerThread = input.hasServerThread ?? true;
+  state.statusAtom = input.repo
+    ? Atom.make(
+        AsyncResult.success({
+          isRepo: true,
+          hasPrimaryRemote: true,
+          isDefaultRef: false,
+          refName: input.repo.currentBranch,
+          hasWorkingTreeChanges: false,
+          workingTree: { rootPath: input.workspaceRoot, files: [], insertions: 0, deletions: 0 },
+          hasUpstream: false,
+          aheadCount: 0,
+          behindCount: 0,
+          aheadOfDefaultCount: 0,
+          pr: null,
+        }),
+      )
+    : null;
+  state.refsAtom = input.repo
+    ? Atom.make(
+        AsyncResult.success({
+          refs: input.repo.refs,
+          isRepo: true,
+          hasPrimaryRemote: true,
+          nextCursor: null,
+          totalCount: input.repo.refs.length,
+        }),
+      )
+    : null;
   const anchor = document.createElement("div");
   document.body.append(anchor);
   return {
     anchor: { current: anchor },
     handle: PopoverCreateHandle(),
     contextWindow: input.contextWindow ?? null,
-    [Symbol.dispose]: () => anchor.remove(),
+    [Symbol.dispose]: () => {
+      if (input.draftId) useComposerDraftStore.getState().clearDraftThread(input.draftId);
+      anchor.remove();
+    },
   };
 }
 
@@ -240,13 +323,23 @@ const machines = (["This Mac", "Server"] as const).map((label, index) => ({
 
 function Panel({
   fixture,
+  draftId,
   draftEnvMode,
+  worktreePath,
+  isGitRepo = false,
+  offersWorkspaceModes = false,
+  forceNewWorktree = false,
   onMachines = false,
   withScripts = false,
 }: {
   fixture: ReturnType<typeof setup>;
+  draftId?: DraftId;
   /** Renders an unsent draft in this mode instead of a started thread. */
   draftEnvMode?: "local" | "worktree";
+  worktreePath?: string | null;
+  isGitRepo?: boolean;
+  offersWorkspaceModes?: boolean;
+  forceNewWorktree?: boolean;
   onMachines?: boolean;
   withScripts?: boolean;
 }) {
@@ -272,8 +365,15 @@ function Panel({
         environmentId={threadRef.environmentId}
         threadId={threadRef.threadId}
         projectId={ProjectId.make("project")}
-        composerDraftTarget={threadRef}
-        worktreePath={draftEnvMode === undefined ? state.folder : null}
+        {...(draftId ? { draftId } : {})}
+        composerDraftTarget={draftId ?? threadRef}
+        worktreePath={
+          worktreePath !== undefined
+            ? worktreePath
+            : draftEnvMode === undefined
+              ? state.folder
+              : null
+        }
         isServerThread={draftEnvMode === undefined}
         activeProjectName={state.workspaceRoot === SCRATCH_ROOT ? "No project" : "plain"}
         activeProjectScripts={withScripts ? [] : undefined}
@@ -284,8 +384,9 @@ function Panel({
         openInShortcutEnabled={false}
         gitCwd={state.folder}
         workspaceMutationId={null}
-        isGitRepo={false}
-        offersWorkspaceModes={false}
+        isGitRepo={isGitRepo}
+        offersWorkspaceModes={offersWorkspaceModes}
+        forceNewWorktree={forceNewWorktree}
         envLocked={draftEnvMode === undefined}
         availableEnvironments={onMachines ? machines : []}
         {...(onMachines ? { onEnvironmentChange: noop } : {})}
@@ -305,6 +406,7 @@ function Panel({
           sources: [],
           contextWindow: fixture.contextWindow,
         }}
+        taskList={null}
       />
     </ChatCanvasContext>
   );
@@ -347,7 +449,7 @@ it("shows a linked pull request in a folder that is not a git repository", async
     pullRequests: [linkedPullRequest],
   });
   await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByRole("heading", { name: "Environment" })).toBeVisible();
+  await expect.element(page.getByLabelText(/^Run context:/)).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Context" })).toBeVisible();
   await expect.element(page.getByText("Not reported by this agent")).toBeVisible();
   await expect.element(page.getByRole("heading", { name: "Outputs" })).toBeVisible();
@@ -470,7 +572,7 @@ it("offers no Initialize Git before the server config says where No project live
     configLoaded: false,
   });
   await using _screen = await render(<Panel fixture={fixture} />);
-  await expect.element(page.getByRole("region", { name: "Environment" })).toBeVisible();
+  await expect.element(page.getByLabelText(/^Run context:/)).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Initialize Git" }))
     .not.toBeInTheDocument();
@@ -560,4 +662,57 @@ it("lists the t3.json actions on disk when the actions menu opens again after th
 
   await chooser.click();
   await expect.element(page.getByRole("menuitem", { name: /Dev 4200/ })).toBeVisible();
+});
+
+it("updates the draft base branch instead of checking out a previous worktree when forceNewWorktree is set", async () => {
+  const worktreePath = "/work/repo/.t3/worktrees/prev";
+  const draftId = DraftId.make("multi-model-draft");
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: worktreePath,
+    hasServerThread: false,
+    repo: {
+      currentBranch: "t3/previous",
+      refs: [
+        { name: "t3/previous", current: true, isDefault: false, worktreePath },
+        { name: "feature", current: false, isDefault: false, worktreePath: null },
+        { name: "main", current: false, isDefault: true, worktreePath: "/work/repo" },
+      ],
+    },
+    draftId,
+  });
+  const store = useComposerDraftStore.getState();
+  store.setProjectDraftThreadId(
+    scopeProjectRef(threadRef.environmentId, ProjectId.make("project")),
+    draftId,
+  );
+  store.setDraftThreadContext(draftId, {
+    branch: "t3/previous",
+    worktreePath,
+    envMode: "worktree",
+  });
+
+  await using _screen = await render(
+    <Panel
+      fixture={fixture}
+      draftId={draftId}
+      draftEnvMode="worktree"
+      worktreePath={worktreePath}
+      isGitRepo
+      offersWorkspaceModes
+      forceNewWorktree
+    />,
+  );
+
+  const branchTrigger = page.getByRole("combobox", { name: /^Branch:/ });
+  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From t3/previous (local)");
+  await branchTrigger.click();
+  await page.getByRole("option", { name: "feature", exact: true }).click();
+
+  await expect.element(branchTrigger).toHaveAccessibleName("Branch: From feature (local)");
+  expect(useComposerDraftStore.getState().getDraftSession(draftId)).toMatchObject({
+    branch: "feature",
+    worktreePath: null,
+    envMode: "worktree",
+  });
 });

@@ -3,6 +3,7 @@ import {
   GitCommandError,
   type GitManagerServiceError,
   ProjectId,
+  type ProjectScript,
   type ThreadId,
   VcsProcessSpawnError,
 } from "@t3tools/contracts";
@@ -88,9 +89,34 @@ export class NamedProjectFolderError extends Schema.TaggedError<NamedProjectFold
   },
 ) {
   override get message(): string {
-    return isGitCommandError(this.cause) && isMissingExecutable(this.cause.cause)
-      ? "Git isn't installed on this machine. Install Git to create a project."
-      : "Failed to create the project folder.";
+    if (isGitCommandError(this.cause) && isMissingExecutable(this.cause.cause)) {
+      return "Git isn't installed on this machine. Install Git to create a project.";
+    }
+    if (PlatformError.isPlatformError(this.cause)) {
+      switch (this.cause.reason._tag) {
+        case "NotFound":
+          return `The destination folder for "${this.folder}" does not exist. Choose an existing folder.`;
+        case "PermissionDenied":
+          return `Cannot write to "${this.folder}". Choose a folder you can write to.`;
+        case "AlreadyExists":
+          return `"${this.folder}" already exists. Choose another project name or folder.`;
+      }
+    }
+    return "Failed to create the project folder.";
+  }
+}
+
+export class NamedProjectDestinationError extends Schema.TaggedError<NamedProjectDestinationError>()(
+  "NamedProjectDestinationError",
+  {
+    folder: Schema.String,
+    reason: Schema.Literals(["not-absolute", "not-directory"]),
+  },
+) {
+  override get message(): string {
+    return this.reason === "not-absolute"
+      ? `Choose an absolute folder path on this machine instead of "${this.folder}".`
+      : `"${this.folder}" is not a folder. Choose an existing folder.`;
   }
 }
 
@@ -106,7 +132,10 @@ export class NamedProjectCreateError extends Schema.TaggedError<NamedProjectCrea
   }
 }
 
-export type NamedProjectError = NamedProjectFolderError | NamedProjectCreateError;
+export type NamedProjectError =
+  | NamedProjectFolderError
+  | NamedProjectDestinationError
+  | NamedProjectCreateError;
 
 export class ManagedProjectFolders extends Context.Service<
   ManagedProjectFolders,
@@ -123,8 +152,8 @@ export class ManagedProjectFolders extends Context.Service<
     /** Removes failed/cancelled creations' folders only while no project owns them. */
     readonly createNamedProject: (input: {
       readonly name: string;
-      /** Absolute folder to create the project in; namedProjectsRoot when absent. */
       readonly parentDirectory?: string;
+      readonly scripts?: readonly ProjectScript[];
     }) => Effect.Effect<
       {
         readonly projectId: ProjectId;
@@ -398,34 +427,59 @@ const make = Effect.gen(function* () {
 
   const claimNamedFolder = Effect.fn("ManagedProjectFolders.claimNamedFolder")(function* (
     name: string,
-    parentDirectory: string | undefined,
+    parentDirectory?: string,
   ) {
-    if (parentDirectory !== undefined && !path.isAbsolute(parentDirectory)) {
-      return yield* new NamedProjectFolderError({
-        folder: parentDirectory,
-        cause: "The folder for a new project must be an absolute path.",
-      });
-    }
-    const parent =
-      parentDirectory === undefined ? namedProjectsRoot : path.resolve(parentDirectory);
-    yield* fileSystem
-      .makeDirectory(parent, { recursive: true })
-      .pipe(Effect.mapError((cause) => new NamedProjectFolderError({ folder: parent, cause })));
     const folderName = newProjectFolderName(name);
+    if (parentDirectory !== undefined) {
+      if (!path.isAbsolute(parentDirectory)) {
+        return yield* new NamedProjectDestinationError({
+          folder: parentDirectory,
+          reason: "not-absolute",
+        });
+      }
+      const parent = yield* fileSystem
+        .stat(parentDirectory)
+        .pipe(
+          Effect.mapError(
+            (cause) => new NamedProjectFolderError({ folder: parentDirectory, cause }),
+          ),
+        );
+      if (parent.type !== "Directory") {
+        return yield* new NamedProjectDestinationError({
+          folder: parentDirectory,
+          reason: "not-directory",
+        });
+      }
+      const folder = path.join(parentDirectory, folderName);
+      yield* fileSystem
+        .makeDirectory(folder)
+        .pipe(Effect.mapError((cause) => new NamedProjectFolderError({ folder, cause })));
+      return folder;
+    }
+    yield* fileSystem
+      .makeDirectory(namedProjectsRoot, { recursive: true })
+      .pipe(
+        Effect.mapError(
+          (cause) => new NamedProjectFolderError({ folder: namedProjectsRoot, cause }),
+        ),
+      );
     const claimed = yield* claimFreeFolder(
       (attempt) =>
         Effect.succeed(
           attempt > MAX_NAMED_FOLDER_ATTEMPTS
             ? Option.none()
             : Option.some(
-                path.join(parent, attempt === 1 ? folderName : `${folderName}-${attempt}`),
+                path.join(
+                  namedProjectsRoot,
+                  attempt === 1 ? folderName : `${folderName}-${attempt}`,
+                ),
               ),
         ),
       (folder, cause) => new NamedProjectFolderError({ folder, cause }),
     );
     if (Option.isSome(claimed)) return claimed.value;
     return yield* new NamedProjectFolderError({
-      folder: path.join(parent, folderName),
+      folder: path.join(namedProjectsRoot, folderName),
       cause: `Every folder name for "${folderName}" is taken.`,
     });
   });
@@ -494,6 +548,7 @@ const make = Effect.gen(function* () {
         projectId: ProjectId.make(id),
         title: input.name,
         workspaceRoot,
+        ...(input.scripts === undefined ? {} : { scripts: input.scripts }),
       })
       .pipe(
         // Re-check ownership before deleting rejected creations; interruption after commit or conflicts can leave an owner.

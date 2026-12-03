@@ -83,6 +83,7 @@ export function useStartTaskCloud(
     gatewayConnected,
     runOn,
     listRepositories = true,
+    onRepositoryInput,
   }: {
     readonly estimate: Pick<AgentdTaskEstimate, "high"> | null;
     readonly gatewayConnected: boolean;
@@ -90,6 +91,8 @@ export function useStartTaskCloud(
     readonly runOn?: AgentdRunTasksOn | undefined;
     /** Read the repositories to choose from; a form that offers only the origin skips it. */
     readonly listRepositories?: boolean;
+    /** The person chose or started typing a repository. */
+    readonly onRepositoryInput?: () => void;
   },
 ) {
   const workerDefaults = useWorkerDefaults();
@@ -191,19 +194,41 @@ export function useStartTaskCloud(
     enabled &&
     (checkingBalance || (listed && repos.data === null && repos.error === null));
   const repoList = repos.data?.state === "listed" ? repos.data : null;
+  // A Next server older than the list drops a chosen repository from Start and runs the origin.
+  const serverOutdated = repos.data?.state === "server_outdated";
   // The list's reason (GitHub not connected or revoked, no App) holds for any repository chosen.
   const listReason = repoList?.reason ?? null;
-  // What the person chose or typed; null runs on the checkout's origin.
-  const [chosenRepository, setRepository] = useState<string | null>(null);
+  // What the person chose, or committed in the field; null runs on the checkout's origin.
+  const [chosenRepository, chooseRepository] = useState<string | null>(null);
+  // The field's text until Enter, leaving it or Use commits it: a prefix such as octo/s is valid too.
+  // It holds Start and keeps the field in view until used, even if the list comes back meanwhile.
+  const [entry, setRepositoryEntry] = useState<string | null>(null);
   const origin = setup?.project ?? null;
   const chosen = chosenRepository?.trim() ?? null;
   // An explicit choice stays the destination whatever the list says later: Engine's access check
   // decides, and nothing switches the task back to the origin unasked.
-  const repository = chosen === null ? origin : isRepository(chosen) ? chosen : null;
+  const repository =
+    chosen === null
+      ? origin
+      : serverOutdated
+        ? sameRepository(chosen, origin)
+          ? origin
+          : null
+        : isRepository(chosen)
+          ? chosen
+          : null;
   const picked =
     repository !== null && repository.toLowerCase() !== origin?.toLowerCase() ? repository : null;
   const repositoryProblem =
-    repository !== null ? null : chosen !== null && chosen !== "" ? "invalid" : "missing";
+    entry !== null
+      ? "entering"
+      : repository !== null
+        ? null
+        : serverOutdated
+          ? "server-outdated"
+          : chosen !== null && chosen !== ""
+            ? "invalid"
+            : "missing";
   // The checkout's GitHub access says nothing about another repository chosen from the list.
   const checkGitHub =
     enabled &&
@@ -219,6 +244,7 @@ export function useStartTaskCloud(
     enabled &&
     !checkingBalance &&
     repository !== null &&
+    entry === null &&
     githubProblem === null &&
     listReason === null &&
     budgetValid &&
@@ -232,7 +258,9 @@ export function useStartTaskCloud(
           ...(modelAccess === "byok" && anthropicKey ? { anthropicKeyFile: anthropicKey } : {}),
           ...(modelAccess === "byok" && openaiKey ? { openaiKeyFile: openaiKey } : {}),
           ...(modelAccess === "subscription" ? { plan } : {}),
-          ...(picked === null ? {} : { project: picked }),
+          // Typed or chosen, even as the origin, it is pinned: the server re-reads the origin. An
+          // outdated server would drop it, so it gets none.
+          ...(chosen === null || serverOutdated ? {} : { project: repository }),
           ...(modelAccess === "subscription" && planFile
             ? plan === "codex"
               ? { codexAuthFile: planFile }
@@ -253,6 +281,18 @@ export function useStartTaskCloud(
     openaiCheck.refresh();
   };
   const remember = (submitted: CloudInput) => rememberCloudKeyFiles(environmentId, submitted);
+  const setRepository = (next: string) => {
+    onRepositoryInput?.();
+    setRepositoryEntry(null);
+    chooseRepository(next);
+  };
+  const enterRepository = (text: string) => {
+    onRepositoryInput?.();
+    setRepositoryEntry(text);
+  };
+  const commitRepository = () => {
+    if (entry !== null) setRepository(entry);
+  };
   return {
     // The App missing on the checkout's origin is no problem for another repository chosen.
     setup: picked !== null && setup?.problem === "repository" ? { ...setup, problem: null } : setup,
@@ -271,9 +311,12 @@ export function useStartTaskCloud(
     origin,
     picked,
     repository,
-    repositoryText: chosenRepository ?? origin ?? "",
+    serverOutdated,
+    repositoryText: entry ?? chosenRepository ?? origin ?? "",
     repositoryProblem,
     setRepository,
+    enterRepository,
+    commitRepository,
     refreshGitHub,
     setRequested,
     modelAccess,
@@ -455,6 +498,7 @@ export function StartTaskCloud({
   const repoList = cloud.repoList;
   // The list's own reason, with its Connect or Install step, stands in for the same one on the origin.
   const reposExplain = repoList?.reason != null;
+  const typing = cloud.repositoryProblem === "entering";
 
   return (
     <div className="space-y-3">
@@ -475,7 +519,7 @@ export function StartTaskCloud({
       <WorkerLocation id={`${id}-where`} cloud={cloud.enabled} />
       {cloud.enabled ? (
         <div className="space-y-3 rounded-lg border border-border p-3">
-          {cloud.origin === null ? (
+          {cloud.origin === null && !cloud.serverOutdated ? (
             <p className="text-xs text-muted-foreground">
               <T>
                 This checkout’s origin isn’t a GitHub repository. Choose the GitHub repository the
@@ -483,7 +527,7 @@ export function StartTaskCloud({
               </T>
             </p>
           ) : null}
-          {repoList !== null ? (
+          {repoList !== null && !typing ? (
             <CloudRepositoryPicker
               environmentId={cloud.environmentId}
               list={repoList}
@@ -494,7 +538,7 @@ export function StartTaskCloud({
               onConnected={cloud.refreshGitHub}
               id={reposExplain ? githubId : undefined}
             />
-          ) : cloud.reposLoading ? (
+          ) : cloud.reposLoading && !typing ? (
             cloud.origin === null || githubNamesRepository ? null : (
               <p className="text-xs text-muted-foreground">
                 <T>
@@ -502,13 +546,35 @@ export function StartTaskCloud({
                 </T>
               </p>
             )
+          ) : cloud.serverOutdated && !typing ? (
+            <div role="status" className="space-y-1 text-xs text-muted-foreground">
+              {cloud.repository === null || githubNamesRepository ? null : (
+                <p>
+                  <T>
+                    Cloud repository: <Var>{cloud.repository}</Var>
+                  </T>
+                </p>
+              )}
+              <p>
+                {cloud.origin === null ? (
+                  <T>
+                    This checkout’s origin isn’t a GitHub repository. Update this environment’s
+                    LibraOS Next server to choose the GitHub repository the task runs on.
+                  </T>
+                ) : (
+                  <T>Update this environment’s LibraOS Next server to choose another repository.</T>
+                )}
+              </p>
+            </div>
           ) : (
             <>
               <CloudRepositoryField
                 value={cloud.repositoryText}
                 invalid={cloud.repositoryProblem === "invalid"}
+                entering={cloud.repositoryProblem === "entering"}
                 disabled={disabled}
-                onValueChange={cloud.setRepository}
+                onValueChange={cloud.enterRepository}
+                onCommit={cloud.commitRepository}
               />
               {cloud.repos.error !== null ? (
                 <CloudReposUnavailable onRetry={cloud.repos.refresh} />

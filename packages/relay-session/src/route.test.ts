@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  hostedRelayPairingUrl,
   readRelayRouteFromUrl,
   relayBaseUrl,
   relayDeviceEndpoint,
@@ -54,5 +55,22 @@ describe("relay route", () => {
       "https://hosted.example/pair?host=h#token=one-time",
     );
     expect(stripRelayRouteFromUrl(routed)).not.toContain(ROUTE.deviceToken);
+  });
+
+  it("links the hosted app with the code and the route only in the fragment", () => {
+    const link = hostedRelayPairingUrl({
+      hostedAppUrl: "https://next.example.test/",
+      host: "http://10.0.0.2:3773",
+      credential: "one-time",
+      route: ROUTE,
+    });
+    const url = new URL(link);
+    expect(`${url.origin}${url.pathname}`).toBe("https://next.example.test/pair");
+    expect([...url.searchParams]).toEqual([["host", "http://10.0.0.2:3773"]]);
+    expect(new URLSearchParams(url.hash.slice(1)).get("token")).toBe("one-time");
+    expect(readRelayRouteFromUrl(link)).toEqual(ROUTE);
+    for (const secret of ["one-time", ROUTE.deviceToken]) {
+      expect(`${url.pathname}${url.search}`).not.toContain(secret);
+    }
   });
 });

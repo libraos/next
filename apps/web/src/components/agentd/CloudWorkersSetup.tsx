@@ -17,8 +17,9 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ExternalLinkButton, isLibraosJobApi } from "./GitHubAppInstall";
+import { libraosConsoleUrl } from "./libraosConsole";
 
-const CONSOLE_URL = "https://console.libraos.com/agentd";
+const CONSOLE_URL = libraosConsoleUrl("/agentd");
 
 function CloudWorkersSetupLink() {
   return (
