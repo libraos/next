@@ -10,16 +10,20 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { T, useGT, useLocale } from "gt-react";
+import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
   agentdEnvironment,
   useAgentdGitIdentity,
   useAgentdStatus,
   useAgentdTaskDefaults,
+  useAgentdTasks,
 } from "~/lib/agentdState";
+import { useNowMinute } from "~/hooks/useNowMinute";
+import { formatUpcomingTimestamp } from "~/timestampFormat";
 import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
 import { useProject, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
@@ -29,6 +33,7 @@ import { Button } from "../ui/button";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { followCloudKeyFiles } from "./PendingCloudKeyFiles";
+import { CloudAllowancePrompt, TaskPlacement } from "./TaskRouting";
 import type { useStartTaskCloud } from "./StartTaskCloud";
 import {
   autoBudget,
@@ -47,6 +52,18 @@ import {
 } from "./startTask.logic";
 import { workerReadiness } from "./agentdVisibility.logic";
 import { useWorkerDefaults } from "./workerSettings";
+import {
+  allowancePromptKey,
+  allowanceWindow,
+  autoTaskBudget,
+  isMoneyReason,
+  localChanges,
+  paidFromCredits,
+  placementLine,
+  predictPlacement,
+  pushChoice,
+  shouldShowAllowancePrompt,
+} from "./cloudRouting.logic";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 
 const isCommandError = Schema.is(AgentdCommandError);
@@ -70,6 +87,12 @@ export function useTaskDefaults(
   size: TaskFields["size"],
 ): AgentdTaskDefaults | null {
   return useAgentdTaskDefaults(cwd, environmentId, size).data ?? null;
+}
+
+/** How a Start overrides the plan's own place: push first (automatic), or this machine. */
+export interface TaskStartRoute {
+  readonly push?: true;
+  readonly local?: true;
 }
 
 export type TaskStartOutcome =
@@ -132,6 +155,13 @@ export function useTaskPlan({
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
   const workerDefaults = useWorkerDefaults();
+  const resolve = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const promptShown = useClientSettings((settings) => settings.agentdAllowancePromptWindow);
+  // The task list's subscription runs the server's cloud sync: read only for the plan's limit.
+  const countsCloudTasks = cloud.auto && cloud.routing.route?.maxRunning != null;
+  const tasks = useAgentdTasks(countsCloudTasks ? environmentId : null).data;
+  const now = useNowMinute();
 
   const estimate = defaults?.estimate ?? null;
   const dollarBudgets = status.data?.dollarBudgets ?? null;
@@ -144,14 +174,54 @@ export function useTaskPlan({
   });
   // The suggested check comes from this checkout and says nothing about another repository.
   const suggestedCheck = cloud.enabled && cloud.picked !== null ? "" : (defaults?.check ?? "");
+  const defaultBudget = localBudget(local, dollarBudgets);
   const filled: TaskFields = {
     ...fields,
-    budget: fields.budget.trim() || localBudget(local, dollarBudgets),
+    budget: fields.budget.trim() || defaultBudget,
     check: checkEdited || fields.check.trim() !== "" ? fields.check : suggestedCheck,
   };
   const validation = prepareTaskFields(filled, { dollarBudgets });
   const worker = filled.worker ?? status.data?.defaultWorker ?? null;
   const branch = git.data ? taskBranchProblem(git.data) : null;
+  // Where Engine would place an automatic task, shown before Start; Engine decides at Start.
+  const route = cloud.routing.route;
+  const account = cloud.routing.account;
+  const changes = localChanges(git.data ?? null);
+  const placement =
+    cloud.auto && route !== null
+      ? predictPlacement({
+          route,
+          cloudSignedIn: account === null ? null : account.supported && account.problem !== "setup",
+          origin: cloud.checkoutUnknown ? undefined : cloud.origin,
+          githubReady: cloud.githubReady,
+          changes,
+          push: false,
+          cloudWorker: worker === "claude" || worker === "codex",
+          runningCloudTasks: (tasks ?? []).filter(
+            (row) => row.runsOn === "cloud" && row.state === "claimed",
+          ).length,
+        })
+      : null;
+  const window = allowanceWindow(account?.plan);
+  const nowMs = Date.parse(now);
+  const until =
+    window?.resetsAt == null
+      ? null
+      : formatUpcomingTimestamp(window.resetsAt, timestampFormat, nowMs, undefined, resolve) ||
+        null;
+  const placementText = placement === null ? null : placementLine(placement, { until }, resolve);
+  const pushOffer = placement?.reason === "local_changes" ? pushChoice(changes) : null;
+  // Explicit cloud never falls back: an account its allowance or credits can't cover says so.
+  const moneyReason = cloud.auto
+    ? (placement?.reason ?? null)
+    : cloud.enabled && route !== null && !route.eligible && isMoneyReason(route.reason)
+      ? route.reason
+      : null;
+  const promptKey = allowancePromptKey(window, new Date(nowMs));
+  const allowancePrompt =
+    moneyReason !== null && shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
+      ? { reason: moneyReason, key: promptKey, until }
+      : null;
   // Checked before anything starts: the engine, the worker's sign-in and the repository.
   const engine = useAgentdState(environmentId).state;
   const readiness = workerReadiness({
@@ -266,6 +336,14 @@ export function useTaskPlan({
         break;
     }
     if (!cloud.enabled && validation.budget === "no-prices") return noPricesReason;
+    if (cloud.enabled && moneyReason !== null)
+      return moneyReason === "no_credit"
+        ? gt(
+            "There aren’t enough LibraOS credits for Cloud Workers. Buy credits, or run this task on this machine.",
+          )
+        : gt(
+            "Your plan’s Cloud Workers allowance is used up. Upgrade, buy credits, or run this task on this machine.",
+          );
     if (cloud.enabled && cloud.setup?.problem === "setup")
       return gt("Cloud Workers aren’t set up. Check the cloud configuration and account key file.");
     if (cloud.enabled && cloud.setup?.problem === "repository") return repositoryReason;
@@ -367,6 +445,7 @@ export function useTaskPlan({
   async function run(
     replacing: string | null,
     trustClaudeFolder: boolean,
+    route: TaskStartRoute,
   ): Promise<TaskStartOutcome> {
     if (cwd === null)
       return { kind: "refused", reason: gt("This session has no project working directory.") };
@@ -404,8 +483,17 @@ export function useTaskPlan({
           cwd,
           worker,
           ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
+          ...(cloud.auto && route.local !== true
+            ? {
+                where: "auto" as const,
+                budget: autoTaskBudget(validation.input.budget, defaultBudget),
+                ...(route.push === true ? { push: true } : {}),
+              }
+            : {}),
         };
     if (!input) return { kind: "refused", reason: gt("LibraOS Engine could not start the task.") };
+    // The prompt was in view for this Start: once per window, not again on the next task.
+    if (allowancePrompt !== null) dismissAllowancePrompt();
     const result = await startTask({ environmentId, input });
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
@@ -444,15 +532,20 @@ export function useTaskPlan({
     return { kind: "offered", task: result.value };
   }
 
+  function dismissAllowancePrompt() {
+    void updateClientSettings({ agentdAllowancePromptWindow: promptKey });
+  }
+
   /** One Start at a time; null while one is running. trustClaudeFolder answers an untrusted one. */
   function start(
     replacing: string | null = null,
     trustClaudeFolder = false,
+    route: TaskStartRoute = {},
   ): Promise<TaskStartOutcome | null> {
     if (startingRef.current) return Promise.resolve(null);
     startingRef.current = true;
     setStarting(true);
-    return run(cloud.enabled ? replacing : null, trustClaudeFolder)
+    return run(cloud.enabled ? replacing : null, trustClaudeFolder, route)
       .catch((error: unknown): TaskStartOutcome => ({
         kind: "failed",
         error,
@@ -490,6 +583,16 @@ export function useTaskPlan({
     summary,
     estimateLine,
     whereLine,
+    defaultBudget,
+    autoBudget: autoTaskBudget("", defaultBudget),
+    placement,
+    placementText,
+    pushOffer,
+    allowancePrompt,
+    dismissAllowancePrompt,
+    route,
+    paidFromCredits: paidFromCredits(cloud.routing.credits),
+    planOverage: cloud.routing.credits?.plan?.overage ?? null,
     ready,
     starting,
     startingRef,
@@ -500,6 +603,7 @@ export function useTaskPlan({
 /** The one-line summary of a Start, the estimate behind its budget, and what stops it. */
 export function TaskPlanSummary({
   plan,
+  onStart,
 }: {
   readonly plan: Pick<
     ReturnType<typeof useTaskPlan>,
@@ -512,11 +616,36 @@ export function TaskPlanSummary({
     | "environmentId"
     | "readiness"
     | "readinessBlocks"
+    | "placementText"
+    | "pushOffer"
+    | "allowancePrompt"
+    | "dismissAllowancePrompt"
+    | "route"
+    | "planOverage"
+    | "ready"
+    | "starting"
   >;
+  /** Starts with a route the summary offers (push first, or this machine). */
+  readonly onStart?: ((route: TaskStartRoute) => void) | undefined;
 }) {
   const blocked = plan.readinessBlocks;
   return (
     <div className="min-w-0 space-y-1">
+      <TaskPlacement
+        placementText={plan.placementText}
+        pushOffer={plan.pushOffer}
+        disabled={!plan.ready || plan.starting}
+        onStart={onStart}
+      />
+      {plan.allowancePrompt !== null ? (
+        <CloudAllowancePrompt
+          environmentId={plan.environmentId}
+          prompt={plan.allowancePrompt}
+          route={plan.route}
+          overage={plan.planOverage}
+          onDismiss={plan.dismissAllowancePrompt}
+        />
+      ) : null}
       <p className="wrap-anywhere text-sm">{plan.summary}</p>
       <p className="text-muted-foreground text-xs">{plan.estimateLine}</p>
       {plan.whereLine !== null ? (

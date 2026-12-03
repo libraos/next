@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useId, useState } from "react";
 
 import { agentdEnvironment, useAgentdCommands, useAgentdTasks } from "~/lib/agentdState";
@@ -73,8 +73,10 @@ import {
   useTaskDefaults,
   useTaskDirectory,
   TaskAcceptRepair,
+  type TaskStartRoute,
   useTaskPlan,
 } from "./taskPlan";
+import { startedPlacement } from "./taskStarted";
 
 const isCommandError = Schema.is(AgentdCommandError);
 
@@ -223,6 +225,7 @@ function StartTaskDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   const id = useId();
   const { environmentId, threadId } = threadRef;
   const { thread, cwd } = useTaskDirectory(threadRef);
@@ -426,19 +429,24 @@ function StartTaskDialog({
         toastManager.add({
           type: "success",
           title: gt("Started task {taskId}.", { taskId: outcome.task.id }),
+          ...startedPlacement(outcome.task, resolve),
         });
         onClose();
     }
   }
 
-  function submit(replacing: string | null = null, trustClaudeFolder = false) {
+  function submit(
+    replacing: string | null = null,
+    trustClaudeFolder = false,
+    route: TaskStartRoute = {},
+  ) {
     if (disabled) return;
     setStartError(null);
     setReplace(null);
     githubRefusal.clear();
     setPrivateFile(null);
     setUntrustedFolder(null);
-    void plan.start(replacing, trustClaudeFolder).then((outcome) => {
+    void plan.start(replacing, trustClaudeFolder, route).then((outcome) => {
       if (outcome !== null) settle(outcome);
     });
   }
@@ -544,7 +552,10 @@ function StartTaskDialog({
             }}
           />
           {/* With the inputs open, the cloud section beside them has the install button. */}
-          <TaskPlanSummary plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }} />
+          <TaskPlanSummary
+            plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }}
+            onStart={(route) => submit(null, false, route)}
+          />
           {!cloud.enabled && !cloud.waiting ? <WorkerCapabilityNote worker={worker} /> : null}
           {!showInputs && githubRefusal.reason === null ? (
             <StartTaskGitHubAccess cloud={cloud} id={githubId} />
@@ -639,12 +650,25 @@ function StartTaskDialog({
                       </SelectPopup>
                     </Select>
                   </TaskField>
-                  <TaskField label={gt("Budget")} id={budgetProps.id} reason={budgetHint}>
+                  <TaskField
+                    label={cloud.auto ? gt("Budget (optional)") : gt("Budget")}
+                    id={budgetProps.id}
+                    reason={
+                      budgetHint ??
+                      (cloud.auto
+                        ? gt(
+                            "A task in the cloud needs no budget: your plan sets its limit. The minutes still apply on this machine.",
+                          )
+                        : null)
+                    }
+                  >
                     <Input
                       {...budgetProps}
                       maxLength={TASK_BUDGET_LIMIT}
-                      placeholder="30m,$2"
-                      value={filled.budget}
+                      placeholder={cloud.auto ? plan.autoBudget : "30m,$2"}
+                      value={
+                        cloud.auto && filled.budget === plan.defaultBudget ? "" : filled.budget
+                      }
                       onChange={(event) => updateField("budget", event.target.value)}
                     />
                   </TaskField>

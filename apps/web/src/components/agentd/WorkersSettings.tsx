@@ -1,8 +1,4 @@
-import {
-  AgentdDefaultBudget,
-  DEFAULT_AGENTD_BUDGET,
-  type AgentdRunTasksOn,
-} from "@t3tools/contracts";
+import { AgentdDefaultBudget, DEFAULT_AGENTD_BUDGET } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
@@ -12,13 +8,13 @@ import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { AgentdStatusLines, useCloudWorkersLinked } from "./AgentdIndicator";
 import { useAgentdState } from "./WorkerReadiness";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { LocalWorkerLimitRow } from "./LocalWorkerLimitRow";
+import { RunTasksOnSetting } from "./RunTasksOnSetting";
 import { WorkerGatewaySettings } from "./WorkerGatewaySettings";
 import { WorkerPermissionModeRow } from "./WorkerPermissionMode";
 import { parseDefaultBudget } from "./agentdVisibility.logic";
@@ -34,12 +30,7 @@ export function WorkersSettings() {
   const canSetUp = useCanSetUpAgentd(environmentId);
   const linked = useCloudWorkersLinked(state === "on" ? environmentId : null);
   const suggest = useClientSettings((settings) => settings.agentdSuggestWorkers);
-  const runTasksOn = useClientSettings((settings) => settings.agentdRunTasksOn);
   const budget = useClientSettings((settings) => settings.agentdDefaultBudget);
-  const runOnItems: Record<AgentdRunTasksOn, string> = {
-    local: gt("This machine"),
-    cloud: gt("Cloud Workers"),
-  };
 
   return (
     <SettingsPageContainer>
@@ -86,40 +77,7 @@ export function WorkersSettings() {
             />
           }
         />
-        <SettingsRow
-          id="workers-run-on"
-          title={gt("Run tasks on")}
-          description={
-            linked === true ? (
-              <T>Where Hand to a worker starts a task. You can change it for each task.</T>
-            ) : (
-              <T>
-                Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the
-                LibraOS Engine page.
-              </T>
-            )
-          }
-          control={
-            <Select
-              value={runTasksOn}
-              items={runOnItems}
-              onValueChange={(value) => {
-                if (value === "local" || value === "cloud")
-                  void updateClientSettings({ agentdRunTasksOn: value });
-              }}
-            >
-              <SelectTrigger aria-label={gt("Run tasks on")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectPopup>
-                <SelectItem value="local">{runOnItems.local}</SelectItem>
-                <SelectItem value="cloud" disabled={linked !== true}>
-                  {runOnItems.cloud}
-                </SelectItem>
-              </SelectPopup>
-            </Select>
-          }
-        />
+        <RunTasksOnSetting environmentId={environmentId} linked={linked} />
         {status?.setUp === true &&
         environmentId !== null &&
         status.maxWorkers !== undefined &&

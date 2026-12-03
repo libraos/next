@@ -12,6 +12,7 @@ import {
   WS_METHODS,
   type EnvironmentId,
   type LibraosGatewayCheckout,
+  type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -152,6 +153,13 @@ const libraosGatewayEnvironment = {
   planCheckout: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:plan-checkout",
     tag: WS_METHODS.libraosGatewayPlanCheckout,
+  }),
+  // Console answers the new setting in its route block: the balance is read again after.
+  setCloudRoute: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:set-cloud-route",
+    tag: WS_METHODS.libraosGatewaySetCloudRoute,
+    scheduler,
+    onSettled: refreshStatus,
   }),
 };
 
@@ -435,6 +443,39 @@ export function useBuyLibraosCredits(environmentId: EnvironmentId | null) {
   };
 
   return { canBuy, buy, ...state };
+}
+
+/**
+ * Changes the account's "Run tasks on" in Console. `error` is Console's refusal (a team member's
+ * change is the owner's to make), shown beside the setting.
+ */
+export function useSetLibraosCloudRoute(environmentId: EnvironmentId | null) {
+  const gt = useGT();
+  const m = useMessages();
+  const canChange = useAtomValue(
+    libraosGatewayEnvironment.setCloudRoute.permissionAtom(environmentId ?? null),
+  );
+  const setCloudRoute = useAtomCommand(libraosGatewayEnvironment.setCloudRoute, {
+    reportFailure: false,
+  });
+  const [state, setState] = useState<{
+    readonly saving: boolean;
+    readonly error: string | null;
+  }>({ saving: false, error: null });
+  const set = async (setting: LibraosCloudRouteSetting) => {
+    if (environmentId === null || state.saving) return;
+    setState({ saving: true, error: null });
+    const result = await setCloudRoute({ environmentId, input: { setting } });
+    setState({
+      saving: false,
+      error:
+        result._tag === "Failure"
+          ? thrownErrorMessage(squashAtomCommandFailure(result), m) ||
+            gt("Could not reach this environment.")
+          : null,
+    });
+  };
+  return { canChange, set, ...state };
 }
 
 /**

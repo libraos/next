@@ -59,6 +59,8 @@ import {
   modelAccessChoices,
 } from "./startTask.logic";
 import { useWorkerDefaults } from "./workerSettings";
+import { defaultTaskWhere, type TaskWhere } from "./cloudRouting.logic";
+import { useCloudRouting } from "./useCloudRouting";
 
 const validBudget = Schema.is(AgentdCloudBudget);
 const validPath = Schema.is(AgentdCloudKeyFile);
@@ -99,8 +101,14 @@ export function useStartTaskCloud(
   const canFixKeyFile = useAtomValue(
     agentdEnvironment.cloudKeyFileFix.permissionAtom(environmentId),
   );
-  // Settings → Workers chooses where a task starts; the checkbox still overrides it per task.
-  const [requested, setRequested] = useState((runOn ?? workerDefaults.runTasksOn) === "cloud");
+  // With routing the account decides (auto) unless the person picks a place; else Settings →
+  // Workers' choice kept here, which the checkbox overrides per task.
+  const routing = useCloudRouting(environmentId);
+  const [chosenWhere, setWhere] = useState<TaskWhere | null>(runOn ?? null);
+  const where = chosenWhere ?? defaultTaskWhere(routing.mode, workerDefaults.runTasksOn);
+  const auto = routing.mode === "routing" && where === "auto";
+  const requested = where === "cloud";
+  const setRequested = (checked: boolean) => setWhere(checked ? "cloud" : "local");
   const availability = useAgentdCloudSetup(cwd, environmentId, false);
   const probed = availability.data;
   // A checkout without a GitHub origin reads the account too: the task names its repository.
@@ -184,7 +192,8 @@ export function useStartTaskCloud(
   const checkoutUnknown = availability.error === null && setup?.checkoutUnknown === true;
   const unreachable = availability.error !== null || setup?.unreachable === true || checkoutUnknown;
   const enabled = requested && setup?.supported === true && !unreachable;
-  // Asked for the cloud while agentd hasn't said whether it can: never fall back to a local run.
+  // Asked for the cloud explicitly while agentd hasn't said whether it can: never fall back to a
+  // local run. An automatic task is Engine's to place, here when the cloud can't take it.
   const waiting = requested && (unreachable || availability.data == null);
   const checkingBalance = enabled && billing.data === null && billing.error === null;
   const listed = listRepositories && enabled && !checkingBalance && setup.problem !== "setup";
@@ -229,14 +238,20 @@ export function useStartTaskCloud(
           : chosen !== null && chosen !== ""
             ? "invalid"
             : "missing";
-  // The checkout's GitHub access says nothing about another repository chosen from the list.
+  // The checkout's GitHub access says nothing about another repository chosen from the list. An
+  // automatic task reads it too: Engine keeps a task here while GitHub isn't ready for it.
   const checkGitHub =
-    enabled &&
-    setup.githubAvailable === true &&
-    !checkingBalance &&
-    setup.problem !== "setup" &&
-    origin !== null &&
-    picked === null;
+    (enabled &&
+      setup.githubAvailable === true &&
+      !checkingBalance &&
+      setup.problem !== "setup" &&
+      origin !== null &&
+      picked === null) ||
+    (auto &&
+      probed?.githubAvailable === true &&
+      origin !== null &&
+      routing.account !== null &&
+      routing.account.problem !== "setup");
   const github = useCloudGitHubAccess(cwd, checkGitHub ? environmentId : null);
   const githubProblem = cloudGitHubProblem(checkGitHub, github);
   const legacyGitHub = setup?.githubAvailable !== true || github.data?.state === "unsupported";
@@ -293,7 +308,21 @@ export function useStartTaskCloud(
   const commitRepository = () => {
     if (entry !== null) setRepository(entry);
   };
+  const githubReady =
+    !checkGitHub || github.data === null || github.error !== null
+      ? null
+      : github.data.state === "ready"
+        ? true
+        : github.data.state === "unsupported" || github.data.state === "connected"
+          ? null
+          : false;
   return {
+    mode: routing.mode,
+    routing,
+    where,
+    setWhere,
+    auto,
+    githubReady,
     // The App missing on the checkout's origin is no problem for another repository chosen.
     setup: picked !== null && setup?.problem === "repository" ? { ...setup, problem: null } : setup,
     requested,
@@ -344,6 +373,49 @@ export function useStartTaskCloud(
     refresh,
     environmentId,
   };
+}
+
+/** Run on: automatic (the account decides), this machine, or Cloud Workers, which never falls back. */
+function WhereChoice({
+  cloud,
+  disabled,
+  describedBy,
+}: {
+  readonly cloud: ReturnType<typeof useStartTaskCloud>;
+  readonly disabled: boolean;
+  readonly describedBy: string;
+}) {
+  const gt = useGT();
+  const id = useId();
+  const items: Record<TaskWhere, string> = {
+    auto: gt("Automatic"),
+    local: gt("This machine"),
+    cloud: gt("Cloud Workers"),
+  };
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>
+        <T>Run on</T>
+      </Label>
+      <Select
+        value={cloud.where}
+        items={items}
+        disabled={disabled}
+        onValueChange={(value) => {
+          if (value === "auto" || value === "local" || value === "cloud") cloud.setWhere(value);
+        }}
+      >
+        <SelectTrigger id={id} aria-describedby={describedBy}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectPopup>
+          <SelectItem value="auto">{items.auto}</SelectItem>
+          <SelectItem value="local">{items.local}</SelectItem>
+          <SelectItem value="cloud">{items.cloud}</SelectItem>
+        </SelectPopup>
+      </Select>
+    </div>
+  );
 }
 
 function WorkerLocation({ id, cloud }: { readonly id: string; readonly cloud: boolean }) {
@@ -436,18 +508,22 @@ export function StartTaskCloud({
   if (cloud.unreachable) {
     return (
       <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={`${id}-enabled`}
-            checked={cloud.requested}
-            disabled={disabled}
-            aria-describedby={`${id}-where ${id}-down`}
-            onCheckedChange={(checked) => cloud.setRequested(checked)}
-          />
-          <Label htmlFor={`${id}-enabled`}>
-            <T>Run in the cloud</T>
-          </Label>
-        </div>
+        {cloud.mode === "routing" ? (
+          <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where ${id}-down`} />
+        ) : (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={`${id}-enabled`}
+              checked={cloud.requested}
+              disabled={disabled}
+              aria-describedby={`${id}-where ${id}-down`}
+              onCheckedChange={(checked) => cloud.setRequested(checked)}
+            />
+            <Label htmlFor={`${id}-enabled`}>
+              <T>Run in the cloud</T>
+            </Label>
+          </div>
+        )}
         <WorkerLocation id={`${id}-where`} cloud={cloud.requested} />
         <div className="flex items-center gap-2">
           <p id={`${id}-down`} role="status" className="text-xs text-muted-foreground">
@@ -479,6 +555,25 @@ export function StartTaskCloud({
   if (!setup?.supported) {
     return cloud.waiting ? null : <WorkerLocation id={`${id}-where`} cloud={false} />;
   }
+  const whereChoice =
+    cloud.mode === "routing" ? (
+      <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where`} />
+    ) : (
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={`${id}-enabled`}
+          checked={cloud.enabled}
+          onCheckedChange={(checked) => {
+            cloud.setRequested(checked);
+          }}
+          disabled={disabled || cloud.unreachable}
+          aria-describedby={`${id}-where`}
+        />
+        <Label htmlFor={`${id}-enabled`}>
+          <T>Run in the cloud</T>
+        </Label>
+      </div>
+    );
   const balance =
     setup.balanceUsd === null
       ? null
@@ -502,21 +597,17 @@ export function StartTaskCloud({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id={`${id}-enabled`}
-          checked={cloud.enabled}
-          onCheckedChange={(checked) => {
-            cloud.setRequested(checked);
-          }}
-          disabled={disabled || cloud.unreachable}
-          aria-describedby={`${id}-where`}
-        />
-        <Label htmlFor={`${id}-enabled`}>
-          <T>Run in the cloud</T>
-        </Label>
-      </div>
-      <WorkerLocation id={`${id}-where`} cloud={cloud.enabled} />
+      {whereChoice}
+      {cloud.auto ? (
+        <p id={`${id}-where`} className="text-xs text-muted-foreground">
+          <T>
+            LibraOS sends it to a Cloud Worker when your account and this task allow, and runs it
+            here otherwise.
+          </T>
+        </p>
+      ) : (
+        <WorkerLocation id={`${id}-where`} cloud={cloud.enabled} />
+      )}
       {cloud.enabled ? (
         <div className="space-y-3 rounded-lg border border-border p-3">
           {cloud.origin === null && !cloud.serverOutdated ? (

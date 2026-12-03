@@ -19,6 +19,8 @@ import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   ThreadId,
   type ExecutionEnvironmentPlatformOs,
+  type LibraosCloudRoute,
+  type LibraosGatewayCredits,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -85,6 +87,10 @@ const state = vi.hoisted(() => ({
   draft: false,
   identity: { name: "", email: "" },
   setGitIdentity: vi.fn(),
+  // Console's balance with its route block; null reads as no Console balance.
+  credits: null as LibraosGatewayCredits | null,
+  // More of the checkout's Git status: its local and unpushed changes.
+  git: {} as Record<string, unknown>,
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -172,8 +178,9 @@ vi.mock("~/lib/agentdState", async () => {
       refresh: state.cloudRefresh,
     }),
     useAgentdTaskOthers: () => ({ data: state.others, isPending: false, isSuccess: true }),
-    useAgentdTasks: (environmentId: EnvironmentId) => {
-      state.tasks(environmentId);
+    useAgentdTasks: (environmentId: EnvironmentId | null) => {
+      // A null target subscribes to nothing, as the real query.
+      if (environmentId !== null) state.tasks(environmentId);
       const data = useSyncExternalStore(
         (listener) => {
           state.rowListeners.add(listener);
@@ -197,12 +204,13 @@ vi.mock("~/lib/libraosGatewayState", () => ({
   openLibraosSignInPage: state.openSignInPage,
   useLibraosCredits: () => ({
     environmentId: null,
-    connected: false,
-    data: null,
+    connected: state.credits !== null,
+    data: state.credits,
     error: null,
     isPending: false,
     refresh: () => {},
   }),
+  useLibraosPlans: () => ({ environmentId: null, connected: false, data: null }),
   useBuyLibraosCredits: () => ({
     canBuy: false,
     buy: () => Promise.resolve(),
@@ -228,7 +236,10 @@ vi.mock("~/state/vcs", () => ({
   vcsEnvironment: { refreshLocalStatusForPicker: state.refresh, status: () => null },
 }));
 vi.mock("~/state/query", () => ({
-  useEnvironmentQuery: () => ({ data: { isRepo: true, refName: state.branch }, error: null }),
+  useEnvironmentQuery: () => ({
+    data: { isRepo: true, refName: state.branch, ...state.git },
+    error: null,
+  }),
 }));
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand: (command: unknown) => {
@@ -287,6 +298,8 @@ function setup(
   state.maxWorkers = null;
   state.draft = false;
   state.identity = { name: "Ada Lovelace", email: "ada@example.com" };
+  state.credits = null;
+  state.git = {};
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -2730,4 +2743,163 @@ it("keeps the key path of a task saved without a receipt once sync shows it star
   await expect
     .element(page.getByLabelText("OpenAI key file path"))
     .toHaveValue("/home/me/later.key");
+});
+
+const CREDITS: LibraosGatewayCredits = {
+  availableUsd: 12,
+  heldUsd: 0,
+  enforced: true,
+  amountsUsd: [],
+  creditsUrl: "https://console.libraos.com/credits",
+  plan: null,
+};
+
+const ROUTE = {
+  setting: "auto",
+  eligible: true,
+  reason: null,
+  funding: "plan",
+  availableNowPercent: 40,
+  maxRunning: null,
+  busy: false,
+  upgradeUrl: "https://console.libraos.com/plans",
+  creditsUrl: "https://console.libraos.com/credits",
+  overageUrl: "https://console.libraos.com/plans#overage",
+} as const;
+
+function setupRouting(route: Partial<typeof ROUTE> | Record<string, unknown> = {}) {
+  setup("feature/export");
+  state.worker = "codex";
+  state.cloud = {
+    supported: true,
+    routing: true,
+    githubAvailable: false,
+    project: "acme/app",
+    balanceUsd: 20,
+    balanceText: null,
+    defaultBudget: "30m,$2",
+    problem: null,
+  };
+  state.credits = {
+    ...CREDITS,
+    plan: { name: "Plus", overage: false },
+    route: { ...ROUTE, ...route } as LibraosCloudRoute,
+  };
+}
+
+it("lets Engine place a task by default, needing no dollar budget, when the account routes", async () => {
+  setupRouting();
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+  await expect.element(page.getByLabelText("Run on")).toHaveTextContent("Automatic");
+  await expect
+    .element(page.getByRole("checkbox", { name: "Run in the cloud" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByLabelText("Budget (optional)")).toHaveValue("");
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValueOnce(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null, placement: "cloud" }),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({
+      goal: "Fix export",
+      worker: "codex",
+      where: "auto",
+      budget: "60m",
+      cwd: "/repo/worktrees/export",
+    }),
+  });
+  await expect.element(page.getByText("Runs on a Cloud Worker.")).toBeVisible();
+});
+
+it("keeps a used-up allowance's task here and asks once per window", async () => {
+  setupRouting({ eligible: false, reason: "allowance_exhausted" });
+  {
+    await using _screen = await renderDialog();
+    await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();
+    await expect
+      .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("link", { name: "Turn on Use credits after the plan limit" }))
+      .toHaveAttribute("href", "https://console.libraos.com/plans#overage");
+    await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+    state.start.mockResolvedValueOnce(
+      AsyncResult.success({
+        id: "hof-aabbcc",
+        started: true,
+        note: null,
+        placement: "local",
+        routeReason: "allowance_exhausted",
+      }),
+    );
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect
+      .element(page.getByText("Runs on this machine: plan allowance used up."))
+      .toBeVisible();
+  }
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();
+  await expect
+    .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+    .not.toBeInTheDocument();
+});
+
+it("offers Push and run in cloud for unpushed commits, never committing for the person", async () => {
+  setupRouting();
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("This machine · changes not on GitHub")).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await page.getByRole("button", { name: "Push and run in cloud" }).click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ where: "auto", push: true }),
+  });
+});
+
+it("asks to commit uncommitted changes before the cloud, or runs the task here", async () => {
+  setupRouting();
+  state.git = { hasWorkingTreeChanges: true, hasUpstream: true, aheadCount: 1 };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText(/Commit your changes to run in the cloud/)).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Push and run in cloud" }))
+    .not.toBeInTheDocument();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await page.getByRole("button", { name: "Run on this machine" }).click();
+  const sent = state.start.mock.lastCall?.[0]?.input;
+  expect(sent).toMatchObject({ worker: "codex", cwd: "/repo/worktrees/export" });
+  expect(sent).not.toHaveProperty("where");
+  expect(sent).not.toHaveProperty("push");
+});
+
+it("keeps the cloud checkbox on an older Engine, whatever Console sends", async () => {
+  setupRouting();
+  const { routing: _routing, ...older } = state.cloud!;
+  state.cloud = older;
+  await using _screen = await renderDialog();
+  await expect.element(page.getByRole("checkbox", { name: "Run in the cloud" })).toBeVisible();
+  await expect.element(page.getByText("Cloud Worker · plan allowance")).not.toBeInTheDocument();
+});
+
+it("reads a Console with no route block as this machine, with the cloud checkbox", async () => {
+  setupRouting();
+  state.credits = { ...CREDITS, plan: null };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByRole("checkbox", { name: "Run in the cloud" })).not.toBeChecked();
+  await expect.element(page.getByLabelText("Run on")).not.toBeInTheDocument();
 });
