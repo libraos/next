@@ -153,6 +153,15 @@ export const HANDOFF_PAGE_SIZE = 20;
 export const agentdArgs = {
   version: () => ["version"],
   doctor: () => ["doctor", "--json"],
+  /** Reads only and sends nothing; each log is one of the app's own files. */
+  selfcheckLocal: (since: string, logs: ReadonlyArray<string>) => [
+    "selfcheck",
+    "--local",
+    "--json",
+    "--since",
+    /^\d{1,3}[dhm]$/.test(since) ? since : "7d",
+    ...logs.flatMap((log) => ["--log", absolute(log)]),
+  ],
   defaultWorker: () => ["config", "get", "dispatch.default_tool"],
   maxWorkers: () => ["config", "get", "dispatch.max_workers"],
   setMaxWorkers: (max: number) => ["config", "set", "dispatch.max_workers", String(max)],

@@ -87,7 +87,10 @@ import {
   agentdTicket,
   HANDOFF_PAGE_SIZE,
 } from "./agentdCommands.ts";
+import packageJson from "../../package.json" with { type: "json" };
 import * as AgentdJson from "./agentdJson.ts";
+import * as LocalSelfcheck from "./localSelfcheck.ts";
+import type { LocalSelfcheckView } from "./localSelfcheck.ts";
 import { AGENTD_BACKUP_FILE, agentdBackupFileName } from "./agentdBackup.ts";
 import { blockingRefusal } from "./blockedStart.ts";
 import { findEngine } from "./enginePath.ts";
@@ -191,6 +194,15 @@ export class AgentdBridge extends Context.Service<
     readonly eula: Effect.Effect<AgentdEula, AgentdError>;
     /** `doctor --json`, read now. */
     readonly doctor: Effect.Effect<AgentdDoctorJson, AgentdError>;
+    /**
+     * The local self-check over this machine's ledger and the app's logs in `logsDir`, and the
+     * report a Send would carry; null, with nothing run or read, unless the person turned it on
+     * and DO_NOT_TRACK is unset.
+     */
+    readonly localSelfcheck: (
+      logsDir: string,
+      enabled: boolean,
+    ) => Effect.Effect<LocalSelfcheckView | null, AgentdError>;
     /**
      * `cloud connect`: with dryRun the plan, else the connection, as agentd's JSON. agentd sends
      * the key from its own key file; url null takes the address agentd already has.
@@ -1243,6 +1255,22 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     }),
     eula,
     doctor: readDoctor.pipe(Effect.withSpan("AgentdBridge.doctor")),
+    localSelfcheck: Effect.fn("AgentdBridge.localSelfcheck")(function* (logsDir, enabled) {
+      if (!LocalSelfcheck.selfcheckAllowed(enabled, env)) return null;
+      const logs: string[] = [];
+      for (const log of LocalSelfcheck.selfcheckLogPaths(logsDir, pathService.join)) {
+        if (yield* fs.exists(log).pipe(Effect.orElseSucceed(() => false))) logs.push(log);
+      }
+      const argv = yield* args(() =>
+        agentdArgs.selfcheckLocal(LocalSelfcheck.SELFCHECK_SINCE, logs),
+      );
+      const summary = LocalSelfcheck.readLocalSelfcheck(yield* run(argv));
+      if (summary === null) return yield* commandError("LibraOS Engine has no local self-check.");
+      return {
+        summary,
+        report: LocalSelfcheck.buildSelfcheckReport(summary, packageJson.version).text,
+      };
+    }),
     knowledgeConnect: Effect.fn("AgentdBridge.knowledgeConnect")(function* (url, dryRun) {
       const argv = yield* args(() => agentdArgs.knowledgeConnect(url, dryRun));
       // A connect uploads the whole ledger before it answers.
