@@ -100,7 +100,7 @@ function money(amount: number) {
   return `US$${amount.toFixed(2)}`;
 }
 
-function ThreadTaskCard({
+export function ThreadTaskCard({
   threadRef,
   offer,
   canOperate,

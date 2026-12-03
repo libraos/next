@@ -1,0 +1,245 @@
+import "~/index.css";
+
+import { RegistryProvider } from "@effect/atom-react";
+import {
+  EnvironmentId,
+  ThreadId,
+  type AgentdTask,
+  type AgentdTaskRow,
+  type LibraosCloudRoute,
+} from "@t3tools/contracts";
+import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import { render } from "../../../test/render";
+import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { ThreadTaskCard } from "./ThreadTaskCard";
+
+const state = vi.hoisted(() => ({
+  row: null as AgentdTaskRow | null,
+  task: null as AgentdTask | null,
+  route: null as LibraosCloudRoute | null,
+  pull: vi.fn(),
+}));
+
+vi.mock("../../lib/agentdState", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const allowed = Atom.make(true);
+  return {
+    agentdEnvironment: {
+      stopTask: { permissionAtom: () => allowed },
+      retryStart: { permissionAtom: () => allowed },
+      pullTaskBranch: { permissionAtom: () => allowed },
+    },
+    useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row] }),
+    useAgentdTask: () => ({ data: state.task, refresh: () => {} }),
+    useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
+    useAgentdCommands: () => ({
+      stopTask: vi.fn(),
+      retryStart: vi.fn(),
+      pullTaskBranch: state.pull,
+    }),
+  };
+});
+
+vi.mock("./useCloudRouting", () => ({
+  useCloudRouting: () => ({ route: state.route }),
+}));
+
+vi.mock("./taskPlan", () => ({
+  useTaskDirectory: () => ({ thread: null, cwd: "/work/repo" }),
+}));
+
+const threadRef = {
+  environmentId: EnvironmentId.make("task-card-environment"),
+  threadId: ThreadId.make("task-card-thread"),
+};
+const ID = "hof-c357b80b83";
+
+const row = (extra: Partial<AgentdTaskRow> = {}): AgentdTaskRow => ({
+  id: ID,
+  title: "Add a line to the README",
+  state: "claimed",
+  workerState: null,
+  workerRunning: true,
+  workerTool: "claude",
+  workerName: null,
+  workerCwd: "/work/repo",
+  runsOn: "cloud",
+  project: null,
+  issue: null,
+  started: null,
+  branch: null,
+  updated: null,
+  cloudState: "running",
+  a2aState: null,
+  cloudUsd: 0.04,
+  ...extra,
+});
+
+const task = (extra: Partial<AgentdTask> = {}): AgentdTask => ({
+  id: ID,
+  title: "Add a line to the README",
+  goal: "Add a line to the README",
+  state: "claimed",
+  workerState: null,
+  workerTool: "claude",
+  runsOn: "cloud",
+  accept: [],
+  check: null,
+  verdict: null,
+  costUsd: 0.04,
+  costEstimate: false,
+  budget: "60m,$5",
+  budgetState: null,
+  branch: null,
+  note: null,
+  project: null,
+  hasLog: false,
+  started: null,
+  created: null,
+  queuedSince: null,
+  startFolder: null,
+  updated: null,
+  ...extra,
+});
+
+const route = (extra: Partial<LibraosCloudRoute> = {}): LibraosCloudRoute => ({
+  setting: "auto",
+  eligible: true,
+  reason: null,
+  funding: "plan",
+  availableNowPercent: 80,
+  maxRunning: null,
+  busy: false,
+  upgradeUrl: "https://console.example.com/upgrade",
+  creditsUrl: "https://console.example.com/credits",
+  overageUrl: "https://console.example.com/overage",
+  ...extra,
+});
+
+const show = (offer: AgentdHandoffOffer) =>
+  render(
+    <RegistryProvider>
+      <ThreadTaskCard threadRef={threadRef} offer={offer} canOperate />
+      <ConfirmDialogHost />
+    </RegistryProvider>,
+  );
+
+it("shows a cloud task at once with where, the cap and Stop, then its state and cost", async () => {
+  state.row = row();
+  state.task = task();
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "cloud" });
+  await expect
+    .element(screen.getByText("Cloud Worker · plan allowance · cap 60m,$5"))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).toBeVisible();
+  await expect.element(screen.getByText("Running")).toBeVisible();
+  await expect.element(screen.getByText("US$0.04")).toBeVisible();
+});
+
+it("names a local fallback's reason and offers Install App", async () => {
+  state.row = row({ runsOn: "local", cloudState: null, placement: "local" });
+  state.task = task({ runsOn: "local" });
+  state.route = route();
+  await using screen = await show({
+    id: ID,
+    placement: "local",
+    routeReason: "github_not_ready",
+    installUrl: "https://github.com/apps/libraos/installations/new",
+  });
+  await expect
+    .element(screen.getByText(/^This machine · GitHub isn’t connected for this repository/))
+    .toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Install App" })).toBeVisible();
+});
+
+it("offers Upgrade, Buy credits and Turn on overage when the allowance is used up", async () => {
+  state.row = row({ runsOn: "local", cloudState: null });
+  state.task = task({ runsOn: "local" });
+  state.route = route({ eligible: false, reason: "allowance_exhausted" });
+  await using screen = await show({
+    id: ID,
+    placement: "local",
+    routeReason: "allowance_exhausted",
+  });
+  await expect.element(screen.getByRole("link", { name: "Upgrade" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Buy credits" })).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Turn on overage" })).toBeVisible();
+});
+
+it("says why a local start failed and offers Trust this repository and Retry", async () => {
+  state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
+  state.task = task({
+    runsOn: "local",
+    state: "offered",
+    note: "dispatch failed: Claude Code has not trusted /work/new-repo",
+  });
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+  await expect.element(screen.getByText("Not started")).toBeVisible();
+  await expect
+    .element(screen.getByText("dispatch failed: Claude Code has not trusted /work/new-repo"))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Trust this repository" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+it("tells a team member to ask the admin and shows no money buttons", async () => {
+  state.row = row({ runsOn: "local", cloudState: null });
+  state.task = task({ runsOn: "local" });
+  state.route = route({
+    eligible: false,
+    reason: "member_limit",
+    member: true,
+    admin: { name: "Ada", email: "ada@example.com" },
+    upgradeUrl: null,
+    creditsUrl: null,
+    overageUrl: null,
+  });
+  await using screen = await show({ id: ID, placement: "local", routeReason: "member_limit" });
+  const note = screen.getByTestId("thread-task-member");
+  await expect.element(note).toBeVisible();
+  const text = (note.element().textContent ?? "").replace(/\s+/g, " ");
+  expect(text).toContain("Ask your team admin, Ada (ada@example.com), to raise it.");
+  expect(text).toMatch(/^Your own limit/);
+  await expect.element(screen.getByRole("link", { name: "Upgrade" })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Buy credits")).not.toBeInTheDocument();
+});
+
+it("shows the result with Open PR, Pull to local and Continue, and pulls only when asked", async () => {
+  state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
+  state.task = task({
+    state: "done",
+    verdict: { verdict: "verified", check: "passed", delivery: null, next: null },
+    branch: `agentd/${ID}`,
+    cloud: {
+      state: "completed",
+      modelAccess: null,
+      workerUsd: 0.0009,
+      inferenceUsd: 0.11,
+      totalUsd: 0.11,
+      pullRequest: { url: `https://github.com/acme/app/compare/agentd/${ID}`, number: null },
+    },
+  });
+  state.route = route();
+  state.pull.mockResolvedValue({
+    _tag: "Success",
+    value: { outcome: "merged", branch: `agentd/${ID}` },
+  });
+  await using screen = await show({ id: ID, placement: "cloud" });
+  await expect.element(screen.getByText("Verified")).toBeVisible();
+  await expect.element(screen.getByText("check passed")).toBeVisible();
+  await expect.element(screen.getByRole("link", { name: "Open PR" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Continue" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+  expect(state.pull).not.toHaveBeenCalled();
+  await screen.getByRole("button", { name: "Pull to local" }).click();
+  expect(state.pull).toHaveBeenCalledWith({
+    environmentId: threadRef.environmentId,
+    input: { id: ID, cwd: "/work/repo", overUncommitted: false },
+  });
+  await expect.element(page.getByText(`agentd/${ID} is in this checkout now.`)).toBeVisible();
+});
