@@ -586,7 +586,7 @@ it("retries a task agentd offered but didn't dispatch as the same task, never of
     Array.from({ length: 3 }, () => [
       {
         environmentId: thread.environmentId,
-        input: { id: "hof-123abc", worker: "opencode", action: "queued" },
+        input: { id: "hof-123abc", worker: "opencode", action: "offered" },
       },
     ]),
   );

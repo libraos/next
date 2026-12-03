@@ -632,7 +632,8 @@ export const AgentdRetryStartInput = Schema.Union([
     ...UnsupportedWorkerOptions,
     id: AgentdHandoffId,
     worker: AgentdWorkerTool,
-    action: Schema.Literals(["queued", "parked"]),
+    /** offered: the Start dialog retrying the task it made, which already names this worker. */
+    action: Schema.Literals(["queued", "parked", "offered"]),
     trustedFolder: Schema.optionalKey(AbsolutePath),
   }),
 ]);

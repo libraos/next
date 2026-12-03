@@ -1135,6 +1135,22 @@ describe("AgentdBridge", () => {
           calls.every((call) => call.startsWith("handoff show") || call.startsWith("handoff list")),
         ).toBe(true);
       }
+
+      // The Start dialog retries the offer it made, which already names its worker.
+      for (const workerField of ["worker", "start_tool"]) {
+        details = { ...queued, [workerField]: "codex" };
+        expect(yield* Effect.flip(bridge.retryStart(input))).toMatchObject({
+          queuedStartRefusal: "no-longer-queued",
+        });
+        const ownOffer = { ...input, action: "offered" } as const;
+        expect(yield* bridge.retryStart(ownOffer)).toMatchObject({ started: true });
+        expect(calls.at(-1)).toBe(
+          `handoff dispatch hof-0e3d000001 --tool codex --cwd ${cwd} --session agentd-new`,
+        );
+        expect(yield* Effect.flip(bridge.retryStart({ ...ownOffer, worker: "pi" }))).toMatchObject({
+          queuedStartRefusal: "no-longer-queued",
+        });
+      }
     }),
   );
 

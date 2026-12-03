@@ -868,6 +868,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   const queuedCheckout = Effect.fn("AgentdBridge.queuedCheckout")(function* (
     id: string,
     parked: boolean,
+    ownOfferWorker: AgentdWorkerTool | null,
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
@@ -888,7 +889,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       task.budgetState === "budget_exceeded" ||
       (task.parked !== undefined) !== parked ||
       (!parked &&
-        ((show.a2a_state && show.a2a_state !== "submitted") || task.workerTool !== null)) ||
+        ((show.a2a_state && show.a2a_state !== "submitted") ||
+          (task.workerTool !== null && task.workerTool !== ownOfferWorker))) ||
       task.runsOn !== "local" ||
       task.cloud ||
       task.queuePickup === "remote"
@@ -928,17 +930,23 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     );
     const resolvingConflict = "blocking" in input;
     const parked = input.action === "parked";
+    const ownOfferWorker = input.action === "offered" ? input.worker : null;
     const cwd =
-      !resolvingConflict || input.queued ? yield* queuedCheckout(input.id, parked) : undefined;
+      !resolvingConflict || input.queued
+        ? yield* queuedCheckout(input.id, parked, ownOfferWorker)
+        : undefined;
     if (cwd !== undefined) {
       const consent = "trustedFolder" in input ? (input.trustedFolder ?? false) : false;
       if (input.worker === "claude") yield* ensureClaudeTrust(cwd, consent);
       yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     }
     if (!resolvingConflict || input.action === "force") {
-      return yield* dispatch(input.id, input.worker, input.action !== "queued", cwd).pipe(
-        Effect.tap(() => invalidateOlderOffers),
-      );
+      return yield* dispatch(
+        input.id,
+        input.worker,
+        input.action === "parked" || input.action === "force",
+        cwd,
+      ).pipe(Effect.tap(() => invalidateOlderOffers));
     }
     const row = yield* listRow(input.blocking);
     if (row === null) {

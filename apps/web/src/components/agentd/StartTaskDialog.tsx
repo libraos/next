@@ -452,7 +452,7 @@ function StartTaskDialog({
       input: {
         id: offeredId,
         worker,
-        action: "queued",
+        action: "offered",
         ...(trustedFolder ? { trustedFolder } : {}),
       },
     });
