@@ -180,6 +180,28 @@ export function queuedStartFolder(show: AgentdHandoffShowJson): string | null {
   return nonEmpty(show.worker_cwd) ?? nonEmpty(show.origin?.dir);
 }
 
+/**
+ * A task `new --no-start` made and holds for the dispatch that follows it, as Core reads one:
+ * offered with its start tool named, never dispatched, and nothing working on it.
+ */
+export function heldOffer(show: AgentdHandoffShowJson): boolean {
+  return (
+    show.state === "offered" &&
+    nonEmpty(show.start_tool) !== null &&
+    nonEmpty(show.worker) === null &&
+    nonEmpty(show.worker_tool) === null &&
+    !show.dispatched &&
+    !show.claimer &&
+    !show.worker_running &&
+    nonEmpty(show.worker_state) === null &&
+    !show.parked &&
+    show.budget_state !== "stopped" &&
+    show.budget_state !== "budget_exceeded" &&
+    show.to_session === "any" &&
+    runsOn(show) === "local"
+  );
+}
+
 // Core's lease and command parks clear through unpark and command approval, respectively.
 function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   if (/^(?:breaker|budget|undelivered|diverged): /.test(reason)) return "unpark";

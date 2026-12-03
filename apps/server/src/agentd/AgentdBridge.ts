@@ -865,12 +865,27 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     return yield* dispatch(id, input.worker, false);
   });
 
+  const directory = (folder: string | null) =>
+    folder !== null && pathService.isAbsolute(folder)
+      ? fs.stat(folder).pipe(
+          Effect.map((info) => (info.type === "Directory" ? folder : null)),
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null);
+
+  /**
+   * The local checkout a queued task starts in, or `held` for a task `new --no-start` made and
+   * holds for the app's own dispatch: Start's Retry dispatches that one as Start did.
+   */
   const queuedCheckout = Effect.fn("AgentdBridge.queuedCheckout")(function* (
     id: string,
     parked: boolean,
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
+    if (!parked && AgentdJson.heldOffer(show)) {
+      return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
+    }
     if (task.parkAction === "unpark") {
       return yield* commandError(
         "Release this task in a LibraOS Engine terminal with handoff unpark.",
@@ -907,14 +922,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       });
     }
     if (task.queueBlock !== undefined) return yield* commandError(task.queueBlock);
-    const cwd = AgentdJson.queuedStartFolder(show);
-    if (cwd && pathService.isAbsolute(cwd)) {
-      const isDirectory = yield* fs.stat(cwd).pipe(
-        Effect.map((info) => info.type === "Directory"),
-        Effect.orElseSucceed(() => false),
-      );
-      if (isDirectory) return cwd;
-    }
+    const folder = yield* directory(AgentdJson.queuedStartFolder(show));
+    if (folder !== null) return { held: false, folder } as const;
     return yield* new AgentdCommandError({
       message: "No local checkout is available for this task.",
       notSetUp: false,
@@ -928,13 +937,16 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     );
     const resolvingConflict = "blocking" in input;
     const parked = input.action === "parked";
-    const cwd =
+    const checkout =
       !resolvingConflict || input.queued ? yield* queuedCheckout(input.id, parked) : undefined;
-    if (cwd !== undefined) {
+    // A held task is dispatched as Start did: in a worktree of its own, not as the app session.
+    const cwd = checkout?.held === false ? checkout.folder : undefined;
+    if (checkout !== undefined) {
       const consent = "trustedFolder" in input ? (input.trustedFolder ?? false) : false;
-      if (input.worker === "claude") yield* ensureClaudeTrust(cwd, consent);
-      yield* run(yield* args(() => agentdArgs.appSession(cwd)));
+      if (input.worker === "claude" && checkout.folder !== null)
+        yield* ensureClaudeTrust(checkout.folder, consent);
     }
+    if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {
       return yield* dispatch(input.id, input.worker, input.action !== "queued", cwd).pipe(
         Effect.tap(() => invalidateOlderOffers),
