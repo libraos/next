@@ -37,7 +37,7 @@ Ours (no upstream counterpart):
 - `packages/contracts/src/agentd.ts` — `where`/`push` on a start, `placement`/`routeReason`/`routeWhere` on results, rows and tasks, `routing`/`modelSource` on cloud setup, model source input.
 - `packages/contracts/src/libraosGateway.ts` — Console's route block on credits, `cloud_route` input.
 - `packages/client-runtime/src/state/agentd.ts`, `apps/web/src/lib/agentdState.ts`, `apps/web/src/lib/libraosGatewayState.ts` — Continue, model source and Run tasks on commands.
-- `apps/server/src/gateway/gatewayCredits.ts` (+ test), `LibraosGateway.ts` — Route block parsing and the PATCH.
+- `apps/server/src/gateway/gatewayCredits.ts`, `LibraosGateway.ts` (+ tests) — Route block parsing and the PATCH.
 - `apps/server/src/agentd/agentdCloud.ts`, `agentdCommands.ts`, `AgentdBridge.ts`, `agentdJson.ts`, `cloudFailure.ts` (+ tests) — `--where` probe, routed `new`, continue, `[cloud] model_access`, route fields, refusal reasons. A routed `new` whose local dispatch Engine refused for a held directory or issue is started again the usual way, so Release and Start anyway still answer it.
 - `apps/web/src/components/agentd/` — `cloudRouting.logic.ts` (+ test), `useCloudRouting.ts`, `RunTasksOnSetting.tsx` (+ browser test), `TaskRouting.tsx`, `taskStarted.ts`, `CloudWorkersChecklist.tsx`; `StartTaskCloud.tsx`, `taskPlan.tsx`, `StartTaskDialog.tsx`, `TaskDraftCard.tsx`, `WorkersSettings.tsx`, `AgentdBackgroundTaskRow.tsx` (+ browser tests).
 
