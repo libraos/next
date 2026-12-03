@@ -4048,6 +4048,8 @@ export const layerWsRpc = (
         [WS_METHODS.agentdSubscribeTaskOutput]: (input) => agentd.subscribeTaskOutput(input),
         [WS_METHODS.agentdStopTask]: (input) => agentd.stopTask(input),
         [WS_METHODS.agentdRecheckTask]: (input) => agentd.recheckTask(input),
+        [WS_METHODS.agentdContinueTask]: (input) => agentd.continueTask(input),
+        [WS_METHODS.agentdSetCloudModelSource]: (input) => agentd.setCloudModelSource(input),
         [WS_METHODS.agentdStartTask]: (input) =>
           agentd
             .startTask(input)
@@ -4206,6 +4208,8 @@ export const layerWsRpc = (
         [WS_METHODS.libraosGatewayCheckout]: (input) => libraosGateway.checkout(input.usd),
         [WS_METHODS.libraosGatewayPlans]: (_input) => libraosGateway.plans,
         [WS_METHODS.libraosGatewayPlanCheckout]: (input) => libraosGateway.planCheckout(input.plan),
+        [WS_METHODS.libraosGatewaySetCloudRoute]: (input) =>
+          libraosGateway.setCloudRoute(input.setting),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
       const forkHandlers: Pick<typeof handlers, ForkWsRpc["_tag"]> = handlers;

@@ -52,6 +52,13 @@ export const CLOUD_REASONS = {
   time: "The cloud worker ran out of time.",
   push: "The cloud worker could not save its branch to GitHub.",
   submit: "LibraOS Engine couldn’t submit this task to Cloud Workers.",
+  planLimit:
+    "Your plan’s Cloud Workers allowance is used up. Upgrade, or buy credits and turn on Use credits after the plan limit.",
+  pastDue: "Your plan’s payment is past due. Update it in LibraOS to use Cloud Workers.",
+  cloudBusy:
+    "Cloud Workers are busy right now. Try again shortly, or run the task on this machine.",
+  accountBusy:
+    "All the cloud tasks your plan runs at once are running. Wait for one to finish, or run this task on this machine.",
 } as const;
 
 const STATE_REASONS: Readonly<Record<string, string>> = {
@@ -95,7 +102,17 @@ export function cloudSetupProblem(message: string): CloudProblem | null {
     )
   )
     return "setup";
-  if (/insufficient[ _]credit/i.test(message)) return "credit";
+  if (/insufficient[ _]credit|\bno_credit\b/i.test(message)) return "credit";
+  return null;
+}
+
+// Console's hold refusals and the Job API's busy answers, by the code Engine leads the park with.
+export function routeRefusalReason(message: string): string | null {
+  if (/\b(?:plan_limit_reached|allowance_exhausted)\b/.test(message))
+    return CLOUD_REASONS.planLimit;
+  if (/\bplan_past_due\b/.test(message)) return CLOUD_REASONS.pastDue;
+  if (/\baccount_busy\b/.test(message)) return CLOUD_REASONS.accountBusy;
+  if (/\bcloud_busy\b/.test(message)) return CLOUD_REASONS.cloudBusy;
   return null;
 }
 
@@ -108,6 +125,8 @@ export function cloudReason(message: string): string | null {
   if (github !== null) return githubReasons[github];
   // Before the sign-in patterns: the gateway's message quotes its own upstream 401 and tokens.
   if (GATEWAY_UNAVAILABLE.test(message)) return CLOUD_REASONS.gatewayUnavailable;
+  const route = routeRefusalReason(message);
+  if (route !== null) return route;
   const setup = cloudSetupProblem(message);
   if (setup !== null) return CLOUD_REASONS[setup];
   if (/can be read or written by others|belongs to another user/i.test(message))

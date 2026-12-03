@@ -102,6 +102,9 @@ export const AgentdHandoffListJsonRow = Schema.Struct({
   updated: NullableString,
   version: Schema.optionalKey(Schema.Number),
   cloud_usd: NullableNumber,
+  placement: NullableString,
+  route_reason: NullableString,
+  route_where: NullableString,
 });
 export type AgentdHandoffListJsonRow = typeof AgentdHandoffListJsonRow.Type;
 
@@ -185,6 +188,9 @@ export const AgentdHandoffShowJson = Schema.Struct({
   lease_branch: NullableString,
   lease_device: NullableString,
   cloud_state: NullableString,
+  placement: NullableString,
+  route_reason: NullableString,
+  route_where: NullableString,
   worker_log: NullableString,
   worker_note: NullableString,
   worker_wait: NullableString,
@@ -407,6 +413,21 @@ export type AgentdSetMaxWorkersInput = typeof AgentdSetMaxWorkersInput.Type;
 export const AgentdRunsOn = Schema.Literals(["local", "team", "cloud"]);
 export type AgentdRunsOn = typeof AgentdRunsOn.Type;
 
+/** Where Engine's routing placed a task: on Cloud Workers or on this machine. */
+export const AgentdPlacement = Schema.Literals(["cloud", "local"]);
+export type AgentdPlacement = typeof AgentdPlacement.Type;
+
+/**
+ * Engine's routing on a task: where it went, Engine's code for why it stayed here (none for the
+ * cloud), and whether the routing chose (auto) or the offer said where. Absent on older Engines
+ * and on tasks nothing routed.
+ */
+const AgentdRouteFields = {
+  placement: Schema.optionalKey(AgentdPlacement),
+  routeReason: Schema.optionalKey(Schema.String),
+  routeWhere: Schema.optionalKey(Schema.String),
+};
+
 export const AgentdTaskRow = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -428,6 +449,7 @@ export const AgentdTaskRow = Schema.Struct({
   cloudState: NullableString,
   a2aState: NullableString,
   cloudUsd: NullableNumber,
+  ...AgentdRouteFields,
 });
 export type AgentdTaskRow = typeof AgentdTaskRow.Type;
 
@@ -473,6 +495,7 @@ export const AgentdTask = Schema.Struct({
   queuePickup: Schema.optionalKey(Schema.Literals(["recipient", "remote", "remote-eligible"])),
   startFolder: NullableString,
   updated: Schema.NullOr(Schema.String),
+  ...AgentdRouteFields,
   cloud: Schema.optionalKey(
     Schema.Struct({
       state: Schema.String,
@@ -592,6 +615,13 @@ export const AgentdStartTaskInput = Schema.Struct({
   issue: Schema.NullOr(IssueRef),
   /** The person agreed to let Claude Code work in the folder an untrustedFolder refusal named. */
   trustClaudeFolder: Schema.optionalKey(Schema.Boolean),
+  /**
+   * auto: Engine places the task, by the account's "Run tasks on" and what the account and task
+   * allow; it may go to Cloud Workers. Absent runs it on this machine.
+   */
+  where: Schema.optionalKey(Schema.Literal("auto")),
+  /** With auto: Engine pushes the branch's commits first so the cloud job starts from them. */
+  push: Schema.optionalKey(Schema.Boolean),
   cloud: Schema.optionalKey(Schema.Never),
 });
 export type AgentdStartTaskInput = typeof AgentdStartTaskInput.Type;
@@ -615,6 +645,9 @@ export const AgentdStartTaskResult = Schema.Struct({
   cloudGitHubRefusal: Schema.optionalKey(AgentdCloudGitHubRefusal),
   /** The task is an earlier cloud submission agentd found; nothing from this Start was sent. */
   earlier: Schema.optionalKey(Schema.Boolean),
+  /** Where Engine placed an automatic task, and its code for why it stayed here. */
+  placement: Schema.optionalKey(AgentdPlacement),
+  routeReason: Schema.optionalKey(Schema.String),
 });
 export type AgentdStartTaskResult = typeof AgentdStartTaskResult.Type;
 
@@ -865,6 +898,12 @@ export const AgentdCloudSetup = Schema.Struct({
   setupUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** The hosted Job API and Engine can check the account's GitHub connection. */
   githubAvailable: Schema.optionalKey(Schema.Boolean),
+  /** Engine places tasks itself (`--where`): absent on an older Engine. */
+  routing: Schema.optionalKey(Schema.Boolean),
+  /** `[cloud] model_access`: the model source Engine gives an automatic cloud task. */
+  modelSource: Schema.optionalKey(
+    Schema.NullOr(Schema.Literals(["console", "subscription", "byok"])),
+  ),
   /** Null when this agentd has no subscription jobs or the balance was not read. */
   subscription: Schema.optionalKey(Schema.NullOr(AgentdCloudSubscription)),
   project: Schema.NullOr(Schema.String),
@@ -888,6 +927,12 @@ export const AgentdCloudConfigured = Schema.Struct({
   balanceUsd: Schema.NullOr(Schema.Number),
 });
 export type AgentdCloudConfigured = typeof AgentdCloudConfigured.Type;
+
+/** The model source Engine gives an automatic cloud task (`[cloud] model_access`). */
+export const AgentdCloudModelSource = Schema.Literals(["console", "subscription", "byok"]);
+export type AgentdCloudModelSource = typeof AgentdCloudModelSource.Type;
+export const AgentdCloudModelSourceInput = Schema.Struct({ modelSource: AgentdCloudModelSource });
+export type AgentdCloudModelSourceInput = typeof AgentdCloudModelSourceInput.Type;
 
 /** A key file the user chose for Cloud Workers, checked on the environment's host. */
 export const AgentdCloudKeyFileInput = Schema.Struct({ path: AgentdCloudKeyFile });

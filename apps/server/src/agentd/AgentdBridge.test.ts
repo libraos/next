@@ -3637,3 +3637,185 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
+
+describe("AgentdBridge cloud-first routing", () => {
+  const ROUTING_HELP =
+    "usage: agentd handoff offer [--cloud] [--where auto|local|cloud] [--push] [--goal G]";
+  const routedInput = {
+    goal: "Fix export",
+    accept: [],
+    check: "pnpm test",
+    worker: "codex",
+    budget: "60m",
+    cwd: "/work/app",
+    issue: null,
+    where: "auto",
+  } as const;
+
+  const engine =
+    (
+      calls: Array<ReadonlyArray<string>>,
+      answers: {
+        readonly help?: string;
+        readonly routed?: ProcessRunner.ProcessRunOutput;
+      },
+    ) =>
+    (input: ProcessRunner.ProcessRunInput) => {
+      calls.push(input.args);
+      const line = input.args.join(" ");
+      if (line === "version") return Effect.succeed(output("agentd v0.1.30"));
+      if (line === "handoff offer --help")
+        return Effect.succeed(output(answers.help ?? ROUTING_HELP));
+      if (line === "help cloud") return Effect.succeed(output("usage: agentd cloud balance"));
+      if (input.args[0] === "new" && !input.args.includes("--no-start"))
+        return Effect.succeed(answers.routed ?? output("{}"));
+      if (input.args[0] === "new")
+        return Effect.succeed(output(JSON.stringify({ handoff: "hof-777aaa" })));
+      if (line === "handoff dispatch hof-777aaa --tool codex")
+        return Effect.succeed(output("started"));
+      return Effect.die(`unexpected Engine call ${line}`);
+    };
+
+  it.effect("lets Engine place an automatic task, pushing first when asked", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, {
+          routed: output(
+            JSON.stringify({
+              handoff: "hof-555bbb",
+              state: "claimed",
+              to: "cloud",
+              placement: "cloud",
+              where: "auto",
+              started: true,
+              cloud: { state: "submitting" },
+            }),
+          ),
+        }),
+      );
+      const input = yield* decodeStartTask({ ...routedInput, push: true });
+      expect(yield* bridge.startTask(input)).toEqual({
+        id: "hof-555bbb",
+        started: true,
+        note: null,
+        placement: "cloud",
+      });
+      const routed = calls.find((args) => args[0] === "new");
+      expect(routed).toEqual([
+        "new",
+        "Fix export",
+        "--verify",
+        "pnpm test",
+        "--worker",
+        "codex",
+        "--budget",
+        "60m",
+        "--cwd",
+        "/work/app",
+        "--push",
+      ]);
+      // The account's setting decides: no --where is sent, and no --no-start that skips routing.
+      expect(routed).not.toContain("--where");
+      expect((yield* bridge.cloudSetup({ cwd: null, includeBalance: false })).routing).toBe(true);
+    }),
+  );
+
+  it.effect("reports a task Engine kept on this machine with its reason", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, {
+          routed: output(
+            JSON.stringify({
+              handoff: "hof-555ccc",
+              started: true,
+              placement: "local",
+              route_reason: "allowance_exhausted",
+              route_note: "Runs on this machine: the plan's Cloud Workers allowance is used up.",
+            }),
+          ),
+        }),
+      );
+      expect(yield* bridge.startTask(yield* decodeStartTask(routedInput))).toEqual({
+        id: "hof-555ccc",
+        started: true,
+        note: null,
+        placement: "local",
+        routeReason: "allowance_exhausted",
+      });
+    }),
+  );
+
+  it.effect("refuses an automatic task on an Engine without --where, offering nothing", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, { help: "usage: agentd handoff offer [--cloud] [--goal G]" }),
+      );
+      expect(
+        yield* Effect.flip(bridge.startTask(yield* decodeStartTask(routedInput))),
+      ).toMatchObject({ message: expect.stringContaining("can’t choose where a task runs") });
+      expect(calls.some((args) => args[0] === "new")).toBe(false);
+      expect((yield* bridge.cloudSetup({ cwd: null, includeBalance: false })).routing).toBe(
+        undefined,
+      );
+    }),
+  );
+
+  it.effect(
+    "starts a local task the usual way when Engine's dispatch found the directory held",
+    () =>
+      Effect.gen(function* () {
+        const calls: Array<ReadonlyArray<string>> = [];
+        const bridge = yield* makeBridge(
+          { AGENTD_BIN: process.execPath },
+          engine(calls, {
+            routed: {
+              ...output("", 1),
+              stderr:
+                "the worker did not start, so handoff hof-555ddd was cancelled (agentd handoff show hof-555ddd has its text): dispatch refused: /work/app already has handoff hof-0a1b2c3d4e, claimed by session codex-615065aa16; wait for it, use another worktree or issue, or override with --force",
+            },
+          }),
+        );
+        const started = yield* bridge.startTask(yield* decodeStartTask(routedInput));
+        expect(started).toMatchObject({ id: "hof-777aaa", started: true });
+        expect(calls.filter((args) => args[0] === "new")).toHaveLength(2);
+        expect(calls.at(-1)).toEqual(["handoff", "dispatch", "hof-777aaa", "--tool", "codex"]);
+      }),
+  );
+
+  it.effect("continues an automatic cloud task on this machine from its checkout", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        calls.push(input.args);
+        const line = input.args.join(" ");
+        if (line === "handoff show hof-555eee --json")
+          return Effect.succeed(
+            output(JSON.stringify({ id: "hof-555eee", state: "done", origin: { dir: null } })),
+          );
+        if (line === "handoff continue hof-555eee --where local --session agentd-new --json")
+          return Effect.succeed(
+            output(
+              JSON.stringify({
+                handoff: "hof-555fff",
+                placement: "local",
+                continues: "hof-555eee",
+              }),
+            ),
+          );
+        return Effect.die(`unexpected Engine call ${line}`);
+      });
+      expect(yield* bridge.continueTask({ id: "hof-555eee" })).toEqual({
+        id: "hof-555fff",
+        started: true,
+        note: null,
+        placement: "local",
+      });
+    }),
+  );
+});

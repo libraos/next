@@ -427,7 +427,10 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-/** Where Hand to a worker starts a task by default: this machine or Cloud Workers. */
+/**
+ * Where Hand to a worker starts a task by default, kept on this client: only with an Engine that
+ * can't place tasks itself or a Console that sends no route block. Otherwise the account decides.
+ */
 export const AgentdRunTasksOn = Schema.Literals(["local", "cloud"]);
 export type AgentdRunTasksOn = typeof AgentdRunTasksOn.Type;
 /** A worker budget in minutes and dollars, such as `60m,$5`, used when agentd has no estimate. */
@@ -673,6 +676,11 @@ export const ClientSettingsSchema = Schema.Struct({
   agentdCloudKeyFiles: Schema.Record(Schema.String, AgentdCloudKeyFiles).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  // The plan window ("5h:<reset>" or "month:<reset>") whose allowance prompt was last shown, so
+  // Hand to a worker asks once per window, not on every task.
+  agentdAllowancePromptWindow: Schema.String.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  // Cloud Workers setup checklist was finished or dismissed on this client.
+  agentdCloudChecklistDone: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -2343,5 +2351,7 @@ export const ClientSettingsPatch = Schema.Struct({
   agentdDefaultBudget: Schema.optionalKey(AgentdDefaultBudget),
   agentdFirstTaskShown: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   agentdCloudKeyFiles: Schema.optionalKey(Schema.Record(Schema.String, AgentdCloudKeyFiles)),
+  agentdAllowancePromptWindow: Schema.optionalKey(Schema.String),
+  agentdCloudChecklistDone: Schema.optionalKey(Schema.Boolean),
 });
 export type ClientSettingsPatch = typeof ClientSettingsPatch.Type;
