@@ -42,6 +42,7 @@ import { TaskDraftCard } from "./TaskDraftCard";
 
 const state = vi.hoisted(() => ({
   start: vi.fn(),
+  link: vi.fn(),
   retryStart: vi.fn(),
   configure: vi.fn(),
   account: null as { email: string; workspace: string } | null,
@@ -100,6 +101,7 @@ vi.mock("~/lib/agentdState", async () => {
   return {
     agentdEnvironment: {
       startTask: { permissionAtom: () => allowed },
+      linkThreadTask: { label: "link-thread-task" },
       retryStart: { permissionAtom: () => allowed },
       cloudConfigure: { permissionAtom: () => allowed, label: "cloud-configure" },
       cloudGitHubConnect: { permissionAtom: () => allowed, label: "github-connect" },
@@ -251,6 +253,8 @@ vi.mock("~/state/use-atom-command", () => ({
         return state.githubConnect;
       case "github-wait":
         return state.githubWait;
+      case "link-thread-task":
+        return state.link;
       default:
         return state.start;
     }
@@ -303,6 +307,7 @@ function setup(
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
+  state.link.mockReset().mockResolvedValue(AsyncResult.success({}));
   state.retryStart.mockReset();
   state.configure.mockReset();
   state.cloudRefresh.mockReset();
@@ -371,6 +376,11 @@ it("switches between Pi and the existing workers and sends only supported Pi tas
       budget: "30m,$2",
       issue: null,
     },
+  });
+  // The thread it was handed from shows the task's card and hears when it ends.
+  expect(state.link).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: { id: "hof-123abc", threadId: thread.id },
   });
 });
 
