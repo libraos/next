@@ -1045,6 +1045,19 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.strictEqual(unanswered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
     }).pipe(Effect.provide(unanswered.layer));
 
+    // Engine named no Job API (its lookup failed): unknown, never another Job API. Try again.
+    const nowhere = setup({ cloudKey: cloudKeyMade, cloudSetup: { setupUrl: null } });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = nowhere.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "Try again.");
+      assert.notInclude(failureText(exit), "another Job API");
+      assert.strictEqual(nowhere.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
+      assert.deepStrictEqual(nowhere.installs, []);
+    }).pipe(Effect.provide(nowhere.layer));
+
     // An Engine that answered without `cloud setup` isn't shown older: no update is promised.
     const unoffered = setup({ cloudKey: cloudKeyMade, setupNotOffered: true });
     yield* Effect.gen(function* () {

@@ -27,6 +27,15 @@ export class AgentdArgumentError extends Schema.TaggedError<AgentdArgumentError>
   { message: Schema.String },
 ) {}
 
+/** What a run of agentd fails with when it gave no answer at all: asking again may get one. */
+export const NO_ANSWER = {
+  timedOut: "LibraOS Engine did not answer in time.",
+  unreadable: "LibraOS Engine could not be read.",
+} as const;
+
+export const gaveNoAnswer = (message: string) =>
+  message === NO_ANSWER.timedOut || message === NO_ANSWER.unreadable;
+
 function handoffId(value: string): string {
   if (!HANDOFF_ID.test(value))
     throw new AgentdArgumentError({ message: "not a LibraOS Engine task id" });

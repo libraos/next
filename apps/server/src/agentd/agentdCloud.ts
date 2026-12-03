@@ -35,7 +35,7 @@ import {
 } from "./agentdCloudSubmissions.ts";
 import { makeCloudGitHub } from "./agentdCloudGitHub.ts";
 import { makeCloudRepos } from "./agentdCloudRepos.ts";
-import { agentdArgs } from "./agentdCommands.ts";
+import { agentdArgs, gaveNoAnswer } from "./agentdCommands.ts";
 import {
   CLOUD_REASONS,
   cloudFailureReason,
@@ -480,12 +480,17 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     } satisfies AgentdCloudSubscription;
   });
 
-  // Where `cloud setup` would send a key: [cloud] url, else LibraOS. Null when agentd won't say.
+  // Where `cloud setup` would send a key: [cloud] url, else LibraOS. Null when agentd won't say,
+  // undefined when it gave no answer (timed out, unreadable), which a retry may get.
   const setupDestination = (command: string) =>
     run(agentdArgs.cloudSetupTarget(), { command }).pipe(
       Effect.map((stdout) => {
         const target = setupTarget(stdout);
         return target._tag === "Some" ? target.value.url : null;
+      }),
+      Effect.catchTags({
+        AgentdCommandError: (error) =>
+          Effect.succeed(gaveNoAnswer(error.message) ? undefined : null),
       }),
       Effect.orElseSucceed(() => null),
     );
@@ -520,7 +525,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       const commands = yield* Cache.get(cloudCommands, [command, version]);
       if (!commands.github) return null;
       const destination = yield* setupDestination(command);
-      if (destination === null)
+      if (destination == null)
         return yield* commandError(
           "LibraOS Engine couldn’t tell which Cloud Workers service it uses.",
         );
@@ -550,7 +555,8 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     // None: Engine didn't say whether it has `cloud setup`. The rest is read all the same.
     const commands = yield* Cache.get(cloudCommands, [command, version]).pipe(Effect.option);
     const known = commands._tag === "Some" ? commands.value : null;
-    const setupUrl = known?.setup === true ? yield* setupDestination(command) : null;
+    const destination = known?.setup === true ? yield* setupDestination(command) : null;
+    const setupUrl = destination ?? null;
     const base = {
       supported: true,
       // Absent unless Engine named `cloud setup`, or is older than it: an upgrade adds it then.
@@ -563,17 +569,21 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     if (origin === undefined) return { ...emptySetup, ...base, checkoutUnknown: true };
     // A checkout without a GitHub origin still reads the account: the task names its repository.
     if (!includeBalance) return { ...emptySetup, ...base, project };
+    // A read with no answer (timed out, unreadable) says nothing of whether the account has a key.
     const readAccount = run(agentdArgs.cloudBalance(), { command }).pipe(
-      Effect.map(readBalance),
+      Effect.map((stdout) => ({ balance: readBalance(stdout), answered: true })),
       Effect.catchTags({
         AgentdCommandError: (error) =>
           Effect.succeed({
-            ...emptySetup,
-            problem: error.notSetUp ? ("setup" as const) : cloudProblem(error.message),
+            balance: {
+              ...emptySetup,
+              problem: error.notSetUp ? ("setup" as const) : cloudProblem(error.message),
+            },
+            answered: !gaveNoAnswer(error.message),
           }),
       }),
     );
-    const [balance, subscription, modelSource] = yield* Effect.all(
+    const [{ balance, answered }, subscription, modelSource] = yield* Effect.all(
       [
         readAccount,
         features.subscription
@@ -591,8 +601,12 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       project,
       subscription,
       ...(modelSource === undefined ? {} : { modelSource }),
-      // An account that needs setup, from an Engine that didn't say whether it has it: Retry.
-      ...(commands._tag === "None" && balance.problem === "setup" ? { unreachable: true } : {}),
+      // Retry: Engine didn't say whether the account has a key, or, for one that needs setup,
+      // whether it can set it up or where the key would go.
+      ...(!answered ||
+      (balance.problem === "setup" && (commands._tag === "None" || destination === undefined))
+        ? { unreachable: true }
+        : {}),
     } satisfies AgentdCloudSetup;
   });
 

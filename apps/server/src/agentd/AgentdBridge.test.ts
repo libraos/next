@@ -3152,6 +3152,65 @@ describe("AgentdBridge", () => {
   );
 
   it.effect(
+    "asks for a retry while Engine hasn't said where a key goes or whether the account has one",
+    () =>
+      Effect.gen(function* () {
+        const timedOut = { ...output(""), timedOut: true };
+        const missingKey = {
+          ...output("", 78),
+          stderr: "Cloud Workers are not set up: [cloud] url is missing.",
+        };
+        const engine = {
+          help: [output(`${CLOUD_SETUP_HELP}\n  github connect | status`)],
+          target: [output(JSON.stringify({ url: HOSTED_JOB_API }))],
+          balance: [missingKey],
+        };
+        // Each read takes the next answer; the last one repeats.
+        const next = (answers: Array<ProcessRunner.ProcessRunOutput>) =>
+          answers.length > 1 ? answers.shift()! : answers[0]!;
+        const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+          switch (input.args.join(" ")) {
+            case "version":
+              return Effect.succeed(output("libraos-core v0.1.31-rc1"));
+            case "handoff offer --help":
+              return Effect.succeed(output("usage: libraos-core handoff offer [--cloud]"));
+            case "help cloud":
+              return Effect.succeed(next(engine.help));
+            case "cloud setup --dry-run --json":
+              return Effect.succeed(next(engine.target));
+            case "cloud balance --json":
+              return Effect.succeed(next(engine.balance));
+            default:
+              return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+          }
+        });
+        const setup = bridge.cloudSetup({ cwd: null, includeBalance: true });
+        const form = { canConfigure: true, setupUrl: HOSTED_JOB_API, problem: "setup" };
+
+        // A fresh machine whose Job API lookup timed out: where a key would go is unknown.
+        engine.target.unshift(timedOut);
+        expect(yield* setup).toMatchObject({ unreachable: true, setupUrl: null, problem: "setup" });
+        expect(yield* setup).toMatchObject(form);
+
+        // The account read timed out, with or without the setup probe: it may need no key at all.
+        engine.balance.unshift(timedOut);
+        expect(yield* setup).toMatchObject({ supported: true, unreachable: true });
+        engine.help.unshift(timedOut);
+        engine.balance.unshift(timedOut);
+        expect(yield* setup).toMatchObject({ supported: true, unreachable: true });
+        const recovered = yield* setup;
+        expect(recovered).toMatchObject(form);
+        expect(recovered).not.toHaveProperty("unreachable");
+
+        // Engine answered that it won't say where (a [cloud] url it refuses): no Retry for that.
+        engine.target.unshift(output("cloud setup: use an HTTPS Job API URL", 1));
+        const refused = yield* setup;
+        expect(refused).toMatchObject({ canConfigure: true, setupUrl: null, problem: "setup" });
+        expect(refused).not.toHaveProperty("unreachable");
+      }),
+  );
+
+  it.effect(
     "keeps a configured account's checkout, routing and balance when setup is unknown",
     () =>
       Effect.gen(function* () {

@@ -87,6 +87,7 @@ import {
   agentdArgs,
   agentdTicket,
   HANDOFF_PAGE_SIZE,
+  NO_ANSWER,
 } from "./agentdCommands.ts";
 import packageJson from "../../package.json" with { type: "json" };
 import * as AgentdJson from "./agentdJson.ts";
@@ -416,13 +417,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
                 ...bundled,
               })
             : commandError(
-                error._tag === "ProcessTimeoutError"
-                  ? "LibraOS Engine did not answer in time."
-                  : "LibraOS Engine could not be read.",
+                error._tag === "ProcessTimeoutError" ? NO_ANSWER.timedOut : NO_ANSWER.unreadable,
               ),
         ),
       );
-    if (output.timedOut) return yield* commandError("LibraOS Engine did not answer in time.");
+    if (output.timedOut) return yield* commandError(NO_ANSWER.timedOut);
     const said = (output.stderr || output.stdout).trim();
     if (output.code === NOT_SET_UP_EXIT) {
       return yield* commandError(said || "LibraOS Engine is not set up yet.", true);

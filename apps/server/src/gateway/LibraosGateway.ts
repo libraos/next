@@ -290,7 +290,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         "LibraOS Engine didn't offer Cloud Workers setup to this app. Run libraos-core cloud setup in a terminal instead.",
       );
     }
-    const url = setup.setupUrl ?? "";
+    // No address is no answer, not another Job API: none gets a key either way.
+    const url = setup.setupUrl;
+    if (url == null) {
+      return yield* fail("LibraOS Engine didn't say where it sends the key. Try again.");
+    }
     if (!sameJobApi(url, LIBRAOS_JOB_API_URL)) {
       return yield* fail(
         "LibraOS Engine is set up for another Job API. Get its account key from whoever runs it.",
