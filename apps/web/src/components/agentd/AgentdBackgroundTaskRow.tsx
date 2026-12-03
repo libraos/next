@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { useLocation } from "@tanstack/react-router";
 import { minuteTick, secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import type {
   AgentdApproval,
@@ -33,6 +34,7 @@ import { CloudTaskReviewActions } from "./CloudTaskReview";
 import { GitHubAppNeeded, InstallGitHubAppButton, useLibraosJobApi } from "./GitHubAppInstall";
 import {
   agentdTaskApprovals,
+  agentdTaskHash,
   agentdTaskBudgetUse,
   type AgentdTaskBudgetTone,
   finishedAgentdTaskLabel,
@@ -619,8 +621,12 @@ export function AgentdBackgroundTaskRow(props: {
   const showBudget = task !== null && !cloud && (!finished || task.started !== null);
   const stuck = section === "waiting" && task !== null && isStuckAgentdTask(task);
   const githubRefusal = task?.cloud?.githubRefusal;
+  const hash = agentdTaskHash(row.id);
+  const targeted = useLocation({ select: (location) => location.hash === hash });
   return (
     <BackgroundTaskCard
+      id={hash}
+      targeted={targeted}
       title={title}
       summary={
         <>

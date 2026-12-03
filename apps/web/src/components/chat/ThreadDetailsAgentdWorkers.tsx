@@ -9,6 +9,7 @@ import { useAgentdTasks } from "../../lib/agentdState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
 import { groupWorkerActivity } from "../agentd/AgentdPage.logic";
+import { agentdTaskHash } from "../agentd/backgroundTasks.logic";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
 import { LiveDuration } from "./ThreadDetailsBackgroundTasks";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -69,7 +70,7 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
-      hash: `agentd-task-${row.id}`,
+      hash: agentdTaskHash(row.id),
       replace: true,
     });
   };

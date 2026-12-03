@@ -11,6 +11,11 @@ import { msg } from "gt-react";
 import { m, type MessageResolver } from "../../i18n/messages";
 import { budgetDollarLimit, budgetMinutes } from "./startTask.logic";
 
+/** The location hash that opens a task's card in Background tasks. */
+export function agentdTaskHash(id: string): string {
+  return `agentd-task-${id}`;
+}
+
 function comparablePath(path: string): string {
   const slashed = path.replaceAll("\\", "/").replace(/\/+$/u, "");
   // Windows paths compare without case; a drive letter or a UNC prefix marks one.

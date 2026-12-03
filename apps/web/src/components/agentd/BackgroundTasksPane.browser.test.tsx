@@ -522,6 +522,38 @@ it("lists a task waiting on its own approval under Waiting with the answer comma
   expect(screen.getByText("Merge another task?").all()).toHaveLength(0);
 });
 
+it("opens and focuses the task a worker link names, and only that one", async () => {
+  setup();
+  bridge.approvals.mockReturnValue([
+    {
+      id: "apr-own",
+      text: "Raise the budget to 180m?",
+      handoff: running.id,
+      requester: null,
+      action: null,
+      project: null,
+      ref: null,
+      requiredRole: null,
+      created: null,
+    },
+  ]);
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />, {
+    router: `/#agentd-task-${running.id}`,
+  });
+  const target = screen.getByRole("button", { name: /Build the widget Waiting for a person/ });
+  await expect.element(target).toHaveAttribute("aria-expanded", "true");
+  await expect.element(target).toHaveFocus();
+  await expect.element(screen.getByText("Raise the budget to 180m?")).toBeVisible();
+  expect(screen.container.querySelector(`#agentd-task-${running.id}`)).not.toBeNull();
+  await expect
+    .element(screen.getByRole("button", { name: /Check the widget/ }))
+    .toHaveAttribute("aria-expanded", "false");
+
+  // It stays a normal card: the person can still close it.
+  await userEvent.click(target);
+  await expect.element(target).toHaveAttribute("aria-expanded", "false");
+});
+
 it.each([true, false])(
   "shows a stuck task's check and report, with Re-run check when allowed: %s",
   async (allowed) => {

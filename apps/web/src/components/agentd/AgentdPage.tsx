@@ -35,6 +35,7 @@ import { AgentdPageCloud } from "./AgentdPageCloud";
 import { AgentdPageWorkers } from "./AgentdPageWorkers";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { AgentdTeamNodeSwitch } from "./AgentdTeamNodeSwitch";
+import { agentdTaskHash } from "./backgroundTasks.logic";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 
 const isHandoffId = Schema.is(AgentdHandoffId);
@@ -92,7 +93,7 @@ export function AgentdPage() {
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
-      hash: `agentd-task-${row.id}`,
+      hash: agentdTaskHash(row.id),
       replace: true,
     });
   };
