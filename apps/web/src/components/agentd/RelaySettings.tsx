@@ -1,14 +1,20 @@
+import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { RelayHostDevice } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { requestConfirmDialog } from "~/confirmDialog";
 import { useRelayHostCommands, useRelayHostStatus } from "~/lib/relayHostState";
+import { useClientSettings } from "../../hooks/useSettings";
 import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useManagedPolicy } from "~/state/managedPolicy";
 import { formatAccessTimestamp } from "../settings/ConnectionsSettings.logic";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
+import { TurnOffRemoteAccess, TurnOnRemoteAccess } from "./relay/LibraosRemoteAccess";
+import { RelayPlanNotice } from "./relay/RelayPlanNotice";
+import { SeeLibraosPlansButton } from "./LibraosPlans";
 
 /** Settings → Relay: what `lnext relay status|devices|revoke` show and do, for this computer. */
 export function RelaySettings() {
@@ -17,6 +23,9 @@ export function RelaySettings() {
   const query = useRelayHostStatus(environmentId);
   const { canRevoke, revokeDevice } = useRelayHostCommands(environmentId);
   const status = query.data;
+  const m = useMessages();
+  // The server does not run the relay host under this policy, so it is not retrying either.
+  const policyDenial = managedCapabilityDenial(useManagedPolicy(environmentId), "remoteClients", m);
 
   if (environmentId === null) return null;
   if (!query.isPending && status === null && query.error === null) {
@@ -45,56 +54,87 @@ export function RelaySettings() {
         ) : status.relay === null ? (
           <SettingsRow
             id="relay-off"
-            title={gt("Off")}
+            title={gt("Remote access is off")}
             description={
-              <T>
-                This computer is not connected to a relay. Connect it with{" "}
-                <code>lnext relay connect &lt;relay-url&gt; --token &lt;token&gt;</code> so paired
-                phones reach it from any network.
-              </T>
+              <span className="block space-y-2">
+                <span className="block">
+                  <T>
+                    Sign in to LibraOS to reach this computer from the web and paired phones
+                    anywhere, end-to-end encrypted. Or connect your own relay with{" "}
+                    <code>lnext relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
+                  </T>
+                </span>
+                <TurnOnRemoteAccess environmentId={environmentId} onTurnedOn={query.refresh} />
+              </span>
             }
           />
         ) : (
           <>
             <SettingsRow
               id="relay-route"
-              title={gt("Relay")}
+              title={status.relay.libraos ? gt("Remote access through LibraOS") : gt("Relay")}
               description={
-                status.relay.hostId === null
-                  ? gt("The relay has not told this computer its host id yet.")
-                  : gt("Host id {hostId}", { hostId: status.relay.hostId })
+                <span className="block">
+                  {status.relay.libraos ? (
+                    <span className="block break-all">{status.relay.relayUrl}</span>
+                  ) : null}
+                  {status.relay.hostId === null
+                    ? gt("The relay has not told this computer its host id yet.")
+                    : gt("Host id {hostId}", { hostId: status.relay.hostId })}
+                </span>
               }
-              control={<span className="break-all text-sm">{status.relay.relayUrl}</span>}
+              control={
+                status.relay.libraos ? (
+                  <TurnOffRemoteAccess environmentId={environmentId} />
+                ) : (
+                  <span className="break-all text-sm">{status.relay.relayUrl}</span>
+                )
+              }
             />
             <SettingsRow
               id="relay-connection"
               title={gt("Connection")}
               description={
-                status.relay.online
-                  ? gt("The server is connected to the relay; paired devices can reach it.")
-                  : status.relay.notAllowed
-                    ? gt(
-                        "Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.",
-                      )
-                    : gt(
-                        "The server is not connected to the relay right now. It retries on its own while it runs.",
-                      )
+                status.relay.online ? (
+                  gt("The server is connected to the relay; paired devices can reach it.")
+                ) : policyDenial !== undefined ? (
+                  policyDenial
+                ) : status.relay.notAllowed && status.relay.libraos ? (
+                  <RelayPlanNotice />
+                ) : status.relay.notAllowed ? (
+                  gt(
+                    "Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.",
+                  )
+                ) : (
+                  gt(
+                    "The server is not connected to the relay right now. It retries on its own while it runs.",
+                  )
+                )
               }
               control={
-                <span
-                  className={
-                    status.relay.online
-                      ? "text-sm text-success-foreground"
-                      : status.relay.notAllowed
-                        ? "text-sm text-destructive"
-                        : "text-sm text-muted-foreground"
-                  }
-                >
-                  {status.relay.online
-                    ? gt("Connected")
-                    : status.relay.notAllowed
-                      ? gt("Not allowed")
-                      : gt("Not connected")}
+                <span className="flex items-center gap-2">
+                  <span
+                    className={
+                      status.relay.online
+                        ? "text-sm text-success-foreground"
+                        : status.relay.notAllowed || policyDenial !== undefined
+                          ? "text-sm text-destructive"
+                          : "text-sm text-muted-foreground"
+                    }
+                  >
+                    {status.relay.online
+                      ? gt("Connected")
+                      : status.relay.notAllowed || policyDenial !== undefined
+                        ? gt("Not allowed")
+                        : gt("Not connected")}
+                  </span>
+                  {/* The LibraOS relay's refusal carries its own Plans link in the description. */}
+                  {!status.relay.online &&
+                  status.relay.notAllowed &&
+                  !status.relay.libraos &&
+                  policyDenial === undefined ? (
+                    <SeeLibraosPlansButton environmentId={environmentId} />
+                  ) : null}
                 </span>
               }
             />
@@ -143,11 +183,14 @@ function RelayDeviceRow({
   const [notice, setNotice] = useState<{ readonly failed: boolean; readonly text: string } | null>(
     null,
   );
+  const timestampFormat = useClientSettings().timestampFormat;
   const name = device.label.length > 0 ? device.label : gt("Unnamed device");
   const seen =
     device.lastConnectedAt === null
       ? gt("Not connected since it was paired")
-      : gt("Last connected {time}", { time: formatAccessTimestamp(device.lastConnectedAt) });
+      : gt("Last connected {time}", {
+          time: formatAccessTimestamp(device.lastConnectedAt, timestampFormat),
+        });
 
   async function revoke() {
     const confirmed = await requestConfirmDialog(
@@ -187,7 +230,8 @@ function RelayDeviceRow({
       title={name}
       description={
         <span className="break-words">
-          {gt("Paired {time}", { time: formatAccessTimestamp(device.addedAt) })} · {seen}
+          {gt("Paired {time}", { time: formatAccessTimestamp(device.addedAt, timestampFormat) })} ·{" "}
+          {seen}
           {notice === null ? null : (
             <span
               role={notice.failed ? "alert" : "status"}

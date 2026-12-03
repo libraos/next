@@ -21,6 +21,7 @@ top line.
 | `docs/operations/03_release.md`                | misleading    |
 | `docs/operations/04_observability.md`          | upstream-only |
 | `docs/operations/05_relay-observability.md`    | misleading    |
+| `docs/operations/06_local-libraos-console.md`  | applies       |
 | `docs/internals/00_glossary.md`                | applies       |
 | `docs/internals/01_architecture.md`            | applies       |
 | `docs/internals/02_effect-services.md`         | applies       |

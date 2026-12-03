@@ -97,6 +97,8 @@ it.layer(layerTest)("ClaudeDriver", (it) => {
         ["gemini/gemini-2.5-pro", true, "gemini"],
         ["anthropic/claude-sonnet-4-6", true, "anthropic"],
       ]);
+      // Each family is a section the picker folds.
+      expect(gateway.subProviders).toEqual([{ name: "gemini" }, { name: "anthropic" }]);
       expect(gateway.models[0]?.capabilities?.optionDescriptors?.length).toBeGreaterThan(0);
       // A full id shows the controls its turns compile with: effort, but not the suffix-only 1M.
       const fullIdOptions = gateway.models[2]?.capabilities?.optionDescriptors?.map(

@@ -1,8 +1,15 @@
+import { gtFallback } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveWebLocaleSelection } from "./locales";
+import { resolveWebLocaleSelection, SUPPORTED_LOCALES } from "./locales";
+import ru from "./translations/ru.json";
 
 describe("resolveWebLocaleSelection", () => {
+  it("keeps Polish out of selection and system language matching", () => {
+    expect(SUPPORTED_LOCALES).not.toContain("pl");
+    expect(resolveWebLocaleSelection("pl", ["pl-PL"]).catalogLocale).toBe("en");
+    expect(resolveWebLocaleSelection("system", ["pl-PL", "de-DE"]).catalogLocale).toBe("de");
+  });
   it.each([
     ["system", ["en-GB"], "en", undefined],
     ["system", ["zh-TW", "en-GB"], "en", undefined],
@@ -14,5 +21,36 @@ describe("resolveWebLocaleSelection", () => {
       catalogLocale: catalog,
       formattingLocale: formatting,
     });
+  });
+
+  it("system follows the desktop OS languages over the pinned browser list", () => {
+    const pinned = ["en-US", "fr-FR", "fr"];
+    expect(resolveWebLocaleSelection("system", pinned, ["fr-FR", "fr"])).toEqual({
+      catalogLocale: "fr",
+      formattingLocale: undefined,
+    });
+    expect(resolveWebLocaleSelection("system", pinned, [])).toEqual({
+      catalogLocale: "en",
+      formattingLocale: undefined,
+    });
+    expect(resolveWebLocaleSelection("de", pinned, ["fr-FR"])).toEqual({
+      catalogLocale: "de",
+      formattingLocale: "de",
+    });
+  });
+});
+
+describe("ru catalog", () => {
+  it.each([
+    [
+      1,
+      "Промпт восстановлен или удалён до сохранения 1 изображения. Прикрепите его снова, если оно ещё нужно.",
+    ],
+    [
+      21,
+      "Промпт восстановлен или удалён до сохранения 21 изображения. Прикрепите их снова, если они ещё нужны.",
+    ],
+  ])("asks to reattach the stash images that did not save (%i)", (count, expected) => {
+    expect(gtFallback(ru["7a4f60ec9438cac3"], { count, $locale: "ru" })).toBe(expected);
   });
 });

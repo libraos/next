@@ -30,7 +30,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
-import * as HostProcess from "@t3tools/shared/HostProcess";
+import { NodeChildExecutablePath } from "@t3tools/shared/nodeChildExecutable";
 
 import * as ServerConfig from "../config.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
@@ -832,7 +832,7 @@ export const make = Effect.fn("EasDeviceHost.make")(function* (config: EasDevice
       };
     });
 
-  const nodePath = yield* HostProcess.ExecutablePath;
+  const nodePath = yield* NodeChildExecutablePath;
   const ensureReady: DeviceHost.DeviceHost["Service"]["ensureReady"] = Effect.fn(
     "EasDeviceHost.ensureReady",
   )(function* () {

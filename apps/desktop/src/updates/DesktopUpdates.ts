@@ -11,6 +11,7 @@ import {
 } from "@t3tools/contracts";
 import { errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -33,6 +34,7 @@ import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopObservability from "../app/DesktopObservability.ts";
 import * as DesktopState from "../app/DesktopState.ts";
+import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
@@ -58,13 +60,15 @@ import {
   reduceDesktopUpdateStateOnInstallFailure,
   reduceDesktopUpdateStateOnNoUpdate,
   reduceDesktopUpdateStateOnUpdateAvailable,
+  isStaleUpdateCheckDue,
   resolveNotAppliedInstallVersion,
 } from "./updateMachine.ts";
 
 const CHANNEL_CHANGE_RETRY_DELAY = Duration.seconds(1);
 const CHANNEL_CHANGE_RETRIES = 30;
 const AUTO_UPDATE_STARTUP_DELAY = "15 seconds";
-const AUTO_UPDATE_POLL_INTERVAL = "4 hours";
+const AUTO_UPDATE_POLL_INTERVAL = "1 hour";
+const STALE_UPDATE_CHECK_AGE = Duration.minutes(30);
 const UPDATE_CHECK_WAIT = Duration.seconds(90);
 
 type UpdateAction = "check" | "download" | "install" | "install-recovery" | "channel";
@@ -219,6 +223,8 @@ export class DesktopUpdates extends Context.Service<
       reason: string,
       options?: { readonly allowDowngrade?: boolean },
     ) => Effect.Effect<DesktopUpdateCheckResult>;
+    /** Checks only if the last check is old enough and no download is under way or done. */
+    readonly checkIfStale: (reason: string) => Effect.Effect<DesktopUpdateCheckResult>;
     readonly download: Effect.Effect<DesktopUpdateActionResult>;
     readonly install: Effect.Effect<DesktopUpdateActionResult>;
     readonly installPrepared: (
@@ -245,7 +251,8 @@ function redactMessage(message: string): string {
       /\b[\w-]*(?:token|password|secret|credential|api[_-]?key)[\w-]*\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
       "[redacted credential]",
     )
-    .slice(0, 512);
+    .slice(0, 512)
+    .replace(/\p{Surrogate}$/u, "");
 }
 
 function summarizeCause(cause: unknown, depth: number): string {
@@ -282,7 +289,9 @@ function summarizeCause(cause: unknown, depth: number): string {
 
 export function describeUpdateErrorCause(cause: unknown): string {
   try {
-    return summarizeCause(cause, 0).slice(0, 1024);
+    return summarizeCause(cause, 0)
+      .slice(0, 1024)
+      .replace(/\p{Surrogate}$/u, "");
   } catch {
     return "UnknownError";
   }
@@ -408,6 +417,7 @@ export const make = Effect.gen(function* () {
   const lastLoggedDownloadMilestoneRef = yield* Ref.make(-1);
   const notAppliedVersionRef = yield* Ref.make(Option.none<string>());
   const downloadedFileRef = yield* Ref.make(Option.none<string>());
+  const lastCheckAtRef = yield* Ref.make(Option.none<number>());
   // The release a track switch's database check cleared. A build crosses to another track only
   // through such a switch, and never below that release: version order alone cannot tell whether
   // a Stable knows a Nightly's migrations.
@@ -652,6 +662,7 @@ export const make = Effect.gen(function* () {
     if (actionReservation === "acquire" && !(yield* tryStartUpdateAction("check"))) return false;
 
     const check = Effect.gen(function* () {
+      yield* Ref.set(lastCheckAtRef, Option.some(yield* Clock.currentTimeMillis));
       // An offer stays on screen while re-checking, so finding it again changes nothing.
       if (!isOffered(state)) {
         yield* setState(reduceDesktopUpdateStateOnCheckStart(state, yield* currentIsoTimestamp));
@@ -1118,7 +1129,30 @@ export const make = Effect.gen(function* () {
     };
   });
 
+  // Claims the check slot before running, so a burst of focus events starts one check at most.
+  const checkIfStale = Effect.fn("desktop.updates.checkIfStale")(function* (reason: string) {
+    yield* Effect.annotateCurrentSpan({ reason });
+    const now = yield* Clock.currentTimeMillis;
+    const state = yield* Ref.get(updateStateRef);
+    const due =
+      (yield* Ref.get(updaterConfiguredRef)) &&
+      (yield* Ref.modify(lastCheckAtRef, (last) =>
+        isStaleUpdateCheckDue(
+          state,
+          Option.getOrNull(last),
+          now,
+          Duration.toMillis(STALE_UPDATE_CHECK_AGE),
+        )
+          ? [true, Option.some(now)]
+          : [false, last],
+      ));
+    const checked = due ? yield* checkForUpdates(reason) : false;
+    return { checked, state: yield* Ref.get(updateStateRef) };
+  });
+
   const startUpdatePollers: Effect.Effect<void, never, Scope.Scope> = Effect.gen(function* () {
+    // The startup check is moments away; a focus or Settings check before it would repeat it.
+    yield* Ref.set(lastCheckAtRef, Option.some(yield* Clock.currentTimeMillis));
     yield* Effect.sleep(AUTO_UPDATE_STARTUP_DELAY).pipe(
       Effect.andThen(checkForUpdates("startup")),
       Effect.catchCause((cause) => {
@@ -1518,6 +1552,7 @@ export const make = Effect.gen(function* () {
         state: yield* Ref.get(updateStateRef),
       };
     }),
+    checkIfStale,
     download: Effect.gen(function* () {
       const offered = yield* Ref.get(updateStateRef);
       if (installsFromReleasePage && offered.availableVersion !== null) {
@@ -1542,3 +1577,17 @@ export const make = Effect.gen(function* () {
 });
 
 export const layer = Layer.effect(DesktopUpdates, make);
+
+/** Coming back to the app checks again once the last check is old enough. */
+export const checkOnWindowFocus: Effect.Effect<
+  void,
+  never,
+  DesktopUpdates | ElectronApp.ElectronApp | Scope.Scope
+> = Effect.gen(function* () {
+  const updates = yield* DesktopUpdates;
+  const app = yield* ElectronApp.ElectronApp;
+  const runFork = Effect.runForkWith(yield* Effect.context<never>());
+  yield* app.on("browser-window-focus", () => {
+    runFork(updates.checkIfStale("window-focus"));
+  });
+}).pipe(Effect.withSpan("desktop.updates.checkOnWindowFocus"));

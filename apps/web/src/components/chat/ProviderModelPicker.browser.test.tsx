@@ -593,3 +593,66 @@ it("shows every hover choice for a model shared by four ordinary sources", async
   await page.getByRole("option", { name: /shared/ }).hover();
   await expect.poll(() => document.querySelectorAll("[data-model-source-choice]").length).toBe(4);
 });
+
+it("folds every source but the thread's to one row once there are more than two", async () => {
+  using cleanup = new DisposableStack();
+  const registry = cleanup.adopt(pickerRegistry(false, undefined), (registry) =>
+    registry.dispose(),
+  );
+  cleanup.defer(registry.mount(serverEnvironment.configValueAtom(pickerEnvironmentId)));
+  const entries = deriveProviderInstanceEntries(
+    [
+      { id: "claudeAgent", driver: "claudeAgent", name: "Claude" },
+      { id: "codex", driver: "codex", name: "Codex" },
+      { id: "libraosCodex", driver: "codex", name: "Codex · LibraOS" },
+    ].map(({ id, driver, name }) => ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make(driver),
+      displayName: name,
+      enabled: true,
+      installed: true,
+      status: "ready" as const,
+      version: null,
+      auth: { status: "authenticated" as const },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: ["a", "b"].map((slug) => ({
+        slug: `${id}-${slug}`,
+        name: `${id}-${slug}`,
+        isCustom: false,
+        capabilities: {},
+      })),
+      slashCommands: [],
+      skills: [],
+    })),
+  );
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={pickerEnvironmentId}
+        activeInstanceId={ProviderInstanceId.make("codex")}
+        model="codex-a"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        onInstanceModelChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  await screen.getByRole("button", { name: "codex-a", exact: true }).click();
+  await expect.element(page.getByRole("option", { name: /^codex-b/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: /^libraosCodex-a/ }))
+    .not.toBeInTheDocument();
+  await page.getByRole("option", { name: "Codex · LibraOS: 2 models" }).click();
+  await expect.element(page.getByRole("option", { name: /^libraosCodex-a/ })).toBeVisible();
+  await page.getByRole("option", { name: "Show fewer Codex · LibraOS models" }).click();
+  await expect
+    .element(page.getByRole("option", { name: /^libraosCodex-a/ }))
+    .not.toBeInTheDocument();
+  await page.getByRole("option", { name: "Claude: 2 models" }).click();
+  await expect.element(page.getByRole("option", { name: /^claudeAgent-a/ })).toBeVisible();
+  await page.getByRole("option", { name: "Show fewer Claude models" }).click();
+  await expect
+    .element(page.getByRole("option", { name: /^claudeAgent-a/ }))
+    .not.toBeInTheDocument();
+});

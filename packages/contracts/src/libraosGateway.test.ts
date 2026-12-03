@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { libraosCreditsRefusal } from "./libraosGateway.ts";
+import { libraosCreditsRefusal, parseLibraosConsoleOrigin } from "./libraosGateway.ts";
 
 const MESSAGE =
   "Your LibraOS credits have run out. Top up on the Credits page of the Console to continue.";
@@ -35,5 +35,49 @@ describe("libraosCreditsRefusal", () => {
     expect(libraosCreditsRefusal("gw-abc-claude", BODY)).toBeNull();
     expect(libraosCreditsRefusal(undefined, BODY)).toBeNull();
     expect(libraosCreditsRefusal("libraosPi", null)).toBeNull();
+  });
+});
+
+describe("parseLibraosConsoleOrigin", () => {
+  it("takes an https origin, or http on this machine, as its origin", () => {
+    expect(parseLibraosConsoleOrigin(" https://console.staging.example/ ")).toEqual({
+      ok: true,
+      origin: "https://console.staging.example",
+    });
+    for (const [value, origin] of [
+      ["http://localhost:8080", "http://localhost:8080"],
+      ["http://127.0.0.1:8080/", "http://127.0.0.1:8080"],
+      ["http://[::1]:8080", "http://[::1]:8080"],
+    ]) {
+      expect(parseLibraosConsoleOrigin(value!)).toEqual({ ok: true, origin });
+    }
+  });
+
+  it("refuses plain http off this machine, so no token crosses a network in the clear", () => {
+    for (const value of [
+      "http://192.168.1.20:8080",
+      "http://console.example",
+      "http://localhost.example",
+    ]) {
+      const parsed = parseLibraosConsoleOrigin(value);
+      expect(parsed.ok).toBe(false);
+      if (!parsed.ok) expect(parsed.message).toContain("must use https://");
+    }
+  });
+
+  it("refuses a malformed value, another scheme, or more than an origin", () => {
+    const refused = {
+      "localhost:8080": "must start with https:// or http://",
+      "not a url": "is not a URL",
+      "ws://localhost:8080": "must start with https:// or http://",
+      "https://console.example/app": "without a path",
+      "https://console.example/?x=1": "an origin only",
+      "https://user:pw@console.example": "an origin only",
+    };
+    for (const [value, message] of Object.entries(refused)) {
+      const parsed = parseLibraosConsoleOrigin(value);
+      expect(parsed.ok, value).toBe(false);
+      if (!parsed.ok) expect(parsed.message).toContain(message);
+    }
   });
 });

@@ -41,7 +41,7 @@ export function LibraosAccountCard({
   const plansSetting = searchableSetting("libraos-plans");
   const connection = libraosConnection(gateway);
   const plan = libraosPlan(credits.data, plans);
-  const balance = libraosBalance(credits, plan.kind === "named");
+  const balance = libraosBalance(credits, plan.kind === "named" || plan.kind === "active");
   const retryReads = () => {
     if (balance.kind === "failed") credits.refresh();
     if (plan.kind === "failed") plans.refresh();
@@ -110,11 +110,13 @@ export function LibraosAccountCard({
                 : null,
         plan.kind === "named"
           ? gt("Plan: {plan}", { plan: plan.name })
-          : plan.kind === "none"
-            ? gt("No plan")
-            : plan.kind === "reading"
-              ? gt("Reading plan…")
-              : gt("Plan unavailable"),
+          : plan.kind === "active"
+            ? gt("Current plan")
+            : plan.kind === "none"
+              ? gt("No plan")
+              : plan.kind === "reading"
+                ? gt("Reading plan…")
+                : gt("Plan unavailable"),
       ].filter((part) => part !== null);
       const failed = balance.kind === "failed" || plan.kind === "failed";
       warn = balance.kind === "usedUp" || balance.kind === "low";

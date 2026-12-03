@@ -26,6 +26,23 @@ export const setRelayRouteOnUrl = (pairingUrl: string, route: RelayRoute): strin
   return url.toString();
 };
 
+/**
+ * The hosted web app's `/pair` link for a computer on the LibraOS Console's relay: the computer's
+ * address in the query, its pairing code and the route only in the fragment. Settings and
+ * `lnext pair` both share this one, so a link opens the same way from either.
+ */
+export const hostedRelayPairingUrl = (input: {
+  readonly hostedAppUrl: string;
+  readonly host: string;
+  readonly credential: string;
+  readonly route: RelayRoute;
+}): string => {
+  const url = new URL("/pair", input.hostedAppUrl);
+  url.searchParams.set("host", input.host);
+  url.hash = new URLSearchParams([["token", input.credential]]).toString();
+  return setRelayRouteOnUrl(url.toString(), input.route);
+};
+
 /** The link without its relay route, so the device token does not stay in a browser's history. */
 export const stripRelayRouteFromUrl = (pairingUrl: string): string => {
   const url = new URL(pairingUrl);

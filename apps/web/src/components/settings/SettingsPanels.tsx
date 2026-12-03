@@ -43,9 +43,11 @@ import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
 import {
   canCheckForUpdate,
   getDesktopUpdateActionError,
+  getDesktopUpdateActionLabel,
   getDesktopUpdateButtonTooltip,
   getDesktopUpdateDisabledReason,
   getDesktopUpdateInstallConfirmationMessage,
+  getDesktopUpdateOfferDescription,
   installDesktopUpdate,
   isDesktopUpdateButtonDisabled,
   resolveDesktopUpdateButtonAction,
@@ -325,7 +327,6 @@ function AboutVersionSection() {
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt("Download"), install: gt("Install") };
   const statusLabel: Record<string, string> = {
     checking: gt("Checking…"),
     downloading: gt("Downloading…"),
@@ -333,12 +334,13 @@ function AboutVersionSection() {
     ...(appOffTrack ? {} : { "up-to-date": gt("Up to Date") }),
   };
   const buttonLabel =
-    actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt("Check for Updates");
+    (updateState ? getDesktopUpdateActionLabel(updateState, messages) : null) ??
+    statusLabel[updateState?.status ?? ""] ??
+    gt("Check for Updates");
   const description =
-    action === "download" || action === "install"
-      ? gt("Update available.")
-      : (getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
-        gt("Current version of the application."));
+    (updateState ? getDesktopUpdateOfferDescription(updateState, messages) : null) ??
+    getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
+    gt("Current version of the application.");
 
   return (
     <>
@@ -2040,6 +2042,7 @@ export function ThreadsSettingsPanel() {
   const textGenerationModelSelection = resolveAppModelSelectionState(
     settings,
     textGenerationProviders,
+    textGenerationTargets.entries,
   );
   const textGenInstanceId = textGenerationModelSelection.instanceId;
   const textGenModel = textGenerationModelSelection.model;
@@ -2356,6 +2359,7 @@ export function ThreadsSettingsPanel() {
                           ),
                         },
                         textGenerationProviders,
+                        textGenerationTargets.entries,
                       ),
                     });
                   }}
@@ -2381,6 +2385,7 @@ export function ThreadsSettingsPanel() {
                             ),
                           },
                           textGenerationProviders,
+                          textGenerationTargets.entries,
                         ),
                       });
                     }}

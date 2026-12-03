@@ -1,0 +1,11 @@
+import { resolveWebConsoleOrigin } from "./libraosConsole.logic";
+
+// Inline so a production build drops the variable with its branch.
+const resolved = resolveWebConsoleOrigin(
+  import.meta.env.DEV,
+  import.meta.env.DEV ? import.meta.env.VITE_LIBRAOS_DEV_CONSOLE_ORIGIN : undefined,
+);
+if (resolved.refused !== undefined) console.error(resolved.refused);
+
+/** A page of the Console, such as `/credits`. */
+export const libraosConsoleUrl = (path: `/${string}`) => `${resolved.origin}${path}`;

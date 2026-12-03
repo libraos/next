@@ -1,0 +1,31 @@
+diff --git a/build/platforms/apple/moduleScanner.js b/build/platforms/apple/moduleScanner.js
+index 093a8f5a3bf5c7b0578b64ea112e9606d201779b..0c62d3157c2a302ae6489e5ac88631962022c048 100644
+--- a/build/platforms/apple/moduleScanner.js
++++ b/build/platforms/apple/moduleScanner.js
+@@ -136,8 +136,10 @@ async function scanExpoModulesAsync(scanner, packageRoots) {
+     }
+     let output;
+     try {
++        // A busy macOS CI runner has taken longer than 5 s to scan, and a Release build then
++        // fails for want of every module class the scan would have found.
+         output = await scanner.scanModules(roots, {
+-            timeout: 5000
++            timeout: 60000
+         });
+     } catch (error) {
+         console.warn(`warning: Scanning for Expo modules failed, only modules declared in expo-module.config.json will be linked: ${error.message ?? error}`);
+diff --git a/src/platforms/apple/moduleScanner.ts b/src/platforms/apple/moduleScanner.ts
+index ede2607f0bff9a96a98ccaecacb6047467d947d0..4b52f11011214858e098c4dd66a7fb97efecba12 100644
+--- a/src/platforms/apple/moduleScanner.ts
++++ b/src/platforms/apple/moduleScanner.ts
+@@ -150,7 +150,9 @@ export async function scanExpoModulesAsync(
+ 
+   let output: ScanModulesOutput;
+   try {
+-    output = await scanner.scanModules(roots, { timeout: 5000 });
++    // A busy macOS CI runner has taken longer than 5 s to scan, and a Release build then
++    // fails for want of every module class the scan would have found.
++    output = await scanner.scanModules(roots, { timeout: 60000 });
+   } catch (error: any) {
+     console.warn(
+       `warning: Scanning for Expo modules failed, only modules declared in expo-module.config.json will be linked: ${error.message ?? error}`

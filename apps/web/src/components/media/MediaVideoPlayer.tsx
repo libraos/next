@@ -7,6 +7,7 @@ import { useState, type CSSProperties } from "react";
 import { observeIntersection } from "../../lib/observeIntersection";
 import { cn } from "../../lib/utils";
 import { prepareVideoFirstFrame } from "../../lib/videoFirstFrame";
+import { useRelayResourceUrl } from "../agentd/relay/relayResources";
 import { Button } from "../ui/button";
 import { OpenMediaLink } from "./OpenMediaLink";
 import { MediaActions, type MediaActionSource } from "./MediaActions";
@@ -62,6 +63,7 @@ export function MediaVideoPlayer({
   const sourceRevision = playbackSource === null ? revision : playbackSource.revision;
   const failed = src !== null ? failedSrc === src : sourceFailed;
   const preloaded = preloadedSrc === src || typeof IntersectionObserver === "undefined";
+  const shownSrc = useRelayResourceUrl(src, "media", preload === "metadata" || preloaded);
 
   // Re-signing must not reload a loaded source. Changed files load once playback pauses.
   if (
@@ -163,7 +165,7 @@ export function MediaVideoPlayer({
         <video
           key={loadAttempt}
           ref={attachVideo}
-          src={src}
+          src={shownSrc}
           aria-label={label || gt("Video preview")}
           aria-hidden={onOpen ? true : undefined}
           autoPlay={onOpen ? false : autoPlay}

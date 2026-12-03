@@ -55,6 +55,29 @@ describe("Node runtime selection", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("runs children of a macOS app on its Helper", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const app = `${yield* fs.makeTempDirectoryScoped()}/LibraOS Next.app/Contents`;
+      const helperDir = `${app}/Frameworks/LibraOS Next Helper.app/Contents/MacOS`;
+      const helper = `${helperDir}/LibraOS Next Helper`;
+      yield* fs.makeDirectory(helperDir, { recursive: true });
+      yield* fs.writeFileString(helper, "");
+      const main = `${app}/MacOS/LibraOS Next`;
+      const onApp = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(HostProcess.ExecutablePath, main),
+          Effect.provideService(HostProcess.IsExecutable, false),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+          Effect.provideService(HostProcess.Arguments, [main, "/app/bin.mjs"]),
+        );
+      expect(yield* onApp(resolveNodeExecutable("Local device support", { PATH: "" }))).toBe(
+        helper,
+      );
+      expect((yield* onApp(resolveSelfInvocation())).command).toBe(helper);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("uses installed Node instead of the standalone T3 executable", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
@@ -165,6 +188,38 @@ describe("Node runtime selection", () => {
       Effect.provideService(HostProcess.IsExecutable, true),
       Effect.provide(NodeServices.layer),
     ),
+  );
+
+  it.effect.skipIf(!symlinksSupported)(
+    "skips node aliases pointing back at the standalone app for a later real Node",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const directory = yield* fs.makeTempDirectoryScoped();
+        const platform = yield* HostProcess.Platform;
+        const nodeName = platform === "win32" ? "node.exe" : "node";
+        const executable = path.join(directory, platform === "win32" ? "t3.exe" : "t3");
+        const symlinkDir = path.join(directory, "symlink");
+        const hardlinkDir = path.join(directory, "hardlink");
+        const realDir = path.join(directory, "real");
+        yield* Effect.forEach([symlinkDir, hardlinkDir, realDir], (dir) => fs.makeDirectory(dir));
+        yield* fs.writeFileString(executable, "standalone executable fixture");
+        yield* fs.chmod(executable, 0o755);
+        yield* fs.symlink(executable, path.join(symlinkDir, nodeName));
+        yield* fs.link(executable, path.join(hardlinkDir, nodeName));
+        const node = path.join(realDir, nodeName);
+        yield* fs.symlink(process.execPath, node);
+        expect(
+          yield* resolveNodeExecutable("Local device support", {
+            PATH: [symlinkDir, hardlinkDir, realDir].join(platform === "win32" ? ";" : ":"),
+          }).pipe(Effect.provideService(HostProcess.ExecutablePath, executable)),
+        ).toBe(node);
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(HostProcess.IsExecutable, true),
+        Effect.provide(NodeServices.layer),
+      ),
   );
 
   it.effect.skipIf(!symlinksSupported)("preserves the node alias used by runtime launchers", () =>

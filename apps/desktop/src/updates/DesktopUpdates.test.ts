@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
+import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
 import * as DesktopBackendPool from "../backend/DesktopBackendPool.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
@@ -270,7 +271,7 @@ describe("DesktopUpdates", () => {
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
 
-  it.effect("checks shortly after startup and then every four hours", () => {
+  it.effect("checks shortly after startup and then every hour", () => {
     const harness = makeHarness();
 
     return Effect.scoped(
@@ -281,11 +282,127 @@ describe("DesktopUpdates", () => {
         yield* TestClock.adjust("15 seconds");
         assert.equal(harness.checkCount(), 1);
 
-        yield* TestClock.adjust("3 hours");
+        yield* TestClock.adjust("59 minutes");
         assert.equal(harness.checkCount(), 1);
 
-        yield* TestClock.adjust("1 hour");
+        yield* TestClock.adjust("1 minute");
         assert.equal(harness.checkCount(), 2);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("checks on Settings or focus only once the last check is 30 minutes old", () => {
+    const harness = makeHarness();
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+
+        // The startup check is still to come.
+        assert.isFalse((yield* updates.checkIfStale("window-focus")).checked);
+        yield* TestClock.adjust("15 seconds");
+        assert.equal(harness.checkCount(), 1);
+        harness.emit("update-not-available");
+        yield* flushCallbacks;
+
+        yield* TestClock.adjust("29 minutes");
+        assert.isFalse((yield* updates.checkIfStale("settings-open")).checked);
+        assert.equal(harness.checkCount(), 1);
+
+        yield* TestClock.adjust("1 minute");
+        const burst = yield* Effect.all(
+          [
+            updates.checkIfStale("window-focus"),
+            updates.checkIfStale("window-focus"),
+            updates.checkIfStale("settings-open"),
+          ],
+          { concurrency: "unbounded" },
+        );
+        assert.deepEqual(
+          burst.map((result) => result.checked),
+          [true, false, false],
+        );
+        assert.equal(harness.checkCount(), 2);
+        harness.emit("update-not-available");
+        yield* flushCallbacks;
+
+        // A manual check counts as the last check too.
+        yield* TestClock.adjust("5 minutes");
+        yield* updates.check("web-ui");
+        assert.equal(harness.checkCount(), 3);
+        harness.emit("update-not-available");
+        yield* flushCallbacks;
+        yield* TestClock.adjust("20 minutes");
+        assert.isFalse((yield* updates.checkIfStale("window-focus")).checked);
+        assert.equal(harness.checkCount(), 3);
+      }),
+    ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+  });
+
+  it.effect("checks once when windows gain focus after the last check went stale", () => {
+    const harness = makeHarness();
+    const focusListeners: Array<() => void> = [];
+    const layerApp = Layer.mock(ElectronApp.ElectronApp)({
+      on: (eventName, listener) =>
+        Effect.sync(() => {
+          if (eventName === "browser-window-focus") {
+            focusListeners.push(listener as unknown as () => void);
+          }
+        }),
+    });
+    const focusAll = Effect.sync(() => {
+      for (const listener of focusListeners) listener();
+    });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        yield* DesktopUpdates.checkOnWindowFocus;
+        yield* TestClock.adjust("15 seconds");
+        harness.emit("update-not-available");
+        yield* flushCallbacks;
+        assert.equal(harness.checkCount(), 1);
+
+        yield* focusAll;
+        yield* flushCallbacks;
+        assert.equal(harness.checkCount(), 1);
+
+        yield* TestClock.adjust("30 minutes");
+        yield* focusAll;
+        yield* focusAll;
+        yield* focusAll;
+        yield* flushCallbacks;
+        assert.equal(harness.checkCount(), 2);
+      }),
+    ).pipe(Effect.provide(Layer.mergeAll(TestClock.layer(), harness.layer, layerApp)));
+  });
+
+  it.effect.each([
+    { name: "downloading", downloaded: false },
+    { name: "downloaded", downloaded: true },
+  ])("never checks on Settings or focus while an update is $name", ({ downloaded }) => {
+    const harness = makeHarness();
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        harness.emit("update-available", { version: "1.2.4" });
+        yield* flushCallbacks;
+        yield* updates.download;
+        if (downloaded) {
+          harness.emit("update-downloaded", { version: "1.2.4" });
+          yield* flushCallbacks;
+        }
+        yield* TestClock.adjust("45 minutes");
+        assert.equal((yield* updates.getState).status, downloaded ? "downloaded" : "downloading");
+        const checksBefore = harness.checkCount();
+
+        assert.isFalse((yield* updates.checkIfStale("window-focus")).checked);
+        assert.isFalse((yield* updates.checkIfStale("settings-open")).checked);
+        assert.equal(harness.checkCount(), checksBefore);
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
@@ -1419,6 +1536,15 @@ describe("describeUpdateErrorCause", () => {
     cyclic.cause = cyclic;
     assert.include(DesktopUpdates.describeUpdateErrorCause(cyclic), "[truncated cause]");
     assert.isAtMost(DesktopUpdates.describeUpdateErrorCause(cyclic).length, 1024);
+
+    const describeCause = (outer: string, inner: string) =>
+      DesktopUpdates.describeUpdateErrorCause(
+        Object.assign(new Error(outer), { cause: new Error(inner) }),
+      );
+    const a = "a".repeat(512);
+    const b = "b".repeat(485);
+    assert.equal(describeCause(`${a.slice(1)}🚀`, "b"), `Error: ${a.slice(1)}; caused by Error: b`);
+    assert.equal(describeCause(a, `${b}🚀`), `Error: ${a}; caused by Error: ${b}`);
   });
 
   it("does not serialize arbitrary payloads or let unreadable errors break logging", () => {

@@ -695,7 +695,7 @@ it.effect(
 );
 
 it.effect(
-  "a gateway's MCP endpoint is probed when it is added or refreshed, forgotten on remove",
+  "a gateway's MCP endpoint is probed on add, key added and refresh, forgotten on remove",
   () => {
     const calls: Array<string> = [];
     const gatewayMcp = Layer.mock(GatewayMcp.GatewayMcpService)({
@@ -706,14 +706,24 @@ it.effect(
     const { layer } = setup(served, { gatewayMcp });
     return Effect.gen(function* () {
       const gateways = yield* CustomGateway.CustomGateway;
-      const added = yield* gateways.add({ url: `${URL}/v1`, format: "openai", key: "k1" });
+      // Added without a key, so its MCP endpoint is probed without one.
+      const added = yield* gateways.add({ url: `${URL}/v1`, format: "openai" });
       if (added.kind !== "added") return assert.fail(added.message);
       const id = added.gateway.id;
-      assert.deepStrictEqual(calls, [`probe ${id} ${URL}/v1 k1`]);
-      yield* gateways.refreshModels(id);
+      assert.deepStrictEqual(calls, [`probe ${id} ${URL}/v1 null`]);
+
+      // The key added for Claude Code is tried at once, not at the next refresh.
+      const extended = yield* gateways.add({ extendId: id, key: "k1" });
+      if (extended.kind !== "added") return assert.fail(extended.message);
       assert.deepStrictEqual(calls.slice(1), [`probe ${id} ${URL}/v1 k1`]);
+      // Nothing new to try when the gateway already had its key.
+      yield* gateways.add({ extendId: id });
+      assert.lengthOf(calls, 2);
+
+      yield* gateways.refreshModels(id);
+      assert.deepStrictEqual(calls.slice(2), [`probe ${id} ${URL}/v1 k1`]);
       yield* gateways.remove(id);
-      assert.deepStrictEqual(calls.slice(2), [`forget ${id}`]);
+      assert.deepStrictEqual(calls.slice(3), [`forget ${id}`]);
     }).pipe(Effect.provide(layer));
   },
 );

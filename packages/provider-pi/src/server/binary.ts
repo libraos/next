@@ -1,3 +1,4 @@
+import { NodeChildExecutablePath } from "@t3tools/shared/nodeChildExecutable";
 import { isCommandAvailable } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -51,22 +52,21 @@ export const resolvePiBinaryPath = Effect.fn("PiBinary.resolvePiBinaryPath")(fun
   return bundled ?? "pi";
 });
 
-/** The command line for `binaryPath`; a script runs on this process's runtime. */
-export function piCommandLine(
+/**
+ * The command line for `binaryPath`; a script runs on this process's runtime. Pi sets
+ * process.title, so on macOS that is the app's Helper (see NodeChildExecutablePath).
+ */
+export const piCommandLine = Effect.fn("PiBinary.piCommandLine")(function* (
   binaryPath: string,
   args: ReadonlyArray<string>,
   env: NodeJS.ProcessEnv,
-): {
-  readonly command: string;
-  readonly args: ReadonlyArray<string>;
-  readonly env: NodeJS.ProcessEnv;
-} {
+) {
   const command = binaryPath || "pi";
   if (!SCRIPT.test(command)) return { command, args, env };
   return {
-    command: process.execPath,
+    command: yield* NodeChildExecutablePath,
     args: [command, ...args],
     // Electron's binary is a Node only with this set; the server has it, a trimmed env may not.
     env: process.versions.electron === undefined ? env : { ...env, ELECTRON_RUN_AS_NODE: "1" },
   };
-}
+});

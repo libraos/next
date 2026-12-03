@@ -13,6 +13,7 @@ The list shows each agent's MCP servers, with the names of their environment var
 - A connector that comes with a LibraOS Next plugin is turned on or off with its plugin, under Plugins.
 - A connected gateway that offers tools, such as making an image from text, shows as a connector under the gateway's name for Claude Code, Codex and OpenCode. New threads of those agents get it while it is on. Switch it with no project chosen for every project, or choose a project to switch it there only. It goes when you remove the gateway under Settings → Providers. Pi does not get it yet.
 - OpenCode's own servers and the other agents are listed as not supported here.
+- With LibraOS connected, **Hosted knowledge base** at the top of the list keeps LibraOS Engine's records in your LibraOS workspace for search and ask. See [Hosted knowledge base](welcome-page.md#hosted-knowledge-base).
 
 If the agent saved its configuration while you were editing, the change is refused; try again.
 

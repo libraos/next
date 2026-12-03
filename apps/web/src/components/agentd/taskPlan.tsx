@@ -3,13 +3,14 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AgentdCommandError,
+  type AgentdCloudGitHubRefusal,
   type AgentdStartTaskResult,
   type AgentdTaskDefaults,
   type EnvironmentId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { useGT, useLocale } from "gt-react";
+import { T, useGT, useLocale } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -24,6 +25,7 @@ import { useProject, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
+import { Button } from "../ui/button";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { followCloudKeyFiles } from "./PendingCloudKeyFiles";
@@ -34,6 +36,9 @@ import {
   budgetMinutes,
   localBudget,
   prepareTaskFields,
+  repairTaskAccept,
+  storedAcceptLength,
+  TASK_ACCEPT_STORED_LIMIT,
   TASK_WORKERS,
   taskBranchProblem,
   taskMissingInputs,
@@ -47,10 +52,10 @@ import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from ".
 const isCommandError = Schema.is(AgentdCommandError);
 
 /** The session's project directory, where a task from it runs; a draft thread uses its project's. */
-export function useTaskDirectory(threadRef: ScopedThreadRef) {
+export function useTaskDirectory(threadRef: ScopedThreadRef | null) {
   const thread = useQuietThreadShell(threadRef);
   const draft = useComposerDraftStore((store) =>
-    thread ? null : store.getDraftThreadByRef(threadRef),
+    thread || threadRef === null ? null : store.getDraftThreadByRef(threadRef),
   );
   const source = thread ?? draft;
   const project = useProject(
@@ -79,6 +84,7 @@ export type TaskStartOutcome =
       readonly privateFile?: string;
     }
   | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "github-refused"; readonly reason: AgentdCloudGitHubRefusal }
   /** Claude Code never ran in folder: nothing started until the person trusts it. */
   | { readonly kind: "untrusted"; readonly folder: string };
 
@@ -136,10 +142,12 @@ export function useTaskPlan({
     balanceUsd: null,
     fallback: workerDefaults.budget,
   });
+  // The suggested check comes from this checkout and says nothing about another repository.
+  const suggestedCheck = cloud.enabled && cloud.picked !== null ? "" : (defaults?.check ?? "");
   const filled: TaskFields = {
     ...fields,
     budget: fields.budget.trim() || localBudget(local, dollarBudgets),
-    check: checkEdited || fields.check.trim() !== "" ? fields.check : (defaults?.check ?? ""),
+    check: checkEdited || fields.check.trim() !== "" ? fields.check : suggestedCheck,
   };
   const validation = prepareTaskFields(filled, { dollarBudgets });
   const worker = filled.worker ?? status.data?.defaultWorker ?? null;
@@ -261,6 +269,19 @@ export function useTaskPlan({
     if (cloud.enabled && cloud.setup?.problem === "setup")
       return gt("Cloud Workers aren’t set up. Check the cloud configuration and account key file.");
     if (cloud.enabled && cloud.setup?.problem === "repository") return repositoryReason;
+    if (cloud.enabled && cloud.repositoryProblem === "invalid")
+      return gt("Enter the repository as OWNER/REPO.");
+    if (cloud.enabled && cloud.repositoryProblem === "entering")
+      return gt("Press Enter to use the repository you typed.");
+    if (cloud.enabled && cloud.repositoryProblem === "server-outdated")
+      return gt("Update this environment’s LibraOS Next server to choose another repository.");
+    if (
+      cloud.enabled &&
+      cloud.repositoryProblem === "missing" &&
+      !cloud.reposLoading &&
+      cloud.listReason === null
+    )
+      return gt("Choose the GitHub repository this cloud task runs on.");
     if (!cloud.enabled && cwd !== null && git.error) return git.error;
     return null;
   })();
@@ -339,7 +360,7 @@ export function useTaskPlan({
     !checking &&
     validation.goal === null &&
     (validation.check === null || (cloud.enabled && validation.check === "required")) &&
-    !validation.accept &&
+    validation.accept === null &&
     !cloud.waiting &&
     (cloud.enabled ? cloud.input !== null : validation.budget === null && !validation.issue);
 
@@ -388,6 +409,8 @@ export function useTaskPlan({
     const result = await startTask({ environmentId, input });
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
+      if (isCommandError(failure) && failure.cloudGitHubRefusal !== undefined)
+        return { kind: "github-refused", reason: failure.cloudGitHubRefusal };
       if (isCommandError(failure) && failure.untrustedFolder !== undefined)
         return { kind: "untrusted", folder: failure.untrustedFolder };
       if (isCommandError(failure) && failure.wrongKeyFile !== undefined)
@@ -510,6 +533,64 @@ export function TaskPlanSummary({
       {plan.needsGitHubApp && !blocked ? <InstallGitHubAppButton /> : null}
       {plan.needsCredits && !blocked ? (
         <BuyLibraosCreditsButton environmentId={plan.environmentId} variant="outline" />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Criteria agentd would refuse as too long to store whole: why, and a repaired draft to review
+ * before Start, or what to shorten when no repair fits.
+ */
+export function TaskAcceptRepair({
+  plan,
+  cloud,
+  disabled,
+  onRepair,
+}: {
+  readonly plan: Pick<ReturnType<typeof useTaskPlan>, "filled" | "validation">;
+  /** A cloud job can't read agentd's brief file, so a longer goal is no repair there. */
+  readonly cloud: boolean;
+  readonly disabled: boolean;
+  readonly onRepair: (fields: TaskFields) => void;
+}) {
+  const gt = useGT();
+  if (plan.validation.accept !== "too-long") return null;
+  const accept = plan.validation.input.accept;
+  const repaired = cloud ? null : repairTaskAccept(plan.filled);
+  const values = {
+    count: accept.length,
+    length: storedAcceptLength(accept),
+    limit: TASK_ACCEPT_STORED_LIMIT,
+  };
+  return (
+    <div role="alert" className="min-w-0 space-y-1.5 text-xs">
+      <p className="text-destructive-foreground">
+        {cloud
+          ? gt(
+              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. A cloud task can’t read the full text from a file, so shorten the criteria.",
+              values,
+            )
+          : repaired === null
+            ? gt(
+                "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal.",
+                values,
+              )
+            : gt(
+                "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
+                values,
+              )}
+      </p>
+      {repaired !== null ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onRepair(repaired)}
+        >
+          <T>Shorten to fit</T>
+        </Button>
       ) : null}
     </div>
   );

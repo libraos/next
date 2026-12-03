@@ -169,6 +169,8 @@ const LIST_CHROME_UNITS = 15.5;
 // A source with more models than this shows its first few and folds the rest.
 const SOURCE_FOLD_ABOVE = 10;
 const SOURCE_FOLDED_ROWS = 8;
+// With more sources than this, only the thread's own opens; each other is one row.
+const SOURCES_ALL_OPEN = 2;
 
 function ModelListSeparator() {
   return <div className="h-0.5" />;
@@ -713,7 +715,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       string,
       { row: ModelRow; model: ModelPickerItem; isVariant: boolean }
     >();
-    const foldByKey = new Map<string, { isExpanded: boolean; source: string; hidden: number }>();
+    const foldByKey = new Map<
+      string,
+      { isExpanded: boolean; source: string; hidden: number; whole?: boolean }
+    >();
     const subProviderSectionByKey = new Map<string, SubProviderSection>();
     const addRows = (shown: ReadonlyArray<ModelRow>) => {
       for (const row of shown) {
@@ -745,11 +750,23 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       return { keys, mainRows, rowByKey, foldByKey, subProviderSectionByKey };
     }
     addRows(rows.filter(isFavoriteRow));
+    const unfavorited = rows.filter((row) => !isFavoriteRow(row));
+    const foldOtherSources =
+      new Set(unfavorited.map((row) => row.model.instanceId)).size > SOURCES_ALL_OPEN;
     for (const instanceId of instanceOrder) {
-      const items = rows.filter(
-        (row) => row.model.instanceId === instanceId && !isFavoriteRow(row),
-      );
+      const items = unfavorited.filter((row) => row.model.instanceId === instanceId);
       if (items.length === 0) continue;
+      const sourceKey = modelPickerLegacySectionKey(instanceId);
+      const source = sourceLabels.get(instanceId)?.source ?? instanceId;
+      const foldsWhole = foldOtherSources && instanceId !== props.activeInstanceId;
+      if (foldsWhole) {
+        const isExpanded = expandedLegacyInstances.has(instanceId);
+        foldByKey.set(sourceKey, { isExpanded, source, hidden: items.length, whole: true });
+        if (!isExpanded) {
+          keys.push(sourceKey);
+          continue;
+        }
+      }
       const subProviders = subProvidersByInstance.get(instanceId);
       if (subProviders) {
         const { ungrouped, groups } = groupModelsBySubProvider(
@@ -771,6 +788,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           keys.push(key);
           if (isExpanded) addRows(models);
         }
+        if (foldsWhole) keys.push(sourceKey);
         continue;
       }
       // Older models fold away, and so does the tail of a long list; the model in use stays.
@@ -782,14 +800,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       const isExpanded = expandedLegacyInstances.has(instanceId);
       addRows(isExpanded ? items : items.filter((row) => !folded.includes(row)));
       // The toggle trails the list, so expanding it reveals more models above it.
-      if (folded.length > 0) {
-        const key = modelPickerLegacySectionKey(instanceId);
-        foldByKey.set(key, {
-          isExpanded,
-          source: sourceLabels.get(instanceId)?.source ?? instanceId,
-          hidden: folded.length,
-        });
-        keys.push(key);
+      if (foldsWhole) keys.push(sourceKey);
+      else if (folded.length > 0) {
+        foldByKey.set(sourceKey, { isExpanded, source, hidden: folded.length });
+        keys.push(sourceKey);
       }
     }
     return { keys, mainRows, rowByKey, foldByKey, subProviderSectionByKey };
@@ -835,11 +849,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     .map(keyOfRow);
   const allItemKeys = ((): string[] => [
     ...flatModels.map((model) => modelPickerModelKey(model.instanceId, model.slug)),
-    ...new Set(
-      flatModels
-        .filter((model) => model.isLegacy)
-        .map((model) => modelPickerLegacySectionKey(model.instanceId)),
-    ),
+    ...new Set(flatModels.map((model) => modelPickerLegacySectionKey(model.instanceId))),
     ...[...subProvidersByInstance].flatMap(([instanceId, subProviders]) =>
       subProviders.map((subProvider) =>
         modelPickerSubProviderSectionKey(instanceId, subProvider.name),
@@ -907,7 +917,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   };
 
   return (
-    <TooltipProvider delay={0}>
+    // One provider, so moving between provider icons does not repeat the hover delay.
+    <TooltipProvider>
       <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
       <div
         ref={pickerContentRef}
@@ -1062,10 +1073,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                       <span className="text-sm leading-snug text-muted-foreground group-hover:text-foreground group-data-highlighted:text-foreground">
                         {fold.isExpanded
                           ? gt("Show fewer {source} models", { source: fold.source })
-                          : gt("Show {count} more {source} models", {
-                              count: fold.hidden,
-                              source: fold.source,
-                            })}
+                          : fold.whole
+                            ? gt("{source}: {count} models", {
+                                count: fold.hidden,
+                                source: fold.source,
+                              })
+                            : gt("Show {count} more {source} models", {
+                                count: fold.hidden,
+                                source: fold.source,
+                              })}
                       </span>
                     </ComboboxItem>
                   );

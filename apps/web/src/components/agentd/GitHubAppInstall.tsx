@@ -1,4 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  isLibraosJobApi,
+  LIBRAOS_GITHUB_APP_INSTALL_URL,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { T, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
@@ -8,14 +12,7 @@ import { useAgentdCloudAccount } from "../../lib/agentdState";
 import { ensureLocalApi } from "../../localApi";
 import { Button } from "../ui/button";
 
-// agentd's own default Job API; any other is a separately hosted one with its own keys and App.
-const LIBRAOS_JOB_API = "https://cloud-api.libraos.com";
-const LIBRAOS_GITHUB_APP_INSTALL_URL = "https://github.com/apps/libraos/installations/new";
-
-/** The Job API is LibraOS's, so its repository tokens come from the LibraOS GitHub App. */
-export function isLibraosJobApi(url: string | null | undefined): boolean {
-  return url != null && url.replace(/\/+$/, "") === LIBRAOS_JOB_API;
-}
+export { isLibraosJobApi };
 
 /** A link styled as a button: the desktop opens it in the system browser, the web build follows it. */
 export function ExternalLinkButton({
@@ -44,9 +41,9 @@ export function ExternalLinkButton({
   );
 }
 
-export function InstallGitHubAppButton() {
+export function InstallGitHubAppButton({ url }: { readonly url?: string | null } = {}) {
   return (
-    <ExternalLinkButton href={LIBRAOS_GITHUB_APP_INSTALL_URL}>
+    <ExternalLinkButton href={url ?? LIBRAOS_GITHUB_APP_INSTALL_URL}>
       <T>Install the GitHub App</T>
     </ExternalLinkButton>
   );
@@ -57,6 +54,7 @@ export function GitHubAppNeeded({
   repository,
   alert = false,
   install = true,
+  installUrl = null,
 }: {
   /** OWNER/REPO; null names "this repository". */
   readonly repository: string | null;
@@ -64,6 +62,7 @@ export function GitHubAppNeeded({
   readonly alert?: boolean;
   /** False where the install button already sits beside this. */
   readonly install?: boolean;
+  readonly installUrl?: string | null;
 }) {
   return (
     <div className="space-y-1.5 text-xs">
@@ -76,7 +75,7 @@ export function GitHubAppNeeded({
           </T>
         )}
       </p>
-      {install ? <InstallGitHubAppButton /> : null}
+      {install ? <InstallGitHubAppButton url={installUrl} /> : null}
       <p className="text-muted-foreground">
         <T>
           An organization owner or repository admin installs it. Anyone else can request it on the

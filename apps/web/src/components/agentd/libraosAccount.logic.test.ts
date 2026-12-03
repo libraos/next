@@ -111,7 +111,7 @@ describe("libraosPlan", () => {
     expect(libraosPlan(null, read(null))).toEqual({ kind: "none" });
   });
 
-  it("names the plan from the balance or the plans, and keeps the id of one it cannot name", () => {
+  it("uses the API name and keeps an unnamed current plan active", () => {
     expect(libraosPlan(credits({ plan: { name: "Team", overage: true } }), reading)).toEqual({
       kind: "named",
       name: "Team",
@@ -120,10 +120,28 @@ describe("libraosPlan", () => {
       kind: "named",
       name: "Pro",
     });
-    expect(libraosPlan(credits(), read(plans({ current: "legacy" })))).toEqual({
-      kind: "named",
-      name: "legacy",
+    expect(libraosPlan(credits(), read(plans({ current: "personal" })))).toEqual({
+      kind: "active",
     });
+  });
+
+  it("uses the current plan's catalogue name while the balance still has an older name", () => {
+    const currentPlans = plans({
+      current: "personal",
+      plans: [
+        {
+          id: "personal",
+          name: "Plus",
+          priceUsd: 9,
+          interval: "month",
+          summary: "Model use and Cloud Worker time included.",
+          state: "current",
+        },
+      ],
+    });
+    expect(
+      libraosPlan(credits({ plan: { name: "Personal", overage: true } }), read(currentPlans)),
+    ).toEqual({ kind: "named", name: "Plus" });
   });
 });
 

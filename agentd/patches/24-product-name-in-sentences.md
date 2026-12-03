@@ -1,19 +1,18 @@
 # 24: The product name in sentences
 
-Every `T3 Code` in `apps/web/src`, `apps/desktop/src` and `packages/` became `AgentD Desktop`, as are
+User-facing `T3 Code` text in the shipped clients and packages uses `LibraOS Next`, as do
 "the T3 server", "T3 home", "T3 process" and "T3 thread" where users see them. Literal names in web code use
-`APP_BASE_NAME`; translated sentences carry plain "AgentD Desktop". Done with one scripted pass plus hand edits
-(articles: "an AgentD" became "an AgentD").
+`APP_BASE_NAME`; translated sentences carry plain "LibraOS Next". The 2026-12-02 sync also brands new deferred-MCP errors, linked-machine handoffs, preview samples and agent guidance.
 
 ## Kept on purpose
 
 - `apps/desktop/src/app/DesktopUserData.ts`, `DesktopLegacyLocalStorage.ts`: `T3 Code (Alpha)` and `T3 Code (Dev)` are
   the folder names of earlier installs that the app migrates from.
 - `packages/source-control-github/src/shared/definition.ts`: `T3 Code for GitHub` is the real name of upstream's
-  GitHub app, whose client id this build still carries. Turning that sign-in off belongs to the hosted-services work.
+  GitHub app, whose client id this build still carries. It is compatibility metadata, not this product's display name.
 - `packages/provider-acp-registry/src/server/adapter.ts`: a comment naming upstream's `T3 Code (Beta).exe` path.
 - `T3 Connect` and `T3 Chat` (upstream's hosted services, hidden by the product profile), comments using the
-  glossary terms "T3 home" and "T3's", and the `t3_*` tool names. The tools agents get are called "AgentD tools" in every sentence (#171).
+  glossary terms "T3 home" and "T3's", and legacy serialized `t3_*` tool names. The tools agents get are called "AgentD tools" in every sentence (#171).
 - Test data that only looks like the name (thread titles, speech hints, `T3 Code Mobile`, which `apps/mobile` sends).
 
 ## Separate decisions, not made here
@@ -28,6 +27,8 @@ Every `T3 Code` in `apps/web/src`, `apps/desktop/src` and `packages/` became `Ag
 Only text changed. No paths, commands or processes.
 
 ## Files
+
+The current per-file lines for the 2026-12-02 sync are in [the sync record](sync-2026-12-02.md#updated-upstream-patch-lines).
 
 - `apps/desktop/src/app/DesktopApp.ts`: product name in sentences (messages, errors, labels or comments).
 - `apps/desktop/src/app/DesktopAppActivation.ts`: product name in sentences (messages, errors, labels or comments).

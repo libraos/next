@@ -158,7 +158,7 @@ const makePiDiscoveryConnection = Effect.fnUntraced(function* (
     disableTools: textGenerationLaunch,
     shortLived: true,
   });
-  const line = piCommandLine(piSettings.binaryPath, launch.args, launch.env);
+  const line = yield* piCommandLine(piSettings.binaryPath, launch.args, launch.env);
   const connection = yield* makePiRpcConnection({ ...line, cwd });
   yield* Stream.fromQueue(connection.events).pipe(
     Stream.runDrain,
@@ -335,7 +335,7 @@ export const runPiVersionCommand = Effect.fn("PiProviderStatus.runPiVersionComma
   cwd?: string,
 ) {
   const command = piSettings.binaryPath || "pi";
-  const line = piCommandLine(command, ["--version"], environment);
+  const line = yield* piCommandLine(command, ["--version"], environment);
   const spawnCommand = yield* resolveSpawnCommand(line.command, line.args, {
     env: line.env,
   });
@@ -368,7 +368,7 @@ const describeUnavailablePiModel = Effect.fn("PiProviderStatus.describeUnavailab
       return unavailable;
     }
     const command = piSettings.binaryPath || "pi";
-    const line = piCommandLine(
+    const line = yield* piCommandLine(
       command,
       ["auth", "check", "--provider", model.provider, "--json", "--no-refresh"],
       environment,

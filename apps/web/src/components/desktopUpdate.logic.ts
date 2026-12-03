@@ -72,6 +72,40 @@ export function resolveDesktopUpdateButtonAction(
   return "none";
 }
 
+/** The Version row's Download or Install label, naming the version it acts on. */
+export function getDesktopUpdateActionLabel(
+  state: DesktopUpdateState,
+  resolve: MessageResolver = m,
+): string | null {
+  const action = resolveDesktopUpdateButtonAction(state);
+  if (action === "download") {
+    return state.availableVersion === null
+      ? resolve(msg("Download"))
+      : resolve(msg("Download {version}", { version: state.availableVersion }));
+  }
+  if (action === "install") {
+    const version = getDesktopUpdateDownloadedVersion(state);
+    return version === null
+      ? resolve(msg("Install"))
+      : resolve(msg("Install {version}", { version }));
+  }
+  return null;
+}
+
+/** The Version row's description while it offers a download or install. */
+export function getDesktopUpdateOfferDescription(
+  state: DesktopUpdateState,
+  resolve: MessageResolver = m,
+): string | null {
+  const action = resolveDesktopUpdateButtonAction(state);
+  if (action === "none") return null;
+  const version =
+    action === "install" ? getDesktopUpdateDownloadedVersion(state) : state.availableVersion;
+  return version === null
+    ? resolve(msg("Update available."))
+    : resolve(msg("Version {version} is available.", { version }));
+}
+
 export function shouldShowArm64IntelBuildWarning(state: DesktopUpdateState | null): boolean {
   return state?.hostArch === "arm64" && state.appArch === "x64";
 }

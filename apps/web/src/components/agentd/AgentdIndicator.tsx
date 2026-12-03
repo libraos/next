@@ -2,6 +2,7 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { AgentdStatus, EnvironmentId } from "@t3tools/contracts";
 import { Link, useParams } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
+import { RefreshCwIcon } from "lucide-react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { useAgentdCloudAccount } from "~/lib/agentdState";
@@ -51,14 +52,48 @@ function useAgentdIndicatorTarget() {
 
 /** Whether background workers can start from the open project, judged as Hand to a worker would. */
 function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string | null) {
-  const { state, status } = useAgentdState(environmentId);
+  const { state, status, refresh } = useAgentdState(environmentId);
   const git = useEnvironmentQuery(
     environmentId === null || cwd === null
       ? null
       : vcsEnvironment.status({ environmentId, input: { cwd } }),
   );
   const isRepo = cwd === null ? undefined : (git.data?.isRepo ?? null);
-  return { state, status, readiness: workerReadiness({ engine: state, status, isRepo }) };
+  return {
+    state,
+    status,
+    readiness: workerReadiness({ engine: state, status, isRepo }),
+    refresh: () => {
+      refresh();
+      git.refresh();
+    },
+  };
+}
+
+/** Re-reads what the popover shows, so a fix made elsewhere shows without reloading the window. */
+function AgentdRefreshButton({
+  environmentId,
+  state,
+  onRefresh,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly state: AgentdIndicatorState;
+  readonly onRefresh: () => void;
+}) {
+  const account = useAgentdCloudAccount(state === "on" ? environmentId : null);
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      onClick={() => {
+        onRefresh();
+        account.refresh();
+      }}
+    >
+      <RefreshCwIcon />
+      <T>Refresh</T>
+    </Button>
+  );
 }
 
 const DOT_CLASS: Record<WorkerReadiness["kind"], string> = {
@@ -145,7 +180,7 @@ export function useCloudWorkersLinked(environmentId: EnvironmentId | null): bool
 /** The sidebar row: whether background workers can start, with the reason and fix one click away. */
 export function AgentdIndicator() {
   const { environmentId, cwd } = useAgentdIndicatorTarget();
-  const { state, status, readiness } = useIndicatorReadiness(environmentId, cwd);
+  const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
   const { label, reason } = useWorkerReadinessText(readiness);
   const canSetUp = useCanSetUpAgentd(environmentId);
   if (environmentId === null) return null;
@@ -188,6 +223,7 @@ export function AgentdIndicator() {
             <Button size="xs" variant="outline" render={<Link to="/settings/workers" />}>
               <T>Worker settings</T>
             </Button>
+            <AgentdRefreshButton environmentId={environmentId} state={state} onRefresh={refresh} />
           </div>
         </div>
       </PopoverPopup>

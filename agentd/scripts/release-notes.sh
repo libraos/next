@@ -38,7 +38,7 @@ The \`.zip\`, \`.blockmap\` and \`latest*.yml\` files are for automatic updates;
 - **Windows:** the installer is signed by Nebula Nova, Inc. SmartScreen may still warn for a while after a release.
 - **macOS:** the app is signed by Nebula Nova, Inc. and notarized by Apple.
 
-The app checks for updates at launch and every four hours and asks before installing. On macOS, 0.4.0 and later (signed and notarized) update in place; 0.3.1 and earlier open this page instead, so install this version by hand once and it updates itself from then on. 0.1.10-agentd.8 and earlier do not check for updates: install this version by hand once.
+The app checks for updates at launch, when you come back to it and every hour, and asks before installing. On macOS, 0.4.0 and later (signed and notarized) update in place; 0.3.1 and earlier open this page instead, so install this version by hand once and it updates itself from then on. 0.1.10-agentd.8 and earlier do not check for updates: install this version by hand once.
 
 Still on the app's earlier version under its old name? Its update installs LibraOS Next in its place on Windows and Linux; on macOS, install LibraOS Next from this page. Threads, settings and sign-in carry over.
 

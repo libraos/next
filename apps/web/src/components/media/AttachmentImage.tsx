@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps, type SyntheticEvent } from "react";
 import { isHeicImageFile } from "../../lib/imageCompression";
+import { useRelayResourceUrl } from "../agentd/relay/relayResources";
 
 type AttachmentImageProps = ComponentProps<"img"> & { name: string; mimeType?: string | undefined };
 
@@ -7,14 +8,15 @@ type AttachmentImageProps = ComponentProps<"img"> & { name: string; mimeType?: s
 const loadImageDecoder = () => import("../files/decodeImagePreview");
 
 export function AttachmentImage({ name, mimeType, ...props }: AttachmentImageProps) {
+  const src = useRelayResourceUrl(props.src, "image");
   const fallback =
     isHeicImageFile({ name, type: mimeType ?? "" }) ||
     /\.tiff?$/i.test(name) ||
     /^image\/tiff$/i.test(mimeType ?? "");
   return fallback ? (
-    <DecodedImage key={props.src} {...props} name={name} mimeType={mimeType} />
+    <DecodedImage key={src} {...props} src={src} name={name} mimeType={mimeType} />
   ) : (
-    <img {...props} />
+    <img {...props} src={src} />
   );
 }
 

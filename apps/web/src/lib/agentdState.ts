@@ -142,7 +142,7 @@ export function useAgentdCommands() {
     stopTask: useAtomCommand(agentdEnvironment.stopTask),
     recheckTask: useAtomCommand(agentdEnvironment.recheckTask, { reportFailure: false }),
     setGitIdentity: useAtomCommand(agentdEnvironment.setGitIdentity, { reportFailure: false }),
-    connectAgent: useAtomCommand(agentdEnvironment.connectAgent),
+    connectAgent: useAtomCommand(agentdEnvironment.connectAgent, { reportFailure: false }),
     joinTeam: useAtomCommand(agentdEnvironment.joinTeam),
     setTeamNode: useAtomCommand(agentdEnvironment.setTeamNode),
     cloudConfigure: useAtomCommand(agentdEnvironment.cloudConfigure),
@@ -237,6 +237,29 @@ export function useAgentdCustomizeCommands() {
   };
 }
 
+/** The hosted knowledge base as LibraOS Engine holds it now. */
+export function useHostedKnowledge(target: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return {
+    environmentId,
+    ...useEnvironmentQuery(
+      environmentId === null
+        ? null
+        : agentdEnvironment.hostedKnowledge({ environmentId, input: {} }),
+      useMessages(),
+    ),
+  };
+}
+
+export function useHostedKnowledgeCommands() {
+  const quiet = { reportFailure: false } as const;
+  return {
+    preview: useAtomCommand(agentdEnvironment.hostedKnowledgePreview, quiet),
+    connect: useAtomCommand(agentdEnvironment.hostedKnowledgeConnect, quiet),
+    disconnect: useAtomCommand(agentdEnvironment.hostedKnowledgeDisconnect, quiet),
+  };
+}
+
 /** The Cloud Workers account alone, with no project: balance, setup and plans. */
 export function useAgentdCloudAccount(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
@@ -273,6 +296,27 @@ export function useAgentdCloudSetup(
     environmentId === null || cwd === null
       ? null
       : agentdEnvironment.cloudSetup({ environmentId, input: { cwd, includeBalance } }),
+    useMessages(),
+  );
+}
+
+export function useAgentdCloudGitHub(cwd: string | null, target: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null
+      ? null
+      : agentdEnvironment.cloudGitHubCheck({ environmentId, input: { cwd } }),
+    useMessages(),
+  );
+}
+
+/** The GitHub repositories Cloud Workers can use; query only for a list Engine truncated. */
+export function useAgentdCloudRepos(query: string | null, target: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || query === null
+      ? null
+      : agentdEnvironment.cloudRepos({ environmentId, input: { query } }),
     useMessages(),
   );
 }

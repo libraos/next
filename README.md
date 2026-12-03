@@ -39,6 +39,17 @@ Chat and Code need one connected agent and no LibraOS account.
 
 ![A task with its goal, criteria, check and budget](agentd/design/shots/hand-to-worker.png)
 
+## Cloud Workers
+
+A worker can run on a LibraOS cloud machine instead of yours. Tick **Run in the cloud** in **Hand to a worker**, and the task uses that machine's resources while you keep working.
+
+- **Set up.** Sign in to LibraOS on the welcome page. That installs this device's Cloud Workers key, with nothing to copy. If you signed in before 0.5.2, choose **Turn on Cloud Workers** on the LibraOS Engine page and approve once in the browser.
+- **Repository.** The checkout's origin must be a GitHub repository with the LibraOS GitHub App installed. The dialog links to the install page.
+- **Result.** A cloud task delivers a branch in that repository, which you open with **Review changes**. It cannot open or comment on issues or pull requests, or reach other repositories.
+- **Cost.** A cloud task always takes a dollar cap, and is paid from your LibraOS credit or plan. **Usage Limits** shows what is left.
+
+The [workers guide](./docs/user/workers.md) covers tasks, budgets and what workers may do without asking.
+
 ## Run from source
 
 You need LibraOS Engine on `PATH` and [Vite+](https://viteplus.dev/guide/) (`curl -fsSL https://vite.plus | bash`). Then:

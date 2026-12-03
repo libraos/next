@@ -6,6 +6,7 @@ import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { NodeChildExecutablePath } from "@t3tools/shared/nodeChildExecutable";
 
 /** binMain's fast path that prints the system store as a JSON array of PEM strings. */
 const SYSTEM_CERTIFICATES_COMMAND = "__system-certificates";
@@ -57,7 +58,7 @@ const readPemList = (stdout: string): ReadonlyArray<string> | null => {
  * cannot be read leaves the trust as it was.
  */
 export const refreshSystemCertificates = Effect.fn("SystemCertificates.refresh")(function* () {
-  const executable = yield* HostProcess.ExecutablePath;
+  const executable = yield* NodeChildExecutablePath;
   const isExecutable = yield* HostProcess.IsExecutable;
   const environment = yield* HostProcess.Environment;
   // In a bundle import.meta.url is bin.mjs; development and tests use this source module.

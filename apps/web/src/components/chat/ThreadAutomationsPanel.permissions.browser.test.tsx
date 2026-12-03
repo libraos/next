@@ -1,6 +1,10 @@
 import { EnvironmentId, ThreadId, ScheduledTaskId, type ScheduledTask } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
+vi.mock(import("../../productProfile"), async (importOriginal) => ({
+  productProfile: { ...(await importOriginal()).productProfile, scheduledTasks: true },
+}));
+
 const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
 vi.mock(import("../../state/session"), async (importOriginal) => ({
   ...(await importOriginal()),

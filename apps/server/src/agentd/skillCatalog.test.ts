@@ -84,6 +84,7 @@ describe("skillsDirectory", () => {
     expect(skillsDirectory("claude", host)).toBe(claude);
     expect(skillsDirectory("codex", host)).toBe(codex);
     expect(workerSkillsDirectories("claude", host)).toEqual([claude]);
+    expect(workerSkillsDirectories("pi", host)).toEqual([codex]);
     expect(workerSkillsDirectories("opencode", host).slice(0, 2)).toEqual([claude, codex]);
   });
 

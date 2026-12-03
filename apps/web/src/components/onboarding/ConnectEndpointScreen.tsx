@@ -1,6 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { LIBRAOS_CONSOLE_API_KEYS_URL, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, ServerIcon, Settings2Icon } from "lucide-react";
 import {
@@ -20,6 +20,7 @@ import {
   useLibraosGatewayCommands,
   useLibraosSignIn,
 } from "../../lib/libraosGatewayState";
+import { libraosConsoleUrl } from "../agentd/libraosConsole";
 import { LibraosCreditsPanel } from "../agentd/LibraosCredits";
 import { LibraosPlansPanel } from "../agentd/LibraosPlans";
 import { AnthropicIcon, OllamaIcon, OpenAI } from "../Icons";
@@ -469,7 +470,7 @@ function GatewayConnectPanel({
         <T>
           Create a key on{" "}
           <a
-            href={LIBRAOS_CONSOLE_API_KEYS_URL}
+            href={libraosConsoleUrl("/api-keys")}
             target="_blank"
             rel="noreferrer noopener"
             className="underline underline-offset-4"

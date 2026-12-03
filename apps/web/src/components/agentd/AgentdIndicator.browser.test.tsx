@@ -1,0 +1,131 @@
+import type { AgentdCloudSetup, AgentdStatus, EnvironmentId } from "@t3tools/contracts";
+import { useSyncExternalStore } from "react";
+import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+
+import "../../index.css";
+import { render } from "../../../test/render";
+import { TooltipProvider } from "../ui/tooltip";
+
+const environmentId = "env-1" as EnvironmentId;
+
+// What agentd answers now, and what the app last read: they differ until something re-reads.
+const engine = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const state = {
+    answer: { status: null as unknown, account: null as unknown },
+    read: { status: null as unknown, account: null as unknown },
+  };
+  const notify = () => listeners.forEach((listener) => listener());
+  return {
+    state,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    refreshStatus: vi.fn(() => {
+      state.read = { ...state.read, status: state.answer.status };
+      notify();
+    }),
+    refreshAccount: vi.fn(() => {
+      state.read = { ...state.read, account: state.answer.account };
+      notify();
+    }),
+  };
+});
+
+function useRead() {
+  return useSyncExternalStore(engine.subscribe, () => engine.state.read);
+}
+
+function readFor(target: EnvironmentId | null, value: unknown) {
+  return target === null ? null : value;
+}
+
+vi.mock("../../lib/agentdState", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/agentdState")>()),
+  useAgentdStatus: (target: EnvironmentId | null) => ({
+    data: readFor(target, useRead().status) as AgentdStatus | null,
+    error: null,
+    failure: null,
+    refresh: engine.refreshStatus,
+  }),
+  useAgentdCloudAccount: (target: EnvironmentId | null) => ({
+    data: readFor(target, useRead().account) as AgentdCloudSetup | null,
+    refresh: engine.refreshAccount,
+  }),
+}));
+
+vi.mock("../../state/environments", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/environments")>()),
+  usePrimaryEnvironmentId: () => environmentId,
+}));
+
+import { AgentdIndicator } from "./AgentdIndicator";
+
+const status = (checks: AgentdStatus["checks"]): AgentdStatus => ({
+  version: "libraos-core v0.1.29",
+  ok: !checks.some((check) => check.status === "fail"),
+  setUp: true,
+  defaultWorker: "claude",
+  teamServer: null,
+  checks,
+});
+
+const account = (balanceUsd: number | null): AgentdCloudSetup => ({
+  supported: true,
+  project: null,
+  balanceUsd,
+  balanceText: null,
+  defaultBudget: null,
+  problem: null,
+});
+
+it("re-reads the Engine and the LibraOS account from the popover's Refresh", async () => {
+  const hookMissing = status([
+    {
+      id: "claude-hooks",
+      status: "fail",
+      detail: "PostToolUse hook missing",
+      fix: "libraos-core connect claude",
+    },
+  ]);
+  engine.state.read = { status: hookMissing, account: account(5) };
+  engine.state.answer = { status: hookMissing, account: account(5) };
+  engine.refreshStatus.mockClear();
+  engine.refreshAccount.mockClear();
+
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  const row = screen.getByRole("button", { name: "Background workers: Setup failed" });
+  await expect.element(row).toBeVisible();
+  expect(row.element().querySelector(".bg-destructive")).not.toBeNull();
+  await row.click();
+  await expect.element(page.getByText("check failing: PostToolUse hook missing")).toBeVisible();
+
+  // The hook is added in a terminal: agentd now passes, but the row keeps its last answer.
+  engine.state.answer = {
+    status: status([{ id: "claude-login", status: "pass", detail: null, fix: null }]),
+    account: account(12),
+  };
+  await expect.element(page.getByText("check failing: PostToolUse hook missing")).toBeVisible();
+
+  await page.getByRole("button", { name: "Refresh" }).click();
+
+  expect(engine.refreshStatus).toHaveBeenCalledOnce();
+  await expect
+    .element(screen.getByRole("button", { name: "Background workers: Ready" }))
+    .toBeVisible();
+  expect(
+    screen
+      .getByRole("button", { name: "Background workers: Ready" })
+      .element()
+      .querySelector(".bg-success"),
+  ).not.toBeNull();
+  await expect.element(page.getByText("set up, default worker Claude Code")).toBeVisible();
+  await expect.element(page.getByText("linked, Cloud Workers credit $12.00")).toBeVisible();
+  expect(engine.refreshAccount).toHaveBeenCalled();
+});

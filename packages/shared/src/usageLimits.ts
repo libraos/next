@@ -311,6 +311,7 @@ export interface LimitAccount {
   readonly limits: ServerProviderUsageLimits;
   /** A prepaid credit balance, shown as text beside the windows; only LibraOS reports one. */
   readonly creditUsd?: number | null | undefined;
+  readonly libraosAllowance?: LibraosAllowance;
 }
 
 export const LIBRAOS_DRIVER = ProviderDriverKind.make("libraos");
@@ -360,12 +361,39 @@ function minutesWindow(
   };
 }
 
+type LibraosAllowanceWindow = NonNullable<AgentdCloudPlanUsage["windows"]>[number];
+
+export interface LibraosAllowance {
+  readonly windows: readonly LibraosAllowanceWindow[];
+  readonly reservedPercent: number | null;
+  readonly includesWorkerTime: boolean;
+}
+
+function planAllowance(plan: AgentdCloudPlanUsage): LibraosAllowance | null {
+  const windows: LibraosAllowanceWindow[] = [];
+  for (const name of ["5h", "7d", "month"] as const) {
+    const reported = plan.windows?.find((window) => window.name === name);
+    const monthly = name === "month";
+    const usedPercent = reported?.usedPercent ?? (monthly ? plan.usedPercent : null);
+    if (usedPercent != null) {
+      windows.push({
+        name,
+        usedPercent,
+        resetsAt: reported?.resetsAt ?? (monthly ? plan.monthEndsAt : null),
+      });
+    }
+  }
+  const reservedPercent = plan.reservedPercent ?? null;
+  if (windows.length === 0 && reservedPercent === null) return null;
+  return { windows, reservedPercent, includesWorkerTime: plan.includedMinutes === null };
+}
+
 export interface LibraosCopy {
   readonly windowLabel: string;
   readonly minutesLeft: (left: number, included: number) => string;
 }
 
-/** The LibraOS account as a usage row: one monthly window for a plan, and the credit balance. */
+/** The LibraOS account's plan allowance, separate worker minutes and prepaid credits. */
 export function libraosLimitAccount(
   reading: LibraosReading | null,
   environment: { readonly environmentId: EnvironmentId; readonly label: string },
@@ -373,6 +401,7 @@ export function libraosLimitAccount(
 ): LimitAccount | null {
   if (reading === null) return null;
   const window = reading.plan ? minutesWindow(reading.plan, copy) : null;
+  const allowance = reading.plan ? planAllowance(reading.plan) : null;
   return {
     key: `${environment.environmentId}:libraos`,
     driver: LIBRAOS_DRIVER,
@@ -388,6 +417,7 @@ export function libraosLimitAccount(
       windows: window ? [window] : [],
     },
     creditUsd: reading.balanceUsd,
+    ...(allowance ? { libraosAllowance: allowance } : {}),
   };
 }
 
@@ -591,6 +621,7 @@ export interface LimitPoolWindow {
   readonly remainingPercent: number;
   readonly usedPercent: number;
   readonly pace: LimitPace | null;
+  readonly paceRemainingPercent: number | null;
   readonly resets: ReadonlyArray<{
     readonly member: LimitPoolMember;
     readonly at: number;
@@ -829,6 +860,7 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
       usedPercent: Math.round(usedPercent),
       remainingPercent: Math.round(100 - usedPercent),
       pace: meanElapsed === null ? null : paceOfShares(timedUsed, meanElapsed),
+      paceRemainingPercent: meanElapsed === null ? null : Math.round((1 - meanElapsed) * 100),
       resets,
     };
   });
@@ -921,6 +953,11 @@ export function isUsageLimitsCommand(prompt: string): boolean {
   return prompt.trim().toLowerCase() === "/usage-limits";
 }
 
+// A hub that could not be read may route any driver. An HTTP quota source never lists accounts
+// here, so its failure says nothing about which providers have limits.
+const unreadableHub = (source: UsageLimitSourceSnapshots[number]) =>
+  source.kind === "cliproxy" && source.error !== undefined && source.accounts.length === 0;
+
 export function hasProviderUsageLimits(
   driver: ServerProvider["driver"],
   providers: readonly ServerProvider[],
@@ -930,8 +967,7 @@ export function hasProviderUsageLimits(
     providersWithLimits(providers).some((provider) => provider.driver === driver) ||
     sources.some(
       (source) =>
-        source.accounts.some((account) => account.driver === driver) ||
-        (source.error !== undefined && source.accounts.length === 0),
+        source.accounts.some((account) => account.driver === driver) || unreadableHub(source),
     )
   );
 }
@@ -943,9 +979,7 @@ export function sameUsageLimitCommandCoverage(
   const coverage = (sources: UsageLimitSourceSnapshots) =>
     new Set(
       sources.flatMap((source) =>
-        source.error !== undefined && source.accounts.length === 0
-          ? ["*"]
-          : source.accounts.map((account) => String(account.driver)),
+        unreadableHub(source) ? ["*"] : source.accounts.map((account) => String(account.driver)),
       ),
     );
   const before = coverage(previous);
@@ -962,9 +996,7 @@ export function withUsageLimitsCommands(
     ...providersWithLimits(providers).map((provider) => provider.driver),
     ...sources.flatMap((source) => source.accounts.map((account) => account.driver)),
   ]);
-  const unreadableSource = sources.some(
-    (source) => source.error !== undefined && source.accounts.length === 0,
-  );
+  const unreadableSource = sources.some(unreadableHub);
   return providers.map((provider) => {
     if (!unreadableSource && !supportedDrivers.has(provider.driver)) return provider;
     const commands = (items: readonly ServerProviderSlashCommand[]) => [

@@ -15,6 +15,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useThreadShell, useThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { ThreadMcpApp } from "./McpAppWebView";
+import { McpAppViewGate } from "../agentd/McpAppViewGate";
 
 type McpAppFullscreenScreenProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -167,18 +168,20 @@ function McpAppFullscreen({
             </Text>
           )
         ) : size.width > 0 ? (
-          <ThreadMcpApp
-            environmentId={environmentId}
-            threadId={threadId}
-            conversationThreadId={conversationThreadId}
-            itemId={itemId}
-            revision={params.revision ?? (item == null ? "" : turnItemDetailRevision(item))}
-            app={app}
-            width={size.width}
-            height={size.height}
-            displayMode="fullscreen"
-            onExitFullscreen={onClose}
-          />
+          <McpAppViewGate environmentId={environmentId}>
+            <ThreadMcpApp
+              environmentId={environmentId}
+              threadId={threadId}
+              conversationThreadId={conversationThreadId}
+              itemId={itemId}
+              revision={params.revision ?? (item == null ? "" : turnItemDetailRevision(item))}
+              app={app}
+              width={size.width}
+              height={size.height}
+              displayMode="fullscreen"
+              onExitFullscreen={onClose}
+            />
+          </McpAppViewGate>
         ) : null}
       </View>
     </View>

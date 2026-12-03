@@ -6,6 +6,7 @@ import { useAgentdCloudAccount } from "../../lib/agentdState";
 import { Button } from "../ui/button";
 import { AgentdLoading, AgentdReadError } from "./AgentdPageReads";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
+import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
 
 /** The AgentD page's Cloud Workers account: its credit, and setting up or replacing its key. */
 export function AgentdPageCloud({ environmentId }: { readonly environmentId: EnvironmentId }) {
@@ -75,6 +76,7 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
           <T>LibraOS balance unavailable.</T>
         </p>
       )}
+      {replacing ? null : <CloudWorkersGitHubSetup environmentId={environmentId} setup={setup} />}
       {replacing ? (
         form(() => setReplacing(false))
       ) : setup.canConfigure ? (

@@ -2,10 +2,18 @@
 // pattern is anchored to a phrase agentd prints, so a path or project name that happens to contain
 // "byok", "cloud-key" or "[cloud]" is not read as a setup or credential problem.
 
-import { AgentdCommandError, chmodPrivateCommand } from "@t3tools/contracts";
+import {
+  AgentdCloudGitHubRefusal,
+  AgentdCommandError,
+  chmodPrivateCommand,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 const isCommandError = Schema.is(AgentdCommandError);
+const isGitHubRefusal = Schema.is(AgentdCloudGitHubRefusal);
+const githubRefusalJson = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ reason: AgentdCloudGitHubRefusal })),
+);
 
 export type CloudProblem = "setup" | "credit" | "repository";
 
@@ -54,6 +62,26 @@ const STATE_REASONS: Readonly<Record<string, string>> = {
   cancelled: "The task was cancelled.",
 };
 
+const githubReasons = {
+  not_connected: "Connect GitHub to run this task in Cloud Workers.",
+  token_revoked: "Reconnect GitHub to run this task in Cloud Workers.",
+  no_push: "Your connected GitHub account needs push access to this repository.",
+  not_found: "Cloud Workers couldn’t find this repository with your connected GitHub account.",
+  app_not_installed: CLOUD_REASONS.repository,
+} satisfies Record<AgentdCloudGitHubRefusal, string>;
+
+export function cloudGitHubRefusal(message: string): AgentdCloudGitHubRefusal | null {
+  if (message.trimStart().startsWith("{")) {
+    const json = githubRefusalJson(message);
+    if (json._tag === "Some") return json.value.reason;
+  }
+  const code =
+    /^[ \t]*(?:(?:error|handoff offer|cloud(?: offer| github(?: access)?)?|repository_not_authorized):[ \t]*)*(?:github_)?(not_connected|token_revoked|no_push|not_found|app_not_installed)(?=:|\s|$)/im
+      .exec(message)?.[1]
+      ?.toLowerCase();
+  return isGitHubRefusal(code) ? code : null;
+}
+
 export function cloudSetupProblem(message: string): CloudProblem | null {
   if (
     /GitHub App is not installed|github[ _-]app.*(?:not installed|not configured)|repo(?:sitory)?[ _]not[ _]allowed|\bno repository access\b/i.test(
@@ -76,6 +104,8 @@ const GATEWAY_UNAVAILABLE = /\b503 auth_unavailable\b|\bno auth available\b/i;
 
 /** A specific reason for agentd's message, or null when it names nothing this app recognises. */
 export function cloudReason(message: string): string | null {
+  const github = cloudGitHubRefusal(message);
+  if (github !== null) return githubReasons[github];
   // Before the sign-in patterns: the gateway's message quotes its own upstream 401 and tokens.
   if (GATEWAY_UNAVAILABLE.test(message)) return CLOUD_REASONS.gatewayUnavailable;
   const setup = cloudSetupProblem(message);
@@ -182,7 +212,7 @@ const REFUSALS: ReadonlySet<string> = new Set([
 
 /** agentd refused the offer outright, so it made no task and no cloud job. */
 export function refusedBeforeTask(message: string): boolean {
-  if (SHARED_FILE.test(message)) return true;
+  if (cloudGitHubRefusal(message) !== null || SHARED_FILE.test(message)) return true;
   const reason = cloudReason(message);
   return reason !== null && REFUSALS.has(reason);
 }

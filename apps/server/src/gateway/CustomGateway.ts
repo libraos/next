@@ -298,6 +298,8 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
         ),
       );
     }
+    // Probed without a key when added, its MCP endpoint may have refused it.
+    if (addedKey) yield* probeMcp(updated, key);
     return {
       kind: "added",
       gateway: summarize(saved.providerInstances, updated, true),

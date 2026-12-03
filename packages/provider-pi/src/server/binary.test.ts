@@ -1,5 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -65,14 +66,41 @@ it.layer(NodeServices.layer)("resolvePiBinaryPath", (it) => {
   );
 });
 
-it("piCommandLine runs a script on this runtime and a binary as is", () => {
-  const env = { PATH: "/bin" };
-  assert.deepStrictEqual(piCommandLine("pi", ["--version"], env), {
-    command: "pi",
-    args: ["--version"],
-    env,
-  });
-  const script = piCommandLine("/app/cli.js", ["--mode", "rpc"], env);
-  assert.strictEqual(script.command, process.execPath);
-  assert.deepStrictEqual(script.args, ["/app/cli.js", "--mode", "rpc"]);
+it.layer(NodeServices.layer)("piCommandLine", (it) => {
+  it.effect("runs a script on this runtime and a binary as is", () =>
+    Effect.gen(function* () {
+      const env = { PATH: "/bin" };
+      assert.deepStrictEqual(yield* piCommandLine("pi", ["--version"], env), {
+        command: "pi",
+        args: ["--version"],
+        env,
+      });
+      const script = yield* piCommandLine("/app/cli.js", ["--mode", "rpc"], env);
+      assert.strictEqual(script.command, "/runtime/node");
+      assert.deepStrictEqual(script.args, ["/app/cli.js", "--mode", "rpc"]);
+    }).pipe(
+      Effect.provideService(HostProcess.ExecutablePath, "/runtime/node"),
+      Effect.provideService(HostProcess.Platform, "darwin"),
+    ),
+  );
+
+  it.effect("runs a script on a macOS app's Helper", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const app = `${yield* fs.makeTempDirectoryScoped()}/LibraOS Next.app/Contents`;
+      const helperDir = `${app}/Frameworks/LibraOS Next Helper.app/Contents/MacOS`;
+      yield* fs.makeDirectory(helperDir, { recursive: true });
+      yield* fs.writeFileString(`${helperDir}/LibraOS Next Helper`, "");
+      const env = { PATH: "/bin" };
+      const onApp = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(HostProcess.ExecutablePath, `${app}/MacOS/LibraOS Next`),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+        );
+      const script = yield* onApp(piCommandLine("/app/cli.js", ["--version"], env));
+      assert.strictEqual(script.command, `${helperDir}/LibraOS Next Helper`);
+      assert.deepStrictEqual(script.args, ["/app/cli.js", "--version"]);
+      assert.strictEqual((yield* onApp(piCommandLine("pi", ["--version"], env))).command, "pi");
+    }).pipe(Effect.scoped),
+  );
 });

@@ -1,4 +1,6 @@
-import type { LibraosGatewayAccount } from "@t3tools/contracts";
+import { LIBRAOS_CLOUD_ORIGIN, type LibraosGatewayAccount } from "@t3tools/contracts";
+
+import { consolePageUrl } from "./consoleOrigin.ts";
 
 // LibraOS Cloud's device sign-in (RFC 8628, client agentd-desktop) and the Gateway key a sign-in
 // token may create. Answers are read here so the service only moves bytes.
@@ -20,20 +22,16 @@ export interface DeviceCode {
   readonly intervalSeconds: number;
 }
 
-const isHttpsUrl = (value: string) => {
-  try {
-    return new URL(value).protocol === "https:";
-  } catch {
-    return false;
-  }
-};
-
-export function parseDeviceCode(body: unknown): DeviceCode | null {
+export function parseDeviceCode(
+  body: unknown,
+  consoleOrigin: string = LIBRAOS_CLOUD_ORIGIN,
+): DeviceCode | null {
   if (!isRecord(body)) return null;
   const deviceCode = text(body.device_code);
   const userCode = text(body.user_code);
   const verificationUri = text(body.verification_uri);
-  if (!deviceCode || !userCode || !isHttpsUrl(verificationUri)) return null;
+  const isPage = (value: string) => consolePageUrl(value, consoleOrigin) !== null;
+  if (!deviceCode || !userCode || !isPage(verificationUri)) return null;
   const complete = text(body.verification_uri_complete);
   const expires = Number(body.expires_in);
   const interval = Number(body.interval);
@@ -41,7 +39,7 @@ export function parseDeviceCode(body: unknown): DeviceCode | null {
     deviceCode,
     userCode,
     verificationUri,
-    verificationUriComplete: isHttpsUrl(complete) ? complete : verificationUri,
+    verificationUriComplete: isPage(complete) ? complete : verificationUri,
     expiresInSeconds: Number.isFinite(expires) && expires > 0 ? expires : 600,
     intervalSeconds: Number.isFinite(interval) && interval > 0 ? interval : 5,
   };

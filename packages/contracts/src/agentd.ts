@@ -8,8 +8,28 @@ import { AgentdBackupFileName } from "./assets.ts";
 export const AgentdHandoffId = Schema.String.check(Schema.isPattern(/^hof-[0-9a-f]{6,32}$/));
 export type AgentdHandoffId = typeof AgentdHandoffId.Type;
 
-export const AgentdWorkerTool = Schema.Literals(["claude", "codex", "opencode"]);
+export const AgentdWorkerTool = Schema.Literals(["claude", "codex", "opencode", "pi"]);
 export type AgentdWorkerTool = typeof AgentdWorkerTool.Type;
+
+// Engine's worker-tools.md: capabilities describe enforcement, not whether a tool is installed.
+export const AGENTD_WORKER_CAPABILITIES = {
+  claude: { sandbox: false, commandRules: "hook", permissionBridge: true },
+  codex: { sandbox: true, commandRules: "advisory", permissionBridge: false },
+  opencode: { sandbox: false, commandRules: "deny", permissionBridge: false },
+  pi: { sandbox: false, commandRules: "none", permissionBridge: false },
+} as const satisfies Record<
+  AgentdWorkerTool,
+  { readonly sandbox: boolean; readonly commandRules: string; readonly permissionBridge: boolean }
+>;
+
+export const AgentdCloudGitHubRefusal = Schema.Literals([
+  "not_connected",
+  "token_revoked",
+  "no_push",
+  "not_found",
+  "app_not_installed",
+]);
+export type AgentdCloudGitHubRefusal = typeof AgentdCloudGitHubRefusal.Type;
 
 export class AgentdNotFoundError extends Schema.TaggedError<AgentdNotFoundError>()(
   "AgentdNotFoundError",
@@ -29,6 +49,7 @@ export class AgentdCommandError extends Schema.TaggedError<AgentdCommandError>()
     replaceSubmission: Schema.optionalKey(Schema.String),
     /** A credential file of the user's that others can read; the app can make it private. */
     privateFile: Schema.optionalKey(Schema.String),
+    cloudGitHubRefusal: Schema.optionalKey(AgentdCloudGitHubRefusal),
     /** The BYOK key field whose file holds the other provider's key; only to a host-file reader. */
     wrongKeyFile: Schema.optionalKey(Schema.Literals(["anthropic", "openai"])),
     /** The folder Claude Code hasn't been allowed to work in; Start asks before trusting it. */
@@ -187,6 +208,7 @@ export const AgentdHandoffShowJson = Schema.Struct({
         total_usd: NullableNumber,
         note: NullableString,
         result: NullableString,
+        reason: NullableString,
       }),
     ),
   ),
@@ -462,6 +484,7 @@ export const AgentdTask = Schema.Struct({
       totalUsd: Schema.NullOr(Schema.Number),
       /** The job failed because the Job API's GitHub App can't reach the repository. */
       problem: Schema.optionalKey(Schema.Literals(["repository"])),
+      githubRefusal: Schema.optionalKey(AgentdCloudGitHubRefusal),
       /** The task's own PR, else GitHub's compare page for its pushed branch; null without either. */
       pullRequest: Schema.optionalKey(
         Schema.NullOr(Schema.Struct({ url: Schema.String, number: Schema.NullOr(Schema.Number) })),
@@ -544,7 +567,19 @@ export type AgentdTaskInput = typeof AgentdTaskInput.Type;
 export const AgentdStopTaskInput = Schema.Struct({ id: AgentdHandoffId, reason: TaskText });
 export type AgentdStopTaskInput = typeof AgentdStopTaskInput.Type;
 
+// These policies belong to Engine configuration. Explicitly refuse them instead of stripping
+// unknown fields and launching a worker without the caller's requested protection or session.
+const UnsupportedWorkerOptions = {
+  sandbox: Schema.optionalKey(Schema.Never),
+  network: Schema.optionalKey(Schema.Never),
+  rules: Schema.optionalKey(Schema.Never),
+  commandRules: Schema.optionalKey(Schema.Never),
+  permissionMode: Schema.optionalKey(Schema.Never),
+  resume: Schema.optionalKey(Schema.Never),
+};
+
 export const AgentdStartTaskInput = Schema.Struct({
+  ...UnsupportedWorkerOptions,
   goal: TaskText,
   accept: Schema.Array(TaskText).check(Schema.isMaxLength(20)),
   /** Null runs the task with no check (`--no-check`). */
@@ -577,6 +612,7 @@ export const AgentdStartTaskResult = Schema.Struct({
   /** Why dispatch failed; the task stays offered in agentd. */
   note: Schema.NullOr(Schema.String),
   blocking: Schema.optionalKey(AgentdBlockingTask),
+  cloudGitHubRefusal: Schema.optionalKey(AgentdCloudGitHubRefusal),
   /** The task is an earlier cloud submission agentd found; nothing from this Start was sent. */
   earlier: Schema.optionalKey(Schema.Boolean),
 });
@@ -585,6 +621,7 @@ export type AgentdStartTaskResult = typeof AgentdStartTaskResult.Type;
 /** Dispatch an existing offered task, optionally resolving a conflict from an earlier start. */
 export const AgentdRetryStartInput = Schema.Union([
   Schema.Struct({
+    ...UnsupportedWorkerOptions,
     id: AgentdHandoffId,
     worker: AgentdWorkerTool,
     action: Schema.Literals(["release", "force"]),
@@ -592,6 +629,7 @@ export const AgentdRetryStartInput = Schema.Union([
     queued: Schema.optionalKey(Schema.Literal(true)),
   }),
   Schema.Struct({
+    ...UnsupportedWorkerOptions,
     id: AgentdHandoffId,
     worker: AgentdWorkerTool,
     action: Schema.Literals(["queued", "parked"]),
@@ -649,6 +687,10 @@ export const AgentdCloudKeyFile = AbsolutePath.check(Schema.isPattern(/^[^\0\r\n
 export const AgentdCloudBudget = Schema.String.check(
   Schema.isPattern(/^(?:(?!0+m)[0-9]{1,4}m,)?\$(?!0+(?:\.0{1,2})?$)[0-9]{1,4}(?:\.[0-9]{1,2})?$/),
 );
+/** OWNER/REPO as GitHub names it. */
+export const AgentdGitHubRepository = Schema.String.check(
+  Schema.isPattern(/^[a-z\d][a-z\d-]{0,38}\/(?!-|\.{1,2}$)[\w.-]{1,100}$/i),
+);
 export const AgentdCloudTaskInput = Schema.Struct({
   goal: AgentdStartTaskInput.fields.goal,
   accept: AgentdStartTaskInput.fields.accept,
@@ -663,6 +705,8 @@ export const AgentdCloudTaskInput = Schema.Struct({
     plan: Schema.optionalKey(AgentdCloudPlan),
     claudeTokenFile: Schema.optionalKey(AgentdCloudKeyFile),
     codexAuthFile: Schema.optionalKey(AgentdCloudKeyFile),
+    /** The repository chosen in the picker; absent runs on the checkout's origin. */
+    project: Schema.optionalKey(AgentdGitHubRepository),
     /** The user saw that agentd has no task for this earlier submission and offers this draft in its place. */
     replaceSubmission: Schema.optionalKey(
       Schema.String.check(
@@ -679,6 +723,92 @@ export const AgentdCloudSetupInput = Schema.Struct({
   includeBalance: Schema.Boolean,
 });
 export type AgentdCloudSetupInput = typeof AgentdCloudSetupInput.Type;
+
+export const AgentdCloudGitHubCheckInput = Schema.Struct({ cwd: Schema.NullOr(AbsolutePath) });
+export type AgentdCloudGitHubCheckInput = typeof AgentdCloudGitHubCheckInput.Type;
+
+export const LIBRAOS_GITHUB_APP_INSTALL_URL = "https://github.com/apps/libraos/installations/new";
+
+export const AgentdCloudGitHubCheck = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("unsupported") }),
+  Schema.Struct({ state: Schema.Literal("connected"), login: Schema.String }),
+  Schema.Struct({
+    state: Schema.Literal("ready"),
+    login: Schema.String,
+    repository: Schema.String,
+  }),
+  Schema.Struct({
+    state: AgentdCloudGitHubRefusal,
+    repository: Schema.NullOr(Schema.String),
+    login: Schema.NullOr(Schema.String),
+    installUrl: Schema.NullOr(Schema.Literal(LIBRAOS_GITHUB_APP_INSTALL_URL)),
+  }),
+]);
+export type AgentdCloudGitHubCheck = typeof AgentdCloudGitHubCheck.Type;
+
+export const AgentdCloudReposInput = Schema.Struct({
+  /** Empty lists every repository; else Engine filters them, for lists too long to send whole. */
+  query: Schema.String.check(Schema.isPattern(/^[\w./-]{0,140}$/)),
+});
+export type AgentdCloudReposInput = typeof AgentdCloudReposInput.Type;
+
+export const AgentdCloudRepository = Schema.Struct({
+  fullName: AgentdGitHubRepository,
+  private: Schema.Boolean,
+});
+export type AgentdCloudRepository = typeof AgentdCloudRepository.Type;
+
+const HttpsUrl = Schema.String.check(Schema.isPattern(/^https:\/\/[^\s]{1,2000}$/));
+
+export const AgentdCloudRepos = Schema.Union([
+  /** Engine has no `cloud repos`, or its Cloud can't list them: the checkout's origin stays. */
+  Schema.Struct({ state: Schema.Literal("unsupported") }),
+  Schema.Struct({
+    state: Schema.Literal("listed"),
+    /** Why the list is empty; null when GitHub is connected and the App is installed somewhere. */
+    reason: Schema.NullOr(Schema.Literals(["not_connected", "token_revoked", "app_not_installed"])),
+    login: Schema.NullOr(Schema.String),
+    repos: Schema.Array(AgentdCloudRepository),
+    /** More repositories than Engine lists: search asks Engine instead of filtering these. */
+    truncated: Schema.Boolean,
+    installUrl: Schema.NullOr(HttpsUrl),
+    settingsUrl: Schema.NullOr(HttpsUrl),
+  }),
+]);
+export type AgentdCloudRepos = typeof AgentdCloudRepos.Type;
+
+export const AgentdCloudGitHubConnectResult = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("connected"), login: Schema.String }),
+  Schema.Struct({ state: Schema.Literals(["denied", "expired", "failed"]) }),
+]);
+export type AgentdCloudGitHubConnectResult = typeof AgentdCloudGitHubConnectResult.Type;
+
+export const AgentdCloudGitHubConnectInput = Schema.Struct({
+  attempt: Schema.String.check(Schema.isUUID()),
+});
+export type AgentdCloudGitHubConnectInput = typeof AgentdCloudGitHubConnectInput.Type;
+
+export const AgentdCloudGitHubPending = Schema.Struct({
+  state: Schema.Literal("pending"),
+  url: Schema.String.check(
+    Schema.isPattern(/^https:\/\/console\.libraos\.com\/github\/connect\/ghc_[a-z\d_-]{1,128}$/i),
+  ),
+  code: Schema.String.check(Schema.isPattern(/^[A-Z\d]{4}-[A-Z\d]{4}$/)),
+});
+
+export const AgentdCloudGitHubConnect = Schema.Union([
+  Schema.Struct({
+    ...AgentdCloudGitHubPending.fields,
+    attempt: AgentdCloudGitHubConnectInput.fields.attempt,
+  }),
+  AgentdCloudGitHubConnectResult,
+]);
+export type AgentdCloudGitHubConnect = typeof AgentdCloudGitHubConnect.Type;
+
+export function isLibraosJobApi(url: string | null | undefined): boolean {
+  return url != null && url.replace(/\/+$/, "") === "https://cloud-api.libraos.com";
+}
+
 /** One plan's credential as agentd reports it; the app never opens the file. */
 export const AgentdCloudPlanState = Schema.Struct({
   /** The installed agentd takes this plan's jobs. */
@@ -697,13 +827,28 @@ export const AgentdCloudSubscription = Schema.Struct({
   setupUnavailable: Schema.Boolean,
 });
 export type AgentdCloudSubscription = typeof AgentdCloudSubscription.Type;
-/** A plan account's worker minutes this month, as `agentd cloud balance` reports them. */
+export const AgentdCloudPlanWindowName = Schema.Literals(["5h", "7d", "month"]);
+
+/** The plan's allowance and any separate worker minutes, as `agentd cloud balance` reports them. */
 export const AgentdCloudPlanUsage = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   includedMinutes: Schema.NullOr(Schema.Number),
   usedMinutes: Schema.NullOr(Schema.Number),
   reservedMinutes: Schema.NullOr(Schema.Number),
   leftMinutes: Schema.NullOr(Schema.Number),
+  usedPercent: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  reservedPercent: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  leftPercent: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  availableNowPercent: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  windows: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        name: AgentdCloudPlanWindowName,
+        usedPercent: Schema.Number,
+        resetsAt: Schema.NullOr(Schema.String),
+      }),
+    ),
+  ),
   /** RFC 3339; null when agentd didn't give a valid one. */
   monthEndsAt: Schema.NullOr(Schema.String),
 });
@@ -718,6 +863,8 @@ export const AgentdCloudSetup = Schema.Struct({
   canConfigure: Schema.optionalKey(Schema.Boolean),
   /** The Job API `cloud setup` sends the account key to; null when agentd didn't say. */
   setupUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  /** The hosted Job API and Engine can check the account's GitHub connection. */
+  githubAvailable: Schema.optionalKey(Schema.Boolean),
   /** Null when this agentd has no subscription jobs or the balance was not read. */
   subscription: Schema.optionalKey(Schema.NullOr(AgentdCloudSubscription)),
   project: Schema.NullOr(Schema.String),
@@ -873,7 +1020,7 @@ export const AgentdTeamNodeStatus = Schema.Struct({
   task: Schema.NullOr(Schema.String),
   /** What agentd said when the worker failed or ended. */
   note: Schema.NullOr(Schema.String),
-  /** Installed agents among claude, codex and opencode. */
+  /** Installed agents supported as Engine workers. */
   tools: Schema.Array(AgentdWorkerTool),
 });
 export type AgentdTeamNodeStatus = typeof AgentdTeamNodeStatus.Type;

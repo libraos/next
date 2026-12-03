@@ -12,6 +12,7 @@ import * as CursorSdk from "@t3tools/provider-cursor/server/CursorSdk";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { NodeChildExecutablePath } from "@t3tools/shared/nodeChildExecutable";
 
 export type ProviderOrchestrationAdapterInfrastructure =
   | ClaudeAdapterV2.ClaudeAgentSdkQueryRunner
@@ -40,7 +41,7 @@ export const layerIdAllocator = Layer.unwrap(
 
 const resolveCursorWorkerLaunch = Effect.gen(function* () {
   const path = yield* Path.Path;
-  const command = yield* HostProcess.ExecutablePath;
+  const command = yield* NodeChildExecutablePath;
   const isExecutable = yield* HostProcess.IsExecutable;
   const providerProcesses = yield* ProviderProcesses.ProviderProcesses;
   // In a bundle import.meta.url is bin.mjs; development and tests use this source module.

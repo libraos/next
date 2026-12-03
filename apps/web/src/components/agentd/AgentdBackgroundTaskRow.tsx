@@ -27,10 +27,12 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
-import { BackgroundTaskCard } from "./BackgroundTaskCard";
+import { BackgroundTaskCard, type BackgroundTaskCardLink } from "./BackgroundTaskCard";
+import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 import { CloudTaskReviewActions } from "./CloudTaskReview";
 import { GitHubAppNeeded, InstallGitHubAppButton, useLibraosJobApi } from "./GitHubAppInstall";
 import {
+  agentdTaskAnchor,
   agentdTaskApprovals,
   agentdTaskBudgetUse,
   type AgentdTaskBudgetTone,
@@ -63,6 +65,8 @@ function workerName(tool: string | null): string | null {
       return "Codex";
     case "opencode":
       return "opencode";
+    case "pi":
+      return "Pi";
     default:
       return tool;
   }
@@ -592,6 +596,7 @@ export function AgentdBackgroundTaskRow(props: {
   readonly row: AgentdTaskRow;
   readonly environmentId: EnvironmentId;
   readonly section: "running" | "queued" | "waiting" | "finished";
+  readonly link?: BackgroundTaskCardLink | null;
 }) {
   const { row, environmentId, section } = props;
   const queued = section === "queued";
@@ -615,8 +620,11 @@ export function AgentdBackgroundTaskRow(props: {
   const elapsedMs = useElapsedMs(queued ? null : task, live && task?.started != null);
   const showBudget = task !== null && !cloud && (!finished || task.started !== null);
   const stuck = section === "waiting" && task !== null && isStuckAgentdTask(task);
+  const githubRefusal = task?.cloud?.githubRefusal;
   return (
     <BackgroundTaskCard
+      id={agentdTaskAnchor(row.id)}
+      link={props.link ?? null}
       title={title}
       summary={
         <>
@@ -688,13 +696,22 @@ export function AgentdBackgroundTaskRow(props: {
               </span>
             </>
           ) : null}
-          {cloud && task?.note ? (
+          {cloud && task?.note && githubRefusal === undefined ? (
             <span className="basis-full wrap-anywhere text-destructive">{task.note}</span>
           ) : null}
           {showBudget ? (
             <TaskBudgetBar task={task} finished={finished} elapsedMs={elapsedMs} />
           ) : null}
         </>
+      }
+      notice={
+        githubRefusal === undefined ? null : (
+          <CloudGitHubRefusal
+            environmentId={environmentId}
+            reason={githubRefusal}
+            repository={task?.project ?? row.project ?? null}
+          />
+        )
       }
       action={
         !finished ? (

@@ -77,6 +77,7 @@ export type T3McpToolSummaryAction =
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
+  | "search-repo-prs"
   | "create-pr"
   | "update-pr"
   | "respond-pr"
@@ -145,6 +146,11 @@ export function normalizeLegacyAppMcpAllowedTool(entry: string): string {
     ? entry
     : `mcp__${APP_MCP_SERVER_NAME}__${normalizeLegacyAppMcpToolName(tool)}`;
 }
+const PULL_REQUEST_SEARCH = tool(
+  ["Search", "Searching", "Searched", "pull requests"],
+  "search-repo-prs",
+  "pull-request",
+);
 
 const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   link_pull_request: tool(
@@ -432,6 +438,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
+  thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
+    "thread-update",
+  ),
   environment_links: tool(
     ["List", "Listing", "Listed", "linked environments"],
     "environment-links",
@@ -451,6 +461,10 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
+  thread_import: tool(
+    ["Import", "Importing", "Imported", "a thread from another environment"],
+    "thread-create",
+  ),
   project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
   project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
   project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
@@ -556,7 +570,12 @@ export function resolveT3McpToolDefinition(
 ): T3McpToolDefinition | null {
   const name = toolName == null ? null : resolveT3McpToolName(toolName);
   if (name === null || !Object.hasOwn(T3_MCP_TOOLS, name)) return null;
-  const action = asSummaryInput(input)?.action;
+  const fields = asSummaryInput(input);
+  if (name === "pull_request_list") {
+    const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
+    if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
+  }
+  const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)
     ? T3_MCP_TOOLS[actionTool]!

@@ -7,10 +7,10 @@ import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Kbd } from "../ui/kbd";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export interface ModelRowSource {
   readonly instanceId: ProviderInstanceId;
@@ -55,6 +55,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   onToggleVariants?: () => void;
   variantsExpanded?: boolean;
   isFavorite: boolean;
+  favoriteStarOnHover?: boolean;
   isSelected: boolean;
   /** Marks this instance apart from another of the same provider. */
   showInstanceBadge: boolean;
@@ -98,7 +99,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
         indicatorBackground="var(--popover)"
         badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
       />
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
+      <div className="flex min-w-0 flex-auto items-center gap-2 text-left">
         <div
           className="min-w-0 truncate text-sm font-normal leading-snug"
           // Names the row in full on hover only when it is cut off.
@@ -113,7 +114,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
         </div>
         {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
         {props.subProvider ? (
-          <span className="min-w-0 shrink truncate text-xs text-muted-foreground/70">
+          <span className="min-w-0 shrink-[99999] truncate text-xs text-muted-foreground/70">
             {props.subProvider}
           </span>
         ) : null}
@@ -132,7 +133,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
         ) : null}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* The source gives way before the model's name does. */}
+      <div className="flex min-w-16 shrink-[99999] items-center gap-1.5">
         {/* Pointing at a model with several sources offers each one, in its color. */}
         {props.sources && !props.disabledReason ? (
           <span className="hidden items-center gap-1 group-hover:flex">
@@ -184,44 +186,41 @@ export const ModelListRow = memo(function ModelListRow(props: {
           </Button>
         ) : (
           <span
-            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
             data-model-source={props.sourceLabel}
           >
             <SourceDot color={props.sourceColor} />
             <span className="max-w-40 truncate">{props.sourceLabel}</span>
           </span>
         )}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                size="icon-xs"
-                variant="ghost-muted"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  props.onToggleFavorite(props.instanceId, props.slug);
-                }}
-                onKeyDown={(event) => {
-                  event.stopPropagation();
-                }}
-                disabled={Boolean(props.disabledReason)}
-                aria-label={props.isFavorite ? gt("Remove from favorites") : gt("Add to favorites")}
-              >
-                <StarIcon
-                  className={cn(
-                    "size-3.5 sm:size-3",
-                    props.isFavorite && "fill-current text-warning",
-                    !props.isFavorite &&
-                      "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
-                  )}
-                />
-              </Button>
-            }
-          />
-          <TooltipPopup side="top" align="center">
-            {props.isFavorite ? gt("Remove from favorites") : gt("Add to favorites")}
-          </TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <Button
+              size="icon-xs"
+              variant="ghost-muted"
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onToggleFavorite(props.instanceId, props.slug);
+              }}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+              }}
+              disabled={Boolean(props.disabledReason)}
+              aria-label={props.isFavorite ? gt("Remove from favorites") : gt("Add to favorites")}
+            >
+              <StarIcon
+                className={cn(
+                  "size-3.5 sm:size-3",
+                  props.isFavorite && "fill-current text-warning",
+                  (!props.isFavorite || props.favoriteStarOnHover) &&
+                    "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
+                )}
+              />
+            </Button>
+          }
+          label={props.isFavorite ? gt("Remove from favorites") : gt("Add to favorites")}
+          align="center"
+        />
         {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}
       </div>
     </ComboboxItem>
@@ -232,11 +231,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger render={row} />
-      <TooltipPopup side="left" align="center">
-        {props.disabledReason}
-      </TooltipPopup>
-    </Tooltip>
+    <SharedTooltipTrigger render={row} label={props.disabledReason} side="left" align="center" />
   );
 });

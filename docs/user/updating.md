@@ -3,8 +3,10 @@
 ## Update the desktop app
 
 The desktop app checks the [releases page](https://github.com/libraos/next/releases)
-at launch and every four hours, and asks before installing a new release
-(**Settings → About** also has **Check for Updates**). On Windows and Linux (the
+at launch and every hour, and again when you open Settings or come back to the app
+if it last looked more than 30 minutes ago. It asks before installing a new release
+(**Settings → About** also has **Check for Updates**), and its button names the
+version it offers. On Windows and Linux (the
 AppImage or the `.deb`) it downloads the update, checks it against the checksum the
 release lists, and installs it. On macOS it does the same from 0.4.0, the first
 notarized release. Versions up to 0.3.1 were not notarized, so on macOS they open
@@ -47,7 +49,7 @@ need a release mirror: set `T3CODE_RELEASE_BASE_URL` on the server's machine to 
 mirror laid out like a GitHub release's downloads, or use the managed policy's
 `updates.feedUrl`. Without one they report "Updates are not configured for this
 build" and make no network request. With `T3CODE_RELEASE_BASE_URL` set, the server also
-looks up release information for the npm package `t3`, through `npm` or, when npm is not
+looks up release information for the npm package `lnext`, through `npm` or, when npm is not
 installed, the public npm registry. For a server built from source, update it with
 `git pull` and a rebuild.
 

@@ -58,11 +58,34 @@ flow() {
       return 1
     fi
     echo "adb lost the device during $name; running it again." >&2
-    adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+    steady_device || return 1
   done
 }
 nothing() { :; }
 
+# The emulator can drop several times within a minute, which used to spend all three attempts in
+# one burst; so wait until adb has seen it online and booted for 20 s in a row (at most 5 min).
+# Nothing to wait for when adb lists no device (an iOS simulator).
+steady_device() {
+  command -v adb >/dev/null || return 0
+  adb devices 2>/dev/null | grep -qE '^[^*[:space:]]+[[:space:]]+(device|offline)' || return 0
+  local steady=0
+  for _ in $(seq 1 300); do
+    if [ "$(adb get-state 2>/dev/null)" = device ] &&
+      [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+      steady=$((steady + 1))
+      [ "$steady" -lt 20 ] || return 0
+    else
+      steady=0
+      adb reconnect offline >/dev/null 2>&1 || true
+    fi
+    sleep 1
+  done
+  echo "the device did not stay online for 20 s in a row within 5 minutes" >&2
+  return 1
+}
+
+steady_device
 start_host
 # takeScreenshot writes beside the working directory.
 mkdir -p "$out/screenshots" "$out/maestro"

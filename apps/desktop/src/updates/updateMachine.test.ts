@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   createInitialDesktopUpdateState,
+  isStaleUpdateCheckDue,
   reduceDesktopUpdateStateOnCheckFailure,
   reduceDesktopUpdateStateOnCheckStart,
   reduceDesktopUpdateStateOnDownloadComplete,
@@ -112,5 +113,41 @@ describe("updateMachine", () => {
     expect(state.omittedReleaseCount).toBe(0);
     expect(state.message).toBeNull();
     expect(state.errorContext).toBeNull();
+  });
+
+  describe("isStaleUpdateCheckDue", () => {
+    const halfHour = 30 * 60_000;
+    const idle = {
+      ...createInitialDesktopUpdateState("1.0.0", runtimeInfo, "latest"),
+      enabled: true,
+      status: "up-to-date" as const,
+    };
+
+    it("waits until the last check is old enough", () => {
+      expect(isStaleUpdateCheckDue(idle, null, 0, halfHour)).toBe(true);
+      expect(isStaleUpdateCheckDue(idle, 1_000, 1_000 + halfHour - 1, halfHour)).toBe(false);
+      expect(isStaleUpdateCheckDue(idle, 1_000, 1_000 + halfHour, halfHour)).toBe(true);
+    });
+
+    it("looks again past an offer that is not downloaded yet", () => {
+      const available = { ...idle, status: "available" as const, availableVersion: "1.1.0" };
+      expect(isStaleUpdateCheckDue(available, 0, halfHour, halfHour)).toBe(true);
+    });
+
+    it.each([
+      { name: "disabled", state: { ...idle, enabled: false, status: "disabled" as const } },
+      { name: "checking", state: { ...idle, status: "checking" as const } },
+      { name: "downloading", state: { ...idle, status: "downloading" as const } },
+      {
+        name: "downloaded",
+        state: { ...idle, status: "downloaded" as const, downloadedVersion: "1.1.0" },
+      },
+      {
+        name: "an install that failed",
+        state: { ...idle, status: "error" as const, downloadedVersion: "1.1.0" },
+      },
+    ])("never checks while $name", ({ state }) => {
+      expect(isStaleUpdateCheckDue(state, null, halfHour * 10, halfHour)).toBe(false);
+    });
   });
 });

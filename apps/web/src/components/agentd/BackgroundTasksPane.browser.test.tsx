@@ -11,6 +11,7 @@ import {
   EnvironmentId,
   ThreadId,
   type AgentdApproval,
+  type AgentdCloudGitHubRefusal,
   type AgentdTask,
   type AgentdTaskRow,
 } from "@t3tools/contracts";
@@ -22,6 +23,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { act, fakeTimers, render } from "../../../test/render";
 import type * as AgentdState from "../../lib/agentdState";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
+import { agentdTaskLink } from "./backgroundTasks.logic";
 import { BackgroundTasksPane as Pane } from "./BackgroundTasksPane";
 
 function BackgroundTasksPane(props: Parameters<typeof Pane>[0]) {
@@ -66,6 +68,8 @@ vi.mock("../../lib/agentdState", async () => {
       approvals: () => Atom.make(AsyncResult.success(bridge.approvals())),
       stopTask: { permissionAtom: () => canStop },
       recheckTask: { permissionAtom: () => Atom.make(bridge.canRecheck()) },
+      cloudGitHubConnect: { permissionAtom: () => canStop, label: "github-connect" },
+      cloudGitHubWait: { label: "github-wait" },
       cloudReview: (target: unknown) => target,
     },
     useAgentdApprovals: () => ({ data: bridge.approvals(), error: null }),
@@ -519,6 +523,76 @@ it("lists a task waiting on its own approval under Waiting with the answer comma
   expect(screen.getByText("Merge another task?").all()).toHaveLength(0);
 });
 
+it("opens, scrolls to and focuses the task a link names, once per navigation", async () => {
+  setup();
+  const held: AgentdTaskRow = { ...running, id: "hof-789aaa", title: "Ship the widget" };
+  bridge.useAgentdTasks.mockReturnValue(answer([running, held, finished]));
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === finished.id
+        ? taskDetails(finished, {
+            verdict: {
+              verdict: "verified",
+              check: null,
+              next: "Review the changes.",
+              delivery: null,
+            },
+          })
+        : taskDetails(id === held.id ? held : running, {}),
+    ),
+  );
+  bridge.approvals.mockReturnValue([
+    {
+      id: "apr-held",
+      text: "Edit files in the shared checkout?",
+      handoff: held.id,
+      requester: null,
+      action: null,
+      project: null,
+      ref: null,
+      requiredRole: null,
+      created: null,
+    },
+  ]);
+  const container = document.createElement("div");
+  container.style.height = "160px";
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />, {
+    container,
+    router: `/#agentd-task-${finished.id}`,
+  });
+  const runningRow = screen.getByRole("button", { name: /Build the widget/ });
+  const heldRow = screen.getByRole("button", { name: /Ship the widget Waiting for a person/ });
+  const finishedRow = screen.getByRole("button", { name: /Check the widget/ });
+  await expect.element(finishedRow).toHaveAttribute("aria-expanded", "true");
+  await expect.element(finishedRow).toHaveFocus();
+  await expect.element(screen.getByText("Review the changes.")).toBeVisible();
+  expect(container.querySelector(`#agentd-task-${finished.id}`)).toBe(
+    finishedRow.element().closest("li"),
+  );
+  expect(container.firstElementChild?.scrollTop).toBeGreaterThan(0);
+  await expect.element(runningRow).toHaveAttribute("aria-expanded", "false");
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "false");
+
+  const router = screen.router!;
+  const openHeld = () =>
+    act(() => router.navigate({ to: "/", ...agentdTaskLink(held.id), replace: true }));
+  await openHeld();
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "true");
+  await expect.element(heldRow).toHaveFocus();
+  await expect.element(screen.getByText("Edit files in the shared checkout?")).toBeVisible();
+
+  await userEvent.click(heldRow);
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(runningRow);
+  await screen.rerender(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "false");
+  await expect.element(runningRow).toHaveFocus();
+
+  await openHeld();
+  await expect.element(heldRow).toHaveAttribute("aria-expanded", "true");
+  await expect.element(heldRow).toHaveFocus();
+});
+
 it.each([true, false])(
   "shows a stuck task's check and report, with Re-run check when allowed: %s",
   async (allowed) => {
@@ -778,3 +852,38 @@ it("explains a cloud task the GitHub App couldn't reach its repository for, with
   await expect.element(screen.getByText(/must install the Cloud Workers GitHub App/)).toBeVisible();
   expect(screen.getByRole("link", { name: "Install the GitHub App" }).query()).toBeNull();
 });
+
+it.each([
+  { reason: "not_connected", role: "button", action: "Connect GitHub" },
+  { reason: "no_push", role: "link", action: "Open repository on GitHub" },
+  { reason: "app_not_installed", role: "link", action: "Install the GitHub App" },
+] satisfies ReadonlyArray<{
+  reason: AgentdCloudGitHubRefusal;
+  role: "button" | "link";
+  action: string;
+}>)(
+  "shows the action for a recorded cloud task refused with $reason",
+  async ({ reason, role, action }) => {
+    setup();
+    const failed = { ...finished, cloudState: "failed", project: "acme/app" };
+    bridge.useAgentdTasks.mockReturnValue(answer([failed]));
+    bridge.useAgentdTask.mockReturnValue(
+      answer(
+        taskDetails(failed, {
+          note: "raw refusal from Engine",
+          cloud: {
+            state: "failed",
+            modelAccess: "libraos",
+            workerUsd: 0,
+            inferenceUsd: 0,
+            totalUsd: 0,
+            githubRefusal: reason,
+          },
+        }),
+      ),
+    );
+    await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+    await expect.element(screen.getByRole(role, { name: action })).toBeVisible();
+    await expect.element(screen.getByText("raw refusal from Engine")).not.toBeInTheDocument();
+  },
+);

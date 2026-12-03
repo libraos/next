@@ -3,7 +3,9 @@ import type { DesktopUpdateState } from "@t3tools/contracts";
 
 import {
   canCheckForUpdate,
+  getDesktopUpdateActionLabel,
   getDesktopUpdateButtonTooltip,
+  getDesktopUpdateOfferDescription,
   getDesktopUpdateReleaseHistoryUrl,
   getDesktopUpdateActionError,
   getDesktopUpdateReleaseUrl,
@@ -31,6 +33,42 @@ const baseState: DesktopUpdateState = {
 };
 
 describe("desktop update button state", () => {
+  it("names the offered version on the button and in the description", () => {
+    const available: DesktopUpdateState = {
+      ...baseState,
+      status: "available",
+      availableVersion: "0.5.2",
+    };
+    expect(getDesktopUpdateActionLabel(available)).toBe("Download 0.5.2");
+    expect(getDesktopUpdateOfferDescription(available)).toBe("Version 0.5.2 is available.");
+
+    const downloaded: DesktopUpdateState = {
+      ...available,
+      status: "downloaded",
+      downloadedVersion: "0.5.2",
+      downloadPercent: 100,
+    };
+    expect(getDesktopUpdateActionLabel(downloaded)).toBe("Install 0.5.2");
+    expect(getDesktopUpdateOfferDescription(downloaded)).toBe("Version 0.5.2 is available.");
+
+    // A failed download offers the same release again.
+    const failedDownload: DesktopUpdateState = {
+      ...baseState,
+      status: "error",
+      availableVersion: "0.5.2",
+      errorContext: "download",
+    };
+    expect(getDesktopUpdateActionLabel(failedDownload)).toBe("Download 0.5.2");
+  });
+
+  it("offers nothing to name while up to date or checking", () => {
+    for (const status of ["up-to-date", "checking", "downloading"] as const) {
+      const state: DesktopUpdateState = { ...baseState, status, availableVersion: "0.5.2" };
+      expect(getDesktopUpdateActionLabel(state)).toBeNull();
+      expect(getDesktopUpdateOfferDescription(state)).toBeNull();
+    }
+  });
+
   it("keeps retry action available after a download error", () => {
     const state: DesktopUpdateState = {
       ...baseState,

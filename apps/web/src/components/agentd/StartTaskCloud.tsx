@@ -1,10 +1,12 @@
 import {
   AgentdCloudBudget,
   AgentdCloudKeyFile,
+  AgentdGitHubRepository,
   chmodPrivateCommand,
   EnvironmentAuthorizationError,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type AgentdCloudPlan,
+  type AgentdCloudGitHubRefusal,
   type AgentdRunTasksOn,
   type AgentdCloudTaskInput,
   type AgentdTaskEstimate,
@@ -33,12 +35,20 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
+import { CloudGitHubAccess, useCloudGitHubAccess } from "./CloudGitHubAccess";
+import {
+  CloudRepositoryField,
+  CloudRepositoryPicker,
+  CloudReposUnavailable,
+  useCloudRepos,
+} from "./CloudRepositoryPicker";
 import { GitHubAppNeeded, isLibraosJobApi } from "./GitHubAppInstall";
 import { rememberCloudKeyFiles } from "./rememberKeyFiles";
 import {
   autoBudget,
   budgetDollars,
   budgetMinutes,
+  cloudGitHubProblem,
   cloudPlanProblem,
   defaultCloudPlan,
   defaultModelAccess,
@@ -52,6 +62,7 @@ import { useWorkerDefaults } from "./workerSettings";
 
 const validBudget = Schema.is(AgentdCloudBudget);
 const validPath = Schema.is(AgentdCloudKeyFile);
+const isRepository = Schema.is(AgentdGitHubRepository);
 const isAuthorizationError = Schema.is(EnvironmentAuthorizationError);
 type CloudInput = AgentdCloudTaskInput["cloud"];
 type KeyPath = string | null;
@@ -71,11 +82,17 @@ export function useStartTaskCloud(
     estimate,
     gatewayConnected,
     runOn,
+    listRepositories = true,
+    onRepositoryInput,
   }: {
     readonly estimate: Pick<AgentdTaskEstimate, "high"> | null;
     readonly gatewayConnected: boolean;
     /** Where the person asked this task to run; else Settings → Workers chooses. */
     readonly runOn?: AgentdRunTasksOn | undefined;
+    /** Read the repositories to choose from; a form that offers only the origin skips it. */
+    readonly listRepositories?: boolean;
+    /** The person chose or started typing a repository. */
+    readonly onRepositoryInput?: () => void;
   },
 ) {
   const workerDefaults = useWorkerDefaults();
@@ -85,8 +102,15 @@ export function useStartTaskCloud(
   // Settings → Workers chooses where a task starts; the checkbox still overrides it per task.
   const [requested, setRequested] = useState((runOn ?? workerDefaults.runTasksOn) === "cloud");
   const availability = useAgentdCloudSetup(cwd, environmentId, false);
+  const probed = availability.data;
+  // A checkout without a GitHub origin reads the account too: the task names its repository.
   const billing = useAgentdCloudSetup(
-    requested && availability.data?.project ? cwd : null,
+    requested &&
+      probed?.supported === true &&
+      probed.unreachable !== true &&
+      probed.checkoutUnknown !== true
+      ? cwd
+      : null,
     environmentId,
     true,
   );
@@ -159,22 +183,84 @@ export function useStartTaskCloud(
   // git didn't answer for the origin: as unknown as agentd not answering, never "no GitHub".
   const checkoutUnknown = availability.error === null && setup?.checkoutUnknown === true;
   const unreachable = availability.error !== null || setup?.unreachable === true || checkoutUnknown;
-  const enabled = requested && setup?.supported === true && !unreachable && setup.project !== null;
+  const enabled = requested && setup?.supported === true && !unreachable;
   // Asked for the cloud while agentd hasn't said whether it can: never fall back to a local run.
   const waiting = requested && (unreachable || availability.data == null);
   const checkingBalance = enabled && billing.data === null && billing.error === null;
+  const listed = listRepositories && enabled && !checkingBalance && setup.problem !== "setup";
+  const repos = useCloudRepos(listed ? environmentId : null);
+  const reposLoading =
+    listRepositories &&
+    enabled &&
+    (checkingBalance || (listed && repos.data === null && repos.error === null));
+  const repoList = repos.data?.state === "listed" ? repos.data : null;
+  // A Next server older than the list drops a chosen repository from Start and runs the origin.
+  const serverOutdated = repos.data?.state === "server_outdated";
+  // The list's reason (GitHub not connected or revoked, no App) holds for any repository chosen.
+  const listReason = repoList?.reason ?? null;
+  // What the person chose, or committed in the field; null runs on the checkout's origin.
+  const [chosenRepository, chooseRepository] = useState<string | null>(null);
+  // The field's text until Enter, leaving it or Use commits it: a prefix such as octo/s is valid too.
+  // It holds Start and keeps the field in view until used, even if the list comes back meanwhile.
+  const [entry, setRepositoryEntry] = useState<string | null>(null);
+  const origin = setup?.project ?? null;
+  const chosen = chosenRepository?.trim() ?? null;
+  // An explicit choice stays the destination whatever the list says later: Engine's access check
+  // decides, and nothing switches the task back to the origin unasked.
+  const repository =
+    chosen === null
+      ? origin
+      : serverOutdated
+        ? sameRepository(chosen, origin)
+          ? origin
+          : null
+        : isRepository(chosen)
+          ? chosen
+          : null;
+  const picked =
+    repository !== null && repository.toLowerCase() !== origin?.toLowerCase() ? repository : null;
+  const repositoryProblem =
+    entry !== null
+      ? "entering"
+      : repository !== null
+        ? null
+        : serverOutdated
+          ? "server-outdated"
+          : chosen !== null && chosen !== ""
+            ? "invalid"
+            : "missing";
+  // The checkout's GitHub access says nothing about another repository chosen from the list.
+  const checkGitHub =
+    enabled &&
+    setup.githubAvailable === true &&
+    !checkingBalance &&
+    setup.problem !== "setup" &&
+    origin !== null &&
+    picked === null;
+  const github = useCloudGitHubAccess(cwd, checkGitHub ? environmentId : null);
+  const githubProblem = cloudGitHubProblem(checkGitHub, github);
+  const legacyGitHub = setup?.githubAvailable !== true || github.data?.state === "unsupported";
   const input: CloudInput | null =
     enabled &&
     !checkingBalance &&
+    repository !== null &&
+    entry === null &&
+    githubProblem === null &&
+    listReason === null &&
     budgetValid &&
     keysValid &&
-    (setup.problem === null || setup.problem === "balance")
+    (setup.problem === null ||
+      setup.problem === "balance" ||
+      (setup.problem === "repository" && picked !== null))
       ? {
           budget,
           modelAccess,
           ...(modelAccess === "byok" && anthropicKey ? { anthropicKeyFile: anthropicKey } : {}),
           ...(modelAccess === "byok" && openaiKey ? { openaiKeyFile: openaiKey } : {}),
           ...(modelAccess === "subscription" ? { plan } : {}),
+          // Typed or chosen, even as the origin, it is pinned: the server re-reads the origin. An
+          // outdated server would drop it, so it gets none.
+          ...(chosen === null || serverOutdated ? {} : { project: repository }),
           ...(modelAccess === "subscription" && planFile
             ? plan === "codex"
               ? { codexAuthFile: planFile }
@@ -186,18 +272,52 @@ export function useStartTaskCloud(
     availability.refresh();
     billing.refresh();
   };
+  const refreshGitHub = () => {
+    repos.refresh();
+    github.refresh();
+  };
   const refreshKeyFiles = () => {
     anthropicCheck.refresh();
     openaiCheck.refresh();
   };
   const remember = (submitted: CloudInput) => rememberCloudKeyFiles(environmentId, submitted);
+  const setRepository = (next: string) => {
+    onRepositoryInput?.();
+    setRepositoryEntry(null);
+    chooseRepository(next);
+  };
+  const enterRepository = (text: string) => {
+    onRepositoryInput?.();
+    setRepositoryEntry(text);
+  };
+  const commitRepository = () => {
+    if (entry !== null) setRepository(entry);
+  };
   return {
-    setup,
+    // The App missing on the checkout's origin is no problem for another repository chosen.
+    setup: picked !== null && setup?.problem === "repository" ? { ...setup, problem: null } : setup,
     requested,
     enabled,
     waiting,
     signedIn,
     checkingBalance,
+    github,
+    githubProblem,
+    legacyGitHub,
+    repos,
+    repoList,
+    reposLoading,
+    listReason,
+    origin,
+    picked,
+    repository,
+    serverOutdated,
+    repositoryText: entry ?? chosenRepository ?? origin ?? "",
+    repositoryProblem,
+    setRepository,
+    enterRepository,
+    commitRepository,
+    refreshGitHub,
     setRequested,
     modelAccess,
     setModelAccess,
@@ -238,14 +358,76 @@ function WorkerLocation({ id, cloud }: { readonly id: string; readonly cloud: bo
   );
 }
 
+export function StartTaskGitHubAccess({
+  cloud,
+  id,
+}: {
+  readonly cloud: ReturnType<typeof useStartTaskCloud>;
+  readonly id?: string | undefined;
+}) {
+  return (
+    <CloudGitHubAccess
+      access={cloud.github.data}
+      problem={cloud.githubProblem}
+      environmentId={cloud.environmentId}
+      refresh={cloud.github.refresh}
+      id={id}
+    />
+  );
+}
+
+/** Whether two OWNER/REPO names are the same repository; GitHub ignores their case. */
+export function sameRepository(a: string | null, b: string | null): boolean {
+  return a !== null && b !== null && a.toLowerCase() === b.toLowerCase();
+}
+
+export function useStartTaskGitHubRefusal(cloud: ReturnType<typeof useStartTaskCloud>) {
+  const [refusal, setRefusal] = useState<{
+    readonly reason: AgentdCloudGitHubRefusal;
+    /** The repository the refused Start was sent to: it says nothing about another. */
+    readonly repository: string | null;
+    readonly checkedAt: number;
+    readonly recorded: boolean;
+  } | null>(null);
+  // A newer answer from what vouches for the destination lifts the refusal: the origin's own
+  // check for the checkout's repository, the list for one chosen from it.
+  const source = cloud.picked === null ? cloud.github : cloud.repos;
+  const active =
+    cloud.enabled &&
+    refusal !== null &&
+    sameRepository(refusal.repository, cloud.repository) &&
+    (refusal.recorded ||
+      source.error !== null ||
+      cloud.legacyGitHub ||
+      source.dataUpdatedAt <= refusal.checkedAt);
+  return {
+    reason: active ? refusal.reason : null,
+    repository: active ? refusal.repository : null,
+    blocksStart: active && !cloud.legacyGitHub,
+    clear: () => setRefusal(null),
+    report: (reason: AgentdCloudGitHubRefusal, recorded = false) => {
+      setRefusal({
+        reason,
+        repository: cloud.repository,
+        checkedAt: source.dataUpdatedAt,
+        recorded,
+      });
+    },
+  };
+}
+
 export function StartTaskCloud({
   cloud,
   disabled,
   goal,
+  githubId,
+  showGitHubAccess = true,
 }: {
   readonly cloud: ReturnType<typeof useStartTaskCloud>;
   readonly disabled: boolean;
   readonly goal: string;
+  readonly githubId?: string | undefined;
+  readonly showGitHubAccess?: boolean;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -311,6 +493,12 @@ export function StartTaskCloud({
   };
   const subscriptionChoice = modelAccessChoices(cloud.subscription)[2];
   const libraosApp = isLibraosJobApi(setup.setupUrl);
+  const githubNamesRepository =
+    showGitHubAccess && cloud.githubProblem === null && cloud.github.data?.state === "ready";
+  const repoList = cloud.repoList;
+  // The list's own reason, with its Connect or Install step, stands in for the same one on the origin.
+  const reposExplain = repoList?.reason != null;
+  const typing = cloud.repositoryProblem === "entering";
 
   return (
     <div className="space-y-3">
@@ -321,34 +509,98 @@ export function StartTaskCloud({
           onCheckedChange={(checked) => {
             cloud.setRequested(checked);
           }}
-          disabled={disabled || setup.project === null || cloud.unreachable}
-          aria-describedby={setup.project === null ? `${id}-where ${id}-origin` : `${id}-where`}
+          disabled={disabled || cloud.unreachable}
+          aria-describedby={`${id}-where`}
         />
         <Label htmlFor={`${id}-enabled`}>
           <T>Run in the cloud</T>
         </Label>
       </div>
       <WorkerLocation id={`${id}-where`} cloud={cloud.enabled} />
-      {setup.project === null ? (
-        <p id={`${id}-origin`} className="text-xs text-muted-foreground">
-          <T>Cloud Workers require a GitHub repository as the checkout’s origin.</T>
-        </p>
-      ) : null}
-      {cloud.enabled && setup.project !== null ? (
+      {cloud.enabled ? (
         <div className="space-y-3 rounded-lg border border-border p-3">
+          {cloud.origin === null && !cloud.serverOutdated ? (
+            <p className="text-xs text-muted-foreground">
+              <T>
+                This checkout’s origin isn’t a GitHub repository. Choose the GitHub repository the
+                task runs on.
+              </T>
+            </p>
+          ) : null}
+          {repoList !== null && !typing ? (
+            <CloudRepositoryPicker
+              environmentId={cloud.environmentId}
+              list={repoList}
+              value={cloud.repository ?? ""}
+              origin={cloud.origin}
+              disabled={disabled}
+              onValueChange={cloud.setRepository}
+              onConnected={cloud.refreshGitHub}
+              id={reposExplain ? githubId : undefined}
+            />
+          ) : cloud.reposLoading && !typing ? (
+            cloud.origin === null || githubNamesRepository ? null : (
+              <p className="text-xs text-muted-foreground">
+                <T>
+                  Cloud repository: <Var>{cloud.origin}</Var>
+                </T>
+              </p>
+            )
+          ) : cloud.serverOutdated && !typing ? (
+            <div role="status" className="space-y-1 text-xs text-muted-foreground">
+              {cloud.repository === null || githubNamesRepository ? null : (
+                <p>
+                  <T>
+                    Cloud repository: <Var>{cloud.repository}</Var>
+                  </T>
+                </p>
+              )}
+              <p>
+                {cloud.origin === null ? (
+                  <T>
+                    This checkout’s origin isn’t a GitHub repository. Update this environment’s
+                    LibraOS Next server to choose the GitHub repository the task runs on.
+                  </T>
+                ) : (
+                  <T>Update this environment’s LibraOS Next server to choose another repository.</T>
+                )}
+              </p>
+            </div>
+          ) : (
+            <>
+              <CloudRepositoryField
+                value={cloud.repositoryText}
+                invalid={cloud.repositoryProblem === "invalid"}
+                entering={cloud.repositoryProblem === "entering"}
+                disabled={disabled}
+                onValueChange={cloud.enterRepository}
+                onCommit={cloud.commitRepository}
+              />
+              {cloud.repos.error !== null ? (
+                <CloudReposUnavailable onRetry={cloud.repos.refresh} />
+              ) : null}
+            </>
+          )}
+          {showGitHubAccess && !reposExplain ? (
+            <StartTaskGitHubAccess cloud={cloud} id={githubId} />
+          ) : null}
           <p className="text-xs text-muted-foreground">
-            <T>
-              Cloud repository: <Var>{setup.project}</Var>
-            </T>
+            {cloud.picked === null ? (
+              <T>
+                A cloud task delivers a branch in this repository, which you open with Review
+                changes. It cannot open or comment on issues or pull requests, or reach other
+                repositories.
+              </T>
+            ) : (
+              <T>
+                A cloud task delivers a branch in <Var>{cloud.picked}</Var>. Review changes opens it
+                only from a checkout of that repository. It cannot open or comment on issues or pull
+                requests, or reach other repositories.
+              </T>
+            )}
           </p>
-          <p className="text-xs text-muted-foreground">
-            <T>
-              A cloud task delivers a branch in this repository, which you open with Review changes.
-              It cannot open or comment on issues or pull requests, or reach other repositories.
-            </T>
-          </p>
-          {libraosApp && setup.problem !== "repository" ? (
-            <GitHubAppNeeded repository={setup.project} />
+          {libraosApp && cloud.legacyGitHub && setup.problem !== "repository" ? (
+            <GitHubAppNeeded repository={cloud.repository} />
           ) : null}
           {goalAsksBeyondCloudReach(goal) ? (
             <Alert variant="warning">

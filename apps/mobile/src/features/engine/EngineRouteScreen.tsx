@@ -21,6 +21,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { deriveEngineScreen, type EngineScreenInput, type EngineTaskItem } from "./engineScreen";
+import { deriveHostedKnowledge } from "./hostedKnowledge";
 
 const isAgentdError = Schema.is(AgentdError);
 const isHandoffId = Schema.is(AgentdHandoffId);
@@ -44,6 +45,9 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
   const status = useEnvironmentQuery(agentdEnvironment.status({ environmentId, input: {} }));
   const tasks = useEnvironmentQuery(agentdEnvironment.tasks({ environmentId, input: {} }));
   const approvals = useEnvironmentQuery(agentdEnvironment.approvals({ environmentId, input: {} }));
+  const knowledge = useEnvironmentQuery(
+    agentdEnvironment.hostedKnowledge({ environmentId, input: {} }),
+  );
   const canOperate = useAtomValue(agentdEnvironment.stopTask.permissionAtom(environmentId));
 
   const input: EngineScreenInput = {
@@ -53,6 +57,7 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
     canOperate,
   };
   const screen = deriveEngineScreen(input);
+  const hostedKnowledge = deriveHostedKnowledge(readOf(knowledge));
 
   return (
     <SettingsScreen
@@ -62,6 +67,7 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
         onPress: () => {
           status.refresh();
           approvals.refresh();
+          knowledge.refresh();
         },
       }}
     >
@@ -115,6 +121,38 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
                 >
                   {screen.approvals.message}
                 </Text>
+              )}
+            </ListSection>
+            <ListSection
+              title={gt("Hosted knowledge base")}
+              footer={gt("Turn it on or off in LibraOS Next on your computer.")}
+            >
+              {hostedKnowledge.kind === "loading" ? (
+                <View className="items-center py-4">
+                  <AppActivityIndicator />
+                </View>
+              ) : (
+                <View accessibilityLiveRegion="polite" className="gap-1 p-4">
+                  <Text
+                    selectable
+                    className={
+                      hostedKnowledge.warn
+                        ? "text-base text-warning-foreground"
+                        : "text-base text-foreground-muted"
+                    }
+                  >
+                    {hostedKnowledge.text}
+                  </Text>
+                  {hostedKnowledge.url === undefined ? null : (
+                    <Text
+                      selectable
+                      numberOfLines={1}
+                      className="font-mono text-sm text-foreground-muted"
+                    >
+                      {hostedKnowledge.url}
+                    </Text>
+                  )}
+                </View>
               )}
             </ListSection>
           </>

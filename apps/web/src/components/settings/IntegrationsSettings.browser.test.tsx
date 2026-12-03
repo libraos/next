@@ -150,6 +150,21 @@ it.each([
     .toHaveAttribute("aria-disabled", "true");
 });
 
+it("offers no cookie import from other browsers when adding a profile", async () => {
+  await ensureClientSettingsHydrated();
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <BrowserSettingsPanel />
+    </SettingsScopeProvider>,
+    { router: "/settings/browser" },
+  );
+
+  await userEvent.click(screen.getByRole("button", { name: "Add profile" }));
+  await expect.element(page.getByRole("menuitem", { name: "Blank profile" })).toBeVisible();
+  expect(document.body.textContent).not.toContain("Import from");
+  expect(document.body.textContent).not.toContain("Looking for browsers");
+});
+
 it("saves a typed default viewport size on Enter", async () => {
   await ensureClientSettingsHydrated();
   await persistClientSettingsPatch(

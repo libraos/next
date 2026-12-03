@@ -17,7 +17,12 @@ import { TASK_WORKERS } from "./startTask.logic";
 import { workerGatewayLine, workerGatewayNow, workerGatewaysFor } from "./workerGateway.logic";
 
 const OWN_LOGIN = "own-login";
-const TOOLS = ["claude", "codex", "opencode"] as const satisfies ReadonlyArray<AgentdWorkerTool>;
+const TOOLS = [
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+] as const satisfies ReadonlyArray<AgentdWorkerTool>;
 
 /** Settings → Workers: the gateway and model each tool's workers on this machine use. */
 export function WorkerGatewaySettings({ environmentId }: { environmentId: EnvironmentId }) {

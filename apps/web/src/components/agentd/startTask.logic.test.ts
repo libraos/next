@@ -1,10 +1,12 @@
-import { MessageId, ProviderInstanceId } from "@t3tools/contracts";
+import { MessageId, ProviderInstanceId, type AgentdCloudGitHubCheck } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 
 import { makeStreamingTimelineFixture } from "~/test-fixtures";
 import {
   autoBudget,
+  cloudGitHubProblem,
+  cloudRepositoryMatches,
   budgetMinutes,
   cloudOfferEnded,
   cloudOfferStarted,
@@ -19,11 +21,70 @@ import {
   modelAccessChoices,
   EMPTY_TASK_FIELDS,
   prepareTaskFields,
+  repairTaskAccept,
+  storedAcceptLength,
+  TASK_ACCEPT_STORED_LIMIT,
+  TASK_ACCEPT_LIMIT,
   TASK_DRAFT_PROMPT,
+  TASK_TEXT_LIMIT,
   taskDraftReply,
   taskMissingInputs,
   taskStartProblem,
 } from "./startTask.logic";
+
+it("matches listed repositories on any part of OWNER/REPO, ignoring case", () => {
+  const list = {
+    repos: [
+      { fullName: "Acme/App", private: true },
+      { fullName: "acme/docs", private: false },
+      { fullName: "octo/acme-site", private: false },
+    ],
+  };
+  expect(cloudRepositoryMatches(list, "")).toEqual(list.repos);
+  expect(cloudRepositoryMatches(list, "  ACME/")).toEqual(list.repos.slice(0, 2));
+  expect(cloudRepositoryMatches(list, "site").map((repo) => repo.fullName)).toEqual([
+    "octo/acme-site",
+  ]);
+  expect(cloudRepositoryMatches(list, "nothing")).toEqual([]);
+});
+
+it("puts the exact OWNER/REPO first, ahead of longer names that contain it", () => {
+  const near = Array.from({ length: 100 }, (_, index) => ({
+    fullName: `a${String(index).padStart(3, "0")}-octo/site`,
+    private: false,
+  }));
+  const list = { repos: [...near, { fullName: "Octo/Site", private: true }] };
+  const matches = cloudRepositoryMatches(list, "octo/SITE");
+  expect(matches).toHaveLength(101);
+  expect(matches[0]).toEqual({ fullName: "Octo/Site", private: true });
+  expect(matches.slice(1)).toEqual(near);
+});
+
+it("blocks cloud dispatch until the hosted Engine checks both GitHub steps", () => {
+  const unanswered = { data: null, error: null, isPending: true };
+  expect(cloudGitHubProblem(false, unanswered)).toBeNull();
+  expect(cloudGitHubProblem(true, unanswered)).toBe("checking");
+  expect(cloudGitHubProblem(true, { ...unanswered, error: "failed" })).toBe("unavailable");
+  const check = (data: AgentdCloudGitHubCheck) =>
+    cloudGitHubProblem(true, {
+      data,
+      error: null,
+      isPending: false,
+    });
+  expect(check({ state: "unsupported" })).toBeNull();
+  const ready = { state: "ready", repository: "acme/app", login: "octo" } as const;
+  expect(check(ready)).toBeNull();
+  expect(cloudGitHubProblem(true, { ...unanswered, data: ready })).toBe("checking");
+  for (const state of [
+    "not_connected",
+    "token_revoked",
+    "no_push",
+    "not_found",
+    "app_not_installed",
+  ] as const) {
+    expect(check({ state, repository: "acme/app", login: null, installUrl: null })).toBe(state);
+  }
+});
 
 it("validates the handoff fields before sending the trimmed CLI inputs", () => {
   const fields = {
@@ -45,7 +106,7 @@ it("validates the handoff fields before sending the trimmed CLI inputs", () => {
     goal: null,
     check: null,
     budget: null,
-    accept: false,
+    accept: null,
     issue: false,
   });
   expect(
@@ -61,7 +122,7 @@ it("validates the handoff fields before sending the trimmed CLI inputs", () => {
     goal: "required",
     check: "invalid",
     budget: "invalid",
-    accept: true,
+    accept: "invalid",
     issue: true,
   });
   const noPrices = { dollarBudgets: false };
@@ -69,6 +130,73 @@ it("validates the handoff fields before sending the trimmed CLI inputs", () => {
   expect(prepareTaskFields({ ...fields, budget: "$2" }, noPrices).budget).toBe("no-prices");
   expect(prepareTaskFields({ ...fields, budget: "45m" }, noPrices).budget).toBeNull();
   expect(prepareTaskFields(fields, { dollarBudgets: true }).budget).toBeNull();
+});
+
+// 17 criteria, 1,949 characters, each under the field limits, that agentd refused to store
+// whole once its brief pointer and the clipped fields were added (2,051 against 2,000).
+const OVERSIZED_CRITERIA = Array.from({ length: 17 }, (_, index) =>
+  `Criterion ${String(index + 1).padStart(2, "0")}: the local model benchmark records tokens per second, first-token latency and peak memory for run ${index + 1}`
+    .padEnd(114, ".")
+    .slice(0, index < 5 ? 113 : 114),
+);
+
+it("flags criteria that fit each field but not agentd's handoff body, before Start", () => {
+  const fields = {
+    ...EMPTY_TASK_FIELDS,
+    goal: "Benchmark local models",
+    accept: OVERSIZED_CRITERIA.join("\n"),
+    check: "pnpm test",
+    budget: "60m",
+  };
+  expect(fields.accept.length).toBe(1949);
+  expect(OVERSIZED_CRITERIA.length).toBeLessThanOrEqual(TASK_ACCEPT_LIMIT);
+  expect(fields.accept.length).toBeLessThanOrEqual(TASK_TEXT_LIMIT);
+  expect(prepareTaskFields(fields).accept).toBe("too-long");
+  expect(
+    prepareTaskFields({ ...fields, accept: OVERSIZED_CRITERIA.slice(0, 10).join("\n") }).accept,
+  ).toBeNull();
+  // agentd drops a leading "* " and counts characters, not UTF-16 units.
+  expect(storedAcceptLength(["* one", "二"])).toBe("one\n二".length);
+});
+
+it("repairs oversized criteria into a draft that fits and keeps every requirement", () => {
+  const fields = {
+    ...EMPTY_TASK_FIELDS,
+    goal: "Benchmark local models",
+    accept: OVERSIZED_CRITERIA.join("\n"),
+    check: "pnpm test",
+    budget: "60m",
+  };
+  const repaired = repairTaskAccept(fields);
+  expect(repaired).not.toBeNull();
+  if (repaired === null) return;
+  const prepared = prepareTaskFields(repaired);
+  expect(prepared.accept).toBeNull();
+  expect(prepared.goal).toBeNull();
+  expect(storedAcceptLength(prepared.input.accept)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
+  expect(prepared.input.accept).toHaveLength(OVERSIZED_CRITERIA.length);
+  prepared.input.accept.forEach((line, index) => {
+    const original = OVERSIZED_CRITERIA[index] ?? "";
+    expect(original.startsWith(line.split("… (in full: goal item")[0] ?? "")).toBe(true);
+    expect(line).toContain(`goal item ${index + 1})`);
+    expect(prepared.input.goal).toContain(`\n${index + 1}. ${original}`);
+  });
+  expect(prepared.input.goal.startsWith("Benchmark local models\n")).toBe(true);
+  // The rest of the draft is unchanged, and a draft that fits needs no repair.
+  expect({ ...repaired, goal: fields.goal, accept: fields.accept }).toEqual(fields);
+  expect(repairTaskAccept(repaired)).toBe(repaired);
+});
+
+it("leaves an oversized draft to the person when its goal has no room for the criteria", () => {
+  const fields = {
+    ...EMPTY_TASK_FIELDS,
+    goal: "g".repeat(TASK_TEXT_LIMIT - 1000),
+    accept: OVERSIZED_CRITERIA.join("\n"),
+    check: "pnpm test",
+    budget: "60m",
+  };
+  expect(repairTaskAccept(fields)).toBeNull();
+  expect(prepareTaskFields(fields).accept).toBe("too-long");
 });
 
 it("fills the form only from a completed reply to this draft request", () => {
@@ -147,6 +275,11 @@ it("fills the form only from a completed reply to this draft request", () => {
   expect(taskDraftReply(asked, { ...finished, phase: "commentary" })).toBeNull();
   const noSize = { ...finished, text: format("Fix export").replace(',"size":"feature"', "") };
   expect(taskDraftReply(asked, noSize)).toMatchObject({ size: "" });
+  const pi = {
+    ...finished,
+    text: format("Fix export").replace('"worker":"opencode"', '"worker":"pi"'),
+  };
+  expect(taskDraftReply(asked, pi)).toMatchObject({ worker: "pi" });
 });
 
 it("fills the budget from agentd's estimate, capped by the cloud balance", () => {

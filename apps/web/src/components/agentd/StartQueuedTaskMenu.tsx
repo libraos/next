@@ -27,6 +27,7 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } fro
 import { BlockedTaskStart } from "./BlockedTaskStart";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { TASK_WORKERS } from "./startTask.logic";
+import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 
 const isCommandError = Schema.is(AgentdCommandError);
 const workers = Object.keys(TASK_WORKERS) as AgentdWorkerTool[];
@@ -120,7 +121,10 @@ export function StartQueuedTaskMenu({
             </MenuGroupLabel>
             {workers.map((worker) => (
               <MenuItem key={worker} onClick={() => void start(worker)}>
-                {TASK_WORKERS[worker]}
+                <div className="max-w-xs space-y-1">
+                  <span>{TASK_WORKERS[worker]}</span>
+                  {worker === "pi" ? <WorkerCapabilityNote worker={worker} /> : null}
+                </div>
               </MenuItem>
             ))}
           </MenuGroup>

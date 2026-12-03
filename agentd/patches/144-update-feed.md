@@ -4,7 +4,7 @@ Before this, builds had no update feed, so **Check for Updates** was disabled an
 
 Upstream files changed:
 
-- `apps/desktop/package.json`: the version is ours (`0.2.0`), not upstream's. Keep ours in a sync.
+- `apps/desktop/package.json`: the version is ours (`0.5.3`), not upstream's. Keep ours in a sync.
 - `scripts/build-desktop-artifact.ts`: drops the `x.y.z-agentd.N` exception, so a release build gets the publish config; an unsigned macOS build gets `agentdUpdateInstall: "release-page"` in its package metadata.
 - `scripts/build-desktop-artifact.test.ts`: that marker, set for unsigned and not for signed macOS builds.
 - `scripts/lib/tagged-source-version.ts` and its test: back to upstream's (patch 23's `-agentd.N` rule removed).

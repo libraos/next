@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useState } from "react";
@@ -12,6 +12,7 @@ import {
   resolveBranchTriggerLabel,
   resolveStartFromOriginAfterBasePick,
   sanitizeNewRefName,
+  shouldIncludeBranchPickerItem,
 } from "./BranchToolbar.logic";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { Button } from "./ui/button";
@@ -47,7 +48,7 @@ export function WorktreeBaseBranchPicker({
     {
       environmentId,
       cwd,
-      query: sanitizeNewRefName(query.trim()),
+      query: sanitizeNewRefName(query),
     },
     messages,
   );
@@ -75,10 +76,19 @@ export function WorktreeBaseBranchPicker({
   );
   const branchByName = new Map(branches.refs.map((branch) => [branch.name, branch]));
   const items = [...branchByName.keys()];
+  const normalizedQuery = trimAsciiWhitespace(query).toLowerCase();
+  const filteredItems = items.filter((itemValue) =>
+    shouldIncludeBranchPickerItem({
+      itemValue,
+      normalizedQuery,
+      createBranchItemValue: null,
+      checkoutPullRequestItemValue: null,
+    }),
+  );
   const hasNextPage = branches.data?.nextCursor != null;
   const statusText =
     branches.error ??
-    (branches.isPending && branches.data === null
+    (branches.isLoadingFirstPage
       ? gt("Loading refs...")
       : branches.isFetchingNextPage
         ? gt("Loading more refs...")
@@ -110,7 +120,7 @@ export function WorktreeBaseBranchPicker({
   return (
     <BranchPicker
       items={items}
-      filteredItems={items}
+      filteredItems={filteredItems}
       value={value || null}
       query={query}
       onQueryChange={setQuery}
@@ -121,6 +131,7 @@ export function WorktreeBaseBranchPicker({
       isFetchingNextPage={branches.isFetchingNextPage}
       onLoadNext={branches.loadNext}
       statusText={statusText}
+      isLoadingRefs={branches.isLoadingFirstPage}
       originControl={{ checked: startFromOrigin, onCheckedChange: onStartFromOriginChange }}
       popupProps={{ align: "start", side: "bottom", className: "flex w-80 flex-col" }}
       renderItem={(name, index) => {

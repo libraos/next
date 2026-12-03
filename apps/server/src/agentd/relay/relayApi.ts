@@ -79,12 +79,23 @@ const call = async (
 export const RELAY_NOT_ALLOWED_MESSAGE =
   "Remote access isn't turned on for you. Ask your admin to turn it on in one of your plans.";
 
+/** The relay's `{"error": {"type": code}}`, or the Console's own `{"error": code}`. */
+export const relayErrorCode = (body: unknown): string => {
+  if (typeof body !== "object" || body === null) return "";
+  const error = (body as { error?: unknown }).error;
+  if (typeof error === "string") return error;
+  return typeof error === "object" &&
+    error !== null &&
+    typeof (error as { type?: unknown }).type === "string"
+    ? (error as { type: string }).type
+    : "";
+};
+
 /** The relay's 403 when the person's plans don't include remote access. */
 const isNotAllowed = async (response: Response) => {
   if (response.status !== 403) return false;
   try {
-    const value = (await response.json()) as { error?: { type?: unknown } };
-    return value.error?.type === "relay_not_allowed";
+    return relayErrorCode(await response.json()) === "relay_not_allowed";
   } catch {
     return false;
   }

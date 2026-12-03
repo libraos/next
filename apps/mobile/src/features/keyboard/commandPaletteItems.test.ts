@@ -31,6 +31,12 @@ const keys = (results: ReadonlyArray<{ readonly key: string }>) =>
   results.map((entry) => entry.key);
 
 describe("filterCommandPaletteItems", () => {
+  it("never offers Scheduled tasks in the palette opened from the keyboard", () => {
+    const actions = [...items, item("scheduledTasks", "Scheduled tasks", "action", ["recurring"])];
+    expect(keys(filterCommandPaletteItems(actions, ">", [], NOW))).toContain("settings");
+    expect(keys(filterCommandPaletteItems(actions, ">", [], NOW))).not.toContain("scheduledTasks");
+    expect(keys(filterCommandPaletteItems(actions, ">recurring", [], NOW))).toEqual([]);
+  });
   it("ranks like the web palette, whole words first, with every token required", () => {
     // A thread active today outranks a project that matches as well, but not
     // one whose whole name was typed.

@@ -2,7 +2,8 @@
 
 With the LibraOS Gateway connected, a **Plans** section sits beside the balance in the Gateway panel,
 Settings → Providers and the Usage page: one card per plan Console returns, with its name, price
-per interval and summary as Console words them. **Subscribe** (available) opens Stripe Checkout in
+per interval and summary as Console words them, then what it includes as a bulleted list when
+Console sends `includes` (libraos/core#1417). **Subscribe** (available) opens Stripe Checkout in
 the browser, the account's plan shows **Current plan** with **Manage plan** linking Console's
 `manage_url`, and **Coming soon** has no button. Plans refresh on window focus (no polling). A
 Console without plans (404/501) shows only a **See plans** link to the Credits page. The

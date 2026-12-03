@@ -23,8 +23,8 @@ in its name so that updates replace it in place.
 | Windows (x64)         | `LibraOS-Next-<version>-x64.exe`                    |
 | Linux (x64)           | `LibraOS-Next-x86_64.AppImage` or `…-amd64.deb`     |
 
-From 0.2.0 the app checks for a new release at launch and every four hours, and
-asks before installing it (Settings → About also has **Check for Updates**). On
+From 0.2.0 the app checks for a new release at launch and regularly after (see
+[Updating LibraOS Next](./updating.md)), and asks before installing it (Settings → About also has **Check for Updates**). On
 Windows and Linux it downloads and installs the update; on macOS it opens the
 release page, and you install the new version by hand. 0.1.10-agentd.8 and
 earlier do not check: install 0.2.0 by hand once.
@@ -91,7 +91,7 @@ sudo apt install ./LibraOS-Next-<version>-amd64.deb
 
 The desktop app includes the `lnext` command-line tool. `libraos-next` (the
 longer name, `libraos-next.cmd` on Windows) and the earlier names `agentd-next`
-and `t3` are installed beside it and run the same command, so scripts that use
+and `lnext` are installed beside it and run the same command, so scripts that use
 them need no change. An update adds `lnext` beside a command installed before
 it the next time the app starts. A
 new install sets it up on first launch; after an update, or any time, choose

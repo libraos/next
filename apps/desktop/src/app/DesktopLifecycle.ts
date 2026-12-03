@@ -216,6 +216,21 @@ function quitFromSignal(
   );
 }
 
+const MAC_BUNDLE_EXECUTABLE = /^(.+\.app)\/Contents\/MacOS\/[^/]+$/;
+
+// Electron's macOS relauncher spawns execPath directly, outside LaunchServices, and the
+// Dock can keep a tile for that process that opens the bare executable in Terminal
+// (libraos/core#1366). Opening the bundle through LaunchServices avoids that.
+function relaunchOptions(
+  platform: NodeJS.Platform,
+  execPath: string,
+  args: ReadonlyArray<string>,
+): Electron.RelaunchOptions {
+  const bundlePath = platform === "darwin" ? MAC_BUNDLE_EXECUTABLE.exec(execPath)?.[1] : undefined;
+  if (bundlePath === undefined) return { execPath, args: [...args] };
+  return { execPath: "/usr/bin/open", args: ["-n", bundlePath, "--args", ...args] };
+}
+
 /** @public */
 export const make = DesktopLifecycle.of({
   relaunch: Effect.fn("desktop.lifecycle.relaunch")(function* (reason) {
@@ -236,12 +251,17 @@ export const make = DesktopLifecycle.of({
         (scheme) => `${scheme}:`,
       );
       const args = yield* HostProcess.Arguments;
-      yield* electronApp.relaunch({
-        execPath: yield* HostProcess.ExecutablePath,
-        args: args
-          .slice(1)
-          .filter((arg) => !appLinkPrefixes.some((prefix) => arg.toLowerCase().startsWith(prefix))),
-      });
+      yield* electronApp.relaunch(
+        relaunchOptions(
+          environment.platform,
+          yield* HostProcess.ExecutablePath,
+          args
+            .slice(1)
+            .filter(
+              (arg) => !appLinkPrefixes.some((prefix) => arg.toLowerCase().startsWith(prefix)),
+            ),
+        ),
+      );
       yield* electronApp.exit(0);
     }).pipe(
       Effect.catchCause((cause) => {

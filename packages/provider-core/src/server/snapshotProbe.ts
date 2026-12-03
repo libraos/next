@@ -362,6 +362,9 @@ export function buildServerProvider(input: {
         checkedAt: input.checkedAt,
       })
     : undefined;
+  const families = [
+    ...new Set(input.models.flatMap((model) => (model.isCustom ? (model.subProvider ?? []) : []))),
+  ];
   return {
     displayName: input.presentation.displayName,
     ...(typeof input.presentation.supportsConversationRollback === "boolean"
@@ -387,6 +390,8 @@ export function buildServerProvider(input: {
     checkedAt: input.checkedAt,
     ...(input.probe.message ? { message: input.probe.message } : {}),
     models: input.models,
+    // A custom model's family (a gateway's `openai/*` under Claude Code) is a section pickers fold.
+    ...(families.length > 0 ? { subProviders: families.map((name) => ({ name })) } : {}),
     ...(input.updateRequiredModels?.length
       ? { updateRequiredModels: input.updateRequiredModels }
       : {}),

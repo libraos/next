@@ -80,6 +80,31 @@ function agentdServerUrl(value: string): string {
   return url.origin + url.pathname.replace(/\/+$/, "");
 }
 
+/** A service address: https, or http to loopback, with no credentials, query or fragment. */
+export function isServiceUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  const loopback = /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i.test(url.hostname);
+  return (
+    (url.protocol === "https:" || (url.protocol === "http:" && loopback)) &&
+    url.username === "" &&
+    url.password === "" &&
+    url.search === "" &&
+    url.hash === ""
+  );
+}
+
+function workspaceUrl(value: string): string {
+  if (!isServiceUrl(value)) {
+    throw new AgentdArgumentError({ message: "the workspace address must be an https:// URL" });
+  }
+  return value;
+}
+
 /** A Job API URL as `cloud setup` reported it: https, or http to loopback, with no query. */
 function jobApiUrl(value: string): string {
   let url: URL;
@@ -225,6 +250,11 @@ export const agentdArgs = {
   cloudHelp: () => ["handoff", "offer", "--help"],
   cloudBalance: () => ["cloud", "balance", "--json"],
   cloudCommands: () => ["help", "cloud"],
+  cloudGitHubStatus: () => ["cloud", "github", "status", "--json"],
+  cloudGitHubAccess: (repository: string) => ["cloud", "github", "access", repository, "--json"],
+  // Flags before the query: Go's flag parsing stops at the first argument that isn't one.
+  cloudRepos: (query: string) => ["cloud", "repos", "--json", ...(query === "" ? [] : [query])],
+  cloudGitHubConnect: () => ["cloud", "github", "connect", "--json", "--no-browser"],
   // The Job API setup would send the key to; reads no key and writes nothing.
   cloudSetupTarget: () => ["cloud", "setup", "--dry-run", "--json"],
   // The account key goes on stdin only, to the Job API the user was shown.
@@ -272,6 +302,20 @@ export const agentdArgs = {
     text("working directory", cwd),
   ],
   cloudSync: () => ["cloud", "sync"],
+  // The hosted knowledge base. agentd sends the key from its own key file: neither the key nor its
+  // file is on the line. --yes stands for agentd's question, which the person answered in the app.
+  knowledgeConnect: (url: string | null, dryRun: boolean) => [
+    "cloud",
+    "connect",
+    ...(url === null ? [] : ["--url", workspaceUrl(url)]),
+    dryRun ? "--dry-run" : "--yes",
+  ],
+  // agentd asks about the uploaded copy only at a terminal, so the app always says which.
+  knowledgeDisconnect: (deleteCopy: boolean) => [
+    "cloud",
+    "disconnect",
+    deleteCopy ? "--delete" : "--keep",
+  ],
   submissionPins: (session: string) => ["pin", "list", "--session", session, "--json"],
   reserveSubmission: (
     session: string,

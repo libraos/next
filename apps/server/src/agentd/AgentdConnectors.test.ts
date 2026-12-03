@@ -25,6 +25,7 @@ const projectId = ProjectId.make("project-1");
 const claudeId = ProviderInstanceId.make("claude-test");
 const codexId = ProviderInstanceId.make("codex-test");
 const opencodeId = ProviderInstanceId.make("opencode-test");
+const piId = ProviderInstanceId.make("pi-test");
 
 const notFound = () =>
   Effect.succeed({
@@ -80,6 +81,7 @@ const withService = <A, E>(
           },
         },
         [opencodeId]: { driver: "opencode", enabled: true },
+        [piId]: { driver: "pi", enabled: true },
       },
     });
     const projects = Layer.mock(ProjectStore.ProjectStoreV2)({
@@ -220,7 +222,12 @@ describe("AgentdConnectors", () => {
           expect(codex?.reason).toContain("Codex");
           expect(codex?.connectors.map((row) => row.name)).toEqual(["kit-search"]);
           expect(opencode).toMatchObject({ supported: false, connectors: [] });
-          expect(opencode?.reason).toBeDefined();
+          expect(opencode?.reason).toContain("opencode’s own configuration");
+          expect(agents.find((agent) => agent.instanceId === piId)).toMatchObject({
+            supported: false,
+            connectors: [],
+            reason: expect.stringContaining("pi-mcp extension"),
+          });
           expect(JSON.stringify(agents)).not.toContain(SECRET);
         }),
       ),
@@ -249,6 +256,22 @@ describe("AgentdConnectors", () => {
         const reasonOf = <A>(effect: Effect.Effect<A, { readonly reason: string }>) =>
           Effect.flip(effect).pipe(Effect.map((error) => error.reason));
         const ref = { instanceId: claudeId, name: "tools", scope: "user" as const };
+        for (const instanceId of [opencodeId, piId]) {
+          expect(
+            yield* reasonOf(
+              connectors.add({
+                instanceId,
+                name: "tools",
+                scope: "user",
+                server: { transport: "stdio", command: "tools", args: [], env: {} },
+              }),
+            ),
+          ).toBe("unsupported");
+          expect(
+            yield* reasonOf(connectors.setEnabled({ ...ref, instanceId, enabled: false })),
+          ).toBe("unsupported");
+          expect(yield* reasonOf(connectors.remove({ ...ref, instanceId }))).toBe("unsupported");
+        }
         expect(yield* reasonOf(connectors.setEnabled({ ...ref, enabled: false }))).toBe("invalid");
         expect(
           yield* reasonOf(

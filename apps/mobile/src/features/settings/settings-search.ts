@@ -2,6 +2,7 @@ import { foldSearchQuery, rankSearchItems, scoreSearchTerms } from "@t3tools/sha
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import { mobileSettingsRouteAvailable } from "../agentd/productProfile";
 
 import type { SettingsPageTarget } from "./components/settings-page-targets";
 
@@ -47,6 +48,14 @@ const SETTINGS_SEARCH_TERMS = {
     msg("zen", { $context: "settings search keyword" }),
     msg("final answers only", { $context: "settings search keyword" }),
   ],
+  SettingsThreadRows: [
+    msg("thread list", { $context: "settings search keyword" }),
+    msg("layout", { $context: "settings search keyword" }),
+    msg("branch", { $context: "settings search keyword" }),
+    msg("project name", { $context: "settings search keyword" }),
+    msg("environment", { $context: "settings search keyword" }),
+    msg("row height", { $context: "settings search keyword" }),
+  ],
   SettingsNavigation: [
     msg("tabs", { $context: "settings search keyword" }),
     msg("tab order", { $context: "settings search keyword" }),
@@ -85,6 +94,8 @@ const SETTINGS_SEARCH_TERMS = {
     msg("overview", { $context: "settings search keyword" }),
     msg("checkouts", { $context: "settings search keyword" }),
     msg("delete project", { $context: "settings search keyword" }),
+    msg("pin", { $context: "settings search keyword" }),
+    msg("pinned projects", { $context: "settings search keyword" }),
   ],
   SettingsOrganization: [
     msg("language", { $context: "settings search keyword" }),
@@ -201,7 +212,11 @@ export function filterSettingsSections<
   Section extends SettingsSearchSection<Row>,
 >(sections: readonly Section[], query: string, resolve: MessageResolver = m): Section[] {
   const normalizedQuery = foldSearchQuery(query);
-  const rows = sections.flatMap((section) =>
+  const available = sections.map((section) => ({
+    ...section,
+    rows: section.rows.filter((row) => mobileSettingsRouteAvailable(row.id)),
+  }));
+  const rows = available.flatMap((section) =>
     section.rows.map((row) => ({ row, section: section.title })),
   );
   const matched = normalizedQuery
@@ -219,7 +234,7 @@ export function filterSettingsSections<
         ).map(({ item }) => item.row),
       )
     : null;
-  return sections.flatMap((section) => {
+  return available.flatMap((section) => {
     const kept = matched ? section.rows.filter((row) => matched.has(row)) : section.rows;
     return kept.length ? [{ ...section, rows: kept }] : [];
   });

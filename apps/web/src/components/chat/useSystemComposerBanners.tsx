@@ -15,6 +15,7 @@ import { WifiOffIcon } from "lucide-react";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
+import { RelayRefusalHeadline } from "../agentd/relay/RelayRefusalHeadline";
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
   useEnvironmentDisconnectDelay,
@@ -215,7 +216,9 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         description: awaitingApproval ? (
           (unavailableConnection.error ?? undefined)
         ) : activeEnvironment ? (
-          <ConnectionDiagnosisHeadline environment={activeEnvironment} />
+          <RelayRefusalHeadline entry={activeEnvironment.entry}>
+            <ConnectionDiagnosisHeadline environment={activeEnvironment} />
+          </RelayRefusalHeadline>
         ) : undefined,
         actions: (
           <>

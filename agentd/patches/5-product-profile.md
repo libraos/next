@@ -14,8 +14,8 @@ Windows and Linux use the same UI flags and URL routes; no filesystem paths, she
 - `apps/web/src/components/chat/ThreadAutomationsPanel.tsx` — skips the automation controls and their queries when scheduled tasks are hidden.
 - `apps/web/src/components/chat/ThreadAutomationsPanel.permissions.browser.test.tsx` — tests existing task permission checks with the feature switched on.
 - `apps/web/src/components/chat/TimelineUserMessageRow.tsx` — hides the automation settings link without changing message history.
-- `apps/web/src/components/onboarding/WelcomePage.tsx` — gates the other mobile promotion and its link to Sharing & access.
-- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — checks that phone setup is hidden by default and still works when enabled.
+- `apps/web/src/components/onboarding/WelcomePage.tsx` — keeps fork gateway/team onboarding and hides mobile promotion; retains upstream's deferred Find my projects scan.
+- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — checks the explicit project scan/selection flow and fork onboarding with hidden mobile promotion.
 - `apps/web/src/components/settings/ConnectionsSettings.tsx` — hides pull request routing settings while keeping environment connections.
 - `apps/web/src/components/settings/LabsSettingsPanel.tsx` — hides guest sharing controls (`guestLinks`), the Workflows switches (`workflows`) and Agent feedback (`agentFeedback`).
 - `apps/web/src/components/settings/ScheduledTasksSettings.tsx` — keeps webhook delivery status but hides its settings link when Sharing & access is off.

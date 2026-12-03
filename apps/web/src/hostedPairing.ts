@@ -104,3 +104,40 @@ export function buildHostedChannelSelectionUrl(input: {
   url.searchParams.set("channel", input.channel);
   return url.toString();
 }
+
+// A browser asks before it adds a backend once: a pairing link anyone can send must not
+// connect this browser to their computer unasked. After the person has added a backend
+// here, later links to it (the same relay host and host key, or the same direct origin)
+// pair without asking again. A relay host that presents a different key is asked anew.
+const TRUSTED_BACKENDS_KEY = "libraos.trustedPairingBackends";
+
+export function trustedBackendId(
+  origin: string | null,
+  relayRoute: { readonly hostId: string; readonly hostKey: string } | null,
+): string | null {
+  if (relayRoute !== null) return `relay:${relayRoute.hostId}:${relayRoute.hostKey}`;
+  return origin === null ? null : `direct:${origin}`;
+}
+
+function readTrustedBackends(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(TRUSTED_BACKENDS_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function isTrustedBackend(id: string | null): boolean {
+  return id !== null && readTrustedBackends().includes(id);
+}
+
+export function rememberTrustedBackend(id: string | null): void {
+  if (id === null) return;
+  try {
+    const ids = readTrustedBackends().filter((v) => v !== id);
+    window.localStorage.setItem(TRUSTED_BACKENDS_KEY, JSON.stringify([id, ...ids].slice(0, 50)));
+  } catch {
+    // Without storage the browser asks again next time.
+  }
+}

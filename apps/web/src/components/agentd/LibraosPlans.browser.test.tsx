@@ -37,10 +37,10 @@ const offered = (overrides: Partial<LibraosGatewayPlans> = {}): LibraosGatewayPl
   plans: [
     {
       id: "personal",
-      name: "Personal",
-      priceUsd: 20,
+      name: "Plus",
+      priceUsd: 9,
       interval: "month",
-      summary: "For one person.",
+      summary: "Model use and Cloud Worker time included.",
       state: "available",
     },
     {
@@ -125,16 +125,18 @@ it("says it is reading the plans, and offers Retry when they cannot be read", as
 it("shows a card per plan with Console's name, price and summary, and subscribes to one", async () => {
   const subscribe = setup({ data: offered() });
   await using screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
-  await expect.element(card("Personal").getByText("$20 per month")).toBeVisible();
-  await expect.element(card("Personal").getByText("For one person.")).toBeVisible();
+  await expect.element(card("Plus").getByText("$9 per month")).toBeVisible();
+  await expect
+    .element(card("Plus").getByText("Model use and Cloud Worker time included."))
+    .toBeVisible();
   await expect.element(card("Pro").getByText("$480 per year")).toBeVisible();
   await expect.element(card("Team").getByText("Coming soon")).toBeVisible();
   expect(card("Team").getByRole("button").elements()).toHaveLength(0);
   expect(card("Legacy").getByRole("button").elements()).toHaveLength(0);
   expect(screen.container.querySelectorAll("a, button")).toHaveLength(2);
   await expect.element(page.getByRole("link", { name: "Manage plan" })).not.toBeInTheDocument();
-  await card("Pro").getByRole("button", { name: "Subscribe to Pro" }).click();
-  expect(subscribe).toHaveBeenCalledExactlyOnceWith("pro");
+  await card("Plus").getByRole("button", { name: "Subscribe to Plus" }).click();
+  expect(subscribe).toHaveBeenCalledExactlyOnceWith("personal");
 });
 
 it("marks the current plan and links Console to manage it", async () => {
@@ -148,8 +150,8 @@ it("marks the current plan and links Console to manage it", async () => {
     },
   });
   await using _screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
-  await expect.element(card("Personal").getByText("Current plan")).toBeVisible();
-  expect(card("Personal").getByRole("button").elements()).toHaveLength(0);
+  await expect.element(card("Plus").getByText("Current plan")).toBeVisible();
+  expect(card("Plus").getByRole("button").elements()).toHaveLength(0);
   await expect
     .element(page.getByRole("link", { name: "Manage plan" }))
     .toHaveAttribute("href", MANAGE_URL);
@@ -186,7 +188,7 @@ it("shows the plan being opened and holds the other Subscribe buttons", async ()
     .element(card("Pro").getByRole("button", { name: "Opening checkout…" }))
     .toBeDisabled();
   await expect
-    .element(card("Personal").getByRole("button", { name: "Subscribe to Personal" }))
+    .element(card("Plus").getByRole("button", { name: "Subscribe to Plus" }))
     .toBeDisabled();
 });
 
@@ -194,6 +196,132 @@ it("cannot subscribe without permission to change this environment", async () =>
   setup({ data: offered() }, { canSubscribe: false });
   await using _screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
   await expect
-    .element(card("Personal").getByRole("button", { name: "Subscribe to Personal" }))
+    .element(card("Plus").getByRole("button", { name: "Subscribe to Plus" }))
     .toBeDisabled();
+});
+
+const INCLUDES = {
+  personal: ["Model use included.", "Cloud Worker time included."],
+  pro: ["Five times Plus's model use.", "Priority Cloud Workers.", "Longer runs."],
+  team: ["One bill for the team.", "Subscribe or upgrade to Team on Console's Plans page."],
+  old: ["No longer sold."],
+} as const;
+
+const withIncludes = (data: LibraosGatewayPlans): LibraosGatewayPlans => ({
+  ...data,
+  plans: data.plans.map((plan) => ({
+    ...plan,
+    summary: `For ${plan.name}.`,
+    includes: INCLUDES[plan.id as keyof typeof INCLUDES],
+  })),
+});
+
+const everyState = (): LibraosGatewayPlans => {
+  const data = offered({ current: "pro" });
+  return {
+    ...data,
+    plans: data.plans.map((plan) =>
+      plan.id === "pro" ? { ...plan, state: "current" as const } : plan,
+    ),
+  };
+};
+
+const listedLines = (name: string) =>
+  card(name)
+    .getByRole("list")
+    .getByRole("listitem")
+    .elements()
+    .map((item) => item.textContent);
+
+it("lists what each plan includes under its summary, above its badge or button, in every state", async () => {
+  setup({ data: withIncludes(everyState()) });
+  await using _screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+  const expected = [
+    {
+      name: "Plus",
+      id: "personal",
+      action: () => card("Plus").getByRole("button", { name: "Subscribe to Plus" }),
+    },
+    { name: "Pro", id: "pro", action: () => card("Pro").getByText("Current plan") },
+    { name: "Team", id: "team", action: () => card("Team").getByText("Coming soon") },
+    { name: "Legacy", id: "old", action: null },
+  ] as const;
+  for (const { name, id, action } of expected) {
+    await expect.element(card(name).getByText(`For ${name}.`, { exact: false })).toBeVisible();
+    expect(listedLines(name)).toEqual(INCLUDES[id]);
+    const summary = card(name).getByText(/^For /).element();
+    const list = card(name).getByRole("list").element();
+    expect(summary.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    if (action === null) {
+      expect(card(name).getByRole("button").elements()).toHaveLength(0);
+      continue;
+    }
+    await expect.element(action()).toBeVisible();
+    expect(
+      list.compareDocumentPosition(action().element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  }
+});
+
+it("shows only the summary, with no list, in every state when Console sends no includes", async () => {
+  setup({ data: everyState() });
+  await using _screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+  await expect
+    .element(card("Plus").getByText("Model use and Cloud Worker time included."))
+    .toBeVisible();
+  await expect
+    .element(card("Plus").getByRole("button", { name: "Subscribe to Plus" }))
+    .toBeVisible();
+  await expect.element(card("Pro").getByText("More tokens for long runs.")).toBeVisible();
+  await expect.element(card("Pro").getByText("Current plan")).toBeVisible();
+  await expect.element(card("Team").getByText("Shared credit.")).toBeVisible();
+  await expect.element(card("Team").getByText("Coming soon")).toBeVisible();
+  await expect.element(card("Legacy")).toBeVisible();
+  for (const name of ["Plus", "Pro", "Team", "Legacy"]) {
+    expect(card(name).getByRole("list").elements()).toHaveLength(0);
+  }
+});
+
+it("keeps cards in a row equal height with each badge inside its card at a narrow width", async () => {
+  const data = withIncludes(everyState());
+  setup({
+    data: {
+      ...data,
+      plans: data.plans.map((plan) =>
+        plan.id === "pro"
+          ? {
+              ...plan,
+              includes: [
+                ...INCLUDES.pro,
+                "A very long line about tokens, workers and everything else the plan comes with.",
+                "https://console.libraos.com/plans/pro/a-very-long-unbroken-address-for-details",
+              ],
+            }
+          : plan,
+      ),
+    },
+  });
+  await using _screen = await render(
+    <div style={{ width: "22rem" }}>
+      <LibraosPlansPanel environmentId={environmentId} />
+    </div>,
+  );
+  await expect.element(card("Pro").getByText("Current plan")).toBeVisible();
+  const plus = card("Plus").element().getBoundingClientRect();
+  const pro = card("Pro").element().getBoundingClientRect();
+  expect(plus.top).toBe(pro.top);
+  expect(plus.height).toBe(pro.height);
+  for (const name of ["Plus", "Pro"]) {
+    const box = card(name).element().getBoundingClientRect();
+    const action = (
+      name === "Pro" ? card(name).getByText("Current plan") : card(name).getByRole("button")
+    )
+      .element()
+      .getBoundingClientRect();
+    expect(action.bottom).toBeLessThanOrEqual(box.bottom);
+    expect(box.right).toBeLessThanOrEqual(
+      card(name).element().parentElement!.getBoundingClientRect().right,
+    );
+    expect(card(name).element().scrollWidth).toBeLessThanOrEqual(card(name).element().clientWidth);
+  }
 });

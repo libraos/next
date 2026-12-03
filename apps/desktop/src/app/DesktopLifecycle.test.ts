@@ -229,11 +229,15 @@ describe("DesktopLifecycle", () => {
     }),
   );
 
-  it.effect("relaunches without the app link that launched it", () =>
+  const relaunchOn = (
+    platform: NodeJS.Platform,
+    executablePath: string,
+    argv: ReadonlyArray<string>,
+  ) =>
     Effect.gen(function* () {
       const relaunched = yield* Deferred.make<Electron.RelaunchOptions>();
       const layerEnvironment = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
-        platform: "linux",
+        platform,
         isDevelopment: false,
       } as DesktopEnvironment.DesktopEnvironment["Service"]);
       const layer = DesktopLifecycle.layer.pipe(
@@ -252,25 +256,54 @@ describe("DesktopLifecycle", () => {
         Layer.provideMerge(DesktopShutdown.layer),
         Layer.provideMerge(DesktopState.layer),
       );
-
-      const options = yield* Effect.gen(function* () {
+      return yield* Effect.gen(function* () {
         const lifecycle = yield* DesktopLifecycle.DesktopLifecycle;
         yield* (yield* DesktopShutdown.DesktopShutdown).markComplete;
         yield* lifecycle.relaunch("network access changed");
         return yield* Deferred.await(relaunched);
       }).pipe(
         Effect.provide(layer),
-        Effect.provideService(HostProcess.ExecutablePath, "/opt/LibraOS Next/t3code"),
-        Effect.provideService(HostProcess.Arguments, [
-          "/opt/LibraOS Next/t3code",
-          "--no-sandbox",
-          "AGENTD-DESKTOP://pair?token=spent",
-          "agentd-desktop://new?prompt=hello",
-          "libraos-next://new?prompt=again",
-        ]),
+        Effect.provideService(HostProcess.ExecutablePath, executablePath),
+        Effect.provideService(HostProcess.Arguments, argv),
       );
+    });
+
+  it.effect("relaunches without the app link that launched it", () =>
+    Effect.gen(function* () {
+      const options = yield* relaunchOn("linux", "/opt/LibraOS Next/t3code", [
+        "/opt/LibraOS Next/t3code",
+        "--no-sandbox",
+        "AGENTD-DESKTOP://pair?token=spent",
+        "agentd-desktop://new?prompt=hello",
+        "libraos-next://new?prompt=again",
+      ]);
 
       assert.deepEqual(options, { execPath: "/opt/LibraOS Next/t3code", args: ["--no-sandbox"] });
+    }),
+  );
+
+  it.effect("relaunches the macOS bundle through LaunchServices, not its executable", () =>
+    Effect.gen(function* () {
+      const executable = "/Applications/LibraOS Next.app/Contents/MacOS/LibraOS Next";
+      const options = yield* relaunchOn("darwin", executable, [
+        executable,
+        "--enable-logging",
+        "libraos-next://new?prompt=again",
+      ]);
+
+      assert.deepEqual(options, {
+        execPath: "/usr/bin/open",
+        args: ["-n", "/Applications/LibraOS Next.app", "--args", "--enable-logging"],
+      });
+    }),
+  );
+
+  it.effect("relaunches a macOS executable outside an app bundle directly", () =>
+    Effect.gen(function* () {
+      const executable = "/opt/LibraOS Next/LibraOS Next";
+      const options = yield* relaunchOn("darwin", executable, [executable, "--enable-logging"]);
+
+      assert.deepEqual(options, { execPath: executable, args: ["--enable-logging"] });
     }),
   );
 

@@ -8,10 +8,16 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { BlockedTaskStart } from "./BlockedTaskStart";
-import { useStartTaskCloud } from "./StartTaskCloud";
+import { CloudGitHubRefusal } from "./CloudGitHubAccess";
+import {
+  StartTaskGitHubAccess,
+  useStartTaskCloud,
+  useStartTaskGitHubRefusal,
+} from "./StartTaskCloud";
 import { OfferedCloudTask, openStartTaskDialog, replaceQuestion } from "./StartTaskDialog";
 import type { TaskFields } from "./startTask.logic";
 import {
+  TaskAcceptRepair,
   TaskPlanSummary,
   type TaskStartOutcome,
   useTaskDefaults,
@@ -34,8 +40,20 @@ export function TaskDraftCard({
   const cloud = useStartTaskCloud(cwd, threadRef.environmentId, {
     estimate: defaults?.estimate ?? null,
     gatewayConnected,
+    // The card runs on the checkout's origin; Edit opens the dialog with the repository list.
+    listRepositories: false,
   });
-  const plan = useTaskPlan({ threadRef, cwd, fields, checkEdited: true, defaults, cloud });
+  // Criteria shortened to fit, with their full text in the goal: shown for review before Start.
+  const [repaired, setRepaired] = useState<TaskFields | null>(null);
+  const plan = useTaskPlan({
+    threadRef,
+    cwd,
+    fields: repaired ?? fields,
+    checkEdited: true,
+    defaults,
+    cloud,
+  });
+  const githubRefusal = useStartTaskGitHubRefusal(cloud);
   const [result, setResult] = useState<string | null>(null);
   const [startedId, setStartedId] = useState<string | null>(null);
   // A cloud task agentd saved but didn't confirm: followed until the synced list shows it started.
@@ -60,13 +78,20 @@ export function TaskDraftCard({
         setStartedId(outcome.task.id);
         // An earlier submission's task agentd found is not this draft's to follow.
         if (cloud.enabled && outcome.task.earlier !== true) setOffered(outcome.task.id);
-        setResult(
-          outcome.task.note ??
-            gt("Task {taskId} was offered but did not start.", { taskId: outcome.task.id }),
-        );
+        if (outcome.task.cloudGitHubRefusal !== undefined) {
+          githubRefusal.report(outcome.task.cloudGitHubRefusal, true);
+        } else {
+          setResult(
+            outcome.task.note ??
+              gt("Task {taskId} was offered but did not start.", { taskId: outcome.task.id }),
+          );
+        }
         return;
       case "refused":
         setResult(outcome.reason);
+        return;
+      case "github-refused":
+        githubRefusal.report(outcome.reason);
         return;
       case "untrusted":
         setUntrustedFolder(outcome.folder);
@@ -85,6 +110,7 @@ export function TaskDraftCard({
 
   async function start(replacing: string | null = null, trustClaudeFolder = false) {
     setResult(null);
+    githubRefusal.clear();
     setReplaceSubmission(null);
     setUntrustedFolder(null);
     const outcome = await plan.start(replacing, trustClaudeFolder);
@@ -96,8 +122,26 @@ export function TaskDraftCard({
       aria-label={gt("Drafted task")}
       className="my-1 min-w-0 space-y-2 rounded-lg border border-border p-3"
     >
-      <p className="wrap-anywhere text-sm font-medium">{plan.filled.goal}</p>
+      <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">{plan.filled.goal}</p>
       <TaskPlanSummary plan={plan} />
+      {startedId === null ? (
+        <TaskAcceptRepair
+          plan={plan}
+          cloud={cloud.enabled || cloud.waiting}
+          disabled={plan.starting}
+          onRepair={setRepaired}
+        />
+      ) : null}
+      {repaired !== null && startedId === null ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          {gt(
+            "The acceptance criteria were shortened to fit, each with its full text in the goal. Review them with Edit, or Start.",
+          )}
+        </p>
+      ) : null}
+      {githubRefusal.reason === null && startedId === null ? (
+        <StartTaskGitHubAccess cloud={cloud} />
+      ) : null}
       <ClaudeTrustDialog
         folder={untrustedFolder}
         onTrust={() => void start(null, true)}
@@ -114,6 +158,15 @@ export function TaskDraftCard({
             onResult={(task) => settle({ kind: task.started ? "started" : "offered", task })}
           />
         </div>
+      ) : githubRefusal.reason !== null ? (
+        <OfferedCloudTask environmentId={threadRef.environmentId} taskId={offered}>
+          <CloudGitHubRefusal
+            environmentId={threadRef.environmentId}
+            reason={githubRefusal.reason}
+            repository={githubRefusal.repository}
+            onConnected={cloud.refreshGitHub}
+          />
+        </OfferedCloudTask>
       ) : result !== null ? (
         <OfferedCloudTask environmentId={threadRef.environmentId} taskId={offered}>
           <p role="status" className="wrap-anywhere whitespace-pre-wrap text-xs">
@@ -126,7 +179,7 @@ export function TaskDraftCard({
           <Button
             type="button"
             size="sm"
-            disabled={!plan.ready || plan.starting}
+            disabled={!plan.ready || plan.starting || githubRefusal.blocksStart}
             onClick={() => void start(replaceSubmission)}
           >
             {plan.starting ? <T>Starting…</T> : <T>Replace</T>}
@@ -149,7 +202,7 @@ export function TaskDraftCard({
           <Button
             type="button"
             size="sm"
-            disabled={!plan.ready || plan.starting}
+            disabled={!plan.ready || plan.starting || githubRefusal.blocksStart}
             onClick={() => void start()}
           >
             {plan.starting ? <T>Starting…</T> : <T>Start</T>}

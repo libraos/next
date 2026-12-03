@@ -59,10 +59,11 @@ export const installUpdate = DesktopIpc.makeIpcMethod({
 
 export const checkForUpdate = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.UPDATE_CHECK_CHANNEL,
-  payload: Schema.Void,
+  payload: Schema.UndefinedOr(Schema.Struct({ ifStale: Schema.Boolean })),
   result: DesktopUpdateCheckResultSchema,
-  handler: Effect.fn("desktop.ipc.updates.check")(function* () {
+  handler: Effect.fn("desktop.ipc.updates.check")(function* (options) {
     const updates = yield* DesktopUpdates.DesktopUpdates;
+    if (options?.ifStale === true) return yield* updates.checkIfStale("settings-open");
     return yield* updates.check("web-ui");
   }),
 });

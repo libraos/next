@@ -36,7 +36,9 @@ import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { AgentdLoading, AgentdReadError } from "./AgentdPageReads";
 import { CustomizeListDetail, CustomizeProjectPicker } from "./CustomizeLayout";
+import { HostedKnowledgeRow } from "./HostedKnowledgeRow";
 import { parseConnectorPairs } from "./customizeConnectorForm";
+import { McpAppViewsSwitch } from "./McpAppViews";
 
 type CommandResult =
   | { readonly _tag: "Success" }
@@ -102,6 +104,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
       </div>
     ) : (
       <div className="grid gap-4 p-4">
+        <McpAppViewsSwitch environmentId={environmentId} />
         {data.agents.map((agent) => (
           <section key={agent.instanceId} className="grid gap-1">
             <h2 className="text-xs font-medium text-muted-foreground uppercase">
@@ -175,7 +178,12 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
             </Button>
           </>
         }
-        list={list}
+        list={
+          <>
+            <HostedKnowledgeRow environmentId={environmentId} className="m-4 mb-0" />
+            {list}
+          </>
+        }
         detail={
           chosen === null || selected === null ? null : (
             <ConnectorDetail

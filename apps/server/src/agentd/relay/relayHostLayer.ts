@@ -8,15 +8,31 @@ import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as ServerActivation from "../../serverActivation.ts";
 import { loopbackUrlHostForAddress } from "../../startupAccess.ts";
 import { startRelayHost } from "./relayHost.ts";
+import { readRelayConfig } from "./relayStore.ts";
+
+const hasRelayConfig = (stateDir: string) =>
+  readRelayConfig(stateDir).then(
+    (config) => config !== null,
+    () => false,
+  );
 
 /**
- * Runs the relay host for as long as the server serves. It idles until `relay connect` stores a
- * relay, so a server never connects to one unless asked; a policy without remote clients turns it off.
+ * Runs the relay host for as long as the server serves. It idles until a relay is stored (`relay
+ * connect`, or remote access through LibraOS), so a server never connects to one unless asked. A
+ * policy without remote clients turns it off: the policy applies when the server starts, so a host
+ * registered before then stays registered but never opens its control socket.
  */
-export const layer = Layer.effectDiscard(
+export const layerWithPolicy = Layer.effectDiscard(
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
-    if (!ManagedLimits.allowsRemoteClients(yield* ManagedPolicy.ManagedPolicy)) return;
+    if (!ManagedLimits.allowsRemoteClients(yield* ManagedPolicy.ManagedPolicy)) {
+      if (yield* Effect.promise(() => hasRelayConfig(config.stateDir))) {
+        yield* Effect.logInfo(
+          "The managed policy does not allow remote clients; the relay is off.",
+        );
+      }
+      return;
+    }
     const server = yield* HttpServer.HttpServer;
     const address = server.address;
     if (typeof address === "string" || !("port" in address)) return;
@@ -44,4 +60,6 @@ export const layer = Layer.effectDiscard(
       }),
     );
   }),
-).pipe(Layer.provide(ManagedPolicy.layer));
+);
+
+export const layer = layerWithPolicy.pipe(Layer.provide(ManagedPolicy.layer));

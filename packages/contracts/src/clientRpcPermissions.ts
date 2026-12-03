@@ -102,6 +102,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdBackupCreate]: AuthFilesystemReadScope,
   // Cloud setup writes agentd's account key and [cloud] settings on this host.
   [WS_METHODS.agentdCloudConfigure]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdCloudGitHubConnect]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdCloudGitHubWait]: AuthEnvironmentMaintainScope,
   // Making a key file private changes a mode anywhere the server user can, not only in a workspace.
   [WS_METHODS.agentdCloudKeyFileFix]: AuthEnvironmentMaintainScope,
   // Repair rewrites agentd's services on this host with this app's agentd install.
@@ -131,6 +133,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdCustomizeConnectorAdd]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdCustomizeConnectorRemove]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdCustomizeSkillSetEnabled]: AuthEnvironmentMaintainScope,
+  // The preview counts this host's whole ledger; connect uploads it and disconnect may delete it.
+  [WS_METHODS.agentdHostedKnowledgePreview]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdHostedKnowledgeConnect]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdHostedKnowledgeDisconnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsAddSource]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdPluginsRemoveSource]: AuthEnvironmentMaintainScope,
   // Developer mode runs a folder on this host as a plugin.
@@ -167,12 +173,17 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.guestShareCreate]: AuthAccessWriteScope,
   // A relay key lets a device reach this computer, as an authorized client's session does.
   [WS_METHODS.relayHostRevokeDevice]: AuthAccessWriteScope,
+  [WS_METHODS.relayHostDisconnect]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   // A link lets every agent here reach the other environment: Settings' bar.
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairLink]: AuthAccessWriteScope,
+  // Moving a thread ends its work here and starts it on the linked environment.
+  [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,
+  [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
 } as const;
@@ -206,6 +217,10 @@ export function clientRpcRequiredScopes(
   }
   if (method === WS_METHODS.guestShareCreate) {
     return [AuthAccessWriteScope, AuthOrchestrationReadScope];
+  }
+  // Checking a secret source resolves a caller-named reference and applies it to providers.
+  if (method === WS_METHODS.serverCheckSecretSource) {
+    return [AuthSettingsWriteScope, AuthProvidersManageScope];
   }
   return Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)
     ? [CLIENT_GUARDED_RPC_SCOPES[method as ClientGuardedRpcTag]]

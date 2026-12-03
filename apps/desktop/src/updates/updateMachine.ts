@@ -251,3 +251,19 @@ export function resolveNotAppliedInstallVersion(
     ? record.targetVersion
     : null;
 }
+
+/**
+ * Whether a check nobody asked for (Settings opened, a window focused) runs now. It never
+ * interrupts a download or replaces a downloaded build, and waits `minAgeMs` after the last check.
+ */
+export function isStaleUpdateCheckDue(
+  state: DesktopUpdateState,
+  lastCheckAtMs: number | null,
+  nowMs: number,
+  minAgeMs: number,
+): boolean {
+  if (!state.enabled) return false;
+  if (state.status === "checking" || state.status === "downloading") return false;
+  if (state.status === "downloaded" || state.downloadedVersion !== null) return false;
+  return lastCheckAtMs === null || nowMs - lastCheckAtMs >= minAgeMs;
+}

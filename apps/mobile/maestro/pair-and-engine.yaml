@@ -63,6 +63,16 @@ name: Pair with a real server and open the LibraOS Engine screen
 # label, "LibraOS Engine", which its section title shares, and not the description inside it,
 # so match the row by its id and check the description where Android lists it. The row shows once
 # the environment is connected; the CI host's server can take seconds per request, hence 60 s.
+# On iOS the row fits on screen: wait for it before scrolling, since a swipe made before it
+# appears leaves it under the translucent header, where a tap lands on the header instead.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "environment-engine-row"
+          timeout: 60000
 - scrollUntilVisible:
     element:
       id: "environment-engine-row"

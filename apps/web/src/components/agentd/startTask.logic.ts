@@ -2,9 +2,12 @@ import {
   AgentdStartTaskInput,
   AgentdTaskSize,
   AgentdWorkerTool,
+  type AgentdCloudGitHubCheck,
+  type AgentdCloudGitHubRefusal,
   type AgentdCloudKeyFileCheck,
   type AgentdCloudModelAccess,
   type AgentdCloudPlan,
+  type AgentdCloudRepos,
   type AgentdCloudSubscription,
   type AgentdTaskEstimate,
   type ClientSettings,
@@ -17,10 +20,17 @@ export const TASK_TEXT_LIMIT = 4000;
 export const TASK_ACCEPT_LIMIT = 20;
 export const TASK_BUDGET_LIMIT = 14;
 export const TASK_ISSUE_LIMIT = 212;
+/**
+ * The criteria agentd stores whole. Its handoff body holds 2000 characters; past that it clips the
+ * other fields, adds a pointer to its brief file (as long as its root path) and refuses criteria it
+ * cannot keep whole, so this leaves room for both.
+ */
+export const TASK_ACCEPT_STORED_LIMIT = 1600;
 export const TASK_WORKERS = {
   claude: "Claude Code",
   codex: "Codex",
   opencode: "opencode",
+  pi: "Pi",
 } satisfies Record<AgentdWorkerTool, string>;
 
 export interface TaskFields {
@@ -48,6 +58,13 @@ const isBudget = Schema.is(AgentdStartTaskInput.fields.budget);
 const isIssue = Schema.is(AgentdStartTaskInput.fields.issue);
 const isTaskText = (text: string) =>
   text.length <= TASK_TEXT_LIMIT && !text.startsWith("-") && !text.includes("\0");
+
+const characters = (text: string) => [...text].length;
+
+/** The criteria's length as agentd's handoff body stores them: one per line, in characters. */
+export function storedAcceptLength(accept: ReadonlyArray<string>): number {
+  return characters(accept.map((line) => line.replace(/^\* /, "").trim()).join("\n"));
+}
 
 /** The dollars of an agentd budget such as `30m,$5`; null when it names none. */
 export function budgetDollarCap(budget: string): number | null {
@@ -91,9 +108,46 @@ export function prepareTaskFields(
     accept:
       fields.accept.length > TASK_TEXT_LIMIT ||
       accept.length > TASK_ACCEPT_LIMIT ||
-      !accept.every(isTaskText),
+      !accept.every(isTaskText)
+        ? "invalid"
+        : storedAcceptLength(accept) > TASK_ACCEPT_STORED_LIMIT
+          ? "too-long"
+          : null,
     issue: !isIssue(input.issue),
   } as const;
+}
+
+const FULL_CRITERIA_HEADING =
+  "Acceptance criteria in full (the criteria list is shortened to fit the handoff; each item here holds as written):";
+
+/**
+ * A draft whose criteria agentd would refuse as too long to store whole, repaired: every criterion
+ * stays, in order, shortened only as far as needed and pointing at its full text, which moves into
+ * the goal (agentd keeps a long goal whole in its brief file and tells the worker to read it).
+ * Null when the goal would grow past its limit; the draft itself when it already fits.
+ */
+export function repairTaskAccept(fields: TaskFields): TaskFields | null {
+  const { input } = prepareTaskFields(fields);
+  const lines = input.accept;
+  if (storedAcceptLength(lines) <= TASK_ACCEPT_STORED_LIMIT) return fields;
+  const goal = [
+    input.goal,
+    "",
+    FULL_CRITERIA_HEADING,
+    ...lines.map((line, index) => `${index + 1}. ${line}`),
+  ].join("\n");
+  if (goal.length > TASK_TEXT_LIMIT) return null;
+  const longest = Math.max(...lines.map(characters));
+  for (let keep = longest - 1; keep > 0; keep -= 1) {
+    const shortened = lines.map((line, index) =>
+      characters(line) <= keep
+        ? line
+        : `${[...line].slice(0, keep).join("").trimEnd()}… (in full: goal item ${index + 1})`,
+    );
+    if (storedAcceptLength(shortened) <= TASK_ACCEPT_STORED_LIMIT)
+      return { ...fields, goal, accept: shortened.join("\n") };
+  }
+  return null;
 }
 
 export function taskBranchProblem(status: {
@@ -109,7 +163,7 @@ export function taskBranchProblem(status: {
 export const TASK_DRAFT_PROMPT = `Draft a LibraOS Engine worker task from this conversation. Draft only: do not call tools, run commands, change files, create or dispatch a task, or request approval. I will review the fields myself.
 Respond with only a JSON object in this exact shape:
 {"goal":"","accept":[],"check":"","worker":null,"budget":"","issue":"","size":""}
-Write up to ${TASK_ACCEPT_LIMIT} acceptance criteria as an array of single-line strings. Suggest a check command but do not run it. Leave the budget and issue empty unless we discussed them. A budget uses minutes (30m), dollars ($2), or both (30m,$2); an issue uses OWNER/REPO#123. Leave worker null unless I asked for claude, codex, or opencode. Set size to "small" for a small fix or test, "feature" for a feature or integration, "complex" for a larger change, or "" if unsure. Use empty strings for unknown fields.`;
+Write up to ${TASK_ACCEPT_LIMIT} acceptance criteria as an array of single-line strings. Suggest a check command but do not run it. Leave the budget and issue empty unless we discussed them. A budget uses minutes (30m), dollars ($2), or both (30m,$2); an issue uses OWNER/REPO#123. Leave worker null unless I asked for claude, codex, opencode, or pi. Set size to "small" for a small fix or test, "feature" for a feature or integration, "complex" for a larger change, or "" if unsure. Use empty strings for unknown fields.`;
 
 const draftSchema = Schema.Struct({
   goal: Schema.String.check(Schema.isMaxLength(TASK_TEXT_LIMIT)),
@@ -467,4 +521,45 @@ export function cloudOfferEnded(
 ): boolean {
   const state = rows?.find((row) => row.id === id)?.cloudState;
   return state !== null && state !== undefined && CLOUD_ENDED.has(state);
+}
+export type CloudRepositoryList = Extract<AgentdCloudRepos, { readonly state: "listed" }>;
+
+/** The listed repositories whose OWNER/REPO contains the query, ignoring case. */
+export function cloudRepositoryMatches(
+  list: Pick<CloudRepositoryList, "repos">,
+  query: string,
+): CloudRepositoryList["repos"] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return list.repos;
+  const found = list.repos.filter((repo) => repo.fullName.toLowerCase().includes(needle));
+  // The exact name leads, so no cap on the names shown can cut it off.
+  const exact = found.findIndex((repo) => repo.fullName.toLowerCase() === needle);
+  return exact <= 0 ? found : [found[exact]!, ...found.toSpliced(exact, 1)];
+}
+
+export type CloudGitHubProblem = AgentdCloudGitHubRefusal | "checking" | "unavailable";
+
+export function cloudGitHubProblem(
+  enabled: boolean,
+  check: {
+    readonly data: AgentdCloudGitHubCheck | null;
+    readonly error: string | null;
+    readonly isPending: boolean;
+  },
+): CloudGitHubProblem | null {
+  if (!enabled) return null;
+  if (check.error !== null) return "unavailable";
+  const state = check.data?.state;
+  switch (state) {
+    case "unsupported":
+      return null;
+    case "ready":
+      return check.isPending ? "checking" : null;
+    case "connected":
+      return "unavailable";
+    case undefined:
+      return "checking";
+    default:
+      return state;
+  }
 }

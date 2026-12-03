@@ -1,7 +1,9 @@
 import {
   AgentdCloudBudget,
   AgentdCloudKeyFile,
+  AgentdCloudPlanWindowName,
   AgentdCommandError,
+  isLibraosJobApi,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
   type AgentdCloudPlanState,
@@ -30,10 +32,13 @@ import {
   stateDraft,
   submissionSession,
 } from "./agentdCloudSubmissions.ts";
+import { makeCloudGitHub } from "./agentdCloudGitHub.ts";
+import { makeCloudRepos } from "./agentdCloudRepos.ts";
 import { agentdArgs } from "./agentdCommands.ts";
 import {
   CLOUD_REASONS,
   cloudFailureReason,
+  cloudGitHubRefusal,
   cloudReason,
   cloudSetupProblem,
   cloudSetupReason,
@@ -59,7 +64,19 @@ const planDetails = Schema.decodeUnknownOption(
     worker_minutes_used: Schema.optionalKey(Schema.Unknown),
     worker_minutes_reserved: Schema.optionalKey(Schema.Unknown),
     worker_minutes_left: Schema.optionalKey(Schema.Unknown),
+    used_percent: Schema.optionalKey(Schema.Unknown),
+    reserved_percent: Schema.optionalKey(Schema.Unknown),
+    left_percent: Schema.optionalKey(Schema.Unknown),
+    available_now_percent: Schema.optionalKey(Schema.Unknown),
+    windows: Schema.optionalKey(Schema.Unknown),
     month_ends_at: Schema.optionalKey(Schema.Unknown),
+  }),
+);
+const planWindowDetails = Schema.decodeUnknownOption(
+  Schema.Struct({
+    name: AgentdCloudPlanWindowName,
+    used_percent: Schema.optionalKey(Schema.Unknown),
+    resets_at: Schema.optionalKey(Schema.Unknown),
   }),
 );
 const offerReceipt = Schema.decodeUnknownOption(
@@ -133,14 +150,24 @@ function configText(stdout: string): string | null {
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
 }
 
-function usdAmount(value: unknown): number | null {
-  const usd = typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value;
-  return typeof usd === "number" && Number.isFinite(usd) ? usd : null;
+function decimalAmount(value: unknown): number | null {
+  const amount =
+    typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value;
+  return typeof amount === "number" && Number.isFinite(amount) ? amount : null;
 }
 
 function minutes(value: unknown): number | null {
-  const amount = usdAmount(value);
+  const amount = decimalAmount(value);
   return amount !== null && amount >= 0 ? amount : null;
+}
+
+function percent(value: unknown): number | null {
+  const amount = decimalAmount(value);
+  return amount !== null && amount >= 0 && amount <= 100 ? amount : null;
+}
+
+function planTimestamp(value: unknown): string | null {
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : null;
 }
 
 /** A plan account's `plan` object; null for an account without one or one that isn't an object. */
@@ -149,7 +176,7 @@ function planUsage(value: unknown): AgentdCloudPlanUsage | null {
   const decoded = planDetails(value);
   if (decoded._tag === "None") return null;
   const plan = decoded.value;
-  const ends = plan.month_ends_at;
+  const windows: readonly unknown[] = Array.isArray(plan.windows) ? plan.windows : [];
   const name = typeof plan.name === "string" && plan.name.trim() !== "" ? plan.name.trim() : null;
   return {
     name,
@@ -157,7 +184,20 @@ function planUsage(value: unknown): AgentdCloudPlanUsage | null {
     usedMinutes: minutes(plan.worker_minutes_used),
     reservedMinutes: minutes(plan.worker_minutes_reserved),
     leftMinutes: minutes(plan.worker_minutes_left),
-    monthEndsAt: typeof ends === "string" && !Number.isNaN(Date.parse(ends)) ? ends : null,
+    usedPercent: percent(plan.used_percent),
+    reservedPercent: percent(plan.reserved_percent),
+    leftPercent: percent(plan.left_percent),
+    availableNowPercent: percent(plan.available_now_percent),
+    windows: windows.flatMap((value) => {
+      const decoded = planWindowDetails(value);
+      if (decoded._tag === "None") return [];
+      const window = decoded.value;
+      const usedPercent = percent(window.used_percent);
+      return usedPercent === null
+        ? []
+        : [{ name: window.name, usedPercent, resetsAt: planTimestamp(window.resets_at) }];
+    }),
+    monthEndsAt: planTimestamp(plan.month_ends_at),
   };
 }
 
@@ -231,7 +271,12 @@ function commandError(message: string, notSetUp = false) {
 function offerError(message: string, notSetUp = false): AgentdCommandError {
   if (notSetUp) return commandError(CLOUD_REASONS.setup, true);
   const problem = cloudSetupProblem(message);
-  return commandError(cloudReason(message) ?? CLOUD_REASONS.submit, problem === "setup");
+  const github = cloudGitHubRefusal(message);
+  return new AgentdCommandError({
+    message: cloudReason(message) ?? CLOUD_REASONS.submit,
+    notSetUp: problem === "setup",
+    ...(github === null ? {} : { cloudGitHubRefusal: github }),
+  });
 }
 
 const unknownOutcome = (message = UNKNOWN_OUTCOME) =>
@@ -255,7 +300,7 @@ function readBalance(stdout: string) {
   const parsed = balanceJson(stdout);
   if (parsed._tag === "None") return { ...emptySetup, balanceText: stdout.trim() || null };
   const details = balanceDetails(parsed.value);
-  const balanceUsd = usdAmount(
+  const balanceUsd = decimalAmount(
     details._tag === "Some" ? (details.value.available_usd ?? details.value.balance_usd) : null,
   );
   return {
@@ -308,12 +353,17 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
   );
-  // `cloud setup` (v0.1.15) is listed in `agentd help cloud`; an agentd without it fails or omits it.
-  const setupCommand = yield* Cache.makeWith(
+  const cloudCommands = yield* Cache.makeWith(
     ([command]: readonly [string, string]) =>
       run(agentdArgs.cloudCommands(), { command, jsonOnFailure: true }).pipe(
-        Effect.map((help) => /(?:^|[\s|])setup \[[^\n]*--key-file\b/u.test(help)),
-        Effect.orElseSucceed(() => false),
+        Effect.filterOrFail(
+          (help) => /usage/i.test(help),
+          () => commandError("LibraOS Engine did not answer the cloud command probe."),
+        ),
+        Effect.map((help) => ({
+          setup: /(?:^|[\s|])setup \[[^\n]*--key-file\b/u.test(help),
+          github: /(?:^|[\s[|])github(?=[\s|\]]|$)/u.test(help),
+        })),
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
   );
@@ -402,6 +452,29 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   const originProject = (cwd: string) =>
     readOrigin(cwd).pipe(Effect.map((project) => project ?? null));
 
+  const github = yield* makeCloudGitHub({
+    command: Effect.gen(function* () {
+      const found = yield* cloudAgentd;
+      if (found === null) return null;
+      const { command, version } = found;
+      const commands = yield* Cache.get(cloudCommands, [command, version]);
+      if (!commands.github) return null;
+      const destination = yield* setupDestination(command);
+      if (destination === null)
+        return yield* commandError(
+          "LibraOS Engine couldn’t tell which Cloud Workers service it uses.",
+        );
+      return isLibraosJobApi(destination) ? command : null;
+    }),
+    readOrigin,
+    runProcess,
+  });
+
+  const repos = makeCloudRepos({
+    command: cloudAgentd.pipe(Effect.map((found) => found?.command ?? null)),
+    runProcess,
+  });
+
   const cloudSetup = Effect.fn("AgentdCloud.setup")(function* ({
     cwd,
     includeBalance,
@@ -414,16 +487,21 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const { command, version, features } = found;
     const origin = cwd === null ? null : yield* readOrigin(cwd);
     const project = origin ?? null;
-    const canConfigure = yield* Cache.get(setupCommand, [command, version]);
+    const commands = yield* Cache.get(cloudCommands, [command, version]).pipe(Effect.option);
+    const canConfigure = commands._tag === "Some" && commands.value.setup;
+    const setupUrl = canConfigure ? yield* setupDestination(command) : null;
     const base = {
       supported: true,
       canConfigure,
-      setupUrl: canConfigure ? yield* setupDestination(command) : null,
+      setupUrl,
       subscription: null,
+      ...(commands._tag === "Some" && commands.value.github && isLibraosJobApi(setupUrl)
+        ? { githubAvailable: true }
+        : {}),
     };
     if (origin === undefined) return { ...emptySetup, ...base, checkoutUnknown: true };
-    if ((cwd !== null && project === null) || !includeBalance)
-      return { ...emptySetup, ...base, project };
+    // A checkout without a GitHub origin still reads the account: the task names its repository.
+    if (!includeBalance) return { ...emptySetup, ...base, project };
     const readAccount = run(agentdArgs.cloudBalance(), { command }).pipe(
       Effect.map(readBalance),
       Effect.catchTags({
@@ -454,7 +532,13 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     if (secret === "" || /[\r\n\0]/.test(secret))
       return yield* commandError("Paste the account key on one line.");
     const found = yield* cloudAgentd;
-    if (found === null || !(yield* Cache.get(setupCommand, [found.command, found.version])))
+    if (
+      found === null ||
+      !(yield* Cache.get(cloudCommands, [found.command, found.version]).pipe(
+        Effect.map((commands) => commands.setup),
+        Effect.orElseSucceed(() => false),
+      ))
+    )
       return yield* commandError(UPGRADE_SETUP);
     // agentd never prints the key; the reason is scrubbed of it all the same.
     const scrub = (message: string) => message.split(secret).join("[redacted]");
@@ -472,7 +556,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const result = configuredResult(stdout);
     const balance = result._tag === "Some" ? result.value.balance : null;
     return {
-      balanceUsd: usdAmount(balance?.available_usd ?? balance?.balance_usd),
+      balanceUsd: decimalAmount(balance?.available_usd ?? balance?.balance_usd),
     } satisfies AgentdCloudConfigured;
   });
 
@@ -559,7 +643,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       return yield* commandError(UPGRADE_CHATGPT);
     const resolved =
       subscribed && planFile === undefined ? yield* boundPlan(command, input) : input;
-    const project = yield* originProject(input.cwd);
+    const project = input.cloud.project?.toLowerCase() ?? (yield* originProject(input.cwd));
     if (project === null) return yield* commandError(originError);
     if (inFlight.has(project))
       return yield* commandError(
@@ -637,6 +721,21 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           };
 
     const current = yield* reservation;
+    // A Replace answers a question about one unconfirmed reservation. Once that one names a task,
+    // or another took its place, offering would start a second paid job beside it.
+    const replacing = input.cloud.replaceSubmission;
+    if (replacing !== undefined && current?.id === replacing && current.handoff !== null) {
+      // The reservation already names its task: a failed search only loses which draft made it.
+      const found = yield* recorded(replacing).pipe(Effect.orElseSucceed(() => undefined));
+      return alreadyRecorded(
+        found?.handoff ?? current.handoff,
+        (found === undefined ? current.fingerprint : found?.draft) !== fingerprint,
+      );
+    }
+    if (replacing !== undefined && current?.id !== replacing)
+      return yield* commandError(
+        "LibraOS Engine no longer holds the submission you chose to replace for this repository, so nothing was submitted. Press Start again.",
+      );
     let submission: string;
     // An offer under an earlier reservation's key, whose task may be an earlier draft's.
     let reused = false;
@@ -741,10 +840,12 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
             );
           if (found !== null) {
             const handoff = found.handoff;
+            const github = said === null ? null : cloudGitHubRefusal(said);
             return remember(submission, handoff).pipe(
               Effect.as({
                 id: handoff,
                 started: false,
+                ...(github === null ? {} : { cloudGitHubRefusal: github }),
                 note:
                   (said && cloudReason(said)) ??
                   `LibraOS Engine recorded task ${handoff} but didn’t confirm that Cloud Workers accepted it. Check Background tasks for updates.`,
@@ -757,12 +858,14 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           if (reason === null || said === null || !refusedBeforeTask(said))
             return Effect.fail(unknownOutcome());
           const privateFile = said ? openKeyFile(said) : null;
+          const github = cloudGitHubRefusal(said);
           return release(submission, attempt).pipe(
             Effect.andThen(
               Effect.fail(
                 new AgentdCommandError({
                   message: reason,
                   notSetUp: false,
+                  ...(github === null ? {} : { cloudGitHubRefusal: github }),
                   ...(privateFile === null ? {} : { privateFile }),
                 }),
               ),
@@ -794,13 +897,21 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       }
     }
     yield* remember(submission, id);
-    const note = cloud?.error
-      ? offerError(cloud.error).message
+    const refusal = cloud?.error ? offerError(cloud.error) : null;
+    const note = refusal
+      ? refusal.message
       : cloud === undefined
         ? "LibraOS Engine did not confirm that Cloud Workers accepted the task. Check Background tasks for updates."
         : null;
-    return { id, started: note === null, note } satisfies AgentdStartTaskResult;
+    return {
+      id,
+      started: note === null,
+      note,
+      ...(refusal?.cloudGitHubRefusal === undefined
+        ? {}
+        : { cloudGitHubRefusal: refusal.cloudGitHubRefusal }),
+    } satisfies AgentdStartTaskResult;
   });
 
-  return { cloudSetup, cloudConfigure, startCloudTask, originProject };
+  return { cloudSetup, cloudConfigure, startCloudTask, originProject, github, repos };
 });

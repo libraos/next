@@ -1,7 +1,7 @@
 # Hand a task to a worker
 
 With [LibraOS Engine](https://github.com/libraos/engine) set up, you can hand a task from a
-conversation to a background worker (Claude Code, Codex or opencode). LibraOS Engine runs the worker
+conversation to a background worker (Claude Code, Codex, opencode or Pi). LibraOS Engine runs the worker
 on its own branch and checks the result; the task shows in **Background tasks**.
 
 ## Start a task
@@ -13,17 +13,41 @@ goal, acceptance criteria, check command and budget, then choose **Start**.
 The **Background workers** line at the bottom of the sidebar says whether a worker can start
 from the open project: **Ready**, **Setup required** or **Setup failed**. Ready needs LibraOS
 Engine set up with no failing check, the default worker signed in, and a Git repository. Click
-the line for the reason and its fix. **Hand to a worker** makes the same check and starts nothing
-until it passes. Missing LibraOS Engine Skills only show a warning.
+the line for the reason and its fix. When the failing check is LibraOS Engine's link to Claude Code,
+Codex, opencode or Pi (its MCP registration, hooks or approval settings), **Fix** writes that link into
+the tool's settings again and checks once more; the command it stands for is under **Fix by
+hand**. After fixing something in a terminal, choose **Refresh** there to check again. **Hand to
+a worker** makes the same check and starts nothing until it passes. Missing LibraOS Engine Skills
+only show a warning.
 
 For a worker on your machine, the working directory must be a Git repository on a named branch.
 From `main` or `master`, the worker runs on a new branch in its own worktree and leaves your
 checkout alone.
 
-A cloud task on LibraOS Cloud Workers needs the LibraOS GitHub App installed on its GitHub
-repository, or it fails before it starts. With **Run in the cloud** ticked, **Install the GitHub
-App** opens the install page. An organization owner or repository admin installs it; anyone else
-can request it there.
+For LibraOS Cloud Workers, link your LibraOS account on the **LibraOS Engine** page. Choose
+**Connect GitHub** and check that the code on the approval page matches the one in Next.
+Use a GitHub account with write access to the repositories where you want to run tasks.
+
+Choose **Install the GitHub App** and select the repositories you want Cloud Workers to use.
+An organization owner or repository admin can install the App. Anyone else can request it
+from the same page. In **Hand to a worker**, turn on **Run in the cloud** to check both steps
+for the current repository.
+With an older LibraOS Engine, use **Install the GitHub App** to set up repository access.
+
+With **Run in the cloud** on, **Repository** lists the repositories your GitHub account can push
+to and that have the App. It starts on the current checkout's repository; search it to run the
+task on another one. If yours is missing, choose **Install or configure the LibraOS GitHub App**
+to change which repositories the App can use, then come back to Next and the list updates. A
+repository the list leaves out can still be typed as `OWNER/REPO`; Cloud Workers check its access
+when the task starts. A checkout whose origin isn't on GitHub can run in the cloud too, once you
+choose the repository.
+A cloud task on another repository can't be opened with **Review changes** in this checkout; open
+its branch on GitHub instead. A check command suggested for this checkout isn't used for another
+repository; enter one for it if you want the result verified.
+With an older LibraOS Engine, **Repository** is a text field that starts on the current checkout's
+repository; press Enter or choose **Use** after typing another. Connected to a Next server from
+before the repository list, a cloud task runs only on the checkout's repository until that server
+is updated.
 
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to
@@ -39,6 +63,30 @@ worker show who can pick them up. If Core pauses automatic retries, look under *
 for the reason. Use **Start anyway** to retry an eligible task in its listed checkout. A task
 whose worker asks for your approval also waits there: open its card to read the request and
 the commands that approve or reject it.
+
+## Pi workers
+
+Choose **Pi** under **Worker**, or in a queued task’s **Start with…** menu. The command palette
+and slash menu open the same worker dialog on web and desktop. Native mobile can follow and
+stop local Engine tasks, but does not yet start workers of any kind.
+
+Pi runs as a managed Engine worker, with task checks, budgets and usage reporting. It has no
+sandbox, network restrictions, command rules or permission prompts. Engine refuses a Pi run
+when a role requires a sandbox or network policy, or your rules require asking or blocking a
+specific command. Blocks on whole tools are supported. Publishing restrictions are instructions
+in Pi’s prompt, so Pi cannot enforce them as command rules. Choose another worker if you need
+those protections; the app does not lower your Engine policies to start Pi.
+
+An answered question starts a new Pi session with the answer. Pi workers do not resume a previous
+session. **Retry** retries starting an offered task; it does not resume a Pi session.
+
+Set worker policies in Engine configuration. The task form does not override them.
+
+The native connector editor supports Claude Code and Codex. Manage opencode’s connectors in
+opencode’s own configuration. Pi connectors use the **pi-mcp** extension, which the editor does
+not configure. Engine supplies each Pi worker’s MCP configuration for that run, independently
+of your interactive Pi registration. Use `libraos-core connect pi` to connect interactive Pi to
+Engine.
 
 ## Get a task card from the conversation
 
@@ -70,8 +118,8 @@ When you set up LibraOS Engine, you choose how much its workers may do without a
 
 - **Ask first.** A worker stops and waits when a command needs permission. The task then says
   it is waiting and shows the command to answer it in a terminal, such as `claude attach`.
-- **Run without asking.** Workers run any command in their own worktree, with network. They
-  still cannot push, merge or open a pull request, and budgets and checks still apply.
+- **Run without asking.** Workers run in their own worktree, with network. They must not push,
+  merge or open a pull request; enforcement depends on the worker. Budgets and checks still apply.
 
 **Settings → Workers** shows the current choice. You can switch to **Ask first** there at any
 time. Going back to **Run without asking** is done in a terminal, with the command Settings

@@ -6,12 +6,28 @@ import { AgentdCommandError } from "@t3tools/contracts";
 import {
   CLOUD_REASONS,
   cloudFailureReason,
+  cloudGitHubRefusal,
   cloudReason,
   cloudSetupProblem,
   openKeyFile,
   refusedBeforeTask,
   startErrorFor,
 } from "./cloudFailure.ts";
+
+it("keeps the GitHub reason from Engine and the Job API without exposing their raw messages", () => {
+  expect(cloudGitHubRefusal("error: not_connected: nothing was held or submitted")).toBe(
+    "not_connected",
+  );
+  expect(
+    cloudGitHubRefusal(
+      "repository_not_authorized: no_push: only a user with push can run this task",
+    ),
+  ).toBe("no_push");
+  expect(cloudGitHubRefusal('{"reason":"app_not_installed","message":"raw Engine details"}')).toBe(
+    "app_not_installed",
+  );
+  expect(cloudGitHubRefusal("provider request failed: not_connected")).toBeNull();
+});
 
 describe("cloudJobNote", () => {
   it.each([

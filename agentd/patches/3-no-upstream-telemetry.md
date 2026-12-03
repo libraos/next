@@ -6,7 +6,7 @@
 - `apps/server/src/provider/ModelManifest.test.ts`: fetch tests set the URL; one row asserts no fetch without it.
 - `apps/web/src/components/GitHubStarPrompt.tsx`, `GitHubStarPrompt.test.ts`: removed the star prompt (it called the server to check and star `pingdotgg/t3code`).
 - `apps/web/src/components/chat/useComposerSend.ts`: removed the call to the star prompt (2 lines). The `checkStarred`/`star` RPCs stay so this patch stays small.
-- `apps/web/package.json`, `pnpm-lock.yaml`: dropped `canvas-confetti` and its types, used only by the star prompt (knip fails otherwise).
+- `apps/web/package.json`, `pnpm-lock.yaml`: drop `canvas-confetti` and its types, used only by the removed star prompt.
 - `apps/server/src/triage/triagePrompt.ts`: no default upstream repository. `T3CODE_TRIAGE_REPOSITORY` names it; the context file's Repo line says "none configured" otherwise, and the playbook tells the agent to stay local then.
 - `.github/triage/PLAYBOOK.md`: kept byte-identical to the playbook in `triagePrompt.ts`, which a test requires (outside Owns; generated from the TS text).
 - `apps/server/src/triage/TriageService.ts`: the source clone uses the configured repository and runs no git without one.

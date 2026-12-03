@@ -23,6 +23,8 @@ By area:
 - **Name and branding.** The product is LibraOS Next. No upstream name, icon or hosted service (app.t3.codes, T3 Connect, update feeds, stores) ships in our builds.
 - **Product profile.** LibraOS Core (agentd) is the authority for tasks, approvals and worker state; the app reads them from LibraOS Core and keeps no copy of its own as the truth. The app has no model access and prefers no agent.
 - **Hidden features.** Upstream features we do not offer are hidden behind the product profile, not deleted, so their code still merges cleanly.
+  - **Scheduled tasks and app-managed agent delegation** (`packages/shared/src/agentdProductProfile.ts`) are off. LibraOS Engine owns background work. Next preserves saved schedule rows without running them; provider-native subagents, thread tools, and Labs Workflows remain separate.
+  - **Browser cookie import** (`browserCookieImport` in `apps/web/src/productProfile.ts` and `apps/desktop/src/agentd/productProfile.ts`, #399) is off and its user guide removed. It reads another browser's whole cookie store, and for Chromium its key from the OS keyring, into the in-app browser that agents drive through MCP, so any agent there, including one misled by a page, is signed in as the person everywhere. That is another app's login state, which our builds do not read.
 - **Our own code.** New code lives under `agentd/`, `apps/web/src/components/agentd/` and `apps/server/src/agentd/` where it can. Files that are ours alone never conflict.
 
 See `agentd/patches/` for the current list.

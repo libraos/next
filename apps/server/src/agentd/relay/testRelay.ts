@@ -12,6 +12,8 @@ import { WebSocketServer, type WebSocket as WsSocket } from "ws";
 
 export const TEST_HOST_TOKEN = "host-token";
 export const TEST_HOST_ID = "0123456789abcdef0123456789abcdef";
+/** A LibraOS device sign-in's access token, which POST /v1/relay/hosts takes as the Console does. */
+export const TEST_SIGN_IN_TOKEN = "device-sign-in-token";
 
 export interface DeviceConnection {
   readonly mux: Multiplexer;
@@ -91,6 +93,8 @@ export const startTestRelay = async () => {
   const upgrades: Array<{ readonly url: string; readonly selected: string }> = [];
   const devices = new Map<string, string>();
   const revoked: Array<string> = [];
+  const registrations: Array<string> = [];
+  const requests: Array<string> = [];
   const pending = new Map<string, { device: WsSocket; queued: Array<Buffer> }>();
   const controlWaiters: Array<(socket: WsSocket) => void> = [];
   let control: WsSocket | undefined;
@@ -100,6 +104,35 @@ export const startTestRelay = async () => {
   const id = () => `id${String((nextId += 1))}`;
 
   server.on("request", (request, response) => {
+    requests.push(`${request.method ?? ""} ${request.url ?? ""}`);
+    // The Console's registration: a signed-in computer gets its host id and token, the token once.
+    if (request.method === "POST" && request.url === "/v1/relay/hosts") {
+      const chunks: Array<Buffer> = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        if (bearer(request) !== TEST_SIGN_IN_TOKEN) {
+          response.writeHead(401, { "content-type": "application/json" });
+          response.end(JSON.stringify({ error: "unauthorized", message: "sign in" }));
+          return;
+        }
+        if (notAllowed) {
+          response.writeHead(403, { "content-type": "application/json" });
+          response.end(
+            JSON.stringify({ error: "relay_not_allowed", message: "no remote access in the plan" }),
+          );
+          return;
+        }
+        registrations.push(Buffer.concat(chunks).toString("utf8"));
+        response.writeHead(201, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        });
+        response.end(
+          JSON.stringify({ host_id: TEST_HOST_ID, host_token: TEST_HOST_TOKEN, name: "computer" }),
+        );
+      });
+      return;
+    }
     if (bearer(request) !== TEST_HOST_TOKEN) {
       response.writeHead(401).end();
       return;
@@ -177,6 +210,10 @@ export const startTestRelay = async () => {
     url: `http://127.0.0.1:${String(port)}`,
     /** Device ids revoked with DELETE /relay/v1/devices/{id}. */
     revoked,
+    /** The body of each accepted POST /v1/relay/hosts. */
+    registrations,
+    /** The method and path of every HTTP request, answered or not. */
+    requests,
     /** Each WebSocket upgrade's request URL and the subprotocol the relay selected. */
     upgrades,
     /** A device token; give `deviceId` to stand in for a relay that kept a revoked device's id. */

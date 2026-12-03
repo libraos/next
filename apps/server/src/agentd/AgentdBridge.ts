@@ -22,6 +22,13 @@ import {
   type AgentdCloudReview,
   type AgentdCloudReviewInput,
   type AgentdCloudSetupInput,
+  type AgentdCloudGitHubCheck,
+  type AgentdCloudGitHubCheckInput,
+  type AgentdCloudGitHubConnect,
+  type AgentdCloudGitHubConnectInput,
+  type AgentdCloudGitHubConnectResult,
+  type AgentdCloudRepos,
+  type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
   type AgentdCloudKeyFileCheck,
@@ -43,10 +50,10 @@ import {
   type AgentdJoinTeamInput,
   type AgentdPeople,
   type AgentdPeopleInput,
-  type AgentdStartTaskInput,
+  AgentdStartTaskInput,
   type AgentdStartTaskResult,
   type AgentdBlockingTask,
-  type AgentdRetryStartInput,
+  AgentdRetryStartInput,
   type AgentdStatus,
   type AgentdStopTaskInput,
   type AgentdTask,
@@ -137,6 +144,16 @@ export class AgentdBridge extends Context.Service<
     readonly cloudSetup: (
       input: AgentdCloudSetupInput,
     ) => Effect.Effect<AgentdCloudSetup, AgentdError>;
+    readonly cloudGitHubCheck: (
+      input: AgentdCloudGitHubCheckInput,
+    ) => Effect.Effect<AgentdCloudGitHubCheck, AgentdError>;
+    readonly cloudGitHubConnect: () => Effect.Effect<AgentdCloudGitHubConnect, AgentdError>;
+    readonly cloudGitHubWait: (
+      input: AgentdCloudGitHubConnectInput,
+    ) => Effect.Effect<AgentdCloudGitHubConnectResult, AgentdError>;
+    readonly cloudRepos: (
+      input: AgentdCloudReposInput,
+    ) => Effect.Effect<AgentdCloudRepos, AgentdError>;
     readonly cloudReview: (
       input: AgentdCloudReviewInput,
     ) => Effect.Effect<AgentdCloudReview, AgentdError>;
@@ -172,6 +189,18 @@ export class AgentdBridge extends Context.Service<
     readonly enrolWorker: (server: string, ticket: string) => Effect.Effect<void, AgentdError>;
     readonly foreground: (minutes: number) => Effect.Effect<void, AgentdError>;
     readonly eula: Effect.Effect<AgentdEula, AgentdError>;
+    /** `doctor --json`, read now. */
+    readonly doctor: Effect.Effect<AgentdDoctorJson, AgentdError>;
+    /**
+     * `cloud connect`: with dryRun the plan, else the connection, as agentd's JSON. agentd sends
+     * the key from its own key file; url null takes the address agentd already has.
+     */
+    readonly knowledgeConnect: (
+      url: string | null,
+      dryRun: boolean,
+    ) => Effect.Effect<string, AgentdError>;
+    /** `cloud disconnect`, keeping or deleting the uploaded copy; agentd's JSON. */
+    readonly knowledgeDisconnect: (deleteCopy: boolean) => Effect.Effect<string, AgentdError>;
     /**
      * Makes a backup of agentd's ledger in `dir`, encrypted to `input.recipient`, and removes the
      * backups made before it there. One at a time: a second waits for the first.
@@ -262,6 +291,8 @@ const decodeNodes = decodeJson(Schema.Array(AgentdNode));
 const decodeWho = decodeJson(AgentdWhoJson);
 const isDefaultWorker = Schema.is(AgentdWorkerTool);
 const decodeInstallRecord = Schema.decodeEffect(Schema.fromJsonString(AgentdInstallRecord));
+const decodeStartTask = Schema.decodeEffect(AgentdStartTaskInput, { onExcessProperty: "error" });
+const decodeRetryStart = Schema.decodeEffect(AgentdRetryStartInput, { onExcessProperty: "error" });
 
 const isArgumentError = Schema.is(AgentdArgumentError);
 
@@ -813,6 +844,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     input: AgentdStartTaskInput | AgentdCloudTaskInput,
   ) {
     if (input.cloud !== undefined) return yield* cloud.startCloudTask(input);
+    yield* decodeStartTask(input).pipe(
+      Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
+    );
     if (input.worker === "claude")
       yield* ensureClaudeTrust(input.cwd, input.trustClaudeFolder === true);
     const created = yield* run(yield* args(() => agentdArgs.new(input))).pipe(
@@ -831,12 +865,27 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     return yield* dispatch(id, input.worker, false);
   });
 
+  const directory = (folder: string | null) =>
+    folder !== null && pathService.isAbsolute(folder)
+      ? fs.stat(folder).pipe(
+          Effect.map((info) => (info.type === "Directory" ? folder : null)),
+          Effect.orElseSucceed(() => null),
+        )
+      : Effect.succeed(null);
+
+  /**
+   * The local checkout a queued task starts in, or `held` for a task `new --no-start` made and
+   * holds for the app's own dispatch: Start's Retry dispatches that one as Start did.
+   */
   const queuedCheckout = Effect.fn("AgentdBridge.queuedCheckout")(function* (
     id: string,
     parked: boolean,
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
+    if (!parked && AgentdJson.heldOffer(show)) {
+      return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
+    }
     if (task.parkAction === "unpark") {
       return yield* commandError(
         "Release this task in a LibraOS Engine terminal with handoff unpark.",
@@ -873,14 +922,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       });
     }
     if (task.queueBlock !== undefined) return yield* commandError(task.queueBlock);
-    const cwd = AgentdJson.queuedStartFolder(show);
-    if (cwd && pathService.isAbsolute(cwd)) {
-      const isDirectory = yield* fs.stat(cwd).pipe(
-        Effect.map((info) => info.type === "Directory"),
-        Effect.orElseSucceed(() => false),
-      );
-      if (isDirectory) return cwd;
-    }
+    const folder = yield* directory(AgentdJson.queuedStartFolder(show));
+    if (folder !== null) return { held: false, folder } as const;
     return yield* new AgentdCommandError({
       message: "No local checkout is available for this task.",
       notSetUp: false,
@@ -889,15 +932,21 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const retryStart = Effect.fn("AgentdBridge.retryStart")(function* (input: AgentdRetryStartInput) {
+    yield* decodeRetryStart(input).pipe(
+      Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
+    );
     const resolvingConflict = "blocking" in input;
     const parked = input.action === "parked";
-    const cwd =
+    const checkout =
       !resolvingConflict || input.queued ? yield* queuedCheckout(input.id, parked) : undefined;
-    if (cwd !== undefined) {
+    // A held task is dispatched as Start did: in a worktree of its own, not as the app session.
+    const cwd = checkout?.held === false ? checkout.folder : undefined;
+    if (checkout !== undefined) {
       const consent = "trustedFolder" in input ? (input.trustedFolder ?? false) : false;
-      if (input.worker === "claude") yield* ensureClaudeTrust(cwd, consent);
-      yield* run(yield* args(() => agentdArgs.appSession(cwd)));
+      if (input.worker === "claude" && checkout.folder !== null)
+        yield* ensureClaudeTrust(checkout.folder, consent);
     }
+    if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {
       return yield* dispatch(input.id, input.worker, input.action !== "queued", cwd).pipe(
         Effect.tap(() => invalidateOlderOffers),
@@ -1170,6 +1219,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       return { output: (yield* run(argv, { stdin: `${ticket[0]}\n` })).trim() };
     }),
     cloudSetup: cloud.cloudSetup,
+    cloudGitHubCheck: cloud.github.check,
+    cloudGitHubConnect: cloud.github.start,
+    cloudGitHubWait: cloud.github.wait,
+    cloudRepos: cloud.repos,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
     cloudKeyFile,
@@ -1189,6 +1242,17 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       yield* run(agentdArgs.foreground(minutes));
     }),
     eula,
+    doctor: readDoctor.pipe(Effect.withSpan("AgentdBridge.doctor")),
+    knowledgeConnect: Effect.fn("AgentdBridge.knowledgeConnect")(function* (url, dryRun) {
+      const argv = yield* args(() => agentdArgs.knowledgeConnect(url, dryRun));
+      // A connect uploads the whole ledger before it answers.
+      return yield* run(argv, { timeout: dryRun ? Duration.minutes(1) : Duration.minutes(15) });
+    }),
+    knowledgeDisconnect: Effect.fn("AgentdBridge.knowledgeDisconnect")(function* (deleteCopy) {
+      return yield* run(agentdArgs.knowledgeDisconnect(deleteCopy), {
+        timeout: Duration.minutes(2),
+      });
+    }),
     backupCreate: Effect.fn("AgentdBridge.backupCreate")(function* (input, dir) {
       return yield* backupLock.withPermits(1)(
         Effect.gen(function* () {
@@ -1224,18 +1288,19 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
           Effect.map((stdout) => stdout.trim()),
           Effect.orElseSucceed(() => ""),
         );
-      const [help, claude, codex, opencode] = yield* Effect.all(
+      const [help, claude, codex, opencode, pi] = yield* Effect.all(
         [
           read(agentdArgs.configHelp()),
           read(agentdArgs.workerModel("claude")),
           read(agentdArgs.workerModel("codex")),
           read(agentdArgs.workerModel("opencode")),
+          read(agentdArgs.workerModel("pi")),
         ],
         { concurrency: 4 },
       );
       return {
         supported: help.includes("dispatch.claude_base_url"),
-        models: { claude, codex, opencode },
+        models: { claude, codex, opencode, pi },
       };
     }).pipe(Effect.withSpan("AgentdBridge.workerGateway")),
     setWorkerGateway: Effect.fn("AgentdBridge.setWorkerGateway")(function* (tool, choice) {

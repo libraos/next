@@ -58,7 +58,8 @@ create a LibraOS account and approve a code, and LibraOS makes a key for this
 environment. **Use an API key instead** takes a **LibraOS API key** you paste.
 The key stays on that environment; **Disconnect** removes it. Codex on the Gateway lists every
 model the key allows, and Claude Code all but a few named below, other families
-too: a Gemini model under Claude Code shows with `gemini` beside its name. An agent's own models show twice,
+too. In the model picker each other family is a closed section under the agent
+(`openai`, `gemini`), and so are the agent's own models by full id; click one to open it. An agent's own models show twice,
 by catalog name and by full Gateway id (`openai/gpt-5.5`), with the same options,
 except that a full Claude id has no 1M context choice; both run that model,
 unless the key also lists the bare id (`gpt-5.5`) as a route of its own: the
@@ -138,6 +139,31 @@ holds for Codex and opencode.
 **Join a team**, in the Settings sidebar, takes a **Team invitation link** from
 your team and enrolls this device with its LibraOS Engine server. Joining needs
 maintenance access to the environment.
+
+### Hosted knowledge base
+
+With LibraOS connected and [LibraOS Engine](workers.md) set up, **Hosted knowledge base**, below the
+**LibraOS** card in **Settings → Providers** and at the top of **Customize → Connectors**, keeps a
+copy of LibraOS Engine's records in your LibraOS workspace. Search and ask then find them from any
+agent connected to LibraOS Engine (Claude Code, Codex, opencode or Pi) and from your other machines.
+
+**Turn on** first shows what would be uploaded: the pull requests, issues, test runs, handoffs and
+session summaries in the whole ledger on this computer, for every repository, with their number and
+size. Nothing is sent until you choose **Upload and turn on**. Handoffs and session summaries can
+include code, paths and excerpts of conversations. If LibraOS Engine does not know your workspace's
+address yet, type it; Console's API keys page shows it. LibraOS Engine uploads with the LibraOS
+key it already holds for Cloud Workers; LibraOS Next never reads that key.
+
+While it is on, the row shows how many documents your workspace holds and their size. **Turn off**
+stops the uploads. The copy already uploaded stays in your workspace unless you also choose to
+delete it; to delete it later, run `libraos-core cloud disconnect --delete` in a terminal.
+
+When it cannot be turned on, the row says why: LibraOS Engine is not set up, its End User
+Agreement is not accepted yet (run `libraos-core init` in a terminal), LibraOS Engine is too old
+(`libraos-core upgrade`), your key lacks the knowledge scope (change the key on Console's API keys
+page), or a local Runtime is configured, which LibraOS Engine searches instead. Turning it on or off
+needs maintain access to the environment. On a phone, the LibraOS Engine screen shows the same
+state, or why it is unavailable; turn it on or off on your computer, where the upload is previewed.
 
 ## The `lnext` command
 

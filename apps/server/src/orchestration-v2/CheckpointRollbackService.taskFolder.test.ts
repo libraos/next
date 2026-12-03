@@ -95,6 +95,7 @@ const layerFor = (state: State, options: Options) => {
   );
   const layerTaskFolders = layerTaskFoldersWithGit(state).pipe(Layer.provide(layerGit));
   const layerProjections = ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layer),
     Layer.provideMerge(SqlitePersistence.layerMemory),
   );
   const layerProjects = Layer.mock(ProjectStore.ProjectStoreV2)({
@@ -140,7 +141,9 @@ const layerFor = (state: State, options: Options) => {
     Effect.gen(function* () {
       const git = yield* GitVcsDriver.GitVcsDriver;
       return Layer.mock(GitWorkflow.GitWorkflowService)({
-        createWorktree: git.createWorktree,
+        // A rewind recreates a removed checkout and restores into it at once; see taskFolderThread.
+        createWorktree: (input) =>
+          git.createWorktree(input).pipe(Effect.provide(TestClock.layer())),
         pruneWorktrees: git.pruneWorktrees,
       });
     }),
@@ -177,6 +180,7 @@ const layerFor = (state: State, options: Options) => {
           ServerSettings.layerTest(),
           ThreadCommandExecutor.layer,
           Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
+            checkCompatible: () => Effect.void,
             open: () =>
               Effect.succeed({
                 rollbackThread: (input: { readonly providerThread: unknown }) =>

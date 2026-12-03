@@ -1,8 +1,9 @@
 import { BINARY_PREVIEW_MAX_BYTES } from "./binaryPreviewProtocol";
 import { PreviewError } from "./previewFailure";
+import { relayFetch } from "~/components/agentd/relay/relayResources";
 
 export async function readBinaryPreview(src: string, signal: AbortSignal) {
-  const response = await fetch(src, { signal });
+  const response = await relayFetch(src, { signal });
   if (!response.ok) throw new PreviewError({ code: "file-load-failed" });
   if (Number(response.headers.get("content-length")) > BINARY_PREVIEW_MAX_BYTES)
     throw new PreviewError({ code: "file-too-large" });

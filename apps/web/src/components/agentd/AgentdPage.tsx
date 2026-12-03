@@ -35,6 +35,8 @@ import { AgentdPageCloud } from "./AgentdPageCloud";
 import { AgentdPageWorkers } from "./AgentdPageWorkers";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { AgentdTeamNodeSwitch } from "./AgentdTeamNodeSwitch";
+import { agentdTaskLink } from "./backgroundTasks.logic";
+import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 
 const isHandoffId = Schema.is(AgentdHandoffId);
 const isAgentdNotFoundError = Schema.is(AgentdNotFoundError);
@@ -91,7 +93,7 @@ export function AgentdPage() {
     void navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
-      hash: `agentd-task-${row.id}`,
+      ...agentdTaskLink(row.id),
       replace: true,
     });
   };
@@ -136,7 +138,13 @@ export function AgentdPage() {
                     ) : null}
                     <p className="text-muted-foreground">{data.workerState ?? data.state}</p>
                     {data.workerState === "blocked" ? <TaskWaiting task={data} /> : null}
-                    {data.note ? (
+                    {data.cloud?.githubRefusal ? (
+                      <CloudGitHubRefusal
+                        environmentId={selectedTask.environmentId}
+                        reason={data.cloud.githubRefusal}
+                        repository={data.project}
+                      />
+                    ) : data.note ? (
                       <p className="whitespace-pre-wrap break-words">{data.note}</p>
                     ) : null}
                     <p className="text-muted-foreground">

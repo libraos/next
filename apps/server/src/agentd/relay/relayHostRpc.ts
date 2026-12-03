@@ -2,6 +2,7 @@ import { RelayHostError, type RelayHostStatus } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import { readRelayOverview, revokeRelayDevice } from "./relayDevices.ts";
+import { removeRelayConfig } from "./relayStore.ts";
 
 const tryRelay = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({
@@ -10,7 +11,7 @@ const tryRelay = <A>(run: () => Promise<A>) =>
       new RelayHostError({ message: cause instanceof Error ? cause.message : String(cause) }),
   });
 
-/** Settings → Relay: the same reads and revoke as `lnext relay status|devices|revoke`. */
+/** Settings → Relay: the same reads, revoke and disconnect as `lnext relay`. */
 export const makeRelayHostRpc = (stateDir: string) => {
   const status = Effect.fn("RelayHost.status")(function* () {
     const overview = yield* tryRelay(() => readRelayOverview(stateDir));
@@ -23,6 +24,7 @@ export const makeRelayHostRpc = (stateDir: string) => {
               hostId: overview.relay.hostId,
               online: overview.relay.online,
               notAllowed: overview.relay.notAllowed,
+              libraos: overview.relay.libraos,
             },
       devices: overview.devices,
     } satisfies RelayHostStatus;
@@ -35,5 +37,10 @@ export const makeRelayHostRpc = (stateDir: string) => {
       status: yield* status(),
     };
   });
-  return { status, revokeDevice };
+  // As `lnext relay disconnect`: paired devices are kept, so turning it on again lets them back in.
+  const disconnect = Effect.fn("RelayHost.disconnect")(function* () {
+    yield* tryRelay(() => removeRelayConfig(stateDir));
+    return yield* status();
+  });
+  return { status, revokeDevice, disconnect };
 };

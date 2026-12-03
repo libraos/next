@@ -1,17 +1,29 @@
-import { WS_METHODS } from "@t3tools/contracts";
+import { type AgentdCloudReposInput, WS_METHODS } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as Persistence from "../platform/persistence.ts";
+import { request } from "../rpc/client.ts";
 import { applyCommandOutputFrame, EMPTY_COMMAND_OUTPUT } from "./commandOutput.ts";
 import {
   createAtomCommandScheduler,
+  createEnvironmentQueryAtomFamily,
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
 } from "./runtime.ts";
+
+/** What a server that predates `tag` stands for: it answers the request as unknown. */
+export const whenUnknownRequest =
+  <B>(tag: string, fallback: B) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A | B, E, R> =>
+    effect.pipe(
+      Effect.catchDefect((defect) =>
+        defect === `Unknown request tag: ${tag}` ? Effect.succeed(fallback) : Effect.die(defect),
+      ),
+    );
 
 /**
  * agentd on one environment: its status, its tasks and their output, and the commands that start
@@ -241,6 +253,30 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdCloudConfigure,
       scheduler,
     }),
+    cloudGitHubCheck: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:cloud-github-check",
+      tag: WS_METHODS.agentdCloudGitHubCheck,
+      staleTimeMs: 0,
+    }),
+    cloudRepos: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:cloud-repos",
+      staleTimeMs: 60_000,
+      // A server older than the list also drops a chosen repository from Start: only an update
+      // lets the task run anywhere but the checkout's origin.
+      execute: (input: AgentdCloudReposInput) =>
+        request(WS_METHODS.agentdCloudRepos, input).pipe(
+          whenUnknownRequest(WS_METHODS.agentdCloudRepos, { state: "server_outdated" } as const),
+        ),
+    }),
+    cloudGitHubConnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:cloud-github-connect",
+      tag: WS_METHODS.agentdCloudGitHubConnect,
+      scheduler,
+    }),
+    cloudGitHubWait: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:cloud-github-wait",
+      tag: WS_METHODS.agentdCloudGitHubWait,
+    }),
     cloudKeyFile: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:cloud-key-file",
       tag: WS_METHODS.agentdCloudKeyFile,
@@ -308,6 +344,27 @@ export function createAgentdEnvironmentAtoms<R, E>(
     setWorkerGateway: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:set-worker-gateway",
       tag: WS_METHODS.agentdSetWorkerGateway,
+      scheduler,
+    }),
+    // The hosted knowledge base, as agentd's doctor reads it: on, off, or why not.
+    hostedKnowledge: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:hosted-knowledge",
+      tag: WS_METHODS.agentdHostedKnowledgeStatus,
+      staleTimeMs: 60_000,
+    }),
+    hostedKnowledgePreview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:hosted-knowledge-preview",
+      tag: WS_METHODS.agentdHostedKnowledgePreview,
+      scheduler,
+    }),
+    hostedKnowledgeConnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:hosted-knowledge-connect",
+      tag: WS_METHODS.agentdHostedKnowledgeConnect,
+      scheduler,
+    }),
+    hostedKnowledgeDisconnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:hosted-knowledge-disconnect",
+      tag: WS_METHODS.agentdHostedKnowledgeDisconnect,
       scheduler,
     }),
     eula: createEnvironmentRpcQueryAtomFamily(runtime, {

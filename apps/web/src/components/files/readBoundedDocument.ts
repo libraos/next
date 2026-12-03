@@ -1,4 +1,5 @@
 import { PreviewError } from "./previewFailure";
+import { relayFetch } from "~/components/agentd/relay/relayResources";
 
 export async function readBoundedDocument(
   src: string,
@@ -6,7 +7,7 @@ export async function readBoundedDocument(
   limit: number,
   cache: RequestCache = "default",
 ) {
-  const response = await fetch(src, { signal, cache });
+  const response = await relayFetch(src, { signal, cache });
   if (!response.ok || Number(response.headers.get("content-length")) > limit)
     throw new PreviewError({ code: "document-unavailable-or-too-large" });
   const reader = response.body?.getReader();

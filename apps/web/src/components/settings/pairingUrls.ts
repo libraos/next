@@ -7,9 +7,18 @@ export function resolveDesktopPairingUrl(endpointUrl: string, credential: string
   return setPairingTokenOnUrl(url, credential).toString();
 }
 
-export function resolveHostedPairingUrl(endpointUrl: string, credential: string): string | null {
+/**
+ * The hosted app's `/pair` link for this endpoint. Without a relay only an https endpoint qualifies,
+ * since an https page cannot call plain http; a link that carries a relay route reaches the
+ * computer through the relay whatever its address.
+ */
+export function resolveHostedPairingUrl(
+  endpointUrl: string,
+  credential: string,
+  viaRelay = false,
+): string | null {
   const url = new URL(endpointUrl);
-  if (url.protocol !== "https:") {
+  if (url.protocol !== "https:" && !viaRelay) {
     return null;
   }
 

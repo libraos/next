@@ -30,6 +30,7 @@ import { AgreementMarkdown } from "./AgreementMarkdown";
 import { installAgentdBeforeSetup } from "./agentdSetupInstall.logic";
 import { offerAccountLink } from "./agentdVisibility.logic";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
+import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
 import { PermissionModeChoice } from "./WorkerPermissionMode";
 
 const EULA_URL = "https://libraos.com/eula";
@@ -194,15 +195,24 @@ function AgentdSetupDialog({
                 <p className="text-sm">
                   <T>Optional: link your LibraOS account to run tasks on Cloud Workers.</T>
                 </p>
-                <CloudWorkersSetup
-                  environmentId={environmentId}
-                  canConfigure={setup.canConfigure === true}
-                  setupUrl={setup.setupUrl}
-                  onConfigured={() => {
-                    setLinkedHere(true);
-                    refreshAccount();
-                  }}
-                />
+                {linkedHere ? (
+                  <>
+                    <p role="status" className="text-xs">
+                      <T>Cloud Workers are set up.</T>
+                    </p>
+                    <CloudWorkersGitHubSetup environmentId={environmentId} setup={setup} />
+                  </>
+                ) : (
+                  <CloudWorkersSetup
+                    environmentId={environmentId}
+                    canConfigure={setup.canConfigure === true}
+                    setupUrl={setup.setupUrl}
+                    onConfigured={() => {
+                      setLinkedHere(true);
+                      refreshAccount();
+                    }}
+                  />
+                )}
               </div>
             )}
           </DialogPanel>
