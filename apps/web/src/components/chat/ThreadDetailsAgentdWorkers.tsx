@@ -1,4 +1,9 @@
-import { type AgentdTaskRow, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  type AgentdApproval,
+  type AgentdTaskRow,
+  type EnvironmentId,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, Var, useGT } from "gt-react";
 import { BotIcon, ListIcon, UserPlusIcon } from "lucide-react";
@@ -8,6 +13,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useAgentdApprovals, useAgentdTasks } from "../../lib/agentdState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
+import { AgentdApprovalAnswer } from "../agentd/AgentdApprovalAnswer";
 import { groupWorkerActivity } from "../agentd/AgentdPage.logic";
 import { agentdTaskLink, agentdTasksNeedingApproval } from "../agentd/backgroundTasks.logic";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
@@ -57,6 +63,23 @@ function WorkerRow(props: { row: AgentdTaskRow; needsApproval: boolean; onOpen: 
   );
 }
 
+// Answered here, beside the worker, so a person never has to open the task card to unblock it.
+function PendingApprovals(props: {
+  readonly approvals: readonly AgentdApproval[];
+  readonly environmentId: EnvironmentId;
+}) {
+  return (
+    <ul className="mb-1 space-y-2 px-2.5 ps-6 text-xs">
+      {props.approvals.map((approval) => (
+        <li key={approval.id} className="space-y-1.5 wrap-anywhere select-text">
+          <p className="whitespace-pre-wrap">{approval.text}</p>
+          <AgentdApprovalAnswer id={approval.id} environmentId={props.environmentId} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Every agentd worker running now, on this machine, the team and the cloud. */
 export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const gt = useGT();
@@ -66,13 +89,23 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   const runTasksOn = useClientSettings((settings) => settings.agentdRunTasksOn);
   const canStartTask = useCanStartTask(threadRef.environmentId);
   const activity = groupWorkerActivity(tasks ?? [], []);
-  const workers = [
+  const running = [
     ...activity.local,
     ...activity.team.flatMap((node) => node.tasks),
     ...activity.cloud,
   ];
   const approvals = useAgentdApprovals(threadRef.environmentId).data ?? [];
-  const needsApproval = agentdTasksNeedingApproval(workers, approvals);
+  const needsApproval = agentdTasksNeedingApproval(running, approvals);
+  const workers = [
+    ...running.filter((row) => needsApproval.has(row.id)),
+    ...running.filter((row) => !needsApproval.has(row.id)),
+  ];
+  const shown = workers.slice(0, MAX_WORKERS);
+  const shownIds = new Set(shown.map((row) => row.id));
+  const otherApprovals = approvals.filter(
+    (approval) => approval.handoff === null || !shownIds.has(approval.handoff),
+  );
+  const pendingCount = needsApproval.size + otherApprovals.length;
 
   const openWorker = (row: AgentdTaskRow) => {
     openBackgroundTasks(threadRef);
@@ -102,22 +135,37 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
           <span className="ms-1.5 font-normal">
             {runTasksOn === "cloud" ? <T>cloud</T> : <T>this machine</T>}
           </span>
-          {needsApproval.size > 0 ? (
+          {pendingCount > 0 ? (
             <span className="ms-1.5 font-normal text-warning">
               {gt("{count, plural, one {{count} needs approval} other {{count} need approval}}", {
-                count: needsApproval.size,
+                count: pendingCount,
               })}
             </span>
           ) : null}
         </h3>
-        {workers.slice(0, MAX_WORKERS).map((row) => (
-          <WorkerRow
-            key={row.id}
-            row={row}
-            needsApproval={needsApproval.has(row.id)}
-            onOpen={() => openWorker(row)}
-          />
+        {shown.map((row) => (
+          <div key={row.id}>
+            <WorkerRow
+              row={row}
+              needsApproval={needsApproval.has(row.id)}
+              onOpen={() => openWorker(row)}
+            />
+            {needsApproval.has(row.id) ? (
+              <PendingApprovals
+                approvals={approvals.filter((approval) => approval.handoff === row.id)}
+                environmentId={threadRef.environmentId}
+              />
+            ) : null}
+          </div>
         ))}
+        {otherApprovals.length > 0 ? (
+          <div>
+            <p className="px-2.5 pt-1 text-2xs font-medium text-muted-foreground">
+              <T>Other tasks waiting for your approval</T>
+            </p>
+            <PendingApprovals approvals={otherApprovals} environmentId={threadRef.environmentId} />
+          </div>
+        ) : null}
         {failure !== null ? (
           <div className="px-2.5 text-xs text-muted-foreground">
             {failure._tag === "AgentdNotFoundError" ? (
