@@ -617,6 +617,7 @@ export function TaskPlanSummary({
     | "readiness"
     | "readinessBlocks"
     | "placementText"
+    | "placement"
     | "pushOffer"
     | "allowancePrompt"
     | "dismissAllowancePrompt"
@@ -634,6 +635,7 @@ export function TaskPlanSummary({
       <TaskPlacement
         placementText={plan.placementText}
         pushOffer={plan.pushOffer}
+        setupNeeded={plan.placement?.reason === "not_signed_in"}
         disabled={!plan.ready || plan.starting}
         onStart={onStart}
       />

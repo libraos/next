@@ -6,6 +6,7 @@ import { useSetLibraosCloudRoute } from "~/lib/libraosGatewayState";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "../settings/settingsLayout";
 import { paidFromCredits } from "./cloudRouting.logic";
+import { CloudModelSource, CloudWorkersChecklist } from "./CloudWorkersChecklist";
 import { useCloudRouting } from "./useCloudRouting";
 
 /**
@@ -20,14 +21,62 @@ export function RunTasksOnSetting({
   readonly linked: boolean | null;
 }) {
   const routing = useCloudRouting(environmentId);
-  return routing.mode === "routing" && routing.route !== null ? (
-    <AccountRunTasksOn
-      environmentId={environmentId}
-      setting={routing.route.setting ?? "local"}
-      freeAccount={paidFromCredits(routing.credits)}
+  const checklistDone = useClientSettings((settings) => settings.agentdCloudChecklistDone);
+  if (routing.mode !== "routing" || routing.route === null)
+    return <LocalRunTasksOn linked={linked} />;
+  const setting = routing.route.setting ?? "local";
+  return (
+    <>
+      <AccountRunTasksOn
+        environmentId={environmentId}
+        setting={setting}
+        freeAccount={paidFromCredits(routing.credits)}
+      />
+      {/* Cloud Workers first, on a plan or turned on: the setup steps, until done. */}
+      {setting === "auto" && !checklistDone && environmentId !== null && routing.account ? (
+        <div className="px-3 pb-3 sm:px-4">
+          <CloudWorkersChecklist
+            environmentId={environmentId}
+            setup={routing.account}
+            onChanged={routing.refreshAccount}
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Settings → Workers' model source for automatic cloud tasks; nothing without routing. */
+export function CloudModelSourceSetting({
+  environmentId,
+}: {
+  readonly environmentId: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const routing = useCloudRouting(environmentId);
+  const account = routing.account;
+  if (
+    routing.mode !== "routing" ||
+    environmentId === null ||
+    account === null ||
+    account.problem === "setup"
+  )
+    return null;
+  return (
+    <SettingsRow
+      id="workers-cloud-model-source"
+      title={gt("Model source for cloud tasks")}
+      description={
+        <T>Which models a task LibraOS sends to a Cloud Worker uses. Kept on this machine.</T>
+      }
+      control={
+        <CloudModelSource
+          environmentId={environmentId}
+          setup={account}
+          onChanged={routing.refreshAccount}
+        />
+      }
     />
-  ) : (
-    <LocalRunTasksOn linked={linked} />
   );
 }
 

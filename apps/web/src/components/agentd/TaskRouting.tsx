@@ -1,5 +1,6 @@
 import type { EnvironmentId, LibraosCloudRoute } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
+import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
@@ -15,10 +16,13 @@ import type { TaskStartRoute } from "./taskPlan";
 export function TaskPlacement({
   placementText,
   pushOffer,
+  setupNeeded,
   disabled,
   onStart,
 }: {
   readonly placementText: string | null;
+  /** Cloud Workers aren't set up here: the steps that are why it runs on this machine. */
+  readonly setupNeeded: boolean;
   readonly pushOffer: "push" | "commit" | null;
   readonly disabled: boolean;
   /** Starts the task now with the route chosen; absent where the caller has no Start of its own. */
@@ -28,6 +32,11 @@ export function TaskPlacement({
   return (
     <div className="space-y-1.5">
       <p className="wrap-anywhere text-sm font-medium">{placementText}</p>
+      {setupNeeded ? (
+        <Button size="xs" variant="outline" render={<Link to="/settings/workers" />}>
+          <T>Set up Cloud Workers</T>
+        </Button>
+      ) : null}
       {pushOffer === "commit" ? (
         <div className="space-y-1.5">
           <p className="text-muted-foreground text-xs">

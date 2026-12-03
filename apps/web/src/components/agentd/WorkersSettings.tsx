@@ -14,7 +14,7 @@ import { AgentdStatusLines, useCloudWorkersLinked } from "./AgentdIndicator";
 import { useAgentdState } from "./WorkerReadiness";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { LocalWorkerLimitRow } from "./LocalWorkerLimitRow";
-import { RunTasksOnSetting } from "./RunTasksOnSetting";
+import { CloudModelSourceSetting, RunTasksOnSetting } from "./RunTasksOnSetting";
 import { WorkerGatewaySettings } from "./WorkerGatewaySettings";
 import { WorkerPermissionModeRow } from "./WorkerPermissionMode";
 import { parseDefaultBudget } from "./agentdVisibility.logic";
@@ -122,6 +122,7 @@ export function WorkersSettings() {
             </Button>
           }
         />
+        <CloudModelSourceSetting environmentId={environmentId} />
       </SettingsSection>
     </SettingsPageContainer>
   );
