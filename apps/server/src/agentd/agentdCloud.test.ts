@@ -43,6 +43,17 @@ it.effect(
           "usage: libraos-core cloud balance\n     | setup [--url URL]\n         [--dry-run]\nsetup reads the key with --key-file -.",
           { setup: false, github: false },
         ],
+        // Indented prose is no wrapped form: only a line deeper than the form's first word is.
+        [
+          [
+            "usage: libraos-core cloud setup [--url URL]",
+            "         [--session-file FILE|- --issuer URL [--yes]]",
+            "         [--dry-run] [--json]",
+            "  To connect the knowledge base, use --key-file FILE.",
+            "     | connect [--url URL] [--key-file FILE]",
+          ].join("\n"),
+          { setup: false, github: false },
+        ],
       ];
       for (const [help, commands] of cases) expect(cloudCommandsOf(help)).toEqual(commands);
     }).pipe(Effect.provide(NodeServices.layer)),

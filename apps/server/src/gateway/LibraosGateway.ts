@@ -278,7 +278,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const setup = yield* bridge
       .cloudSetup({ cwd: null, includeBalance: true })
       .pipe(Effect.mapError((error) => fail(error.message)));
-    if (!setup.supported || setup.unreachable === true || setup.canConfigure !== true) {
+    if (setup.unreachable === true) {
+      return yield* fail("LibraOS Engine didn't answer. Try again.");
+    }
+    if (!setup.supported || setup.canConfigure !== true) {
       return yield* fail("This LibraOS Engine can't set up Cloud Workers. Update LibraOS Engine.");
     }
     const url = setup.setupUrl ?? "";

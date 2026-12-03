@@ -2982,6 +2982,81 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("asks for a retry, not an upgrade, while the cloud command probe has no answer", () =>
+    Effect.gen(function* () {
+      const key = "lcw_live_0123456789abcdefghij";
+      let probe: "timeout" | "unknown" | "usage" = "timeout";
+      const runs: Array<ProcessRunner.ProcessRunInput> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        runs.push(input);
+        switch (input.args.join(" ")) {
+          case "version":
+            return Effect.succeed(output("libraos-core v0.1.31-rc1"));
+          case "handoff offer --help":
+            return Effect.succeed(output("usage: libraos-core handoff offer [--cloud]"));
+          case "help cloud":
+            return Effect.succeed(
+              probe === "timeout"
+                ? { ...output(""), timedOut: true }
+                : probe === "unknown"
+                  ? { ...output("", 1), stderr: "error: unknown command help" }
+                  : output(`${CLOUD_SETUP_HELP}\n  github connect | status | access`),
+            );
+          case "cloud setup --dry-run --json":
+            return Effect.succeed(output(JSON.stringify({ url: HOSTED_JOB_API })));
+          case "cloud balance --json":
+            return Effect.succeed(
+              output(
+                "Cloud Workers are not set up: [cloud] url is missing. Run libraos-core cloud setup",
+                1,
+              ),
+            );
+          default:
+            return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        }
+      });
+      const setup = bridge.cloudSetup({ cwd: null, includeBalance: true });
+      const configure = Effect.flip(bridge.cloudConfigure({ key, url: HOSTED_JOB_API }));
+      const keyed = () => runs.filter(({ stdin }) => stdin !== undefined);
+
+      // The newest Engine timed out once: whether it has `cloud setup` is unknown, so Retry.
+      expect(yield* setup).toEqual({
+        supported: true,
+        unreachable: true,
+        project: null,
+        balanceUsd: null,
+        balanceText: null,
+        defaultBudget: null,
+        problem: null,
+      });
+      expect((yield* configure).message).toBe(
+        "LibraOS Engine didn’t answer, so the key wasn’t sent. Try again.",
+      );
+
+      // An Engine from before `help cloud` (v0.1.15) answers it with an error: an upgrade helps.
+      probe = "unknown";
+      expect(yield* setup).toMatchObject({
+        supported: true,
+        canConfigure: false,
+        problem: "setup",
+      });
+      expect(yield* setup).not.toHaveProperty("unreachable");
+      expect((yield* configure).message).toBe(
+        "This version of LibraOS Engine can’t set up Cloud Workers. Run libraos-core upgrade, then try again.",
+      );
+
+      // Neither is kept, as a crash prints no usage either: the next read asks again.
+      probe = "usage";
+      expect(yield* setup).toMatchObject({
+        canConfigure: true,
+        setupUrl: HOSTED_JOB_API,
+        githubAvailable: true,
+        problem: "setup",
+      });
+      expect(keyed()).toEqual([]);
+    }),
+  );
+
   it.effect("keeps a cloud reservation unless agentd positively refused the offer", () =>
     Effect.gen(function* () {
       const runs: Array<ReadonlyArray<string>> = [];

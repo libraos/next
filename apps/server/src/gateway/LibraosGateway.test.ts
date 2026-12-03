@@ -1029,6 +1029,18 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.strictEqual(later.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
     }).pipe(Effect.provide(later.layer));
 
+    // An Engine that didn't answer may need no update: try again.
+    const unanswered = setup({ cloudKey: cloudKeyMade, cloudSetup: { unreachable: true } });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = unanswered.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "LibraOS Engine didn't answer. Try again.");
+      assert.notInclude(failureText(exit), "Update");
+      assert.strictEqual(unanswered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
+    }).pipe(Effect.provide(unanswered.layer));
+
     const failing = setup({
       cloudKey: cloudKeyMade,
       installFails: (key) => `could not verify ${key}`,
