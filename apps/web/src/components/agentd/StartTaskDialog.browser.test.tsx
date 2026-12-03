@@ -2120,6 +2120,7 @@ it("offers no Keep the current key once a replacement key is on its way", async 
       <CloudWorkersSetup
         environmentId={thread.environmentId}
         canConfigure
+        setupNeedsUpgrade={false}
         setupUrl="https://cloud-api.libraos.com"
         onCancel={cancel}
       />
@@ -2142,6 +2143,7 @@ const renderSetup = (props: Partial<Parameters<typeof CloudWorkersSetup>[0]> = {
       <CloudWorkersSetup
         environmentId={thread.environmentId}
         canConfigure
+        setupNeedsUpgrade={false}
         setupUrl="https://cloud-api.libraos.com"
         {...props}
       />
@@ -2217,13 +2219,42 @@ it("offers no Turn on Cloud Workers without a sign-in, for another Job API, or t
 
 it("keeps the Console link and asks for libraos-core upgrade when agentd has no cloud setup", async () => {
   setup("feature/export");
-  state.cloud = cloudReady({ balanceUsd: null, problem: "setup", canConfigure: false });
+  state.cloud = cloudReady({
+    balanceUsd: null,
+    problem: "setup",
+    canConfigure: false,
+    setupNeedsUpgrade: true,
+  });
   await using _screen = await renderDialog();
   await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
   await expect
     .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
     .toBeVisible();
   await expect.element(page.getByText(/libraos-core upgrade$/)).toBeVisible();
+  await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
+});
+
+it("asks to update LibraOS Next, not Engine, when the server can't set up and names no upgrade", async () => {
+  // A server from before setupNeedsUpgrade said false for the newest Engine too, as does a desktop
+  // app whose own Engine is older than cloud setup: updating LibraOS Next there comes first.
+  setup("feature/export");
+  await using _screen = await renderSetup({ canConfigure: false });
+  await expect
+    .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
+    .toBeVisible();
+  await expect.element(page.getByText(/update LibraOS Next on this environment/)).toBeVisible();
+  await expect.element(page.getByText(/libraos-core/)).not.toBeInTheDocument();
+  await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
+});
+
+it("asks for libraos-core cloud setup, never an upgrade, when agentd didn't offer setup", async () => {
+  setup("feature/export");
+  await using _screen = await renderSetup({ canConfigure: undefined });
+  await expect
+    .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
+    .toBeVisible();
+  await expect.element(page.getByText(/libraos-core cloud setup$/)).toBeVisible();
+  await expect.element(page.getByText(/upgrade/)).not.toBeInTheDocument();
   await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
 });
 

@@ -99,6 +99,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdPullTaskBranch]: AuthOrchestrationOperateScope,
   // The model source is Engine configuration on this host.
   [WS_METHODS.agentdSetCloudModelSource]: AuthEnvironmentMaintainScope,
+  // An answer lets a worker go on with what it asked: more budget, a command, a draft PR.
+  [WS_METHODS.agentdAnswerApproval]: AuthOrchestrationOperateScope,
   // Setting the Git identity writes the global Git config of the user the server runs as.
   [WS_METHODS.agentdSetGitIdentity]: AuthEnvironmentMaintainScope,
   // Connecting an agent edits its config on this host; joining a team links the host to a server.

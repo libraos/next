@@ -238,6 +238,16 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdSetCloudModelSource,
       scheduler,
     }),
+    // Settled either way: an answer that lapsed or was answered elsewhere leaves the list too.
+    answerApproval: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:answer-approval",
+      tag: WS_METHODS.agentdAnswerApproval,
+      scheduler,
+      onSettled: (target, registry) =>
+        Effect.sync(() =>
+          registry.refresh(approvals({ environmentId: target.environmentId, input: {} })),
+        ),
+    }),
     connectAgent: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:connect-agent",
       tag: WS_METHODS.agentdConnectAgent,

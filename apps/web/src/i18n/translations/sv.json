@@ -3246,6 +3246,21 @@
   "1e358a7392662403": "Ogiltig indata för terminalstart",
   "78afe8f657a424b5": "Den här miljön kunde inte rapportera användning.",
   "7e007018635dcd2b": "Den här anslutningen kan inte ändra trådar eller projekt.",
+  "068d69f4dad6b412": "Anteckning (valfritt)",
+  "a2da5d68e30bd4cc": "Anteckning till svaret",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "Godkänner…",
+  "f1e5c1be1ac92361": "Godkänn",
+  "4acba2119889d0d9": "Avvisar…",
+  "b8cdfff5c128f754": "Avvisa",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine tog inte emot svaret: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Startade uppgift {taskId} på den här datorn.",
@@ -3356,7 +3371,6 @@
     }
   ],
   "703b05c595a6ff1e": "Väntar på ditt godkännande",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "e21db662b3183ae6": "Cancel requested",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Stoppa",
@@ -4009,6 +4023,8 @@
   "474a37b8cca3dd8f": "Slå på Cloud Workers",
   "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
+  "78b928c2e2ecd90e": "Om du vill konfigurera Cloud Workers här uppdaterar du LibraOS Next i den här miljön och öppnar sedan vyn igen.",
+  "1364adc336d02fec": "LibraOS Engine erbjöd inte den här appen att konfigurera Cloud Workers. Konfigurera dem i en terminal i stället:",
   "ad4a60d4f1127836": "LibraOS Engine didn’t say where it would send an account key, so none is asked for here.",
   "d4303d9c68fbd944": "This connection can’t set up Cloud Workers.",
   "c0cc5c88f4caee14": "Create a Cloud Workers account key in LibraOS Console.",
@@ -5964,10 +5980,13 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, one {{count} behöver godkännande} other {{count} behöver godkännande}}",
+  "c92657bb7f2293ff": "Behöver godkännande",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
   "a911bfd3fce2fd40": "this machine",
+  "1f507abc5caa36fe": "Andra uppgifter som väntar på ditt godkännande",
   "108b66c76e705dd6": "LibraOS Engine was not found.",
   "6e905e3f34d29117": "LibraOS Engine tasks are unavailable.",
   "b27e5cac5560a6ef": "No workers running",
@@ -11267,8 +11286,6 @@
     " förbereder worktree-trådar med egna kommandon. De körs på den här miljöns dator med dina behörigheter, och bara så som de godkänts här: ett kommando vars text ändras behöver godkännas igen."
   ],
   "f6a91589456cca50": "Godkänt",
-  "c92657bb7f2293ff": "Behöver godkännande",
-  "f1e5c1be1ac92361": "Godkänn",
   "fcb5f3c4d4753326": "Den här anslutningen kan inte godkänna kommandon. Använd en klient som får använda terminalen.",
   "d72f296745294c3a": "Importera projekt och deras trådar",
   "65ccf4f8e049003e": "Välj ett projekt för att hantera dess namn, ikon, utcheckningar och åtgärder.",

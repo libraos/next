@@ -43,7 +43,8 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
   const form = (cancel?: () => void) => (
     <CloudWorkersSetup
       environmentId={environmentId}
-      canConfigure={setup.canConfigure === true}
+      canConfigure={setup.canConfigure}
+      setupNeedsUpgrade={setup.setupNeedsUpgrade}
       setupUrl={setup.setupUrl}
       onConfigured={() => {
         setReplacing(false);

@@ -190,9 +190,9 @@ export function parseDefaultBudget(budget: string): { minutes: number; dollars: 
  * account key yet. Null until agentd answers, so a linked account never sees the step.
  */
 export function offerAccountLink(
-  account: Pick<AgentdCloudSetup, "supported" | "problem"> | null | undefined,
+  account: Pick<AgentdCloudSetup, "supported" | "problem" | "unreachable"> | null | undefined,
 ): boolean | null {
-  if (account === null || account === undefined) return null;
+  if (account === null || account === undefined || account.unreachable === true) return null;
   return account.supported && account.problem === "setup";
 }
 

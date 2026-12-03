@@ -7,6 +7,7 @@ import {
   agentdTaskBelongsToProject,
   agentdTaskBudgetUse,
   agentdTaskSection,
+  agentdTasksNeedingApproval,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
   isQueuedAgentdTask,
@@ -124,6 +125,15 @@ describe("background task states", () => {
     expect(
       agentdTaskApprovals([approval("hof-999fff"), own, approval(null)], "hof-123abc"),
     ).toEqual([own]);
+  });
+
+  it("marks only the workers a pending approval names as needing approval", () => {
+    expect(
+      agentdTasksNeedingApproval(
+        [{ id: "hof-123abc" }, { id: "hof-456def" }, { id: "hof-789aaa" }],
+        [approval("hof-123abc"), approval("hof-123abc"), approval("hof-999fff"), approval(null)],
+      ),
+    ).toEqual(new Set(["hof-123abc"]));
   });
 
   it.each([

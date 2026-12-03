@@ -35,7 +35,7 @@ import {
 } from "./agentdCloudSubmissions.ts";
 import { makeCloudGitHub } from "./agentdCloudGitHub.ts";
 import { makeCloudRepos } from "./agentdCloudRepos.ts";
-import { agentdArgs } from "./agentdCommands.ts";
+import { agentdArgs, gaveNoAnswer } from "./agentdCommands.ts";
 import {
   CLOUD_REASONS,
   cloudFailureReason,
@@ -139,6 +139,12 @@ export const UPGRADE_ROUTING =
   "This version of LibraOS Engine can’t choose where a task runs. Run libraos-core upgrade, then try again.";
 const UPGRADE_SETUP =
   "This version of LibraOS Engine can’t set up Cloud Workers. Run libraos-core upgrade, then try again.";
+// The desktop app runs its own Engine or a newer one, so only a newer app brings `cloud setup`.
+const UPDATE_APP_SETUP =
+  "This app’s LibraOS Engine can’t set up Cloud Workers. Update LibraOS Next, then try again.";
+// Engine answered without the `cloud setup` form the app drives; nothing says an upgrade adds it.
+const SETUP_NOT_OFFERED =
+  "LibraOS Engine didn’t offer Cloud Workers setup to this app, so the key wasn’t sent. Run libraos-core cloud setup in a terminal instead.";
 
 interface CloudFeatures {
   readonly cloud: boolean;
@@ -148,6 +154,34 @@ interface CloudFeatures {
   readonly codex: boolean;
   /** Engine places a task itself (`--where`, with `--push`): cloud-first routing. */
   readonly where: boolean;
+}
+
+// The usage form at `start`: up to the next "|" outside brackets, or the first line not indented
+// past the form's first word. Engine wraps a form (`usage: FORM`, `| FORM`) two columns in from
+// that word, so less indented text is prose; setup's `[--key-file FILE|- | …]` is one option.
+function usageForm(help: string, start: number): string {
+  const line = help.slice(help.lastIndexOf("\n", start - 1) + 1, start);
+  const column = /^[ \t]*(?:usage:[ \t]*|\|[ \t]*)?/iu.exec(line)?.[0].length ?? 0;
+  let depth = 0;
+  for (let at = start; at < help.length; at++) {
+    const char = help[at];
+    if (char === "[" || char === "(" || char === "{") depth++;
+    else if (char === "]" || char === ")" || char === "}") depth = Math.max(0, depth - 1);
+    else if (char === "|" && depth === 0) return help.slice(start, at);
+    else if (char === "\n" && help.slice(at + 1).search(/[^ \t]/) <= column)
+      return help.slice(start, at);
+  }
+  return help.slice(start);
+}
+
+/** The `help cloud` subcommands the app drives: `setup` with `--key-file`, and `github`. */
+export function cloudCommandsOf(help: string) {
+  return {
+    setup: Array.from(help.matchAll(/(?<=^|[\s|])setup\s+\[/gu)).some((form) =>
+      /--key-file(?![\w-])/.test(usageForm(help, form.index)),
+    ),
+    github: /(?:^|[\s[|])github(?=[\s|\]]|$)/u.test(help),
+  };
 }
 
 /** `[cloud] model_access`, unset reading as Engine's default (console); null for a value unknown here. */
@@ -343,11 +377,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   readonly binary: Effect.Effect<string, AgentdError>;
   readonly run: (
     argv: ReadonlyArray<string>,
-    options?: {
-      readonly command?: string;
-      readonly jsonOnFailure?: boolean;
-      readonly stdin?: string;
-    },
+    options?: { readonly command?: string; readonly stdin?: string },
   ) => Effect.Effect<string, AgentdError>;
   readonly runProcess: ProcessRunner["Service"]["run"];
   readonly isAbsolute: (path: string) => boolean;
@@ -357,15 +387,18 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   readonly platform: string;
   /** Whose key a file on this host holds; null when it can't be read or told. */
   readonly keyProvider: (path: string) => Effect.Effect<"anthropic" | "openai" | null>;
+  /** The desktop app chose agentd: its bundled one, or one on PATH that is newer. */
+  readonly bundled: boolean;
 }) {
-  const { binary, run, runProcess, isAbsolute, args, platform, keyProvider } = deps;
+  const { binary, run, runProcess, isAbsolute, args, platform, keyProvider, bundled } = deps;
   // A second Start for a project waits on agentd's answer to the first, in this server too.
   const inFlight = new Set<string>();
   const capabilities = yield* Cache.makeWith(
     ([command]: readonly [string, string]) =>
-      run(agentdArgs.cloudHelp(), { command, jsonOnFailure: true }).pipe(
-        // A crashed or cut-off probe prints no usage: that is no answer, never "no cloud", and the
-        // cache keeps only answers.
+      // Every Engine prints this help whole and exits 0. A non-zero exit (crashed, cut off) or no
+      // usage is no answer, never "no cloud", even with part of the usage printed: the cache keeps
+      // only answers.
+      run(agentdArgs.cloudHelp(), { command }).pipe(
         Effect.filterOrFail(
           (help) => /usage/i.test(help),
           () => commandError("LibraOS Engine did not answer the Cloud Workers probe."),
@@ -379,17 +412,23 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
   );
+  // `help cloud` came with `cloud setup --key-file` (v0.1.15). An earlier Engine refuses it as an
+  // unknown command, the one answer that says an upgrade adds setup. Anything else without usage
+  // and a clean exit (timed out, crashed, cut off) is no answer: not kept, never an older Engine.
   const cloudCommands = yield* Cache.makeWith(
     ([command]: readonly [string, string]) =>
-      run(agentdArgs.cloudCommands(), { command, jsonOnFailure: true }).pipe(
+      run(agentdArgs.cloudCommands(), { command }).pipe(
         Effect.filterOrFail(
           (help) => /usage/i.test(help),
           () => commandError("LibraOS Engine did not answer the cloud command probe."),
         ),
-        Effect.map((help) => ({
-          setup: /(?:^|[\s|])setup \[[^\n]*--key-file\b/u.test(help),
-          github: /(?:^|[\s[|])github(?=[\s|\]]|$)/u.test(help),
-        })),
+        Effect.map((help) => ({ ...cloudCommandsOf(help), older: false })),
+        Effect.catchTags({
+          AgentdCommandError: (error) =>
+            !error.notSetUp && /^error: unknown command help\b/m.test(error.message)
+              ? Effect.succeed({ setup: false, github: false, older: true })
+              : Effect.fail(error),
+        }),
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
   );
@@ -446,12 +485,17 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     } satisfies AgentdCloudSubscription;
   });
 
-  // Where `cloud setup` would send a key: [cloud] url, else LibraOS. Null when agentd won't say.
+  // Where `cloud setup` would send a key: [cloud] url, else LibraOS. Null when agentd won't say,
+  // undefined when it gave no answer (timed out, unreadable), which a retry may get.
   const setupDestination = (command: string) =>
     run(agentdArgs.cloudSetupTarget(), { command }).pipe(
       Effect.map((stdout) => {
         const target = setupTarget(stdout);
         return target._tag === "Some" ? target.value.url : null;
+      }),
+      Effect.catchTags({
+        AgentdCommandError: (error) =>
+          Effect.succeed(gaveNoAnswer(error.message) ? undefined : null),
       }),
       Effect.orElseSucceed(() => null),
     );
@@ -486,7 +530,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       const commands = yield* Cache.get(cloudCommands, [command, version]);
       if (!commands.github) return null;
       const destination = yield* setupDestination(command);
-      if (destination === null)
+      if (destination == null)
         return yield* commandError(
           "LibraOS Engine couldn’t tell which Cloud Workers service it uses.",
         );
@@ -513,33 +557,40 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const { command, version, features } = found;
     const origin = cwd === null ? null : yield* readOrigin(cwd);
     const project = origin ?? null;
+    // None: Engine didn't say whether it has `cloud setup`. The rest is read all the same.
     const commands = yield* Cache.get(cloudCommands, [command, version]).pipe(Effect.option);
-    const canConfigure = commands._tag === "Some" && commands.value.setup;
-    const setupUrl = canConfigure ? yield* setupDestination(command) : null;
+    const known = commands._tag === "Some" ? commands.value : null;
+    const destination = known?.setup === true ? yield* setupDestination(command) : null;
+    const setupUrl = destination ?? null;
     const base = {
       supported: true,
-      canConfigure,
+      // Absent unless Engine named `cloud setup`, or is older than it: an upgrade adds it then,
+      // of Engine or, for the desktop app's own, of the app.
+      ...(known !== null && (known.setup || known.older) ? { canConfigure: known.setup } : {}),
+      ...(known?.older === true && !bundled ? { setupNeedsUpgrade: true } : {}),
       setupUrl,
       subscription: null,
       ...(features.where ? { routing: true } : {}),
-      ...(commands._tag === "Some" && commands.value.github && isLibraosJobApi(setupUrl)
-        ? { githubAvailable: true }
-        : {}),
+      ...(known?.github === true && isLibraosJobApi(setupUrl) ? { githubAvailable: true } : {}),
     };
     if (origin === undefined) return { ...emptySetup, ...base, checkoutUnknown: true };
     // A checkout without a GitHub origin still reads the account: the task names its repository.
     if (!includeBalance) return { ...emptySetup, ...base, project };
+    // A read with no answer (timed out, unreadable) says nothing of whether the account has a key.
     const readAccount = run(agentdArgs.cloudBalance(), { command }).pipe(
-      Effect.map(readBalance),
+      Effect.map((stdout) => ({ balance: readBalance(stdout), answered: true })),
       Effect.catchTags({
         AgentdCommandError: (error) =>
           Effect.succeed({
-            ...emptySetup,
-            problem: error.notSetUp ? ("setup" as const) : cloudProblem(error.message),
+            balance: {
+              ...emptySetup,
+              problem: error.notSetUp ? ("setup" as const) : cloudProblem(error.message),
+            },
+            answered: !gaveNoAnswer(error.message),
           }),
       }),
     );
-    const [balance, subscription, modelSource] = yield* Effect.all(
+    const [{ balance, answered }, subscription, modelSource] = yield* Effect.all(
       [
         readAccount,
         features.subscription
@@ -557,6 +608,12 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       project,
       subscription,
       ...(modelSource === undefined ? {} : { modelSource }),
+      // Retry: Engine didn't say whether the account has a key, or, for one that needs setup,
+      // whether it can set it up or where the key would go.
+      ...(!answered ||
+      (balance.problem === "setup" && (commands._tag === "None" || destination === undefined))
+        ? { unreachable: true }
+        : {}),
     } satisfies AgentdCloudSetup;
   });
 
@@ -567,15 +624,17 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const secret = key.trim();
     if (secret === "" || /[\r\n\0]/.test(secret))
       return yield* commandError("Paste the account key on one line.");
-    const found = yield* cloudAgentd;
-    if (
-      found === null ||
-      !(yield* Cache.get(cloudCommands, [found.command, found.version]).pipe(
-        Effect.map((commands) => commands.setup),
-        Effect.orElseSucceed(() => false),
-      ))
-    )
-      return yield* commandError(UPGRADE_SETUP);
+    const unanswered = () =>
+      commandError("LibraOS Engine didn’t answer, so the key wasn’t sent. Try again.");
+    const found = yield* cloudAgentd.pipe(
+      Effect.catchTags({ AgentdCommandError: () => Effect.fail(unanswered()) }),
+    );
+    const older = bundled ? UPDATE_APP_SETUP : UPGRADE_SETUP;
+    if (found === null) return yield* commandError(older);
+    const commands = yield* Cache.get(cloudCommands, [found.command, found.version]).pipe(
+      Effect.mapError(unanswered),
+    );
+    if (!commands.setup) return yield* commandError(commands.older ? older : SETUP_NOT_OFFERED);
     // agentd never prints the key; the reason is scrubbed of it all the same.
     const scrub = (message: string) => message.split(secret).join("[redacted]");
     const argv = yield* args(() => agentdArgs.cloudConfigure(url));

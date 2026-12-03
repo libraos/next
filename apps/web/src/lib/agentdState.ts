@@ -146,6 +146,7 @@ export function useAgentdCommands() {
     setCloudModelSource: useAtomCommand(agentdEnvironment.setCloudModelSource, {
       reportFailure: false,
     }),
+    answerApproval: useAtomCommand(agentdEnvironment.answerApproval, { reportFailure: false }),
     setGitIdentity: useAtomCommand(agentdEnvironment.setGitIdentity, { reportFailure: false }),
     connectAgent: useAtomCommand(agentdEnvironment.connectAgent, { reportFailure: false }),
     joinTeam: useAtomCommand(agentdEnvironment.joinTeam),

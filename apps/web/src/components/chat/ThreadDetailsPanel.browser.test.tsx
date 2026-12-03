@@ -1,5 +1,6 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  type AgentdApproval,
   AgentdNotFoundError,
   CheckpointRef,
   AuthSourceControlWriteScope,
@@ -40,6 +41,8 @@ const state = vi.hoisted(() => ({
   tasks: null as readonly AgentdTaskRow[] | null,
   taskDetail: null as Pick<AgentdTask, "goal" | "started"> | null,
   stopTask: vi.fn(),
+  approvals: [] as AgentdApproval[],
+  answerApproval: vi.fn(async () => ({ _tag: "Success", value: undefined }) as never),
   hasServerThread: true,
   statusAtom: null as unknown,
   refsAtom: null as unknown,
@@ -165,7 +168,15 @@ vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
     agentdEnvironment: {
       ...actual.agentdEnvironment,
       stopTask: { ...actual.agentdEnvironment.stopTask, permissionAtom: () => permitted },
+      answerApproval: {
+        ...actual.agentdEnvironment.answerApproval,
+        permissionAtom: () => permitted,
+      },
     },
+    useAgentdApprovals: (() => ({
+      data: state.approvals,
+      error: null,
+    })) as unknown as typeof actual.useAgentdApprovals,
     useAgentdTasks: (() => ({
       data: state.tasks,
       failure: state.tasks === null ? new AgentdNotFoundError({ message: "missing" }) : null,
@@ -173,7 +184,11 @@ vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
     useAgentdTask: ((id) => ({
       data: id === "hof-000001" ? state.taskDetail : null,
     })) as typeof actual.useAgentdTask,
-    useAgentdCommands: () => ({ ...actual.useAgentdCommands(), stopTask: state.stopTask }),
+    useAgentdCommands: () => ({
+      ...actual.useAgentdCommands(),
+      stopTask: state.stopTask,
+      answerApproval: state.answerApproval,
+    }),
   };
 });
 
@@ -255,6 +270,7 @@ function setup(input: {
   projection?: ThreadStructure;
   tasks?: readonly AgentdTaskRow[];
   taskDetail?: Pick<AgentdTask, "goal" | "started">;
+  approvals?: AgentdApproval[];
   hasServerThread?: boolean;
   repo?: { currentBranch: string; refs: readonly VcsRef[] };
   draftId?: DraftId;
@@ -269,6 +285,8 @@ function setup(input: {
   state.tasks = input.tasks ?? null;
   state.taskDetail = input.taskDetail ?? null;
   state.stopTask.mockReset();
+  state.approvals = input.approvals ?? [];
+  state.answerApproval.mockClear();
   useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
   useDiffPanelStore.setState({ byThreadKey: {} });
   state.hasServerThread = input.hasServerThread ?? true;
@@ -563,6 +581,50 @@ it("limits background tasks to this project and session, confirms Stop, and open
       "background-tasks",
     );
   }
+});
+
+it("answers a worker's pending approval from the LibraOS Engine workers section", async () => {
+  const approval = (id: string, handoff: string, text: string): AgentdApproval => ({
+    id,
+    text,
+    requester: null,
+    action: "budget_raise",
+    handoff,
+    project: null,
+    ref: null,
+    requiredRole: "owner",
+    created: null,
+  });
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    tasks: [agentdRow(1, { title: "Busy worker" }), agentdRow(2, { title: "Asking worker" })],
+    approvals: [
+      approval("apr-d82d80a90c", "hof-000002", "Raise the budget from 60m to 180m"),
+      approval("apr-0aa1bb2cc3", "hof-0000ff", "Run the deploy command"),
+    ],
+  });
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect.element(page.getByText("2 need approval")).toBeVisible();
+  const asking = page
+    .getByRole("listitem")
+    .filter({ hasText: "Raise the budget from 60m to 180m" });
+  await expect.element(asking).toBeVisible();
+  await expect.element(page.getByText("Run the deploy command")).toBeVisible();
+  await expect.element(page.getByText("Other tasks waiting for your approval")).toBeVisible();
+
+  await asking.getByRole("button", { name: "Approve" }).click();
+  expect(state.answerApproval).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: { id: "apr-d82d80a90c", approve: true },
+  });
+  const other = page.getByRole("listitem").filter({ hasText: "Run the deploy command" });
+  await other.getByRole("button", { name: "Reject" }).click();
+  expect(state.answerApproval).toHaveBeenLastCalledWith({
+    environmentId: threadRef.environmentId,
+    input: { id: "apr-0aa1bb2cc3", approve: false },
+  });
 });
 
 it("offers no Initialize Git before the server config says where No project lives", async () => {

@@ -20,6 +20,7 @@ import type {
 // validated id, path, URL or task field, never as a flag; the joinTeam ticket goes on stdin.
 
 const HANDOFF_ID = /^hof-[0-9a-f]{6,32}$/;
+const APPROVAL_ID = /^apr-[0-9a-f]{6,32}$/;
 const TICKET = /^adt_[A-Za-z0-9_-]{16,200}$/;
 
 export class AgentdArgumentError extends Schema.TaggedError<AgentdArgumentError>()(
@@ -27,9 +28,24 @@ export class AgentdArgumentError extends Schema.TaggedError<AgentdArgumentError>
   { message: Schema.String },
 ) {}
 
+/** What a run of agentd fails with when it gave no answer at all: asking again may get one. */
+export const NO_ANSWER = {
+  timedOut: "LibraOS Engine did not answer in time.",
+  unreadable: "LibraOS Engine could not be read.",
+} as const;
+
+export const gaveNoAnswer = (message: string) =>
+  message === NO_ANSWER.timedOut || message === NO_ANSWER.unreadable;
+
 function handoffId(value: string): string {
   if (!HANDOFF_ID.test(value))
     throw new AgentdArgumentError({ message: "not a LibraOS Engine task id" });
+  return value;
+}
+
+function approvalId(value: string): string {
+  if (!APPROVAL_ID.test(value))
+    throw new AgentdArgumentError({ message: "not a LibraOS Engine approval id" });
   return value;
 }
 
@@ -195,6 +211,14 @@ export const agentdArgs = {
   ],
   show: (id: string) => ["handoff", "show", handoffId(id), "--json"],
   approvals: () => ["approval", "list", "--state", "pending", "--json"],
+  // Never --force: a person's click is held to agentd's rules on who answers, as at a terminal.
+  answerApproval: (id: string, approve: boolean, note?: string) => [
+    "approval",
+    "answer",
+    approvalId(id),
+    approve ? "--approve" : "--reject",
+    ...(note === undefined || note.trim() === "" ? [] : ["--note", text("note", note.trim())]),
+  ],
   inbox: () => ["inbox", "list", "--mine", "--json"],
   users: () => ["user", "list", "--json"],
   nodes: () => ["server", "nodes", "--json"],

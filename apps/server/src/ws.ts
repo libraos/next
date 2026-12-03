@@ -4054,6 +4054,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdLinkThreadTask]: (input) => threadTasks.link(input).pipe(Effect.as({})),
         [WS_METHODS.agentdPullTaskBranch]: (input) => threadTasks.pullBranch(input),
         [WS_METHODS.agentdSetCloudModelSource]: (input) => agentd.setCloudModelSource(input),
+        [WS_METHODS.agentdAnswerApproval]: (input) => agentd.answerApproval(input),
         [WS_METHODS.agentdStartTask]: (input) =>
           agentd
             .startTask(input)

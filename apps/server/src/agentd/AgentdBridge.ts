@@ -15,6 +15,7 @@ import {
   AgentdWhoJson,
   type AgentdWorkerGateway,
   AgentdWorkerTool,
+  type AgentdAnswerApprovalInput,
   type AgentdApproval,
   type AgentdBackupCreated,
   type AgentdBackupCreateInput,
@@ -87,6 +88,7 @@ import {
   agentdArgs,
   agentdTicket,
   HANDOFF_PAGE_SIZE,
+  NO_ANSWER,
 } from "./agentdCommands.ts";
 import packageJson from "../../package.json" with { type: "json" };
 import * as AgentdJson from "./agentdJson.ts";
@@ -147,6 +149,8 @@ export class AgentdBridge extends Context.Service<
       input: AgentdRetryStartInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
     readonly approvals: Effect.Effect<ReadonlyArray<AgentdApproval>, AgentdError>;
+    /** `approval answer`: a refusal (role, own request on a team, lapsed) fails with agentd's words. */
+    readonly answerApproval: (input: AgentdAnswerApprovalInput) => Effect.Effect<{}, AgentdError>;
     readonly inbox: Effect.Effect<ReadonlyArray<AgentdInboxItem>, AgentdError>;
     readonly people: (input: AgentdPeopleInput) => Effect.Effect<AgentdPeople, AgentdError>;
     readonly connectAgent: (
@@ -418,13 +422,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
                 ...bundled,
               })
             : commandError(
-                error._tag === "ProcessTimeoutError"
-                  ? "LibraOS Engine did not answer in time."
-                  : "LibraOS Engine could not be read.",
+                error._tag === "ProcessTimeoutError" ? NO_ANSWER.timedOut : NO_ANSWER.unreadable,
               ),
         ),
       );
-    if (output.timedOut) return yield* commandError("LibraOS Engine did not answer in time.");
+    if (output.timedOut) return yield* commandError(NO_ANSWER.timedOut);
     const said = (output.stderr || output.stdout).trim();
     if (output.code === NOT_SET_UP_EXIT) {
       return yield* commandError(said || "LibraOS Engine is not set up yet.", true);
@@ -456,6 +458,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         Effect.map((check) => check.provider),
         Effect.orElseSucceed(() => null),
       ),
+    bundled: env.AGENTD_DESKTOP_BUNDLED === "1",
   });
 
   const readShow = (id: string) =>
@@ -1311,6 +1314,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       Effect.map(AgentdJson.agentdApprovals),
       Effect.withSpan("AgentdBridge.approvals"),
     ),
+    answerApproval: Effect.fn("AgentdBridge.answerApproval")(function* (input) {
+      yield* run(yield* args(() => agentdArgs.answerApproval(input.id, input.approve, input.note)));
+      return {};
+    }),
     inbox: run(agentdArgs.inbox()).pipe(
       Effect.flatMap(decodeInbox),
       Effect.map(AgentdJson.agentdInbox),

@@ -80,8 +80,11 @@ starts it. Use **Start with…** to choose an agent for the working directory sh
 menu, or **Stop** to cancel the task. Tasks addressed to a recipient or waiting for a remote
 worker show who can pick them up. If Core pauses automatic retries, look under **Waiting**
 for the reason. Use **Start anyway** to retry an eligible task in its listed checkout. A task
-whose worker asks for your approval also waits there: open its card to read the request and
-the commands that approve or reject it.
+whose worker asks for your approval also waits there: open its card to read the request, add a
+note if you like, and choose **Approve** or **Reject**. The same buttons are under **Needs you**
+on the LibraOS Engine page, and the session panel marks such a worker **Needs approval**. Core
+still decides who may answer: on a team, a request from your own task goes to someone else, and
+Core's reason shows beside the buttons.
 
 ## Pi workers
 

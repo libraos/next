@@ -140,6 +140,15 @@ export function agentdTaskApprovals<Approval extends Pick<AgentdApproval, "hando
   return approvals.filter((approval) => approval.handoff === id);
 }
 
+/** The ids of those tasks that wait on a pending approval: a worker panel's Needs approval. */
+export function agentdTasksNeedingApproval(
+  tasks: ReadonlyArray<Pick<AgentdTaskRow, "id">>,
+  approvals: ReadonlyArray<Pick<AgentdApproval, "handoff">>,
+): Set<string> {
+  const asked = new Set(approvals.map((approval) => approval.handoff));
+  return new Set(tasks.filter((task) => asked.has(task.id)).map((task) => task.id));
+}
+
 export type AgentdTaskSection = "running" | "queued" | "waiting" | "finished";
 
 /** The Background tasks section a task is listed under; a pending approval needs a person. */

@@ -423,6 +423,7 @@ import {
   ResourceTelemetrySnapshot,
 } from "./resourceTelemetry.ts";
 import {
+  AgentdAnswerApprovalInput,
   AgentdApproval,
   AgentdBackupCreated,
   AgentdBackupCreateInput,
@@ -915,6 +916,7 @@ export const WS_METHODS = {
   agentdStartTask: "agentd.startTask",
   agentdRetryStart: "agentd.retryStart",
   agentdApprovals: "agentd.approvals",
+  agentdAnswerApproval: "agentd.answerApproval",
   agentdInbox: "agentd.inbox",
   agentdPeople: "agentd.people",
   agentdConnectAgent: "agentd.connectAgent",
@@ -2891,6 +2893,12 @@ const WsAgentdApprovalsRpc = Rpc.make(WS_METHODS.agentdApprovals, {
   error: AgentdRpcError,
 });
 
+const WsAgentdAnswerApprovalRpc = Rpc.make(WS_METHODS.agentdAnswerApproval, {
+  payload: AgentdAnswerApprovalInput,
+  success: Schema.Struct({}),
+  error: AgentdRpcError,
+});
+
 const WsAgentdInboxRpc = Rpc.make(WS_METHODS.agentdInbox, {
   payload: Schema.Struct({}),
   success: Schema.Array(AgentdInboxItem),
@@ -3659,6 +3667,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdStartTaskRpc,
   WsAgentdRetryStartRpc,
   WsAgentdApprovalsRpc,
+  WsAgentdAnswerApprovalRpc,
   WsAgentdInboxRpc,
   WsAgentdPeopleRpc,
   WsAgentdConnectAgentRpc,

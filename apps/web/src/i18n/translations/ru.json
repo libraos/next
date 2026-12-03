@@ -3245,6 +3245,21 @@
   "1e358a7392662403": "Некорректные данные запуска терминала",
   "78afe8f657a424b5": "Окружение не смогло сообщить данные использования.",
   "7e007018635dcd2b": "Это подключение не может изменять треды или проекты.",
+  "068d69f4dad6b412": "Заметка (необязательно)",
+  "a2da5d68e30bd4cc": "Заметка к этому ответу",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "Подтверждение…",
+  "f1e5c1be1ac92361": "Подтвердить",
+  "4acba2119889d0d9": "Отклонение…",
+  "b8cdfff5c128f754": "Отклонить",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine не принял ответ: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Задача {taskId} запущена на этой машине.",
@@ -3355,7 +3370,6 @@
     }
   ],
   "703b05c595a6ff1e": "Ждёт вашего одобрения",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "e21db662b3183ae6": "Cancel requested",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Стоп",
@@ -4008,6 +4022,8 @@
   "474a37b8cca3dd8f": "Включить Cloud Workers",
   "0d620df6c7f9b2ff": "Или вставьте ключ аккаунта, который вы создали сами:",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
+  "78b928c2e2ecd90e": "Чтобы настроить Cloud Workers здесь, обновите LibraOS Next в этой среде, а затем снова откройте этот экран.",
+  "1364adc336d02fec": "LibraOS Engine не предложил этому приложению настройку Cloud Workers. Вместо этого настройте их в терминале:",
   "ad4a60d4f1127836": "LibraOS Engine didn’t say where it would send an account key, so none is asked for here.",
   "d4303d9c68fbd944": "This connection can’t set up Cloud Workers.",
   "c0cc5c88f4caee14": "Create a Cloud Workers account key in LibraOS Console.",
@@ -5963,10 +5979,13 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, one {{count} ждёт подтверждения} few {{count} ждут подтверждения} many {{count} ждут подтверждения} other {{count} ждут подтверждения}}",
+  "c92657bb7f2293ff": "Нужно подтверждение",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
   "a911bfd3fce2fd40": "this machine",
+  "1f507abc5caa36fe": "Другие задачи, ожидающие вашего одобрения",
   "108b66c76e705dd6": "LibraOS Engine was not found.",
   "6e905e3f34d29117": "LibraOS Engine tasks are unavailable.",
   "b27e5cac5560a6ef": "No workers running",
@@ -11262,8 +11281,6 @@
     " этого проекта готовит треды в рабочих деревьях собственными командами. Они выполняются на машине этого окружения с вашими правами и только в том виде, в каком подтверждены здесь: команду с изменившимся текстом нужно подтвердить заново."
   ],
   "f6a91589456cca50": "Подтверждена",
-  "c92657bb7f2293ff": "Нужно подтверждение",
-  "f1e5c1be1ac92361": "Подтвердить",
   "fcb5f3c4d4753326": "Это подключение не может подтверждать команды. Используйте клиент, которому доступен терминал.",
   "d72f296745294c3a": "Импортировать проекты и их треды",
   "65ccf4f8e049003e": "Выберите проект, чтобы управлять его названием, значком, копиями и действиями.",
