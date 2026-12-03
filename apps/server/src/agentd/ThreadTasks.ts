@@ -142,9 +142,10 @@ const make = Effect.gen(function* () {
   // its card. A thread with no run yet shows the task in Background tasks only.
   const link: ThreadTasks["Service"]["link"] = Effect.fn("ThreadTasks.link")(
     function* (input) {
-      if (!(yield* record(input, "dialog"))) return;
       const threadId = ThreadId.make(input.threadId);
-      const { run } = yield* latestRun(threadId);
+      // Only a thread that exists here hears about a task.
+      const { thread, run } = yield* latestRun(threadId);
+      if (thread.deletedAt !== null || !(yield* record(input, "dialog"))) return;
       if (run === undefined) return;
       yield* engine.noteRunSystemNotice({
         threadId,
