@@ -11,6 +11,7 @@ import { cn } from "../../lib/utils";
 import { groupWorkerActivity } from "../agentd/AgentdPage.logic";
 import { agentdTaskLink } from "../agentd/backgroundTasks.logic";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
+import { useCloudRouting } from "../agentd/useCloudRouting";
 import { LiveDuration } from "./ThreadDetailsBackgroundTasks";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -56,7 +57,11 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   const headingId = useId();
   const navigate = useNavigate();
   const { data: tasks, failure } = useAgentdTasks(threadRef.environmentId);
-  const runTasksOn = useClientSettings((settings) => settings.agentdRunTasksOn);
+  const keptHere = useClientSettings((settings) => settings.agentdRunTasksOn);
+  const routing = useCloudRouting(threadRef.environmentId);
+  // With routing the account's Run tasks on decides, as it does for the chat's own hand-offs.
+  const runTasksOn =
+    routing.mode === "routing" ? (routing.route?.setting === "auto" ? "cloud" : "local") : keptHere;
   const canStartTask = useCanStartTask(threadRef.environmentId);
   const activity = groupWorkerActivity(tasks ?? [], []);
   const workers = [
