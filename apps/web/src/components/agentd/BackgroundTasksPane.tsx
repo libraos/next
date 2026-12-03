@@ -5,16 +5,20 @@ import type {
   EnvironmentId,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import { useLocation } from "@tanstack/react-router";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { T, Var } from "gt-react";
+import { useState } from "react";
 
 import { agentdEnvironment, useAgentdTasks } from "../../lib/agentdState";
 import { useQuietThreadProjection } from "../../state/entities";
 import { deriveThreadPendingBackgroundTasks } from "../ChatView.logic";
 import { useCommandOutputStreaming } from "../chat/CommandOutputPanel";
 import { AgentdBackgroundTaskRow } from "./AgentdBackgroundTaskRow";
+import type { BackgroundTaskCardLink } from "./BackgroundTaskCard";
 import {
   type AgentdTaskSection,
+  agentdTaskIdFromHash,
   agentdTaskSection,
   isFinishedAgentdTask,
 } from "./backgroundTasks.logic";
@@ -66,6 +70,19 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const streamsOutput = useCommandOutputStreaming(environmentId);
   const rows = data ?? EMPTY_ROWS;
   const { running, queued, waiting, finished } = useAtomValue(taskSections(environmentId));
+  const linkedId = useLocation({ select: (location) => agentdTaskIdFromHash(location.hash) });
+  // A new key per navigation, so opening the same task again brings its card back.
+  const linkKey = useLocation({
+    select: (location) =>
+      location.state.agentdTaskReveal ?? location.state.__TSR_key ?? location.href,
+  });
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  // Revealed once per navigation: a card that remounts in another section keeps its highlight only.
+  const link: BackgroundTaskCardLink = {
+    revealKey: linkKey === revealedKey ? null : linkKey,
+    onRevealed: () => setRevealedKey(linkKey),
+  };
+  const linkFor = (row: AgentdTaskRow) => (row.id === linkedId ? link : null);
 
   return (
     <div className="h-full min-h-0 overflow-y-auto overscroll-contain p-3 text-sm">
@@ -106,6 +123,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
                     row={row}
                     environmentId={environmentId}
                     section="running"
+                    link={linkFor(row)}
                   />
                 ))}
               </ul>
@@ -126,6 +144,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
                   row={row}
                   environmentId={environmentId}
                   section="queued"
+                  link={linkFor(row)}
                 />
               ))}
             </ul>
@@ -145,6 +164,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
                   row={row}
                   environmentId={environmentId}
                   section="waiting"
+                  link={linkFor(row)}
                 />
               ))}
             </ul>
@@ -169,6 +189,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
                     row={row}
                     environmentId={environmentId}
                     section="finished"
+                    link={linkFor(row)}
                   />
                 ))}
               </ul>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  agentdTaskIdFromHash,
+  agentdTaskLink,
   agentdTaskApprovals,
   agentdTaskBelongsToProject,
   agentdTaskBudgetUse,
@@ -250,5 +252,23 @@ describe("agentd task budget use", () => {
     expect(
       agentdTaskBudgetUse({ ...running, budget: null, elapsedMs: minutes(5), costUsd: 1 }),
     ).toBeNull();
+  });
+});
+
+describe("task links", () => {
+  it("reads back the task a link names, with or without the leading #", () => {
+    const link = agentdTaskLink("hof-bb56dc3d3a");
+    expect(link.hash).toBe("agentd-task-hof-bb56dc3d3a");
+    expect(agentdTaskIdFromHash(link.hash)).toBe("hof-bb56dc3d3a");
+    expect(agentdTaskIdFromHash(`#${link.hash}`)).toBe("hof-bb56dc3d3a");
+    expect(agentdTaskIdFromHash("agentd-task-")).toBeNull();
+    expect(agentdTaskIdFromHash("assistant-citation=abc")).toBeNull();
+    expect(agentdTaskIdFromHash("")).toBeNull();
+  });
+
+  it("gives each navigation a fresh reveal so the same task opens again", () => {
+    expect(agentdTaskLink("hof-1").state.agentdTaskReveal).not.toBe(
+      agentdTaskLink("hof-1").state.agentdTaskReveal,
+    );
   });
 });
