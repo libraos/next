@@ -3076,6 +3076,81 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("asks for a retry, not an older Engine, while the Cloud Workers probe crashes", () =>
+    Effect.gen(function* () {
+      const key = "lcw_live_0123456789abcdefghij";
+      let version = "v0.1.31-rc1";
+      const offers = {
+        // Usage cut off before --cloud, then a crash: no answer, even with some usage printed.
+        crash: {
+          ...output("usage: libraos-core handoff offer [--help]", 2),
+          stderr: "panic: help renderer failed",
+        },
+        cloud: output("usage: libraos-core handoff offer [--cloud] [--where WHERE] [--push]"),
+        legacy: output("usage: agentd handoff offer [--goal G]"),
+      };
+      let offer: keyof typeof offers = "crash";
+      const runs: Array<ProcessRunner.ProcessRunInput> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        runs.push(input);
+        switch (input.args.join(" ")) {
+          case "version":
+            return Effect.succeed(output(`libraos-core ${version}`));
+          case "handoff offer --help":
+            return Effect.succeed(offers[offer]);
+          case "help cloud":
+            return Effect.succeed(output(`${CLOUD_SETUP_HELP}\n  github connect | status`));
+          case "cloud setup --dry-run --json":
+            return Effect.succeed(output(JSON.stringify({ url: HOSTED_JOB_API })));
+          case "cloud balance --json":
+            return Effect.succeed({
+              ...output("", 78),
+              stderr: "Cloud Workers are not set up: [cloud] url is missing.",
+            });
+          case "config get cloud.model_access --json":
+            return Effect.succeed(output('"console"'));
+          default:
+            return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        }
+      });
+      const setup = bridge.cloudSetup({ cwd: null, includeBalance: true });
+      const configure = Effect.flip(bridge.cloudConfigure({ key, url: HOSTED_JOB_API }));
+      const offerReads = () =>
+        runs.filter(({ args }) => args.join(" ") === "handoff offer --help").length;
+      const nothing = {
+        project: null,
+        balanceUsd: null,
+        balanceText: null,
+        defaultBudget: null,
+        problem: null,
+      };
+
+      expect(yield* setup).toEqual({ ...nothing, supported: true, unreachable: true });
+      expect((yield* configure).message).toBe(
+        "LibraOS Engine didn’t answer, so the key wasn’t sent. Try again.",
+      );
+      expect(runs.filter(({ stdin }) => stdin !== undefined)).toEqual([]);
+
+      // Not kept: once Engine answers, the same version sets up Cloud Workers.
+      offer = "cloud";
+      expect(yield* setup).toMatchObject({
+        supported: true,
+        canConfigure: true,
+        setupUrl: HOSTED_JOB_API,
+        problem: "setup",
+      });
+      expect(offerReads()).toBe(3);
+
+      // A whole help without --cloud is an Engine without Cloud Workers, and is kept.
+      version = "v0.1.0";
+      offer = "legacy";
+      expect(yield* setup).toEqual({ ...nothing, supported: false });
+      offer = "crash";
+      expect(yield* setup).toEqual({ ...nothing, supported: false });
+      expect(offerReads()).toBe(4);
+    }),
+  );
+
   it.effect(
     "keeps a configured account's checkout, routing and balance when setup is unknown",
     () =>

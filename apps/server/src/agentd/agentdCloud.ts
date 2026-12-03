@@ -374,11 +374,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   readonly binary: Effect.Effect<string, AgentdError>;
   readonly run: (
     argv: ReadonlyArray<string>,
-    options?: {
-      readonly command?: string;
-      readonly jsonOnFailure?: boolean;
-      readonly stdin?: string;
-    },
+    options?: { readonly command?: string; readonly stdin?: string },
   ) => Effect.Effect<string, AgentdError>;
   readonly runProcess: ProcessRunner["Service"]["run"];
   readonly isAbsolute: (path: string) => boolean;
@@ -394,9 +390,10 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   const inFlight = new Set<string>();
   const capabilities = yield* Cache.makeWith(
     ([command]: readonly [string, string]) =>
-      run(agentdArgs.cloudHelp(), { command, jsonOnFailure: true }).pipe(
-        // A crashed or cut-off probe prints no usage: that is no answer, never "no cloud", and the
-        // cache keeps only answers.
+      // Every Engine prints this help whole and exits 0. A non-zero exit (crashed, cut off) or no
+      // usage is no answer, never "no cloud", even with part of the usage printed: the cache keeps
+      // only answers.
+      run(agentdArgs.cloudHelp(), { command }).pipe(
         Effect.filterOrFail(
           (help) => /usage/i.test(help),
           () => commandError("LibraOS Engine did not answer the Cloud Workers probe."),
@@ -606,12 +603,14 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     const secret = key.trim();
     if (secret === "" || /[\r\n\0]/.test(secret))
       return yield* commandError("Paste the account key on one line.");
-    const found = yield* cloudAgentd;
+    const unanswered = () =>
+      commandError("LibraOS Engine didn’t answer, so the key wasn’t sent. Try again.");
+    const found = yield* cloudAgentd.pipe(
+      Effect.catchTags({ AgentdCommandError: () => Effect.fail(unanswered()) }),
+    );
     if (found === null) return yield* commandError(UPGRADE_SETUP);
     const commands = yield* Cache.get(cloudCommands, [found.command, found.version]).pipe(
-      Effect.mapError(() =>
-        commandError("LibraOS Engine didn’t answer, so the key wasn’t sent. Try again."),
-      ),
+      Effect.mapError(unanswered),
     );
     if (!commands.setup)
       return yield* commandError(commands.older ? UPGRADE_SETUP : SETUP_NOT_OFFERED);
