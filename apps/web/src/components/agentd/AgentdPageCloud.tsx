@@ -1,4 +1,5 @@
 import type { EnvironmentId } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import { T, useLocale, Var } from "gt-react";
 import { useState } from "react";
 
@@ -8,7 +9,7 @@ import { AgentdLoading, AgentdReadError } from "./AgentdPageReads";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
 
-/** The AgentD page's Cloud Workers account: its credit, and setting up or replacing its key. */
+/** Settings → Workers' Cloud Workers account: its credit, and setting up or replacing its key. */
 export function AgentdPageCloud({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const locale = useLocale();
   const account = useAgentdCloudAccount(environmentId);
@@ -34,12 +35,7 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
       </p>
     );
   const configured = setup.problem !== "setup";
-  const balance =
-    setup.balanceUsd === null
-      ? null
-      : new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(
-          setup.balanceUsd,
-        );
+  const balance = formatBalance(setup.balanceUsd, locale);
   const form = (cancel?: () => void) => (
     <CloudWorkersSetup
       environmentId={environmentId}
@@ -84,6 +80,47 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
           <T>Replace the account key</T>
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+function formatBalance(balanceUsd: number | null, locale: string): string | null {
+  return balanceUsd === null
+    ? null
+    : new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(balanceUsd);
+}
+
+/** The Engine page's line on Cloud Workers; setting them up lives in Settings → Workers. */
+export function AgentdCloudSummary({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const locale = useLocale();
+  const setup = useAgentdCloudAccount(environmentId).data;
+  const balance = setup ? formatBalance(setup.balanceUsd, locale) : null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <p className="text-muted-foreground">
+        {setup == null || setup.unreachable === true ? (
+          <T>Set up and manage Cloud Workers in Settings.</T>
+        ) : !setup.supported ? (
+          <T>This version of LibraOS Engine has no Cloud Workers.</T>
+        ) : setup.problem === "setup" ? (
+          <T>Cloud Workers aren’t set up on this machine.</T>
+        ) : balance !== null ? (
+          <T>
+            Cloud Workers are set up. Available LibraOS credit: <Var>{balance}</Var>
+          </T>
+        ) : (
+          <T>Cloud Workers are set up.</T>
+        )}
+      </p>
+      {setup?.supported === false ? null : (
+        <Button
+          size="xs"
+          variant="outline"
+          render={<Link to="/settings/workers" hash="workers-cloud" />}
+        >
+          <T>Cloud Workers settings</T>
+        </Button>
+      )}
     </div>
   );
 }

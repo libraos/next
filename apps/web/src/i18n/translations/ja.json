@@ -3555,9 +3555,9 @@
     },
     " on this environment."
   ],
+  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "要対応",
   "db2fec7c6c08a6b4": "Workers",
-  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "LibraOS Engine に接続できませんでした。",
   "9bbecec926c3b695": "再試行",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -3572,6 +3572,17 @@
   ],
   "faff20f08da2ce6c": "LibraOS balance unavailable.",
   "25844d3596093e37": "Replace the account key",
+  "3e33227deb98ee3f": "Cloud Workers の設定と管理は「設定」で行います。",
+  "bc22db6a4c001038": [
+    "Cloud Workers are set up. Available LibraOS credit: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "fe52cec33306562c": "Cloud Workers are set up.",
+  "aba17a0de77b7ca2": "Cloud Workers の設定",
   "812b32d6cc103b19": "プラグインは変更されませんでした。",
   "2946e8320f82e1c0": "{name} をオンにする",
   "e2726739e05c30ea": "{repository} はカタログのソースではなくなりました。このプラグインはインストールされたまま動作し続けますが、カタログを再度追加するまで更新できません。",
@@ -3681,7 +3692,6 @@
   "fbfe0670ec81534a": "Checking your LibraOS account…",
   "c010d6649a007125": "このバージョンの LibraOS Engine はバックグラウンドワーカーについての選択を受け取れなかったため、ワーカーは先に確認します。設定 → ワーカー を参照してください。",
   "e2db77e5b9643175": "Optional: link your LibraOS account to run tasks on Cloud Workers.",
-  "fe52cec33306562c": "Cloud Workers are set up.",
   "fb4516dffeebe159": "完了",
   "025538a612b475ea": "スキップ",
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
@@ -4028,14 +4038,6 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "bc22db6a4c001038": [
-    "Cloud Workers are set up. Available LibraOS credit: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "cdbbeba36b767ddd": "このプロジェクト、自分のみ",
   "a9257a0716c42525": "プロジェクトのファイル",
   "64413e83051a4b59": "エージェントプラグイン",
@@ -4392,7 +4394,7 @@
   "ed483e51504adff4": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントは Cloud Workers 優先に設定されています。ここで Hand to a worker に渡したタスクはこのマシンで実行されます。",
   "d511fe43a99fd62a": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントはこのマシンに設定されているため、Hand to a worker に渡したタスクはここで実行されます。",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
-  "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
+  "d9913a13e0133224": "Cloud Workers を使うには、LibraOS Engine を設定し、下の Cloud Workers で LibraOS アカウントをリンクする必要があります。",
   "668e353261860b41": "バックグラウンドの作業",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "実行中",
@@ -4681,9 +4683,10 @@
   "d12a5aa2ed967dea": "Default budget",
   "30e829a1a8a28216": "Dollars",
   "95b341922c1fa227": "Offer to hand a Code thread's task to a worker when a turn runs long or you send a message while it runs.",
-  "b07e4e9b666d2694": "LibraOS アカウントはリンク済みです。クレジットとキーは LibraOS Engine ページにあります。",
-  "dc72cfb16b6923f1": "このマシンの代わりに LibraOS のマシンでタスクを実行します。LibraOS Engine ページで設定してください。",
-  "1001952bd82ee967": "Cloud Workers を管理",
+  "e1a45f2d0b1aee3b": "LibraOS アカウントはリンク済みです。タスクを LibraOS のマシンで実行できます。",
+  "a7e813495b16640a": "このマシンの代わりに LibraOS のマシンでタスクを実行します。",
+  "a5722ba9ab2751f3": "まず LibraOS Engine を設定してから、ここで LibraOS アカウントをリンクしてください。",
+  "9b4ccabebec69a41": "上の「Run tasks on」にある設定手順を完了してください。",
   "232e5a93f6fd9568": "Enter whole minutes and a dollar amount above zero.",
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",

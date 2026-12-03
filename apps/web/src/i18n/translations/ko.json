@@ -3556,9 +3556,9 @@
     },
     " on this environment."
   ],
+  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "확인 필요",
   "db2fec7c6c08a6b4": "Workers",
-  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "LibraOS Engine에 연결할 수 없습니다.",
   "9bbecec926c3b695": "다시 시도",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -3573,6 +3573,17 @@
   ],
   "faff20f08da2ce6c": "LibraOS balance unavailable.",
   "25844d3596093e37": "Replace the account key",
+  "3e33227deb98ee3f": "Cloud Workers는 설정에서 설정하고 관리합니다.",
+  "bc22db6a4c001038": [
+    "Cloud Workers are set up. Available LibraOS credit: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "fe52cec33306562c": "Cloud Workers are set up.",
+  "aba17a0de77b7ca2": "Cloud Workers 설정",
   "812b32d6cc103b19": "플러그인이 변경되지 않았습니다.",
   "2946e8320f82e1c0": "{name} 켜기",
   "e2726739e05c30ea": "{repository}은(는) 더 이상 카탈로그 소스가 아닙니다. 이 플러그인은 설치된 채로 계속 작동하지만, 카탈로그를 다시 추가하기 전까지는 업데이트할 수 없습니다.",
@@ -3682,7 +3693,6 @@
   "fbfe0670ec81534a": "Checking your LibraOS account…",
   "c010d6649a007125": "이 버전의 LibraOS Engine은 백그라운드 워커에 대한 선택을 받을 수 없어 워커가 먼저 묻습니다. 설정 → 워커를 확인하세요.",
   "e2db77e5b9643175": "Optional: link your LibraOS account to run tasks on Cloud Workers.",
-  "fe52cec33306562c": "Cloud Workers are set up.",
   "fb4516dffeebe159": "완료",
   "025538a612b475ea": "건너뛰기",
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
@@ -4029,14 +4039,6 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "bc22db6a4c001038": [
-    "Cloud Workers are set up. Available LibraOS credit: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "cdbbeba36b767ddd": "이 프로젝트, 나만",
   "a9257a0716c42525": "프로젝트의 파일",
   "64413e83051a4b59": "에이전트 플러그인",
@@ -4393,7 +4395,7 @@
   "ed483e51504adff4": "이 머신의 Cloud Workers는 다른 LibraOS 계정을 사용하며, 그 계정은 Cloud Workers 우선으로 설정되어 있습니다. 여기서 Hand to a worker로 넘긴 작업은 이 머신에 남습니다.",
   "d511fe43a99fd62a": "이 머신의 Cloud Workers는 다른 LibraOS 계정을 사용하며, 그 계정이 이 머신으로 설정되어 있어 Hand to a worker로 넘긴 작업은 여기서 실행됩니다.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
-  "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
+  "d9913a13e0133224": "Cloud Workers를 사용하려면 LibraOS Engine을 설정하고 아래 Cloud Workers에서 LibraOS 계정을 연결해야 합니다.",
   "668e353261860b41": "백그라운드 작업",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "실행 중",
@@ -4682,9 +4684,10 @@
   "d12a5aa2ed967dea": "Default budget",
   "30e829a1a8a28216": "Dollars",
   "95b341922c1fa227": "Offer to hand a Code thread's task to a worker when a turn runs long or you send a message while it runs.",
-  "b07e4e9b666d2694": "LibraOS 계정이 연결되어 있습니다. 크레딧과 키는 LibraOS Engine 페이지에 있습니다.",
-  "dc72cfb16b6923f1": "이 기기 대신 LibraOS 머신에서 작업을 실행합니다. LibraOS Engine 페이지에서 설정하세요.",
-  "1001952bd82ee967": "Cloud Workers 관리",
+  "e1a45f2d0b1aee3b": "LibraOS 계정이 연결되어 있습니다. 작업을 LibraOS 머신에서 실행할 수 있습니다.",
+  "a7e813495b16640a": "이 기기 대신 LibraOS 머신에서 작업을 실행합니다.",
+  "a5722ba9ab2751f3": "먼저 LibraOS Engine을 설정한 다음 여기에서 LibraOS 계정을 연결하세요.",
+  "9b4ccabebec69a41": "위의 'Run tasks on'에서 설정 단계를 완료하세요.",
   "232e5a93f6fd9568": "Enter whole minutes and a dollar amount above zero.",
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",

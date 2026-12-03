@@ -31,7 +31,7 @@ import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { AgentdNeedsYou, AgentdRead, AgentdSection, AgentdStatusDetails } from "./AgentdPageReads";
 import { TaskWaiting } from "./WorkerPermissionMode";
-import { AgentdPageCloud } from "./AgentdPageCloud";
+import { AgentdCloudSummary } from "./AgentdPageCloud";
 import { AgentdPageWorkers } from "./AgentdPageWorkers";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { AgentdTeamNodeSwitch } from "./AgentdTeamNodeSwitch";
@@ -224,14 +224,14 @@ export function AgentdPage() {
               </AgentdSection>
               {activeEnvironmentId !== null ? (
                 <>
+                  <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
+                    <AgentdCloudSummary environmentId={activeEnvironmentId} />
+                  </AgentdSection>
                   <AgentdSection id="agentd-needs-you" title={<T>Needs you</T>}>
                     <AgentdNeedsYou approvals={approvals} inbox={inbox} />
                   </AgentdSection>
                   <AgentdSection id="agentd-workers" title={<T>Workers</T>}>
                     <AgentdPageWorkers tasks={tasks} people={people} open={openTask} />
-                  </AgentdSection>
-                  <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
-                    <AgentdPageCloud environmentId={activeEnvironmentId} />
                   </AgentdSection>
                 </>
               ) : null}

@@ -3556,9 +3556,9 @@
     },
     " on this environment."
   ],
+  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "Ждут вас",
   "db2fec7c6c08a6b4": "Workers",
-  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Не удалось связаться с LibraOS Engine.",
   "9bbecec926c3b695": "Повторить",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -3573,6 +3573,17 @@
   ],
   "faff20f08da2ce6c": "LibraOS balance unavailable.",
   "25844d3596093e37": "Replace the account key",
+  "3e33227deb98ee3f": "Настраивайте Cloud Workers и управляйте ими в Настройках.",
+  "bc22db6a4c001038": [
+    "Cloud Workers are set up. Available LibraOS credit: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "fe52cec33306562c": "Cloud Workers are set up.",
+  "aba17a0de77b7ca2": "Настройки Cloud Workers",
   "812b32d6cc103b19": "Плагин не изменён.",
   "2946e8320f82e1c0": "Включить {name}",
   "e2726739e05c30ea": "{repository} больше не является источником каталога. Плагин остаётся установленным и продолжает работать, но его нельзя будет обновить, пока каталог не добавят снова.",
@@ -3682,7 +3693,6 @@
   "fbfe0670ec81534a": "Checking your LibraOS account…",
   "c010d6649a007125": "Эта версия LibraOS Engine не смогла принять ваш выбор для фоновых воркеров, поэтому они сначала спрашивают. См. Настройки → Воркеры.",
   "e2db77e5b9643175": "Optional: link your LibraOS account to run tasks on Cloud Workers.",
-  "fe52cec33306562c": "Cloud Workers are set up.",
   "fb4516dffeebe159": "Готово",
   "025538a612b475ea": "Пропустить",
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
@@ -4029,14 +4039,6 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "bc22db6a4c001038": [
-    "Cloud Workers are set up. Available LibraOS credit: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "cdbbeba36b767ddd": "Этот проект, только вы",
   "a9257a0716c42525": "Файл проекта",
   "64413e83051a4b59": "Плагин агента",
@@ -4393,7 +4395,7 @@
   "ed483e51504adff4": "Cloud Workers на этой машине используют другой аккаунт LibraOS, в котором выбрано «Сначала Cloud Workers». Задачи, которые вы передаёте здесь через Hand to a worker, остаются на этой машине.",
   "d511fe43a99fd62a": "Cloud Workers на этой машине используют другой аккаунт LibraOS, в котором выбрана эта машина, поэтому задачи, переданные через Hand to a worker, выполняются здесь.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
-  "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
+  "d9913a13e0133224": "Для Cloud Workers нужен настроенный LibraOS Engine и аккаунт LibraOS, привязанный ниже в разделе Cloud Workers.",
   "668e353261860b41": "Фоновая работа",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "Выполняются",
@@ -4683,9 +4685,10 @@
   "d12a5aa2ed967dea": "Default budget",
   "30e829a1a8a28216": "Dollars",
   "95b341922c1fa227": "Offer to hand a Code thread's task to a worker when a turn runs long or you send a message while it runs.",
-  "b07e4e9b666d2694": "Ваш аккаунт LibraOS привязан. Его баланс и ключ — на странице LibraOS Engine.",
-  "dc72cfb16b6923f1": "Запускайте задачи на машинах LibraOS вместо этой. Настройте их на странице LibraOS Engine.",
-  "1001952bd82ee967": "Управление Cloud Workers",
+  "e1a45f2d0b1aee3b": "Ваш аккаунт LibraOS привязан. Задачи могут выполняться на машинах LibraOS.",
+  "a7e813495b16640a": "Запускайте задачи на машинах LibraOS вместо этой.",
+  "a5722ba9ab2751f3": "Сначала настройте LibraOS Engine, затем привяжите здесь аккаунт LibraOS.",
+  "9b4ccabebec69a41": "Завершите шаги настройки в разделе «Run tasks on» выше.",
   "232e5a93f6fd9568": "Enter whole minutes and a dollar amount above zero.",
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",

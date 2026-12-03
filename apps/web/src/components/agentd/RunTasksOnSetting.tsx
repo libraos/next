@@ -21,7 +21,7 @@ export function RunTasksOnSetting({
   readonly linked: boolean | null;
 }) {
   const routing = useCloudRouting(environmentId);
-  const checklistDone = useClientSettings((settings) => settings.agentdCloudChecklistDone);
+  const checklistShown = useCloudWorkersChecklistShown(environmentId);
   if (routing.mode !== "routing" || routing.route === null)
     return <LocalRunTasksOn linked={linked} />;
   const setting = routing.route.setting ?? "local";
@@ -34,8 +34,7 @@ export function RunTasksOnSetting({
         freeAccount={paidFromCredits(routing.credits)}
         onChanged={routing.refreshAccount}
       />
-      {/* Cloud Workers first, on a plan or turned on: the setup steps, until done. */}
-      {setting === "auto" && !checklistDone && environmentId !== null && routing.account ? (
+      {checklistShown && environmentId !== null && routing.account ? (
         <div className="px-3 pb-3 sm:px-4">
           <CloudWorkersChecklist
             environmentId={environmentId}
@@ -45,6 +44,19 @@ export function RunTasksOnSetting({
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Cloud Workers first, on a plan or turned on: Run tasks on shows the setup steps, until done. */
+export function useCloudWorkersChecklistShown(environmentId: EnvironmentId | null): boolean {
+  const routing = useCloudRouting(environmentId);
+  const checklistDone = useClientSettings((settings) => settings.agentdCloudChecklistDone);
+  return (
+    routing.mode === "routing" &&
+    routing.route?.setting === "auto" &&
+    !checklistDone &&
+    environmentId !== null &&
+    routing.account !== null
   );
 }
 
@@ -182,8 +194,8 @@ function LocalRunTasksOn({ linked }: { readonly linked: boolean | null }) {
           <T>Where Hand to a worker starts a task. You can change it for each task.</T>
         ) : (
           <T>
-            Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS
-            Engine page.
+            Cloud Workers need LibraOS Engine set up and your LibraOS account linked under Cloud
+            Workers below.
           </T>
         )
       }
