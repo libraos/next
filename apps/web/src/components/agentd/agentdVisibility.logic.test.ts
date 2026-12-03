@@ -285,6 +285,9 @@ describe("offerAccountLink", () => {
     [{ supported: true, problem: "balance" }, false],
     // This agentd has no Cloud Workers, so there is nothing to link.
     [{ supported: false, problem: "setup" }, false],
+    // Engine didn't answer: undecided, so onboarding stays open with a Retry.
+    [{ supported: true, unreachable: true, problem: null }, null],
+    [{ supported: true, unreachable: true, problem: "setup" }, null],
   ] as const)("%j offers the link step: %s", (account, expected) => {
     expect(offerAccountLink(account)).toBe(expected);
   });

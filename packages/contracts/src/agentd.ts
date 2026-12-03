@@ -897,12 +897,22 @@ export const AgentdCloudPlanUsage = Schema.Struct({
 export type AgentdCloudPlanUsage = typeof AgentdCloudPlanUsage.Type;
 export const AgentdCloudSetup = Schema.Struct({
   supported: Schema.Boolean,
-  /** agentd did not answer the cloud probe; whether it has Cloud Workers is unknown. */
+  /**
+   * agentd did not answer a cloud read: whether it has Cloud Workers, whether the account has a key,
+   * or for an account that needs one whether and where it can set it up, is unknown. Retry.
+   */
   unreachable: Schema.optionalKey(Schema.Boolean),
   /** git didn't answer for the checkout's origin (timeout, spawn error): retry, don't run here. */
   checkoutUnknown: Schema.optionalKey(Schema.Boolean),
-  /** agentd has `cloud setup`, so the app can install the account key. */
+  /**
+   * True: agentd has `cloud setup`, so the app can install the account key. False: it can't, and
+   * LibraOS Next on that environment needs an update first, unless `setupNeedsUpgrade` says agentd
+   * does (a server from before that field said false for any agentd it couldn't read). Absent:
+   * agentd didn't offer `cloud setup` (no answer, or none).
+   */
   canConfigure: Schema.optionalKey(Schema.Boolean),
+  /** agentd is older than `cloud setup` and isn't the desktop app's own: upgrading it adds setup. */
+  setupNeedsUpgrade: Schema.optionalKey(Schema.Boolean),
   /** The Job API `cloud setup` sends the account key to; null when agentd didn't say. */
   setupUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** The hosted Job API and Engine can check the account's GitHub connection. */

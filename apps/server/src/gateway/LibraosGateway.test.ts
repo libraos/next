@@ -107,6 +107,8 @@ function setup(
     readonly policy?: ManagedPolicyDocument;
     /** What agentd says of Cloud Workers; by default LibraOS's Job API with no key set up. */
     readonly cloudSetup?: Partial<AgentdCloudSetup>;
+    /** agentd didn't offer `cloud setup`: canConfigure is left out. */
+    readonly setupNotOffered?: boolean;
     /** agentd's reason for refusing the key it is given; it installs it when absent. */
     readonly installFails?: (key: string) => string;
     /** The server's environment; the test process's when absent. */
@@ -247,8 +249,8 @@ function setup(
         Layer.succeed(HttpClient.HttpClient, http),
         Layer.mock(AgentdBridge)({
           binary: Effect.succeed("agentd"),
-          cloudSetup: () =>
-            Effect.succeed({
+          cloudSetup: () => {
+            const { canConfigure, ...answer } = {
               supported: true,
               canConfigure: true,
               setupUrl: JOB_API,
@@ -256,9 +258,11 @@ function setup(
               balanceUsd: null,
               balanceText: null,
               defaultBudget: null,
-              problem: "setup",
+              problem: "setup" as const,
               ...options.cloudSetup,
-            }),
+            };
+            return Effect.succeed(options.setupNotOffered ? answer : { ...answer, canConfigure });
+          },
           cloudConfigure: (input) => {
             installs.push(input);
             return options.installFails
@@ -1018,7 +1022,10 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.include(failureText(yield* Effect.exit(gateway.signInStart("cloud"))), "Sign in");
     }).pipe(Effect.provide(made.layer));
 
-    const later = setup({ cloudKey: cloudKeyMade, cloudSetup: { canConfigure: false } });
+    const later = setup({
+      cloudKey: cloudKeyMade,
+      cloudSetup: { canConfigure: false, setupNeedsUpgrade: true },
+    });
     yield* Effect.gen(function* () {
       assert.isTrue(Exit.isSuccess(yield* signIn()));
       // Refused before any code is asked for: no browser opens for a key agentd would not take.
@@ -1028,6 +1035,58 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.include(failureText(exit), "Update LibraOS Engine");
       assert.strictEqual(later.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
     }).pipe(Effect.provide(later.layer));
+
+    // The desktop app's own Engine is that old: a newer app brings setup, an upgrade doesn't.
+    const bundledOlder = setup({ cloudKey: cloudKeyMade, cloudSetup: { canConfigure: false } });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = bundledOlder.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "Update LibraOS Next.");
+      assert.notInclude(failureText(exit), "Update LibraOS Engine");
+      assert.strictEqual(
+        bundledOlder.cloud.filter((r) => r.url === "/v1/device/code").length,
+        codes,
+      );
+    }).pipe(Effect.provide(bundledOlder.layer));
+
+    // An Engine that didn't answer may need no update: try again.
+    const unanswered = setup({ cloudKey: cloudKeyMade, cloudSetup: { unreachable: true } });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = unanswered.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "LibraOS Engine didn't answer. Try again.");
+      assert.notInclude(failureText(exit), "Update");
+      assert.strictEqual(unanswered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
+    }).pipe(Effect.provide(unanswered.layer));
+
+    // Engine named no Job API (its lookup failed): unknown, never another Job API. Try again.
+    const nowhere = setup({ cloudKey: cloudKeyMade, cloudSetup: { setupUrl: null } });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = nowhere.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "Try again.");
+      assert.notInclude(failureText(exit), "another Job API");
+      assert.strictEqual(nowhere.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
+      assert.deepStrictEqual(nowhere.installs, []);
+    }).pipe(Effect.provide(nowhere.layer));
+
+    // An Engine that answered without `cloud setup` isn't shown older: no update is promised.
+    const unoffered = setup({ cloudKey: cloudKeyMade, setupNotOffered: true });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = unoffered.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "Run libraos-core cloud setup in a terminal instead.");
+      assert.notInclude(failureText(exit), "Update");
+      assert.strictEqual(unoffered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
+    }).pipe(Effect.provide(unoffered.layer));
 
     const failing = setup({
       cloudKey: cloudKeyMade,

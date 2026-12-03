@@ -134,10 +134,20 @@ export function CloudWorkersChecklist({
       </div>
       <ol className="list-decimal space-y-3 ps-4">
         <Step done={signedIn} title={<T>Sign in to LibraOS</T>}>
-          {signedIn ? null : (
+          {signedIn ? null : setup.unreachable === true ? (
+            <div className="flex items-center gap-2 text-xs">
+              <p role="status" className="text-muted-foreground">
+                <T>Couldn’t reach LibraOS Engine.</T>
+              </p>
+              <Button type="button" size="xs" variant="outline" onClick={onChanged}>
+                <T>Retry</T>
+              </Button>
+            </div>
+          ) : (
             <CloudWorkersSetup
               environmentId={environmentId}
-              canConfigure={setup.canConfigure === true}
+              canConfigure={setup.canConfigure}
+              setupNeedsUpgrade={setup.setupNeedsUpgrade}
               setupUrl={setup.setupUrl}
               onConfigured={onChanged}
             />

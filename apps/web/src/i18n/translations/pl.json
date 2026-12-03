@@ -4022,6 +4022,8 @@
   "474a37b8cca3dd8f": "Turn on Cloud Workers",
   "0d620df6c7f9b2ff": "Or paste an account key you created yourself:",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
+  "78b928c2e2ecd90e": "Aby skonfigurować tutaj Cloud Workers, zaktualizuj LibraOS Next w tym środowisku, a potem otwórz ten widok ponownie.",
+  "1364adc336d02fec": "LibraOS Engine nie udostępnił tej aplikacji konfiguracji Cloud Workers. Zamiast tego skonfiguruj je w terminalu:",
   "ad4a60d4f1127836": "LibraOS Engine didn’t say where it would send an account key, so none is asked for here.",
   "d4303d9c68fbd944": "This connection can’t set up Cloud Workers.",
   "c0cc5c88f4caee14": "Create a Cloud Workers account key in LibraOS Console.",

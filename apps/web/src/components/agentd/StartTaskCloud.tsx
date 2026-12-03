@@ -734,7 +734,8 @@ export function StartTaskCloud({
               </p>
               <CloudWorkersSetup
                 environmentId={cloud.environmentId}
-                canConfigure={setup.canConfigure === true}
+                canConfigure={setup.canConfigure}
+                setupNeedsUpgrade={setup.setupNeedsUpgrade}
                 setupUrl={setup.setupUrl}
                 onConfigured={cloud.refresh}
               />

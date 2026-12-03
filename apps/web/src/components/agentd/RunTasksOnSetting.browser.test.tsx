@@ -28,7 +28,10 @@ vi.mock("~/lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
   const allowed = Atom.make(true);
   return {
-    agentdEnvironment: { setCloudModelSource: { permissionAtom: () => allowed } },
+    agentdEnvironment: {
+      cloudConfigure: { permissionAtom: () => allowed },
+      setCloudModelSource: { permissionAtom: () => allowed },
+    },
     useAgentdCloudAccount: () => ({
       data: state.account,
       error: null,
@@ -45,7 +48,11 @@ vi.mock("~/lib/libraosGatewayState", () => ({
     saving: false,
     error: state.routeError,
   }),
+  useLibraosGateway: () => ({ data: { account: null } }),
+  useLibraosGatewayCommands: () => ({ canChange: false }),
+  openLibraosSignInPage: () => {},
 }));
+vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 
 const environmentId = EnvironmentId.make("environment-settings");
 
@@ -201,6 +208,20 @@ it("keeps the setting on this client with an older Engine or no route block", as
     await expect.element(page.getByText("local: cloud")).toBeVisible();
     expect(state.setRoute).not.toHaveBeenCalled();
   }
+});
+
+it("offers Retry in the setup steps while LibraOS Engine hasn't said whether it can set up", async () => {
+  // Sign-in turned Cloud Workers first on; this machine needs a key, and `help cloud` timed out.
+  setup(CREDITS, { ...ACCOUNT, balanceUsd: null, unreachable: true, problem: "setup" });
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdCloudChecklistDone: false });
+  await using _screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={false} />,
+  );
+  await expect.element(page.getByRole("heading", { name: "Set up Cloud Workers" })).toBeVisible();
+  await expect.element(page.getByText("Couldn’t reach LibraOS Engine.")).toBeVisible();
+  await expect.element(page.getByText(/terminal|upgrade/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Retry" }).click();
+  expect(state.refreshAccount).toHaveBeenCalledOnce();
 });
 
 it("sets the model source for cloud tasks in Engine", async () => {

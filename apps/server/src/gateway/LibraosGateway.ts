@@ -278,10 +278,29 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const setup = yield* bridge
       .cloudSetup({ cwd: null, includeBalance: true })
       .pipe(Effect.mapError((error) => fail(error.message)));
-    if (!setup.supported || setup.unreachable === true || setup.canConfigure !== true) {
+    if (setup.unreachable === true) {
+      return yield* fail("LibraOS Engine didn't answer. Try again.");
+    }
+    // Update only for an Engine older than Cloud Workers or `cloud setup`: newer ones have both.
+    // The desktop app's own Engine is that old only in an app that old, so the app is updated.
+    if (!setup.supported || setup.setupNeedsUpgrade === true) {
       return yield* fail("This LibraOS Engine can't set up Cloud Workers. Update LibraOS Engine.");
     }
-    const url = setup.setupUrl ?? "";
+    if (setup.canConfigure === false) {
+      return yield* fail(
+        "This app's LibraOS Engine can't set up Cloud Workers. Update LibraOS Next.",
+      );
+    }
+    if (setup.canConfigure !== true) {
+      return yield* fail(
+        "LibraOS Engine didn't offer Cloud Workers setup to this app. Run libraos-core cloud setup in a terminal instead.",
+      );
+    }
+    // No address is no answer, not another Job API: none gets a key either way.
+    const url = setup.setupUrl;
+    if (url == null) {
+      return yield* fail("LibraOS Engine didn't say where it sends the key. Try again.");
+    }
     if (!sameJobApi(url, LIBRAOS_JOB_API_URL)) {
       return yield* fail(
         "LibraOS Engine is set up for another Job API. Get its account key from whoever runs it.",

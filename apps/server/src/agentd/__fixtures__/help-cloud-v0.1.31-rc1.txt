@@ -1,0 +1,198 @@
+usage: libraos-core cloud COMMAND [--help]
+Cloud Workers run your task on a hosted worker, paid from your LibraOS account's
+credit. Four steps:
+  1. Set up: save and check your Cloud Workers key
+       libraos-core cloud setup
+     For a GitHub repository on LibraOS Cloud, connect your GitHub user
+     and install the LibraOS GitHub App on the repository.
+       libraos-core cloud github connect
+  2. Check your credit
+       libraos-core cloud balance
+  3. Send a task to Cloud Workers, with a dollar cap and a check
+       libraos-core handoff offer --cloud --budget $10 --check "go test ./..."
+       --goal "Fix the failing test" --project OWNER/REPO
+  4. Follow it: its state, cost and branch
+       libraos-core handoff show ID
+A task needs a dollar cap (--budget) and a check that tells whether its result
+can be accepted (--check CMD, or --no-check and accept it yourself with
+libraos-core handoff outcome ID --confirm). libraos-core handoff --help has
+every offer flag; libraos-core cloud sync polls now, as the watchdog does each
+pass.
+
+usage: libraos-core cloud setup [--url URL]
+         [--key-file FILE|- | --session-file FILE|- --issuer URL [--yes]]
+         [--models [--models-url URL]] [--dry-run] [--json]
+     | balance
+     | sync
+     | subscription [--json]
+     | github connect [--json] [--no-browser]
+     | github status [--json]
+     | github disconnect [--json]
+     | github access OWNER/REPO [--json]
+     | repos [QUERY] [--json]
+     | repo-access OWNER/REPO [--json]
+     | connect [--url URL] [--key-file F] [--dry-run] [--yes]
+     | disconnect [--delete|--keep] [--dry-run]
+setup verifies your key with the Job API and reports the balance. Use a LibraOS
+key created in Console with the workers scope; with the models and knowledge
+scopes as well, the same key serves model access (--models) and the hosted
+knowledge base (cloud connect). A model-only key, such as an older LibraOS
+Gateway key in [dispatch] codex_key_file, will not work for Cloud Workers.
+Enter the key at a hidden prompt, read it from stdin with --key-file -, or copy
+it from a file with --key-file FILE. Never pass the key itself as an argument.
+Its private destination and the Job API URL (configured URL, or
+https://cloud-api.libraos.com if unset) are saved in config.toml, with a backup
+if the config changes. --dry-run shows the planned changes without reading the
+key or calling the API. --json prints a machine-readable result.
+--models also uses the key for LibraOS model access: it checks the key with the
+model API (https://api.libraos.com for LibraOS's own Job API; --models-url names
+another, kept as [cloud] models_url) and points [gateway] url and the Claude and
+Codex workers' base URLs there, with no key file of their own, so they take this
+key; a model setting that already points at another model API is refused with
+nothing written, and one with a key file of its own keeps it. The key is sent to
+no other model URL. A key without a scope a step needs is refused naming it
+(missing_scope), and nothing is stored.
+--session-file and --issuer take the key from a LibraOS Cloud sign-in instead,
+as the desktop client does after a person signs in with their LibraOS account:
+the file (or stdin, -) holds the sign-in's access token alone, never an
+argument, and --issuer is the issuer's origin (HTTPS, or HTTP to loopback). Only
+after the person's consent (a y/N question at a terminal, or --yes once they
+agreed in the client; refused to a worker or agent session) is the token sent,
+to that issuer alone (POST /auth/workspace/account-key, no redirect followed),
+and the account key it answers is checked with the Job API and stored as a
+pasted one is; the key is never shown. A team server's issuer has no account key
+(HTTP 404). libraos-core cloud disconnect removes a key stored this way, while
+the file still holds it; a key set later with --key-file stays.
+balance reads the Console account's credit view through the Job API. Console is
+the sole owner of grants, holds, charges, credits and the available balance;
+cloud.db contains job state only. Cloud Workers are billed by the active minute
+by machine size, model use separately: balance lists the machine rates Console
+answered (worker_rate_lines, such as 2 vCPU, 4 GiB at $0.002484 a minute; with
+none, see libraos.com/pricing) and each priced job this ledger mirrors
+(priced_jobs: size, rate, active seconds and Console's charged figure). agentd
+prints no rate of its own.
+sync polls the hosted Job API ([cloud] url, key in [cloud] key_file, default
+ROOT/.secrets/cloud-key, mode 600) for every handoff offered with --cloud, and
+mirrors its state and cost; the watchdog does the same each pass. A handoff the
+Job API has not taken yet is submitted again now, whatever its backoff; the
+output lists it under resubmitted (state, submit_attempts, error, parked). One
+the Job API refused for good (cloud_job_budget_over_plan, agentd_access_revoked,
+repository_not_installed, cloud_no_repository_access, and Console's hold
+refusals plan_limit_reached, insufficient_credit or plan_past_due, or a busy
+account_busy or cloud_busy, whose park names the upgrade, credits and overage
+pages), or for longer than [cloud] submit_retry_for (default 24h), is parked
+needs_attention and not submitted until a person runs handoff unpark ID; an
+automatic task (--where auto) refused with a hold or busy refusal goes back to
+this machine as a local offer instead. A cloud job needs a dollar cap. Console
+places its hold before the Job API queues it and returns insufficient credit
+immediately. Every customer call is outbound from this host, signed with the key
+and a timestamp; https only, plain http only to loopback.
+subscription reports, for each plan a subscription job can run on (claude:
+Claude Code on the token from claude setup-token in [cloud] claude_token_file;
+codex: Codex on the ChatGPT sign-in in the auth.json of [cloud]
+codex_auth_file), whether its file is configured and passes agentd's local
+checks (valid: the file is readable, private, shaped as that plan's credential
+and not past the expiry it states; a local check only, never a verification by
+the Job API or OpenAI, which happens when a job is offered and whenever agentd
+sends it again (after a Job API restart, or a renewed sign-in), so a file shown
+valid can still be refused there; checked says so), why not (problem), and an
+expiry where one exists: a Claude token's estimate (about a year from when
+agentd first read it), a ChatGPT sign-in's access token's own expiry
+(expires_at) and an estimate of the longest job it would still start now on the
+default runner settings (max_job_minutes_now; a worker with a shorter
+--runner-grace takes a somewhat longer one). default_provider is the plan an
+offer with neither --claude-token-file nor --codex-auth-file runs on: claude
+when cloud.claude_token_file is set (what a bare --model-access subscription has
+always meant, and what LibraOS Next sends), else empty: such an offer never runs
+on ChatGPT, so with only cloud.codex_auth_file set it is refused; whenever
+cloud.codex_auth_file is set note says how to choose ChatGPT. Each configured
+plan's offer_args are the explicit arguments that choose it. It reads the files
+and prints none of what they hold. The output is JSON (--json is accepted).
+Connect your Cloud Workers account to GitHub, show the connection, disconnect
+it, or check whether your GitHub user can push to a repository and the LibraOS
+GitHub App is installed. Connect prints a URL and a code to match on the page,
+opens the browser unless --no-browser is set, and waits for GitHub
+authorization. With --json it streams a pending event and one final event.
+repos lists the GitHub repositories Cloud Workers can use for your account, so
+you can pick --project OWNER/REPO before an offer: on LibraOS Cloud those your
+connected GitHub user can push to and the LibraOS GitHub App is installed on
+(Console); on a self-hosted Job API run with --single-tenant or without a
+Console, those its App reaches; on one run with --repo-allow-file, those its
+operator's list names for your account (owners expanded to what its App
+reaches). QUERY keeps only names containing it (case-insensitively). Every page
+is merged; past 5,000 the list says truncated. When there are none it says why
+(not_connected, token_revoked, app_not_installed, or not_allowed: the operator's
+list names nothing for your account) and where to fix it. --json prints
+{connected, github_login, reason, allow_list, repos: [{full_name, private,
+default_branch}], truncated, installations, install_url, settings_url}. The list
+can be a minute stale: an offer's access check decides. An offer with --cloud
+names its repository with --project OWNER/REPO: none is inferred from the
+checkout, and an offer without it is refused (project_required), naming
+repositories from this list whose names are close to the checkout directory's
+name.
+repo-access asks the Job API whether its GitHub App can reach the repository
+OWNER/REPO, which a cloud task clones and pushes its branch to. The App is
+installed once per repository, by an organization owner or a repository admin
+(others can request it on the same page). --json prints the Job API's answer:
+configured (whether the Job API has a GitHub App at all), installed and
+install_url (the App's install page). On a Cloud without the GitHub connection
+API, handoff offer --cloud --project OWNER/REPO (without --upload) uses this
+check before anything is held or submitted and refuses the offer with exit 1:
+repository_not_installed: with the install page when the App is not installed
+there, cloud_no_repository_access: when the Job API has no GitHub App. A Job API
+too old to answer, or one that cannot be reached, lets the offer go ahead
+unchecked; repo-access then exits 1 with repo_access_unsupported: or the error.
+https://libraos.com/docs/cloud-workers#before-you-start
+connect turns on the cloud knowledge base of your LibraOS workspace (--url, its
+https address; default the [cloud.knowledge] url already set). It first shows
+what will be uploaded: the ledger documents a local Runtime's mirror gets (pull
+requests, issues, test runs, handoffs, session summaries), with counts and size.
+Handoffs and summaries can include code, paths, decisions and prompt/reply
+excerpts. Separate message, prompt and decision records, full transcripts and
+.secrets/ files are not uploaded. It asks "Upload these N documents to URL?
+[y/N]" (with no terminal it refuses unless --yes); nothing is uploaded or
+written before that. Then it checks the address and key with a call that uploads
+nothing, writes [cloud.knowledge] (url, key_file, enabled = true) in
+config.toml, with a backup, and uploads. The key is read from --key-file, else
+[cloud.knowledge] key_file, else [cloud] key_file (the LibraOS Engine account
+key, which the knowledge base also takes; default ROOT/.secrets/cloud-key), mode
+600, and is sent only as the Authorization header to that url. While it is on,
+the mirror (kb-sync, the watchdog, every write that syncs) sends new and changed
+documents, at most 25 documents and 256 KiB a call, and deletes those whose rows
+are gone; search and ask query the cloud first and fall back to local find when
+it is unreachable, refuses or returns nothing (ask's retrieval says cloud or
+find, and retrieval_note why). A configured local [runtime] keeps priority: with
+one, the cloud is not used. --dry-run shows the same and changes nothing.
+disconnect sets [cloud.knowledge] enabled = false, so nothing more is uploaded
+and search and ask stop using the cloud. At a terminal it asks whether to delete
+the cloud collection too (default no); --delete deletes it without asking,
+--keep keeps it. It also removes the account key a LibraOS Cloud sign-in stored
+(cloud setup --session-file), after any deletion and only while the key file
+still holds that key (key_removed names it), also when no knowledge base is
+configured; a key set by hand stays.
+
+Operators only (running the Job API and its workers; not needed to send tasks):
+usage: libraos-core cloud serve --root DIR --console-url URL
+         [--console-web-url URL] [--blob DIR [--upload-cap 100] [--bundle-keep
+         7d]] [--console-service-key-file F] [--global-running 8]
+         [--account-running 1] [--busy-wait 2m]
+         [--subscription-mode [--subscription-providers claude,codex]
+         [--subscription-running 1]] [--default-models claude=MODEL,codex=MODEL]
+         [--listen 127.0.0.1:21490] [--tls-cert F --tls-key F] [--allow-public]
+         [--github-app-id N [--github-app-key F] [--github-api URL]
+         [--github-git URL] [--single-tenant | --repo-allow-file F]]
+     | worker --api URL --key-file F [--once] [--work 30s]
+         [--worker-usd X --inference-usd Y] [--command CMD [--tools
+         claude,codex] [--dir DIR] [--allow-host-checks]]
+         [--runner URL --runner-token-file F --runner-vcpu-usd-per-hour X
+         [--subscription [--subscription-providers claude,codex]]
+         [--runner-vcpus 2] [--runner-cert F --runner-key F [--runner-ca F]]
+         [--runner-limit 1h] [--runner-grace 10m]] [--env ssh:NAME [--root DIR]]
+     | report --root DIR [--since 28d] [--until TIME] [--vcpu-usd-per-hour X]
+         [--json]
+     | enroll --root DIR --worker NAME [-o FILE]
+     | devices --root DIR [list] [--json]
+     | devices --root DIR revoke ID
+Each prints its details with --help: libraos-core cloud serve --help,
+libraos-core cloud worker --help, libraos-core cloud enroll --help, libraos-core
+cloud report --help.
