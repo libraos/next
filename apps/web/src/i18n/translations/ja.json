@@ -3244,6 +3244,21 @@
   "1e358a7392662403": "ターミナルの起動入力が無効です",
   "78afe8f657a424b5": "この環境は使用量を報告できませんでした。",
   "7e007018635dcd2b": "この接続ではスレッドやプロジェクトを変更できません。",
+  "068d69f4dad6b412": "メモ（任意）",
+  "a2da5d68e30bd4cc": "この回答へのメモ",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "承認中…",
+  "f1e5c1be1ac92361": "承認",
+  "4acba2119889d0d9": "却下中…",
+  "b8cdfff5c128f754": "却下",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine は回答を受け付けませんでした: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "このマシンでタスク {taskId} を開始しました。",
@@ -3353,7 +3368,6 @@
     }
   ],
   "703b05c595a6ff1e": "あなたの承認待ち",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "停止",
   "83124a50609d902e": [
@@ -5884,6 +5898,8 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, other {{count} 件が承認待ち}}",
+  "c92657bb7f2293ff": "承認が必要",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
@@ -11154,8 +11170,6 @@
     " は、独自のコマンドでワークツリースレッドを準備します。コマンドはこの環境のマシン上で、あなたの権限で、ここで承認された内容のとおりにのみ実行されます。内容が変わったコマンドは、もう一度承認が必要です。"
   ],
   "f6a91589456cca50": "承認済み",
-  "c92657bb7f2293ff": "承認が必要",
-  "f1e5c1be1ac92361": "承認",
   "fcb5f3c4d4753326": "この接続ではコマンドを承認できません。ターミナルを使用できるクライアントを使ってください。",
   "d72f296745294c3a": "プロジェクトとそのスレッドをインポート",
   "65ccf4f8e049003e": "名前、アイコン、チェックアウト、アクションを管理するプロジェクトを選択してください。",

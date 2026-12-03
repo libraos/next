@@ -3245,6 +3245,21 @@
   "1e358a7392662403": "잘못된 터미널 실행 입력",
   "78afe8f657a424b5": "이 환경에서 사용량을 보고할 수 없습니다.",
   "7e007018635dcd2b": "이 연결로는 스레드나 프로젝트를 변경할 수 없습니다.",
+  "068d69f4dad6b412": "메모(선택)",
+  "a2da5d68e30bd4cc": "이 답변에 대한 메모",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "승인 중…",
+  "f1e5c1be1ac92361": "승인",
+  "4acba2119889d0d9": "거부 중…",
+  "b8cdfff5c128f754": "거부",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine이 답변을 받지 않았습니다: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "이 머신에서 작업 {taskId}을(를) 시작했습니다.",
@@ -3354,7 +3369,6 @@
     }
   ],
   "703b05c595a6ff1e": "승인 대기 중",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "중지",
   "83124a50609d902e": [
@@ -5882,6 +5896,8 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, other {{count}개 승인 필요}}",
+  "c92657bb7f2293ff": "승인 필요",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
@@ -11154,8 +11170,6 @@
     "은 자체 명령으로 워크트리 스레드를 준비합니다. 명령은 이 환경의 컴퓨터에서 내 권한으로, 여기서 승인한 내용 그대로만 실행됩니다. 내용이 바뀐 명령은 다시 승인해야 합니다."
   ],
   "f6a91589456cca50": "승인됨",
-  "c92657bb7f2293ff": "승인 필요",
-  "f1e5c1be1ac92361": "승인",
   "fcb5f3c4d4753326": "이 연결에서는 명령을 승인할 수 없습니다. 터미널을 사용할 수 있는 클라이언트를 사용하세요.",
   "d72f296745294c3a": "프로젝트와 해당 스레드 가져오기",
   "65ccf4f8e049003e": "이름, 아이콘, 체크아웃, 작업을 관리할 프로젝트를 선택하세요.",

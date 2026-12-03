@@ -960,6 +960,50 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("answers an approval with fixed arguments, never forced, and passes on a refusal", () =>
+    Effect.gen(function* () {
+      const calls: ReadonlyArray<string>[] = [];
+      let refuse = false;
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        calls.push(input.args);
+        return Effect.succeed({
+          ...output(refuse ? "" : `{"id":"apr-d82d80a90c","state":"approved"}`),
+          code: ChildProcessSpawner.ExitCode(refuse ? 1 : 0),
+          stderr: refuse
+            ? "this is your own task, so on a team someone else answers it: ask Les"
+            : "",
+        });
+      });
+      expect(yield* bridge.answerApproval({ id: "apr-d82d80a90c", approve: true })).toEqual({});
+      expect(
+        yield* bridge.answerApproval({
+          id: "apr-d82d80a90c",
+          approve: false,
+          note: "  60m is enough ",
+        }),
+      ).toEqual({});
+      yield* bridge.answerApproval({ id: "apr-d82d80a90c", approve: true, note: "   " });
+      refuse = true;
+      expect(
+        yield* Effect.flip(bridge.answerApproval({ id: "apr-d82d80a90c", approve: true })),
+      ).toMatchObject({
+        _tag: "AgentdCommandError",
+        message: "this is your own task, so on a team someone else answers it: ask Les",
+      });
+      const before = calls.length;
+      yield* Effect.flip(bridge.answerApproval({ id: "--force", approve: true }));
+      yield* Effect.flip(
+        bridge.answerApproval({ id: "apr-d82d80a90c", approve: true, note: "--force" }),
+      );
+      expect(calls.length).toBe(before);
+      expect(calls.slice(0, 3)).toEqual([
+        ["approval", "answer", "apr-d82d80a90c", "--approve"],
+        ["approval", "answer", "apr-d82d80a90c", "--reject", "--note", "60m is enough"],
+        ["approval", "answer", "apr-d82d80a90c", "--approve"],
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("starts an existing unassigned local task through the app session", () =>
     Effect.gen(function* () {
       const calls: string[] = [];

@@ -590,6 +590,15 @@ export type AgentdTaskInput = typeof AgentdTaskInput.Type;
 export const AgentdStopTaskInput = Schema.Struct({ id: AgentdHandoffId, reason: TaskText });
 export type AgentdStopTaskInput = typeof AgentdStopTaskInput.Type;
 
+export const AgentdApprovalId = Schema.String.check(Schema.isPattern(/^apr-[0-9a-f]{6,32}$/));
+// No force: agentd's own rules on who may answer (a team's self-approval, policies) stay its own.
+export const AgentdAnswerApprovalInput = Schema.Struct({
+  id: AgentdApprovalId,
+  approve: Schema.Boolean,
+  note: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
+});
+export type AgentdAnswerApprovalInput = typeof AgentdAnswerApprovalInput.Type;
+
 // These policies belong to Engine configuration. Explicitly refuse them instead of stripping
 // unknown fields and launching a worker without the caller's requested protection or session.
 const UnsupportedWorkerOptions = {

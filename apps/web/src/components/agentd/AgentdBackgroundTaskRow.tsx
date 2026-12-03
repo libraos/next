@@ -25,6 +25,7 @@ import { formatEnvironmentQueryError } from "../../state/query";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
 import { BackgroundTaskCard, type BackgroundTaskCardLink } from "./BackgroundTaskCard";
@@ -398,29 +399,20 @@ function RecheckTaskButton(props: { readonly id: string; readonly environmentId:
   );
 }
 
-function TaskApprovals({ approvals }: { readonly approvals: readonly AgentdApproval[] }) {
+function TaskApprovals(props: {
+  readonly approvals: readonly AgentdApproval[];
+  readonly environmentId: EnvironmentId;
+}) {
   return (
     <div className="space-y-1 wrap-anywhere select-text">
       <p className="font-medium">
         <T>Waiting for your approval</T>
       </p>
-      <p className="text-muted-foreground">
-        <T>Answer in a terminal on this environment using one of the commands below.</T>
-      </p>
       <ul className="divide-y divide-border/60">
-        {approvals.map((approval) => (
-          <li key={approval.id} className="space-y-1 py-1.5">
+        {props.approvals.map((approval) => (
+          <li key={approval.id} className="space-y-1.5 py-1.5">
             <p className="whitespace-pre-wrap">{approval.text}</p>
-            {/^[a-zA-Z0-9][a-zA-Z0-9-]*$/.test(approval.id) ? (
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                <code className="break-all">
-                  libraos-core approval answer {approval.id} --approve
-                </code>
-                <code className="break-all">
-                  libraos-core approval answer {approval.id} --reject
-                </code>
-              </div>
-            ) : null}
+            <AgentdApprovalAnswer id={approval.id} environmentId={props.environmentId} />
           </li>
         ))}
       </ul>
@@ -814,7 +806,9 @@ export function AgentdBackgroundTaskRow(props: {
           </T>
         </p>
       ) : null}
-      {approvals.length > 0 ? <TaskApprovals approvals={approvals} /> : null}
+      {approvals.length > 0 ? (
+        <TaskApprovals approvals={approvals} environmentId={environmentId} />
+      ) : null}
       {task && !cloud && !finished && task.workerState === "blocked" ? (
         <TaskWaiting task={task} />
       ) : null}

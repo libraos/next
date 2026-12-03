@@ -8,6 +8,7 @@ import type { EnvironmentQueryView } from "../../state/query";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdInstallStatus } from "./AgentdInstallStatus";
 
 export function AgentdReadError({ error }: { error: string }) {
@@ -193,9 +194,11 @@ export function AgentdRead<TData>({
 }
 
 export function AgentdNeedsYou({
+  environmentId,
   approvals,
   inbox,
 }: {
+  environmentId: EnvironmentId;
   approvals: ReturnType<typeof useAgentdApprovals>;
   inbox: ReturnType<typeof useAgentdInbox>;
 }) {
@@ -212,31 +215,17 @@ export function AgentdNeedsYou({
                 <T>No pending approvals.</T>
               </p>
             ) : (
-              <>
-                <p className="text-muted-foreground">
-                  <T>Answer in a terminal on this environment using one of the commands below.</T>
-                </p>
-                <ul className="divide-y divide-border">
-                  {items.map((item) => (
-                    <li key={item.id} className="space-y-1 py-2">
-                      <p className="whitespace-pre-wrap break-words">{item.text}</p>
-                      <p className="break-words text-xs text-muted-foreground">
-                        <AgentdRequester name={item.requester} />
-                      </p>
-                      {/^[a-zA-Z0-9][a-zA-Z0-9-]*$/.test(item.id) ? (
-                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                          <code className="break-all">
-                            libraos-core approval answer {item.id} --approve
-                          </code>
-                          <code className="break-all">
-                            libraos-core approval answer {item.id} --reject
-                          </code>
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <ul className="divide-y divide-border">
+                {items.map((item) => (
+                  <li key={item.id} className="space-y-1.5 py-2">
+                    <p className="whitespace-pre-wrap break-words">{item.text}</p>
+                    <p className="break-words text-xs text-muted-foreground">
+                      <AgentdRequester name={item.requester} />
+                    </p>
+                    <AgentdApprovalAnswer id={item.id} environmentId={environmentId} />
+                  </li>
+                ))}
+              </ul>
             )
           }
         </AgentdRead>

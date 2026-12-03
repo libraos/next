@@ -225,7 +225,11 @@ export function AgentdPage() {
               {activeEnvironmentId !== null ? (
                 <>
                   <AgentdSection id="agentd-needs-you" title={<T>Needs you</T>}>
-                    <AgentdNeedsYou approvals={approvals} inbox={inbox} />
+                    <AgentdNeedsYou
+                      environmentId={activeEnvironmentId}
+                      approvals={approvals}
+                      inbox={inbox}
+                    />
                   </AgentdSection>
                   <AgentdSection id="agentd-workers" title={<T>Workers</T>}>
                     <AgentdPageWorkers tasks={tasks} people={people} open={openTask} />

@@ -3246,6 +3246,21 @@
   "1e358a7392662403": "Datos de inicio de terminal no válidos",
   "78afe8f657a424b5": "Este entorno no pudo informar del uso.",
   "7e007018635dcd2b": "Esta conexión no puede cambiar hilos ni proyectos.",
+  "068d69f4dad6b412": "Nota (opcional)",
+  "a2da5d68e30bd4cc": "Nota para esta respuesta",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "Aprobando…",
+  "f1e5c1be1ac92361": "Aprobar",
+  "4acba2119889d0d9": "Rechazando…",
+  "b8cdfff5c128f754": "Rechazar",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine no aceptó la respuesta: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Tarea {taskId} iniciada en esta máquina.",
@@ -3355,7 +3370,6 @@
     }
   ],
   "703b05c595a6ff1e": "Esperando tu aprobación",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Detener",
   "83124a50609d902e": [
@@ -5895,6 +5909,8 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, one {{count} necesita aprobación} other {{count} necesitan aprobación}}",
+  "c92657bb7f2293ff": "Necesita aprobación",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
@@ -11193,8 +11209,6 @@
     " de este proyecto prepara los hilos en worktrees con sus propios comandos. Se ejecutan en la máquina de este entorno con tus permisos y solo tal como se aprobaron aquí: un comando cuyo texto cambia necesita aprobación de nuevo."
   ],
   "f6a91589456cca50": "Aprobado",
-  "c92657bb7f2293ff": "Necesita aprobación",
-  "f1e5c1be1ac92361": "Aprobar",
   "fcb5f3c4d4753326": "Esta conexión no puede aprobar comandos. Usa un cliente que pueda usar el terminal.",
   "d72f296745294c3a": "Importar proyectos y sus hilos",
   "65ccf4f8e049003e": "Elige un proyecto para gestionar su nombre, icono, checkouts y acciones.",

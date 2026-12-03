@@ -45,6 +45,8 @@ const bridge = vi.hoisted(() => ({
   recheckTask: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["recheckTask"]>(),
   continueTask: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["continueTask"]>(),
   canRecheck: vi.fn<() => boolean>(),
+  answerApproval: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["answerApproval"]>(),
+  canAnswer: vi.fn<() => boolean>(),
   projects: vi.fn<() => ReadonlyArray<Record<string, unknown>>>(() => []),
   review: vi.fn<() => { data: null; error: string | null }>(() => ({ data: null, error: null })),
   useAgentdCloudAccount: vi.fn<(environmentId: EnvironmentId | null) => { data: unknown }>(() => ({
@@ -70,6 +72,7 @@ vi.mock("../../lib/agentdState", async () => {
       stopTask: { permissionAtom: () => canStop },
       recheckTask: { permissionAtom: () => Atom.make(bridge.canRecheck()) },
       continueTask: { permissionAtom: () => canStop },
+      answerApproval: { permissionAtom: () => Atom.make(bridge.canAnswer()) },
       cloudGitHubConnect: { permissionAtom: () => canStop, label: "github-connect" },
       cloudGitHubWait: { label: "github-wait" },
       cloudReview: (target: unknown) => target,
@@ -80,6 +83,7 @@ vi.mock("../../lib/agentdState", async () => {
       retryStart: bridge.retryStart,
       recheckTask: bridge.recheckTask,
       continueTask: bridge.continueTask,
+      answerApproval: bridge.answerApproval,
     }),
     useAgentdPermissionMode: () => ({ data: null, error: null }),
   };
@@ -491,39 +495,98 @@ it.each([
   }
 });
 
-it("lists a task waiting on its own approval under Waiting with the answer commands", async () => {
-  setup();
-  const approval = (id: string, handoff: string, text: string): AgentdApproval => ({
-    id,
-    text,
-    handoff,
-    requester: null,
-    action: null,
-    project: null,
-    ref: null,
-    requiredRole: null,
-    created: null,
-  });
+const pendingApproval = (id: string, handoff: string, text: string): AgentdApproval => ({
+  id,
+  text,
+  handoff,
+  requester: null,
+  action: null,
+  project: null,
+  ref: null,
+  requiredRole: null,
+  created: null,
+});
+
+async function openWaitingTask() {
   bridge.useAgentdTasks.mockReturnValue(answer([running]));
   bridge.useAgentdTask.mockReturnValue(answer(taskDetails(running, {})));
   bridge.approvals.mockReturnValue([
-    approval("apr-own", running.id, "Edit files in the shared checkout?"),
-    approval("apr-other", "hof-999fff", "Merge another task?"),
+    pendingApproval("apr-0a1b2c3d4e", running.id, "Edit files in the shared checkout?"),
+    pendingApproval("apr-9f8e7d6c5b", "hof-999fff", "Merge another task?"),
   ]);
-  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  const screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
   await expect.element(screen.getByRole("heading", { name: "Waiting 1" })).toBeVisible();
   await expect.element(screen.getByRole("heading", { name: "Running 0" })).toBeVisible();
   await userEvent.click(
     screen.getByRole("button", { name: /Build the widget Waiting for a person/ }),
   );
   await expect.element(screen.getByText("Edit files in the shared checkout?")).toBeVisible();
-  await expect
-    .element(screen.getByText("libraos-core approval answer apr-own --approve", { exact: true }))
-    .toBeVisible();
-  await expect
-    .element(screen.getByText("libraos-core approval answer apr-own --reject", { exact: true }))
-    .toBeVisible();
   expect(screen.getByText("Merge another task?").all()).toHaveLength(0);
+  return screen;
+}
+
+it("answers a task's own approval with Approve or Reject and a note", async () => {
+  setup();
+  bridge.canAnswer.mockReturnValue(true);
+  bridge.answerApproval.mockResolvedValue(AsyncResult.success({}));
+  await using screen = await openWaitingTask();
+  expect(screen.getByText(/libraos-core approval answer/).all()).toHaveLength(0);
+  await userEvent.fill(screen.getByRole("textbox", { name: "Note for this answer" }), " 60m more ");
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+  expect(bridge.answerApproval.mock.calls.map(([target]) => target)).toEqual([
+    {
+      environmentId: threadRef.environmentId,
+      input: { id: "apr-0a1b2c3d4e", approve: true, note: "60m more" },
+    },
+    {
+      environmentId: threadRef.environmentId,
+      input: { id: "apr-0a1b2c3d4e", approve: false, note: "60m more" },
+    },
+  ]);
+});
+
+it("shows LibraOS Engine's refusal of an answer next to the buttons", async () => {
+  setup();
+  bridge.canAnswer.mockReturnValue(true);
+  bridge.answerApproval.mockResolvedValue(
+    AsyncResult.failure(
+      Cause.fail(
+        new AgentdCommandError({
+          message: "this is your own task, so on a team someone else answers it",
+          notSetUp: false,
+        }),
+      ),
+    ),
+  );
+  await using screen = await openWaitingTask();
+  await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent(
+      "LibraOS Engine did not take the answer: this is your own task, so on a team someone else answers it",
+    );
+  expect(bridge.answerApproval).toHaveBeenCalledWith({
+    environmentId: threadRef.environmentId,
+    input: { id: "apr-0a1b2c3d4e", approve: true },
+  });
+});
+
+it("keeps the terminal commands for a client that may not answer approvals", async () => {
+  setup();
+  bridge.canAnswer.mockReturnValue(false);
+  await using screen = await openWaitingTask();
+  await expect
+    .element(
+      screen.getByText("libraos-core approval answer apr-0a1b2c3d4e --approve", { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      screen.getByText("libraos-core approval answer apr-0a1b2c3d4e --reject", { exact: true }),
+    )
+    .toBeVisible();
+  expect(screen.getByRole("button", { name: "Approve" }).all()).toHaveLength(0);
 });
 
 it("opens, scrolls to and focuses the task a link names, once per navigation", async () => {

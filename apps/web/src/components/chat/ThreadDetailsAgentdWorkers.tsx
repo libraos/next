@@ -5,11 +5,11 @@ import { BotIcon, ListIcon, UserPlusIcon } from "lucide-react";
 import { useId } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
-import { useAgentdTasks } from "../../lib/agentdState";
+import { useAgentdApprovals, useAgentdTasks } from "../../lib/agentdState";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { cn } from "../../lib/utils";
 import { groupWorkerActivity } from "../agentd/AgentdPage.logic";
-import { agentdTaskLink } from "../agentd/backgroundTasks.logic";
+import { agentdTaskLink, agentdTasksNeedingApproval } from "../agentd/backgroundTasks.logic";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
 import { LiveDuration } from "./ThreadDetailsBackgroundTasks";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
@@ -19,7 +19,8 @@ import { openBackgroundTasks } from "./useRightPanelActions";
 
 const MAX_WORKERS = 5;
 
-function WorkerRow({ row, onOpen }: { row: AgentdTaskRow; onOpen: () => void }) {
+function WorkerRow(props: { row: AgentdTaskRow; needsApproval: boolean; onOpen: () => void }) {
+  const { row, needsApproval, onOpen } = props;
   const blocked = row.workerState === "blocked";
   const startedAt = Date.parse(row.started ?? "");
   const who = [row.workerTool, row.runsOn === "local" ? null : row.workerName]
@@ -31,14 +32,20 @@ function WorkerRow({ row, onOpen }: { row: AgentdTaskRow; onOpen: () => void }) 
         aria-hidden
         className={cn(
           "mt-1.5 size-1.5 shrink-0 self-start rounded-full",
-          blocked ? "bg-warning" : "bg-success",
+          blocked || needsApproval ? "bg-warning" : "bg-success",
         )}
       />
       <span className="min-w-0 flex-1">
         <span className="block truncate">{row.title || row.id}</span>
         <span className="block truncate text-2xs text-muted-foreground">
           {who ? `${who} · ` : null}
-          {blocked ? <T>Waiting for input</T> : <T>Running</T>}
+          {needsApproval ? (
+            <T>Needs approval</T>
+          ) : blocked ? (
+            <T>Waiting for input</T>
+          ) : (
+            <T>Running</T>
+          )}
         </span>
       </span>
       {Number.isFinite(startedAt) ? (
@@ -64,6 +71,8 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
     ...activity.team.flatMap((node) => node.tasks),
     ...activity.cloud,
   ];
+  const approvals = useAgentdApprovals(threadRef.environmentId).data ?? [];
+  const needsApproval = agentdTasksNeedingApproval(workers, approvals);
 
   const openWorker = (row: AgentdTaskRow) => {
     openBackgroundTasks(threadRef);
@@ -93,9 +102,21 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
           <span className="ms-1.5 font-normal">
             {runTasksOn === "cloud" ? <T>cloud</T> : <T>this machine</T>}
           </span>
+          {needsApproval.size > 0 ? (
+            <span className="ms-1.5 font-normal text-warning">
+              {gt("{count, plural, one {{count} needs approval} other {{count} need approval}}", {
+                count: needsApproval.size,
+              })}
+            </span>
+          ) : null}
         </h3>
         {workers.slice(0, MAX_WORKERS).map((row) => (
-          <WorkerRow key={row.id} row={row} onOpen={() => openWorker(row)} />
+          <WorkerRow
+            key={row.id}
+            row={row}
+            needsApproval={needsApproval.has(row.id)}
+            onOpen={() => openWorker(row)}
+          />
         ))}
         {failure !== null ? (
           <div className="px-2.5 text-xs text-muted-foreground">

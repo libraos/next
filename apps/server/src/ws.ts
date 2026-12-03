@@ -4050,6 +4050,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdRecheckTask]: (input) => agentd.recheckTask(input),
         [WS_METHODS.agentdContinueTask]: (input) => agentd.continueTask(input),
         [WS_METHODS.agentdSetCloudModelSource]: (input) => agentd.setCloudModelSource(input),
+        [WS_METHODS.agentdAnswerApproval]: (input) => agentd.answerApproval(input),
         [WS_METHODS.agentdStartTask]: (input) =>
           agentd
             .startTask(input)
