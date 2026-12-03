@@ -137,7 +137,7 @@ export function CloudWorkersChecklist({
           {signedIn ? null : (
             <CloudWorkersSetup
               environmentId={environmentId}
-              canConfigure={setup.canConfigure === true}
+              canConfigure={setup.canConfigure}
               setupUrl={setup.setupUrl}
               onConfigured={onChanged}
             />

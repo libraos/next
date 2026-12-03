@@ -107,6 +107,8 @@ function setup(
     readonly policy?: ManagedPolicyDocument;
     /** What agentd says of Cloud Workers; by default LibraOS's Job API with no key set up. */
     readonly cloudSetup?: Partial<AgentdCloudSetup>;
+    /** agentd didn't offer `cloud setup`: canConfigure is left out. */
+    readonly setupNotOffered?: boolean;
     /** agentd's reason for refusing the key it is given; it installs it when absent. */
     readonly installFails?: (key: string) => string;
     /** The server's environment; the test process's when absent. */
@@ -247,8 +249,8 @@ function setup(
         Layer.succeed(HttpClient.HttpClient, http),
         Layer.mock(AgentdBridge)({
           binary: Effect.succeed("agentd"),
-          cloudSetup: () =>
-            Effect.succeed({
+          cloudSetup: () => {
+            const { canConfigure, ...answer } = {
               supported: true,
               canConfigure: true,
               setupUrl: JOB_API,
@@ -256,9 +258,11 @@ function setup(
               balanceUsd: null,
               balanceText: null,
               defaultBudget: null,
-              problem: "setup",
+              problem: "setup" as const,
               ...options.cloudSetup,
-            }),
+            };
+            return Effect.succeed(options.setupNotOffered ? answer : { ...answer, canConfigure });
+          },
           cloudConfigure: (input) => {
             installs.push(input);
             return options.installFails
@@ -1040,6 +1044,18 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       assert.notInclude(failureText(exit), "Update");
       assert.strictEqual(unanswered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
     }).pipe(Effect.provide(unanswered.layer));
+
+    // An Engine that answered without `cloud setup` isn't shown older: no update is promised.
+    const unoffered = setup({ cloudKey: cloudKeyMade, setupNotOffered: true });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const codes = unoffered.cloud.filter((r) => r.url === "/v1/device/code").length;
+      const exit = yield* Effect.exit(gateway.signInStart("cloud"));
+      assert.include(failureText(exit), "Run libraos-core cloud setup in a terminal instead.");
+      assert.notInclude(failureText(exit), "Update");
+      assert.strictEqual(unoffered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
+    }).pipe(Effect.provide(unoffered.layer));
 
     const failing = setup({
       cloudKey: cloudKeyMade,

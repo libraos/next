@@ -2217,6 +2217,17 @@ it("keeps the Console link and asks for libraos-core upgrade when agentd has no 
   await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
 });
 
+it("asks for libraos-core cloud setup, never an upgrade, when agentd didn't offer setup", async () => {
+  setup("feature/export");
+  await using _screen = await renderSetup({ canConfigure: undefined });
+  await expect
+    .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
+    .toBeVisible();
+  await expect.element(page.getByText(/libraos-core cloud setup$/)).toBeVisible();
+  await expect.element(page.getByText(/upgrade/)).not.toBeInTheDocument();
+  await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
+});
+
 it("lists Your subscription as disabled while agentd can't run subscription jobs", async () => {
   setup("feature/export");
   state.cloud = cloudReady();

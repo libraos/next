@@ -281,8 +281,14 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (setup.unreachable === true) {
       return yield* fail("LibraOS Engine didn't answer. Try again.");
     }
-    if (!setup.supported || setup.canConfigure !== true) {
+    // Update only for an Engine older than Cloud Workers or `cloud setup`: newer ones have both.
+    if (!setup.supported || setup.canConfigure === false) {
       return yield* fail("This LibraOS Engine can't set up Cloud Workers. Update LibraOS Engine.");
+    }
+    if (setup.canConfigure !== true) {
+      return yield* fail(
+        "LibraOS Engine didn't offer Cloud Workers setup to this app. Run libraos-core cloud setup in a terminal instead.",
+      );
     }
     const url = setup.setupUrl ?? "";
     if (!sameJobApi(url, LIBRAOS_JOB_API_URL)) {

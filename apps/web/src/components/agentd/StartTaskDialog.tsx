@@ -818,7 +818,7 @@ function StartTaskDialog({
                 /cloud configuration and account key file/.test(startError ?? "") ? (
                   <CloudWorkersSetup
                     environmentId={environmentId}
-                    canConfigure={cloud.setup?.canConfigure === true}
+                    canConfigure={cloud.setup?.canConfigure}
                     setupUrl={cloud.setup?.setupUrl}
                     onConfigured={cloud.refresh}
                   />

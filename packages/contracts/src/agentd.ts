@@ -888,11 +888,17 @@ export const AgentdCloudPlanUsage = Schema.Struct({
 export type AgentdCloudPlanUsage = typeof AgentdCloudPlanUsage.Type;
 export const AgentdCloudSetup = Schema.Struct({
   supported: Schema.Boolean,
-  /** agentd did not answer the cloud probe; whether it has Cloud Workers is unknown. */
+  /**
+   * agentd did not answer a cloud probe: whether it has Cloud Workers, or for an account that needs
+   * setup whether it can set them up, is unknown. Retry.
+   */
   unreachable: Schema.optionalKey(Schema.Boolean),
   /** git didn't answer for the checkout's origin (timeout, spawn error): retry, don't run here. */
   checkoutUnknown: Schema.optionalKey(Schema.Boolean),
-  /** agentd has `cloud setup`, so the app can install the account key. */
+  /**
+   * True: agentd has `cloud setup`, so the app can install the account key. False: agentd is older
+   * than `cloud setup`, so an upgrade adds it. Absent: agentd didn't offer it (no answer, or none).
+   */
   canConfigure: Schema.optionalKey(Schema.Boolean),
   /** The Job API `cloud setup` sends the account key to; null when agentd didn't say. */
   setupUrl: Schema.optionalKey(Schema.NullOr(Schema.String)),

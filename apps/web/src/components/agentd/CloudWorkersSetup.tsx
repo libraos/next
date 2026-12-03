@@ -163,8 +163,11 @@ export function CloudWorkersSetup({
   onCancel,
 }: {
   readonly environmentId: EnvironmentId;
-  /** agentd has `cloud setup` (v0.1.15+); older agentd keeps the Console link. */
-  readonly canConfigure: boolean;
+  /**
+   * agentd has `cloud setup`; false for one older than it (v0.1.15), which an upgrade fixes;
+   * undefined when it didn't offer setup. Both keep the Console link.
+   */
+  readonly canConfigure: boolean | undefined;
   /** The Job API agentd would send the key to; no key is asked for while it is unknown. */
   readonly setupUrl: string | null | undefined;
   readonly onConfigured?: () => void;
@@ -187,7 +190,7 @@ export function CloudWorkersSetup({
     | null
   >(null);
 
-  if (!canConfigure) {
+  if (canConfigure === false) {
     return (
       <div className="space-y-1.5 text-xs">
         <CloudWorkersSetupLink />
@@ -198,6 +201,20 @@ export function CloudWorkersSetup({
           </T>
         </p>
         <CommandBlock command="libraos-core upgrade" />
+      </div>
+    );
+  }
+  if (canConfigure !== true) {
+    return (
+      <div className="space-y-1.5 text-xs">
+        <CloudWorkersSetupLink />
+        <p>
+          <T>
+            LibraOS Engine didn’t offer Cloud Workers setup to this app. Set it up in a terminal
+            instead:
+          </T>
+        </p>
+        <CommandBlock command="libraos-core cloud setup" />
       </div>
     );
   }

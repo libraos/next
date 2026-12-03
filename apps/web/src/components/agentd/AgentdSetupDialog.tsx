@@ -178,7 +178,16 @@ function AgentdSetupDialog({
             </DialogTitle>
           </DialogHeader>
           <DialogPanel>
-            {setup === null || (offerLink !== true && !linkedHere) ? (
+            {setup?.unreachable === true && !linkedHere ? (
+              <div className="flex items-center gap-2 text-sm">
+                <p role="status" className="text-muted-foreground">
+                  <T>Couldn’t reach LibraOS Engine.</T>
+                </p>
+                <Button type="button" size="xs" variant="outline" onClick={refreshAccount}>
+                  <T>Retry</T>
+                </Button>
+              </div>
+            ) : setup === null || (offerLink !== true && !linkedHere) ? (
               <p role="status" className="text-muted-foreground text-sm">
                 <T>Checking your LibraOS account…</T>
               </p>
@@ -205,7 +214,7 @@ function AgentdSetupDialog({
                 ) : (
                   <CloudWorkersSetup
                     environmentId={environmentId}
-                    canConfigure={setup.canConfigure === true}
+                    canConfigure={setup.canConfigure}
                     setupUrl={setup.setupUrl}
                     onConfigured={() => {
                       setLinkedHere(true);
