@@ -4389,6 +4389,8 @@
   "e8083256fb86bfc1": "LibraOS が Cloud Worker に送るタスクが使うモデル。このマシンに保存されます。",
   "aa4d927f6e0f1df0": "Hand to a worker がタスクを開始する場所。LibraOS アカウントがすべてのマシンで共通に保存し、タスクごとに変更できます。",
   "ca21fb1712120910": "プランがない場合、Cloud Workers は LibraOS のクレジットで支払われます。",
+  "ed483e51504adff4": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントは Cloud Workers 優先に設定されています。ここで Hand to a worker に渡したタスクはこのマシンで実行されます。",
+  "d511fe43a99fd62a": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントはこのマシンに設定されているため、Hand to a worker に渡したタスクはここで実行されます。",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
   "668e353261860b41": "バックグラウンドの作業",

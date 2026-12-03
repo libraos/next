@@ -4391,6 +4391,8 @@
   "e8083256fb86bfc1": "Quais modelos uma tarefa que a LibraOS envia a um Cloud Worker usa. Fica salvo nesta máquina.",
   "aa4d927f6e0f1df0": "Onde Hand to a worker inicia uma tarefa. Sua conta LibraOS guarda isso para todas as suas máquinas, e você pode mudar em cada tarefa.",
   "ca21fb1712120910": "Sem um plano, os Cloud Workers são pagos com seus créditos da LibraOS.",
+  "ed483e51504adff4": "Os Cloud Workers desta máquina usam outra conta LibraOS, definida como Cloud Workers primeiro. As tarefas que você entrega aqui com Hand to a worker ficam nesta máquina.",
+  "d511fe43a99fd62a": "Os Cloud Workers desta máquina usam outra conta LibraOS, definida como Esta máquina, então as tarefas que você entrega com Hand to a worker rodam aqui.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
   "668e353261860b41": "Trabalho em segundo plano",

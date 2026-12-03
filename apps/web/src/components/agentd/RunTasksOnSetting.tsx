@@ -30,7 +30,9 @@ export function RunTasksOnSetting({
       <AccountRunTasksOn
         environmentId={environmentId}
         setting={setting}
+        otherAccount={routing.otherAccount}
         freeAccount={paidFromCredits(routing.credits)}
+        onChanged={routing.refreshAccount}
       />
       {/* Cloud Workers first, on a plan or turned on: the setup steps, until done. */}
       {setting === "auto" && !checklistDone && environmentId !== null && routing.account ? (
@@ -83,11 +85,18 @@ export function CloudModelSourceSetting({
 function AccountRunTasksOn({
   environmentId,
   setting,
+  otherAccount,
   freeAccount,
+  onChanged,
 }: {
   readonly environmentId: EnvironmentId | null;
+  /** The setting tasks follow: This machine when either account says so. */
   readonly setting: LibraosCloudRouteSetting;
+  /** Engine's Cloud Workers account, when it says otherwise than the sign-in. */
+  readonly otherAccount: LibraosCloudRouteSetting | null;
   readonly freeAccount: boolean;
+  /** Engine's account is read again after a change: it may be another account than the sign-in. */
+  readonly onChanged: () => void;
 }) {
   const gt = useGT();
   const change = useSetLibraosCloudRoute(environmentId);
@@ -121,6 +130,19 @@ function AccountRunTasksOn({
           ) : null}
         </span>
       }
+      status={
+        otherAccount === "auto" ? (
+          <T>
+            Cloud Workers on this machine use another LibraOS account, which is set to Cloud Workers
+            first. Tasks you hand to a worker here stay on this machine.
+          </T>
+        ) : otherAccount === "local" ? (
+          <T>
+            Cloud Workers on this machine use another LibraOS account, which is set to this machine,
+            so tasks you hand to a worker run here.
+          </T>
+        ) : null
+      }
       control={
         <Select
           value={setting}
@@ -128,7 +150,7 @@ function AccountRunTasksOn({
           disabled={!change.canChange || change.saving}
           onValueChange={(value) => {
             if ((value === "auto" || value === "local") && value !== setting)
-              void change.set(value);
+              void change.set(value).then(onChanged);
           }}
         >
           <SelectTrigger aria-label={gt("Run tasks on")}>

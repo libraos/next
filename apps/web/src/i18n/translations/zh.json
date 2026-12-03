@@ -4391,6 +4391,8 @@
   "e8083256fb86bfc1": "LibraOS 发送给云端 Worker 的任务所用的模型。保存在本机。",
   "aa4d927f6e0f1df0": "交给 Worker 在哪里启动任务。你的 LibraOS 账户会为你所有的设备保存这一设置，你也可以为每个任务单独更改。",
   "ca21fb1712120910": "没有套餐时，云端 Worker 从你的 LibraOS 额度中付费。",
+  "ed483e51504adff4": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为优先使用云端 Worker。你在这里交给 Worker 的任务仍在本机运行。",
+  "d511fe43a99fd62a": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为本机，因此你交给 Worker 的任务在这里运行。",
   "7af00a32ca27332c": "“交给 worker”启动任务的位置。每个任务都可以单独更改。",
   "74c577ca01e5e076": "Cloud Workers 需要先设置 LibraOS Engine，并在 LibraOS Engine 页面关联你的 LibraOS 账户。",
   "668e353261860b41": "后台任务",

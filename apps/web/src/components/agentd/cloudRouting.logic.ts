@@ -3,6 +3,7 @@ import type {
   AgentdPlacement,
   LibraosCloudRoute,
   LibraosCloudRouteReason,
+  LibraosCloudRouteSetting,
 } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
@@ -48,6 +49,26 @@ export function routingMode(input: {
   readonly route: LibraosCloudRoute | null | undefined;
 }): RoutingMode {
   return input.engineRouting === true && input.route != null ? "routing" : "legacy";
+}
+
+/**
+ * Run tasks on as the app applies it. Settings writes the LibraOS sign-in's account; Engine routes
+ * by its own Cloud Workers key's, which can be another account or a minute behind. This machine
+ * from either wins. `otherAccount` is Engine's setting when the two differ.
+ */
+export function appliedRouteSetting(input: {
+  readonly signedIn: LibraosCloudRouteSetting | null;
+  readonly engine: LibraosCloudRouteSetting | null | undefined;
+}): {
+  readonly setting: LibraosCloudRouteSetting;
+  readonly otherAccount: LibraosCloudRouteSetting | null;
+} {
+  const signedIn = input.signedIn ?? "local";
+  const engine = input.engine ?? null;
+  return {
+    setting: signedIn === "auto" && engine !== "local" ? "auto" : "local",
+    otherAccount: engine !== null && engine !== signedIn ? engine : null,
+  };
 }
 
 /** Where the person asked a task to run: Engine decides (auto), or they chose one. */

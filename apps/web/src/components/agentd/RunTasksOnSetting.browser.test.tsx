@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   setRoute: vi.fn(),
   routeError: null as string | null,
   setModelSource: vi.fn(),
+  refreshAccount: vi.fn(),
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -28,7 +29,11 @@ vi.mock("~/lib/agentdState", async () => {
   const allowed = Atom.make(true);
   return {
     agentdEnvironment: { setCloudModelSource: { permissionAtom: () => allowed } },
-    useAgentdCloudAccount: () => ({ data: state.account, error: null, refresh: () => {} }),
+    useAgentdCloudAccount: () => ({
+      data: state.account,
+      error: null,
+      refresh: state.refreshAccount,
+    }),
     useAgentdCommands: () => ({ setCloudModelSource: state.setModelSource }),
   };
 });
@@ -83,7 +88,8 @@ function setup(credits: LibraosGatewayCredits | null = CREDITS, account = ACCOUN
   state.account = account;
   state.credits = credits;
   state.routeError = null;
-  state.setRoute.mockReset();
+  state.setRoute.mockReset().mockResolvedValue(undefined);
+  state.refreshAccount.mockReset();
   state.setModelSource.mockReset().mockResolvedValue(AsyncResult.success({}));
 }
 
@@ -104,6 +110,59 @@ it("reads and changes the account's Run tasks on when Engine and Console route",
   await select.click();
   await page.getByRole("option", { name: "This machine" }).click();
   expect(state.setRoute).toHaveBeenCalledExactlyOnceWith("local");
+});
+
+it("shows This machine when Engine's Cloud Workers account routes but the sign-in's doesn't", async () => {
+  setup(
+    { ...CREDITS, route: { ...ROUTE, setting: "local" } },
+    { ...ACCOUNT, routeSetting: "auto" },
+  );
+  await using _screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect
+    .element(page.getByRole("combobox", { name: "Run tasks on" }))
+    .toHaveTextContent("This machine");
+  await expect
+    .element(
+      page.getByText(
+        "Cloud Workers on this machine use another LibraOS account, which is set to Cloud Workers first. Tasks you hand to a worker here stay on this machine.",
+      ),
+    )
+    .toBeVisible();
+});
+
+it("shows This machine when Engine's Cloud Workers account says so, and reads it again after a change", async () => {
+  setup(CREDITS, { ...ACCOUNT, routeSetting: "local" });
+  await using _screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  const select = page.getByRole("combobox", { name: "Run tasks on" });
+  await expect.element(select).toHaveTextContent("This machine");
+  await expect
+    .element(
+      page.getByText(
+        "Cloud Workers on this machine use another LibraOS account, which is set to this machine, so tasks you hand to a worker run here.",
+      ),
+    )
+    .toBeVisible();
+  await select.click();
+  await page
+    .getByRole("option", { name: "Cloud Workers first (falls back to this machine)" })
+    .click();
+  expect(state.setRoute).toHaveBeenCalledExactlyOnceWith("auto");
+  await vi.waitFor(() => expect(state.refreshAccount).toHaveBeenCalledOnce());
+});
+
+it("says nothing of another account when both say the same", async () => {
+  setup(CREDITS, { ...ACCOUNT, routeSetting: "auto" });
+  await using _screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect
+    .element(page.getByRole("combobox", { name: "Run tasks on" }))
+    .toHaveTextContent("Cloud Workers first (falls back to this machine)");
+  await expect.element(page.getByText(/another LibraOS account/)).not.toBeInTheDocument();
 });
 
 it("says a free account's Cloud Workers are paid from credits, and shows a team member's refusal", async () => {

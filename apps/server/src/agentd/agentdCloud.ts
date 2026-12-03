@@ -57,6 +57,7 @@ const balanceDetails = Schema.decodeUnknownOption(
     balance_usd: Schema.optionalKey(Schema.Unknown),
     default_budget: Schema.optionalKey(Schema.Unknown),
     plan: Schema.optionalKey(Schema.Unknown),
+    route: Schema.optionalKey(Schema.Unknown),
   }),
 );
 const planDetails = Schema.decodeUnknownOption(
@@ -213,6 +214,13 @@ function planUsage(value: unknown): AgentdCloudPlanUsage | null {
   };
 }
 
+/** The setting in the route block Console sends Engine with the balance; null without one. */
+function routeSettingOf(route: unknown): "auto" | "local" | null {
+  if (route === null || typeof route !== "object" || !("setting" in route)) return null;
+  const setting = typeof route.setting === "string" ? route.setting.trim().toLowerCase() : null;
+  return setting === "auto" || setting === "local" ? setting : null;
+}
+
 /** `today` is YYYY-MM-DD: an expiry before it is not valid, whatever else agentd said. */
 function planState(
   supported: boolean,
@@ -323,6 +331,7 @@ function readBalance(stdout: string) {
     ...emptySetup,
     balanceUsd,
     plan: details._tag === "Some" ? planUsage(details.value.plan) : null,
+    routeSetting: details._tag === "Some" ? routeSettingOf(details.value.route) : null,
     defaultBudget:
       details._tag === "Some" && isCloudTask(details.value.default_budget)
         ? details.value.default_budget

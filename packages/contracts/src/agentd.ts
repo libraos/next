@@ -900,6 +900,11 @@ export const AgentdCloudSetup = Schema.Struct({
   githubAvailable: Schema.optionalKey(Schema.Boolean),
   /** Engine places tasks itself (`--where`): absent on an older Engine. */
   routing: Schema.optionalKey(Schema.Boolean),
+  /**
+   * Run tasks on as Console tells Engine for its own Cloud Workers key, the account Engine routes
+   * with, which can differ from the LibraOS sign-in. Null: no route block; absent: balance unread.
+   */
+  routeSetting: Schema.optionalKey(Schema.NullOr(Schema.Literals(["auto", "local"]))),
   /** `[cloud] model_access`: the model source Engine gives an automatic cloud task. */
   modelSource: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(["console", "subscription", "byok"])),

@@ -4392,6 +4392,8 @@
   "e8083256fb86bfc1": "Which models a task LibraOS sends to a Cloud Worker uses. Kept on this machine.",
   "aa4d927f6e0f1df0": "Where Hand to a worker starts a task. Your LibraOS account keeps this for all your machines, and you can change it for each task.",
   "ca21fb1712120910": "Without a plan, Cloud Workers are paid from your LibraOS credits.",
+  "ed483e51504adff4": "Cloud Workers on this machine use another LibraOS account, which is set to Cloud Workers first. Tasks you hand to a worker here stay on this machine.",
+  "d511fe43a99fd62a": "Cloud Workers on this machine use another LibraOS account, which is set to this machine, so tasks you hand to a worker run here.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
   "668e353261860b41": "Background work",

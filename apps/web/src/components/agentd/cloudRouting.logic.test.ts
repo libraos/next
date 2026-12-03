@@ -2,6 +2,7 @@ import type { AgentdCloudPlanUsage, LibraosCloudRoute } from "@t3tools/contracts
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  appliedRouteSetting,
   autoTaskBudget,
   allowancePromptKey,
   allowanceWindow,
@@ -65,6 +66,42 @@ describe("routingMode", () => {
     expect(defaultTaskWhere("routing", "local")).toBe("auto");
     expect(defaultTaskWhere("routing", "local", "cloud")).toBe("cloud");
     expect(defaultTaskWhere("routing", "cloud", "local")).toBe("local");
+  });
+});
+
+describe("appliedRouteSetting", () => {
+  it("keeps This machine from the sign-in when Engine's Cloud Workers account routes", () => {
+    expect(appliedRouteSetting({ signedIn: "local", engine: "auto" })).toEqual({
+      setting: "local",
+      otherAccount: "auto",
+    });
+  });
+
+  it("keeps This machine from Engine's Cloud Workers account when the sign-in routes", () => {
+    expect(appliedRouteSetting({ signedIn: "auto", engine: "local" })).toEqual({
+      setting: "local",
+      otherAccount: "local",
+    });
+  });
+
+  it("routes when both say Cloud Workers first, or Engine's account wasn't read", () => {
+    expect(appliedRouteSetting({ signedIn: "auto", engine: "auto" })).toEqual({
+      setting: "auto",
+      otherAccount: null,
+    });
+    for (const engine of [null, undefined])
+      expect(appliedRouteSetting({ signedIn: "auto", engine })).toEqual({
+        setting: "auto",
+        otherAccount: null,
+      });
+  });
+
+  it("reads a sign-in with no setting as this machine", () => {
+    expect(appliedRouteSetting({ signedIn: null, engine: undefined }).setting).toBe("local");
+    expect(appliedRouteSetting({ signedIn: null, engine: "local" })).toEqual({
+      setting: "local",
+      otherAccount: null,
+    });
   });
 });
 

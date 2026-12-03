@@ -210,6 +210,9 @@ export function useTaskPlan({
       : formatUpcomingTimestamp(window.resetsAt, timestampFormat, nowMs, undefined, resolve) ||
         null;
   const placementText = placement === null ? null : placementLine(placement, { until }, resolve);
+  // Engine places a task only while the account runs tasks on Cloud Workers first: This machine
+  // starts it here unrouted, whatever account Engine's own key would read.
+  const routed = cloud.auto && route?.setting === "auto";
   const pushOffer = placement?.reason === "local_changes" ? pushChoice(changes) : null;
   // Explicit cloud never falls back: an account its allowance or credits can't cover says so.
   const moneyReason = cloud.auto
@@ -483,7 +486,7 @@ export function useTaskPlan({
           cwd,
           worker,
           ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-          ...(cloud.auto && route.local !== true
+          ...(routed && route.local !== true
             ? {
                 where: "auto" as const,
                 budget: autoTaskBudget(validation.input.budget, defaultBudget),

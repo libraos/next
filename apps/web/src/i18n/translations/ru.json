@@ -4390,6 +4390,8 @@
   "e8083256fb86bfc1": "Какие модели использует задача, которую LibraOS отправляет на Cloud Worker. Хранится на этой машине.",
   "aa4d927f6e0f1df0": "Где Hand to a worker запускает задачу. Ваш аккаунт LibraOS хранит это для всех ваших машин, и вы можете изменить это для каждой задачи.",
   "ca21fb1712120910": "Без плана Cloud Workers оплачиваются вашими кредитами LibraOS.",
+  "ed483e51504adff4": "Cloud Workers на этой машине используют другой аккаунт LibraOS, в котором выбрано «Сначала Cloud Workers». Задачи, которые вы передаёте здесь через Hand to a worker, остаются на этой машине.",
+  "d511fe43a99fd62a": "Cloud Workers на этой машине используют другой аккаунт LibraOS, в котором выбрана эта машина, поэтому задачи, переданные через Hand to a worker, выполняются здесь.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "74c577ca01e5e076": "Cloud Workers need LibraOS Engine set up and your LibraOS account linked on the LibraOS Engine page.",
   "668e353261860b41": "Фоновая работа",

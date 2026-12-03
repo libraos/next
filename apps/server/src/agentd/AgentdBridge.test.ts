@@ -2252,6 +2252,7 @@ describe("AgentdBridge", () => {
         balanceUsd: 12.75,
         balanceText: null,
         plan: null,
+        routeSetting: null,
         defaultBudget: "30m,$5",
         problem: null,
       });
@@ -3746,6 +3747,37 @@ describe("AgentdBridge cloud-first routing", () => {
         placement: "local",
         routeReason: "allowance_exhausted",
       });
+    }),
+  );
+
+  it.effect("reads Run tasks on as Console tells Engine for its own Cloud Workers key", () =>
+    Effect.gen(function* () {
+      let balance = JSON.stringify({
+        available_usd: "4.00",
+        route: { setting: " Auto ", eligible: true, funding: "plan" },
+      });
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        const line = input.args.join(" ");
+        if (line === "version") return Effect.succeed(output("agentd v0.1.30"));
+        if (line === "handoff offer --help") return Effect.succeed(output(ROUTING_HELP));
+        if (line === "help cloud") return Effect.succeed(output("usage: agentd cloud balance"));
+        if (line === "cloud balance --json") return Effect.succeed(output(balance));
+        if (line === "config get cloud.model_access --json")
+          return Effect.succeed(output('"console"'));
+        return Effect.die(`unexpected Engine call ${line}`);
+      });
+      const read = () => bridge.cloudSetup({ cwd: null, includeBalance: true });
+      expect(yield* read()).toMatchObject({ balanceUsd: 4, routeSetting: "auto" });
+      balance = JSON.stringify({ available_usd: "4.00", route: { setting: "local" } });
+      expect((yield* read()).routeSetting).toBe("local");
+      // A Console from before routing sends no route block; nothing else reads as a setting.
+      for (const route of [undefined, null, "auto", { setting: "cloud" }]) {
+        balance = JSON.stringify({ available_usd: "4.00", route });
+        expect((yield* read()).routeSetting).toBeNull();
+      }
+      expect(yield* bridge.cloudSetup({ cwd: null, includeBalance: false })).not.toHaveProperty(
+        "routeSetting",
+      );
     }),
   );
 

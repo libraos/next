@@ -2904,6 +2904,70 @@ it("reads a Console with no route block as this machine, with the cloud checkbox
   await expect.element(page.getByLabelText("Run on")).not.toBeInTheDocument();
 });
 
+it("starts an automatic task here when Settings says This machine, though Engine's Cloud Workers account routes", async () => {
+  // Signed in to one account set to This machine; Engine's Cloud Workers key reads another, set
+  // to Cloud Workers first. Engine would place an unrouted task by that one.
+  setupRouting({ setting: "local" });
+  state.cloud = { ...state.cloud!, routeSetting: "auto" };
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByText("This machine · Run tasks on is set to this machine"))
+    .toBeVisible();
+  await expect.element(page.getByLabelText("Run on")).toHaveTextContent("Automatic");
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
+  const sent = state.start.mock.lastCall?.[0]?.input;
+  expect(sent).toMatchObject({
+    goal: "Fix export",
+    worker: "codex",
+    cwd: "/repo/worktrees/export",
+  });
+  expect(sent).not.toHaveProperty("where");
+  expect(sent).not.toHaveProperty("push");
+});
+
+it("starts an automatic task here when Engine's Cloud Workers account says this machine", async () => {
+  setupRouting();
+  state.cloud = { ...state.cloud!, routeSetting: "local" };
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByText("This machine · Run tasks on is set to this machine"))
+    .toBeVisible();
+  await expect.element(page.getByText("Cloud Worker · plan allowance")).not.toBeInTheDocument();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
+  expect(state.start.mock.lastCall?.[0]?.input).not.toHaveProperty("where");
+});
+
+it("keeps a drafted task here when Settings says This machine, though Engine's Cloud Workers account routes", async () => {
+  setupRouting({ setting: "local" });
+  state.cloud = { ...state.cloud!, routeSetting: "auto" };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={drafted} />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start" }).click();
+  await expect.element(card.getByText("Task hof-aabbcc is in Background tasks.")).toBeVisible();
+  expect(state.start.mock.lastCall?.[0]?.input).not.toHaveProperty("where");
+});
+
 function untrustedRepo() {
   return AsyncResult.failure(
     Cause.fail(

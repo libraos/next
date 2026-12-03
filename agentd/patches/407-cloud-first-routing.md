@@ -7,6 +7,11 @@ where a task runs:
 - Settings → Workers → Run tasks on is the account's `cloud_route` (`PATCH /v1/account/settings`):
   "Cloud Workers first (falls back to this machine)" or "This machine". A free account's choice
   says it is paid from credits; a team member's refused change shows Console's answer.
+- Engine routes with its own Cloud Workers key, which can belong to another account than the
+  LibraOS sign-in (or keep an earlier answer for a minute). The app reads that account's setting
+  from Engine's `cloud balance` (Console's route block) and applies This machine when either
+  account says so: Automatic is sent to Engine to place only while both say Cloud Workers first,
+  and Settings says when Engine's account differs.
 - Hand to a worker starts on Run on: Automatic. It sends a routed `new` (no `--where`, so the
   account's setting or this machine's `[cloud] route` decides, and no `--no-start`, which would
   skip routing); Engine places it and records `placement` and `route_reason`. The dialog shows the
@@ -34,7 +39,7 @@ on choice kept on this client, as before.
 
 Ours (no upstream counterpart):
 
-- `packages/contracts/src/agentd.ts` — `where`/`push` on a start, `placement`/`routeReason`/`routeWhere` on results, rows and tasks, `routing`/`modelSource` on cloud setup, model source input.
+- `packages/contracts/src/agentd.ts` — `where`/`push` on a start, `placement`/`routeReason`/`routeWhere` on results, rows and tasks, `routing`/`modelSource`/`routeSetting` on cloud setup, model source input.
 - `packages/contracts/src/libraosGateway.ts` — Console's route block on credits, `cloud_route` input.
 - `packages/client-runtime/src/state/agentd.ts`, `apps/web/src/lib/agentdState.ts`, `apps/web/src/lib/libraosGatewayState.ts` — Continue, model source and Run tasks on commands.
 - `apps/server/src/gateway/gatewayCredits.ts`, `LibraosGateway.ts` (+ tests) — Route block parsing and the PATCH.
