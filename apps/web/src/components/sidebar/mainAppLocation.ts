@@ -39,8 +39,14 @@ let initialHistoryIndex = 0;
 export function startMainAppLocationTracking(router: AnyRouter): () => void {
   initialHistoryIndex = router.state.location.state.__TSR_index;
   const record = () => {
-    const { pathname } = router.state.location;
-    if (isAppModalPage(pathname) || SHELL_LESS_PATHS.has(pathname)) return;
+    const { pathname, search } = router.state.location;
+    // Join a team opened from Settings names that page in `from` and belongs to the modal.
+    const joinTeamFromModal =
+      pathname === "/welcome" &&
+      search.screen === "team" &&
+      typeof search.from === "string" &&
+      isAppModalPage(search.from);
+    if (isAppModalPage(pathname) || SHELL_LESS_PATHS.has(pathname) || joinTeamFromModal) return;
     const href = withoutAssistantCitationHash(router.state.location.href);
     appModalReturnHref = href;
     // Only an entry that is exactly the return location can be stepped back to.

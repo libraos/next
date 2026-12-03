@@ -2,6 +2,7 @@ import { AgentdCommandError, EnvironmentId, type AgentdCommandOutput } from "@t3
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
+import { startMainAppLocationTracking, useCloseAppModal } from "../sidebar/mainAppLocation";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 
 const { runJoin } = vi.hoisted(() => ({ runJoin: vi.fn() }));
@@ -107,12 +108,48 @@ it("clears the invite immediately, shows the refusal, and confirms a successful 
   await vi.waitFor(() => expect(screen.router?.state.location.href).toBe("/welcome"));
 });
 
-it("opened from Settings, Back returns to the Settings page that opened it", async () => {
-  runJoin.mockReset();
-  await using screen = await render(<JoinTeamScreen />, {
-    router: "/welcome?screen=team&from=%2Fsettings%2Fproviders",
+function JoinTeamOverSettings() {
+  const closeAppModal = useCloseAppModal();
+  return (
+    <>
+      <JoinTeamScreen />
+      <button type="button" onClick={() => void closeAppModal()}>
+        Close Settings
+      </button>
+    </>
+  );
+}
+
+it("opened from Settings, Back and Done lead to Settings, which closes onto the page beneath", async () => {
+  runJoin.mockReset().mockResolvedValue({
+    output:
+      "joined https://team.example as device dvc_new (cli, person Mira Chen), protocol 3; credential in /agentd/device (mode 600), never shown",
   });
-  await expect
-    .element(screen.getByRole("link", { name: "Back" }))
-    .toHaveAttribute("href", "/settings/providers");
+  const threadPath = "/environment-one/thread-one";
+  await using screen = await render(<JoinTeamOverSettings />, { router: "/" });
+  const router = screen.router!;
+  using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+  // The tracker records once the router resolves each page.
+  const visit = async (href: string) => {
+    await router.navigate({ href });
+    await vi.waitFor(() => expect(router.state.resolvedLocation?.href).toBe(href));
+  };
+  const leaveThroughSettings = async (exit: string) => {
+    await visit("/settings/providers");
+    await visit("/welcome?screen=team&from=%2Fsettings%2Fproviders");
+    if (exit === "Done") {
+      await screen
+        .getByLabelText("Team invitation link")
+        .fill("https://team.example/join?ticket=adt_0123456789abcdef");
+      await screen.getByRole("button", { name: "Join team" }).click();
+    }
+    await screen.getByRole("link", { name: exit }).click();
+    await vi.waitFor(() => expect(router.state.location.href).toBe("/settings/providers"));
+    await screen.getByRole("button", { name: "Close Settings" }).click();
+    await vi.waitFor(() => expect(router.state.location.href).toBe(threadPath));
+  };
+
+  await visit(threadPath);
+  await leaveThroughSettings("Back");
+  await leaveThroughSettings("Done");
 });
