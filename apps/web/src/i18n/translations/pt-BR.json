@@ -3246,6 +3246,21 @@
   "1e358a7392662403": "Entrada de inicialização do terminal inválida",
   "78afe8f657a424b5": "Este ambiente não conseguiu informar o uso.",
   "7e007018635dcd2b": "Esta conexão não pode alterar threads nem projetos.",
+  "068d69f4dad6b412": "Nota (opcional)",
+  "a2da5d68e30bd4cc": "Nota para esta resposta",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "Aprovando…",
+  "f1e5c1be1ac92361": "Aprovar",
+  "4acba2119889d0d9": "Rejeitando…",
+  "b8cdfff5c128f754": "Rejeitar",
+  "3cdf8c3f588a855f": [
+    "O LibraOS Engine não aceitou a resposta: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Tarefa {taskId} iniciada nesta máquina.",
@@ -3355,7 +3370,6 @@
     }
   ],
   "703b05c595a6ff1e": "Aguardando sua aprovação",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Parar",
   "83124a50609d902e": [
@@ -5896,10 +5910,13 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, one {{count} precisa de aprovação} other {{count} precisam de aprovação}}",
+  "c92657bb7f2293ff": "Precisa de aprovação",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
   "a911bfd3fce2fd40": "this machine",
+  "1f507abc5caa36fe": "Outras tarefas aguardando sua aprovação",
   "108b66c76e705dd6": "LibraOS Engine was not found.",
   "6e905e3f34d29117": "LibraOS Engine tasks are unavailable.",
   "b27e5cac5560a6ef": "No workers running",
@@ -11195,8 +11212,6 @@
     " deste projeto prepara as threads em worktree com comandos próprios. Eles são executados na máquina deste ambiente com as suas permissões e somente como aprovados aqui: um comando cujo texto muda precisa de aprovação de novo."
   ],
   "f6a91589456cca50": "Aprovado",
-  "c92657bb7f2293ff": "Precisa de aprovação",
-  "f1e5c1be1ac92361": "Aprovar",
   "fcb5f3c4d4753326": "Esta conexão não pode aprovar comandos. Use um cliente que possa usar o terminal.",
   "d72f296745294c3a": "Importar projetos e suas threads",
   "65ccf4f8e049003e": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",

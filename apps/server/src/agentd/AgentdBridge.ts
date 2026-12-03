@@ -15,6 +15,7 @@ import {
   AgentdWhoJson,
   type AgentdWorkerGateway,
   AgentdWorkerTool,
+  type AgentdAnswerApprovalInput,
   type AgentdApproval,
   type AgentdBackupCreated,
   type AgentdBackupCreateInput,
@@ -145,6 +146,8 @@ export class AgentdBridge extends Context.Service<
       input: AgentdRetryStartInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
     readonly approvals: Effect.Effect<ReadonlyArray<AgentdApproval>, AgentdError>;
+    /** `approval answer`: a refusal (role, own request on a team, lapsed) fails with agentd's words. */
+    readonly answerApproval: (input: AgentdAnswerApprovalInput) => Effect.Effect<{}, AgentdError>;
     readonly inbox: Effect.Effect<ReadonlyArray<AgentdInboxItem>, AgentdError>;
     readonly people: (input: AgentdPeopleInput) => Effect.Effect<AgentdPeople, AgentdError>;
     readonly connectAgent: (
@@ -1297,6 +1300,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       Effect.map(AgentdJson.agentdApprovals),
       Effect.withSpan("AgentdBridge.approvals"),
     ),
+    answerApproval: Effect.fn("AgentdBridge.answerApproval")(function* (input) {
+      yield* run(yield* args(() => agentdArgs.answerApproval(input.id, input.approve, input.note)));
+      return {};
+    }),
     inbox: run(agentdArgs.inbox()).pipe(
       Effect.flatMap(decodeInbox),
       Effect.map(AgentdJson.agentdInbox),

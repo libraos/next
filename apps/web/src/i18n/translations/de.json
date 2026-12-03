@@ -3247,6 +3247,21 @@
   "1e358a7392662403": "Ungültige Eingabe zum Starten des Terminals",
   "78afe8f657a424b5": "Diese Umgebung konnte keine Nutzung melden.",
   "7e007018635dcd2b": "Diese Verbindung kann keine Threads oder Projekte ändern.",
+  "068d69f4dad6b412": "Notiz (optional)",
+  "a2da5d68e30bd4cc": "Notiz zu dieser Antwort",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "Wird genehmigt…",
+  "f1e5c1be1ac92361": "Genehmigen",
+  "4acba2119889d0d9": "Wird abgelehnt…",
+  "b8cdfff5c128f754": "Ablehnen",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine hat die Antwort nicht angenommen: ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Aufgabe {taskId} auf diesem Rechner gestartet.",
@@ -3356,7 +3371,6 @@
     }
   ],
   "703b05c595a6ff1e": "Wartet auf deine Freigabe",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Stoppen",
   "83124a50609d902e": [
@@ -5899,10 +5913,13 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, one {{count} braucht Genehmigung} other {{count} brauchen Genehmigung}}",
+  "c92657bb7f2293ff": "Genehmigung nötig",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
   "a911bfd3fce2fd40": "this machine",
+  "1f507abc5caa36fe": "Weitere Aufgaben, die auf deine Freigabe warten",
   "108b66c76e705dd6": "LibraOS Engine was not found.",
   "6e905e3f34d29117": "LibraOS Engine tasks are unavailable.",
   "b27e5cac5560a6ef": "No workers running",
@@ -11197,8 +11214,6 @@
     " dieses Projekts richtet Worktree-Threads mit eigenen Befehlen ein. Sie laufen auf dem Rechner dieser Umgebung mit deinen Berechtigungen und nur so, wie sie hier genehmigt wurden: Ändert sich der Text eines Befehls, muss er erneut genehmigt werden."
   ],
   "f6a91589456cca50": "Genehmigt",
-  "c92657bb7f2293ff": "Genehmigung nötig",
-  "f1e5c1be1ac92361": "Genehmigen",
   "fcb5f3c4d4753326": "Über diese Verbindung lassen sich keine Befehle genehmigen. Verwende einen Client, der das Terminal verwenden darf.",
   "d72f296745294c3a": "Projekte mit ihren Threads importieren",
   "65ccf4f8e049003e": "Wähle ein Projekt, um Name, Symbol, Checkouts und Aktionen zu verwalten.",

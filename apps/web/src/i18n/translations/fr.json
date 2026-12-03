@@ -3246,6 +3246,21 @@
   "1e358a7392662403": "Paramètres de lancement du terminal non valides",
   "78afe8f657a424b5": "Cet environnement n’a pas pu signaler son utilisation.",
   "7e007018635dcd2b": "Cette connexion ne peut pas modifier les fils ni les projets.",
+  "068d69f4dad6b412": "Note (facultatif)",
+  "a2da5d68e30bd4cc": "Note pour cette réponse",
+  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
+  "30ff41e82482fa32": "Approbation…",
+  "f1e5c1be1ac92361": "Approuver",
+  "4acba2119889d0d9": "Refus…",
+  "b8cdfff5c128f754": "Refuser",
+  "3cdf8c3f588a855f": [
+    "LibraOS Engine n'a pas accepté la réponse : ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Tâche {taskId} lancée sur cette machine.",
@@ -3355,7 +3370,6 @@
     }
   ],
   "703b05c595a6ff1e": "En attente de votre approbation",
-  "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Arrêter",
   "83124a50609d902e": [
@@ -5896,10 +5910,13 @@
     }
   ],
   "043210e0d6a4c37c": "LibraOS Engine workers",
+  "57a16b1d7829f4d7": "{count, plural, one {{count} attend une approbation} other {{count} attendent une approbation}}",
+  "c92657bb7f2293ff": "Approbation requise",
   "8458762cc6877710": "Waiting for input",
   "34f7d273c01d6d05": "LibraOS Engine workers",
   "29374808171f5868": "cloud",
   "a911bfd3fce2fd40": "this machine",
+  "1f507abc5caa36fe": "Autres tâches en attente de votre approbation",
   "108b66c76e705dd6": "LibraOS Engine was not found.",
   "6e905e3f34d29117": "LibraOS Engine tasks are unavailable.",
   "b27e5cac5560a6ef": "No workers running",
@@ -11195,8 +11212,6 @@
     " de ce projet prépare les fils en worktree avec ses propres commandes. Elles s’exécutent sur la machine de cet environnement avec vos autorisations, et uniquement telles qu’approuvées ici : une commande dont le texte change doit être approuvée de nouveau."
   ],
   "f6a91589456cca50": "Approuvée",
-  "c92657bb7f2293ff": "Approbation requise",
-  "f1e5c1be1ac92361": "Approuver",
   "fcb5f3c4d4753326": "Cette connexion ne peut pas approuver de commandes. Utilisez un client qui peut utiliser le terminal.",
   "d72f296745294c3a": "Importer les projets et leurs fils",
   "65ccf4f8e049003e": "Choisissez un projet pour gérer son nom, son icône, ses checkouts et ses actions.",
