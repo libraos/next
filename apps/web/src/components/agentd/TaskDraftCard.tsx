@@ -1,5 +1,5 @@
 import type { AgentdBlockingTask, ScopedThreadRef } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
@@ -16,10 +16,12 @@ import {
 } from "./StartTaskCloud";
 import { OfferedCloudTask, openStartTaskDialog, replaceQuestion } from "./StartTaskDialog";
 import type { TaskFields } from "./startTask.logic";
+import { startedPlacement } from "./taskStarted";
 import {
   TaskAcceptRepair,
   TaskPlanSummary,
   type TaskStartOutcome,
+  type TaskStartRoute,
   useTaskDefaults,
   useTaskDirectory,
   useTaskPlan,
@@ -34,6 +36,7 @@ export function TaskDraftCard({
   readonly fields: TaskFields;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   const { cwd } = useTaskDirectory(threadRef);
   const defaults = useTaskDefaults(cwd, threadRef.environmentId, fields.size);
   const gatewayConnected = useLibraosGatewayConnected(threadRef.environmentId);
@@ -59,7 +62,11 @@ export function TaskDraftCard({
   // A cloud task agentd saved but didn't confirm: followed until the synced list shows it started.
   const [offered, setOffered] = useState<string | null>(null);
   const [replaceSubmission, setReplaceSubmission] = useState<string | null>(null);
-  const [untrustedFolder, setUntrustedFolder] = useState<string | null>(null);
+  // The folder Claude Code needs trusted, and the route the refused Start asked for.
+  const [untrusted, setUntrusted] = useState<{
+    readonly folder: string;
+    readonly route: TaskStartRoute;
+  } | null>(null);
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
 
   function settle(outcome: TaskStartOutcome) {
@@ -72,6 +79,7 @@ export function TaskDraftCard({
         toastManager.add({
           type: "success",
           title: gt("Started task {taskId}.", { taskId: outcome.task.id }),
+          ...startedPlacement(outcome.task, resolve),
         });
         return;
       case "offered":
@@ -94,7 +102,7 @@ export function TaskDraftCard({
         githubRefusal.report(outcome.reason);
         return;
       case "untrusted":
-        setUntrustedFolder(outcome.folder);
+        setUntrusted({ folder: outcome.folder, route: outcome.route });
         return;
       case "failed":
         setReplaceSubmission(outcome.replaceSubmission);
@@ -108,12 +116,16 @@ export function TaskDraftCard({
     }
   }
 
-  async function start(replacing: string | null = null, trustClaudeFolder = false) {
+  async function start(
+    replacing: string | null = null,
+    trustClaudeFolder = false,
+    route: TaskStartRoute = {},
+  ) {
     setResult(null);
     githubRefusal.clear();
     setReplaceSubmission(null);
-    setUntrustedFolder(null);
-    const outcome = await plan.start(replacing, trustClaudeFolder);
+    setUntrusted(null);
+    const outcome = await plan.start(replacing, trustClaudeFolder, route);
     if (outcome !== null) settle(outcome);
   }
 
@@ -123,7 +135,10 @@ export function TaskDraftCard({
       className="my-1 min-w-0 space-y-2 rounded-lg border border-border p-3"
     >
       <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">{plan.filled.goal}</p>
-      <TaskPlanSummary plan={plan} />
+      <TaskPlanSummary
+        plan={plan}
+        onStart={startedId === null ? (route) => void start(null, false, route) : undefined}
+      />
       {startedId === null ? (
         <TaskAcceptRepair
           plan={plan}
@@ -143,9 +158,9 @@ export function TaskDraftCard({
         <StartTaskGitHubAccess cloud={cloud} />
       ) : null}
       <ClaudeTrustDialog
-        folder={untrustedFolder}
-        onTrust={() => void start(null, true)}
-        onCancel={() => setUntrustedFolder(null)}
+        folder={untrusted?.folder ?? null}
+        onTrust={() => void start(null, true, untrusted?.route)}
+        onCancel={() => setUntrusted(null)}
       />
       {startedId !== null && blocking !== null && plan.worker !== null ? (
         <div role="status" className="text-xs">

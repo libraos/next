@@ -172,6 +172,45 @@ export const LibraosGatewaySignInStartInput = Schema.Struct({
 });
 export type LibraosGatewaySignInStartInput = typeof LibraosGatewaySignInStartInput.Type;
 
+/** The account's "Run tasks on": Cloud Workers first (auto) or this machine (local). */
+export const LibraosCloudRouteSetting = Schema.Literals(["auto", "local"]);
+export type LibraosCloudRouteSetting = typeof LibraosCloudRouteSetting.Type;
+
+/** Why Console says the account's tasks can't go to Cloud Workers now. */
+export const LibraosCloudRouteReason = Schema.Literals([
+  "route_off",
+  "plan_past_due",
+  "allowance_exhausted",
+  "no_credit",
+  "not_enabled",
+  "suspended",
+]);
+export type LibraosCloudRouteReason = typeof LibraosCloudRouteReason.Type;
+
+/**
+ * Console's route block: where the account's tasks go and whether its allowance or credits cover
+ * one now. Percentages only; dollar amounts stay between Console and LibraOS Engine.
+ */
+export const LibraosCloudRoute = Schema.Struct({
+  /** Null when Console named neither value. */
+  setting: Schema.NullOr(LibraosCloudRouteSetting),
+  eligible: Schema.Boolean,
+  /** Null while eligible, or for a reason this app does not know. */
+  reason: Schema.NullOr(LibraosCloudRouteReason),
+  funding: Schema.NullOr(Schema.Literals(["plan", "credits"])),
+  availableNowPercent: Schema.NullOr(Schema.Finite),
+  /** How many cloud tasks the plan runs at once; null when Console sets no limit. */
+  maxRunning: Schema.NullOr(Schema.Int),
+  busy: Schema.Boolean,
+  upgradeUrl: Schema.NullOr(Schema.String),
+  creditsUrl: Schema.NullOr(Schema.String),
+  overageUrl: Schema.NullOr(Schema.String),
+});
+export type LibraosCloudRoute = typeof LibraosCloudRoute.Type;
+
+export const LibraosCloudRouteInput = Schema.Struct({ setting: LibraosCloudRouteSetting });
+export type LibraosCloudRouteInput = typeof LibraosCloudRouteInput.Type;
+
 /** The connected key's account balance, as Console reports it. */
 export const LibraosGatewayCredits = Schema.Struct({
   availableUsd: Schema.Finite,
@@ -183,6 +222,8 @@ export const LibraosGatewayCredits = Schema.Struct({
   amountsUsd: Schema.Array(Schema.Finite),
   creditsUrl: Schema.String,
   plan: Schema.NullOr(Schema.Struct({ name: Schema.String, overage: Schema.Boolean })),
+  /** Absent from an older server, null from a Console that does not route tasks yet. */
+  route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
 });
 export type LibraosGatewayCredits = typeof LibraosGatewayCredits.Type;
 

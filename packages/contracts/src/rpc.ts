@@ -442,6 +442,7 @@ import {
   AgentdStopTaskInput,
   AgentdTask,
   AgentdTaskInput,
+  AgentdCloudModelSourceInput,
   AgentdTaskRow,
   AgentdEula,
   AgentdWorkerGateway,
@@ -526,6 +527,7 @@ import {
 import {
   LibraosGatewayCheckout,
   LibraosGatewayCheckoutInput,
+  LibraosCloudRouteInput,
   LibraosGatewayConnectInput,
   LibraosGatewayCredits,
   LibraosGatewayError,
@@ -903,6 +905,8 @@ export const WS_METHODS = {
   agentdSubscribeTaskOutput: "agentd.subscribeTaskOutput",
   agentdStopTask: "agentd.stopTask",
   agentdRecheckTask: "agentd.recheckTask",
+  agentdContinueTask: "agentd.continueTask",
+  agentdSetCloudModelSource: "agentd.setCloudModelSource",
   agentdStartTask: "agentd.startTask",
   agentdRetryStart: "agentd.retryStart",
   agentdApprovals: "agentd.approvals",
@@ -981,6 +985,7 @@ export const WS_METHODS = {
   libraosGatewayCheckout: "libraosGateway.checkout",
   libraosGatewayPlans: "libraosGateway.plans",
   libraosGatewayPlanCheckout: "libraosGateway.planCheckout",
+  libraosGatewaySetCloudRoute: "libraosGateway.setCloudRoute",
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
   relayHostDisconnect: "relayHost.disconnect",
@@ -2838,6 +2843,19 @@ const WsAgentdRecheckTaskRpc = Rpc.make(WS_METHODS.agentdRecheckTask, {
   error: AgentdRpcError,
 });
 
+// An automatic cloud task that ran out of budget goes on on this machine as a new task.
+const WsAgentdContinueTaskRpc = Rpc.make(WS_METHODS.agentdContinueTask, {
+  payload: AgentdTaskInput,
+  success: AgentdStartTaskResult,
+  error: AgentdRpcError,
+});
+
+const WsAgentdSetCloudModelSourceRpc = Rpc.make(WS_METHODS.agentdSetCloudModelSource, {
+  payload: AgentdCloudModelSourceInput,
+  success: Schema.Struct({}),
+  error: AgentdRpcError,
+});
+
 const WsAgentdStartTaskRpc = Rpc.make(WS_METHODS.agentdStartTask, {
   payload: Schema.Union([AgentdCloudTaskInput, AgentdStartTaskInput]),
   success: AgentdStartTaskResult,
@@ -3354,6 +3372,13 @@ const WsLibraosGatewayPlanCheckoutRpc = Rpc.make(WS_METHODS.libraosGatewayPlanCh
   error: LibraosGatewayRpcError,
 });
 
+// The account's "Run tasks on" in Console; only the account's owner may change it.
+const WsLibraosGatewaySetCloudRouteRpc = Rpc.make(WS_METHODS.libraosGatewaySetCloudRoute, {
+  payload: LibraosCloudRouteInput,
+  success: Schema.Struct({}),
+  error: LibraosGatewayRpcError,
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -3610,6 +3635,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdSubscribeTaskOutputRpc,
   WsAgentdStopTaskRpc,
   WsAgentdRecheckTaskRpc,
+  WsAgentdContinueTaskRpc,
+  WsAgentdSetCloudModelSourceRpc,
   WsAgentdStartTaskRpc,
   WsAgentdRetryStartRpc,
   WsAgentdApprovalsRpc,
@@ -3687,6 +3714,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLibraosGatewayCheckoutRpc,
   WsLibraosGatewayPlansRpc,
   WsLibraosGatewayPlanCheckoutRpc,
+  WsLibraosGatewaySetCloudRouteRpc,
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
   WsRelayHostDisconnectRpc,

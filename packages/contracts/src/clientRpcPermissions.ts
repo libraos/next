@@ -92,6 +92,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdStopTask]: AuthOrchestrationOperateScope,
   // A check is a command agentd runs in the task's folder on this host.
   [WS_METHODS.agentdRecheckTask]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentdContinueTask]: AuthOrchestrationOperateScope,
+  // The model source is Engine configuration on this host.
+  [WS_METHODS.agentdSetCloudModelSource]: AuthEnvironmentMaintainScope,
   // Setting the Git identity writes the global Git config of the user the server runs as.
   [WS_METHODS.agentdSetGitIdentity]: AuthEnvironmentMaintainScope,
   // Connecting an agent edits its config on this host; joining a team links the host to a server.
@@ -159,6 +162,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A checkout charges the account of the key this host keeps, as the key's other uses do.
   [WS_METHODS.libraosGatewayCheckout]: AuthEnvironmentMaintainScope,
   [WS_METHODS.libraosGatewayPlanCheckout]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewaySetCloudRoute]: AuthEnvironmentMaintainScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,

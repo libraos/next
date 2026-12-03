@@ -1068,6 +1068,7 @@ it.effect("credits reads Console's balance with the connected key", () => {
       amountsUsd: [10, 20, 50],
       creditsUrl: "https://console.libraos.com/credits?ws=acme",
       plan: { name: "Token Plan Pro", overage: false },
+      route: null,
     });
     assert.deepStrictEqual(cloud.at(-1), {
       method: "GET",

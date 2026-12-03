@@ -58,6 +58,7 @@ import {
   type AgentdStopTaskInput,
   type AgentdTask,
   type AgentdTaskInput,
+  type AgentdCloudModelSourceInput,
   type AgentdTaskRow,
   type AgentdTaskOther,
   type AgentdTaskOthersInput,
@@ -79,7 +80,7 @@ import * as Stream from "effect/Stream";
 
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { makeAgentdCloud } from "./agentdCloud.ts";
+import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   AgentdArgumentError,
@@ -129,6 +130,14 @@ export class AgentdBridge extends Context.Service<
     readonly stopTask: (input: AgentdStopTaskInput) => Effect.Effect<{}, AgentdError>;
     /** `handoff recheck`: reruns the task's check; a failed check fails with agentd's output. */
     readonly recheckTask: (input: AgentdTaskInput) => Effect.Effect<{}, AgentdError>;
+    /** `handoff continue ID --where local`: an automatic cloud task goes on on this machine. */
+    readonly continueTask: (
+      input: AgentdTaskInput,
+    ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
+    /** `[cloud] model_access`, the model source of automatic cloud tasks. */
+    readonly setCloudModelSource: (
+      input: AgentdCloudModelSourceInput,
+    ) => Effect.Effect<{}, AgentdError>;
     readonly startTask: (
       input: AgentdStartTaskInput | AgentdCloudTaskInput,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
@@ -304,6 +313,16 @@ const decodeWho = decodeJson(AgentdWhoJson);
 const isDefaultWorker = Schema.is(AgentdWorkerTool);
 const decodeInstallRecord = Schema.decodeEffect(Schema.fromJsonString(AgentdInstallRecord));
 const decodeStartTask = Schema.decodeEffect(AgentdStartTaskInput, { onExcessProperty: "error" });
+// What `new` (routed) and `handoff continue` answer; Engine adds the routing's own fields.
+const RoutedNewJson = Schema.Struct({
+  handoff: Schema.optionalKey(Schema.String),
+  id: Schema.optionalKey(Schema.String),
+  to: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  started: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+  placement: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  route_reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  route_note: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
 const decodeRetryStart = Schema.decodeEffect(AgentdRetryStartInput, { onExcessProperty: "error" });
 
 const isArgumentError = Schema.is(AgentdArgumentError);
@@ -861,6 +880,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     );
     if (input.worker === "claude")
       yield* ensureClaudeTrust(input.cwd, input.trustClaudeFolder === true);
+    return yield* input.where === "auto" ? startRouted(input) : startLocal(input);
+  });
+
+  // `new --no-start`, then the app's own dispatch, whose refusal Release or Start anyway answers.
+  const startLocal = Effect.fn("AgentdBridge.startLocal")(function* (input: AgentdStartTaskInput) {
     const created = yield* run(yield* args(() => agentdArgs.new(input))).pipe(
       Effect.flatMap(
         decodeJson(
@@ -875,6 +899,60 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     if (id === undefined)
       return yield* commandError("LibraOS Engine did not name the task it made.");
     return yield* dispatch(id, input.worker, false);
+  });
+
+  // Engine places the task and, kept here, starts its worker itself; it may push first and submit
+  // to the Job API, so it gets longer than a local offer.
+  const startRouted = Effect.fn("AgentdBridge.startRouted")(function* (
+    input: AgentdStartTaskInput,
+  ) {
+    if (!(yield* cloud.routing)) return yield* commandError(UPGRADE_ROUTING);
+    const routed = yield* run(yield* args(() => agentdArgs.newRouted(input)), {
+      timeout: Duration.minutes(7),
+    }).pipe(Effect.result);
+    if (routed._tag === "Failure") {
+      const error = routed.failure;
+      // Engine cancels a task whose local worker its dispatch refused; a directory or issue another
+      // task holds is asked again as today's local start, where Release and Start anyway answer it.
+      if (error._tag === "AgentdCommandError" && blockingRefusal(error.message) !== null)
+        return yield* startLocal(input);
+      return yield* error;
+    }
+    const created = yield* decodeJson(RoutedNewJson)(routed.success);
+    const id = created.handoff ?? created.id;
+    if (id === undefined)
+      return yield* commandError("LibraOS Engine did not name the task it made.");
+    const placement =
+      created.placement === "cloud" || created.to === "cloud"
+        ? ("cloud" as const)
+        : created.placement === "local"
+          ? ("local" as const)
+          : undefined;
+    const reason = created.route_reason?.trim() || undefined;
+    return {
+      id,
+      started: created.started === true,
+      note: created.started === true ? null : (created.route_note ?? null),
+      ...(placement === undefined ? {} : { placement }),
+      ...(reason === undefined ? {} : { routeReason: reason }),
+    } satisfies AgentdStartTaskResult;
+  });
+
+  const continueTask = Effect.fn("AgentdBridge.continueTask")(function* (input: AgentdTaskInput) {
+    // The continuation is offered from the app's session, joined in the task's own checkout.
+    const folder = yield* readShow(input.id).pipe(
+      Effect.map(AgentdJson.queuedStartFolder),
+      Effect.orElseSucceed(() => null),
+    );
+    const cwd = yield* directory(folder);
+    if (cwd !== null) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
+    const answer = yield* run(yield* args(() => agentdArgs.continueLocal(input.id)), {
+      timeout: Duration.minutes(3),
+    }).pipe(Effect.flatMap(decodeJson(RoutedNewJson)));
+    const id = answer.handoff ?? answer.id;
+    if (id === undefined)
+      return yield* commandError("LibraOS Engine did not name the task it made.");
+    return { id, started: true, note: null, placement: "local" } satisfies AgentdStartTaskResult;
   });
 
   const directory = (folder: string | null) =>
@@ -1210,6 +1288,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     }),
     startTask,
     retryStart,
+    continueTask,
+    setCloudModelSource: Effect.fn("AgentdBridge.setCloudModelSource")(function* (input) {
+      return yield* cloud.setModelSource(input.modelSource);
+    }),
     approvals: run(agentdArgs.approvals()).pipe(
       Effect.flatMap(decodeApprovals),
       Effect.map(AgentdJson.agentdApprovals),

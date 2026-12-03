@@ -1,13 +1,19 @@
 import {
   LIBRAOS_CLOUD_ORIGIN,
+  LibraosCloudRouteReason,
+  type LibraosCloudRoute,
   type LibraosGatewayCheckout,
   type LibraosGatewayCredits,
   type LibraosGatewayPlan,
   type LibraosGatewayPlans,
 } from "@t3tools/contracts";
 
+import * as Schema from "effect/Schema";
+
 import { consoleCreditsUrl, consolePageUrl } from "./consoleOrigin.ts";
 import { cloudRefusal } from "./deviceSignIn.ts";
+
+const isRouteReason = Schema.is(LibraosCloudRouteReason);
 
 // Console's balance, plans and checkout answers for the connected key. Read here so the service only
 // moves bytes. A Console without these endpoints answers 404, and a deployment without credits or
@@ -26,6 +32,27 @@ const httpsUrl = (value: unknown): string | null => {
   }
 };
 
+/** Console's route block; null when Console sent none (it does not route tasks yet). */
+function parseCloudRoute(value: unknown, origin: string): LibraosCloudRoute | null {
+  if (!isRecord(value)) return null;
+  const setting = value.setting === "auto" || value.setting === "local" ? value.setting : null;
+  const percent = value.available_now_percent;
+  const maxRunning = value.max_running;
+  return {
+    setting,
+    eligible: value.eligible === true,
+    reason: isRouteReason(value.reason) ? value.reason : null,
+    funding: value.funding === "plan" || value.funding === "credits" ? value.funding : null,
+    availableNowPercent: isAmount(percent) && percent >= 0 && percent <= 100 ? percent : null,
+    maxRunning:
+      isAmount(maxRunning) && Number.isInteger(maxRunning) && maxRunning > 0 ? maxRunning : null,
+    busy: value.busy === true,
+    upgradeUrl: consolePageUrl(value.upgrade_url, origin),
+    creditsUrl: consolePageUrl(value.credits_url, origin),
+    overageUrl: consolePageUrl(value.overage_url, origin),
+  };
+}
+
 function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | null {
   if (!isRecord(body) || !isAmount(body.available_usd)) return null;
   const amounts = Array.isArray(body.amounts_usd)
@@ -42,6 +69,7 @@ function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | nu
       isRecord(plan) && typeof plan.name === "string"
         ? { name: plan.name, overage: plan.overage === true }
         : null,
+    route: parseCloudRoute(body.route, origin),
   };
 }
 
@@ -57,6 +85,19 @@ export function readCreditsAnswer(
   if (status >= 200 && status < 300) return { credits: parseCredits(body, origin) };
   if (status === 404 || status === 501) return { credits: null };
   return { refusal: cloudRefusal(status, body, "read the balance") };
+}
+
+/** PATCH /v1/account/settings: a team member's 403 says the owner decides. */
+export function readCloudRouteAnswer(status: number, body: unknown): { readonly refusal?: string } {
+  if (status >= 200 && status < 300) return {};
+  if (status === 403)
+    return {
+      refusal:
+        "Only your team's owner can change where tasks run. Ask them to change it in LibraOS.",
+    };
+  if (status === 404 || status === 501)
+    return { refusal: "LibraOS can't change where tasks run for this account yet." };
+  return { refusal: cloudRefusal(status, body, "change where tasks run") };
 }
 
 export type CheckoutAnswer = LibraosGatewayCheckout | { readonly refusal: string };

@@ -43,6 +43,7 @@ const bridge = vi.hoisted(() => ({
   retryStart: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["retryStart"]>(),
   stopTask: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["stopTask"]>(),
   recheckTask: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["recheckTask"]>(),
+  continueTask: vi.fn<ReturnType<typeof AgentdState.useAgentdCommands>["continueTask"]>(),
   canRecheck: vi.fn<() => boolean>(),
   projects: vi.fn<() => ReadonlyArray<Record<string, unknown>>>(() => []),
   review: vi.fn<() => { data: null; error: string | null }>(() => ({ data: null, error: null })),
@@ -68,6 +69,7 @@ vi.mock("../../lib/agentdState", async () => {
       approvals: () => Atom.make(AsyncResult.success(bridge.approvals())),
       stopTask: { permissionAtom: () => canStop },
       recheckTask: { permissionAtom: () => Atom.make(bridge.canRecheck()) },
+      continueTask: { permissionAtom: () => canStop },
       cloudGitHubConnect: { permissionAtom: () => canStop, label: "github-connect" },
       cloudGitHubWait: { label: "github-wait" },
       cloudReview: (target: unknown) => target,
@@ -77,6 +79,7 @@ vi.mock("../../lib/agentdState", async () => {
       stopTask: bridge.stopTask,
       retryStart: bridge.retryStart,
       recheckTask: bridge.recheckTask,
+      continueTask: bridge.continueTask,
     }),
     useAgentdPermissionMode: () => ({ data: null, error: null }),
   };
@@ -887,3 +890,57 @@ it.each([
     await expect.element(screen.getByText("raw refusal from Engine")).not.toBeInTheDocument();
   },
 );
+
+it("says why Engine kept a task here, and continues an automatic cloud task out of budget", async () => {
+  setup();
+  const routed: AgentdTaskRow = {
+    ...running,
+    placement: "local",
+    routeReason: "allowance_exhausted",
+    routeWhere: "auto",
+  };
+  const outOfBudget: AgentdTaskRow = {
+    ...finished,
+    cloudState: "budget_exceeded",
+    placement: "cloud",
+    routeWhere: "auto",
+  };
+  bridge.useAgentdTasks.mockReturnValue(answer([routed, outOfBudget]));
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === outOfBudget.id
+        ? taskDetails(outOfBudget, {
+            placement: "cloud",
+            routeWhere: "auto",
+            cloud: {
+              state: "budget_exceeded",
+              modelAccess: "libraos",
+              workerUsd: 0.4,
+              inferenceUsd: 0.6,
+              totalUsd: 1,
+            },
+          })
+        : taskDetails(routed, {
+            runsOn: "local",
+            placement: "local",
+            routeReason: "allowance_exhausted",
+          }),
+    ),
+  );
+  bridge.continueTask.mockResolvedValue(
+    AsyncResult.success({ id: "hof-789aaa", started: true, note: null, placement: "local" }),
+  );
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect
+    .element(
+      screen
+        .getByRole("button", { name: /Build the widget/ })
+        .filter({ hasText: "This machine · plan allowance used up" }),
+    )
+    .toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Continue on this machine" }));
+  expect(bridge.continueTask).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: { id: outOfBudget.id },
+  });
+});

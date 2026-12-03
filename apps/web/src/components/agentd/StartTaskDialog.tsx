@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useId, useState } from "react";
 
 import { agentdEnvironment, useAgentdCommands, useAgentdTasks } from "~/lib/agentdState";
@@ -73,8 +73,10 @@ import {
   useTaskDefaults,
   useTaskDirectory,
   TaskAcceptRepair,
+  type TaskStartRoute,
   useTaskPlan,
 } from "./taskPlan";
+import { startedPlacement } from "./taskStarted";
 
 const isCommandError = Schema.is(AgentdCommandError);
 
@@ -223,6 +225,7 @@ function StartTaskDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const resolve = useMessages();
   const id = useId();
   const { environmentId, threadId } = threadRef;
   const { thread, cwd } = useTaskDirectory(threadRef);
@@ -250,7 +253,11 @@ function StartTaskDialog({
   } | null>(null);
   const [privateFile, setPrivateFile] = useState<string | null>(null);
   const [fixingFile, setFixingFile] = useState(false);
-  const [untrustedFolder, setUntrustedFolder] = useState<string | null>(null);
+  // The folder Claude Code needs trusted, and the route the refused Start asked for.
+  const [untrusted, setUntrusted] = useState<{
+    readonly folder: string;
+    readonly route: TaskStartRoute;
+  } | null>(null);
   const { cloudKeyFileFix, retryStart } = useAgentdCommands();
   const canRetry = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
   const [retrying, setRetrying] = useState(false);
@@ -393,7 +400,7 @@ function StartTaskDialog({
         githubRefusal.report(outcome.reason);
         return;
       case "untrusted":
-        setUntrustedFolder(outcome.folder);
+        setUntrusted({ folder: outcome.folder, route: outcome.route });
         return;
       case "failed":
         setOutcomeUnknown(outcome.outcomeUnknown);
@@ -426,19 +433,24 @@ function StartTaskDialog({
         toastManager.add({
           type: "success",
           title: gt("Started task {taskId}.", { taskId: outcome.task.id }),
+          ...startedPlacement(outcome.task, resolve),
         });
         onClose();
     }
   }
 
-  function submit(replacing: string | null = null, trustClaudeFolder = false) {
+  function submit(
+    replacing: string | null = null,
+    trustClaudeFolder = false,
+    route: TaskStartRoute = {},
+  ) {
     if (disabled) return;
     setStartError(null);
     setReplace(null);
     githubRefusal.clear();
     setPrivateFile(null);
-    setUntrustedFolder(null);
-    void plan.start(replacing, trustClaudeFolder).then((outcome) => {
+    setUntrusted(null);
+    void plan.start(replacing, trustClaudeFolder, route).then((outcome) => {
       if (outcome !== null) settle(outcome);
     });
   }
@@ -446,7 +458,7 @@ function StartTaskDialog({
   async function retry(trustedFolder?: string) {
     if (!retryable || retrying) return;
     setRetrying(true);
-    setUntrustedFolder(null);
+    setUntrusted(null);
     const result = await retryStart({
       environmentId,
       input: {
@@ -463,7 +475,7 @@ function StartTaskDialog({
     }
     const failure = squashAtomCommandFailure(result);
     if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
-      setUntrustedFolder(failure.untrustedFolder);
+      setUntrusted({ folder: failure.untrustedFolder, route: {} });
       return;
     }
     setStartError(showFailure(failure, gt("LibraOS Engine could not start the task.")));
@@ -544,7 +556,10 @@ function StartTaskDialog({
             }}
           />
           {/* With the inputs open, the cloud section beside them has the install button. */}
-          <TaskPlanSummary plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }} />
+          <TaskPlanSummary
+            plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }}
+            onStart={(route) => submit(null, false, route)}
+          />
           {!cloud.enabled && !cloud.waiting ? <WorkerCapabilityNote worker={worker} /> : null}
           {!showInputs && githubRefusal.reason === null ? (
             <StartTaskGitHubAccess cloud={cloud} id={githubId} />
@@ -639,12 +654,25 @@ function StartTaskDialog({
                       </SelectPopup>
                     </Select>
                   </TaskField>
-                  <TaskField label={gt("Budget")} id={budgetProps.id} reason={budgetHint}>
+                  <TaskField
+                    label={cloud.auto ? gt("Budget (optional)") : gt("Budget")}
+                    id={budgetProps.id}
+                    reason={
+                      budgetHint ??
+                      (cloud.auto
+                        ? gt(
+                            "A task in the cloud needs no budget: your plan sets its limit. The minutes still apply on this machine.",
+                          )
+                        : null)
+                    }
+                  >
                     <Input
                       {...budgetProps}
                       maxLength={TASK_BUDGET_LIMIT}
-                      placeholder="30m,$2"
-                      value={filled.budget}
+                      placeholder={cloud.auto ? plan.autoBudget : "30m,$2"}
+                      value={
+                        cloud.auto && filled.budget === plan.defaultBudget ? "" : filled.budget
+                      }
                       onChange={(event) => updateField("budget", event.target.value)}
                     />
                   </TaskField>
@@ -850,11 +878,13 @@ function StartTaskDialog({
           )}
         </DialogFooter>
         <ClaudeTrustDialog
-          folder={untrustedFolder}
+          folder={untrusted?.folder ?? null}
           onTrust={() =>
-            offeredId === null ? submit(null, true) : void retry(untrustedFolder ?? undefined)
+            offeredId === null
+              ? submit(null, true, untrusted?.route)
+              : void retry(untrusted?.folder)
           }
-          onCancel={() => setUntrustedFolder(null)}
+          onCancel={() => setUntrusted(null)}
         />
       </DialogPopup>
     </Dialog>

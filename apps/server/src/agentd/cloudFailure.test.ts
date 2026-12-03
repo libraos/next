@@ -258,3 +258,27 @@ describe("startErrorFor", () => {
     expect(startErrorFor(owned, false, ["/srv/t"])).toBe(owned);
   });
 });
+
+describe("cloud-first routing refusals", () => {
+  it.each([
+    [
+      "cloud submit: plan_limit_reached: Console refused the job's credit hold; upgrade: https://console.libraos.com/plans",
+      CLOUD_REASONS.planLimit,
+    ],
+    ["cloud submit: plan_past_due: the plan's payment is past due", CLOUD_REASONS.pastDue],
+    [
+      "cloud submit: account_busy: 3 of the account's 3 cloud tasks are running",
+      CLOUD_REASONS.accountBusy,
+    ],
+    ["cloud submit: cloud_busy: Cloud Workers are busy", CLOUD_REASONS.cloudBusy],
+    ["cloud submit: insufficient_credit: Console refused the hold", CLOUD_REASONS.credit],
+  ])("names %s in plain words", (message, reason) => {
+    expect(cloudReason(message)).toBe(reason);
+    // Engine parks an explicit cloud task refused this way: its row says why.
+    expect(cloudJobNote("needs_attention", [null, message])).toBe(reason);
+  });
+
+  it("is never a refusal before a task: Engine parks the handoff it made", () => {
+    expect(refusedBeforeTask("cloud submit: plan_limit_reached: Console refused")).toBe(false);
+  });
+});

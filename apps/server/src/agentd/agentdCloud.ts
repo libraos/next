@@ -6,6 +6,7 @@ import {
   isLibraosJobApi,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
+  type AgentdCloudModelSource,
   type AgentdCloudPlanState,
   type AgentdCloudPlanUsage,
   type AgentdCloudSetup,
@@ -44,6 +45,7 @@ import {
   cloudSetupReason,
   openKeyFile,
   refusedBeforeTask,
+  routeRefusalReason,
 } from "./cloudFailure.ts";
 
 const isCloudTask = Schema.is(AgentdCloudBudget);
@@ -55,6 +57,7 @@ const balanceDetails = Schema.decodeUnknownOption(
     balance_usd: Schema.optionalKey(Schema.Unknown),
     default_budget: Schema.optionalKey(Schema.Unknown),
     plan: Schema.optionalKey(Schema.Unknown),
+    route: Schema.optionalKey(Schema.Unknown),
   }),
 );
 const planDetails = Schema.decodeUnknownOption(
@@ -132,6 +135,8 @@ const UPGRADE_SUBSCRIPTION =
   "This version of LibraOS Engine can’t run Cloud Workers on your own subscription. Run libraos-core upgrade, then try again.";
 const UPGRADE_CHATGPT =
   "This version of LibraOS Engine can’t run Codex on your ChatGPT plan. Run libraos-core upgrade, then try again.";
+export const UPGRADE_ROUTING =
+  "This version of LibraOS Engine can’t choose where a task runs. Run libraos-core upgrade, then try again.";
 const UPGRADE_SETUP =
   "This version of LibraOS Engine can’t set up Cloud Workers. Run libraos-core upgrade, then try again.";
 
@@ -141,6 +146,14 @@ interface CloudFeatures {
   readonly subscription: boolean;
   /** Codex on a ChatGPT plan. */
   readonly codex: boolean;
+  /** Engine places a task itself (`--where`, with `--push`): cloud-first routing. */
+  readonly where: boolean;
+}
+
+/** `[cloud] model_access`, unset reading as Engine's default (console); null for a value unknown here. */
+function modelSourceOf(value: string | null): AgentdCloudModelSource | null {
+  if (value === null || value === "console" || value === "libraos") return "console";
+  return value === "subscription" || value === "byok" ? value : null;
 }
 
 /** A `config get KEY --json` answer as text; null when unset. */
@@ -199,6 +212,13 @@ function planUsage(value: unknown): AgentdCloudPlanUsage | null {
     }),
     monthEndsAt: planTimestamp(plan.month_ends_at),
   };
+}
+
+/** The setting in the route block Console sends Engine with the balance; null without one. */
+function routeSettingOf(route: unknown): "auto" | "local" | null {
+  if (route === null || typeof route !== "object" || !("setting" in route)) return null;
+  const setting = typeof route.setting === "string" ? route.setting.trim().toLowerCase() : null;
+  return setting === "auto" || setting === "local" ? setting : null;
 }
 
 /** `today` is YYYY-MM-DD: an expiry before it is not valid, whatever else agentd said. */
@@ -290,7 +310,11 @@ export function cloudJobNote(
   const failure = state === null ? null : cloudFailureReason(state, messages);
   if (failure !== null) return failure;
   for (const message of messages) {
-    const problem = message ? cloudSetupProblem(message) : null;
+    if (!message) continue;
+    // An explicit cloud task Console or the Job API refused is parked, its code leading the park.
+    const refused = routeRefusalReason(message);
+    if (refused !== null) return refused;
+    const problem = cloudSetupProblem(message);
     if (problem !== null) return CLOUD_REASONS[problem];
   }
   return null;
@@ -307,6 +331,7 @@ function readBalance(stdout: string) {
     ...emptySetup,
     balanceUsd,
     plan: details._tag === "Some" ? planUsage(details.value.plan) : null,
+    routeSetting: details._tag === "Some" ? routeSettingOf(details.value.route) : null,
     defaultBudget:
       details._tag === "Some" && isCloudTask(details.value.default_budget)
         ? details.value.default_budget
@@ -349,6 +374,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           cloud: /(?:^|[\s[|])--cloud(?=[\s\]|=,]|$)/u.test(help),
           subscription: /--claude-token-file\b/.test(help),
           codex: /--codex-auth-file\b/.test(help),
+          where: /(?:^|[\s[|])--where(?=[\s\]|=,]|$)/u.test(help) && /--push\b/.test(help),
         })),
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
@@ -495,6 +521,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       canConfigure,
       setupUrl,
       subscription: null,
+      ...(features.where ? { routing: true } : {}),
       ...(commands._tag === "Some" && commands.value.github && isLibraosJobApi(setupUrl)
         ? { githubAvailable: true }
         : {}),
@@ -512,16 +539,25 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           }),
       }),
     );
-    const [balance, subscription] = yield* Effect.all(
+    const [balance, subscription, modelSource] = yield* Effect.all(
       [
         readAccount,
         features.subscription
           ? readSubscription(command, features)
           : Effect.succeed<AgentdCloudSubscription | null>(null),
+        features.where
+          ? configured(command, "cloud.model_access").pipe(Effect.map(modelSourceOf))
+          : Effect.undefined,
       ],
-      { concurrency: 2 },
+      { concurrency: 3 },
     );
-    return { ...balance, ...base, project, subscription } satisfies AgentdCloudSetup;
+    return {
+      ...balance,
+      ...base,
+      project,
+      subscription,
+      ...(modelSource === undefined ? {} : { modelSource }),
+    } satisfies AgentdCloudSetup;
   });
 
   const cloudConfigure = Effect.fn("AgentdCloud.configure")(function* ({
@@ -588,6 +624,21 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       ...input,
       cloud: { ...input.cloud, ...(codex ? { codexAuthFile: file } : { claudeTokenFile: file }) },
     };
+  });
+
+  /** Whether this Engine places tasks itself; false for an older one or none that answers. */
+  const routing = cloudAgentd.pipe(
+    Effect.map((found) => found?.features.where === true),
+    Effect.orElseSucceed(() => false),
+  );
+
+  const setModelSource = Effect.fn("AgentdCloud.setModelSource")(function* (
+    modelSource: AgentdCloudModelSource,
+  ) {
+    const found = yield* cloudAgentd;
+    if (found === null || !found.features.where) return yield* commandError(UPGRADE_ROUTING);
+    yield* run(agentdArgs.setCloudModelSource(modelSource), { command: found.command });
+    return {};
   });
 
   const startCloudTask = Effect.fn("AgentdCloud.startTask")(function* (
@@ -913,5 +964,14 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     } satisfies AgentdStartTaskResult;
   });
 
-  return { cloudSetup, cloudConfigure, startCloudTask, originProject, github, repos };
+  return {
+    cloudSetup,
+    cloudConfigure,
+    startCloudTask,
+    originProject,
+    github,
+    repos,
+    routing,
+    setModelSource,
+  };
 });

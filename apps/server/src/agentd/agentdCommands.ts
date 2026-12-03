@@ -224,6 +224,39 @@ export const agentdArgs = {
     input.cwd,
     "--no-start",
   ],
+  // No --where: the account's "Run tasks on" (or this machine's [cloud] route) decides, and with no
+  // --no-start Engine routes it, starting a local worker itself when it stays here.
+  newRouted: (input: AgentdStartTaskInput) => [
+    "new",
+    text("goal", input.goal),
+    ...input.accept.flatMap((line, i) => ["--accept", text(`acceptance line ${i + 1}`, line)]),
+    ...(input.check === null ? ["--no-check"] : ["--verify", text("check", input.check)]),
+    ...(input.issue === null ? [] : ["--issue", input.issue]),
+    "--worker",
+    input.worker,
+    "--budget",
+    input.budget,
+    "--cwd",
+    input.cwd,
+    ...(input.push === true ? ["--push"] : []),
+  ],
+  // A new local task from an automatic cloud task's branch, in the checkout it was offered from.
+  continueLocal: (id: string) => [
+    "handoff",
+    "continue",
+    handoffId(id),
+    "--where",
+    "local",
+    "--session",
+    APP_SESSION,
+    "--json",
+  ],
+  setCloudModelSource: (source: "console" | "subscription" | "byok") => [
+    "config",
+    "set",
+    "cloud.model_access",
+    source === "subscription" || source === "byok" ? source : "console",
+  ],
   // force starts past an open task holding the directory or issue, after the person chose to.
   dispatch: (id: string, worker: AgentdWorkerTool, force: boolean, queuedCwd?: string) => [
     "handoff",
@@ -283,6 +316,7 @@ export const agentdArgs = {
       | "cloud.claude_token_file"
       | "cloud.claude_token_expires_about"
       | "cloud.codex_auth_file"
+      | "cloud.model_access"
       | "dispatch.permission_mode"
       | "dispatch.permission_mode_roles"
       | "dispatch.permission_mode_repos",

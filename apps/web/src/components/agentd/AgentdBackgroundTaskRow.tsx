@@ -44,6 +44,8 @@ import {
   runningAgentdTaskLabel,
 } from "./backgroundTasks.logic";
 import { StartQueuedTaskMenu } from "./StartQueuedTaskMenu";
+import { canContinueLocally, placementLabel, routeReasonText } from "./cloudRouting.logic";
+import { toastManager } from "../ui/toast";
 import { budgetDollarLimit, budgetMinutes } from "./startTask.logic";
 
 function AgentdTaskLocation({ location }: { readonly location: AgentdRunsOn }) {
@@ -309,6 +311,54 @@ function StuckTaskDetails({ task }: { readonly task: AgentdTask }) {
         </div>
       ) : null}
     </dl>
+  );
+}
+
+/** An automatic cloud task out of budget goes on on this machine, from the job's branch. */
+function ContinueLocallyButton(props: {
+  readonly id: string;
+  readonly environmentId: EnvironmentId;
+}) {
+  const { environmentId, id } = props;
+  const gt = useGT();
+  const resolve = useMessages();
+  const canContinue = useAtomValue(agentdEnvironment.continueTask.permissionAtom(environmentId));
+  const { continueTask } = useAgentdCommands();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!canContinue) return null;
+
+  const run = async () => {
+    setPending(true);
+    setError(null);
+    const result = await continueTask({ environmentId, input: { id } });
+    setPending(false);
+    if (result._tag === "Failure") {
+      setError(formatEnvironmentQueryError(result.cause, resolve));
+      return;
+    }
+    toastManager.add({
+      type: "success",
+      title: gt("Started task {taskId} on this machine.", { taskId: result.value.id }),
+    });
+  };
+
+  return (
+    <>
+      <Button size="xs" variant="outline" disabled={pending} onClick={run}>
+        {pending ? <T>Starting…</T> : <T>Continue on this machine</T>}
+      </Button>
+      {error ? (
+        <p
+          className="basis-full wrap-anywhere text-xs whitespace-pre-wrap text-destructive"
+          role="alert"
+        >
+          <T>
+            Continue on this machine: <Var>{error}</Var>
+          </T>
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -621,6 +671,9 @@ export function AgentdBackgroundTaskRow(props: {
   const showBudget = task !== null && !cloud && (!finished || task.started !== null);
   const stuck = section === "waiting" && task !== null && isStuckAgentdTask(task);
   const githubRefusal = task?.cloud?.githubRefusal;
+  // Engine's routing: where it placed the task, and why it stayed here.
+  const placement = task?.placement ?? row.placement;
+  const routeReason = routeReasonText(task?.routeReason ?? row.routeReason, {}, resolve);
   return (
     <BackgroundTaskCard
       id={agentdTaskAnchor(row.id)}
@@ -663,7 +716,13 @@ export function AgentdBackgroundTaskRow(props: {
               <T>Check the LibraOS Engine Inbox for a command approval.</T>
             </span>
           ) : null}
-          {location === null || cloud || (queued && pickup) ? null : (
+          {location === null || cloud || (queued && pickup) ? null : placement === "local" ? (
+            <span className="wrap-anywhere">
+              {routeReason === null
+                ? placementLabel("local", resolve)
+                : `${placementLabel("local", resolve)} · ${routeReason}`}
+            </span>
+          ) : (
             <span>
               <AgentdTaskLocation location={location} />
             </span>
@@ -739,6 +798,9 @@ export function AgentdBackgroundTaskRow(props: {
           <div className="flex flex-wrap justify-end gap-1">
             {task?.cloud?.problem === "repository" ? (
               <GitHubAppMissing environmentId={environmentId} />
+            ) : null}
+            {canContinueLocally({ ...row, placement: task?.placement ?? row.placement }) ? (
+              <ContinueLocallyButton id={row.id} environmentId={environmentId} />
             ) : null}
             <CloudTaskReviewActions row={row} task={task} environmentId={environmentId} />
           </div>

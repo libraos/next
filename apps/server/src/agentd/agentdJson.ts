@@ -107,6 +107,22 @@ export function agentdStatus(
   };
 }
 
+/** Engine's routing on a task (`placement`, `route_reason`, `route_where`), when it has any. */
+export function routeFields(json: {
+  readonly placement?: string | null;
+  readonly route_reason?: string | null;
+  readonly route_where?: string | null;
+}): Pick<AgentdTaskRow, "placement" | "routeReason" | "routeWhere"> {
+  const placement = nonEmpty(json.placement);
+  const reason = nonEmpty(json.route_reason);
+  const where = nonEmpty(json.route_where);
+  return {
+    ...(placement === "cloud" || placement === "local" ? { placement } : {}),
+    ...(reason === null ? {} : { routeReason: reason }),
+    ...(where === null ? {} : { routeWhere: where }),
+  };
+}
+
 export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
   const cloudState = nonEmpty(row.cloud_state);
   const node = row.claimer?.match(/^wrk-(.+)$/)?.[1];
@@ -129,6 +145,7 @@ export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
     branch: null,
     updated: nonEmpty(row.updated),
     ...(cloudState === null ? {} : { cloudState, cloudUsd: row.cloud_usd ?? null }),
+    ...routeFields(row),
   };
 }
 
@@ -221,7 +238,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   const total = show.cost?.total ?? null;
   const cloudState = nonEmpty(show.cloud?.state) ?? nonEmpty(show.cloud_state);
   const modelAccess = nonEmpty(show.body?.model_access);
-  const cloudMessages = [show.cloud?.reason, show.cloud?.result, show.cloud?.note];
+  const cloudMessages = [show.cloud?.reason, show.cloud?.result, show.cloud?.note, show.parked];
   const cloudNote = cloudJobNote(cloudState, cloudMessages);
   const githubRefusal = cloudMessages
     .map((message) => (message ? cloudGitHubRefusal(message) : null))
@@ -294,6 +311,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(pickup === undefined ? {} : { queuePickup: pickup }),
     ...(queueBlock === null ? {} : { queueBlock }),
     updated: nonEmpty(show.updated),
+    ...routeFields(show),
     ...(cloudState === null
       ? {}
       : {

@@ -7,6 +7,7 @@ import {
   type LibraosGatewayCredits,
   type LibraosGatewayModel,
   type LibraosGatewayPlans,
+  type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
   type LibraosGatewaySignInPurpose,
   type LibraosGatewayStatus,
@@ -47,7 +48,12 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { resolveConsoleOrigin } from "./consoleOrigin.ts";
-import { readCheckoutAnswer, readCreditsAnswer, readPlansAnswer } from "./gatewayCredits.ts";
+import {
+  readCheckoutAnswer,
+  readCloudRouteAnswer,
+  readCreditsAnswer,
+  readPlansAnswer,
+} from "./gatewayCredits.ts";
 import { askGatewayModels } from "./gatewayKeyModels.ts";
 import {
   GATEWAY_INSTANCE_IDS,
@@ -117,6 +123,10 @@ export class LibraosGateway extends Context.Service<
     readonly checkout: (usd: number) => Effect.Effect<LibraosGatewayCheckout, LibraosGatewayError>;
     /** Console's plans for the connected key's account; null when none is connected or none sold. */
     readonly plans: Effect.Effect<LibraosGatewayPlans | null, LibraosGatewayError>;
+    /** The account's "Run tasks on" in Console (PATCH /v1/account/settings); owners only. */
+    readonly setCloudRoute: (
+      setting: LibraosCloudRouteSetting,
+    ) => Effect.Effect<{}, LibraosGatewayError>;
     /** Asks Console for a Stripe Checkout of a plan; the person subscribes in their browser. */
     readonly planCheckout: (
       plan: string,
@@ -947,6 +957,21 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     return read;
   });
 
+  const setCloudRoute: LibraosGateway["Service"]["setCloudRoute"] = Effect.fn(
+    "LibraosGateway.setCloudRoute",
+  )(function* (setting) {
+    const key = yield* readKey;
+    if (Option.isNone(key)) return yield* fail("Sign in to LibraOS to change where tasks run.");
+    const request = HttpClientRequest.patch(`${consoleOrigin}/v1/account/settings`).pipe(
+      HttpClientRequest.acceptJson,
+      HttpClientRequest.bodyJsonUnsafe({ cloud_route: setting }),
+    );
+    const answer = yield* cloudCall(request, key.value);
+    const read = readCloudRouteAnswer(answer.status, answer.body);
+    if (read.refusal !== undefined) return yield* fail(read.refusal);
+    return {};
+  });
+
   return LibraosGateway.of({
     status,
     connect,
@@ -961,6 +986,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     checkout,
     plans,
     planCheckout,
+    setCloudRoute,
   });
 });
 
