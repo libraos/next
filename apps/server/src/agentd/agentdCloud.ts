@@ -175,7 +175,7 @@ function usageForm(help: string, start: number): string {
 export function cloudCommandsOf(help: string) {
   return {
     setup: Array.from(help.matchAll(/(?<=^|[\s|])setup\s+\[/gu)).some((form) =>
-      /--key-file\b/.test(usageForm(help, form.index)),
+      /--key-file(?![\w-])/.test(usageForm(help, form.index)),
     ),
     github: /(?:^|[\s[|])github(?=[\s|\]]|$)/u.test(help),
   };

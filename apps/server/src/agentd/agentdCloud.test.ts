@@ -18,6 +18,11 @@ it.effect(
         "[--session-file",
       );
       expect(rc1WithoutKeyFile).not.toBe(RC1_HELP);
+      const rc1KeyFileFormat = RC1_HELP.replace(
+        "[--key-file FILE|- | --session-file",
+        "[--key-file-format FORMAT | --session-file",
+      );
+      expect(rc1KeyFileFormat).not.toBe(RC1_HELP);
       const cases: ReadonlyArray<readonly [string, { setup: boolean; github: boolean }]> = [
         [RC1_HELP, { setup: true, github: true }],
         [
@@ -35,6 +40,12 @@ it.effect(
         ["usage: agentd cloud sync | balance", { setup: false, github: false }],
         // Setup without --key-file; connect's --key-file and the prose's are no part of it.
         [rc1WithoutKeyFile, { setup: false, github: true }],
+        // Another flag that starts with --key-file is not --key-file.
+        [rc1KeyFileFormat, { setup: false, github: true }],
+        [
+          "usage: agentd cloud setup [--url URL] [--key-file=FILE] [--dry-run]",
+          { setup: true, github: false },
+        ],
         [
           "usage: agentd cloud connect [--url URL] [--key-file F] | setup [--url URL] [--dry-run]",
           { setup: false, github: false },
