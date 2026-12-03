@@ -179,129 +179,133 @@ export function ThreadTaskCard({
       aria-label={gt("Task handed to a worker")}
       data-agentd-task={id}
       data-phase={phase}
-      className="min-w-0 space-y-1.5 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs"
+      className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs"
     >
-      <div className="flex items-start gap-2">
-        <BotIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="text-muted-foreground">
-            {placement === null ? (
-              <T>Waiting for LibraOS Engine to place it</T>
-            ) : (
-              placementLine(placement, {}, resolve)
-            )}
-            {task?.budget ? (
-              <>
-                {" · "}
-                <T>
-                  cap <Var>{task.budget}</Var>
-                </T>
-              </>
-            ) : null}
-          </p>
+      <BotIcon aria-hidden className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{title}</p>
+            <p className="text-muted-foreground">
+              {placement === null ? (
+                <T>Waiting for LibraOS Engine to place it</T>
+              ) : (
+                placementLine(placement, {}, resolve)
+              )}
+              {task?.budget ? (
+                <>
+                  {" · "}
+                  <T>
+                    cap <Var>{task.budget}</Var>
+                  </T>
+                </>
+              ) : null}
+            </p>
+          </div>
+          {!finished && canOperate ? (
+            <StopTaskButton id={id} title={title} environmentId={environmentId} />
+          ) : null}
         </div>
-        {!finished && canOperate ? (
-          <StopTaskButton id={id} title={title} environmentId={environmentId} />
-        ) : null}
-      </div>
 
-      <p className="flex flex-wrap gap-x-2 text-muted-foreground" data-testid="thread-task-state">
-        <span>
-          {status === null
-            ? gt("Starting…")
-            : finished
-              ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
-              : phase === "not-started"
-                ? gt("Not started")
-                : ended && status.runsOn === "cloud"
-                  ? gt("Cloud job ended: {state}", { state: status.cloudState ?? "" })
-                  : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
-        </span>
-        {!ended && Number.isFinite(startedAt) ? <LiveDuration startedAt={startedAt} /> : null}
-        {costUsd !== null ? <span>{money(costUsd)}</span> : null}
-        {ended && task?.verdict?.check ? (
+        <p className="flex flex-wrap gap-x-2 text-muted-foreground" data-testid="thread-task-state">
           <span>
-            <T>
-              check <Var>{task.verdict.check}</Var>
-            </T>
+            {status === null
+              ? gt("Starting…")
+              : finished
+                ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
+                : phase === "not-started"
+                  ? gt("Not started")
+                  : ended && status.runsOn === "cloud"
+                    ? gt("Cloud job ended: {state}", { state: status.cloudState ?? "" })
+                    : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
-        ) : null}
-        {ended && branch ? <span className="font-mono">{branch}</span> : null}
-      </p>
-
-      {phase === "not-started" && startProblem ? (
-        <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
-      ) : null}
-      {phase === "waiting" && task?.waitingFor ? (
-        <p className="wrap-anywhere text-warning-foreground">{task.waitingFor}</p>
-      ) : null}
-
-      {memberKind !== null ? (
-        <p className="text-muted-foreground" data-testid="thread-task-member">
-          {memberKind === "member_limit" ? (
-            admin === null ? (
+          {!ended && Number.isFinite(startedAt) ? <LiveDuration startedAt={startedAt} /> : null}
+          {costUsd !== null ? <span>{money(costUsd)}</span> : null}
+          {ended && task?.verdict?.check ? (
+            <span>
               <T>
-                Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin
-                to raise it. This task runs on this machine.
+                check <Var>{task.verdict.check}</Var>
+              </T>
+            </span>
+          ) : null}
+          {ended && branch ? <span className="font-mono">{branch}</span> : null}
+        </p>
+
+        {phase === "not-started" && startProblem ? (
+          <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
+        ) : null}
+        {phase === "waiting" && task?.waitingFor ? (
+          <p className="wrap-anywhere text-warning-foreground">{task.waitingFor}</p>
+        ) : null}
+
+        {memberKind !== null ? (
+          <p className="text-muted-foreground" data-testid="thread-task-member">
+            {memberKind === "member_limit" ? (
+              admin === null ? (
+                <T>
+                  Your own limit on the team’s Cloud Workers allowance is reached. Ask your team
+                  admin to raise it. This task runs on this machine.
+                </T>
+              ) : (
+                <T>
+                  Your own limit on the team’s Cloud Workers allowance is reached. Ask your team
+                  admin, <Var>{admin}</Var>, to raise it. This task runs on this machine.
+                </T>
+              )
+            ) : admin === null ? (
+              <T>
+                Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it.
+                This task runs on this machine.
               </T>
             ) : (
               <T>
-                Your own limit on the team’s Cloud Workers allowance is reached. Ask your team
-                admin, <Var>{admin}</Var>, to raise it. This task runs on this machine.
+                Your team’s Cloud Workers allowance is used up. Ask your team admin,{" "}
+                <Var>{admin}</Var>, to raise it. This task runs on this machine.
               </T>
-            )
-          ) : admin === null ? (
-            <T>
-              Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This
-              task runs on this machine.
-            </T>
-          ) : (
-            <T>
-              Your team’s Cloud Workers allowance is used up. Ask your team admin,{" "}
-              <Var>{admin}</Var>, to raise it. This task runs on this machine.
-            </T>
-          )}
-        </p>
-      ) : null}
+            )}
+          </p>
+        ) : null}
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {ended && pullRequest ? (
-          <ExternalLinkButton href={pullRequest}>
-            <T>Open PR</T>
-          </ExternalLinkButton>
-        ) : null}
-        {ended && branch && canOperate ? <PullToLocalButton threadRef={threadRef} id={id} /> : null}
-        {ended && branch && canOperate ? (
-          <Button
-            size="xs"
-            variant="outline"
-            onClick={() =>
-              useComposerDraftStore
-                .getState()
-                .setPrompt(
-                  threadRef,
-                  gt("Continue task {id} on its branch {branch}: ", { id, branch }),
-                )
-            }
-          >
-            <T>Continue</T>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {ended && pullRequest ? (
+            <ExternalLinkButton href={pullRequest}>
+              <T>Open PR</T>
+            </ExternalLinkButton>
+          ) : null}
+          {ended && branch && canOperate ? (
+            <PullToLocalButton threadRef={threadRef} id={id} />
+          ) : null}
+          {ended && branch && canOperate ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() =>
+                useComposerDraftStore
+                  .getState()
+                  .setPrompt(
+                    threadRef,
+                    gt("Continue task {id} on its branch {branch}: ", { id, branch }),
+                  )
+              }
+            >
+              <T>Continue</T>
+            </Button>
+          ) : null}
+          {canOperate
+            ? fixes.map((fix) => (
+                <FixButton
+                  key={fix.kind}
+                  fix={fix}
+                  threadRef={threadRef}
+                  id={id}
+                  worker={task?.workerTool ?? null}
+                />
+              ))
+            : null}
+          <Button size="xs" variant="ghost" onClick={openDetails}>
+            <T>Details</T>
           </Button>
-        ) : null}
-        {canOperate
-          ? fixes.map((fix) => (
-              <FixButton
-                key={fix.kind}
-                fix={fix}
-                threadRef={threadRef}
-                id={id}
-                worker={task?.workerTool ?? null}
-              />
-            ))
-          : null}
-        <Button size="xs" variant="ghost" onClick={openDetails}>
-          <T>Details</T>
-        </Button>
+        </div>
       </div>
     </section>
   );
