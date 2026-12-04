@@ -51,6 +51,28 @@ export interface AgentdHandoffOffer {
   readonly creditsUrl?: string;
   readonly overageUrl?: string;
   readonly installUrl?: string;
+  /** Why GitHub kept a task here (github_not_ready), by Console's code. */
+  readonly githubRefusal?: AgentdOfferGitHubRefusal;
+}
+
+const GITHUB_REFUSALS = [
+  "not_connected",
+  "token_revoked",
+  "no_push",
+  "not_found",
+  "app_not_installed",
+] as const;
+export type AgentdOfferGitHubRefusal = (typeof GITHUB_REFUSALS)[number];
+
+const isGitHubRefusal = (value: unknown): value is AgentdOfferGitHubRefusal =>
+  GITHUB_REFUSALS.some((code) => code === value);
+
+// Engine's route_detail leads with the refusal's code: "not_found: Cloud Workers couldn't …".
+function githubRefusalOf(detail: unknown): AgentdOfferGitHubRefusal | undefined {
+  if (typeof detail !== "string") return undefined;
+  const code = /^([a-z_]{1,40}):/.exec(detail.trim())?.[1];
+  if (code === "repository_not_installed") return "app_not_installed";
+  return isGitHubRefusal(code) ? code : undefined;
 }
 
 const text = (value: unknown): string | undefined => {
@@ -82,6 +104,14 @@ export function readAgentdHandoffOffer(data: unknown): AgentdHandoffOffer | unde
   const where = raw ? (source.placement ?? source.to) : source.placement;
   const placement = where === "cloud" || where === "local" ? where : undefined;
   const routeReason = text(field("routeReason", "route_reason") ?? route?.reason);
+  const githubRefusal =
+    routeReason !== "github_not_ready"
+      ? undefined
+      : raw
+        ? githubRefusalOf(source.route_detail)
+        : isGitHubRefusal(source.githubRefusal)
+          ? source.githubRefusal
+          : undefined;
   const member = field("member", "member") === true;
   const admin = raw && Predicate.isObject(route?.admin) ? route.admin : undefined;
   const adminName = text(raw ? admin?.name : source.adminName);
@@ -99,6 +129,7 @@ export function readAgentdHandoffOffer(data: unknown): AgentdHandoffOffer | unde
     ...(member ? { member: true as const } : {}),
     ...(adminName === undefined ? {} : { adminName }),
     ...(adminEmail === undefined ? {} : { adminEmail }),
+    ...(githubRefusal === undefined ? {} : { githubRefusal }),
     // A member's offer never carries the owner's money pages, whatever Engine passed on.
     ...Object.fromEntries(
       Object.entries(urls).filter(

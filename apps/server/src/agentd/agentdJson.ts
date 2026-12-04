@@ -251,6 +251,8 @@ export function failedStart(show: AgentdHandoffShowJson): boolean {
 }
 
 // Core's lease and command parks clear through unpark and command approval, respectively.
+const DISPATCH_PROBLEM = /^(?:error: )?dispatch (?:failed|readiness)\b/i;
+
 function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   if (/^(?:breaker|budget|undelivered|diverged): /.test(reason)) return "unpark";
   if (reason.startsWith("repository command: ")) return "approval";
@@ -292,6 +294,16 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   // Core can log diagnostics against an offer without requeueing it.
   const history = show.history ?? [];
   const lastNonOffer = history.findLastIndex((event) => !event.kind && event.state !== "offered");
+  // Engine writes a refused start to the worker note and to history ("dispatch readiness: …").
+  const startProblem =
+    show.state === "offered"
+      ? (nonEmpty(show.worker_note) ??
+        nonEmpty(
+          history
+            .slice(lastNonOffer + 1)
+            .findLast((event) => DISPATCH_PROBLEM.test(event.note ?? ""))?.note,
+        ))
+      : null;
   const queuedSince =
     show.state === "offered" && lastNonOffer >= 0
       ? nonEmpty(
@@ -342,6 +354,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(parkAction === undefined ? {} : { parkAction }),
     ...(pickup === undefined ? {} : { queuePickup: pickup }),
     ...(queueBlock === null ? {} : { queueBlock }),
+    ...(startProblem === null ? {} : { startProblem }),
     updated: nonEmpty(show.updated),
     ...routeFields(show),
     ...(cloudState === null

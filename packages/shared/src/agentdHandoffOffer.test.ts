@@ -41,6 +41,33 @@ describe("readAgentdHandoffOffer", () => {
     });
   });
 
+  it("reads GitHub's refusal code from the route detail of a task kept here", () => {
+    const answer = (detail: string, reason = "github_not_ready") =>
+      readAgentdHandoffOffer({
+        handoff: "hof-c357b80b83",
+        placement: "local",
+        route_reason: reason,
+        route_detail: detail,
+      })?.githubRefusal;
+    expect(answer("not_found: Cloud Workers couldn't find acme/app. Nothing was held")).toBe(
+      "not_found",
+    );
+    expect(answer("repository_not_installed: the Cloud Workers GitHub App is not installed")).toBe(
+      "app_not_installed",
+    );
+    expect(answer("rm -rf: no")).toBeUndefined();
+    expect(answer("not_found: …", "no_credit")).toBeUndefined();
+    const compact = { agentdHandoff: { id: "hof-c357b80b83", routeReason: "github_not_ready" } };
+    expect(
+      readAgentdHandoffOffer({
+        agentdHandoff: { ...compact.agentdHandoff, githubRefusal: "not_found" },
+      })?.githubRefusal,
+    ).toBe("not_found");
+    expect(
+      readAgentdHandoffOffer({ agentdHandoff: { ...compact.agentdHandoff, githubRefusal: "x" } }),
+    ).toEqual(compact.agentdHandoff);
+  });
+
   it("reads today's answer, which names only the task", () => {
     expect(readAgentdHandoffOffer({ handoff: "hof-2a96c88e69" })).toEqual({ id: "hof-2a96c88e69" });
     expect(readAgentdHandoffOffer({ id: "hof-2a96c88e69", to: "cloud" })).toEqual({

@@ -72,14 +72,24 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Whether Claude Code would run in folder: it or a parent was trusted, as Claude Code checks. */
-export function isTrusted(config: unknown, folder: string, path: TrustPath): boolean {
+/**
+ * Whether Claude Code would run in folder: it or a parent was trusted, as Claude Code checks.
+ * `exactly`: the folder itself, as Trust this repository and Engine's `trust` record it, since a
+ * worker's worktree elsewhere may not count a parent of the checkout.
+ */
+export function isTrusted(
+  config: unknown,
+  folder: string,
+  path: TrustPath,
+  exactly = false,
+): boolean {
   const projects = isObject(config) ? config.projects : undefined;
   if (!isObject(projects)) return false;
   let current = path.resolve(folder);
   for (;;) {
     const entry = projects[trustKey(current, path)];
     if (isObject(entry) && entry.hasTrustDialogAccepted === true) return true;
+    if (exactly) return false;
     const parent = path.dirname(current);
     if (parent === current) return false;
     current = parent;
@@ -133,9 +143,9 @@ export const makeClaudeTrust = (deps: {
   const configFile = resolveClaudeConfigFile(fs, path, deps.env, deps.home);
 
   const trusted = Effect.fn("ClaudeTrust.trusted")(
-    function* (folder: string) {
+    function* (folder: string, exactly = false) {
       const text = yield* files.read(yield* configFile);
-      return text !== null && isTrusted(parseClaudeConfig(text), folder, path);
+      return text !== null && isTrusted(parseClaudeConfig(text), folder, path, exactly);
     },
     // An unreadable config is untrusted: the write that follows says why it can't go on.
     Effect.orElseSucceed(() => false),
