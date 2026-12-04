@@ -66,7 +66,9 @@ function CloudBranchDiff(props: {
   if (renderable === null) {
     return (
       <p className="text-muted-foreground text-sm">
-        {local ? (
+        {data.uploaded === true ? (
+          <T>The task made no changes of its own.</T>
+        ) : local ? (
           <T>This branch has no changes that this checkout doesn’t already have.</T>
         ) : (
           <T>This branch has no changes against the default branch.</T>
@@ -191,17 +193,22 @@ export function CloudTaskReviewDialog(props: {
             <T>Review changes</T>
           </DialogTitle>
           <DialogDescription>
-            {review?.source === "local"
+            {review?.source === "local" && review.uploaded === true
               ? gt(
-                  "GitHub doesn’t have branch {branch}, so its copy in {checkout} is compared with the commit checked out there.",
+                  "The task’s own changes on its branch {branch} in {checkout}, without the uncommitted changes it was uploaded with.",
                   { branch: review.branch, checkout: props.cwd },
                 )
-              : branch === null
-                ? gt("The task’s changes, compared in {checkout}.", { checkout: props.cwd })
-                : gt("Branch {branch} against the default branch, compared in {checkout}.", {
-                    branch,
-                    checkout: props.cwd,
-                  })}
+              : review?.source === "local"
+                ? gt(
+                    "GitHub doesn’t have branch {branch}, so its copy in {checkout} is compared with the commit checked out there.",
+                    { branch: review.branch, checkout: props.cwd },
+                  )
+                : branch === null
+                  ? gt("The task’s changes, compared in {checkout}.", { checkout: props.cwd })
+                  : gt("Branch {branch} against the default branch, compared in {checkout}.", {
+                      branch,
+                      checkout: props.cwd,
+                    })}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>
