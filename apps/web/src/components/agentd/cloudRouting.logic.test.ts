@@ -393,8 +393,8 @@ describe("free accounts and continuing", () => {
 describe("autoTaskBudget", () => {
   it("needs no dollar budget: only the default's minutes go unless the person typed one", () => {
     expect(autoTaskBudget("", "60m,$5")).toBe("60m");
-    // The default copied into the fields by another edit is still the default.
-    expect(autoTaskBudget("60m,$5", "60m,$5")).toBe("60m");
+    // Typed, the default's own value keeps its dollars.
+    expect(autoTaskBudget(" 60m,$5 ", "60m,$5")).toBe("60m,$5");
     expect(autoTaskBudget("  ", "45m")).toBe("45m");
     expect(autoTaskBudget("30m,$2", "60m,$5")).toBe("30m,$2");
     expect(autoTaskBudget("", "$5")).toBe("$5");

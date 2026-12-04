@@ -493,7 +493,7 @@ function StartTaskDialog({
     if (field === "check") setCheckEdited(true);
     // A suggested check stays a suggestion, so it can follow the repository the task runs on.
     setEditedFields({
-      ...filled,
+      ...plan.editable,
       check: checkEdited ? filled.check : fields.check,
       [field]: value,
     });
@@ -670,9 +670,7 @@ function StartTaskDialog({
                       {...budgetProps}
                       maxLength={TASK_BUDGET_LIMIT}
                       placeholder={cloud.auto ? plan.autoBudget : "30m,$2"}
-                      value={
-                        cloud.auto && filled.budget === plan.defaultBudget ? "" : filled.budget
-                      }
+                      value={cloud.auto ? fields.budget : filled.budget}
                       onChange={(event) => updateField("budget", event.target.value)}
                     />
                   </TaskField>

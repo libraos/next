@@ -65,6 +65,7 @@ import {
   predictPlacement,
   pushChoice,
   shouldShowAllowancePrompt,
+  type Placement,
 } from "./cloudRouting.logic";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 
@@ -182,6 +183,8 @@ export function useTaskPlan({
     budget: fields.budget.trim() || defaultBudget,
     check: checkEdited || fields.check.trim() !== "" ? fields.check : suggestedCheck,
   };
+  // What an edit starts from: the budget stays as typed, so the default stays a default.
+  const editable: TaskFields = { ...filled, budget: fields.budget };
   const validation = prepareTaskFields(filled, { dollarBudgets });
   const worker = filled.worker ?? status.data?.defaultWorker ?? null;
   const branch = git.data ? taskBranchProblem(git.data) : null;
@@ -189,21 +192,23 @@ export function useTaskPlan({
   const route = cloud.routing.route;
   const account = cloud.routing.account;
   const changes = localChanges(git.data ?? null);
-  const placement =
+  const cloudTool = worker === "claude" || worker === "codex" ? worker : null;
+  const placementInput =
     cloud.auto && route !== null
-      ? predictPlacement({
+      ? {
           route,
           cloudSignedIn: account === null ? null : account.supported && account.problem !== "setup",
           origin: cloud.checkoutUnknown ? undefined : cloud.origin,
           githubReady: cloud.githubReady,
           changes,
-          push: false,
-          cloudWorker: worker === "claude" || worker === "codex",
+          cloudWorker: cloudTool !== null,
           runningCloudTasks: (tasks ?? []).filter(
             (row) => row.runsOn === "cloud" && row.state === "claimed",
           ).length,
-        })
+        }
       : null;
+  const placement =
+    placementInput === null ? null : predictPlacement({ ...placementInput, push: false });
   const window = allowanceWindow(account?.plan);
   const nowMs = Date.parse(now);
   const until =
@@ -212,21 +217,37 @@ export function useTaskPlan({
       : formatUpcomingTimestamp(window.resetsAt, timestampFormat, nowMs, undefined, resolve) ||
         null;
   const placementText = placement === null ? null : placementLine(placement, { until }, resolve);
+  // An automatic Start sends the budget the person typed, never the local default's dollars.
+  const autoSentBudget = autoTaskBudget(fields.budget, defaultBudget);
   // An automatic task Engine would send to the cloud runs on its worker's tool, with the budget
   // Start sends it.
   const autoCloud =
-    placement?.placement === "cloud" && (worker === "claude" || worker === "codex")
-      ? { tool: worker, budget: autoTaskBudget(validation.input.budget, defaultBudget) }
+    placement?.placement === "cloud" && cloudTool !== null
+      ? { tool: cloudTool, budget: autoSentBudget }
       : null;
+  const pushOffer = placement?.reason === "local_changes" ? pushChoice(changes) : null;
+  // Where Push and run in cloud would go once the commits are on GitHub.
+  const pushPlacement =
+    placementInput !== null && pushOffer === "push"
+      ? predictPlacement({ ...placementInput, push: true })
+      : null;
+  const pushTool = pushPlacement?.placement === "cloud" ? cloudTool : null;
   // Read as the cloud Start opens, again only for another tool; Start never waits on it.
   const cloudEstimate = useAgentdCloudEstimate(
-    cloud.enabled ? cloud.tool : (autoCloud?.tool ?? null),
+    cloud.enabled ? cloud.tool : (autoCloud?.tool ?? pushTool),
     environmentId,
   );
+  // Credits pay the cap asked for. Engine lowers a plan's to what its allowance has left, and with
+  // none asked uses the account's own, neither of which Next can read.
+  const autoCloudCost = (funding: Placement["funding"]) => ({
+    cap: funding === "credits" ? budgetDollarCap(autoSentBudget) : null,
+    estimate: cloudEstimate.data ?? null,
+  });
+  const pushCost =
+    pushTool !== null && pushPlacement !== null ? autoCloudCost(pushPlacement.funding) : null;
   // Engine places a task only while the account runs tasks on Cloud Workers first: This machine
   // starts it here unrouted, whatever account Engine's own key would read.
   const routed = cloud.auto && route?.setting === "auto";
-  const pushOffer = placement?.reason === "local_changes" ? pushChoice(changes) : null;
   // Explicit cloud never falls back: an account its allowance or credits can't cover says so.
   const moneyReason = cloud.auto
     ? (placement?.reason ?? null)
@@ -438,12 +459,7 @@ export function useTaskPlan({
           estimate: cloud.enabled ? (cloudEstimate.data ?? null) : null,
         }
       : autoCloud !== null
-        ? {
-            // Credits pay the cap asked for. Engine lowers a plan's to what its allowance has left,
-            // and with none asked uses the account's own, neither of which Next can read.
-            cap: placement?.funding === "credits" ? sentDollars : null,
-            estimate: cloudEstimate.data ?? null,
-          }
+        ? autoCloudCost(placement?.funding ?? null)
         : null;
   const estimateLine =
     cloudCost !== null
@@ -522,7 +538,7 @@ export function useTaskPlan({
           ...(routed && route.local !== true
             ? {
                 where: "auto" as const,
-                budget: autoTaskBudget(validation.input.budget, defaultBudget),
+                budget: autoSentBudget,
                 ...(route.push === true ? { push: true } : {}),
               }
             : {}),
@@ -603,6 +619,7 @@ export function useTaskPlan({
     maxWorkers,
     noPricesReason,
     filled,
+    editable,
     validation,
     worker,
     branch,
@@ -620,11 +637,11 @@ export function useTaskPlan({
     estimateLine,
     cloudCost,
     whereLine,
-    defaultBudget,
     autoBudget: autoTaskBudget("", defaultBudget),
     placement,
     placementText,
     pushOffer,
+    pushCost,
     allowancePrompt,
     dismissAllowancePrompt,
     route,
@@ -657,6 +674,7 @@ export function TaskPlanSummary({
     | "placementText"
     | "placement"
     | "pushOffer"
+    | "pushCost"
     | "allowancePrompt"
     | "dismissAllowancePrompt"
     | "route"
@@ -673,6 +691,7 @@ export function TaskPlanSummary({
       <TaskPlacement
         placementText={plan.placementText}
         pushOffer={plan.pushOffer}
+        pushCost={plan.pushCost}
         setupNeeded={plan.placement?.reason === "not_signed_in"}
         disabled={!plan.ready || plan.starting}
         onStart={onStart}
@@ -721,7 +740,7 @@ export function TaskAcceptRepair({
   disabled,
   onRepair,
 }: {
-  readonly plan: Pick<ReturnType<typeof useTaskPlan>, "filled" | "validation">;
+  readonly plan: Pick<ReturnType<typeof useTaskPlan>, "editable" | "validation">;
   /** A cloud job can't read agentd's brief file, so a longer goal is no repair there. */
   readonly cloud: boolean;
   readonly disabled: boolean;
@@ -730,7 +749,7 @@ export function TaskAcceptRepair({
   const gt = useGT();
   if (plan.validation.accept !== "too-long") return null;
   const accept = plan.validation.input.accept;
-  const repaired = cloud ? null : repairTaskAccept(plan.filled);
+  const repaired = cloud ? null : repairTaskAccept(plan.editable);
   const values = {
     count: accept.length,
     length: storedAcceptLength(accept),

@@ -238,7 +238,7 @@ export function TaskDraftCard({
             size="sm"
             variant="outline"
             disabled={plan.starting}
-            onClick={() => openStartTaskDialog(threadRef, plan.filled)}
+            onClick={() => openStartTaskDialog(threadRef, plan.editable)}
           >
             <T>Edit</T>
           </Button>

@@ -2942,6 +2942,58 @@ it("says an automatic cloud task's cap from credits and what recent jobs on its 
   expect(new Set(state.estimatesAsked)).toEqual(new Set(["codex"]));
 });
 
+it("sends an automatic budget typed as the local default as typed, dollars and all", async () => {
+  setupRouting({ funding: "credits", availableNowPercent: null });
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("Codex · time limit 60 min · no check")).toBeVisible();
+  const budget = page.getByLabelText("Budget (optional)");
+  await userEvent.fill(budget, "60m,$5");
+  await expect.element(budget).toHaveValue("60m,$5");
+  await expect.element(page.getByText("Stops at US$5", { exact: true })).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await expect.element(budget).toHaveValue("60m,$5");
+  state.start.mockResolvedValueOnce(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null, placement: "cloud" }),
+  );
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ where: "auto", budget: "60m,$5" }),
+  });
+});
+
+it("keeps a drafted automatic task's blank budget blank through Edit", async () => {
+  setupRouting({ funding: "credits", availableNowPercent: null });
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={drafted} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  // The dialog atom outlives a test; close one an earlier test left open.
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  await page
+    .getByRole("region", { name: "Drafted task" })
+    .getByRole("button", { name: "Edit" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Edit" }).click();
+  await expect.element(dialog.getByLabelText("Budget (optional)")).toHaveValue("");
+  state.start.mockResolvedValueOnce(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null, placement: "cloud" }),
+  );
+  await dialog.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ where: "auto", budget: "60m" }),
+  });
+});
+
 it("names no cap for an automatic cloud task on a plan, whose allowance can lower it", async () => {
   setupRouting();
   state.cloudEstimates = { codex: { jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 } };
@@ -3033,6 +3085,32 @@ it("offers Push and run in cloud for unpushed commits, never committing for the 
   expect(state.start).toHaveBeenLastCalledWith({
     environmentId: thread.environmentId,
     input: expect.objectContaining({ where: "auto", push: true }),
+  });
+});
+
+it("says what Push and run in cloud stops at and what recent cloud jobs cost before the click", async () => {
+  setupRouting({ funding: "credits", availableNowPercent: null });
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  state.cloudEstimates = { codex: { jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 } };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("This machine · changes not on GitHub")).toBeVisible();
+  await expect
+    .element(page.getByText("Usually US$0.38–US$2.40 (median US$0.91, from 214 recent jobs)"))
+    .toBeVisible();
+  // Left blank, Engine applies the account's own cap, which Next can't read.
+  await expect.element(page.getByText(/^Stops at/)).not.toBeInTheDocument();
+  await userEvent.fill(page.getByLabelText("Budget (optional)"), "60m,$4");
+  await expect.element(page.getByText("Stops at US$4", { exact: true })).toBeVisible();
+  expect(new Set(state.estimatesAsked)).toEqual(new Set(["codex"]));
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await page.getByRole("button", { name: "Push and run in cloud" }).click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ where: "auto", push: true, budget: "60m,$4" }),
   });
 });
 

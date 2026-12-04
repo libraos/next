@@ -183,12 +183,12 @@ export function predictPlacement(input: PlacementInput): Placement {
 }
 
 /**
- * An automatic task's budget: one the person chose, else only the minutes of the default, so the
- * cloud cap is the account's own (Engine's default or Console's suggestion) and a task kept here
- * still has its time limit.
+ * An automatic task's budget: one the person chose, as chosen even when it equals the default,
+ * else only the minutes of the default, so the cloud cap is the account's own (Engine's default
+ * or Console's suggestion) and a task kept here still has its time limit.
  */
 export function autoTaskBudget(chosen: string, fallback: string): string {
-  if (chosen.trim() !== "" && chosen.trim() !== fallback) return chosen.trim();
+  if (chosen.trim() !== "") return chosen.trim();
   const minutes = /^(\d{1,4})m(?:,|$)/.exec(fallback)?.[1];
   return minutes === undefined ? fallback : `${minutes}m`;
 }
