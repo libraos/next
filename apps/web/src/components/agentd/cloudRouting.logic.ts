@@ -31,6 +31,7 @@ export const ROUTE_REASONS = [
   "account_busy",
   "plan_limit_reached",
   "insufficient_credit",
+  "member_limit",
   "continued",
 ] as const;
 export type RouteReason = (typeof ROUTE_REASONS)[number];
@@ -172,7 +173,10 @@ export function predictPlacement(input: PlacementInput): Placement {
   if (input.changes?.unpushed === true && !input.push) return local("local_changes");
   // 3. Money.
   const exhausted = route.funding === "plan" ? "allowance_exhausted" : "no_credit";
-  if (!route.eligible) return local(route.reason === "no_credit" ? "no_credit" : exhausted);
+  if (!route.eligible)
+    return local(
+      route.reason === "no_credit" || route.reason === "member_limit" ? route.reason : exhausted,
+    );
   if (route.funding === "plan" && route.availableNowPercent === 0)
     return local("allowance_exhausted");
   // 4. Capacity.
@@ -241,6 +245,8 @@ export function routeReasonText(
     case "no_credit":
     case "insufficient_credit":
       return resolve(msg("not enough credits"));
+    case "member_limit":
+      return resolve(msg("your share of the team’s allowance is used up"));
     case "cloud_busy":
       return resolve(msg("Cloud Workers are busy"));
     case "account_busy":

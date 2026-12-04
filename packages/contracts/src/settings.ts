@@ -1522,6 +1522,10 @@ export const ServerSettings = Schema.Struct({
   maxAutomaticContinuations: AutomaticContinuationLimit.pipe(
     Schema.withDecodingDefault(Effect.succeed(3)),
   ),
+  /** AgentD: Settings → Workers → Default budget, copied here for the server's chat hand-off rule. */
+  agentdDefaultBudget: AgentdDefaultBudget.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENTD_BUDGET)),
+  ),
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** New the hosted relay device keys wait for approval from someone already trusted here. */
@@ -2017,6 +2021,7 @@ export const ServerSettingsPatch = Schema.Struct({
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   continueWhileWorkRemains: Schema.optionalKey(Schema.Boolean),
   maxAutomaticContinuations: Schema.optionalKey(AutomaticContinuationLimit),
+  agentdDefaultBudget: Schema.optionalKey(AgentdDefaultBudget),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),

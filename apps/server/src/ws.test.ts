@@ -118,6 +118,7 @@ import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PortScanner from "./preview/PortScanner.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
+import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
@@ -944,6 +945,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(PreviewManager.PreviewManager)({}),
   Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
   Layer.mock(AgentdBridge.AgentdBridge)({}),
+  Layer.mock(ThreadTasks.ThreadTasks)({}),
   Layer.mock(AgentdTeamNode.AgentdTeamNode)({}),
   Layer.mock(AgentdInit.AgentdInit)({}),
   Layer.mock(AgentdSkills.AgentdSkillsService)({}),

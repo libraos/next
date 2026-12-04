@@ -269,6 +269,7 @@ import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAut
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
 import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/RpcInstrumentation.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
+import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
@@ -1699,6 +1700,7 @@ export const layerWsRpc = (
       const sessions = yield* SessionStore.SessionStore;
       const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
       const agentd = yield* AgentdBridge.AgentdBridge;
+      const threadTasks = yield* ThreadTasks.ThreadTasks;
       const teamNode = yield* AgentdTeamNode.AgentdTeamNode;
       const agentdInit = yield* AgentdInit.AgentdInit;
       const agentdSkills = yield* AgentdSkills.AgentdSkillsService;
@@ -4049,6 +4051,8 @@ export const layerWsRpc = (
         [WS_METHODS.agentdStopTask]: (input) => agentd.stopTask(input),
         [WS_METHODS.agentdRecheckTask]: (input) => agentd.recheckTask(input),
         [WS_METHODS.agentdContinueTask]: (input) => agentd.continueTask(input),
+        [WS_METHODS.agentdLinkThreadTask]: (input) => threadTasks.link(input).pipe(Effect.as({})),
+        [WS_METHODS.agentdPullTaskBranch]: (input) => threadTasks.pullBranch(input),
         [WS_METHODS.agentdSetCloudModelSource]: (input) => agentd.setCloudModelSource(input),
         [WS_METHODS.agentdAnswerApproval]: (input) => agentd.answerApproval(input),
         [WS_METHODS.agentdStartTask]: (input) =>

@@ -2185,3 +2185,78 @@ it("renders automatic completion as a work entry instead of a user bubble", () =
     })[0]?.kind,
   ).toBe("message");
 });
+
+describe("LibraOS Engine task cards in the timeline", () => {
+  const runId = RunId.make("task-run");
+  const at = DateTime.makeUnsafe("2026-12-03T12:00:00.000Z");
+  const base = (id: string, ordinal: number) => ({
+    id: TurnItemId.make(id),
+    threadId: ThreadId.make("task-thread"),
+    runId,
+    nodeId: null,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal,
+    status: "completed" as const,
+    title: null,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+  });
+  const entriesFor = (item: OrchestrationV2TurnItem) =>
+    deriveTimelineEntriesFromVisibleTurnItems({
+      visibleTurnItems: [
+        {
+          position: item.ordinal,
+          visibility: "local",
+          sourceThreadId: item.threadId,
+          sourceItemId: item.id,
+          item,
+        },
+      ],
+      optimisticMessages: [],
+    });
+
+  it("follows the agent's handoff_offer with the offered task's card", () => {
+    const entries = entriesFor({
+      ...base("offer", 1),
+      type: "dynamic_tool",
+      toolName: "mcp__agentd__handoff_offer",
+      input: { where: "auto" },
+      output: { agentdHandoff: { id: "hof-c357b80b83", placement: "cloud" } },
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["work", "agentd-task"]);
+    const card = entries[1];
+    expect(card?.kind === "agentd-task" && card.offer).toEqual({
+      id: "hof-c357b80b83",
+      placement: "cloud",
+    });
+  });
+
+  it("shows Hand to a worker's notice as the task's card", () => {
+    const entries = entriesFor({
+      ...base("notice", 2),
+      type: "system_notice",
+      message: "LibraOS Engine task hof-c357b80b83",
+      agentdHandoff: "hof-c357b80b83",
+    });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.kind === "agentd-task" && entries[0].offer).toEqual({
+      id: "hof-c357b80b83",
+    });
+  });
+
+  it("shows no card for an offer that failed", () => {
+    const entries = entriesFor({
+      ...base("offer", 1),
+      status: "failed",
+      type: "dynamic_tool",
+      toolName: "mcp__agentd__handoff_offer",
+      input: {},
+      output: { isError: true },
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["work"]);
+  });
+});

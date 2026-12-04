@@ -1,5 +1,5 @@
 import type { AgentdRunTasksOn, EnvironmentId, LibraosCloudRouteSetting } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, Var, useGT } from "gt-react";
 
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { useSetLibraosCloudRoute } from "~/lib/libraosGatewayState";
@@ -7,6 +7,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsRow } from "../settings/settingsLayout";
 import { paidFromCredits } from "./cloudRouting.logic";
 import { CloudModelSource, CloudWorkersChecklist } from "./CloudWorkersChecklist";
+import { adminLabel } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
 
 /**
@@ -32,6 +33,11 @@ export function RunTasksOnSetting({
         setting={setting}
         otherAccount={routing.otherAccount}
         freeAccount={paidFromCredits(routing.credits)}
+        admin={
+          routing.route.member === true
+            ? (adminLabel(routing.route.admin?.name, routing.route.admin?.email) ?? "")
+            : null
+        }
         onChanged={routing.refreshAccount}
       />
       {checklistShown && environmentId !== null && routing.account ? (
@@ -99,6 +105,7 @@ function AccountRunTasksOn({
   setting,
   otherAccount,
   freeAccount,
+  admin,
   onChanged,
 }: {
   readonly environmentId: EnvironmentId | null;
@@ -107,6 +114,8 @@ function AccountRunTasksOn({
   /** Engine's Cloud Workers account, when it says otherwise than the sign-in. */
   readonly otherAccount: LibraosCloudRouteSetting | null;
   readonly freeAccount: boolean;
+  /** A team member's view: the admin ("" when unnamed) sets where the team's tasks run. */
+  readonly admin: string | null;
   /** Engine's account is read again after a change: it may be another account than the sign-in. */
   readonly onChanged: () => void;
 }) {
@@ -135,7 +144,7 @@ function AccountRunTasksOn({
               <T>Without a plan, Cloud Workers are paid from your LibraOS credits.</T>
             </span>
           ) : null}
-          {change.error !== null ? (
+          {change.error !== null && admin === null ? (
             <span role="alert" className="block text-destructive-foreground">
               {change.error}
             </span>
@@ -143,7 +152,13 @@ function AccountRunTasksOn({
         </span>
       }
       status={
-        otherAccount === "auto" ? (
+        admin === "" ? (
+          <T>Your team admin sets this.</T>
+        ) : admin !== null ? (
+          <T>
+            Your team admin, <Var>{admin}</Var>, sets this.
+          </T>
+        ) : otherAccount === "auto" ? (
           <T>
             Cloud Workers on this machine use another LibraOS account, which is set to Cloud Workers
             first. Tasks you hand to a worker here stay on this machine.
@@ -159,7 +174,7 @@ function AccountRunTasksOn({
         <Select
           value={setting}
           items={items}
-          disabled={!change.canChange || change.saving}
+          disabled={!change.canChange || change.saving || admin !== null}
           onValueChange={(value) => {
             if ((value === "auto" || value === "local") && value !== setting)
               void change.set(value).then(onChanged);

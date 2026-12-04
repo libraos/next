@@ -443,6 +443,9 @@ import {
   AgentdStopTaskInput,
   AgentdTask,
   AgentdTaskInput,
+  AgentdLinkThreadTaskInput,
+  AgentdPullTaskBranchInput,
+  AgentdPullTaskBranchResult,
   AgentdCloudModelSourceInput,
   AgentdTaskRow,
   AgentdEula,
@@ -909,6 +912,8 @@ export const WS_METHODS = {
   agentdStopTask: "agentd.stopTask",
   agentdRecheckTask: "agentd.recheckTask",
   agentdContinueTask: "agentd.continueTask",
+  agentdLinkThreadTask: "agentd.linkThreadTask",
+  agentdPullTaskBranch: "agentd.pullTaskBranch",
   agentdSetCloudModelSource: "agentd.setCloudModelSource",
   agentdStartTask: "agentd.startTask",
   agentdRetryStart: "agentd.retryStart",
@@ -2855,6 +2860,18 @@ const WsAgentdContinueTaskRpc = Rpc.make(WS_METHODS.agentdContinueTask, {
   error: AgentdRpcError,
 });
 
+const WsAgentdLinkThreadTaskRpc = Rpc.make(WS_METHODS.agentdLinkThreadTask, {
+  payload: AgentdLinkThreadTaskInput,
+  success: Schema.Struct({}),
+  error: AgentdRpcError,
+});
+
+const WsAgentdPullTaskBranchRpc = Rpc.make(WS_METHODS.agentdPullTaskBranch, {
+  payload: AgentdPullTaskBranchInput,
+  success: AgentdPullTaskBranchResult,
+  error: AgentdRpcError,
+});
+
 const WsAgentdSetCloudModelSourceRpc = Rpc.make(WS_METHODS.agentdSetCloudModelSource, {
   payload: AgentdCloudModelSourceInput,
   success: Schema.Struct({}),
@@ -3654,6 +3671,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdStopTaskRpc,
   WsAgentdRecheckTaskRpc,
   WsAgentdContinueTaskRpc,
+  WsAgentdLinkThreadTaskRpc,
+  WsAgentdPullTaskBranchRpc,
   WsAgentdSetCloudModelSourceRpc,
   WsAgentdStartTaskRpc,
   WsAgentdRetryStartRpc,

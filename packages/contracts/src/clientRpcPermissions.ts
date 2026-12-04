@@ -93,6 +93,10 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A check is a command agentd runs in the task's folder on this host.
   [WS_METHODS.agentdRecheckTask]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdContinueTask]: AuthOrchestrationOperateScope,
+  // A thread's link to a task decides whether the thread starts a turn when the task ends.
+  [WS_METHODS.agentdLinkThreadTask]: AuthOrchestrationOperateScope,
+  // Pull to local merges the task's branch into a checkout on this host.
+  [WS_METHODS.agentdPullTaskBranch]: AuthOrchestrationOperateScope,
   // The model source is Engine configuration on this host.
   [WS_METHODS.agentdSetCloudModelSource]: AuthEnvironmentMaintainScope,
   // An answer lets a worker go on with what it asked: more budget, a command, a draft PR.

@@ -184,6 +184,8 @@ export const LibraosCloudRouteReason = Schema.Literals([
   "no_credit",
   "not_enabled",
   "suspended",
+  /** A team member's own share of the team's allowance is used up (the pool may not be). */
+  "member_limit",
 ]);
 export type LibraosCloudRouteReason = typeof LibraosCloudRouteReason.Type;
 
@@ -205,6 +207,14 @@ export const LibraosCloudRoute = Schema.Struct({
   upgradeUrl: Schema.NullOr(Schema.String),
   creditsUrl: Schema.NullOr(Schema.String),
   overageUrl: Schema.NullOr(Schema.String),
+  /** The answer is for a team member: only the team's admin pays, raises limits or sets routing. */
+  member: Schema.optionalKey(Schema.Boolean),
+  /** The team admin a member asks, when Console names one. */
+  admin: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({ name: Schema.NullOr(Schema.String), email: Schema.NullOr(Schema.String) }),
+    ),
+  ),
 });
 export type LibraosCloudRoute = typeof LibraosCloudRoute.Type;
 

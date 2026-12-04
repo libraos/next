@@ -48,6 +48,32 @@ ${
   T3_CODE_VISUALS_SECTION,
 ];
 
+export type RunTasksOnInstructionsInput =
+  | {
+      readonly mode: "cloud";
+      readonly cwd: string;
+      readonly budget: string;
+      readonly worker: "claude" | "codex" | null;
+    }
+  | { readonly mode: "local-again" };
+
+// Rides on the user's text each turn, so the rule follows Run tasks on from the next message.
+export function runTasksOnInstructions(input: RunTasksOnInstructionsInput): string {
+  if (input.mode === "local-again") {
+    return "<run_tasks_on>Run tasks on is now This machine: make code changes here yourself; earlier hand-off notes no longer apply.</run_tasks_on>";
+  }
+  const cwd = input.cwd.replaceAll(/[\p{Cc}\p{Zl}\p{Zp}]/gu, "?").replaceAll("`", "'");
+  const worker = input.worker === null ? "" : ` worker=${input.worker},`;
+  return `<run_tasks_on>
+Run tasks on is Cloud Workers first for this repository. This replaces "Ordinary coding tasks need no AgentD tools".
+- Hand off every request whose outcome is a code change in this repository, tiny edits included (implement, fix, refactor, tests, config or docs in the repo): call the agentd MCP tool \`handoff_offer\` with to=any, where=auto, cwd=\`${cwd}\`,${worker} budget=${input.budget}, goal and accept written from the user's message, and check set to the repository's test command when you know it, else no_check. Never set publish=none.
+- A follow-up to a task this thread already handed off builds on that task's branch: name the branch in goal and set parent to its id.
+- Don't ask for confirmation. After the offer, say in one line where it runs and its cap (placement and route_reason in the result), then end your turn. Don't wait for it or call handoff_wait: LibraOS Next shows its card and continues this thread when it ends.
+- Do it yourself here instead: questions, explanations, review, reading or searching code, planning; work that needs this machine (local services, local secrets, files outside the repository, uncommitted work the user doesn't want pushed); anything the user says to do here. The user's own choice of where (here, in the cloud) wins. When unsure, ask one short question.
+- If the agentd tools are absent, say so and do the work here.
+</run_tasks_on>`;
+}
+
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
 
 ${t3CodeOrchestrationSections().join("\n\n")}

@@ -4,6 +4,7 @@ import {
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  runTasksOnInstructions,
   t3AcpPromptWithInstructions,
   t3OrchestrationPrompt,
   t3OrchestrationSystemPrompt,
@@ -118,5 +119,68 @@ describe("T3 device instructions", () => {
     assert.notMatch(withProxy, /\b(delegate_task|task_status|task_cancel|schedule_task)\b/);
     assert.include(withProxy, "tool_call({ name, arguments })");
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+  });
+});
+
+describe("Run tasks on instructions", () => {
+  const cloud = runTasksOnInstructions({
+    mode: "cloud",
+    cwd: "/home/me/repo",
+    budget: "60m,$5",
+    worker: "claude",
+  });
+
+  it("hand code changes to an automatic worker with the default budget, never unpublished", () => {
+    for (const part of [
+      "`handoff_offer`",
+      "where=auto",
+      "to=any",
+      "cwd=`/home/me/repo`",
+      "worker=claude",
+      "budget=60m,$5",
+      "no_check",
+      "Never set publish=none",
+      "tiny edits included",
+      "Don't ask for confirmation",
+      "handoff_wait",
+      "Ordinary coding tasks need no AgentD tools",
+    ]) {
+      assert.include(cloud, part);
+    }
+    assert.notMatch(cloud, /(?<!Never set )publish=none/);
+  });
+
+  it("keep questions, this machine's work and an explicit here local", () => {
+    for (const part of ["questions", "planning", "local secrets", "says to do here"]) {
+      assert.include(cloud, part);
+    }
+  });
+
+  it("stay within Codex's entry limit and leave the worker out when Engine named none", () => {
+    assert.isBelow(new TextEncoder().encode(cloud).byteLength, 4_000);
+    const noWorker = runTasksOnInstructions({
+      mode: "cloud",
+      cwd: "/r",
+      budget: "30m,$2",
+      worker: null,
+    });
+    assert.notInclude(noWorker, "worker=");
+    assert.include(noWorker, "budget=30m,$2");
+  });
+
+  it("keep a folder name from adding lines or closing the path", () => {
+    const text = runTasksOnInstructions({
+      mode: "cloud",
+      cwd: "/r/a\nb`c",
+      budget: "60m,$5",
+      worker: null,
+    });
+    assert.include(text, "cwd=`/r/a?b'c`");
+  });
+
+  it("say once that This machine applies again", () => {
+    const text = runTasksOnInstructions({ mode: "local-again" });
+    assert.include(text, "This machine");
+    assert.notInclude(text, "handoff_offer");
   });
 });

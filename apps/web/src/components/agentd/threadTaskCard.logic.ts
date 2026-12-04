@@ -1,0 +1,162 @@
+import type { AgentdTask, AgentdTaskRow, LibraosCloudRoute } from "@t3tools/contracts";
+import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import { threadTaskEnded } from "@t3tools/shared/agentdThreadTask";
+
+import { isFinishedAgentdTask } from "./backgroundTasks.logic";
+import type { Placement } from "./cloudRouting.logic";
+
+// The task card a thread shows for each task it handed to a worker: where it runs and why, what it
+// is doing, and the one-click fix for a fallback or a start that failed.
+
+export type ThreadTaskPhase = "starting" | "not-started" | "running" | "waiting" | "ended";
+
+type Row = Pick<
+  AgentdTaskRow,
+  | "state"
+  | "workerState"
+  | "workerRunning"
+  | "runsOn"
+  | "cloudState"
+  | "a2aState"
+  | "placement"
+  | "routeReason"
+>;
+type Details = Pick<
+  AgentdTask,
+  "parked" | "note" | "budgetState" | "waitingFor" | "workerTool" | "created"
+>;
+
+/** How long an offered task may wait for its worker before the card says it didn't start. */
+const START_GRACE_MS = 2 * 60 * 1000;
+
+/**
+ * starting: Engine has not listed it yet, or its worker is still starting. not-started: offered
+ * here with no worker after the grace, the case a person must see (an untrusted folder, a missing
+ * agent, an offer with no worker). waiting: a worker waits for a person.
+ */
+export function threadTaskPhase(
+  row: Row | null,
+  details: Details | null,
+  nowMs: number = Number.NaN,
+): ThreadTaskPhase {
+  if (row === null) return "starting";
+  if (isFinishedAgentdTask(row.state) || threadTaskEnded(row)) return "ended";
+  if (
+    row.workerState === "blocked" ||
+    row.workerState === "waiting_answer" ||
+    row.a2aState === "input-required" ||
+    row.a2aState === "auth-required" ||
+    details?.budgetState === "budget_exceeded"
+  )
+    return "waiting";
+  if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
+    const waited = nowMs - Date.parse(details?.created ?? "");
+    return details?.parked !== undefined ||
+      details?.note != null ||
+      row.workerState === "gone" ||
+      waited > START_GRACE_MS
+      ? "not-started"
+      : "starting";
+  }
+  return "running";
+}
+
+/** Where the task runs and why: Engine's offer answer first, then the task as Engine lists it. */
+export function threadTaskPlacement(
+  offer: AgentdHandoffOffer,
+  row: Pick<AgentdTaskRow, "placement" | "routeReason" | "runsOn"> | null,
+  route: Pick<LibraosCloudRoute, "funding"> | null,
+): Placement | null {
+  const placement =
+    offer.placement ??
+    row?.placement ??
+    (row?.runsOn === "cloud" ? "cloud" : row?.runsOn === "local" ? "local" : undefined);
+  if (placement === undefined) return null;
+  if (placement === "cloud") return { placement, reason: null, funding: route?.funding ?? null };
+  const reason = offer.routeReason ?? row?.routeReason ?? null;
+  return { placement, reason: (reason as Placement["reason"]) ?? null, funding: null };
+}
+
+export type ThreadTaskFix =
+  | { readonly kind: "upgrade"; readonly url: string }
+  | { readonly kind: "buy-credits"; readonly url: string | null }
+  | { readonly kind: "overage"; readonly url: string }
+  | { readonly kind: "install-app"; readonly url: string }
+  | { readonly kind: "connect-github" }
+  | { readonly kind: "set-up-cloud" }
+  | { readonly kind: "trust-folder" }
+  | { readonly kind: "install-agent" }
+  | { readonly kind: "retry" };
+
+export interface ThreadTaskFixInput {
+  readonly phase: ThreadTaskPhase;
+  readonly reason: string | null;
+  /** A team member: the team's admin buys and raises, so no money buttons. */
+  readonly member: boolean;
+  readonly offer: AgentdHandoffOffer;
+  readonly route: Pick<LibraosCloudRoute, "upgradeUrl" | "creditsUrl" | "overageUrl"> | null;
+  /** Why a local start failed, as Engine wrote it. */
+  readonly startProblem: string | null;
+}
+
+const UNTRUSTED = /\btrust/i;
+const NO_AGENT = /not (?:found|installed)|no such file|command not found|ENOENT/i;
+
+/** The buttons a card offers: the fallback's fix (section D of cloud-first routing), then Retry. */
+export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
+  const { offer, route } = input;
+  const fixes: ThreadTaskFix[] = [];
+  const upgradeUrl = input.member ? undefined : (offer.upgradeUrl ?? route?.upgradeUrl);
+  const creditsUrl = input.member ? undefined : (offer.creditsUrl ?? route?.creditsUrl);
+  const overageUrl = input.member ? undefined : (offer.overageUrl ?? route?.overageUrl);
+  switch (input.reason) {
+    case "allowance_exhausted":
+    case "plan_limit_reached":
+      if (upgradeUrl) fixes.push({ kind: "upgrade", url: upgradeUrl });
+      if (!input.member) fixes.push({ kind: "buy-credits", url: creditsUrl ?? null });
+      if (overageUrl) fixes.push({ kind: "overage", url: overageUrl });
+      break;
+    case "no_credit":
+    case "insufficient_credit":
+      if (!input.member) fixes.push({ kind: "buy-credits", url: creditsUrl ?? null });
+      break;
+    case "github_not_ready":
+      fixes.push(
+        offer.installUrl
+          ? { kind: "install-app", url: offer.installUrl }
+          : { kind: "connect-github" },
+      );
+      break;
+    case "not_signed_in":
+      fixes.push({ kind: "set-up-cloud" });
+      break;
+  }
+  if (input.phase === "not-started") {
+    if (input.startProblem !== null && UNTRUSTED.test(input.startProblem))
+      fixes.push({ kind: "trust-folder" });
+    if (input.startProblem !== null && NO_AGENT.test(input.startProblem))
+      fixes.push({ kind: "install-agent" });
+    fixes.push({ kind: "retry" });
+  }
+  return fixes;
+}
+
+/** A member's reason in the admin's words: their own share, or the team's pool. */
+export function memberLimitKind(reason: string | null): "member_limit" | "team_pool" | null {
+  if (reason === "member_limit") return "member_limit";
+  return reason === "allowance_exhausted" ||
+    reason === "plan_limit_reached" ||
+    reason === "no_credit" ||
+    reason === "insufficient_credit"
+    ? "team_pool"
+    : null;
+}
+
+/** "Name (email)", either alone, or null when Console named no admin. */
+export function adminLabel(
+  name: string | null | undefined,
+  email: string | null | undefined,
+): string | null {
+  if (name && email) return `${name} (${email})`;
+  return name || email || null;
+}

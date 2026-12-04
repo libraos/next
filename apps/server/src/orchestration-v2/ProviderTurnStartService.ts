@@ -53,6 +53,7 @@ import {
   ThreadWorktreeRestore,
 } from "../workspace/restoreMissingWorktree.ts";
 import type * as TaskFolders from "../workspace/TaskFolders.ts";
+import * as CloudHandoffRule from "../agentd/cloudHandoffRule.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
 import * as ContextHandoffService from "./ContextHandoffService.ts";
@@ -435,6 +436,8 @@ export const layer: Layer.Layer<
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
     const worktreeRestore = yield* ThreadWorktreeRestore;
     const turnItemPositions = yield* TurnItemPositionStore.TurnItemPositionStoreV2;
+    // agentd: optional, so a runtime without LibraOS Engine sends turns as before.
+    const cloudHandoffRule = yield* Effect.serviceOption(CloudHandoffRule.CloudHandoffRule);
 
     // Build draining callbacks outside startup scope so they cannot retain full thread history.
     const makeRunControls = (input: {
@@ -1364,10 +1367,24 @@ export const layer: Layer.Layer<
         session.providerSession.capabilities.turns.supportsNativeGoals === true;
       const goalCommand = goalDriver && parseGoalCommand(providerMessage) !== null;
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
-      const userText =
+      const withOutput =
         run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
           ? messageText
           : `${messageText}\n\n${outputInstructions(run.outputSchema)}`;
+      // agentd: Run tasks on, for a person's own message in a top-level thread.
+      const runTasksOn =
+        Option.isNone(cloudHandoffRule) ||
+        providerMessage.createdBy !== "user" ||
+        slashCommand ||
+        goalCommand ||
+        isProviderCommand(providerMessage) ||
+        projection.thread.lineage.relationshipToParent === "subagent"
+          ? undefined
+          : yield* cloudHandoffRule.value.forTurn({
+              threadId: projection.thread.id,
+              cwd: resolvedRuntimePolicy.cwd,
+            });
+      const userText = runTasksOn === undefined ? withOutput : `${withOutput}\n\n${runTasksOn}`;
       // The provider turn marks cancellation work delivered; restart continuations use their own text or resume natively.
       const noteContinuation = isRestartNoteContinuation(
         run,

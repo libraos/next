@@ -286,6 +286,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdStopTask]: "agentd",
   [WS_METHODS.agentdRecheckTask]: "agentd",
   [WS_METHODS.agentdContinueTask]: "agentd",
+  [WS_METHODS.agentdLinkThreadTask]: "agentd",
+  [WS_METHODS.agentdPullTaskBranch]: "agentd",
   [WS_METHODS.agentdSetCloudModelSource]: "agentd",
   [WS_METHODS.agentdStartTask]: "agentd",
   [WS_METHODS.agentdRetryStart]: "agentd",

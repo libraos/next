@@ -1,0 +1,71 @@
+import { describe, expect, it } from "@effect/vitest";
+
+import { threadTaskEnded, threadTaskEndPrompt } from "./agentdThreadTask.ts";
+
+const local = { workerState: null, workerRunning: true, runsOn: "local", cloudState: null };
+
+describe("threadTaskEnded", () => {
+  it("ends with a finished task", () => {
+    expect(threadTaskEnded({ ...local, state: "done", workerRunning: false })).toBe(true);
+    expect(threadTaskEnded({ ...local, state: "cancelled", workerRunning: false })).toBe(true);
+  });
+
+  it("ends when a local worker exits or is stopped without finishing", () => {
+    expect(
+      threadTaskEnded({ ...local, state: "claimed", workerRunning: false, workerState: "gone" }),
+    ).toBe(true);
+    expect(
+      threadTaskEnded({ ...local, state: "claimed", workerRunning: false, workerState: "stopped" }),
+    ).toBe(true);
+  });
+
+  it("goes on while a worker runs or waits for a person", () => {
+    expect(threadTaskEnded({ ...local, state: "claimed" })).toBe(false);
+    expect(threadTaskEnded({ ...local, state: "claimed", workerState: "blocked" })).toBe(false);
+    expect(threadTaskEnded({ ...local, state: "offered", workerRunning: false })).toBe(false);
+  });
+
+  it("follows a cloud job to its final state", () => {
+    const cloud = { ...local, runsOn: "cloud", workerRunning: false, state: "claimed" };
+    expect(threadTaskEnded({ ...cloud, cloudState: "running" })).toBe(false);
+    expect(threadTaskEnded({ ...cloud, cloudState: "completed" })).toBe(true);
+    expect(threadTaskEnded({ ...cloud, cloudState: "budget_exceeded" })).toBe(true);
+  });
+});
+
+describe("threadTaskEndPrompt", () => {
+  it("names the task, where it ran, its verdict, check, branch and cost", () => {
+    const text = threadTaskEndPrompt({
+      id: "hof-c357b80b83",
+      state: "done",
+      runsOn: "cloud",
+      verdict: "verified",
+      check: "passed",
+      branch: "agentd/hof-c357b80b83",
+      costUsd: 0.1109,
+    });
+    expect(text).toContain("hof-c357b80b83");
+    expect(text).toContain("ran on a Cloud Worker");
+    expect(text).toContain("verdict verified");
+    expect(text).toContain("check passed");
+    expect(text).toContain("branch agentd/hof-c357b80b83");
+    expect(text).toContain("US$0.11");
+    expect(text).toContain("handoff_show");
+  });
+
+  it("carries no free text a worker wrote", () => {
+    const text = threadTaskEndPrompt({
+      id: "hof-c357b80b83",
+      state: "done",
+      runsOn: "local",
+      verdict: "needs_work",
+      check: "failed: secret-project/payroll.test.ts exited 1",
+      branch: "agentd/x; rm -rf /",
+      costUsd: null,
+    });
+    expect(text).toContain("check failed");
+    expect(text).not.toContain("payroll");
+    expect(text).not.toContain("rm -rf");
+    expect(text).toContain("ran on this machine");
+  });
+});

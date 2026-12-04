@@ -664,6 +664,32 @@ export const AgentdStartTaskResult = Schema.Struct({
 });
 export type AgentdStartTaskResult = typeof AgentdStartTaskResult.Type;
 
+/** A task offered from a thread (Hand to a worker there): the thread shows its card and hears its end. */
+export const AgentdLinkThreadTaskInput = Schema.Struct({
+  id: AgentdHandoffId,
+  threadId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
+});
+export type AgentdLinkThreadTaskInput = typeof AgentdLinkThreadTaskInput.Type;
+
+/** Bring a finished task's branch into the thread's checkout; never over uncommitted work unasked. */
+export const AgentdPullTaskBranchInput = Schema.Struct({
+  id: AgentdHandoffId,
+  cwd: AbsolutePath,
+  /** The person said to go ahead although the checkout has uncommitted changes. */
+  overUncommitted: Schema.Boolean,
+});
+export type AgentdPullTaskBranchInput = typeof AgentdPullTaskBranchInput.Type;
+
+export const AgentdPullTaskBranchResult = Schema.Struct({
+  /**
+   * merged: the branch is in; current: nothing new; uncommitted: stopped to ask first; conflict:
+   * the merge was undone; no-branch: the task has no branch to bring in yet.
+   */
+  outcome: Schema.Literals(["merged", "current", "uncommitted", "conflict", "no-branch"]),
+  branch: Schema.NullOr(Schema.String),
+});
+export type AgentdPullTaskBranchResult = typeof AgentdPullTaskBranchResult.Type;
+
 /** Dispatch an existing offered task, optionally resolving a conflict from an earlier start. */
 export const AgentdRetryStartInput = Schema.Union([
   Schema.Struct({

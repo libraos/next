@@ -154,6 +154,8 @@ export function useTaskPlan({
     reportFailure: false,
   });
   const startTask = useAtomCommand(agentdEnvironment.startTask, { reportFailure: false });
+  const linkThreadTask = useAtomCommand(agentdEnvironment.linkThreadTask, { reportFailure: false });
+  const taskThread = useQuietThreadShell(threadRef);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
   const workerDefaults = useWorkerDefaults();
@@ -234,8 +236,11 @@ export function useTaskPlan({
       ? route.reason
       : null;
   const promptKey = allowancePromptKey(window, new Date(nowMs));
+  // A team member can't upgrade or buy: the team's admin does, so the prompt isn't theirs.
   const allowancePrompt =
-    moneyReason !== null && shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
+    moneyReason !== null &&
+    route?.member !== true &&
+    shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
       ? { reason: moneyReason, key: promptKey, until }
       : null;
   // Checked before anything starts: the engine, the worker's sign-in and the repository.
@@ -563,6 +568,12 @@ export function useTaskPlan({
           : {}),
       };
     }
+    // The thread it was handed from shows its card and hears when it ends.
+    if (taskThread !== null)
+      void linkThreadTask({
+        environmentId,
+        input: { id: result.value.id, threadId: threadRef.threadId },
+      });
     // A recorded task the cloud refused keeps the last paths that worked.
     if (cloud.enabled && cloud.input !== null && result.value.started) cloud.remember(cloud.input);
     if (result.value.started) return { kind: "started", task: result.value };

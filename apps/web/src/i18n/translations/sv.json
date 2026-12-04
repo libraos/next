@@ -3264,6 +3264,7 @@
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "Startade uppgift {taskId} på den här datorn.",
+  "cc1d999aa372ac02": "Cancel this task?\n{title}",
   "1e1df8f48c421413": "Stop this background task?\n{title}",
   "b7d61910316f86a9": "Untitled task",
   "465643a63f98226b": "Local worker",
@@ -3370,6 +3371,7 @@
     }
   ],
   "703b05c595a6ff1e": "Väntar på ditt godkännande",
+  "e21db662b3183ae6": "Cancel requested",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "Stoppa",
   "83124a50609d902e": [
@@ -4435,6 +4437,16 @@
   "e8083256fb86bfc1": "Vilka modeller en uppgift som LibraOS skickar till en Cloud Worker använder. Sparas på den här datorn.",
   "aa4d927f6e0f1df0": "Var Hand to a worker startar en uppgift. Ditt LibraOS-konto sparar detta för alla dina datorer, och du kan ändra det för varje uppgift.",
   "ca21fb1712120910": "Utan en plan betalas Cloud Workers med dina LibraOS-krediter.",
+  "29aa62d2758f79f9": "Your team admin sets this.",
+  "6bd7ce4f51cb6190": [
+    "Your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", sets this."
+  ],
   "ed483e51504adff4": "Cloud Workers på den här datorn använder ett annat LibraOS-konto, som är inställt på Cloud Workers först. Uppgifter du lämnar över här med Hand to a worker stannar på den här datorn.",
   "d511fe43a99fd62a": "Cloud Workers på den här datorn använder ett annat LibraOS-konto, som är inställt på den här datorn, så uppgifter du lämnar över med Hand to a worker körs här.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
@@ -4645,6 +4657,62 @@
   "f4254947918e18a5": "Pusha och kör i molnet",
   "7177f08b49b1753e": "Det finns inte tillräckligt med LibraOS-krediter för Cloud Workers.",
   "1cd6128fbcb522f7": "Din plans kvot för Cloud Workers är slut.",
+  "6b53936962c8c482": "Task handed to a worker",
+  "cd9e0573b4527cba": "Not started",
+  "599643b50c24d765": "Cloud job ended: {state}",
+  "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
+  "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
+  "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
+  "d5bc97c9352fe0bc": "This checkout already has {branch}.",
+  "d4606b9b29e84812": "{branch} could not be brought in without a conflict; merge it by hand.",
+  "bbac614a7175610c": "This task has no branch to bring in.",
+  "575574c08e30c52d": "Waiting for LibraOS Engine to place it",
+  "67db39a678203a51": [
+    "cap ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "a0b2d3c5a0cfcaff": [
+    "check ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "8a1729bc226e207c": "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin to raise it. This task runs on this machine.",
+  "ad6f4e0670f9160f": [
+    "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "edf9557d50f7f182": "Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This task runs on this machine.",
+  "a588b1867debcc68": [
+    "Your team’s Cloud Workers allowance is used up. Ask your team admin,",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "9cb196053b09c2b0": "Open PR",
+  "7ac4455553fe632a": "Fortsätt",
+  "b90e87f4b7125237": "Detaljer",
+  "3befbe3dae383b10": "Upgrade",
+  "08b417315e005899": "Turn on overage",
+  "86b5fa126492bfed": "Install App",
+  "ed020cb686f15fa7": "Install Claude Code or Codex on this machine and sign in, then Retry.",
+  "31b085a093eb0542": "Trust this repository",
+  "73924a35ae7968c0": "Pull to local",
   "15903f7ea6a43f95": "{action}: {agent}",
   "90192ee368972218": "Ingen agent att installera. Använd modeller via LibraOS Gateway och betala efter användning.",
   "4681c4c9541539a4": "Logga in",
@@ -4773,6 +4841,7 @@
   "33d20fae30663f4a": "kvoten slut till {until}",
   "f3e497bc68e005f8": "planens kvot är slut",
   "84493284e9d72135": "inte tillräckligt med krediter",
+  "bfe5e623e0ade23c": "your share of the team’s allowance is used up",
   "7e59b895899cb4d2": "Cloud Workers är upptagna",
   "e2d5d1fb8662182d": "alla din plans molnuppgifter körs",
   "e77c30692663c06e": "fortsättning på en molnuppgift",
@@ -5031,7 +5100,6 @@
   "519dd506361059c9": "Kommando",
   "b851b1f4c772dea4": "Väntar",
   "2188eee8f81b0f51": "Öppna subagent",
-  "b90e87f4b7125237": "Detaljer",
   "16dc67f5429d8bae": "Bakgrundsarbete",
   "28bb7ce40dfd349a": "Terminalutdata kan inte läggas till i ett svar på en fråga.",
   "801cb8edea94b8f6": "Svara på eller stäng frågan först och lägg sedan till det i chatten.",
@@ -7086,7 +7154,6 @@
     ". LibraOS Next skickar ditt svar till den lokala SSH-processen och behåller det i minnet för att återanvända det för den här värden. LibraOS Next skriver det inte till disk."
   ],
   "1c26f62937f27d39": "SSH-nycklar kan ersätta ett lösenord, men servern kan fortfarande kräva en verifieringskod.",
-  "7ac4455553fe632a": "Fortsätt",
   "7f8953447668d0be": "Vikkommandot fick timeout.",
   "650a0c4c97430f03": "Kunde inte ändra vikläge.",
   "7bf0984b4aa3005b": "Vikkontroller för Android",

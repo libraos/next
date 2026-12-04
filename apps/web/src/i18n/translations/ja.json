@@ -3262,6 +3262,7 @@
   "fb2e161d9c17d766": "Waiting for a person",
   "c28102a5b9d35f9c": "Budget used",
   "c5b9dae7213db338": "このマシンでタスク {taskId} を開始しました。",
+  "cc1d999aa372ac02": "Cancel this task?\n{title}",
   "1e1df8f48c421413": "Stop this background task?\n{title}",
   "b7d61910316f86a9": "Untitled task",
   "465643a63f98226b": "Local worker",
@@ -3368,6 +3369,7 @@
     }
   ],
   "703b05c595a6ff1e": "あなたの承認待ち",
+  "e21db662b3183ae6": "Cancel requested",
   "4f6e94248c856e06": "Stop requested",
   "0be6b2546df12f66": "停止",
   "83124a50609d902e": [
@@ -4432,6 +4434,16 @@
   "e8083256fb86bfc1": "LibraOS が Cloud Worker に送るタスクが使うモデル。このマシンに保存されます。",
   "aa4d927f6e0f1df0": "Hand to a worker がタスクを開始する場所。LibraOS アカウントがすべてのマシンで共通に保存し、タスクごとに変更できます。",
   "ca21fb1712120910": "プランがない場合、Cloud Workers は LibraOS のクレジットで支払われます。",
+  "29aa62d2758f79f9": "Your team admin sets this.",
+  "6bd7ce4f51cb6190": [
+    "Your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", sets this."
+  ],
   "ed483e51504adff4": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントは Cloud Workers 優先に設定されています。ここで Hand to a worker に渡したタスクはこのマシンで実行されます。",
   "d511fe43a99fd62a": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントはこのマシンに設定されているため、Hand to a worker に渡したタスクはここで実行されます。",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
@@ -4642,6 +4654,62 @@
   "f4254947918e18a5": "プッシュしてクラウドで実行",
   "7177f08b49b1753e": "Cloud Workers に使える LibraOS のクレジットが足りません。",
   "1cd6128fbcb522f7": "プランの Cloud Workers の利用枠を使い切りました。",
+  "6b53936962c8c482": "Task handed to a worker",
+  "cd9e0573b4527cba": "Not started",
+  "599643b50c24d765": "Cloud job ended: {state}",
+  "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
+  "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
+  "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
+  "d5bc97c9352fe0bc": "This checkout already has {branch}.",
+  "d4606b9b29e84812": "{branch} could not be brought in without a conflict; merge it by hand.",
+  "bbac614a7175610c": "This task has no branch to bring in.",
+  "575574c08e30c52d": "Waiting for LibraOS Engine to place it",
+  "67db39a678203a51": [
+    "cap ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "a0b2d3c5a0cfcaff": [
+    "check ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "8a1729bc226e207c": "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin to raise it. This task runs on this machine.",
+  "ad6f4e0670f9160f": [
+    "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin, ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "edf9557d50f7f182": "Your team’s Cloud Workers allowance is used up. Ask your team admin to raise it. This task runs on this machine.",
+  "a588b1867debcc68": [
+    "Your team’s Cloud Workers allowance is used up. Ask your team admin,",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", to raise it. This task runs on this machine."
+  ],
+  "9cb196053b09c2b0": "Open PR",
+  "7ac4455553fe632a": "続行",
+  "b90e87f4b7125237": "詳細",
+  "3befbe3dae383b10": "Upgrade",
+  "08b417315e005899": "Turn on overage",
+  "86b5fa126492bfed": "Install App",
+  "ed020cb686f15fa7": "Install Claude Code or Codex on this machine and sign in, then Retry.",
+  "31b085a093eb0542": "Trust this repository",
+  "73924a35ae7968c0": "Pull to local",
   "15903f7ea6a43f95": "{action}: {agent}",
   "90192ee368972218": "インストールするエージェントはありません。LibraOS Gateway 経由でモデルを使え、料金は従量課金です。",
   "4681c4c9541539a4": "サインイン",
@@ -4769,6 +4837,7 @@
   "33d20fae30663f4a": "{until} まで利用枠を使い切りました",
   "f3e497bc68e005f8": "プランの利用枠を使い切りました",
   "84493284e9d72135": "クレジットが足りません",
+  "bfe5e623e0ade23c": "your share of the team’s allowance is used up",
   "7e59b895899cb4d2": "Cloud Workers が混み合っています",
   "e2d5d1fb8662182d": "プランのクラウドタスクがすべて実行中です",
   "e77c30692663c06e": "クラウドタスクの続き",
@@ -5027,7 +5096,6 @@
   "519dd506361059c9": "コマンド",
   "b851b1f4c772dea4": "待機中",
   "2188eee8f81b0f51": "サブエージェントを開く",
-  "b90e87f4b7125237": "詳細",
   "16dc67f5429d8bae": "バックグラウンドの作業",
   "28bb7ce40dfd349a": "質問への回答にターミナルの出力は追加できません。",
   "801cb8edea94b8f6": "先に質問に回答するか閉じてから、チャットに追加してください。",
@@ -7069,7 +7137,6 @@
     " が要求するパスワードまたは確認コードを入力してください。LibraOS Next は応答をローカルの SSH プロセスに渡し、このホストで再利用するためにメモリに保持します。ディスクには書き込みません。"
   ],
   "1c26f62937f27d39": "SSH キーでパスワードを代用できる場合もありますが、サーバーによっては確認コードが必要です。",
-  "7ac4455553fe632a": "続行",
   "7f8953447668d0be": "折りたたみコマンドがタイムアウトしました。",
   "650a0c4c97430f03": "折りたたみの姿勢を変更できませんでした。",
   "7bf0984b4aa3005b": "Android の折りたたみ操作",
