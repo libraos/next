@@ -3969,6 +3969,18 @@
   "d7f5f1d85b52e771": "Ningún repositorio coincide. Escribe OWNER/REPO para usar uno que no aparece.",
   "0710072fc281dfe0": "este checkout",
   "41a6050b8761132d": "Ninguno de los repositorios en los que tu cuenta de GitHub puede hacer push tiene la LibraOS GitHub App.",
+  "7bfb53fe91e2b515": "Se detiene en {cap} US$",
+  "7752ff37a04c6c43": "Normalmente {low}–{high} US$ (mediana {median} US$, de {jobs, plural, one {{jobs} trabajo reciente} other {{jobs} trabajos recientes}})",
+  "6d908349434fa159": [
+    "Límite ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " US$"
+  ],
+  "bc2618a1721db675": "Ver coste",
   "70227be0635ae14a": "Branch {branch} against the default branch, compared in {checkout}.",
   "3516a93a69d05010": "Fetching the branch from GitHub…",
   "98d35a12a5e5b9a8": "This branch has no changes against the default branch.",
@@ -4790,7 +4802,6 @@
   "1da70a54f75e15f2": "No dollar limit: the budget names only minutes.",
   "bad9e5dc1d8f4372": "Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).",
   "b77cf4ce030a03fd": "Budget up to {cap} (similar tasks cost {low}–{high}).",
-  "1105b01379db64cd": "The estimate comes from local runs of similar tasks.",
   "4dda41ea257ced6b": "Se ejecuta en una rama nueva en su propio worktree, a partir de {branch}.",
   "e100c30ab0c762bd": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers.",
   "2595e7b187340f8a": "El archivo del campo de clave de OpenAI contiene una clave de Anthropic, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",

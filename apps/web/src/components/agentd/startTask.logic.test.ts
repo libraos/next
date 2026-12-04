@@ -6,6 +6,7 @@ import { makeStreamingTimelineFixture } from "~/test-fixtures";
 import {
   autoBudget,
   cloudGitHubProblem,
+  cloudJobTool,
   cloudRepositoryMatches,
   budgetMinutes,
   cloudOfferEnded,
@@ -30,6 +31,7 @@ import {
   taskDraftReply,
   taskMissingInputs,
   taskStartProblem,
+  usdAmount,
 } from "./startTask.logic";
 
 it("matches listed repositories on any part of OWNER/REPO, ignoring case", () => {
@@ -304,6 +306,34 @@ it("fills the budget from agentd's estimate, capped by the cloud balance", () =>
   expect(localBudget({ minutes: 45, dollars: 2.5 }, false)).toBe("45m");
   expect(budgetMinutes("45m,$5")).toBe(45);
   expect(budgetMinutes("$5")).toBeNull();
+});
+
+it("reads the cloud estimate for the tool Engine will run the job on", () => {
+  const job = (
+    modelAccess: "libraos" | "byok" | "subscription",
+    plan: "claude" | "codex",
+    keys: { anthropicKey?: boolean; openaiKey?: boolean } = {},
+  ) =>
+    cloudJobTool({
+      modelAccess,
+      plan,
+      anthropicKey: keys.anthropicKey ?? false,
+      openaiKey: keys.openaiKey ?? false,
+    });
+  expect(job("subscription", "codex")).toBe("codex");
+  expect(job("subscription", "claude")).toBe("claude");
+  expect(job("byok", "codex", { openaiKey: true })).toBe("codex");
+  expect(job("byok", "claude", { anthropicKey: true, openaiKey: true })).toBe("claude");
+  expect(job("byok", "claude")).toBe("claude");
+  // Another access's plan is no part of the job.
+  expect(job("libraos", "codex", { openaiKey: true })).toBe("claude");
+});
+
+it("writes dollars after US$ as whole dollars or cents", () => {
+  expect(usdAmount(5, "en-US")).toBe("5");
+  expect(usdAmount(1.5, "en-US")).toBe("1.50");
+  expect(usdAmount(0.4321, "en-US")).toBe("0.43");
+  expect(usdAmount(1234.5, "de-DE")).toBe("1.234,50");
 });
 
 it("defaults model access to LibraOS when signed in or the Gateway is connected", () => {

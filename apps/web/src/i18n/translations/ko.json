@@ -3969,6 +3969,17 @@
   "d7f5f1d85b52e771": "일치하는 저장소가 없습니다. 목록에 없는 저장소를 사용하려면 OWNER/REPO를 입력하세요.",
   "0710072fc281dfe0": "이 체크아웃",
   "41a6050b8761132d": "GitHub 계정이 푸시할 수 있는 저장소 중 LibraOS GitHub App이 설치된 곳이 없습니다.",
+  "7bfb53fe91e2b515": "US${cap}에서 중지",
+  "7752ff37a04c6c43": "보통 US${low}–US${high} (중앙값 US${median}, 최근 작업 {jobs}건 기준)",
+  "6d908349434fa159": [
+    "한도 US$",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "bc2618a1721db675": "비용 보기",
   "70227be0635ae14a": "Branch {branch} against the default branch, compared in {checkout}.",
   "3516a93a69d05010": "Fetching the branch from GitHub…",
   "98d35a12a5e5b9a8": "This branch has no changes against the default branch.",
@@ -4788,7 +4799,6 @@
   "1da70a54f75e15f2": "No dollar limit: the budget names only minutes.",
   "bad9e5dc1d8f4372": "Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).",
   "b77cf4ce030a03fd": "Budget up to {cap} (similar tasks cost {low}–{high}).",
-  "1105b01379db64cd": "The estimate comes from local runs of similar tasks.",
   "4dda41ea257ced6b": "{branch}에서 만든 새 브랜치로, 자체 워크트리에서 실행됩니다.",
   "e100c30ab0c762bd": "Cloud Workers를 확인하기 위해 LibraOS Engine에 연결할 수 없습니다.",
   "2595e7b187340f8a": "OpenAI 키 칸의 파일에 Anthropic 키가 들어 있어 아무것도 제출되지 않았습니다. 각 키 파일을 해당 제공자의 칸에 넣으세요.",

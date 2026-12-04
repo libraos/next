@@ -17,6 +17,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
   agentdEnvironment,
+  useAgentdCloudEstimate,
   useAgentdGitIdentity,
   useAgentdStatus,
   useAgentdTaskDefaults,
@@ -31,6 +32,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { Button } from "../ui/button";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
+import { CloudCostLines } from "./CloudTaskCost";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { followCloudKeyFiles } from "./PendingCloudKeyFiles";
 import { CloudAllowancePrompt, TaskPlacement } from "./TaskRouting";
@@ -210,6 +212,17 @@ export function useTaskPlan({
       : formatUpcomingTimestamp(window.resetsAt, timestampFormat, nowMs, undefined, resolve) ||
         null;
   const placementText = placement === null ? null : placementLine(placement, { until }, resolve);
+  // An automatic task Engine would send to the cloud runs on its worker's tool, with the budget
+  // Start sends it.
+  const autoCloud =
+    placement?.placement === "cloud" && (worker === "claude" || worker === "codex")
+      ? { tool: worker, budget: autoTaskBudget(validation.input.budget, defaultBudget) }
+      : null;
+  // Read as the cloud Start opens, again only for another tool; Start never waits on it.
+  const cloudEstimate = useAgentdCloudEstimate(
+    cloud.enabled ? cloud.tool : (autoCloud?.tool ?? null),
+    environmentId,
+  );
   // Engine places a task only while the account runs tasks on Cloud Workers first: This machine
   // starts it here unrouted, whatever account Engine's own key would read.
   const routed = cloud.auto && route?.setting === "auto";
@@ -372,21 +385,24 @@ export function useTaskPlan({
       readiness.kind === "unknown" ||
       (cwd !== null && (git.data === null || gitIdentity.isPending));
 
-  // A local dollar limit is promised only when agentd can hold it.
-  const localDollars = validation.budget === null ? budgetDollarCap(validation.input.budget) : null;
-  const localMinutes = budgetMinutes(validation.input.budget);
+  // A local dollar limit is promised only when agentd can hold it. An automatic cloud task's is
+  // the budget Start sends, without the local default's dollars.
+  const sentBudget = autoCloud?.budget ?? validation.input.budget;
+  const sentDollars =
+    autoCloud !== null || validation.budget === null ? budgetDollarCap(sentBudget) : null;
+  const sentMinutes = budgetMinutes(sentBudget);
   // Still asked for the cloud while its probe is unanswered: the cap is the cloud's, not the local one.
   const capText =
     cloud.enabled || cloud.waiting
       ? money(Number(cloud.dollars) || 0)
-      : localDollars === null
+      : sentDollars === null
         ? null
-        : money(localDollars);
+        : money(sentDollars);
   const budgetPart =
     capText !== null
       ? gt("budget up to {cap}", { cap: capText })
-      : localMinutes !== null
-        ? gt("time limit {minutes} min", { minutes: localMinutes })
+      : sentMinutes !== null
+        ? gt("time limit {minutes} min", { minutes: sentMinutes })
         : null;
   const models = cloud.enabled
     ? cloud.modelAccess === "libraos"
@@ -413,21 +429,38 @@ export function useTaskPlan({
   ]
     .filter((part) => part !== null)
     .join(" · ");
+  // A cloud Start says what it stops at and what recent cloud jobs cost; the local estimate isn't
+  // theirs.
+  const cloudCost =
+    cloud.enabled || cloud.waiting
+      ? {
+          cap: cloud.budgetValid ? Number(cloud.dollars) : null,
+          estimate: cloud.enabled ? (cloudEstimate.data ?? null) : null,
+        }
+      : autoCloud !== null
+        ? {
+            // Credits pay the cap asked for. Engine lowers a plan's to what its allowance has left,
+            // and with none asked uses the account's own, neither of which Next can read.
+            cap: placement?.funding === "credits" ? sentDollars : null,
+            estimate: cloudEstimate.data ?? null,
+          }
+        : null;
   const estimateLine =
-    capText === null
-      ? dollarBudgets === false
-        ? gt("No dollar limit: LibraOS Engine on this machine has no model prices.")
-        : gt("No dollar limit: the budget names only minutes.")
-      : estimate === null
-        ? gt("Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).", {
-            cap: capText,
-          })
-        : gt("Budget up to {cap} (similar tasks cost {low}–{high}).", {
-            cap: capText,
-            low: money(estimate.low),
-            high: money(estimate.high),
-          }) +
-          (cloud.enabled ? ` ${gt("The estimate comes from local runs of similar tasks.")}` : "");
+    cloudCost !== null
+      ? null
+      : capText === null
+        ? dollarBudgets === false
+          ? gt("No dollar limit: LibraOS Engine on this machine has no model prices.")
+          : gt("No dollar limit: the budget names only minutes.")
+        : estimate === null
+          ? gt("Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).", {
+              cap: capText,
+            })
+          : gt("Budget up to {cap} (similar tasks cost {low}–{high}).", {
+              cap: capText,
+              low: money(estimate.low),
+              high: money(estimate.high),
+            });
 
   const defaultBranch = branch === "protected" ? (git.data?.refName ?? null) : null;
   const whereLine =
@@ -585,6 +618,7 @@ export function useTaskPlan({
     checking,
     summary,
     estimateLine,
+    cloudCost,
     whereLine,
     defaultBudget,
     autoBudget: autoTaskBudget("", defaultBudget),
@@ -612,6 +646,7 @@ export function TaskPlanSummary({
     ReturnType<typeof useTaskPlan>,
     | "summary"
     | "estimateLine"
+    | "cloudCost"
     | "whereLine"
     | "problem"
     | "needsCredits"
@@ -652,7 +687,11 @@ export function TaskPlanSummary({
         />
       ) : null}
       <p className="wrap-anywhere text-sm">{plan.summary}</p>
-      <p className="text-muted-foreground text-xs">{plan.estimateLine}</p>
+      {plan.cloudCost !== null ? (
+        <CloudCostLines cap={plan.cloudCost.cap} estimate={plan.cloudCost.estimate} />
+      ) : plan.estimateLine !== null ? (
+        <p className="text-muted-foreground text-xs">{plan.estimateLine}</p>
+      ) : null}
       {plan.whereLine !== null ? (
         <p className="wrap-anywhere text-muted-foreground text-xs">{plan.whereLine}</p>
       ) : null}

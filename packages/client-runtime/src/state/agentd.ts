@@ -1,4 +1,8 @@
-import { type AgentdCloudReposInput, WS_METHODS } from "@t3tools/contracts";
+import {
+  type AgentdCloudEstimateInput,
+  type AgentdCloudReposInput,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { Atom } from "effect/reactivity";
@@ -286,6 +290,16 @@ export function createAgentdEnvironmentAtoms<R, E>(
       execute: (input: AgentdCloudReposInput) =>
         request(WS_METHODS.agentdCloudRepos, input).pipe(
           whenUnknownRequest(WS_METHODS.agentdCloudRepos, { state: "server_outdated" } as const),
+        ),
+    }),
+    // What recent cloud jobs cost, read as a Start view opens. A server older than the read has no
+    // estimate to give, like an Engine without `cloud estimate`.
+    cloudEstimate: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:cloud-estimate",
+      staleTimeMs: 10 * 60_000,
+      execute: (input: AgentdCloudEstimateInput) =>
+        request(WS_METHODS.agentdCloudEstimate, input).pipe(
+          whenUnknownRequest(WS_METHODS.agentdCloudEstimate, null),
         ),
     }),
     cloudGitHubConnect: createEnvironmentRpcCommand(runtime, {

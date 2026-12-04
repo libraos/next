@@ -125,6 +125,12 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdCloudRepos)).toBe(AuthOrchestrationReadScope);
   });
 
+  it("lets anyone who reads the environment see what Cloud Workers jobs usually cost", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentdCloudEstimate)).toBe(
+      AuthOrchestrationReadScope,
+    );
+  });
+
   it("lets file readers see a task folder and takes source control to add a repository to it", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.workspaceTaskFolder)).toBe(AuthFilesystemReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.workspaceAddTaskFolderRepository)).toBe(

@@ -212,6 +212,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
         worker_usd: NullableNumber,
         inference_usd: NullableNumber,
         total_usd: NullableNumber,
+        /** The job's page in Console, where its cost is itemised; absent before Engine sent it. */
+        cost_url: NullableString,
         note: NullableString,
         result: NullableString,
         reason: NullableString,
@@ -505,6 +507,8 @@ export const AgentdTask = Schema.Struct({
       workerUsd: Schema.NullOr(Schema.Number),
       inferenceUsd: Schema.NullOr(Schema.Number),
       totalUsd: Schema.NullOr(Schema.Number),
+      /** The job's cost page in Console; absent when Engine names none. */
+      costUrl: Schema.optionalKey(Schema.String),
       /** The job failed because the Job API's GitHub App can't reach the repository. */
       problem: Schema.optionalKey(Schema.Literals(["repository"])),
       githubRefusal: Schema.optionalKey(AgentdCloudGitHubRefusal),
@@ -818,6 +822,21 @@ export const AgentdCloudRepos = Schema.Union([
   }),
 ]);
 export type AgentdCloudRepos = typeof AgentdCloudRepos.Type;
+
+export const AgentdCloudEstimateInput = Schema.Struct({
+  /** The tool the cloud job will run, as `agentd cloud estimate --tool` names it. */
+  tool: Schema.Literals(["claude", "codex"]),
+});
+export type AgentdCloudEstimateInput = typeof AgentdCloudEstimateInput.Type;
+
+/** What recent cloud jobs with this tool cost, from `agentd cloud estimate --json`. */
+export const AgentdCloudEstimate = Schema.Struct({
+  jobs: Schema.Number,
+  lowUsd: Schema.Number,
+  medianUsd: Schema.Number,
+  highUsd: Schema.Number,
+});
+export type AgentdCloudEstimate = typeof AgentdCloudEstimate.Type;
 
 export const AgentdCloudGitHubConnectResult = Schema.Union([
   Schema.Struct({ state: Schema.Literal("connected"), login: Schema.String }),
