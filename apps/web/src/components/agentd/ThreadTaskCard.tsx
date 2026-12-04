@@ -36,7 +36,7 @@ import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
-import { StopTaskButton } from "./AgentdBackgroundTaskRow";
+import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
   finishedAgentdTaskLabel,
@@ -52,6 +52,7 @@ import {
   adminLabel,
   latestProgress,
   memberLimitKind,
+  threadTaskFailedCheck,
   progressLine,
   threadTaskChanges,
   threadTaskFixes,
@@ -154,6 +155,8 @@ export function ThreadTaskCard({
   const reason = placement?.reason ?? null;
   const member = offer.member === true || routing.route?.member === true;
   const startProblem = task?.parked ?? task?.startProblem ?? task?.note ?? task?.queueBlock ?? null;
+  const failedCheck = threadTaskFailedCheck(task?.verdict?.check);
+  const branch = task?.branch ?? status?.branch ?? null;
   const [retryError, setRetryError] = useState<string | null>(null);
   const fixes = threadTaskFixes({
     phase,
@@ -163,6 +166,8 @@ export function ThreadTaskCard({
     route: routing.route,
     startProblem,
     retryError,
+    check: task?.check ?? null,
+    branch,
   });
   const admin = member
     ? adminLabel(
@@ -172,13 +177,13 @@ export function ThreadTaskCard({
     : null;
   const memberKind = member ? memberLimitKind(reason) : null;
   const ended = phase === "ended";
+  const stopped = phase === "stopped";
   // Engine may still hold an ended task open (a worker that exited): Stop closes it.
   const finished = status !== null && isFinishedAgentdTask(status.state);
   const costUsd = task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null;
   const startedAt = Date.parse(task?.started ?? status?.started ?? "");
   const title = task?.title || task?.goal || status?.title || gt("Task handed to a worker");
   const pullRequest = task?.cloud?.pullRequest?.url ?? null;
-  const branch = task?.branch ?? status?.branch ?? null;
   const { cwd } = useTaskDirectory(threadRef);
   const [reviewing, setReviewing] = useState(false);
   const changes = threadTaskChanges(phase, task);
@@ -240,13 +245,19 @@ export function ThreadTaskCard({
               ? gt("Starting…")
               : finished
                 ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
-                : phase === "not-started"
-                  ? gt("Not started")
-                  : ended && status.runsOn === "cloud"
-                    ? gt("Cloud job ended: {state}", { state: status.cloudState ?? "" })
-                    : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
+                : stopped
+                  ? failedCheck === null
+                    ? gt("Worker stopped")
+                    : gt("Check failed")
+                  : phase === "not-started"
+                    ? gt("Not started")
+                    : ended && status.runsOn === "cloud"
+                      ? gt("Cloud job ended: {state}", { state: status.cloudState ?? "" })
+                      : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
-          {!ended && Number.isFinite(startedAt) ? <LiveDuration startedAt={startedAt} /> : null}
+          {!ended && !stopped && Number.isFinite(startedAt) ? (
+            <LiveDuration startedAt={startedAt} />
+          ) : null}
           {costUsd !== null ? <span>{money(costUsd)}</span> : null}
           {ended && task?.verdict?.check ? (
             <span>
@@ -255,7 +266,7 @@ export function ThreadTaskCard({
               </T>
             </span>
           ) : null}
-          {ended && branch ? <span className="font-mono">{branch}</span> : null}
+          {(ended || stopped) && branch ? <span className="font-mono">{branch}</span> : null}
         </p>
 
         {progress !== null ? (
@@ -288,6 +299,11 @@ export function ThreadTaskCard({
 
         {phase === "not-started" && startProblem ? (
           <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
+        ) : null}
+        {stopped && (failedCheck ?? startProblem) ? (
+          <p className="wrap-anywhere text-warning-foreground" data-testid="thread-task-check">
+            {failedCheck ?? startProblem}
+          </p>
         ) : null}
         {phase === "waiting" && task?.waitingFor ? (
           <p className="wrap-anywhere text-warning-foreground">{task.waitingFor}</p>
@@ -509,6 +525,10 @@ function FixButton({
       return (
         <RetryStartButton threadRef={threadRef} id={id} worker={worker} onError={onRetryError} />
       );
+    case "recheck":
+      return <RecheckTaskButton id={id} environmentId={threadRef.environmentId} />;
+    case "pull":
+      return <PullToLocalButton threadRef={threadRef} id={id} />;
   }
 }
 

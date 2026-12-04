@@ -342,6 +342,10 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
             .findLast((event) => DISPATCH_PROBLEM.test(event.note ?? ""))?.note,
         ))
       : null;
+  // Diagnostics carry a kind; a claim is logged as a transition to claimed.
+  const workedOn =
+    history.some((event) => !event.kind && event.state === "claimed") ||
+    (show.results ?? []).some(({ diff_stat }) => nonEmpty(diff_stat) !== null);
   const queuedSince =
     show.state === "offered" && lastNonOffer >= 0
       ? nonEmpty(
@@ -395,6 +399,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(pickup === undefined ? {} : { queuePickup: pickup }),
     ...(queueBlock === null ? {} : { queueBlock }),
     ...(startProblem === null ? {} : { startProblem }),
+    ...(workedOn ? { workedOn } : {}),
     updated: nonEmpty(show.updated),
     ...routeFields(show),
     ...(cloudState === null

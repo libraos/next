@@ -13,13 +13,19 @@ import { threadTaskEnded } from "@t3tools/shared/agentdThreadTask";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
-import { isFinishedAgentdTask } from "./backgroundTasks.logic";
+import { isFailedCheck, isFinishedAgentdTask } from "./backgroundTasks.logic";
 import type { Placement } from "./cloudRouting.logic";
 
 // The task card a thread shows for each task it handed to a worker: where it runs and why, what it
 // is doing, and the one-click fix for a fallback or a start that failed.
 
-export type ThreadTaskPhase = "starting" | "not-started" | "running" | "waiting" | "ended";
+export type ThreadTaskPhase =
+  | "starting"
+  | "not-started"
+  | "running"
+  | "waiting"
+  | "stopped"
+  | "ended";
 
 type Row = Pick<
   AgentdTaskRow,
@@ -34,17 +40,24 @@ type Row = Pick<
 >;
 type Details = Pick<
   AgentdTask,
-  "parked" | "note" | "startProblem" | "budgetState" | "waitingFor" | "workerTool" | "created"
+  | "parked"
+  | "note"
+  | "startProblem"
+  | "budgetState"
+  | "waitingFor"
+  | "workerTool"
+  | "created"
+  | "verdict"
+  | "workedOn"
 >;
 
 /** How long an offered task may wait for its worker before the card says it didn't start. */
 const START_GRACE_MS = 2 * 60 * 1000;
 
 /**
- * starting: Engine has not listed it yet, or its worker is still starting. not-started: offered
- * here with no worker after the grace, or at once when Engine says why it didn't start (an
- * untrusted folder, a missing agent), the case a person must see. waiting: a worker waits for a
- * person.
+ * not-started: offered here with no worker after the grace, or at once when Engine says why it
+ * didn't start. stopped: offered again after a worker claimed it, left changes or failed its check,
+ * so Retry would drop its work. waiting: a worker waits for a person.
  */
 export function threadTaskPhase(
   row: Row | null,
@@ -62,6 +75,7 @@ export function threadTaskPhase(
   )
     return "waiting";
   if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
+    if (details?.workedOn === true || isFailedCheck(details?.verdict?.check)) return "stopped";
     const waited = nowMs - Date.parse(details?.created ?? "");
     return details?.parked !== undefined ||
       details?.startProblem !== undefined ||
@@ -71,6 +85,12 @@ export function threadTaskPhase(
       : "starting";
   }
   return "running";
+}
+
+/** A stopped task's failing check, its first line; null when its worker stopped with none failed. */
+export function threadTaskFailedCheck(check: string | null | undefined): string | null {
+  if (check == null || !isFailedCheck(check)) return null;
+  return (check.split(/\r?\n/, 1)[0] ?? check).trim();
 }
 
 /** Where the task runs and why: Engine's offer answer first, then the task as Engine lists it. */
@@ -105,7 +125,9 @@ export type ThreadTaskFix =
   | { readonly kind: "set-up-cloud" }
   | { readonly kind: "trust-folder" }
   | { readonly kind: "install-agent" }
-  | { readonly kind: "retry" };
+  | { readonly kind: "retry" }
+  | { readonly kind: "recheck" }
+  | { readonly kind: "pull" };
 
 export interface ThreadTaskFixInput {
   readonly phase: ThreadTaskPhase;
@@ -118,6 +140,10 @@ export interface ThreadTaskFixInput {
   readonly startProblem: string | null;
   /** Why the card's own Retry failed. */
   readonly retryError?: string | null;
+  /** The task's check command, which a stopped task can run again. */
+  readonly check?: string | null;
+  /** The worker's branch, which a stopped task can bring into this checkout. */
+  readonly branch?: string | null;
 }
 
 const UNTRUSTED = /\btrust/i;
@@ -128,7 +154,10 @@ function isUntrustedProblem(problem: string | null | undefined): boolean {
 }
 const NO_AGENT = /not (?:found|installed)|no such file|command not found|ENOENT/i;
 
-/** The buttons a card offers: the fallback's fix (section D of cloud-first routing), then Retry. */
+/**
+ * The buttons a card offers: the fallback's fix (section D of cloud-first routing), then Retry for
+ * a task that never started, or Re-run check and Pull to local for one that stopped.
+ */
 export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
   const { offer, route } = input;
   const fixes: ThreadTaskFix[] = [];
@@ -163,6 +192,10 @@ export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
     if (input.startProblem !== null && NO_AGENT.test(input.startProblem))
       fixes.push({ kind: "install-agent" });
     fixes.push({ kind: "retry" });
+  }
+  if (input.phase === "stopped") {
+    if (input.check) fixes.push({ kind: "recheck" });
+    if (input.branch) fixes.push({ kind: "pull" });
   }
   return fixes;
 }

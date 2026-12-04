@@ -223,3 +223,38 @@ describe("why an offered task's worker didn't start", () => {
     ).not.toHaveProperty("startProblem");
   });
 });
+
+describe("whether a worker took an offered task before", () => {
+  const offered = (extra: Record<string, unknown>) =>
+    agentdTask({ id: "hof-abc123", state: "offered", title: "Fix export", ...extra }, null);
+  const queued = { state: "offered", created: "2026-12-04T17:00:00Z", kind: null, note: "" };
+
+  it("is so once a worker claimed it, even after its failed check released it", () => {
+    const task = offered({
+      history: [
+        queued,
+        { state: "claimed", created: "2026-12-04T17:01:00Z", kind: null, note: "" },
+        { state: "offered", created: "2026-12-04T17:03:00Z", kind: null, note: "check failed" },
+      ],
+      results: [{ check_result: "failed: exit 1", diff_stat: "1 file changed" }],
+    });
+    expect(task.workedOn).toBe(true);
+  });
+
+  it("is so when an ended worker's branch carries changes", () => {
+    expect(offered({ results: [{ check_result: "", diff_stat: "1 file changed" }] }).workedOn).toBe(
+      true,
+    );
+  });
+
+  it("is not for a worker that exited before claiming it, or a diagnostic logged as claimed", () => {
+    const task = offered({
+      history: [
+        queued,
+        { state: "claimed", created: "2026-12-04T17:00:05Z", kind: "run", note: "started" },
+      ],
+      results: [{ check_result: "not run", diff_stat: "" }],
+    });
+    expect(task).not.toHaveProperty("workedOn");
+  });
+});

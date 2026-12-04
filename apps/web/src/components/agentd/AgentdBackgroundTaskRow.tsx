@@ -379,7 +379,10 @@ function ContinueLocallyButton(props: {
   );
 }
 
-function RecheckTaskButton(props: { readonly id: string; readonly environmentId: EnvironmentId }) {
+export function RecheckTaskButton(props: {
+  readonly id: string;
+  readonly environmentId: EnvironmentId;
+}) {
   const { environmentId, id } = props;
   const resolve = useMessages();
   const canRecheck = useAtomValue(agentdEnvironment.recheckTask.permissionAtom(environmentId));

@@ -254,7 +254,7 @@ it.effect("continues the thread once when the task its agent offered ends", () =
     assert.include(message.text, "verdict verified");
     assert.include(message.text, `branch agentd/${TASK}`);
     assert.equal(message.createdBy, "agent");
-    assert.equal(message.notification?.summary, `Task ${TASK} ended`);
+    assert.equal(message.notification?.summary, "Task “Add a line to the README” ended");
   }).pipe(Effect.provide(layerFor(listed)));
 });
 
