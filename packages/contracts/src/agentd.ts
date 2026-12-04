@@ -164,6 +164,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
   parked: NullableString,
   lease_started: NullableString,
   dispatched: NullableString,
+  /** Engine's 0 or 1: its worker did not start (a refused dispatch). */
+  dispatch_failed: Schema.optionalKey(Schema.NullOr(Schema.Union([Schema.Number, Schema.Boolean]))),
   history: Schema.optionalKey(
     Schema.NullOr(
       Schema.Array(

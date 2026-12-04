@@ -1810,6 +1810,86 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("Trust and Retry start again a task whose worker did not start or left unclaimed", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "new-repo");
+      yield* fs.makeDirectory(repo);
+      // As Engine leaves a Claude worker that exited before claiming in a folder it doesn't trust.
+      const gone = {
+        id: "hof-abc456",
+        state: "offered",
+        to_session: "any",
+        worker: "claude",
+        worker_tool: "claude",
+        worker_cwd: repo,
+        origin: { dir: repo },
+        dispatched: "2026-12-04T03:00:00+00:00",
+        dispatch_failed: 0,
+        claimer: null,
+        worker_running: false,
+        worker_state: "gone",
+        worker_note: "Claude Code does not trust this folder",
+      };
+      let details: Record<string, unknown> = gone;
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const line = input.args.join(" ");
+        calls.push(line);
+        if (line === `handoff show ${gone.id} --json`)
+          return Effect.succeed(output(JSON.stringify(details)));
+        if (line === `handoff dispatch ${gone.id} --tool claude`)
+          return Effect.succeed(output("{}"));
+        if (line === "handoff list --limit 20 --json") return Effect.succeed(output("[]"));
+        return Effect.die(`unexpected agentd ${line}`);
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      const retry = { id: gone.id, worker: "claude", action: "queued" } as const;
+      const dispatches = () => calls.filter((call) => call.startsWith("handoff dispatch"));
+
+      expect(yield* Effect.flip(bridge.retryStart(retry))).toMatchObject({ untrustedFolder: repo });
+      expect(dispatches()).toEqual([]);
+      expect(yield* bridge.retryStart({ ...retry, trustedFolder: repo })).toEqual({
+        id: gone.id,
+        started: true,
+        note: null,
+      });
+      // The same task again in its own checkout, as Engine's Start again: no app session, no --cwd.
+      expect(dispatches()).toEqual([`handoff dispatch ${gone.id} --tool claude`]);
+      expect(calls.some((call) => call.startsWith("session join"))).toBe(false);
+
+      // A refused dispatch Engine marked failed before any worker ran is started again alike.
+      const refused = { ...gone, worker_state: null, dispatch_failed: 1 };
+      for (const failed of [refused, { ...refused, dispatch_failed: true }]) {
+        details = failed;
+        calls.length = 0;
+        expect(yield* bridge.retryStart(retry)).toMatchObject({ started: true });
+        expect(dispatches()).toEqual([`handoff dispatch ${gone.id} --tool claude`]);
+      }
+
+      for (const changed of [
+        { state: "claimed" },
+        { claimer: "claude-ab1234" },
+        { worker_running: true },
+        { worker_state: "stopped" },
+        { worker_state: null },
+        { parked: "breaker: too many failed attempts" },
+        { budget_state: "budget_exceeded" },
+        { budget_state: "stopped" },
+        { cloud_state: "failed" },
+        { required_labels: ["gpu=a100"] },
+        { to_session: "codex-other" },
+      ]) {
+        details = { ...gone, ...changed };
+        calls.length = 0;
+        yield* Effect.flip(bridge.retryStart(retry));
+        expect(dispatches()).toEqual([]);
+      }
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("asks before a Claude worker runs where Claude Code was never trusted", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

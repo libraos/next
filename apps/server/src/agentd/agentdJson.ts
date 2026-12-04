@@ -230,6 +230,26 @@ export function heldOffer(show: AgentdHandoffShowJson): boolean {
   );
 }
 
+/**
+ * A task whose last worker did not start or exited before claiming it (Claude Code refusing an
+ * untrusted folder), which Engine's own Start again dispatches again on the same task: offered to
+ * any session, nothing running or holding it, and not parked, stopped at its budget or in the cloud.
+ */
+export function failedStart(show: AgentdHandoffShowJson): boolean {
+  return (
+    show.state === "offered" &&
+    (show.worker_state === "gone" || !!show.dispatch_failed) &&
+    !show.claimer &&
+    !show.worker_running &&
+    !show.parked &&
+    show.budget_state !== "stopped" &&
+    show.budget_state !== "budget_exceeded" &&
+    show.to_session === "any" &&
+    !show.required_labels?.length &&
+    runsOn(show) === "local"
+  );
+}
+
 // Core's lease and command parks clear through unpark and command approval, respectively.
 function requiredParkAction(reason: string): AgentdTask["parkAction"] {
   if (/^(?:breaker|budget|undelivered|diverged): /.test(reason)) return "unpark";
