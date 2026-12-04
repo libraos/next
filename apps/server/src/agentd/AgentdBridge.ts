@@ -836,9 +836,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   // Claude Code checks the main checkout, also for a worktree, then the folder and its parents.
+  // `exactly` (Trust this repository): a parent's trust is not enough, the checkout is trusted itself.
   const ensureClaudeTrust = Effect.fn("AgentdBridge.ensureClaudeTrust")(function* (
     cwd: string,
     consent: boolean | string,
+    exactly = false,
   ) {
     const commonDir = yield* runner
       .run({
@@ -852,8 +854,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         Effect.orElseSucceed(() => null),
       );
     const folder = projectFolder(cwd, commonDir, pathService);
-    if ((yield* claudeTrust.trusted(folder)) || (yield* claudeTrust.trusted(cwd))) return;
-    if (consent !== true && consent !== folder)
+    const consented = consent === true || consent === folder;
+    if (exactly || consented) {
+      if (yield* claudeTrust.trusted(folder, true)) return;
+    } else if ((yield* claudeTrust.trusted(folder)) || (yield* claudeTrust.trusted(cwd))) return;
+    if (!consented)
       return yield* new AgentdCommandError({
         message: `Claude Code hasn’t been allowed to work in ${folder} yet.`,
         notSetUp: false,
@@ -1059,8 +1064,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     const cwd = checkout?.held === false ? checkout.folder : undefined;
     if (checkout !== undefined) {
       const consent = "trustedFolder" in input ? (input.trustedFolder ?? false) : false;
+      const exactly = "confirmTrust" in input && input.confirmTrust === true;
       if (input.worker === "claude" && checkout.folder !== null)
-        yield* ensureClaudeTrust(checkout.folder, consent);
+        yield* ensureClaudeTrust(checkout.folder, consent, exactly);
     }
     if (cwd !== undefined) yield* run(yield* args(() => agentdArgs.appSession(cwd)));
     if (!resolvingConflict || input.action === "force") {

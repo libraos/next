@@ -59,3 +59,47 @@ describe("a cloud job's cost page", () => {
     }
   });
 });
+
+describe("why an offered task's worker didn't start", () => {
+  const readiness =
+    'dispatch readiness: Claude Code does not trust /work/new-repo ("Workspace not trusted" at start)';
+  const offered = (extra: Record<string, unknown>) =>
+    agentdTask({ id: "hof-abc123", state: "offered", title: "Fix export", ...extra }, null);
+
+  it("is the worker note Engine left, beside a routing note that would hide it", () => {
+    const task = offered({
+      worker_note: readiness,
+      cloud: { state: null, reason: "repository_not_installed: the App is not installed" },
+    });
+    expect(task.startProblem).toBe(readiness);
+  });
+
+  it("is the last refused dispatch in history since the task was last taken", () => {
+    const history = [
+      { state: "offered", created: "2026-12-04T17:00:00Z", kind: null, note: "" },
+      {
+        state: "offered",
+        created: "2026-12-04T17:00:05Z",
+        kind: "diag",
+        note: "dispatch failed: old",
+      },
+      { state: "claimed", created: "2026-12-04T17:01:00Z", kind: null, note: "" },
+      { state: "offered", created: "2026-12-04T17:02:00Z", kind: null, note: "lost" },
+      {
+        state: "offered",
+        created: "2026-12-04T17:02:05Z",
+        kind: "diag",
+        note: `error: ${readiness}`,
+      },
+      { state: "offered", created: "2026-12-04T17:02:06Z", kind: "diag", note: "queued" },
+    ];
+    expect(offered({ history }).startProblem).toBe(`error: ${readiness}`);
+    expect(offered({ history: history.slice(0, 4) }).startProblem).toBeUndefined();
+  });
+
+  it("is not kept once a worker has the task", () => {
+    expect(
+      agentdTask({ id: "hof-abc123", state: "claimed", worker_note: readiness }, null),
+    ).not.toHaveProperty("startProblem");
+  });
+});

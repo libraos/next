@@ -104,10 +104,30 @@ describe("Console route block", () => {
 
   it("says a team member's refused change is the owner's to make", () => {
     expect(readCloudRouteAnswer(204, null)).toEqual({});
-    expect(readCloudRouteAnswer(403, { message: "owner only" }).refusal).toMatch(/team's owner/);
+    const ownerOnly = { error: { type: "owner_only", message: "Only the account owner can." } };
+    expect(readCloudRouteAnswer(403, ownerOnly).refusal).toMatch(/team's owner/);
     expect(readCloudRouteAnswer(404, null).refusal).toMatch(/can't change where tasks run/);
     expect(readCloudRouteAnswer(500, { message: "boom" }).refusal).toBe(
       "LibraOS could not change where tasks run: boom",
+    );
+  });
+
+  it("tells an owner whose sign-in lacks the Workers scope to sign in again, not to ask the owner", () => {
+    const missingScope = {
+      error: { type: "missing_scope", code: "missing_scope", scope: "workers", message: "No." },
+    };
+    const refusal = readCloudRouteAnswer(403, missingScope).refusal;
+    expect(refusal).toMatch(/sign in again/);
+    expect(refusal).toMatch(/Console under Workers/);
+    expect(refusal).not.toMatch(/owner/);
+  });
+
+  it("names any other refusal's code", () => {
+    expect(readCloudRouteAnswer(403, { error: { type: "suspended" } }).refusal).toBe(
+      "LibraOS refused to change where tasks run (suspended).",
+    );
+    expect(readCloudRouteAnswer(403, { message: "owner only" }).refusal).toBe(
+      "LibraOS refused to change where tasks run (HTTP 403).",
     );
   });
 });

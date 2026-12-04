@@ -5,6 +5,7 @@ import type {
   LibraosCloudRouteReason,
   LibraosCloudRouteSetting,
 } from "@t3tools/contracts";
+import type { AgentdOfferGitHubRefusal } from "@t3tools/shared/agentdHandoffOffer";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -207,13 +208,20 @@ export function isMoneyReason(reason: string | null | undefined): boolean {
   );
 }
 
+export interface RouteReasonOptions {
+  /** When the allowance comes back, formatted. */
+  readonly until?: string | null;
+  /** github_not_ready's cause, when Engine named it. */
+  readonly github?: AgentdOfferGitHubRefusal | null;
+}
+
 /**
  * A route reason in plain words, as a task row or the dialog shows it after the placement;
- * null for a code this app doesn't know. `until` is when the allowance comes back, formatted.
+ * null for a code this app doesn't know.
  */
 export function routeReasonText(
   reason: string | null | undefined,
-  options: { readonly until?: string | null } = {},
+  options: RouteReasonOptions = {},
   resolve: MessageResolver = m,
 ): string | null {
   switch (reason) {
@@ -234,7 +242,10 @@ export function routeReasonText(
     case "no_github_repo":
       return resolve(msg("not a GitHub repository"));
     case "github_not_ready":
-      return resolve(msg("GitHub isn’t connected for this repository"));
+      // Console's not_found: GitHub is connected, but the App can't see the repository.
+      return options.github === "not_found" || options.github === "app_not_installed"
+        ? resolve(msg("the GitHub App isn’t installed on this repository"))
+        : resolve(msg("GitHub isn’t connected for this repository"));
     case "local_changes":
       return resolve(msg("changes not on GitHub"));
     case "allowance_exhausted":
@@ -269,7 +280,7 @@ export function placementLabel(placement: AgentdPlacement, resolve: MessageResol
  */
 export function placementLine(
   placement: Placement,
-  options: { readonly until?: string | null } = {},
+  options: RouteReasonOptions = {},
   resolve: MessageResolver = m,
 ): string {
   const where = placementLabel(placement.placement, resolve);

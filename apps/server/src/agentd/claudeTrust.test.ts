@@ -97,6 +97,9 @@ describe("trust keys and lookup", () => {
       ),
     ).toBe(true);
     expect(isTrusted(null, "/home/dev/app", posix)).toBe(false);
+    // Trust this repository asks for the checkout itself, not a trusted parent.
+    expect(isTrusted(config, "/home/dev/trusted", posix, true)).toBe(true);
+    expect(isTrusted(config, "/home/dev/trusted/packages/web", posix, true)).toBe(false);
   });
 
   it("keys a worktree by its main checkout", () => {

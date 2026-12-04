@@ -65,9 +65,13 @@ changes, and stops rather than replace a file Git ignores, such as a local confi
 starts your next request in the composer, so the follow-up task builds on the same branch. When the
 task ends, the session continues by itself and the agent reports the result. If the task ran on your
 machine instead of the cloud, the card says why and offers the fix, such as **Install App**, **Buy
-credits** or **Trust this repository** and **Retry**. When two sessions work in the same folder at
-once, a handed-off task can miss its card; it still shows with your background tasks. On a team,
-your team admin raises the allowance and sets **Run tasks on**.
+credits** or **Trust this repository** and **Retry**. A task on your machine shows **Starting…** for
+up to two minutes while its worker starts. If Claude Code refuses the folder, **Trust this
+repository** trusts the repository itself, even when a folder above it is already trusted, then starts
+the task again. When two sessions work in the same folder at once, a handed-off task can miss its
+card; it still shows with your background tasks. On a team, your team admin raises the allowance and
+sets **Run tasks on**. If the app says your sign-in can't change **Run tasks on**, sign out of
+LibraOS and sign in again, or change it in Console under **Workers**.
 
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to

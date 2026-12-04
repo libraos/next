@@ -1,5 +1,8 @@
 import type { AgentdTask, AgentdTaskRow, LibraosCloudRoute } from "@t3tools/contracts";
-import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import type {
+  AgentdHandoffOffer,
+  AgentdOfferGitHubRefusal,
+} from "@t3tools/shared/agentdHandoffOffer";
 import { threadTaskEnded } from "@t3tools/shared/agentdThreadTask";
 
 import { isFinishedAgentdTask } from "./backgroundTasks.logic";
@@ -23,7 +26,7 @@ type Row = Pick<
 >;
 type Details = Pick<
   AgentdTask,
-  "parked" | "note" | "budgetState" | "waitingFor" | "workerTool" | "created"
+  "parked" | "note" | "startProblem" | "budgetState" | "waitingFor" | "workerTool" | "created"
 >;
 
 /** How long an offered task may wait for its worker before the card says it didn't start. */
@@ -31,8 +34,9 @@ const START_GRACE_MS = 2 * 60 * 1000;
 
 /**
  * starting: Engine has not listed it yet, or its worker is still starting. not-started: offered
- * here with no worker after the grace, the case a person must see (an untrusted folder, a missing
- * agent, an offer with no worker). waiting: a worker waits for a person.
+ * here with no worker after the grace, or at once when Engine says why it didn't start (an
+ * untrusted folder, a missing agent), the case a person must see. waiting: a worker waits for a
+ * person.
  */
 export function threadTaskPhase(
   row: Row | null,
@@ -52,7 +56,7 @@ export function threadTaskPhase(
   if (row.runsOn !== "cloud" && row.state === "offered" && !row.workerRunning) {
     const waited = nowMs - Date.parse(details?.created ?? "");
     return details?.parked !== undefined ||
-      details?.note != null ||
+      details?.startProblem !== undefined ||
       row.workerState === "gone" ||
       waited > START_GRACE_MS
       ? "not-started"
@@ -77,6 +81,13 @@ export function threadTaskPlacement(
   return { placement, reason: (reason as Placement["reason"]) ?? null, funding: null };
 }
 
+/** Why GitHub kept the task here: Engine's code, else an Install App link means the App is missing. */
+export function threadTaskGitHubRefusal(
+  offer: Pick<AgentdHandoffOffer, "githubRefusal" | "installUrl">,
+): AgentdOfferGitHubRefusal | null {
+  return offer.githubRefusal ?? (offer.installUrl === undefined ? null : "app_not_installed");
+}
+
 export type ThreadTaskFix =
   | { readonly kind: "upgrade"; readonly url: string }
   | { readonly kind: "buy-credits"; readonly url: string | null }
@@ -97,9 +108,16 @@ export interface ThreadTaskFixInput {
   readonly route: Pick<LibraosCloudRoute, "upgradeUrl" | "creditsUrl" | "overageUrl"> | null;
   /** Why a local start failed, as Engine wrote it. */
   readonly startProblem: string | null;
+  /** Why the card's own Retry failed. */
+  readonly retryError?: string | null;
 }
 
 const UNTRUSTED = /\btrust/i;
+
+/** Engine's or Claude Code's words for a folder Claude Code won't work in. */
+function isUntrustedProblem(problem: string | null | undefined): boolean {
+  return problem != null && UNTRUSTED.test(problem);
+}
 const NO_AGENT = /not (?:found|installed)|no such file|command not found|ENOENT/i;
 
 /** The buttons a card offers: the fallback's fix (section D of cloud-first routing), then Retry. */
@@ -132,7 +150,7 @@ export function threadTaskFixes(input: ThreadTaskFixInput): ThreadTaskFix[] {
       break;
   }
   if (input.phase === "not-started") {
-    if (input.startProblem !== null && UNTRUSTED.test(input.startProblem))
+    if (isUntrustedProblem(input.startProblem) || isUntrustedProblem(input.retryError))
       fixes.push({ kind: "trust-folder" });
     if (input.startProblem !== null && NO_AGENT.test(input.startProblem))
       fixes.push({ kind: "install-agent" });

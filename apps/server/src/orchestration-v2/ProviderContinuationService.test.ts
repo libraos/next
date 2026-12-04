@@ -22,6 +22,7 @@ import * as Ref from "effect/Ref";
 import * as Semaphore from "effect/Semaphore";
 import * as TestClock from "effect/testing/TestClock";
 
+import { ThreadTaskWakes } from "../agentd/threadTaskWakes.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as Orchestrator from "./Orchestrator.ts";
@@ -548,6 +549,43 @@ describe("ProviderContinuationService", () => {
       }).pipe(
         Effect.provide(
           layerTest({ dispatched, getThreadRecords: () => Effect.succeed(projection) }),
+        ),
+        Effect.scoped,
+      );
+    });
+  });
+
+  it.effect("drops a wake that is Engine's note of a task the thread reports itself", () => {
+    return Effect.gen(function* () {
+      const dispatched = yield* Queue.unbounded<unknown>();
+      const cleared = yield* Queue.unbounded<string>();
+      const otherThread = ThreadId.make("thread-provider-continuation-other");
+      const wakes = Layer.succeed(ThreadTaskWakes, {
+        absorbs: (id) => Effect.succeed(id === threadId),
+        answer: () => Effect.void,
+      });
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        yield* requests.offer({ ...request(), clearIfCurrent: () => Queue.offer(cleared, "note") });
+        assert.equal(yield* Queue.take(cleared), "note");
+        // A wake that reported its own background work, or another thread's, still continues.
+        const notification: OrchestrationV2Notification = {
+          source: { kind: "background_task" },
+          outcome: "completed",
+          summary: "Background command completed",
+        };
+        yield* requests.offer({ ...request(), notification });
+        yield* requests.offer({ ...request(), threadId: otherThread });
+        const first = (yield* Queue.take(dispatched)) as { threadId: ThreadId };
+        const second = (yield* Queue.take(dispatched)) as { threadId: ThreadId };
+        assert.deepEqual([first.threadId, second.threadId].toSorted(), [threadId, otherThread]);
+        yield* Effect.yieldNow;
+        assert.isTrue(Option.isNone(yield* Queue.poll(dispatched)));
+      }).pipe(
+        Effect.provide(
+          layerTest({ dispatched, getThreadRecords: () => Effect.succeed(projection) }).pipe(
+            Layer.provide(wakes),
+          ),
         ),
         Effect.scoped,
       );
