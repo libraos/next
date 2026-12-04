@@ -237,3 +237,26 @@ it.effect("reads a task Engine no longer lists and continues when it has ended",
     assert.equal((yield* endMessages).length, 1);
   }).pipe(Effect.provide(layerFor(listed)));
 });
+
+it.effect("reports a Retry's end when the first local worker exited before claiming", () => {
+  const local = { runsOn: "local", cloudState: null, workerRunning: false } as const;
+  const listed = {
+    current: [row("offered", { ...local, workerState: "gone" })] as ReadonlyArray<AgentdTaskRow>,
+  };
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* offered);
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 0, "a task that never started has not ended");
+
+    listed.current = [row("claimed", { ...local, workerRunning: true })];
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 0);
+
+    listed.current = [row("done", local)];
+    yield* tasks.check;
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+  }).pipe(Effect.provide(layerFor(listed)));
+});

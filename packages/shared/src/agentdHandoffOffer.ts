@@ -1,8 +1,10 @@
 import * as Predicate from "effect/Predicate";
 
 // LibraOS Engine registers its MCP server as `agentd`; each harness writes a server's tool its own
-// way (Claude `mcp__agentd__handoff_offer`, Codex and ACP `agentd.handoff_offer`, OpenCode bare).
-const OFFER_TOOL = /^(?:mcp__)?(?:agentd|libraos[-_](?:engine|core))(?:__|\.|::|\/)handoff_offer$/i;
+// way (Claude `mcp__agentd__handoff_offer`, Codex and ACP `agentd.handoff_offer`, OpenCode
+// `agentd_handoff_offer`). The bare name is kept for a harness that drops the server.
+const OFFER_TOOL =
+  /^(?:mcp__)?(?:agentd|libraos[-_](?:engine|core))(?:__?|\.|::|\/)handoff_offer$/i;
 const HANDOFF_ID = /^hof-[0-9a-f]{6,32}$/;
 const MAX_TEXT = 200;
 

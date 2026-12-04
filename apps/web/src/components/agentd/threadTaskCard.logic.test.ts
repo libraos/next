@@ -75,6 +75,16 @@ describe("threadTaskPhase", () => {
     expect(threadTaskPhase(offered, { ...details, created }, at(1))).toBe("starting");
     expect(threadTaskPhase(offered, { ...details, created }, at(3))).toBe("not-started");
   });
+
+  // Claude Code refusing an untrusted new repository: its worker exits before claiming the task.
+  it("is not started, not ended, when a local worker exits before claiming the task", () => {
+    const gone = { ...row, state: "offered", workerRunning: false, workerState: "gone" };
+    const refused = { ...details, note: "Claude Code does not trust this folder" };
+    const phase = threadTaskPhase(gone, refused);
+    expect(phase).toBe("not-started");
+    expect(fixes({ phase, startProblem: refused.note })).toEqual(["trust-folder", "retry"]);
+    expect(threadTaskPhase({ ...gone, state: "claimed" }, refused)).toBe("ended");
+  });
 });
 
 describe("threadTaskPlacement", () => {

@@ -25,6 +25,12 @@ describe("threadTaskEnded", () => {
     expect(threadTaskEnded({ ...local, state: "offered", workerRunning: false })).toBe(false);
   });
 
+  it("goes on when a local worker exits before claiming, so a Retry is still reported", () => {
+    const gone = { ...local, workerRunning: false, workerState: "gone" };
+    expect(threadTaskEnded({ ...gone, state: "offered" })).toBe(false);
+    expect(threadTaskEnded({ ...gone, state: "offered", workerState: "stopped" })).toBe(true);
+  });
+
   it("follows a cloud job to its final state", () => {
     const cloud = { ...local, runsOn: "cloud", workerRunning: false, state: "claimed" };
     expect(threadTaskEnded({ ...cloud, cloudState: "running" })).toBe(false);

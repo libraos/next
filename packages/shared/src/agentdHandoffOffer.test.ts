@@ -11,11 +11,13 @@ describe("isAgentdHandoffOfferTool", () => {
   it("knows each harness's name for Engine's offer tool", () => {
     expect(isAgentdHandoffOfferTool("mcp__agentd__handoff_offer")).toBe(true);
     expect(isAgentdHandoffOfferTool("agentd.handoff_offer")).toBe(true);
+    expect(isAgentdHandoffOfferTool("agentd_handoff_offer")).toBe(true);
     expect(isAgentdHandoffOfferTool("mcp::agentd::handoff_offer")).toBe(false);
     expect(isAgentdHandoffOfferTool("libraos-engine.handoff_offer")).toBe(true);
     expect(isAgentdHandoffOfferTool("handoff_offer")).toBe(true);
     expect(isAgentdHandoffOfferTool("mcp__agentd__handoff_show")).toBe(false);
     expect(isAgentdHandoffOfferTool("mcp__weather__handoff_offer")).toBe(false);
+    expect(isAgentdHandoffOfferTool("weather_handoff_offer")).toBe(false);
     expect(isAgentdHandoffOfferTool(null)).toBe(false);
   });
 });
@@ -94,6 +96,17 @@ describe("agentdHandoffFromToolItem", () => {
     const toolName = "mcp__agentd__handoff_offer";
     expect(agentdHandoffFromToolItem({ toolName, output: raw })).toEqual({ id: "hof-c357b80b83" });
     const wire = compactDynamicToolOutput(raw, toolName);
+    expect(wire?.agentdHandoff).toEqual({ id: "hof-c357b80b83" });
+    expect(agentdHandoffFromToolItem({ toolName, output: wire })).toEqual({ id: "hof-c357b80b83" });
+  });
+
+  // OpenCode names an MCP tool `<server>_<tool>` and its adapter keeps that name and the raw text.
+  it("finds the task in an OpenCode result and keeps it on the wire", () => {
+    const toolName = "agentd_handoff_offer";
+    const output = JSON.stringify({ handoff: "hof-c357b80b83", state: "offered" });
+    expect(agentdHandoffFromToolItem({ toolName, output })).toEqual({ id: "hof-c357b80b83" });
+    expect(agentdHandoffFromToolItem({ toolName, output: raw })).toEqual({ id: "hof-c357b80b83" });
+    const wire = compactDynamicToolOutput(output, toolName);
     expect(wire?.agentdHandoff).toEqual({ id: "hof-c357b80b83" });
     expect(agentdHandoffFromToolItem({ toolName, output: wire })).toEqual({ id: "hof-c357b80b83" });
   });
