@@ -1951,7 +1951,7 @@ describe("AgentdBridge", () => {
             if (call === "cloud estimate --tool codex --json")
               return Effect.succeed(
                 output(
-                  '{"window_days":30,"tool":"codex","n":25,"low_usd":1,"median_usd":2,"high_usd":4}',
+                  '{"n":25,"source":"cloud","window_days":30,"tool":"codex","low_usd":"1.00","median_usd":"2.00","high_usd":"4.00"}',
                 ),
               );
             const common = githubEngine(input);

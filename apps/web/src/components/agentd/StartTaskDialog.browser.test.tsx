@@ -2910,6 +2910,71 @@ it("lets Engine place a task by default, needing no dollar budget, when the acco
   await expect.element(page.getByText("Runs on a Cloud Worker.")).toBeVisible();
 });
 
+it("says an automatic cloud task's cap from credits and what recent jobs on its worker's tool cost", async () => {
+  setupRouting({ funding: "credits", availableNowPercent: null });
+  state.defaults = { estimate: { ...estimate, low: 0.1, high: 0.2 }, check: null };
+  state.cloudEstimates = {
+    codex: { jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 },
+    claude: { jobs: 99, lowUsd: 5, medianUsd: 6, highUsd: 7 },
+  };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("Cloud Worker · credits")).toBeVisible();
+  await expect
+    .element(page.getByText("Usually US$0.38–US$2.40 (median US$0.91, from 214 recent jobs)"))
+    .toBeVisible();
+  // Left blank, Engine applies the account's own cap, which Next can't read: no local default.
+  await expect.element(page.getByText(/^Stops at/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/similar tasks cost/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("Codex · time limit 60 min · no check")).toBeVisible();
+  // Credits pay the whole cap the person names.
+  await userEvent.fill(page.getByLabelText("Budget (optional)"), "60m,$4");
+  await expect.element(page.getByText("Stops at US$4", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Codex · budget up to $4.00 · no check")).toBeVisible();
+  expect(new Set(state.estimatesAsked)).toEqual(new Set(["codex"]));
+});
+
+it("names no cap for an automatic cloud task on a plan, whose allowance can lower it", async () => {
+  setupRouting();
+  state.cloudEstimates = { codex: { jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 } };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Budget (optional)"), "60m,$4");
+  await expect.element(page.getByText("Codex · budget up to $4.00 · no check")).toBeVisible();
+  await expect.element(page.getByText(/^Usually US\$0\.38/)).toBeVisible();
+  await expect.element(page.getByText(/^Stops at/)).not.toBeInTheDocument();
+});
+
+it("says a drafted automatic cloud task's cap and what recent cloud jobs cost on its card", async () => {
+  setupRouting({ funding: "credits", availableNowPercent: null });
+  state.worker = "claude";
+  state.cloudEstimates = { claude: { jobs: 42, lowUsd: 0.4, medianUsd: 1.25, highUsd: 3 } };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={{ ...drafted, budget: "60m,$4" }} />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await expect.element(card.getByText("Cloud Worker · credits")).toBeVisible();
+  await expect.element(card.getByText("Stops at US$4", { exact: true })).toBeVisible();
+  await expect
+    .element(card.getByText("Usually US$0.40–US$3 (median US$1.25, from 42 recent jobs)"))
+    .toBeVisible();
+  expect(new Set(state.estimatesAsked)).toEqual(new Set(["claude"]));
+});
+
+it("reads no cloud estimate for an automatic task Engine would keep here", async () => {
+  setupRouting({ eligible: false, reason: "allowance_exhausted" });
+  state.defaults = { estimate: { ...estimate, low: 0.1, high: 0.2 }, check: null };
+  state.cloudEstimates = { codex: { jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 } };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();
+  await expect.element(page.getByText(/similar tasks cost/)).toBeVisible();
+  await expect.element(page.getByText(/^Usually US\$/)).not.toBeInTheDocument();
+  expect(state.estimatesAsked).toEqual([]);
+});
+
 it("keeps a used-up allowance's task here and asks once per window", async () => {
   setupRouting({ eligible: false, reason: "allowance_exhausted" });
   {

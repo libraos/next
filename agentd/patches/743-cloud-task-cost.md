@@ -12,6 +12,12 @@ through the server's `agentd.cloudEstimate`, once per tool while the view is ope
 jobs, an Engine without the command, a failure or a Next server without the RPC show only the cap,
 and Start never waits on it. The local estimate's line is no longer shown for a cloud Start.
 
+An **Automatic** task Engine is predicted to send to Cloud Workers shows the same estimate, for its
+worker's tool. Its cap is the budget Start sends (only minutes when the person left it blank), so
+**Stops at** shows only when credits pay a dollar cap the person named: Engine lowers a plan's cap
+to what the allowance has left and applies the account's own cap to a blank budget, and Next can
+read neither. The summary leaves out the local default's dollars on that path.
+
 New files: `apps/server/src/agentd/agentdCloudEstimate.ts`,
 `apps/web/src/components/agentd/CloudTaskCost.tsx`.
 

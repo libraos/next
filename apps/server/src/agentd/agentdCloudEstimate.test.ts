@@ -4,14 +4,15 @@ import * as Effect from "effect/Effect";
 
 import { cloudEstimateOf, makeCloudEstimate } from "./agentdCloudEstimate.ts";
 
+// Engine prints the Job API's figures as it sends them: dollars as decimal strings.
 const FULL = JSON.stringify({
+  n: 42,
+  source: "cloud",
   window_days: 30,
   tool: "claude",
-  n: 42,
-  low_usd: 0.4,
-  median_usd: 1.25,
-  high_usd: 3,
-  source: "console",
+  low_usd: "0.40",
+  median_usd: "1.25",
+  high_usd: "3.00",
 });
 
 describe("cloudEstimateOf", () => {
@@ -22,6 +23,15 @@ describe("cloudEstimateOf", () => {
       medianUsd: 1.25,
       highUsd: 3,
     });
+    expect(
+      cloudEstimateOf(
+        JSON.stringify({ n: 214, low_usd: "0.38", median_usd: "0.91", high_usd: "2.40" }),
+      ),
+    ).toEqual({ jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 });
+    // Figures as JSON numbers read the same.
+    expect(
+      cloudEstimateOf(JSON.stringify({ n: 42, low_usd: 0.4, median_usd: 1.25, high_usd: 3 })),
+    ).toEqual({ jobs: 42, lowUsd: 0.4, medianUsd: 1.25, highUsd: 3 });
   });
 
   it("has no estimate below 20 jobs, with or without figures", () => {
@@ -44,6 +54,10 @@ describe("cloudEstimateOf", () => {
       JSON.stringify({ n: 30, low_usd: -1, median_usd: 2, high_usd: 3 }),
       JSON.stringify({ n: "30", low_usd: 1, median_usd: 2, high_usd: 3 }),
       JSON.stringify({ n: 30.5, low_usd: 1, median_usd: 2, high_usd: 3 }),
+      JSON.stringify({ n: 30, low_usd: "1.00", median_usd: "two", high_usd: "3.00" }),
+      JSON.stringify({ n: 30, low_usd: "", median_usd: "2.00", high_usd: "3.00" }),
+      JSON.stringify({ n: 30, low_usd: "-1.00", median_usd: "2.00", high_usd: "3.00" }),
+      JSON.stringify({ n: 30, low_usd: "1e2", median_usd: "2e2", high_usd: "3e2" }),
     ]) {
       expect(cloudEstimateOf(stdout)).toBeNull();
     }

@@ -11,27 +11,29 @@ import { agentdArgs } from "./agentdCommands.ts";
 /** Below this many recent jobs Engine leaves the figures out, and the app shows none. */
 const CLOUD_ESTIMATE_FLOOR = 20;
 
+// Engine prints the Job API's figures as it sends them, dollars as decimal strings ("0.38").
+const figure = Schema.optionalKey(Schema.NullOr(Schema.Union([Schema.String, Schema.Number])));
 const estimateJson = Schema.decodeUnknownOption(
   Schema.fromJsonString(
-    Schema.Struct({
-      n: Schema.Number,
-      low_usd: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-      median_usd: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-      high_usd: Schema.optionalKey(Schema.NullOr(Schema.Number)),
-    }),
+    Schema.Struct({ n: Schema.Number, low_usd: figure, median_usd: figure, high_usd: figure }),
   ),
 );
 
-const amount = (value: number | null | undefined): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
+function amount(value: string | number | null | undefined): number | null {
+  const usd = typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : value;
+  return typeof usd === "number" && Number.isFinite(usd) && usd >= 0 ? usd : null;
+}
 
 /** `agentd cloud estimate --json`; null without all three figures or below the floor. */
 export function cloudEstimateOf(stdout: string): AgentdCloudEstimate | null {
   const parsed = estimateJson(stdout.trim());
   if (parsed._tag === "None") return null;
-  const { n, low_usd: low, median_usd: median, high_usd: high } = parsed.value;
+  const { n } = parsed.value;
   if (!Number.isInteger(n) || n < CLOUD_ESTIMATE_FLOOR) return null;
-  if (!amount(low) || !amount(median) || !amount(high) || low > median || median > high)
+  const low = amount(parsed.value.low_usd);
+  const median = amount(parsed.value.median_usd);
+  const high = amount(parsed.value.high_usd);
+  if (low === null || median === null || high === null || low > median || median > high)
     return null;
   return { jobs: n, lowUsd: low, medianUsd: median, highUsd: high };
 }

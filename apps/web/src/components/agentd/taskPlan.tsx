@@ -166,8 +166,6 @@ export function useTaskPlan({
   const now = useNowMinute();
 
   const estimate = defaults?.estimate ?? null;
-  // Read as the cloud Start opens, again only for another tool; Start never waits on it.
-  const cloudEstimate = useAgentdCloudEstimate(cloud.enabled ? cloud.tool : null, environmentId);
   const dollarBudgets = status.data?.dollarBudgets ?? null;
   const maxWorkers = status.data?.maxWorkers ?? null;
   const local = autoBudget({
@@ -214,6 +212,17 @@ export function useTaskPlan({
       : formatUpcomingTimestamp(window.resetsAt, timestampFormat, nowMs, undefined, resolve) ||
         null;
   const placementText = placement === null ? null : placementLine(placement, { until }, resolve);
+  // An automatic task Engine would send to the cloud runs on its worker's tool, with the budget
+  // Start sends it.
+  const autoCloud =
+    placement?.placement === "cloud" && (worker === "claude" || worker === "codex")
+      ? { tool: worker, budget: autoTaskBudget(validation.input.budget, defaultBudget) }
+      : null;
+  // Read as the cloud Start opens, again only for another tool; Start never waits on it.
+  const cloudEstimate = useAgentdCloudEstimate(
+    cloud.enabled ? cloud.tool : (autoCloud?.tool ?? null),
+    environmentId,
+  );
   // Engine places a task only while the account runs tasks on Cloud Workers first: This machine
   // starts it here unrouted, whatever account Engine's own key would read.
   const routed = cloud.auto && route?.setting === "auto";
@@ -376,21 +385,24 @@ export function useTaskPlan({
       readiness.kind === "unknown" ||
       (cwd !== null && (git.data === null || gitIdentity.isPending));
 
-  // A local dollar limit is promised only when agentd can hold it.
-  const localDollars = validation.budget === null ? budgetDollarCap(validation.input.budget) : null;
-  const localMinutes = budgetMinutes(validation.input.budget);
+  // A local dollar limit is promised only when agentd can hold it. An automatic cloud task's is
+  // the budget Start sends, without the local default's dollars.
+  const sentBudget = autoCloud?.budget ?? validation.input.budget;
+  const sentDollars =
+    autoCloud !== null || validation.budget === null ? budgetDollarCap(sentBudget) : null;
+  const sentMinutes = budgetMinutes(sentBudget);
   // Still asked for the cloud while its probe is unanswered: the cap is the cloud's, not the local one.
   const capText =
     cloud.enabled || cloud.waiting
       ? money(Number(cloud.dollars) || 0)
-      : localDollars === null
+      : sentDollars === null
         ? null
-        : money(localDollars);
+        : money(sentDollars);
   const budgetPart =
     capText !== null
       ? gt("budget up to {cap}", { cap: capText })
-      : localMinutes !== null
-        ? gt("time limit {minutes} min", { minutes: localMinutes })
+      : sentMinutes !== null
+        ? gt("time limit {minutes} min", { minutes: sentMinutes })
         : null;
   const models = cloud.enabled
     ? cloud.modelAccess === "libraos"
@@ -425,7 +437,14 @@ export function useTaskPlan({
           cap: cloud.budgetValid ? Number(cloud.dollars) : null,
           estimate: cloud.enabled ? (cloudEstimate.data ?? null) : null,
         }
-      : null;
+      : autoCloud !== null
+        ? {
+            // Credits pay the cap asked for. Engine lowers a plan's to what its allowance has left,
+            // and with none asked uses the account's own, neither of which Next can read.
+            cap: placement?.funding === "credits" ? sentDollars : null,
+            estimate: cloudEstimate.data ?? null,
+          }
+        : null;
   const estimateLine =
     cloudCost !== null
       ? null
