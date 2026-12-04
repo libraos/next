@@ -37,6 +37,7 @@ import { forkParked } from "../serverActivation.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
+import { ThreadTaskWakes } from "./threadTaskWakes.ts";
 
 // The tasks each thread offered (by its agent's handoff_offer or by Hand to a worker there), so the
 // thread shows their cards and starts a turn with the result when one ends. Engine stays the
@@ -72,6 +73,9 @@ const ENDED_RUN = new Set(["completed", "interrupted", "failed", "cancelled"]);
 const TURN_SLACK_MS = 2_000;
 const MAX_SEEN_RUNS = 200;
 const KEEP_SEEN_RUN_MS = 60 * 60 * 1000;
+// Engine pushes its note of an end within seconds; a wake this long after the thread's turn is not it.
+const ABSORB_WAKE_MS = 5 * 60 * 1000;
+const ABSORB_READ_TIMEOUT = Duration.seconds(10);
 
 interface SeenRun {
   readonly threadId: ThreadId;
@@ -427,6 +431,9 @@ const make = Effect.gen(function* () {
     return read.flatMap((row) => Option.toArray(row));
   });
 
+  // When each thread last had a task end reported, for the provider wake Engine's note starts.
+  const endedAt = new Map<string, number>();
+
   const settle = Effect.fn("ThreadTasks.settle")(function* (listed: ReadonlyArray<AgentdTaskRow>) {
     const open = links.filter((entry) => !entry.ended);
     const listedIds = new Set(listed.map((row) => row.id));
@@ -440,6 +447,8 @@ const make = Effect.gen(function* () {
     if (ended.length === 0) return;
     // Marked first: a failed turn start is not retried into a second report.
     yield* markEnded(ended.map(({ entry }) => entry));
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    for (const { entry } of ended) endedAt.set(entry.threadId, now);
     yield* Effect.forEach(
       ended,
       ({ entry, row }) =>
@@ -454,14 +463,40 @@ const make = Effect.gen(function* () {
 
   // Engine's list is read only while a thread waits on a task, and also with no client open: the
   // thread is to go on by itself. Engine's watchdog keeps cloud jobs' states current.
+  // One pass at a time: the poll and a wake's read never report one end twice.
+  const checking = yield* Semaphore.make(1);
   const check: ThreadTasks["Service"]["check"] = Effect.gen(function* () {
     if (!hasOpen()) return;
     const listed = yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead);
     yield* settle(Option.getOrElse(listed, () => []));
   }).pipe(
+    checking.withPermits(1),
     Effect.catchCause((cause) => Effect.logDebug("thread task check failed", { cause })),
     Effect.withSpan("ThreadTasks.check"),
   );
+
+  const endedLately = (threadId: ThreadId) =>
+    DateTime.now.pipe(
+      Effect.map(
+        (now) =>
+          DateTime.toEpochMillis(now) - (endedAt.get(threadId) ?? -Infinity) < ABSORB_WAKE_MS,
+      ),
+    );
+
+  // A wake with no background work of its own, in a thread whose task just ended, is Engine's note
+  // of that end: the thread's turn with the result is the one it gets. The note can come before
+  // the poll reads the end, so a thread still waiting on a task reads Engine now.
+  const absorbsWake = Effect.fn("ThreadTasks.absorbsWake")(
+    function* (threadId: ThreadId) {
+      if (yield* endedLately(threadId)) return true;
+      if (!links.some((link) => link.threadId === threadId && !link.ended)) return false;
+      yield* check;
+      return yield* endedLately(threadId);
+    },
+    Effect.timeoutOrElse({ duration: ABSORB_READ_TIMEOUT, orElse: () => Effect.succeed(false) }),
+  );
+  const wakes = yield* Effect.serviceOption(ThreadTaskWakes);
+  if (Option.isSome(wakes)) yield* wakes.value.answer(absorbsWake);
 
   const watch: Effect.Effect<never> = Effect.sleep(POLL_INTERVAL).pipe(
     Effect.andThen(check),

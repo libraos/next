@@ -16,6 +16,7 @@ import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import type * as Orchestrator from "./Orchestrator.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import { isUndeliveredMailboxSteer } from "./NotificationMailbox.ts";
+import { ThreadTaskWakes } from "../agentd/threadTaskWakes.ts";
 
 const CONTINUATION_MESSAGE_TEXT = "Background task completed.";
 
@@ -66,6 +67,8 @@ export const layer = Layer.effectDiscard(
     const threads = yield* ThreadManagementService.ThreadManagementService;
     const retryAttempts = yield* Ref.make(new Map<string, number>());
     const continuations = yield* KeyedLock.makeRunner<ThreadId>();
+    // agentd: Engine's note of a handed-off task's end, which the thread's own turn reports.
+    const threadTaskWakes = yield* Effect.serviceOption(ThreadTaskWakes);
 
     const clearRetryAttempt = (key: string) =>
       Ref.update(retryAttempts, (current) => {
@@ -143,11 +146,24 @@ export const layer = Layer.effectDiscard(
                 : [request.delegatedCompletion.messageId],
           },
         );
-        if (projection.thread.archivedAt !== null || projection.thread.deletedAt !== null) {
-          yield* Effect.logInfo("orchestration-v2.provider-continuation.thread-archived", {
-            threadId: request.threadId,
-            providerThreadId: request.providerThreadId,
-          });
+        const absorbed =
+          request.delegatedCompletion === undefined &&
+          request.notification === undefined &&
+          request.detail === null &&
+          request.delivery !== "message_text" &&
+          Option.isSome(threadTaskWakes) &&
+          (yield* threadTaskWakes.value.absorbs(request.threadId));
+        if (
+          absorbed ||
+          projection.thread.archivedAt !== null ||
+          projection.thread.deletedAt !== null
+        ) {
+          yield* Effect.logInfo(
+            absorbed
+              ? "orchestration-v2.provider-continuation.thread-task-wake"
+              : "orchestration-v2.provider-continuation.thread-archived",
+            { threadId: request.threadId, providerThreadId: request.providerThreadId },
+          );
           if (request.delegatedCompletion !== undefined) {
             yield* clearRetryAttempt(
               delegatedCompletionRetryKey(request, request.delegatedCompletion),
