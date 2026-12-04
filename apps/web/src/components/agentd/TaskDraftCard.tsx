@@ -46,12 +46,15 @@ export function TaskDraftCard({
     // The card runs on the checkout's origin; Edit opens the dialog with the repository list.
     listRepositories: false,
   });
-  // Criteria shortened to fit, with their full text in the goal: shown for review before Start.
-  const [repaired, setRepaired] = useState<TaskFields | null>(null);
+  // Criteria shortened to fit, their full text in the goal or `trimmed` of them cut: shown for review.
+  const [repaired, setRepaired] = useState<{
+    readonly fields: TaskFields;
+    readonly trimmed: number | null;
+  } | null>(null);
   const plan = useTaskPlan({
     threadRef,
     cwd,
-    fields: repaired ?? fields,
+    fields: repaired?.fields ?? fields,
     checkEdited: true,
     defaults,
     cloud,
@@ -144,14 +147,19 @@ export function TaskDraftCard({
           plan={plan}
           cloud={cloud.enabled || cloud.waiting}
           disabled={plan.starting}
-          onRepair={setRepaired}
+          onRepair={(repairedFields, trimmed) => setRepaired({ fields: repairedFields, trimmed })}
         />
       ) : null}
       {repaired !== null && startedId === null ? (
         <p role="status" className="text-muted-foreground text-xs">
-          {gt(
-            "The acceptance criteria were shortened to fit, each with its full text in the goal. Review them with Edit, or Start.",
-          )}
+          {repaired.trimmed === null
+            ? gt(
+                "The acceptance criteria were shortened to fit, each with its full text in the goal. Review them with Edit, or Start.",
+              )
+            : gt(
+                "{count, plural, =1 {One acceptance criterion was cut short to fit, ending in …, and its cut text is dropped.} other {{count} acceptance criteria were cut short to fit, each ending in …, and their cut text is dropped.}} Review them with Edit, or Start.",
+                { count: repaired.trimmed },
+              )}
         </p>
       ) : null}
       {githubRefusal.reason === null && startedId === null ? (

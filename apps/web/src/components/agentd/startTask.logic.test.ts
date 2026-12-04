@@ -26,11 +26,13 @@ import {
   storedAcceptLength,
   TASK_ACCEPT_STORED_LIMIT,
   TASK_ACCEPT_LIMIT,
+  TASK_DRAFT_ACCEPT_BUDGET,
   TASK_DRAFT_PROMPT,
   TASK_TEXT_LIMIT,
   taskDraftReply,
   taskMissingInputs,
   taskStartProblem,
+  trimTaskAccept,
   usdAmount,
 } from "./startTask.logic";
 
@@ -199,6 +201,64 @@ it("leaves an oversized draft to the person when its goal has no room for the cr
   };
   expect(repairTaskAccept(fields)).toBeNull();
   expect(prepareTaskFields(fields).accept).toBe("too-long");
+});
+
+// libraos/next#450: 20 drafted criteria of 3,415 characters beside a 1.4k goal left no repair.
+const ISSUE_450_CRITERIA = Array.from({ length: 20 }, (_, index) =>
+  `Criterion ${index + 1}: the start panel keeps the drafted task startable when the chat writes long criteria`
+    .padEnd(170, ".")
+    .slice(0, index < 4 ? 169 : 170),
+);
+
+it("trims oversized criteria in place when the goal has no room for their full text", () => {
+  const fields = {
+    ...EMPTY_TASK_FIELDS,
+    goal: "Fix the multi-part export flow. ".repeat(44).trim(),
+    accept: ISSUE_450_CRITERIA.join("\n"),
+    check: "pnpm test",
+    budget: "60m",
+  };
+  expect(storedAcceptLength(ISSUE_450_CRITERIA)).toBe(3415);
+  expect(fields.goal.length).toBeGreaterThan(1400);
+  expect(repairTaskAccept(fields)).toBeNull();
+  expect(prepareTaskFields(fields).accept).toBe("too-long");
+
+  const trim = trimTaskAccept(fields);
+  expect(trim).not.toBeNull();
+  if (trim === null) return;
+  const prepared = prepareTaskFields(trim.fields);
+  expect(prepared.accept).toBeNull();
+  expect(prepared.goal).toBeNull();
+  expect(storedAcceptLength(prepared.input.accept)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
+  expect(prepared.input.accept).toHaveLength(ISSUE_450_CRITERIA.length);
+  expect(trim.trimmed).toBe(ISSUE_450_CRITERIA.length);
+  prepared.input.accept.forEach((line, index) => {
+    expect(line.endsWith("…")).toBe(true);
+    expect(ISSUE_450_CRITERIA[index]?.startsWith(line.slice(0, -1))).toBe(true);
+  });
+  // Only the criteria change: the goal and the rest of the draft stay as drafted.
+  expect({ ...trim.fields, accept: fields.accept }).toEqual(fields);
+  expect(trimTaskAccept(trim.fields)).toEqual({ fields: trim.fields, trimmed: 0 });
+});
+
+it("trims only the criteria that must be cut, and counts them", () => {
+  const short = ["Keeps the row order", "Preserves empty cells"];
+  const long = Array.from({ length: 2 }, (_, index) => `${index}`.padEnd(900, "x"));
+  const fields = {
+    ...EMPTY_TASK_FIELDS,
+    goal: "Fix export",
+    accept: [...short, ...long].join("\n"),
+  };
+  const trim = trimTaskAccept(fields);
+  expect(trim?.trimmed).toBe(2);
+  const lines = trim?.fields.accept.split("\n") ?? [];
+  expect(lines.slice(0, 2)).toEqual(short);
+  expect(storedAcceptLength(lines)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
+});
+
+it("asks the chat for criteria that fit what agentd stores whole", () => {
+  expect(TASK_DRAFT_ACCEPT_BUDGET).toBeLessThan(TASK_ACCEPT_STORED_LIMIT);
+  expect(TASK_DRAFT_PROMPT).toContain(`under ${TASK_DRAFT_ACCEPT_BUDGET} characters in total`);
 });
 
 it("fills the form only from a completed reply to this draft request", () => {

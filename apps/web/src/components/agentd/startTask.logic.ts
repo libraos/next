@@ -26,6 +26,8 @@ export const TASK_ISSUE_LIMIT = 212;
  * cannot keep whole, so this leaves room for both.
  */
 export const TASK_ACCEPT_STORED_LIMIT = 1600;
+/** The criteria length the draft prompt asks for, under the stored limit since a model counts loosely. */
+export const TASK_DRAFT_ACCEPT_BUDGET = 1500;
 export const TASK_WORKERS = {
   claude: "Claude Code",
   codex: "Codex",
@@ -120,6 +122,23 @@ export function prepareTaskFields(
 const FULL_CRITERIA_HEADING =
   "Acceptance criteria in full (the criteria list is shortened to fit the handoff; each item here holds as written):";
 
+/** Each line cut to the longest common length that lets the criteria fit, with `mark` after a cut. */
+function shortenToFit(
+  lines: ReadonlyArray<string>,
+  mark: (index: number) => string,
+): Array<string> | null {
+  const longest = Math.max(...lines.map(characters));
+  for (let keep = longest - 1; keep > 0; keep -= 1) {
+    const shortened = lines.map((line, index) =>
+      characters(line) <= keep
+        ? line
+        : `${[...line].slice(0, keep).join("").trimEnd()}${mark(index)}`,
+    );
+    if (storedAcceptLength(shortened) <= TASK_ACCEPT_STORED_LIMIT) return shortened;
+  }
+  return null;
+}
+
 /**
  * A draft whose criteria agentd would refuse as too long to store whole, repaired: every criterion
  * stays, in order, shortened only as far as needed and pointing at its full text, which moves into
@@ -137,17 +156,27 @@ export function repairTaskAccept(fields: TaskFields): TaskFields | null {
     ...lines.map((line, index) => `${index + 1}. ${line}`),
   ].join("\n");
   if (goal.length > TASK_TEXT_LIMIT) return null;
-  const longest = Math.max(...lines.map(characters));
-  for (let keep = longest - 1; keep > 0; keep -= 1) {
-    const shortened = lines.map((line, index) =>
-      characters(line) <= keep
-        ? line
-        : `${[...line].slice(0, keep).join("").trimEnd()}… (in full: goal item ${index + 1})`,
-    );
-    if (storedAcceptLength(shortened) <= TASK_ACCEPT_STORED_LIMIT)
-      return { ...fields, goal, accept: shortened.join("\n") };
-  }
-  return null;
+  const shortened = shortenToFit(lines, (index) => `… (in full: goal item ${index + 1})`);
+  return shortened === null ? null : { ...fields, goal, accept: shortened.join("\n") };
+}
+
+/**
+ * The repair for criteria whose full text has nowhere to go (the goal has no room, or a cloud job
+ * can't read agentd's brief file): every criterion stays, in order, the longest cut in place to fit
+ * and ending in "…". The cut text is dropped, so `trimmed` counts the criteria to review. Null only
+ * when no cut fits; the draft itself, with nothing trimmed, when it already fits.
+ */
+export function trimTaskAccept(
+  fields: TaskFields,
+): { readonly fields: TaskFields; readonly trimmed: number } | null {
+  const lines = prepareTaskFields(fields).input.accept;
+  if (storedAcceptLength(lines) <= TASK_ACCEPT_STORED_LIMIT) return { fields, trimmed: 0 };
+  const shortened = shortenToFit(lines, () => "…");
+  if (shortened === null) return null;
+  return {
+    fields: { ...fields, accept: shortened.join("\n") },
+    trimmed: shortened.filter((line, index) => line !== lines[index]).length,
+  };
 }
 
 export function taskBranchProblem(status: {
@@ -163,7 +192,7 @@ export function taskBranchProblem(status: {
 export const TASK_DRAFT_PROMPT = `Draft a LibraOS Engine worker task from this conversation. Draft only: do not call tools, run commands, change files, create or dispatch a task, or request approval. I will review the fields myself.
 Respond with only a JSON object in this exact shape:
 {"goal":"","accept":[],"check":"","worker":null,"budget":"","issue":"","size":""}
-Write up to ${TASK_ACCEPT_LIMIT} acceptance criteria as an array of single-line strings. Suggest a check command but do not run it. Leave the budget and issue empty unless we discussed them. A budget uses minutes (30m), dollars ($2), or both (30m,$2); an issue uses OWNER/REPO#123. Leave worker null unless I asked for claude, codex, opencode, or pi. Set size to "small" for a small fix or test, "feature" for a feature or integration, "complex" for a larger change, or "" if unsure. Use empty strings for unknown fields.`;
+Write up to ${TASK_ACCEPT_LIMIT} acceptance criteria as an array of single-line strings, under ${TASK_DRAFT_ACCEPT_BUDGET} characters in total: keep each one short and checkable. Suggest a check command but do not run it. Leave the budget and issue empty unless we discussed them. A budget uses minutes (30m), dollars ($2), or both (30m,$2); an issue uses OWNER/REPO#123. Leave worker null unless I asked for claude, codex, opencode, or pi. Set size to "small" for a small fix or test, "feature" for a feature or integration, "complex" for a larger change, or "" if unsure. Use empty strings for unknown fields.`;
 
 const draftSchema = Schema.Struct({
   goal: Schema.String.check(Schema.isMaxLength(TASK_TEXT_LIMIT)),

@@ -44,6 +44,7 @@ import {
   localBudget,
   prepareTaskFields,
   repairTaskAccept,
+  trimTaskAccept,
   storedAcceptLength,
   TASK_ACCEPT_STORED_LIMIT,
   TASK_WORKERS,
@@ -745,7 +746,8 @@ export function TaskPlanSummary({
 
 /**
  * Criteria agentd would refuse as too long to store whole: why, and a repaired draft to review
- * before Start, or what to shorten when no repair fits.
+ * before Start. Their full text moves into the goal when it has room; otherwise they are trimmed in
+ * place, and `onRepair` gets how many were cut.
  */
 export function TaskAcceptRepair({
   plan,
@@ -757,12 +759,13 @@ export function TaskAcceptRepair({
   /** A cloud job can't read agentd's brief file, so a longer goal is no repair there. */
   readonly cloud: boolean;
   readonly disabled: boolean;
-  readonly onRepair: (fields: TaskFields) => void;
+  readonly onRepair: (fields: TaskFields, trimmed: number | null) => void;
 }) {
   const gt = useGT();
   if (plan.validation.accept !== "too-long") return null;
   const accept = plan.validation.input.accept;
   const repaired = cloud ? null : repairTaskAccept(plan.editable);
+  const trim = repaired === null ? trimTaskAccept(plan.editable) : null;
   const values = {
     count: accept.length,
     length: storedAcceptLength(accept),
@@ -773,12 +776,12 @@ export function TaskAcceptRepair({
       <p className="text-destructive-foreground">
         {cloud
           ? gt(
-              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. A cloud task can’t read the full text from a file, so shorten the criteria.",
+              "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. A cloud task can’t read the full text from a file, so shorten the criteria, or trim them to fit: the longest are cut short and the cut text is dropped.",
               values,
             )
           : repaired === null
             ? gt(
-                "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal.",
+                "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole, and the goal has no room for their full text. Shorten the criteria or the goal, or trim the criteria to fit: the longest are cut short and the cut text is dropped.",
                 values,
               )
             : gt(
@@ -792,9 +795,19 @@ export function TaskAcceptRepair({
           size="sm"
           variant="outline"
           disabled={disabled}
-          onClick={() => onRepair(repaired)}
+          onClick={() => onRepair(repaired, null)}
         >
           <T>Shorten to fit</T>
+        </Button>
+      ) : trim !== null ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onRepair(trim.fields, trim.trimmed)}
+        >
+          <T>Trim to fit</T>
         </Button>
       ) : null}
     </div>

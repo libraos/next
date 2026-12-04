@@ -231,6 +231,11 @@ function StartTaskDialog({
   const { thread, cwd } = useTaskDirectory(threadRef);
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: false });
   const [editedFields, setEditedFields] = useState<TaskFields | null>(initialFields);
+  // Criteria trimmed in place to fit, noted until the person edits them.
+  const [trimmed, setTrimmed] = useState<{
+    readonly accept: string;
+    readonly count: number;
+  } | null>(null);
   const [checkEdited, setCheckEdited] = useState(
     initialFields !== null && options.suggestCheck !== true,
   );
@@ -549,12 +554,21 @@ function StartTaskDialog({
             plan={plan}
             cloud={cloud.enabled || cloud.waiting}
             disabled={starting || drafting || offeredId !== null}
-            onRepair={(repaired) => {
+            onRepair={(repaired, count) => {
               // A suggested check stays a suggestion, as an edit leaves it.
               setEditedFields({ ...repaired, check: checkEdited ? filled.check : fields.check });
+              setTrimmed(count === null ? null : { accept: repaired.accept, count });
               setEditing(true);
             }}
           />
+          {trimmed !== null && trimmed.accept === filled.accept ? (
+            <p role="status" className="text-muted-foreground text-xs">
+              {gt(
+                "{count, plural, =1 {One acceptance criterion was cut short to fit, ending in …, and its cut text is dropped.} other {{count} acceptance criteria were cut short to fit, each ending in …, and their cut text is dropped.}} Review them before Start.",
+                { count: trimmed.count },
+              )}
+            </p>
+          ) : null}
           {/* With the inputs open, the cloud section beside them has the install button. */}
           <TaskPlanSummary
             plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }}
