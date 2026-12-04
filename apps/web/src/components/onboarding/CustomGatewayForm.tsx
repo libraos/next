@@ -24,16 +24,32 @@ const agents: ReadonlyArray<{ readonly id: CustomGatewayAgent; readonly label: s
   { id: "pi", label: "Pi" },
 ];
 
+/** A provider's own API offered by name: its URL and format are known, so the form only asks for the key. */
+export interface EndpointPreset {
+  readonly name: string;
+  readonly url: string;
+  readonly format: CustomGatewayFormat;
+  readonly keyRequired: boolean;
+  /** Shown so another host can be entered, for a local server such as Ollama. */
+  readonly urlEditable: boolean;
+}
+
 /** Add a gateway by URL: its agents appear in the model picker under the name it is given. */
-export function CustomGatewayForm({ environmentId }: { readonly environmentId: EnvironmentId }) {
+export function CustomGatewayForm({
+  environmentId,
+  preset,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly preset?: EndpointPreset | undefined;
+}) {
   const gt = useGT();
   const m = useMessages();
   const id = useId();
   const { canChange, add } = useCustomGatewayCommands(environmentId);
-  const [url, setUrl] = useState("");
-  const [format, setFormat] = useState<CustomGatewayFormat>("openai");
+  const [url, setUrl] = useState(preset?.url ?? "");
+  const [format, setFormat] = useState<CustomGatewayFormat>(preset?.format ?? "openai");
   const [key, setKey] = useState("");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(preset?.name ?? "");
   // Agents the user turned off; the ones the format cannot serve are off whatever is here.
   const [declined, setDeclined] = useState<ReadonlySet<CustomGatewayAgent>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -54,7 +70,7 @@ export function CustomGatewayForm({ environmentId }: { readonly environmentId: E
         : confirmation.gateway;
   const [extensionKey, setExtensionKey] = useState("");
   const disabled = busy || !canChange;
-  const keyRequired = format !== "openai";
+  const keyRequired = preset ? preset.keyRequired : format !== "openai";
   const availableAgents = customGatewayAgentsOf(format);
   const chosen = availableAgents.filter((agent) => !declined.has(agent));
   const formats = [
@@ -91,9 +107,9 @@ export function CustomGatewayForm({ environmentId }: { readonly environmentId: E
     setConfirmation({ gateway: result.value.gateway, previousListUpdatedAt: dataUpdatedAt });
     setExtensionKey("");
     if ("extendId" in input) return;
-    setUrl("");
+    setUrl(preset?.url ?? "");
     setKey("");
-    setName("");
+    setName(preset?.name ?? "");
     setModels("");
     setModelsProblem(null);
   };
@@ -123,64 +139,71 @@ export function CustomGatewayForm({ environmentId }: { readonly environmentId: E
   return (
     <form
       onSubmit={submit}
-      aria-label={gt("Custom endpoint")}
+      aria-label={preset?.name ?? gt("Custom endpoint")}
       className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
     >
-      <div className="space-y-1">
-        <label htmlFor={`${id}-url`} className="block font-medium text-foreground">
-          <T>Endpoint URL</T>
-        </label>
-        <Input
-          id={`${id}-url`}
-          type="url"
-          aria-describedby={`${id}-url-hint`}
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="https://gateway.example.com/v1"
-          value={url}
-          disabled={disabled}
-          onChange={(event) => {
-            setUrl(event.currentTarget.value);
-            setModelsProblem(null);
-          }}
-        />
-        <p id={`${id}-url-hint`} className="text-xs text-muted-foreground">
-          {gt("A trailing /v1 is optional for every format.")}
-        </p>
-      </div>
-      <fieldset className="space-y-1">
-        <legend className="font-medium text-foreground">
-          <T>Format</T>
-        </legend>
-        <div className="space-y-1.5">
-          {formats.map((entry) => (
-            <label
-              key={entry.id}
-              className="flex cursor-pointer flex-wrap items-center gap-x-2 rounded-md border border-border px-3 py-1.5 has-checked:border-primary/60"
-            >
-              <input
-                type="radio"
-                name={`${id}-format`}
-                value={entry.id}
-                aria-labelledby={`${id}-${entry.id}-label`}
-                aria-describedby={`${id}-${entry.id}-description`}
-                checked={format === entry.id}
-                disabled={disabled}
-                onChange={() => {
-                  setFormat(entry.id);
-                  setModelsProblem(null);
-                }}
-                className="accent-primary"
-              />
-              <span id={`${id}-${entry.id}-label`}>{entry.label}</span>
-              <span id={`${id}-${entry.id}-description`} className="text-xs text-muted-foreground">
-                {entry.description}
-              </span>
-            </label>
-          ))}
+      {preset && !preset.urlEditable ? null : (
+        <div className="space-y-1">
+          <label htmlFor={`${id}-url`} className="block font-medium text-foreground">
+            <T>Endpoint URL</T>
+          </label>
+          <Input
+            id={`${id}-url`}
+            type="url"
+            aria-describedby={`${id}-url-hint`}
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="https://gateway.example.com/v1"
+            value={url}
+            disabled={disabled}
+            onChange={(event) => {
+              setUrl(event.currentTarget.value);
+              setModelsProblem(null);
+            }}
+          />
+          <p id={`${id}-url-hint`} className="text-xs text-muted-foreground">
+            {gt("A trailing /v1 is optional for every format.")}
+          </p>
         </div>
-      </fieldset>
+      )}
+      {preset ? null : (
+        <fieldset className="space-y-1">
+          <legend className="font-medium text-foreground">
+            <T>Format</T>
+          </legend>
+          <div className="space-y-1.5">
+            {formats.map((entry) => (
+              <label
+                key={entry.id}
+                className="flex cursor-pointer flex-wrap items-center gap-x-2 rounded-md border border-border px-3 py-1.5 has-checked:border-primary/60"
+              >
+                <input
+                  type="radio"
+                  name={`${id}-format`}
+                  value={entry.id}
+                  aria-labelledby={`${id}-${entry.id}-label`}
+                  aria-describedby={`${id}-${entry.id}-description`}
+                  checked={format === entry.id}
+                  disabled={disabled}
+                  onChange={() => {
+                    setFormat(entry.id);
+                    setModelsProblem(null);
+                  }}
+                  className="accent-primary"
+                />
+                <span id={`${id}-${entry.id}-label`}>{entry.label}</span>
+                <span
+                  id={`${id}-${entry.id}-description`}
+                  className="text-xs text-muted-foreground"
+                >
+                  {entry.description}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div className="space-y-1">
         <label htmlFor={`${id}-key`} className="block font-medium text-foreground">
           {keyRequired ? <T>Key</T> : <T>Key (optional)</T>}

@@ -245,3 +245,35 @@ it.live("a gateway whose certificate isn't trusted says so instead of blaming th
     Effect.provide(FetchHttpClient.layer),
   ),
 );
+
+it.effect("Anthropic's own API gets its key as x-api-key, other gateways as a Bearer token", () => {
+  const seen: Array<Record<string, string | undefined>> = [];
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      seen.push({
+        authorization: request.headers.authorization,
+        apiKey: request.headers["x-api-key"],
+        version: request.headers["anthropic-version"],
+      });
+      return HttpClientResponse.fromWeb(
+        request,
+        Response.json({ data: [{ id: "claude-opus-5-5", type: "model" }] }),
+      );
+    }),
+  );
+  return Effect.gen(function* () {
+    const anthropic = yield* askModels({
+      base: "https://api.anthropic.com/v1",
+      name: "Anthropic",
+      key: "sk-ant-test",
+    });
+    assert.deepStrictEqual(anthropic.kind === "models" ? anthropic.models : null, [
+      { id: "claude-opus-5-5" },
+    ]);
+    yield* askModels({ base: "https://hub.example.com/v1", name: "Hub", key: "hub-key" });
+    assert.deepStrictEqual(seen, [
+      { authorization: undefined, apiKey: "sk-ant-test", version: "2023-06-01" },
+      { authorization: "Bearer hub-key", apiKey: undefined, version: undefined },
+    ]);
+  }).pipe(Effect.provideService(HttpClient.HttpClient, http));
+});

@@ -847,13 +847,28 @@ it("lists every endpoint, asks which agents use a gateway, and keeps the Gateway
   await expect.element(endpointHeading).toBeVisible();
   await expect.element(options.getByRole("button").first()).toHaveAccessibleName("LibraOS Gateway");
   expect(options.getByRole("button").elements()).toHaveLength(6);
-  for (const name of ["LibraOS Gateway", "Custom endpoint"]) {
+  for (const name of [
+    "LibraOS Gateway",
+    "Anthropic API key",
+    "OpenAI API key",
+    "AWS Bedrock",
+    "Ollama",
+    "Custom endpoint",
+  ]) {
     await expect.element(options.getByRole("button", { name, exact: true })).toBeEnabled();
   }
-  for (const name of ["Anthropic API key", "OpenAI API key", "AWS Bedrock", "Ollama"]) {
+  await expect.element(screen.getByText("Not available yet")).not.toBeInTheDocument();
+  for (const [name, form] of [
+    ["Anthropic API key", "Anthropic"],
+    ["OpenAI API key", "OpenAI"],
+    ["Ollama", "Ollama"],
+    ["AWS Bedrock", "AWS Bedrock"],
+  ] as const) {
     const option = options.getByRole("button", { name, exact: true });
-    await expect.element(option).toBeDisabled();
-    await expect.element(option).toHaveAccessibleDescription(/Not available yet/);
+    await option.click();
+    await expect.element(screen.getByRole("form", { name: form })).toBeVisible();
+    await option.click();
+    await expect.element(screen.getByRole("form", { name: form })).not.toBeInTheDocument();
   }
   await expect
     .element(options.getByRole("button", { name: "LibraOS Gateway" }))
