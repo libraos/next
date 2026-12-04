@@ -15,7 +15,7 @@ import { GITHUB_PROJECT } from "./agentdCloud.ts";
 // What a cloud task's branch changed and where its pull request is, read without touching the
 // checkout: git fetches into refs of its own under refs/agentd/, diffs them and deletes them. A
 // branch GitHub doesn't have (an uploaded job, or one not pushed yet) is read from the task's own
-// branch in the checkout instead, which Engine's sync brings in.
+// branch in the checkout, which Engine's sync brings in; see localReview for who may.
 
 const PATCH_LIMIT = 512 * 1024;
 const COMPARE_URL_LIMIT = 4000;
@@ -33,6 +33,9 @@ export const REVIEW_REASONS = {
   access: "No access to this repository on GitHub. Check your GitHub sign-in for this checkout.",
   fetch: "Couldn’t fetch the branch from GitHub. Check your connection and try again.",
   diff: "Couldn’t compare the branch with the repository’s default branch.",
+  hostFiles:
+    "Reading this task’s changes from the checkout needs permission to read the host’s files.",
+  checkout: "This checkout isn’t the repository the task ran in.",
 } as const;
 
 const reviewError = (message: string) => new AgentdCommandError({ message, notSetUp: false });
@@ -45,14 +48,19 @@ function cloudStateOf(show: AgentdHandoffShowJson): string | null {
   return nonEmpty(show.cloud?.state) ?? nonEmpty(show.cloud_state);
 }
 
+function githubProject(show: AgentdHandoffShowJson): string | null {
+  const project = nonEmpty(show.project)?.toLowerCase() ?? null;
+  return project !== null && GITHUB_PROJECT.test(project) ? project : null;
+}
+
 /** The pushed branch of a finished cloud task, with its GitHub project; null for any other task. */
 function reviewableBranch(
   show: AgentdHandoffShowJson,
 ): { readonly project: string; readonly branch: string } | null {
-  const project = nonEmpty(show.project)?.toLowerCase() ?? null;
+  const project = githubProject(show);
   const branch = nonEmpty(show.worker_branch);
   if (cloudStateOf(show) !== "completed" || project === null || branch === null) return null;
-  if (!GITHUB_PROJECT.test(project) || /[\0\s]/.test(branch) || branch.startsWith("-")) return null;
+  if (/[\0\s]/.test(branch) || branch.startsWith("-")) return null;
   return { project, branch };
 }
 
@@ -108,6 +116,11 @@ function localBranches(id: string, show: AgentdHandoffShowJson): ReadonlyArray<s
     recorded.startsWith("-")
     ? [own]
     : [own, recorded];
+}
+
+/** Where Engine records the task ran: the folder it was offered from, then its worker's. */
+function recordedFolders(show: AgentdHandoffShowJson): ReadonlyArray<string> {
+  return [nonEmpty(show.origin?.dir), nonEmpty(show.worker_cwd)].filter(Predicate.isNotNull);
 }
 
 /** One line for a failed fetch, from git's own wording. */
@@ -171,11 +184,50 @@ export function makeCloudReview(deps: {
       ),
     );
 
+  // Every worktree of a repository shares one Git directory; --absolute-git-dir canonicalizes it.
+  const repositoryOf = Effect.fn("AgentdBridge.cloudReviewGitDir")(
+    function* (dir: string) {
+      const common = yield* git(dir, ["rev-parse", "--git-common-dir"]);
+      const relative = common.stdout.trim();
+      if (common.code !== 0 || relative === "") return null;
+      const canonical = yield* git(dir, ["-C", relative, "rev-parse", "--absolute-git-dir"]);
+      const path = canonical.stdout.trim();
+      return canonical.code === 0 && path !== "" ? path : null;
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
+  const isTaskRepository = Effect.fn("AgentdBridge.cloudReviewRepository")(function* (
+    cwd: string,
+    show: AgentdHandoffShowJson,
+  ) {
+    const here = yield* repositoryOf(cwd);
+    if (here === null) return false;
+    for (const folder of recordedFolders(show)) {
+      if ((yield* repositoryOf(folder)) === here) return true;
+    }
+    return false;
+  });
+
   // Against the checkout's own commit: the base an uploaded job or a local worker started from.
+  // A branch name there is anything Engine recorded, so the checkout must be the task's repository:
+  // its origin is the task's GitHub project, or it shares a Git directory with a folder Engine
+  // recorded for the task.
   const localReview = Effect.fn("AgentdBridge.cloudReviewLocal")(function* (
     { id, cwd }: AgentdCloudReviewInput,
     show: AgentdHandoffShowJson,
+    access: { readonly readsHostFiles: boolean; readonly sameOrigin: boolean },
+    reason: string,
   ) {
+    // Without it the review is GitHub's alone; for a task GitHub has no branch of, it says why.
+    if (!access.readsHostFiles) {
+      return yield* reviewError(
+        reason === REVIEW_REASONS.unavailable ? REVIEW_REASONS.hostFiles : reason,
+      );
+    }
+    if (!access.sameOrigin && !(yield* isTaskRepository(cwd, show))) {
+      return yield* reviewError(REVIEW_REASONS.checkout);
+    }
     for (const branch of localBranches(id, show)) {
       const ref = `refs/heads/${branch}`;
       const format = yield* git(cwd, ["check-ref-format", ref]);
@@ -193,25 +245,25 @@ export function makeCloudReview(deps: {
         source: "local",
       } satisfies AgentdCloudReview;
     }
-    return null;
+    return yield* reviewError(reason);
   });
 
-  const orLocal = (input: AgentdCloudReviewInput, show: AgentdHandoffShowJson, reason: string) =>
-    localReview(input, show).pipe(
-      Effect.filterOrElse(Predicate.isNotNull, () => reviewError(reason)),
-    );
-
-  return Effect.fn("AgentdBridge.cloudReview")(function* (input: AgentdCloudReviewInput) {
+  return Effect.fn("AgentdBridge.cloudReview")(function* (
+    input: AgentdCloudReviewInput,
+    readsHostFiles: boolean,
+  ) {
     const { id, cwd } = input;
     const show = yield* readShow(id);
     const reviewable = reviewableBranch(show);
-    if (reviewable === null) return yield* orLocal(input, show, REVIEW_REASONS.unavailable);
-    if ((yield* originProject(cwd)) !== reviewable.project) {
-      return yield* reviewError(REVIEW_REASONS.origin);
-    }
+    const project = githubProject(show);
+    const sameOrigin = project !== null && (yield* originProject(cwd)) === project;
+    const orLocal = (reason: string) =>
+      localReview(input, show, { readsHostFiles, sameOrigin }, reason);
+    if (reviewable === null) return yield* orLocal(REVIEW_REASONS.unavailable);
+    if (!sameOrigin) return yield* reviewError(REVIEW_REASONS.origin);
     const { branch } = reviewable;
     const format = yield* git(cwd, ["check-ref-format", `refs/heads/${branch}`]);
-    if (format.code !== 0) return yield* orLocal(input, show, REVIEW_REASONS.unavailable);
+    if (format.code !== 0) return yield* orLocal(REVIEW_REASONS.unavailable);
 
     // Unique per review, so two windows reviewing at once never share or delete each other's refs.
     const parts = yield* Effect.all(
@@ -238,9 +290,7 @@ export function makeCloudReview(deps: {
       if (fetched.timedOut) return yield* reviewError(REVIEW_REASONS.fetch);
       if (fetched.code !== 0) {
         const reason = fetchFailureReason(fetched.stderr);
-        return yield* reason === REVIEW_REASONS.branchGone
-          ? orLocal(input, show, reason)
-          : reviewError(reason);
+        return yield* reason === REVIEW_REASONS.branchGone ? orLocal(reason) : reviewError(reason);
       }
       const diff = yield* git(cwd, ["diff", ...DIFF_OPTIONS, `${base}...${head}`, "--"], {
         timeout: "20 seconds",

@@ -190,8 +190,10 @@ export class AgentdBridge extends Context.Service<
     readonly cloudEstimate: (
       input: AgentdCloudEstimateInput,
     ) => Effect.Effect<AgentdCloudEstimate | null>;
+    /** A branch GitHub lacks is read from the checkout only when readsHostFiles, as its diff preview is. */
     readonly cloudReview: (
       input: AgentdCloudReviewInput,
+      readsHostFiles: boolean,
     ) => Effect.Effect<AgentdCloudReview, AgentdError>;
     /** `agentd cloud setup` with the account key on stdin; the balance it verified. */
     readonly cloudConfigure: (

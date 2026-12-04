@@ -9,6 +9,7 @@ import { assert, it } from "@effect/vitest";
 import {
   AuthAccessReadScope,
   AuthEnvironmentScope,
+  AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthProvidersManageScope,
@@ -3431,5 +3432,68 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
       Array.from({ length: 3 }, () => "EnvironmentAuthorizationError"),
     );
     assert.deepEqual(calls, []);
+  }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
+);
+
+// AgentD: a branch GitHub lacks is read from the host's checkout, which needs filesystem:read.
+const cloudReviewRpcs = WsRpcGroup.omit(
+  ...[...WsRpcGroup.requests.keys()].filter(
+    (
+      tag,
+    ): tag is Exclude<
+      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      typeof WS_METHODS.agentdCloudReview
+    > => tag !== WS_METHODS.agentdCloudReview,
+  ),
+);
+
+it.effect("lets only a session that may read host files review a task from the checkout", () =>
+  Effect.gen(function* () {
+    const reads: Array<boolean> = [];
+    const reviewAs = Effect.fn("test.reviewAs")(function* (
+      scopes: ReadonlyArray<AuthEnvironmentScope>,
+    ) {
+      const services = Layer.mergeAll(
+        layerUnusedConfigRpcServices,
+        Layer.mock(ExternalLauncher.ExternalLauncher)({}),
+        Layer.mock(ProviderRegistry.ProviderRegistry)({}),
+        Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+        Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
+        Layer.mock(DirectEndpoints.DirectEndpoints)({}),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: "/unused" }),
+        Layer.mock(ScratchThreadPromotion.ScratchThreadPromotion)({}),
+        Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+        Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+        Layer.mock(AgentdBridge.AgentdBridge)({
+          cloudReview: (_input, readsHostFiles) =>
+            Effect.sync(() => reads.push(readsHostFiles)).pipe(
+              Effect.as({ branch: "agentd/hof-aabbcc", patch: "", truncated: false }),
+            ),
+        }),
+      );
+      const client = yield* RpcTest.makeClient(cloudReviewRpcs).pipe(
+        Effect.provide(
+          layerWsRpc(
+            {
+              sessionId: AuthSessionId.make("cloud-review-test"),
+              subject: "cloud-review-test",
+              method: "browser-session-cookie",
+              scopes: [...scopes],
+            },
+            {},
+            yield* ServerBrowser.ServerBrowser,
+            () => Effect.void,
+            { secretReferences: true },
+          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ),
+      );
+      yield* client[WS_METHODS.agentdCloudReview]({
+        id: "hof-aabbcc",
+        cwd: "/work/app",
+      });
+    });
+    yield* reviewAs([AuthOrchestrationReadScope]);
+    yield* reviewAs([AuthOrchestrationReadScope, AuthFilesystemReadScope]);
+    assert.deepEqual(reads, [false, true]);
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );

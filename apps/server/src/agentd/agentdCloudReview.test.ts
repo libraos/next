@@ -6,7 +6,11 @@ import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import type { AgentdError, AgentdHandoffShowJson } from "@t3tools/contracts";
+import type {
+  AgentdCloudReviewInput,
+  AgentdError,
+  AgentdHandoffShowJson,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import * as ProcessRunner from "../processRunner.ts";
@@ -95,11 +99,13 @@ const review = (show: AgentdHandoffShowJson, origin: string | null = "acme/app")
             stderrInvalidUtf8: false,
           })
         : runner.run(input);
-    return makeCloudReview({
+    const read = makeCloudReview({
       runProcess,
       readShow: () => Effect.succeed(show),
       originProject: () => Effect.succeed(origin),
     });
+    // As a session that may read the host's files, unless a test says otherwise.
+    return (input: AgentdCloudReviewInput, readsHostFiles = true) => read(input, readsHostFiles);
   }).pipe(Effect.provide(NodeServices.layer));
 
 const failure = <A>(effect: Effect.Effect<A, AgentdError>) =>
@@ -158,8 +164,66 @@ describe("cloud branch review", () => {
   it.live("reads an uploaded job with no GitHub repository from the checkout alone", () =>
     Effect.gen(function* () {
       using repo = cloudRepository({ localBranch: true });
-      const read = yield* review(finished({ project: null }), null);
+      const read = yield* review(finished({ project: null, origin: { dir: repo.checkout } }), null);
       const result = yield* read({ id: "hof-aabbcc", cwd: repo.checkout });
+      expect(result.source).toBe("local");
+      expect(result.patch).toMatch(/^\+uploaded job change$/m);
+    }),
+  );
+
+  it.live("reads the checkout only for a session that may read the host's files", () =>
+    Effect.gen(function* () {
+      using repo = cloudRepository({ localBranch: true });
+      const uploaded = yield* review(
+        finished({ project: null, origin: { dir: repo.checkout } }),
+        null,
+      );
+      expect(yield* failure(uploaded({ id: "hof-aabbcc", cwd: repo.checkout }, false))).toBe(
+        REVIEW_REASONS.hostFiles,
+      );
+      const gone = yield* review(finished({ worker_branch: "agentd/hof-deleted" }));
+      expect(yield* failure(gone({ id: "hof-aabbcc", cwd: repo.checkout }, false))).toBe(
+        REVIEW_REASONS.branchGone,
+      );
+      const hosted = yield* review(finished({}));
+      const result = yield* hosted({ id: "hof-aabbcc", cwd: repo.checkout }, false);
+      expect(result.source).toBe("github");
+    }),
+  );
+
+  it.live("reads a branch only from the repository the task ran in", () =>
+    Effect.gen(function* () {
+      using repo = cloudRepository({ localBranch: true });
+      // Another checkout on this host with a branch of the recorded name.
+      const other = NodePath.join(repo.work, "other");
+      runGit(repo.work, "clone", "-q", NodePath.join(repo.work, "cloud-origin"), other);
+      runGit(other, "branch", "-q", "agentd/hof-aabbcc", "origin/agentd/hof-aabbcc");
+      const read = yield* review(finished({ project: null, origin: { dir: repo.checkout } }), null);
+      expect(yield* failure(read({ id: "hof-aabbcc", cwd: other }))).toBe(REVIEW_REASONS.checkout);
+      const unrecorded = yield* review(finished({ project: null }), null);
+      expect(yield* failure(unrecorded({ id: "hof-aabbcc", cwd: repo.checkout }))).toBe(
+        REVIEW_REASONS.checkout,
+      );
+      const local = yield* review(
+        finished({ cloud_state: null, project: "acme/app", origin: { dir: repo.checkout } }),
+        "acme/other",
+      );
+      expect(yield* failure(local({ id: "hof-aabbcc", cwd: other }))).toBe(REVIEW_REASONS.checkout);
+    }),
+  );
+
+  it.live("reads the task's repository from a worktree or a linked path to it", () =>
+    Effect.gen(function* () {
+      using repo = cloudRepository({ localBranch: true });
+      const worktree = NodePath.join(repo.work, "worktree");
+      runGit(repo.checkout, "worktree", "add", "-q", "--detach", worktree, "main");
+      const linked = NodePath.join(repo.work, "linked");
+      NodeFS.symlinkSync(repo.checkout, linked);
+      const read = yield* review(
+        finished({ cloud_state: null, project: null, worker_cwd: linked }),
+        null,
+      );
+      const result = yield* read({ id: "hof-aabbcc", cwd: worktree });
       expect(result.source).toBe("local");
       expect(result.patch).toMatch(/^\+uploaded job change$/m);
     }),

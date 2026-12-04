@@ -79,8 +79,8 @@ latest steps as they arrive. When a task ends with changes, the card counts them
 "+42 -18 · 5 files"; choose that to read the diff without pulling the branch. If GitHub doesn't have
 the branch, as for a task that ran on code uploaded from your machine, the diff comes from the
 task's own branch in your checkout (`agentd/` and the task's id) once LibraOS Engine has brought it
-in, compared with the commit you have checked out. With an older LibraOS Engine, the card shows
-neither.
+in, compared with the commit you have checked out; over a remote connection, that needs
+`filesystem:read`. With an older LibraOS Engine, the card shows neither.
 
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to
