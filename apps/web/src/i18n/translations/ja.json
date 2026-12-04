@@ -3958,6 +3958,17 @@
   "d7f5f1d85b52e771": "一致するリポジトリはありません。一覧にないリポジトリを使うには OWNER/REPO を入力してください。",
   "0710072fc281dfe0": "このチェックアウト",
   "41a6050b8761132d": "GitHub アカウントがプッシュできるリポジトリのいずれにも LibraOS GitHub App がありません。",
+  "7bfb53fe91e2b515": "US${cap} で停止",
+  "7752ff37a04c6c43": "通常 US${low}–US${high}（中央値 US${median}、最近の {jobs} 件のジョブから）",
+  "6d908349434fa159": [
+    "上限 US$",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "bc2618a1721db675": "コストを見る",
   "70227be0635ae14a": "Branch {branch} against the default branch, compared in {checkout}.",
   "3516a93a69d05010": "Fetching the branch from GitHub…",
   "98d35a12a5e5b9a8": "This branch has no changes against the default branch.",
@@ -4784,7 +4795,6 @@
   "1da70a54f75e15f2": "No dollar limit: the budget names only minutes.",
   "bad9e5dc1d8f4372": "Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).",
   "b77cf4ce030a03fd": "Budget up to {cap} (similar tasks cost {low}–{high}).",
-  "1105b01379db64cd": "The estimate comes from local runs of similar tasks.",
   "4dda41ea257ced6b": "{branch} から作成した新しいブランチで、専用のワークツリー内で実行します。",
   "e100c30ab0c762bd": "Cloud Workers を確認するために LibraOS Engine に接続できませんでした。",
   "2595e7b187340f8a": "OpenAI キーの欄のファイルには Anthropic のキーが入っているため、何も送信されませんでした。各キーファイルはそれぞれのプロバイダーの欄に指定してください。",

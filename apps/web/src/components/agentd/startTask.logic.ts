@@ -328,6 +328,30 @@ export function defaultCloudPlan(
     : "claude";
 }
 
+/**
+ * The tool Engine runs a cloud job on, which its estimate is read for: a plan's own, else the one
+ * BYOK has a key for (Claude Code with both), else Claude Code.
+ */
+export function cloudJobTool(input: {
+  readonly modelAccess: AgentdCloudModelAccess;
+  readonly plan: AgentdCloudPlan;
+  readonly anthropicKey: boolean;
+  readonly openaiKey: boolean;
+}): AgentdCloudPlan {
+  if (input.modelAccess === "subscription") return input.plan;
+  if (input.modelAccess === "byok" && input.openaiKey && !input.anthropicKey) return "codex";
+  return "claude";
+}
+
+/** A dollar amount after "US$": whole dollars bare, cents to two places, in the reader's digits. */
+export function usdAmount(amount: number, locale: string): string {
+  const cents = Number.isInteger(amount) ? 0 : 2;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: cents,
+    maximumFractionDigits: cents,
+  }).format(amount);
+}
+
 /** The Model access menu: subscription is listed, and disabled while agentd can't run it. */
 export function modelAccessChoices(subscription: AgentdCloudSubscription | null | undefined) {
   return [

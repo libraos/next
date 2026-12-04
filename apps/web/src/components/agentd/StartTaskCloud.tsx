@@ -49,6 +49,7 @@ import {
   budgetDollars,
   budgetMinutes,
   cloudGitHubProblem,
+  cloudJobTool,
   cloudPlanProblem,
   defaultCloudPlan,
   defaultModelAccess,
@@ -295,6 +296,12 @@ export function useStartTaskCloud(
     anthropicCheck.refresh();
     openaiCheck.refresh();
   };
+  const tool = cloudJobTool({
+    modelAccess,
+    plan,
+    anthropicKey: Boolean(anthropicKey),
+    openaiKey: Boolean(openaiKey),
+  });
   const remember = (submitted: CloudInput) => rememberCloudKeyFiles(environmentId, submitted);
   const setRepository = (next: string) => {
     onRepositoryInput?.();
@@ -350,6 +357,7 @@ export function useStartTaskCloud(
     setRequested,
     modelAccess,
     setModelAccess,
+    tool,
     dollars,
     setDollars,
     minutes,

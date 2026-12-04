@@ -4090,6 +4090,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudGitHubConnect]: (_input) => agentd.cloudGitHubConnect(),
         [WS_METHODS.agentdCloudGitHubWait]: (input) => agentd.cloudGitHubWait(input),
         [WS_METHODS.agentdCloudRepos]: (input) => agentd.cloudRepos(input),
+        [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
         [WS_METHODS.agentdCloudReview]: (input) => agentd.cloudReview(input),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
         [WS_METHODS.agentdCloudKeyFile]: (input) => agentd.cloudKeyFile(input, false),

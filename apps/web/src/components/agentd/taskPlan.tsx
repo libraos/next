@@ -17,6 +17,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
   agentdEnvironment,
+  useAgentdCloudEstimate,
   useAgentdGitIdentity,
   useAgentdStatus,
   useAgentdTaskDefaults,
@@ -31,6 +32,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { Button } from "../ui/button";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
+import { CloudCostLines } from "./CloudTaskCost";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { followCloudKeyFiles } from "./PendingCloudKeyFiles";
 import { CloudAllowancePrompt, TaskPlacement } from "./TaskRouting";
@@ -164,6 +166,8 @@ export function useTaskPlan({
   const now = useNowMinute();
 
   const estimate = defaults?.estimate ?? null;
+  // Read as the cloud Start opens, again only for another tool; Start never waits on it.
+  const cloudEstimate = useAgentdCloudEstimate(cloud.enabled ? cloud.tool : null, environmentId);
   const dollarBudgets = status.data?.dollarBudgets ?? null;
   const maxWorkers = status.data?.maxWorkers ?? null;
   const local = autoBudget({
@@ -413,21 +417,31 @@ export function useTaskPlan({
   ]
     .filter((part) => part !== null)
     .join(" · ");
+  // A cloud Start says what it stops at and what recent cloud jobs cost; the local estimate isn't
+  // theirs.
+  const cloudCost =
+    cloud.enabled || cloud.waiting
+      ? {
+          cap: cloud.budgetValid ? Number(cloud.dollars) : null,
+          estimate: cloud.enabled ? (cloudEstimate.data ?? null) : null,
+        }
+      : null;
   const estimateLine =
-    capText === null
-      ? dollarBudgets === false
-        ? gt("No dollar limit: LibraOS Engine on this machine has no model prices.")
-        : gt("No dollar limit: the budget names only minutes.")
-      : estimate === null
-        ? gt("Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).", {
-            cap: capText,
-          })
-        : gt("Budget up to {cap} (similar tasks cost {low}–{high}).", {
-            cap: capText,
-            low: money(estimate.low),
-            high: money(estimate.high),
-          }) +
-          (cloud.enabled ? ` ${gt("The estimate comes from local runs of similar tasks.")}` : "");
+    cloudCost !== null
+      ? null
+      : capText === null
+        ? dollarBudgets === false
+          ? gt("No dollar limit: LibraOS Engine on this machine has no model prices.")
+          : gt("No dollar limit: the budget names only minutes.")
+        : estimate === null
+          ? gt("Budget up to {cap} (LibraOS Engine has no estimate for similar tasks yet).", {
+              cap: capText,
+            })
+          : gt("Budget up to {cap} (similar tasks cost {low}–{high}).", {
+              cap: capText,
+              low: money(estimate.low),
+              high: money(estimate.high),
+            });
 
   const defaultBranch = branch === "protected" ? (git.data?.refName ?? null) : null;
   const whereLine =
@@ -585,6 +599,7 @@ export function useTaskPlan({
     checking,
     summary,
     estimateLine,
+    cloudCost,
     whereLine,
     defaultBudget,
     autoBudget: autoTaskBudget("", defaultBudget),
@@ -612,6 +627,7 @@ export function TaskPlanSummary({
     ReturnType<typeof useTaskPlan>,
     | "summary"
     | "estimateLine"
+    | "cloudCost"
     | "whereLine"
     | "problem"
     | "needsCredits"
@@ -652,7 +668,11 @@ export function TaskPlanSummary({
         />
       ) : null}
       <p className="wrap-anywhere text-sm">{plan.summary}</p>
-      <p className="text-muted-foreground text-xs">{plan.estimateLine}</p>
+      {plan.cloudCost !== null ? (
+        <CloudCostLines cap={plan.cloudCost.cap} estimate={plan.cloudCost.estimate} />
+      ) : plan.estimateLine !== null ? (
+        <p className="text-muted-foreground text-xs">{plan.estimateLine}</p>
+      ) : null}
       {plan.whereLine !== null ? (
         <p className="wrap-anywhere text-muted-foreground text-xs">{plan.whereLine}</p>
       ) : null}

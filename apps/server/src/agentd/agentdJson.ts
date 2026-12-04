@@ -34,6 +34,17 @@ function nonEmpty(value: string | null | undefined): string | null {
   return value === undefined || value === null || value === "" ? null : value;
 }
 
+/** A page the app may open in the browser: http(s) only, never another scheme. */
+function webUrl(value: string | null | undefined): string | null {
+  if (!value || value.length > 2000) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 // doctor's `${tool}-mcp` check fails alike for "never registered" and for this; only the detail
 // tells them apart. The command is Go-quoted, so a Windows path carries escaped backslashes.
 const STALE_COMMAND = /^server \S+ runs "(?:[^"\\]|\\.)*", which is not there$/;
@@ -243,6 +254,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
   const githubRefusal = cloudMessages
     .map((message) => (message ? cloudGitHubRefusal(message) : null))
     .find((reason) => reason !== null);
+  const costUrl = webUrl(show.cloud?.cost_url);
   const pickup = queuePickup(show, viewer);
   const queueReason = nonEmpty(show.queue_reason);
   const parked = nonEmpty(show.parked);
@@ -332,6 +344,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
             workerUsd: show.cloud?.worker_usd ?? null,
             inferenceUsd: show.cloud?.inference_usd ?? null,
             totalUsd: show.cloud?.total_usd ?? null,
+            ...(costUrl === null ? {} : { costUrl }),
             ...(githubRefusal !== undefined
               ? { githubRefusal }
               : cloudNote === CLOUD_REASONS.repository

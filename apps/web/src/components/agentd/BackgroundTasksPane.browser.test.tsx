@@ -874,6 +874,54 @@ it("offers Review changes from a git checkout of the task's repository and opens
     .toHaveTextContent("The task’s branch is no longer on GitHub.");
 });
 
+it("links a cloud job's cost page beside its cap, and nothing for a job Engine names no page for", async () => {
+  setup();
+  const runningCloud: AgentdTaskRow = {
+    ...running,
+    id: "hof-789abc",
+    title: "Port the widget",
+    runsOn: "cloud",
+    cloudState: "running",
+    cloudUsd: 0.1,
+  };
+  bridge.useAgentdTasks.mockReturnValue(answer([runningCloud, finished]));
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === finished.id
+        ? taskDetails(finished, {
+            budget: "60m,$5",
+            cloud: {
+              state: "completed",
+              modelAccess: "libraos",
+              workerUsd: 0.42,
+              inferenceUsd: 0,
+              totalUsd: 0.42,
+            },
+          })
+        : taskDetails(runningCloud, {
+            budget: "$2.5",
+            cloud: {
+              state: "running",
+              modelAccess: "libraos",
+              workerUsd: 0.1,
+              inferenceUsd: 0,
+              totalUsd: 0.1,
+              costUrl: "https://console.libraos.com/workers/jobs/hof-789abc",
+            },
+          }),
+    ),
+  );
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  const link = screen.getByRole("link", { name: "View cost" });
+  await expect
+    .element(link)
+    .toHaveAttribute("href", "https://console.libraos.com/workers/jobs/hof-789abc");
+  await expect.element(screen.getByText("Cap US$2.50")).toBeVisible();
+  // The finished job's Engine sent no cost page: no link, and no cap on its own.
+  expect(link.all()).toHaveLength(1);
+  expect(screen.getByText("Cap US$5").query()).toBeNull();
+});
+
 it("explains a cloud task the GitHub App couldn't reach its repository for, with the install page", async () => {
   setup();
   const failed = { ...finished, cloudState: "failed_verification" };

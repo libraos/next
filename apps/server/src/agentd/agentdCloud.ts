@@ -33,6 +33,7 @@ import {
   stateDraft,
   submissionSession,
 } from "./agentdCloudSubmissions.ts";
+import { makeCloudEstimate } from "./agentdCloudEstimate.ts";
 import { makeCloudGitHub } from "./agentdCloudGitHub.ts";
 import { makeCloudRepos } from "./agentdCloudRepos.ts";
 import { agentdArgs, gaveNoAnswer } from "./agentdCommands.ts";
@@ -540,10 +541,9 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     runProcess,
   });
 
-  const repos = makeCloudRepos({
-    command: cloudAgentd.pipe(Effect.map((found) => found?.command ?? null)),
-    runProcess,
-  });
+  const cloudCommand = cloudAgentd.pipe(Effect.map((found) => found?.command ?? null));
+  const repos = makeCloudRepos({ command: cloudCommand, runProcess });
+  const estimate = makeCloudEstimate({ command: cloudCommand, run });
 
   const cloudSetup = Effect.fn("AgentdCloud.setup")(function* ({
     cwd,
@@ -1030,6 +1030,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     originProject,
     github,
     repos,
+    estimate,
     routing,
     setModelSource,
   };

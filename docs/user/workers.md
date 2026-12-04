@@ -115,6 +115,10 @@ flagged before **Start**. Cloud Workers are priced by the service and always tak
 The default comes from LibraOS Engine's estimate for similar tasks, else from **Settings →
 Workers → Default budget**.
 
+Before you start a cloud task, the summary says the dollar amount it stops at and, once LibraOS
+has enough recent cloud jobs on the same agent to tell, what such jobs usually cost. **View cost**
+on a cloud task in **Background tasks** opens that job's costs in the LibraOS Console.
+
 ## What workers may do without asking
 
 When you set up LibraOS Engine, you choose how much its workers may do without asking:

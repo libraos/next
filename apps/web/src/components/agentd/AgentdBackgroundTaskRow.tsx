@@ -30,6 +30,7 @@ import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
 import { BackgroundTaskCard, type BackgroundTaskCardLink } from "./BackgroundTaskCard";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
+import { CloudTaskCostLink } from "./CloudTaskCost";
 import { CloudTaskReviewActions } from "./CloudTaskReview";
 import { GitHubAppNeeded, InstallGitHubAppButton, useLibraosJobApi } from "./GitHubAppInstall";
 import {
@@ -784,6 +785,7 @@ export function AgentdBackgroundTaskRow(props: {
             {stuck && task.check !== null ? (
               <RecheckTaskButton id={row.id} environmentId={environmentId} />
             ) : null}
+            {cloud ? <CloudTaskCostLink task={task} /> : null}
             <StopTaskButton id={row.id} title={title} environmentId={environmentId} />
           </div>
         ) : cloud ? (
@@ -795,6 +797,7 @@ export function AgentdBackgroundTaskRow(props: {
               <ContinueLocallyButton id={row.id} environmentId={environmentId} />
             ) : null}
             <CloudTaskReviewActions row={row} task={task} environmentId={environmentId} />
+            <CloudTaskCostLink task={task} />
           </div>
         ) : null
       }

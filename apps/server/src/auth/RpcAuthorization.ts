@@ -268,6 +268,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdCloudSetup]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdCloudGitHubCheck]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdCloudRepos]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdCloudEstimate]: AuthOrchestrationReadScope,
   // Opens a path the caller names on this host, as browsing the filesystem does.
   [WS_METHODS.agentdCloudKeyFile]: AuthFilesystemReadScope,
   // Fetches into temporary refs it deletes; the checkout's branch, index and files stay as they were.

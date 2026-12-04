@@ -28,6 +28,8 @@ import {
   type AgentdCloudGitHubConnect,
   type AgentdCloudGitHubConnectInput,
   type AgentdCloudGitHubConnectResult,
+  type AgentdCloudEstimate,
+  type AgentdCloudEstimateInput,
   type AgentdCloudRepos,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
@@ -170,6 +172,10 @@ export class AgentdBridge extends Context.Service<
     readonly cloudRepos: (
       input: AgentdCloudReposInput,
     ) => Effect.Effect<AgentdCloudRepos, AgentdError>;
+    /** `agentd cloud estimate`; null for any miss, an older Engine's included. */
+    readonly cloudEstimate: (
+      input: AgentdCloudEstimateInput,
+    ) => Effect.Effect<AgentdCloudEstimate | null>;
     readonly cloudReview: (
       input: AgentdCloudReviewInput,
     ) => Effect.Effect<AgentdCloudReview, AgentdError>;
@@ -1324,6 +1330,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudGitHubConnect: cloud.github.start,
     cloudGitHubWait: cloud.github.wait,
     cloudRepos: cloud.repos,
+    cloudEstimate: cloud.estimate,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
     cloudKeyFile,

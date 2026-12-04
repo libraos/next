@@ -1,6 +1,7 @@
 import { createAgentdEnvironmentAtoms } from "@t3tools/client-runtime/state/agentd";
 import {
   AuthOrchestrationReadScope,
+  type AgentdCloudEstimateInput,
   type AgentdHandoffId,
   type AgentdSkillRef,
   type AgentdTaskOthersInput,
@@ -322,6 +323,20 @@ export function useAgentdCloudRepos(query: string | null, target: EnvironmentId 
     environmentId === null || query === null
       ? null
       : agentdEnvironment.cloudRepos({ environmentId, input: { query } }),
+    useMessages(),
+  );
+}
+
+/** What recent cloud jobs with this tool cost; null data when Engine has no estimate. */
+export function useAgentdCloudEstimate(
+  tool: AgentdCloudEstimateInput["tool"] | null,
+  target: EnvironmentId | null,
+) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || tool === null
+      ? null
+      : agentdEnvironment.cloudEstimate({ environmentId, input: { tool } }),
     useMessages(),
   );
 }

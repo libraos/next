@@ -13,6 +13,7 @@ import {
 import { groupWorkerActivity } from "./AgentdPage.logic";
 import { AgentdLoading, AgentdReadError, AgentdTimestamp } from "./AgentdPageReads";
 import { isFinishedAgentdTask } from "./backgroundTasks.logic";
+import { CloudTaskCostLink } from "./CloudTaskCost";
 import { CloudTaskReviewActions } from "./CloudTaskReview";
 
 function AgentdWorkerTask({
@@ -80,9 +81,12 @@ function AgentdCloudWorkerTask({
             className="size-3.5 shrink-0 text-muted-foreground"
           />
         </button>
-        {environmentId !== null && isFinishedAgentdTask(row.state) ? (
-          <div className="flex flex-wrap gap-2 px-2 text-xs">
-            <CloudTaskReviewActions row={row} task={task} environmentId={environmentId} />
+        {(environmentId !== null && isFinishedAgentdTask(row.state)) || task?.cloud?.costUrl ? (
+          <div className="flex flex-wrap items-center gap-2 px-2 text-xs">
+            {environmentId !== null && isFinishedAgentdTask(row.state) ? (
+              <CloudTaskReviewActions row={row} task={task} environmentId={environmentId} />
+            ) : null}
+            <CloudTaskCostLink task={task} />
           </div>
         ) : null}
       </div>

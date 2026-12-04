@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { agentdTaskRow, routeFields } from "./agentdJson.ts";
+import { agentdTask, agentdTaskRow, routeFields } from "./agentdJson.ts";
 
 describe("Engine routing on task rows", () => {
   it("carries placement, route_reason and route_where from handoff list", () => {
@@ -24,5 +24,38 @@ describe("Engine routing on task rows", () => {
   it("leaves them out for an older Engine or a task nothing routed", () => {
     expect(routeFields({})).toEqual({});
     expect(routeFields({ placement: "moon", route_reason: "", route_where: null })).toEqual({});
+  });
+});
+
+describe("a cloud job's cost page", () => {
+  const job = (cloud: Record<string, unknown>) =>
+    agentdTask(
+      {
+        id: "hof-abc123",
+        state: "claimed",
+        title: "Fix export",
+        budget: "60m,$5",
+        cloud: { state: "running", worker_usd: 0.2, inference_usd: 0.3, total_usd: 0.5, ...cloud },
+      },
+      null,
+    );
+
+  it("carries Engine's cost_url beside the job's budget", () => {
+    const task = job({ cost_url: "https://console.libraos.com/workers/jobs/hof-abc123" });
+    expect(task.budget).toBe("60m,$5");
+    expect(task.cloud?.costUrl).toBe("https://console.libraos.com/workers/jobs/hof-abc123");
+  });
+
+  it("has none from an older Engine, or a URL the browser shouldn't open", () => {
+    for (const cloud of [
+      {},
+      { cost_url: null },
+      { cost_url: "" },
+      { cost_url: "javascript:alert(1)" },
+      { cost_url: "file:///etc/passwd" },
+      { cost_url: "not a url" },
+    ]) {
+      expect(job(cloud).cloud).not.toHaveProperty("costUrl");
+    }
   });
 });

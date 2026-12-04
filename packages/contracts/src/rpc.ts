@@ -461,6 +461,8 @@ import {
   AgentdCloudGitHubConnectResult,
   AgentdCloudRepos,
   AgentdCloudReposInput,
+  AgentdCloudEstimate,
+  AgentdCloudEstimateInput,
   AgentdCloudConfigureInput,
   AgentdCloudConfigured,
   AgentdCloudKeyFileCheck,
@@ -922,6 +924,7 @@ export const WS_METHODS = {
   agentdCloudGitHubConnect: "agentd.cloudGitHubConnect",
   agentdCloudGitHubWait: "agentd.cloudGitHubWait",
   agentdCloudRepos: "agentd.cloudRepos",
+  agentdCloudEstimate: "agentd.cloudEstimate",
   agentdCloudReview: "agentd.cloudReview",
   agentdCloudConfigure: "agentd.cloudConfigure",
   agentdCloudKeyFile: "agentd.cloudKeyFile",
@@ -2942,6 +2945,13 @@ const WsAgentdCloudReposRpc = Rpc.make(WS_METHODS.agentdCloudRepos, {
   error: AgentdRpcError,
 });
 
+// Null when Engine has no estimate: an older Engine, too few recent jobs, or no answer.
+const WsAgentdCloudEstimateRpc = Rpc.make(WS_METHODS.agentdCloudEstimate, {
+  payload: AgentdCloudEstimateInput,
+  success: Schema.NullOr(AgentdCloudEstimate),
+  error: AgentdRpcError,
+});
+
 const WsAgentdCloudConfigureRpc = Rpc.make(WS_METHODS.agentdCloudConfigure, {
   payload: AgentdCloudConfigureInput,
   success: AgentdCloudConfigured,
@@ -3659,6 +3669,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudGitHubConnectRpc,
   WsAgentdCloudGitHubWaitRpc,
   WsAgentdCloudReposRpc,
+  WsAgentdCloudEstimateRpc,
   WsAgentdCloudReviewRpc,
   WsAgentdCloudConfigureRpc,
   WsAgentdCloudKeyFileRpc,

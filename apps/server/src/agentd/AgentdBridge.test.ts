@@ -1935,6 +1935,41 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect(
+    "reads what recent cloud jobs cost from the Cloud Workers Engine, and nothing else",
+    () =>
+      Effect.gen(function* () {
+        const asked: string[] = [];
+        for (const cloud of [true, false]) {
+          const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+            const call = input.args.join(" ");
+            asked.push(call);
+            if (call === "handoff offer --help")
+              return Effect.succeed(
+                output(`usage: agentd handoff offer${cloud ? " [--cloud]" : ""}`),
+              );
+            if (call === "cloud estimate --tool codex --json")
+              return Effect.succeed(
+                output(
+                  '{"window_days":30,"tool":"codex","n":25,"low_usd":1,"median_usd":2,"high_usd":4}',
+                ),
+              );
+            const common = githubEngine(input);
+            return common === null
+              ? Effect.die(`unexpected Engine call ${call}`)
+              : Effect.succeed(common);
+          });
+          expect(yield* bridge.cloudEstimate({ tool: "codex" })).toEqual(
+            cloud ? { jobs: 25, lowUsd: 1, medianUsd: 2, highUsd: 4 } : null,
+          );
+        }
+        // An Engine without Cloud Workers is never asked.
+        expect(asked.filter((call) => call.startsWith("cloud estimate"))).toEqual([
+          "cloud estimate --tool codex --json",
+        ]);
+      }),
+  );
+
   it.effect("does not start or probe GitHub on older Engines or custom Job APIs", () =>
     Effect.gen(function* () {
       for (const old of [true, false]) {

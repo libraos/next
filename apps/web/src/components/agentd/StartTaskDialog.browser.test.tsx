@@ -3,6 +3,7 @@ import "~/index.css";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   AgentdCommandError,
+  type AgentdCloudEstimate,
   type AgentdCloudGitHubCheck,
   type AgentdCloudGitHubConnectResult,
   type AgentdCloudGitHubRefusal,
@@ -91,6 +92,9 @@ const state = vi.hoisted(() => ({
   credits: null as LibraosGatewayCredits | null,
   // More of the checkout's Git status: its local and unpushed changes.
   git: {} as Record<string, unknown>,
+  // Engine's `cloud estimate` per tool; null for none (below its floor, older Engine, no answer).
+  cloudEstimates: {} as Partial<Record<"claude" | "codex", AgentdCloudEstimate | null>>,
+  estimatesAsked: [] as string[],
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -150,6 +154,10 @@ vi.mock("~/lib/agentdState", async () => {
         dataUpdatedAt,
         refresh,
       };
+    },
+    useAgentdCloudEstimate: (tool: "claude" | "codex" | null) => {
+      if (tool !== null) state.estimatesAsked.push(tool);
+      return { data: tool === null ? null : (state.cloudEstimates[tool] ?? null), error: null };
     },
     useAgentdCloudKeyFile: (path: string | null) => {
       // A refresh reads the file's state again, as the real query does.
@@ -300,6 +308,8 @@ function setup(
   state.identity = { name: "Ada Lovelace", email: "ada@example.com" };
   state.credits = null;
   state.git = {};
+  state.cloudEstimates = {};
+  state.estimatesAsked = [];
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -1133,7 +1143,7 @@ it.each([
   else await expect.element(keyPath).not.toBeInTheDocument();
 });
 
-it("caps a cloud budget by the balance and says the estimate comes from local runs", async () => {
+it("caps a cloud budget by the balance and says only where it stops without a cloud estimate", async () => {
   setup("feature/export", drafted);
   state.defaults = { estimate: { ...estimate, high: 7.2 }, check: null };
   state.cloud = {
@@ -1148,18 +1158,72 @@ it("caps a cloud budget by the balance and says the estimate comes from local ru
   await page.getByRole("button", { name: "Edit" }).click();
   await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
   await expect.element(page.getByLabelText("Dollar cap (USD)")).toHaveValue("3.50");
-  await expect
-    .element(
-      page.getByText(
-        "Budget up to $3.50 (similar tasks cost $1.78–$7.20). The estimate comes from local runs of similar tasks.",
-      ),
-    )
-    .toBeVisible();
+  await expect.element(page.getByText("Stops at US$3.50")).toBeVisible();
+  // The local estimate isn't a cloud job's, and Engine has none for the cloud.
+  await expect.element(page.getByText(/similar tasks cost/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/^Usually US\$/)).not.toBeInTheDocument();
   await expect
     .element(
       page.getByText("Cloud Workers · budget up to $3.50 · LibraOS models · check: pnpm test"),
     )
     .toBeVisible();
+});
+
+it("says what recent cloud jobs on the job's tool cost beside the cap, and Start never waits on it", async () => {
+  setup("feature/export");
+  state.gateway = true;
+  state.cloud = cloudReady();
+  state.cloudEstimates = {
+    claude: { jobs: 42, lowUsd: 0.4, medianUsd: 1.25, highUsd: 3 },
+    codex: null,
+  };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  // Nothing is read for a task that runs here.
+  expect(state.estimatesAsked).toEqual([]);
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect.element(page.getByText("Stops at US$5", { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByText("Usually US$0.40–US$3 (median US$1.25, from 42 recent jobs)"))
+    .toBeVisible();
+  await userEvent.fill(page.getByLabelText("Dollar cap (USD)"), "7.5");
+  await expect.element(page.getByText("Stops at US$7.50", { exact: true })).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Dollar cap (USD)"), "");
+  await expect.element(page.getByText(/^Stops at/)).not.toBeInTheDocument();
+  await userEvent.fill(page.getByLabelText("Dollar cap (USD)"), "4");
+  expect(new Set(state.estimatesAsked)).toEqual(new Set(["claude"]));
+
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByText("Started task hof-123abc.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: {
+      cwd: "/repo/worktrees/export",
+      goal: "Fix export",
+      accept: [],
+      check: null,
+      cloud: { budget: "60m,$4", modelAccess: "libraos" },
+    },
+  });
+});
+
+it("shows only the cap for a job on a tool Engine has no cloud estimate for", async () => {
+  setup("feature/export");
+  state.cloud = cloudReady();
+  state.cloudEstimates = { claude: { jobs: 42, lowUsd: 0.4, medianUsd: 1.25, highUsd: 3 } };
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect.element(page.getByText(/^Usually US\$0\.40/)).toBeVisible();
+  // A BYOK job with only an OpenAI key runs on Codex.
+  await page.getByRole("combobox", { name: "Model access" }).click();
+  await page.getByRole("option", { name: "Your API key" }).click();
+  await userEvent.fill(page.getByLabelText("OpenAI key file path"), "/home/me/openai.key");
+  await expect.element(page.getByText("Stops at US$5", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/^Usually US\$/)).not.toBeInTheDocument();
+  expect(state.estimatesAsked).toContain("codex");
 });
 
 it.each([
