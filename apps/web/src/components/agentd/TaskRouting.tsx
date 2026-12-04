@@ -1,10 +1,11 @@
-import type { EnvironmentId, LibraosCloudRoute } from "@t3tools/contracts";
+import type { AgentdCloudEstimate, EnvironmentId, LibraosCloudRoute } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import { XIcon } from "lucide-react";
 
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { CloudCostLines } from "./CloudTaskCost";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { SeeLibraosPlansButton } from "./LibraosPlans";
 import type { TaskStartRoute } from "./taskPlan";
@@ -16,6 +17,7 @@ import type { TaskStartRoute } from "./taskPlan";
 export function TaskPlacement({
   placementText,
   pushOffer,
+  pushCost = null,
   setupNeeded,
   disabled,
   onStart,
@@ -24,6 +26,11 @@ export function TaskPlacement({
   /** Cloud Workers aren't set up here: the steps that are why it runs on this machine. */
   readonly setupNeeded: boolean;
   readonly pushOffer: "push" | "commit" | null;
+  /** Push and run in cloud's cap and estimate; null while it would stay on this machine. */
+  readonly pushCost?: {
+    readonly cap: number | null;
+    readonly estimate: AgentdCloudEstimate | null;
+  } | null;
   readonly disabled: boolean;
   /** Starts the task now with the route chosen; absent where the caller has no Start of its own. */
   readonly onStart?: ((route: TaskStartRoute) => void) | undefined;
@@ -62,6 +69,9 @@ export function TaskPlacement({
           <p className="text-muted-foreground text-xs">
             <T>This branch has commits that aren’t on GitHub yet.</T>
           </p>
+          {onStart && pushCost !== null ? (
+            <CloudCostLines cap={pushCost.cap} estimate={pushCost.estimate} />
+          ) : null}
           {onStart ? (
             <div className="flex flex-wrap gap-2">
               <Button

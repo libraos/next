@@ -37,6 +37,7 @@ import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { AgentdTeamNodeSwitch } from "./AgentdTeamNodeSwitch";
 import { agentdTaskLink } from "./backgroundTasks.logic";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
+import { CloudTaskCostLink } from "./CloudTaskCost";
 
 const isHandoffId = Schema.is(AgentdHandoffId);
 const isAgentdNotFoundError = Schema.is(AgentdNotFoundError);
@@ -137,6 +138,7 @@ export function AgentdPage() {
                       <p className="whitespace-pre-wrap break-words">{data.goal}</p>
                     ) : null}
                     <p className="text-muted-foreground">{data.workerState ?? data.state}</p>
+                    <CloudTaskCostLink task={data} />
                     {data.workerState === "blocked" ? <TaskWaiting task={data} /> : null}
                     {data.cloud?.githubRefusal ? (
                       <CloudGitHubRefusal
