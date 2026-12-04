@@ -353,6 +353,76 @@ it("groups sessions under project and machine headings with default settings", a
   });
 });
 
+// regression: libraos/next#443 the folder's New thread button showed only on focus, mid-list
+it("shows each project folder's New thread button inside its row without hovering", async () => {
+  await using _viewport = await useDesktopViewport();
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  const short = project("web");
+  const long = project("a-project-name-long-enough-to-crowd-any-sidebar-row-it-is-placed-in");
+  const startThread = vi.fn().mockResolvedValue(null);
+  vi.mocked(useProjects).mockReturnValue([short, long]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    threadShell(short.id, 1),
+    threadShell(long.id, 2),
+  ]);
+  vi.mocked(useHandleNewThread).mockReturnValue({
+    activeDraftThread: null,
+    activeThread: null,
+    defaultProjectRef: null,
+    defaultProjectFallbackReady: true,
+    handleNewThread: startThread,
+    routeDraftId: null,
+    routeThreadRef: null,
+  });
+  await using screen = await render(
+    <SidebarProvider>
+      {/* The app sidebar's width, so a long project name has to truncate. */}
+      <div className="flex w-64 min-w-0 flex-col overflow-hidden">
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </div>
+    </SidebarProvider>,
+  );
+  await expect.element(screen.getByRole("heading", { name: /^web / })).toBeVisible();
+
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-testid=sidebar-project-folder]")];
+  expect(rows).toHaveLength(2);
+  for (const row of rows) {
+    const button = row.querySelector<HTMLElement>("[data-sidebar-action-for]")!;
+    const name = row.querySelector<HTMLElement>("h3 .truncate")!;
+    const rowBox = row.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    expect(box.width).toBeGreaterThan(0);
+    expect(box.top).toBeGreaterThanOrEqual(rowBox.top);
+    expect(box.bottom).toBeLessThanOrEqual(rowBox.bottom);
+    expect(box.left).toBeGreaterThanOrEqual(rowBox.left);
+    expect(box.right).toBeLessThanOrEqual(rowBox.right);
+    expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(box.left);
+    for (let node: HTMLElement | null = button; node && node !== row; node = node.parentElement) {
+      expect(getComputedStyle(node).opacity).not.toBe("0");
+      expect(getComputedStyle(node).visibility).toBe("visible");
+    }
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    expect(button.contains(hit)).toBe(true);
+  }
+  const longName = rows
+    .map((row) => row.querySelector<HTMLElement>("h3 .truncate")!)
+    .find((name) => name.textContent === long.title)!;
+  expect(longName.scrollWidth).toBeGreaterThan(longName.clientWidth);
+
+  await userEvent.click(screen.getByRole("button", { name: `New thread in ${long.title}` }));
+  expect(startThread).toHaveBeenCalledExactlyOnceWith({
+    environmentId: long.environmentId,
+    projectId: long.id,
+  });
+});
+
 describe("sidebar project labels for older records", () => {
   it.each(["repository", "repository_path", "separate"] as const)(
     "keeps names on pinned and unpinned threads when grouping by %s",
