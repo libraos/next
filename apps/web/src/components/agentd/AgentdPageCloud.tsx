@@ -42,6 +42,7 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
       canConfigure={setup.canConfigure}
       setupNeedsUpgrade={setup.setupNeedsUpgrade}
       setupUrl={setup.setupUrl}
+      keyRejected={setup.keyRejected}
       onConfigured={() => {
         setReplacing(false);
         account.refresh();
@@ -52,9 +53,11 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
   if (!configured)
     return (
       <div className="space-y-2 text-sm">
-        <p>
-          <T>Cloud Workers aren’t set up on this machine.</T>
-        </p>
+        {setup.keyRejected === true ? null : (
+          <p>
+            <T>Cloud Workers aren’t set up on this machine.</T>
+          </p>
+        )}
         {form()}
       </div>
     );

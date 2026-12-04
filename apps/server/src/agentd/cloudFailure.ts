@@ -106,6 +106,14 @@ export function cloudSetupProblem(message: string): CloudProblem | null {
   return null;
 }
 
+/**
+ * The Job API refused the installed account key itself: 401 "unknown key", Console's
+ * invalid_account_key. Not its other 401s (a host clock outside the window, a bad signature).
+ */
+export function cloudKeyRejected(message: string): boolean {
+  return /\b401 unknown key\b|\binvalid_account_key\b/i.test(message);
+}
+
 // Console's hold refusals and the Job API's busy answers, by the code Engine leads the park with.
 export function routeRefusalReason(message: string): string | null {
   if (/\b(?:plan_limit_reached|allowance_exhausted)\b/.test(message))

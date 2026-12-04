@@ -2,6 +2,7 @@ import type { AgentdCloudSetup, EnvironmentId } from "@t3tools/contracts";
 import { T, Var } from "gt-react";
 
 import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
+import { Button } from "../ui/button";
 import {
   CloudGitHubAccess,
   CloudGitHubRefusal,
@@ -14,9 +15,12 @@ import { useTaskDirectory } from "./taskPlan";
 export function CloudWorkersGitHubSetup({
   environmentId,
   setup,
+  onRetry,
 }: {
   readonly environmentId: EnvironmentId;
   readonly setup: AgentdCloudSetup;
+  /** Reads Cloud Workers setup again, when Engine didn't say which Job API it uses. */
+  readonly onRetry?: (() => void) | undefined;
 }) {
   const previous = getAppModalReturnThreadTarget();
   const { cwd } = useTaskDirectory(
@@ -29,7 +33,30 @@ export function CloudWorkersGitHubSetup({
     cwd,
     hosted && setup.githubAvailable === true ? environmentId : null,
   );
-  if (!hosted) return null;
+  // Never an empty step: what is missing is said instead.
+  if (!hosted)
+    return setup.setupUrl ? (
+      <p className="text-muted-foreground text-xs">
+        <T>
+          These Cloud Workers use <Var>{setup.setupUrl}</Var>. Whoever runs it gives it access to
+          your GitHub repositories.
+        </T>
+      </p>
+    ) : (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <p role="status" className="text-muted-foreground">
+          <T>
+            LibraOS Engine didn’t say which Cloud Workers service it uses, so the GitHub connection
+            can’t be checked.
+          </T>
+        </p>
+        {onRetry ? (
+          <Button type="button" size="xs" variant="outline" onClick={onRetry}>
+            <T>Retry</T>
+          </Button>
+        ) : null}
+      </div>
+    );
   const access = github.data;
   const legacy = setup.githubAvailable !== true || access?.state === "unsupported";
   if (legacy) return <InstallGitHubAppButton />;

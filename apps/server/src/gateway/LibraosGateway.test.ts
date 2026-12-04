@@ -920,6 +920,44 @@ it.effect("sign-in asks Console for no cloud key where it would not be installed
   }),
 );
 
+it.effect("a cloud key the Job API rejects is replaced by signing in again", () =>
+  Effect.gen(function* () {
+    const rejected = { problem: "setup", keyRejected: true } as const;
+    // Signing in to LibraOS replaces it, as it installs a missing one.
+    const atSignIn = setup({ cloudKey: cloudKeyMade, cloudSetup: rejected });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      assert.deepStrictEqual(atSignIn.installs, [{ key: CLOUD_KEY, url: JOB_API }]);
+    }).pipe(Effect.provide(atSignIn.layer));
+
+    // Replace key, once signed in: one more approval installs the new key.
+    const replace = setup({ cloudSetup: rejected });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      assert.deepStrictEqual(replace.installs, []);
+      replace.cloudKeys.answer = cloudKeyMade;
+      const replaced = yield* signIn("cloud");
+      assert.isTrue(Exit.isSuccess(replaced) && replaced.value.connected);
+      assert.deepStrictEqual(replace.installs, [{ key: CLOUD_KEY, url: JOB_API }]);
+      assert.isUndefined(replace.cloud.find((r) => r.method === "DELETE"));
+    }).pipe(Effect.provide(replace.layer));
+
+    // A rejected key for another Job API is still that Job API's to replace.
+    const elsewhere = setup({
+      cloudKey: cloudKeyMade,
+      cloudSetup: { ...rejected, setupUrl: "https://jobs.example.com" },
+    });
+    yield* Effect.gen(function* () {
+      assert.isTrue(Exit.isSuccess(yield* signIn()));
+      const exit = yield* Effect.exit(
+        LibraosGateway.LibraosGateway.pipe(Effect.flatMap((g) => g.signInStart("cloud"))),
+      );
+      assert.include(failureText(exit), "another Job API");
+      assert.deepStrictEqual(elsewhere.installs, []);
+    }).pipe(Effect.provide(elsewhere.layer));
+  }),
+);
+
 it.effect("a Console that makes no cloud key leaves the sign-in as it was", () =>
   Effect.gen(function* () {
     const refusals = [

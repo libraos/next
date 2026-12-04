@@ -735,16 +735,19 @@ export function StartTaskCloud({
             <p className="whitespace-pre-wrap break-words text-xs">{setup.balanceText}</p>
           ) : setup.problem === "setup" ? (
             <div className="space-y-2">
-              <p role="alert" className="text-xs">
-                <T>
-                  Cloud Workers aren’t set up. Check the cloud configuration and account key file.
-                </T>
-              </p>
+              {setup.keyRejected === true ? null : (
+                <p role="alert" className="text-xs">
+                  <T>
+                    Cloud Workers aren’t set up. Check the cloud configuration and account key file.
+                  </T>
+                </p>
+              )}
               <CloudWorkersSetup
                 environmentId={cloud.environmentId}
                 canConfigure={setup.canConfigure}
                 setupNeedsUpgrade={setup.setupNeedsUpgrade}
                 setupUrl={setup.setupUrl}
+                keyRejected={setup.keyRejected}
                 onConfigured={cloud.refresh}
               />
             </div>

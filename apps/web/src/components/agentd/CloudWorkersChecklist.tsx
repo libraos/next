@@ -149,16 +149,25 @@ export function CloudWorkersChecklist({
               canConfigure={setup.canConfigure}
               setupNeedsUpgrade={setup.setupNeedsUpgrade}
               setupUrl={setup.setupUrl}
+              keyRejected={setup.keyRejected}
               onConfigured={onChanged}
             />
           )}
         </Step>
         <Step done={false} title={<T>Connect GitHub and install the App on the repository</T>}>
           {signedIn ? (
-            <CloudWorkersGitHubSetup environmentId={environmentId} setup={setup} />
+            <CloudWorkersGitHubSetup
+              environmentId={environmentId}
+              setup={setup}
+              onRetry={onChanged}
+            />
           ) : (
             <p className="text-muted-foreground text-xs">
-              <T>Connect GitHub after signing in.</T>
+              {setup.keyRejected === true ? (
+                <T>Connect GitHub once this machine’s Cloud Workers key is replaced.</T>
+              ) : (
+                <T>Connect GitHub after signing in.</T>
+              )}
             </p>
           )}
         </Step>

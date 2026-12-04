@@ -4004,9 +4004,20 @@
   "5cbcc5885809867a": "完成这些步骤之前，任务会在本机运行。之后可以在这里更改模型来源。",
   "7a53b251f960a6f9": "登录 LibraOS",
   "66fc427d7eda17e8": "连接 GitHub 并在仓库上安装 App",
+  "50839e978d606ef7": "替换此机器的 Cloud Workers 密钥后再连接 GitHub。",
   "58c78e9853958b33": "登录后再连接 GitHub。",
   "d5d332c93e764501": "选择云端任务的模型来源",
   "d95c0ec500affcbd": "隐藏",
+  "d783740445a98787": [
+    "这些 Cloud Workers 使用 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "。由其运营者为它授予对你的 GitHub 仓库的访问权限。"
+  ],
+  "ab2ea0d9d8ca30ec": "LibraOS Engine 没有说明它使用哪个 Cloud Workers 服务，因此无法检查 GitHub 连接。",
   "582cb9672eeae3e4": "GitHub 已连接",
   "55ac0bce7ae32518": [
     "GitHub App 已安装到 ",
@@ -4038,9 +4049,12 @@
   ],
   "3d306f61a1b668b6": "再次打开 LibraOS",
   "90d23b3eb970f6cd": "在浏览器中继续",
+  "8d02bb5dfcb08999": "你已登录 LibraOS。在浏览器中批准一次，LibraOS Engine 就会用新密钥替换此设备的 Cloud Workers 密钥，无需复制任何内容。",
   "cb91c6e544cc9629": "你已登录 LibraOS。在浏览器中批准一次，LibraOS Engine 就会获得此设备的 Cloud Workers 密钥，无需复制任何内容。",
+  "6f2d012898b9c562": "替换密钥",
   "474a37b8cca3dd8f": "开启 Cloud Workers",
   "0d620df6c7f9b2ff": "或者粘贴你自己创建的账户密钥：",
+  "25911442769b118c": "LibraOS 拒绝了此机器的 Cloud Workers 密钥，因此任务无法在云端运行。请用新密钥替换它。",
   "4e9d356a897c8ccf": "要在这里设置 Cloud Workers，需要先升级 LibraOS Engine。运行下面的命令，然后重新打开此页面：",
   "78b928c2e2ecd90e": "要在这里设置 Cloud Workers，请更新此环境中的 LibraOS Next，然后重新打开此页面。",
   "1364adc336d02fec": "LibraOS Engine 没有向此应用提供 Cloud Workers 设置。请改为在终端中设置：",
@@ -4786,6 +4800,7 @@
   "12cafaa8907f87d8": "这台电脑上的 Git 没有设置姓名或邮箱，因此 worker 无法提交工作。",
   "e7bd169d5b1807de": "LibraOS 额度不足以使用云端 Worker。请购买额度，或在本机运行此任务。",
   "62dfd0d8a2ff0702": "你套餐的云端 Worker 额度已用完。请升级套餐、购买额度，或在本机运行此任务。",
+  "d55f21fae137d62d": "LibraOS 拒绝了此机器的 Cloud Workers 密钥。替换它即可在云端运行任务。",
   "e0fb1011751b53eb": "Cloud Workers 尚未设置。请检查云端配置和账号 key 文件。",
   "0719f5b7f3c689df": "请以 OWNER/REPO 格式输入仓库。",
   "97edf5454d2c58cb": "按 Enter 键以使用你输入的仓库。",

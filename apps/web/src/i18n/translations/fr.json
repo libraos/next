@@ -4005,9 +4005,20 @@
   "5cbcc5885809867a": "Tant que ces étapes ne sont pas faites, les tâches s’exécutent sur cette machine. Vous pourrez changer la source des modèles ici plus tard.",
   "7a53b251f960a6f9": "Se connecter à LibraOS",
   "66fc427d7eda17e8": "Connecter GitHub et installer l’App sur le dépôt",
+  "50839e978d606ef7": "Connectez GitHub une fois la clé Cloud Workers de cette machine remplacée.",
   "58c78e9853958b33": "Connectez GitHub après vous être connecté.",
   "d5d332c93e764501": "Choisir la source des modèles pour les tâches cloud",
   "d95c0ec500affcbd": "Masquer",
+  "d783740445a98787": [
+    "Ces Cloud Workers utilisent ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Son responsable lui donne accès à vos dépôts GitHub."
+  ],
+  "ab2ea0d9d8ca30ec": "LibraOS Engine n’a pas indiqué quel service Cloud Workers il utilise, la connexion GitHub ne peut donc pas être vérifiée.",
   "582cb9672eeae3e4": "GitHub connecté",
   "55ac0bce7ae32518": [
     "L’application GitHub est installée sur ",
@@ -4039,9 +4050,12 @@
   ],
   "3d306f61a1b668b6": "Rouvrir LibraOS",
   "90d23b3eb970f6cd": "Continuer dans le navigateur",
+  "8d02bb5dfcb08999": "Vous êtes connecté à LibraOS. Approuvez une fois dans votre navigateur et LibraOS Engine remplace la clé Cloud Workers de cet appareil par une nouvelle, sans rien à copier.",
   "cb91c6e544cc9629": "Vous êtes connecté à LibraOS. Approuvez une fois dans votre navigateur et LibraOS Engine reçoit la clé Cloud Workers de cet appareil, sans rien à copier.",
+  "6f2d012898b9c562": "Remplacer la clé",
   "474a37b8cca3dd8f": "Activer Cloud Workers",
   "0d620df6c7f9b2ff": "Ou collez une clé de compte que vous avez créée vous-même :",
+  "25911442769b118c": "LibraOS a refusé la clé Cloud Workers de cette machine, les tâches ne peuvent donc pas s’exécuter dans le cloud. Remplacez-la par une nouvelle clé.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "Pour configurer Cloud Workers ici, mettez à jour LibraOS Next dans cet environnement, puis rouvrez cette vue.",
   "1364adc336d02fec": "LibraOS Engine n’a pas proposé la configuration de Cloud Workers à cette application. Configurez-les plutôt dans un terminal :",
@@ -4787,6 +4801,7 @@
   "12cafaa8907f87d8": "Git n’a ni nom ni e-mail sur cet ordinateur, donc un worker ne peut pas commiter son travail.",
   "e7bd169d5b1807de": "Il n’y a pas assez de crédits LibraOS pour les Cloud Workers. Achetez des crédits, ou exécutez cette tâche sur cette machine.",
   "62dfd0d8a2ff0702": "Le quota Cloud Workers de votre forfait est épuisé. Passez à un forfait supérieur, achetez des crédits, ou exécutez cette tâche sur cette machine.",
+  "d55f21fae137d62d": "LibraOS a refusé la clé Cloud Workers de cette machine. Remplacez-la pour exécuter des tâches dans le cloud.",
   "e0fb1011751b53eb": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "0719f5b7f3c689df": "Saisissez le dépôt sous la forme OWNER/REPO.",
   "97edf5454d2c58cb": "Appuyez sur Entrée pour utiliser le dépôt saisi.",

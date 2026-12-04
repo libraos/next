@@ -3158,6 +3158,69 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("reads a key the Job API rejects as setup to replace, not as signed in", () =>
+    Effect.gen(function* () {
+      let balance = output(
+        "GET /v1/account: 401 unknown key (Console: invalid_account_key: unknown key)",
+        1,
+      );
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        switch (input.args.join(" ")) {
+          case "version":
+            return Effect.succeed(output("libraos-core v0.1.31-rc1"));
+          case "handoff offer --help":
+            return Effect.succeed(output("usage: libraos-core handoff offer [--cloud]"));
+          case "help cloud":
+            return Effect.succeed(output(`${CLOUD_SETUP_HELP}\n  github connect | status`));
+          case "cloud setup --dry-run --json":
+            return Effect.succeed(output(JSON.stringify({ url: HOSTED_JOB_API })));
+          case "cloud balance --json":
+            return Effect.succeed(balance);
+          default:
+            return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        }
+      });
+      const setup = bridge.cloudSetup({ cwd: null, includeBalance: true });
+
+      const rejected = yield* setup;
+      expect(rejected).toMatchObject({
+        supported: true,
+        canConfigure: true,
+        setupUrl: HOSTED_JOB_API,
+        problem: "setup",
+        keyRejected: true,
+      });
+      expect(rejected).not.toHaveProperty("unreachable");
+
+      // Console's code alone says it as well.
+      balance = output("cloud balance: refused: invalid_account_key", 1);
+      expect(yield* setup).toMatchObject({ problem: "setup", keyRejected: true });
+
+      // Other 401s aren't the key's fault: a clock outside the window is fixed on this host.
+      balance = output(
+        "GET /v1/account: 401 timestamp outside the window; check this host's clock",
+        1,
+      );
+      const clock = yield* setup;
+      expect(clock).toMatchObject({ problem: "balance" });
+      expect(clock).not.toHaveProperty("keyRejected");
+
+      // A key that isn't installed at all is setup, never rejected.
+      balance = output(
+        "Cloud Workers are not set up: [cloud] url is missing. Run libraos-core cloud setup",
+        1,
+      );
+      const missing = yield* setup;
+      expect(missing).toMatchObject({ problem: "setup" });
+      expect(missing).not.toHaveProperty("keyRejected");
+
+      balance = output('{"available_usd":"4.00"}');
+      const working = yield* setup;
+      expect(working).toMatchObject({ problem: null, balanceUsd: 4 });
+      expect(working).not.toHaveProperty("keyRejected");
+    }),
+  );
+
   it.effect("sends a bundled Engine older than cloud setup to an app update, not an upgrade", () =>
     Effect.gen(function* () {
       const key = "lcw_live_0123456789abcdefghij";

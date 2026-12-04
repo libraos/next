@@ -4004,9 +4004,20 @@
   "5cbcc5885809867a": "이 단계를 마칠 때까지 작업은 이 머신에서 실행됩니다. 모델 출처는 나중에 여기서 바꿀 수 있습니다.",
   "7a53b251f960a6f9": "LibraOS에 로그인",
   "66fc427d7eda17e8": "GitHub를 연결하고 저장소에 App 설치",
+  "50839e978d606ef7": "이 머신의 Cloud Workers 키를 교체한 뒤 GitHub를 연결하세요.",
   "58c78e9853958b33": "로그인한 뒤 GitHub를 연결하세요.",
   "d5d332c93e764501": "클라우드 작업의 모델 출처 선택",
   "d95c0ec500affcbd": "숨기기",
+  "d783740445a98787": [
+    "이 Cloud Workers는 ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "을(를) 사용합니다. GitHub 저장소 접근 권한은 그 운영자가 부여합니다."
+  ],
+  "ab2ea0d9d8ca30ec": "LibraOS Engine이 어떤 Cloud Workers 서비스를 사용하는지 알려 주지 않아 GitHub 연결을 확인할 수 없습니다.",
   "582cb9672eeae3e4": "GitHub 연결됨",
   "55ac0bce7ae32518": [
     {
@@ -4037,9 +4048,12 @@
   ],
   "3d306f61a1b668b6": "LibraOS 다시 열기",
   "90d23b3eb970f6cd": "브라우저에서 계속",
+  "8d02bb5dfcb08999": "LibraOS에 로그인되어 있습니다. 브라우저에서 한 번 승인하면 LibraOS Engine이 이 기기의 Cloud Workers 키를 새 키로 교체하며, 복사할 것이 없습니다.",
   "cb91c6e544cc9629": "LibraOS에 로그인되어 있습니다. 브라우저에서 한 번 승인하면 LibraOS Engine이 이 기기의 Cloud Workers 키를 받으며, 복사할 것이 없습니다.",
+  "6f2d012898b9c562": "키 교체",
   "474a37b8cca3dd8f": "Cloud Workers 켜기",
   "0d620df6c7f9b2ff": "또는 직접 만든 계정 키를 붙여 넣으세요:",
+  "25911442769b118c": "LibraOS가 이 머신의 Cloud Workers 키를 거부해 작업을 클라우드에서 실행할 수 없습니다. 새 키로 교체하세요.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "여기에서 Cloud Workers를 설정하려면 이 환경의 LibraOS Next를 업데이트한 다음 이 화면을 다시 여세요.",
   "1364adc336d02fec": "LibraOS Engine이 이 앱에 Cloud Workers 설정을 제공하지 않았습니다. 대신 터미널에서 설정하세요:",
@@ -4784,6 +4798,7 @@
   "12cafaa8907f87d8": "이 컴퓨터의 Git에 이름 또는 이메일이 없어 워커가 작업을 커밋할 수 없습니다.",
   "e7bd169d5b1807de": "Cloud Workers에 쓸 LibraOS 크레딧이 부족합니다. 크레딧을 구매하거나 이 작업을 이 머신에서 실행하세요.",
   "62dfd0d8a2ff0702": "요금제의 Cloud Workers 사용 한도를 모두 썼습니다. 업그레이드하거나, 크레딧을 구매하거나, 이 작업을 이 머신에서 실행하세요.",
+  "d55f21fae137d62d": "LibraOS가 이 머신의 Cloud Workers 키를 거부했습니다. 클라우드에서 작업을 실행하려면 키를 교체하세요.",
   "e0fb1011751b53eb": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "0719f5b7f3c689df": "저장소를 OWNER/REPO 형식으로 입력하세요.",
   "97edf5454d2c58cb": "입력한 저장소를 사용하려면 Enter 키를 누르세요.",

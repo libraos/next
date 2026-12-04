@@ -956,6 +956,11 @@ export const AgentdCloudSetup = Schema.Struct({
   plan: Schema.optionalKey(Schema.NullOr(AgentdCloudPlanUsage)),
   defaultBudget: Schema.NullOr(AgentdCloudBudget),
   problem: Schema.NullOr(Schema.Literals(["setup", "credit", "repository", "balance"])),
+  /**
+   * With `problem: "setup"`: the account key is installed, but the Job API refused it (401, unknown
+   * to Console), so a new key may replace it. An older client sees only "setup", which is also true.
+   */
+  keyRejected: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentdCloudSetup = typeof AgentdCloudSetup.Type;
 

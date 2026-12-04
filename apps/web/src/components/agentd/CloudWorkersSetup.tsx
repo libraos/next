@@ -43,9 +43,12 @@ function ConsoleButton() {
  */
 function CloudWorkersSignIn({
   environmentId,
+  replacing,
   onConfigured,
 }: {
   readonly environmentId: EnvironmentId;
+  /** This machine's key was rejected: the new key replaces it. */
+  readonly replacing: boolean;
   readonly onConfigured: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -126,13 +129,20 @@ function CloudWorkersSignIn({
       ) : (
         <>
           <p>
-            <T>
-              You’re signed in to LibraOS. Approve once in your browser and LibraOS Engine gets this
-              device’s Cloud Workers key, with nothing to copy.
-            </T>
+            {replacing ? (
+              <T>
+                You’re signed in to LibraOS. Approve once in your browser and LibraOS Engine
+                replaces this device’s Cloud Workers key with a new one, with nothing to copy.
+              </T>
+            ) : (
+              <T>
+                You’re signed in to LibraOS. Approve once in your browser and LibraOS Engine gets
+                this device’s Cloud Workers key, with nothing to copy.
+              </T>
+            )}
           </p>
           <Button type="button" size="xs" disabled={signIn.busy} onClick={() => void start()}>
-            <T>Turn on Cloud Workers</T>
+            {replacing ? <T>Replace key</T> : <T>Turn on Cloud Workers</T>}
           </Button>
         </>
       )}
@@ -150,19 +160,7 @@ function CloudWorkersSignIn({
   );
 }
 
-/**
- * Set up Cloud Workers: create an account key in Console, paste it, and agentd installs it with
- * `agentd cloud setup`. The key is read from the field at submit and kept in no React state, and
- * goes only to the Job API shown here.
- */
-export function CloudWorkersSetup({
-  environmentId,
-  canConfigure,
-  setupNeedsUpgrade,
-  setupUrl,
-  onConfigured,
-  onCancel,
-}: {
+interface CloudWorkersSetupProps {
   readonly environmentId: EnvironmentId;
   /**
    * agentd has `cloud setup`; false when it can't and LibraOS Next there needs an update first;
@@ -176,7 +174,39 @@ export function CloudWorkersSetup({
   readonly onConfigured?: () => void;
   /** Shown as "Keep the current key"; unavailable once a replacement is sent. */
   readonly onCancel?: (() => void) | undefined;
-}) {
+  /** The Job API refused this machine's key: said first, and a new key replaces it. */
+  readonly keyRejected?: boolean | undefined;
+}
+
+/**
+ * Set up Cloud Workers: create an account key in Console, paste it, and agentd installs it with
+ * `agentd cloud setup`. The key is read from the field at submit and kept in no React state, and
+ * goes only to the Job API shown here.
+ */
+export function CloudWorkersSetup(props: CloudWorkersSetupProps) {
+  if (props.keyRejected !== true) return <CloudWorkersSetupForm {...props} />;
+  return (
+    <div className="space-y-2 text-xs">
+      <p role="alert" className="text-destructive">
+        <T>
+          LibraOS rejected this machine’s Cloud Workers key, so tasks can’t run in the cloud.
+          Replace it with a new key.
+        </T>
+      </p>
+      <CloudWorkersSetupForm {...props} />
+    </div>
+  );
+}
+
+function CloudWorkersSetupForm({
+  environmentId,
+  canConfigure,
+  setupNeedsUpgrade,
+  setupUrl,
+  onConfigured,
+  onCancel,
+  keyRejected,
+}: CloudWorkersSetupProps) {
   const gt = useGT();
   const locale = useLocale();
   const id = useId();
@@ -295,9 +325,14 @@ export function CloudWorkersSetup({
       <p className="font-medium">
         <T>Set up Cloud Workers</T>
       </p>
-      {/* Replacing a key is the person's own doing: Console's key goes only where none is set up. */}
+      {/* Replacing a working key is the person's own doing: Console's key goes only where none is
+          set up, or the one set up was rejected. */}
       {libraos && onCancel === undefined ? (
-        <CloudWorkersSignIn environmentId={environmentId} onConfigured={onConfigured} />
+        <CloudWorkersSignIn
+          environmentId={environmentId}
+          replacing={keyRejected === true}
+          onConfigured={onConfigured}
+        />
       ) : null}
       <ol className="list-decimal space-y-1 ps-4">
         <li>
