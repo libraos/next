@@ -262,6 +262,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdSubscribeTasks]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdTask]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdSubscribeTaskOutput]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdSubscribeTaskProgress]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdApprovals]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdInbox]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdPeople]: AuthOrchestrationReadScope,
@@ -272,6 +273,7 @@ export const RPC_REQUIRED_SCOPES = {
   // Opens a path the caller names on this host, as browsing the filesystem does.
   [WS_METHODS.agentdCloudKeyFile]: AuthFilesystemReadScope,
   // Fetches into temporary refs it deletes; the checkout's branch, index and files stay as they were.
+  // Reading a branch GitHub lacks from the checkout itself also takes filesystem:read (ws.ts).
   [WS_METHODS.agentdCloudReview]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdTaskDefaults]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdGitIdentity]: AuthOrchestrationReadScope,

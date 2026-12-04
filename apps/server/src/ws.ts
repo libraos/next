@@ -4048,6 +4048,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdSubscribeTasks]: (_input) => agentd.subscribeTasks,
         [WS_METHODS.agentdTask]: (input) => agentd.task(input),
         [WS_METHODS.agentdSubscribeTaskOutput]: (input) => agentd.subscribeTaskOutput(input),
+        [WS_METHODS.agentdSubscribeTaskProgress]: (input) => agentd.subscribeTaskProgress(input),
         [WS_METHODS.agentdStopTask]: (input) => agentd.stopTask(input),
         [WS_METHODS.agentdRecheckTask]: (input) => agentd.recheckTask(input),
         [WS_METHODS.agentdContinueTask]: (input) => agentd.continueTask(input),
@@ -4095,7 +4096,8 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudGitHubWait]: (input) => agentd.cloudGitHubWait(input),
         [WS_METHODS.agentdCloudRepos]: (input) => agentd.cloudRepos(input),
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
-        [WS_METHODS.agentdCloudReview]: (input) => agentd.cloudReview(input),
+        [WS_METHODS.agentdCloudReview]: (input) =>
+          agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
         [WS_METHODS.agentdCloudKeyFile]: (input) => agentd.cloudKeyFile(input, false),
         [WS_METHODS.agentdCloudKeyFileFix]: (input) => agentd.cloudKeyFile(input, true),

@@ -1,6 +1,46 @@
 import { describe, expect, it } from "@effect/vitest";
+import { AgentdHandoffProgressJson, AgentdHandoffShowJson } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
-import { agentdTask, agentdTaskRow, routeFields } from "./agentdJson.ts";
+import { agentdTask, agentdTaskRow, routeFields, taskProgress } from "./agentdJson.ts";
+
+const decodeShow = Schema.decodeUnknownSync(Schema.fromJsonString(AgentdHandoffShowJson));
+const decodeProgress = Schema.decodeUnknownSync(Schema.fromJsonString(AgentdHandoffProgressJson));
+
+// In the shape of Engine's `handoff show --json` for a cloud task with the job's progress and change
+// summary; the per-path list and fields this app doesn't read stay to show they are ignored.
+const CLOUD_SHOW_JSON = `{
+ "id": "hof-c357b80b83",
+ "state": "claimed",
+ "title": "Add a line to the README",
+ "cloud_state": "running",
+ "worker_branch": "agentd/hof-c357b80b83",
+ "worker_changes": {
+  "files": 5,
+  "additions": 42,
+  "deletions": 18,
+  "truncated": false,
+  "paths": [
+   { "path": "README.md", "additions": 1, "deletions": 0, "status": "M" },
+   { "path": "src/auth.ts", "additions": 41, "deletions": 18, "status": "M" }
+  ]
+ },
+ "cloud": {
+  "state": "running",
+  "total_usd": 0.04,
+  "progress_latest": { "seq": 12, "at": "2026-12-04T10:00:02Z", "phase": "check", "text": "go test ./..." }
+ }
+}`;
+
+// `handoff progress ID --after 10 --json`, as the Job API route answers it.
+const PROGRESS_JSON = `{
+ "state": "running",
+ "events": [
+  { "seq": 11, "at": "2026-12-04T10:00:00Z", "phase": "agent", "text": "Edit src/auth.ts" },
+  { "seq": 12, "at": "2026-12-04T10:00:02Z", "phase": "check", "text": "go test ./..." }
+ ],
+ "next": 12
+}`;
 
 describe("Engine routing on task rows", () => {
   it("carries placement, route_reason and route_where from handoff list", () => {
@@ -57,6 +97,86 @@ describe("a cloud job's cost page", () => {
     ]) {
       expect(job(cloud).cloud).not.toHaveProperty("costUrl");
     }
+  });
+});
+
+describe("a task's progress and changes", () => {
+  it("reads Engine's latest step and change summary from handoff show", () => {
+    const task = agentdTask(decodeShow(CLOUD_SHOW_JSON), null);
+    expect(task.progress).toEqual({
+      seq: 12,
+      at: "2026-12-04T10:00:02Z",
+      phase: "check",
+      text: "go test ./...",
+    });
+    expect(task.changes).toEqual({ files: 5, additions: 42, deletions: 18 });
+  });
+
+  it("leaves both out for an older Engine, so the card stays as it was", () => {
+    const task = agentdTask(
+      decodeShow(`{"id":"hof-c357b80b83","state":"claimed","cloud":{"state":"running"}}`),
+      null,
+    );
+    expect(task).not.toHaveProperty("progress");
+    expect(task).not.toHaveProperty("changes");
+  });
+
+  it("drops a step without a sequence number or text, and counts that are not whole numbers", () => {
+    const task = agentdTask(
+      {
+        id: "hof-c357b80b83",
+        state: "done",
+        worker_changes: { files: 2, additions: null, deletions: 1 },
+        cloud: {
+          state: "completed",
+          progress_latest: { seq: null, phase: "done", text: "Pushed" },
+        },
+      },
+      null,
+    );
+    expect(task).not.toHaveProperty("progress");
+    expect(task).not.toHaveProperty("changes");
+    expect(
+      agentdTask(
+        {
+          id: "hof-c357b80b83",
+          state: "done",
+          cloud: { state: "completed", progress_latest: { seq: 3, phase: null, text: "  " } },
+        },
+        null,
+      ),
+    ).not.toHaveProperty("progress");
+  });
+
+  it("reads handoff progress with the sequence number to ask after next", () => {
+    expect(taskProgress(decodeProgress(PROGRESS_JSON), 10)).toEqual({
+      state: "running",
+      events: [
+        { seq: 11, at: "2026-12-04T10:00:00Z", phase: "agent", text: "Edit src/auth.ts" },
+        { seq: 12, at: "2026-12-04T10:00:02Z", phase: "check", text: "go test ./..." },
+      ],
+      next: 12,
+      unsupported: false,
+    });
+  });
+
+  it("skips steps it already has and never asks after an older number", () => {
+    expect(taskProgress(decodeProgress(PROGRESS_JSON), 11)).toMatchObject({
+      events: [{ seq: 12 }],
+      next: 12,
+    });
+    expect(
+      taskProgress({ state: "running", events: [{ seq: 14, text: "Edit a.ts" }], next: 3 }, 12),
+    ).toMatchObject({ events: [{ seq: 14, phase: "", at: null }], next: 14 });
+  });
+
+  it("says when the Job API keeps no progress", () => {
+    expect(
+      taskProgress(
+        decodeProgress(`{"state":"running","events":[],"next":0,"unsupported":true}`),
+        0,
+      ),
+    ).toEqual({ state: "running", events: [], next: 0, unsupported: true });
   });
 });
 

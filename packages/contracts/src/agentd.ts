@@ -115,6 +115,26 @@ export type AgentdHandoffListJsonRow = typeof AgentdHandoffListJsonRow.Type;
 
 export const AgentdHandoffListJson = Schema.Array(AgentdHandoffListJsonRow);
 
+/** One step of a worker's run as Engine summarised it; every part is optional so a new phase never breaks a read. */
+const AgentdProgressEventJson = Schema.Struct({
+  seq: NullableNumber,
+  at: NullableString,
+  phase: NullableString,
+  text: NullableString,
+});
+
+/**
+ * `handoff progress ID --after SEQ --json`: the events after SEQ and the SEQ to ask after next;
+ * unsupported when the Job API keeps no progress.
+ */
+export const AgentdHandoffProgressJson = Schema.Struct({
+  state: NullableString,
+  events: Schema.optionalKey(Schema.NullOr(Schema.Array(AgentdProgressEventJson))),
+  next: NullableNumber,
+  unsupported: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+});
+export type AgentdHandoffProgressJson = typeof AgentdHandoffProgressJson.Type;
+
 export const AgentdHandoffShowJson = Schema.Struct({
   id: Schema.String,
   state: Schema.String,
@@ -210,6 +230,16 @@ export const AgentdHandoffShowJson = Schema.Struct({
   project: NullableString,
   /** Pull requests linked to the task, as OWNER/REPO#N. */
   prs: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.String))),
+  /** What the worker's branch changed against its base; Engine also lists each path, unread here. */
+  worker_changes: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        files: NullableNumber,
+        additions: NullableNumber,
+        deletions: NullableNumber,
+      }),
+    ),
+  ),
   created: NullableString,
   updated: NullableString,
   cloud: Schema.optionalKey(
@@ -224,6 +254,7 @@ export const AgentdHandoffShowJson = Schema.Struct({
         note: NullableString,
         result: NullableString,
         reason: NullableString,
+        progress_latest: Schema.optionalKey(Schema.NullOr(AgentdProgressEventJson)),
       }),
     ),
   ),
@@ -470,6 +501,33 @@ export const AgentdTaskVerdict = Schema.Struct({
 });
 export type AgentdTaskVerdict = typeof AgentdTaskVerdict.Type;
 
+/**
+ * One step of a running worker, as Engine summarised its output: phase is setup, agent, check, fix,
+ * push or done (a newer Engine may add others), text a short line such as "Run: go test ./...".
+ */
+export const AgentdProgressEvent = Schema.Struct({
+  seq: Schema.Number,
+  at: Schema.NullOr(Schema.String),
+  phase: Schema.String,
+  text: Schema.String,
+});
+export type AgentdProgressEvent = typeof AgentdProgressEvent.Type;
+
+/** What a task's branch changed against its base. */
+export const AgentdTaskChanges = Schema.Struct({
+  files: Schema.Number,
+  additions: Schema.Number,
+  deletions: Schema.Number,
+});
+export type AgentdTaskChanges = typeof AgentdTaskChanges.Type;
+
+/** The progress events Engine added since the last frame, and the task's state as it reported it. */
+export const AgentdTaskProgress = Schema.Struct({
+  state: Schema.NullOr(Schema.String),
+  events: Schema.Array(AgentdProgressEvent),
+});
+export type AgentdTaskProgress = typeof AgentdTaskProgress.Type;
+
 export const AgentdTask = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -489,6 +547,10 @@ export const AgentdTask = Schema.Struct({
   note: Schema.NullOr(Schema.String),
   /** The worker's latest progress report, while it runs. */
   report: Schema.optionalKey(Schema.String),
+  /** Engine's latest summarised step of the worker's run; absent on an Engine that keeps none. */
+  progress: Schema.optionalKey(AgentdProgressEvent),
+  /** What the task's branch changed, once Engine has counted it. */
+  changes: Schema.optionalKey(AgentdTaskChanges),
   /** What a blocked worker waits for, as agentd recorded it (a permission prompt, a question). */
   waitingFor: Schema.optionalKey(Schema.String),
   /** The terminal command that opens a blocked worker's own session to answer it. */
@@ -1074,14 +1136,22 @@ export function chmodPrivateCommand(path: string): string {
   return `chmod 600 ${word}`;
 }
 
-/** A finished cloud task's pushed branch, compared in a checkout whose origin is its repository. */
+/**
+ * A finished cloud task's pushed branch, compared in a checkout whose origin is its repository, or
+ * the task's own branch in that checkout when GitHub doesn't have it (an uploaded job).
+ */
 export const AgentdCloudReviewInput = Schema.Struct({ id: AgentdHandoffId, cwd: AbsolutePath });
 export type AgentdCloudReviewInput = typeof AgentdCloudReviewInput.Type;
 export const AgentdCloudReview = Schema.Struct({
   branch: Schema.String,
-  /** The branch's changes against the repository's default branch, as a unified diff. */
+  /**
+   * The branch's changes as a unified diff: from GitHub against the repository's default branch,
+   * or from the checkout's own branch against the commit the checkout has checked out.
+   */
   patch: Schema.String,
   truncated: Schema.Boolean,
+  /** Absent from a server that only reads GitHub. */
+  source: Schema.optionalKey(Schema.Literals(["github", "local"])),
 });
 export type AgentdCloudReview = typeof AgentdCloudReview.Type;
 /** The size a chat draft gives a task; it only chooses which of agentd's estimates to use. */
