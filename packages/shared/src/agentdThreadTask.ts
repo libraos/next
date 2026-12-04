@@ -23,14 +23,18 @@ export interface ThreadTaskStatus {
 
 /**
  * The task has stopped working for the thread: it finished, its cloud job ended, or its local worker
- * exited or was stopped without finishing. Waiting for a person is not an end: its card asks.
+ * exited or was stopped without finishing. Waiting for a person is not an end: its card asks. Nor is
+ * a worker gone before it claimed the task (an untrusted folder): its card offers Retry.
  */
 export function threadTaskEnded(task: ThreadTaskStatus): boolean {
   if (FINISHED_STATES.has(task.state)) return true;
   if (task.runsOn === "cloud") {
     return task.cloudState != null && CLOUD_FINAL_STATES.has(task.cloudState);
   }
-  return !task.workerRunning && (task.workerState === "gone" || task.workerState === "stopped");
+  if (task.workerRunning) return false;
+  return (
+    task.workerState === "stopped" || (task.workerState === "gone" && task.state !== "offered")
+  );
 }
 
 export interface ThreadTaskEnd {

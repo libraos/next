@@ -987,7 +987,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
 
   /**
    * The local checkout a queued task starts in, or `held` for a task `new --no-start` made and
-   * holds for the app's own dispatch: Start's Retry dispatches that one as Start did.
+   * holds for the app's own dispatch, or one whose worker did not start or exited before claiming
+   * it: Retry dispatches those again in the task's own checkout, as Start and Engine's Start again do.
    */
   const queuedCheckout = Effect.fn("AgentdBridge.queuedCheckout")(function* (
     id: string,
@@ -995,7 +996,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
-    if (!parked && AgentdJson.heldOffer(show)) {
+    if (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show))) {
       return { held: true, folder: yield* directory(AgentdJson.queuedStartFolder(show)) } as const;
     }
     if (task.parkAction === "unpark") {
