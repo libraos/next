@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AgentdCommandError,
@@ -137,7 +138,8 @@ export function ThreadTaskCard({
   }, [lastSnapshot, refresh, snapshot]);
 
   const routing = useCloudRouting(environmentId);
-  const now = Date.parse(useNowMinute());
+  // Engine stamps `created` on the host; the tick is UTC without its zone.
+  const now = toServerClock(environmentId, Date.parse(`${useNowMinute()}Z`));
   const phase = threadTaskPhase(status, task, now);
   const placement = threadTaskPlacement(offer, status, routing.route);
   const reason = placement?.reason ?? null;
