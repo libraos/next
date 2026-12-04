@@ -3573,9 +3573,9 @@
     },
     " 中。"
   ],
+  "8921053c4410665e": "云端 Worker",
   "1b7c524fccf06537": "需要你处理",
   "db2fec7c6c08a6b4": "Worker",
-  "8921053c4410665e": "云端 Worker",
   "92678e9a617583b6": "无法连接 LibraOS Engine。",
   "9bbecec926c3b695": "重试",
   "b60cef907e2250df": "这个版本的 LibraOS Engine 没有 Cloud Workers。",
@@ -3590,6 +3590,17 @@
   ],
   "faff20f08da2ce6c": "无法获取 LibraOS 余额。",
   "25844d3596093e37": "更换账号 key",
+  "3e33227deb98ee3f": "在设置中设置和管理 Cloud Workers。",
+  "bc22db6a4c001038": [
+    "Cloud Workers 已设置好。可用 LibraOS 额度：",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "fe52cec33306562c": "Cloud Workers 已设置好。",
+  "aba17a0de77b7ca2": "Cloud Workers 设置",
   "812b32d6cc103b19": "插件未更改。",
   "2946e8320f82e1c0": "开启 {name}",
   "e2726739e05c30ea": "{repository} 已不再是目录来源。此插件仍保持安装并可继续使用，但在重新添加该目录之前无法更新。",
@@ -3699,7 +3710,6 @@
   "fbfe0670ec81534a": "正在检查你的 LibraOS 账户…",
   "c010d6649a007125": "此版本的 LibraOS Engine 无法接收你对后台 worker 的选择，因此它们会先询问。请查看 设置 → Workers。",
   "e2db77e5b9643175": "可选：关联你的 LibraOS 账户，即可在 Cloud Workers 上运行任务。",
-  "fe52cec33306562c": "Cloud Workers 已设置好。",
   "fb4516dffeebe159": "完成",
   "025538a612b475ea": "跳过",
   "9722370bdfc4896c": "把任务交给 worker，附上目标、检查和预算，它运行时你可以继续工作。",
@@ -4046,14 +4056,6 @@
   ],
   "204a8f2f6030de66": "Cloud Workers 账号 key",
   "5d5e894500e502ae": "保留当前 key",
-  "bc22db6a4c001038": [
-    "Cloud Workers 已设置好。可用 LibraOS 额度：",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
   "cdbbeba36b767ddd": "此项目,仅限你",
   "a9257a0716c42525": "项目的文件",
   "64413e83051a4b59": "智能体插件",
@@ -4410,7 +4412,7 @@
   "ed483e51504adff4": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为优先使用云端 Worker。你在这里交给 Worker 的任务仍在本机运行。",
   "d511fe43a99fd62a": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为本机，因此你交给 Worker 的任务在这里运行。",
   "7af00a32ca27332c": "“交给 worker”启动任务的位置。每个任务都可以单独更改。",
-  "74c577ca01e5e076": "Cloud Workers 需要先设置 LibraOS Engine，并在 LibraOS Engine 页面关联你的 LibraOS 账户。",
+  "d9913a13e0133224": "Cloud Workers 需要先设置 LibraOS Engine，并在下方的 Cloud Workers 中关联你的 LibraOS 账户。",
   "668e353261860b41": "后台任务",
   "8e47a67e3d028872": "正在等待 LibraOS Engine worker",
   "8e7bdb314813b183": "运行中",
@@ -4700,9 +4702,10 @@
   "d12a5aa2ed967dea": "默认预算",
   "30e829a1a8a28216": "美元",
   "95b341922c1fa227": "当一轮运行很久，或在运行时你又发送消息，建议把 Code 会话的任务交给 worker。",
-  "b07e4e9b666d2694": "你的 LibraOS 账户已关联。其额度和密钥在 LibraOS Engine 页面上。",
-  "dc72cfb16b6923f1": "在 LibraOS 的机器而非本机上运行任务。请在 LibraOS Engine 页面上设置。",
-  "1001952bd82ee967": "管理 Cloud Workers",
+  "e1a45f2d0b1aee3b": "你的 LibraOS 账户已关联。任务可以在 LibraOS 的机器上运行。",
+  "a7e813495b16640a": "在 LibraOS 的机器而非本机上运行任务。",
+  "a5722ba9ab2751f3": "请先设置 LibraOS Engine，然后在此处关联你的 LibraOS 账户。",
+  "9b4ccabebec69a41": "请完成上方“任务运行位置”中的设置步骤。",
   "232e5a93f6fd9568": "请输入整数分钟数和大于零的美元金额。",
   "5c5ca496f3dc7701": "在 LibraOS Engine 无法估算任务时使用。此机器上的 LibraOS Engine 没有模型价格，因此这里的任务只使用分钟数；美元金额用于 Cloud Workers。",
   "dc1a56ecbf21637a": "在 LibraOS Engine 无法估算任务时使用。",

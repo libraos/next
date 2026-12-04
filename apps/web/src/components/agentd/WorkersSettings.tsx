@@ -11,10 +11,15 @@ import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { AgentdStatusLines, useCloudWorkersLinked } from "./AgentdIndicator";
+import { AgentdPageCloud } from "./AgentdPageCloud";
 import { useAgentdState } from "./WorkerReadiness";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { LocalWorkerLimitRow } from "./LocalWorkerLimitRow";
-import { CloudModelSourceSetting, RunTasksOnSetting } from "./RunTasksOnSetting";
+import {
+  CloudModelSourceSetting,
+  RunTasksOnSetting,
+  useCloudWorkersChecklistShown,
+} from "./RunTasksOnSetting";
 import { WorkerGatewaySettings } from "./WorkerGatewaySettings";
 import { WorkerPermissionModeRow } from "./WorkerPermissionMode";
 import { parseDefaultBudget } from "./agentdVisibility.logic";
@@ -31,6 +36,7 @@ export function WorkersSettings() {
   const linked = useCloudWorkersLinked(state === "on" ? environmentId : null);
   const suggest = useClientSettings((settings) => settings.agentdSuggestWorkers);
   const budget = useClientSettings((settings) => settings.agentdDefaultBudget);
+  const checklistShown = useCloudWorkersChecklistShown(environmentId);
 
   return (
     <SettingsPageContainer>
@@ -106,22 +112,26 @@ export function WorkersSettings() {
           title={gt("LibraOS account")}
           description={
             linked === true ? (
-              <T>
-                Your LibraOS account is linked. Its credit and key are on the LibraOS Engine page.
-              </T>
+              <T>Your LibraOS account is linked. Tasks can run on LibraOS machines.</T>
             ) : (
-              <T>
-                Run tasks on LibraOS machines instead of this one. Set them up on the LibraOS Engine
-                page.
-              </T>
+              <T>Run tasks on LibraOS machines instead of this one.</T>
             )
           }
-          control={
-            <Button size="xs" variant="outline" render={<Link to="/agentd" hash="agentd-cloud" />}>
-              {linked === true ? <T>Manage Cloud Workers</T> : <T>Set up Cloud Workers</T>}
-            </Button>
-          }
-        />
+        >
+          <div className="pb-2">
+            {status?.setUp !== true || environmentId === null ? (
+              <p className="text-sm text-muted-foreground">
+                <T>Set up LibraOS Engine first, then link your LibraOS account here.</T>
+              </p>
+            ) : checklistShown ? (
+              <p className="text-sm text-muted-foreground">
+                <T>Finish the setup steps under Run tasks on above.</T>
+              </p>
+            ) : (
+              <AgentdPageCloud environmentId={environmentId} />
+            )}
+          </div>
+        </SettingsRow>
         <CloudModelSourceSetting environmentId={environmentId} />
       </SettingsSection>
     </SettingsPageContainer>
