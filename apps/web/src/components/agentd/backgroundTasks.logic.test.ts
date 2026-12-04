@@ -8,6 +8,7 @@ import {
   agentdTaskBudgetUse,
   agentdTaskSection,
   agentdTasksNeedingApproval,
+  finishedAgentdTaskCheck,
   finishedAgentdTaskLabel,
   isFinishedAgentdTask,
   isQueuedAgentdTask,
@@ -149,6 +150,39 @@ describe("background task states", () => {
     expect(finishedAgentdTaskLabel(state, verdict === null ? null : { verdict, check })).toBe(
       label,
     );
+  });
+
+  it.each([
+    ["done", "no check ran", { failed: false, text: "Not verified: no check ran", failing: null }],
+    [
+      "done",
+      "no run on record of its check: pnpm test",
+      { failed: false, text: "Not verified: no check ran", failing: null },
+    ],
+    ["done", null, { failed: false, text: "Not verified: no check ran", failing: null }],
+    [
+      "done",
+      "failed: pnpm test (12 tests, on abc1234); failing: widget.test.ts > draws; revert test: not evidence",
+      { failed: true, text: "Check failed", failing: "widget.test.ts > draws" },
+    ],
+    ["done", "timed_out: pnpm test", { failed: true, text: "Check failed", failing: null }],
+    ["delivered", "failed: exit 1", { failed: true, text: "Check failed", failing: null }],
+    ["done", "passed: pnpm test (12 tests, on abc1234)", null],
+    ["cancelled", null, null],
+    ["declined", null, null],
+  ])("tells the user what %s with check %s means, never Engine's next", (state, check, line) => {
+    const verdict = {
+      verdict: "act",
+      check,
+      delivery: null,
+      next: "act on it: offer the fix to a worker (handoff_offer with worker, cwd and parent)",
+    };
+    expect(finishedAgentdTaskCheck(state, verdict)).toEqual(line);
+  });
+
+  it("has no check line without a verdict, or for one Engine verified", () => {
+    expect(finishedAgentdTaskCheck("done", null)).toBeNull();
+    expect(finishedAgentdTaskCheck("done", { verdict: "verified", check: null })).toBeNull();
   });
 
   it.each([
