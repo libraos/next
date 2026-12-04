@@ -109,6 +109,22 @@ describe("Enriched link presentation", () => {
     ).toEqual(["$review", "model:codex/gpt-6.1"]);
   });
 
+  it("names a model's family by its maker without changing the model reference", () => {
+    const [model] = buildEnrichedModelReferences([
+      {
+        instanceId: "gw",
+        driver: "claudeAgent",
+        displayName: "Claude Code · Work GW",
+        models: [{ slug: "openai/gpt-6", name: "openai/gpt-6", subProvider: "openai" }],
+      },
+    ]);
+    expect(model).toMatchObject({
+      source: "model:gw/openai/gpt-6",
+      label: "gpt-6",
+      providerLabel: "OpenAI",
+    });
+  });
+
   it("matches only the complete URL, including literal regex metacharacters", () => {
     const url = "file:///workspace/app[1].tsx?line=3+4";
     const pattern = new RegExp(enrichedLinkVariantPattern(url));

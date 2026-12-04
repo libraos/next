@@ -9,6 +9,7 @@ import {
 } from "./composerChipPresentation";
 import type { MessageResolver } from "../i18n/messages";
 import { formatComposerModelMention } from "@t3tools/client-runtime/composer-model-mentions";
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import type {
   SelectableMarkdownModel,
   SelectableMarkdownSkill,
@@ -165,7 +166,9 @@ export function buildEnrichedModelReferences(
         return {
           source: formatComposerModelMention(provider.instanceId, model.slug),
           label,
-          providerLabel: qualifier || provider.displayName || provider.instanceId,
+          providerLabel: qualifier
+            ? subProviderDisplayName(qualifier)
+            : provider.displayName || provider.instanceId,
           driver: provider.driver,
           iconUrl: provider.iconUrl,
         };

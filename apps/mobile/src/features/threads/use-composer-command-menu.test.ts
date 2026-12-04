@@ -177,6 +177,25 @@ describe("mobile model mentions", () => {
     ]);
   });
 
+  it("names a gateway model's family by its maker, keeping the model id", () => {
+    const [item] = buildComposerModelItems(
+      [
+        option("gw:gemini/gemini-2.5-pro", {
+          label: "gemini-2.5-pro",
+          subtitle: "gemini",
+          providerLabel: "Claude Code · Work GW",
+          providerDriver: "claudeAgent",
+        }),
+      ],
+      "gemini",
+      [provider("gw")],
+    );
+    expect(item).toMatchObject({
+      description: "Claude Code · Work GW · Google",
+      option: { selection: { model: "gemini/gemini-2.5-pro" } },
+    });
+  });
+
   it.each([
     ["missing", []],
     ["not installed", [provider("traex", { installed: false })]],

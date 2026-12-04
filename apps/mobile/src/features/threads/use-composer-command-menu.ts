@@ -1,4 +1,5 @@
 import { threadPullRequestKeyOf } from "@t3tools/client-runtime/thread-pull-requests";
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import * as Dialog from "../../components/ui/Dialog";
 import type {
   EnvironmentId,
@@ -228,7 +229,7 @@ export function buildComposerModelItems(
     option,
     label: option.label,
     description: option.subtitle
-      ? `${option.providerLabel} · ${option.subtitle}`
+      ? `${option.providerLabel} · ${subProviderDisplayName(option.subtitle)}`
       : option.providerLabel,
   }));
 }
