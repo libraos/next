@@ -443,6 +443,7 @@ import {
   AgentdStopTaskInput,
   AgentdTask,
   AgentdTaskInput,
+  AgentdTaskProgress,
   AgentdLinkThreadTaskInput,
   AgentdPullTaskBranchInput,
   AgentdPullTaskBranchResult,
@@ -909,6 +910,7 @@ export const WS_METHODS = {
   agentdSubscribeTasks: "agentd.subscribeTasks",
   agentdTask: "agentd.task",
   agentdSubscribeTaskOutput: "agentd.subscribeTaskOutput",
+  agentdSubscribeTaskProgress: "agentd.subscribeTaskProgress",
   agentdStopTask: "agentd.stopTask",
   agentdRecheckTask: "agentd.recheckTask",
   agentdContinueTask: "agentd.continueTask",
@@ -2841,6 +2843,13 @@ const WsAgentdSubscribeTaskOutputRpc = Rpc.make(WS_METHODS.agentdSubscribeTaskOu
   stream: true,
 });
 
+const WsAgentdSubscribeTaskProgressRpc = Rpc.make(WS_METHODS.agentdSubscribeTaskProgress, {
+  payload: AgentdTaskInput,
+  success: AgentdTaskProgress,
+  error: AgentdRpcError,
+  stream: true,
+});
+
 const WsAgentdStopTaskRpc = Rpc.make(WS_METHODS.agentdStopTask, {
   payload: AgentdStopTaskInput,
   success: Schema.Struct({}),
@@ -3668,6 +3677,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdSubscribeTasksRpc,
   WsAgentdTaskRpc,
   WsAgentdSubscribeTaskOutputRpc,
+  WsAgentdSubscribeTaskProgressRpc,
   WsAgentdStopTaskRpc,
   WsAgentdRecheckTaskRpc,
   WsAgentdContinueTaskRpc,

@@ -2,10 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   adminLabel,
+  latestProgress,
   memberLimitKind,
+  progressLine,
+  progressPhaseLabel,
+  threadTaskChanges,
   threadTaskFixes,
   threadTaskPhase,
   threadTaskPlacement,
+  threadTaskProgressLine,
   type ThreadTaskFixInput,
 } from "./threadTaskCard.logic";
 
@@ -192,5 +197,71 @@ describe("team member wording", () => {
     expect(adminLabel("Ada", "ada@example.com")).toBe("Ada (ada@example.com)");
     expect(adminLabel(null, "ada@example.com")).toBe("ada@example.com");
     expect(adminLabel(null, null)).toBeNull();
+  });
+});
+
+const step = (seq: number, phase: string, text: string) => ({
+  seq,
+  at: "2026-12-04T10:00:00Z",
+  phase,
+  text,
+});
+
+describe("progress line", () => {
+  it("puts each of Engine's phases in words", () => {
+    expect(
+      ["setup", "agent", "check", "fix", "push", "done"].map((phase) => progressPhaseLabel(phase)),
+    ).toEqual([
+      "Setting up",
+      "Working",
+      "Running check",
+      "Fixing check failures",
+      "Pushing",
+      "Finishing",
+    ]);
+    expect(progressPhaseLabel("deploy")).toBeNull();
+  });
+
+  it("shows the phase and the step, or the step alone for a phase it does not know", () => {
+    expect(progressLine(step(4, "check", "go test ./..."))).toBe("Running check · go test ./...");
+    expect(progressLine(step(5, "deploy", "Upload build"))).toBe("Upload build");
+  });
+
+  it("keeps the newest step by Engine's sequence number", () => {
+    const older = step(3, "agent", "Edit src/auth.ts");
+    const newer = step(7, "check", "go test ./...");
+    expect(latestProgress(older, newer)).toBe(newer);
+    expect(latestProgress(newer, older)).toBe(newer);
+    expect(latestProgress(undefined, older, null)).toBe(older);
+    expect(latestProgress(undefined, null)).toBeNull();
+  });
+
+  it("shows a running task's latest step, and nothing once it ended", () => {
+    const latest = step(4, "check", "go test ./...");
+    expect(threadTaskProgressLine("running", latest)).toBe("Running check · go test ./...");
+    expect(threadTaskProgressLine("waiting", latest)).toBe("Running check · go test ./...");
+    expect(threadTaskProgressLine("ended", latest)).toBeNull();
+  });
+
+  it("adds no line when Engine gives no progress, so the card stays as it was", () => {
+    expect(threadTaskProgressLine("running", null)).toBeNull();
+    expect(threadTaskProgressLine("running", latestProgress(undefined, undefined))).toBeNull();
+  });
+});
+
+describe("changes line", () => {
+  const changes = { files: 5, additions: 42, deletions: 18 };
+
+  it("shows a finished task's changes", () => {
+    expect(threadTaskChanges("ended", { changes })).toEqual(changes);
+  });
+
+  it("shows nothing while the task runs, without counts from Engine, or with no files", () => {
+    expect(threadTaskChanges("running", { changes })).toBeNull();
+    expect(threadTaskChanges("ended", {})).toBeNull();
+    expect(threadTaskChanges("ended", null)).toBeNull();
+    expect(
+      threadTaskChanges("ended", { changes: { files: 0, additions: 0, deletions: 0 } }),
+    ).toBeNull();
   });
 });

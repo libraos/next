@@ -4048,6 +4048,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdSubscribeTasks]: (_input) => agentd.subscribeTasks,
         [WS_METHODS.agentdTask]: (input) => agentd.task(input),
         [WS_METHODS.agentdSubscribeTaskOutput]: (input) => agentd.subscribeTaskOutput(input),
+        [WS_METHODS.agentdSubscribeTaskProgress]: (input) => agentd.subscribeTaskProgress(input),
         [WS_METHODS.agentdStopTask]: (input) => agentd.stopTask(input),
         [WS_METHODS.agentdRecheckTask]: (input) => agentd.recheckTask(input),
         [WS_METHODS.agentdContinueTask]: (input) => agentd.continueTask(input),

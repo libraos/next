@@ -262,6 +262,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdSubscribeTasks]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdTask]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdSubscribeTaskOutput]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdSubscribeTaskProgress]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdApprovals]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdInbox]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdPeople]: AuthOrchestrationReadScope,

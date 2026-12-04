@@ -6,13 +6,16 @@ import {
   type AgentdHandoffShowJson,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Predicate from "effect/Predicate";
 import * as Random from "effect/Random";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import { GITHUB_PROJECT } from "./agentdCloud.ts";
 
 // What a cloud task's branch changed and where its pull request is, read without touching the
-// checkout: git fetches into refs of its own under refs/agentd/, diffs them and deletes them.
+// checkout: git fetches into refs of its own under refs/agentd/, diffs them and deletes them. A
+// branch GitHub doesn't have (an uploaded job, or one not pushed yet) is read from the task's own
+// branch in the checkout instead, which Engine's sync brings in.
 
 const PATCH_LIMIT = 512 * 1024;
 const COMPARE_URL_LIMIT = 4000;
@@ -95,6 +98,18 @@ export function cloudPullRequest(
   return { url: url.href, number: null };
 }
 
+/** The branches in the checkout that may hold the task's work: Engine's agentd/ID, then its recorded one. */
+function localBranches(id: string, show: AgentdHandoffShowJson): ReadonlyArray<string> {
+  const recorded = nonEmpty(show.worker_branch);
+  const own = `agentd/${id}`;
+  return recorded === null ||
+    recorded === own ||
+    /[\0\s]/.test(recorded) ||
+    recorded.startsWith("-")
+    ? [own]
+    : [own, recorded];
+}
+
 /** One line for a failed fetch, from git's own wording. */
 export function fetchFailureReason(stderr: string): string {
   if (/couldn't find remote ref|no such remote ref|not our ref/i.test(stderr)) {
@@ -156,16 +171,47 @@ export function makeCloudReview(deps: {
       ),
     );
 
-  return Effect.fn("AgentdBridge.cloudReview")(function* ({ id, cwd }: AgentdCloudReviewInput) {
+  // Against the checkout's own commit: the base an uploaded job or a local worker started from.
+  const localReview = Effect.fn("AgentdBridge.cloudReviewLocal")(function* (
+    { id, cwd }: AgentdCloudReviewInput,
+    show: AgentdHandoffShowJson,
+  ) {
+    for (const branch of localBranches(id, show)) {
+      const ref = `refs/heads/${branch}`;
+      const format = yield* git(cwd, ["check-ref-format", ref]);
+      if (format.code !== 0) continue;
+      const found = yield* git(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
+      if (found.code !== 0) continue;
+      const diff = yield* git(cwd, ["diff", ...DIFF_OPTIONS, `HEAD...${ref}`, "--"], {
+        timeout: "20 seconds",
+        maxOutputBytes: PATCH_LIMIT + 1,
+      });
+      if (diff.timedOut || diff.code !== 0) return yield* reviewError(REVIEW_REASONS.diff);
+      return {
+        branch,
+        ...limitPatch(diff.stdout, diff.stdoutTruncated),
+        source: "local",
+      } satisfies AgentdCloudReview;
+    }
+    return null;
+  });
+
+  const orLocal = (input: AgentdCloudReviewInput, show: AgentdHandoffShowJson, reason: string) =>
+    localReview(input, show).pipe(
+      Effect.filterOrElse(Predicate.isNotNull, () => reviewError(reason)),
+    );
+
+  return Effect.fn("AgentdBridge.cloudReview")(function* (input: AgentdCloudReviewInput) {
+    const { id, cwd } = input;
     const show = yield* readShow(id);
     const reviewable = reviewableBranch(show);
-    if (reviewable === null) return yield* reviewError(REVIEW_REASONS.unavailable);
+    if (reviewable === null) return yield* orLocal(input, show, REVIEW_REASONS.unavailable);
     if ((yield* originProject(cwd)) !== reviewable.project) {
       return yield* reviewError(REVIEW_REASONS.origin);
     }
     const { branch } = reviewable;
     const format = yield* git(cwd, ["check-ref-format", `refs/heads/${branch}`]);
-    if (format.code !== 0) return yield* reviewError(REVIEW_REASONS.unavailable);
+    if (format.code !== 0) return yield* orLocal(input, show, REVIEW_REASONS.unavailable);
 
     // Unique per review, so two windows reviewing at once never share or delete each other's refs.
     const parts = yield* Effect.all(
@@ -190,7 +236,12 @@ export function makeCloudReview(deps: {
         { timeout: "25 seconds" },
       );
       if (fetched.timedOut) return yield* reviewError(REVIEW_REASONS.fetch);
-      if (fetched.code !== 0) return yield* reviewError(fetchFailureReason(fetched.stderr));
+      if (fetched.code !== 0) {
+        const reason = fetchFailureReason(fetched.stderr);
+        return yield* reason === REVIEW_REASONS.branchGone
+          ? orLocal(input, show, reason)
+          : reviewError(reason);
+      }
       const diff = yield* git(cwd, ["diff", ...DIFF_OPTIONS, `${base}...${head}`, "--"], {
         timeout: "20 seconds",
         maxOutputBytes: PATCH_LIMIT + 1,
@@ -199,6 +250,7 @@ export function makeCloudReview(deps: {
       return {
         branch,
         ...limitPatch(diff.stdout, diff.stdoutTruncated),
+        source: "github",
       } satisfies AgentdCloudReview;
     });
     return yield* compare.pipe(

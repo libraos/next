@@ -13,6 +13,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -1360,6 +1361,79 @@ describe("AgentdBridge", () => {
         "handoff dispatch hof-0e3d000001 --tool codex",
       ]);
     }),
+  );
+
+  it.effect("follows a task's progress after the last step it has, until the task ends", () =>
+    Effect.gen(function* () {
+      const step = (seq: number, phase: string, text: string) => ({
+        seq,
+        at: "2026-12-04T10:00:00Z",
+        phase,
+        text,
+      });
+      const answers = [
+        {
+          state: "running",
+          events: [step(1, "setup", "Clone acme/app"), step(2, "agent", "Edit src/auth.ts")],
+          next: 2,
+        },
+        { state: "running", events: [], next: 2 },
+        { state: "completed", events: [step(3, "done", "Pushed agentd/hof-c357b80b83")], next: 3 },
+      ];
+      const calls: Array<string> = [];
+      const read = yield* Queue.unbounded<void>();
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        const key = input.args.join(" ");
+        if (!key.startsWith("handoff progress ")) return Effect.die(`unexpected agentd ${key}`);
+        calls.push(key);
+        return Queue.offer(read, undefined).pipe(
+          Effect.as(output(JSON.stringify(answers.shift()))),
+        );
+      });
+      const frames = yield* bridge
+        .subscribeTaskProgress({ id: "hof-c357b80b83" })
+        .pipe(Stream.runCollect, Effect.forkChild);
+      yield* Queue.take(read);
+      yield* TestClock.adjust("5 seconds");
+      yield* Queue.take(read);
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* Fiber.join(frames)).toEqual([
+        {
+          state: "running",
+          events: [step(1, "setup", "Clone acme/app"), step(2, "agent", "Edit src/auth.ts")],
+        },
+        { state: "completed", events: [step(3, "done", "Pushed agentd/hof-c357b80b83")] },
+      ]);
+      expect(calls).toEqual([
+        "handoff progress hof-c357b80b83 --after 0 --json",
+        "handoff progress hof-c357b80b83 --after 2 --json",
+        "handoff progress hof-c357b80b83 --after 2 --json",
+      ]);
+    }),
+  );
+
+  it.effect(
+    "stops following progress the Job API doesn't keep, and fails without the command",
+    () =>
+      Effect.gen(function* () {
+        const unsupported = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>
+          Effect.succeed(
+            output(JSON.stringify({ state: "running", events: [], next: 0, unsupported: true })),
+          ),
+        );
+        expect(
+          yield* unsupported
+            .subscribeTaskProgress({ id: "hof-c357b80b83" })
+            .pipe(Stream.runCollect),
+        ).toEqual([{ state: "running", events: [] }]);
+        const older = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>
+          Effect.succeed({ ...output(""), stderr: 'unknown command "progress"', code: 2 as never }),
+        );
+        const error = yield* older
+          .subscribeTaskProgress({ id: "hof-c357b80b83" })
+          .pipe(Stream.runCollect, Effect.flip);
+        expect(error.message).toBe('unknown command "progress"');
+      }),
   );
 
   it.effect("syncs open cloud jobs beside the task list, never holding it up", () =>

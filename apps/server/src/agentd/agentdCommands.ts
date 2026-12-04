@@ -43,6 +43,12 @@ function handoffId(value: string): string {
   return value;
 }
 
+function sequence(value: number): string {
+  if (!Number.isSafeInteger(value) || value < 0)
+    throw new AgentdArgumentError({ message: "not a progress sequence number" });
+  return String(value);
+}
+
 function approvalId(value: string): string {
   if (!APPROVAL_ID.test(value))
     throw new AgentdArgumentError({ message: "not a LibraOS Engine approval id" });
@@ -210,6 +216,14 @@ export const agentdArgs = {
     "--json",
   ],
   show: (id: string) => ["handoff", "show", handoffId(id), "--json"],
+  progress: (id: string, after: number) => [
+    "handoff",
+    "progress",
+    handoffId(id),
+    "--after",
+    sequence(after),
+    "--json",
+  ],
   approvals: () => ["approval", "list", "--state", "pending", "--json"],
   // Never --force: a person's click is held to agentd's rules on who answers, as at a terminal.
   answerApproval: (id: string, approve: boolean, note?: string) => [

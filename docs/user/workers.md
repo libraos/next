@@ -69,6 +69,15 @@ credits** or **Trust this repository** and **Retry**. When two sessions work in 
 once, a handed-off task can miss its card; it still shows with your background tasks. On a team,
 your team admin raises the allowance and sets **Run tasks on**.
 
+While a cloud task runs, its card shows what the worker is doing, such as "Running check · go test
+./...", and updates every few seconds while the card is on screen. **Show progress** lists the
+latest steps as they arrive. When a task ends with changes, the card counts them, such as
+"+42 -18 · 5 files"; choose that to read the diff without pulling the branch. If GitHub doesn't have
+the branch, as for a task that ran on code uploaded from your machine, the diff comes from the
+task's own branch in your checkout (`agentd/` and the task's id) once LibraOS Engine has brought it
+in, compared with the commit you have checked out. With an older LibraOS Engine, the card shows
+neither.
+
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to
 a worker** with that work as the goal; nothing starts until you choose **Start**.

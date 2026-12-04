@@ -44,8 +44,10 @@ function runGit(cwd: string, ...args: string[]): string {
   ).trim();
 }
 
-// A hosted repository with a cloud task's branch, and a clone of it with an uncommitted change.
-function cloudRepository() {
+// A hosted repository with a cloud task's branch, and a clone of it with an uncommitted change;
+// with localBranch, the clone also has the task's own branch, as Engine's sync of an uploaded job
+// leaves it.
+function cloudRepository({ localBranch = false } = {}) {
   const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-cloud-review-"));
   const hosted = NodePath.join(work, "cloud-origin");
   const checkout = NodePath.join(work, "cloud-review");
@@ -60,6 +62,12 @@ function cloudRepository() {
   NodeFS.writeFileSync(NodePath.join(hosted, "feature.txt"), "cloud change\n");
   runGit(hosted, "commit", "-qam", "Completed cloud task");
   runGit(hosted, "checkout", "-q", "main");
+  if (localBranch) {
+    runGit(checkout, "checkout", "-qb", "agentd/hof-aabbcc");
+    NodeFS.writeFileSync(NodePath.join(checkout, "feature.txt"), "uploaded job change\n");
+    runGit(checkout, "commit", "-qam", "Uploaded job");
+    runGit(checkout, "checkout", "-q", "main");
+  }
   NodeFS.writeFileSync(NodePath.join(checkout, "feature.txt"), "uncommitted local change\n");
   return {
     work,
@@ -126,6 +134,44 @@ describe("cloud branch review", () => {
         REVIEW_REASONS.branchGone,
       );
       expect(runGit(repo.checkout, "for-each-ref", "refs/agentd")).toBe("");
+    }),
+  );
+
+  it.live(
+    "reads a branch GitHub doesn't have from the checkout's own copy of the task's branch",
+    () =>
+      Effect.gen(function* () {
+        using repo = cloudRepository({ localBranch: true });
+        const read = yield* review(finished({ worker_branch: "agentd/hof-deleted" }));
+        const result = yield* read({ id: "hof-aabbcc", cwd: repo.checkout });
+        expect(result.source).toBe("local");
+        expect(result.branch).toBe("agentd/hof-aabbcc");
+        expect(result.patch).toMatch(/^-original$/m);
+        expect(result.patch).toMatch(/^\+uploaded job change$/m);
+        expect(result.patch).not.toMatch(/uncommitted local change/);
+        expect(runGit(repo.checkout, "symbolic-ref", "--short", "HEAD")).toBe("main");
+        expect(runGit(repo.checkout, "diff")).toMatch(/^\+uncommitted local change$/m);
+        expect(runGit(repo.checkout, "for-each-ref", "refs/agentd")).toBe("");
+      }),
+  );
+
+  it.live("reads an uploaded job with no GitHub repository from the checkout alone", () =>
+    Effect.gen(function* () {
+      using repo = cloudRepository({ localBranch: true });
+      const read = yield* review(finished({ project: null }), null);
+      const result = yield* read({ id: "hof-aabbcc", cwd: repo.checkout });
+      expect(result.source).toBe("local");
+      expect(result.patch).toMatch(/^\+uploaded job change$/m);
+    }),
+  );
+
+  it.live("prefers GitHub's copy of a branch it has", () =>
+    Effect.gen(function* () {
+      using repo = cloudRepository({ localBranch: true });
+      const read = yield* review(finished({}));
+      const result = yield* read({ id: "hof-aabbcc", cwd: repo.checkout });
+      expect(result.source).toBe("github");
+      expect(result.patch).toMatch(/^\+cloud change$/m);
     }),
   );
 

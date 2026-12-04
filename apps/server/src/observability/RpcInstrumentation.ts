@@ -283,6 +283,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdSubscribeTasks]: "agentd",
   [WS_METHODS.agentdTask]: "agentd",
   [WS_METHODS.agentdSubscribeTaskOutput]: "agentd",
+  [WS_METHODS.agentdSubscribeTaskProgress]: "agentd",
   [WS_METHODS.agentdStopTask]: "agentd",
   [WS_METHODS.agentdRecheckTask]: "agentd",
   [WS_METHODS.agentdContinueTask]: "agentd",

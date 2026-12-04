@@ -3,6 +3,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import {
   AgentdCommandError,
   type AgentdHandoffId,
+  type AgentdProgressEvent,
   type AgentdTask,
   type AgentdTaskRow,
   type AgentdWorkerTool,
@@ -11,7 +12,7 @@ import {
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { BotIcon } from "lucide-react";
+import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { use, useEffect, useRef, useState } from "react";
 
@@ -21,13 +22,16 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import {
   agentdEnvironment,
   useAgentdCommands,
+  useAgentdLiveTask,
   useAgentdStatus,
   useAgentdTask,
+  useAgentdTaskProgress,
   useAgentdTasks,
 } from "../../lib/agentdState";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { LiveDuration } from "../chat/ThreadDetailsBackgroundTasks";
+import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
@@ -40,14 +44,19 @@ import {
 } from "./backgroundTasks.logic";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { placementLine } from "./cloudRouting.logic";
+import { CloudTaskReviewDialog } from "./CloudTaskReview";
 import { ExternalLinkButton } from "./GitHubAppInstall";
 import { useTaskDirectory } from "./taskPlan";
 import {
   adminLabel,
+  latestProgress,
   memberLimitKind,
+  progressLine,
+  threadTaskChanges,
   threadTaskFixes,
   threadTaskPhase,
   threadTaskPlacement,
+  threadTaskProgressLine,
   type ThreadTaskFix,
 } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
@@ -165,6 +174,17 @@ export function ThreadTaskCard({
   const title = task?.title || task?.goal || status?.title || gt("Task handed to a worker");
   const pullRequest = task?.cloud?.pullRequest?.url ?? null;
   const branch = task?.branch ?? status?.branch ?? null;
+  const { cwd } = useTaskDirectory(threadRef);
+  const [reviewing, setReviewing] = useState(false);
+  const changes = threadTaskChanges(phase, task);
+
+  // A running cloud task is read again every few seconds while its card shows, for Engine's latest step.
+  const live = useAgentdLiveTask(!ended && status?.runsOn === "cloud" ? id : null, environmentId);
+  const known = latestProgress(live.data?.progress, task?.progress);
+  const [showProgress, setShowProgress] = useState(false);
+  const steps = useAgentdTaskProgress(showProgress && known !== null ? id : null, environmentId);
+  const events = steps.data?.events ?? [];
+  const progress = threadTaskProgressLine(phase, latestProgress(known, events.at(-1)), resolve);
 
   const openDetails = () => {
     openBackgroundTasks(threadRef);
@@ -233,6 +253,34 @@ export function ThreadTaskCard({
           {ended && branch ? <span className="font-mono">{branch}</span> : null}
         </p>
 
+        {progress !== null ? (
+          <p className="truncate text-muted-foreground" data-testid="thread-task-progress">
+            {progress}
+          </p>
+        ) : null}
+        {known !== null ? (
+          <div className="space-y-1">
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-expanded={showProgress}
+              onClick={() => setShowProgress((shown) => !shown)}
+            >
+              {showProgress ? <ChevronDownIcon aria-hidden /> : <ChevronRightIcon aria-hidden />}
+              {showProgress ? <T>Hide progress</T> : <T>Show progress</T>}
+            </Button>
+            {showProgress ? (
+              steps.error !== null ? (
+                <p role="alert" className="wrap-anywhere text-destructive">
+                  {steps.error}
+                </p>
+              ) : (
+                <TaskProgressList events={events} />
+              )
+            ) : null}
+          </div>
+        ) : null}
+
         {phase === "not-started" && startProblem ? (
           <p className="wrap-anywhere text-warning-foreground">{startProblem}</p>
         ) : null}
@@ -269,6 +317,42 @@ export function ThreadTaskCard({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {changes !== null ? (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={cwd === null}
+              aria-label={gt(
+                "Review changes: {additions} additions, {deletions} deletions in {count, plural, one {{count} file} other {{count} files}}",
+                {
+                  additions: changes.additions,
+                  deletions: changes.deletions,
+                  count: changes.files,
+                },
+              )}
+              onClick={() => setReviewing(true)}
+            >
+              <DiffStatLabel
+                additions={changes.additions}
+                deletions={changes.deletions}
+                layout="inline"
+              />
+              <span aria-hidden>
+                {gt("· {count, plural, one {{count} file} other {{count} files}}", {
+                  count: changes.files,
+                })}
+              </span>
+            </Button>
+          ) : null}
+          {reviewing && cwd !== null ? (
+            <CloudTaskReviewDialog
+              id={id}
+              branch={branch}
+              cwd={cwd}
+              environmentId={environmentId}
+              onClose={() => setReviewing(false)}
+            />
+          ) : null}
           {ended && pullRequest ? (
             <ExternalLinkButton href={pullRequest}>
               <T>Open PR</T>
@@ -310,6 +394,45 @@ export function ThreadTaskCard({
         </div>
       </div>
     </section>
+  );
+}
+
+/** The run's last steps, newest at the bottom, kept in view unless the person scrolled up. */
+function TaskProgressList({ events }: { readonly events: ReadonlyArray<AgentdProgressEvent> }) {
+  const gt = useGT();
+  const resolve = useMessages();
+  const list = useRef<HTMLOListElement>(null);
+  const pinned = useRef(true);
+  const newest = events.at(-1)?.seq ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the list's DOM node to a step Engine just added
+  useEffect(() => {
+    const node = list.current;
+    if (newest === null || node === null || !pinned.current) return;
+    node.scrollTop = node.scrollHeight;
+  }, [newest]);
+  if (events.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        <T>No progress yet.</T>
+      </p>
+    );
+  }
+  return (
+    <ol
+      ref={list}
+      aria-label={gt("Task progress")}
+      onScroll={(event) => {
+        const node = event.currentTarget;
+        pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8;
+      }}
+      className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border/60 bg-background/60 p-1.5 font-mono"
+    >
+      {events.map((event) => (
+        <li key={event.seq} className="wrap-anywhere">
+          {progressLine(event, resolve)}
+        </li>
+      ))}
+    </ol>
   );
 }
 
