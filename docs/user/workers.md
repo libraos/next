@@ -65,8 +65,9 @@ changes, and stops rather than replace a file Git ignores, such as a local confi
 starts your next request in the composer, so the follow-up task builds on the same branch. When the
 task ends, the session continues by itself and the agent reports the result. If the task ran on your
 machine instead of the cloud, the card says why and offers the fix, such as **Install App**, **Buy
-credits** or **Trust this repository** and **Retry**. On a team, your team admin raises the
-allowance and sets **Run tasks on**.
+credits** or **Trust this repository** and **Retry**. When two sessions work in the same folder at
+once, a handed-off task can miss its card; it still shows with your background tasks. On a team,
+your team admin raises the allowance and sets **Run tasks on**.
 
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to

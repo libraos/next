@@ -1,3 +1,7 @@
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -10,6 +14,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   TurnItemId,
+  type AgentdHandoffListJsonRow,
   type AgentdTask,
   type AgentdTaskRow,
   type OrchestrationV2DomainEvent,
@@ -25,6 +30,7 @@ import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexA
 import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -92,12 +98,22 @@ const task = (state: string): AgentdTask => ({
   updated: null,
 });
 
-const layerFor = (listed: { current: ReadonlyArray<AgentdTaskRow> }) => {
+// Engine's list of handoffs with their origins, and when `handoff show` says each was made.
+interface EngineRecord {
+  readonly rows: ReadonlyArray<AgentdHandoffListJsonRow>;
+  readonly created: Readonly<Record<string, string>>;
+}
+
+const layerFor = (
+  listed: { current: ReadonlyArray<AgentdTaskRow> },
+  engineRecord: EngineRecord = { rows: [], created: {} },
+) => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerBase = Layer.mergeAll(
     layerDatabase,
     ProjectionStore.layer.pipe(Layer.provide(layerDatabase), Layer.provide(NodeCrypto.layerDigest)),
     EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
+    ProjectStore.layer.pipe(Layer.provide(layerDatabase)),
     ProviderReplayHarness.layerWithRegistry(
       { name: "thread-tasks" },
       ProviderAdapterRegistry.layerFromAdapters([adapter]),
@@ -108,8 +124,13 @@ const layerFor = (listed: { current: ReadonlyArray<AgentdTaskRow> }) => {
     Layer.provide(
       Layer.mock(AgentdBridge)({
         subscribeTasks: Stream.suspend(() => Stream.succeed(listed.current)),
-        task: () =>
-          Effect.succeed(task(listed.current.find((entry) => entry.id === TASK)?.state ?? "done")),
+        recentHandoffs: Effect.sync(() => engineRecord.rows),
+        task: ({ id }) =>
+          Effect.succeed({
+            ...task(listed.current.find((entry) => entry.id === TASK)?.state ?? "done"),
+            id,
+            created: engineRecord.created[id] ?? null,
+          }),
       }),
     ),
     Layer.provide(Layer.mock(ProcessRunner.ProcessRunner)({})),
@@ -121,71 +142,81 @@ const layerFor = (listed: { current: ReadonlyArray<AgentdTaskRow> }) => {
   );
 };
 
-const setup = Effect.gen(function* () {
-  const orchestrator = yield* Orchestrator.OrchestratorV2;
-  yield* orchestrator.dispatch({
-    type: "thread.create",
-    commandId: CommandId.make("create-task-card"),
-    threadId,
-    projectId: ProjectId.make("project:task-card"),
-    title: "README",
-    modelSelection,
-    runtimeMode: "approval-required",
-    interactionMode: "default",
-    branch: null,
-    worktreePath: null,
-    createdBy: "user",
-    creationSource: "web",
+const startThread = (id: ThreadId, worktreePath: string | null) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make(`create:${id}`),
+      threadId: id,
+      projectId: ProjectId.make("project:task-card"),
+      title: "README",
+      modelSelection,
+      runtimeMode: "approval-required",
+      interactionMode: "default",
+      branch: null,
+      worktreePath,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "message.dispatch",
+      commandId: CommandId.make(`message:${id}`),
+      threadId: id,
+      messageId: MessageId.make(`message:user:${id}`),
+      text: "Add a line to the README",
+      attachments: [],
+      dispatchMode: { type: "start_immediately" },
+      createdBy: "user",
+      creationSource: "web",
+    });
   });
-  yield* orchestrator.dispatch({
-    type: "message.dispatch",
-    commandId: CommandId.make("user-message"),
-    threadId,
-    messageId: MessageId.make("message:user"),
-    text: "Add a line to the README",
-    attachments: [],
-    dispatchMode: { type: "start_immediately" },
-    createdBy: "user",
-    creationSource: "web",
-  });
-});
 
-const records = Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
-  projections.getThreadRecords(threadId, ["runs", "turnItems", "messages"]),
-);
+const setup = startThread(threadId, null);
 
-const offered = Effect.gen(function* () {
-  const { runs } = yield* records;
-  const run = runs[0]!;
-  const now = yield* DateTime.now;
-  return {
-    id: EventId.make("event:offer"),
-    type: "turn-item.updated",
-    threadId,
-    runId: run.id,
-    occurredAt: now,
-    payload: {
-      id: TurnItemId.make("item:offer"),
+const recordsOf = (id: ThreadId) =>
+  Effect.flatMap(ProjectionStore.ProjectionStoreV2, (projections) =>
+    projections.getThreadRecords(id, ["runs", "turnItems", "messages"]),
+  );
+const records = recordsOf(threadId);
+
+const toolItem = (toolName: string, output: unknown, input: unknown = { where: "auto" }) =>
+  Effect.gen(function* () {
+    const { runs } = yield* records;
+    const run = runs[0]!;
+    const now = yield* DateTime.now;
+    return {
+      id: EventId.make(`event:${toolName}`),
+      type: "turn-item.updated",
       threadId,
       runId: run.id,
-      nodeId: run.rootNodeId,
-      providerThreadId: null,
-      providerTurnId: null,
-      nativeItemRef: null,
-      parentItemId: null,
-      ordinal: 1,
-      title: null,
-      startedAt: now,
-      completedAt: now,
-      updatedAt: now,
-      status: "completed",
-      type: "dynamic_tool",
-      toolName: "mcp__agentd__handoff_offer",
-      input: { where: "auto" },
-      output: [{ type: "text", text: JSON.stringify({ handoff: TASK, state: "offered" }) }],
-    },
-  } satisfies OrchestrationV2DomainEvent;
-});
+      occurredAt: now,
+      payload: {
+        id: TurnItemId.make(`item:${toolName}`),
+        threadId,
+        runId: run.id,
+        nodeId: run.rootNodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        ordinal: 1,
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+        status: "completed",
+        type: "dynamic_tool",
+        toolName,
+        input,
+        output,
+      },
+    } satisfies OrchestrationV2DomainEvent;
+  });
+
+const offered = toolItem("mcp__agentd__handoff_offer", [
+  { type: "text", text: JSON.stringify({ handoff: TASK, state: "offered" }) },
+]);
 
 const endMessages = Effect.map(records, ({ messages }) =>
   messages.filter((message) => message.text.includes(`task ${TASK}`)),
@@ -259,4 +290,192 @@ it.effect("reports a Retry's end when the first local worker exited before claim
     yield* tasks.check;
     assert.equal((yield* endMessages).length, 1);
   }).pipe(Effect.provide(layerFor(listed)));
+});
+
+// A Codex Code Mode turn: the offer is one line of an `exec` script, and Engine's answer is in the
+// script's printed output (Codex 0.169, as the app-server reports the item).
+const CODE_MODE_SCRIPT = `const r=await tools.mcp__agentd__tools_more({call:"handoff_offer",arguments:{to:"any",where:"auto",worker:"claude",goal:"Append a line to README.md"}});text(r)`;
+const execOutput = (printed: string) => [
+  { type: "inputText", text: "Script completed\nWall time 0.3 seconds\nOutput:\n" },
+  { type: "inputText", text: printed },
+];
+const offerAnswer = {
+  handoff: TASK,
+  state: "offered",
+  placement: "local",
+  route_reason: "needs_local",
+  route_setting: "auto",
+};
+
+const TURN_START = "2026-12-04T16:32:30Z";
+const TURN_END = "2026-12-04T16:32:50Z";
+const IN_TURN = "2026-12-04T16:32:45+00:00";
+
+const turn = (id: ThreadId, status: "running" | "completed") =>
+  Effect.gen(function* () {
+    const run = (yield* recordsOf(id)).runs[0]!;
+    return {
+      id: EventId.make(`event:${id}:${status}`),
+      type: "run.updated",
+      threadId: id,
+      runId: run.id,
+      occurredAt: DateTime.makeUnsafe(status === "running" ? TURN_START : TURN_END),
+      payload: {
+        ...run,
+        status,
+        startedAt: DateTime.makeUnsafe(TURN_START),
+        completedAt: status === "running" ? null : DateTime.makeUnsafe(TURN_END),
+      },
+    } satisfies OrchestrationV2DomainEvent;
+  });
+
+const engineRow = (
+  id: string,
+  dir: string,
+  extra: Partial<AgentdHandoffListJsonRow> = {},
+): AgentdHandoffListJsonRow => ({
+  id,
+  state: "offered",
+  from: "codex-3f9a1c2b",
+  origin: { tool: "codex", dir },
+  updated: "2026-12-04T16:32:46+00:00",
+  ...extra,
+});
+
+// The thread's folder, as `<root>/vs/repo`.
+const checkout = Effect.acquireRelease(
+  Effect.sync(() => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-turn-offers-"));
+    const dir = NodePath.join(root, "vs", "repo");
+    NodeFS.mkdirSync(dir, { recursive: true });
+    return { root, dir };
+  }),
+  ({ root }) => Effect.sync(() => NodeFS.rmSync(root, { recursive: true, force: true })),
+);
+
+const cardsOf = (id: ThreadId) =>
+  Effect.map(recordsOf(id), ({ turnItems }) =>
+    turnItems.flatMap((item) =>
+      item.type === "system_notice" && item.agentdHandoff !== undefined
+        ? [{ id: item.agentdHandoff, runId: item.runId }]
+        : [],
+    ),
+  );
+
+it.effect("links a Code Mode turn's offer by Engine's record when no tool call shows it", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    engineRecord.rows.push(engineRow(TASK, dir));
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    // The script printed Engine's answer as prose, so the item alone names no offer.
+    yield* tasks.handle(
+      yield* toolItem("exec", execOutput(`Offered ${TASK}.`), { code: CODE_MODE_SCRIPT }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    assert.deepEqual(yield* cardsOf(threadId), [], "nothing is linked while the turn runs");
+
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const run = (yield* records).runs[0]!;
+    assert.deepEqual(yield* cardsOf(threadId), [{ id: TASK, runId: run.id }]);
+
+    listed.current = [row("done")];
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1, "the linked task's end continues the thread");
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("takes a Code Mode offer from the exec output at once, without a second card", () => {
+  const listed = { current: [row("claimed")] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    engineRecord.rows.push(engineRow(TASK, dir));
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const printed = JSON.stringify({
+      content: [{ type: "text", text: JSON.stringify(offerAnswer) }],
+      isError: false,
+    });
+    yield* tasks.handle(yield* toolItem("exec", execOutput(printed), { code: CODE_MODE_SCRIPT }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    // The exec item itself is the card; Engine's record finds the task linked already.
+    assert.deepEqual(yield* cardsOf(threadId), []);
+
+    listed.current = [row("done")];
+    yield* tasks.check;
+    assert.equal((yield* endMessages).length, 1);
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("links nothing for a turn that made no handoff", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = {
+    rows: [] as AgentdHandoffListJsonRow[],
+    created: {
+      "hof-0000000001": "2026-12-04T16:20:00+00:00",
+      "hof-0000000002": IN_TURN,
+      "hof-0000000003": IN_TURN,
+      "hof-0000000004": IN_TURN,
+    },
+  };
+  return Effect.gen(function* () {
+    const { root, dir } = yield* checkout;
+    const elsewhere = NodePath.join(root, "other");
+    NodeFS.mkdirSync(elsewhere);
+    engineRecord.rows.push(
+      // Made before the turn, though claimed during it.
+      engineRow("hof-0000000001", dir),
+      // Made in the turn by a Claude chat, by a session in another folder, and with no origin.
+      engineRow("hof-0000000002", dir, { from: "claude-77aa", origin: { tool: "claude", dir } }),
+      engineRow("hof-0000000003", elsewhere),
+      engineRow("hof-0000000004", dir, { from: null, origin: null }),
+    );
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.deepEqual(yield* cardsOf(threadId), []);
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("links no thread when two threads worked in the folder at once", () => {
+  const other = ThreadId.make("thread:task-card-2");
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    engineRecord.rows.push(engineRow(TASK, dir));
+    yield* startThread(threadId, dir);
+    yield* startThread(other, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(other, "running"));
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    yield* tasks.handle(yield* turn(other, "completed"));
+    assert.deepEqual(yield* cardsOf(threadId), []);
+    assert.deepEqual(yield* cardsOf(other), []);
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("links when Engine names the thread's folder with other letter case", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+  return Effect.gen(function* () {
+    const { root, dir } = yield* checkout;
+    // A case-insensitive disk (macOS) already reads `VS` as `vs`; elsewhere a link stands in.
+    const upper = NodePath.join(root, "VS");
+    if (!NodeFS.existsSync(upper)) NodeFS.symlinkSync(NodePath.join(root, "vs"), upper);
+    engineRecord.rows.push(engineRow(TASK, NodePath.join(upper, "repo")));
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id),
+      [TASK],
+    );
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
 });

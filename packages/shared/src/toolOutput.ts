@@ -6,6 +6,8 @@ import * as Predicate from "effect/Predicate";
 
 import {
   isAgentdHandoffOfferTool,
+  isAgentdOfferAnswer,
+  isAgentdOfferWrapperTool,
   readAgentdHandoffOffer,
   type AgentdHandoffOffer,
 } from "./agentdHandoffOffer.ts";
@@ -249,6 +251,10 @@ export function compactDynamicToolOutput(
       }
     }
   }
+  if (isAgentdOfferWrapperTool(toolName)) {
+    const agentdHandoff = wrappedAgentdHandoff(value);
+    if (agentdHandoff !== undefined) output.agentdHandoff = agentdHandoff;
+  }
   const oversized = () => encoder.encode(JSON.stringify(output)).byteLength > MAX_METADATA_BYTES;
   if (oversized()) {
     delete output.threads;
@@ -267,6 +273,26 @@ export function compactDynamicToolOutput(
     output.thread = { threadId: output.thread.threadId };
   }
   return Object.keys(output).length === 0 ? undefined : output;
+}
+
+// A script prints each result as its own block, so every block is read, not only the first.
+function wrappedAgentdHandoff(value: unknown): AgentdHandoffOffer | undefined {
+  if (Predicate.isObject(value) && (value.isError === true || value.error != null))
+    return undefined;
+  for (const block of outputBlocks(value).slice(0, MAX_CONTENT_BLOCKS)) {
+    const text = Predicate.isObject(block) ? block.text : block;
+    if (typeof text === "string" && !text.includes("hof-")) continue;
+    const budget: ResultReadBudget = {
+      remainingBytes: MAX_PARSED_BYTES,
+      remainingNodes: MAX_ENVELOPE_NODES,
+      exceeded: false,
+    };
+    const result = readResult(text ?? block, budget);
+    const data = result.failed || budget.exceeded ? undefined : result.data;
+    if (data !== undefined && (Predicate.isObject(data.agentdHandoff) || isAgentdOfferAnswer(data)))
+      return readAgentdHandoffOffer(data);
+  }
+  return undefined;
 }
 
 // OpenCode 2 Code Mode reports a script's nested AgentD tool calls as one item with the script's result.
@@ -306,7 +332,8 @@ export function agentdHandoffFromToolItem(item: {
   readonly toolName: string | null | undefined;
   readonly output?: unknown;
 }): AgentdHandoffOffer | undefined {
-  if (!isAgentdHandoffOfferTool(item.toolName)) return undefined;
+  if (!isAgentdHandoffOfferTool(item.toolName) && !isAgentdOfferWrapperTool(item.toolName))
+    return undefined;
   return compactDynamicToolOutput(item.output, item.toolName)?.agentdHandoff;
 }
 

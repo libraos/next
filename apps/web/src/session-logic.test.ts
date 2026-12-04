@@ -2235,6 +2235,17 @@ describe("LibraOS Engine task cards in the timeline", () => {
     });
   });
 
+  it("follows a Codex Code Mode script that offered a task with its card", () => {
+    const entries = entriesFor({
+      ...base("exec", 1),
+      type: "dynamic_tool",
+      toolName: "exec",
+      input: { code: 'text(await tools.mcp__agentd__tools_more({call:"handoff_offer"}))' },
+      output: { agentdHandoff: { id: "hof-0c0616a4b1", placement: "local" } },
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["work", "agentd-task"]);
+  });
+
   it("shows Hand to a worker's notice as the task's card", () => {
     const entries = entriesFor({
       ...base("notice", 2),

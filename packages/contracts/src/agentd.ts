@@ -105,6 +105,11 @@ export const AgentdHandoffListJsonRow = Schema.Struct({
   placement: NullableString,
   route_reason: NullableString,
   route_where: NullableString,
+  /** The offering session, and the tool and directory it joined from (absent once it is gone). */
+  from: NullableString,
+  origin: Schema.optionalKey(
+    Schema.NullOr(Schema.Struct({ tool: NullableString, dir: NullableString })),
+  ),
 });
 export type AgentdHandoffListJsonRow = typeof AgentdHandoffListJsonRow.Type;
 

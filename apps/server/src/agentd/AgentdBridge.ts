@@ -6,6 +6,7 @@ import {
   AgentdDoctorJson,
   type AgentdError,
   AgentdHandoffListJson,
+  type AgentdHandoffListJsonRow,
   AgentdHandoffShowJson,
   AgentdInboxListJson,
   AgentdInstallRecord,
@@ -129,6 +130,8 @@ export class AgentdBridge extends Context.Service<
     /** `dispatch.default_tool` alone, without the rest of status; null when unset or unread. */
     readonly defaultWorker: Effect.Effect<AgentdWorkerTool | null>;
     readonly subscribeTasks: Stream.Stream<ReadonlyArray<AgentdTaskRow>, AgentdError>;
+    /** Engine's newest handoffs as listed, with the session that offered each and its origin. */
+    readonly recentHandoffs: Effect.Effect<ReadonlyArray<AgentdHandoffListJsonRow>, AgentdError>;
     readonly task: (input: AgentdTaskInput) => Effect.Effect<AgentdTask, AgentdError>;
     readonly subscribeTaskOutput: (
       input: AgentdTaskInput,
@@ -1277,6 +1280,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     status,
     defaultWorker,
     subscribeTasks,
+    recentHandoffs: run(agentdArgs.list()).pipe(
+      Effect.flatMap(decodeList),
+      Effect.withSpan("AgentdBridge.recentHandoffs"),
+    ),
     task: Effect.fn("AgentdBridge.task")(function* (input) {
       const show = yield* readShow(input.id);
       const task = AgentdJson.agentdTask(show, taskViewer);

@@ -5,6 +5,10 @@ import * as Predicate from "effect/Predicate";
 // `agentd_handoff_offer`). The bare name is kept for a harness that drops the server.
 const OFFER_TOOL =
   /^(?:mcp__)?(?:agentd|libraos[-_](?:engine|core))(?:__?|\.|::|\/)handoff_offer$/i;
+const TOOLS_MORE_TOOL =
+  /^(?:mcp__)?(?:agentd|libraos[-_](?:engine|core))(?:__?|\.|::|\/)tools_more$/i;
+// Code Mode runs a script's tool calls inside one item: Codex `exec`, OpenCode `execute`.
+const CODE_MODE_TOOLS = new Set(["exec", "execute"]);
 const HANDOFF_ID = /^hof-[0-9a-f]{6,32}$/;
 const MAX_TEXT = 200;
 
@@ -12,6 +16,23 @@ export function isAgentdHandoffOfferTool(toolName: string | null | undefined): b
   if (typeof toolName !== "string") return false;
   const name = toolName.trim();
   return name === "handoff_offer" || OFFER_TOOL.test(name);
+}
+
+/**
+ * A tool whose output can carry Engine's offer answer although it is not the offer tool: Engine's
+ * `tools_more`, through which an agent calls a tool its MCP does not list, and Code Mode scripts.
+ */
+export function isAgentdOfferWrapperTool(toolName: string | null | undefined): boolean {
+  if (typeof toolName !== "string") return false;
+  const name = toolName.trim();
+  return name === "tools_more" || CODE_MODE_TOOLS.has(name) || TOOLS_MORE_TOOL.test(name);
+}
+
+/** Engine's answer to an offer names the task and where it went; a claim's or a show's does not. */
+export function isAgentdOfferAnswer(data: { readonly [key: string]: unknown }): boolean {
+  return (
+    typeof data.handoff === "string" && HANDOFF_ID.test(data.handoff.trim()) && "placement" in data
+  );
 }
 
 /**

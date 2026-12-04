@@ -3,6 +3,7 @@ import { describe, expect, it } from "@effect/vitest";
 import {
   agentdHandoffOffersEqual,
   isAgentdHandoffOfferTool,
+  isAgentdOfferWrapperTool,
   readAgentdHandoffOffer,
 } from "./agentdHandoffOffer.ts";
 import { agentdHandoffFromToolItem, compactDynamicToolOutput } from "./toolOutput.ts";
@@ -121,5 +122,83 @@ describe("agentdHandoffFromToolItem", () => {
     expect(agentdHandoffFromToolItem({ toolName: "mcp__agentd__handoff_show", output: raw })).toBe(
       undefined,
     );
+  });
+});
+
+describe("isAgentdOfferWrapperTool", () => {
+  it("knows Engine's tools_more under each harness's name, and Code Mode scripts", () => {
+    expect(isAgentdOfferWrapperTool("mcp__agentd__tools_more")).toBe(true);
+    expect(isAgentdOfferWrapperTool("agentd.tools_more")).toBe(true);
+    expect(isAgentdOfferWrapperTool("agentd_tools_more")).toBe(true);
+    expect(isAgentdOfferWrapperTool("exec")).toBe(true);
+    expect(isAgentdOfferWrapperTool("execute")).toBe(true);
+    expect(isAgentdOfferWrapperTool("mcp__weather__tools_more")).toBe(false);
+    expect(isAgentdOfferWrapperTool("exec_command")).toBe(false);
+    expect(isAgentdOfferWrapperTool(undefined)).toBe(false);
+  });
+});
+
+describe("agentdHandoffFromToolItem through a wrapper", () => {
+  // Engine's answer to the offer Codex made in the field test, trimmed.
+  const answer = {
+    handoff: "hof-0c0616a4b1",
+    state: "offered",
+    placement: "local",
+    route_reason: "needs_local",
+    route_setting: "auto",
+    credits_url: "https://console.example.com/credits",
+  };
+  const offer = {
+    id: "hof-0c0616a4b1",
+    placement: "local",
+    routeReason: "needs_local",
+    creditsUrl: "https://console.example.com/credits",
+  };
+  const mcpResult = (data: unknown) => ({
+    content: [{ type: "text", text: JSON.stringify(data) }],
+    isError: false,
+  });
+  // Codex Code Mode: `text(r)` prints the MCP result after the script's header.
+  const exec = (...printed: unknown[]) => [
+    { type: "inputText", text: "Script completed\nWall time 0.3 seconds\nOutput:\n" },
+    ...printed.map((data) => ({ type: "inputText", text: JSON.stringify(data) })),
+  ];
+
+  it("finds the task in a Codex Code Mode script's output and keeps it on the wire", () => {
+    const output = exec(mcpResult(answer));
+    expect(agentdHandoffFromToolItem({ toolName: "exec", output })).toEqual(offer);
+    const wire = compactDynamicToolOutput(output, "exec");
+    expect(wire?.agentdHandoff).toEqual(offer);
+    expect(agentdHandoffFromToolItem({ toolName: "exec", output: wire })).toEqual(offer);
+  });
+
+  it("finds the answer after other printed results", () => {
+    const output = exec(mcpResult({ tools: [{ name: "handoff_offer" }] }), mcpResult(answer));
+    expect(agentdHandoffFromToolItem({ toolName: "exec", output })).toEqual(offer);
+  });
+
+  it("finds the task in a tools_more call from Claude, Codex or OpenCode", () => {
+    const content = mcpResult(answer).content;
+    for (const toolName of ["mcp__agentd__tools_more", "agentd.tools_more", "agentd_tools_more"]) {
+      expect(agentdHandoffFromToolItem({ toolName, output: content })).toEqual(offer);
+    }
+    expect(
+      agentdHandoffFromToolItem({ toolName: "agentd_tools_more", output: JSON.stringify(answer) }),
+    ).toEqual(offer);
+  });
+
+  it("finds nothing in a tools_more listing, another tool's answer or a failed call", () => {
+    const listing = mcpResult({ tools: [{ name: "handoff_offer", description: "hof-… ids" }] });
+    const claim = mcpResult({ handoff: "hof-0c0616a4b1", body: { goal: "x" }, won: true });
+    const pin = mcpResult({ pin: "pin-1", handoff: "hof-0c0616a4b1" });
+    for (const output of [listing, claim, pin, { ...mcpResult(answer), isError: true }]) {
+      expect(
+        agentdHandoffFromToolItem({ toolName: "mcp__agentd__tools_more", output }),
+      ).toBeUndefined();
+      expect(agentdHandoffFromToolItem({ toolName: "exec", output: exec(output) })).toBeUndefined();
+    }
+    expect(
+      agentdHandoffFromToolItem({ toolName: "exec_command", output: exec(mcpResult(answer)) }),
+    ).toBeUndefined();
   });
 });
