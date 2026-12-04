@@ -1,7 +1,3 @@
-import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
-import * as NodePath from "node:path";
-
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -22,7 +18,9 @@ import {
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
@@ -343,15 +341,14 @@ const engineRow = (
 });
 
 // The thread's folder, as `<root>/vs/repo`.
-const checkout = Effect.acquireRelease(
-  Effect.sync(() => {
-    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-turn-offers-"));
-    const dir = NodePath.join(root, "vs", "repo");
-    NodeFS.mkdirSync(dir, { recursive: true });
-    return { root, dir };
-  }),
-  ({ root }) => Effect.sync(() => NodeFS.rmSync(root, { recursive: true, force: true })),
-);
+const checkout = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fs.makeTempDirectoryScoped({ prefix: "agentd-turn-offers-" });
+  const dir = path.join(root, "vs", "repo");
+  yield* fs.makeDirectory(dir, { recursive: true });
+  return { root, dir, fs, path };
+}).pipe(Effect.provide(NodeServices.layer));
 
 const cardsOf = (id: ThreadId) =>
   Effect.map(recordsOf(id), ({ turnItems }) =>
@@ -423,9 +420,9 @@ it.effect("links nothing for a turn that made no handoff", () => {
     },
   };
   return Effect.gen(function* () {
-    const { root, dir } = yield* checkout;
-    const elsewhere = NodePath.join(root, "other");
-    NodeFS.mkdirSync(elsewhere);
+    const { root, dir, fs, path } = yield* checkout;
+    const elsewhere = path.join(root, "other");
+    yield* fs.makeDirectory(elsewhere);
     engineRecord.rows.push(
       // Made before the turn, though claimed during it.
       engineRow("hof-0000000001", dir),
@@ -465,11 +462,11 @@ it.effect("links when Engine names the thread's folder with other letter case", 
   const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
   const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
   return Effect.gen(function* () {
-    const { root, dir } = yield* checkout;
+    const { root, dir, fs, path } = yield* checkout;
     // A case-insensitive disk (macOS) already reads `VS` as `vs`; elsewhere a link stands in.
-    const upper = NodePath.join(root, "VS");
-    if (!NodeFS.existsSync(upper)) NodeFS.symlinkSync(NodePath.join(root, "vs"), upper);
-    engineRecord.rows.push(engineRow(TASK, NodePath.join(upper, "repo")));
+    const upper = path.join(root, "VS");
+    if (!(yield* fs.exists(upper))) yield* fs.symlink(path.join(root, "vs"), upper);
+    engineRecord.rows.push(engineRow(TASK, path.join(upper, "repo")));
     yield* startThread(threadId, dir);
     const tasks = yield* ThreadTasks.ThreadTasks;
     yield* tasks.handle(yield* turn(threadId, "completed"));
