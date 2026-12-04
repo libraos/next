@@ -2,6 +2,7 @@ import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contr
 import { T, useGT } from "gt-react";
 import { memo } from "react";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "lucide-react";
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import { getDisplayModelName } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
@@ -115,7 +116,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
         {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
         {props.subProvider ? (
           <span className="min-w-0 shrink-[99999] truncate text-xs text-muted-foreground/70">
-            {props.subProvider}
+            {subProviderDisplayName(props.subProvider)}
           </span>
         ) : null}
         {props.showNewBadge ? (

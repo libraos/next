@@ -1,5 +1,6 @@
 import { useGT } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import type { EnvironmentId, ProviderDriverKind } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -47,7 +48,9 @@ const modelMentionPresentationAtom = Atom.family((key: string) =>
     if (!entry) return null;
     const next: ModelMentionPresentation = {
       label: getDisplayModelName(option),
-      providerLabel: option.subProvider ?? entry.displayName,
+      providerLabel: option.subProvider
+        ? subProviderDisplayName(option.subProvider)
+        : entry.displayName,
       driverKind: entry.driverKind,
       providerDisplayName: entry.displayName,
       acpRegistryAgentId: entry.acpRegistryAgentId,

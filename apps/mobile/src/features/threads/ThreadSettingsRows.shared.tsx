@@ -1,3 +1,4 @@
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -47,7 +48,8 @@ export function ModelRowContent(
   const gt = useGT();
   const badge = props.option.providerBadge;
   const providerNameLabel = props.showProvider && badge?.showBadge ? badge.displayName : null;
-  const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
+  const subProviderLabel = subProviderDisplayName(props.option.subtitle);
+  const subtitle = [providerNameLabel, subProviderLabel].filter(Boolean).join(" · ");
   const surfaceClassName = props.surfaceClassName ?? "border-grouped-card";
   return (
     <View
@@ -63,7 +65,7 @@ export function ModelRowContent(
         accessibilityLabel={[
           props.option.label,
           props.showProvider ? props.option.providerLabel : null,
-          props.option.subtitle,
+          subProviderLabel,
         ]
           .filter(Boolean)
           .join(", ")}

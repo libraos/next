@@ -44,6 +44,14 @@ it("lists a favorite the provider no longer reports so it can be unstarred", asy
   expect(onToggleFavorite).toHaveBeenCalledWith("retired-model");
 });
 
+it("names a model's family once, by its maker", async () => {
+  const model = { slug: "openai/gpt-6", name: "openai/gpt-6", subProvider: "openai" };
+  await using screen = await render(
+    section({ models: [{ ...model, isCustom: true, capabilities: null }] }),
+  );
+  await expect.element(screen.getByText("OpenAI", { exact: true })).toBeVisible();
+});
+
 it("keeps custom model drafts until they save, so a failed save can be retried", async () => {
   const saves: Array<(saved: boolean) => void> = [];
   const onChange = () => new Promise<boolean>((resolve) => saves.push(resolve));

@@ -656,3 +656,79 @@ it("folds every source but the thread's to one row once there are more than two"
     .element(page.getByRole("option", { name: /^claudeAgent-a/ }))
     .not.toBeInTheDocument();
 });
+
+it("titles a gateway's model families by maker and picks the model by its raw id", async () => {
+  const gateway = ProviderInstanceId.make("gw-abc-claude");
+  const families = ["anthropic", "gemini", "openai", "Qwen", "nousresearch", "LiquidAI"];
+  const models = [
+    "anthropic/claude-sonnet-5",
+    "gemini/gemini-2.5-pro",
+    "openai/gpt-6",
+    "Qwen/Qwen4-35B-A3B",
+    "nousresearch/hermes-5",
+    "LiquidAI/lfm-3",
+  ].map((slug) => ({
+    slug,
+    name: slug,
+    subProvider: slug.split("/")[0]!,
+    isCustom: true,
+    capabilities: {},
+  }));
+  const entries = deriveProviderInstanceEntries([
+    {
+      instanceId: gateway,
+      driver: ProviderDriverKind.make("claudeAgent"),
+      displayName: "Claude Code · Work GW",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models,
+      subProviders: families.map((name) => ({ name })),
+      slashCommands: [],
+      skills: [],
+    },
+  ]);
+  const onInstanceModelChange = vi.fn();
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={gateway}
+      model="Qwen/Qwen4-35B-A3B"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={new Map([[gateway, models]])}
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={onInstanceModelChange}
+    />,
+  );
+  const trigger = screen.getByRole("button", { name: "Choose model" });
+  await expect.element(trigger).toHaveTextContent("Qwen4-35B-A3B");
+  await trigger.click();
+  const sectionTitles = () =>
+    [...document.querySelectorAll<HTMLElement>('[role="option"][aria-expanded]')].map(
+      (section) => section.querySelector(".truncate")?.textContent,
+    );
+  await vi.waitFor(() =>
+    expect(sectionTitles()).toEqual([
+      "Anthropic",
+      "Google",
+      "OpenAI",
+      "Qwen",
+      "Nousresearch",
+      "LiquidAI",
+    ]),
+  );
+  // The thread's family opens, and its rows name the maker the same way.
+  await expect
+    .element(page.getByRole("option", { name: /Qwen4-35B-A3B/ }).getByText("Qwen", { exact: true }))
+    .toBeVisible();
+
+  await page.getByRole("option", { name: /^Google/ }).click();
+  const gemini = page.getByRole("option", { name: /gemini-2\.5-pro/ });
+  await expect.element(gemini.getByText("Google", { exact: true })).toBeVisible();
+  await gemini.click();
+  expect(onInstanceModelChange).toHaveBeenLastCalledWith(gateway, "gemini/gemini-2.5-pro");
+});

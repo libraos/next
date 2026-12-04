@@ -7,6 +7,7 @@ import {
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import { isReasoningControl } from "@t3tools/client-runtime/model-traits";
+import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import { type CustomModelDefinition, normalizeCustomModelSlug } from "@t3tools/shared/model";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -600,7 +601,9 @@ const ProviderModelRow = memo(function ProviderModelRow({
           ) : null}
         </SharedTooltipTrigger>
         {model.subProvider ? (
-          <span className="shrink-0 text-2xs text-muted-foreground/70">{model.subProvider}</span>
+          <span className="shrink-0 text-2xs text-muted-foreground/70">
+            {subProviderDisplayName(model.subProvider)}
+          </span>
         ) : null}
         {model.isCustom ? (
           <span className="shrink-0 text-2xs text-muted-foreground/70">
@@ -634,11 +637,6 @@ const ProviderModelRow = memo(function ProviderModelRow({
             >
               <ArrowUpIcon className="size-3" />
             </SharedTooltipTrigger>
-            {model.subProvider ? (
-              <span className="shrink-0 text-2xs text-muted-foreground/70">
-                {model.subProvider}
-              </span>
-            ) : null}
             <SharedTooltipTrigger
               render={
                 <Button
@@ -657,11 +655,6 @@ const ProviderModelRow = memo(function ProviderModelRow({
             >
               <ArrowDownIcon className="size-3" />
             </SharedTooltipTrigger>
-            {model.subProvider ? (
-              <span className="shrink-0 text-2xs text-muted-foreground/70">
-                {model.subProvider}
-              </span>
-            ) : null}
           </>
         ) : null}
         {model.isCustom ? (
@@ -684,11 +677,6 @@ const ProviderModelRow = memo(function ProviderModelRow({
             >
               <PencilIcon className="size-3" />
             </SharedTooltipTrigger>
-            {model.subProvider ? (
-              <span className="shrink-0 text-2xs text-muted-foreground/70">
-                {model.subProvider}
-              </span>
-            ) : null}
             <SharedTooltipTrigger
               render={
                 <Button
@@ -707,11 +695,6 @@ const ProviderModelRow = memo(function ProviderModelRow({
             >
               <XIcon className="size-3" />
             </SharedTooltipTrigger>
-            {model.subProvider ? (
-              <span className="shrink-0 text-2xs text-muted-foreground/70">
-                {model.subProvider}
-              </span>
-            ) : null}
           </>
         ) : null}
       </span>

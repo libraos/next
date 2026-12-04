@@ -18,7 +18,10 @@ import {
   formatProviderUpdateRequiredNotice,
   providerUpdateChannelLags,
 } from "@t3tools/client-runtime/providerUpdateRequiredModels";
-import { groupModelsBySubProvider } from "@t3tools/client-runtime/providerSubProviders";
+import {
+  groupModelsBySubProvider,
+  subProviderDisplayName,
+} from "@t3tools/client-runtime/providerSubProviders";
 import { useNavigate } from "@tanstack/react-router";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import {
@@ -1101,7 +1104,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                       <div className="min-w-0 flex-1 text-left">
                         <div className="flex min-w-0 items-center gap-2">
                           <div className="min-w-0 truncate text-sm font-normal leading-snug">
-                            {subProviderSection.name}
+                            {subProviderDisplayName(subProviderSection.name)}
                           </div>
                           {unavailable ? (
                             <Badge variant="outline" size="sm">
