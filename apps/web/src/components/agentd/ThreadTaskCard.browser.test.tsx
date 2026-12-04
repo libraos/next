@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   route: null as LibraosCloudRoute | null,
   pull: vi.fn(),
   retryStart: vi.fn(),
+  recheck: vi.fn(),
 }));
 
 vi.mock("../../lib/agentdState", async () => {
@@ -32,6 +33,7 @@ vi.mock("../../lib/agentdState", async () => {
       stopTask: { permissionAtom: () => allowed },
       retryStart: { permissionAtom: () => allowed },
       pullTaskBranch: { permissionAtom: () => allowed },
+      recheckTask: { permissionAtom: () => allowed },
     },
     useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row] }),
     useAgentdTask: () => ({ data: state.task, refresh: () => {} }),
@@ -40,6 +42,7 @@ vi.mock("../../lib/agentdState", async () => {
       stopTask: vi.fn(),
       retryStart: state.retryStart,
       pullTaskBranch: state.pull,
+      recheckTask: state.recheck,
     }),
   };
 });
@@ -260,6 +263,71 @@ it("offers Trust this repository when Retry fails for trust, and trusts then sta
     environmentId: threadRef.environmentId,
     input: { id: ID, action: "parked", worker: "claude", confirmTrust: true },
   });
+});
+
+// The worker committed and ended; the check Engine ran on its commits failed and released it.
+it("shows a task whose check failed after its worker committed as Check failed, never Retry", async () => {
+  state.row = row({
+    runsOn: "local",
+    state: "offered",
+    workerRunning: false,
+    workerState: "gone",
+    cloudState: null,
+    cloudUsd: null,
+  });
+  state.task = task({
+    runsOn: "local",
+    state: "offered",
+    workerState: "gone",
+    workedOn: true,
+    check: "vp test",
+    verdict: { verdict: "act", check: "failed: exit 1", delivery: null, next: null },
+    branch: `agentd/${ID}`,
+    costUsd: 0.19,
+    started: "2026-12-04T17:00:00Z",
+  });
+  state.route = route();
+  state.recheck.mockReset();
+  state.recheck.mockResolvedValue({ _tag: "Success", value: {} });
+  await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+  await expect.element(screen.getByText("Check failed")).toBeVisible();
+  await expect.element(screen.getByTestId("thread-task-check")).toHaveTextContent("failed: exit 1");
+  await expect.element(screen.getByText("US$0.19")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Pull to local" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Details" })).toBeVisible();
+  await expect.element(screen.getByText("Not started")).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Re-run check" }).click();
+  expect(state.recheck).toHaveBeenCalledWith({
+    environmentId: threadRef.environmentId,
+    input: { id: ID },
+  });
+});
+
+it("shows a worker that stopped with no check as Worker stopped, with Pull to local", async () => {
+  state.row = row({
+    runsOn: "local",
+    state: "offered",
+    workerRunning: false,
+    workerState: "gone",
+    cloudState: null,
+  });
+  state.task = task({
+    runsOn: "local",
+    state: "offered",
+    workerState: "gone",
+    workedOn: true,
+    verdict: { verdict: "act", check: null, delivery: null, next: null },
+    branch: `agentd/${ID}`,
+  });
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+  await expect.element(screen.getByText("Worker stopped")).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Pull to local" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Re-run check" }))
+    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
 });
 
 it("tells a team member to ask the admin and shows no money buttons", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
-import { prunedLinks, replacesIgnored } from "./ThreadTasks.ts";
+import { endedSummary, prunedLinks, replacesIgnored } from "./ThreadTasks.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.parse("2026-12-03T12:00:00Z");
@@ -28,6 +28,24 @@ describe("prunedLinks", () => {
     const kept = prunedLinks(many, now);
     expect(kept).toHaveLength(500);
     expect(kept[0]?.id).toBe("hof-10");
+  });
+});
+
+describe("endedSummary", () => {
+  it("names the task by its title, else its id", () => {
+    expect(endedSummary("Add a line to the README", "hof-c357b80b83")).toBe(
+      "Task “Add a line to the README” ended",
+    );
+    expect(endedSummary("", "hof-c357b80b83")).toBe("Task hof-c357b80b83 ended");
+    expect(endedSummary(null, "hof-c357b80b83")).toBe("Task hof-c357b80b83 ended");
+  });
+
+  it("keeps a goal used as the title to its first line, clipped", () => {
+    expect(endedSummary("Fix the export\n\nIt drops the last row.", "hof-c357b80b83")).toBe(
+      "Task “Fix the export” ended",
+    );
+    const summary = endedSummary("x".repeat(200), "hof-c357b80b83");
+    expect(summary).toBe(`Task “${"x".repeat(79)}…” ended`);
   });
 });
 

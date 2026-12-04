@@ -257,11 +257,16 @@ export function runningAgentdTaskLabel(
   return resolve(msg("Assigned", { $context: "status of background work" }));
 }
 
+/** A check result Engine words as failed or timed out. */
+export function isFailedCheck(check: string | null | undefined): boolean {
+  return /^(?:failed|timed[_ ]out)(?=:|\s|$)/.test(check ?? "");
+}
+
 function isFailedAgentdTask(
   state: string,
   verdict: Pick<AgentdTaskVerdict, "check"> | null,
 ): boolean {
-  return state === "declined" || /^(?:failed|timed[_ ]out)(?=:|\s|$)/.test(verdict?.check ?? "");
+  return state === "declined" || isFailedCheck(verdict?.check);
 }
 
 /** An unfinished task whose worker exited or whose check failed: its check can be run again. */

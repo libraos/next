@@ -203,9 +203,14 @@ export const AgentdHandoffShowJson = Schema.Struct({
   worker_wait: NullableString,
   report_note: NullableString,
   close_reason: NullableString,
-  /** Each ended worker's result; check_result is "passed", "failed: exit N", "not run" or "". */
+  /**
+   * Each ended worker's result; check_result is "passed", "failed: exit N", "not run" or "", and
+   * diff_stat what its branch changed ("" for none).
+   */
   results: Schema.optionalKey(
-    Schema.NullOr(Schema.Array(Schema.Struct({ check_result: NullableString }))),
+    Schema.NullOr(
+      Schema.Array(Schema.Struct({ check_result: NullableString, diff_stat: NullableString })),
+    ),
   ),
   project: NullableString,
   /** Pull requests linked to the task, as OWNER/REPO#N. */
@@ -503,6 +508,8 @@ export const AgentdTask = Schema.Struct({
   queueBlock: Schema.optionalKey(Schema.String),
   /** While offered: why its local worker didn't start, from Engine's worker note or history. */
   startProblem: Schema.optionalKey(Schema.String),
+  /** A worker claimed it or left changes on its branch: offered again, it started and stopped. */
+  workedOn: Schema.optionalKey(Schema.Boolean),
   queuePickup: Schema.optionalKey(Schema.Literals(["recipient", "remote", "remote-eligible"])),
   startFolder: NullableString,
   updated: Schema.NullOr(Schema.String),

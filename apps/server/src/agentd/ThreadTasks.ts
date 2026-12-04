@@ -61,6 +61,7 @@ const POLL_INTERVAL = Duration.seconds(15);
 const MAX_UNLISTED_READS = 5;
 const BRANCH = /^(?!-)[\w./-]{1,200}$/;
 const CARD_TITLE = "Task handed to a worker";
+const ROW_TITLE_MAX = 80;
 // Engine's tool for each provider whose chat reaches Engine through its MCP.
 const ENGINE_TOOLS: Readonly<Record<string, string>> = {
   claudeAgent: "claude",
@@ -107,6 +108,14 @@ export class ThreadTasks extends Context.Service<
     ) => Effect.Effect<AgentdPullTaskBranchResult, AgentdError>;
   }
 >()("t3/agentd/ThreadTasks") {}
+
+/** The continuation row: the task's title, its first line clipped, else its id. */
+export function endedSummary(title: string | null | undefined, id: string): string {
+  const line = title?.trim().split(/\r?\n/, 1)[0]?.trim() ?? "";
+  if (line === "") return `Task ${id} ended`;
+  const name = line.length > ROW_TITLE_MAX ? `${line.slice(0, ROW_TITLE_MAX - 1)}…` : line;
+  return `Task “${name}” ended`;
+}
 
 /** Links kept: the newest first up to the cap, ended ones only for two weeks. */
 export function prunedLinks(links: ReadonlyArray<Link>, now: number): Link[] {
@@ -364,7 +373,7 @@ const make = Effect.gen(function* () {
       notification: {
         source: { kind: "system" },
         outcome: "updated",
-        summary: `Task ${entry.id} ended`,
+        summary: endedSummary(details?.title || row.title, entry.id),
         detail: text,
       },
       attachments: [],

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   adminLabel,
   memberLimitKind,
+  threadTaskFailedCheck,
   threadTaskFixes,
   threadTaskGitHubRefusal,
   threadTaskPhase,
@@ -23,6 +24,7 @@ const details = {
   note: null,
   budgetState: null,
   workerTool: "claude",
+  verdict: null,
 };
 const route = {
   funding: "plan" as const,
@@ -99,6 +101,61 @@ describe("threadTaskPhase", () => {
     expect(phase).toBe("not-started");
     expect(fixes({ phase, startProblem: refused.startProblem })).toEqual(["trust-folder", "retry"]);
     expect(threadTaskPhase({ ...gone, state: "claimed" }, refused)).toBe("ended");
+  });
+
+  // Engine releases the claim when the check it runs on the worker's commits fails, branch kept.
+  it("is stopped, with Re-run check and Pull to local, once a failed check released the claim", () => {
+    const released = { ...row, state: "offered", workerRunning: false, workerState: "gone" };
+    const failed = {
+      ...details,
+      verdict: { verdict: "act", check: "failed: exit 1", delivery: null, next: null },
+    };
+    const phase = threadTaskPhase(released, { ...failed, workedOn: true });
+    expect(phase).toBe("stopped");
+    expect(threadTaskFailedCheck(failed.verdict.check)).toBe("failed: exit 1");
+    expect(fixes({ phase, check: "vp test", branch: "agentd/hof-c357b80b83" })).toEqual([
+      "recheck",
+      "pull",
+    ]);
+    // The failed check alone says a worker took it.
+    expect(threadTaskPhase(released, failed)).toBe("stopped");
+  });
+
+  it("is stopped, with Pull to local only, when its worker stopped and no check ran", () => {
+    const released = { ...row, state: "offered", workerRunning: false, workerState: "gone" };
+    const stopped = {
+      ...details,
+      workedOn: true,
+      verdict: { verdict: "act", check: null, delivery: null, next: null },
+    };
+    const phase = threadTaskPhase(released, stopped);
+    expect(phase).toBe("stopped");
+    expect(threadTaskFailedCheck(stopped.verdict.check)).toBeNull();
+    expect(fixes({ phase, check: null, branch: "agentd/hof-c357b80b83" })).toEqual(["pull"]);
+  });
+
+  it("is not started, with Retry, when no worker ever took it", () => {
+    const gone = { ...row, state: "offered", workerRunning: false, workerState: "gone" };
+    const never = {
+      ...details,
+      verdict: { verdict: "act", check: null, delivery: null, next: null },
+    };
+    const phase = threadTaskPhase(gone, never);
+    expect(phase).toBe("not-started");
+    expect(fixes({ phase, check: "vp test", branch: "agentd/hof-c357b80b83" })).toEqual(["retry"]);
+  });
+});
+
+describe("threadTaskFailedCheck", () => {
+  it("is the first line of a failed or timed-out check, else nothing", () => {
+    expect(threadTaskFailedCheck("failed: vp test; failing: card\nmore output")).toBe(
+      "failed: vp test; failing: card",
+    );
+    expect(threadTaskFailedCheck("timed out after 10m (limit 10m)")).toBe(
+      "timed out after 10m (limit 10m)",
+    );
+    expect(threadTaskFailedCheck("passed")).toBeNull();
+    expect(threadTaskFailedCheck(null)).toBeNull();
   });
 });
 
