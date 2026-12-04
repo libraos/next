@@ -155,4 +155,47 @@ describe("Pull to local", () => {
       expect(repo.head()).toBe(before);
     }).pipe(Effect.provide(layer)),
   );
+
+  it.live("protects root-level ignored work when a Code project opens a subdirectory", () =>
+    Effect.gen(function* () {
+      using repo = repository({ localCommit: true, workerTracks: "config.local" });
+      const subproject = NodePath.join(repo.checkout, "packages", "web");
+      NodeFS.mkdirSync(subproject, { recursive: true });
+      const before = repo.head();
+      const result = yield* pull(subproject);
+      expect({
+        outcome: result.outcome,
+        ignoredFile: repo.read("config.local"),
+        head: repo.head(),
+      }).toEqual({
+        outcome: "conflict",
+        ignoredFile: "my secret config\n",
+        head: before,
+      });
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.live("brings in a branch when a Code project opens a subdirectory", () =>
+    Effect.gen(function* () {
+      using repo = repository({ localCommit: true, workerTracks: "SAMPLE.md" });
+      const subproject = NodePath.join(repo.checkout, "packages", "web");
+      NodeFS.mkdirSync(subproject, { recursive: true });
+      const result = yield* pull(subproject);
+      expect(result).toEqual({ outcome: "merged", branch: BRANCH });
+      expect(repo.read("SAMPLE.md")).toBe("worker sample\n");
+      expect(repo.read("config.local")).toBe("my secret config\n");
+    }).pipe(Effect.provide(layer)),
+  );
+
+  it.live("says a folder outside any Git checkout is not one", () =>
+    Effect.gen(function* () {
+      const folder = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-thread-pull-"));
+      try {
+        const error = yield* Effect.flip(pull(folder));
+        expect(error.message).toBe("This folder is not a Git checkout.");
+      } finally {
+        NodeFS.rmSync(folder, { recursive: true, force: true });
+      }
+    }).pipe(Effect.provide(layer)),
+  );
 });

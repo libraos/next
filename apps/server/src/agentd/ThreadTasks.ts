@@ -346,25 +346,29 @@ const make = Effect.gen(function* () {
       const task = yield* bridge.task({ id: input.id });
       const branch = task.branch;
       if (branch === null || !BRANCH.test(branch)) return { outcome: "no-branch", branch: null };
-      const status = yield* git(input.cwd, ["status", "--porcelain"]);
+      // A Code project can open a subfolder; ls-files lists only below its cwd, the merge covers all.
+      const top = yield* git(input.cwd, ["rev-parse", "--show-toplevel"]);
+      const cwd = top.stdout.replace(/\r?\n$/, "");
+      if (!top.ok || cwd === "") return yield* commandError("This folder is not a Git checkout.");
+      const status = yield* git(cwd, ["status", "--porcelain"]);
       if (!status.ok) return yield* commandError("This folder is not a Git checkout.");
       const dirty = status.stdout.trim() !== "";
       if (dirty && !input.overUncommitted) return { outcome: "uncommitted", branch };
       // A cloud task's branch is on GitHub; a local one is a branch of this repository already.
       const local =
         task.runsOn !== "cloud" &&
-        (yield* git(input.cwd, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).ok;
+        (yield* git(cwd, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).ok;
       if (!local) {
-        const fetched = yield* git(input.cwd, ["fetch", "origin", branch], Duration.minutes(2));
+        const fetched = yield* git(cwd, ["fetch", "origin", branch], Duration.minutes(2));
         if (!fetched.ok)
           return yield* commandError(`The branch ${branch} could not be fetched from origin.`);
       }
       const ref = local ? `refs/heads/${branch}` : "FETCH_HEAD";
-      if ((yield* git(input.cwd, ["merge-base", "--is-ancestor", ref, "HEAD"])).ok)
+      if ((yield* git(cwd, ["merge-base", "--is-ancestor", ref, "HEAD"])).ok)
         return { outcome: "current", branch };
       // status --porcelain lists no ignored files, and a merge replaces one the branch starts
       // tracking (a local config); Git 2.34's merge-ort does so even with --no-overwrite-ignore.
-      const added = yield* git(input.cwd, [
+      const added = yield* git(cwd, [
         "diff",
         "--name-only",
         "--no-renames",
@@ -373,7 +377,7 @@ const make = Effect.gen(function* () {
         "HEAD",
         ref,
       ]);
-      const ignored = yield* git(input.cwd, [
+      const ignored = yield* git(cwd, [
         "ls-files",
         "-z",
         "--others",
@@ -387,14 +391,13 @@ const make = Effect.gen(function* () {
         replacesIgnored(nulSeparated(added.stdout), nulSeparated(ignored.stdout))
       )
         return { outcome: "conflict", branch };
-      if ((yield* git(input.cwd, ["merge", "--ff-only", "--no-overwrite-ignore", ref])).ok)
+      if ((yield* git(cwd, ["merge", "--ff-only", "--no-overwrite-ignore", ref])).ok)
         return { outcome: "merged", branch };
       // Over uncommitted work only a fast-forward: undoing a merge could not give those changes back.
       if (dirty) return { outcome: "conflict", branch };
       const merge = ["merge", "--no-edit", "--no-overwrite-ignore", ref];
-      if ((yield* git(input.cwd, merge, Duration.minutes(1))).ok)
-        return { outcome: "merged", branch };
-      yield* git(input.cwd, ["merge", "--abort"]);
+      if ((yield* git(cwd, merge, Duration.minutes(1))).ok) return { outcome: "merged", branch };
+      yield* git(cwd, ["merge", "--abort"]);
       return { outcome: "conflict", branch };
     },
   );
