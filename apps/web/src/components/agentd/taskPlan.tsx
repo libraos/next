@@ -219,12 +219,9 @@ export function useTaskPlan({
   const placementText = placement === null ? null : placementLine(placement, { until }, resolve);
   // An automatic Start sends the budget the person typed, never the local default's dollars.
   const autoSentBudget = autoTaskBudget(fields.budget, defaultBudget);
-  // An automatic task Engine would send to the cloud runs on its worker's tool, with the budget
-  // Start sends it.
+  // An automatic task Engine would send to the cloud runs on its worker's tool.
   const autoCloud =
-    placement?.placement === "cloud" && cloudTool !== null
-      ? { tool: cloudTool, budget: autoSentBudget }
-      : null;
+    placement?.placement === "cloud" && cloudTool !== null ? { tool: cloudTool } : null;
   const pushOffer = placement?.reason === "local_changes" ? pushChoice(changes) : null;
   // Where Push and run in cloud would go once the commits are on GitHub.
   const pushPlacement =
@@ -406,11 +403,11 @@ export function useTaskPlan({
       readiness.kind === "unknown" ||
       (cwd !== null && (git.data === null || gitIdentity.isPending));
 
-  // A local dollar limit is promised only when agentd can hold it. An automatic cloud task's is
-  // the budget Start sends, without the local default's dollars.
-  const sentBudget = autoCloud?.budget ?? validation.input.budget;
-  const sentDollars =
-    autoCloud !== null || validation.budget === null ? budgetDollarCap(sentBudget) : null;
+  // A local dollar limit is promised only when agentd can hold it. An automatic task bound for the
+  // cloud, now or once pushed, promises the budget Start sends, without the local default's dollars.
+  const toCloud = autoCloud !== null || pushCost !== null;
+  const sentBudget = toCloud ? autoSentBudget : validation.input.budget;
+  const sentDollars = toCloud || validation.budget === null ? budgetDollarCap(sentBudget) : null;
   const sentMinutes = budgetMinutes(sentBudget);
   // Still asked for the cloud while its probe is unanswered: the cap is the cloud's, not the local one.
   const capText =
@@ -461,8 +458,9 @@ export function useTaskPlan({
       : autoCloud !== null
         ? autoCloudCost(placement?.funding ?? null)
         : null;
+  // Push and run in cloud's cost lines sit beside its button; the local estimate isn't theirs.
   const estimateLine =
-    cloudCost !== null
+    cloudCost !== null || pushCost !== null
       ? null
       : capText === null
         ? dollarBudgets === false

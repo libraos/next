@@ -3114,6 +3114,40 @@ it("says what Push and run in cloud stops at and what recent cloud jobs cost bef
   });
 });
 
+it("never names the local default's dollars beside Push and run in cloud", async () => {
+  setupRouting({ funding: "credits", availableNowPercent: null });
+  state.git = { hasWorkingTreeChanges: false, hasUpstream: true, aheadCount: 2 };
+  // The local default comes to 60m,$5 from this estimate.
+  state.defaults = { estimate, check: null };
+  state.cloudEstimates = { codex: { jobs: 214, lowUsd: 0.38, medianUsd: 0.91, highUsd: 2.4 } };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("This machine · changes not on GitHub")).toBeVisible();
+  await expect
+    .element(page.getByText("Usually US$0.38–US$2.40 (median US$0.91, from 214 recent jobs)"))
+    .toBeVisible();
+  // Left blank, Engine applies the account's own cap, as for an automatic cloud task.
+  await expect.element(page.getByText("Codex · time limit 60 min · no check")).toBeVisible();
+  await expect.element(page.getByText(/budget up to/i)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/similar tasks cost/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/^Stops at/)).not.toBeInTheDocument();
+  const budget = page.getByLabelText("Budget (optional)");
+  await userEvent.fill(budget, "60m,$4");
+  await expect.element(page.getByText("Codex · budget up to $4.00 · no check")).toBeVisible();
+  await expect.element(page.getByText("Stops at US$4", { exact: true })).toBeVisible();
+  await userEvent.clear(budget);
+  await expect.element(page.getByText("Codex · time limit 60 min · no check")).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await page.getByRole("button", { name: "Push and run in cloud" }).click();
+  expect(state.start).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ where: "auto", push: true, budget: "60m" }),
+  });
+});
+
 it("asks to commit uncommitted changes before the cloud, or runs the task here", async () => {
   setupRouting();
   state.git = { hasWorkingTreeChanges: true, hasUpstream: true, aheadCount: 1 };
