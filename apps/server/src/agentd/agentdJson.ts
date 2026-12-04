@@ -24,6 +24,7 @@ import type {
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";
 import { CLOUD_REASONS, cloudGitHubRefusal } from "./cloudFailure.ts";
+import { uploadedResult } from "./uploadedResult.ts";
 
 const AGENT_TOOLS: ReadonlyArray<AgentdWorkerTool> = ["claude", "codex", "opencode", "pi"];
 const WORKER_TOOLS = new Set<string>(AGENT_TOOLS);
@@ -402,6 +403,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     ...(workedOn ? { workedOn } : {}),
     updated: nonEmpty(show.updated),
     ...routeFields(show),
+    ...uploadedResult(show),
     ...(cloudState === null
       ? {}
       : {

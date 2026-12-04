@@ -97,6 +97,17 @@ const task: AgentdTask = {
   updated: null,
 };
 
+const layerFor = (read: AgentdTask) =>
+  ThreadTasks.layer.pipe(
+    Layer.provide(Layer.mock(AgentdBridge)({ task: () => Effect.succeed(read) })),
+    Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
+    Layer.provide(Layer.mock(ProjectionStore.ProjectionStoreV2)({})),
+    Layer.provide(Layer.mock(ProjectStore.ProjectStoreV2)({})),
+    Layer.provide(ProcessRunner.layer),
+    Layer.provide(Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-pull-" }))),
+    Layer.provide(NodeServices.layer),
+  );
+
 const layer = ThreadTasks.layer.pipe(
   Layer.provide(Layer.mock(AgentdBridge)({ task: () => Effect.succeed(task) })),
   Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
@@ -107,11 +118,87 @@ const layer = ThreadTasks.layer.pipe(
   Layer.provide(NodeServices.layer),
 );
 
-const pull = (cwd: string) =>
+const pull = (cwd: string, options: { readonly checkout?: boolean } = {}) =>
   Effect.gen(function* () {
     const tasks = yield* ThreadTasks.ThreadTasks;
-    return yield* tasks.pullBranch({ id: TASK, cwd, overUncommitted: false });
+    return yield* tasks.pullBranch({ id: TASK, cwd, overUncommitted: false, ...options });
   });
+
+const APP = "one\ntwo\nthree\nfour\nfive\nsix\nseven\n";
+const WORK_IN_PROGRESS = "base\nmy work in progress\n";
+
+// A checkout a cloud job was uploaded from, as Engine leaves it: the person's uncommitted change
+// still in the working tree, and the job's branch in the checkout only: the base, Engine's commit
+// of that change, then the job's own commit. origin has no such branch.
+function uploadedRepository(options: { readonly jobAdds?: string } = {}) {
+  const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-thread-upload-"));
+  const hosted = NodePath.join(work, "origin");
+  const checkout = NodePath.join(work, "checkout");
+  NodeFS.mkdirSync(hosted);
+  runGit(hosted, "init", "-q");
+  identify(hosted);
+  runGit(hosted, "symbolic-ref", "HEAD", "refs/heads/main");
+  NodeFS.writeFileSync(NodePath.join(hosted, ".gitignore"), "config.local\n");
+  NodeFS.writeFileSync(NodePath.join(hosted, "README.md"), "base\n");
+  NodeFS.writeFileSync(NodePath.join(hosted, "app.txt"), APP);
+  runGit(hosted, "add", ".");
+  runGit(hosted, "commit", "-qm", "Base");
+  runGit(work, "clone", "-q", hosted, checkout);
+  identify(checkout);
+  const write = (file: string, text: string) =>
+    NodeFS.writeFileSync(NodePath.join(checkout, file), text);
+  write("README.md", WORK_IN_PROGRESS);
+  const scratchIndex = { ...process.env, GIT_INDEX_FILE: NodePath.join(work, "upload-index") };
+  const plumbing = (...args: string[]) =>
+    NodeChildProcess.execFileSync("git", ["-C", checkout, ...args], {
+      encoding: "utf8",
+      env: scratchIndex,
+    }).trim();
+  plumbing("read-tree", "HEAD");
+  plumbing("add", "README.md");
+  const uploaded = plumbing(
+    "commit-tree",
+    plumbing("write-tree"),
+    "-p",
+    "HEAD",
+    "-m",
+    "Uncommitted changes on main for a cloud job",
+  );
+  const job = NodePath.join(work, "job");
+  runGit(checkout, "worktree", "add", "-q", "-b", BRANCH, job, uploaded);
+  NodeFS.writeFileSync(NodePath.join(job, "app.txt"), APP.replace("six", "six, by the job"));
+  NodeFS.writeFileSync(NodePath.join(job, "NEW.md"), "from the job\n");
+  if (options.jobAdds !== undefined)
+    NodeFS.writeFileSync(NodePath.join(job, options.jobAdds), "the job's copy\n");
+  runGit(job, "add", "-f", ".");
+  runGit(job, "commit", "-qm", "Job result");
+  runGit(checkout, "worktree", "remove", "--force", job);
+  const files = () =>
+    Object.fromEntries(
+      ["README.md", "app.txt", "NEW.md", "config.local"].map((file) => [
+        file,
+        NodeFS.existsSync(NodePath.join(checkout, file))
+          ? NodeFS.readFileSync(NodePath.join(checkout, file), "utf8")
+          : null,
+      ]),
+    );
+  return {
+    checkout,
+    uploaded,
+    write,
+    files,
+    head: () => runGit(checkout, "rev-parse", "HEAD"),
+    branch: () => runGit(checkout, "symbolic-ref", "--short", "HEAD"),
+    staged: () => runGit(checkout, "diff", "--cached", "--name-only"),
+    [Symbol.dispose]: () => NodeFS.rmSync(work, { recursive: true, force: true }),
+  };
+}
+
+const uploadedTask = (extra: Partial<AgentdTask> = {}): AgentdTask => ({
+  ...task,
+  resultLocation: "checkout",
+  ...extra,
+});
 
 describe("Pull to local", () => {
   it.live("brings in a branch and leaves the person's ignored files alone", () =>
@@ -199,5 +286,146 @@ describe("Pull to local", () => {
         NodeFS.rmSync(folder, { recursive: true, force: true });
       }
     }).pipe(Effect.provide(layer)),
+  );
+});
+
+describe("Pull to local of an uploaded job", () => {
+  it.live("adds the job's own changes to the same uncommitted work, fetching nothing", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      // A fetch would fail: the result is read from the checkout alone.
+      runGit(repo.checkout, "remote", "set-url", "origin", NodePath.join(repo.checkout, "gone"));
+      const before = repo.head();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+      );
+      expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+      expect(repo.files()).toEqual({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": APP.replace("six", "six, by the job"),
+        "NEW.md": "from the job\n",
+        "config.local": null,
+      });
+      expect(repo.head()).toBe(before);
+      expect(repo.branch()).toBe("main");
+      expect(repo.staged()).toBe("");
+    }),
+  );
+
+  it.live("keeps edits made since the upload, and says so when asked again", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      repo.write("app.txt", APP.replace("one", "one, by me"));
+      const provided = layerFor(uploadedTask({ uploadedCommit: repo.uploaded }));
+      expect(yield* pull(repo.checkout).pipe(Effect.provide(provided))).toEqual({
+        outcome: "applied",
+        branch: BRANCH,
+      });
+      expect(repo.files()["app.txt"]).toBe(
+        APP.replace("one", "one, by me").replace("six", "six, by the job"),
+      );
+      expect(yield* pull(repo.checkout).pipe(Effect.provide(provided))).toEqual({
+        outcome: "current",
+        branch: BRANCH,
+      });
+    }),
+  );
+
+  it.live("finds the uploaded commit on the branch when Engine's task names none", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      const result = yield* pull(repo.checkout).pipe(Effect.provide(layerFor(uploadedTask())));
+      expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+      expect(repo.files()).toMatchObject({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": APP.replace("six", "six, by the job"),
+      });
+    }),
+  );
+
+  it.live(
+    "reads an older Engine's uploaded job from the checkout when origin lacks its branch",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository();
+        const result = yield* pull(repo.checkout).pipe(Effect.provide(layerFor(task)));
+        expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+        expect(repo.files()["NEW.md"]).toBe("from the job\n");
+      }),
+  );
+
+  it.live("applies nothing on a conflict and names the conflicting file", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      repo.write("app.txt", APP.replace("six", "six, by me"));
+      const before = repo.files();
+      const head = repo.head();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+      );
+      expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+      expect(repo.files()).toEqual(before);
+      expect(repo.head()).toBe(head);
+      expect(repo.staged()).toBe("");
+    }),
+  );
+
+  it.live("does not replace a file the checkout ignores", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository({ jobAdds: "config.local" });
+      repo.write("config.local", "my secret config\n");
+      const before = repo.files();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+      );
+      expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["config.local"] });
+      expect(repo.files()).toEqual(before);
+    }),
+  );
+
+  it.live("checks out the branch only once the checkout has no uncommitted changes", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      const provided = layerFor(uploadedTask({ uploadedCommit: repo.uploaded }));
+      const refused = yield* pull(repo.checkout, { checkout: true }).pipe(Effect.provide(provided));
+      expect(refused).toEqual({ outcome: "uncommitted", branch: BRANCH });
+      expect(repo.branch()).toBe("main");
+      expect(repo.files()["README.md"]).toBe(WORK_IN_PROGRESS);
+
+      runGit(repo.checkout, "checkout", "--", "README.md");
+      const result = yield* pull(repo.checkout, { checkout: true }).pipe(Effect.provide(provided));
+      expect(result).toEqual({ outcome: "checked-out", branch: BRANCH });
+      expect(repo.branch()).toBe(BRANCH);
+      expect(repo.files()).toMatchObject({
+        "README.md": WORK_IN_PROGRESS,
+        "NEW.md": "from the job\n",
+      });
+    }),
+  );
+
+  it.live("brings in a pushed task's branch from origin as before", () =>
+    Effect.gen(function* () {
+      using repo = repository({ localCommit: true, workerTracks: "SAMPLE.md" });
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor({ ...task, resultLocation: "origin" })),
+      );
+      expect(result).toEqual({ outcome: "merged", branch: BRANCH });
+      expect(repo.read("SAMPLE.md")).toBe("worker sample\n");
+      expect(runGit(repo.checkout, "log", "-1", "--format=%s", "HEAD^2")).toBe("Worker result");
+    }),
+  );
+
+  it.live("still asks before bringing a pushed task's branch over uncommitted work", () =>
+    Effect.gen(function* () {
+      using repo = repository({ localCommit: false, workerTracks: "SAMPLE.md" });
+      NodeFS.writeFileSync(NodePath.join(repo.checkout, "README.md"), "my change\n");
+      const before = repo.head();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor({ ...task, resultLocation: "origin" })),
+      );
+      expect(result).toEqual({ outcome: "uncommitted", branch: BRANCH });
+      expect(repo.head()).toBe(before);
+      expect(repo.read("README.md")).toBe("my change\n");
+    }),
   );
 });

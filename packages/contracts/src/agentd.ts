@@ -149,6 +149,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
         claude_token_file: NullableString,
         codex_auth_file: NullableString,
         state: Schema.optionalKey(NullableString),
+        /** On a job uploaded from a checkout: the commit it went up as, the person's uncommitted changes then. */
+        upload_head: NullableString,
       }),
     ),
   ),
@@ -218,6 +220,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
   placement: NullableString,
   route_reason: NullableString,
   route_where: NullableString,
+  /** checkout: an uploaded job's branch comes back only into the checkout it went up from. */
+  result_location: NullableString,
   worker_log: NullableString,
   worker_note: NullableString,
   worker_wait: NullableString,
@@ -576,6 +580,10 @@ export const AgentdTask = Schema.Struct({
   startFolder: NullableString,
   updated: Schema.NullOr(Schema.String),
   ...AgentdRouteFields,
+  /** Where a cloud task's branch comes back: origin (GitHub), or only this checkout for an uploaded job. */
+  resultLocation: Schema.optionalKey(Schema.Literals(["checkout", "origin"])),
+  /** An uploaded job's commit of the person's uncommitted changes; its own work starts after it. */
+  uploadedCommit: Schema.optionalKey(Schema.String),
   cloud: Schema.optionalKey(
     Schema.Struct({
       state: Schema.String,
@@ -749,22 +757,40 @@ export const AgentdLinkThreadTaskInput = Schema.Struct({
 });
 export type AgentdLinkThreadTaskInput = typeof AgentdLinkThreadTaskInput.Type;
 
-/** Bring a finished task's branch into the thread's checkout; never over uncommitted work unasked. */
+/**
+ * Bring a finished task's branch into the thread's checkout; never over uncommitted work unasked.
+ * An uploaded job's own changes are applied onto the working tree instead, leaving HEAD and the
+ * person's uncommitted changes as they are.
+ */
 export const AgentdPullTaskBranchInput = Schema.Struct({
   id: AgentdHandoffId,
   cwd: AbsolutePath,
   /** The person said to go ahead although the checkout has uncommitted changes. */
   overUncommitted: Schema.Boolean,
+  /** Check out the task's branch in this checkout instead; refused while it has uncommitted changes. */
+  checkout: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentdPullTaskBranchInput = typeof AgentdPullTaskBranchInput.Type;
 
 export const AgentdPullTaskBranchResult = Schema.Struct({
   /**
-   * merged: the branch is in; current: nothing new; uncommitted: stopped to ask first; conflict:
-   * the merge was undone; no-branch: the task has no branch to bring in yet.
+   * merged: the branch is in; applied: an uploaded job's changes are in the working tree,
+   * uncommitted; checked-out: the branch is checked out; current: nothing new; uncommitted: stopped
+   * to ask first, or a checkout refused; conflict: nothing was changed; no-branch: the task has no
+   * branch to bring in yet.
    */
-  outcome: Schema.Literals(["merged", "current", "uncommitted", "conflict", "no-branch"]),
+  outcome: Schema.Literals([
+    "merged",
+    "applied",
+    "checked-out",
+    "current",
+    "uncommitted",
+    "conflict",
+    "no-branch",
+  ]),
   branch: Schema.NullOr(Schema.String),
+  /** With conflict: the files that stopped it, when Git named them. */
+  conflicts: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type AgentdPullTaskBranchResult = typeof AgentdPullTaskBranchResult.Type;
 
@@ -1159,6 +1185,8 @@ export const AgentdCloudReview = Schema.Struct({
   truncated: Schema.Boolean,
   /** Absent from a server that only reads GitHub. */
   source: Schema.optionalKey(Schema.Literals(["github", "local"])),
+  /** An uploaded job's branch, compared from the commit it went up as: its own changes only. */
+  uploaded: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentdCloudReview = typeof AgentdCloudReview.Type;
 /** The size a chat draft gives a task; it only chooses which of agentd's estimates to use. */

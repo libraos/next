@@ -38,6 +38,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
 import { ThreadTaskWakes } from "./threadTaskWakes.ts";
+import { failedPaths, workStart } from "./uploadedResult.ts";
 
 // The tasks each thread offered (by its agent's handoff_offer or by Hand to a worker there), so the
 // thread shows their cards and starts a turn with the result when one ends. Engine stays the
@@ -60,6 +61,19 @@ const KEEP_ENDED_MS = 14 * 24 * 60 * 60 * 1000;
 const POLL_INTERVAL = Duration.seconds(15);
 const MAX_UNLISTED_READS = 5;
 const BRANCH = /^(?!-)[\w./-]{1,200}$/;
+// A patch `git apply` takes back whatever the person's diff configuration says.
+const PATCH = [
+  "--binary",
+  "--full-index",
+  "--no-renames",
+  "--no-color",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-relative",
+  "--submodule=short",
+  "--src-prefix=a/",
+  "--dst-prefix=b/",
+];
 const CARD_TITLE = "Task handed to a worker";
 const ROW_TITLE_MAX = 80;
 // Engine's tool for each provider whose chat reaches Engine through its MCP.
@@ -523,11 +537,169 @@ const make = Effect.gen(function* () {
     yield* forkParked(watch);
   });
 
-  const git = (cwd: string, args: ReadonlyArray<string>, timeout = Duration.seconds(30)) =>
-    runner.run({ command: "git", args, cwd, timeout }).pipe(
-      Effect.map((output) => ({ ok: output.code === 0, stdout: output.stdout })),
-      Effect.orElseSucceed(() => ({ ok: false, stdout: "" })),
+  const git = (
+    cwd: string,
+    args: ReadonlyArray<string>,
+    options: { readonly timeout?: Duration.Duration; readonly env?: NodeJS.ProcessEnv } = {},
+  ) =>
+    runner
+      .run({
+        command: "git",
+        args,
+        cwd,
+        timeout: options.timeout ?? Duration.seconds(30),
+        ...(options.env === undefined ? {} : { env: options.env }),
+      })
+      .pipe(
+        Effect.map((output) => ({
+          ok: output.code === 0,
+          code: output.code,
+          stdout: output.stdout,
+          stderr: output.stderr,
+        })),
+        Effect.orElseSucceed(() => ({ ok: false, code: null, stdout: "", stderr: "" })),
+      );
+
+  // status --porcelain lists no ignored files, and a merge or checkout replaces one the branch
+  // starts tracking (a local config); Git 2.34's merge-ort does so even with --no-overwrite-ignore.
+  const replacesIgnoredHere = Effect.fn("ThreadTasks.replacesIgnoredHere")(function* (
+    cwd: string,
+    ref: string,
+  ) {
+    const added = yield* git(cwd, [
+      "diff",
+      "--name-only",
+      "--no-renames",
+      "--diff-filter=A",
+      "-z",
+      "HEAD",
+      ref,
+    ]);
+    const ignored = yield* git(cwd, [
+      "ls-files",
+      "-z",
+      "--others",
+      "--ignored",
+      "--exclude-standard",
+      "--directory",
+    ]);
+    return (
+      !added.ok ||
+      !ignored.ok ||
+      replacesIgnored(nulSeparated(added.stdout), nulSeparated(ignored.stdout))
     );
+  });
+
+  // An uploaded job's own commits go onto the working tree as uncommitted changes: a 3-way apply
+  // into a scratch index holding the working tree, then onto the files only when all of it applied.
+  // HEAD, the branch and the index stay; `git apply` changes no file unless every one applies.
+  const applyUploaded = Effect.fn("ThreadTasks.applyUploaded")(function* (
+    cwd: string,
+    branch: string,
+    recorded: string | undefined,
+  ) {
+    const ref = `refs/heads/${branch}`;
+    if ((yield* git(cwd, ["merge-base", "--is-ancestor", ref, "HEAD"])).ok)
+      return { outcome: "current", branch } as const;
+    const start = yield* workStart((args) => git(cwd, args), ref, recorded);
+    if (start === null) return { outcome: "conflict", branch } as const;
+    // The working tree's tracked files as a commit, without touching it; nothing when it is clean.
+    const snapshot = yield* git(cwd, ["stash", "create"]);
+    if (!snapshot.ok)
+      return yield* commandError(
+        "This checkout's changes could not be read. Finish or abort a merge in progress first.",
+      );
+    const here = yield* git(cwd, [
+      "rev-parse",
+      "--verify",
+      `${snapshot.stdout.trim() || "HEAD"}^{tree}`,
+    ]);
+    const hereTree = here.stdout.trim();
+    if (!here.ok || hereTree === "") return yield* commandError("This checkout has no commit yet.");
+    return yield* Effect.scoped(
+      Effect.gen(function* () {
+        const dir = yield* fs
+          .makeTempDirectoryScoped({ prefix: "agentd-apply-" })
+          .pipe(
+            Effect.mapError(() => commandError("No temporary folder to apply the changes in.")),
+          );
+        const scratch = { GIT_INDEX_FILE: pathService.join(dir, "index"), LC_ALL: "C" };
+        const jobPatch = pathService.join(dir, "job.patch");
+        const filesPatch = pathService.join(dir, "files.patch");
+        const conflict = (conflicts: ReadonlyArray<string>) =>
+          ({ outcome: "conflict", branch, conflicts }) as const;
+        if (!(yield* git(cwd, ["diff", ...PATCH, `--output=${jobPatch}`, start.commit, ref])).ok)
+          return conflict([]);
+        const size = yield* fs.stat(jobPatch).pipe(
+          Effect.map((info) => Number(info.size)),
+          Effect.orElseSucceed(() => 0),
+        );
+        // Applied before: the job's new files are untracked here, so only undoing it tells.
+        if (
+          size === 0 ||
+          (yield* git(cwd, ["apply", "-R", "--check", "--whitespace=nowarn", jobPatch])).ok
+        )
+          return { outcome: "current", branch } as const;
+        if (!(yield* git(cwd, ["read-tree", hereTree], { env: scratch })).ok) return conflict([]);
+        const merged = yield* git(
+          cwd,
+          ["apply", "--3way", "--cached", "--whitespace=nowarn", jobPatch],
+          { env: scratch, timeout: Duration.minutes(1) },
+        );
+        if (!merged.ok) {
+          const conflicted = yield* git(cwd, ["ls-files", "-u", "-z"], { env: scratch });
+          const created = yield* git(cwd, [
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=A",
+            "-z",
+            start.commit,
+            ref,
+          ]);
+          const stages = nulSeparated(conflicted.stdout).map((entry) => entry.split("\t")[1] ?? "");
+          return conflict([
+            ...new Set([
+              ...stages.filter((path) => path !== ""),
+              ...failedPaths(merged.stderr, nulSeparated(created.stdout)),
+            ]),
+          ]);
+        }
+        const result = yield* git(cwd, ["write-tree"], { env: scratch });
+        const resultTree = result.stdout.trim();
+        if (!result.ok || resultTree === "") return conflict([]);
+        if (resultTree === hereTree) return { outcome: "current", branch } as const;
+        if (
+          !(yield* git(cwd, ["diff", ...PATCH, `--output=${filesPatch}`, hereTree, resultTree])).ok
+        )
+          return conflict([]);
+        // A file the job adds that is here already, untracked or ignored, is refused, not replaced.
+        const applied = yield* git(cwd, ["apply", "--whitespace=nowarn", filesPatch], {
+          env: { LC_ALL: "C" },
+          timeout: Duration.minutes(1),
+        });
+        if (!applied.ok) return conflict(failedPaths(applied.stderr, []));
+        return { outcome: "applied", branch } as const;
+      }),
+    );
+  });
+
+  const checkoutBranch = Effect.fn("ThreadTasks.checkoutBranch")(function* (
+    cwd: string,
+    branch: string,
+    dirty: boolean,
+  ) {
+    const ref = `refs/heads/${branch}`;
+    const current = yield* git(cwd, ["symbolic-ref", "--quiet", "HEAD"]);
+    if (current.ok && current.stdout.trim() === ref) return { outcome: "current", branch } as const;
+    if (dirty) return { outcome: "uncommitted", branch } as const;
+    if (yield* replacesIgnoredHere(cwd, ref)) return { outcome: "conflict", branch } as const;
+    const switched = yield* git(cwd, ["checkout", "--no-overwrite-ignore", branch, "--"], {
+      timeout: Duration.minutes(1),
+    });
+    if (!switched.ok) return yield* commandError(`The branch ${branch} could not be checked out.`);
+    return { outcome: "checked-out", branch } as const;
+  });
 
   const pullBranch: ThreadTasks["Service"]["pullBranch"] = Effect.fn("ThreadTasks.pullBranch")(
     function* (input) {
@@ -541,50 +713,51 @@ const make = Effect.gen(function* () {
       const status = yield* git(cwd, ["status", "--porcelain"]);
       if (!status.ok) return yield* commandError("This folder is not a Git checkout.");
       const dirty = status.stdout.trim() !== "";
+      const localRef = `refs/heads/${branch}`;
+      const hasLocal = (yield* git(cwd, ["rev-parse", "--verify", "--quiet", localRef])).ok;
+      if (input.checkout === true) {
+        if (!hasLocal) return yield* commandError(`The branch ${branch} isn't in this checkout.`);
+        return yield* checkoutBranch(cwd, branch, dirty);
+      }
+      // An uploaded job's branch is only in the checkout it went up from; an older Engine names no
+      // result location, and its branch is then one origin doesn't have.
+      const inCheckout =
+        task.resultLocation === "checkout" ||
+        (task.runsOn === "cloud" &&
+          task.resultLocation === undefined &&
+          hasLocal &&
+          (yield* git(cwd, ["ls-remote", "--exit-code", "origin", localRef], {
+            timeout: Duration.minutes(1),
+            env: { GIT_TERMINAL_PROMPT: "0" },
+          })).code === 2);
+      if (inCheckout) {
+        if (!hasLocal)
+          return yield* commandError(
+            `The branch ${branch} isn't in this checkout. LibraOS Engine brings an uploaded task's result into the checkout it was uploaded from.`,
+          );
+        return yield* applyUploaded(cwd, branch, task.uploadedCommit);
+      }
       if (dirty && !input.overUncommitted) return { outcome: "uncommitted", branch };
       // A cloud task's branch is on GitHub; a local one is a branch of this repository already.
-      const local =
-        task.runsOn !== "cloud" &&
-        (yield* git(cwd, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).ok;
+      const local = task.runsOn !== "cloud" && hasLocal;
       if (!local) {
-        const fetched = yield* git(cwd, ["fetch", "origin", branch], Duration.minutes(2));
+        const fetched = yield* git(cwd, ["fetch", "origin", branch], {
+          timeout: Duration.minutes(2),
+        });
         if (!fetched.ok)
           return yield* commandError(`The branch ${branch} could not be fetched from origin.`);
       }
-      const ref = local ? `refs/heads/${branch}` : "FETCH_HEAD";
+      const ref = local ? localRef : "FETCH_HEAD";
       if ((yield* git(cwd, ["merge-base", "--is-ancestor", ref, "HEAD"])).ok)
         return { outcome: "current", branch };
-      // status --porcelain lists no ignored files, and a merge replaces one the branch starts
-      // tracking (a local config); Git 2.34's merge-ort does so even with --no-overwrite-ignore.
-      const added = yield* git(cwd, [
-        "diff",
-        "--name-only",
-        "--no-renames",
-        "--diff-filter=A",
-        "-z",
-        "HEAD",
-        ref,
-      ]);
-      const ignored = yield* git(cwd, [
-        "ls-files",
-        "-z",
-        "--others",
-        "--ignored",
-        "--exclude-standard",
-        "--directory",
-      ]);
-      if (
-        !added.ok ||
-        !ignored.ok ||
-        replacesIgnored(nulSeparated(added.stdout), nulSeparated(ignored.stdout))
-      )
-        return { outcome: "conflict", branch };
+      if (yield* replacesIgnoredHere(cwd, ref)) return { outcome: "conflict", branch };
       if ((yield* git(cwd, ["merge", "--ff-only", "--no-overwrite-ignore", ref])).ok)
         return { outcome: "merged", branch };
       // Over uncommitted work only a fast-forward: undoing a merge could not give those changes back.
       if (dirty) return { outcome: "conflict", branch };
       const merge = ["merge", "--no-edit", "--no-overwrite-ignore", ref];
-      if ((yield* git(cwd, merge, Duration.minutes(1))).ok) return { outcome: "merged", branch };
+      if ((yield* git(cwd, merge, { timeout: Duration.minutes(1) })).ok)
+        return { outcome: "merged", branch };
       yield* git(cwd, ["merge", "--abort"]);
       return { outcome: "conflict", branch };
     },

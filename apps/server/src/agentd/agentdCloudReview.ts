@@ -11,11 +11,12 @@ import * as Random from "effect/Random";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import { GITHUB_PROJECT } from "./agentdCloud.ts";
+import { uploadedResult, workStart } from "./uploadedResult.ts";
 
 // What a cloud task's branch changed and where its pull request is, read without touching the
 // checkout: git fetches into refs of its own under refs/agentd/, diffs them and deletes them. A
-// branch GitHub doesn't have (an uploaded job, or one not pushed yet) is read from the task's own
-// branch in the checkout, which Engine's sync brings in; see localReview for who may.
+// branch GitHub doesn't have (an uploaded job, never pushed, or one not pushed yet) is read from
+// the task's own branch in the checkout, which Engine's sync brings in; see localReview for who may.
 
 const PATCH_LIMIT = 512 * 1024;
 const COMPARE_URL_LIMIT = 4000;
@@ -209,10 +210,10 @@ export function makeCloudReview(deps: {
     return false;
   });
 
-  // Against the checkout's own commit: the base an uploaded job or a local worker started from.
-  // A branch name there is anything Engine recorded, so the checkout must be the task's repository:
-  // its origin is the task's GitHub project, or it shares a Git directory with a folder Engine
-  // recorded for the task.
+  // From where the branch left the checkout's commit, or after an uploaded job's commit of the
+  // person's uncommitted changes. A branch name there is anything Engine recorded, so the checkout
+  // must be the task's repository: its origin is the task's GitHub project, or it shares a Git
+  // directory with a folder Engine recorded for the task.
   const localReview = Effect.fn("AgentdBridge.cloudReviewLocal")(function* (
     { id, cwd }: AgentdCloudReviewInput,
     show: AgentdHandoffShowJson,
@@ -234,7 +235,17 @@ export function makeCloudReview(deps: {
       if (format.code !== 0) continue;
       const found = yield* git(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]);
       if (found.code !== 0) continue;
-      const diff = yield* git(cwd, ["diff", ...DIFF_OPTIONS, `HEAD...${ref}`, "--"], {
+      const start = yield* workStart(
+        (args) =>
+          git(cwd, args).pipe(
+            Effect.map((output) => ({ ok: output.code === 0, stdout: output.stdout })),
+            Effect.orElseSucceed(() => ({ ok: false, stdout: "" })),
+          ),
+        ref,
+        uploadedResult(show).uploadedCommit,
+      );
+      if (start === null) return yield* reviewError(REVIEW_REASONS.diff);
+      const diff = yield* git(cwd, ["diff", ...DIFF_OPTIONS, start.commit, ref, "--"], {
         timeout: "20 seconds",
         maxOutputBytes: PATCH_LIMIT + 1,
       });
@@ -243,6 +254,7 @@ export function makeCloudReview(deps: {
         branch,
         ...limitPatch(diff.stdout, diff.stdoutTruncated),
         source: "local",
+        ...(start.uploaded ? { uploaded: true } : {}),
       } satisfies AgentdCloudReview;
     }
     return yield* reviewError(reason);
@@ -259,7 +271,8 @@ export function makeCloudReview(deps: {
     const sameOrigin = project !== null && (yield* originProject(cwd)) === project;
     const orLocal = (reason: string) =>
       localReview(input, show, { readsHostFiles, sameOrigin }, reason);
-    if (reviewable === null) return yield* orLocal(REVIEW_REASONS.unavailable);
+    if (reviewable === null || uploadedResult(show).resultLocation === "checkout")
+      return yield* orLocal(REVIEW_REASONS.unavailable);
     if (!sameOrigin) return yield* reviewError(REVIEW_REASONS.origin);
     const { branch } = reviewable;
     const format = yield* git(cwd, ["check-ref-format", `refs/heads/${branch}`]);
