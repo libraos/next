@@ -789,7 +789,10 @@ export const AgentdPullTaskBranchResult = Schema.Struct({
     "no-branch",
   ]),
   branch: Schema.NullOr(Schema.String),
-  /** With conflict: the files that stopped it, when Git named them. */
+  /**
+   * Only when an uploaded job's changes did not apply: the files Git named, maybe none. The branch
+   * is then in the checkout, for Check out the branch.
+   */
   conflicts: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type AgentdPullTaskBranchResult = typeof AgentdPullTaskBranchResult.Type;
