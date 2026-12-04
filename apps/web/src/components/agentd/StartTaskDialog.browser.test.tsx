@@ -1082,6 +1082,39 @@ it("offers the dialog's oversized criteria shortened for review, and keeps Start
   expect(state.start).not.toHaveBeenCalled();
 });
 
+it("trims the dialog's oversized criteria in place when the goal has no room for their full text", async () => {
+  // libraos/next#450: the goal can't take the criteria's full text, so Shorten to fit can't help.
+  const criteria = Array.from({ length: 17 }, (_, index) =>
+    `Criterion ${index + 1}: the benchmark records tokens per second and peak memory`
+      .padEnd(114, ".")
+      .slice(0, index < 5 ? 113 : 114),
+  );
+  const goal = "Fix the multi-part export flow. ".repeat(80).trim();
+  setup("feature/export", { ...drafted, goal, accept: criteria.join("\n") });
+  state.defaults = { estimate, check: null };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText(/the goal has no room for their full text/)).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Shorten to fit" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Trim to fit" }).click();
+  await expect.element(page.getByText(/acceptance criteria take/)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText(/17 acceptance criteria were cut short to fit/))
+    .toBeVisible();
+  await expect.element(page.getByLabelText("Goal")).toHaveValue(goal);
+  const accept = page.getByLabelText("Acceptance criteria (one per line)");
+  await expect.element(accept).toHaveValue(expect.stringContaining("Criterion 17: the benchmark"));
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
+  expect(state.start).not.toHaveBeenCalled();
+  // Editing the criteria clears the note about what was trimmed.
+  await userEvent.fill(accept, "Keeps the row order");
+  await expect
+    .element(page.getByText(/acceptance criteria were cut short/))
+    .not.toBeInTheDocument();
+});
+
 it("budgets in minutes only while agentd has no model prices, and flags typed dollars", async () => {
   setup("feature/export", drafted);
   state.defaults = { estimate, check: null };
@@ -1372,6 +1405,53 @@ it("repairs a drafted task whose criteria agentd can't store whole, and sends it
   expect(storedAcceptLength(sent.accept)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
   criteria.forEach((criterion, index) => {
     expect(sent.goal).toContain(`${index + 1}. ${criterion}`);
+  });
+});
+
+it("trims a drafted task's criteria in place when its goal has no room, and sends it only on Start", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  const criteria = Array.from({ length: 17 }, (_, index) =>
+    `Criterion ${index + 1}: the benchmark records tokens per second and peak memory`
+      .padEnd(114, ".")
+      .slice(0, index < 5 ? 113 : 114),
+  );
+  const goal = "Fix the multi-part export flow. ".repeat(80).trim();
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard
+          threadRef={threadRef}
+          fields={{ ...drafted, goal, accept: criteria.join("\n") }}
+        />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await expect.element(card.getByText(/the goal has no room for their full text/)).toBeVisible();
+  await expect.element(card.getByRole("button", { name: "Start" })).toBeDisabled();
+  await card.getByRole("button", { name: "Trim to fit" }).click();
+  await expect
+    .element(card.getByText(/17 acceptance criteria were cut short to fit/))
+    .toBeVisible();
+  expect(state.start).not.toHaveBeenCalled();
+  await card.getByRole("button", { name: "Start" }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledOnce();
+  const sent = state.start.mock.calls[0]?.[0]?.input;
+  expect(sent.goal).toBe(goal);
+  expect(sent.accept).toHaveLength(17);
+  expect(storedAcceptLength(sent.accept)).toBeLessThanOrEqual(TASK_ACCEPT_STORED_LIMIT);
+  sent.accept.forEach((line: string, index: number) => {
+    expect(line.endsWith("…")).toBe(true);
+    expect(criteria[index]?.startsWith(line.slice(0, -1))).toBe(true);
   });
 });
 
