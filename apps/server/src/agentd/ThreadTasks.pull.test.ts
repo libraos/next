@@ -97,13 +97,36 @@ const task: AgentdTask = {
   updated: null,
 };
 
-const layerFor = (read: AgentdTask) =>
+// Git before 3-way apply into an index alone: it refuses --3way with --cached.
+const legacyGit = Layer.effect(
+  ProcessRunner.ProcessRunner,
+  Effect.gen(function* () {
+    const runner = yield* ProcessRunner.make();
+    return ProcessRunner.ProcessRunner.of({
+      run: (input) =>
+        input.args.includes("--3way") && input.args.includes("--cached")
+          ? Effect.succeed({
+              stdout: "",
+              stderr: "error: --cached and --3way cannot be used together.\n",
+              code: 128 as never,
+              timedOut: false,
+              stdoutTruncated: false,
+              stderrTruncated: false,
+              stdoutInvalidUtf8: false,
+              stderrInvalidUtf8: false,
+            })
+          : runner.run(input),
+    });
+  }),
+);
+
+const layerFor = (read: AgentdTask, git = ProcessRunner.layer) =>
   ThreadTasks.layer.pipe(
     Layer.provide(Layer.mock(AgentdBridge)({ task: () => Effect.succeed(read) })),
     Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
     Layer.provide(Layer.mock(ProjectionStore.ProjectionStoreV2)({})),
     Layer.provide(Layer.mock(ProjectStore.ProjectStoreV2)({})),
-    Layer.provide(ProcessRunner.layer),
+    Layer.provide(git),
     Layer.provide(Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-pull-" }))),
     Layer.provide(NodeServices.layer),
   );
@@ -352,6 +375,26 @@ describe("Pull to local of an uploaded job", () => {
         expect(result).toEqual({ outcome: "applied", branch: BRANCH });
         expect(repo.files()["NEW.md"]).toBe("from the job\n");
       }),
+  );
+
+  it.live("applies the job's changes with a Git that has no 3-way apply into an index alone", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(
+          layerFor(
+            uploadedTask({ uploadedCommit: repo.uploaded }),
+            legacyGit.pipe(Layer.provide(NodeServices.layer)),
+          ),
+        ),
+      );
+      expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+      expect(repo.files()).toMatchObject({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": APP.replace("six", "six, by the job"),
+        "NEW.md": "from the job\n",
+      });
+    }),
   );
 
   it.live("applies nothing on a conflict and names the conflicting file", () =>

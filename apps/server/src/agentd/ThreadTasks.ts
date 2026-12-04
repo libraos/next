@@ -641,11 +641,15 @@ const make = Effect.gen(function* () {
         )
           return { outcome: "current", branch } as const;
         if (!(yield* git(cwd, ["read-tree", hereTree], { env: scratch })).ok) return conflict([]);
-        const merged = yield* git(
-          cwd,
-          ["apply", "--3way", "--cached", "--whitespace=nowarn", jobPatch],
-          { env: scratch, timeout: Duration.minutes(1) },
-        );
+        const intoScratch = (args: ReadonlyArray<string>) =>
+          git(cwd, ["apply", "--cached", "--whitespace=nowarn", ...args, jobPatch], {
+            env: scratch,
+            timeout: Duration.minutes(1),
+          });
+        let merged = yield* intoScratch(["--3way"]);
+        // An older Git has no 3-way apply into an index alone; a plain one is all or nothing too.
+        if (!merged.ok && /cannot be used together|incompatible/.test(merged.stderr))
+          merged = yield* intoScratch([]);
         if (!merged.ok) {
           const conflicted = yield* git(cwd, ["ls-files", "-u", "-z"], { env: scratch });
           const created = yield* git(cwd, [
@@ -657,7 +661,9 @@ const make = Effect.gen(function* () {
             start.commit,
             ref,
           ]);
-          const stages = nulSeparated(conflicted.stdout).map((entry) => entry.split("\t")[1] ?? "");
+          const stages = nulSeparated(conflicted.stdout).map((entry) =>
+            entry.slice(entry.indexOf("\t") + 1),
+          );
           return conflict([
             ...new Set([
               ...stages.filter((path) => path !== ""),

@@ -623,8 +623,8 @@ function RetryStartButton({
 
 /**
  * Brings the task's branch into the thread's checkout, asking first over uncommitted work. An
- * uploaded task's changes are applied onto the working tree; when they conflict, nothing is
- * applied and Check out the branch is offered instead.
+ * uploaded task's changes are applied onto the working tree instead; Check out the branch is the
+ * alternative for a branch that is in the checkout, and is offered when applying conflicts.
  */
 function PullToLocalButton({
   threadRef,
@@ -639,6 +639,7 @@ function PullToLocalButton({
   const canPull = useAtomValue(agentdEnvironment.pullTaskBranch.permissionAtom(environmentId));
   const { pullTaskBranch } = useAgentdCommands();
   const { cwd } = useTaskDirectory(threadRef);
+  const inCheckout = useAgentdTask(id, environmentId).data?.resultLocation === "checkout";
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [offerCheckout, setOfferCheckout] = useState(false);
@@ -757,7 +758,7 @@ function PullToLocalButton({
           {message}
         </span>
       ) : null}
-      {offerCheckout ? (
+      {inCheckout || offerCheckout ? (
         <Button size="xs" variant="outline" disabled={pending} onClick={() => void checkout()}>
           <T>Check out the branch</T>
         </Button>

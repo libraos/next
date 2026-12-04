@@ -472,13 +472,19 @@ it("shows the result with Open PR, Pull to local and Continue, and pulls only wh
   await expect.element(page.getByText(`agentd/${ID} is in this checkout now.`)).toBeVisible();
 });
 
+it("offers Check out the branch beside Pull to local for a task whose branch is in the checkout", async () => {
+  state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
+  state.task = task({ state: "done", branch: `agentd/${ID}`, resultLocation: "checkout" });
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "cloud" });
+  await expect.element(screen.getByRole("button", { name: "Pull to local" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Check out the branch" })).toBeVisible();
+});
+
 it("applies an uploaded task's changes, and offers Check out the branch when they conflict", async () => {
   state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
-  state.task = task({
-    state: "done",
-    branch: `agentd/${ID}`,
-    resultLocation: "checkout",
-  });
+  // An older Engine names no result location: the server finds the branch isn't on origin.
+  state.task = task({ state: "done", branch: `agentd/${ID}` });
   state.route = route();
   state.pull.mockReset();
   state.pull

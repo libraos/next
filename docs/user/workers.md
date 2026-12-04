@@ -63,9 +63,9 @@ and at the end its result, **Open PR**, **Pull to local** and **Continue**. **Pu
 the task's branch into your checkout only when you choose it, asks first if you have uncommitted
 changes, and stops rather than replace a file Git ignores, such as a local config. For a task that
 ran on code uploaded from your machine, it adds the task's own changes to your files instead, as
-uncommitted changes beside yours, and leaves your branch where it is. If they conflict with your
-changes, nothing is applied: the card names the files and offers **Check out the branch**, which
-switches to the task's branch once you have committed or stashed your changes. **Continue**
+uncommitted changes beside yours, and leaves your branch where it is; if they conflict with yours,
+nothing is applied and the card names the files. **Check out the branch** switches to the task's
+branch instead, once you have committed or stashed your changes. **Continue**
 starts your next request in the composer, so the follow-up task builds on the same branch. When the
 task ends, the session continues by itself and the agent reports the result. If the task ran on your
 machine instead of the cloud, the card says why and offers the fix, such as **Install App**, **Buy
