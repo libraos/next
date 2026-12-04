@@ -184,13 +184,13 @@ describe("where an uploaded job's result is", () => {
   it("reads Engine's result location and the commit the upload went up as", () => {
     const task = agentdTask(
       decodeShow(`{
- "id": "hof-c357b80b83",
+ "id": "hof-0a1b2c3d4e",
  "state": "done",
  "cloud_state": "completed",
  "placement": "cloud",
  "result_location": "checkout",
  "result_checkout": "/work/repo",
- "worker_branch": "agentd/hof-c357b80b83",
+ "worker_branch": "agentd/hof-0a1b2c3d4e",
  "body": { "goal": "Add a line", "upload_head": "0123456789abcdef0123456789abcdef01234567", "upload_dir": "/work/repo" }
 }`),
       null,
@@ -198,7 +198,7 @@ describe("where an uploaded job's result is", () => {
     expect(task).toMatchObject({
       resultLocation: "checkout",
       uploadedCommit: "0123456789abcdef0123456789abcdef01234567",
-      branch: "agentd/hof-c357b80b83",
+      branch: "agentd/hof-0a1b2c3d4e",
     });
   });
 
