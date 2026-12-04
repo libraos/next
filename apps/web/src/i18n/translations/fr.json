@@ -3274,23 +3274,10 @@
   "d66b817f2fe5b694": "Temps écoulé depuis le démarrage de la tâche",
   "ea46cd53004e3b7b": "Temps du démarrage de la tâche à la dernière mise à jour",
   "864f9438f3e5a492": "En attente depuis longtemps",
-  "c02864b51cd0643d": "Cost unavailable",
-  "9180c906dd218a94": [
-    "Estimated cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "16d7d2d91595ccc9": [
-    "Cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
+  "8747248ce40d33be": "Branche",
+  "298ff7a5cf4e2568": "Unavailable",
+  "0cadd55f11530680": "Estimated cost",
+  "f144193ca84271f5": "Coût",
   "b5210e40aa57d3d0": "Budget used",
   "2a3aad5091e435a0": [
     "Time: ",
@@ -3348,8 +3335,6 @@
   "8157da18a493cabf": "Latest report",
   "dc6fbc8cd1b7528b": "Check result",
   "de4069eb8cca9f58": "No check result was recorded.",
-  "39bbd757e4977de7": "Next step",
-  "bb2f7d6da8c0ba52": "No next step was recorded.",
   "bba1e3a22505b87f": "Démarrage…",
   "f75eaf9d9dc76ea1": "Continuer sur cette machine",
   "11c0f6db3317960c": [
@@ -3395,45 +3380,15 @@
   "5be144476e4fe449": "Your ChatGPT subscription",
   "a0a9216d601d2a9f": "Your Claude subscription",
   "35c01798af22a7d2": "Your API key",
-  "91b7cf85b9257618": [
-    "Worker cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "657d054cf2cf8072": "Inference: billed to your ChatGPT plan",
-  "d4aed6cf1f1320c1": "Inference: billed to your Claude plan",
-  "f0a3b6c634005437": "Inference: billed by your provider",
-  "55ef559afc9d79f5": [
-    "Inference: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "9061e0e8eb5009f4": [
-    "Total (LibraOS): ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "bd62e25fc77404d5": [
-    "Branch: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
+  "91b40cc5ab2fd703": "Worker cost",
+  "791f268c965b3592": "Inference",
+  "019fc25332367d9a": "Billed to your ChatGPT plan",
+  "2638e1148d82c395": "Billed to your Claude plan",
+  "5068e32811182556": "Billed by your provider",
+  "d55ed6218137a8b8": "Total (LibraOS)",
   "054addb669385cde": "Agent unknown",
   "5eceb3d89a7bfa33": "Débloquez cette tâche dans un terminal LibraOS Engine.",
   "08396a09e73d2bda": "Consultez la boîte de réception de LibraOS Engine pour rechercher une demande d’approbation de commande.",
-  "4a690634dc7d2014": "Branch unavailable",
   "b64b09bd048f268b": [
     "Couldn't load task details: ",
     {
@@ -4837,6 +4792,8 @@
   "67183f4381dff636": "Verified",
   "b4ccb2d051498de4": "Result unavailable",
   "92ffc3a81f849f9c": "Needs work",
+  "b63bf79de77e0f7a": "Not verified: no check ran",
+  "85f63fdc66c617bc": "Check failed",
   "2e40db19e07d9e0b": "les Cloud Workers ne sont pas configurés",
   "bd348ef79cb5c7ae": "impossible de vérifier votre compte LibraOS",
   "4dbf731374b38e1e": "Run tasks on est réglé sur cette machine",
@@ -6634,7 +6591,6 @@
   "6657de14eaa305f3": "Configuration du worktree annulée",
   "1600a13f16305896": "ignorée",
   "c2a1ccfd0e37bae4": "Configuration du worktree",
-  "8747248ce40d33be": "Branche",
   "6769d95831ddd2d2": "Base",
   "8a26eab2f53bfc4e": "Chemin",
   "dc60a55261658ce6": "Configuration",
@@ -14567,7 +14523,6 @@
   "6753deea17e91bf5": "Utilisation partagée ChatGPT",
   "b3481abb98960bd9": "Totaux",
   "8a86175b5560c0b4": "Répartition",
-  "f144193ca84271f5": "Coût",
   "fc41173bcd7495a4": "Part",
   "b4ae29a86f8a6ade": "Tokens",
   "49c4cd88ca4d260a": "Aucune activité dans cette fenêtre.",

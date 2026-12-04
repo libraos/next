@@ -232,7 +232,7 @@ export function CloudTaskReviewActions(props: {
   const pullRequest = finished ? (task.cloud?.pullRequest ?? null) : null;
   if (checkout === null && pullRequest === null) return null;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {checkout !== null ? (
         <Button size="xs" variant="outline" onClick={() => setReviewing(true)}>
           <T>Review changes</T>

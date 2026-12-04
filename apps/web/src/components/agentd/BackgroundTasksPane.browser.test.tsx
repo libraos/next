@@ -222,16 +222,25 @@ it("follows a running task's output and only stops the task after confirmation",
   const finishedRow = screen.getByRole("button", { name: /Check the widget/ });
   await expect.element(runningRow.filter({ hasText: "Team node" })).toBeVisible();
   await expect
+    .element(finishedRow.filter({ hasText: /Cloud Worker.*Completed.*Your API key.*1m 30s/ }))
+    .toBeVisible();
+  const finishedItem = screen.getByRole("listitem").filter({ hasText: "Check the widget" });
+  await expect
+    .element(finishedItem.getByRole("definition").filter({ hasText: /^Billed by your provider$/ }))
+    .toBeVisible();
+  await expect
     .element(
-      finishedRow.filter({
+      finishedItem.filter({
         hasText:
-          /Cloud Worker.*Completed.*Your API key.*Worker cost: \$0\.42.*Inference: billed by your provider.*Total \(LibraOS\): \$0\.42.*agentd\/hof-456def.*1m 30s/,
+          /Worker cost\$0\.42.*Inference.*Total \(LibraOS\)\$0\.42.*Branch.*agentd\/hof-456def/,
       }),
     )
     .toBeVisible();
   await userEvent.click(finishedRow);
   await expect.element(screen.getByText("passed: pnpm test")).toBeVisible();
-  await expect.element(screen.getByText("Review the changes.")).toBeVisible();
+  // A passed check needs no line, and Engine's next is for the agent, never the card.
+  expect(screen.getByText("Review the changes.").query()).toBeNull();
+  expect(screen.getByText("Not verified: no check ran").query()).toBeNull();
 
   await userEvent.click(runningRow);
   const region = screen.getByRole("region", { name: "Task output" });
@@ -599,7 +608,7 @@ it("opens, scrolls to and focuses the task a link names, once per navigation", a
         ? taskDetails(finished, {
             verdict: {
               verdict: "verified",
-              check: null,
+              check: "passed: pnpm test",
               next: "Review the changes.",
               delivery: null,
             },
@@ -631,7 +640,7 @@ it("opens, scrolls to and focuses the task a link names, once per navigation", a
   const finishedRow = screen.getByRole("button", { name: /Check the widget/ });
   await expect.element(finishedRow).toHaveAttribute("aria-expanded", "true");
   await expect.element(finishedRow).toHaveFocus();
-  await expect.element(screen.getByText("Review the changes.")).toBeVisible();
+  await expect.element(screen.getByText("passed: pnpm test")).toBeVisible();
   expect(container.querySelector(`#agentd-task-${finished.id}`)).toBe(
     finishedRow.element().closest("li"),
   );
@@ -1054,4 +1063,139 @@ it("says why Engine kept a task here, and continues an automatic cloud task out 
     environmentId: threadRef.environmentId,
     input: { id: outOfBudget.id },
   });
+});
+
+function setupFinishedCloudTask() {
+  setup();
+  const branch = "agentd/hof-6b4a01-port-the-widget-renderer";
+  const done: AgentdTaskRow = {
+    ...finished,
+    title: "On to the widget renderer: port the remaining canvas paths and keep the tests green",
+  };
+  bridge.useAgentdTasks.mockReturnValue(answer([done]));
+  bridge.useAgentdTask.mockReturnValue(
+    answer(
+      taskDetails(done, {
+        branch,
+        project: "acme/app",
+        budget: "60m,$5",
+        cloud: {
+          state: "completed",
+          modelAccess: "libraos",
+          workerUsd: 0.42,
+          inferenceUsd: 1.2,
+          totalUsd: 1.62,
+          costUrl: "https://console.libraos.com/workers/jobs/hof-456def",
+          pullRequest: { url: "https://github.com/acme/app/pull/7", number: 7 },
+        },
+        verdict: { verdict: "verified", check: "passed: pnpm test", delivery: null, next: null },
+      }),
+    ),
+  );
+  bridge.projects.mockReturnValue([
+    {
+      environmentId: threadRef.environmentId,
+      workspaceRoot: "/home/user/app",
+      repositoryIdentity: {
+        canonicalKey: "github.com/acme/app",
+        locator: { source: "git-remote", remoteName: "origin", remoteUrl: "x" },
+      },
+    },
+  ]);
+  return { done, branch };
+}
+
+it.each([280, 360, 520, 900])(
+  "keeps a finished cloud task's title on a full line and its branch whole at %ipx",
+  async (width) => {
+    const { done, branch } = setupFinishedCloudTask();
+    await using screen = await render(
+      <div style={{ width }}>
+        <BackgroundTasksPane threadRef={threadRef} />
+      </div>,
+    );
+    const item = screen.getByRole("listitem").filter({ hasText: done.title });
+    const trigger = item.getByRole("button", { name: /On to the widget renderer/ });
+    const review = item.getByRole("button", { name: "Review changes" });
+    await expect.element(review).toBeVisible();
+    await expect.element(item.getByRole("link", { name: "View cost" })).toBeVisible();
+    const rect = (element: Element) => element.getBoundingClientRect();
+    const card = rect(item.element());
+    const title = rect(trigger.getByText(done.title).element());
+    const actions = rect(review.element());
+    if (width < 900) {
+      // The actions move under the title, which keeps the card's whole width.
+      expect(actions.top).toBeGreaterThanOrEqual(title.bottom);
+      expect(title.width).toBeGreaterThan(card.width - 60);
+    } else {
+      expect(actions.left).toBeGreaterThan(title.right);
+      expect(title.width).toBeGreaterThanOrEqual(200);
+    }
+
+    const token = item.getByTitle(branch);
+    await expect.element(token).toBeVisible();
+    const tokenBox = rect(token.element());
+    const lineHeight = Number.parseFloat(getComputedStyle(token.element()).lineHeight);
+    expect(tokenBox.height).toBeLessThanOrEqual(lineHeight + 2);
+    expect(tokenBox.right).toBeLessThanOrEqual(card.right);
+    await expect.element(item.getByRole("button", { name: "Copy branch name" })).toBeVisible();
+
+    const term = item.getByRole("term").filter({ hasText: "Worker cost" }).element();
+    const label = rect(term);
+    const value = rect(term.nextElementSibling!);
+    if (width < 360) {
+      expect(value.top).toBeGreaterThanOrEqual(label.bottom);
+    } else {
+      expect(value.left).toBeGreaterThan(label.right);
+      expect(value.top).toBe(label.top);
+    }
+  },
+);
+
+it("copies the whole branch name from a cut-down token", async () => {
+  const { branch } = setupFinishedCloudTask();
+  using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  await using screen = await render(
+    <div style={{ width: 280 }}>
+      <BackgroundTasksPane threadRef={threadRef} />
+    </div>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Copy branch name" }));
+  await vi.waitFor(() => expect(write).toHaveBeenCalledExactlyOnceWith(branch));
+});
+
+it.each([
+  {
+    check: "no check ran",
+    line: "Not verified: no check ran",
+    failing: null,
+  },
+  {
+    check: "failed: pnpm test (12 tests, on abc1234); failing: widget.test.ts > draws the frame",
+    line: "Check failed",
+    failing: "widget.test.ts > draws the frame",
+  },
+])("tells the user $line instead of Engine's next step", async ({ check, line, failing }) => {
+  setup();
+  const done = { ...finished, runsOn: "local" as const, cloudState: null };
+  const next = "act on it: tell the user, and offer the fix to a worker (handoff_offer …)";
+  bridge.useAgentdTasks.mockReturnValue(answer([done]));
+  bridge.useAgentdTask.mockReturnValue(
+    answer(
+      taskDetails(done, {
+        branch: "agentd/hof-456def",
+        costUsd: 0.3,
+        verdict: { verdict: "act", check, delivery: null, next },
+      }),
+    ),
+  );
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  await userEvent.click(screen.getByRole("button", { name: /Check the widget/ }));
+  await expect.element(screen.getByText(line, { exact: true })).toBeVisible();
+  if (failing !== null) {
+    await expect.element(screen.getByText(failing, { exact: true })).toBeVisible();
+  }
+  expect(screen.getByText(next).query()).toBeNull();
+  expect(screen.getByText("Next step").query()).toBeNull();
+  await expect.element(screen.getByTitle("agentd/hof-456def")).toBeVisible();
 });

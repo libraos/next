@@ -3273,23 +3273,10 @@
   "d66b817f2fe5b694": "작업 시작 후 경과 시간",
   "ea46cd53004e3b7b": "작업 시작부터 마지막 업데이트까지 걸린 시간",
   "864f9438f3e5a492": "오래 기다리는 중",
-  "c02864b51cd0643d": "Cost unavailable",
-  "9180c906dd218a94": [
-    "Estimated cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "16d7d2d91595ccc9": [
-    "Cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
+  "8747248ce40d33be": "브랜치",
+  "298ff7a5cf4e2568": "Unavailable",
+  "0cadd55f11530680": "Estimated cost",
+  "f144193ca84271f5": "비용",
   "b5210e40aa57d3d0": "Budget used",
   "2a3aad5091e435a0": [
     "Time: ",
@@ -3347,8 +3334,6 @@
   "8157da18a493cabf": "Latest report",
   "dc6fbc8cd1b7528b": "Check result",
   "de4069eb8cca9f58": "No check result was recorded.",
-  "39bbd757e4977de7": "Next step",
-  "bb2f7d6da8c0ba52": "No next step was recorded.",
   "bba1e3a22505b87f": "시작하는 중…",
   "f75eaf9d9dc76ea1": "이 머신에서 계속",
   "11c0f6db3317960c": [
@@ -3394,45 +3379,15 @@
   "5be144476e4fe449": "Your ChatGPT subscription",
   "a0a9216d601d2a9f": "Your Claude subscription",
   "35c01798af22a7d2": "Your API key",
-  "91b7cf85b9257618": [
-    "Worker cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "657d054cf2cf8072": "Inference: billed to your ChatGPT plan",
-  "d4aed6cf1f1320c1": "Inference: billed to your Claude plan",
-  "f0a3b6c634005437": "Inference: billed by your provider",
-  "55ef559afc9d79f5": [
-    "Inference: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "9061e0e8eb5009f4": [
-    "Total (LibraOS): ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "bd62e25fc77404d5": [
-    "Branch: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
+  "91b40cc5ab2fd703": "Worker cost",
+  "791f268c965b3592": "Inference",
+  "019fc25332367d9a": "Billed to your ChatGPT plan",
+  "2638e1148d82c395": "Billed to your Claude plan",
+  "5068e32811182556": "Billed by your provider",
+  "d55ed6218137a8b8": "Total (LibraOS)",
   "054addb669385cde": "Agent unknown",
   "5eceb3d89a7bfa33": "LibraOS Engine 터미널에서 이 작업의 보류를 해제하세요.",
   "08396a09e73d2bda": "LibraOS Engine 받은 편지함에서 명령 승인 요청을 확인하세요.",
-  "4a690634dc7d2014": "Branch unavailable",
   "b64b09bd048f268b": [
     "Couldn't load task details: ",
     {
@@ -4834,6 +4789,8 @@
   "67183f4381dff636": "Verified",
   "b4ccb2d051498de4": "Result unavailable",
   "92ffc3a81f849f9c": "Needs work",
+  "b63bf79de77e0f7a": "Not verified: no check ran",
+  "85f63fdc66c617bc": "Check failed",
   "2e40db19e07d9e0b": "Cloud Workers가 설정되지 않음",
   "bd348ef79cb5c7ae": "LibraOS 계정을 확인하지 못함",
   "4dbf731374b38e1e": "Run tasks on이 이 머신으로 설정됨",
@@ -6617,7 +6574,6 @@
   "6657de14eaa305f3": "워크트리 설정 취소됨",
   "1600a13f16305896": "건너뜀",
   "c2a1ccfd0e37bae4": "워크트리 설정",
-  "8747248ce40d33be": "브랜치",
   "6769d95831ddd2d2": "기준",
   "8a26eab2f53bfc4e": "경로",
   "dc60a55261658ce6": "설정",
@@ -14513,7 +14469,6 @@
   "6753deea17e91bf5": "ChatGPT 공유 사용량",
   "b3481abb98960bd9": "합계",
   "8a86175b5560c0b4": "분석",
-  "f144193ca84271f5": "비용",
   "fc41173bcd7495a4": "비율",
   "b4ae29a86f8a6ade": "토큰",
   "49c4cd88ca4d260a": "이 기간에 활동이 없습니다.",
