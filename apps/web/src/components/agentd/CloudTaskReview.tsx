@@ -61,11 +61,16 @@ function CloudBranchDiff(props: {
       </p>
     );
   }
+  const local = data.source === "local";
   const renderable = getRenderablePatch(data.patch, `agentd-cloud:${props.id}`, {}, resolve);
   if (renderable === null) {
     return (
       <p className="text-muted-foreground text-sm">
-        <T>This branch has no changes against the default branch.</T>
+        {local ? (
+          <T>This branch has no changes that this checkout doesn’t already have.</T>
+        ) : (
+          <T>This branch has no changes against the default branch.</T>
+        )}
       </p>
     );
   }
@@ -160,6 +165,53 @@ function OpenPullRequest({
   );
 }
 
+/** A task branch's diff, compared in `cwd`: from GitHub, else from the checkout's own copy. */
+export function CloudTaskReviewDialog(props: {
+  readonly id: string;
+  readonly branch: string | null;
+  readonly cwd: string;
+  readonly environmentId: EnvironmentId;
+  readonly onClose: () => void;
+}) {
+  const gt = useGT();
+  // The diff's own read, shared: it says whether the branch came from GitHub or this checkout.
+  const review = useEnvironmentQuery(
+    agentdEnvironment.cloudReview({
+      environmentId: props.environmentId,
+      input: { id: props.id, cwd: props.cwd },
+    }),
+    useMessages(),
+  ).data;
+  const branch = review?.branch ?? props.branch;
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : props.onClose())}>
+      <DialogPopup className="sm:max-w-5xl">
+        <DialogHeader>
+          <DialogTitle>
+            <T>Review changes</T>
+          </DialogTitle>
+          <DialogDescription>
+            {review?.source === "local"
+              ? gt(
+                  "GitHub doesn’t have branch {branch}, so its copy in {checkout} is compared with the commit checked out there.",
+                  { branch: review.branch, checkout: props.cwd },
+                )
+              : branch === null
+                ? gt("The task’s changes, compared in {checkout}.", { checkout: props.cwd })
+                : gt("Branch {branch} against the default branch, compared in {checkout}.", {
+                    branch,
+                    checkout: props.cwd,
+                  })}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogPanel scrollFade={false}>
+          <CloudBranchDiff id={props.id} cwd={props.cwd} environmentId={props.environmentId} />
+        </DialogPanel>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
 /**
  * Review changes and Open pull request for a finished cloud task with a pushed branch. Review needs
  * a git checkout of the task's repository in this environment; the app pushes and merges nothing.
@@ -170,7 +222,6 @@ export function CloudTaskReviewActions(props: {
   readonly environmentId: EnvironmentId;
 }) {
   const { row, task, environmentId } = props;
-  const gt = useGT();
   const projects = useProjects();
   const [reviewing, setReviewing] = useState(false);
   const branch = task?.branch ?? null;
@@ -181,7 +232,7 @@ export function CloudTaskReviewActions(props: {
   const pullRequest = finished ? (task.cloud?.pullRequest ?? null) : null;
   if (checkout === null && pullRequest === null) return null;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {checkout !== null ? (
         <Button size="xs" variant="outline" onClick={() => setReviewing(true)}>
           <T>Review changes</T>
@@ -191,24 +242,13 @@ export function CloudTaskReviewActions(props: {
         <OpenPullRequest url={pullRequest.url} number={pullRequest.number} />
       ) : null}
       {reviewing && checkout !== null && task !== null ? (
-        <Dialog open onOpenChange={(open) => setReviewing(open)}>
-          <DialogPopup className="sm:max-w-5xl">
-            <DialogHeader>
-              <DialogTitle>
-                <T>Review changes</T>
-              </DialogTitle>
-              <DialogDescription>
-                {gt("Branch {branch} against the default branch, compared in {checkout}.", {
-                  branch: branch ?? "",
-                  checkout,
-                })}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogPanel scrollFade={false}>
-              <CloudBranchDiff id={task.id} cwd={checkout} environmentId={environmentId} />
-            </DialogPanel>
-          </DialogPopup>
-        </Dialog>
+        <CloudTaskReviewDialog
+          id={task.id}
+          branch={branch}
+          cwd={checkout}
+          environmentId={environmentId}
+          onClose={() => setReviewing(false)}
+        />
       ) : null}
     </div>
   );

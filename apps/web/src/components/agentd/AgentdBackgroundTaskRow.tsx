@@ -21,6 +21,7 @@ import {
   useAgentdTask,
 } from "../../lib/agentdState";
 import { tickTextContent } from "../../lib/tickTextContent";
+import { cn } from "../../lib/utils";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -28,7 +29,12 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdTaskOutput } from "./AgentdTaskOutput";
 import { TaskWaiting } from "./WorkerPermissionMode";
-import { BackgroundTaskCard, type BackgroundTaskCardLink } from "./BackgroundTaskCard";
+import {
+  BackgroundTaskCard,
+  type BackgroundTaskCardLink,
+  TaskBranch,
+  TaskDetail,
+} from "./BackgroundTaskCard";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 import { CloudTaskCostLink } from "./CloudTaskCost";
 import { CloudTaskReviewActions } from "./CloudTaskReview";
@@ -38,6 +44,7 @@ import {
   agentdTaskApprovals,
   agentdTaskBudgetUse,
   type AgentdTaskBudgetTone,
+  finishedAgentdTaskCheck,
   finishedAgentdTaskLabel,
   isStuckAgentdTask,
   queuedAgentdTaskReason,
@@ -131,22 +138,26 @@ function QueueWait({
   );
 }
 
-function TaskCost({ task }: { readonly task: AgentdTask }) {
+function useUsdFormat() {
   const locale = useLocale();
-  if (task.costUsd === null) return <T>Cost unavailable</T>;
-  const cost = new Intl.NumberFormat(locale, {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "USD",
     maximumFractionDigits: 4,
-  }).format(task.costUsd);
-  return task.costEstimate ? (
-    <T>
-      Estimated cost: <Var>{cost}</Var>
-    </T>
-  ) : (
-    <T>
-      Cost: <Var>{cost}</Var>
-    </T>
+  });
+}
+
+function FinishedLocalTaskDetails({ task }: { readonly task: AgentdTask }) {
+  const usd = useUsdFormat();
+  return (
+    <>
+      <TaskDetail label={<T>Branch</T>}>
+        {task.branch ? <TaskBranch branch={task.branch} /> : <T>Unavailable</T>}
+      </TaskDetail>
+      <TaskDetail label={task.costEstimate ? <T>Estimated cost</T> : <T>Cost</T>}>
+        {task.costUsd === null ? <T>Unavailable</T> : usd.format(task.costUsd)}
+      </TaskDetail>
+    </>
   );
 }
 
@@ -270,25 +281,29 @@ function TaskBudgetDetails(props: {
 }
 
 function FinishedTaskDetails({ task }: { readonly task: AgentdTask }) {
+  const resolve = useMessages();
+  const check = finishedAgentdTaskCheck(task.state, task.verdict, resolve);
   return (
-    <dl className="space-y-2 wrap-anywhere select-text">
-      <div>
+    <div className="space-y-2 wrap-anywhere select-text">
+      {check ? (
+        <div>
+          <p className={cn("font-medium", check.failed ? "text-destructive" : "text-warning")}>
+            {check.text}
+          </p>
+          {check.failing ? (
+            <p className="font-mono whitespace-pre-wrap text-muted-foreground">{check.failing}</p>
+          ) : null}
+        </div>
+      ) : null}
+      <dl>
         <dt className="font-medium">
           <T>Check result</T>
         </dt>
         <dd className="whitespace-pre-wrap text-muted-foreground">
           {task.verdict?.check ?? <T>No check result was recorded.</T>}
         </dd>
-      </div>
-      <div>
-        <dt className="font-medium">
-          <T>Next step</T>
-        </dt>
-        <dd className="whitespace-pre-wrap text-muted-foreground">
-          {task.verdict?.next ?? <T>No next step was recorded.</T>}
-        </dd>
-      </div>
-    </dl>
+      </dl>
+    </div>
   );
 }
 
@@ -555,16 +570,8 @@ export function AgentdCloudTaskSummary({
   readonly row: AgentdTaskRow;
   readonly task: AgentdTask | null;
 }) {
-  const locale = useLocale();
-  const format = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 4,
-  });
   const cloud = task?.cloud;
   const state = row.cloudState ?? cloud?.state ?? row.workerState;
-  const total = row.cloudUsd ?? cloud?.totalUsd;
-  const branch = task?.branch ?? row.branch;
   return (
     <>
       <Badge variant="secondary">
@@ -588,45 +595,49 @@ export function AgentdCloudTaskSummary({
       ) : cloud?.modelAccess === "libraos" ? (
         <span>LibraOS</span>
       ) : null}
+    </>
+  );
+}
+
+/** A cloud task's costs and branch, as `TaskDetail` pairs for a `TaskDetailList`. */
+export function AgentdCloudTaskDetails({
+  row,
+  task,
+}: {
+  readonly row: AgentdTaskRow;
+  readonly task: AgentdTask | null;
+}) {
+  const usd = useUsdFormat();
+  const cloud = task?.cloud;
+  const total = row.cloudUsd ?? cloud?.totalUsd;
+  const branch = task?.branch ?? row.branch;
+  return (
+    <>
       {cloud?.workerUsd != null ? (
-        <span>
-          <T>
-            Worker cost: <Var>{format.format(cloud.workerUsd)}</Var>
-          </T>
-        </span>
+        <TaskDetail label={<T>Worker cost</T>}>{usd.format(cloud.workerUsd)}</TaskDetail>
       ) : null}
       {cloud?.modelAccess === "subscription" ? (
-        <span>
+        <TaskDetail label={<T>Inference</T>}>
           {cloud.plan === "codex" ? (
-            <T>Inference: billed to your ChatGPT plan</T>
+            <T>Billed to your ChatGPT plan</T>
           ) : (
-            <T>Inference: billed to your Claude plan</T>
+            <T>Billed to your Claude plan</T>
           )}
-        </span>
+        </TaskDetail>
       ) : cloud?.modelAccess === "byok" ? (
-        <span>
-          <T>Inference: billed by your provider</T>
-        </span>
+        <TaskDetail label={<T>Inference</T>}>
+          <T>Billed by your provider</T>
+        </TaskDetail>
       ) : cloud?.inferenceUsd != null ? (
-        <span>
-          <T>
-            Inference: <Var>{format.format(cloud.inferenceUsd)}</Var>
-          </T>
-        </span>
+        <TaskDetail label={<T>Inference</T>}>{usd.format(cloud.inferenceUsd)}</TaskDetail>
       ) : null}
       {total != null ? (
-        <span>
-          <T>
-            Total (LibraOS): <Var>{format.format(total)}</Var>
-          </T>
-        </span>
+        <TaskDetail label={<T>Total (LibraOS)</T>}>{usd.format(total)}</TaskDetail>
       ) : null}
       {branch ? (
-        <span className="min-w-0 wrap-anywhere">
-          <T>
-            Branch: <Var>{branch}</Var>
-          </T>
-        </span>
+        <TaskDetail label={<T>Branch</T>}>
+          <TaskBranch branch={branch} />
+        </TaskDetail>
       ) : null}
     </>
   );
@@ -749,22 +760,6 @@ export function AgentdBackgroundTaskRow(props: {
               live={live}
             />
           ) : null}
-          {finished && task && !cloud ? (
-            <>
-              <span className="min-w-0 wrap-anywhere">
-                {task.branch ? (
-                  <T>
-                    Branch: <Var>{task.branch}</Var>
-                  </T>
-                ) : (
-                  <T>Branch unavailable</T>
-                )}
-              </span>
-              <span>
-                <TaskCost task={task} />
-              </span>
-            </>
-          ) : null}
           {cloud && task?.note && githubRefusal === undefined ? (
             <span className="basis-full wrap-anywhere text-destructive">{task.note}</span>
           ) : null}
@@ -772,6 +767,13 @@ export function AgentdBackgroundTaskRow(props: {
             <TaskBudgetBar task={task} finished={finished} elapsedMs={elapsedMs} />
           ) : null}
         </>
+      }
+      details={
+        cloud ? (
+          <AgentdCloudTaskDetails row={row} task={task} />
+        ) : finished && task ? (
+          <FinishedLocalTaskDetails task={task} />
+        ) : null
       }
       notice={
         githubRefusal === undefined ? null : (
@@ -784,7 +786,7 @@ export function AgentdBackgroundTaskRow(props: {
       }
       action={
         !finished ? (
-          <div className="flex flex-wrap justify-end gap-1">
+          <>
             {(queued || (parked && row.state === "offered" && !row.workerRunning)) &&
             task?.startFolder &&
             parkAction === undefined &&
@@ -804,9 +806,9 @@ export function AgentdBackgroundTaskRow(props: {
             ) : null}
             {cloud ? <CloudTaskCostLink task={task} /> : null}
             <StopTaskButton id={row.id} title={title} environmentId={environmentId} />
-          </div>
+          </>
         ) : cloud ? (
-          <div className="flex flex-wrap justify-end gap-1">
+          <>
             {task?.cloud?.problem === "repository" ? (
               <GitHubAppMissing environmentId={environmentId} />
             ) : null}
@@ -815,7 +817,7 @@ export function AgentdBackgroundTaskRow(props: {
             ) : null}
             <CloudTaskReviewActions row={row} task={task} environmentId={environmentId} />
             <CloudTaskCostLink task={task} />
-          </div>
+          </>
         ) : null
       }
     >

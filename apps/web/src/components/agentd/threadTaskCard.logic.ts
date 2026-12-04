@@ -1,10 +1,18 @@
-import type { AgentdTask, AgentdTaskRow, LibraosCloudRoute } from "@t3tools/contracts";
+import type {
+  AgentdProgressEvent,
+  AgentdTask,
+  AgentdTaskChanges,
+  AgentdTaskRow,
+  LibraosCloudRoute,
+} from "@t3tools/contracts";
 import type {
   AgentdHandoffOffer,
   AgentdOfferGitHubRefusal,
 } from "@t3tools/shared/agentdHandoffOffer";
 import { threadTaskEnded } from "@t3tools/shared/agentdThreadTask";
+import { msg } from "gt-react";
 
+import { m, type MessageResolver } from "../../i18n/messages";
 import { isFailedCheck, isFinishedAgentdTask } from "./backgroundTasks.logic";
 import type { Placement } from "./cloudRouting.logic";
 
@@ -210,4 +218,62 @@ export function adminLabel(
 ): string | null {
   if (name && email) return `${name} (${email})`;
   return name || email || null;
+}
+
+/** Engine's phase of a run in words, or null for a phase this app does not know yet. */
+export function progressPhaseLabel(phase: string, resolve: MessageResolver = m): string | null {
+  switch (phase) {
+    case "setup":
+      return resolve(msg("Setting up"));
+    case "agent":
+      return resolve(msg("Working"));
+    case "check":
+      return resolve(msg("Running check"));
+    case "fix":
+      return resolve(msg("Fixing check failures"));
+    case "push":
+      return resolve(msg("Pushing"));
+    case "done":
+      return resolve(msg("Finishing"));
+    default:
+      return null;
+  }
+}
+
+/** One step as the card shows it: "Running check · go test ./...", or the text alone. */
+export function progressLine(event: AgentdProgressEvent, resolve: MessageResolver = m): string {
+  const phase = progressPhaseLabel(event.phase, resolve);
+  return phase === null ? event.text : `${phase} · ${event.text}`;
+}
+
+/** The newest of the steps the card holds, by Engine's sequence number. */
+export function latestProgress(
+  ...events: ReadonlyArray<AgentdProgressEvent | null | undefined>
+): AgentdProgressEvent | null {
+  return events.reduce<AgentdProgressEvent | null>(
+    (latest, event) =>
+      event != null && (latest === null || event.seq > latest.seq) ? event : latest,
+    null,
+  );
+}
+
+/**
+ * The line under a running task's state, from Engine's latest step: none once the task ended,
+ * and none from an Engine that summarises no steps, so the card stays as it was.
+ */
+export function threadTaskProgressLine(
+  phase: ThreadTaskPhase,
+  latest: AgentdProgressEvent | null,
+  resolve: MessageResolver = m,
+): string | null {
+  return phase === "ended" || latest === null ? null : progressLine(latest, resolve);
+}
+
+/** A finished task's changes, when Engine counted any. */
+export function threadTaskChanges(
+  phase: ThreadTaskPhase,
+  task: Pick<AgentdTask, "changes"> | null,
+): AgentdTaskChanges | null {
+  const changes = task?.changes;
+  return phase === "ended" && changes !== undefined && changes.files > 0 ? changes : null;
 }

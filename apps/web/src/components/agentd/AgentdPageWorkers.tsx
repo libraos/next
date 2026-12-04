@@ -6,10 +6,12 @@ import type { useAgentdPeople, useAgentdTasks } from "../../lib/agentdState";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { Badge } from "../ui/badge";
 import {
+  AgentdCloudTaskDetails,
   AgentdCloudTaskSummary,
   StopTaskButton,
   useAgentdTaskDetails,
 } from "./AgentdBackgroundTaskRow";
+import { TaskDetailList } from "./BackgroundTaskCard";
 import { groupWorkerActivity } from "./AgentdPage.logic";
 import { AgentdLoading, AgentdReadError, AgentdTimestamp } from "./AgentdPageReads";
 import { isFinishedAgentdTask } from "./backgroundTasks.logic";
@@ -60,7 +62,7 @@ function AgentdCloudWorkerTask({
   const { task, error } = useAgentdTaskDetails(row, environmentId);
   const title = row.title || row.id;
   return (
-    <li className="flex items-start gap-2">
+    <li className="@container/task flex items-start gap-2">
       <div className="min-w-0 flex-1 space-y-1">
         <button
           type="button"
@@ -81,6 +83,9 @@ function AgentdCloudWorkerTask({
             className="size-3.5 shrink-0 text-muted-foreground"
           />
         </button>
+        <TaskDetailList className="px-2">
+          <AgentdCloudTaskDetails row={row} task={task} />
+        </TaskDetailList>
         {(environmentId !== null && isFinishedAgentdTask(row.state)) || task?.cloud?.costUrl ? (
           <div className="flex flex-wrap items-center gap-2 px-2 text-xs">
             {environmentId !== null && isFinishedAgentdTask(row.state) ? (

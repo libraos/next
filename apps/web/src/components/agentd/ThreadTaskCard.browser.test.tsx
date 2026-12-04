@@ -5,6 +5,7 @@ import {
   EnvironmentId,
   ThreadId,
   type AgentdTask,
+  type AgentdTaskProgress,
   type AgentdTaskRow,
   type LibraosCloudRoute,
 } from "@t3tools/contracts";
@@ -19,8 +20,12 @@ import { ThreadTaskCard } from "./ThreadTaskCard";
 const state = vi.hoisted(() => ({
   row: null as AgentdTaskRow | null,
   task: null as AgentdTask | null,
+  live: null as AgentdTask | null,
+  progress: null as AgentdTaskProgress | null,
   route: null as LibraosCloudRoute | null,
   pull: vi.fn(),
+  liveReads: [] as Array<string | null>,
+  progressReads: [] as Array<string | null>,
   retryStart: vi.fn(),
   recheck: vi.fn(),
 }));
@@ -37,6 +42,14 @@ vi.mock("../../lib/agentdState", async () => {
     },
     useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row] }),
     useAgentdTask: () => ({ data: state.task, refresh: () => {} }),
+    useAgentdLiveTask: (id: string | null) => {
+      state.liveReads.push(id);
+      return { data: id === null ? null : state.live };
+    },
+    useAgentdTaskProgress: (id: string | null) => {
+      state.progressReads.push(id);
+      return { data: id === null ? null : state.progress, error: null };
+    },
     useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
     useAgentdCommands: () => ({
       stopTask: vi.fn(),
@@ -53,6 +66,22 @@ vi.mock("./useCloudRouting", () => ({
 
 vi.mock("./taskPlan", () => ({
   useTaskDirectory: () => ({ thread: null, cwd: "/work/repo" }),
+}));
+
+vi.mock("./CloudTaskReview", () => ({
+  CloudTaskReviewDialog: (props: {
+    readonly id: string;
+    readonly branch: string | null;
+    readonly cwd: string;
+    readonly onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="Review changes">
+      <p>{`${props.id} ${props.branch} in ${props.cwd}`}</p>
+      <button type="button" onClick={props.onClose}>
+        Close review
+      </button>
+    </div>
+  ),
 }));
 
 const threadRef = {
@@ -131,9 +160,18 @@ const show = (offer: AgentdHandoffOffer) =>
     </RegistryProvider>,
   );
 
+const step = (seq: number, phase: string, text: string) => ({
+  seq,
+  at: "2026-12-04T10:00:00Z",
+  phase,
+  text,
+});
+
 it("shows a cloud task at once with where, the cap and Stop, then its state and cost", async () => {
   state.row = row();
   state.task = task();
+  state.live = task();
+  state.progress = null;
   state.route = route();
   await using screen = await show({ id: ID, placement: "cloud" });
   await expect
@@ -142,6 +180,53 @@ it("shows a cloud task at once with where, the cap and Stop, then its state and 
   await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
   await expect.element(screen.getByText("Running")).toBeVisible();
   await expect.element(screen.getByText("US$0.04")).toBeVisible();
+  // An Engine that summarises no steps leaves the card as it was.
+  await expect.element(screen.getByTestId("thread-task-progress")).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole("button", { name: "Show progress" }))
+    .not.toBeInTheDocument();
+  expect(state.progressReads.every((id) => id === null)).toBe(true);
+});
+
+it("shows a running cloud task's latest step and lists its steps on Show progress", async () => {
+  state.row = row();
+  state.task = task({ progress: step(3, "agent", "Edit src/auth.ts") });
+  state.live = task({ progress: step(4, "check", "go test ./...") });
+  state.progress = {
+    state: "running",
+    events: [
+      step(2, "setup", "Clone acme/app"),
+      step(3, "agent", "Edit src/auth.ts"),
+      step(5, "fix", "Edit src/auth_test.go"),
+    ],
+  };
+  state.route = route();
+  state.liveReads = [];
+  state.progressReads = [];
+  await using screen = await show({ id: ID, placement: "cloud" });
+  await expect
+    .element(screen.getByTestId("thread-task-progress"))
+    .toHaveTextContent("Running check · go test ./...");
+  expect(state.liveReads.at(-1)).toBe(ID);
+  expect(state.progressReads.every((id) => id === null)).toBe(true);
+
+  await screen.getByRole("button", { name: "Show progress" }).click();
+  const list = screen.getByRole("list", { name: "Task progress" });
+  await expect.element(list).toBeVisible();
+  expect(state.progressReads.at(-1)).toBe(ID);
+  expect(Array.from(list.element().querySelectorAll("li"), (item) => item.textContent)).toEqual([
+    "Setting up · Clone acme/app",
+    "Working · Edit src/auth.ts",
+    "Fixing check failures · Edit src/auth_test.go",
+  ]);
+  // The list's newer step replaces the line's.
+  await expect
+    .element(screen.getByTestId("thread-task-progress"))
+    .toHaveTextContent("Fixing check failures · Edit src/auth_test.go");
+
+  await screen.getByRole("button", { name: "Hide progress" }).click();
+  await expect.element(list).not.toBeInTheDocument();
+  expect(state.progressReads.at(-1)).toBeNull();
 });
 
 it("names a local fallback's reason and offers Install App", async () => {
@@ -385,4 +470,43 @@ it("shows the result with Open PR, Pull to local and Continue, and pulls only wh
     input: { id: ID, cwd: "/work/repo", overUncommitted: false },
   });
   await expect.element(page.getByText(`agentd/${ID} is in this checkout now.`)).toBeVisible();
+});
+
+it("shows a finished task's changes and opens their diff from the card", async () => {
+  state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
+  state.task = task({
+    state: "done",
+    verdict: { verdict: "verified", check: "passed", delivery: null, next: null },
+    branch: `agentd/${ID}`,
+    changes: { files: 5, additions: 42, deletions: 18 },
+    progress: step(9, "done", "Pushed agentd/" + ID),
+  });
+  state.route = route();
+  state.liveReads = [];
+  await using screen = await show({ id: ID, placement: "cloud" });
+  const changes = screen.getByRole("button", {
+    name: "Review changes: 42 additions, 18 deletions in 5 files",
+  });
+  await expect.element(changes).toHaveTextContent("+42-18· 5 files");
+  await expect.element(screen.getByRole("button", { name: "Pull to local" })).toBeVisible();
+  // A finished task is not read again for its progress, and shows no progress line.
+  expect(state.liveReads.every((id) => id === null)).toBe(true);
+  await expect.element(screen.getByTestId("thread-task-progress")).not.toBeInTheDocument();
+
+  await changes.click();
+  const dialog = screen.getByRole("dialog", { name: "Review changes" });
+  await expect.element(dialog.getByText(`${ID} agentd/${ID} in /work/repo`)).toBeVisible();
+  await screen.getByRole("button", { name: "Close review" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+});
+
+it("shows no changes line for a task Engine counted none for", async () => {
+  state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
+  state.task = task({ state: "done", branch: `agentd/${ID}` });
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "cloud" });
+  await expect.element(screen.getByRole("button", { name: "Pull to local" })).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: /^Review changes/ }))
+    .not.toBeInTheDocument();
 });

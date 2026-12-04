@@ -1,6 +1,7 @@
 import {
   type AgentdCloudEstimateInput,
   type AgentdCloudReposInput,
+  type AgentdTaskProgress,
   WS_METHODS,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -28,6 +29,25 @@ export const whenUnknownRequest =
         defect === `Unknown request tag: ${tag}` ? Effect.succeed(fallback) : Effect.die(defect),
       ),
     );
+
+/** How many of a task's progress steps a client keeps: the card lists the last ones only. */
+export const TASK_PROGRESS_LIMIT = 100;
+
+export const EMPTY_TASK_PROGRESS: AgentdTaskProgress = { state: null, events: [] };
+
+/** Adds a frame's new steps to those held, in order, keeping the last TASK_PROGRESS_LIMIT. */
+export function applyTaskProgressFrame(
+  held: AgentdTaskProgress,
+  frame: AgentdTaskProgress,
+): AgentdTaskProgress {
+  const last = held.events.at(-1)?.seq ?? -1;
+  const added = frame.events.filter((event) => event.seq > last);
+  return {
+    state: frame.state,
+    events:
+      added.length === 0 ? held.events : [...held.events, ...added].slice(-TASK_PROGRESS_LIMIT),
+  };
+}
 
 /**
  * agentd on one environment: its status, its tasks and their output, and the commands that start
@@ -182,6 +202,22 @@ export function createAgentdEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       transform: (frames) =>
         frames.pipe(Stream.scan(() => EMPTY_COMMAND_OUTPUT, applyCommandOutputFrame)),
+    }),
+    // The same read, repeated while a card shows a running cloud task, for its latest step.
+    liveTask: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:live-task",
+      tag: WS_METHODS.agentdTask,
+      idleTtlMs: 0,
+      staleTimeMs: 5_000,
+      refreshIntervalMs: 5_000,
+    }),
+    // Read only while a card lists a task's progress: each reader keeps a server poll alive.
+    taskProgress: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:agentd:task-progress",
+      tag: WS_METHODS.agentdSubscribeTaskProgress,
+      idleTtlMs: 0,
+      transform: (frames) =>
+        frames.pipe(Stream.scan(() => EMPTY_TASK_PROGRESS, applyTaskProgressFrame)),
     }),
     approvals,
     inbox,

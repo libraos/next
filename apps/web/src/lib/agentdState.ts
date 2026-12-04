@@ -66,6 +66,28 @@ export function useAgentdTaskOutput(id: AgentdHandoffId | null, target?: Environ
   );
 }
 
+/** The task read again every few seconds while `id` is not null, for a running task's latest step. */
+export function useAgentdLiveTask(id: AgentdHandoffId | null, target?: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || id === null
+      ? null
+      : agentdEnvironment.liveTask({ environmentId, input: { id } }),
+    useMessages(),
+  );
+}
+
+/** The task's last summarised steps and each new one, read only while `id` is not null. */
+export function useAgentdTaskProgress(id: AgentdHandoffId | null, target?: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || id === null
+      ? null
+      : agentdEnvironment.taskProgress({ environmentId, input: { id } }),
+    useMessages(),
+  );
+}
+
 export function useAgentdApprovals(target?: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(

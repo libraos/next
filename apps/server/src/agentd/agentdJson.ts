@@ -3,14 +3,18 @@ import type {
   AgentdApprovalListJson,
   AgentdDoctorJson,
   AgentdHandoffListJsonRow,
+  AgentdHandoffProgressJson,
   AgentdHandoffShowJson,
   AgentdHolder,
   AgentdInboxItem,
   AgentdInboxListJson,
   AgentdPerson,
+  AgentdProgressEvent,
   AgentdRunsOn,
   AgentdStatus,
   AgentdTask,
+  AgentdTaskChanges,
+  AgentdTaskProgress,
   AgentdTaskRow,
   AgentdUserListJson,
   AgentdWhoJson,
@@ -160,6 +164,38 @@ export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
   };
 }
 
+type ProgressEventJson = NonNullable<AgentdHandoffProgressJson["events"]>[number];
+
+/** One of Engine's progress events, or null for one without a sequence number or any text. */
+function progressEvent(json: ProgressEventJson | null | undefined): AgentdProgressEvent | null {
+  const text = json?.text?.trim() ?? "";
+  if (json?.seq == null || !Number.isSafeInteger(json.seq) || text === "") return null;
+  return { seq: json.seq, at: nonEmpty(json.at), phase: json.phase?.trim() ?? "", text };
+}
+
+/** `handoff progress --json` as the card reads it, with the sequence number to ask after next. */
+export function taskProgress(
+  json: AgentdHandoffProgressJson,
+  after: number,
+): AgentdTaskProgress & { readonly next: number; readonly unsupported: boolean } {
+  const events = (json.events ?? []).flatMap((event) => {
+    const read = progressEvent(event);
+    return read === null || read.seq <= after ? [] : [read];
+  });
+  const last = events.reduce((max, event) => Math.max(max, event.seq), after);
+  const next =
+    json.next != null && Number.isSafeInteger(json.next) && json.next >= last ? json.next : last;
+  return { state: nonEmpty(json.state), events, next, unsupported: json.unsupported === true };
+}
+
+function taskChanges(json: AgentdHandoffShowJson["worker_changes"]): AgentdTaskChanges | null {
+  const counts = [json?.files, json?.additions, json?.deletions];
+  if (!counts.every((count) => count != null && Number.isSafeInteger(count) && count >= 0))
+    return null;
+  const [files, additions, deletions] = counts as [number, number, number];
+  return { files, additions, deletions };
+}
+
 function optionalReport(note: string | null | undefined): { report?: string } {
   const report = nonEmpty(note);
   return report === null ? {} : { report };
@@ -277,6 +313,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     .map((message) => (message ? cloudGitHubRefusal(message) : null))
     .find((reason) => reason !== null);
   const costUrl = webUrl(show.cloud?.cost_url);
+  const progress = progressEvent(show.cloud?.progress_latest);
+  const changes = taskChanges(show.worker_changes);
   const pickup = queuePickup(show, viewer);
   const queueReason = nonEmpty(show.queue_reason);
   const parked = nonEmpty(show.parked);
@@ -344,6 +382,8 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     branch: nonEmpty(show.worker_branch) ?? nonEmpty(show.lease_branch),
     note: cloudNote ?? nonEmpty(show.worker_note) ?? nonEmpty(show.close_reason),
     ...optionalReport(show.report_note),
+    ...(progress === null ? {} : { progress }),
+    ...(changes === null ? {} : { changes }),
     ...optionalWait(show),
     project: nonEmpty(show.project),
     hasLog: nonEmpty(show.worker_log) !== null,

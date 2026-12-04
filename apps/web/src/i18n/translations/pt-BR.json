@@ -3274,23 +3274,10 @@
   "d66b817f2fe5b694": "Tempo desde o início da tarefa",
   "ea46cd53004e3b7b": "Tempo do início da tarefa até a última atualização",
   "864f9438f3e5a492": "Esperando há muito tempo",
-  "c02864b51cd0643d": "Cost unavailable",
-  "9180c906dd218a94": [
-    "Estimated cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "16d7d2d91595ccc9": [
-    "Cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
+  "8747248ce40d33be": "Branch",
+  "298ff7a5cf4e2568": "Unavailable",
+  "0cadd55f11530680": "Estimated cost",
+  "f144193ca84271f5": "Custo",
   "b5210e40aa57d3d0": "Budget used",
   "2a3aad5091e435a0": [
     "Time: ",
@@ -3348,8 +3335,6 @@
   "8157da18a493cabf": "Latest report",
   "dc6fbc8cd1b7528b": "Check result",
   "de4069eb8cca9f58": "No check result was recorded.",
-  "39bbd757e4977de7": "Next step",
-  "bb2f7d6da8c0ba52": "No next step was recorded.",
   "bba1e3a22505b87f": "Iniciando…",
   "f75eaf9d9dc76ea1": "Continuar nesta máquina",
   "11c0f6db3317960c": [
@@ -3395,45 +3380,15 @@
   "5be144476e4fe449": "Your ChatGPT subscription",
   "a0a9216d601d2a9f": "Your Claude subscription",
   "35c01798af22a7d2": "Your API key",
-  "91b7cf85b9257618": [
-    "Worker cost: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "657d054cf2cf8072": "Inference: billed to your ChatGPT plan",
-  "d4aed6cf1f1320c1": "Inference: billed to your Claude plan",
-  "f0a3b6c634005437": "Inference: billed by your provider",
-  "55ef559afc9d79f5": [
-    "Inference: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "9061e0e8eb5009f4": [
-    "Total (LibraOS): ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
-  "bd62e25fc77404d5": [
-    "Branch: ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ],
+  "91b40cc5ab2fd703": "Worker cost",
+  "791f268c965b3592": "Inference",
+  "019fc25332367d9a": "Billed to your ChatGPT plan",
+  "2638e1148d82c395": "Billed to your Claude plan",
+  "5068e32811182556": "Billed by your provider",
+  "d55ed6218137a8b8": "Total (LibraOS)",
   "054addb669385cde": "Agent unknown",
   "5eceb3d89a7bfa33": "Libere esta tarefa em um terminal do LibraOS Engine.",
   "08396a09e73d2bda": "Verifique se há um pedido de aprovação de comando na caixa de entrada do LibraOS Engine.",
-  "4a690634dc7d2014": "Branch unavailable",
   "b64b09bd048f268b": [
     "Couldn't load task details: ",
     {
@@ -3982,8 +3937,11 @@
     }
   ],
   "bc2618a1721db675": "Ver custo",
+  "3fe4ff7011e34e23": "O GitHub não tem a branch {branch}, então a cópia dela em {checkout} é comparada com o commit que está lá.",
+  "168e7838aac3713c": "As alterações da tarefa, comparadas em {checkout}.",
   "70227be0635ae14a": "Branch {branch} against the default branch, compared in {checkout}.",
   "3516a93a69d05010": "Fetching the branch from GitHub…",
+  "f4db8a27ec35f196": "Esta branch não tem alterações que este checkout ainda não tenha.",
   "98d35a12a5e5b9a8": "This branch has no changes against the default branch.",
   "e2a0b11306b11e8d": "The branch changes too much to show here; only the first files are shown.",
   "30e5685f395a35b8": "Open pull request",
@@ -4661,7 +4619,10 @@
   "85f63fdc66c617bc": "A verificação falhou",
   "cd9e0573b4527cba": "Not started",
   "599643b50c24d765": "Cloud job ended: {state}",
+  "1aca4b32d17a34d0": "Revisar alterações: {additions} adições, {deletions} exclusões em {count, plural, one {{count} arquivo} other {{count} arquivos}}",
+  "fab50022ebd1b4e9": "· {count, plural, one {{count} arquivo} other {{count} arquivos}}",
   "eb0b451eefb2b112": "Continue task {id} on its branch {branch}: ",
+  "c600f1237e29149a": "Progresso da tarefa",
   "4eb495c3d980c6d0": "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
   "bfcdf2aae6e334cc": "{branch} is in this checkout now.",
   "d5bc97c9352fe0bc": "This checkout already has {branch}.",
@@ -4684,6 +4645,8 @@
       "v": "v"
     }
   ],
+  "37f138833c9bfa07": "Ocultar progresso",
+  "a2ae38bc83bf0e1a": "Mostrar progresso",
   "8a1729bc226e207c": "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin to raise it. This task runs on this machine.",
   "ad6f4e0670f9160f": [
     "Your own limit on the team’s Cloud Workers allowance is reached. Ask your team admin, ",
@@ -4708,6 +4671,7 @@
   "9cb196053b09c2b0": "Open PR",
   "7ac4455553fe632a": "Continuar",
   "b90e87f4b7125237": "Detalhes",
+  "3bb0c5469a39a0f6": "Ainda não há progresso.",
   "3befbe3dae383b10": "Upgrade",
   "08b417315e005899": "Turn on overage",
   "86b5fa126492bfed": "Install App",
@@ -4828,6 +4792,8 @@
   "67183f4381dff636": "Verified",
   "b4ccb2d051498de4": "Result unavailable",
   "92ffc3a81f849f9c": "Needs work",
+  "b63bf79de77e0f7a": "Not verified: no check ran",
+  "85f63fdc66c617bc": "Check failed",
   "2e40db19e07d9e0b": "Cloud Workers não está configurado",
   "bd348ef79cb5c7ae": "não foi possível verificar sua conta LibraOS",
   "4dbf731374b38e1e": "Run tasks on está definido como esta máquina",
@@ -4898,6 +4864,11 @@
   "5d93119a3f2967d9": "Executa em um Cloud Worker.",
   "a623a5ad170aca24": "Executa nesta máquina.",
   "51e5a66add056008": "Executa nesta máquina: {reason}.",
+  "e7c18f33bc1326f7": "Configurando",
+  "952e6776f420b5f3": "Executando a verificação",
+  "672171219df96e68": "Corrigindo falhas da verificação",
+  "3c504678888984ec": "Enviando",
+  "578bfb362bdb2fd1": "Finalizando",
   "87e3e1be8d076ca6": "Não foi possível acessar este ambiente. Tente novamente.",
   "74a8fc3d3e10acaf": "Este link de login está incompleto",
   "820397d04d4ea2df": "Feche esta página e inicie o login novamente pelo seu agente.",
@@ -6619,7 +6590,6 @@
   "6657de14eaa305f3": "Configuração do worktree cancelada",
   "1600a13f16305896": "pulada",
   "c2a1ccfd0e37bae4": "Configuração do worktree",
-  "8747248ce40d33be": "Branch",
   "6769d95831ddd2d2": "Base",
   "8a26eab2f53bfc4e": "Caminho",
   "dc60a55261658ce6": "Configuração",
@@ -14245,7 +14215,6 @@
   "9d9d32b401d2931a": "{count, plural, one {{count} processo de terminal em execução} other {{count} processos de terminal em execução}}",
   "ade06f6723949b39": "Ocorreu um erro",
   "021fe65858278fe9": "Adiar thread",
-  "e7c18f33bc1326f7": "Configurando",
   "26375cafb52d0503": "Meta",
   "ad78fae7d373cf21": "Trabalhando",
   "0a260c7744afd0be": "Aguardando",
@@ -14554,7 +14523,6 @@
   "6753deea17e91bf5": "Uso compartilhado do ChatGPT",
   "b3481abb98960bd9": "Totais",
   "8a86175b5560c0b4": "Detalhamento",
-  "f144193ca84271f5": "Custo",
   "fc41173bcd7495a4": "Participação",
   "b4ae29a86f8a6ade": "Tokens",
   "49c4cd88ca4d260a": "Nenhuma atividade nesta janela.",

@@ -297,6 +297,27 @@ export function finishedAgentdTaskLabel(
   return resolve(msg("Needs work", { $context: "result of background work" }));
 }
 
+/**
+ * What a finished task's check means for the person reading the card: unverified, or failed with
+ * what failed. Engine's `next` is instructions for the agent waiting on the task, so the UI never
+ * shows it. A passed check, or a task that ended without finishing, has no line.
+ */
+export function finishedAgentdTaskCheck(
+  state: string,
+  verdict: Pick<AgentdTaskVerdict, "verdict" | "check"> | null,
+  resolve: MessageResolver = m,
+): { readonly failed: boolean; readonly text: string; readonly failing: string | null } | null {
+  if (verdict === null || verdict.verdict === "verified") return null;
+  if (state !== "done" && state !== "delivered") return null;
+  const check = verdict.check?.trim() ?? "";
+  if (check === "" || /^no (?:check ran|run on record)/u.test(check)) {
+    return { failed: false, text: resolve(msg("Not verified: no check ran")), failing: null };
+  }
+  if (!isFailedAgentdTask(state, verdict)) return null;
+  const failing = /; failing: (.+?)(?:; revert test:|$)/su.exec(check)?.[1]?.trim();
+  return { failed: true, text: resolve(msg("Check failed")), failing: failing || null };
+}
+
 const BUDGET_WARNING = 0.85;
 
 export type AgentdTaskBudgetTone = "progress" | "warning" | "success" | "failure";

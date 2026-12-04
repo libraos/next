@@ -2,7 +2,12 @@ import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 
-import { whenUnknownRequest } from "./agentd.ts";
+import {
+  applyTaskProgressFrame,
+  EMPTY_TASK_PROGRESS,
+  TASK_PROGRESS_LIMIT,
+  whenUnknownRequest,
+} from "./agentd.ts";
 
 const outdated = whenUnknownRequest("agentd.cloudRepos", { state: "server_outdated" } as const);
 
@@ -23,3 +28,21 @@ it.effect("reads a server that predates a request as its fallback, and keeps oth
     }
   }),
 );
+
+const step = (seq: number) => ({ seq, at: null, phase: "agent", text: `Step ${seq}` });
+
+it("adds each frame's new steps to those held, and keeps only the last ones", () => {
+  const first = applyTaskProgressFrame(EMPTY_TASK_PROGRESS, {
+    state: "running",
+    events: [step(1), step(2)],
+  });
+  const quiet = applyTaskProgressFrame(first, { state: "running", events: [step(2)] });
+  expect(quiet.events).toBe(first.events);
+  const ended = applyTaskProgressFrame(quiet, { state: "completed", events: [step(2), step(3)] });
+  expect(ended).toEqual({ state: "completed", events: [step(1), step(2), step(3)] });
+
+  const many = Array.from({ length: TASK_PROGRESS_LIMIT + 5 }, (_, index) => step(index + 4));
+  const capped = applyTaskProgressFrame(ended, { state: "running", events: many });
+  expect(capped.events).toHaveLength(TASK_PROGRESS_LIMIT);
+  expect(capped.events.at(-1)?.seq).toBe(TASK_PROGRESS_LIMIT + 8);
+});

@@ -7,6 +7,7 @@ import {
   type AgentdError,
   AgentdHandoffListJson,
   type AgentdHandoffListJsonRow,
+  AgentdHandoffProgressJson,
   AgentdHandoffShowJson,
   AgentdInboxListJson,
   AgentdInstallRecord,
@@ -62,6 +63,7 @@ import {
   type AgentdStopTaskInput,
   type AgentdTask,
   type AgentdTaskInput,
+  type AgentdTaskProgress,
   type AgentdCloudModelSourceInput,
   type AgentdTaskRow,
   type AgentdTaskOther,
@@ -136,6 +138,13 @@ export class AgentdBridge extends Context.Service<
     readonly subscribeTaskOutput: (
       input: AgentdTaskInput,
     ) => Stream.Stream<OrchestrationV2CommandOutputFrame, AgentdError>;
+    /**
+     * `handoff progress`: the last of the run's summarised steps, then each one Engine adds, until
+     * the task ends. Fails at once on an Engine without the command.
+     */
+    readonly subscribeTaskProgress: (
+      input: AgentdTaskInput,
+    ) => Stream.Stream<AgentdTaskProgress, AgentdError>;
     readonly stopTask: (input: AgentdStopTaskInput) => Effect.Effect<{}, AgentdError>;
     /** `handoff recheck`: reruns the task's check; a failed check fails with agentd's output. */
     readonly recheckTask: (input: AgentdTaskInput) => Effect.Effect<{}, AgentdError>;
@@ -181,8 +190,10 @@ export class AgentdBridge extends Context.Service<
     readonly cloudEstimate: (
       input: AgentdCloudEstimateInput,
     ) => Effect.Effect<AgentdCloudEstimate | null>;
+    /** A branch GitHub lacks is read from the checkout only when readsHostFiles, as its diff preview is. */
     readonly cloudReview: (
       input: AgentdCloudReviewInput,
+      readsHostFiles: boolean,
     ) => Effect.Effect<AgentdCloudReview, AgentdError>;
     /** `agentd cloud setup` with the account key on stdin; the balance it verified. */
     readonly cloudConfigure: (
@@ -266,6 +277,9 @@ const OUTPUT_POLL_INTERVAL = Duration.seconds(1);
 // Re-read the task this many output polls apart to learn whether its worker still runs.
 const OUTPUT_STATE_EVERY = 5;
 const OUTPUT_TAIL_BYTES = 64 * 1024;
+const PROGRESS_POLL_INTERVAL = Duration.seconds(5);
+// The card lists the last steps only; Engine keeps up to 500 per job.
+const PROGRESS_EVENTS = 100;
 // agentd reads are host reads a client asks for while it shows them, as diagnostics are.
 const POLL_SCOPE = { type: "diagnostics" } as const;
 const RUNNING_STATES = new Set(["offered", "claimed"]);
@@ -278,6 +292,14 @@ const CLOUD_FINAL_STATES = new Set([
   "cancelled",
   "settlement_conflict",
   "expired",
+]);
+// Where `handoff progress` stops: a cloud job's final state, or the task's own once it ended.
+const PROGRESS_FINAL_STATES = new Set([
+  ...CLOUD_FINAL_STATES,
+  "done",
+  "delivered",
+  "cancelled",
+  "declined",
 ]);
 // The watchdog syncs cloud jobs each pass; while one may not run, a shown list syncs this often.
 const CLOUD_SYNC_INTERVAL = Duration.seconds(30);
@@ -320,6 +342,7 @@ function decodeJson<S extends Schema.Top & { readonly DecodingServices: never }>
 const decodeDoctor = decodeJson(AgentdDoctorJson);
 const decodeList = decodeJson(AgentdHandoffListJson);
 const decodeShow = decodeJson(AgentdHandoffShowJson);
+const decodeProgress = decodeJson(AgentdHandoffProgressJson);
 const decodeApprovals = decodeJson(AgentdApprovalListJson);
 const decodeInbox = decodeJson(AgentdInboxListJson);
 const decodeUsers = decodeJson(AgentdUserListJson);
@@ -827,6 +850,41 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       }),
     );
 
+  const readProgress = (id: string, after: number) =>
+    args(() => agentdArgs.progress(id, after)).pipe(
+      Effect.flatMap((argv) => run(argv)),
+      Effect.flatMap(decodeProgress),
+      Effect.map((json) => AgentdJson.taskProgress(json, after)),
+    );
+
+  // A later failed read keeps the stream for the next poll; a finished task's last frame ends it,
+  // as does a Job API that keeps no progress.
+  const subscribeTaskProgress: AgentdBridge["Service"]["subscribeTaskProgress"] = (input) =>
+    Stream.paginate(
+      null as { readonly after: number; readonly state: string | null } | null,
+      (previous) =>
+        Effect.gen(function* () {
+          const emit = (read: ReturnType<typeof AgentdJson.taskProgress>) => {
+            const frame = { state: read.state, events: read.events.slice(-PROGRESS_EVENTS) };
+            const changed =
+              previous === null || read.events.length > 0 || read.state !== previous.state;
+            const more =
+              !read.unsupported && (read.state === null || !PROGRESS_FINAL_STATES.has(read.state));
+            return [
+              changed ? [frame] : [],
+              more ? Option.some({ after: read.next, state: read.state }) : Option.none(),
+            ] as const;
+          };
+          if (previous === null) return emit(yield* readProgress(input.id, 0));
+          yield* Effect.sleep(PROGRESS_POLL_INTERVAL);
+          if (!(yield* backgroundPolicy.shouldRunScopeWork(POLL_SCOPE))) {
+            return [[], Option.some(previous)] as const;
+          }
+          const read = yield* readProgress(input.id, previous.after).pipe(Effect.option);
+          return Option.isNone(read) ? ([[], Option.some(previous)] as const) : emit(read.value);
+        }),
+    ).pipe(Stream.withSpan("AgentdBridge.subscribeTaskProgress"));
+
   const claudeTrust = makeClaudeTrust({
     fs,
     path: pathService,
@@ -1311,6 +1369,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       return { ...details, attachCommand: claudeAttachCommand(head) };
     }),
     subscribeTaskOutput,
+    subscribeTaskProgress,
     stopTask: Effect.fn("AgentdBridge.stopTask")(function* (input) {
       yield* run(yield* args(() => agentdArgs.cancel(input.id, input.reason)));
       yield* invalidateOlderOffers;
