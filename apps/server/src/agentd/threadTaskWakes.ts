@@ -19,15 +19,19 @@ export class ThreadTaskWakes extends Context.Service<
     /** ThreadTasks answers `absorbs`; until it does, no wake is absorbed. */
     readonly answer: (absorbs: Absorbs) => Effect.Effect<void>;
   }
->()("t3/agentd/ThreadTaskWakes") {}
+>()("t3/agentd/threadTaskWakes") {}
 
 export const layer = Layer.effect(
   ThreadTaskWakes,
   Effect.gen(function* () {
     const current = yield* Ref.make<Absorbs>(() => Effect.succeed(false));
     return {
-      absorbs: (threadId) => Ref.get(current).pipe(Effect.flatMap((absorbs) => absorbs(threadId))),
-      answer: (absorbs) => Ref.set(current, absorbs),
+      absorbs: Effect.fn("ThreadTaskWakes.absorbs")(function* (threadId: ThreadId) {
+        return yield* (yield* Ref.get(current))(threadId);
+      }),
+      answer: Effect.fn("ThreadTaskWakes.answer")(function* (absorbs: Absorbs) {
+        yield* Ref.set(current, absorbs);
+      }),
     };
   }),
 );
