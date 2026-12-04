@@ -143,6 +143,51 @@ describe("deriveMessagesTimelineRows", () => {
     expect(reply).toMatchObject({ suppressEmptyResponse: expected });
   });
 
+  // agentd: a Codex Code Mode offer's only trace is Engine's record, linked as a notice card.
+  it.each([
+    ["reply-run", true],
+    ["other-run", false],
+  ] as const)(
+    "marks the reply of a turn whose card is in %s handed off: %s",
+    (cardRun, expected) => {
+      const at = "2026-12-04T16:32:50Z";
+      const runId = RunId.make("reply-run");
+      const rows = deriveMessagesTimelineRows({
+        timelineEntries: [
+          {
+            kind: "agentd-task",
+            id: "card",
+            createdAt: at,
+            runId: RunId.make(cardRun),
+            offer: { id: "hof-0c0616a4b1" },
+          },
+          {
+            kind: "message",
+            id: "reply",
+            createdAt: at,
+            message: {
+              id: MessageId.make("reply"),
+              role: "assistant",
+              runId,
+              text: "Handed to a worker.\n\nStatus: remaining - the README line, in task hof-0c0616a4b1",
+              streaming: false,
+              createdAt: at,
+              updatedAt: at,
+            },
+          },
+        ],
+        latestRun: null,
+        isWorking: false,
+        activeTurnStartedAt: null,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+      });
+      const reply = rows.find((row) => row.kind === "message" && row.id === "reply");
+      expect(reply).toMatchObject({ showAssistantMeta: true });
+      expect(reply?.kind === "message" && reply.handedOff === true).toBe(expected);
+    },
+  );
+
   it.each(["alone", "before tool", "before commentary and tool"])(
     "keeps an unfinished task update static %s",
     (placement) => {

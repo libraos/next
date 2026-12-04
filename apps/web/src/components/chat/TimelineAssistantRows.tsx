@@ -115,6 +115,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           />
         ) : null}
         {row.showAssistantMeta &&
+        !row.handedOff &&
         ctx.threadRef &&
         ctx.canOperateThread &&
         row.projectedItem?.item.type === "assistant_message" ? (

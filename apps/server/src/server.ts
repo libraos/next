@@ -850,7 +850,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(
     Layer.provideMerge(ThreadTasks.layer),
-    Layer.provide(ProjectionStoreV2.layer),
+    Layer.provide(Layer.merge(ProjectionStoreV2.layer, ProjectStore.layer)),
     Layer.provide(ProcessRunner.layer),
     Layer.provide(AgentdPlugins.layerLive),
   ),

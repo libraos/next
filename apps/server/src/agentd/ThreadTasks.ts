@@ -3,12 +3,15 @@ import {
   type AgentdError,
   CommandId,
   MessageId,
+  type RunId,
   ThreadId,
+  type AgentdHandoffListJsonRow,
   type AgentdLinkThreadTaskInput,
   type AgentdPullTaskBranchInput,
   type AgentdPullTaskBranchResult,
   type AgentdTaskRow,
   type OrchestrationV2DomainEvent,
+  type OrchestrationV2Run,
 } from "@t3tools/contracts";
 import { threadTaskEnded, threadTaskEndPrompt } from "@t3tools/shared/agentdThreadTask";
 import { agentdHandoffFromToolItem } from "@t3tools/shared/toolOutput";
@@ -28,6 +31,7 @@ import * as Stream from "effect/Stream";
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { forkParked } from "../serverActivation.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
@@ -56,12 +60,40 @@ const POLL_INTERVAL = Duration.seconds(15);
 const MAX_UNLISTED_READS = 5;
 const BRANCH = /^(?!-)[\w./-]{1,200}$/;
 const CARD_TITLE = "Task handed to a worker";
+// Engine's tool for each provider whose chat reaches Engine through its MCP.
+const ENGINE_TOOLS: Readonly<Record<string, string>> = {
+  claudeAgent: "claude",
+  codex: "codex",
+  opencode: "opencode",
+  pi: "pi",
+};
+const ENDED_RUN = new Set(["completed", "interrupted", "failed", "cancelled"]);
+// Engine stamps whole seconds.
+const TURN_SLACK_MS = 2_000;
+const MAX_SEEN_RUNS = 200;
+const KEEP_SEEN_RUN_MS = 60 * 60 * 1000;
+
+interface SeenRun {
+  readonly threadId: ThreadId;
+  readonly runId: RunId;
+  readonly start: number;
+  readonly end: number | null;
+}
+
+const epochMillis = (value: string | null | undefined) => {
+  const millis = value == null ? Number.NaN : Date.parse(value);
+  return Number.isNaN(millis) ? null : millis;
+};
+
+// Engine names a session after its tool (`codex-…`), and lists the tool it joined with.
+const offeredByTool = (row: AgentdHandoffListJsonRow, tool: string) =>
+  (row.origin?.tool ?? row.from?.split("-")[0]) === tool;
 
 export class ThreadTasks extends Context.Service<
   ThreadTasks,
   {
     readonly start: () => Effect.Effect<void, never, Scope.Scope>;
-    /** Links the task an agent's handoff_offer names to its thread. */
+    /** Links a thread's offered tasks: by the offer's tool call, else at the turn's end by Engine's record. */
     readonly handle: (event: OrchestrationV2DomainEvent) => Effect.Effect<void>;
     /** One pass: reads Engine and starts a turn in each thread whose task ended. */
     readonly check: Effect.Effect<void>;
@@ -97,6 +129,7 @@ const make = Effect.gen(function* () {
   const bridge = yield* AgentdBridge;
   const engine = yield* Orchestrator.OrchestratorV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
+  const projects = yield* ProjectStore.ProjectStoreV2;
   const runner = yield* ProcessRunner.ProcessRunner;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
@@ -150,6 +183,16 @@ const make = Effect.gen(function* () {
       })),
     );
 
+  const noteCard = (threadId: ThreadId, runId: RunId, id: string) =>
+    engine.noteRunSystemNotice({
+      threadId,
+      runId,
+      signal: `agentd-task:${id}`,
+      title: CARD_TITLE,
+      message: `LibraOS Engine task ${id}`,
+      agentdHandoff: id,
+    });
+
   // Hand to a worker in a thread has no tool call there: a notice on the thread's latest run is
   // its card. A thread with no run yet shows the task in Background tasks only.
   const link: ThreadTasks["Service"]["link"] = Effect.fn("ThreadTasks.link")(
@@ -159,14 +202,7 @@ const make = Effect.gen(function* () {
       const { thread, run } = yield* latestRun(threadId);
       if (thread.deletedAt !== null || !(yield* record(input, "dialog"))) return;
       if (run === undefined) return;
-      yield* engine.noteRunSystemNotice({
-        threadId,
-        runId: run.id,
-        signal: `agentd-task:${input.id}`,
-        title: CARD_TITLE,
-        message: `LibraOS Engine task ${input.id}`,
-        agentdHandoff: input.id,
-      });
+      yield* noteCard(threadId, run.id, input.id);
     },
     (effect) =>
       effect.pipe(
@@ -182,6 +218,114 @@ const make = Effect.gen(function* () {
     if (item.type !== "dynamic_tool" || item.status !== "completed") return;
     const offer = agentdHandoffFromToolItem(item);
     if (offer !== undefined) yield* record({ threadId: event.threadId, id: offer.id }, "agent");
+  });
+
+  // A turn's offer need not be a tool call Next can read (Codex Code Mode runs it inside a
+  // script), so at a turn's end Engine's own record is read: a handoff it made in that time, from
+  // the thread's folder, by a chat session of the thread's provider, that no thread has yet.
+  const seenRuns = new Map<RunId, SeenRun>();
+
+  const noteRun = (run: OrchestrationV2Run, now: number): SeenRun | undefined => {
+    if (run.startedAt === null) return undefined;
+    const before = seenRuns.get(run.id);
+    const ended = ENDED_RUN.has(run.status);
+    const seen: SeenRun = {
+      threadId: run.threadId,
+      runId: run.id,
+      start: DateTime.toEpochMillis(run.startedAt),
+      end: ended
+        ? run.completedAt === null
+          ? now
+          : DateTime.toEpochMillis(run.completedAt)
+        : null,
+    };
+    seenRuns.set(run.id, seen);
+    for (const [id, entry] of seenRuns) {
+      if (
+        seenRuns.size <= MAX_SEEN_RUNS &&
+        (entry.end === null || now - entry.end < KEEP_SEEN_RUN_MS)
+      )
+        continue;
+      if (id !== run.id) seenRuns.delete(id);
+    }
+    return ended && (before === undefined || before.end === null) ? seen : undefined;
+  };
+
+  const turnPlace = Effect.fn("ThreadTasks.turnPlace")(function* (seen: SeenRun) {
+    const { thread, runs, providerThreads } = yield* projections.getThreadRecords(seen.threadId, [
+      "runs",
+      "providerThreads",
+    ]);
+    const run = runs.find((entry) => entry.id === seen.runId);
+    const driver = providerThreads.find((entry) => entry.id === run?.providerThreadId)?.driver;
+    const root =
+      thread.worktreePath ??
+      Option.getOrUndefined(yield* projects.get(thread.projectId))?.workspaceRoot;
+    if (thread.deletedAt !== null || root === undefined) return undefined;
+    return {
+      dir: root,
+      tool: driver === undefined ? undefined : ENGINE_TOOLS[driver],
+      // Works for its parent, which reports its tasks; it takes no turn when one ends.
+      subagent: thread.lineage.relationshipToParent === "subagent",
+    };
+  });
+
+  // macOS folders are case-insensitive, and a path can pass through a link: the same folder is
+  // the same device and inode.
+  const sameDirectory = (left: string, right: string) =>
+    pathService.resolve(left) === pathService.resolve(right)
+      ? Effect.succeed(true)
+      : Effect.all([fs.stat(left), fs.stat(right)]).pipe(
+          Effect.map(
+            ([a, b]) =>
+              a.type === "Directory" &&
+              a.dev === b.dev &&
+              Option.isSome(a.ino) &&
+              Option.isSome(b.ino) &&
+              a.ino.value === b.ino.value,
+          ),
+          Effect.orElseSucceed(() => false),
+        );
+
+  const linkCreated = Effect.fn("ThreadTasks.linkCreated")(function* (seen: SeenRun) {
+    const place = yield* turnPlace(seen);
+    if (place?.tool === undefined || place.subagent || seen.end === null) return;
+    const { dir, tool } = place;
+    const from = seen.start - TURN_SLACK_MS;
+    const to = seen.end + TURN_SLACK_MS;
+    const linked = new Set(links.map((entry) => entry.id));
+    const rows = (yield* bridge.recentHandoffs).filter(
+      (row) =>
+        !linked.has(row.id) && offeredByTool(row, tool) && (epochMillis(row.updated) ?? to) >= from,
+    );
+    const here = yield* Effect.filter(rows, (row) => {
+      const origin = row.origin?.dir ?? row.worker_cwd;
+      return origin == null ? Effect.succeed(false) : sameDirectory(origin, dir);
+    });
+    if (here.length === 0) return;
+    // With two threads at work in one folder, Engine's record cannot tell whose offer it was.
+    for (const other of seenRuns.values()) {
+      if (other.threadId === seen.threadId || other.start > to || (other.end ?? to) < from)
+        continue;
+      const otherPlace = yield* turnPlace(other).pipe(Effect.orElseSucceed(() => undefined));
+      if (otherPlace === undefined || otherPlace.subagent) continue;
+      if (yield* sameDirectory(otherPlace.dir, dir)) return;
+    }
+    for (const row of here) {
+      const task = Option.getOrNull(yield* bridge.task({ id: row.id }).pipe(Effect.option));
+      const created = epochMillis(task?.created);
+      if (created === null || created < from || created > to) continue;
+      if (yield* record({ threadId: seen.threadId, id: row.id }, "agent"))
+        yield* noteCard(seen.threadId, seen.runId, row.id);
+    }
+  });
+
+  const linkTurnOffers = Effect.fn("ThreadTasks.linkTurnOffers")(function* (
+    event: OrchestrationV2DomainEvent,
+  ) {
+    if (event.type !== "run.created" && event.type !== "run.updated") return;
+    const ended = noteRun(event.payload, DateTime.toEpochMillis(yield* DateTime.now));
+    if (ended !== undefined) yield* linkCreated(ended);
   });
 
   const continueThread = Effect.fn("ThreadTasks.continueThread")(function* (
@@ -405,6 +549,12 @@ const make = Effect.gen(function* () {
   const handle: ThreadTasks["Service"]["handle"] = (event) =>
     linkOffered(event).pipe(
       Effect.catchCause((cause) => Effect.logWarning("thread task link failed", { cause })),
+      // Engine is not set up everywhere; a failed read is no news then.
+      Effect.andThen(
+        linkTurnOffers(event).pipe(
+          Effect.catchCause((cause) => Effect.logDebug("turn offers not read", { cause })),
+        ),
+      ),
     );
 
   return { start, handle, check, link, pullBranch } satisfies ThreadTasks["Service"];

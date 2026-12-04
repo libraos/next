@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as ServerConfig from "../config.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 import * as ThreadTasks from "./ThreadTasks.ts";
@@ -100,6 +101,7 @@ const layer = ThreadTasks.layer.pipe(
   Layer.provide(Layer.mock(AgentdBridge)({ task: () => Effect.succeed(task) })),
   Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
   Layer.provide(Layer.mock(ProjectionStore.ProjectionStoreV2)({})),
+  Layer.provide(Layer.mock(ProjectStore.ProjectStoreV2)({})),
   Layer.provide(ProcessRunner.layer),
   Layer.provide(Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-pull-" }))),
   Layer.provide(NodeServices.layer),
