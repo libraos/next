@@ -145,3 +145,60 @@ it("clears an extension prompt when the saved gateway is removed", async () => {
   await screen.rerender(<CustomGatewayForm environmentId={environmentId} />);
   await expect.element(action).not.toBeInTheDocument();
 });
+
+it.for([
+  {
+    preset: {
+      name: "Anthropic",
+      url: "https://api.anthropic.com/v1",
+      format: "anthropic",
+      keyRequired: true,
+      urlEditable: false,
+    },
+    agents: ["claude", "opencode"],
+    key: "sk-ant-key",
+  },
+  {
+    preset: {
+      name: "Ollama",
+      url: "http://localhost:11434/v1",
+      format: "openai",
+      keyRequired: false,
+      urlEditable: true,
+    },
+    agents: ["codex", "opencode", "pi"],
+    key: null,
+  },
+] as const)("adds $preset.name with its own URL and format", async ({ preset, agents, key }) => {
+  list.mockReset();
+  add
+    .mockReset()
+    .mockResolvedValueOnce(AsyncResult.success({ kind: "modelsProblem", message: "" }));
+  const environmentId = EnvironmentId.make("test");
+  await using screen = await render(
+    <CustomGatewayForm environmentId={environmentId} preset={preset} />,
+  );
+  await expect.element(screen.getByRole("radio")).not.toBeInTheDocument();
+  if (preset.urlEditable) {
+    await expect.element(screen.getByLabelText("Endpoint URL")).toHaveValue(preset.url);
+  } else {
+    await expect.element(screen.getByLabelText("Endpoint URL")).not.toBeInTheDocument();
+  }
+  if (key === null) {
+    await expect.element(screen.getByLabelText("Key (optional)", { exact: true })).toBeVisible();
+  } else {
+    await expect.element(screen.getByRole("button", { name: "Add gateway" })).toBeDisabled();
+    await screen.getByLabelText("Key", { exact: true }).fill(key);
+  }
+  await screen.getByRole("button", { name: "Add gateway" }).click();
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    environmentId,
+    input: {
+      url: preset.url,
+      format: preset.format,
+      agents,
+      ...(key === null ? {} : { key }),
+      name: preset.name,
+    },
+  });
+});

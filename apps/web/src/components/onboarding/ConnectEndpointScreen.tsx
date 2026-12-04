@@ -27,7 +27,8 @@ import { AnthropicIcon, OllamaIcon, OpenAI } from "../Icons";
 import { T3Wordmark } from "../T3Wordmark";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { CustomGatewayForm } from "./CustomGatewayForm";
+import { BedrockForm } from "./BedrockForm";
+import { CustomGatewayForm, type EndpointPreset } from "./CustomGatewayForm";
 import { CustomGatewayList } from "./CustomGatewayList";
 
 const agents = ["Claude Code", "Codex", "opencode"] as const;
@@ -48,11 +49,37 @@ const endpoints: ReadonlyArray<{
     agents: ["Claude Code", "opencode"],
     Icon: AnthropicIcon,
   },
-  { id: "openai", label: msg("OpenAI API key"), agents: ["Codex", "opencode"], Icon: OpenAI },
-  { id: "bedrock", label: msg("AWS Bedrock"), agents, Icon: ServerIcon },
-  { id: "ollama", label: msg("Ollama"), agents, Icon: OllamaIcon },
+  { id: "openai", label: msg("OpenAI API key"), agents: ["Codex", "opencode", "Pi"], Icon: OpenAI },
+  { id: "bedrock", label: msg("AWS Bedrock"), agents: ["Claude Code"], Icon: ServerIcon },
+  { id: "ollama", label: msg("Ollama"), agents: ["Codex", "opencode", "Pi"], Icon: OllamaIcon },
   { id: "custom", label: msg("Custom endpoint"), agents: gatewayAgents, Icon: Settings2Icon },
 ];
+
+// A provider's own API is a custom endpoint whose URL and format are known.
+const presets: Readonly<Record<string, EndpointPreset>> = {
+  anthropic: {
+    name: "Anthropic",
+    url: "https://api.anthropic.com/v1",
+    format: "anthropic",
+    keyRequired: true,
+    urlEditable: false,
+  },
+  openai: {
+    name: "OpenAI",
+    url: "https://api.openai.com/v1",
+    format: "openai",
+    keyRequired: true,
+    urlEditable: false,
+  },
+  // Ollama on the machine running Next; another host can be entered.
+  ollama: {
+    name: "Ollama",
+    url: "http://localhost:11434/v1",
+    format: "openai",
+    keyRequired: false,
+    urlEditable: true,
+  },
+};
 
 export function ConnectEndpointScreen({
   gatewayChosen = false,
@@ -69,6 +96,8 @@ export function ConnectEndpointScreen({
 }) {
   const [gatewayOpen, setGatewayOpen] = useState(gatewayChosen);
   const [customOpen, setCustomOpen] = useState(customChosen);
+  // The preset or Bedrock form open below the list, at most one.
+  const [otherOpen, setOtherOpen] = useState<string | null>(null);
   const gatewayEnvironment = useGatewayEnvironment(environmentId);
   const gt = useGT();
   const m = useMessages();
@@ -92,30 +121,34 @@ export function ConnectEndpointScreen({
         {endpoints.map((endpoint) => {
           const isGateway = endpoint.id === "gateway";
           const isCustom = endpoint.id === "custom";
-          const available = isGateway || isCustom;
-          const selected = isGateway ? gatewayOpen : isCustom && customOpen;
+          const selected = isGateway
+            ? gatewayOpen
+            : isCustom
+              ? customOpen
+              : otherOpen === endpoint.id;
           const labelId = `${id}-${endpoint.id}`;
           const descriptionId = `${labelId}-description`;
           const detail = isGateway
             ? gt("Requires a LibraOS account.")
             : isCustom
               ? gt("A gateway in OpenAI or Anthropic format.")
-              : null;
+              : endpoint.id === "ollama"
+                ? gt("Ollama running on this environment, or another host.")
+                : null;
 
           return (
             <li key={endpoint.id}>
               <button
                 type="button"
-                disabled={!available}
                 aria-labelledby={labelId}
                 aria-describedby={descriptionId}
-                aria-pressed={available ? selected : undefined}
+                aria-pressed={selected}
                 onClick={
                   isGateway
                     ? () => setGatewayOpen((open) => !open)
                     : isCustom
                       ? () => setCustomOpen((open) => !open)
-                      : undefined
+                      : () => setOtherOpen((open) => (open === endpoint.id ? null : endpoint.id))
                 }
                 className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-left not-disabled:hover:bg-accent/50 disabled:cursor-not-allowed aria-pressed:border-primary/60"
               >
@@ -129,7 +162,6 @@ export function ConnectEndpointScreen({
                     <span className="block">
                       {gt("For {agents}", { agents: endpoint.agents.join(", ") })}
                     </span>
-                    {available ? null : <T>Not available yet</T>}
                   </span>
                 </span>
                 {selected ? (
@@ -150,6 +182,19 @@ export function ConnectEndpointScreen({
           <CustomGatewayForm key={gatewayEnvironment} environmentId={gatewayEnvironment} />
         )
       ) : null}
+      {otherOpen === null ? null : gatewayEnvironment === null ? (
+        <p className="text-center text-sm text-muted-foreground">
+          <T>Connect to an environment first.</T>
+        </p>
+      ) : otherOpen === "bedrock" ? (
+        <BedrockForm key={gatewayEnvironment} environmentId={gatewayEnvironment} />
+      ) : (
+        <CustomGatewayForm
+          key={`${gatewayEnvironment}-${otherOpen}`}
+          environmentId={gatewayEnvironment}
+          preset={presets[otherOpen]}
+        />
+      )}
       {gatewayEnvironment === null ? null : (
         <CustomGatewayList environmentId={gatewayEnvironment} />
       )}

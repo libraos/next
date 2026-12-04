@@ -45,6 +45,15 @@ export type GatewayModelsAnswer =
       readonly untrusted?: true;
     };
 
+// Anthropic's own API refuses a Bearer key; gateways in its format take one.
+const withKey = (request: HttpClientRequest.HttpClientRequest, base: string, key: string) =>
+  new URL(base).hostname === "api.anthropic.com"
+    ? request.pipe(
+        HttpClientRequest.setHeader("x-api-key", key),
+        HttpClientRequest.setHeader("anthropic-version", "2023-06-01"),
+      )
+    : HttpClientRequest.bearerToken(request, key);
+
 /**
  * Asks `<base>/models` which models `key` allows; `base` ends in `/v1`. Never fails: an unreachable
  * gateway is an answer. `name` is how its messages call it.
@@ -64,7 +73,7 @@ export const askModels = Effect.fn("Gateway.askModels")(function* (gateway: {
   );
   const ask = Effect.gen(function* () {
     const response = yield* http
-      .execute(gateway.key === null ? request : HttpClientRequest.bearerToken(request, gateway.key))
+      .execute(gateway.key === null ? request : withKey(request, gateway.base, gateway.key))
       .pipe(
         // A redirect could carry the key to another origin.
         Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
