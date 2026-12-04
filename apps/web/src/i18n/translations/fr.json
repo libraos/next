@@ -4845,6 +4845,7 @@
   "7dea74d3744ef6db": "compte suspendu",
   "e3389dbddc388e20": "cette tâche a besoin de cette machine",
   "cb35b3e52e8d9e86": "pas un dépôt GitHub",
+  "b8193e16b1fd21a2": "l’app GitHub n’est pas installée sur ce dépôt",
   "20c017b43296013c": "GitHub n’est pas connecté pour ce dépôt",
   "ee646e9bb700b849": "modifications absentes de GitHub",
   "33d20fae30663f4a": "quota épuisé jusqu’à {until}",

@@ -8,6 +8,7 @@ import {
   progressPhaseLabel,
   threadTaskChanges,
   threadTaskFixes,
+  threadTaskGitHubRefusal,
   threadTaskPhase,
   threadTaskPlacement,
   threadTaskProgressLine,
@@ -72,7 +73,10 @@ describe("threadTaskPhase", () => {
     const offered = { ...row, state: "offered", workerRunning: false };
     expect(threadTaskPhase(offered, details)).toBe("starting");
     expect(
-      threadTaskPhase(offered, { ...details, note: "Claude Code does not trust this folder" }),
+      threadTaskPhase(offered, {
+        ...details,
+        startProblem: "dispatch readiness: Claude Code does not trust /work/new-repo",
+      }),
     ).toBe("not-started");
     expect(threadTaskPhase(offered, { ...details, parked: "dispatch_failed" })).toBe("not-started");
     const created = "2026-12-03T12:00:00Z";
@@ -81,13 +85,24 @@ describe("threadTaskPhase", () => {
     expect(threadTaskPhase(offered, { ...details, created }, at(3))).toBe("not-started");
   });
 
+  // A routing note (why it runs here) is no start problem: Starting…, and no Retry, for the grace.
+  it("is starting, with no Retry, while a fresh offer's worker is being started", () => {
+    const offered = { ...row, state: "offered", workerRunning: false };
+    const created = "2026-12-03T12:00:00Z";
+    const routed = { ...details, created, note: "Cloud Workers couldn’t find this repository" };
+    const phase = threadTaskPhase(offered, routed, Date.parse(created) + 30_000);
+    expect(phase).toBe("starting");
+    expect(fixes({ phase, startProblem: routed.note })).toEqual([]);
+    expect(threadTaskPhase(offered, routed, Date.parse(created) + 3 * 60_000)).toBe("not-started");
+  });
+
   // Claude Code refusing an untrusted new repository: its worker exits before claiming the task.
   it("is not started, not ended, when a local worker exits before claiming the task", () => {
     const gone = { ...row, state: "offered", workerRunning: false, workerState: "gone" };
-    const refused = { ...details, note: "Claude Code does not trust this folder" };
+    const refused = { ...details, startProblem: "Claude Code does not trust this folder" };
     const phase = threadTaskPhase(gone, refused);
     expect(phase).toBe("not-started");
-    expect(fixes({ phase, startProblem: refused.note })).toEqual(["trust-folder", "retry"]);
+    expect(fixes({ phase, startProblem: refused.startProblem })).toEqual(["trust-folder", "retry"]);
     expect(threadTaskPhase({ ...gone, state: "claimed" }, refused)).toBe("ended");
   });
 });
@@ -165,6 +180,18 @@ describe("threadTaskFixes", () => {
     ).toEqual(["connect-github", "trust-folder", "retry"]);
   });
 
+  it("offers Trust this repository when the card's own Retry failed for trust", () => {
+    const retryError =
+      'dispatch readiness: Claude Code does not trust /work/new-repo ("Workspace not trusted" at start)';
+    expect(fixes({ phase: "not-started", startProblem: null, retryError })).toEqual([
+      "trust-folder",
+      "retry",
+    ]);
+    expect(fixes({ phase: "not-started", retryError: "LibraOS Engine is not running" })).toEqual([
+      "retry",
+    ]);
+  });
+
   it("says to install an agent when none could start", () => {
     expect(fixes({ phase: "not-started", startProblem: "claude: command not found" })).toEqual([
       "install-agent",
@@ -183,6 +210,16 @@ describe("threadTaskFixes", () => {
         offer: { id: "hof-c357b80b83", installUrl: "https://github.com/apps/x" },
       }),
     ).toEqual(["install-app"]);
+  });
+});
+
+describe("threadTaskGitHubRefusal", () => {
+  it("is Engine's code, else a missing App when Engine links its install page", () => {
+    expect(threadTaskGitHubRefusal({ githubRefusal: "not_found" })).toBe("not_found");
+    expect(threadTaskGitHubRefusal({ installUrl: "https://github.com/apps/x" })).toBe(
+      "app_not_installed",
+    );
+    expect(threadTaskGitHubRefusal({})).toBeNull();
   });
 });
 

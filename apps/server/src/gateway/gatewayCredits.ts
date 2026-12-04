@@ -98,13 +98,32 @@ export function readCreditsAnswer(
 }
 
 /** PATCH /v1/account/settings: a team member's 403 says the owner decides. */
+// Console's refusal code: `error.code` (missing_scope), else `error.type` (owner_only).
+function refusalCode(body: unknown): string | null {
+  if (!isRecord(body)) return null;
+  const error = isRecord(body.error) ? body.error : body;
+  const code = typeof error.code === "string" ? error.code : error.type;
+  return typeof code === "string" && /^[\w.-]{1,64}$/.test(code) ? code : null;
+}
+
 export function readCloudRouteAnswer(status: number, body: unknown): { readonly refusal?: string } {
   if (status >= 200 && status < 300) return {};
-  if (status === 403)
+  if (status === 403) {
+    const code = refusalCode(body);
+    if (code === "owner_only")
+      return {
+        refusal:
+          "Only your team's owner can change where tasks run. Ask them to change it in LibraOS.",
+      };
+    if (code === "missing_scope")
+      return {
+        refusal:
+          "This sign-in can't change where tasks run. Sign out of LibraOS and sign in again, or change it in Console under Workers.",
+      };
     return {
-      refusal:
-        "Only your team's owner can change where tasks run. Ask them to change it in LibraOS.",
+      refusal: `LibraOS refused to change where tasks run (${code ?? `HTTP ${status}`}).`,
     };
+  }
   if (status === 404 || status === 501)
     return { refusal: "LibraOS can't change where tasks run for this account yet." };
   return { refusal: cloudRefusal(status, body, "change where tasks run") };

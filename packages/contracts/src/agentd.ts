@@ -563,6 +563,8 @@ export const AgentdTask = Schema.Struct({
   parked: Schema.optionalKey(Schema.String),
   parkAction: Schema.optionalKey(Schema.Literals(["unpark", "approval"])),
   queueBlock: Schema.optionalKey(Schema.String),
+  /** While offered: why its local worker didn't start, from Engine's worker note or history. */
+  startProblem: Schema.optionalKey(Schema.String),
   queuePickup: Schema.optionalKey(Schema.Literals(["recipient", "remote", "remote-eligible"])),
   startFolder: NullableString,
   updated: Schema.NullOr(Schema.String),
@@ -775,6 +777,8 @@ export const AgentdRetryStartInput = Schema.Union([
     worker: AgentdWorkerTool,
     action: Schema.Literals(["queued", "parked"]),
     trustedFolder: Schema.optionalKey(AbsolutePath),
+    /** Trust this repository: ask unless Claude Code trusts the checkout itself, not only a parent. */
+    confirmTrust: Schema.optionalKey(Schema.Literal(true)),
   }),
 ]);
 export type AgentdRetryStartInput = typeof AgentdRetryStartInput.Type;

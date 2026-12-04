@@ -4846,6 +4846,7 @@
   "7dea74d3744ef6db": "account suspended",
   "e3389dbddc388e20": "this task needs this machine",
   "cb35b3e52e8d9e86": "not a GitHub repository",
+  "b8193e16b1fd21a2": "aplikacja GitHub nie jest zainstalowana w tym repozytorium",
   "20c017b43296013c": "GitHub isn’t connected for this repository",
   "ee646e9bb700b849": "changes not on GitHub",
   "33d20fae30663f4a": "allowance used until {until}",

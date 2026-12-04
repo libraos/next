@@ -1964,6 +1964,69 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("Trust this repository trusts the checkout itself when only a parent was trusted", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "work", "new-repo");
+      yield* fs.makeDirectory(repo, { recursive: true });
+      // Claude Code trusts a parent; Engine's readiness still refused the worker's worktree.
+      const parent = { projects: { [path.join(home, "work")]: { hasTrustDialogAccepted: true } } };
+      yield* fs.writeFileString(path.join(home, ".claude.json"), JSON.stringify(parent));
+      const offered = {
+        id: "hof-abc789",
+        state: "offered",
+        to_session: "any",
+        worker: "claude",
+        worker_tool: "claude",
+        worker_cwd: repo,
+        origin: { dir: repo },
+        dispatched: "2026-12-04T03:00:00+00:00",
+        dispatch_failed: 1,
+        claimer: null,
+        worker_running: false,
+        worker_note: `dispatch readiness: Claude Code does not trust ${repo}`,
+      };
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const line = input.args.join(" ");
+        calls.push(line);
+        if (line === `handoff show ${offered.id} --json`)
+          return Effect.succeed(output(JSON.stringify(offered)));
+        if (line === `handoff dispatch ${offered.id} --tool claude`)
+          return Effect.succeed(output("{}"));
+        if (line === "handoff list --limit 20 --json") return Effect.succeed(output("[]"));
+        return Effect.die(`unexpected agentd ${line}`);
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      const trust = {
+        id: offered.id,
+        worker: "claude",
+        action: "queued",
+        confirmTrust: true,
+      } as const;
+      const dispatches = () => calls.filter((call) => call.startsWith("handoff dispatch"));
+
+      // Retry alone counts the parent's trust, as Claude Code's own check does.
+      const { confirmTrust: _, ...retry } = trust;
+      expect(yield* bridge.retryStart(retry)).toMatchObject({ started: true });
+      calls.length = 0;
+      expect(yield* Effect.flip(bridge.retryStart(trust))).toMatchObject({ untrustedFolder: repo });
+      expect(dispatches()).toEqual([]);
+      expect(yield* bridge.retryStart({ ...trust, trustedFolder: repo })).toMatchObject({
+        started: true,
+      });
+      expect(dispatches()).toEqual([`handoff dispatch ${offered.id} --tool claude`]);
+      const config = JSON.parse(yield* fs.readFileString(path.join(home, ".claude.json")));
+      expect(config.projects[repo]).toEqual({ hasTrustDialogAccepted: true });
+      // Trusted itself now: Trust and Retry go straight to the start.
+      calls.length = 0;
+      expect(yield* bridge.retryStart(trust)).toMatchObject({ started: true });
+      expect(dispatches()).toEqual([`handoff dispatch ${offered.id} --tool claude`]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("asks before a Claude worker runs where Claude Code was never trusted", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

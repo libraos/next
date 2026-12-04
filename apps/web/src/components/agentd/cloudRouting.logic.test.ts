@@ -252,6 +252,17 @@ describe("routeReasonText", () => {
     expect(routeReasonText("moon_phase")).toBeNull();
     expect(routeReasonText(undefined)).toBeNull();
   });
+
+  it("says the GitHub App is missing when GitHub is connected but can't see the repository", () => {
+    for (const github of ["not_found", "app_not_installed"] as const) {
+      expect(routeReasonText("github_not_ready", { github })).toBe(
+        "the GitHub App isn’t installed on this repository",
+      );
+    }
+    expect(routeReasonText("github_not_ready", { github: "not_connected" })).toBe(
+      "GitHub isn’t connected for this repository",
+    );
+  });
 });
 
 describe("placementLine", () => {

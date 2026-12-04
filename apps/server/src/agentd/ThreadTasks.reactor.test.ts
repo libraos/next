@@ -35,6 +35,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 import * as ThreadTasks from "./ThreadTasks.ts";
+import * as ThreadTaskWakes from "./threadTaskWakes.ts";
 
 const instanceId = ProviderInstanceId.make("codex");
 const modelSelection = { instanceId, model: "gpt-5.1-codex" };
@@ -136,6 +137,7 @@ const layerFor = (
       Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "agentd-thread-tasks-" })),
     ),
     Layer.provide(NodeServices.layer),
+    Layer.provideMerge(ThreadTaskWakes.layer),
     Layer.provideMerge(layerBase),
   );
 };
@@ -253,6 +255,28 @@ it.effect("continues the thread once when the task its agent offered ends", () =
     assert.include(message.text, `branch agentd/${TASK}`);
     assert.equal(message.createdBy, "agent");
     assert.equal(message.notification?.summary, `Task ${TASK} ended`);
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+// Engine also types its note of the end into the Claude session that offered it, which starts a
+// provider wake; the thread's own turn with the result is the one it gets.
+it.effect("gives a linked task's end exactly one turn, with Engine's note absorbed", () => {
+  const listed = { current: [row("claimed")] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    yield* setup;
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const wakes = yield* ThreadTaskWakes.ThreadTaskWakes;
+    yield* tasks.handle(yield* offered);
+    assert.isFalse(yield* wakes.absorbs(threadId), "no wake is absorbed while the task runs");
+
+    // The note can arrive before the poll reads the end: the wake reads Engine itself.
+    listed.current = [row("done")];
+    assert.isTrue(yield* wakes.absorbs(threadId));
+    assert.equal((yield* endMessages).length, 1);
+    yield* tasks.check;
+    assert.isTrue(yield* wakes.absorbs(threadId), "a later frame of the same wake too");
+    assert.equal((yield* endMessages).length, 1);
+    assert.isFalse(yield* wakes.absorbs(ThreadId.make("thread:other")));
   }).pipe(Effect.provide(layerFor(listed)));
 });
 

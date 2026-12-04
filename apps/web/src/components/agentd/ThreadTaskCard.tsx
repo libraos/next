@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
   AgentdCommandError,
@@ -54,6 +55,7 @@ import {
   progressLine,
   threadTaskChanges,
   threadTaskFixes,
+  threadTaskGitHubRefusal,
   threadTaskPhase,
   threadTaskPlacement,
   threadTaskProgressLine,
@@ -145,12 +147,14 @@ export function ThreadTaskCard({
   }, [lastSnapshot, refresh, snapshot]);
 
   const routing = useCloudRouting(environmentId);
-  const now = Date.parse(useNowMinute());
+  // Engine stamps `created` on the host; the tick is UTC without its zone.
+  const now = toServerClock(environmentId, Date.parse(`${useNowMinute()}Z`));
   const phase = threadTaskPhase(status, task, now);
   const placement = threadTaskPlacement(offer, status, routing.route);
   const reason = placement?.reason ?? null;
   const member = offer.member === true || routing.route?.member === true;
-  const startProblem = task?.parked ?? task?.note ?? task?.queueBlock ?? null;
+  const startProblem = task?.parked ?? task?.startProblem ?? task?.note ?? task?.queueBlock ?? null;
+  const [retryError, setRetryError] = useState<string | null>(null);
   const fixes = threadTaskFixes({
     phase,
     reason,
@@ -158,6 +162,7 @@ export function ThreadTaskCard({
     offer,
     route: routing.route,
     startProblem,
+    retryError,
   });
   const admin = member
     ? adminLabel(
@@ -212,7 +217,7 @@ export function ThreadTaskCard({
               {placement === null ? (
                 <T>Waiting for LibraOS Engine to place it</T>
               ) : (
-                placementLine(placement, {}, resolve)
+                placementLine(placement, { github: threadTaskGitHubRefusal(offer) }, resolve)
               )}
               {task?.budget ? (
                 <>
@@ -231,7 +236,7 @@ export function ThreadTaskCard({
 
         <p className="flex flex-wrap gap-x-2 text-muted-foreground" data-testid="thread-task-state">
           <span>
-            {status === null
+            {status === null || phase === "starting"
               ? gt("Starting…")
               : finished
                 ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
@@ -385,6 +390,7 @@ export function ThreadTaskCard({
                   threadRef={threadRef}
                   id={id}
                   worker={task?.workerTool ?? null}
+                  onRetryError={setRetryError}
                 />
               ))
             : null}
@@ -441,11 +447,13 @@ function FixButton({
   threadRef,
   id,
   worker,
+  onRetryError,
 }: {
   readonly fix: ThreadTaskFix;
   readonly threadRef: ScopedThreadRef;
   readonly id: AgentdHandoffId;
   readonly worker: string | null;
+  readonly onRetryError: (error: string | null) => void;
 }) {
   const navigate = useNavigate();
   switch (fix.kind) {
@@ -498,24 +506,32 @@ function FixButton({
     case "trust-folder":
       return <RetryStartButton threadRef={threadRef} id={id} worker={worker} trust />;
     case "retry":
-      return <RetryStartButton threadRef={threadRef} id={id} worker={worker} />;
+      return (
+        <RetryStartButton threadRef={threadRef} id={id} worker={worker} onError={onRetryError} />
+      );
   }
 }
 
 const isWorker = (value: string | null): value is AgentdWorkerTool =>
   value === "claude" || value === "codex" || value === "opencode" || value === "pi";
 
-/** Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work there. */
+/**
+ * Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work
+ * there. Trust asks unless the checkout itself is trusted, as a parent's trust may not reach the
+ * worker's worktree. Retry reports why it failed, so the card can offer Trust for it.
+ */
 function RetryStartButton({
   threadRef,
   id,
   worker,
   trust = false,
+  onError,
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly id: AgentdHandoffId;
   readonly worker: string | null;
   readonly trust?: boolean;
+  readonly onError?: (error: string | null) => void;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -530,6 +546,11 @@ function RetryStartButton({
   if (!canStart) return null;
   const chosen: AgentdWorkerTool = isWorker(worker) ? worker : (defaultWorker ?? "claude");
 
+  const fail = (message: string) => {
+    setError(message);
+    onError?.(message);
+  };
+
   const start = async (trustedFolder?: string) => {
     setFolder(null);
     setPending(true);
@@ -541,6 +562,7 @@ function RetryStartButton({
         action: task?.parked !== undefined ? "parked" : "queued",
         worker: chosen,
         ...(trustedFolder ? { trustedFolder } : {}),
+        ...(trust ? { confirmTrust: true as const } : {}),
       },
     });
     setPending(false);
@@ -550,11 +572,14 @@ function RetryStartButton({
         setFolder(failure.untrustedFolder);
         return;
       }
-      setError(formatEnvironmentQueryError(result.cause, resolve));
+      fail(formatEnvironmentQueryError(result.cause, resolve));
       return;
     }
-    if (!result.value.started)
-      setError(result.value.note ?? gt("LibraOS Engine could not start the task."));
+    if (!result.value.started) {
+      fail(result.value.note ?? gt("LibraOS Engine could not start the task."));
+      return;
+    }
+    onError?.(null);
   };
 
   return (

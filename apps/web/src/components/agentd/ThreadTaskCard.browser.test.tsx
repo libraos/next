@@ -11,9 +11,9 @@ import {
 } from "@t3tools/contracts";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { cdp, page } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import { fakeTimers, render } from "../../../test/render";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 import { ThreadTaskCard } from "./ThreadTaskCard";
 
@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   pull: vi.fn(),
   liveReads: [] as Array<string | null>,
   progressReads: [] as Array<string | null>,
+  retryStart: vi.fn(),
 }));
 
 vi.mock("../../lib/agentdState", async () => {
@@ -50,7 +51,7 @@ vi.mock("../../lib/agentdState", async () => {
     useAgentdStatus: () => ({ data: { defaultWorker: "claude" } }),
     useAgentdCommands: () => ({
       stopTask: vi.fn(),
-      retryStart: vi.fn(),
+      retryStart: state.retryStart,
       pullTaskBranch: state.pull,
     }),
   };
@@ -236,7 +237,7 @@ it("names a local fallback's reason and offers Install App", async () => {
     installUrl: "https://github.com/apps/libraos/installations/new",
   });
   await expect
-    .element(screen.getByText(/^This machine · GitHub isn’t connected for this repository/))
+    .element(screen.getByText(/^This machine · the GitHub App isn’t installed on this repository/))
     .toBeVisible();
   await expect.element(screen.getByRole("link", { name: "Install App" })).toBeVisible();
 });
@@ -260,7 +261,9 @@ it("says why a local start failed and offers Trust this repository and Retry", a
   state.task = task({
     runsOn: "local",
     state: "offered",
-    note: "dispatch failed: Claude Code has not trusted /work/new-repo",
+    // A routing note beside it must not hide the worker's own note.
+    note: "Cloud Workers couldn’t find this repository with your connected GitHub account.",
+    startProblem: "dispatch failed: Claude Code has not trusted /work/new-repo",
   });
   state.route = route();
   await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
@@ -270,6 +273,78 @@ it("says why a local start failed and offers Trust this repository and Retry", a
     .toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Trust this repository" })).toBeVisible();
   await expect.element(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+});
+
+it("shows Starting… and no Retry while a fresh offer's worker is being started", async () => {
+  state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
+  // Offered "later" than any clock this runs on: still inside the grace.
+  state.task = task({ runsOn: "local", state: "offered", created: "2999-01-01T00:00:00Z" });
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+  await expect.element(screen.getByText("Starting…")).toBeVisible();
+  await expect.element(screen.getByText("Not started")).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});
+
+it("times the start grace in UTC whatever the viewer's time zone", async () => {
+  using _timers = fakeTimers();
+  vi.setSystemTime(new Date("2026-12-04T17:00:20.000Z"));
+  state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
+  state.route = route();
+  // Assert synchronously: expect.element polls on timers this test fakes.
+  const card = async (created: string) => {
+    state.task = task({ runsOn: "local", state: "offered", created });
+    const screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+    const shown = {
+      state: screen.getByTestId("thread-task-state").element().firstElementChild?.textContent,
+      retry: screen.getByRole("button", { name: "Retry" }).query() !== null,
+    };
+    await screen[Symbol.asyncDispose]();
+    return shown;
+  };
+  const session = cdp();
+  try {
+    for (const timezoneId of ["America/Los_Angeles", "Asia/Shanghai"]) {
+      await session.send("Emulation.setTimezoneOverride", { timezoneId });
+      expect(await card("2026-12-04T16:59:50Z"), timezoneId).toEqual({
+        state: "Starting…",
+        retry: false,
+      });
+      expect(await card("2026-12-04T16:56:50Z"), timezoneId).toEqual({
+        state: "Not started",
+        retry: true,
+      });
+    }
+  } finally {
+    await session.send("Emulation.setTimezoneOverride", { timezoneId: "" });
+  }
+});
+
+it("offers Trust this repository when Retry fails for trust, and trusts then starts", async () => {
+  state.row = row({ runsOn: "local", state: "offered", workerRunning: false, cloudState: null });
+  state.task = task({ runsOn: "local", state: "offered", parked: "dispatch_failed" });
+  state.route = route();
+  const readiness = "dispatch readiness: Claude Code does not trust /work/new-repo";
+  state.retryStart.mockReset();
+  state.retryStart.mockResolvedValueOnce({
+    _tag: "Success",
+    value: { id: ID, started: false, note: readiness },
+  });
+  await using screen = await show({ id: ID, placement: "local", routeReason: "needs_local" });
+  await expect
+    .element(screen.getByRole("button", { name: "Trust this repository" }))
+    .not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Retry" }).click();
+  await expect.element(screen.getByRole("alert")).toHaveTextContent(readiness);
+  state.retryStart.mockResolvedValueOnce({
+    _tag: "Success",
+    value: { id: ID, started: true, note: null },
+  });
+  await screen.getByRole("button", { name: "Trust this repository" }).click();
+  expect(state.retryStart).toHaveBeenLastCalledWith({
+    environmentId: threadRef.environmentId,
+    input: { id: ID, action: "parked", worker: "claude", confirmTrust: true },
+  });
 });
 
 it("tells a team member to ask the admin and shows no money buttons", async () => {

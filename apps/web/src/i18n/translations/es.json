@@ -4845,6 +4845,7 @@
   "7dea74d3744ef6db": "cuenta suspendida",
   "e3389dbddc388e20": "esta tarea necesita esta máquina",
   "cb35b3e52e8d9e86": "no es un repositorio de GitHub",
+  "b8193e16b1fd21a2": "la app de GitHub no está instalada en este repositorio",
   "20c017b43296013c": "GitHub no está conectado para este repositorio",
   "ee646e9bb700b849": "cambios que no están en GitHub",
   "33d20fae30663f4a": "cuota agotada hasta {until}",
