@@ -621,7 +621,11 @@ function RetryStartButton({
   );
 }
 
-/** Brings the task's branch into the thread's checkout, asking first over uncommitted work. */
+/**
+ * Brings the task's branch into the thread's checkout, asking first over uncommitted work. An
+ * uploaded task's changes are applied onto the working tree instead; Check out the branch is the
+ * alternative for a branch that is in the checkout, and is offered when applying conflicts.
+ */
 function PullToLocalButton({
   threadRef,
   id,
@@ -635,41 +639,106 @@ function PullToLocalButton({
   const canPull = useAtomValue(agentdEnvironment.pullTaskBranch.permissionAtom(environmentId));
   const { pullTaskBranch } = useAgentdCommands();
   const { cwd } = useTaskDirectory(threadRef);
+  const inCheckout = useAgentdTask(id, environmentId).data?.resultLocation === "checkout";
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [offerCheckout, setOfferCheckout] = useState(false);
   if (!canPull || cwd === null) return null;
 
   const pull = async (overUncommitted: boolean): Promise<void> => {
     setPending(true);
     setMessage(null);
+    setOfferCheckout(false);
     const result = await pullTaskBranch({ environmentId, input: { id, cwd, overUncommitted } });
     setPending(false);
     if (result._tag === "Failure") {
       setMessage(formatEnvironmentQueryError(result.cause, resolve));
       return;
     }
-    const { outcome, branch } = result.value;
+    const { outcome, conflicts } = result.value;
+    const branch = result.value.branch ?? "";
     switch (outcome) {
       case "uncommitted": {
         const confirmed = await requestConfirmDialog(
           gt(
             "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
-            { branch: branch ?? "" },
+            { branch },
           ),
         );
         if (confirmed === true) return pull(true);
         return;
       }
       case "merged":
-        setMessage(gt("{branch} is in this checkout now.", { branch: branch ?? "" }));
+        setMessage(gt("{branch} is in this checkout now.", { branch }));
+        return;
+      case "applied":
+        setMessage(
+          gt(
+            "The task’s changes are in this checkout now, uncommitted. Your branch and your own changes are as they were.",
+          ),
+        );
         return;
       case "current":
-        setMessage(gt("This checkout already has {branch}.", { branch: branch ?? "" }));
+      case "checked-out":
+        setMessage(gt("This checkout already has {branch}.", { branch }));
+        return;
+      case "conflict":
+        // Only applying an uploaded task's changes names conflicts: its branch is here to check out.
+        if (conflicts === undefined) {
+          setMessage(
+            gt("{branch} could not be brought in without a conflict; merge it by hand.", {
+              branch,
+            }),
+          );
+          return;
+        }
+        setOfferCheckout(true);
+        setMessage(
+          conflicts.length === 0
+            ? gt("Nothing was applied: the task’s changes conflict with this checkout.")
+            : gt(
+                "Nothing was applied: {count, plural, one {{files} conflicts} other {{files} conflict}} with your changes.",
+                { count: conflicts.length, files: conflicts.join(", ") },
+              ),
+        );
+        return;
+      case "no-branch":
+        setMessage(gt("This task has no branch to bring in."));
+        return;
+    }
+  };
+
+  const checkout = async (): Promise<void> => {
+    setPending(true);
+    setMessage(null);
+    const result = await pullTaskBranch({
+      environmentId,
+      input: { id, cwd, overUncommitted: false, checkout: true },
+    });
+    setPending(false);
+    if (result._tag === "Failure") {
+      setMessage(formatEnvironmentQueryError(result.cause, resolve));
+      return;
+    }
+    const branch = result.value.branch ?? "";
+    switch (result.value.outcome) {
+      case "checked-out":
+      case "current":
+        setOfferCheckout(false);
+        setMessage(gt("{branch} is checked out in this checkout now.", { branch }));
+        return;
+      case "uncommitted":
+        setMessage(
+          gt(
+            "This checkout has uncommitted changes. Commit or stash them, then check out {branch}.",
+            { branch },
+          ),
+        );
         return;
       case "conflict":
         setMessage(
-          gt("{branch} could not be brought in without a conflict; merge it by hand.", {
-            branch: branch ?? "",
+          gt("{branch} would replace files this checkout ignores; check it out by hand.", {
+            branch,
           }),
         );
         return;
@@ -688,6 +757,11 @@ function PullToLocalButton({
         <span role="status" className="wrap-anywhere text-muted-foreground">
           {message}
         </span>
+      ) : null}
+      {inCheckout || offerCheckout ? (
+        <Button size="xs" variant="outline" disabled={pending} onClick={() => void checkout()}>
+          <T>Check out the branch</T>
+        </Button>
       ) : null}
     </>
   );

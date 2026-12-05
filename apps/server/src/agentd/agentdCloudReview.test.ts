@@ -80,6 +80,21 @@ function cloudRepository({ localBranch = false } = {}) {
   };
 }
 
+// A checkout a job was uploaded from: its branch is the base, Engine's commit of the person's
+// uncommitted change, then the job's own commit; the change is still uncommitted on main.
+function uploadedRepository() {
+  const repo = cloudRepository();
+  runGit(repo.checkout, "checkout", "-qb", "agentd/hof-aabbcc");
+  runGit(repo.checkout, "commit", "-qam", "Uncommitted changes on main for a cloud job");
+  const uploaded = runGit(repo.checkout, "rev-parse", "HEAD");
+  NodeFS.writeFileSync(NodePath.join(repo.checkout, "job.txt"), "job change\n");
+  runGit(repo.checkout, "add", "job.txt");
+  runGit(repo.checkout, "commit", "-qm", "Job result");
+  runGit(repo.checkout, "checkout", "-q", "main");
+  NodeFS.writeFileSync(NodePath.join(repo.checkout, "feature.txt"), "uncommitted local change\n");
+  return Object.assign(repo, { uploaded });
+}
+
 // Git as old as the reference supports: options added in newer releases are refused.
 const LEGACY_REFUSED = ["--atomic", "--no-write-fetch-head", "--refmap", "--porcelain"];
 
@@ -168,6 +183,26 @@ describe("cloud branch review", () => {
       const result = yield* read({ id: "hof-aabbcc", cwd: repo.checkout });
       expect(result.source).toBe("local");
       expect(result.patch).toMatch(/^\+uploaded job change$/m);
+    }),
+  );
+
+  it.live("shows an uploaded job's own changes, not the work it was uploaded with", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      // GitHub's branch of the same name is not the job's: an uploaded job's is never pushed.
+      for (const show of [
+        finished({ result_location: "checkout", body: { upload_head: repo.uploaded } }),
+        finished({ body: { upload_head: repo.uploaded } }),
+        finished({ result_location: "checkout" }),
+      ]) {
+        const read = yield* review(show);
+        const result = yield* read({ id: "hof-aabbcc", cwd: repo.checkout });
+        expect(result).toMatchObject({ source: "local", uploaded: true });
+        expect(result.patch).toMatch(/^\+job change$/m);
+        expect(result.patch).not.toMatch(/uncommitted local change|cloud change/);
+      }
+      expect(runGit(repo.checkout, "diff")).toMatch(/^\+uncommitted local change$/m);
+      expect(runGit(repo.checkout, "for-each-ref", "refs/agentd")).toBe("");
     }),
   );
 

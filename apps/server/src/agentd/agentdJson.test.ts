@@ -180,6 +180,35 @@ describe("a task's progress and changes", () => {
   });
 });
 
+describe("where an uploaded job's result is", () => {
+  it("reads Engine's result location and the commit the upload went up as", () => {
+    const task = agentdTask(
+      decodeShow(`{
+ "id": "hof-0a1b2c3d4e",
+ "state": "done",
+ "cloud_state": "completed",
+ "placement": "cloud",
+ "result_location": "checkout",
+ "result_checkout": "/work/repo",
+ "worker_branch": "agentd/hof-0a1b2c3d4e",
+ "body": { "goal": "Add a line", "upload_head": "0123456789abcdef0123456789abcdef01234567", "upload_dir": "/work/repo" }
+}`),
+      null,
+    );
+    expect(task).toMatchObject({
+      resultLocation: "checkout",
+      uploadedCommit: "0123456789abcdef0123456789abcdef01234567",
+      branch: "agentd/hof-0a1b2c3d4e",
+    });
+  });
+
+  it("leaves both out for a pushed job from an older Engine", () => {
+    const task = agentdTask(decodeShow(CLOUD_SHOW_JSON), null);
+    expect(task).not.toHaveProperty("resultLocation");
+    expect(task).not.toHaveProperty("uploadedCommit");
+  });
+});
+
 describe("why an offered task's worker didn't start", () => {
   const readiness =
     'dispatch readiness: Claude Code does not trust /work/new-repo ("Workspace not trusted" at start)';

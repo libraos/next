@@ -472,6 +472,84 @@ it("shows the result with Open PR, Pull to local and Continue, and pulls only wh
   await expect.element(page.getByText(`agentd/${ID} is in this checkout now.`)).toBeVisible();
 });
 
+it("offers Check out the branch beside Pull to local for a task whose branch is in the checkout", async () => {
+  state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
+  state.task = task({ state: "done", branch: `agentd/${ID}`, resultLocation: "checkout" });
+  state.route = route();
+  await using screen = await show({ id: ID, placement: "cloud" });
+  await expect.element(screen.getByRole("button", { name: "Pull to local" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Check out the branch" })).toBeVisible();
+});
+
+it("applies an uploaded task's changes, and offers Check out the branch when they conflict", async () => {
+  state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
+  // An older Engine names no result location: the server finds the branch isn't on origin.
+  state.task = task({ state: "done", branch: `agentd/${ID}` });
+  state.route = route();
+  state.pull.mockReset();
+  state.pull
+    .mockResolvedValueOnce({
+      _tag: "Success",
+      value: { outcome: "applied", branch: `agentd/${ID}` },
+    })
+    .mockResolvedValueOnce({
+      _tag: "Success",
+      value: {
+        outcome: "conflict",
+        branch: `agentd/${ID}`,
+        conflicts: ["src/app.ts", "README.md"],
+      },
+    })
+    .mockResolvedValueOnce({
+      _tag: "Success",
+      value: { outcome: "uncommitted", branch: `agentd/${ID}` },
+    })
+    .mockResolvedValueOnce({
+      _tag: "Success",
+      value: { outcome: "checked-out", branch: `agentd/${ID}` },
+    });
+  await using screen = await show({ id: ID, placement: "cloud" });
+  const pullButton = screen.getByRole("button", { name: "Pull to local" });
+  const checkout = screen.getByRole("button", { name: "Check out the branch" });
+  await expect.element(checkout).not.toBeInTheDocument();
+
+  await pullButton.click();
+  await expect
+    .element(
+      screen.getByText(
+        "The task’s changes are in this checkout now, uncommitted. Your branch and your own changes are as they were.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(checkout).not.toBeInTheDocument();
+
+  await pullButton.click();
+  await expect
+    .element(
+      screen.getByText("Nothing was applied: src/app.ts, README.md conflict with your changes."),
+    )
+    .toBeVisible();
+  await checkout.click();
+  expect(state.pull).toHaveBeenLastCalledWith({
+    environmentId: threadRef.environmentId,
+    input: { id: ID, cwd: "/work/repo", overUncommitted: false, checkout: true },
+  });
+  await expect
+    .element(
+      screen.getByText(
+        `This checkout has uncommitted changes. Commit or stash them, then check out agentd/${ID}.`,
+      ),
+    )
+    .toBeVisible();
+
+  await checkout.click();
+  await expect
+    .element(screen.getByText(`agentd/${ID} is checked out in this checkout now.`))
+    .toBeVisible();
+  await expect.element(checkout).not.toBeInTheDocument();
+  expect(state.pull).toHaveBeenCalledTimes(4);
+});
+
 it("shows a finished task's changes and opens their diff from the card", async () => {
   state.row = row({ state: "done", workerRunning: false, cloudState: "completed" });
   state.task = task({

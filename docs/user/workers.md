@@ -61,7 +61,11 @@ to keep any request local. With **This machine**, the agent edits your checkout 
 The card shows where the task runs and why, its cap and **Cancel**; then its state, time and cost;
 and at the end its result, **Open PR**, **Pull to local** and **Continue**. **Pull to local** brings
 the task's branch into your checkout only when you choose it, asks first if you have uncommitted
-changes, and stops rather than replace a file Git ignores, such as a local config. **Continue**
+changes, and stops rather than replace a file Git ignores, such as a local config. For a task that
+ran on code uploaded from your machine, it adds the task's own changes to your files instead, as
+uncommitted changes beside yours, and leaves your branch where it is; if they conflict with yours,
+nothing is applied and the card names the files. **Check out the branch** switches to the task's
+branch instead, once you have committed or stashed your changes. **Continue**
 starts your next request in the composer, so the follow-up task builds on the same branch. When the
 task ends, the session continues by itself and the agent reports the result. If the task ran on your
 machine instead of the cloud, the card says why and offers the fix, such as **Install App**, **Buy
@@ -79,8 +83,9 @@ latest steps as they arrive. When a task ends with changes, the card counts them
 "+42 -18 · 5 files"; choose that to read the diff without pulling the branch. If GitHub doesn't have
 the branch, as for a task that ran on code uploaded from your machine, the diff comes from the
 task's own branch in your checkout (`agentd/` and the task's id) once LibraOS Engine has brought it
-in, compared with the commit you have checked out; over a remote connection, that needs
-`filesystem:read`. With an older LibraOS Engine, the card shows neither.
+in. For uploaded code it shows only the task's own changes, not the uncommitted changes that went up
+with it; otherwise it is compared with the commit you have checked out. Over a remote connection,
+that needs `filesystem:read`. With an older LibraOS Engine, the card shows neither.
 
 When a turn ends with work the agent says it could not finish, the reply offers **Run locally**,
 **Run in cloud** (once Cloud Workers are set up) and **Keep in chat**. The first two open **Hand to
