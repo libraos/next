@@ -71,5 +71,5 @@ export function threadTaskEndPrompt(task: ThreadTaskEnd): string {
       ? []
       : [`cost US$${task.costUsd.toFixed(2)}`]),
   ];
-  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user the result in a few lines and offer the next step: Pull to local, open a pull request, or fix what its check found. Start no new task unless the user asks for one.`;
+  return `The LibraOS Engine task ${task.id} you handed off from this thread has ended (${facts.join(", ")}). Read it with \`handoff_show\`, then tell the user in a few plain lines what changed, whether its check passed, and what they can do next: Pull to local, Continue or Open pull request on the task's card, or ask you to fix what its check found. Reply in the language of the user's messages in this thread, not this note's. Show no task ids, branch names, commits or git commands, and give no git or push advice, unless the user asks for them. Start no new task unless the user asks for one.`;
 }

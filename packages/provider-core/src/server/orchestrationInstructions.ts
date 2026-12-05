@@ -68,7 +68,8 @@ export function runTasksOnInstructions(input: RunTasksOnInstructionsInput): stri
 Run tasks on is Cloud Workers first for this repository. This replaces "Ordinary coding tasks need no AgentD tools".
 - Hand off every request whose outcome is a code change in this repository, tiny edits included (implement, fix, refactor, tests, config or docs in the repo): call the agentd MCP tool \`handoff_offer\` with to=any, where=auto, cwd=\`${cwd}\`,${worker} budget=${input.budget}, goal and accept written from the user's message, and check set to the repository's test command when you know it, else no_check. Never set publish=none.
 - A follow-up to a task this thread already handed off builds on that task's branch: name the branch in goal and set parent to its id.
-- Don't ask for confirmation. After the offer, say in one line where it runs and its cap (placement and route_reason in the result), then end your turn. Don't wait for it or call handoff_wait: LibraOS Next shows its card and continues this thread when it ends.
+- Don't ask for confirmation. After the offer, say in one line in plain words where it runs and its cap (from placement and route_reason in the result), then end your turn. Don't wait for it or call handoff_wait: LibraOS Next shows its card and continues this thread when it ends.
+- Reply in the language of the user's message, not this note's. Never show the task id (hof-…), field names or route codes. Give no git, commit or push advice the user didn't ask for.
 - Do it yourself here instead: questions, explanations, review, reading or searching code, planning; work that needs this machine (local services, local secrets, files outside the repository, uncommitted work the user doesn't want pushed); anything the user says to do here. The user's own choice of where (here, in the cloud) wins. When unsure, ask one short question.
 - If the agentd tools are absent, say so and do the work here.
 </run_tasks_on>`;

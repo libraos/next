@@ -59,6 +59,27 @@ describe("threadTaskEndPrompt", () => {
     expect(text).toContain("handoff_show");
   });
 
+  it("asks for a plain reply in the user's language, without ids, branches or git steps", () => {
+    const text = threadTaskEndPrompt({
+      id: "hof-c357b80b83",
+      state: "done",
+      runsOn: "cloud",
+      verdict: "verified",
+      check: "passed",
+      branch: "agentd/hof-c357b80b83",
+      costUsd: null,
+    });
+    for (const part of [
+      "in the language of the user's messages in this thread",
+      "what changed, whether its check passed, and what they can do next",
+      "Pull to local, Continue or Open pull request on the task's card",
+      "Show no task ids, branch names, commits or git commands",
+      "no git or push advice, unless the user asks for them",
+    ]) {
+      expect(text).toContain(part);
+    }
+  });
+
   it("carries no free text a worker wrote", () => {
     const text = threadTaskEndPrompt({
       id: "hof-c357b80b83",

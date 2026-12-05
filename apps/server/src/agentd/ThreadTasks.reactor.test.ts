@@ -253,6 +253,8 @@ it.effect("continues the thread once when the task its agent offered ends", () =
     const message = ended[0]!;
     assert.include(message.text, "verdict verified");
     assert.include(message.text, `branch agentd/${TASK}`);
+    assert.include(message.text, "in the language of the user's messages in this thread");
+    assert.include(message.text, "Show no task ids, branch names, commits or git commands");
     assert.equal(message.createdBy, "agent");
     assert.equal(message.notification?.summary, "Task “Add a line to the README” ended");
   }).pipe(Effect.provide(layerFor(listed)));

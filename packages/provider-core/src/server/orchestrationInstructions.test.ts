@@ -150,6 +150,18 @@ describe("Run tasks on instructions", () => {
     assert.notMatch(cloud, /(?<!Never set )publish=none/);
   });
 
+  it("reply in the user's language with one plain line, no task id, codes or unasked git advice", () => {
+    for (const part of [
+      "in the language of the user's message",
+      "in one line in plain words where it runs and its cap",
+      "Never show the task id (hof-…), field names or route codes",
+      "no git, commit or push advice the user didn't ask for",
+    ]) {
+      assert.include(cloud, part);
+    }
+    assert.notInclude(runTasksOnInstructions({ mode: "local-again" }), "hof-");
+  });
+
   it("keep questions, this machine's work and an explicit here local", () => {
     for (const part of ["questions", "planning", "local secrets", "says to do here"]) {
       assert.include(cloud, part);
