@@ -59,10 +59,10 @@ describe("failedPaths", () => {
 });
 
 describe("patchChanges", () => {
-  it("reads each path's mode and blob before, its blob after, and which are submodules", () => {
+  it("reads each path's mode and blob before and after, and which are submodules", () => {
     const [one, two, three, none] = ["1", "2", "3", "0"].map((digit) => digit.repeat(40));
     const raw = [
-      `:100644 100644 ${one} ${two} M`,
+      `:100644 100755 ${one} ${two} M`,
       "app.txt",
       `:000000 100644 ${none} ${three} A`,
       "cache",
@@ -72,12 +72,20 @@ describe("patchChanges", () => {
       "vendor/lib",
       "",
     ].join("\0");
-    expect(patchChanges(raw)).toEqual([
-      { path: "app.txt", mode: "100644", before: one, after: two, submodule: false },
-      { path: "cache", mode: "000000", before: null, after: three, submodule: false },
-      { path: "cache/tracked.txt", mode: "100644", before: one, after: null, submodule: false },
-      { path: "vendor/lib", mode: "160000", before: one, after: two, submodule: true },
-    ]);
+    expect(patchChanges(raw)).toEqual(
+      [
+        { path: "app.txt", mode: "100644", modeAfter: "100755", before: one, after: two },
+        { path: "cache", mode: "000000", modeAfter: "100644", before: null, after: three },
+        {
+          path: "cache/tracked.txt",
+          mode: "100644",
+          modeAfter: "000000",
+          before: one,
+          after: null,
+        },
+        { path: "vendor/lib", mode: "160000", modeAfter: "160000", before: one, after: two },
+      ].map((change, index) => ({ ...change, submodule: index === 3 })),
+    );
     expect(patchChanges("")).toEqual([]);
   });
 });

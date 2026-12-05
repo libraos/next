@@ -89,7 +89,7 @@ export function failedPaths(stderr: string, created: ReadonlyArray<string>): Rea
 
 /**
  * `git diff --raw --no-abbrev --no-renames -z`: each path a patch changes, with its mode and blob
- * before, and its blob after, null where it has none. Writing the files leaves a submodule's
+ * before and after, a blob null where it has none. Writing the files leaves a submodule's
  * commit alone.
  */
 export function patchChanges(output: string) {
@@ -97,6 +97,7 @@ export function patchChanges(output: string) {
   const changes: Array<{
     readonly path: string;
     readonly mode: string;
+    readonly modeAfter: string;
     readonly before: string | null;
     readonly after: string | null;
     readonly submodule: boolean;
@@ -108,6 +109,7 @@ export function patchChanges(output: string) {
     changes.push({
       path,
       mode: oldMode ?? "",
+      modeAfter: newMode ?? "",
       before: oldMode === "000000" ? null : oldId,
       after: newMode === "000000" ? null : newId,
       submodule: oldMode === "160000" || newMode === "160000",

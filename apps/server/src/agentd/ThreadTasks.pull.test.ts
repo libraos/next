@@ -152,25 +152,61 @@ const aroundGit = (when: "verify" | "write", act: () => void) =>
     }),
   ).pipe(Layer.provide(NodeServices.layer));
 
-// The pull's file system, with its renames into a checkout file named `name` passed to `into`.
-const renamingInto = (
-  name: string,
-  into: (
-    rename: Effect.Effect<void, PlatformError.PlatformError>,
-    to: string,
-  ) => Effect.Effect<void, PlatformError.PlatformError>,
-) =>
+type Write = (
+  write: Effect.Effect<void, PlatformError.PlatformError>,
+  to: string,
+) => Effect.Effect<void, PlatformError.PlatformError>;
+
+// The pull's file system, with its writes of the job's files (the copies it made) into a checkout
+// file named as a key of `into` passed to that: a hard link, or a rename where that fails.
+const writingInto = (into: Record<string, Write>) =>
   Layer.effect(
     FileSystem.FileSystem,
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
+      const copies = new Set<string>();
+      const job = (
+        from: string,
+        to: string,
+        write: Effect.Effect<void, PlatformError.PlatformError>,
+      ) => {
+        const hook = copies.has(from) ? into[NodePath.basename(to)] : undefined;
+        return hook === undefined ? write : hook(write, to);
+      };
       return FileSystem.FileSystem.of({
         ...fs,
-        rename: (from, to) =>
-          NodePath.basename(to) === name ? into(fs.rename(from, to), to) : fs.rename(from, to),
+        copyFile: (from, to) =>
+          fs.copyFile(from, to).pipe(Effect.tap(() => Effect.sync(() => copies.add(to)))),
+        link: (from, to) => job(from, to, fs.link(from, to)),
+        rename: (from, to) => job(from, to, fs.rename(from, to)),
       });
     }),
   ).pipe(Layer.provide(NodeServices.layer));
+
+// The pull's file system, running `before` once just before it moves a checkout file `name` aside.
+const movingAside = (name: string, before: () => void) =>
+  Layer.effect(
+    FileSystem.FileSystem,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      let done = false;
+      return FileSystem.FileSystem.of({
+        ...fs,
+        rename: (from, to) => {
+          if (done || NodePath.basename(from) !== name) return fs.rename(from, to);
+          done = true;
+          return Effect.sync(before).pipe(Effect.andThen(fs.rename(from, to)));
+        },
+      });
+    }),
+  ).pipe(Layer.provide(NodeServices.layer));
+
+// What an editor's save does: the new text goes to a file beside it, renamed over it.
+const editorSave = (file: string, text: string) => {
+  const next = NodePath.join(NodePath.dirname(file), "editor-save.tmp");
+  NodeFS.writeFileSync(next, text);
+  NodeFS.renameSync(next, file);
+};
 
 const renameFailed = (to: string) =>
   Effect.fail(
@@ -226,6 +262,7 @@ function uploadedRepository(
     readonly jobAdds?: string;
     readonly replacesDirectory?: boolean;
     readonly changesLink?: boolean;
+    readonly makesExecutable?: boolean;
   } = {},
 ) {
   const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-thread-upload-"));
@@ -290,6 +327,7 @@ function uploadedRepository(
     NodeFS.writeFileSync(NodePath.join(job, "z-notes.txt"), APP.replace("six", "six, by the job"));
   }
   runGit(job, "add", "-f", ".");
+  if (options.makesExecutable) runGit(job, "update-index", "--chmod=+x", "app.txt");
   runGit(job, "commit", "-qm", "Job result");
   runGit(checkout, "worktree", "remove", "--force", job);
   const files = () =>
@@ -662,6 +700,200 @@ describe("Pull to local of an uploaded job", () => {
       }),
   );
 
+  it.live("keeps an edit saved just before the file the job replaces is moved aside", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      const app = NodePath.join(repo.checkout, "app.txt");
+      const saved = APP.replace("one", "one, just saved in the editor");
+      let savedFirst = false;
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(
+          layerFor(
+            uploadedTask({ uploadedCommit: repo.uploaded }),
+            ProcessRunner.layer,
+            movingAside("app.txt", () => {
+              editorSave(app, saved);
+              savedFirst = true;
+            }),
+          ),
+        ),
+      );
+      expect(savedFirst).toBe(true);
+      expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+      expect(repo.files()).toEqual({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": saved,
+        "NEW.md": null,
+        "config.local": null,
+      });
+      expect(repo.leftovers()).toEqual([]);
+    }),
+  );
+
+  it.live(
+    "keeps an edit saved just as the job's version goes in its place, and applies nothing",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository();
+        const app = NodePath.join(repo.checkout, "app.txt");
+        const saved = APP.replace("one", "one, just saved in the editor");
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              ProcessRunner.layer,
+              writingInto({
+                "app.txt": (write) =>
+                  Effect.sync(() => editorSave(app, saved)).pipe(Effect.andThen(write)),
+              }),
+            ),
+          ),
+        );
+        expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+        expect(repo.files()).toEqual({
+          "README.md": WORK_IN_PROGRESS,
+          "app.txt": saved,
+          "NEW.md": null,
+          "config.local": null,
+        });
+        expect(repo.leftovers()).toEqual([]);
+      }),
+  );
+
+  it.live(
+    "keeps an edit saved just as the job's version goes in its place when a later write fails",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository({ jobAdds: "z-last.txt" });
+        const app = NodePath.join(repo.checkout, "app.txt");
+        const saved = APP.replace("one", "one, just saved in the editor");
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              ProcessRunner.layer,
+              writingInto({
+                "app.txt": (write) =>
+                  Effect.sync(() => editorSave(app, saved)).pipe(Effect.andThen(write)),
+                "z-last.txt": (_write, to) => renameFailed(to),
+              }),
+            ),
+          ),
+        );
+        expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+        expect(repo.read("app.txt")).toBe(saved);
+        expect(repo.files()["NEW.md"]).toBeNull();
+        expect(NodeFS.existsSync(NodePath.join(repo.checkout, "z-last.txt"))).toBe(false);
+        expect(repo.leftovers()).toEqual([]);
+      }),
+  );
+
+  // An editor that keeps the file open writes to the person's file after the pull moved it aside.
+  it.live("keeps a write to a file the job replaces while the job's files are written", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository({ jobAdds: "z-last.txt" });
+      const open = NodeFS.openSync(NodePath.join(repo.checkout, "app.txt"), "r+");
+      try {
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              ProcessRunner.layer,
+              writingInto({
+                "z-last.txt": (write) =>
+                  Effect.sync(() => NodeFS.writeSync(open, "ONE", 0)).pipe(Effect.andThen(write)),
+              }),
+            ),
+          ),
+        );
+        expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+      } finally {
+        NodeFS.closeSync(open);
+      }
+      expect(repo.files()).toEqual({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": APP.replace("one", "ONE"),
+        "NEW.md": null,
+        "config.local": null,
+      });
+      expect(NodeFS.existsSync(NodePath.join(repo.checkout, "z-last.txt"))).toBe(false);
+      expect(repo.leftovers()).toEqual([]);
+    }),
+  );
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "keeps a private file private, and the job's copy of it private all along",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository();
+        const app = NodePath.join(repo.checkout, "app.txt");
+        const local = APP.replace("one", "one, a private draft");
+        repo.write("app.txt", local);
+        NodeFS.chmodSync(app, 0o600);
+        const copies: number[] = [];
+        const files = Layer.effect(
+          FileSystem.FileSystem,
+          Effect.gen(function* () {
+            const fs = yield* FileSystem.FileSystem;
+            return FileSystem.FileSystem.of({
+              ...fs,
+              copyFile: (from, to) =>
+                fs
+                  .copyFile(from, to)
+                  .pipe(Effect.tap(() => Effect.sync(() => copies.push(NodeFS.statSync(to).mode)))),
+            });
+          }),
+        ).pipe(Layer.provide(NodeServices.layer));
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(uploadedTask({ uploadedCommit: repo.uploaded }), ProcessRunner.layer, files),
+          ),
+        );
+        expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+        expect(repo.read("app.txt")).toBe(local.replace("six", "six, by the job"));
+        expect(NodeFS.statSync(app).mode & 0o777).toBe(0o600);
+        expect(copies).toHaveLength(2);
+        expect(copies.map((mode) => mode & 0o077)).toEqual([0, 0]);
+        const gitDefault = NodeFS.statSync(NodePath.join(repo.checkout, ".gitignore")).mode & 0o777;
+        expect(NodeFS.statSync(NodePath.join(repo.checkout, "NEW.md")).mode & 0o777).toBe(
+          gitDefault,
+        );
+      }),
+  );
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "makes a file executable as the job does, for no one the person's file didn't allow",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository({ makesExecutable: true });
+        const app = NodePath.join(repo.checkout, "app.txt");
+        NodeFS.chmodSync(app, 0o640);
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+        );
+        expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+        expect(NodeFS.statSync(app).mode & 0o777).toBe(0o750);
+      }),
+  );
+
+  const otherGroup = process.getgroups?.().find((group) => group !== process.getgid?.());
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32" || otherGroup === undefined)(
+    "keeps the group of a file it replaces",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository();
+        const app = NodePath.join(repo.checkout, "app.txt");
+        NodeFS.chownSync(app, -1, otherGroup ?? -1);
+        NodeFS.chmodSync(app, 0o640);
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+        );
+        expect(result).toEqual({ outcome: "applied", branch: BRANCH });
+        expect(NodeFS.statSync(app).gid).toBe(otherGroup);
+        expect(NodeFS.statSync(app).mode & 0o777).toBe(0o640);
+      }),
+  );
+
   // The save leaves the job's lines alone; writing then fails at a folder the person can't write.
   it.live.skipIf(HostProcess.Platform.defaultValue() === "win32" || process.getuid?.() === 0)(
     "keeps an edit saved just before the job's changes are written when writing fails",
@@ -710,7 +942,7 @@ describe("Pull to local of an uploaded job", () => {
           layerFor(
             uploadedTask({ uploadedCommit: repo.uploaded }),
             ProcessRunner.layer,
-            renamingInto("z-last.txt", (_rename, to) => renameFailed(to)),
+            writingInto({ "z-last.txt": (_write, to) => renameFailed(to) }),
           ),
         ),
       );
@@ -732,11 +964,12 @@ describe("Pull to local of an uploaded job", () => {
             layerFor(
               uploadedTask({ uploadedCommit: repo.uploaded }),
               ProcessRunner.layer,
-              renamingInto("z-last.txt", (_rename, to) =>
-                Effect.sync(() => repo.write("app.txt", saved)).pipe(
-                  Effect.andThen(renameFailed(to)),
-                ),
-              ),
+              writingInto({
+                "z-last.txt": (_write, to) =>
+                  Effect.sync(() => repo.write("app.txt", saved)).pipe(
+                    Effect.andThen(renameFailed(to)),
+                  ),
+              }),
             ),
           ),
         ),
@@ -764,12 +997,13 @@ describe("Pull to local of an uploaded job", () => {
           layerFor(
             uploadedTask({ uploadedCommit: repo.uploaded }),
             ProcessRunner.layer,
-            renamingInto("NEW.md", (rename) =>
-              rename.pipe(
-                Effect.andThen(Deferred.succeed(written, undefined)),
-                Effect.andThen(Deferred.await(resume)),
-              ),
-            ),
+            writingInto({
+              "NEW.md": (write) =>
+                write.pipe(
+                  Effect.andThen(Deferred.succeed(written, undefined)),
+                  Effect.andThen(Deferred.await(resume)),
+                ),
+            }),
           ),
         ),
         Effect.forkChild,
@@ -864,12 +1098,13 @@ describe("Pull to local of an uploaded job", () => {
             layerFor(
               uploadedTask({ uploadedCommit: repo.uploaded }),
               ProcessRunner.layer,
-              renamingInto("z-last.txt", (_rename, to) =>
-                Effect.suspend(() => {
-                  expect(NodeFS.readlinkSync(link)).toBe("task-target");
-                  return renameFailed(to);
-                }),
-              ),
+              writingInto({
+                "z-last.txt": (_write, to) =>
+                  Effect.suspend(() => {
+                    expect(NodeFS.readlinkSync(link)).toBe("task-target");
+                    return renameFailed(to);
+                  }),
+              }),
             ),
           ),
         );
@@ -921,13 +1156,15 @@ describe("Pull to local of an uploaded job", () => {
               layerFor(
                 uploadedTask({ uploadedCommit: repo.uploaded }),
                 ProcessRunner.layer,
-                renamingInto("app.txt", (_rename, to) =>
-                  Effect.sync(() => {
-                    const folder = NodePath.join(repo.checkout, "a");
-                    NodeFS.renameSync(folder, NodePath.join(repo.checkout, "a-moved"));
-                    NodeFS.symlinkSync(outside, folder);
-                  }).pipe(Effect.andThen(renameFailed(to))),
-                ),
+                writingInto({
+                  "app.txt": (_write, to) =>
+                    Effect.sync(() => {
+                      const folder = NodePath.join(repo.checkout, "a");
+                      if (NodeFS.lstatSync(folder).isSymbolicLink()) return;
+                      NodeFS.renameSync(folder, NodePath.join(repo.checkout, "a-moved"));
+                      NodeFS.symlinkSync(outside, folder);
+                    }).pipe(Effect.andThen(renameFailed(to))),
+                }),
               ),
             ),
           ),
@@ -965,7 +1202,7 @@ describe("Pull to local of an uploaded job", () => {
           layerFor(
             uploadedTask({ uploadedCommit: repo.uploaded }),
             ProcessRunner.layer,
-            renamingInto("z-notes.txt", (_rename, to) => renameFailed(to)),
+            writingInto({ "z-notes.txt": (_write, to) => renameFailed(to) }),
           ),
         ),
       );
@@ -975,6 +1212,31 @@ describe("Pull to local of an uploaded job", () => {
       expect(repo.read("z-notes.txt")).toBe(APP);
       expect(repo.leftovers()).toEqual([]);
     }),
+  );
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "puts a private folder back private when a write after the file replacing it fails",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository({ replacesDirectory: true });
+        const folder = NodePath.join(repo.checkout, "cache");
+        NodeFS.chmodSync(NodePath.join(folder, "tracked.txt"), 0o600);
+        NodeFS.chmodSync(folder, 0o700);
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              ProcessRunner.layer,
+              writingInto({ "z-notes.txt": (_write, to) => renameFailed(to) }),
+            ),
+          ),
+        );
+        expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["z-notes.txt"] });
+        expect(repo.read("cache/tracked.txt")).toBe("tracked\n");
+        expect(NodeFS.statSync(folder).mode & 0o777).toBe(0o700);
+        expect(NodeFS.statSync(NodePath.join(folder, "tracked.txt")).mode & 0o777).toBe(0o600);
+        expect(repo.leftovers()).toEqual([]);
+      }),
   );
 
   it.live("checks out the branch only once the checkout has no uncommitted changes", () =>
