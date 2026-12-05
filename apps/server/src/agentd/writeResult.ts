@@ -51,6 +51,7 @@ const same = (left: Entry | undefined, right: Entry | undefined) =>
   right !== undefined &&
   left.type === right.type &&
   left.id === right.id &&
+  (left.mode & 0o111) === (right.mode & 0o111) &&
   Buffer.compare(left.bytes, right.bytes) === 0;
 const depth = (path: string) => path.split("/").length;
 const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -113,7 +114,8 @@ export const writeResult = Effect.fn("agentd.writeResult")(function* (input: {
     return { type, bytes: bytes.value, mode, id: idOf(here.value) } satisfies Entry;
   });
   const read = Effect.fnUntraced(function* (path: string) {
-    if (path.includes("\n") || !(yield* onTheWay(path))) return undefined;
+    // `hash-object --stdin-paths` unquotes a leading `"` and drops a trailing CR: refused, not misread.
+    if (/[\n\r]|^"/.test(path) || !(yield* onTheWay(path))) return undefined;
     return yield* readEntry(at(path));
   });
 

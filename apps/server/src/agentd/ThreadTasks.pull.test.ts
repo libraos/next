@@ -641,6 +641,27 @@ describe("Pull to local of an uploaded job", () => {
       }),
   );
 
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "keeps a file made executable while the pull runs, and applies nothing",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository();
+        const app = NodePath.join(repo.checkout, "app.txt");
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              aroundGit("write", () => NodeFS.chmodSync(app, 0o755)),
+            ),
+          ),
+        );
+        expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+        expect(NodeFS.statSync(app).mode & 0o111).not.toBe(0);
+        expect(repo.files()["app.txt"]).toBe(APP);
+        expect(repo.leftovers()).toEqual([]);
+      }),
+  );
+
   // The save leaves the job's lines alone; writing then fails at a folder the person can't write.
   it.live.skipIf(HostProcess.Platform.defaultValue() === "win32" || process.getuid?.() === 0)(
     "keeps an edit saved just before the job's changes are written when writing fails",
