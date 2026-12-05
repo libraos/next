@@ -53,15 +53,8 @@ describe("failedPaths", () => {
       "error: cannot read the current contents of 'f.txt'",
       "Falling back to direct application...",
       "error: config.local: already exists in working directory",
-      "error: unable to write file 'locked/new.txt' mode 100644: Permission denied",
     ].join("\n");
-    expect(failedPaths(stderr, ["f.txt"])).toEqual([
-      "c.txt",
-      "d.txt",
-      "e.txt",
-      "config.local",
-      "locked/new.txt",
-    ]);
+    expect(failedPaths(stderr, ["f.txt"])).toEqual(["c.txt", "d.txt", "e.txt", "config.local"]);
   });
 });
 

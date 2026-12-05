@@ -64,7 +64,6 @@ export const workStart = Effect.fn("agentd.workStart")(function* (
 });
 
 const FAILED_PATCH = /^error: patch failed: (.+):\d+$/;
-const FAILED_WRITE = /^error: unable to write file '(.+)' mode \d+: .+$/;
 const FAILED_FILE =
   /^error: (.+): (?:patch does not apply|already exists in (?:index|working directory)|does not match index|wrong type|No such file or directory|does not exist in index)$/;
 
@@ -75,7 +74,7 @@ const FAILED_FILE =
 export function failedPaths(stderr: string, created: ReadonlyArray<string>): ReadonlyArray<string> {
   const paths = new Set<string>();
   for (const line of stderr.split(/\r?\n/)) {
-    const patch = FAILED_PATCH.exec(line)?.[1] ?? FAILED_WRITE.exec(line)?.[1];
+    const patch = FAILED_PATCH.exec(line)?.[1];
     if (patch !== undefined) {
       paths.add(patch);
       continue;
@@ -90,7 +89,7 @@ export function failedPaths(stderr: string, created: ReadonlyArray<string>): Rea
 
 /**
  * `git diff --raw --no-abbrev --no-renames -z`: each path a patch changes, with its mode and blob
- * before, and its blob after, null where it has none. A working-tree apply leaves a submodule's
+ * before, and its blob after, null where it has none. Writing the files leaves a submodule's
  * commit alone.
  */
 export function patchChanges(output: string) {
