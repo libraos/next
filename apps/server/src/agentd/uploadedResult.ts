@@ -88,21 +88,31 @@ export function failedPaths(stderr: string, created: ReadonlyArray<string>): Rea
   return [...paths];
 }
 
-/** `git diff --name-status --no-renames -z`: the paths it adds, and those it deletes or changes. */
-export function patchPaths(output: string) {
+/**
+ * `git diff --raw --no-abbrev --no-renames -z`: each path a patch changes, with its mode and blob
+ * before, and its blob after, null where it has none. A working-tree apply leaves a submodule's
+ * commit alone.
+ */
+export function patchChanges(output: string) {
   const fields = output.split("\0");
-  const added: string[] = [];
-  const deleted = new Set<string>();
-  const existing: string[] = [];
+  const changes: Array<{
+    readonly path: string;
+    readonly mode: string;
+    readonly before: string | null;
+    readonly after: string | null;
+    readonly submodule: boolean;
+  }> = [];
   for (let index = 0; index + 1 < fields.length; index += 2) {
+    const [oldMode, newMode, oldId, newId] = (fields[index] ?? "").slice(1).split(" ");
     const path = fields[index + 1] ?? "";
-    if (path === "") continue;
-    if (fields[index] === "A") {
-      added.push(path);
-      continue;
-    }
-    existing.push(path);
-    if (fields[index] === "D") deleted.add(path);
+    if (path === "" || oldId === undefined || newId === undefined) continue;
+    changes.push({
+      path,
+      mode: oldMode ?? "",
+      before: oldMode === "000000" ? null : oldId,
+      after: newMode === "000000" ? null : newId,
+      submodule: oldMode === "160000" || newMode === "160000",
+    });
   }
-  return { added, deleted, existing };
+  return changes;
 }

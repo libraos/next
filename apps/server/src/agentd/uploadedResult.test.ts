@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { failedPaths, patchPaths, uploadedResult } from "./uploadedResult.ts";
+import { failedPaths, patchChanges, uploadedResult } from "./uploadedResult.ts";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
@@ -65,13 +65,26 @@ describe("failedPaths", () => {
   });
 });
 
-describe("patchPaths", () => {
-  it("splits a patch's paths into those it adds and those already here", () => {
-    expect(patchPaths("M\0app.txt\0A\0cache\0D\0cache/tracked.txt\0T\0link\0")).toEqual({
-      added: ["cache"],
-      deleted: new Set(["cache/tracked.txt"]),
-      existing: ["app.txt", "cache/tracked.txt", "link"],
-    });
-    expect(patchPaths("")).toEqual({ added: [], deleted: new Set(), existing: [] });
+describe("patchChanges", () => {
+  it("reads each path's mode and blob before, its blob after, and which are submodules", () => {
+    const [one, two, three, none] = ["1", "2", "3", "0"].map((digit) => digit.repeat(40));
+    const raw = [
+      `:100644 100644 ${one} ${two} M`,
+      "app.txt",
+      `:000000 100644 ${none} ${three} A`,
+      "cache",
+      `:100644 000000 ${one} ${none} D`,
+      "cache/tracked.txt",
+      `:160000 160000 ${one} ${two} M`,
+      "vendor/lib",
+      "",
+    ].join("\0");
+    expect(patchChanges(raw)).toEqual([
+      { path: "app.txt", mode: "100644", before: one, after: two, submodule: false },
+      { path: "cache", mode: "000000", before: null, after: three, submodule: false },
+      { path: "cache/tracked.txt", mode: "100644", before: one, after: null, submodule: false },
+      { path: "vendor/lib", mode: "160000", before: one, after: two, submodule: true },
+    ]);
+    expect(patchChanges("")).toEqual([]);
   });
 });

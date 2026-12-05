@@ -98,6 +98,18 @@ const task: AgentdTask = {
   updated: null,
 };
 
+const gitFailed = (stderr: string, code: number) =>
+  Effect.succeed({
+    stdout: "",
+    stderr,
+    code: code as never,
+    timedOut: false,
+    stdoutTruncated: false,
+    stderrTruncated: false,
+    stdoutInvalidUtf8: false,
+    stderrInvalidUtf8: false,
+  });
+
 // Git before 3-way apply into an index alone: it refuses --3way with --cached.
 const legacyGit = Layer.effect(
   ProcessRunner.ProcessRunner,
@@ -106,20 +118,40 @@ const legacyGit = Layer.effect(
     return ProcessRunner.ProcessRunner.of({
       run: (input) =>
         input.args.includes("--3way") && input.args.includes("--cached")
-          ? Effect.succeed({
-              stdout: "",
-              stderr: "error: --cached and --3way cannot be used together.\n",
-              code: 128 as never,
-              timedOut: false,
-              stdoutTruncated: false,
-              stderrTruncated: false,
-              stdoutInvalidUtf8: false,
-              stderrInvalidUtf8: false,
-            })
+          ? gitFailed("error: --cached and --3way cannot be used together.\n", 128)
           : runner.run(input),
     });
   }),
 );
+
+// Runs `act` just before `git apply` writes the job's changes onto the files ("write"), or before
+// the first `git apply` onto them, a check or not ("first"); with `failure`, that apply is answered
+// with it instead of running.
+const aroundFilesApply = (
+  when: "first" | "write",
+  act: () => void,
+  failure?: { readonly stderr: string; readonly code: number },
+) =>
+  Layer.effect(
+    ProcessRunner.ProcessRunner,
+    Effect.gen(function* () {
+      const runner = yield* ProcessRunner.make();
+      let done = false;
+      return ProcessRunner.ProcessRunner.of({
+        run: (input) => {
+          const ontoFiles =
+            input.args[0] === "apply" && input.args.at(-1)?.endsWith("files.patch") === true;
+          if (done || !ontoFiles || (when === "write" && input.args.includes("--check")))
+            return runner.run(input);
+          done = true;
+          act();
+          return failure === undefined
+            ? runner.run(input)
+            : gitFailed(failure.stderr, failure.code);
+        },
+      });
+    }),
+  ).pipe(Layer.provide(NodeServices.layer));
 
 const layerFor = (read: AgentdTask, git = ProcessRunner.layer) =>
   ThreadTasks.layer.pipe(
@@ -503,6 +535,129 @@ describe("Pull to local of an uploaded job", () => {
         expect(repo.read("z-notes.txt")).toBe(notes);
         expect(repo.read("cache/tracked.txt")).toBe("tracked\n");
         expect(NodeFS.readdirSync(locked)).toEqual([]);
+        expect(repo.staged()).toBe("");
+      }),
+  );
+
+  it.live("keeps an edit saved while the pull runs, and applies nothing", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      const saved = APP.replace("six", "six, just saved in the editor");
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(
+          layerFor(
+            uploadedTask({ uploadedCommit: repo.uploaded }),
+            aroundFilesApply("first", () => repo.write("app.txt", saved)),
+          ),
+        ),
+      );
+      expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["app.txt"] });
+      expect(repo.files()).toEqual({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": saved,
+        "NEW.md": null,
+        "config.local": null,
+      });
+      expect(repo.staged()).toBe("");
+    }),
+  );
+
+  it.live("keeps an edit saved just as the job's changes are written, and names it", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository();
+      const saved = APP.replace("six", "six, just saved in the editor");
+      const error = yield* Effect.flip(
+        pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              aroundFilesApply("write", () => repo.write("app.txt", saved)),
+            ),
+          ),
+        ),
+      );
+      expect(error.message).toContain("left as they are now: app.txt.");
+      expect(repo.files()).toEqual({
+        "README.md": WORK_IN_PROGRESS,
+        "app.txt": saved,
+        "NEW.md": null,
+        "config.local": null,
+      });
+      expect(repo.staged()).toBe("");
+    }),
+  );
+
+  // Git writes nothing through a link, so a file found through one is never the job's.
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "removes nothing through a folder that became a link out of the checkout",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository({ jobAdds: "link/new.md" });
+        const outside = NodePath.join(NodePath.dirname(repo.checkout), "outside");
+        NodeFS.mkdirSync(outside);
+        NodeFS.writeFileSync(NodePath.join(outside, "new.md"), "the job's copy\n");
+        const before = repo.files();
+        const result = yield* pull(repo.checkout).pipe(
+          Effect.provide(
+            layerFor(
+              uploadedTask({ uploadedCommit: repo.uploaded }),
+              aroundFilesApply(
+                "write",
+                () => NodeFS.symlinkSync(outside, NodePath.join(repo.checkout, "link")),
+                {
+                  stderr:
+                    "error: unable to write file 'link/new.md' mode 100644: Permission denied\n",
+                  code: 1,
+                },
+              ),
+            ),
+          ),
+        );
+        expect(result).toEqual({
+          outcome: "conflict",
+          branch: BRANCH,
+          conflicts: ["link/new.md"],
+        });
+        expect(NodeFS.readFileSync(NodePath.join(outside, "new.md"), "utf8")).toBe(
+          "the job's copy\n",
+        );
+        expect(repo.files()).toEqual(before);
+      }),
+  );
+
+  // The save doesn't touch the job's lines; Git removes app.txt, then stops at the folder.
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32" || process.getuid?.() === 0)(
+    "puts back an edit saved during the pull when writing fails partway",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository({ jobAdds: "a-locked/new.txt" });
+        const saved = APP.replace("one", "one, just saved in the editor");
+        const locked = NodePath.join(repo.checkout, "a-locked");
+        NodeFS.mkdirSync(locked);
+        NodeFS.chmodSync(locked, 0o555);
+        try {
+          const result = yield* pull(repo.checkout).pipe(
+            Effect.provide(
+              layerFor(
+                uploadedTask({ uploadedCommit: repo.uploaded }),
+                aroundFilesApply("first", () => repo.write("app.txt", saved)),
+              ),
+            ),
+          );
+          expect(result).toEqual({
+            outcome: "conflict",
+            branch: BRANCH,
+            conflicts: ["a-locked/new.txt"],
+          });
+        } finally {
+          NodeFS.chmodSync(locked, 0o755);
+        }
+        expect(repo.files()).toEqual({
+          "README.md": WORK_IN_PROGRESS,
+          "app.txt": saved,
+          "NEW.md": null,
+          "config.local": null,
+        });
         expect(repo.staged()).toBe("");
       }),
   );

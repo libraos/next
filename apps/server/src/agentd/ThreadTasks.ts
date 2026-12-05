@@ -38,7 +38,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
 import { ThreadTaskWakes } from "./threadTaskWakes.ts";
-import { failedPaths, patchPaths, workStart } from "./uploadedResult.ts";
+import { failedPaths, patchChanges, workStart } from "./uploadedResult.ts";
 
 // The tasks each thread offered (by its agent's handoff_offer or by Hand to a worker there), so the
 // thread shows their cards and starts a turn with the result when one ends. Engine stays the
@@ -74,6 +74,8 @@ const PATCH = [
   "--src-prefix=a/",
   "--dst-prefix=b/",
 ];
+type PatchChange = ReturnType<typeof patchChanges>[number];
+type Here = "none" | "blocked" | "emptyFolder" | "other" | { readonly blob: string };
 const CARD_TITLE = "Task handed to a worker";
 const ROW_TITLE_MAX = 80;
 // Engine's tool for each provider whose chat reaches Engine through its MCP.
@@ -639,32 +641,113 @@ const make = Effect.gen(function* () {
     return [...blocked];
   });
 
-  // A write can still fail halfway (a file another program holds, a full disk): the files the patch
-  // touched go back to the snapshot of the working tree, and the files it added go.
-  const restoreFiles = Effect.fn("ThreadTasks.restoreFiles")(function* (
+  // What each path holds now, read without following a link on the way to it: `blocked` when a
+  // link or a file is on the way, where `git apply` writes nothing; a file as the blob id Git gives
+  // it, and with keep, its contents stored in Git to be put back.
+  const pathsHere = Effect.fn("ThreadTasks.pathsHere")(function* (
     cwd: string,
-    hereTree: string,
-    paths: { readonly added: ReadonlyArray<string>; readonly existing: ReadonlyArray<string> },
-    env: NodeJS.ProcessEnv,
+    paths: ReadonlyArray<string>,
+    keep = false,
   ) {
-    let restored = true;
-    for (const path of paths.added) {
-      const type = yield* pathType(cwd, path);
-      if (type === null || type === "Directory") continue;
-      const removed = yield* fs.remove(pathService.join(cwd, path)).pipe(
-        Effect.as(true),
-        Effect.orElseSucceed(() => false),
-      );
-      restored &&= removed;
+    const here = new Map<string, Here>();
+    const files: string[] = [];
+    for (const path of paths) {
+      const parts = path.split("/");
+      let way: Here | undefined;
+      for (let depth = 1; depth < parts.length && way === undefined; depth++) {
+        const type = yield* pathType(cwd, parts.slice(0, depth).join("/"));
+        if (type === null) way = "none";
+        else if (type !== "Directory") way = "blocked";
+      }
+      const type = way === undefined ? yield* pathType(cwd, path) : null;
+      if (type === "File" && !path.includes("\n")) files.push(path);
+      else if (type === "Directory") {
+        const folder = yield* fs.readDirectory(pathService.join(cwd, path)).pipe(
+          Effect.map((entries): Here => (entries.length === 0 ? "emptyFolder" : "other")),
+          Effect.orElseSucceed((): Here => "other"),
+        );
+        here.set(path, folder);
+      } else here.set(path, way ?? (type === null ? "none" : "other"));
     }
-    if (paths.existing.length === 0) return restored;
-    if (!(yield* git(cwd, ["read-tree", hereTree], { env })).ok) return false;
-    const written = yield* git(cwd, ["checkout-index", "-f", "-z", "--stdin"], {
-      env,
-      stdin: paths.existing.join("\0"),
+    if (files.length === 0) return here;
+    const hashed = yield* git(cwd, ["hash-object", ...(keep ? ["-w"] : []), "--stdin-paths"], {
+      stdin: `${files.join("\n")}\n`,
       timeout: Duration.minutes(1),
     });
-    return restored && written.ok;
+    const blobs = hashed.ok ? hashed.stdout.split("\n") : [];
+    files.forEach((path, index) => {
+      const blob = blobs[index]?.trim() ?? "";
+      here.set(path, blob === "" ? "other" : { blob });
+    });
+    return here;
+  });
+
+  // `git apply` removes every file it changes before it writes any, and can stop partway (a file
+  // another program holds, a full disk). What it wrote goes back to what was kept just before, and
+  // only that: a file holding neither that nor the task's version is someone's edit since, and
+  // stays. Returns the paths left as they are.
+  const undoApply = Effect.fn("ThreadTasks.undoApply")(function* (
+    cwd: string,
+    hereTree: string,
+    changes: ReadonlyArray<PatchChange>,
+    kept: ReadonlyMap<string, Here>,
+    env: NodeJS.ProcessEnv,
+  ) {
+    const left: string[] = [];
+    const files = changes.filter((change) => !change.submodule);
+    const added = files.filter((change) => change.before === null);
+    const addedHere = yield* pathsHere(
+      cwd,
+      added.map((change) => change.path),
+    );
+    for (const change of added) {
+      const here = addedHere.get(change.path);
+      if (here === "none" || here === "blocked") continue;
+      if (typeof here === "object" && here.blob === change.after) {
+        const removed = yield* fs.remove(pathService.join(cwd, change.path)).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        if (removed) continue;
+      }
+      left.push(change.path);
+    }
+    const existing = files.filter((change) => change.before !== null);
+    const existingHere = yield* pathsHere(
+      cwd,
+      existing.map((change) => change.path),
+    );
+    const putBack: string[] = [];
+    // Files edited since the snapshot go back as they were just before the write.
+    const edited: string[] = [];
+    for (const change of existing) {
+      const here = existingHere.get(change.path);
+      const blob = typeof here === "object" ? here.blob : undefined;
+      const keptHere = kept.get(change.path);
+      const before = typeof keptHere === "object" ? keptHere.blob : change.before;
+      if (blob === before && blob !== change.after) continue;
+      // An empty folder where the file was held the job's files, removed above.
+      if (here === "none" || here === "emptyFolder" || blob === change.after) {
+        putBack.push(change.path);
+        if (before !== change.before) edited.push(`${change.mode} ${before}\t${change.path}`);
+      } else left.push(change.path);
+    }
+    if (putBack.length === 0) return left;
+    if (
+      !(yield* git(cwd, ["read-tree", hereTree], { env })).ok ||
+      (edited.length > 0 &&
+        !(yield* git(cwd, ["update-index", "-z", "--index-info"], {
+          env,
+          stdin: `${edited.join("\0")}\0`,
+        })).ok)
+    )
+      return [...left, ...putBack];
+    const written = yield* git(cwd, ["checkout-index", "-f", "-z", "--stdin"], {
+      env,
+      stdin: putBack.join("\0"),
+      timeout: Duration.minutes(1),
+    });
+    return written.ok ? left : [...left, ...putBack];
   });
 
   // An uploaded job's own commits go onto the working tree as uncommitted changes: a 3-way apply
@@ -755,7 +838,8 @@ const make = Effect.gen(function* () {
         if (resultTree === hereTree) return { outcome: "current", branch } as const;
         const changed = yield* git(cwd, [
           "diff",
-          "--name-status",
+          "--raw",
+          "--no-abbrev",
           "--no-renames",
           "-z",
           hereTree,
@@ -766,18 +850,35 @@ const make = Effect.gen(function* () {
           !(yield* git(cwd, ["diff", ...PATCH, `--output=${filesPatch}`, hereTree, resultTree])).ok
         )
           return conflict([]);
-        const paths = patchPaths(changed.stdout);
+        const changes = patchChanges(changed.stdout);
         // A file the job adds that is here already, untracked or ignored, is refused, not replaced.
-        const blocked = yield* blockedPaths(cwd, paths.added, paths.deleted);
+        const blocked = yield* blockedPaths(
+          cwd,
+          changes.filter((change) => change.before === null).map((change) => change.path),
+          new Set(changes.filter((change) => change.after === null).map((change) => change.path)),
+        );
         if (blocked.length > 0) return conflict(blocked);
-        const applied = yield* git(cwd, ["apply", "--whitespace=nowarn", filesPatch], {
-          env: { LC_ALL: "C" },
-          timeout: Duration.minutes(1),
-        });
+        const ontoFiles = (args: ReadonlyArray<string>) =>
+          git(cwd, ["apply", "--whitespace=nowarn", ...args, filesPatch], {
+            env: { LC_ALL: "C" },
+            timeout: Duration.minutes(1),
+          });
+        // A file edited since the snapshot fails the check, and nothing is written.
+        const checked = yield* ontoFiles(["--check"]);
+        if (!checked.ok) return conflict(failedPaths(checked.stderr, []));
+        const kept = yield* pathsHere(
+          cwd,
+          changes
+            .filter((change) => change.before !== null && !change.submodule)
+            .map((change) => change.path),
+          true,
+        );
+        const applied = yield* ontoFiles([]);
         if (applied.ok) return { outcome: "applied", branch } as const;
-        if (!(yield* restoreFiles(cwd, hereTree, paths, scratch)))
+        const left = yield* undoApply(cwd, hereTree, changes, kept, scratch);
+        if (left.length > 0)
           return yield* commandError(
-            "Applying the task's changes failed partway, and not every file could be put back. Check this checkout's changes before going on.",
+            `Applying the task's changes failed partway. These files were left as they are now: ${left.join(", ")}. Check this checkout's changes before going on.`,
           );
         return conflict(failedPaths(applied.stderr, []));
       }),
