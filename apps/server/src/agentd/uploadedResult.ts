@@ -64,6 +64,7 @@ export const workStart = Effect.fn("agentd.workStart")(function* (
 });
 
 const FAILED_PATCH = /^error: patch failed: (.+):\d+$/;
+const FAILED_WRITE = /^error: unable to write file '(.+)' mode \d+: .+$/;
 const FAILED_FILE =
   /^error: (.+): (?:patch does not apply|already exists in (?:index|working directory)|does not match index|wrong type|No such file or directory|does not exist in index)$/;
 
@@ -74,7 +75,7 @@ const FAILED_FILE =
 export function failedPaths(stderr: string, created: ReadonlyArray<string>): ReadonlyArray<string> {
   const paths = new Set<string>();
   for (const line of stderr.split(/\r?\n/)) {
-    const patch = FAILED_PATCH.exec(line)?.[1];
+    const patch = FAILED_PATCH.exec(line)?.[1] ?? FAILED_WRITE.exec(line)?.[1];
     if (patch !== undefined) {
       paths.add(patch);
       continue;
@@ -85,4 +86,23 @@ export function failedPaths(stderr: string, created: ReadonlyArray<string>): Rea
     paths.add(file[1]);
   }
   return [...paths];
+}
+
+/** `git diff --name-status --no-renames -z`: the paths it adds, and those it deletes or changes. */
+export function patchPaths(output: string) {
+  const fields = output.split("\0");
+  const added: string[] = [];
+  const deleted = new Set<string>();
+  const existing: string[] = [];
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    const path = fields[index + 1] ?? "";
+    if (path === "") continue;
+    if (fields[index] === "A") {
+      added.push(path);
+      continue;
+    }
+    existing.push(path);
+    if (fields[index] === "D") deleted.add(path);
+  }
+  return { added, deleted, existing };
 }

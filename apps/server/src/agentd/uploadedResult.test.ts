@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { failedPaths, uploadedResult } from "./uploadedResult.ts";
+import { failedPaths, patchPaths, uploadedResult } from "./uploadedResult.ts";
 
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
@@ -53,7 +53,25 @@ describe("failedPaths", () => {
       "error: cannot read the current contents of 'f.txt'",
       "Falling back to direct application...",
       "error: config.local: already exists in working directory",
+      "error: unable to write file 'locked/new.txt' mode 100644: Permission denied",
     ].join("\n");
-    expect(failedPaths(stderr, ["f.txt"])).toEqual(["c.txt", "d.txt", "e.txt", "config.local"]);
+    expect(failedPaths(stderr, ["f.txt"])).toEqual([
+      "c.txt",
+      "d.txt",
+      "e.txt",
+      "config.local",
+      "locked/new.txt",
+    ]);
+  });
+});
+
+describe("patchPaths", () => {
+  it("splits a patch's paths into those it adds and those already here", () => {
+    expect(patchPaths("M\0app.txt\0A\0cache\0D\0cache/tracked.txt\0T\0link\0")).toEqual({
+      added: ["cache"],
+      deleted: new Set(["cache/tracked.txt"]),
+      existing: ["app.txt", "cache/tracked.txt", "link"],
+    });
+    expect(patchPaths("")).toEqual({ added: [], deleted: new Set(), existing: [] });
   });
 });

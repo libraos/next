@@ -7,6 +7,7 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import type { AgentdTask } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -153,7 +154,9 @@ const WORK_IN_PROGRESS = "base\nmy work in progress\n";
 // A checkout a cloud job was uploaded from, as Engine leaves it: the person's uncommitted change
 // still in the working tree, and the job's branch in the checkout only: the base, Engine's commit
 // of that change, then the job's own commit. origin has no such branch.
-function uploadedRepository(options: { readonly jobAdds?: string } = {}) {
+function uploadedRepository(
+  options: { readonly jobAdds?: string; readonly replacesDirectory?: boolean } = {},
+) {
   const work = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-thread-upload-"));
   const hosted = NodePath.join(work, "origin");
   const checkout = NodePath.join(work, "checkout");
@@ -164,6 +167,11 @@ function uploadedRepository(options: { readonly jobAdds?: string } = {}) {
   NodeFS.writeFileSync(NodePath.join(hosted, ".gitignore"), "config.local\n");
   NodeFS.writeFileSync(NodePath.join(hosted, "README.md"), "base\n");
   NodeFS.writeFileSync(NodePath.join(hosted, "app.txt"), APP);
+  if (options.replacesDirectory) {
+    NodeFS.mkdirSync(NodePath.join(hosted, "cache"));
+    NodeFS.writeFileSync(NodePath.join(hosted, "cache", "tracked.txt"), "tracked\n");
+    NodeFS.writeFileSync(NodePath.join(hosted, "z-notes.txt"), APP);
+  }
   runGit(hosted, "add", ".");
   runGit(hosted, "commit", "-qm", "Base");
   runGit(work, "clone", "-q", hosted, checkout);
@@ -191,8 +199,15 @@ function uploadedRepository(options: { readonly jobAdds?: string } = {}) {
   runGit(checkout, "worktree", "add", "-q", "-b", BRANCH, job, uploaded);
   NodeFS.writeFileSync(NodePath.join(job, "app.txt"), APP.replace("six", "six, by the job"));
   NodeFS.writeFileSync(NodePath.join(job, "NEW.md"), "from the job\n");
-  if (options.jobAdds !== undefined)
+  if (options.jobAdds !== undefined) {
+    NodeFS.mkdirSync(NodePath.dirname(NodePath.join(job, options.jobAdds)), { recursive: true });
     NodeFS.writeFileSync(NodePath.join(job, options.jobAdds), "the job's copy\n");
+  }
+  if (options.replacesDirectory) {
+    NodeFS.rmSync(NodePath.join(job, "cache"), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(job, "cache"), "the job's replacement\n");
+    NodeFS.writeFileSync(NodePath.join(job, "z-notes.txt"), APP.replace("six", "six, by the job"));
+  }
   runGit(job, "add", "-f", ".");
   runGit(job, "commit", "-qm", "Job result");
   runGit(checkout, "worktree", "remove", "--force", job);
@@ -210,6 +225,7 @@ function uploadedRepository(options: { readonly jobAdds?: string } = {}) {
     uploaded,
     write,
     files,
+    read: (file: string) => NodeFS.readFileSync(NodePath.join(checkout, file), "utf8"),
     head: () => runGit(checkout, "rev-parse", "HEAD"),
     branch: () => runGit(checkout, "symbolic-ref", "--short", "HEAD"),
     staged: () => runGit(checkout, "diff", "--cached", "--name-only"),
@@ -424,6 +440,71 @@ describe("Pull to local of an uploaded job", () => {
       expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["config.local"] });
       expect(repo.files()).toEqual(before);
     }),
+  );
+
+  it.live("changes no file when a folder the job turns into a file holds an ignored one", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository({ replacesDirectory: true });
+      const notes = APP.replace("one", "one, by me");
+      repo.write("z-notes.txt", notes);
+      repo.write("cache/config.local", "local config\n");
+      const before = repo.files();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+      );
+      expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["cache"] });
+      expect(repo.files()).toEqual(before);
+      expect(repo.read("z-notes.txt")).toBe(notes);
+      expect(repo.read("cache/tracked.txt")).toBe("tracked\n");
+      expect(repo.read("cache/config.local")).toBe("local config\n");
+      expect(repo.staged()).toBe("");
+    }),
+  );
+
+  it.live("changes no file when an untracked file is where the job adds a folder", () =>
+    Effect.gen(function* () {
+      using repo = uploadedRepository({ jobAdds: "docs/guide.md" });
+      repo.write("docs", "my notes\n");
+      const before = repo.files();
+      const result = yield* pull(repo.checkout).pipe(
+        Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+      );
+      expect(result).toEqual({ outcome: "conflict", branch: BRANCH, conflicts: ["docs"] });
+      expect(repo.files()).toEqual(before);
+      expect(repo.read("docs")).toBe("my notes\n");
+    }),
+  );
+
+  // A folder the person can't write to stops `git apply` after it removed the files it replaces.
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32" || process.getuid?.() === 0)(
+    "puts every file back when writing the job's changes fails partway",
+    () =>
+      Effect.gen(function* () {
+        using repo = uploadedRepository({ replacesDirectory: true, jobAdds: "locked/new.txt" });
+        const notes = APP.replace("one", "one, by me");
+        repo.write("z-notes.txt", notes);
+        const locked = NodePath.join(repo.checkout, "locked");
+        NodeFS.mkdirSync(locked);
+        NodeFS.chmodSync(locked, 0o555);
+        const before = repo.files();
+        try {
+          const result = yield* pull(repo.checkout).pipe(
+            Effect.provide(layerFor(uploadedTask({ uploadedCommit: repo.uploaded }))),
+          );
+          expect(result).toEqual({
+            outcome: "conflict",
+            branch: BRANCH,
+            conflicts: ["locked/new.txt"],
+          });
+        } finally {
+          NodeFS.chmodSync(locked, 0o755);
+        }
+        expect(repo.files()).toEqual(before);
+        expect(repo.read("z-notes.txt")).toBe(notes);
+        expect(repo.read("cache/tracked.txt")).toBe("tracked\n");
+        expect(NodeFS.readdirSync(locked)).toEqual([]);
+        expect(repo.staged()).toBe("");
+      }),
   );
 
   it.live("checks out the branch only once the checkout has no uncommitted changes", () =>

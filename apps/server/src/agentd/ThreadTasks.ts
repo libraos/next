@@ -38,7 +38,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
 import { ThreadTaskWakes } from "./threadTaskWakes.ts";
-import { failedPaths, workStart } from "./uploadedResult.ts";
+import { failedPaths, patchPaths, workStart } from "./uploadedResult.ts";
 
 // The tasks each thread offered (by its agent's handoff_offer or by Hand to a worker there), so the
 // thread shows their cards and starts a turn with the result when one ends. Engine stays the
@@ -540,7 +540,11 @@ const make = Effect.gen(function* () {
   const git = (
     cwd: string,
     args: ReadonlyArray<string>,
-    options: { readonly timeout?: Duration.Duration; readonly env?: NodeJS.ProcessEnv } = {},
+    options: {
+      readonly timeout?: Duration.Duration;
+      readonly env?: NodeJS.ProcessEnv;
+      readonly stdin?: string;
+    } = {},
   ) =>
     runner
       .run({
@@ -549,6 +553,7 @@ const make = Effect.gen(function* () {
         cwd,
         timeout: options.timeout ?? Duration.seconds(30),
         ...(options.env === undefined ? {} : { env: options.env }),
+        ...(options.stdin === undefined ? {} : { stdin: options.stdin }),
       })
       .pipe(
         Effect.map((output) => ({
@@ -590,9 +595,82 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const pathType = (cwd: string, path: string) =>
+    fs.lstat(pathService.join(cwd, path)).pipe(
+      Effect.map((info) => info.type),
+      Effect.orElseSucceed(() => null),
+    );
+
+  // `git apply` checks only that a file it adds isn't here already, and removes files before it
+  // writes any: a folder with untracked or ignored files where the job adds a file, or such a file
+  // where it adds a folder, would fail it halfway with the person's edited files removed.
+  const blockedPaths = Effect.fn("ThreadTasks.blockedPaths")(function* (
+    cwd: string,
+    added: ReadonlyArray<string>,
+    deleted: ReadonlySet<string>,
+  ) {
+    const blocked = new Set<string>();
+    const seen = new Set<string>();
+    for (const path of added) {
+      const parts = path.split("/");
+      for (let depth = 1; depth <= parts.length; depth++) {
+        const at = parts.slice(0, depth).join("/");
+        const last = depth === parts.length;
+        if (seen.has(at)) continue;
+        seen.add(at);
+        const type = yield* pathType(cwd, at);
+        if (type === null) break;
+        if (type !== "Directory") {
+          if (last || !deleted.has(at)) blocked.add(at);
+          break;
+        }
+        if (!last) continue;
+        const inside = yield* git(cwd, [
+          "ls-files",
+          "--others",
+          "--directory",
+          "-z",
+          "--",
+          `:(literal)${at}/`,
+        ]);
+        if (!inside.ok || inside.stdout !== "") blocked.add(at);
+      }
+    }
+    return [...blocked];
+  });
+
+  // A write can still fail halfway (a file another program holds, a full disk): the files the patch
+  // touched go back to the snapshot of the working tree, and the files it added go.
+  const restoreFiles = Effect.fn("ThreadTasks.restoreFiles")(function* (
+    cwd: string,
+    hereTree: string,
+    paths: { readonly added: ReadonlyArray<string>; readonly existing: ReadonlyArray<string> },
+    env: NodeJS.ProcessEnv,
+  ) {
+    let restored = true;
+    for (const path of paths.added) {
+      const type = yield* pathType(cwd, path);
+      if (type === null || type === "Directory") continue;
+      const removed = yield* fs.remove(pathService.join(cwd, path)).pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+      restored &&= removed;
+    }
+    if (paths.existing.length === 0) return restored;
+    if (!(yield* git(cwd, ["read-tree", hereTree], { env })).ok) return false;
+    const written = yield* git(cwd, ["checkout-index", "-f", "-z", "--stdin"], {
+      env,
+      stdin: paths.existing.join("\0"),
+      timeout: Duration.minutes(1),
+    });
+    return restored && written.ok;
+  });
+
   // An uploaded job's own commits go onto the working tree as uncommitted changes: a 3-way apply
   // into a scratch index holding the working tree, then onto the files only when all of it applied.
-  // HEAD, the branch and the index stay; `git apply` changes no file unless every one applies.
+  // HEAD, the branch and the index stay; `git apply` changes no file unless every one applies, and
+  // a write that fails partway is undone.
   const applyUploaded = Effect.fn("ThreadTasks.applyUploaded")(function* (
     cwd: string,
     branch: string,
@@ -675,17 +753,33 @@ const make = Effect.gen(function* () {
         const resultTree = result.stdout.trim();
         if (!result.ok || resultTree === "") return conflict([]);
         if (resultTree === hereTree) return { outcome: "current", branch } as const;
+        const changed = yield* git(cwd, [
+          "diff",
+          "--name-status",
+          "--no-renames",
+          "-z",
+          hereTree,
+          resultTree,
+        ]);
         if (
+          !changed.ok ||
           !(yield* git(cwd, ["diff", ...PATCH, `--output=${filesPatch}`, hereTree, resultTree])).ok
         )
           return conflict([]);
+        const paths = patchPaths(changed.stdout);
         // A file the job adds that is here already, untracked or ignored, is refused, not replaced.
+        const blocked = yield* blockedPaths(cwd, paths.added, paths.deleted);
+        if (blocked.length > 0) return conflict(blocked);
         const applied = yield* git(cwd, ["apply", "--whitespace=nowarn", filesPatch], {
           env: { LC_ALL: "C" },
           timeout: Duration.minutes(1),
         });
-        if (!applied.ok) return conflict(failedPaths(applied.stderr, []));
-        return { outcome: "applied", branch } as const;
+        if (applied.ok) return { outcome: "applied", branch } as const;
+        if (!(yield* restoreFiles(cwd, hereTree, paths, scratch)))
+          return yield* commandError(
+            "Applying the task's changes failed partway, and not every file could be put back. Check this checkout's changes before going on.",
+          );
+        return conflict(failedPaths(applied.stderr, []));
       }),
     );
   });
