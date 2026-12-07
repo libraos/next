@@ -19,7 +19,9 @@ Windows: the ENOENT check reads Effect's spawn error, which is the same on Windo
 - `packages/client-runtime/src/contractLabels.ts` — an INSTALL_HINTS entry for each platform's hint, since clients translate by exact English; `contractLabels.test.ts` checks every platform's hint has one and that Linux and Windows hints never say `brew`.
 - `apps/{web,mobile}/src/i18n/translations/*.json` — the new "Install Jujutsu from {url}." text in every locale.
 
-Windows: the PATH refresh and winget wording are covered by tests with the platform set to `win32`, not run on a Windows machine. The "gh is too old" sign-in detail still suggests `brew upgrade gh` on every platform; it is not an install hint.
+- `packages/source-control-github/src/server/GitHubSourceControlProvider.ts` — the "gh is too old" sign-in detail points to https://cli.github.com/ or the package manager instead of `brew upgrade gh` on every platform (79-c); its test pins the text.
+
+Windows: the PATH refresh and winget wording are covered by tests with the platform set to `win32`, not run on a Windows machine.
 
 ## Checkpoint refs (79-c)
 

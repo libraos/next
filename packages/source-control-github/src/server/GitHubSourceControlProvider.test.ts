@@ -1035,9 +1035,10 @@ it("reports an update hint instead of unauthenticated when gh predates --json", 
   );
 
   assert.strictEqual(auth.status, "unknown");
-  assert.match(
+  // The same text reaches every platform, so it names no package manager.
+  assert.strictEqual(
     Option.getOrElse(auth.detail, () => ""),
-    /2\.81\.0/,
+    "GitHub CLI is too old to report sign-in status. Update `gh` to 2.81.0 or newer from https://cli.github.com/ or your package manager, then rescan.",
   );
 });
 
