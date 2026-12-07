@@ -1,6 +1,8 @@
 import {
   isLibraosGatewayInstanceId,
   type LibraosGatewayCredits,
+  type LibraosGatewayMemberCredits,
+  type LibraosGatewayOwnerCredits,
   type LibraosGatewayPlans,
   type LibraosGatewayStatus,
   type ServerProvider,
@@ -40,9 +42,11 @@ export type LibraosBalance =
   | { readonly kind: "failed"; readonly error: string }
   /** Console gives no balance for this account. */
   | { readonly kind: "none" }
+  /** A team member's key: the team pays, so there is no balance of theirs, only their share. */
+  | { readonly kind: "member"; readonly credits: LibraosGatewayMemberCredits }
   | {
       readonly kind: "usedUp" | "low" | "ok";
-      readonly credits: LibraosGatewayCredits;
+      readonly credits: LibraosGatewayOwnerCredits;
     };
 
 /**
@@ -58,6 +62,7 @@ export function libraosBalance(
     if (credits.isSuccess) return { kind: "none" };
     return credits.error === null ? { kind: "reading" } : { kind: "failed", error: credits.error };
   }
+  if ("member" in data) return { kind: "member", credits: data };
   if (!data.enforced) return { kind: "ok", credits: data };
   if (data.availableUsd <= 0) return { kind: onPlan ? "ok" : "usedUp", credits: data };
   return { kind: isLowLibraosBalance(data) ? "low" : "ok", credits: data };
@@ -89,6 +94,19 @@ export function libraosPlan(
     return plans.error === null ? { kind: "reading" } : { kind: "failed", error: plans.error };
   }
   return data.current === null ? { kind: "none" } : { kind: "active" };
+}
+
+/** Whom a team member asks: the owner's email, else their name; null when Console named neither. */
+export function libraosTeamOwner(
+  admin: { readonly name?: string | null; readonly email?: string | null } | null | undefined,
+): string | null {
+  return admin?.email || admin?.name || null;
+}
+
+/** A team member's own limit on the team's plan is used up (what is reserved counts). */
+export function libraosMemberLimitReached(credits: LibraosGatewayMemberCredits): boolean {
+  const limit = credits.plan?.memberLimit;
+  return limit != null && limit.usedPercent >= 100;
 }
 
 export type LibraosPlansList =

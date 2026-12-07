@@ -28,6 +28,28 @@ describe("libraosCreditsRefusal", () => {
     ).toBe("plan-limit");
   });
 
+  it("tells a team member's own limit apart from the plan's and from the owner's own limit", () => {
+    const said =
+      "Your limit on your team's plan (25% of its monthly allowance) is reached until 1 Jan 2027 00:00 UTC. Ask the team's owner to raise it: they can on the Team page of the Console.";
+    const failures = {
+      libraosCodex: `unexpected status 429 Too Many Requests: ${JSON.stringify({ error: { type: "member_limit", message: said } })}`,
+      libraosOpencode: said,
+      libraosPi: `429: ${JSON.stringify({ type: "member_limit", message: said })}`,
+    };
+    for (const [instanceId, error] of Object.entries(failures)) {
+      expect(libraosCreditsRefusal(instanceId, error)).toBe("member-limit");
+    }
+    const ownersOwn =
+      "Your own limit on your team's plan (50% of its monthly allowance) is reached until 1 Jan 2027 00:00 UTC. You can raise it on the Team page of the Console.";
+    expect(
+      libraosCreditsRefusal(
+        "libraosPi",
+        `429: ${JSON.stringify({ type: "plan_limit_reached", message: ownersOwn })}`,
+      ),
+    ).toBe("plan-limit");
+    expect(libraosCreditsRefusal("libraosOpencode", ownersOwn)).toBeNull();
+  });
+
   it("leaves every other error, and the same text from other agents, alone", () => {
     expect(libraosCreditsRefusal("libraosClaude", "Connection reset by peer")).toBeNull();
     expect(libraosCreditsRefusal("libraosCodex", "402 Payment Required")).toBeNull();

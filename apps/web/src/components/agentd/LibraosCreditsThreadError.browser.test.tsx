@@ -116,6 +116,83 @@ it("without a resumable run offers Buy credits and asks for a new message instea
   await expect.element(page.getByRole("button", { name: "See plans" })).not.toBeInTheDocument();
 });
 
+it("tells a team member at their own limit to ask the team's owner, with no Buy credits or See plans", async () => {
+  state.plans = { ...state.plans, data: plans };
+  state.credits = {
+    ...state.credits,
+    data: {
+      member: true,
+      admin: { name: "Ada", email: "owner@example.com" },
+      plan: {
+        name: "Team",
+        memberLimit: { limitPercent: 25, usedPercent: 100, resetsAt: "2027-01-01T00:00:00Z" },
+      },
+    },
+  };
+  const retry = vi.fn();
+  await using _screen = await render(
+    <LibraosCreditsThreadError
+      environmentId={environmentId}
+      refusal="member-limit"
+      provider="Codex (LibraOS)"
+      onRetry={retry}
+      retrying={false}
+      onDismiss={noop}
+    />,
+  );
+  await expect.element(page.getByText("Your limit on your team’s plan is reached.")).toBeVisible();
+  await expect
+    .element(page.getByText("Your team’s owner, owner@example.com, can raise it."))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Buy credits" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("link", { name: "Buy credits" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "See plans" })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Retry" }).click();
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+it("says a member limit refusal is the team owner's even before the account is read", async () => {
+  state.credits = { ...state.credits, data: null };
+  state.plans = { ...state.plans, data: plans };
+  await using _screen = await render(
+    <LibraosCreditsThreadError
+      environmentId={environmentId}
+      refusal="member-limit"
+      provider={null}
+      onRetry={null}
+      retrying={false}
+      onDismiss={noop}
+    />,
+  );
+  await expect.element(page.getByText("Your team’s owner can raise it.")).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Buy credits" })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "See plans" })).not.toBeInTheDocument();
+});
+
+it("tells a team member out of the team's credits to ask the owner, never to buy", async () => {
+  state.plans = { ...state.plans, data: plans };
+  state.credits = {
+    ...state.credits,
+    data: { member: true, admin: { name: null, email: "owner@example.com" }, plan: null },
+  };
+  await using _screen = await render(
+    <LibraosCreditsThreadError
+      environmentId={environmentId}
+      refusal="out-of-credits"
+      provider={null}
+      onRetry={null}
+      retrying={false}
+      onDismiss={noop}
+    />,
+  );
+  await expect.element(page.getByText("Your team’s LibraOS credits have run out.")).toBeVisible();
+  await expect
+    .element(page.getByText("Ask your team’s owner, owner@example.com, to add credits."))
+    .toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Buy credits" })).not.toBeInTheDocument();
+  await expect.element(page.getByText(/available/)).not.toBeInTheDocument();
+});
+
 it("tells a used-up Token Plan apart, with Buy credits, See plans and no Retry", async () => {
   state.credits = { ...state.credits, data: null };
   state.plans = { ...state.plans, data: plans };

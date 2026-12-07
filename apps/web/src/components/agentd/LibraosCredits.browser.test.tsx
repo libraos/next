@@ -1,4 +1,8 @@
-import type { EnvironmentId, LibraosGatewayCredits } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  LibraosGatewayCredits,
+  LibraosGatewayOwnerCredits,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -31,7 +35,9 @@ vi.mock("../../lib/libraosGatewayState", () => ({
 import { LibraosCreditsPanel } from "./LibraosCredits";
 
 const environmentId = "env-1" as EnvironmentId;
-const balance = (overrides: Partial<LibraosGatewayCredits> = {}): LibraosGatewayCredits => ({
+const balance = (
+  overrides: Partial<LibraosGatewayOwnerCredits> = {},
+): LibraosGatewayOwnerCredits => ({
   availableUsd: 12.34,
   heldUsd: 0,
   enforced: true,
@@ -47,6 +53,33 @@ function setup(credits: Partial<typeof state.credits>, buying: Partial<typeof st
   state.buying = { canBuy: true, buy, buying: null, error: null, opened: null, ...buying };
   return buy;
 }
+
+it("shows a team member who pays and their own limit, with nothing to buy and no billing link", async () => {
+  setup({
+    data: {
+      member: true,
+      admin: { name: "Ada", email: "owner@example.com" },
+      plan: {
+        name: "Team",
+        memberLimit: { limitPercent: 25, usedPercent: 100, resetsAt: "2027-01-01T00:00:00Z" },
+      },
+    },
+  });
+  await using screen = await render(<LibraosCreditsPanel environmentId={environmentId} />);
+  await expect
+    .element(page.getByText("Paid by your team (owner: owner@example.com)"))
+    .toBeVisible();
+  await expect.element(page.getByText("Plan: Team")).toBeVisible();
+  await expect
+    .element(
+      page.getByText("Your limit: 25% of the monthly allowance, 100% used, resets Jan 1, 2027"),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText("Your team’s owner can raise your limit.")).toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/\$/);
+  expect(page.getByRole("button").all()).toHaveLength(0);
+  expect(page.getByRole("link").all()).toHaveLength(0);
+});
 
 it("with no balance from Console shows only a Buy credits link, and no error", async () => {
   setup({ data: null });

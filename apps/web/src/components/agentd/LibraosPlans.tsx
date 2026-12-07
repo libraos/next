@@ -1,8 +1,16 @@
-import { type EnvironmentId, type LibraosGatewayPlan } from "@t3tools/contracts";
+import {
+  libraosMemberCredits,
+  type EnvironmentId,
+  type LibraosGatewayPlan,
+} from "@t3tools/contracts";
 import { T, useGT, useLocale } from "gt-react";
 import { useId } from "react";
 
-import { useLibraosPlans, useSubscribeLibraosPlan } from "../../lib/libraosGatewayState";
+import {
+  useLibraosCredits,
+  useLibraosPlans,
+  useSubscribeLibraosPlan,
+} from "../../lib/libraosGatewayState";
 import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -15,7 +23,8 @@ import { formatCreditsUsd } from "./libraosCredits.logic";
 /**
  * Console's plans, one card each, with Subscribe for those that can be bought. Names, prices,
  * summaries and what each includes are Console's. With none on offer it says so beside See plans;
- * a read still out or failed says that instead, with Retry.
+ * a read still out or failed says that instead, with Retry. Nothing for a team member's key: only
+ * the team's owner changes the plan.
  */
 export function LibraosPlansPanel({
   environmentId: target,
@@ -29,9 +38,11 @@ export function LibraosPlansPanel({
   const locale = useLocale();
   const id = useId();
   const plans = useLibraosPlans(target);
+  const credits = useLibraosCredits(target);
   const subscribing = useSubscribeLibraosPlan(plans.environmentId);
   const list = libraosPlansList(plans);
 
+  if (libraosMemberCredits(credits.data) !== null) return null;
   if (list.kind !== "listed") {
     return (
       <div className="space-y-2 text-sm" role="status">
@@ -212,11 +223,15 @@ export function SeeLibraosPlansButton({
   );
 }
 
-/** Console's plans under the Usage page's Gateway balance; nothing while it is not connected. */
+/**
+ * Console's plans under the Usage page's Gateway balance; nothing while it is not connected, or for
+ * a team member's key.
+ */
 export function LibraosPlansUsageSection() {
   const gt = useGT();
   const plans = useLibraosPlans();
-  if (!plans.connected) return null;
+  const credits = useLibraosCredits();
+  if (!plans.connected || libraosMemberCredits(credits.data) !== null) return null;
   return (
     <section
       aria-label={gt("LibraOS Gateway plans")}

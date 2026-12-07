@@ -17,10 +17,12 @@ import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { libraosBalance, libraosConnection, libraosPlan } from "./libraosAccount.logic";
 import { LibraosPlansPanel } from "./LibraosPlans";
+import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 /**
  * Settings → Providers' LibraOS card: one line with the balance and plan, Buy credits and Plans
- * each opening its list beside it. Signed out, one line and Sign in, which starts the sign-in.
+ * each opening its list beside it. A team member's key shows who pays, the plan and their own
+ * limit instead, with nothing to buy. Signed out, one line and Sign in, which starts the sign-in.
  * Nothing it has not read is stated: a read still out or failed says so.
  */
 export function LibraosAccountCard({
@@ -36,6 +38,7 @@ export function LibraosAccountCard({
   const credits = useLibraosCredits(environmentId);
   const plans = useLibraosPlans(environmentId);
   const signIn = useLibraosSignIn(environmentId);
+  const member = useLibraosMemberLines(credits.data);
   if (environmentId === null) return null;
   const creditsSetting = searchableSetting("libraos-credits");
   const plansSetting = searchableSetting("libraos-plans");
@@ -96,6 +99,19 @@ export function LibraosAccountCard({
       );
       break;
     case "connected": {
+      if (member !== null) {
+        warn = member.reached;
+        line = [
+          member.paidBy,
+          member.plan,
+          member.limit,
+          member.reached ? gt("Your team’s owner can raise your limit.") : null,
+        ]
+          .filter((part) => part !== null)
+          .join(" · ");
+        actions = null;
+        break;
+      }
       const parts = [
         balance.kind === "usedUp"
           ? gt("Credits used up. Buy credits to use LibraOS Gateway.")
