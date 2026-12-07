@@ -594,13 +594,8 @@ it("shows every hover choice for a model shared by four ordinary sources", async
   await expect.poll(() => document.querySelectorAll("[data-model-source-choice]").length).toBe(4);
 });
 
-it("folds every source but the thread's to one row once there are more than two", async () => {
-  using cleanup = new DisposableStack();
-  const registry = cleanup.adopt(pickerRegistry(false, undefined), (registry) =>
-    registry.dispose(),
-  );
-  cleanup.defer(registry.mount(serverEnvironment.configValueAtom(pickerEnvironmentId)));
-  const entries = deriveProviderInstanceEntries(
+function threeSourceEntries() {
+  return deriveProviderInstanceEntries(
     [
       { id: "claudeAgent", driver: "claudeAgent", name: "Claude" },
       { id: "codex", driver: "codex", name: "Codex" },
@@ -625,6 +620,15 @@ it("folds every source but the thread's to one row once there are more than two"
       skills: [],
     })),
   );
+}
+
+it("folds every source but the thread's to one row once there are more than two", async () => {
+  using cleanup = new DisposableStack();
+  const registry = cleanup.adopt(pickerRegistry(false, undefined), (registry) =>
+    registry.dispose(),
+  );
+  cleanup.defer(registry.mount(serverEnvironment.configValueAtom(pickerEnvironmentId)));
+  const entries = threeSourceEntries();
   await using screen = await render(
     <RegistryContext.Provider value={registry}>
       <ProviderModelPicker
@@ -654,6 +658,51 @@ it("folds every source but the thread's to one row once there are more than two"
   await page.getByRole("option", { name: "Show fewer Claude models" }).click();
   await expect
     .element(page.getByRole("option", { name: /^claudeAgent-a/ }))
+    .not.toBeInTheDocument();
+});
+
+it("keeps a source the user opened open the next time the picker opens", async () => {
+  localStorage.clear();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => localStorage.clear());
+  const registry = cleanup.adopt(pickerRegistry(false, undefined), (registry) =>
+    registry.dispose(),
+  );
+  cleanup.defer(registry.mount(serverEnvironment.configValueAtom(pickerEnvironmentId)));
+  const entries = threeSourceEntries();
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={pickerEnvironmentId}
+        activeInstanceId={ProviderInstanceId.make("codex")}
+        model="codex-a"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        onInstanceModelChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  const trigger = screen.getByRole("button", { name: "codex-a", exact: true });
+  await trigger.click();
+  await page.getByRole("option", { name: "Codex · LibraOS: 2 models" }).click();
+  await expect.element(page.getByRole("option", { name: /^libraosCodex-a/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("option", { name: /^codex-b/ })).not.toBeInTheDocument();
+
+  await trigger.click();
+  await expect.element(page.getByRole("option", { name: /^libraosCodex-a/ })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Claude: 2 models" })).toBeVisible();
+  await page.getByRole("option", { name: "Show fewer Codex · LibraOS models" }).click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("option", { name: /^codex-b/ })).not.toBeInTheDocument();
+
+  await trigger.click();
+  await expect
+    .element(page.getByRole("option", { name: "Codex · LibraOS: 2 models" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("option", { name: /^libraosCodex-a/ }))
     .not.toBeInTheDocument();
 });
 
