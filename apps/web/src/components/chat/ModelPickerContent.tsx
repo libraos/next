@@ -81,6 +81,10 @@ import {
 } from "../../providerInstances";
 import { providerModelKey } from "../../modelOrdering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
+import {
+  readExpandedModelPickerSections,
+  writeModelPickerSectionExpanded,
+} from "../agentd/modelPickerExpansion";
 
 type ModelPickerItem = {
   slug: string;
@@ -469,23 +473,34 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   // The one model whose other sources and agents are listed under it.
   const [expandedVariantsKey, setExpandedVariantsKey] = useState<string | null>(null);
   const favoritesSet = new Set(favorites.map((fav) => providerModelKey(fav.provider, fav.model)));
+  // Sections the user opened stay open on the next open of the picker.
+  const [storedExpandedSections] = useState(() =>
+    readExpandedModelPickerSections(props.environmentId),
+  );
   const [expandedLegacyInstances, setExpandedLegacyInstances] = useState(
     () =>
-      new Set<ProviderInstanceId>(
-        activeModel?.isLegacy &&
-          !favoritesSet.has(providerModelKey(props.activeInstanceId, activeModelSlug))
+      new Set<ProviderInstanceId>([
+        ...(activeModel?.isLegacy &&
+        !favoritesSet.has(providerModelKey(props.activeInstanceId, activeModelSlug))
           ? [props.activeInstanceId]
-          : [],
-      ),
+          : []),
+        ...[...storedExpandedSections].flatMap((key) => {
+          const instanceId = parseModelPickerLegacySectionKey(key);
+          return instanceId ? [instanceId] : [];
+        }),
+      ]),
   );
   // The thread's backend opens expanded, so its models show without a click.
   const [expandedSubProviderKeys, setExpandedSubProviderKeys] = useState(
     () =>
-      new Set<string>(
-        activeModel?.subProvider
+      new Set<string>([
+        ...(activeModel?.subProvider
           ? [modelPickerSubProviderSectionKey(props.activeInstanceId, activeModel.subProvider)]
-          : [],
-      ),
+          : []),
+        ...[...storedExpandedSections].filter(
+          (key) => parseModelPickerLegacySectionKey(key) === null,
+        ),
+      ]),
   );
   const serverKeybindings = useAtomValue(primaryServerKeybindingsAtom);
   const keybindings = providedKeybindings ?? serverKeybindings;
@@ -493,21 +508,27 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const toggleFavorite = useToggleEnvironmentModelFavorite(props.environmentId);
 
   const toggleLegacySection = (instanceId: ProviderInstanceId) => {
+    const isExpanded = !expandedLegacyInstances.has(instanceId);
+    writeModelPickerSectionExpanded(
+      props.environmentId,
+      modelPickerLegacySectionKey(instanceId),
+      isExpanded,
+    );
     setExpandedLegacyInstances((expanded) => {
       const next = new Set(expanded);
-      if (next.has(instanceId)) {
-        next.delete(instanceId);
-      } else {
-        next.add(instanceId);
-      }
+      if (isExpanded) next.add(instanceId);
+      else next.delete(instanceId);
       return next;
     });
   };
 
   const toggleSubProviderSection = (key: string) => {
+    const isExpanded = !expandedSubProviderKeys.has(key);
+    writeModelPickerSectionExpanded(props.environmentId, key, isExpanded);
     setExpandedSubProviderKeys((expanded) => {
       const next = new Set(expanded);
-      if (!next.delete(key)) next.add(key);
+      if (isExpanded) next.add(key);
+      else next.delete(key);
       return next;
     });
   };
