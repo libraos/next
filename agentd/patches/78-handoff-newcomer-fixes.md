@@ -37,4 +37,16 @@ The button reuses the existing "Hand to a worker" string, so no new translation 
 - `packages/client-runtime/src/state/agentd.ts` (upstream): the command, refreshing the task when it settles.
 - `apps/web/src/lib/agentdState.ts` (ours): `recheckTask` in `useAgentdCommands`, without a toast: the card shows a failed run inline.
 
-agentd lets the task's sender session or an owner re-run a check; the app runs it with no session, so it acts as the person at this host (an owner, or the only person on a ledger without users). Stop's cancel was not tested against a real agentd here (a sandbox ledger needs the EULA accepted at a terminal), so `--session` was not added to it; agentd's code suggests a cancel with no session is refused unless it is the sender's.
+agentd lets the task's sender session or an owner re-run a check; the app runs it with no session, so it acts as the person at this host (an owner, or the only person on a ledger without users).
+
+## 16. Stop works
+
+- `apps/server/src/agentd/agentdCommands.ts` (ours): Stop's cancel, and Release before a start, run `handoff done <id> --cancel --reason … --session agentd-new`. agentd's `handoffDone` takes a cancel only from the task's sending session or a session whose person sent it or is an owner (`finishValid`/`mayCancelFor` in agentd-core's `coordination.go`); with no session the CLI passes an empty one and every cancel was refused. `agentd-new` is the session `new` and `handoff offer --cloud` use for what the app starts, so a task the app started is its own to stop; a task another session sent is still accepted when the app's session belongs to its person or an owner.
+- `apps/server/src/agentd/AgentdBridge.test.ts` (ours): the Stop and Release expectations name the session.
+
+The argument is a fixed string, the same on Windows and Linux; it was not run on Windows, nor against a live ledger here.
+
+## 2 and 4: no change here
+
+- 2. LibraOS Engine's `init` has no option yet that installs only the watchdog (its flags are `--no-services` and the rest; agentd-core main has none either), so Desktop keeps today's `init`. The AgentD page already reports only a service that runs a stale or missing program, never one that is absent, so a missing dash service is not shown as a problem.
+- 4. A task started on `main`/`master` is no longer refused: agentd gives its worker a new branch in a worktree of its own (see `150-default-branch-nudge.md`, and "Runs on a new branch in its own worktree, from main." in the dialog). Nothing switches the person's checkout, so there is no branch to create and no Branch changed banner to hide.

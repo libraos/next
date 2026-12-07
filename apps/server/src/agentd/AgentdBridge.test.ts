@@ -869,7 +869,7 @@ describe("AgentdBridge", () => {
               "body":{"goal":"On my plan","model_access":"subscription","codex_auth_file":"/private/auth.json"}
             }`),
             );
-          case "handoff done hof-abc456 --cancel --reason Stopped from LibraOS Next":
+          case "handoff done hof-abc456 --cancel --reason Stopped from LibraOS Next --session agentd-new":
             return Effect.succeed(output("{}"));
           default:
             return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
@@ -1290,13 +1290,13 @@ describe("AgentdBridge", () => {
           case "handoff dispatch hof-0e3d000001 --tool codex":
             return Effect.succeed(
               calls.includes(
-                "handoff done hof-b10c4ed001 --cancel --reason Released from LibraOS Next to start hof-0e3d000001",
+                "handoff done hof-b10c4ed001 --cancel --reason Released from LibraOS Next to start hof-0e3d000001 --session agentd-new",
               )
                 ? output("{}")
                 : { ...output("", 1), stderr: refusal },
             );
           case "handoff dispatch hof-0e3d000001 --tool codex --force":
-          case "handoff done hof-b10c4ed001 --cancel --reason Released from LibraOS Next to start hof-0e3d000001":
+          case "handoff done hof-b10c4ed001 --cancel --reason Released from LibraOS Next to start hof-0e3d000001 --session agentd-new":
             return Effect.succeed(output("{}"));
           case "handoff list --limit 20 --json":
             return Effect.succeed(
@@ -1357,7 +1357,7 @@ describe("AgentdBridge", () => {
       });
       expect(calls).toEqual([
         "handoff list --limit 20 --json",
-        "handoff done hof-b10c4ed001 --cancel --reason Released from LibraOS Next to start hof-0e3d000001",
+        "handoff done hof-b10c4ed001 --cancel --reason Released from LibraOS Next to start hof-0e3d000001 --session agentd-new",
         "handoff dispatch hof-0e3d000001 --tool codex",
       ]);
     }),
