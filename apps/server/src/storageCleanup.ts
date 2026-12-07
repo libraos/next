@@ -51,6 +51,7 @@ import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
 import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
+import { CHECKPOINT_REFS_PREFIX, legacyCheckpointRef } from "./checkpointing/CheckpointStore.ts";
 import { providerThreadLogPath } from "./provider/EventNdjsonLogger.ts";
 import * as PendingSettleScripts from "./orchestration-v2/PendingSettleScripts.ts";
 import { threadHasQueuedTurnStart } from "./orchestration-v2/ThreadSettlementService.ts";
@@ -1058,6 +1059,7 @@ const make = Effect.gen(function* () {
             "HEAD",
             // Checkpoint refs hold workspace snapshots, not commits a user could lose.
             "--exclude=refs/t3/*",
+            "--exclude=refs/agentd-desktop/*",
             "--all",
             "--reflog",
             "--not",
@@ -2109,12 +2111,13 @@ const make = Effect.gen(function* () {
       // another T3 home can own refs in the same Git repository.
       const prefixes = [`refs/t3/checkpoints/${Base64Url.encode(row.threadId)}/turn/`];
       if (row.scopeId !== null) {
-        prefixes.push(
-          (yield* checkpointRefForScopeOrdinal({
-            scopeId: CheckpointScopeId.make(row.scopeId),
-            ordinalWithinScope: 0,
-          })).slice(0, -1),
-        );
+        const ref = yield* checkpointRefForScopeOrdinal({
+          scopeId: CheckpointScopeId.make(row.scopeId),
+          ordinalWithinScope: 0,
+        });
+        const legacy = legacyCheckpointRef(ref);
+        prefixes.push(ref.slice(0, -1));
+        if (legacy !== null) prefixes.push(legacy.slice(0, -1));
       }
       // A worktree may already be gone; its refs live in the shared repository.
       for (const cwd of [row.cwd, row.worktreePath, row.workspaceRoot]) {
@@ -2155,7 +2158,11 @@ const make = Effect.gen(function* () {
         const patterns =
           prefixes.size <= 64
             ? [...prefixes].map((prefix) => prefix.slice(0, -1))
-            : ["refs/t3/checkpoints/", "refs/t3/orchestration-v2/checkpoints/"];
+            : [
+                "refs/t3/checkpoints/",
+                "refs/t3/orchestration-v2/checkpoints/",
+                CHECKPOINT_REFS_PREFIX,
+              ];
         const result = yield* git.execute({
           operation: "StorageCleanup.listCheckpointRefs",
           cwd,

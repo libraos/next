@@ -767,6 +767,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       : [
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 0 }),
           yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 1 }),
+          `refs/t3/orchestration-v2/checkpoints/${(yield* checkpointRefForScopeOrdinal({ scopeId, ordinalWithinScope: 2 })).split("/").at(-3)}/ordinal/2`,
           legacyCheckpointRef(id, 0),
         ];
     for (const ref of refs) yield* command(repo, ["update-ref", ref, "HEAD"]);
@@ -777,7 +778,7 @@ const checkpointCleanupFixture = Effect.fn("test.checkpointCleanupFixture")(func
       .execute({
         operation: "cleanup-test.list-checkpoints",
         cwd: repo,
-        args: ["for-each-ref", "--format=%(refname)", "refs/t3/"],
+        args: ["for-each-ref", "--format=%(refname)", "refs/t3/", "refs/agentd-desktop/"],
         maxOutputBytes: 16 * 1024 * 1024,
       })
       .pipe(Effect.map(({ stdout }) => stdout.trim().split("\n").filter(Boolean).sort()));
@@ -903,7 +904,7 @@ describe("checkpoint ref cleanup", () => {
       Effect.gen(function* () {
         const { service, addThread, listRefs } = yield* checkpointCleanupFixture();
         const retained = yield* addThread("active");
-        // Each deleted thread has two owned ref prefixes; exceed the targeted query limit.
+        // Each deleted thread has three owned ref prefixes; exceed the targeted query limit.
         for (let index = 0; index < 33; index++) {
           yield* addThread(`deleted-${index}`, { deleted: true });
         }
@@ -1301,7 +1302,7 @@ it.live("removes clean submodules recursively, including deinitialized repositor
       ])).stdout.trim();
       yield* command(submodule, [
         "update-ref",
-        "refs/t3/orchestration-v2/checkpoints/test",
+        "refs/agentd-desktop/orchestration-v2/checkpoints/test",
         checkpoint,
       ]);
       const admin = (yield* command(worktree, ["rev-parse", "--absolute-git-dir"])).stdout.trim();
