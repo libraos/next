@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest";
 import {
   AgentdCommandError,
   type AgentdCloudSetup,
+  libraosOwnerCredits,
   type ManagedPolicyDocument,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -1649,7 +1650,7 @@ it.effect(
         "ws://127.0.0.1:8080/relay/v1/host",
       );
       const credits = yield* gateway.credits;
-      assert.strictEqual(credits?.creditsUrl, `${DEV_CONSOLE}/credits`);
+      assert.strictEqual(libraosOwnerCredits(credits)?.creditsUrl, `${DEV_CONSOLE}/credits`);
       assert.deepStrictEqual(yield* gateway.checkout(10), { url: `${DEV_CONSOLE}/credits` });
 
       assert.includeMembers(

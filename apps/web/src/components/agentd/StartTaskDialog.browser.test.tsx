@@ -22,6 +22,7 @@ import {
   type ExecutionEnvironmentPlatformOs,
   type LibraosCloudRoute,
   type LibraosGatewayCredits,
+  type LibraosGatewayOwnerCredits,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -2939,7 +2940,7 @@ it("keeps the key path of a task saved without a receipt once sync shows it star
     .toHaveValue("/home/me/later.key");
 });
 
-const CREDITS: LibraosGatewayCredits = {
+const CREDITS: LibraosGatewayOwnerCredits = {
   availableUsd: 12,
   heldUsd: 0,
   enforced: true,
@@ -3159,6 +3160,45 @@ it("keeps a used-up allowance's task here and asks once per window", async () =>
   await expect
     .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
     .not.toBeInTheDocument();
+});
+
+it("keeps a team member's task here at their own limit and says whom to ask, with nothing to buy", async () => {
+  setupRouting();
+  state.credits = {
+    member: true,
+    admin: { name: null, email: "owner@example.com" },
+    plan: {
+      name: "Team",
+      memberLimit: { limitPercent: 25, usedPercent: 100, resetsAt: "2027-01-01T00:00:00Z" },
+    },
+    route: {
+      ...ROUTE,
+      eligible: false,
+      reason: "member_limit",
+      funding: null,
+      upgradeUrl: null,
+      creditsUrl: null,
+      overageUrl: null,
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+    },
+  };
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByText("This machine · your limit on your team’s plan is reached"))
+    .toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "Your limit on your team’s plan is reached. Ask your team’s owner, owner@example.com, to raise it.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText("Buy credits")).not.toBeInTheDocument();
+  await expect.element(page.getByText("See plans")).not.toBeInTheDocument();
 });
 
 it("offers Push and run in cloud for unpushed commits, never committing for the person", async () => {

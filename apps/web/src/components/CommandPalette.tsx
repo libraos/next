@@ -54,6 +54,7 @@ import {
   type DesktopWslState,
   type EnvironmentId,
   type FilesystemBrowseResult,
+  libraosMemberCredits,
   SourceControlProviderKind,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   resolveEnvironmentMachineKind,
@@ -147,6 +148,7 @@ import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
 import { pickTriageEnvironment } from "../lib/triageTarget";
+import { useLibraosCredits } from "../lib/libraosGatewayState";
 import { productProfile } from "../productProfile";
 import { useNewProject } from "../hooks/useNewProject";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -531,6 +533,8 @@ function OpenCommandPaletteDialog(props: {
   const pullRequestsSupported = usePullRequestsSupported();
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  // agentd: a team member's LibraOS key buys nothing; only the team's owner does.
+  const libraosMember = libraosMemberCredits(useLibraosCredits().data) !== null;
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -1928,36 +1932,38 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  actionItems.push({
-    kind: "action",
-    value: "action:buy-libraos-credits",
-    searchTerms: [
-      "credits",
-      "balance",
-      "buy",
-      "top up",
-      "billing",
-      "payment",
-      "libraos",
-      "gateway",
-    ],
-    title: gt("Buy LibraOS credits"),
-    icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/settings/providers", hash: "libraos-credits" });
-    },
-  });
+  if (!libraosMember)
+    actionItems.push({
+      kind: "action",
+      value: "action:buy-libraos-credits",
+      searchTerms: [
+        "credits",
+        "balance",
+        "buy",
+        "top up",
+        "billing",
+        "payment",
+        "libraos",
+        "gateway",
+      ],
+      title: gt("Buy LibraOS credits"),
+      icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/settings/providers", hash: "libraos-credits" });
+      },
+    });
 
-  actionItems.push({
-    kind: "action",
-    value: "action:see-libraos-plans",
-    searchTerms: ["plans", "plan", "subscribe", "subscription", "billing", "libraos", "gateway"],
-    title: gt("See LibraOS plans"),
-    icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/settings/providers", hash: "libraos-plans" });
-    },
-  });
+  if (!libraosMember)
+    actionItems.push({
+      kind: "action",
+      value: "action:see-libraos-plans",
+      searchTerms: ["plans", "plan", "subscribe", "subscription", "billing", "libraos", "gateway"],
+      title: gt("See LibraOS plans"),
+      icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/settings/providers", hash: "libraos-plans" });
+      },
+    });
 
   actionItems.push({
     kind: "action",

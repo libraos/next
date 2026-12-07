@@ -1,4 +1,4 @@
-import type { EnvironmentId, LibraosGatewayPlans } from "@t3tools/contracts";
+import type { EnvironmentId, LibraosGatewayCredits, LibraosGatewayPlans } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
     isSuccess: true,
     refresh: vi.fn(),
   },
+  credits: { data: null as LibraosGatewayCredits | null },
   subscribing: {
     canSubscribe: true,
     subscribe: (_plan: string) => Promise.resolve(),
@@ -26,6 +27,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../../lib/libraosGatewayState", () => ({
   useLibraosPlans: () => state.plans,
+  useLibraosCredits: () => state.credits,
   useSubscribeLibraosPlan: () => state.subscribing,
 }));
 
@@ -87,6 +89,7 @@ function setup(
     ...plans,
   };
   state.plans.refresh.mockClear();
+  state.credits = { data: null };
   state.subscribing = {
     canSubscribe: true,
     subscribe,
@@ -99,6 +102,19 @@ function setup(
 }
 
 const card = (name: string) => page.getByRole("listitem", { name });
+
+it("shows a team member nothing to subscribe to and no link to the plans page", async () => {
+  setup({ data: null });
+  state.credits = {
+    data: {
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: { name: "Team", memberLimit: null },
+    },
+  };
+  await using screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+  expect(screen.container.textContent).toBe("");
+});
 
 it("with no plans from Console says none are on offer, beside a See plans link", async () => {
   setup({ data: null });

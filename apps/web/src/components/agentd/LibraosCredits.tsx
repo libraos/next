@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { libraosOwnerCredits, type EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useId } from "react";
@@ -10,6 +10,7 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { libraosBalance } from "./libraosAccount.logic";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd, isLowLibraosBalance } from "./libraosCredits.logic";
+import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 export function ExternalLink({
   href,
@@ -32,7 +33,8 @@ export function ExternalLink({
 
 /**
  * The connected key's balance, Console's amounts to buy, and Manage billing. With no balance to
- * show (an older Console, or nothing connected) it is a single Buy credits link to Console.
+ * show (an older Console, or nothing connected) it is a single Buy credits link to Console. A team
+ * member's key shows who pays and their own limit, with nothing to buy.
  */
 export function LibraosCreditsPanel({
   environmentId: target,
@@ -44,9 +46,28 @@ export function LibraosCreditsPanel({
   const id = useId();
   const credits = useLibraosCredits(target);
   const buying = useBuyLibraosCredits(credits.environmentId);
-  const data = credits.data;
+  const member = useLibraosMemberLines(credits.data);
   const money = (amount: number) => formatCreditsUsd(amount, locale);
 
+  if (member !== null) {
+    return (
+      <div className="space-y-1 text-sm" role="status">
+        <p className="font-medium text-foreground">{member.paidBy}</p>
+        {member.plan === null ? null : <p className="text-muted-foreground">{member.plan}</p>}
+        {member.limit === null ? null : (
+          <p className={member.reached ? "text-warning-foreground" : "text-muted-foreground"}>
+            {member.limit}
+          </p>
+        )}
+        {member.reached ? (
+          <p className="text-warning-foreground">
+            <T>Your team’s owner can raise your limit.</T>
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+  const data = libraosOwnerCredits(credits.data);
   if (data === null) {
     if (credits.isPending) return null;
     return (
@@ -130,7 +151,10 @@ export function LibraosCreditsPanel({
   );
 }
 
-/** Buy credits that opens the amounts beside it, or Console's Credits page with none to offer. */
+/**
+ * Buy credits that opens the amounts beside it, or Console's Credits page with none to offer.
+ * Nothing for a team member's key: only the team's owner buys.
+ */
 export function BuyLibraosCreditsButton({
   environmentId,
   variant = "default",
@@ -142,14 +166,16 @@ export function BuyLibraosCreditsButton({
 }) {
   const gt = useGT();
   const credits = useLibraosCredits(environmentId);
-  if (credits.data === null || credits.data.amountsUsd.length === 0) {
+  if (credits.data !== null && "member" in credits.data) return null;
+  const owner = libraosOwnerCredits(credits.data);
+  if (owner === null || owner.amountsUsd.length === 0) {
     return (
       <Button
         size={size}
         variant={variant}
         render={
           <a
-            href={credits.data?.creditsUrl ?? libraosConsoleUrl("/credits")}
+            href={owner?.creditsUrl ?? libraosConsoleUrl("/credits")}
             target="_blank"
             rel="noreferrer noopener"
           />
@@ -171,13 +197,40 @@ export function BuyLibraosCreditsButton({
   );
 }
 
-/** The Gateway's balance as one row of the Usage page's limits; nothing while it is not connected. */
+/**
+ * The Gateway's balance as one row of the Usage page's limits, or a team member's own limit; nothing
+ * while it is not connected.
+ */
 export function LibraosCreditsUsageRow() {
   const gt = useGT();
   const locale = useLocale();
   const credits = useLibraosCredits();
+  const member = useLibraosMemberLines(credits.data);
   if (!credits.connected) return null;
-  const data = credits.data;
+  if (member !== null) {
+    return (
+      <section
+        aria-label={gt("LibraOS Gateway balance")}
+        className="space-y-0.5 rounded-lg border border-border px-4 py-3 text-sm"
+      >
+        <p className="font-medium text-foreground">
+          <T>LibraOS Gateway</T>
+        </p>
+        <p className="text-xs text-muted-foreground">{member.paidBy}</p>
+        {member.limit === null ? null : (
+          <p
+            className={cn(
+              "text-xs",
+              member.reached ? "text-warning-foreground" : "text-muted-foreground",
+            )}
+          >
+            {member.limit}
+          </p>
+        )}
+      </section>
+    );
+  }
+  const data = libraosOwnerCredits(credits.data);
   return (
     <section
       aria-label={gt("LibraOS Gateway balance")}

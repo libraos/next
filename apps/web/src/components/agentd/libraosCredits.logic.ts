@@ -1,10 +1,10 @@
-import type { LibraosGatewayCredits } from "@t3tools/contracts";
+import type { LibraosGatewayOwnerCredits } from "@t3tools/contracts";
 
 /** Below this, with enforcement on, the balance is shown as a warning. */
 const LOW_BALANCE_USD = 2;
 
 export function isLowLibraosBalance(
-  credits: Pick<LibraosGatewayCredits, "enforced" | "availableUsd">,
+  credits: Pick<LibraosGatewayOwnerCredits, "enforced" | "availableUsd">,
 ): boolean {
   return credits.enforced && credits.availableUsd < LOW_BALANCE_USD;
 }

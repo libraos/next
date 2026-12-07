@@ -4,6 +4,8 @@ import {
   type LibraosCloudRoute,
   type LibraosGatewayCheckout,
   type LibraosGatewayCredits,
+  type LibraosGatewayMemberCredits,
+  type LibraosGatewayMemberLimit,
   type LibraosGatewayPlan,
   type LibraosGatewayPlans,
 } from "@t3tools/contracts";
@@ -11,7 +13,7 @@ import {
 import * as Schema from "effect/Schema";
 
 import { consoleCreditsUrl, consolePageUrl } from "./consoleOrigin.ts";
-import { cloudRefusal } from "./deviceSignIn.ts";
+import { cloudRefusal, cloudSaid } from "./deviceSignIn.ts";
 
 const isRouteReason = Schema.is(LibraosCloudRouteReason);
 
@@ -32,16 +34,26 @@ const httpsUrl = (value: unknown): string | null => {
   }
 };
 
-/** Console's route block; null when Console sent none (it does not route tasks yet). */
-function parseCloudRoute(value: unknown, origin: string): LibraosCloudRoute | null {
+const adminText = (field: unknown) =>
+  typeof field === "string" && field.trim() !== "" && field.length <= 200 ? field.trim() : null;
+const isPercent = (value: unknown): value is number =>
+  isAmount(value) && value >= 0 && value <= 100;
+
+/**
+ * Console's route block; null when Console sent none (it does not route tasks yet). `forMember`:
+ * the answer around it is a team member's, whatever the block itself says.
+ */
+function parseCloudRoute(
+  value: unknown,
+  origin: string,
+  forMember = false,
+): LibraosCloudRoute | null {
   if (!isRecord(value)) return null;
   const setting = value.setting === "auto" || value.setting === "local" ? value.setting : null;
   const percent = value.available_now_percent;
   const maxRunning = value.max_running;
-  const member = value.member === true;
+  const member = forMember || value.member === true;
   const admin = isRecord(value.admin) ? value.admin : null;
-  const adminText = (field: unknown) =>
-    typeof field === "string" && field.trim() !== "" && field.length <= 200 ? field.trim() : null;
   // A member's money pages are the owner's: never offered, whatever Console sent.
   const moneyUrl = (field: unknown) => (member ? null : consolePageUrl(field, origin));
   return {
@@ -49,7 +61,7 @@ function parseCloudRoute(value: unknown, origin: string): LibraosCloudRoute | nu
     eligible: value.eligible === true,
     reason: isRouteReason(value.reason) ? value.reason : null,
     funding: value.funding === "plan" || value.funding === "credits" ? value.funding : null,
-    availableNowPercent: isAmount(percent) && percent >= 0 && percent <= 100 ? percent : null,
+    availableNowPercent: isPercent(percent) ? percent : null,
     maxRunning:
       isAmount(maxRunning) && Number.isInteger(maxRunning) && maxRunning > 0 ? maxRunning : null,
     busy: value.busy === true,
@@ -63,8 +75,39 @@ function parseCloudRoute(value: unknown, origin: string): LibraosCloudRoute | nu
   };
 }
 
+function parseMemberLimit(value: unknown): LibraosGatewayMemberLimit | null {
+  if (!isRecord(value)) return null;
+  const { limit_percent: limit, used_percent: used, resets_at: resetsAt } = value;
+  if (!isPercent(limit) || !isAmount(used) || used < 0) return null;
+  return {
+    limitPercent: limit,
+    usedPercent: used,
+    resetsAt: typeof resetsAt === "string" && !Number.isNaN(Date.parse(resetsAt)) ? resetsAt : null,
+  };
+}
+
+/** A team member's answer: the team pays, so it carries no amount and no purchase page. */
+function parseMemberCredits(
+  body: Record<string, unknown>,
+  origin: string,
+): LibraosGatewayMemberCredits {
+  const admin = isRecord(body.admin) ? body.admin : {};
+  const plan = body.plan;
+  return {
+    member: true,
+    admin: { name: adminText(admin.name), email: adminText(admin.email) },
+    plan:
+      isRecord(plan) && typeof plan.name === "string" && plan.name.trim() !== ""
+        ? { name: plan.name.trim(), memberLimit: parseMemberLimit(plan.member_limit) }
+        : null,
+    route: parseCloudRoute(body.route, origin, true),
+  };
+}
+
 function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | null {
-  if (!isRecord(body) || !isAmount(body.available_usd)) return null;
+  if (!isRecord(body)) return null;
+  if (body.member === true) return parseMemberCredits(body, origin);
+  if (!isAmount(body.available_usd)) return null;
   const amounts = Array.isArray(body.amounts_usd)
     ? [...new Set(body.amounts_usd.filter((amount) => isAmount(amount) && amount > 0))]
     : [];
@@ -145,6 +188,13 @@ export function readCheckoutAnswer(
     return url === null ? { refusal: "LibraOS answered with an unreadable checkout." } : { url };
   }
   if (status === 404 || status === 503) return { url: consoleCreditsUrl(origin) };
+  // A team member's key: Console's own words say who buys ("Only the team's owner can …").
+  if (status === 403 && refusalCode(body) === "owner_only")
+    return {
+      refusal:
+        cloudSaid(body) ||
+        "Only your team's owner can buy credits or plans. Ask them if the team needs more.",
+    };
   return { refusal: cloudRefusal(status, body, "start a checkout") };
 }
 
@@ -177,8 +227,10 @@ function parsePlan(value: unknown): LibraosGatewayPlan | null {
   };
 }
 
+// A team member's answer (member true) holds only the team's plan, with no price or page: nothing
+// on offer to them, as Console sells to the owner alone.
 function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
-  if (!isRecord(body) || !Array.isArray(body.plans)) return null;
+  if (!isRecord(body) || body.member === true || !Array.isArray(body.plans)) return null;
   const plans = body.plans.flatMap((plan) => parsePlan(plan) ?? []);
   const current = typeof body.current === "string" && body.current !== "" ? body.current : null;
   return {

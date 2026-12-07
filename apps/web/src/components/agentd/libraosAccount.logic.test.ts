@@ -2,7 +2,8 @@ import {
   LIBRAOS_GATEWAY_INSTANCE_IDS,
   ProviderDriverKind,
   ProviderInstanceId,
-  type LibraosGatewayCredits,
+  type LibraosGatewayMemberCredits,
+  type LibraosGatewayOwnerCredits,
   type LibraosGatewayPlans,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -11,9 +12,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   libraosBalance,
   libraosConnection,
+  libraosMemberLimitReached,
   libraosPlan,
   libraosPlansList,
   libraosReadyAgents,
+  libraosTeamOwner,
 } from "./libraosAccount.logic";
 
 const reading = { data: null, error: null, isSuccess: false } as const;
@@ -22,7 +25,9 @@ const read = <A>(data: A) => ({ data, error: null, isSuccess: true });
 
 const status = (connected: boolean, refusal: string | null = null) => read({ connected, refusal });
 
-const credits = (overrides: Partial<LibraosGatewayCredits> = {}): LibraosGatewayCredits => ({
+const credits = (
+  overrides: Partial<LibraosGatewayOwnerCredits> = {},
+): LibraosGatewayOwnerCredits => ({
   availableUsd: 12.34,
   heldUsd: 0,
   enforced: true,
@@ -96,6 +101,47 @@ describe("libraosBalance", () => {
     expect(libraosBalance(read(credits({ availableUsd: 0, enforced: false })), false).kind).toBe(
       "ok",
     );
+  });
+
+  it("is a team member's share, never a balance, for a member's answer", () => {
+    const member = memberCredits();
+    expect(libraosBalance(read(member), false)).toEqual({ kind: "member", credits: member });
+    expect(libraosBalance(read(memberCredits({ plan: null })), false).kind).toBe("member");
+  });
+});
+
+const memberCredits = (
+  overrides: Partial<LibraosGatewayMemberCredits> = {},
+): LibraosGatewayMemberCredits => ({
+  member: true,
+  admin: { name: null, email: "owner@example.com" },
+  plan: {
+    name: "Team",
+    memberLimit: { limitPercent: 25, usedPercent: 40, resetsAt: "2027-01-01T00:00:00Z" },
+  },
+  ...overrides,
+});
+
+describe("team member", () => {
+  it("names the team's owner by email, else by name", () => {
+    expect(libraosTeamOwner({ name: "Ada", email: "ada@example.com" })).toBe("ada@example.com");
+    expect(libraosTeamOwner({ name: "Ada", email: null })).toBe("Ada");
+    expect(libraosTeamOwner({ name: "", email: "" })).toBeNull();
+    expect(libraosTeamOwner(null)).toBeNull();
+  });
+
+  it("is at their limit once its use, reservations included, reaches it", () => {
+    expect(libraosMemberLimitReached(memberCredits())).toBe(false);
+    const at = (usedPercent: number) =>
+      memberCredits({
+        plan: { name: "Team", memberLimit: { limitPercent: 25, usedPercent, resetsAt: null } },
+      });
+    expect(libraosMemberLimitReached(at(100))).toBe(true);
+    expect(libraosMemberLimitReached(at(130))).toBe(true);
+    expect(
+      libraosMemberLimitReached(memberCredits({ plan: { name: "Team", memberLimit: null } })),
+    ).toBe(false);
+    expect(libraosMemberLimitReached(memberCredits({ plan: null }))).toBe(false);
   });
 });
 

@@ -238,6 +238,7 @@ describe("routeReasonText", () => {
     ["plan_limit_reached", "plan allowance used up"],
     ["no_credit", "not enough credits"],
     ["insufficient_credit", "not enough credits"],
+    ["member_limit", "your limit on your team’s plan is reached"],
     ["cloud_busy", "Cloud Workers are busy"],
     ["account_busy", "your plan’s cloud tasks are all running"],
     ["continued", "continued from a cloud task"],
@@ -385,6 +386,8 @@ describe("free accounts and continuing", () => {
     expect(paidFromCredits({ plan: null })).toBe(true);
     expect(paidFromCredits({ plan: { name: "Plus", overage: false } })).toBe(false);
     expect(paidFromCredits(null)).toBe(false);
+    // A team member's team pays, whatever plan it has.
+    expect(paidFromCredits({ member: true, plan: null })).toBe(false);
   });
 
   it("continues only an automatic cloud task that ran out of budget", () => {

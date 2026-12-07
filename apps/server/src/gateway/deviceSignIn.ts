@@ -113,14 +113,16 @@ export function parseCloudKey(body: unknown): CloudKey | null {
 export const sameJobApi = (a: string, b: string) =>
   a !== "" && a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 
-/**
- * Cloud's own one-line message for a refusal (`message`, `error_description`, or the API's
- * `{"error":{"message"}}`), or the status.
- */
-export function cloudRefusal(status: number, body: unknown, what: string): string {
+/** Cloud's own first line (`message`, `error_description`, or the API's `{"error":{"message"}}`). */
+export function cloudSaid(body: unknown): string {
   const nested = isRecord(body) && isRecord(body.error) ? text(body.error.message) : "";
   const said = isRecord(body) ? text(body.message) || text(body.error_description) || nested : "";
-  const line = said.split("\n")[0]?.slice(0, 300) ?? "";
+  return said.split("\n")[0]?.slice(0, 300) ?? "";
+}
+
+/** Cloud's own one-line message for a refusal, or the status. */
+export function cloudRefusal(status: number, body: unknown, what: string): string {
+  const line = cloudSaid(body);
   return line
     ? `LibraOS could not ${what}: ${line}`
     : `LibraOS could not ${what} (HTTP ${status}).`;

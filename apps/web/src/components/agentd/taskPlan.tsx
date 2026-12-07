@@ -7,6 +7,7 @@ import {
   type AgentdStartTaskResult,
   type AgentdTaskDefaults,
   type EnvironmentId,
+  libraosOwnerCredits,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -69,6 +70,8 @@ import {
   type Placement,
 } from "./cloudRouting.logic";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
+import { libraosTeamOwner } from "./libraosAccount.logic";
+import { memberLimitKind } from "./threadTaskCard.logic";
 
 const isCommandError = Schema.is(AgentdCommandError);
 
@@ -262,6 +265,37 @@ export function useTaskPlan({
     shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
       ? { reason: moneyReason, key: promptKey, until }
       : null;
+  // What stops a team member's cloud task is the owner's to fix (their limit, or the team's pool):
+  // they are told whom to ask, never to buy or upgrade.
+  const memberKind =
+    route?.member === true
+      ? memberLimitKind(
+          cloud.auto
+            ? (placement?.reason ?? null)
+            : cloud.enabled && !route.eligible
+              ? route.reason
+              : null,
+        )
+      : null;
+  const teamOwner = libraosTeamOwner(route?.admin);
+  const memberNote =
+    memberKind === "member_limit"
+      ? teamOwner === null
+        ? gt("Your limit on your team’s plan is reached. Ask your team’s owner to raise it.")
+        : gt(
+            "Your limit on your team’s plan is reached. Ask your team’s owner, {owner}, to raise it.",
+            { owner: teamOwner },
+          )
+      : memberKind === "team_pool" && cloud.enabled
+        ? teamOwner === null
+          ? gt(
+              "Your team’s Cloud Workers allowance is used up. Ask your team’s owner if the team needs more.",
+            )
+          : gt(
+              "Your team’s Cloud Workers allowance is used up. Ask your team’s owner, {owner}, if the team needs more.",
+              { owner: teamOwner },
+            )
+        : null;
   // Checked before anything starts: the engine, the worker's sign-in and the repository.
   const engine = useAgentdState(environmentId).state;
   const readiness = workerReadiness({
@@ -376,6 +410,7 @@ export function useTaskPlan({
         break;
     }
     if (!cloud.enabled && validation.budget === "no-prices") return noPricesReason;
+    if (cloud.enabled && memberNote !== null) return memberNote;
     if (cloud.enabled && moneyReason !== null)
       return moneyReason === "no_credit"
         ? gt(
@@ -658,9 +693,11 @@ export function useTaskPlan({
     pushCost,
     allowancePrompt,
     dismissAllowancePrompt,
+    /** An automatic task stays here at a team member's own limit; explicit cloud says it as its problem. */
+    memberNote: cloud.enabled ? null : memberNote,
     route,
     paidFromCredits: paidFromCredits(cloud.routing.credits),
-    planOverage: cloud.routing.credits?.plan?.overage ?? null,
+    planOverage: libraosOwnerCredits(cloud.routing.credits)?.plan?.overage ?? null,
     ready,
     starting,
     startingRef,
@@ -691,6 +728,7 @@ export function TaskPlanSummary({
     | "pushCost"
     | "allowancePrompt"
     | "dismissAllowancePrompt"
+    | "memberNote"
     | "route"
     | "planOverage"
     | "ready"
@@ -710,6 +748,9 @@ export function TaskPlanSummary({
         disabled={!plan.ready || plan.starting}
         onStart={onStart}
       />
+      {plan.memberNote !== null ? (
+        <p className="text-muted-foreground text-xs">{plan.memberNote}</p>
+      ) : null}
       {plan.allowancePrompt !== null ? (
         <CloudAllowancePrompt
           environmentId={plan.environmentId}

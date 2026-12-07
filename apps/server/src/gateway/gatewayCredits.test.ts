@@ -1,9 +1,218 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { readCloudRouteAnswer, readCreditsAnswer } from "./gatewayCredits.ts";
+import {
+  readCheckoutAnswer,
+  readCloudRouteAnswer,
+  readCreditsAnswer,
+  readPlansAnswer,
+} from "./gatewayCredits.ts";
 
 const ORIGIN = "https://console.libraos.com";
 const BALANCE = { available_usd: 12.5, held_usd: 0, enforced: true, amounts_usd: [10] };
+
+const MEMBER_ROUTE = {
+  setting: "auto",
+  eligible: false,
+  reason: "member_limit",
+  funding: "",
+  available_now_percent: 0,
+  suggested_budget_usd: "1.00",
+  min_budget_usd: "0.25",
+  max_running: 2,
+  plan_name: "Team",
+  busy: false,
+  member: true,
+  admin: { name: "", email: "owner@example.com" },
+};
+
+describe("Console credits answer", () => {
+  it("reads the owner's balance as before", () => {
+    expect(
+      readCreditsAnswer(
+        200,
+        {
+          available_usd: 12.5,
+          held_usd: 1.25,
+          enforced: true,
+          amounts_usd: [25, 10, 10, -5],
+          credits_url: `${ORIGIN}/credits`,
+          plan: { name: "Pro", overage: true, used_percent: 40 },
+        },
+        ORIGIN,
+      ),
+    ).toEqual({
+      credits: {
+        availableUsd: 12.5,
+        heldUsd: 1.25,
+        enforced: true,
+        amountsUsd: [10, 25],
+        creditsUrl: `${ORIGIN}/credits`,
+        plan: { name: "Pro", overage: true },
+        route: null,
+      },
+    });
+  });
+
+  it("reads a team member's answer: the owner, the plan and their own limit, never an amount", () => {
+    const answer = readCreditsAnswer(
+      200,
+      {
+        member: true,
+        admin: { name: "", email: "owner@example.com" },
+        plan: {
+          name: "Team",
+          used_percent: 40,
+          left_percent: 60,
+          windows: [{ name: "month", used_percent: 40, resets_at: "2027-01-01T00:00:00Z" }],
+          resets_at: "2027-01-01T00:00:00Z",
+          member_limit: {
+            limit_percent: 25,
+            used_percent: 81.5,
+            resets_at: "2027-01-01T00:00:00Z",
+          },
+        },
+        route: MEMBER_ROUTE,
+      },
+      ORIGIN,
+    );
+    expect(answer).toEqual({
+      credits: {
+        member: true,
+        admin: { name: null, email: "owner@example.com" },
+        plan: {
+          name: "Team",
+          memberLimit: { limitPercent: 25, usedPercent: 81.5, resetsAt: "2027-01-01T00:00:00Z" },
+        },
+        route: {
+          setting: "auto",
+          eligible: false,
+          reason: "member_limit",
+          funding: null,
+          availableNowPercent: 0,
+          maxRunning: 2,
+          busy: false,
+          upgradeUrl: null,
+          creditsUrl: null,
+          overageUrl: null,
+          member: true,
+          admin: { name: null, email: "owner@example.com" },
+        },
+      },
+    });
+    expect(JSON.stringify(answer)).not.toMatch(/usd|Usd/);
+  });
+
+  it("reads a member whose owner set no limit of their own, and one on a team with no plan", () => {
+    const noLimit = readCreditsAnswer(
+      200,
+      { member: true, admin: { email: "owner@example.com" }, plan: { name: "Team" } },
+      ORIGIN,
+    );
+    expect("credits" in noLimit && noLimit.credits).toEqual({
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: { name: "Team", memberLimit: null },
+      route: null,
+    });
+    const noPlan = readCreditsAnswer(200, { member: true, admin: null, plan: null }, ORIGIN);
+    expect("credits" in noPlan && noPlan.credits).toEqual({
+      member: true,
+      admin: { name: null, email: null },
+      plan: null,
+      route: null,
+    });
+  });
+
+  it("keeps a member's route block free of money pages even if it forgets member", () => {
+    const answer = readCreditsAnswer(
+      200,
+      {
+        member: true,
+        admin: { email: "owner@example.com" },
+        plan: null,
+        route: { ...MEMBER_ROUTE, member: undefined, credits_url: `${ORIGIN}/credits` },
+      },
+      ORIGIN,
+    );
+    expect("credits" in answer && answer.credits?.route).toMatchObject({
+      member: true,
+      creditsUrl: null,
+    });
+  });
+
+  it("drops what it cannot read: no body, no balance, an odd member limit", () => {
+    expect(readCreditsAnswer(200, null, ORIGIN)).toEqual({ credits: null });
+    expect(readCreditsAnswer(200, [], ORIGIN)).toEqual({ credits: null });
+    expect(readCreditsAnswer(200, { held_usd: 1, enforced: true }, ORIGIN)).toEqual({
+      credits: null,
+    });
+    expect(readCreditsAnswer(200, { member: "yes", plan: { name: "Team" } }, ORIGIN)).toEqual({
+      credits: null,
+    });
+    const odd = readCreditsAnswer(
+      200,
+      {
+        member: true,
+        admin: { name: 7, email: "x".repeat(300) },
+        plan: { name: "Team", member_limit: { limit_percent: 140, used_percent: 10 } },
+      },
+      ORIGIN,
+    );
+    expect("credits" in odd && odd.credits).toMatchObject({
+      admin: { name: null, email: null },
+      plan: { name: "Team", memberLimit: null },
+    });
+    const noDate = readCreditsAnswer(
+      200,
+      {
+        member: true,
+        plan: {
+          name: "Team",
+          member_limit: { limit_percent: 10, used_percent: 120, resets_at: "soon" },
+        },
+      },
+      ORIGIN,
+    );
+    expect("credits" in noDate && noDate.credits).toMatchObject({
+      plan: { memberLimit: { limitPercent: 10, usedPercent: 120, resetsAt: null } },
+    });
+    expect(readCreditsAnswer(404, null, ORIGIN)).toEqual({ credits: null });
+  });
+});
+
+describe("Console purchases for a team member", () => {
+  it("shows Console's words when a member's checkout is the owner's", () => {
+    const ownerOnly = {
+      error: {
+        type: "owner_only",
+        message: "Only the team's owner can buy credits. Ask them if the team needs more.",
+      },
+    };
+    expect(readCheckoutAnswer(403, ownerOnly, ORIGIN)).toEqual({
+      refusal: "Only the team's owner can buy credits. Ask them if the team needs more.",
+    });
+    expect(readCheckoutAnswer(403, { error: { type: "owner_only" } }, ORIGIN)).toEqual({
+      refusal: "Only your team's owner can buy credits or plans. Ask them if the team needs more.",
+    });
+    expect(
+      readCheckoutAnswer(403, { error: { type: "suspended", message: "No." } }, ORIGIN),
+    ).toEqual({ refusal: "LibraOS could not start a checkout: No." });
+  });
+
+  it("reads a member's plans answer as nothing on offer", () => {
+    expect(
+      readPlansAnswer(
+        200,
+        {
+          member: true,
+          current: "team",
+          plans: [{ id: "team", name: "Team", state: "current", used_percent: 40 }],
+        },
+        ORIGIN,
+      ),
+    ).toEqual({ plans: null });
+  });
+});
 
 describe("Console route block", () => {
   it("reads the route block GET /v1/credits sends, percentages only", () => {

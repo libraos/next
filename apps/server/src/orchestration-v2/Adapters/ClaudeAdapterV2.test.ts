@@ -10526,6 +10526,15 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       expected: "Claude API rate limit reached. Try again later.",
     },
     {
+      name: "a LibraOS Gateway 429 at a team member's own limit",
+      isError: true,
+      result:
+        "API Error: 429 Your limit on your team's plan (25% of its monthly allowance) is reached until 1 Jan 2027 00:00 UTC. Ask the team's owner to raise it: they can on the Team page of the Console.",
+      apiErrorStatus: 429,
+      expected:
+        "API Error: 429 Your limit on your team's plan (25% of its monthly allowance) is reached until 1 Jan 2027 00:00 UTC. Ask the team's owner to raise it: they can on the Team page of the Console.",
+    },
+    {
       name: "a different terminal reason",
       isError: true,
       result: "API Error: 400 Request rejected.",

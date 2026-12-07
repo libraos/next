@@ -102,13 +102,18 @@ export const LIBRAOS_GATEWAY_INSTANCE_IDS = {
 export const isLibraosGatewayInstanceId = (instanceId: string): boolean =>
   Object.values(LIBRAOS_GATEWAY_INSTANCE_IDS).some((id) => id === instanceId);
 
-// The Gateway's refusals: 402 `insufficient_credits` and a used-up Token Plan's 429
-// `plan_limit_reached`. Each agent words the failed turn its own way; some keep the error type,
-// some keep only the Gateway's message, so both are matched.
+// The Gateway's refusals: 402 `insufficient_credits`, a used-up plan's 429 `plan_limit_reached`,
+// and a team member's own limit's 429 `member_limit`. Each agent words the failed turn its own way;
+// some keep the error type, some keep only the Gateway's message, so both are matched. The owner's
+// own limit says "Your own limit on your team's plan" and stays a plan limit.
 const OUT_OF_CREDITS = /\binsufficient_credits\b|LibraOS credits have run out/i;
+const MEMBER_LIMIT = /\bmember_limit\b|\bYour limit on your team's plan\b/i;
 const PLAN_LIMIT = /\bplan_limit_reached\b/i;
 
-export type LibraosCreditsRefusal = "out-of-credits" | "plan-limit";
+export type LibraosCreditsRefusal = "out-of-credits" | "plan-limit" | "member-limit";
+
+/** The Gateway refused a team member at their own limit, whatever agent words the refusal. */
+export const isLibraosMemberLimitError = (error: string): boolean => MEMBER_LIMIT.test(error);
 
 /** Which credit refusal a failed turn on a LibraOS Gateway agent is, or null for any other error. */
 export function libraosCreditsRefusal(
@@ -117,6 +122,7 @@ export function libraosCreditsRefusal(
 ): LibraosCreditsRefusal | null {
   if (error == null || instanceId == null || !isLibraosGatewayInstanceId(instanceId)) return null;
   if (OUT_OF_CREDITS.test(error)) return "out-of-credits";
+  if (isLibraosMemberLimitError(error)) return "member-limit";
   if (PLAN_LIMIT.test(error)) return "plan-limit";
   return null;
 }
@@ -221,8 +227,8 @@ export type LibraosCloudRoute = typeof LibraosCloudRoute.Type;
 export const LibraosCloudRouteInput = Schema.Struct({ setting: LibraosCloudRouteSetting });
 export type LibraosCloudRouteInput = typeof LibraosCloudRouteInput.Type;
 
-/** The connected key's account balance, as Console reports it. */
-export const LibraosGatewayCredits = Schema.Struct({
+/** The connected key's account balance, as Console reports it to the account's owner. */
+export const LibraosGatewayOwnerCredits = Schema.Struct({
   availableUsd: Schema.Finite,
   /** Reserved by running work, not yet spent. */
   heldUsd: Schema.Finite,
@@ -235,7 +241,55 @@ export const LibraosGatewayCredits = Schema.Struct({
   /** Absent from an older server, null from a Console that does not route tasks yet. */
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
 });
+export type LibraosGatewayOwnerCredits = typeof LibraosGatewayOwnerCredits.Type;
+
+/** A team member's own limit on the team plan's monthly allowance, as shares. */
+export const LibraosGatewayMemberLimit = Schema.Struct({
+  /** The limit, as a share of the plan's monthly allowance. */
+  limitPercent: Schema.Finite,
+  /** How much of the limit is used or reserved. */
+  usedPercent: Schema.Finite,
+  /** When the plan month, and the use with it, resets (RFC 3339); null when Console named none. */
+  resetsAt: Schema.NullOr(Schema.String),
+});
+export type LibraosGatewayMemberLimit = typeof LibraosGatewayMemberLimit.Type;
+
+/**
+ * What Console tells a team member's key: the team pays, so no amount, price or purchase page of
+ * the team's; the team's owner, whom they ask; the plan's name and their own limit.
+ */
+export const LibraosGatewayMemberCredits = Schema.Struct({
+  member: Schema.Literal(true),
+  /** The team's owner; either field null when Console did not name it. */
+  admin: Schema.Struct({ name: Schema.NullOr(Schema.String), email: Schema.NullOr(Schema.String) }),
+  /** The team's running plan; null when it has none that allows use. */
+  plan: Schema.NullOr(
+    Schema.Struct({
+      name: Schema.String,
+      /** Null when the owner set no limit of the member's own. */
+      memberLimit: Schema.NullOr(LibraosGatewayMemberLimit),
+    }),
+  ),
+  route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
+});
+export type LibraosGatewayMemberCredits = typeof LibraosGatewayMemberCredits.Type;
+
+/** Console's credits answer for the connected key: the owner's balance or a member's share. */
+export const LibraosGatewayCredits = Schema.Union([
+  LibraosGatewayOwnerCredits,
+  LibraosGatewayMemberCredits,
+]);
 export type LibraosGatewayCredits = typeof LibraosGatewayCredits.Type;
+
+/** The owner's balance, or null for a team member's answer, which has no amount to show. */
+export const libraosOwnerCredits = (
+  credits: LibraosGatewayCredits | null | undefined,
+): LibraosGatewayOwnerCredits | null => (credits == null || "member" in credits ? null : credits);
+
+/** A team member's answer, or null for the owner's. */
+export const libraosMemberCredits = (
+  credits: LibraosGatewayCredits | null | undefined,
+): LibraosGatewayMemberCredits | null => (credits != null && "member" in credits ? credits : null);
 
 export const LibraosGatewayCheckoutInput = Schema.Struct({
   usd: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 100_000 })),

@@ -257,7 +257,7 @@ export function routeReasonText(
     case "insufficient_credit":
       return resolve(msg("not enough credits"));
     case "member_limit":
-      return resolve(msg("your share of the team’s allowance is used up"));
+      return resolve(msg("your limit on your team’s plan is reached"));
     case "cloud_busy":
       return resolve(msg("Cloud Workers are busy"));
     case "account_busy":
@@ -337,9 +337,14 @@ export function shouldShowAllowancePrompt(
   return isMoneyReason(reason) && key !== lastShown;
 }
 
-/** The account is on no plan: Cloud Workers, when on, are paid from credits. */
-export function paidFromCredits(credits: { readonly plan: unknown } | null | undefined): boolean {
-  return credits != null && credits.plan === null;
+/**
+ * The account is on no plan: Cloud Workers, when on, are paid from credits. Not said to a team
+ * member, whose team pays and whose answer has no credits of theirs.
+ */
+export function paidFromCredits(
+  credits: { readonly plan: unknown; readonly member?: true } | null | undefined,
+): boolean {
+  return credits != null && credits.member !== true && credits.plan === null;
 }
 
 /** An automatic cloud task that ran out of budget can go on on this machine. */

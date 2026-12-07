@@ -17,6 +17,7 @@ import { Button } from "../ui/button";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { libraosBalance, libraosConnection, libraosReadyAgents } from "./libraosAccount.logic";
+import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 /**
  * The welcome page's LibraOS row, shaped like an agent row: one more way to get models, not a
@@ -40,6 +41,7 @@ export function WelcomeLibraosRow({
   const ready = libraosReadyAgents(providers, settings, resolveProviderInstanceDisplayName);
   const connection = libraosConnection(gateway);
   const balance = libraosBalance(credits, credits.data?.plan != null);
+  const member = useLibraosMemberLines(credits.data);
   const link = (action: string) => (
     <Button
       className="shrink-0"
@@ -97,7 +99,13 @@ export function WelcomeLibraosRow({
               agents: new Intl.ListFormat(locale, { type: "conjunction" }).format(ready.gateway),
             });
       const money =
-        balance.kind === "usedUp" ? (
+        member !== null ? (
+          <Line tone={member.reached ? "warning" : "muted"}>
+            {member.reached && member.limit !== null
+              ? `${member.paidBy} · ${member.limit}`
+              : member.paidBy}
+          </Line>
+        ) : balance.kind === "usedUp" ? (
           <Line tone="warning">{gt("Credits used up. Buy credits to use LibraOS Gateway.")}</Line>
         ) : balance.kind === "low" || balance.kind === "ok" ? (
           <Line tone={balance.kind === "low" ? "warning" : "muted"}>
