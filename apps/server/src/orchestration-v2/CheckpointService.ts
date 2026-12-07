@@ -34,7 +34,6 @@ import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 
-const CHECKPOINT_REFS_PREFIX = "refs/t3/orchestration-v2/checkpoints";
 const ROOT_CHECKPOINT_SCOPE_NAME = "root";
 // The provider turn waits on the baseline, so a workspace too slow for this starts without one.
 // It bounds a copy and the snapshot each; waiting on the lock lets a capture finish the same ref.
@@ -290,7 +289,9 @@ const scopeRef = Effect.fnUntraced(function* (scopeId: CheckpointScopeId, name: 
     .digest(Digest.sha256, new TextEncoder().encode(scopeId))
     .pipe(Effect.orDie);
   const scopeKey = Hex.encode(digest).slice(0, 32);
-  return CheckpointRef.make(`${CHECKPOINT_REFS_PREFIX}/${Base64Url.encode(scopeKey)}/${name}`);
+  return CheckpointRef.make(
+    `${CheckpointStore.CHECKPOINT_REFS_PREFIX}${Base64Url.encode(scopeKey)}/${name}`,
+  );
 });
 
 export const checkpointRefForScopeOrdinal = Effect.fn("checkpointRefForScopeOrdinal")(

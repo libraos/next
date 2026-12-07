@@ -133,6 +133,57 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
       expect(probe._tag).toBe("VcsProcessExitError");
     }),
   );
+  it.effect("reads, restores and deletes a checkpoint T3 Code named under refs/t3/", () =>
+    Effect.gen(function* () {
+      const tmp = yield* makeTmpDir();
+      yield* initRepoWithCommit(tmp);
+      const checkpointStore = yield* CheckpointStore.CheckpointStore;
+      const current = (ordinal: number) =>
+        CheckpointRef.make(
+          `refs/agentd-desktop/orchestration-v2/checkpoints/scope/ordinal/${ordinal}`,
+        );
+      const legacy = CheckpointRef.make("refs/t3/orchestration-v2/checkpoints/scope/ordinal/0");
+      yield* checkpointStore.captureCheckpoint({ cwd: tmp, checkpointRef: legacy });
+      yield* writeTextFile(NodePath.join(tmp, "README.md"), "# changed\n");
+      yield* checkpointStore.captureCheckpoint({
+        cwd: tmp,
+        checkpointRef: current(1),
+        previousCheckpointRef: current(0),
+      });
+
+      expect(yield* checkpointStore.hasCheckpointRef({ cwd: tmp, checkpointRef: current(0) })).toBe(
+        true,
+      );
+      expect(yield* checkpointStore.hasCheckpointRef({ cwd: tmp, checkpointRef: current(2) })).toBe(
+        false,
+      );
+      const diff = yield* checkpointStore.diffCheckpoints({
+        cwd: tmp,
+        fromCheckpointRef: current(0),
+        toCheckpointRef: current(1),
+        ignoreWhitespace: false,
+      });
+      expect(diff).toContain("+# changed");
+      expect(
+        yield* checkpointStore.restoreCheckpoint({ cwd: tmp, checkpointRef: current(0) }),
+      ).toBe(true);
+      const fileSystem = yield* FileSystem.FileSystem;
+      expect(yield* fileSystem.readFileString(NodePath.join(tmp, "README.md"))).toBe("# test\n");
+
+      yield* checkpointStore.deleteCheckpointRefs({
+        cwd: tmp,
+        checkpointRefs: [current(0), current(1)],
+      });
+      expect(
+        yield* git(tmp, [
+          "for-each-ref",
+          "--format=%(refname)",
+          "refs/t3/",
+          "refs/agentd-desktop/",
+        ]),
+      ).toBe("");
+    }),
+  );
   describe("diffCheckpoints", () => {
     it.effect("returns full oversized checkpoint diffs without truncation", () =>
       Effect.gen(function* () {

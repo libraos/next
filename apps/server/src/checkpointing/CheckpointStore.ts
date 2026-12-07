@@ -1,4 +1,4 @@
-import { type CheckpointRef } from "@t3tools/contracts";
+import { CheckpointRef } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,6 +17,15 @@ export interface CaptureCheckpointInput {
 }
 
 export type CheckpointRange = VcsCheckpointRange;
+
+export const CHECKPOINT_REFS_PREFIX = "refs/agentd-desktop/orchestration-v2/checkpoints/";
+const LEGACY_CHECKPOINT_REFS_PREFIX = "refs/t3/orchestration-v2/checkpoints/";
+
+/** T3 Code's name for a checkpoint ref; repositories may still hold checkpoints under it. */
+export const legacyCheckpointRef = (ref: string): CheckpointRef | null =>
+  ref.startsWith(CHECKPOINT_REFS_PREFIX)
+    ? CheckpointRef.make(LEGACY_CHECKPOINT_REFS_PREFIX + ref.slice(CHECKPOINT_REFS_PREFIX.length))
+    : null;
 
 export interface CaptureHeadCheckpointInput {
   readonly cwd: string;
@@ -115,14 +124,49 @@ export class CheckpointStore extends Context.Service<
 >()("t3/checkpointing/CheckpointStore") {}
 
 /** @public */
+type Driver = VcsDriverRegistry.VcsDriverHandle["driver"];
+
 export const make = Effect.gen(function* () {
   const vcsRegistry = yield* VcsDriverRegistry.VcsDriverRegistry;
 
-  const resolveCheckpoints = Effect.fn("CheckpointStore.resolveCheckpoints")(function* (
+  const resolveDriver = Effect.fn("CheckpointStore.resolveDriver")(function* (cwd: string) {
+    const { driver } = yield* vcsRegistry.resolve({ cwd });
+    return driver satisfies { readonly checkpoints: VcsCheckpointOps };
+  });
+
+  // Nothing writes legacy refs any more, so a folder found without them stays without them.
+  const legacyFolders = new Map<string, boolean>();
+  const hasLegacyRefs = Effect.fn("CheckpointStore.hasLegacyRefs")(function* (
+    driver: Driver,
     cwd: string,
   ) {
-    const handle = yield* vcsRegistry.resolve({ cwd });
-    return handle.driver.checkpoints satisfies VcsCheckpointOps;
+    const known = legacyFolders.get(cwd);
+    if (known !== undefined) return known;
+    const result = yield* driver.execute({
+      operation: "CheckpointStore.hasLegacyRefs",
+      cwd,
+      args: ["for-each-ref", "--count=1", "--format=%(refname)", LEGACY_CHECKPOINT_REFS_PREFIX],
+    });
+    const found = result.stdout.trim() !== "";
+    legacyFolders.set(cwd, found);
+    return found;
+  });
+
+  /** The name a checkpoint is stored under: the legacy one when only that exists. */
+  const storedRef = Effect.fn("CheckpointStore.storedRef")(function* (
+    driver: Driver,
+    cwd: string,
+    checkpointRef: CheckpointRef,
+  ) {
+    const legacy = legacyCheckpointRef(checkpointRef);
+    if (legacy === null || !(yield* hasLegacyRefs(driver, cwd))) return checkpointRef;
+    const result = yield* driver.execute({
+      operation: "CheckpointStore.storedRef",
+      cwd,
+      args: ["for-each-ref", "--format=%(refname)", checkpointRef, legacy],
+    });
+    const found = new Set(result.stdout.split("\n"));
+    return !found.has(checkpointRef) && found.has(legacy) ? legacy : checkpointRef;
   });
 
   // The registry reads an unreadable repository as none; ask Git again so that fails here.
@@ -137,64 +181,104 @@ export const make = Effect.gen(function* () {
   const captureCheckpoint: CheckpointStore["Service"]["captureCheckpoint"] = Effect.fn(
     "captureCheckpoint",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.captureCheckpoint(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    return yield* checkpoints.captureCheckpoint(
+      input.previousCheckpointRef === undefined
+        ? input
+        : {
+            ...input,
+            previousCheckpointRef: yield* storedRef(driver, input.cwd, input.previousCheckpointRef),
+          },
+    );
   });
 
   const resolveCleanHead: CheckpointStore["Service"]["resolveCleanHead"] = Effect.fn(
     "CheckpointStore.resolveCleanHead",
   )(function* (cwd) {
-    const checkpoints = yield* resolveCheckpoints(cwd);
+    const checkpoints = (yield* resolveDriver(cwd)).checkpoints;
     return yield* checkpoints.resolveCleanHead(cwd);
   });
 
   const captureHeadCheckpoint: CheckpointStore["Service"]["captureHeadCheckpoint"] = Effect.fn(
     "CheckpointStore.captureHeadCheckpoint",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
     return yield* checkpoints.captureHeadCheckpoint(input);
   });
 
   const hasCheckpointRef: CheckpointStore["Service"]["hasCheckpointRef"] = Effect.fn(
     "hasCheckpointRef",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.hasCheckpointRef(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    return yield* checkpoints.hasCheckpointRef({
+      ...input,
+      checkpointRef: yield* storedRef(driver, input.cwd, input.checkpointRef),
+    });
   });
 
   const copyCheckpointRef: CheckpointStore["Service"]["copyCheckpointRef"] = Effect.fn(
     "CheckpointStore.copyCheckpointRef",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.copyCheckpointRef(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    return yield* checkpoints.copyCheckpointRef({
+      ...input,
+      fromCheckpointRef: yield* storedRef(driver, input.cwd, input.fromCheckpointRef),
+    });
   });
 
   const restoreCheckpoint: CheckpointStore["Service"]["restoreCheckpoint"] = Effect.fn(
     "restoreCheckpoint",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.restoreCheckpoint(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    return yield* checkpoints.restoreCheckpoint({
+      ...input,
+      checkpointRef: yield* storedRef(driver, input.cwd, input.checkpointRef),
+    });
   });
 
   const diffCheckpoints: CheckpointStore["Service"]["diffCheckpoints"] = Effect.fn(
     "diffCheckpoints",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.diffCheckpoints(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    return yield* checkpoints.diffCheckpoints({
+      ...input,
+      fromCheckpointRef: yield* storedRef(driver, input.cwd, input.fromCheckpointRef),
+      toCheckpointRef: yield* storedRef(driver, input.cwd, input.toCheckpointRef),
+    });
   });
 
   const listAuthoredPaths: CheckpointStore["Service"]["listAuthoredPaths"] = Effect.fn(
     "listAuthoredPaths",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.listAuthoredPaths(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    return yield* checkpoints.listAuthoredPaths({
+      ...input,
+      fromCheckpointRef: yield* storedRef(driver, input.cwd, input.fromCheckpointRef),
+      toCheckpointRef: yield* storedRef(driver, input.cwd, input.toCheckpointRef),
+    });
   });
 
   const deleteCheckpointRefs: CheckpointStore["Service"]["deleteCheckpointRefs"] = Effect.fn(
     "deleteCheckpointRefs",
   )(function* (input) {
-    const checkpoints = yield* resolveCheckpoints(input.cwd);
-    return yield* checkpoints.deleteCheckpointRefs(input);
+    const driver = yield* resolveDriver(input.cwd);
+    const checkpoints = driver.checkpoints;
+    if (!(yield* hasLegacyRefs(driver, input.cwd)))
+      return yield* checkpoints.deleteCheckpointRefs(input);
+    return yield* checkpoints.deleteCheckpointRefs({
+      ...input,
+      checkpointRefs: input.checkpointRefs.flatMap((ref) => {
+        const legacy = legacyCheckpointRef(ref);
+        return legacy === null ? [ref] : [ref, legacy];
+      }),
+    });
   });
 
   return CheckpointStore.of({

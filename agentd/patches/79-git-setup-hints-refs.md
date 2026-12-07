@@ -19,4 +19,18 @@ Windows: the ENOENT check reads Effect's spawn error, which is the same on Windo
 - `packages/client-runtime/src/contractLabels.ts` — an INSTALL_HINTS entry for each platform's hint, since clients translate by exact English; `contractLabels.test.ts` checks every platform's hint has one and that Linux and Windows hints never say `brew`.
 - `apps/{web,mobile}/src/i18n/translations/*.json` — the new "Install Jujutsu from {url}." text in every locale.
 
-Windows: the PATH refresh and winget wording are covered by tests with the platform set to `win32`, not run on a Windows machine. The "gh is too old" sign-in detail still suggests `brew upgrade gh` on every platform; it is not an install hint.
+- `packages/source-control-github/src/server/GitHubSourceControlProvider.ts` — the "gh is too old" sign-in detail points to https://cli.github.com/ or the package manager instead of `brew upgrade gh` on every platform (79-c); its test pins the text.
+
+Windows: the PATH refresh and winget wording are covered by tests with the platform set to `win32`, not run on a Windows machine.
+
+## Checkpoint refs (79-c)
+
+- `apps/server/src/checkpointing/CheckpointStore.ts` — owns the checkpoint ref prefix, now `refs/agentd-desktop/orchestration-v2/checkpoints/`. A folder that still holds `refs/t3/orchestration-v2/checkpoints/` refs (one `for-each-ref` per folder per process tells) reads a checkpoint under its old name when only that exists, and deletes both names; folders without old refs pay nothing.
+- `apps/server/src/checkpointing/CheckpointStore.test.ts` — a checkpoint named under `refs/t3/` is found, diffed, restored and deleted through its new name.
+- `apps/server/src/orchestration-v2/CheckpointService.ts` — new checkpoints are named under the store's prefix.
+- `apps/server/src/vcs/GitVcsDriver.ts` — the checkpoint commit message says "AgentD Desktop checkpoint" (nothing parses it). File outside **Owns**, three lines.
+- `apps/server/src/pullRequest/PullRequestReviewGuideService.ts` — the review guide's per-run base ref is under `refs/agentd-desktop/review-guide/`; it is deleted when the run ends, so no old ones need reading.
+- `apps/server/src/storageCleanup.ts` — a deleted thread's checkpoints are removed under both names, and submodule inspection ignores `refs/agentd-desktop/*` as it ignores `refs/t3/*`.
+- `apps/server/src/storageCleanup.test.ts` — fixtures hold refs under both names; the submodule case uses the new name.
+
+Windows: ref names and git arguments are the same on Windows and nothing here builds a path; not run on a Windows machine. The capture index folder in `.git` keeps its `t3-checkpoint-indexes` name (not a ref; the issue does not ask for it).
