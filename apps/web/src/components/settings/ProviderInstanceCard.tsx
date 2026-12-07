@@ -92,6 +92,7 @@ import {
   providerAuthLabel,
 } from "./providerStatus";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -1114,6 +1115,20 @@ export function ProviderInstanceCard({
         ? gt("Unsupported")
         : gt("Limited support")
     : summary.detail;
+  const relayHost = enabled && liveProvider ? claudeThirdPartyEndpointHost(liveProvider) : null;
+  const relayNode = relayHost ? (
+    <SharedTooltipTrigger
+      render={
+        <Badge variant="warning" size="sm" data-provider-relay={relayHost}>
+          {gt("Third-party endpoint: {host}", { host: relayHost })}
+        </Badge>
+      }
+      label={gt(
+        "Requests go to {host}, not Anthropic. A relay can serve another model under a Claude name.",
+        { host: relayHost },
+      )}
+    />
+  ) : null;
   const editorStatusNode =
     isAuthenticated && authEmail ? (
       <>
@@ -1130,6 +1145,7 @@ export function ProviderInstanceCard({
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}
+        {relayNode}
       </>
     ) : (
       <>
@@ -1138,6 +1154,7 @@ export function ProviderInstanceCard({
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}
+        {relayNode}
       </>
     );
   const versionAdvisoryNode = versionAdvisory ? (

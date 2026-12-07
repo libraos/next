@@ -49,6 +49,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   isVariant?: boolean;
   /** The source's color: its accent, else its provider's. */
   sourceColor: string;
+  /** The host a Claude source sends requests to when it is not Anthropic's API. */
+  relayHost?: string | undefined;
   /** Every source of a model that has several, this row's included; shown while the row is pointed at. */
   sources?: ReadonlyArray<ModelRowSource> | undefined;
   onPickSource?: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -131,6 +133,27 @@ export const ModelListRow = memo(function ModelListRow(props: {
           <Badge variant="outline" size="sm">
             <T context="badge on a model that cannot be selected">Unavailable</T>
           </Badge>
+        ) : null}
+        {props.relayHost ? (
+          <SharedTooltipTrigger
+            render={
+              <Badge
+                variant="warning"
+                size="sm"
+                data-model-relay={props.relayHost}
+                aria-label={gt("Third-party endpoint: requests go to {host}, not Anthropic", {
+                  host: props.relayHost,
+                })}
+              >
+                {gt("Third-party", { $context: "badge on a Claude model served by a relay" })}
+              </Badge>
+            }
+            label={gt(
+              "Requests go to {host}, not Anthropic. A relay can serve another model under a Claude name.",
+              { host: props.relayHost },
+            )}
+            align="center"
+          />
         ) : null}
       </div>
 
