@@ -36,6 +36,7 @@ import {
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
+import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
 import { barColor } from "../usage/UsageLimits";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
@@ -642,6 +643,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return out;
   })();
 
+  const relayHostByInstanceId = new Map(
+    instanceEntries.flatMap((entry) => {
+      const host = claudeThirdPartyEndpointHost(entry.snapshot);
+      return host === null ? [] : [[entry.instanceId, host] as const];
+    }),
+  );
   const subProvidersByInstance = new Map(
     instanceEntries.flatMap((entry) =>
       entry.snapshot.subProviders?.length
@@ -1186,6 +1193,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         : (sourceLabels.get(model.instanceId)?.source ?? model.instanceDisplayName)
                     }
                     sourceColor={sourceColorOf(model)}
+                    relayHost={relayHostByInstanceId.get(model.instanceId)}
                     sources={
                       !isVariant && row.variants.length > 1
                         ? row.variants.map((variant) => ({

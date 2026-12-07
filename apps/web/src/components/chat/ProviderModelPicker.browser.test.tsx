@@ -781,3 +781,58 @@ it("titles a gateway's model families by maker and picks the model by its raw id
   await gemini.click();
   expect(onInstanceModelChange).toHaveBeenLastCalledWith(gateway, "gemini/gemini-2.5-pro");
 });
+
+it("marks a Claude model served by a third-party relay (#458)", async () => {
+  using cleanup = new DisposableStack();
+  const registry = cleanup.adopt(pickerRegistry(false, undefined), (registry) =>
+    registry.dispose(),
+  );
+  cleanup.defer(registry.mount(serverEnvironment.configValueAtom(pickerEnvironmentId)));
+  const entries = deriveProviderInstanceEntries(
+    [
+      { id: "claudeAgent", endpoint: undefined, slug: "claude-official" },
+      { id: "claude_relay", endpoint: "https://relay.example.com", slug: "claude-relay" },
+    ].map(({ id, endpoint, slug }) => ({
+      instanceId: ProviderInstanceId.make(id),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      displayName: id === "claude_relay" ? "Claude Relay" : "Claude",
+      enabled: true,
+      installed: true,
+      status: "ready" as const,
+      version: null,
+      auth: {
+        status: "authenticated" as const,
+        ...(endpoint ? { type: "customEndpoint", label: "Custom API endpoint", endpoint } : {}),
+      },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: [{ slug, name: slug, isCustom: false, capabilities: {} }],
+      slashCommands: [],
+      skills: [],
+    })),
+  );
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={pickerEnvironmentId}
+        activeInstanceId={ProviderInstanceId.make("claudeAgent")}
+        model="claude-official"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        onInstanceModelChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  await screen.getByRole("button", { name: "claude-official", exact: true }).click();
+  await vi.waitFor(() => {
+    expect(document.querySelectorAll("[role=option]").length).toBeGreaterThanOrEqual(2);
+  });
+  const relayRows = [...document.querySelectorAll<HTMLElement>("[data-model-relay]")].map(
+    (badge) => badge.closest("[role=option]")?.textContent ?? "",
+  );
+  expect(relayRows).toHaveLength(1);
+  expect(relayRows[0]).toContain("claude-relay");
+  expect(document.querySelector("[data-model-relay]")?.getAttribute("data-model-relay")).toBe(
+    "relay.example.com",
+  );
+});
