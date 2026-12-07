@@ -237,6 +237,8 @@ export const agentdArgs = {
   users: () => ["user", "list", "--json"],
   nodes: () => ["server", "nodes", "--json"],
   who: (target: string) => ["who", text("target", target), "--json"],
+  // agentd refuses a cancel with no session; the app's own is the sender of what it started, and
+  // its person (or an owner) may cancel any other.
   cancel: (id: string, reason: string) => [
     "handoff",
     "done",
@@ -244,6 +246,8 @@ export const agentdArgs = {
     "--cancel",
     "--reason",
     text("reason", reason),
+    "--session",
+    APP_SESSION,
   ],
   // Reruns the task's own check without closing it; agentd lets the sender or an owner.
   recheck: (id: string) => ["handoff", "recheck", handoffId(id)],
