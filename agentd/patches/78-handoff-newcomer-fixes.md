@@ -45,3 +45,8 @@ agentd lets the task's sender session or an owner re-run a check; the app runs i
 - `apps/server/src/agentd/AgentdBridge.test.ts` (ours): the Stop and Release expectations name the session.
 
 The argument is a fixed string, the same on Windows and Linux; it was not run on Windows, nor against a live ledger here.
+
+## 2 and 4: no change here
+
+- 2. LibraOS Engine's `init` has no option yet that installs only the watchdog (its flags are `--no-services` and the rest; agentd-core main has none either), so Desktop keeps today's `init`. The AgentD page already reports only a service that runs a stale or missing program, never one that is absent, so a missing dash service is not shown as a problem.
+- 4. A task started on `main`/`master` is no longer refused: agentd gives its worker a new branch in a worktree of its own (see `150-default-branch-nudge.md`, and "Runs on a new branch in its own worktree, from main." in the dialog). Nothing switches the person's checkout, so there is no branch to create and no Branch changed banner to hide.
