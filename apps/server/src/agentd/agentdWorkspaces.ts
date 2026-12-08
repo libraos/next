@@ -176,12 +176,20 @@ export function workspaceStartOf(
         message: "This LibraOS Engine can’t start tasks in a workspace. Update LibraOS Engine.",
       },
     };
-  const id = text(last?.id);
+  const id = text(record(last?.task)?.id) ?? text(last?.id);
   if (output.code !== 0 || id === null)
     return { kind: "error", error: { code: "failed", message: STARTED } };
+  // Exit 0 means the worker started: the task is read back before the worker claims it, so its
+  // state still says offered. Only Engine's own `started: false` means it did not.
+  const started = last?.started !== false;
   return {
     kind: "started",
-    task: { id, started: last?.state !== "offered", note: null, workspace: name },
+    task: {
+      id,
+      started,
+      note: started ? null : text(record(last?.not_started)?.message),
+      workspace: name,
+    },
   };
 }
 
