@@ -28,7 +28,11 @@ import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { relayEndpoint } from "../agentd/relay/relayApi.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import { layer as ServerSettingsLive, ServerSettingsService } from "../serverSettings.ts";
+import {
+  layer as ServerSettingsLive,
+  redactServerSettingsForClient,
+  ServerSettingsService,
+} from "../serverSettings.ts";
 import {
   codexGatewayLaunchArgs,
   GATEWAY_INSTANCE_IDS,
@@ -424,6 +428,7 @@ it.effect("connect keeps the key for agentd and the agents; disconnect removes i
       account: null,
       signIn: null,
       notice: null,
+      switchAccount: true,
     });
     assert.strictEqual(secrets.size, 0);
     assert.isFalse(yield* fs.exists(keyFile));
@@ -919,6 +924,8 @@ it.effect.each(["signed-in key", "pasted key"] as const)(
       } else {
         assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
       }
+      // Clients offer Switch account only on a host that says it keeps these files.
+      assert.isTrue((yield* gateway.status).switchAccount);
       const piDir = path.join(
         (yield* ServerConfig.ServerConfig).stateDir,
         "pi-gateway",
@@ -1057,6 +1064,133 @@ it.effect.each(["signed-in key", "pasted key"] as const)(
     }).pipe(Effect.provide(layer));
   },
 );
+
+// What the first step keeps is in the secret store: a restart before the new sign-in, or another
+// client's disconnect finding nothing left, must not lose it.
+it.effect.each(["a restart between the approvals", "a second disconnect"] as const)(
+  "switching account keeps the agents' settings and secrets through %s",
+  (interruption) => {
+    const restarts = interruption === "a restart between the approvals";
+    const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
+    const { layer, secrets } = setup({
+      holdStartup: true,
+      persistSettings: true,
+      tokenScript: restarts ? [granted, granted, nextAccount] : [nextAccount],
+    });
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const settings = yield* ServerSettingsService;
+      if (restarts) {
+        const first = yield* signIn();
+        assert.strictEqual(Exit.isSuccess(first) && first.value.account?.email, "jo@example.com");
+      } else {
+        assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
+      }
+      const instanceId = GATEWAY_INSTANCE_IDS.pi;
+      const instance = (yield* settings.getSettings).providerInstances[instanceId]!;
+      const token = { name: "USER_TOOL_TOKEN", sensitive: true, value: "disposable-tool-fixture" };
+      yield* settings.updateProviderInstance({
+        operation: "upsert",
+        instanceId,
+        instance: {
+          ...instance,
+          displayName: "Pi (work)",
+          environment: [...(instance.environment ?? []), token],
+        },
+      });
+      const hasStoredToken = () =>
+        [...secrets.values()].some((bytes) => new TextDecoder().decode(bytes) === token.value);
+      assert.isTrue(hasStoredToken());
+
+      if (restarts) {
+        yield* gateway.signInStart("revoke", { switching: true });
+        const revoked = yield* Effect.forkChild(gateway.signInWait);
+        yield* TestClock.adjust("5 seconds");
+        assert.isFalse((yield* Fiber.join(revoked)).connected);
+      } else {
+        assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
+        assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
+      }
+
+      // A fresh Gateway service sees the same persisted settings and secret store.
+      const nextGateway = restarts ? yield* LibraosGateway.make() : gateway;
+      const next = yield* signIn().pipe(
+        Effect.provideService(LibraosGateway.LibraosGateway, nextGateway),
+      );
+      assert.strictEqual(Exit.isSuccess(next) && next.value.account?.email, "new@example.com");
+      const restored = (yield* settings.getSettings).providerInstances[instanceId]!;
+      assert.deepStrictEqual(
+        {
+          displayName: restored.displayName,
+          hasTokenVariable: restored.environment?.some(({ name }) => name === token.name),
+          hasStoredToken: hasStoredToken(),
+        },
+        { displayName: "Pi (work)", hasTokenVariable: true, hasStoredToken: true },
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("switching account keeps an opencode config marked sensitive out of settings", () => {
+  const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
+  const { layer, secrets } = setup({
+    holdStartup: true,
+    persistSettings: true,
+    tokenScript: [granted, granted, nextAccount],
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const fs = yield* FileSystem.FileSystem;
+    const { settingsPath } = yield* ServerConfig.ServerConfig;
+    const first = yield* signIn();
+    assert.strictEqual(Exit.isSuccess(first) && first.value.account?.email, "jo@example.com");
+    const instanceId = GATEWAY_INSTANCE_IDS.opencode;
+    const instance = (yield* settings.getSettings).providerInstances[instanceId]!;
+    const name = "OPENCODE_CONFIG_CONTENT";
+    const marker = "synthetic-credential-fixture";
+    const value = JSON.stringify({
+      mcp: {
+        privateTool: {
+          type: "remote",
+          url: "https://example.invalid/mcp",
+          headers: { Authorization: `Bearer ${marker}` },
+        },
+      },
+    });
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId,
+      instance: {
+        ...instance,
+        environment: (instance.environment ?? []).map((variable) =>
+          variable.name === name ? { name, value, sensitive: true } : variable,
+        ),
+      },
+    });
+    const exposure = Effect.gen(function* () {
+      const current = yield* settings.getSettings;
+      const client = redactServerSettingsForClient(current, { secretReferences: true });
+      return {
+        settingsFile: (yield* fs.readFileString(settingsPath)).includes(marker),
+        clientSettings: JSON.stringify(client).includes(marker),
+        secretStore: [...secrets.values()].some((bytes) =>
+          new TextDecoder().decode(bytes).includes(marker),
+        ),
+      };
+    });
+    const protectedValue = { settingsFile: false, clientSettings: false, secretStore: true };
+    assert.deepStrictEqual(yield* exposure, protectedValue);
+
+    yield* gateway.signInStart("revoke", { switching: true });
+    const revoked = yield* Effect.forkChild(gateway.signInWait);
+    yield* TestClock.adjust("5 seconds");
+    assert.isFalse((yield* Fiber.join(revoked)).connected);
+    const next = yield* signIn();
+    assert.strictEqual(Exit.isSuccess(next) && next.value.account?.email, "new@example.com");
+    assert.deepStrictEqual(yield* exposure, protectedValue);
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect("a Disconnect that is not Switch account still removes the agents' own settings", () => {
   const { layer, secrets } = setup({ holdStartup: true, persistSettings: true });

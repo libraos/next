@@ -459,14 +459,19 @@ export function withUserAgentSettings(
   if (previous === undefined) return made;
   const { driver: _driver, environment = [], config, ...fields } = previous;
   const written = new Set((made.environment ?? []).map((variable) => variable.name));
-  const inline = environment.find((variable) => variable.name === OPENCODE_CONFIG_ENV)?.value;
+  const inline = environment.find((variable) => variable.name === OPENCODE_CONFIG_ENV);
   return {
     ...made,
     ...fields,
     environment: [
       ...(made.environment ?? []).map((variable) =>
-        variable.name === OPENCODE_CONFIG_ENV && typeof inline === "string"
-          ? { ...variable, value: patchOpencodeGatewayConfig(LIBRAOS_SHAPE, inline, models, true) }
+        // The user's config can hold credentials: a row they marked sensitive stays in the store.
+        variable.name === OPENCODE_CONFIG_ENV && typeof inline?.value === "string"
+          ? {
+              ...variable,
+              sensitive: inline.sensitive,
+              value: patchOpencodeGatewayConfig(LIBRAOS_SHAPE, inline.value, models, true),
+            }
           : variable,
       ),
       ...environment.filter((variable) => !written.has(variable.name)),

@@ -456,6 +456,21 @@ describe("gatewaySetup", () => {
     expect(config.autoupdate).toBe(false);
     expect(config.model).toBe("libraos/openai/gpt-6-luna");
     expect(Object.keys(config.provider.libraos.models)).toEqual(["openai/gpt-6-luna"]);
+    expect(next.environment?.[1]?.sensitive).toBe(false);
+
+    // An inline config the user marked sensitive (it can hold a tool's credential) stays so.
+    const sensitiveOpencode = {
+      ...previousOpencode,
+      environment: [
+        previousOpencode.environment[0]!,
+        { ...previousOpencode.environment[1]!, sensitive: true },
+      ],
+    };
+    const kept = withUserAgentSettings(after[GATEWAY_INSTANCE_IDS.opencode]!, sensitiveOpencode, [
+      { id: "openai/gpt-6-luna" },
+    ]);
+    expect(kept.environment?.[1]?.name).toBe("OPENCODE_CONFIG_CONTENT");
+    expect(kept.environment?.[1]?.sensitive).toBe(true);
 
     // An agent with nothing kept is the one made.
     const claude = after[GATEWAY_INSTANCE_IDS.claude]!;

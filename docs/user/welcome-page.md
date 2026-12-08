@@ -73,7 +73,8 @@ disconnects and signs in again; the LibraOS agents keep the names, variables and
 other settings you gave them. A key made by signing in is revoked first, which
 takes its own approval in your browser before you sign in with the other account.
 Each approval uses the account signed in to the LibraOS Console in that browser,
-so check its email before you approve.
+so check its email before you approve. For another computer you connect to, the
+card shows **Switch account** once LibraOS Next on that computer is updated.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:

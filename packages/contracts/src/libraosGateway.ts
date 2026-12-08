@@ -169,6 +169,11 @@ export const LibraosGatewayStatus = Schema.Struct({
   signIn: Schema.NullOr(LibraosGatewaySignIn),
   /** What the last disconnect did to the key in LibraOS (revoked, or why not). */
   notice: Schema.NullOr(Schema.String),
+  /**
+   * The host keeps Pi's files and the Gateway agents' settings through Switch account. Hosts before
+   * it leave this out: their disconnect deletes Pi's directory, so clients offer no Switch account.
+   */
+  switchAccount: Schema.optional(Schema.Boolean),
 });
 export type LibraosGatewayStatus = typeof LibraosGatewayStatus.Type;
 

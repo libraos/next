@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
       account: LibraosGatewayAccount | null;
       signIn: LibraosGatewaySignIn | null;
       notice: string | null;
+      switchAccount?: boolean;
     } | null,
     error: null as string | null,
     isPending: false,
@@ -161,7 +162,7 @@ function setup(
 ) {
   state.gateway = {
     ...state.gateway,
-    data: { connected, refusal, account, signIn: null, notice: null },
+    data: { connected, refusal, account, signIn: null, notice: null, switchAccount: true },
   };
   state.credits = { ...state.credits, connected, data: credits, error: null, isSuccess: true };
   state.plans = {
@@ -381,6 +382,24 @@ it("signed out or with a rejected key, shows no account and no Switch account", 
   await expect.element(screen.getByText("LibraOS Gateway rejected this key")).toBeVisible();
   expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
   expect(screen.getByRole("button", { name: "Switch account" }).all()).toHaveLength(0);
+});
+
+// A host before Switch account (0.6.3) runs its own disconnect, which deletes Pi's directory with
+// the sessions the Pi · LibraOS threads resume from.
+it("offers no Switch account on a host whose disconnect would delete Pi's sessions", async () => {
+  for (const account of [signedIn, null]) {
+    setup(true, balance(), plansBody, null, account);
+    const { switchAccount: _supported, ...legacy } = state.gateway.data!;
+    state.gateway = { ...state.gateway, data: legacy };
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByRole("button", { name: "Buy credits" })).toBeVisible();
+    await expect
+      .element(
+        screen.getByText(account ? /Signed in as ada@example.com/ : "Connected with an API key"),
+      )
+      .toBeVisible();
+    expect(screen.getByRole("button", { name: "Switch account" }).all()).toHaveLength(0);
+  }
 });
 
 it("Switch account asks first, and Cancel leaves the key connected", async () => {

@@ -18,7 +18,8 @@ const revokeWaits = new Set<EnvironmentId>();
 /**
  * Switch account: the connect screen's Disconnect (a revoke for a signed-in key, its own approval)
  * marked as switching, so the new sign-in gives the Gateway agents back their settings. `revoking`
- * is that approval while it waits, whichever client started it.
+ * is that approval while it waits, whichever client started it. `supported` is false on a host
+ * whose disconnect still deletes Pi's directory, sessions included.
  */
 export function useLibraosSwitchAccount(target: EnvironmentId | null) {
   const gt = useGT();
@@ -32,6 +33,7 @@ export function useLibraosSwitchAccount(target: EnvironmentId | null) {
   const [error, setError] = useState<string | null>(null);
   const status = gateway.data;
   const revoking = status?.signIn?.purpose === "revoke" ? status.signIn : null;
+  const supported = status?.switchAccount === true;
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     thrownErrorMessage(squashAtomCommandFailure(result), m) ||
@@ -45,7 +47,7 @@ export function useLibraosSwitchAccount(target: EnvironmentId | null) {
   };
 
   const start = async () => {
-    if (environmentId === null || !canChange || busy) return;
+    if (environmentId === null || !canChange || busy || !supported) return;
     setError(null);
     if (!status?.account) {
       setBusy(true);
@@ -101,5 +103,5 @@ export function useLibraosSwitchAccount(target: EnvironmentId | null) {
     if (pendingCode !== null && environmentId !== null) follow(environmentId);
   }, [pendingCode, environmentId]);
 
-  return { canChange, busy, error, revoking, start, cancel };
+  return { supported, canChange, busy, error, revoking, start, cancel };
 }

@@ -82,7 +82,7 @@ export function LibraosAccountCard({
   let warn = false;
   let actions: ReactNode;
   let overageOwner: LibraosGatewayOwnerCredits | null = null;
-  const switchButton = (
+  const switchButton = !switchAccount.supported ? null : (
     <Button
       size="sm"
       variant="ghost"

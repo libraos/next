@@ -13,7 +13,7 @@ import {
   type LibraosGatewaySignInPurpose,
   type LibraosGatewayStatus,
   type ProviderInstanceConfig,
-  type ProviderInstanceConfigMap,
+  ProviderInstanceConfigMap,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -97,7 +97,7 @@ import {
 
 /**
  * Switch account's first step (`switching`): the agents' own settings come back with the next
- * connect, held by this process until then.
+ * connect, kept in the secret store until then.
  */
 type SwitchOption = { readonly switching?: boolean | undefined };
 
@@ -157,6 +157,12 @@ export class LibraosGateway extends Context.Service<
 
 // The key id and account of a key a sign-in made; absent for a pasted key.
 const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
+// The Gateway agents Switch account's first step removed, secrets as values, for the next connect.
+// In the secret store, so a restart between the two approvals keeps them.
+const SWITCHED_AGENTS_SECRET_NAME = "libraos-gateway-switched-agents";
+const SwitchedAgentsJson = Schema.fromJsonString(ProviderInstanceConfigMap);
+const encodeSwitchedAgents = Schema.encodeEffect(SwitchedAgentsJson);
+const decodeSwitchedAgents = Schema.decodeUnknownEffect(SwitchedAgentsJson);
 const CLOUD_TIMEOUT = Duration.seconds(20);
 const REVOKED_NOTICE = "The key was revoked in LibraOS.";
 const REVOKE_IN_CONSOLE = "revoke it on Console's API keys page.";
@@ -246,8 +252,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const models = yield* Ref.make<ReadonlyArray<LibraosGatewayModel> | null>(null);
   const agentdSetup = yield* Ref.make<LibraosGatewayAgentdSetup | null>(null);
   const refusal = yield* Ref.make<string | null>(null);
-  // The Gateway agents as Switch account's first step removed them, for the sign-in that follows.
-  const switchedAgents = yield* Ref.make<ProviderInstanceConfigMap | null>(null);
   const gatewayMcp = yield* Effect.serviceOption(GatewayMcpService);
   const probeMcp = (key: string) =>
     Option.isNone(gatewayMcp) ? Effect.void : gatewayMcp.value.probe(libraosGatewayMcpTarget(key));
@@ -278,6 +282,20 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Option.isSome(bytes) ? parseStoredAccount(textDecoder.decode(bytes.value)) : null,
     ),
     Effect.catch(storageFailure("read the LibraOS account")),
+  );
+
+  // Unreadable kept settings are dropped: the agents are made as a first sign-in makes them.
+  const readSwitchedAgents = secrets.get(SWITCHED_AGENTS_SECRET_NAME).pipe(
+    Effect.flatMap((bytes) =>
+      Option.isNone(bytes)
+        ? Effect.succeed(null)
+        : decodeSwitchedAgents(textDecoder.decode(bytes.value)),
+    ),
+    Effect.catch((cause) =>
+      Effect.logWarning("LibraOS Gateway: could not read the agents kept by Switch account", {
+        cause,
+      }).pipe(Effect.as(null)),
+    ),
   );
 
   // Cloud answers; the body is never logged, since a token answer carries the session token.
@@ -505,6 +523,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         account: null,
         signIn,
         notice: lastNotice,
+        switchAccount: true,
       };
     }
     let list = yield* Ref.get(models);
@@ -524,6 +543,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       account: account === null ? null : { email: account.email, workspace: account.workspace },
       signIn,
       notice: lastNotice,
+      switchAccount: true,
     };
   }).pipe(Effect.withSpan("LibraosGateway.status"));
 
@@ -544,7 +564,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, list)).pipe(
           Effect.catch(storageFailure("write the Pi agent's model list")),
         );
-        const previous = yield* Ref.get(switchedAgents);
+        const previous = yield* readSwitchedAgents;
         for (const made of gatewayProviderInstances(key, list, piDir)) {
           const { instanceId } = made;
           const instance = withUserAgentSettings(made.instance, previous?.[instanceId], list);
@@ -565,7 +585,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* Ref.set(notice, null);
         yield* Ref.set(models, list);
         yield* Ref.set(refusal, null);
-        yield* Ref.set(switchedAgents, null);
+        yield* secrets.remove(SWITCHED_AGENTS_SECRET_NAME).pipe(
+          Effect.catch((cause) =>
+            Effect.logWarning("LibraOS Gateway: could not forget the agents Switch account kept", {
+              cause,
+            }),
+          ),
+        );
         yield* Ref.set(agentdSetup, yield* runAgentdInit);
         yield* probeMcp(key);
         return yield* status;
@@ -583,8 +609,16 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         const current = yield* settings.getSettings.pipe(
           Effect.catch(storageFailure("read settings")),
         );
-        if (switching) {
-          yield* Ref.set(switchedAgents, gatewayAgentsWithValues(current.providerInstances));
+        const kept = gatewayAgentsWithValues(current.providerInstances);
+        // A second disconnect (another client's, or a retry) finds no agents: it keeps what the
+        // first one kept.
+        if (switching && Object.keys(kept).length > 0) {
+          const json = yield* encodeSwitchedAgents(kept).pipe(
+            Effect.catch(storageFailure("keep the LibraOS agents' settings")),
+          );
+          yield* secrets
+            .set(SWITCHED_AGENTS_SECRET_NAME, textEncoder.encode(json))
+            .pipe(Effect.catch(storageFailure("keep the LibraOS agents' settings")));
         }
         for (const instanceId of Object.values(GATEWAY_INSTANCE_IDS)) {
           if (!Object.hasOwn(current.providerInstances, instanceId)) continue;
