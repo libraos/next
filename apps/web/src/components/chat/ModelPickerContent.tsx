@@ -19,8 +19,10 @@ import {
   providerUpdateChannelLags,
 } from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import {
+  gatewayNameOfInstance,
   groupModelsBySubProvider,
-  subProviderDisplayName,
+  providerSourceLabel,
+  subProviderSectionTitle,
 } from "@t3tools/client-runtime/providerSubProviders";
 import { useNavigate } from "@tanstack/react-router";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
@@ -681,7 +683,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }
     return new Map(
       named.map(({ entry, gatewayId, source, agent }) => {
-        const label = entry.driverKind === "claudeAgent" ? entry.displayName : source;
+        const label =
+          entry.driverKind === "claudeAgent"
+            ? providerSourceLabel(entry.snapshot, entry.displayName)
+            : source;
         return [
           entry.instanceId,
           {
@@ -730,7 +735,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   type ModelRow = (typeof rows)[number];
   type SubProviderSection = {
     key: string;
-    name: string;
+    title: string;
     unavailableReason: string | undefined;
     models: ReadonlyArray<ModelRow>;
     isExpanded: boolean;
@@ -800,6 +805,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       }
       const subProviders = subProvidersByInstance.get(instanceId);
       if (subProviders) {
+        const entry = instanceEntries.find((candidate) => candidate.instanceId === instanceId);
+        const gatewayName = entry ? gatewayNameOfInstance(instanceId, entry.displayName) : null;
         const { ungrouped, groups } = groupModelsBySubProvider(
           items,
           subProviders,
@@ -811,7 +818,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           const isExpanded = expandedSubProviderKeys.has(key);
           subProviderSectionByKey.set(key, {
             key,
-            name: subProvider.name,
+            title: subProviderSectionTitle(subProvider.name, gatewayName),
             unavailableReason: subProvider.unavailableReason,
             models,
             isExpanded,
@@ -1132,7 +1139,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                       <div className="min-w-0 flex-1 text-left">
                         <div className="flex min-w-0 items-center gap-2">
                           <div className="min-w-0 truncate text-sm font-normal leading-snug">
-                            {subProviderDisplayName(subProviderSection.name)}
+                            {subProviderSection.title}
                           </div>
                           {unavailable ? (
                             <Badge variant="outline" size="sm">
