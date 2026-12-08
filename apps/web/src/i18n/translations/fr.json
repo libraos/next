@@ -4409,7 +4409,92 @@
   "edacf4eaab783885": "Aucun forfait",
   "d3aeed1e9ba612b6": "Lecture du forfait…",
   "dbab8e4e1bf9ee0b": "Forfait indisponible",
+  "907c5fa74aa6fad2": "Connecté avec une clé API",
+  "f2f23e07cf6ed0fc": "Changer de compte",
+  "54796a9745736d9f": "Pour révoquer la clé dans LibraOS, connectez-vous dans votre navigateur et cliquez sur Approuver.",
+  "b1303ea8febc6925": [
+    "Vérifiez que la page affiche",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5e06a7900d90677f": "Forfaits",
+  "31c2a9afdf81e260": "Changer de compte LibraOS ?",
+  "4861aec4aa2035e4": "La clé API est retirée de cet ordinateur, puis vous vous connectez dans votre navigateur. L’approbation utilise le compte connecté à LibraOS Console dans ce navigateur : vérifiez-y l’adresse e-mail avant d’approuver.",
+  "da697fbd727388a6": "Approuvez d’abord dans votre navigateur la révocation de la clé de cet ordinateur, puis connectez-vous avec le compte souhaité et approuvez à nouveau. Chaque approbation utilise le compte connecté à LibraOS Console dans ce navigateur : vérifiez-y l’adresse e-mail avant d’approuver.",
+  "810d91c424589084": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · membre de l’équipe"
+  ],
+  "e1a637f3f05b4804": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · membre de l’équipe de ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
+  "d4bbb5e94fff4da3": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "73fb80540b29f8d1": "Acheter des crédits",
   "e4e39437374e528d": "{available} disponibles, {held} réservés par le travail en cours",
   "f5eac3e9229f3e03": "Actualiser le solde",
@@ -4492,6 +4577,7 @@
     },
     ". Pas encore de compte ? Vous pouvez en créer un sur cette page."
   ],
+  "5a43b090e19d2936": "L’approbation utilise le compte connecté à LibraOS Console dans votre navigateur : vérifiez-y l’adresse e-mail avant d’approuver.",
   "e876010ded029674": "Obtenir un nouveau code",
   "49e8eb3d408b3484": "LibraOS Engine n’a pas modifié le réglage.",
   "9b41cfc6a42a5187": "Workers locaux simultanés",
@@ -8262,7 +8348,6 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Choisissez d'où vos agents obtiennent leurs modèles.",
   "afe41e4541b9846e": "Connectez-vous d’abord à un environnement.",
-  "54796a9745736d9f": "Pour révoquer la clé dans LibraOS, connectez-vous dans votre navigateur et cliquez sur Approuver.",
   "8ce883f5f230a34d": "Retirer ici uniquement",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [

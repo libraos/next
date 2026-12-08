@@ -1,21 +1,28 @@
 import type {
   EnvironmentId,
+  LibraosGatewayAccount,
   LibraosGatewayCredits,
   LibraosGatewayOwnerCredits,
   LibraosGatewayPlans,
+  LibraosGatewaySignIn,
 } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
 import { render } from "../../../test/render";
+import { toastManager } from "../ui/toast";
 
 const state = vi.hoisted(() => ({
   gateway: {
     environmentId: "env-1",
-    data: { connected: true, refusal: null } as {
+    data: { connected: true, refusal: null, account: null, signIn: null, notice: null } as {
       connected: boolean;
       refusal: string | null;
+      account: LibraosGatewayAccount | null;
+      signIn: LibraosGatewaySignIn | null;
+      notice: string | null;
     } | null,
     error: null as string | null,
     isPending: false,
@@ -23,6 +30,12 @@ const state = vi.hoisted(() => ({
     refresh: () => {},
   },
   start: vi.fn(),
+  calls: [] as string[],
+  disconnect: vi.fn(),
+  signInStart: vi.fn(),
+  signInWait: vi.fn(),
+  signInCancel: vi.fn(),
+  openPage: vi.fn((_url: string) => {}),
   credits: {
     environmentId: "env-1",
     connected: true,
@@ -46,8 +59,16 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("../../lib/libraosGatewayState", () => ({
+  openLibraosSignInPage: state.openPage,
   useLibraosGateway: () => state.gateway,
   useLibraosSignIn: () => ({ canChange: true, start: state.start }),
+  useLibraosGatewayCommands: () => ({
+    canChange: true,
+    disconnect: state.disconnect,
+    signInStart: state.signInStart,
+    signInWait: state.signInWait,
+    signInCancel: state.signInCancel,
+  }),
   useLibraosCredits: () => state.credits,
   useLibraosPlans: () => state.plans,
   useBuyLibraosCredits: () => ({
@@ -95,13 +116,32 @@ const plansBody: LibraosGatewayPlans = {
   manageUrl: "https://console.libraos.com/plans",
 };
 
+const settled = (name: string, value: unknown = {}) =>
+  vi.fn(async () => {
+    state.calls.push(name);
+    return { _tag: "Success", value };
+  });
+
+const revokeSignIn: LibraosGatewaySignIn = {
+  purpose: "revoke",
+  userCode: "WXYZ-1234",
+  verificationUri: "https://console.libraos.com/device",
+  verificationUriComplete: "https://console.libraos.com/device?code=WXYZ-1234",
+  expiresAt: 1_900_000_000_000,
+};
+const signedIn: LibraosGatewayAccount = { email: "ada@example.com", workspace: "Ada's Lab" };
+
 function setup(
   connected: boolean,
   credits: LibraosGatewayCredits | null,
   plans: LibraosGatewayPlans | null = plansBody,
   refusal: string | null = null,
+  account: LibraosGatewayAccount | null = null,
 ) {
-  state.gateway = { ...state.gateway, data: { connected, refusal } };
+  state.gateway = {
+    ...state.gateway,
+    data: { connected, refusal, account, signIn: null, notice: null },
+  };
   state.credits = { ...state.credits, connected, data: credits, error: null, isSuccess: true };
   state.plans = {
     ...state.plans,
@@ -112,7 +152,15 @@ function setup(
   };
   state.buy.mockClear();
   state.subscribe.mockClear();
-  state.start.mockClear();
+  state.calls = [];
+  state.start = vi.fn(async () => {
+    state.calls.push("signIn.start");
+  });
+  state.disconnect = settled("disconnect");
+  state.signInStart = settled("signInStart", revokeSignIn);
+  state.signInWait = settled("signInWait", { connected: false, notice: null });
+  state.signInCancel = settled("signInCancel");
+  state.openPage.mockClear();
   state.credits.refresh.mockClear();
   state.plans.refresh.mockClear();
 }
@@ -160,7 +208,8 @@ it("for a team member shows who pays, the plan and their own limit, with no Buy 
       ),
     )
     .toBeVisible();
-  expect(screen.getByRole("button").all()).toHaveLength(0);
+  expect(screen.getByRole("button").all()).toHaveLength(1);
+  await expect.element(screen.getByRole("button", { name: "Switch account" })).toBeVisible();
   expect(screen.getByText(/\$|available|owner can raise/).all()).toHaveLength(0);
 });
 
@@ -174,14 +223,14 @@ it("tells a team member at their limit that the team's owner can raise it", asyn
       ),
     )
     .toBeVisible();
-  expect(screen.getByRole("button").all()).toHaveLength(0);
+  expect(screen.getByRole("button").all()).toHaveLength(1);
 });
 
 it("for a team member whose owner set no limit and whose team has no plan, says only who pays", async () => {
   setup(true, { member: true, admin: { name: null, email: null }, plan: null }, null);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await expect.element(screen.getByText("Paid by your team", { exact: true })).toBeVisible();
-  expect(screen.getByRole("button").all()).toHaveLength(0);
+  expect(screen.getByRole("button").all()).toHaveLength(1);
 });
 
 it("signed out, is one line and Sign in starts the sign-in", async () => {
@@ -240,8 +289,167 @@ it("is checking until the status is in, and the Plans popover says when none are
     await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
     await expect.element(screen.getByText("Checking connection…")).toBeVisible();
   }
-  state.gateway = { ...state.gateway, data: { connected: true, refusal: null }, isSuccess: true };
+  setup(true, balance(), { ...plansBody, plans: [] });
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await screen.getByRole("button", { name: "Plans" }).click();
   await expect.element(page.getByText("No plans on offer right now.")).toBeVisible();
+});
+
+it("names the account a sign-in connected, with its workspace when that is not the email", async () => {
+  setup(true, balance(), plansBody, null, signedIn);
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(screen.getByText("Signed in as ada@example.com · Ada's Lab", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("$12.34 available · No plan")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Switch account" })).toBeEnabled();
+  }
+  setup(true, balance(), plansBody, null, {
+    email: "ada@example.com",
+    workspace: "ADA@example.com",
+  });
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(screen.getByText("Signed in as ada@example.com", { exact: true }))
+    .toBeVisible();
+});
+
+it("names a team member's own account and whose team it is", async () => {
+  setup(true, member(40), null, null, { email: "member@example.com", workspace: "Team" });
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(
+        screen.getByText("Signed in as member@example.com · member of owner@example.com’s team", {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+  }
+  setup(true, { member: true, admin: { name: null, email: null }, plan: null }, null, null, {
+    email: "member@example.com",
+    workspace: "",
+  });
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(screen.getByText("Signed in as member@example.com · team member", { exact: true }))
+    .toBeVisible();
+});
+
+it("with a pasted key, says it is connected with an API key and names no account", async () => {
+  setup(true, balance(), plansBody, null, null);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByText("Connected with an API key")).toBeVisible();
+  expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
+});
+
+it("signed out or with a rejected key, shows no account and no Switch account", async () => {
+  setup(false, null, null, null, signedIn);
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
+    expect(screen.getByText(/Signed in as|@|API key/).all()).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Switch account" }).all()).toHaveLength(0);
+  }
+  setup(true, balance(), plansBody, "Invalid API key", signedIn);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByText("LibraOS Gateway rejected this key")).toBeVisible();
+  expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "Switch account" }).all()).toHaveLength(0);
+});
+
+it("Switch account asks first, and Cancel leaves the key connected", async () => {
+  setup(true, balance(), plansBody, null, signedIn);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await screen.getByRole("button", { name: "Switch account" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog.getByText("Switch LibraOS account?")).toBeVisible();
+  await expect
+    .element(dialog.getByText(/uses the account signed in to LibraOS Console in that browser/))
+    .toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(state.calls).toEqual([]);
+});
+
+it("Switch account revokes this computer's key in LibraOS, then starts a new sign-in", async () => {
+  setup(true, balance(), plansBody, null, signedIn);
+  state.signInWait = settled("signInWait", {
+    connected: false,
+    notice: "The key was revoked in LibraOS.",
+  });
+  using toast = vi.spyOn(toastManager, "add");
+  // The web build opens the sign-in tab during the click; a blocked popup answers null.
+  using _open = vi.spyOn(window, "open").mockReturnValue(null);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await screen.getByRole("button", { name: "Switch account" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Switch account" }).click();
+  await vi.waitFor(() => expect(state.start).toHaveBeenCalledOnce());
+  expect(state.calls).toEqual(["signInStart", "signInWait", "signIn.start"]);
+  expect(state.signInStart).toHaveBeenCalledExactlyOnceWith({
+    environmentId,
+    input: { purpose: "revoke" },
+  });
+  expect(state.disconnect).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledExactlyOnceWith({
+    type: "info",
+    title: "The key was revoked in LibraOS.",
+  });
+});
+
+it("Switch account with a pasted key removes it here, then starts a new sign-in", async () => {
+  setup(true, balance(), plansBody, null, null);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await screen.getByRole("button", { name: "Switch account" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog.getByText(/The API key is removed from this computer/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Switch account" }).click();
+  await vi.waitFor(() => expect(state.start).toHaveBeenCalledOnce());
+  expect(state.calls).toEqual(["disconnect", "signIn.start"]);
+  expect(state.signInStart).not.toHaveBeenCalled();
+});
+
+it("does not sign in again when the revoke is cancelled, and says why", async () => {
+  setup(true, balance(), plansBody, null, signedIn);
+  state.signInWait = vi.fn(async () => {
+    state.calls.push("signInWait");
+    return {
+      _tag: "Failure",
+      cause: Cause.fail(new Error("Cancelled. The key is still connected.")),
+    };
+  });
+  using _open = vi.spyOn(window, "open").mockReturnValue(null);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await screen.getByRole("button", { name: "Switch account" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Switch account" }).click();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("Cancelled. The key is still connected.");
+  expect(state.calls).toEqual(["signInStart", "signInWait"]);
+  expect(state.start).not.toHaveBeenCalled();
+});
+
+it("while the revoke waits for approval, shows its code with Continue in browser and Cancel", async () => {
+  setup(true, balance(), plansBody, null, signedIn);
+  state.gateway = {
+    ...state.gateway,
+    data: { connected: true, refusal: null, account: signedIn, signIn: revokeSignIn, notice: null },
+  };
+  // Never answers: the revoke is still waiting.
+  state.signInWait = vi.fn(() => new Promise(() => {}));
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent(
+      "To revoke the key in LibraOS, sign in in your browser and click Approve. Check that the page shows WXYZ-1234.",
+    );
+  await expect
+    .element(screen.getByText("Signed in as ada@example.com · Ada's Lab", { exact: true }))
+    .toBeVisible();
+  expect(screen.getByRole("button", { name: "Buy credits" }).all()).toHaveLength(0);
+  await screen.getByRole("button", { name: "Continue in browser" }).click();
+  expect(state.openPage).toHaveBeenCalledExactlyOnceWith(revokeSignIn.verificationUriComplete);
+  await screen.getByRole("button", { name: "Cancel" }).click();
+  expect(state.signInCancel).toHaveBeenCalledOnce();
 });

@@ -4413,7 +4413,96 @@
   "edacf4eaab783885": "No plan",
   "d3aeed1e9ba612b6": "Reading plan…",
   "dbab8e4e1bf9ee0b": "Plan unavailable",
+  "907c5fa74aa6fad2": "Connected with an API key",
+  "f2f23e07cf6ed0fc": "Switch account",
+  "54796a9745736d9f": "To revoke the key in LibraOS, sign in in your browser and click Approve.",
+  "b1303ea8febc6925": [
+    "Check that the page shows",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5e06a7900d90677f": "Plans",
+  "31c2a9afdf81e260": "Switch LibraOS account?",
+  "4861aec4aa2035e4": "The API key is removed from this computer, then you sign in in your browser. Approval uses the account signed in to LibraOS Console in that browser, so check the email there before you approve.",
+  "da697fbd727388a6": "First approve in your browser to revoke this computer’s key, then sign in with the account you want and approve again. Each approval uses the account signed in to LibraOS Console in that browser, so check the email there before you approve.",
+  "810d91c424589084": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " ",
+    "· team member"
+  ],
+  "e1a637f3f05b4804": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " ",
+    "· member of ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    },
+    "’s team"
+  ],
+  "d4bbb5e94fff4da3": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " ",
+    "· ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "73fb80540b29f8d1": "Buy credits",
   "e4e39437374e528d": "{available} available, {held} held by running work",
   "f5eac3e9229f3e03": "Refresh balance",
@@ -4496,6 +4585,7 @@
     },
     ". No account yet? You can create one there."
   ],
+  "5a43b090e19d2936": "Approval uses the account signed in to LibraOS Console in your browser, so check the email there before you approve.",
   "e876010ded029674": "Get a new code",
   "49e8eb3d408b3484": "LibraOS Engine did not change the setting.",
   "9b41cfc6a42a5187": "Local workers at once",
@@ -8267,7 +8357,6 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Pick where your agents get their models from.",
   "afe41e4541b9846e": "Connect to an environment first.",
-  "54796a9745736d9f": "To revoke the key in LibraOS, sign in in your browser and click Approve.",
   "8ce883f5f230a34d": "Remove here only",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [

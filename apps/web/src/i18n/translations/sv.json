@@ -4409,7 +4409,93 @@
   "edacf4eaab783885": "Ingen plan",
   "d3aeed1e9ba612b6": "Läser planen…",
   "dbab8e4e1bf9ee0b": "Planen är inte tillgänglig",
+  "907c5fa74aa6fad2": "Ansluten med en API-nyckel",
+  "f2f23e07cf6ed0fc": "Byt konto",
+  "54796a9745736d9f": "Logga in i webbläsaren och klicka på Godkänn för att återkalla nyckeln i LibraOS.",
+  "b1303ea8febc6925": [
+    "Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5e06a7900d90677f": "Planer",
+  "31c2a9afdf81e260": "Byta LibraOS-konto?",
+  "4861aec4aa2035e4": "API-nyckeln tas bort från den här datorn och sedan loggar du in i webbläsaren. Godkännandet använder kontot som är inloggat i LibraOS Console i den webbläsaren, så kontrollera e-postadressen där innan du godkänner.",
+  "da697fbd727388a6": "Godkänn först i webbläsaren att den här datorns nyckel återkallas, logga sedan in med kontot du vill använda och godkänn igen. Varje godkännande använder kontot som är inloggat i LibraOS Console i den webbläsaren, så kontrollera e-postadressen där innan du godkänner.",
+  "810d91c424589084": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · teammedlem"
+  ],
+  "e1a637f3f05b4804": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · medlem i ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    },
+    "s team"
+  ],
+  "d4bbb5e94fff4da3": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "73fb80540b29f8d1": "Köp krediter",
   "e4e39437374e528d": "{available} tillgängligt, {held} reserverat av pågående arbete",
   "f5eac3e9229f3e03": "Uppdatera saldo",
@@ -4492,6 +4578,7 @@
     },
     ". Inget konto än? Du kan skapa ett där."
   ],
+  "5a43b090e19d2936": "Godkännandet använder kontot som är inloggat i LibraOS Console i din webbläsare, så kontrollera e-postadressen där innan du godkänner.",
   "e876010ded029674": "Hämta en ny kod",
   "49e8eb3d408b3484": "LibraOS Engine ändrade inte inställningen.",
   "9b41cfc6a42a5187": "Lokala workers samtidigt",
@@ -8262,7 +8349,6 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Välj varifrån dina agenter hämtar sina modeller.",
   "afe41e4541b9846e": "Anslut till en miljö först.",
-  "54796a9745736d9f": "Logga in i webbläsaren och klicka på Godkänn för att återkalla nyckeln i LibraOS.",
   "8ce883f5f230a34d": "Ta bort bara här",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [
