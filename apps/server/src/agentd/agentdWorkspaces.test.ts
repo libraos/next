@@ -599,3 +599,23 @@ describe("gatewayOriginOf", () => {
     expect(gatewayOriginOf("gateway.example.com")).toBeNull();
   });
 });
+
+describe("workspaceStartOf, a folder Claude Code doesn't trust", () => {
+  it("says where to trust it, and keeps Engine's own words", () => {
+    const answer = workspaceStartOf("dev", {
+      stdout: json({
+        error: { code: "folder_not_trusted", message: "claude does not trust /home/ana/app" },
+      }),
+      stderr: "",
+      code: 1,
+    });
+    expect(answer).toEqual({
+      kind: "error",
+      error: {
+        code: "folder_not_trusted",
+        message:
+          "The task wasn’t started: the worker doesn’t trust the repository’s folder in workspace dev yet. Trust it once from the workspace’s Terminal, then start the task again. LibraOS Engine said: claude does not trust /home/ana/app",
+      },
+    });
+  });
+});
