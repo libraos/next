@@ -65,6 +65,14 @@ describe("Engine routing on task rows", () => {
     expect(routeFields({})).toEqual({});
     expect(routeFields({ placement: "moon", route_reason: "", route_where: null })).toEqual({});
   });
+
+  it("names the workspace an Engine inside one placed the task in, and nothing else it sends", () => {
+    expect(routeFields({ placement: { kind: "workspace", name: "dev" } })).toEqual({
+      workspace: "dev",
+    });
+    expect(routeFields({ placement: { kind: "workspace", name: "Dev; rm -rf" } })).toEqual({});
+    expect(routeFields({ placement: { kind: "moon", name: "dev" } })).toEqual({});
+  });
 });
 
 describe("a cloud job's cost page", () => {

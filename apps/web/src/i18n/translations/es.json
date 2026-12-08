@@ -4612,12 +4612,24 @@
     }
   ],
   "36329a2d69e8a374": "No se pudo iniciar la tarea",
+  "dc9d8ebcdb5371a0": "Espacio de trabajo {name} (guardado: Iniciar lo reactiva)",
+  "4632d53fc1e22522": "Espacio de trabajo {name} (guardado en su límite de gasto)",
+  "c1b797f58ea5ce03": "Espacio de trabajo {name} (no se puede alcanzar)",
   "e88c9d8769544731": "Automático",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
   "bb58748e4b230007": "ChatGPT (Codex)",
   "0ea88f03b9a32fd9": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "56ecc3987bc77669": [
+    "Se ejecuta en el espacio de trabajo ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", en su propia copia de este repositorio, y usa los inicios de sesión del espacio de trabajo."
+  ],
   "5a34ca16d3ffeb8f": "Se ejecuta en una máquina remota en la nube y usa sus recursos.",
   "1b20197d1f4264ba": "Se ejecuta en este ordenador y usa sus recursos.",
   "0606bddb2fb895bd": "Run in the cloud",
@@ -4947,6 +4959,15 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "2c4c4666b0b7d80e": [
+    "En el espacio de trabajo ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "9db1f4bd56357a35": "El espacio de trabajo está guardado o no se puede alcanzar. Estas son las tareas que informó por última vez.",
   "5810051944742768": "Este comando ejecuta archivos del proyecto. La aprobación los cubre tal como están ahora, y cualquier cambio en uno de ellos vuelve a pedirla:",
   "a2947c86f59136c0": "En espera de que el destinatario recoja la tarea",
   "36065867b7adee54": "En espera de un trabajador remoto",
@@ -5043,6 +5064,7 @@
   "fb683f5224c73aab": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
+  "b5707adf05126c53": "Se ejecuta en el espacio de trabajo {name}.",
   "5d93119a3f2967d9": "Se ejecuta en un Cloud Worker.",
   "a623a5ad170aca24": "Se ejecuta en esta máquina.",
   "51e5a66add056008": "Se ejecuta en esta máquina: {reason}.",

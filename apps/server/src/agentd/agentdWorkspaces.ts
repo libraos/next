@@ -1,20 +1,24 @@
 import {
+  AgentdHandoffListJsonRow,
   AgentdWorkspaceErrorCode,
   AgentdWorkspaceName,
   AgentdWorkspaceRemains,
   AgentdWorkspaceState,
   type AgentdError,
+  type AgentdStartTaskResult,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
   type AgentdWorkspaceError,
   type AgentdWorkspaces,
+  type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { ProcessRunner } from "../processRunner.ts";
+import { agentdTaskRow } from "./agentdJson.ts";
 
 // An Engine before `workspace … --json` says so in these words.
 export const UNSUPPORTED = /\bunknown (?:sub)?command\b|\bflag provided but not defined\b/i;
@@ -23,6 +27,7 @@ const isName = Schema.is(AgentdWorkspaceName);
 const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
+const isRow = Schema.is(AgentdHandoffListJsonRow);
 
 export type Output = {
   readonly stdout: string;
@@ -130,6 +135,56 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   return failed;
 }
 
+/** `workspace tasks NAME --json`: its rows are data from a machine tasks run in. */
+export function workspaceTasksOf(name: string, output: Output): AgentdWorkspaceTasks | null {
+  const answer = lines(output.stdout).find((line) => Array.isArray(line.tasks));
+  if (output.code !== 0 || answer === undefined) return null;
+  const tasks = (answer.tasks as Array<unknown>).flatMap((row) => {
+    if (!isRow(row)) return [];
+    const task = agentdTaskRow(row);
+    // A row is shown in this workspace whatever its own placement says, except the cloud's.
+    return [task.placement === "cloud" ? task : { ...task, workspace: name }];
+  });
+  return {
+    name,
+    reachable: answer.reachable === true,
+    updatedAt: text(answer.updated_at),
+    tasks,
+  };
+}
+
+const STARTED = "LibraOS Engine didn’t say which task it started in the workspace.";
+
+/** `workspace new`'s last line: the task as `handoff show --json` gives it, or the refusal. */
+export function workspaceStartOf(
+  name: string,
+  output: Output,
+):
+  | { readonly kind: "started"; readonly task: AgentdStartTaskResult }
+  | {
+      readonly kind: "error";
+      readonly error: AgentdWorkspaceError;
+    } {
+  const last = lines(output.stdout).at(-1);
+  const refusal = workspaceErrorOf(last?.error, STARTED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
+    return {
+      kind: "error",
+      error: {
+        code: "engine_older",
+        message: "This LibraOS Engine can’t start tasks in a workspace. Update LibraOS Engine.",
+      },
+    };
+  const id = text(last?.id);
+  if (output.code !== 0 || id === null)
+    return { kind: "error", error: { code: "failed", message: STARTED } };
+  return {
+    kind: "started",
+    task: { id, started: last?.state !== "offered", note: null, workspace: name },
+  };
+}
+
 // An open waits for the machine to boot and Engine inside it to start.
 const ACTION_TIMEOUT = {
   open: "20 minutes",
@@ -154,9 +209,31 @@ export const makeWorkspaces = ({
       Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })),
     );
   });
+  const list = Effect.fn("AgentdWorkspaces.list")(function* () {
+    return workspacesOf(yield* engine(["workspace", "list", "--json"], "30 seconds"));
+  });
   return {
-    list: Effect.fn("AgentdWorkspaces.list")(function* () {
-      return workspacesOf(yield* engine(["workspace", "list", "--json"], "30 seconds"));
+    list,
+    /** Every workspace this computer holds the key of; a saved one answers from Engine's record. */
+    tasks: Effect.fn("AgentdWorkspaces.tasks")(function* () {
+      const listed = yield* list();
+      if (listed.state !== "listed") return [];
+      const answers = yield* Effect.forEach(
+        listed.workspaces.filter((workspace) => workspace.localKey),
+        (workspace) =>
+          engine(["workspace", "tasks", workspace.name, "--json"], "1 minute").pipe(
+            Effect.map((output) => workspaceTasksOf(workspace.name, output)),
+          ),
+        { concurrency: 4 },
+      );
+      return answers.filter((answer) => answer !== null);
+    }),
+    /** Wakes a saved workspace first, so it has open's time. */
+    start: Effect.fn("AgentdWorkspaces.start")(function* (
+      name: string,
+      args: ReadonlyArray<string>,
+    ) {
+      return workspaceStartOf(name, yield* engine(args, "20 minutes"));
     }),
     act: Effect.fn("AgentdWorkspaces.act")(function* ({
       name,

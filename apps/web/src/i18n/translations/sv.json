@@ -4612,12 +4612,24 @@
     }
   ],
   "36329a2d69e8a374": "Det gick inte att starta uppgiften",
+  "dc9d8ebcdb5371a0": "Arbetsyta {name} (sparad: Starta väcker den)",
+  "4632d53fc1e22522": "Arbetsyta {name} (sparad vid sin utgiftsgräns)",
+  "c1b797f58ea5ce03": "Arbetsyta {name} (går inte att nå)",
   "e88c9d8769544731": "Automatisk",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
   "bb58748e4b230007": "ChatGPT (Codex)",
   "0ea88f03b9a32fd9": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "56ecc3987bc77669": [
+    "Körs i arbetsytan ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", i dess egen utcheckning av det här repot, och använder arbetsytans inloggningar."
+  ],
   "5a34ca16d3ffeb8f": "Körs på en fjärrmaskin i molnet och använder dess resurser.",
   "1b20197d1f4264ba": "Körs på den här datorn och använder dess resurser.",
   "0606bddb2fb895bd": "Run in the cloud",
@@ -4947,6 +4959,15 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "2c4c4666b0b7d80e": [
+    "I arbetsytan ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "9db1f4bd56357a35": "Arbetsytan är sparad eller går inte att nå. Det här är uppgifterna den senast rapporterade.",
   "5810051944742768": "Det här kommandot kör filer från projektet. Godkännandet gäller dem som de är nu, och en ändring i någon av dem frågar igen:",
   "a2947c86f59136c0": "Väntar på att mottagaren tar uppgiften",
   "36065867b7adee54": "Väntar på en fjärrarbetare",
@@ -5043,6 +5064,7 @@
   "fb683f5224c73aab": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
+  "b5707adf05126c53": "Körs i arbetsytan {name}.",
   "5d93119a3f2967d9": "Körs på en Cloud Worker.",
   "a623a5ad170aca24": "Körs på den här datorn.",
   "51e5a66add056008": "Körs på den här datorn: {reason}.",

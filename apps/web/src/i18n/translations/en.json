@@ -4616,12 +4616,24 @@
     }
   ],
   "36329a2d69e8a374": "Couldn't start task",
+  "dc9d8ebcdb5371a0": "Workspace {name} (saved: Start wakes it)",
+  "4632d53fc1e22522": "Workspace {name} (saved at its spending limit)",
+  "c1b797f58ea5ce03": "Workspace {name} (can’t be reached)",
   "e88c9d8769544731": "Automatic",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
   "bb58748e4b230007": "ChatGPT (Codex)",
   "0ea88f03b9a32fd9": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "56ecc3987bc77669": [
+    "Runs in workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", in its own checkout of this repository, and uses the workspace’s sign-ins."
+  ],
   "5a34ca16d3ffeb8f": "Runs on a remote cloud machine and uses its resources.",
   "1b20197d1f4264ba": "Runs on this computer and uses its resources.",
   "0606bddb2fb895bd": "Run in the cloud",
@@ -4951,6 +4963,15 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "2c4c4666b0b7d80e": [
+    "In workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "9db1f4bd56357a35": "The workspace is saved or can’t be reached. These are the tasks it last reported.",
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
   "a2947c86f59136c0": "Waiting for the recipient to pick up this task",
   "36065867b7adee54": "Waiting for a remote worker",
@@ -5047,6 +5068,7 @@
   "fb683f5224c73aab": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
+  "b5707adf05126c53": "Runs in workspace {name}.",
   "5d93119a3f2967d9": "Runs on a Cloud Worker.",
   "a623a5ad170aca24": "Runs on this machine.",
   "51e5a66add056008": "Runs on this machine: {reason}.",

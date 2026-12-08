@@ -11,6 +11,7 @@ import {
   type AgentdCloudPlanState,
   type AgentdCloudRepos,
   type AgentdCloudSetup,
+  type AgentdWorkspace,
   type AgentdStartTaskResult,
   type AgentdTaskDefaults,
   type AgentdTaskOther,
@@ -97,6 +98,8 @@ const state = vi.hoisted(() => ({
   // Engine's `cloud estimate` per tool; null for none (below its floor, older Engine, no answer).
   cloudEstimates: {} as Partial<Record<"claude" | "codex", AgentdCloudEstimate | null>>,
   estimatesAsked: [] as string[],
+  // Engine's `workspace list --json`, as the Run on picker reads it.
+  workspaces: [] as AgentdWorkspace[],
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -198,6 +201,10 @@ vi.mock("~/lib/agentdState", async () => {
       refresh: state.cloudRefresh,
     }),
     useAgentdTaskOthers: () => ({ data: state.others, isPending: false, isSuccess: true }),
+    useAgentdWorkspaces: () => ({
+      data: { state: "listed", workspaces: state.workspaces },
+      refresh: () => {},
+    }),
     useAgentdTasks: (environmentId: EnvironmentId | null) => {
       // A null target subscribes to nothing, as the real query.
       if (environmentId !== null) state.tasks(environmentId);
@@ -324,6 +331,7 @@ function setup(
   state.git = {};
   state.cloudEstimates = {};
   state.estimatesAsked = [];
+  state.workspaces = [];
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -670,6 +678,80 @@ it("shows local workers running against agentd's limit, and where each choice ru
   await expect.element(remote).toBeVisible();
   await expect.element(local).not.toBeInTheDocument();
   await expect.element(page.getByText(/Local workers/)).not.toBeInTheDocument();
+});
+
+const WORKSPACE: AgentdWorkspace = {
+  name: "dev",
+  state: "saved",
+  repo: "fork-owner/export",
+  problem: null,
+  spentToday: null,
+  spentMonth: null,
+  limitPerDay: 20,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: null,
+  currency: "USD",
+  localKey: true,
+};
+
+it("runs a task in a workspace from Run on, without this checkout's branch gate", async () => {
+  setup("main");
+  state.cloud = {
+    supported: false,
+    project: "fork-owner/export",
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.workspaces = [WORKSPACE, { ...WORKSPACE, name: "elsewhere", localKey: false }];
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-777aaa", started: true, note: null, workspace: "dev" }),
+  );
+  await using _screen = await renderDialog();
+  await fillTask();
+  const runOn = page.getByRole("combobox", { name: "Run on" });
+  await runOn.click();
+  // Only a workspace this computer holds the key of; no Cloud Workers here.
+  await expect
+    .element(page.getByRole("option", { name: "Workspace elsewhere" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByRole("option", { name: "Cloud Workers" })).not.toBeInTheDocument();
+  await page.getByRole("option", { name: "Workspace dev (saved: Start wakes it)" }).click();
+  await expect.element(page.getByText(/Runs in workspace dev/)).toBeVisible();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: {
+      cwd: "/repo/worktrees/export",
+      goal: "Fix export",
+      accept: [],
+      check: "pnpm test",
+      worker: "opencode",
+      budget: "30m,$2",
+      issue: null,
+      workspace: "dev",
+      repository: "fork-owner/export",
+    },
+  });
+  // The local branch is main, which a task here may not start from.
+  expect(state.refresh).not.toHaveBeenCalled();
+});
+
+it("keeps the Run in the cloud checkbox while there is no workspace", async () => {
+  setup("feature/export");
+  state.cloud = {
+    supported: true,
+    project: "fork-owner/export",
+    balanceUsd: 10,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  await using _screen = await renderDialog();
+  await expect.element(page.getByRole("checkbox", { name: "Run in the cloud" })).toBeVisible();
+  await expect.element(page.getByRole("combobox", { name: "Run on" })).not.toBeInTheDocument();
 });
 
 it("says a task runs on this computer when agentd has no Cloud Workers", async () => {

@@ -41,6 +41,7 @@ vi.mock("../../lib/agentdState", async () => {
       recheckTask: { permissionAtom: () => allowed },
     },
     useAgentdTasks: () => ({ data: state.row === null ? [] : [state.row] }),
+    useAgentdWorkspaces: () => ({ data: null, refresh: () => {} }),
     useAgentdTask: () => ({ data: state.task, refresh: () => {} }),
     useAgentdLiveTask: (id: string | null) => {
       state.liveReads.push(id);

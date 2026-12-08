@@ -35,6 +35,11 @@ function toolOfSession(session: string | null | undefined): string | null {
   return tool !== undefined && WORKER_TOOLS.has(tool) ? tool : null;
 }
 
+type PlacementJson = string | { readonly kind: string; readonly name: string } | null | undefined;
+
+// Only a workspace's name: the label comes from a machine tasks run in.
+const WORKSPACE_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
 function nonEmpty(value: string | null | undefined): string | null {
   return value === undefined || value === null || value === "" ? null : value;
 }
@@ -125,17 +130,24 @@ export function agentdStatus(
 
 /** Engine's routing on a task (`placement`, `route_reason`, `route_where`), when it has any. */
 export function routeFields(json: {
-  readonly placement?: string | null;
+  readonly placement?: PlacementJson;
   readonly route_reason?: string | null;
   readonly route_where?: string | null;
-}): Pick<AgentdTaskRow, "placement" | "routeReason" | "routeWhere"> {
-  const placement = nonEmpty(json.placement);
+}): Pick<AgentdTaskRow, "placement" | "routeReason" | "routeWhere" | "workspace"> {
+  const placement = typeof json.placement === "string" ? nonEmpty(json.placement) : null;
+  const workspace =
+    typeof json.placement === "object" &&
+    json.placement?.kind === "workspace" &&
+    WORKSPACE_NAME.test(json.placement.name)
+      ? json.placement.name
+      : null;
   const reason = nonEmpty(json.route_reason);
   const where = nonEmpty(json.route_where);
   return {
     ...(placement === "cloud" || placement === "local" ? { placement } : {}),
     ...(reason === null ? {} : { routeReason: reason }),
     ...(where === null ? {} : { routeWhere: where }),
+    ...(workspace === null ? {} : { workspace }),
   };
 }
 

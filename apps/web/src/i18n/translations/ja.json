@@ -4610,12 +4610,24 @@
     }
   ],
   "36329a2d69e8a374": "タスクを開始できませんでした",
+  "dc9d8ebcdb5371a0": "ワークスペース {name}（保存済み：開始で起動します）",
+  "4632d53fc1e22522": "ワークスペース {name}（支出上限で保存済み）",
+  "c1b797f58ea5ce03": "ワークスペース {name}（接続できません）",
   "e88c9d8769544731": "自動",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
   "bb58748e4b230007": "ChatGPT (Codex)",
   "0ea88f03b9a32fd9": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "56ecc3987bc77669": [
+    "ワークスペース ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " の中で、このリポジトリのそのワークスペース自身のチェックアウトで実行し、ワークスペースのサインインを使います。"
+  ],
   "5a34ca16d3ffeb8f": "リモートのクラウドマシンで実行され、そのリソースを使います。",
   "1b20197d1f4264ba": "このコンピューターで実行され、そのリソースを使います。",
   "0606bddb2fb895bd": "Run in the cloud",
@@ -4944,6 +4956,16 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "2c4c4666b0b7d80e": [
+    "ワークスペース ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " 内"
+  ],
+  "9db1f4bd56357a35": "ワークスペースは保存済みか、接続できません。以下は最後に報告されたタスクです。",
   "5810051944742768": "このコマンドはプロジェクト内のファイルを実行します。承認は現在の内容に対して有効で、いずれかが変更されると再度承認を求めます:",
   "a2947c86f59136c0": "受信者がタスクを引き受けるのを待っています",
   "36065867b7adee54": "リモートワーカーを待っています",
@@ -5040,6 +5062,7 @@
   "fb683f5224c73aab": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
+  "b5707adf05126c53": "ワークスペース {name} で実行します。",
   "5d93119a3f2967d9": "Cloud Worker で実行します。",
   "a623a5ad170aca24": "このマシンで実行します。",
   "51e5a66add056008": "このマシンで実行します: {reason}。",

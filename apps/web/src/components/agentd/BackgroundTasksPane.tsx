@@ -23,6 +23,7 @@ import {
   isFinishedAgentdTask,
 } from "./backgroundTasks.logic";
 import { SessionBackgroundTaskRow } from "./SessionBackgroundTaskRow";
+import { WorkspaceTasksSection } from "./WorkspaceTasksSection";
 
 const EMPTY_ROWS: readonly AgentdTaskRow[] = [];
 const EMPTY_APPROVALS: readonly AgentdApproval[] = [];
@@ -170,6 +171,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
             </ul>
           </section>
         ) : null}
+        <WorkspaceTasksSection environmentId={environmentId} />
         {data !== null && data.length > 0 ? (
           <section className="space-y-2">
             <h2 className="text-xs font-medium text-muted-foreground">

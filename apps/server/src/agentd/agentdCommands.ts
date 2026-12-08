@@ -282,6 +282,22 @@ export const agentdArgs = {
     input.cwd,
     ...(input.push === true ? ["--push"] : []),
   ],
+  // Engine finds the workspace's checkout of the repository and starts the task's worker there.
+  newInWorkspace: (input: AgentdStartTaskInput & { readonly workspace: string }) => [
+    "workspace",
+    "new",
+    text("workspace", input.workspace),
+    ...(input.repository === undefined ? [] : ["--repo", text("repository", input.repository)]),
+    text("goal", input.goal),
+    ...input.accept.flatMap((line, i) => ["--accept", text(`acceptance line ${i + 1}`, line)]),
+    ...(input.check === null ? ["--no-check"] : ["--verify", text("check", input.check)]),
+    ...(input.issue === null ? [] : ["--issue", input.issue]),
+    "--worker",
+    input.worker,
+    "--budget",
+    input.budget,
+    "--json",
+  ],
   // A new local task from an automatic cloud task's branch, in the checkout it was offered from.
   continueLocal: (id: string) => [
     "handoff",
