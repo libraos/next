@@ -41,6 +41,24 @@ export const removePiGatewayAgentDir = Effect.fn("PiGatewayAgent.remove")(functi
   yield* fs.remove(dir, { recursive: true, force: true });
 });
 
+/** Where Pi keeps its session files, inside its agent directory (no PI_CODING_AGENT_SESSION_DIR). */
+const PI_SESSIONS_DIR = "sessions";
+
+/**
+ * Removes the directory but Pi's sessions. A LibraOS sign-in again (Switch account) brings back
+ * the same instance, whose threads resume, roll back and fork from those files.
+ */
+export const clearPiGatewayAgentDir = Effect.fn("PiGatewayAgent.clear")(function* (dir: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  if (!(yield* fs.exists(dir))) return;
+  for (const entry of yield* fs.readDirectory(dir)) {
+    if (entry === PI_SESSIONS_DIR) continue;
+    yield* fs.remove(path.join(dir, entry), { recursive: true, force: true });
+  }
+  if ((yield* fs.readDirectory(dir)).length === 0) yield* fs.remove(dir, { recursive: true });
+});
+
 /**
  * Whether a gateway has or had a Pi agent: removing the instance leaves its directory, which only
  * removing the gateway deletes, so a Pi agent the user removed is not given back.
