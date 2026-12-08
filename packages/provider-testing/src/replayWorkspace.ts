@@ -35,7 +35,14 @@ function runGit(
 > {
   return Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const env = unsetInheritedGitRepositoryEnv(process.env, yield* HostProcess.Platform);
+    // An inherited GIT_AUTHOR_*/GIT_COMMITTER_* would override the fixture's user.name.
+    const env = {
+      ...unsetInheritedGitRepositoryEnv(process.env, yield* HostProcess.Platform),
+      GIT_AUTHOR_NAME: "LibraOS Next Test",
+      GIT_AUTHOR_EMAIL: "t3code-test@example.com",
+      GIT_COMMITTER_NAME: "LibraOS Next Test",
+      GIT_COMMITTER_EMAIL: "t3code-test@example.com",
+    };
     const exitCode = yield* spawner.exitCode(
       ChildProcess.make("git", [...NO_BACKGROUND_MAINTENANCE, ...args], {
         cwd,

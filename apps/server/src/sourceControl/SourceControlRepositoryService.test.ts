@@ -21,6 +21,7 @@ import {
 } from "@t3tools/contracts";
 
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 
 import * as ServerConfig from "../config.ts";
 import type { GitCloneProgressLine } from "../project/gitCloneProgress.ts";
@@ -614,6 +615,21 @@ it.effect.each([
   }),
 );
 
+const gitSpawnNotFound = (input: GitVcsDriver.ExecuteGitInput) =>
+  new GitCommandError({
+    operation: input.operation,
+    command: "git",
+    cwd: input.cwd,
+    detail: "Failed to spawn Git process.",
+    cause: PlatformError.systemError({
+      _tag: "NotFound",
+      module: "ChildProcess",
+      method: "spawn",
+      pathOrDescriptor: "git clone",
+      syscall: "spawn git",
+    }),
+  });
+
 it.effect.each([
   ["win32", "Git is not installed. Install it with `winget install --id Git.Git`, then try again."],
   [
@@ -625,29 +641,44 @@ it.effect.each([
   Effect.gen(function* () {
     const error = yield* Effect.flip(
       cloneInTemporaryDirectory(
-        {
-          execute: (input) =>
-            Effect.fail(
-              new GitCommandError({
-                operation: input.operation,
-                command: "git",
-                cwd: input.cwd,
-                detail: "Failed to spawn Git process.",
-                cause: PlatformError.systemError({
-                  _tag: "NotFound",
-                  module: "ChildProcess",
-                  method: "spawn",
-                  pathOrDescriptor: "git clone",
-                  syscall: "spawn git",
-                }),
-              }),
-            ),
-        },
+        { execute: (input) => Effect.fail(gitSpawnNotFound(input)) },
         { remoteUrl: CLONE_URLS.url },
       ),
-    ).pipe(Effect.provideService(HostProcess.Platform, platform));
+    ).pipe(
+      Effect.provideService(HostProcess.Platform, platform),
+      Effect.provideService(HostProcess.Environment, { PATH: "C:\\Windows" }),
+      Effect.provideService(WindowsShellEnvironment, () => Effect.succeed({ PATH: "C:\\Windows" })),
+    );
 
     assert.strictEqual(error.detail, detail);
+  }),
+);
+
+it.effect("finds a Git installed on Windows after launch by re-reading the registry PATH", () =>
+  Effect.gen(function* () {
+    const gitDirectory = "C:\\Program Files\\Git\\cmd";
+    const env: NodeJS.ProcessEnv = { Path: "C:\\Windows" };
+    const pathsSeen: Array<string | undefined> = [];
+    yield* cloneInTemporaryDirectory(
+      {
+        execute: (input) =>
+          Effect.suspend(() => {
+            pathsSeen.push(env.PATH ?? env.Path);
+            return env.PATH?.includes(gitDirectory)
+              ? Effect.succeed(processOutput())
+              : Effect.fail(gitSpawnNotFound(input));
+          }),
+      },
+      { remoteUrl: CLONE_URLS.url },
+    ).pipe(
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provideService(HostProcess.Environment, env),
+      Effect.provideService(WindowsShellEnvironment, () =>
+        Effect.succeed({ PATH: `C:\\Windows;${gitDirectory}` }),
+      ),
+    );
+
+    assert.deepStrictEqual(pathsSeen, ["C:\\Windows", `C:\\Windows;${gitDirectory}`]);
   }),
 );
 

@@ -37,6 +37,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as SourceControlProviderRegistry from "./SourceControlProviderRegistry.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { refreshWindowsPath } from "../os-jank.ts";
 import { cloneUrlForProtocol, cloneUrlProtocol } from "@t3tools/shared/cloneUrl";
 const isSourceControlRepositoryError = Schema.is(SourceControlRepositoryError);
 const isSourceControlProviderError = Schema.is(SourceControlProviderError);
@@ -410,8 +411,8 @@ export const make = Effect.gen(function* () {
     const provider = input.provider ?? SourceControlProviderKind.make("unknown");
     const timeoutMs = options?.timeoutMs === undefined ? CLONE_TIMEOUT_MS : options.timeoutMs;
     const platform = yield* HostProcess.Platform;
-    const clone = git
-      .execute({
+    const execute = () =>
+      git.execute({
         operation: "SourceControlRepositoryService.cloneRepository",
         cwd: path.dirname(destinationPath),
         args: ["clone", "--progress", "--", normalizedCloneUrl, path.basename(destinationPath)],
@@ -423,22 +424,28 @@ export const make = Effect.gen(function* () {
         keepLineCallbacksAfterTruncation: true,
         env: CLONE_ENV,
         progress: { onStderrLine },
-      })
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new SourceControlRepositoryError({
-              operation: "cloneRepository",
-              provider,
-              detail: isGitNotInstalled(cause)
-                ? gitNotInstalledDetail(platform)
-                : stderrTail.length > 0
-                  ? stderrTail.join(" ")
-                  : "The repository could not be cloned.",
-              cause,
-            }),
+      });
+    // A Git installed since launch is only on the registry PATH; retry once if it adds a directory.
+    const clone = execute().pipe(
+      Effect.catchIf(isGitNotInstalled, (cause) =>
+        refreshWindowsPath().pipe(
+          Effect.flatMap((changed) => (changed ? execute() : Effect.fail(cause))),
         ),
-      );
+      ),
+      Effect.mapError(
+        (cause) =>
+          new SourceControlRepositoryError({
+            operation: "cloneRepository",
+            provider,
+            detail: isGitNotInstalled(cause)
+              ? gitNotInstalledDetail(platform)
+              : stderrTail.length > 0
+                ? stderrTail.join(" ")
+                : "The repository could not be cloned.",
+            cause,
+          }),
+      ),
+    );
     const watchedClone = onProgress
       ? clone.pipe(
           Effect.raceFirst(

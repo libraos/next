@@ -23,6 +23,17 @@ Windows: the ENOENT check reads Effect's spawn error, which is the same on Windo
 
 Windows: the PATH refresh and winget wording are covered by tests with the platform set to `win32`, not run on a Windows machine.
 
+## Clone PATH refresh and mobile Local folder warning (79-d)
+
+- `apps/server/src/sourceControl/SourceControlRepositoryService.ts` — a clone whose git spawn fails with ENOENT re-reads the Windows registry PATH (`refreshWindowsPath`) and retries once when PATH gained a directory, so a Git installed while the app runs clones without a restart. Other platforms and an unchanged PATH keep the "Git is not installed" message.
+- `apps/server/src/sourceControl/SourceControlRepositoryService.test.ts` — a Windows clone that only finds git after the registry read succeeds on the retry.
+- `apps/mobile/src/features/projects/AddProjectScreen.tsx` — the Local folder row's subtitle shows discovery's Git install hint when git is missing; the row stays usable, as on web.
+- `apps/mobile/src/features/projects/AddProjectScreen.test.ts` — cover that subtitle and that the row still opens.
+
+- `packages/provider-testing/src/replayWorkspace.ts` — the fixture's git commands set the test author and committer in their environment, so a host that exports `GIT_AUTHOR_NAME`/`GIT_COMMITTER_NAME` no longer fails `replayWorkspace.test.ts`. File outside **Owns**; it blocked this branch's check.
+
+Other git spawns (status, worktrees, checkpoints) go through the same process environment, which discovery refreshes on every run and the clone now refreshes on its own; they do not re-read the registry themselves. Windows: covered by a test with the platform set to `win32`, not run on a Windows machine.
+
 ## Checkpoint refs (79-c)
 
 - `apps/server/src/checkpointing/CheckpointStore.ts` — owns the checkpoint ref prefix, now `refs/agentd-desktop/orchestration-v2/checkpoints/`. A folder that still holds `refs/t3/orchestration-v2/checkpoints/` refs (one `for-each-ref` per folder per process tells) reads a checkpoint under its old name when only that exists, and deletes both names; folders without old refs pay nothing.

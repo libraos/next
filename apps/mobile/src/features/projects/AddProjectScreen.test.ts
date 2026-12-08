@@ -12,6 +12,7 @@ import {
   AuthSourceControlWriteScope,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { act, Children, createElement, isValidElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -40,6 +41,7 @@ const state = vi.hoisted(() => ({
   alert: vi.fn(),
   navigationState: undefined as NavigationState | undefined,
   environments: [{ environmentId: "environment", environmentLabel: "Environment" }],
+  discovery: null as unknown,
 }));
 
 function loadRouters() {
@@ -158,7 +160,7 @@ vi.mock("../../state/use-atom-query-runner", () => ({
               : undefined,
           ),
 }));
-vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
+vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: state.discovery }) }));
 vi.mock("../../state/presentation", () => ({
   useEnvironmentPresentation: () => ({ isReady: true, presentation: null }),
 }));
@@ -231,6 +233,21 @@ function findAction(
     return node.props.disabled && !includeDisabled ? null : (node.props.onPress ?? null);
   }
   return findAction(node.props.children, label, includeDisabled);
+}
+
+function findRowSubtitle(node: ReactNode, title: string): string | null | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const subtitle = findRowSubtitle(child, title);
+      if (subtitle !== undefined) return subtitle;
+    }
+    return undefined;
+  }
+  if (!isValidElement<{ title?: string; subtitle?: string | null; children?: ReactNode }>(node)) {
+    return undefined;
+  }
+  if (node.props.title === title) return node.props.subtitle;
+  return findRowSubtitle(node.props.children, title);
 }
 
 const mountedRoots: ReturnType<typeof createRoot>[] = [];
@@ -509,6 +526,42 @@ function mountProjectFlow(
 }
 
 describe("add project source environment", () => {
+  it("warns on the local folder row when git is missing and keeps the row usable", () => {
+    state.scopes = new Set([AuthOrchestrationOperateScope]);
+    state.dispatch.mockReset();
+    const installGit =
+      "Install Git from https://git-scm.com/downloads or with your package manager.";
+    state.discovery = {
+      versionControlSystems: [
+        {
+          kind: "git",
+          label: "Git",
+          implemented: true,
+          status: "missing",
+          version: Option.none(),
+          installHint: installGit,
+          detail: Option.none(),
+        },
+      ],
+      sourceControlProviders: [],
+    };
+    try {
+      const screen = renderScreen(() => AddProjectSourceScreen({ environmentId: "environment" }));
+      expect(findRowSubtitle(screen, "Local folder")).toBe(installGit);
+      const local = findAction(screen, "Local folder");
+      if (!local) throw new Error("Local folder action missing");
+      local();
+      expect(state.dispatch).toHaveBeenLastCalledWith({
+        type: "PUSH",
+        payload: { name: "AddProjectLocal", params: { environmentId: "environment" } },
+      });
+    } finally {
+      state.discovery = null;
+    }
+    const screen = renderScreen(() => AddProjectSourceScreen({ environmentId: "environment" }));
+    expect(findRowSubtitle(screen, "Local folder")).toBe("Browse a folder on disk");
+  });
+
   it("blocks local add on a requested unavailable host until reconnect or manual choice", async () => {
     state.scopes = new Set([AuthOrchestrationOperateScope]);
     state.dispatch.mockReset();
