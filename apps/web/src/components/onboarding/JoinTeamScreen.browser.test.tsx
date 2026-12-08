@@ -1,7 +1,7 @@
 import { AgentdCommandError, EnvironmentId, type AgentdCommandOutput } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
-import { act, render } from "../../../test/render";
+import { act, render, stubGlobal } from "../../../test/render";
 import { startMainAppLocationTracking, useCloseAppModal } from "../sidebar/mainAppLocation";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 
@@ -167,6 +167,40 @@ it("sends a LibraOS Team invitation from Console to the browser and LibraOS sign
     environmentId: "primary",
     input: { server: "https://team.example", ticket: "adt_0123456789abcdef" },
   });
+});
+
+it("on the Linux desktop, keeps a Console invitation's token away from the system browser launcher", async () => {
+  const invite = "https://console.libraos.com/team/join?token=tok_0123456789abcdef";
+  const openExternal = vi.fn().mockResolvedValue(true);
+  startSignIn.mockReset();
+  using _desktop = stubGlobal("desktopBridge", { getClientPlatform: () => "linux", openExternal });
+  await using screen = await render(<JoinTeamScreen />, { router: "/welcome?screen=team" });
+
+  await screen.getByLabelText("Engine invitation link").fill(invite);
+  await expect
+    .element(
+      screen.getByText(
+        "This is a LibraOS Team invitation. Open the link from your invitation email in your browser to join the team, then sign in to LibraOS here with the invited email.",
+      ),
+    )
+    .toBeVisible();
+  await expect
+    .element(screen.getByRole("link", { name: "Open in browser" }))
+    .not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Sign in to LibraOS" }).click();
+  expect(startSignIn).toHaveBeenCalledOnce();
+  expect(openExternal).not.toHaveBeenCalled();
+});
+
+it("on the macOS desktop, still opens a Console invitation in the browser", async () => {
+  const invite = "https://console.libraos.com/team/join?token=tok_0123456789abcdef";
+  using _desktop = stubGlobal("desktopBridge", { getClientPlatform: () => "darwin" });
+  await using screen = await render(<JoinTeamScreen />, { router: "/welcome?screen=team" });
+
+  await screen.getByLabelText("Engine invitation link").fill(invite);
+  await expect
+    .element(screen.getByRole("link", { name: "Open in browser" }))
+    .toHaveAttribute("href", invite);
 });
 
 function JoinTeamOverSettings() {

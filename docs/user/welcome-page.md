@@ -158,8 +158,8 @@ holds for Codex and opencode.
 **Engine team server**, in the Settings sidebar, takes an **Engine invitation link**
 from a self-hosted LibraOS Engine team server and enrolls this device with it.
 Connecting needs maintenance access to the environment. It is not how you join a
-LibraOS team: if you paste a LibraOS team invite there, the page offers to open it
-in your browser and to sign in to LibraOS.
+LibraOS team: if you paste a LibraOS team invite there, the page tells you to open
+it in your browser and offers to sign in to LibraOS.
 
 ### Hosted knowledge base
 

@@ -44,6 +44,11 @@ export function JoinTeamScreen() {
   const [error, setError] = useState<string | null>(null);
   const [isJoining, setIsJoining] = useState(false);
   const [joined, setJoined] = useState<{ host: string; person: string | null } | null>(null);
+  // Off macOS and Windows, Electron opens links through xdg-open, whose arguments other local
+  // accounts can read, so the desktop never hands it the invite's token.
+  const desktopPlatform = window.desktopBridge?.getClientPlatform();
+  const canOpenInvite =
+    desktopPlatform === undefined || desktopPlatform === "darwin" || desktopPlatform === "win32";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,15 +163,25 @@ export function JoinTeamScreen() {
             {consoleInvite ? (
               <div className="space-y-2 pt-1 text-sm">
                 <p role="status">
-                  <T>
-                    This is a LibraOS Team invitation. Open it in your browser to join the team,
-                    then sign in to LibraOS here with the invited email.
-                  </T>
+                  {canOpenInvite ? (
+                    <T>
+                      This is a LibraOS Team invitation. Open it in your browser to join the team,
+                      then sign in to LibraOS here with the invited email.
+                    </T>
+                  ) : (
+                    <T>
+                      This is a LibraOS Team invitation. Open the link from your invitation email in
+                      your browser to join the team, then sign in to LibraOS here with the invited
+                      email.
+                    </T>
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <ExternalLinkButton href={consoleInvite}>
-                    <T>Open in browser</T>
-                  </ExternalLinkButton>
+                  {canOpenInvite ? (
+                    <ExternalLinkButton href={consoleInvite}>
+                      <T>Open in browser</T>
+                    </ExternalLinkButton>
+                  ) : null}
                   <Button
                     size="xs"
                     variant="outline"
