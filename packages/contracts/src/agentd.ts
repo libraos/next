@@ -1004,6 +1004,11 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "unreachable",
   "busy",
   "gateway_refused",
+  "not_running",
+  "invalid_value",
+  "set_failed",
+  "clear_incomplete",
+  "connection_lost",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -1071,6 +1076,47 @@ export const AgentdWorkspaceSession = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaceSession = typeof AgentdWorkspaceSession.Type;
+
+export const AgentdWorkspaceCredentialItem = Schema.Literals([
+  "git-identity",
+  "github-token",
+  "model-key",
+]);
+export type AgentdWorkspaceCredentialItem = typeof AgentdWorkspaceCredentialItem.Type;
+
+/**
+ * `workspace check`, `set` or `set --clear` for one item. `value` is set's stdin (git identity:
+ * name, a line break, then email); `copy` sets GitHub from this computer's `gh` sign-in, read on
+ * the server so the token never reaches a client.
+ */
+export const AgentdWorkspaceCredentialInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  item: AgentdWorkspaceCredentialItem,
+  action: Schema.Literals(["check", "set", "clear", "copy"]),
+  value: Schema.optional(Schema.String.check(Schema.isMaxLength(4096))),
+});
+export type AgentdWorkspaceCredentialInput = typeof AgentdWorkspaceCredentialInput.Type;
+
+/** What this computer has to offer the item: the git identity to prefill, the GitHub account to copy. */
+export const AgentdWorkspaceCredentialHere = Schema.Struct({
+  gitName: Schema.String,
+  gitEmail: Schema.String,
+  githubAccount: Schema.NullOr(Schema.String),
+});
+export type AgentdWorkspaceCredentialHere = typeof AgentdWorkspaceCredentialHere.Type;
+
+export const AgentdWorkspaceCredential = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("state"),
+    state: Schema.Literals(["ready", "not_set", "not_signed_in", "unknown", "set", "cleared"]),
+    /** Engine's short reason when the item is not ready. */
+    reason: Schema.NullOr(Schema.String),
+    /** Only on a check of the git identity or GitHub. */
+    here: Schema.NullOr(AgentdWorkspaceCredentialHere),
+  }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceCredential = typeof AgentdWorkspaceCredential.Type;
 
 export const AgentdCloudEstimateInput = Schema.Struct({
   /** The tool the cloud job will run, as `agentd cloud estimate --tool` names it. */

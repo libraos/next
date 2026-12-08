@@ -3877,9 +3877,45 @@
   "871625f40ba78a3d": "Close dash",
   "1df00de05b51b3cb": "Opening dash…",
   "e32354223110eee5": "Open dash",
+  "df31445817c2a770": "Hide credentials",
+  "9a9a0b180431832f": "Credentials",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
   "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
+  "4ecbe85f7c82f1e3": "Check",
+  "cf7c73410315c8c6": "Clear",
+  "8f5e3aa9a5952dd7": "These stay inside the workspace through save and wake until you clear them. Nothing is shown back once saved.",
+  "2ed6574923d52e3e": "Git identity",
+  "effdcd633af15789": "Email",
+  "24e28240329753a5": "Set identity",
+  "7ca9c9a15764489d": "GitHub",
+  "35a1e049c042e8b8": [
+    "Use this computer’s GitHub sign-in (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
+  "fd347d76d87b2be3": "Sign in inside: open Terminal and run gh auth login.",
+  "580b5659400b169e": [
+    "This copies the GitHub token this computer uses for ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " into the workspace. Or sign in inside instead: open Terminal and run gh auth login."
+  ],
+  "8257030da7a4ad4e": "Model",
+  "19cdb711743b8718": "Model API key",
+  "f3ef6f351a60dd01": "Set key",
+  "8e57e6f210b658be": "A LibraOS key or another model API key, for the Claude and Codex workers inside. Or sign in to a Claude or ChatGPT subscription inside: open Terminal and run claude, or codex login.",
+  "fc05a3512bf05489": "Checking…",
+  "dab1607c14cbd7c4": "Not set",
+  "d817e1150bd781f2": "Not signed in",
+  "382c2e1d8621b6ec": "Couldn’t tell",
   "2252c202442904ae": [
     "Running ",
     {
@@ -8273,7 +8309,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "fc05a3512bf05489": "Checking…",
   "90f46dbf8782cfde": "Connect",
   "0decc23255be18b4": "Sign in with LibraOS instead",
   "72a43329319ab2bf": "OpenAI supports Codex, opencode, and Pi.",
@@ -10144,7 +10179,6 @@
     " to use OpenRouter dictation."
   ],
   "d7acad5dde4c1d1b": "Checking for an API key…",
-  "8257030da7a4ad4e": "Model",
   "418d9b293a8983a9": [
     "Ask an administrator on ",
     {

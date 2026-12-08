@@ -3873,9 +3873,45 @@
   "871625f40ba78a3d": "Dashboard schließen",
   "1df00de05b51b3cb": "Dashboard wird geöffnet…",
   "e32354223110eee5": "Dashboard öffnen",
+  "df31445817c2a770": "Zugangsdaten ausblenden",
+  "9a9a0b180431832f": "Zugangsdaten",
   "9807a16f5d609c2c": "Das Dashboard wurde in deinem Browser geöffnet. Es läuft, bis du es hier schließt.",
   "48b13cebee0c5676": "Die SSH-Sitzung wurde beendet.",
   "76c5223fcdcbed25": "Workspaces lassen sich nur aus der Sitzung einer Person verwalten, nicht aus der eines Agenten.",
+  "4ecbe85f7c82f1e3": "Prüfen",
+  "cf7c73410315c8c6": "Entfernen",
+  "8f5e3aa9a5952dd7": "Sie bleiben im Workspace, auch beim Speichern und Aufwecken, bis du sie entfernst. Einmal gespeichert, wird nichts davon wieder angezeigt.",
+  "2ed6574923d52e3e": "Git-Identität",
+  "effdcd633af15789": "E-Mail",
+  "24e28240329753a5": "Identität festlegen",
+  "7ca9c9a15764489d": "GitHub",
+  "35a1e049c042e8b8": [
+    "GitHub-Anmeldung dieses Computers verwenden (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
+  "fd347d76d87b2be3": "Melde dich drinnen an: Öffne das Terminal und führe gh auth login aus.",
+  "580b5659400b169e": [
+    "Damit wird das GitHub-Token, das dieser Computer für ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " verwendet, in den Workspace kopiert. Oder melde dich stattdessen drinnen an: Öffne das Terminal und führe gh auth login aus."
+  ],
+  "8257030da7a4ad4e": "Modell",
+  "19cdb711743b8718": "Modell-API-Schlüssel",
+  "f3ef6f351a60dd01": "Schlüssel festlegen",
+  "8e57e6f210b658be": "Ein LibraOS-Schlüssel oder ein anderer Modell-API-Schlüssel für die Claude- und Codex-Worker darin. Oder melde dich drinnen bei einem Claude- oder ChatGPT-Abo an: Öffne das Terminal und führe claude oder codex login aus.",
+  "fc05a3512bf05489": "Wird geprüft…",
+  "dab1607c14cbd7c4": "Nicht festgelegt",
+  "d817e1150bd781f2": "Nicht angemeldet",
+  "382c2e1d8621b6ec": "Unklar",
   "2252c202442904ae": [
     "Running ",
     {
@@ -8267,7 +8303,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "fc05a3512bf05489": "Wird geprüft…",
   "90f46dbf8782cfde": "Verbinden",
   "0decc23255be18b4": "Stattdessen mit LibraOS anmelden",
   "72a43329319ab2bf": "OpenAI unterstützt Codex, opencode und Pi.",
@@ -10135,7 +10170,6 @@
     ", um OpenRouter-Diktat zu nutzen."
   ],
   "d7acad5dde4c1d1b": "Es wird nach einem API-Schlüssel gesucht…",
-  "8257030da7a4ad4e": "Modell",
   "418d9b293a8983a9": [
     "Bitte einen Administrator auf ",
     {

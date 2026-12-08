@@ -366,6 +366,10 @@ export function createAgentdEnvironmentAtoms<R, E>(
       label: "environment-data:agentd:workspace-session",
       tag: WS_METHODS.agentdWorkspaceSession,
     }),
+    workspaceCredential: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-credential",
+      tag: WS_METHODS.agentdWorkspaceCredential,
+    }),
     cloudGitHubConnect: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:cloud-github-connect",
       tag: WS_METHODS.agentdCloudGitHubConnect,

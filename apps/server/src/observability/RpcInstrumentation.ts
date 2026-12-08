@@ -307,6 +307,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdWorkspaces]: "agentd",
   [WS_METHODS.agentdWorkspaceAction]: "agentd",
   [WS_METHODS.agentdWorkspaceSession]: "agentd",
+  [WS_METHODS.agentdWorkspaceCredential]: "agentd",
   [WS_METHODS.agentdCloudEstimate]: "agentd",
   [WS_METHODS.agentdCloudReview]: "agentd",
   [WS_METHODS.agentdCloudConfigure]: "agentd",
