@@ -473,6 +473,9 @@ import {
   AgentdWorkspaceCredential,
   AgentdWorkspaces,
   AgentdWorkspaceTasks,
+  AgentdWorkspaceDefaults,
+  AgentdWorkspaceGatewayKey,
+  AgentdWorkspaceGatewayKeyInput,
   AgentdCloudEstimate,
   AgentdCloudEstimateInput,
   AgentdCloudConfigureInput,
@@ -945,6 +948,8 @@ export const WS_METHODS = {
   agentdCloudEstimate: "agentd.cloudEstimate",
   agentdWorkspaces: "agentd.workspaces",
   agentdWorkspaceTasks: "agentd.workspaceTasks",
+  agentdWorkspaceDefaults: "agentd.workspaceDefaults",
+  agentdWorkspaceGatewayKey: "agentd.workspaceGatewayKey",
   agentdWorkspaceAction: "agentd.workspaceAction",
   agentdWorkspaceSession: "agentd.workspaceSession",
   agentdWorkspaceCredential: "agentd.workspaceCredential",
@@ -3008,6 +3013,18 @@ const WsAgentdWorkspaceTasksRpc = Rpc.make(WS_METHODS.agentdWorkspaceTasks, {
   error: AgentdRpcError,
 });
 
+const WsAgentdWorkspaceDefaultsRpc = Rpc.make(WS_METHODS.agentdWorkspaceDefaults, {
+  payload: Schema.Struct({}),
+  success: AgentdWorkspaceDefaults,
+  error: AgentdRpcError,
+});
+
+const WsAgentdWorkspaceGatewayKeyRpc = Rpc.make(WS_METHODS.agentdWorkspaceGatewayKey, {
+  payload: AgentdWorkspaceGatewayKeyInput,
+  success: AgentdWorkspaceGatewayKey,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceActionRpc = Rpc.make(WS_METHODS.agentdWorkspaceAction, {
   payload: AgentdWorkspaceActionInput,
   success: AgentdWorkspaceActionResult,
@@ -3756,6 +3773,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudEstimateRpc,
   WsAgentdWorkspacesRpc,
   WsAgentdWorkspaceTasksRpc,
+  WsAgentdWorkspaceDefaultsRpc,
+  WsAgentdWorkspaceGatewayKeyRpc,
   WsAgentdWorkspaceActionRpc,
   WsAgentdWorkspaceSessionRpc,
   WsAgentdWorkspaceCredentialRpc,

@@ -359,6 +359,16 @@ export function useAgentdWorkspaces(target: EnvironmentId) {
   );
 }
 
+export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null
+      ? null
+      : agentdEnvironment.workspaceDefaults({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
 export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(

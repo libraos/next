@@ -1027,6 +1027,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "connection_lost",
   "repo_not_in_workspace",
   "not_ready",
+  "no_credential",
+  "budget_exceeded",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -1045,6 +1047,49 @@ export const AgentdWorkspaces = Schema.Union([
 ]);
 export type AgentdWorkspaces = typeof AgentdWorkspaces.Type;
 
+/**
+ * What opening a workspace would use, from Engine's `workspace defaults --json`: one cached gateway
+ * read that opens no connection. A null amount or price is not known, never zero.
+ */
+export const AgentdWorkspaceDefaults = Schema.Union([
+  /** Engine has no `workspace defaults`: the form asks for a name only, as before. */
+  Schema.Struct({ state: Schema.Literal("unsupported") }),
+  Schema.Struct({
+    state: Schema.Literal("read"),
+    credential: Schema.Literals(["key_file", "account", "none"]),
+    /** The gateway the credential is for; null when Engine names none. */
+    gateway: Schema.NullOr(Schema.String),
+    agreementAccepted: Schema.Boolean,
+    /** Room left under the budget that applies; null with `canOpen` means no cap is set. */
+    availableUsd: Schema.NullOr(Schema.Number),
+    pricePerHour: Schema.NullOr(Schema.Number),
+    limitPerDay: Schema.NullOr(Schema.Number),
+    limitPerMonth: Schema.NullOr(Schema.Number),
+    currency: Schema.String,
+    canOpen: Schema.Boolean,
+    /** Engine's code for why it can't, shown through the same copy as a refusal. */
+    reason: Schema.NullOr(AgentdWorkspaceErrorCode),
+  }),
+]);
+export type AgentdWorkspaceDefaults = typeof AgentdWorkspaceDefaults.Type;
+
+/** `workspace credential set`: the key is Engine's stdin and is kept nowhere here. Or `clear`. */
+export const AgentdWorkspaceGatewayKeyInput = Schema.Union([
+  Schema.Struct({
+    action: Schema.Literal("set"),
+    url: Schema.String.check(Schema.isMaxLength(2048)),
+    key: Schema.String.check(Schema.isMaxLength(4096)),
+  }),
+  Schema.Struct({ action: Schema.Literal("clear") }),
+]);
+export type AgentdWorkspaceGatewayKeyInput = typeof AgentdWorkspaceGatewayKeyInput.Type;
+
+export const AgentdWorkspaceGatewayKey = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("done") }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceGatewayKey = typeof AgentdWorkspaceGatewayKey.Type;
+
 /** One workspace's tasks, as its Engine last answered; unreachable ones keep the last read. */
 export const AgentdWorkspaceTasks = Schema.Struct({
   name: AgentdWorkspaceName,
@@ -1054,10 +1099,19 @@ export const AgentdWorkspaceTasks = Schema.Struct({
 });
 export type AgentdWorkspaceTasks = typeof AgentdWorkspaceTasks.Type;
 
+/** What the person may spend on one workspace before the gateway saves it. */
+export const AgentdWorkspaceLimit = Schema.Struct({
+  per: Schema.Literals(["day", "month"]),
+  usd: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 100_000 })),
+});
+export type AgentdWorkspaceLimit = typeof AgentdWorkspaceLimit.Type;
+
 export const AgentdWorkspaceActionInput = Schema.Struct({
   name: AgentdWorkspaceName,
   /** `stop` saves the workspace and keeps its disk. */
   action: Schema.Literals(["open", "stop", "wake", "rm"]),
+  /** With `open`, from the form; without it Engine uses its own configured limit. */
+  limit: Schema.optionalKey(AgentdWorkspaceLimit),
 });
 export type AgentdWorkspaceActionInput = typeof AgentdWorkspaceActionInput.Type;
 

@@ -3602,7 +3602,7 @@
   "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "aeb3e97bdc42aa73": "Team",
   "a804d8c3337bb790": "Not joined",
-  "6fb067a018b056c6": "Join a team",
+  "cfb6d3ce9fc10c8d": "Connect to an Engine team server",
   "3c4af618402154cc": "Team connection not reported",
   "a753e0cc31fcad17": "Requester not reported",
   "a92923b576023ae3": "Pending approvals",
@@ -3616,8 +3616,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "LibraOS Engine hat den Befehl nicht abgeschlossen.",
   "8ad652327ecb4e52": "Ausgaben im Verhältnis zum Limit",
+  "03fb103e45f6b853": "pro Tag",
+  "d2a32ee06271e2c5": "pro Monat",
+  "3b9bccc13ce7c870": "Zeitraum des Ausgabenlimits",
   "db1fac633a1824c8": "Workspaces",
-  "884aa140f3d6a2db": "Ein Workspace ist ein Rechner in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise abgerechnet, bis zum in Engine festgelegten Ausgabenlimit.",
+  "3e94ae32ede4b5ab": "Ein Workspace ist eine Maschine in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise bis zu seinem Ausgabenlimit abgerechnet.",
   "a8a0a0a44b9af20c": [
     "Workspace ",
     {
@@ -3704,8 +3707,30 @@
     " wird geöffnet. Den Rechner und LibraOS Engine darin zu starten dauert ein paar Minuten."
   ],
   "1d6db8abc0d689cc": "Neuer Workspace",
+  "1b3223fb0aa19e50": [
+    "Ausgabenlimit (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Workspace öffnen",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " verfügbar"
+  ],
+  "f29da840d94956dd": "Am Limit wird der Workspace gesichert und seine Festplatte bleibt erhalten.",
   "7f0099ebf8d828f8": "Verwende Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
+  "3916d497fa9ed796": "Speichere oben einen Gateway-Schlüssel, um einen Workspace zu öffnen.",
+  "d52442a6b1b7240e": "Akzeptiere zuerst die Vereinbarung von LibraOS Engine: Richte LibraOS Engine auf dieser Seite ein.",
+  "6c3f12e5d1616aea": "Unter deinem Budget ist kein Spielraum mehr, um einen Workspace zu betreiben.",
+  "f1d54b1ff3c1ab27": "LibraOS Engine meldet, dass jetzt kein Workspace geöffnet werden kann.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Nicht festgelegt",
   "d817e1150bd781f2": "Nicht angemeldet",
   "382c2e1d8621b6ec": "Unklar",
+  "abfb37cf881bca1b": "LibraOS Engine hat nicht geantwortet. Versuche es erneut.",
+  "6a0c29761e993d6c": "Workspaces werden mit einem Gateway-Schlüssel geöffnet.",
+  "1997955d6459c34c": [
+    "Workspaces werden mit einem Schlüssel für ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " geöffnet."
+  ],
+  "0e8b39933f68ff59": "Schlüssel entfernen",
+  "feab34e19452f910": "Ein Workspace wird über ein Gateway geöffnet. Gib die Adresse des Gateways und einen Schlüssel von dort ein; der Schlüssel geht an LibraOS Engine und wird hier nicht gespeichert.",
+  "3fcb3801fcd41c6c": "Gateway-Adresse",
+  "00f30d156d4a5c56": "Gateway-Schlüssel",
+  "cfebf10d05a066bb": "Schlüssel speichern",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4516,14 +4557,6 @@
   "95a7a3fbffff7981": "Schließe die Zahlung im Browser ab; das Guthaben wird aktualisiert, wenn du zurückkommst.",
   "6533bd823fc5c1e7": "Guthaben kaufen",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " verfügbar"
-  ],
   "f361df7c168544f1": "Fehler schließen",
   "d5c5375523dd9f85": "Der Inhaber deines Teams kann es erhöhen.",
   "d90697baf4eec89e": "Der Inhaber deines Teams, {owner}, kann es erhöhen.",
@@ -8486,13 +8519,16 @@
   "8396f40026de8a40": "Joined the team at {host}.",
   "5b70e26ecb354cb1": "You joined as {person}.",
   "fb14b6eb67cef1f5": "Team server: {host}",
-  "d419debb9f60d259": "Joining…",
-  "ec72b6d06af3f043": "Join team",
+  "7bfa1b9c83c01f1b": "Connect",
   "c498678628c7a5f0": "Fertig",
   "458de1f81b631031": "Zurück",
-  "656338ccc2cd2f3c": "Team invitation link",
+  "094e0547c58fb3df": "For self-hosted LibraOS Engine team servers. Invited to a LibraOS Team? Accept the email invite, then sign in with LibraOS.",
+  "c1755f8893419469": "Engine invitation link",
   "d2786aa95f181470": "This connection is not encrypted. Join only if you trust the local server.",
-  "e24d0a610ceeac8f": "Joining a team requires maintenance access to this environment.",
+  "06b3c2cbb6824b77": "This is a LibraOS Team invitation. Open it in your browser to join the team, then sign in to LibraOS here with the invited email.",
+  "a913d966f225ed8f": "This is a LibraOS Team invitation. Open the link from your invitation email in your browser to join the team, then sign in to LibraOS here with the invited email.",
+  "ac2b8c939e6cb51b": "Im Browser öffnen",
+  "536d67f571435c03": "Connecting to an Engine team server requires maintenance access to this environment.",
   "d6c31ff9bb97570e": "Suchlimit erreicht. Einige Projekte oder Unterhaltungen fehlen möglicherweise.",
   "16d1944812d2d35e": "Der Ordner wurde verschoben oder existiert nicht mehr.",
   "88e8402340477aa3": "Ordner in ~/Downloads oder ~/Documents/Codex, dein Home-Ordner und /tmp werden übersprungen.",
@@ -8736,7 +8772,6 @@
     },
     " wurde stattdessen heruntergeladen."
   ],
-  "ac2b8c939e6cb51b": "Im Browser öffnen",
   "193d5c0bdab38589": "Herunterladen",
   "b1343b62b1b140cc": "Diese Website ist nicht erreichbar",
   "a7daf7102601242d": [
@@ -10314,7 +10349,6 @@
   ],
   "04d1b655740efd75": "Diese Auswahl gilt nur für dieses Gerät. Wähle „Aus“, um die Freigabe zu beenden.",
   "7c34683f9c12650d": "Schlüssel entfernen…",
-  "0e8b39933f68ff59": "Schlüssel entfernen",
   "f483c3f170663a6e": [
     {
       "i": 1,
@@ -12837,6 +12871,7 @@
   "fed2d32de2b0c566": "Einstellungssuche leeren",
   "833639e235c97484": "Suchergebnisse in den Einstellungen",
   "be82bbfef472ab44": "Keine Einstellungen gefunden",
+  "1c2bfec393de816c": "Engine team server",
   "b80a8d1fe3e144b3": "Lege fest, was Thread-Karten in der Seitenleiste zeigen und wo.",
   "4582b12f781b2c61": "Thread-Zeilen der Seitenleiste auf Standard zurücksetzen",
   "10dc15fd2475bba0": "{item} entfernt.",

@@ -367,6 +367,19 @@ export function createAgentdEnvironmentAtoms<R, E>(
           whenUnknownRequest(WS_METHODS.agentdWorkspaceTasks, []),
         ),
     }),
+    // Engine caches this gateway read; it opens no connection to a workspace.
+    workspaceDefaults: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:workspace-defaults",
+      staleTimeMs: 30_000,
+      execute: (_input: Record<string, never>) =>
+        request(WS_METHODS.agentdWorkspaceDefaults, {}).pipe(
+          whenUnknownRequest(WS_METHODS.agentdWorkspaceDefaults, { state: "unsupported" } as const),
+        ),
+    }),
+    workspaceGatewayKey: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-gateway-key",
+      tag: WS_METHODS.agentdWorkspaceGatewayKey,
+    }),
     workspaceAction: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-action",
       tag: WS_METHODS.agentdWorkspaceAction,

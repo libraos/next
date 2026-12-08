@@ -3601,7 +3601,7 @@
   "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "aeb3e97bdc42aa73": "Team",
   "a804d8c3337bb790": "Not joined",
-  "6fb067a018b056c6": "Join a team",
+  "cfb6d3ce9fc10c8d": "Connect to an Engine team server",
   "3c4af618402154cc": "Team connection not reported",
   "a753e0cc31fcad17": "Requester not reported",
   "a92923b576023ae3": "Pending approvals",
@@ -3615,8 +3615,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "O LibraOS Engine não concluiu o comando.",
   "8ad652327ecb4e52": "Gasto em relação ao limite",
+  "03fb103e45f6b853": "por dia",
+  "d2a32ee06271e2c5": "por mês",
+  "3b9bccc13ce7c870": "Período do limite de gastos",
   "db1fac633a1824c8": "Workspaces",
-  "884aa140f3d6a2db": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua rodando quando este computador entra em repouso e é cobrado por hora, até o limite de gastos definido no Engine.",
+  "3e94ae32ede4b5ab": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua em execução quando este computador dorme e é cobrado por hora até o limite de gastos dele.",
   "a8a0a0a44b9af20c": [
     "Remover o workspace ",
     {
@@ -3704,8 +3707,30 @@
     ". Iniciar a máquina e o LibraOS Engine dentro dela leva alguns minutos."
   ],
   "1d6db8abc0d689cc": "Novo workspace",
+  "1b3223fb0aa19e50": [
+    "Limite de gastos (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Abrir workspace",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " disponíveis"
+  ],
+  "f29da840d94956dd": "No limite, o workspace é salvo e o disco dele é mantido.",
   "7f0099ebf8d828f8": "Use letras minúsculas, dígitos e hifens, começando por uma letra ou dígito.",
+  "3916d497fa9ed796": "Salve uma chave de gateway acima para abrir um workspace.",
+  "d52442a6b1b7240e": "Aceite primeiro o contrato do LibraOS Engine: configure o LibraOS Engine nesta página.",
+  "6c3f12e5d1616aea": "Não há mais espaço no seu orçamento para executar um workspace.",
+  "f1d54b1ff3c1ab27": "O LibraOS Engine informa que não é possível abrir um workspace agora.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Não definido",
   "d817e1150bd781f2": "Sem login",
   "382c2e1d8621b6ec": "Não foi possível saber",
+  "abfb37cf881bca1b": "O LibraOS Engine não respondeu. Tente novamente.",
+  "6a0c29761e993d6c": "Os workspaces são abertos com uma chave de gateway.",
+  "1997955d6459c34c": [
+    "Os workspaces são abertos com uma chave para ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "0e8b39933f68ff59": "Remover chave",
+  "feab34e19452f910": "Um workspace é aberto por meio de um gateway. Informe o endereço do gateway e uma chave dele; a chave vai para o LibraOS Engine e não fica guardada aqui.",
+  "3fcb3801fcd41c6c": "Endereço do gateway",
+  "00f30d156d4a5c56": "Chave de gateway",
+  "cfebf10d05a066bb": "Salvar chave",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4513,14 +4554,6 @@
   "95a7a3fbffff7981": "Conclua o pagamento no navegador; o saldo é atualizado quando você voltar.",
   "6533bd823fc5c1e7": "Comprar créditos",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " disponíveis"
-  ],
   "f361df7c168544f1": "Dispensar erro",
   "d5c5375523dd9f85": "O proprietário da sua equipe pode aumentá-lo.",
   "d90697baf4eec89e": "O proprietário da sua equipe, {owner}, pode aumentá-lo.",
@@ -8484,13 +8517,16 @@
   "8396f40026de8a40": "Joined the team at {host}.",
   "5b70e26ecb354cb1": "You joined as {person}.",
   "fb14b6eb67cef1f5": "Team server: {host}",
-  "d419debb9f60d259": "Joining…",
-  "ec72b6d06af3f043": "Join team",
+  "7bfa1b9c83c01f1b": "Connect",
   "c498678628c7a5f0": "Pronta",
   "458de1f81b631031": "Voltar",
-  "656338ccc2cd2f3c": "Team invitation link",
+  "094e0547c58fb3df": "For self-hosted LibraOS Engine team servers. Invited to a LibraOS Team? Accept the email invite, then sign in with LibraOS.",
+  "c1755f8893419469": "Engine invitation link",
   "d2786aa95f181470": "This connection is not encrypted. Join only if you trust the local server.",
-  "e24d0a610ceeac8f": "Joining a team requires maintenance access to this environment.",
+  "06b3c2cbb6824b77": "This is a LibraOS Team invitation. Open it in your browser to join the team, then sign in to LibraOS here with the invited email.",
+  "a913d966f225ed8f": "This is a LibraOS Team invitation. Open the link from your invitation email in your browser to join the team, then sign in to LibraOS here with the invited email.",
+  "ac2b8c939e6cb51b": "Abrir no navegador",
+  "536d67f571435c03": "Connecting to an Engine team server requires maintenance access to this environment.",
   "d6c31ff9bb97570e": "Limite de varredura atingido. Alguns projetos ou conversas podem estar faltando.",
   "16d1944812d2d35e": "A pasta foi movida ou não existe mais.",
   "88e8402340477aa3": "Pastas em ~/Downloads ou ~/Documents/Codex, sua pasta pessoal e /tmp são ignoradas.",
@@ -8734,7 +8770,6 @@
     },
     " foi baixado."
   ],
-  "ac2b8c939e6cb51b": "Abrir no navegador",
   "193d5c0bdab38589": "Baixar",
   "b1343b62b1b140cc": "Não é possível acessar este site",
   "a7daf7102601242d": [
@@ -10310,7 +10345,6 @@
   ],
   "04d1b655740efd75": "Esta escolha vale só para este dispositivo. Escolha Desativado para parar de compartilhar.",
   "7c34683f9c12650d": "Remover chave…",
-  "0e8b39933f68ff59": "Remover chave",
   "f483c3f170663a6e": [
     "Usar ",
     {
@@ -12833,6 +12867,7 @@
   "fed2d32de2b0c566": "Limpar pesquisa de configurações",
   "833639e235c97484": "Resultados da pesquisa de configurações",
   "be82bbfef472ab44": "Nenhuma configuração encontrada",
+  "1c2bfec393de816c": "Engine team server",
   "b80a8d1fe3e144b3": "Escolha o que os cartões de thread da barra lateral mostram e onde.",
   "4582b12f781b2c61": "Redefinir as linhas de thread da barra lateral para o padrão",
   "10dc15fd2475bba0": "{item} removido.",

@@ -3601,7 +3601,7 @@
   "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "aeb3e97bdc42aa73": "Team",
   "a804d8c3337bb790": "Not joined",
-  "6fb067a018b056c6": "Join a team",
+  "cfb6d3ce9fc10c8d": "Connect to an Engine team server",
   "3c4af618402154cc": "Team connection not reported",
   "a753e0cc31fcad17": "Requester not reported",
   "a92923b576023ae3": "Pending approvals",
@@ -3615,8 +3615,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "LibraOS Engine no terminó el comando.",
   "8ad652327ecb4e52": "Gasto frente al límite",
+  "03fb103e45f6b853": "al día",
+  "d2a32ee06271e2c5": "al mes",
+  "3b9bccc13ce7c870": "Periodo del límite de gasto",
   "db1fac633a1824c8": "Espacios de trabajo",
-  "884aa140f3d6a2db": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por horas hasta el límite de gasto fijado en Engine.",
+  "3e94ae32ede4b5ab": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por hora hasta su límite de gasto.",
   "a8a0a0a44b9af20c": [
     "¿Quitar el espacio de trabajo ",
     {
@@ -3704,8 +3707,30 @@
     ". Iniciar la máquina y LibraOS Engine dentro tarda unos minutos."
   ],
   "1d6db8abc0d689cc": "Nuevo espacio de trabajo",
+  "1b3223fb0aa19e50": [
+    "Límite de gasto (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Abrir espacio de trabajo",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " disponibles"
+  ],
+  "f29da840d94956dd": "Al llegar al límite, el espacio de trabajo se guarda y su disco se conserva.",
   "7f0099ebf8d828f8": "Usa minúsculas, dígitos y guiones, empezando por una letra o un dígito.",
+  "3916d497fa9ed796": "Guarda arriba una clave de gateway para abrir un espacio de trabajo.",
+  "d52442a6b1b7240e": "Acepta primero el acuerdo de LibraOS Engine: configura LibraOS Engine en esta página.",
+  "6c3f12e5d1616aea": "No queda margen en tu presupuesto para ejecutar un espacio de trabajo.",
+  "f1d54b1ff3c1ab27": "LibraOS Engine indica que ahora no se puede abrir un espacio de trabajo.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Sin configurar",
   "d817e1150bd781f2": "Sin iniciar sesión",
   "382c2e1d8621b6ec": "No se pudo saber",
+  "abfb37cf881bca1b": "LibraOS Engine no respondió. Inténtalo de nuevo.",
+  "6a0c29761e993d6c": "Los espacios de trabajo se abren con una clave de gateway.",
+  "1997955d6459c34c": [
+    "Los espacios de trabajo se abren con una clave para ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "0e8b39933f68ff59": "Quitar clave",
+  "feab34e19452f910": "Un espacio de trabajo se abre a través de un gateway. Introduce la dirección del gateway y una clave suya; la clave va a LibraOS Engine y no se guarda aquí.",
+  "3fcb3801fcd41c6c": "Dirección del gateway",
+  "00f30d156d4a5c56": "Clave de gateway",
+  "cfebf10d05a066bb": "Guardar clave",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4514,14 +4555,6 @@
   "95a7a3fbffff7981": "Termina el pago en tu navegador; el saldo se actualiza cuando vuelvas.",
   "6533bd823fc5c1e7": "Comprar créditos",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " disponibles"
-  ],
   "f361df7c168544f1": "Descartar error",
   "d5c5375523dd9f85": "El propietario de tu equipo puede aumentarlo.",
   "d90697baf4eec89e": "El propietario de tu equipo, {owner}, puede aumentarlo.",
@@ -8485,13 +8518,16 @@
   "8396f40026de8a40": "Joined the team at {host}.",
   "5b70e26ecb354cb1": "You joined as {person}.",
   "fb14b6eb67cef1f5": "Team server: {host}",
-  "d419debb9f60d259": "Joining…",
-  "ec72b6d06af3f043": "Join team",
+  "7bfa1b9c83c01f1b": "Connect",
   "c498678628c7a5f0": "Hecho",
   "458de1f81b631031": "Atrás",
-  "656338ccc2cd2f3c": "Team invitation link",
+  "094e0547c58fb3df": "For self-hosted LibraOS Engine team servers. Invited to a LibraOS Team? Accept the email invite, then sign in with LibraOS.",
+  "c1755f8893419469": "Engine invitation link",
   "d2786aa95f181470": "This connection is not encrypted. Join only if you trust the local server.",
-  "e24d0a610ceeac8f": "Joining a team requires maintenance access to this environment.",
+  "06b3c2cbb6824b77": "This is a LibraOS Team invitation. Open it in your browser to join the team, then sign in to LibraOS here with the invited email.",
+  "a913d966f225ed8f": "This is a LibraOS Team invitation. Open the link from your invitation email in your browser to join the team, then sign in to LibraOS here with the invited email.",
+  "ac2b8c939e6cb51b": "Abrir en el navegador",
+  "536d67f571435c03": "Connecting to an Engine team server requires maintenance access to this environment.",
   "d6c31ff9bb97570e": "Se alcanzó el límite de escaneo. Puede que falten algunos proyectos o conversaciones.",
   "16d1944812d2d35e": "La carpeta se movió o ya no existe.",
   "88e8402340477aa3": "Se omiten las carpetas dentro de ~/Downloads o ~/Documents/Codex, tu carpeta personal y /tmp.",
@@ -8735,7 +8771,6 @@
     },
     " se descargó en su lugar."
   ],
-  "ac2b8c939e6cb51b": "Abrir en el navegador",
   "193d5c0bdab38589": "Descargar",
   "b1343b62b1b140cc": "No se puede acceder a este sitio",
   "a7daf7102601242d": [
@@ -10311,7 +10346,6 @@
   ],
   "04d1b655740efd75": "Esta elección solo se aplica a este dispositivo. Elige Desactivado para dejar de compartir.",
   "7c34683f9c12650d": "Quitar clave…",
-  "0e8b39933f68ff59": "Quitar clave",
   "f483c3f170663a6e": [
     "Usar ",
     {
@@ -12832,6 +12866,7 @@
   "fed2d32de2b0c566": "Borrar búsqueda de ajustes",
   "833639e235c97484": "Resultados de búsqueda de ajustes",
   "be82bbfef472ab44": "No se encontraron ajustes",
+  "1c2bfec393de816c": "Engine team server",
   "b80a8d1fe3e144b3": "Elige qué muestran las tarjetas de hilos de la barra lateral y dónde.",
   "4582b12f781b2c61": "Restablecer las filas de hilos de la barra lateral",
   "10dc15fd2475bba0": "Se quitó {item}.",
