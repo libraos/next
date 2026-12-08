@@ -204,6 +204,7 @@ import {
   customClaudeApiEndpointHost,
   discoverClaudeSkills,
   readClaudeSettingsEnv,
+  resolveClaudeConfigDirPath,
 } from "../../provider/Drivers/ClaudeSkills.ts";
 import {
   compileClaudeModelSelection,
@@ -211,10 +212,9 @@ import {
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
 import {
-  claudeAtLibraosGateway,
   claudeLaunchSettingSources,
   readClaudeKeySettings,
-  withLibraosClaudeKey,
+  withClaudeLaunchKey,
 } from "../../gateway/claudeGatewayKey.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
@@ -6580,35 +6580,35 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     return adapterOptions.environment[name];
   });
   // The key Claude sends LibraOS Gateway is the connected one, whatever its settings files name.
-  const withGatewayKey = Effect.fn("ClaudeAdapterV2.withGatewayKey")(function* (
-    cwd: string | null,
-    launchArgSettings: ClaudeSdkSettings | undefined,
-    environment: NodeJS.ProcessEnv,
-  ) {
-    const unchanged = { environment, settingsEnv: undefined };
-    // The launch passes the instance's --setting-sources on to Claude, so read only those files.
-    const settingSources = claudeLaunchSettingSources(adapterOptions.settings.launchArgs);
-    if (adapterOptions.connectedGatewayKey === undefined || settingSources === undefined) {
-      return unchanged;
-    }
-    const keySettings = yield* readClaudeKeySettings({
-      homePath,
-      cwd,
-      flagSettings: launchArgSettings,
-      settingSources,
-    }).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, path),
-    );
-    if (keySettings === undefined || !claudeAtLibraosGateway(keySettings.settingsEnv, environment))
-      return unchanged;
-    return withLibraosClaudeKey(
-      keySettings.settingsEnv,
-      environment,
-      yield* adapterOptions.connectedGatewayKey,
-      keySettings.managedEnv,
-    );
-  });
+  const withGatewayKey = Effect.fn("ClaudeAdapterV2.withGatewayKey")(
+    function* (
+      cwd: string | null,
+      launchArgSettings: ClaudeSdkSettings | undefined,
+      environment: NodeJS.ProcessEnv,
+    ) {
+      const connectedGatewayKey = adapterOptions.connectedGatewayKey;
+      if (connectedGatewayKey === undefined) return { environment, settingsEnv: undefined };
+      // The launch passes the instance's --setting-sources on to Claude, so read only those files.
+      const settingSources = claudeLaunchSettingSources(adapterOptions.settings.launchArgs);
+      const keySettings =
+        settingSources === undefined
+          ? undefined
+          : yield* readClaudeKeySettings({
+              // Claude resolves a relative CLAUDE_CONFIG_DIR from the directory it starts in.
+              homePath: yield* resolveClaudeConfigDirPath(
+                adapterOptions.settings,
+                environment,
+                cwd ?? undefined,
+              ),
+              cwd,
+              flagSettings: launchArgSettings,
+              settingSources,
+            });
+      return yield* withClaudeLaunchKey(keySettings, environment, connectedGatewayKey);
+    },
+    Effect.provideService(FileSystem.FileSystem, fileSystem),
+    Effect.provideService(Path.Path, path),
+  );
   // Inline --settings JSON reaches the process list, so flag settings that carry the connected key
   // go in a private file, kept while the process runs.
   const withPrivateGatewayKeySettings = Effect.fn("ClaudeAdapterV2.withPrivateGatewayKeySettings")(

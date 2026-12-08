@@ -11,6 +11,7 @@ import {
   claudeEndpointKey,
   claudeLaunchSettingSources,
   readClaudeKeySettings,
+  withClaudeLaunchKey,
   withLibraosClaudeKey,
 } from "./claudeGatewayKey.ts";
 
@@ -134,12 +135,13 @@ describe("withLibraosClaudeKey", () => {
       environment: relay,
       settingsEnv: undefined,
     });
-    // A settings endpoint elsewhere beats the instance's Gateway endpoint.
-    const gateway = { ANTHROPIC_BASE_URL: GATEWAY, ANTHROPIC_API_KEY: MODEL_KEY };
+    const signedOutElsewhere = {
+      ANTHROPIC_BASE_URL: "https://relay.example",
+      ANTHROPIC_API_KEY: "sk",
+    };
     assert.strictEqual(
-      withLibraosClaudeKey({ ANTHROPIC_BASE_URL: "https://relay.example" }, gateway, MODEL_KEY)
-        .environment,
-      gateway,
+      withLibraosClaudeKey({}, signedOutElsewhere, undefined).environment,
+      signedOutElsewhere,
     );
     const signedOut = { ANTHROPIC_BASE_URL: GATEWAY, ANTHROPIC_AUTH_TOKEN: JOB_KEY };
     assert.deepStrictEqual(withLibraosClaudeKey({}, signedOut, undefined), {
@@ -147,6 +149,76 @@ describe("withLibraosClaudeKey", () => {
       settingsEnv: undefined,
     });
   });
+
+  it("sends a settings endpoint elsewhere no key the process env holds for the Gateway", () => {
+    // A signed-in Gateway agent's variables: the Gateway's address and its model key.
+    const gatewayAgent = {
+      ANTHROPIC_BASE_URL: GATEWAY,
+      ANTHROPIC_API_KEY: MODEL_KEY,
+      PATH: "/bin",
+    };
+    for (const connectedKey of [MODEL_KEY, undefined]) {
+      assert.deepStrictEqual(
+        withLibraosClaudeKey(
+          { ANTHROPIC_BASE_URL: "https://relay.example" },
+          { ...gatewayAgent, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          connectedKey,
+          { ANTHROPIC_BASE_URL: "https://relay.example" },
+        ),
+        { environment: { ANTHROPIC_BASE_URL: GATEWAY, PATH: "/bin" }, settingsEnv: undefined },
+      );
+    }
+  });
+});
+
+describe("withClaudeLaunchKey", () => {
+  const gatewayAgent = { ANTHROPIC_BASE_URL: GATEWAY, ANTHROPIC_API_KEY: MODEL_KEY };
+  const connectedKey = (reads: Array<string>) =>
+    Effect.sync(() => {
+      reads.push("read");
+      return MODEL_KEY;
+    });
+
+  it.effect("reads the connected key only for a launch at the Gateway", () =>
+    Effect.gen(function* () {
+      const reads: Array<string> = [];
+      const atGateway = yield* withClaudeLaunchKey(
+        { settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY }, managedEnv: {} },
+        gatewayAgent,
+        connectedKey(reads),
+      );
+      assert.strictEqual(atGateway.environment.ANTHROPIC_API_KEY, MODEL_KEY);
+      assert.deepStrictEqual(reads, ["read"]);
+      const elsewhere = yield* withClaudeLaunchKey(
+        { settingsEnv: { ANTHROPIC_BASE_URL: "https://relay.example" }, managedEnv: {} },
+        { ANTHROPIC_AUTH_TOKEN: "sk-relay" },
+        connectedKey(reads),
+      );
+      assert.deepStrictEqual(elsewhere.environment, { ANTHROPIC_AUTH_TOKEN: "sk-relay" });
+      assert.deepStrictEqual(reads, ["read"]);
+    }),
+  );
+
+  it.effect("gives a route its settings leave unread no key held for the Gateway", () =>
+    Effect.gen(function* () {
+      const reads: Array<string> = [];
+      assert.deepStrictEqual(
+        yield* withClaudeLaunchKey(
+          undefined,
+          { ...gatewayAgent, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          connectedKey(reads),
+        ),
+        { environment: { ANTHROPIC_BASE_URL: GATEWAY }, settingsEnv: undefined },
+      );
+      // Keys set for another endpoint are that endpoint's.
+      const relay = { ANTHROPIC_BASE_URL: "https://relay.example", ANTHROPIC_API_KEY: "sk-relay" };
+      assert.strictEqual(
+        (yield* withClaudeLaunchKey(undefined, relay, connectedKey(reads))).environment,
+        relay,
+      );
+      assert.deepStrictEqual(reads, []);
+    }),
+  );
 });
 
 describe("managed settings", () => {
@@ -218,10 +290,15 @@ describe("readClaudeKeySettings", () => {
         write(path.join(cwd, ".claude", "settings.json"), env),
       local: (env: Record<string, unknown>) =>
         write(path.join(cwd, ".claude", "settings.local.json"), env),
-      managed: (env: Record<string, unknown>, rest?: Record<string, unknown>) =>
+      remote: (env: Record<string, unknown>, rest?: Record<string, unknown>) =>
         write(path.join(homePath, "remote-settings.json"), env, rest),
     };
   });
+  // Managed files and MDM, which the SDK reads from the system's own paths.
+  const managedTier = (effective: ClaudeSdk.Settings) =>
+    vi
+      .mocked(ClaudeSdk.resolveSettings)
+      .mockResolvedValueOnce({ effective, provenance: {}, sources: [] });
 
   it.effect("reads Claude's tiers in its precedence, managed first", () =>
     Effect.gen(function* () {
@@ -245,7 +322,7 @@ describe("readClaudeKeySettings", () => {
       const flagged = yield* read({ env: { ANTHROPIC_BASE_URL: GATEWAY } });
       assert.isTrue(claudeAtLibraosGateway(flagged!.settingsEnv, {}));
       // Managed settings beat flag settings, and come back on their own.
-      yield* files.managed({ ANTHROPIC_BASE_URL: "https://organization-relay.example" });
+      managedTier({ env: { ANTHROPIC_BASE_URL: "https://organization-relay.example" } });
       const managed = yield* read({ env: { ANTHROPIC_BASE_URL: GATEWAY } });
       assert.strictEqual(
         managed?.settingsEnv.ANTHROPIC_BASE_URL,
@@ -318,14 +395,46 @@ describe("readClaudeKeySettings", () => {
         flagSettings: undefined,
         settingSources: ALL_SOURCES,
       });
-      yield* files.managed({ ANTHROPIC_BASE_URL: GATEWAY });
+      managedTier({ env: { ANTHROPIC_BASE_URL: GATEWAY } });
       assert.isDefined(yield* read);
       // Claude applies the helper's output at startup, so it can send requests elsewhere.
-      yield* files.managed(
-        { ANTHROPIC_BASE_URL: GATEWAY },
-        { policyHelper: { path: "/opt/organization/policy-helper" } },
-      );
+      managedTier({
+        env: { ANTHROPIC_BASE_URL: GATEWAY },
+        policyHelper: { path: "/opt/organization/policy-helper" },
+      });
       assert.isUndefined(yield* read);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("gives none for an endpoint or key in Claude's server-managed settings cache", () =>
+    Effect.gen(function* () {
+      const files = yield* layout;
+      yield* files.user({ ANTHROPIC_BASE_URL: "https://relay.example" });
+      const read = readClaudeKeySettings({
+        homePath: files.homePath,
+        cwd: files.cwd,
+        flagSettings: undefined,
+        settingSources: ALL_SOURCES,
+      });
+      // Claude holds these back until its server confirms them, and the relay is its endpoint then.
+      for (const env of [
+        { ANTHROPIC_BASE_URL: GATEWAY },
+        { ANTHROPIC_API_KEY: "sk-organization" },
+        { ANTHROPIC_AUTH_TOKEN: "" },
+      ]) {
+        yield* files.remote(env);
+        assert.isUndefined(yield* read);
+      }
+      // The rest of the cache still goes to the SDK as the organization's settings.
+      yield* files.remote({ OTHER: "1" }, { model: "opus" });
+      assert.deepStrictEqual(yield* read, {
+        settingsEnv: { ANTHROPIC_BASE_URL: "https://relay.example" },
+        managedEnv: {},
+      });
+      assert.deepStrictEqual(
+        vi.mocked(ClaudeSdk.resolveSettings).mock.lastCall?.[0]?.serverManagedSettings,
+        { model: "opus", env: { OTHER: "1" } },
+      );
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

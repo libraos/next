@@ -6143,30 +6143,54 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           );
         const opened = (input: {
           readonly settingsEnv: Record<string, string>;
-          readonly managedEnv?: Record<string, string>;
-          readonly managedSettings?: Record<string, unknown>;
+          /** The policy tier from managed files and MDM, which the SDK reads from system paths. */
+          readonly managedSettings?: ClaudeSdk.Settings;
+          /** The cache of the organization's server-managed settings in the Claude home. */
+          readonly remoteSettings?: Record<string, unknown>;
+          /** A relative CLAUDE_CONFIG_DIR, which Claude resolves from the directory it starts in. */
+          readonly relativeHome?: { readonly configDir: string; readonly cwd: string };
           readonly launchArgs?: string;
           readonly environment: NodeJS.ProcessEnv;
           readonly connectedGatewayKey?: string;
         }) =>
           Effect.scoped(
             Effect.gen(function* () {
+              const claudeHome =
+                input.relativeHome === undefined
+                  ? home
+                  : path.resolve(input.relativeHome.cwd, input.relativeHome.configDir);
+              yield* fileSystem.makeDirectory(claudeHome, { recursive: true });
               yield* fileSystem.writeFileString(
-                path.join(home, "settings.json"),
+                path.join(claudeHome, "settings.json"),
                 JSON.stringify({ env: input.settingsEnv }),
               );
-              // The policy tier Claude caches from its organization's server-managed settings.
-              yield* fileSystem.writeFileString(
-                path.join(home, "remote-settings.json"),
-                JSON.stringify({ ...input.managedSettings, env: input.managedEnv ?? {} }),
-              );
+              yield* input.remoteSettings === undefined
+                ? fileSystem.remove(path.join(claudeHome, "remote-settings.json"), { force: true })
+                : fileSystem.writeFileString(
+                    path.join(claudeHome, "remote-settings.json"),
+                    JSON.stringify(input.remoteSettings),
+                  );
+              if (input.managedSettings === undefined) {
+                vi.mocked(ClaudeSdk.resolveSettings).mockImplementation(sdk.resolveSettings);
+              } else {
+                vi.mocked(ClaudeSdk.resolveSettings).mockResolvedValue({
+                  effective: input.managedSettings,
+                  provenance: {},
+                  sources: [],
+                });
+              }
               const harness = yield* makeWakeHarnessWithOptions({
                 settings: {
                   ...DEFAULT_CLAUDE_SETTINGS,
-                  homePath: home,
+                  homePath: input.relativeHome === undefined ? home : "",
                   ...(input.launchArgs === undefined ? {} : { launchArgs: input.launchArgs }),
                 },
-                environment: input.environment,
+                environment: {
+                  ...input.environment,
+                  ...(input.relativeHome === undefined
+                    ? {}
+                    : { CLAUDE_CONFIG_DIR: input.relativeHome.configDir }),
+                },
                 ...(input.connectedGatewayKey === undefined
                   ? {}
                   : { connectedGatewayKey: input.connectedGatewayKey }),
@@ -6179,6 +6203,14 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                   attemptId: RunAttemptId.make("attempt-gateway-key"),
                   text: "Run git status.",
                   attachments: [],
+                  ...(input.relativeHome === undefined
+                    ? {}
+                    : {
+                        runtimePolicy: {
+                          ...CLAUDE_TEST_RUNTIME_POLICY,
+                          cwd: input.relativeHome.cwd,
+                        },
+                      }),
                 }),
               );
               const options = harness.getOpenedOptions()!;
@@ -6225,16 +6257,25 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.include(fromSettings.args, fromSettings.settingsFile);
         assert.isFalse(yield* fileSystem.exists(fromSettings.settingsFile!));
 
-        // Another endpoint, or no key connected, launches as before.
+        // Another endpoint, or no key connected, launches as before, but a key the Gateway agent's
+        // variables hold for the Gateway stays out of a launch its settings send elsewhere.
         const relay = yield* opened({
-          settingsEnv: {
-            ANTHROPIC_BASE_URL: "https://relay.example",
-            ANTHROPIC_AUTH_TOKEN: "sk-relay",
-          },
+          settingsEnv: { ANTHROPIC_BASE_URL: "https://relay.example" },
           environment: { ...gateway, ANTHROPIC_API_KEY: MODEL_KEY },
           connectedGatewayKey: MODEL_KEY,
         });
         assert.isUndefined(relay.settingsEnv?.ANTHROPIC_AUTH_TOKEN);
+        assert.isUndefined(relay.env?.ANTHROPIC_API_KEY);
+        assert.notInclude(JSON.stringify(relay), MODEL_KEY);
+        const ownRelay = yield* opened({
+          settingsEnv: {},
+          environment: {
+            ANTHROPIC_BASE_URL: "https://relay.example",
+            ANTHROPIC_API_KEY: "sk-relay",
+          },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(ownRelay.env?.ANTHROPIC_API_KEY, "sk-relay");
         const signedOut = yield* opened({
           settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY },
           environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: "lk_other_key_789" },
@@ -6242,34 +6283,50 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.equal(signedOut.env?.ANTHROPIC_AUTH_TOKEN, "lk_other_key_789");
         assert.isUndefined(signedOut.settingsEnv?.ANTHROPIC_API_KEY);
 
-        // Managed settings outrank every launch: their endpoint elsewhere gets no connected key.
+        // Managed settings outrank every launch: their endpoint elsewhere gets neither the connected
+        // key nor the one the signed-in Gateway agent's variables hold, which leaves that endpoint
+        // its own (here, none).
         const managedRelay = yield* opened({
           settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY },
-          managedEnv: { ANTHROPIC_BASE_URL: "https://organization-relay.example" },
-          environment: { ...gateway, ANTHROPIC_API_KEY: "lk_older_instance_key" },
+          managedSettings: { env: { ANTHROPIC_BASE_URL: "https://organization-relay.example" } },
+          environment: { ...gateway, ANTHROPIC_API_KEY: "lk_older_model_key" },
           connectedGatewayKey: MODEL_KEY,
         });
-        assert.equal(managedRelay.env?.ANTHROPIC_API_KEY, "lk_older_instance_key");
+        assert.isUndefined(managedRelay.env?.ANTHROPIC_API_KEY);
         assert.isUndefined(managedRelay.settingsFile);
         assert.notInclude(JSON.stringify(managedRelay), MODEL_KEY);
+        assert.notInclude(JSON.stringify(managedRelay), "lk_older_model_key");
         // And a key they name is the one Claude sends, so the connected key stays out of it.
         const managedKey = yield* opened({
           settingsEnv: {},
-          managedEnv: { ANTHROPIC_AUTH_TOKEN: "sk-organization" },
+          managedSettings: { env: { ANTHROPIC_AUTH_TOKEN: "sk-organization" } },
           environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
           connectedGatewayKey: MODEL_KEY,
         });
         assert.notInclude(JSON.stringify(managedKey), MODEL_KEY);
-        // A policy helper picks its endpoint when Claude starts, so no key goes to an unread one.
+        // A policy helper picks its endpoint when Claude starts, so no Gateway key goes to an
+        // endpoint unread here.
         const policyHelper = yield* opened({
           settingsEnv: {},
-          managedEnv: gateway,
-          managedSettings: { policyHelper: { path: "/opt/organization/policy-helper" } },
-          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: "lk_older_instance_key" },
+          managedSettings: {
+            env: gateway,
+            policyHelper: { path: "/opt/organization/policy-helper" },
+          },
+          environment: { ...gateway, ANTHROPIC_API_KEY: MODEL_KEY },
           connectedGatewayKey: MODEL_KEY,
         });
-        assert.equal(policyHelper.env?.ANTHROPIC_AUTH_TOKEN, "lk_older_instance_key");
+        assert.isUndefined(policyHelper.env?.ANTHROPIC_API_KEY);
         assert.notInclude(JSON.stringify(policyHelper), MODEL_KEY);
+        // Claude holds back an endpoint in its server-managed settings cache until its server
+        // confirms it, so a cached Gateway address never sends the key to the relay it uses then.
+        const cachedGateway = yield* opened({
+          settingsEnv: { ANTHROPIC_BASE_URL: "https://relay.example" },
+          remoteSettings: { env: gateway },
+          environment: { ANTHROPIC_AUTH_TOKEN: "sk-relay" },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(cachedGateway.env?.ANTHROPIC_AUTH_TOKEN, "sk-relay");
+        assert.notInclude(JSON.stringify(cachedGateway), MODEL_KEY);
 
         // The endpoint is read from the files the instance's --setting-sources loads. Claude skips
         // a user file that names the Gateway, so the relay in its env gets no connected key...
@@ -6306,6 +6363,28 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           connectedGatewayKey: MODEL_KEY,
         });
         assert.notInclude(JSON.stringify(refused), MODEL_KEY);
+
+        // A relative CLAUDE_CONFIG_DIR is the one under the directory the launch starts in, not
+        // under the server's: here it sends Claude to the Gateway...
+        const workspace = path.join(home, "workspace");
+        const configDir = `.claude-home-${path.basename(home)}`;
+        const relativeGateway = yield* opened({
+          settingsEnv: { ...gateway, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          relativeHome: { configDir, cwd: workspace },
+          environment: {},
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(relativeGateway.env?.CLAUDE_CONFIG_DIR, configDir);
+        assert.equal(relativeGateway.env?.ANTHROPIC_API_KEY, MODEL_KEY);
+        assert.equal(relativeGateway.settingsEnv?.ANTHROPIC_API_KEY, MODEL_KEY);
+        // ...and here to a relay, which gets no Gateway key.
+        const relativeRelay = yield* opened({
+          settingsEnv: { ANTHROPIC_BASE_URL: "https://relay.example" },
+          relativeHome: { configDir, cwd: workspace },
+          environment: gateway,
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.notInclude(JSON.stringify(relativeRelay), MODEL_KEY);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

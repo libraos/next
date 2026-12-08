@@ -81,21 +81,35 @@ export function claudeEndpointKey(
   );
 }
 
+/** The process env and flag-settings env a Claude launch gets. */
+export interface ClaudeLaunchKey {
+  readonly environment: NodeJS.ProcessEnv;
+  readonly settingsEnv: Readonly<Record<string, string>> | undefined;
+}
+
+// A key a process env sets beside the Gateway's address, as a signed-in Gateway agent's is, was
+// given for the Gateway alone.
+function withoutGatewayKeys(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (!claudeAtLibraosGateway({}, environment)) return environment;
+  const { ANTHROPIC_AUTH_TOKEN: _token, ANTHROPIC_API_KEY: _key, ...rest } = environment;
+  return rest;
+}
+
 /**
- * Makes a Claude Code process at LibraOS Gateway send the connected key: in its environment, minus
- * the ANTHROPIC_AUTH_TOKEN Claude would also send as a Bearer; and in flag-settings env only when a
- * settings file names another key, since that env beats ours. Callers pass flag settings that
- * carry the key as a private file: inline --settings JSON reaches the process list.
+ * Makes a Claude Code process at LibraOS Gateway send the connected key: in its env, minus the
+ * Bearer ANTHROPIC_AUTH_TOKEN, and in flag-settings env when a settings file names another key.
+ * Callers pass flag settings that carry the key as a private file, off the process list. Settings
+ * that send Claude elsewhere get no key its process env holds for the Gateway.
  */
 export function withLibraosClaudeKey(
   settingsEnv: ClaudeKeyVariables,
   environment: NodeJS.ProcessEnv,
   connectedKey: string | undefined,
   managedEnv: ClaudeKeyVariables = {},
-): {
-  readonly environment: NodeJS.ProcessEnv;
-  readonly settingsEnv: Readonly<Record<string, string>> | undefined;
-} {
+): ClaudeLaunchKey {
+  if (!claudeAtLibraosGateway(settingsEnv, environment)) {
+    return { environment: withoutGatewayKeys(environment), settingsEnv: undefined };
+  }
   const key = libraosKey(settingsEnv, environment, connectedKey, managedEnv);
   if (key === undefined) return { environment, settingsEnv: undefined };
   const { ANTHROPIC_AUTH_TOKEN: _token, ...rest } = environment;
@@ -168,13 +182,12 @@ export function claudeLaunchSettingSources(
 }
 
 /**
- * Claude's endpoint and key variables from its settings, in its precedence: managed over flag
- * (`--settings`) over local over project over user, reading only the files the launch reads. None
- * when the managed tier cannot be read, or runs a policy helper that can choose another endpoint
- * at startup, so the connected key never goes to an endpoint chosen there.
+ * Claude's endpoint and key variables from the settings files a launch reads, in its precedence:
+ * managed over flag (`--settings`) over local over project over user. None when the managed tier
+ * is unreadable, runs a policy helper, or caches an endpoint or key Claude may replace at startup.
  */
 export const readClaudeKeySettings = Effect.fn("readClaudeKeySettings")(function* (input: {
-  /** The Claude home the process uses (CLAUDE_CONFIG_DIR). */
+  /** The Claude home the process uses (CLAUDE_CONFIG_DIR, resolved from the launch's directory). */
   readonly homePath: string;
   readonly cwd: string | null;
   readonly flagSettings: { readonly env?: unknown } | undefined;
@@ -190,6 +203,9 @@ export const readClaudeKeySettings = Effect.fn("readClaudeKeySettings")(function
     );
   // The SDK reads managed files, MDM and drop-ins as the CLI does, but not this home's remote cache.
   const remote = yield* readSettings(path.join(input.homePath, "remote-settings.json"));
+  // Claude holds back the cache's endpoint and keys until its server confirms them, which can
+  // answer with others; the SDK would take them as that answer.
+  if (Object.keys(keyVariablesOf(remote?.env)).length > 0) return undefined;
   const managed = yield* Effect.tryPromise({
     try: () =>
       resolveSettings({
@@ -231,4 +247,26 @@ export const readClaudeKeySettings = Effect.fn("readClaudeKeySettings")(function
     settingsEnv: { ...fileEnv, ...keyVariablesOf(input.flagSettings?.env), ...managedEnv },
     managedEnv,
   };
+});
+
+/**
+ * What a Claude launch sends, from the settings it loads: at LibraOS Gateway the connected key,
+ * read only then; elsewhere, or on a route those settings leave unread (undefined), no key its
+ * process env holds for the Gateway.
+ */
+export const withClaudeLaunchKey = Effect.fn("withClaudeLaunchKey")(function* (
+  keySettings: ClaudeKeySettings | undefined,
+  environment: NodeJS.ProcessEnv,
+  connectedKey: Effect.Effect<string | undefined>,
+): Effect.fn.Return<ClaudeLaunchKey> {
+  if (keySettings === undefined) {
+    return { environment: withoutGatewayKeys(environment), settingsEnv: undefined };
+  }
+  const { settingsEnv, managedEnv } = keySettings;
+  return withLibraosClaudeKey(
+    settingsEnv,
+    environment,
+    claudeAtLibraosGateway(settingsEnv, environment) ? yield* connectedKey : undefined,
+    managedEnv,
+  );
 });

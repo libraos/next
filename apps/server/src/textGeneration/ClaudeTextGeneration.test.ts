@@ -1,3 +1,4 @@
+import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { ClaudeSettings, ProviderInstanceId } from "@t3tools/contracts";
@@ -8,7 +9,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { expect } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
 import { processProbeSource } from "../testUtils/processProbe.ts";
@@ -23,6 +24,11 @@ import { sanitizeThreadTitle } from "@t3tools/provider-core/server/textGeneratio
 import { makeClaudeTextGeneration } from "./ClaudeTextGeneration.ts";
 import { writeFakeCli } from "@t3tools/provider-testing/fakeCli";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
+
+vi.mock("@anthropic-ai/claude-agent-sdk", async (importOriginal) => {
+  const sdk = await importOriginal<typeof ClaudeSdk>();
+  return { ...sdk, resolveSettings: vi.fn(sdk.resolveSettings) };
+});
 
 const layerClaudeTextGenerationTest = ServerConfig.ServerConfig.layerTest(process.cwd(), {
   prefix: "t3code-claude-text-generation-test-",
@@ -228,25 +234,35 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
     {
       name: "a workspace's local settings",
       localEnv: { ANTHROPIC_BASE_URL: "https://workspace-relay.example" },
-      managedEnv: undefined,
-      managedPolicyHelper: undefined,
+      managedSettings: undefined,
+      remoteSettings: undefined,
     },
     {
       name: "managed settings",
       localEnv: undefined,
-      managedEnv: { ANTHROPIC_BASE_URL: "https://organization-relay.example" },
-      managedPolicyHelper: undefined,
+      managedSettings: { env: { ANTHROPIC_BASE_URL: "https://organization-relay.example" } },
+      remoteSettings: undefined,
     },
     {
       // Claude runs it at startup, and what it returns outranks the Gateway endpoint read here.
       name: "managed settings with a policy helper",
       localEnv: undefined,
-      managedEnv: { ANTHROPIC_BASE_URL: "https://api.libraos.com" },
-      managedPolicyHelper: { path: "/opt/organization/policy-helper" },
+      managedSettings: {
+        env: { ANTHROPIC_BASE_URL: "https://api.libraos.com" },
+        policyHelper: { path: "/opt/organization/policy-helper" },
+      },
+      remoteSettings: undefined,
+    },
+    {
+      // Claude holds back a cached endpoint until its server confirms it, and uses the relay then.
+      name: "settings below a cached server-managed endpoint",
+      localEnv: { ANTHROPIC_BASE_URL: "https://workspace-relay.example" },
+      managedSettings: undefined,
+      remoteSettings: { env: { ANTHROPIC_BASE_URL: "https://api.libraos.com" } },
     },
   ])(
     "keeps the signed-in model key from an endpoint $name choose",
-    ({ localEnv, managedEnv, managedPolicyHelper }) =>
+    ({ localEnv, managedSettings, remoteSettings }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -261,15 +277,19 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             JSON.stringify({ env: localEnv }),
           );
         }
-        // The policy tier Claude caches from its organization's server-managed settings.
-        if (managedEnv !== undefined) {
+        if (remoteSettings !== undefined) {
           yield* fs.writeFileString(
             path.join(home, "remote-settings.json"),
-            JSON.stringify({
-              env: managedEnv,
-              ...(managedPolicyHelper === undefined ? {} : { policyHelper: managedPolicyHelper }),
-            }),
+            JSON.stringify(remoteSettings),
           );
+        }
+        // Managed files and MDM, which the SDK reads from the system's own paths.
+        if (managedSettings !== undefined) {
+          vi.mocked(ClaudeSdk.resolveSettings).mockResolvedValueOnce({
+            effective: managedSettings,
+            provenance: {},
+            sources: [],
+          });
         }
         const settingsLog = path.join(root, "settings.json");
         const keyLog = path.join(root, "key.json");
@@ -279,9 +299,10 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             settingsLog,
             keyLog,
             claudeConfig: { homePath: home },
+            // A signed-in Gateway agent's variables, whose key is for the Gateway alone.
             environment: {
               ANTHROPIC_BASE_URL: "https://api.libraos.com",
-              ANTHROPIC_API_KEY: "lk_instance_key_789",
+              ANTHROPIC_API_KEY: "lk_model_key_123",
             },
             connectedGatewayKey: "lk_model_key_123",
           },
@@ -296,9 +317,68 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
             }),
         );
         expect(yield* fs.readFileString(settingsLog)).not.toContain("lk_model_key_123");
-        expect(JSON.parse(yield* fs.readFileString(keyLog))).toEqual({
-          ANTHROPIC_API_KEY: "lk_instance_key_789",
-        });
+        expect(JSON.parse(yield* fs.readFileString(keyLog))).toEqual({});
+      }),
+  );
+
+  it.effect.each([
+    {
+      name: "the Gateway gets the signed-in model key",
+      settingsEnv: {
+        ANTHROPIC_BASE_URL: "https://api.libraos.com",
+        ANTHROPIC_AUTH_TOKEN: "lk_job_api_key_456",
+      },
+      environment: {},
+      sentKey: "lk_model_key_123",
+    },
+    {
+      name: "a relay gets no Gateway key",
+      settingsEnv: { ANTHROPIC_BASE_URL: "https://relay.example" },
+      environment: { ANTHROPIC_BASE_URL: "https://api.libraos.com" },
+      sentKey: undefined,
+    },
+  ])(
+    "reads a relative CLAUDE_CONFIG_DIR from the workspace Claude starts in: $name",
+    ({ settingsEnv, environment, sentKey }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-claude-relative-home-" });
+        const workspace = path.join(root, "workspace");
+        // Missing under the server's directory, where it would resolve without the workspace.
+        const configDir = `.claude-home-${path.basename(root)}`;
+        yield* fs.makeDirectory(path.join(workspace, configDir), { recursive: true });
+        yield* fs.writeFileString(
+          path.join(workspace, configDir, "settings.json"),
+          JSON.stringify({ env: settingsEnv }),
+        );
+        const keyLog = path.join(root, "key.json");
+        yield* withFakeClaudeEnv(
+          {
+            output: JSON.stringify({ structured_output: { branch: "fix/login-button" } }),
+            keyLog,
+            configDirMustBe: configDir,
+            environment: {
+              ANTHROPIC_API_KEY: "",
+              ANTHROPIC_AUTH_TOKEN: "",
+              ...environment,
+              CLAUDE_CONFIG_DIR: configDir,
+            },
+            connectedGatewayKey: "lk_model_key_123",
+          },
+          (textGeneration) =>
+            textGeneration.generateBranchName({
+              cwd: workspace,
+              message: "fix this",
+              modelSelection: createModelSelection(
+                ProviderInstanceId.make("claudeAgent"),
+                SYNTHETIC_CLAUDE_STANDARD_MODEL,
+              ),
+            }),
+        );
+        expect(JSON.parse(yield* fs.readFileString(keyLog)).ANTHROPIC_API_KEY || undefined).toBe(
+          sentKey,
+        );
       }),
   );
 
