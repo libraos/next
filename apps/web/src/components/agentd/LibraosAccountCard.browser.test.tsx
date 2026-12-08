@@ -56,36 +56,57 @@ const state = vi.hoisted(() => ({
   },
   buy: vi.fn((_usd: number) => Promise.resolve()),
   subscribe: vi.fn((_plan: string) => Promise.resolve()),
+  setOverage: vi.fn((_on: boolean): Promise<"saved" | "unsupported" | "failed"> =>
+    Promise.resolve("saved"),
+  ),
+  overageError: null as string | null,
 }));
 
-vi.mock("../../lib/libraosGatewayState", () => ({
-  openLibraosSignInPage: state.openPage,
-  useLibraosGateway: () => state.gateway,
-  useLibraosSignIn: () => ({ canChange: true, start: state.start }),
-  useLibraosGatewayCommands: () => ({
-    canChange: true,
-    disconnect: state.disconnect,
-    signInStart: state.signInStart,
-    signInWait: state.signInWait,
-    signInCancel: state.signInCancel,
-  }),
-  useLibraosCredits: () => state.credits,
-  useLibraosPlans: () => state.plans,
-  useBuyLibraosCredits: () => ({
-    canBuy: true,
-    buy: state.buy,
-    buying: null,
-    error: null,
-    opened: null,
-  }),
-  useSubscribeLibraosPlan: () => ({
-    canSubscribe: true,
-    subscribe: state.subscribe,
-    subscribing: null,
-    error: null,
-    opened: null,
-  }),
-}));
+vi.mock("../../lib/libraosGatewayState", async () => {
+  const { useState } = await import("react");
+  return {
+    openLibraosSignInPage: state.openPage,
+    useSetLibraosPlanOverage: () => {
+      const [error, setError] = useState<string | null>(null);
+      return {
+        canChange: true,
+        saving: false,
+        error,
+        set: async (on: boolean) => {
+          setError(null);
+          const outcome = await state.setOverage(on);
+          if (outcome === "failed") setError(state.overageError);
+          return outcome;
+        },
+      };
+    },
+    useLibraosGateway: () => state.gateway,
+    useLibraosSignIn: () => ({ canChange: true, start: state.start }),
+    useLibraosGatewayCommands: () => ({
+      canChange: true,
+      disconnect: state.disconnect,
+      signInStart: state.signInStart,
+      signInWait: state.signInWait,
+      signInCancel: state.signInCancel,
+    }),
+    useLibraosCredits: () => state.credits,
+    useLibraosPlans: () => state.plans,
+    useBuyLibraosCredits: () => ({
+      canBuy: true,
+      buy: state.buy,
+      buying: null,
+      error: null,
+      opened: null,
+    }),
+    useSubscribeLibraosPlan: () => ({
+      canSubscribe: true,
+      subscribe: state.subscribe,
+      subscribing: null,
+      error: null,
+      opened: null,
+    }),
+  };
+});
 
 import { LibraosAccountCard } from "./LibraosAccountCard";
 
@@ -160,6 +181,9 @@ function setup(
   state.signInStart = settled("signInStart", revokeSignIn);
   state.signInWait = settled("signInWait", { connected: false, notice: null });
   state.signInCancel = settled("signInCancel");
+  state.setOverage.mockReset();
+  state.setOverage.mockResolvedValue("saved");
+  state.overageError = null;
   state.openPage.mockClear();
   state.credits.refresh.mockClear();
   state.plans.refresh.mockClear();
@@ -452,4 +476,84 @@ it("while the revoke waits for approval, shows its code with Continue in browser
   expect(state.openPage).toHaveBeenCalledExactlyOnceWith(revokeSignIn.verificationUriComplete);
   await screen.getByRole("button", { name: "Cancel" }).click();
   expect(state.signInCancel).toHaveBeenCalledOnce();
+});
+
+const overageSwitch = () => page.getByRole("switch", { name: "Use credits after the plan limit" });
+const overageUrl = "https://console.libraos.com/plans#overage";
+const onPlan = (overage: boolean) =>
+  balance({
+    plan: { name: "Plus", overage },
+    route: {
+      setting: "local",
+      eligible: true,
+      reason: null,
+      funding: "plan",
+      availableNowPercent: 100,
+      maxRunning: null,
+      busy: false,
+      upgradeUrl: null,
+      creditsUrl: null,
+      overageUrl,
+    },
+  });
+
+it("on a plan, the owner turns credits after the plan limit on and off", async () => {
+  setup(true, onPlan(false));
+  {
+    await using _screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(overageSwitch()).not.toBeChecked();
+    await expect
+      .element(
+        page.getByText("When your plan’s limit is reached, keep going on your LibraOS credits."),
+      )
+      .toBeVisible();
+    await overageSwitch().click();
+    expect(state.setOverage).toHaveBeenCalledExactlyOnceWith(true);
+    // Shown as made until the balance is read again with it.
+    await expect.element(overageSwitch()).toBeChecked();
+  }
+  setup(true, onPlan(true));
+  await using _screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(overageSwitch()).toBeChecked();
+  await overageSwitch().click();
+  expect(state.setOverage).toHaveBeenCalledExactlyOnceWith(false);
+  await expect.element(overageSwitch()).not.toBeChecked();
+});
+
+it("shows Console's refusal beside the switch and leaves it as it was", async () => {
+  setup(true, onPlan(false));
+  state.setOverage.mockResolvedValue("failed");
+  state.overageError = "Your plan has no setting to use credits after its limit.";
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await overageSwitch().click();
+  await expect
+    .element(screen.getByRole("alert"))
+    .toHaveTextContent("Your plan has no setting to use credits after its limit.");
+  await expect.element(overageSwitch()).not.toBeChecked();
+});
+
+it("with a Console that cannot change it from the app, opens Console's page for it", async () => {
+  setup(true, onPlan(false));
+  state.setOverage.mockResolvedValue("unsupported");
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await overageSwitch().click();
+  await expect.element(screen.getByText(/Change it in LibraOS Console\./)).toBeVisible();
+  expect(state.openPage).toHaveBeenCalledExactlyOnceWith(overageUrl);
+  await expect
+    .element(screen.getByRole("link", { name: "Open LibraOS Console" }))
+    .toHaveAttribute("href", overageUrl);
+  await expect.element(overageSwitch()).not.toBeChecked();
+});
+
+it("offers no switch without a plan, or to a team member", async () => {
+  setup(true, balance());
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByText("$12.34 available · No plan")).toBeVisible();
+    expect(screen.getByRole("switch").all()).toHaveLength(0);
+  }
+  setup(true, member(40), null);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByText(/Paid by your team/)).toBeVisible();
+  expect(screen.getByRole("switch").all()).toHaveLength(0);
 });

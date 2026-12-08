@@ -8,6 +8,7 @@ import {
   type LibraosGatewayModel,
   type LibraosGatewayPlans,
   type LibraosCloudRouteSetting,
+  type LibraosPlanOverageResult,
   type LibraosGatewaySignIn,
   type LibraosGatewaySignInPurpose,
   type LibraosGatewayStatus,
@@ -52,6 +53,7 @@ import {
   readCheckoutAnswer,
   readCloudRouteAnswer,
   readCreditsAnswer,
+  readPlanOverageAnswer,
   readPlansAnswer,
 } from "./gatewayCredits.ts";
 import { askGatewayModels } from "./gatewayKeyModels.ts";
@@ -127,6 +129,13 @@ export class LibraosGateway extends Context.Service<
     readonly setCloudRoute: (
       setting: LibraosCloudRouteSetting,
     ) => Effect.Effect<{}, LibraosGatewayError>;
+    /**
+     * The account's "Use credits after the plan limit" in Console (PATCH /v1/account/settings);
+     * owners only. `unsupported` from a Console that cannot change it from the app.
+     */
+    readonly setPlanOverage: (
+      on: boolean,
+    ) => Effect.Effect<LibraosPlanOverageResult, LibraosGatewayError>;
     /** Asks Console for a Stripe Checkout of a plan; the person subscribes in their browser. */
     readonly planCheckout: (
       plan: string,
@@ -993,6 +1002,22 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     return {};
   });
 
+  const setPlanOverage: LibraosGateway["Service"]["setPlanOverage"] = Effect.fn(
+    "LibraosGateway.setPlanOverage",
+  )(function* (on) {
+    const key = yield* readKey;
+    if (Option.isNone(key))
+      return yield* fail("Sign in to LibraOS to use credits after the plan limit.");
+    const request = HttpClientRequest.patch(`${consoleOrigin}/v1/account/settings`).pipe(
+      HttpClientRequest.acceptJson,
+      HttpClientRequest.bodyJsonUnsafe({ plan_overage: on }),
+    );
+    const answer = yield* cloudCall(request, key.value);
+    const read = readPlanOverageAnswer(answer.status, answer.body, on);
+    if ("refusal" in read) return yield* fail(read.refusal);
+    return read;
+  });
+
   return LibraosGateway.of({
     status,
     connect,
@@ -1008,6 +1033,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     plans,
     planCheckout,
     setCloudRoute,
+    setPlanOverage,
   });
 });
 
