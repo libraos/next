@@ -54,4 +54,6 @@ Create a separate Claude instance with its own config directory (e.g. `~/.claude
 
 Add unlisted OpenRouter models via **Add custom model** in the instance settings. See the [OpenRouter Claude Code guide](https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration) or [Claude Code Router](https://github.com/musistudio/claude-code-router) for local router setup.
 
+While LibraOS Next holds a LibraOS key (from signing in, or one you pasted), any Claude instance whose `ANTHROPIC_BASE_URL` is LibraOS Gateway (`https://api.libraos.com`) sends that key, even if its variables or Claude's own `settings.json` name another one. To send another key there, disconnect LibraOS Gateway in LibraOS Next first.
+
 A Claude instance whose `ANTHROPIC_BASE_URL` points anywhere other than Anthropic's API or LibraOS Gateway shows a **Third-party** badge on its models in the model picker and a **Third-party endpoint** badge in its settings. The badge only says where requests go: LibraOS Next does not yet check that the endpoint really serves Claude, and a relay can serve another model under a Claude name.
