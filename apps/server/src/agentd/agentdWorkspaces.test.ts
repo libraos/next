@@ -487,6 +487,26 @@ describe("makeWorkspaces open", () => {
     }),
   );
 
+  it.effect("passes the repository to check out, with or without a limit", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const workspaces = opened(calls);
+      yield* workspaces.act({ name: "dev", action: "open", repo: "example/app" });
+      yield* workspaces.act({
+        name: "dev",
+        action: "open",
+        repo: "example/app",
+        limit: { per: "day", usd: 5 },
+      });
+      yield* workspaces.act({ name: "dev", action: "wake", repo: "example/app" });
+      expect(calls).toEqual([
+        ["workspace", "open", "dev", "--repo", "example/app", "--json"],
+        ["workspace", "open", "dev", "--repo", "example/app", "--limit-per-day", "5", "--json"],
+        ["workspace", "wake", "dev", "--json"],
+      ]);
+    }),
+  );
+
   it.effect("sends no limit flag without one, nor on wake", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];

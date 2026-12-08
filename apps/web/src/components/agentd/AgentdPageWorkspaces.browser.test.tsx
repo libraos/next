@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceDefaults,
 } from "@t3tools/contracts";
@@ -7,7 +8,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { fakeTimers, render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const fake = vi.hoisted(() => ({
@@ -15,6 +16,10 @@ const fake = vi.hoisted(() => ({
   run: vi.fn(),
   keyRun: vi.fn(),
   refreshed: vi.fn(),
+  listRefreshed: vi.fn(),
+  workspaces: [] as AgentdWorkspace[],
+  // The GitHub repository of the project the page opened over.
+  project: null as string | null,
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -26,13 +31,17 @@ vi.mock("~/lib/agentdState", async () => {
       workspaceGatewayKey: { key: true },
     },
     useAgentdWorkspaces: () => ({
-      data: { state: "listed", workspaces: [] },
+      data: { state: "listed", workspaces: fake.workspaces },
       error: null,
-      refresh: () => {},
+      refresh: fake.listRefreshed,
     }),
     useAgentdWorkspaceDefaults: () => ({ data: fake.defaults, refresh: fake.refreshed }),
+    useAgentdCloudSetup: (cwd: string | null) => ({
+      data: cwd === null ? null : { project: fake.project },
+    }),
   };
 });
+vi.mock("./taskPlan", () => ({ useTaskDirectory: () => ({ cwd: "/repo" }) }));
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand: (command: { key?: boolean }) => (command.key ? fake.keyRun : fake.run),
 }));
@@ -54,8 +63,17 @@ const READ: Extract<AgentdWorkspaceDefaults, { state: "read" }> = {
   reason: null,
 };
 
-function setup(defaults: AgentdWorkspaceDefaults) {
+function setup(
+  defaults: AgentdWorkspaceDefaults,
+  {
+    workspaces = [],
+    project = null,
+  }: { workspaces?: AgentdWorkspace[]; project?: string | null } = {},
+) {
   fake.defaults = defaults;
+  fake.workspaces = workspaces;
+  fake.project = project;
+  fake.listRefreshed.mockReset();
   fake.run.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { kind: "error", error: { code: "failed", message: "stand-in" } },
@@ -150,4 +168,78 @@ it("asks for a name only with an Engine that can't say its defaults", async () =
   await expect.element(page.getByLabelText(/Spending limit/)).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Open workspace" }).click();
   expect(sent()).toEqual([{ name: "dev", action: "open" }]);
+});
+
+it("checks out the project's repository, or the one typed, in the old-Engine form too", async () => {
+  await using _screen = await setup({ state: "unsupported" }, { project: "example/app" });
+  const repo = page.getByLabelText("Repository to check out (optional)");
+  await expect.element(repo).toHaveValue("example/app");
+  const open = page.getByRole("button", { name: "Open workspace" });
+  await open.click();
+  await repo.fill("not a repository");
+  await expect
+    .element(page.getByText("Enter the repository as OWNER/REPO, or leave it empty."))
+    .toBeVisible();
+  await expect.element(open).toBeDisabled();
+  await repo.fill("example/other");
+  await page.getByLabelText("New workspace").fill("second");
+  await open.click();
+  expect(sent()).toEqual([
+    { name: "dev", action: "open", repo: "example/app" },
+    { name: "second", action: "open", repo: "example/other" },
+  ]);
+});
+
+it("sends the repository beside the spending limit, and none when left empty", async () => {
+  await using _screen = await setup(READ, { project: "example/app" });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await page.getByLabelText("Repository to check out (optional)").fill("");
+  await page.getByLabelText("New workspace").fill("second");
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([
+    { name: "dev", action: "open", limit: { per: "day", usd: 20 }, repo: "example/app" },
+    { name: "second", action: "open", limit: { per: "day", usd: 20 } },
+  ]);
+});
+
+const ELSEWHERE: AgentdWorkspace = {
+  name: "ui1",
+  state: "running",
+  repo: null,
+  problem: "opened from another computer or Engine root; its SSH key is not here",
+  spentToday: null,
+  spentMonth: null,
+  limitPerDay: null,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: null,
+  currency: "USD",
+  localKey: false,
+};
+
+it("says once, in its own words, that a workspace was opened elsewhere", async () => {
+  await using _screen = await setup(READ, {
+    workspaces: [
+      ELSEWHERE,
+      { ...ELSEWHERE, name: "here", state: "saved", localKey: true, problem: "Disk full." },
+    ],
+  });
+  await expect
+    .element(
+      page.getByText(
+        "Opened from another computer or another LibraOS Engine. Manage it from there.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText(/its SSH key is not here/)).not.toBeInTheDocument();
+  // A workspace of this computer still shows Engine's problem.
+  await expect.element(page.getByText("Disk full.")).toBeVisible();
+});
+
+it("reads the list again on its own, so a change made elsewhere shows", async () => {
+  using _timers = fakeTimers();
+  await using _screen = await setup(READ, { workspaces: [ELSEWHERE] });
+  expect(fake.listRefreshed).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
 });

@@ -351,7 +351,7 @@ export function useAgentdCloudRepos(query: string | null, target: EnvironmentId 
 }
 
 /** Engine's workspaces, this computer's and the account's others. */
-export function useAgentdWorkspaces(target: EnvironmentId) {
+export function useAgentdWorkspaces(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaces({ environmentId, input: {} }),

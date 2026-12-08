@@ -425,6 +425,13 @@ function WhereChoice({
   const gt = useGT();
   const id = useId();
   const routing = cloud.mode === "routing";
+  // The account read the LibraOS Engine page shows: no account key means no Cloud Workers here.
+  const account = cloud.routing.account;
+  const cloudNotSetUp =
+    account !== null &&
+    account.supported &&
+    account.unreachable !== true &&
+    account.problem === "setup";
   const workspaceLabel = (workspace: AgentdWorkspace) => {
     switch (workspace.state) {
       case "saved":
@@ -441,7 +448,13 @@ function WhereChoice({
   const items: Record<string, string> = {
     ...(routing ? { auto: gt("Automatic") } : {}),
     local: gt("This machine"),
-    ...(offersCloud ? { cloud: gt("Cloud Workers") } : {}),
+    ...(offersCloud
+      ? {
+          cloud: cloudNotSetUp
+            ? gt("Cloud Workers (not set up on this machine)")
+            : gt("Cloud Workers"),
+        }
+      : {}),
     ...Object.fromEntries(
       cloud.workspaces.map((workspace) => [
         `workspace:${workspace.name}`,
@@ -470,7 +483,11 @@ function WhereChoice({
         </SelectTrigger>
         <SelectPopup>
           {Object.entries(items).map(([key, label]) => (
-            <SelectItem key={key} value={key}>
+            <SelectItem
+              key={key}
+              value={key}
+              disabled={key === "cloud" && cloudNotSetUp && value !== "cloud"}
+            >
               {label}
             </SelectItem>
           ))}

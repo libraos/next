@@ -30,9 +30,13 @@ export function workspaceActions(
   return ["rm"];
 }
 
+/**
+ * How often the page reads the list again. Engine answers from a cache at most 10 seconds old, so
+ * a change made elsewhere (a CLI stop, the gateway saving at the limit) shows within about 20.
+ */
 export function workspacePollMs(
   workspaces: ReadonlyArray<AgentdWorkspace>,
   acting: boolean,
 ): number {
-  return acting || workspaces.some((workspace) => CHANGING.has(workspace.state)) ? 5_000 : 30_000;
+  return acting || workspaces.some((workspace) => CHANGING.has(workspace.state)) ? 5_000 : 10_000;
 }

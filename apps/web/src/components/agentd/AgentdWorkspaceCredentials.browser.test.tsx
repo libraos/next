@@ -111,11 +111,55 @@ it("says to sign in inside when this computer has no GitHub sign-in", async () =
     <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
   );
   await expect
-    .element(page.getByText("Sign in inside: open Terminal and run gh auth login."))
+    .element(
+      page.getByText(
+        "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+      ),
+    )
     .toBeVisible();
   await expect
     .element(page.getByRole("button", { name: /Use this computer’s GitHub sign-in/ }))
     .not.toBeInTheDocument();
+});
+
+it("asks for no sign-in once GitHub is ready", async () => {
+  setup(() => state("ready", HERE));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("Ready").nth(1)).toBeVisible();
+  await expect.element(page.getByText(/gh auth login/)).not.toBeInTheDocument();
+  // A token can still replace it.
+  await expect.element(page.getByLabelText("GitHub token")).toBeVisible();
+});
+
+it("sets a pasted GitHub token once, empties the field, then checks it", async () => {
+  let saved = false;
+  setup(({ item, action }) => {
+    if (item !== "github-token") return state("ready");
+    if (action === "set") {
+      saved = true;
+      return state("set");
+    }
+    return state(saved ? "ready" : "not_signed_in", HERE);
+  });
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText(/Paste a GitHub token, copy the one/)).toBeVisible();
+  const set = page.getByRole("button", { name: "Set token" });
+  await expect.element(set).toBeDisabled();
+  await page.getByLabelText("GitHub token").fill("  ghp_exampletoken  ");
+  await set.click();
+  expect(inputs()).toContainEqual({
+    name: "dev",
+    item: "github-token",
+    action: "set",
+    value: "ghp_exampletoken",
+  });
+  await expect.element(page.getByLabelText("GitHub token")).toHaveValue("");
+  expect(inputs().at(-1)).toEqual({ name: "dev", item: "github-token", action: "check" });
+  await expect.element(page.getByText(/gh auth login/)).not.toBeInTheDocument();
 });
 
 it("sends the model key once and empties the field", async () => {

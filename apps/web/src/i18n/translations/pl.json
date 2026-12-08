@@ -3689,7 +3689,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "Brama zapisała ją po osiągnięciu limitu wydatków. Jej dysk został zachowany; wybudź ją, gdy limit pozwoli na więcej, lub podnieś limit w pliku config.toml Engine.",
-  "d217e65c31711c46": "Otwarta z innego komputera. Zarządzaj nią stamtąd.",
+  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
   "76e1e3b9349e773e": "Zapisz",
   "4d82b54adad6e8b5": "Wybudzanie…",
   "765971c9e3d64be8": "Wybudź",
@@ -3707,6 +3707,7 @@
     ". Uruchomienie maszyny i LibraOS Engine w środku zajmuje kilka minut."
   ],
   "1d6db8abc0d689cc": "Nowa przestrzeń robocza",
+  "7135838a9ae97fa4": "Repository to check out (optional)",
   "1b3223fb0aa19e50": [
     "Limit wydatków (",
     {
@@ -3726,6 +3727,7 @@
     " available"
   ],
   "f29da840d94956dd": "Po osiągnięciu limitu przestrzeń robocza jest zapisywana, a jej dysk zostaje zachowany.",
+  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
   "7f0099ebf8d828f8": "Użyj małych liter, cyfr i myślników, zaczynając od litery lub cyfry.",
   "3916d497fa9ed796": "Zapisz powyżej klucz bramy, aby otworzyć przestrzeń roboczą.",
   "d52442a6b1b7240e": "Najpierw zaakceptuj umowę LibraOS Engine: skonfiguruj LibraOS Engine na tej stronie.",
@@ -3912,6 +3914,8 @@
   "effdcd633af15789": "E-mail",
   "24e28240329753a5": "Ustaw tożsamość",
   "7ca9c9a15764489d": "GitHub",
+  "5232efb035e382e0": "GitHub token",
+  "7635f9494fcf7cc6": "Set token",
   "35a1e049c042e8b8": [
     "Użyj logowania GitHub z tego komputera (",
     {
@@ -3921,15 +3925,16 @@
     },
     ")"
   ],
-  "fd347d76d87b2be3": "Zaloguj się w środku: otwórz terminal i uruchom gh auth login.",
-  "580b5659400b169e": [
-    "To kopiuje do przestrzeni roboczej token GitHub, którego ten komputer używa dla ",
+  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "54b7e8b402798f69": [
+    "Paste a GitHub token, copy the one this computer uses for",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ". Albo zaloguj się w środku: otwórz terminal i uruchom gh auth login."
+    ", or sign in inside: open Terminal and run gh auth login."
   ],
   "8257030da7a4ad4e": "Model",
   "19cdb711743b8718": "Klucz API modelu",
@@ -4668,6 +4673,7 @@
   "4632d53fc1e22522": "Przestrzeń robocza {name} (zapisana po osiągnięciu limitu wydatków)",
   "c1b797f58ea5ce03": "Przestrzeń robocza {name} (nieosiągalna)",
   "e88c9d8769544731": "Automatyczne",
+  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5079,6 +5085,10 @@
   "3f1b23143bc85a89": "working directory",
   "32b1f76f321a351e": "Repozytorium gita",
   "a9f14d01cdb4969e": "Git name and email",
+  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
+  "269128ba171beb1f": "an answer from LibraOS Engine",
+  "766644855d2a819e": "{worker} sign-in",
+  "940eb58a4ab90e21": "LibraOS Engine setup",
   "22db8b503d3c3c3b": "Still needed: {items}",
   "ae8470f8ec58cfa1": "Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",
   "576d127b20ad5743": "Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",

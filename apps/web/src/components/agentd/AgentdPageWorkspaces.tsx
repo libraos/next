@@ -1,20 +1,24 @@
-import type {
-  AgentdWorkspace,
-  AgentdWorkspaceActionInput,
-  AgentdWorkspaceActionResult,
-  AgentdWorkspaceDefaults,
-  AgentdWorkspaceLimit,
-  EnvironmentId,
+import {
+  AgentdGitHubRepository,
+  type AgentdWorkspace,
+  type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceDefaults,
+  type AgentdWorkspaceLimit,
+  type EnvironmentId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
   agentdEnvironment,
+  useAgentdCloudSetup,
   useAgentdWorkspaceDefaults,
   useAgentdWorkspaces,
 } from "../../lib/agentdState";
+import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   AlertDialog,
@@ -32,9 +36,24 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
 import { AgentdWorkspaceAccess, WorkspaceError } from "./AgentdWorkspaceAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
+import { useTaskDirectory } from "./taskPlan";
 import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const isRepository = Schema.is(AgentdGitHubRepository);
+
+type OpenOptions = { readonly limit?: AgentdWorkspaceLimit; readonly repo?: string };
+
+/** The GitHub OWNER/REPO of the project the page was opened over, when it has one. */
+function useProjectRepository(environmentId: EnvironmentId): string | null {
+  const previous = getAppModalReturnThreadTarget();
+  const { cwd } = useTaskDirectory(
+    previous?.kind === "server" && previous.threadRef.environmentId === environmentId
+      ? previous.threadRef
+      : null,
+  );
+  return useAgentdCloudSetup(cwd, environmentId, false).data?.project ?? null;
+}
 
 type Acting = { readonly name: string; readonly action: AgentdWorkspaceActionInput["action"] };
 
@@ -46,6 +65,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   const defaults = defaultsQuery.data?.state === "read" ? defaultsQuery.data : null;
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
+  const projectRepository = useProjectRepository(environmentId);
   const [acting, setActing] = useState<Acting | null>(null);
   const [outcome, setOutcome] = useState<AgentdWorkspaceActionResult | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -61,14 +81,11 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
 
   if (data?.state === "unsupported") return null;
 
-  async function act(name: string, action: Acting["action"], limit?: AgentdWorkspaceLimit) {
+  async function act(name: string, action: Acting["action"], options: OpenOptions = {}) {
     if (!allowed || acting !== null) return;
     setActing({ name, action });
     setOutcome(null);
-    const result = await run({
-      environmentId,
-      input: limit === undefined ? { name, action } : { name, action, limit },
-    });
+    const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
     setOutcome(
       result._tag === "Success"
@@ -129,7 +146,8 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
               opening={acting?.action === "open" ? acting.name : null}
               disabled={acting !== null}
               defaults={defaults}
-              onOpen={(name, limit) => void act(name, "open", limit)}
+              repository={projectRepository}
+              onOpen={(name, options) => void act(name, "open", options)}
             />
           ) : null}
         </div>
@@ -302,10 +320,13 @@ function WorkspaceCard({
           </T>
         </p>
       ) : null}
-      {workspace.problem === null ? null : <p className="text-destructive">{workspace.problem}</p>}
+      {/* Engine's problem for one opened elsewhere says what the sentence below does. */}
+      {workspace.problem === null || !workspace.localKey ? null : (
+        <p className="text-destructive">{workspace.problem}</p>
+      )}
       {workspace.localKey ? null : (
         <p className="text-muted-foreground">
-          <T>Opened from another computer. Manage it from there.</T>
+          <T>Opened from another computer or another LibraOS Engine. Manage it from there.</T>
         </p>
       )}
       {workspace.state === "running" && workspace.localKey ? (
@@ -344,6 +365,7 @@ function OpenWorkspace({
   opening,
   disabled,
   defaults,
+  repository,
   onOpen,
 }: {
   readonly taken: ReadonlyArray<string>;
@@ -351,11 +373,16 @@ function OpenWorkspace({
   readonly disabled: boolean;
   /** Null for an Engine that can't say: the form asks for a name and Engine's own limit applies. */
   readonly defaults: WorkspaceDefaults | null;
-  readonly onOpen: (name: string, limit?: AgentdWorkspaceLimit) => void;
+  /** The current project's GitHub repository, offered until the person types another. */
+  readonly repository: string | null;
+  readonly onOpen: (name: string, options: OpenOptions) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
   const [name, setName] = useState(() => (taken.includes("dev") ? "" : "dev"));
+  const [typedRepo, setTypedRepo] = useState<string | null>(null);
+  const repo = (typedRepo ?? repository ?? "").trim();
+  const repoValid = repo === "" || isRepository(repo);
   // The person's own entry; until they type, the default Engine would use is shown.
   const [typed, setTyped] = useState<string | null>(null);
   const [chosenPer, setChosenPer] = useState<AgentdWorkspaceLimit["per"] | null>(null);
@@ -368,7 +395,11 @@ function OpenWorkspace({
   const limit = usd !== null && usd > 0 && usd <= 100_000 ? { per, usd } : null;
   const blocked = defaults !== null && !defaults.canOpen;
   const valid =
-    NAME.test(name) && !taken.includes(name) && !blocked && (defaults === null || limit !== null);
+    NAME.test(name) &&
+    !taken.includes(name) &&
+    !blocked &&
+    repoValid &&
+    (defaults === null || limit !== null);
   const periods = { day: gt("a day"), month: gt("a month") };
   if (opening !== null)
     return (
@@ -384,7 +415,11 @@ function OpenWorkspace({
       className="flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (valid && !disabled) onOpen(name, limit ?? undefined);
+        if (valid && !disabled)
+          onOpen(name, {
+            ...(limit === null ? {} : { limit }),
+            ...(repo === "" ? {} : { repo }),
+          });
       }}
     >
       <div className="space-y-1">
@@ -396,7 +431,20 @@ function OpenWorkspace({
           size="sm"
           value={name}
           onChange={(event) => setName(event.target.value.toLowerCase())}
-          aria-invalid={name !== "" && !valid}
+          aria-invalid={name !== "" && (!NAME.test(name) || taken.includes(name))}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="agentd-workspace-repo">
+          <T>Repository to check out (optional)</T>
+        </Label>
+        <Input
+          id="agentd-workspace-repo"
+          size="sm"
+          placeholder="owner/repo"
+          value={typedRepo ?? repository ?? ""}
+          onChange={(event) => setTypedRepo(event.target.value)}
+          aria-invalid={!repoValid}
         />
       </div>
       {defaults === null ? null : (
@@ -465,6 +513,11 @@ function OpenWorkspace({
         </p>
       )}
       {blocked ? <CantOpen reason={defaults.reason} /> : null}
+      {repoValid ? null : (
+        <p className="basis-full text-muted-foreground">
+          <T>Enter the repository as OWNER/REPO, or leave it empty.</T>
+        </p>
+      )}
       {name !== "" && !NAME.test(name) ? (
         <p className="basis-full text-muted-foreground">
           <T>Use lowercase letters, digits and hyphens, starting with a letter or digit.</T>

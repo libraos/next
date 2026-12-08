@@ -69,10 +69,10 @@ describe("workspaceActions", () => {
 });
 
 describe("workspacePollMs", () => {
-  it("polls every 5 seconds while something changes, else every 30", () => {
-    expect(workspacePollMs([DEV], false)).toBe(30_000);
+  it("polls every 5 seconds while something changes, else every 10, as Engine's cache ages", () => {
+    expect(workspacePollMs([DEV], false)).toBe(10_000);
     expect(workspacePollMs([DEV], true)).toBe(5_000);
     expect(workspacePollMs([{ ...DEV, state: "waking" }], false)).toBe(5_000);
-    expect(workspacePollMs([], false)).toBe(30_000);
+    expect(workspacePollMs([], false)).toBe(10_000);
   });
 });

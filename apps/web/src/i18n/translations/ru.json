@@ -3688,7 +3688,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "Шлюз сохранил его, когда был достигнут лимит расходов. Диск сохранён; разбудите его, когда лимит позволит, или увеличьте лимит в config.toml Engine.",
-  "d217e65c31711c46": "Открыто с другого компьютера. Управляйте им оттуда.",
+  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
   "76e1e3b9349e773e": "Сохранить",
   "4d82b54adad6e8b5": "Просыпается…",
   "765971c9e3d64be8": "Разбудить",
@@ -3706,6 +3706,7 @@
     ". Запуск машины и LibraOS Engine внутри неё занимает несколько минут."
   ],
   "1d6db8abc0d689cc": "Новое рабочее пространство",
+  "7135838a9ae97fa4": "Repository to check out (optional)",
   "1b3223fb0aa19e50": [
     "Лимит расходов (",
     {
@@ -3725,6 +3726,7 @@
     }
   ],
   "f29da840d94956dd": "На лимите рабочее пространство сохраняется, а его диск остаётся.",
+  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
   "7f0099ebf8d828f8": "Используйте строчные буквы, цифры и дефисы, начиная с буквы или цифры.",
   "3916d497fa9ed796": "Сохраните выше ключ шлюза, чтобы открыть рабочее пространство.",
   "d52442a6b1b7240e": "Сначала примите соглашение LibraOS Engine: настройте LibraOS Engine на этой странице.",
@@ -3909,6 +3911,8 @@
   "effdcd633af15789": "Эл. почта",
   "24e28240329753a5": "Задать идентичность",
   "7ca9c9a15764489d": "GitHub",
+  "5232efb035e382e0": "GitHub token",
+  "7635f9494fcf7cc6": "Set token",
   "35a1e049c042e8b8": [
     "Использовать вход GitHub с этого компьютера (",
     {
@@ -3918,15 +3922,16 @@
     },
     ")"
   ],
-  "fd347d76d87b2be3": "Войдите внутри: откройте терминал и выполните gh auth login.",
-  "580b5659400b169e": [
-    "Это копирует в рабочее пространство токен GitHub, который этот компьютер использует для ",
+  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "54b7e8b402798f69": [
+    "Paste a GitHub token, copy the one this computer uses for",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ". Или войдите внутри: откройте терминал и выполните gh auth login."
+    ", or sign in inside: open Terminal and run gh auth login."
   ],
   "8257030da7a4ad4e": "Модель",
   "19cdb711743b8718": "API-ключ модели",
@@ -4664,6 +4669,7 @@
   "4632d53fc1e22522": "Рабочее пространство {name} (сохранено на лимите расходов)",
   "c1b797f58ea5ce03": "Рабочее пространство {name} (недоступно)",
   "e88c9d8769544731": "Автоматически",
+  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5075,6 +5081,10 @@
   "3f1b23143bc85a89": "рабочий каталог",
   "32b1f76f321a351e": "Git-репозиторий",
   "a9f14d01cdb4969e": "имя и почта для Git",
+  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
+  "269128ba171beb1f": "an answer from LibraOS Engine",
+  "766644855d2a819e": "{worker} sign-in",
+  "940eb58a4ab90e21": "LibraOS Engine setup",
   "22db8b503d3c3c3b": "Ещё нужно: {items}",
   "ae8470f8ec58cfa1": "Не удалось прочитать origin этого checkout для Cloud Workers. Повторите попытку или выберите «Изменить» и выключите «Run in the cloud», чтобы выполнить задачу здесь.",
   "576d127b20ad5743": "Не удалось связаться с LibraOS Engine для проверки Cloud Workers. Повторите попытку или выберите «Изменить» и выключите «Run in the cloud», чтобы выполнить задачу здесь.",

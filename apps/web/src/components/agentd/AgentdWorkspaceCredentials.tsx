@@ -43,6 +43,7 @@ export function AgentdWorkspaceCredentials({
   const [gitName, setGitName] = useState<string | null>(null);
   const [gitEmail, setGitEmail] = useState<string | null>(null);
   const [modelKey, setModelKey] = useState("");
+  const [githubToken, setGithubToken] = useState("");
 
   const failed = gt("LibraOS Engine didn’t finish the command.");
 
@@ -171,11 +172,40 @@ export function AgentdWorkspaceCredentials({
         </form>
       </CredentialRow>
       <CredentialRow title={<T>GitHub</T>} answer={answers["github-token"]}>
-        <div className="flex flex-wrap gap-2">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const value = githubToken.trim();
+            setGithubToken("");
+            void call("github-token", "set", value);
+          }}
+        >
+          <div className="space-y-1">
+            <Label htmlFor={`ws-${name}-github-token`}>
+              <T>GitHub token</T>
+            </Label>
+            <Input
+              id={`ws-${name}-github-token`}
+              size="sm"
+              type="password"
+              autoComplete="off"
+              value={githubToken}
+              onChange={(event) => setGithubToken(event.target.value)}
+            />
+          </div>
+          <Button
+            type="submit"
+            size="xs"
+            disabled={busy["github-token"] === true || githubToken.trim() === ""}
+          >
+            <T>Set token</T>
+          </Button>
           {githubAccount === null ? null : (
             <Button
               type="button"
               size="xs"
+              variant="outline"
               disabled={busy["github-token"] === true}
               onClick={() => void call("github-token", "copy")}
             >
@@ -186,17 +216,20 @@ export function AgentdWorkspaceCredentials({
           )}
           {clearButton("github-token")}
           {checkButton("github-token")}
-        </div>
-        <p className="text-muted-foreground">
-          {githubAccount === null ? (
-            <T>Sign in inside: open Terminal and run gh auth login.</T>
-          ) : (
-            <T>
-              This copies the GitHub token this computer uses for <Var>{githubAccount}</Var> into
-              the workspace. Or sign in inside instead: open Terminal and run gh auth login.
-            </T>
-          )}
-        </p>
+        </form>
+        {/* Ready needs no sign-in; the token field above still replaces it. */}
+        {isReady(answers["github-token"]) ? null : (
+          <p className="text-muted-foreground">
+            {githubAccount === null ? (
+              <T>Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.</T>
+            ) : (
+              <T>
+                Paste a GitHub token, copy the one this computer uses for <Var>{githubAccount}</Var>
+                , or sign in inside: open Terminal and run gh auth login.
+              </T>
+            )}
+          </p>
+        )}
       </CredentialRow>
       <CredentialRow title={<T>Model</T>} answer={answers["model-key"]}>
         <form
@@ -241,6 +274,10 @@ export function AgentdWorkspaceCredentials({
       </CredentialRow>
     </div>
   );
+}
+
+function isReady(answer: Answer | undefined): boolean {
+  return answer?.kind === "state" && answer.state === "ready";
 }
 
 function CredentialRow({

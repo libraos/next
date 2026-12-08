@@ -3689,7 +3689,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "利用上限に達したため、ゲートウェイが保存しました。ディスクは保持されています。上限に余裕ができたら再開するか、Engine の config.toml で上限を引き上げてください。",
-  "d217e65c31711c46": "別のコンピューターから開かれています。そちらで管理してください。",
+  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
   "76e1e3b9349e773e": "保存",
   "4d82b54adad6e8b5": "再開中…",
   "765971c9e3d64be8": "再開",
@@ -3706,6 +3706,7 @@
     " を開いています。マシンとその中の LibraOS Engine の起動には数分かかります。"
   ],
   "1d6db8abc0d689cc": "新しいワークスペース",
+  "7135838a9ae97fa4": "Repository to check out (optional)",
   "1b3223fb0aa19e50": [
     "支出上限（",
     {
@@ -3725,6 +3726,7 @@
     }
   ],
   "f29da840d94956dd": "上限に達するとワークスペースは保存され、ディスクは保持されます。",
+  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
   "7f0099ebf8d828f8": "小文字、数字、ハイフンを使い、先頭は文字か数字にしてください。",
   "3916d497fa9ed796": "ワークスペースを開くには、上でゲートウェイキーを保存してください。",
   "d52442a6b1b7240e": "まず LibraOS Engine の契約に同意してください。このページで LibraOS Engine をセットアップします。",
@@ -3909,6 +3911,8 @@
   "effdcd633af15789": "メールアドレス",
   "24e28240329753a5": "ID を設定",
   "7ca9c9a15764489d": "GitHub",
+  "5232efb035e382e0": "GitHub token",
+  "7635f9494fcf7cc6": "Set token",
   "35a1e049c042e8b8": [
     "このコンピューターの GitHub サインインを使う (",
     {
@@ -3918,15 +3922,16 @@
     },
     ")"
   ],
-  "fd347d76d87b2be3": "ワークスペース内でサインインしてください: ターミナルを開いて gh auth login を実行します。",
-  "580b5659400b169e": [
-    "このコンピューターが ",
+  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "54b7e8b402798f69": [
+    "Paste a GitHub token, copy the one this computer uses for",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " に使っている GitHub トークンをワークスペースにコピーします。または代わりにワークスペース内でサインインしてください: ターミナルを開いて gh auth login を実行します。"
+    ", or sign in inside: open Terminal and run gh auth login."
   ],
   "8257030da7a4ad4e": "モデル",
   "19cdb711743b8718": "モデル API キー",
@@ -4663,6 +4668,7 @@
   "4632d53fc1e22522": "ワークスペース {name}（支出上限で保存済み）",
   "c1b797f58ea5ce03": "ワークスペース {name}（接続できません）",
   "e88c9d8769544731": "自動",
+  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5074,6 +5080,10 @@
   "3f1b23143bc85a89": "作業ディレクトリ",
   "32b1f76f321a351e": "Git リポジトリ",
   "a9f14d01cdb4969e": "Git の名前とメール",
+  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
+  "269128ba171beb1f": "an answer from LibraOS Engine",
+  "766644855d2a819e": "{worker} sign-in",
+  "940eb58a4ab90e21": "LibraOS Engine setup",
   "22db8b503d3c3c3b": "まだ必要: {items}",
   "ae8470f8ec58cfa1": "Cloud Workers 用にこのチェックアウトの origin を読み取れませんでした。再試行するか、「編集」を選んで「Run in the cloud」をオフにし、このタスクをここで実行してください。",
   "576d127b20ad5743": "Cloud Workers を確認するために LibraOS Engine に接続できませんでした。再試行するか、「編集」を選んで「Run in the cloud」をオフにし、このタスクをここで実行してください。",

@@ -31,16 +31,56 @@ const SIGN_IN_URL = /^http:\/\/127\.0\.0\.1:\d{1,5}\/login\?code=[0-9a-f]{32}$/;
 
 const quotePosix = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
-/** The line typed into the terminal's shell; posix shells `exec` it, so leaving SSH ends it. */
+// Home, then the screen and its scrollback: what the shell showed before the SSH session.
+const CLEAR_POSIX = String.raw`printf '\033[H\033[2J\033[3J'`;
+/** The clear the typed line prints when it runs, never in the shell's echo of it. */
+const CLEARED = /\u001b\[[23]J/;
+const CLEAR_TIMEOUT = Duration.seconds(5);
+
+/**
+ * The line typed into the terminal's shell: it clears the screen, hiding the shell's prompt and
+ * its echo of the line, then runs `workspace ssh`; posix shells `exec` it, so leaving SSH ends it.
+ */
 export function sshCommandLine(binary: string, name: string, shell: string): string {
   const shellName = (shell.split(/[\\/]/).at(-1) ?? "").toLowerCase();
   if (shellName.startsWith("pwsh") || shellName.startsWith("powershell"))
-    return `& '${binary.replaceAll("'", "''")}' workspace ssh ${name}`;
-  if (shellName.startsWith("cmd")) return `"${binary}" workspace ssh ${name}`;
+    return `Clear-Host; & '${binary.replaceAll("'", "''")}' workspace ssh ${name}`;
+  if (shellName.startsWith("cmd")) return `cls & "${binary}" workspace ssh ${name}`;
   if (shellName.startsWith("fish"))
-    return `exec '${binary.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}' workspace ssh ${name}`;
-  return `exec ${quotePosix(binary)} workspace ssh ${name}`;
+    return `${CLEAR_POSIX}; exec '${binary.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}' workspace ssh ${name}`;
+  return `${CLEAR_POSIX}; exec ${quotePosix(binary)} workspace ssh ${name}`;
 }
+
+type TerminalSession = { readonly threadId: string; readonly terminalId: string };
+
+/**
+ * Types the line and returns once its clear has run (or after a while, if no clear is seen), with
+ * the terminal's history before it dropped: a page attaching then never sees the prompt, user,
+ * host or Engine path the shell echoed.
+ */
+export const typeBehindClear = Effect.fn("AgentdWorkspaceSessions.typeBehindClear")(function* (
+  terminals: Pick<TerminalManager.TerminalManager["Service"], "observeStream" | "write" | "clear">,
+  session: TerminalSession,
+  line: string,
+) {
+  const cleared = yield* Deferred.make<void>();
+  const stop = yield* terminals.observeStream(session, (event) =>
+    event.type === "output" && CLEARED.test(event.data)
+      ? Deferred.succeed(cleared, undefined).pipe(Effect.asVoid)
+      : Effect.void,
+  );
+  yield* terminals
+    .write({ ...session, data: `${line}\r` })
+    .pipe(
+      Effect.andThen(
+        Deferred.await(cleared).pipe(
+          Effect.timeoutOrElse({ duration: CLEAR_TIMEOUT, orElse: () => Effect.void }),
+        ),
+      ),
+      Effect.ensuring(Effect.sync(stop)),
+    );
+  yield* terminals.clear(session);
+});
 
 /** `workspace dash --json`'s first line: the sign-in link, Engine's refusal, or nothing usable. */
 export function dashLineOf(line: string): AgentdWorkspaceSession | null {
@@ -103,7 +143,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
     return yield* Effect.gen(function* () {
       yield* terminals.open({ ...session, cwd: home });
       const shell = yield* terminals.getShell(session);
-      yield* terminals.write({ ...session, data: `${sshCommandLine(binary, name, shell)}\r` });
+      yield* typeBehindClear(terminals, session, sshCommandLine(binary, name, shell));
       return { kind: "terminal", ...session, cwd: home } satisfies AgentdWorkspaceSession;
     }).pipe(Effect.orElseSucceed(() => failed("The terminal couldn’t be started.")));
   });

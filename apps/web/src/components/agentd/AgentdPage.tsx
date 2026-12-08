@@ -19,6 +19,7 @@ import {
   useAgentdStatus,
   useAgentdTask,
   useAgentdTasks,
+  useAgentdWorkspaces,
 } from "../../lib/agentdState";
 import { useVisibleThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
@@ -63,6 +64,7 @@ export function AgentdPage() {
   } | null>(null);
   const task = useAgentdTask(selectedTask?.id ?? null, selectedTask?.environmentId ?? null);
   const cloudAccount = useAgentdCloudAccount(activeEnvironmentId);
+  const workspaces = useAgentdWorkspaces(activeEnvironmentId);
 
   const refresh = () => {
     status.refresh();
@@ -72,6 +74,7 @@ export function AgentdPage() {
     inbox.refresh();
     task.refresh();
     cloudAccount.refresh();
+    workspaces.refresh();
   };
 
   const openTask = (row: AgentdTaskRow) => {

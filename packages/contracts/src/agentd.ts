@@ -1112,6 +1112,8 @@ export const AgentdWorkspaceActionInput = Schema.Struct({
   action: Schema.Literals(["open", "stop", "wake", "rm"]),
   /** With `open`, from the form; without it Engine uses its own configured limit. */
   limit: Schema.optionalKey(AgentdWorkspaceLimit),
+  /** With `open`: the GitHub repository Engine checks out inside (`--repo OWNER/REPO`). */
+  repo: Schema.optionalKey(AgentdGitHubRepository),
 });
 export type AgentdWorkspaceActionInput = typeof AgentdWorkspaceActionInput.Type;
 

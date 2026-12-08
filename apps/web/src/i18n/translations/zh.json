@@ -3693,7 +3693,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "达到支出上限时，网关将其保存。磁盘已保留；待上限允许时再唤醒它，或在 Engine 的 config.toml 中提高上限。",
-  "d217e65c31711c46": "已从另一台电脑打开。请在那里管理。",
+  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
   "76e1e3b9349e773e": "保存",
   "4d82b54adad6e8b5": "正在唤醒…",
   "765971c9e3d64be8": "唤醒",
@@ -3711,6 +3711,7 @@
     "。启动机器及其中的 LibraOS Engine 需要几分钟。"
   ],
   "1d6db8abc0d689cc": "新建工作区",
+  "7135838a9ae97fa4": "Repository to check out (optional)",
   "1b3223fb0aa19e50": [
     "支出上限（",
     {
@@ -3730,6 +3731,7 @@
     }
   ],
   "f29da840d94956dd": "达到上限时，工作区会被保存，磁盘会保留。",
+  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
   "7f0099ebf8d828f8": "请使用小写字母、数字和连字符，并以字母或数字开头。",
   "3916d497fa9ed796": "请先在上方保存网关密钥，才能打开工作区。",
   "d52442a6b1b7240e": "请先接受 LibraOS Engine 的协议：在此页面设置 LibraOS Engine。",
@@ -3914,6 +3916,8 @@
   "effdcd633af15789": "邮箱",
   "24e28240329753a5": "设置身份",
   "7ca9c9a15764489d": "GitHub",
+  "5232efb035e382e0": "GitHub token",
+  "7635f9494fcf7cc6": "Set token",
   "35a1e049c042e8b8": [
     "使用这台电脑的 GitHub 登录（",
     {
@@ -3923,15 +3927,16 @@
     },
     "）"
   ],
-  "fd347d76d87b2be3": "在工作区内登录：打开终端并运行 gh auth login。",
-  "580b5659400b169e": [
-    "这会把这台电脑用于 ",
+  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "54b7e8b402798f69": [
+    "Paste a GitHub token, copy the one this computer uses for",
+    " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " 的 GitHub 令牌复制到工作区。或者改为在工作区内登录：打开终端并运行 gh auth login。"
+    ", or sign in inside: open Terminal and run gh auth login."
   ],
   "8257030da7a4ad4e": "模型",
   "19cdb711743b8718": "模型 API 密钥",
@@ -4668,6 +4673,7 @@
   "4632d53fc1e22522": "工作区 {name}（因达到支出上限已保存）",
   "c1b797f58ea5ce03": "工作区 {name}（无法连接）",
   "e88c9d8769544731": "自动",
+  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
   "480b43a826eb2720": "你的 API key",
   "ddd1940b8d6bbdd7": "你的订阅",
   "2582796b9cd929a5": "Claude（Claude Code）",
@@ -5080,6 +5086,10 @@
   "3f1b23143bc85a89": "工作目录",
   "32b1f76f321a351e": "Git 仓库",
   "a9f14d01cdb4969e": "Git 姓名和邮箱",
+  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
+  "269128ba171beb1f": "an answer from LibraOS Engine",
+  "766644855d2a819e": "{worker} sign-in",
+  "940eb58a4ab90e21": "LibraOS Engine setup",
   "22db8b503d3c3c3b": "仍需：{items}",
   "ae8470f8ec58cfa1": "无法为 Cloud Workers 读取此检出的 origin。请重试，或选择“编辑”并关闭“在云端运行”，以在此处运行此任务。",
   "576d127b20ad5743": "无法连接 LibraOS Engine 以检查 Cloud Workers。请重试，或选择“编辑”并关闭“在云端运行”，以在此处运行此任务。",

@@ -340,11 +340,21 @@ export const makeWorkspaces = ({
       name,
       action,
       limit,
+      repo,
     }: AgentdWorkspaceActionInput) {
       // Only the form of an Engine with `workspace defaults` sends a limit, so the flag is known.
+      // `--repo` is older: an Engine with `workspace open --json` takes it.
       const flags =
-        action === "open" && limit !== undefined
-          ? [limit.per === "day" ? "--limit-per-day" : "--limit-per-month", String(limit.usd)]
+        action === "open"
+          ? [
+              ...(repo === undefined ? [] : ["--repo", repo]),
+              ...(limit === undefined
+                ? []
+                : [
+                    limit.per === "day" ? "--limit-per-day" : "--limit-per-month",
+                    String(limit.usd),
+                  ]),
+            ]
           : [];
       return workspaceActionOf(
         yield* engine(["workspace", action, name, ...flags, "--json"], ACTION_TIMEOUT[action]),

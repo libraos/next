@@ -585,7 +585,10 @@ function StartTaskDialog({
               onSaved={plan.gitIdentity.refresh}
             />
           ) : null}
-          {plan.maxWorkers !== null && !cloud.enabled && !cloud.waiting ? (
+          {plan.maxWorkers !== null &&
+          !cloud.enabled &&
+          !cloud.waiting &&
+          cloud.workspace === null ? (
             <LocalWorkerUsage environmentId={environmentId} max={plan.maxWorkers} />
           ) : null}
           {showInputs && !editing ? null : (
