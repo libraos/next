@@ -179,6 +179,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -209,7 +210,11 @@ import {
   type CompiledClaudeModelSelection,
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
-import { claudeAtLibraosGateway, withLibraosClaudeKey } from "../../gateway/claudeGatewayKey.ts";
+import {
+  claudeAtLibraosGateway,
+  readClaudeKeySettings,
+  withLibraosClaudeKey,
+} from "../../gateway/claudeGatewayKey.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
@@ -1469,6 +1474,7 @@ function makeClaudeAgentSdkProtocolLogger(input: {
 }
 
 const encodeClaudeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
+const encodeClaudeJsonEffect = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decodeClaudeHistoryFork = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({ sessionId: Schema.String, headMessageId: Schema.optionalKey(Schema.String) }),
@@ -2651,7 +2657,6 @@ export function makeClaudeQueryOptions(input: {
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
-  readonly gatewayKeySettingsEnv?: Readonly<Record<string, string>>;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const {
@@ -2756,8 +2761,7 @@ export function makeClaudeQueryOptions(input: {
   const effectiveQuerySettings =
     (input.toolSearchOverride === undefined &&
       aliasOverrideEnv === undefined &&
-      autoCompactWindow === undefined &&
-      input.gatewayKeySettingsEnv === undefined) ||
+      autoCompactWindow === undefined) ||
     typeof compactQuerySettings === "string"
       ? compactQuerySettings
       : ({
@@ -2772,7 +2776,6 @@ export function makeClaudeQueryOptions(input: {
             ...(input.toolSearchOverride === undefined
               ? {}
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
-            ...input.gatewayKeySettingsEnv,
           },
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
@@ -6566,7 +6569,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     cwd: string | null,
     launchArgSettings: ClaudeSdkSettings | undefined,
     name: string,
-    environment: NodeJS.ProcessEnv = adapterOptions.environment,
   ) {
     const launchValue = launchArgSettings?.env?.[name];
     if (typeof launchValue === "string") return launchValue;
@@ -6574,7 +6576,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
       const value = yield* readSettingsEnv(settingsFile, name);
       if (value !== undefined) return value;
     }
-    return environment[name];
+    return adapterOptions.environment[name];
   });
   // The key Claude sends LibraOS Gateway is the connected one, whatever its settings files name.
   const withGatewayKey = Effect.fn("ClaudeAdapterV2.withGatewayKey")(function* (
@@ -6584,21 +6586,48 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
   ) {
     const unchanged = { environment, settingsEnv: undefined };
     if (adapterOptions.connectedGatewayKey === undefined) return unchanged;
-    const fromSettings = (name: string) => resolveClaudeEnv(cwd, launchArgSettings, name, {});
-    const baseUrl = yield* fromSettings("ANTHROPIC_BASE_URL");
-    if (!claudeAtLibraosGateway({ ANTHROPIC_BASE_URL: baseUrl }, environment)) return unchanged;
-    const key = yield* adapterOptions.connectedGatewayKey;
-    if (key === undefined) return unchanged;
+    const keySettings = yield* readClaudeKeySettings({
+      homePath,
+      cwd,
+      flagSettings: launchArgSettings,
+      fileSources: true,
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    if (keySettings === undefined || !claudeAtLibraosGateway(keySettings.settingsEnv, environment))
+      return unchanged;
     return withLibraosClaudeKey(
-      {
-        ANTHROPIC_BASE_URL: baseUrl,
-        ANTHROPIC_AUTH_TOKEN: yield* fromSettings("ANTHROPIC_AUTH_TOKEN"),
-        ANTHROPIC_API_KEY: yield* fromSettings("ANTHROPIC_API_KEY"),
-      },
+      keySettings.settingsEnv,
       environment,
-      key,
+      yield* adapterOptions.connectedGatewayKey,
+      keySettings.managedEnv,
     );
   });
+  // Inline --settings JSON reaches the process list, so flag settings that carry the connected key
+  // go in a private file, kept while the process runs.
+  const withPrivateGatewayKeySettings = Effect.fn("ClaudeAdapterV2.withPrivateGatewayKeySettings")(
+    function* (
+      options: ClaudeAgentSdkQueryOptions,
+      settingsEnv: Readonly<Record<string, string>> | undefined,
+      scope: Scope.Scope,
+    ) {
+      if (settingsEnv === undefined || typeof options.settings === "string") return options;
+      const settingsJson = yield* encodeClaudeJsonEffect({
+        ...options.settings,
+        env: { ...options.settings?.env, ...settingsEnv },
+      });
+      const settingsPath = yield* fileSystem
+        .makeTempFileScoped({ prefix: "t3code-claude-settings-", suffix: ".json" })
+        .pipe(
+          // The temporary directory is the owner's alone (0700).
+          Effect.tap((filePath) => fileSystem.writeFileString(filePath, settingsJson)),
+          Effect.provideService(Scope.Scope, scope),
+        );
+      return { ...options, settings: settingsPath };
+    },
+    Effect.mapError((cause) => queryRunnerError(cause, "writeSettings")),
+  );
   const resolveToolSearchOverride = (
     cwd: string | null,
     launchArgSettings: ClaudeSdkSettings | undefined,
@@ -14691,7 +14720,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               shouldResume,
             ),
           );
-          const queryOptions = makeClaudeQueryOptions({
+          const launchOptions = makeClaudeQueryOptions({
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -14710,9 +14739,6 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
             environment: gatewayKey.environment,
-            ...(gatewayKey.settingsEnv === undefined
-              ? {}
-              : { gatewayKeySettingsEnv: gatewayKey.settingsEnv }),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
             ...(mcpOverrides.allowedTools === undefined
               ? {}
@@ -14739,6 +14765,13 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
           });
+          // Ends with this process: its stream's end, or a failed open, closes it.
+          const launchScope = yield* Scope.fork(sessionScope);
+          const queryOptions = yield* withPrivateGatewayKeySettings(
+            launchOptions,
+            gatewayKey.settingsEnv,
+            launchScope,
+          ).pipe(Effect.onError(() => Scope.close(launchScope, Exit.void)));
           const resolvedTurnCwd = yield* fileSystem
             .realPath(turnInput.runtimePolicy.cwd ?? ".")
             .pipe(Effect.orElseSucceed(() => turnInput.runtimePolicy.cwd));
@@ -14776,6 +14809,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   })
                 : Effect.void,
             ),
+            Effect.onError(() => Scope.close(launchScope, Exit.void)),
           );
           // Mark only successful opens; retries must not resume sessions that failed to create.
           yield* Ref.update(openedNativeThreads, (current) => {
@@ -14986,6 +15020,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               }),
             ),
             Effect.ensuring(Deferred.succeed(closed, undefined)),
+            Effect.ensuring(Scope.close(launchScope, Exit.void)),
             Effect.forkIn(sessionScope),
           );
           return context;

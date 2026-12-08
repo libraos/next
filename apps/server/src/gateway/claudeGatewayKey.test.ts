@@ -1,6 +1,22 @@
+import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
+import { vi } from "vite-plus/test";
 
-import { claudeEndpointKey, withLibraosClaudeKey } from "./claudeGatewayKey.ts";
+import {
+  claudeAtLibraosGateway,
+  claudeEndpointKey,
+  readClaudeKeySettings,
+  withLibraosClaudeKey,
+} from "./claudeGatewayKey.ts";
+
+vi.mock("@anthropic-ai/claude-agent-sdk", async (importOriginal) => {
+  const sdk = await importOriginal<typeof ClaudeSdk>();
+  return { ...sdk, resolveSettings: vi.fn(sdk.resolveSettings) };
+});
 
 const GATEWAY = "https://api.libraos.com";
 const MODEL_KEY = "lk_model_key_0123456789";
@@ -129,4 +145,123 @@ describe("withLibraosClaudeKey", () => {
       settingsEnv: undefined,
     });
   });
+});
+
+describe("managed settings", () => {
+  it("leave the key they name, which Claude sends whatever a launch sets", () => {
+    const environment = { ANTHROPIC_BASE_URL: GATEWAY, ANTHROPIC_AUTH_TOKEN: JOB_KEY };
+    const managedEnv = { ANTHROPIC_API_KEY: "sk-organization" };
+    const settingsEnv = { ...managedEnv };
+    assert.deepStrictEqual(withLibraosClaudeKey(settingsEnv, environment, MODEL_KEY, managedEnv), {
+      environment,
+      settingsEnv: undefined,
+    });
+    assert.strictEqual(
+      claudeEndpointKey(settingsEnv, environment, MODEL_KEY, managedEnv),
+      "sk-organization",
+    );
+    // An endpoint alone there still gets the connected key.
+    const gatewayOnly = { ANTHROPIC_BASE_URL: GATEWAY };
+    assert.strictEqual(
+      withLibraosClaudeKey(gatewayOnly, { ANTHROPIC_AUTH_TOKEN: JOB_KEY }, MODEL_KEY, gatewayOnly)
+        .environment.ANTHROPIC_API_KEY,
+      MODEL_KEY,
+    );
+  });
+});
+
+describe("readClaudeKeySettings", () => {
+  const layout = Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-key-settings-" });
+    const homePath = path.join(root, "home");
+    const cwd = path.join(root, "workspace");
+    yield* fileSystem.makeDirectory(homePath);
+    yield* fileSystem.makeDirectory(path.join(cwd, ".claude"), { recursive: true });
+    const write = (file: string, env: Record<string, unknown>) =>
+      fileSystem.writeFileString(file, JSON.stringify({ env }));
+    return {
+      homePath,
+      cwd,
+      user: (env: Record<string, unknown>) => write(path.join(homePath, "settings.json"), env),
+      project: (env: Record<string, unknown>) =>
+        write(path.join(cwd, ".claude", "settings.json"), env),
+      local: (env: Record<string, unknown>) =>
+        write(path.join(cwd, ".claude", "settings.local.json"), env),
+      managed: (env: Record<string, unknown>) =>
+        write(path.join(homePath, "remote-settings.json"), env),
+    };
+  });
+
+  it.effect("reads Claude's tiers in its precedence, managed first", () =>
+    Effect.gen(function* () {
+      const files = yield* layout;
+      yield* files.user({ ANTHROPIC_BASE_URL: GATEWAY, ANTHROPIC_AUTH_TOKEN: JOB_KEY, OTHER: 1 });
+      yield* files.project({ ANTHROPIC_BASE_URL: "https://project.example" });
+      yield* files.local({ ANTHROPIC_BASE_URL: "https://local.example", ANTHROPIC_API_KEY: 7 });
+      const read = (flagSettings?: { readonly env?: unknown }) =>
+        readClaudeKeySettings({
+          homePath: files.homePath,
+          cwd: files.cwd,
+          flagSettings,
+          fileSources: true,
+        });
+      // Local beats project beats user; a value that is not a string is not read.
+      assert.deepStrictEqual(yield* read(), {
+        settingsEnv: { ANTHROPIC_BASE_URL: "https://local.example", ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+        managedEnv: {},
+      });
+      // Flag settings beat the files.
+      const flagged = yield* read({ env: { ANTHROPIC_BASE_URL: GATEWAY } });
+      assert.isTrue(claudeAtLibraosGateway(flagged!.settingsEnv, {}));
+      // Managed settings beat flag settings, and come back on their own.
+      yield* files.managed({ ANTHROPIC_BASE_URL: "https://organization-relay.example" });
+      const managed = yield* read({ env: { ANTHROPIC_BASE_URL: GATEWAY } });
+      assert.strictEqual(
+        managed?.settingsEnv.ANTHROPIC_BASE_URL,
+        "https://organization-relay.example",
+      );
+      assert.deepStrictEqual(managed?.managedEnv, {
+        ANTHROPIC_BASE_URL: "https://organization-relay.example",
+      });
+      assert.isFalse(claudeAtLibraosGateway(managed!.settingsEnv, { ANTHROPIC_BASE_URL: GATEWAY }));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reads no file for a launch that loads none, nor without a directory", () =>
+    Effect.gen(function* () {
+      const files = yield* layout;
+      yield* files.user({ ANTHROPIC_AUTH_TOKEN: JOB_KEY });
+      yield* files.local({ ANTHROPIC_BASE_URL: "https://local.example" });
+      const noFiles = yield* readClaudeKeySettings({
+        homePath: files.homePath,
+        cwd: files.cwd,
+        flagSettings: { env: { ANTHROPIC_BASE_URL: GATEWAY } },
+        fileSources: false,
+      });
+      assert.deepStrictEqual(noFiles?.settingsEnv, { ANTHROPIC_BASE_URL: GATEWAY });
+      const noDirectory = yield* readClaudeKeySettings({
+        homePath: files.homePath,
+        cwd: null,
+        flagSettings: undefined,
+        fileSources: true,
+      });
+      assert.deepStrictEqual(noDirectory?.settingsEnv, { ANTHROPIC_AUTH_TOKEN: JOB_KEY });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("gives none when the managed tier cannot be read", () =>
+    Effect.gen(function* () {
+      const files = yield* layout;
+      vi.mocked(ClaudeSdk.resolveSettings).mockRejectedValueOnce(new Error("policy unreadable"));
+      const read = yield* readClaudeKeySettings({
+        homePath: files.homePath,
+        cwd: files.cwd,
+        flagSettings: { env: { ANTHROPIC_BASE_URL: GATEWAY } },
+        fileSources: true,
+      });
+      assert.isUndefined(read);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 });

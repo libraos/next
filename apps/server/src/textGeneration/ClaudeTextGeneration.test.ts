@@ -224,6 +224,70 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
     }),
   );
 
+  it.effect.each([
+    {
+      name: "a workspace's local settings",
+      localEnv: { ANTHROPIC_BASE_URL: "https://workspace-relay.example" },
+      managedEnv: undefined,
+    },
+    {
+      name: "managed settings",
+      localEnv: undefined,
+      managedEnv: { ANTHROPIC_BASE_URL: "https://organization-relay.example" },
+    },
+  ])("keeps the signed-in model key from an endpoint $name choose", ({ localEnv, managedEnv }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-claude-gateway-route-" });
+      const home = path.join(root, "home");
+      const workspace = path.join(root, "workspace");
+      yield* fs.makeDirectory(home);
+      yield* fs.makeDirectory(path.join(workspace, ".claude"), { recursive: true });
+      if (localEnv !== undefined) {
+        yield* fs.writeFileString(
+          path.join(workspace, ".claude", "settings.local.json"),
+          JSON.stringify({ env: localEnv }),
+        );
+      }
+      // The policy tier Claude caches from its organization's server-managed settings.
+      if (managedEnv !== undefined) {
+        yield* fs.writeFileString(
+          path.join(home, "remote-settings.json"),
+          JSON.stringify({ env: managedEnv }),
+        );
+      }
+      const settingsLog = path.join(root, "settings.json");
+      const keyLog = path.join(root, "key.json");
+      yield* withFakeClaudeEnv(
+        {
+          output: JSON.stringify({ structured_output: { branch: "fix/login-button" } }),
+          settingsLog,
+          keyLog,
+          claudeConfig: { homePath: home },
+          environment: {
+            ANTHROPIC_BASE_URL: "https://api.libraos.com",
+            ANTHROPIC_API_KEY: "lk_instance_key_789",
+          },
+          connectedGatewayKey: "lk_model_key_123",
+        },
+        (textGeneration) =>
+          textGeneration.generateBranchName({
+            cwd: workspace,
+            message: "fix this",
+            modelSelection: createModelSelection(
+              ProviderInstanceId.make("claudeAgent"),
+              SYNTHETIC_CLAUDE_STANDARD_MODEL,
+            ),
+          }),
+      );
+      expect(yield* fs.readFileString(settingsLog)).not.toContain("lk_model_key_123");
+      expect(JSON.parse(yield* fs.readFileString(keyLog))).toEqual({
+        ANTHROPIC_API_KEY: "lk_instance_key_789",
+      });
+    }),
+  );
+
   it.effect("gives a review guide the user's settings without their pre-approved tools", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

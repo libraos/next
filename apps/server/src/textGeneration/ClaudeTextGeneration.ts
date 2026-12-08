@@ -36,12 +36,17 @@ import {
 import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
+  resolveClaudeHomePath,
 } from "../provider/Drivers/ClaudeHome.ts";
-import { readClaudeSettingsEnv, readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
+import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
 import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
-import { claudeAtLibraosGateway, withLibraosClaudeKey } from "../gateway/claudeGatewayKey.ts";
+import {
+  claudeAtLibraosGateway,
+  readClaudeKeySettings,
+  withLibraosClaudeKey,
+} from "../gateway/claudeGatewayKey.ts";
 
 const CLAUDE_TIMEOUT_MS = 180_000;
 /** `--tools` takes bare names; patterns go in the allow list. */
@@ -141,6 +146,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
   const path = yield* Path.Path;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
+  const claudeHomePath = yield* resolveClaudeHomePath(claudeSettings, claudeEnvironment);
   const scopedModelCatalog = modelCatalog.pipe(
     Effect.map((catalog) => scopeClaudeModelCatalog(catalog, claudeSettings.customModels)),
   );
@@ -290,22 +296,26 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         )
       : launchArgSettings;
     const baseEnv = Predicate.isObject(baseSettings?.env) ? baseSettings.env : {};
-    const keySettingsEnv = {
-      ...(yield* readClaudeSettingsEnv(claudeSettings, workingDirectory, claudeEnvironment).pipe(
-        Effect.provideService(FileSystem.FileSystem, fileSystem),
-        Effect.provideService(Path.Path, path),
-      )),
-      ...Object.fromEntries(
-        Object.entries(baseEnv).filter((entry) => typeof entry[1] === "string"),
-      ),
-    };
-    const gatewayKey = withLibraosClaudeKey(
-      keySettingsEnv,
-      claudeEnvironment,
-      claudeAtLibraosGateway(keySettingsEnv, claudeEnvironment)
-        ? yield* connectedGatewayKey
-        : undefined,
+    // Investigations start with --setting-sources "", which reads no user, project or local file.
+    const keySettings = yield* readClaudeKeySettings({
+      homePath: claudeHomePath,
+      cwd: workingDirectory,
+      flagSettings: baseSettings,
+      fileSources: !investigate,
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
     );
+    const gatewayKey =
+      keySettings !== undefined &&
+      claudeAtLibraosGateway(keySettings.settingsEnv, claudeEnvironment)
+        ? withLibraosClaudeKey(
+            keySettings.settingsEnv,
+            claudeEnvironment,
+            yield* connectedGatewayKey,
+            keySettings.managedEnv,
+          )
+        : { environment: claudeEnvironment, settingsEnv: undefined };
     const settings = {
       ...baseSettings,
       ...(gatewayKey.settingsEnv === undefined

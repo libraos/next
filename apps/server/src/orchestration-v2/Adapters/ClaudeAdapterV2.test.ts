@@ -6112,8 +6112,38 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         });
         const MODEL_KEY = "lk_model_key_123";
         const JOB_KEY = "lk_job_api_key_456";
+        const sdk = yield* Effect.promise(() =>
+          vi.importActual<typeof ClaudeSdk>("@anthropic-ai/claude-agent-sdk"),
+        );
+        vi.mocked(ClaudeSdk.resolveSettings).mockImplementation(sdk.resolveSettings);
+        // The arguments the pinned SDK gives the CLI it spawns for these options.
+        const spawnedArgs = (options: ClaudeAdapterV2.ClaudeAgentSdkQueryOptions) =>
+          Effect.gen(function* () {
+            const cli = makeFakeClaudeCli();
+            const runner = yield* ClaudeAdapterV2.ClaudeAgentSdkQueryRunner;
+            const session = yield* runner.open({
+              threadId: ThreadId.make("thread-claude-gateway-key"),
+              providerSessionId: ProviderSessionId.make("provider-session-claude-gateway-key"),
+              options: {
+                ...options,
+                pathToClaudeCodeExecutable: "/opt/claude/cli.js",
+                spawnClaudeCodeProcess: cli.spawn,
+              },
+            });
+            yield* session.close;
+            return cli.spawns.flatMap((spawn) => spawn.args);
+          }).pipe(
+            Effect.provide(
+              ClaudeAdapterV2.layerQueryRunner.pipe(Layer.provide(PortScanner.layerTest)),
+            ),
+            Effect.provideService(
+              ProviderEventLoggers.ProviderEventLoggers,
+              ProviderEventLoggers.NoOpProviderEventLoggers,
+            ),
+          );
         const opened = (input: {
           readonly settingsEnv: Record<string, string>;
+          readonly managedEnv?: Record<string, string>;
           readonly environment: NodeJS.ProcessEnv;
           readonly connectedGatewayKey?: string;
         }) =>
@@ -6122,6 +6152,11 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               yield* fileSystem.writeFileString(
                 path.join(home, "settings.json"),
                 JSON.stringify({ env: input.settingsEnv }),
+              );
+              // The policy tier Claude caches from its organization's server-managed settings.
+              yield* fileSystem.writeFileString(
+                path.join(home, "remote-settings.json"),
+                JSON.stringify({ env: input.managedEnv ?? {} }),
               );
               const harness = yield* makeWakeHarnessWithOptions({
                 settings: { ...DEFAULT_CLAUDE_SETTINGS, homePath: home },
@@ -6141,8 +6176,18 @@ describe("ClaudeAdapterV2 background wake turns", () => {
                 }),
               );
               const options = harness.getOpenedOptions()!;
-              const settings = typeof options.settings === "object" ? options.settings : undefined;
-              return { env: options.env, settingsEnv: settings?.env };
+              const settingsFile =
+                typeof options.settings === "string" ? options.settings : undefined;
+              const settings =
+                settingsFile === undefined
+                  ? options.settings
+                  : JSON.parse(yield* fileSystem.readFileString(settingsFile));
+              return {
+                env: options.env,
+                settingsEnv: settings?.env,
+                settingsFile,
+                args: yield* spawnedArgs(options),
+              };
             }),
           );
         const gateway = { ANTHROPIC_BASE_URL: "https://api.libraos.com" };
@@ -6156,8 +6201,11 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.equal(plain.env?.ANTHROPIC_API_KEY, MODEL_KEY);
         assert.isUndefined(plain.env?.ANTHROPIC_AUTH_TOKEN);
         assert.isUndefined(plain.settingsEnv?.ANTHROPIC_API_KEY);
+        assert.isUndefined(plain.settingsFile);
+        assert.notInclude(plain.args.join(" "), MODEL_KEY);
 
-        // Claude's settings env beats the process env, so flag settings override its key.
+        // Claude's settings env beats the process env, so flag settings override its key, from a
+        // private file that lasts as long as the process.
         const fromSettings = yield* opened({
           settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY },
           environment: { ...gateway, ANTHROPIC_API_KEY: MODEL_KEY },
@@ -6166,6 +6214,10 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.equal(fromSettings.env?.ANTHROPIC_API_KEY, MODEL_KEY);
         assert.equal(fromSettings.settingsEnv?.ANTHROPIC_API_KEY, MODEL_KEY);
         assert.equal(fromSettings.settingsEnv?.ANTHROPIC_AUTH_TOKEN, "");
+        assert.isDefined(fromSettings.settingsFile);
+        assert.notInclude(fromSettings.args.join(" "), MODEL_KEY);
+        assert.include(fromSettings.args, fromSettings.settingsFile);
+        assert.isFalse(yield* fileSystem.exists(fromSettings.settingsFile!));
 
         // Another endpoint, or no key connected, launches as before.
         const relay = yield* opened({
@@ -6183,6 +6235,25 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         });
         assert.equal(signedOut.env?.ANTHROPIC_AUTH_TOKEN, "lk_other_key_789");
         assert.isUndefined(signedOut.settingsEnv?.ANTHROPIC_API_KEY);
+
+        // Managed settings outrank every launch: their endpoint elsewhere gets no connected key.
+        const managedRelay = yield* opened({
+          settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          managedEnv: { ANTHROPIC_BASE_URL: "https://organization-relay.example" },
+          environment: { ...gateway, ANTHROPIC_API_KEY: "lk_older_instance_key" },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(managedRelay.env?.ANTHROPIC_API_KEY, "lk_older_instance_key");
+        assert.isUndefined(managedRelay.settingsFile);
+        assert.notInclude(JSON.stringify(managedRelay), MODEL_KEY);
+        // And a key they name is the one Claude sends, so the connected key stays out of it.
+        const managedKey = yield* opened({
+          settingsEnv: {},
+          managedEnv: { ANTHROPIC_AUTH_TOKEN: "sk-organization" },
+          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.notInclude(JSON.stringify(managedKey), MODEL_KEY);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

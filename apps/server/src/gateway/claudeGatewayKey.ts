@@ -1,4 +1,17 @@
+import {
+  resolveSettings,
+  type Settings as ClaudeSdkSettings,
+} from "@anthropic-ai/claude-agent-sdk";
 import { LIBRAOS_GATEWAY_ORIGIN } from "@t3tools/contracts";
+import { fromLenientJson } from "@t3tools/shared/schemaJson";
+import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
+
+import { claudeLocalSettingsDirectory } from "../provider/Drivers/ClaudeHome.ts";
 
 // Which key a Claude Code process sends LibraOS Gateway. The device holds two LibraOS keys after a
 // sign-in: the model key this app connected, and a Cloud Workers key the Gateway refuses (403
@@ -27,14 +40,24 @@ export function claudeAtLibraosGateway(
   return URL.parse(baseUrl?.trim() ?? "")?.origin === LIBRAOS_GATEWAY_ORIGIN;
 }
 
-/** The connected key when Claude sends LibraOS Gateway its requests. */
+/**
+ * The connected key when Claude sends LibraOS Gateway its requests, unless managed settings name a
+ * key: nothing a launch sets outranks them, so Claude sends theirs.
+ */
 function libraosKey(
   settingsEnv: ClaudeKeyVariables,
   environment: ClaudeKeyVariables,
   connectedKey: string | undefined,
+  managedEnv: ClaudeKeyVariables,
 ): string | undefined {
   const key = nonEmpty(connectedKey);
-  return key !== undefined && claudeAtLibraosGateway(settingsEnv, environment) ? key : undefined;
+  const managedKey =
+    nonEmpty(managedEnv.ANTHROPIC_AUTH_TOKEN) ?? nonEmpty(managedEnv.ANTHROPIC_API_KEY);
+  return key !== undefined &&
+    managedKey === undefined &&
+    claudeAtLibraosGateway(settingsEnv, environment)
+    ? key
+    : undefined;
 }
 
 /**
@@ -45,9 +68,10 @@ export function claudeEndpointKey(
   settingsEnv: ClaudeKeyVariables,
   environment: ClaudeKeyVariables,
   connectedKey: string | undefined,
+  managedEnv: ClaudeKeyVariables = {},
 ): string | undefined {
   return (
-    libraosKey(settingsEnv, environment, connectedKey) ??
+    libraosKey(settingsEnv, environment, connectedKey, managedEnv) ??
     nonEmpty(settingsEnv.ANTHROPIC_AUTH_TOKEN) ??
     nonEmpty(settingsEnv.ANTHROPIC_API_KEY) ??
     nonEmpty(environment.ANTHROPIC_AUTH_TOKEN) ??
@@ -57,18 +81,20 @@ export function claudeEndpointKey(
 
 /**
  * Makes a Claude Code process at LibraOS Gateway send the connected key: in its environment, minus
- * the ANTHROPIC_AUTH_TOKEN Claude would also send as a Bearer; and in flag-settings env, which can
- * reach the process list, only when a settings file names another key, since that env beats ours.
+ * the ANTHROPIC_AUTH_TOKEN Claude would also send as a Bearer; and in flag-settings env only when a
+ * settings file names another key, since that env beats ours. Callers pass flag settings that
+ * carry the key as a private file: inline --settings JSON reaches the process list.
  */
 export function withLibraosClaudeKey(
   settingsEnv: ClaudeKeyVariables,
   environment: NodeJS.ProcessEnv,
   connectedKey: string | undefined,
+  managedEnv: ClaudeKeyVariables = {},
 ): {
   readonly environment: NodeJS.ProcessEnv;
   readonly settingsEnv: Readonly<Record<string, string>> | undefined;
 } {
-  const key = libraosKey(settingsEnv, environment, connectedKey);
+  const key = libraosKey(settingsEnv, environment, connectedKey, managedEnv);
   if (key === undefined) return { environment, settingsEnv: undefined };
   const { ANTHROPIC_AUTH_TOKEN: _token, ...rest } = environment;
   const settingsNameAnother =
@@ -81,3 +107,94 @@ export function withLibraosClaudeKey(
       : undefined,
   };
 }
+
+const KEY_VARIABLES = ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_API_KEY"] as const;
+
+// Only the variables a tier sets, so a lower tier's value survives a merge.
+function keyVariablesOf(env: unknown): ClaudeKeyVariables {
+  if (!Predicate.isObject(env)) return {};
+  return Object.fromEntries(
+    KEY_VARIABLES.flatMap((name) => {
+      const value: unknown = Reflect.get(env, name);
+      return Predicate.isString(value) ? [[name, value]] : [];
+    }),
+  );
+}
+
+class ClaudeManagedSettingsError extends Schema.TaggedError<ClaudeManagedSettingsError>()(
+  "ClaudeManagedSettingsError",
+  { cause: Schema.Defect() },
+) {}
+
+const decodeSettingsFile = Schema.decodeUnknownEffect(
+  fromLenientJson(Schema.Record(Schema.String, Schema.Unknown)),
+);
+
+/** Claude's settings env, with its managed (policy) tier, which no launch can override, apart. */
+export interface ClaudeKeySettings {
+  readonly settingsEnv: ClaudeKeyVariables;
+  readonly managedEnv: ClaudeKeyVariables;
+}
+
+/**
+ * Claude's endpoint and key variables from its settings, in its precedence: managed over flag
+ * (`--settings`) over local over project over user. None when the managed tier cannot be read, so
+ * the connected key never goes to an endpoint chosen there.
+ */
+export const readClaudeKeySettings = Effect.fn("readClaudeKeySettings")(function* (input: {
+  /** The Claude home the process uses (CLAUDE_CONFIG_DIR). */
+  readonly homePath: string;
+  readonly cwd: string | null;
+  readonly flagSettings: { readonly env?: unknown } | undefined;
+  /** False for a launch with `--setting-sources ""`, which reads no user, project or local file. */
+  readonly fileSources: boolean;
+}): Effect.fn.Return<ClaudeKeySettings | undefined, never, FileSystem.FileSystem | Path.Path> {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const readSettings = (filePath: string) =>
+    fileSystem.readFileString(filePath).pipe(
+      Effect.flatMap(decodeSettingsFile),
+      Effect.orElseSucceed(() => undefined),
+    );
+  // The SDK reads managed files, MDM and drop-ins as the CLI does, but not this home's remote cache.
+  const remote = yield* readSettings(path.join(input.homePath, "remote-settings.json"));
+  const managed = yield* Effect.tryPromise({
+    try: () =>
+      resolveSettings({
+        settingSources: [],
+        ...(remote === undefined ? {} : { serverManagedSettings: remote as ClaudeSdkSettings }),
+      }),
+    catch: (cause) => new ClaudeManagedSettingsError({ cause }),
+  }).pipe(
+    Effect.map((resolved) => keyVariablesOf(resolved.effective.env)),
+    Effect.option,
+  );
+  if (Option.isNone(managed)) return undefined;
+  // The files and order of ClaudeAdapterV2's settingsFilesByPrecedence, lowest first.
+  const localDirectory =
+    input.cwd === null || !input.fileSources
+      ? undefined
+      : yield* claudeLocalSettingsDirectory(input.cwd);
+  const files = !input.fileSources
+    ? []
+    : [
+        path.join(input.homePath, "settings.json"),
+        ...(input.cwd === null || localDirectory === undefined
+          ? []
+          : [
+              path.join(input.cwd, ".claude", "settings.json"),
+              ...(localDirectory === input.cwd
+                ? []
+                : [path.join(input.cwd, ".claude", "settings.local.json")]),
+              path.join(localDirectory, ".claude", "settings.local.json"),
+            ]),
+      ];
+  const fileEnv: ClaudeKeyVariables = {};
+  for (const file of files) {
+    Object.assign(fileEnv, keyVariablesOf((yield* readSettings(file))?.env));
+  }
+  return {
+    settingsEnv: { ...fileEnv, ...keyVariablesOf(input.flagSettings?.env), ...managed.value },
+    managedEnv: managed.value,
+  };
+});
