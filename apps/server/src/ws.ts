@@ -4108,6 +4108,7 @@ export const layerWsRpc = (
           workspaceSessions
             .session(input)
             .pipe(Effect.provideService(TerminalManager.TerminalManager, terminalManager)),
+        [WS_METHODS.agentdWorkspacePorts]: (input) => workspaceSessions.ports(input),
         [WS_METHODS.agentdCloudReview]: (input) =>
           agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
