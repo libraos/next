@@ -295,6 +295,61 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("starts a task in a workspace with workspace new, never in this checkout", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        calls.push(input.args);
+        return Effect.succeed({
+          stdout: [
+            JSON.stringify({ stage: "ready", at: "2026-12-08T13:00:00Z" }),
+            JSON.stringify({ id: "hof-777aaa", state: "claimed" }),
+          ].join("\n"),
+          stderr: "",
+          code: 0,
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        } as never);
+      });
+      const input = yield* decodeStartTask({
+        goal: "Fix export",
+        accept: ["Preserves rows"],
+        check: null,
+        worker: "claude",
+        budget: "30m",
+        cwd: "/work/app",
+        issue: null,
+        workspace: "dev",
+        repository: "example/app",
+      });
+      expect(yield* bridge.startTask(input)).toEqual({
+        id: "hof-777aaa",
+        started: true,
+        note: null,
+        workspace: "dev",
+      });
+      expect(calls).toEqual([
+        [
+          "workspace",
+          "new",
+          "dev",
+          "--repo",
+          "example/app",
+          "Fix export",
+          "--accept",
+          "Preserves rows",
+          "--no-check",
+          "--worker",
+          "claude",
+          "--budget",
+          "30m",
+          "--json",
+        ],
+      ]);
+    }),
+  );
+
   it.effect("rejects unsupported Pi options before offering, dispatching or releasing a task", () =>
     Effect.gen(function* () {
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>

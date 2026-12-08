@@ -59,6 +59,7 @@ vi.mock("../../lib/agentdState", async () => {
   const canStop = Atom.make(true);
   return {
     ...bridge,
+    useAgentdWorkspaceTasks: () => ({ data: [], refresh: () => {} }),
     agentdEnvironment: {
       retryStart: { permissionAtom: () => canStop },
       tasks: ({ environmentId }: { environmentId: EnvironmentId }) =>

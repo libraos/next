@@ -4611,12 +4611,24 @@
     }
   ],
   "36329a2d69e8a374": "Não foi possível iniciar a tarefa",
+  "dc9d8ebcdb5371a0": "Workspace {name} (salvo: Iniciar o acorda)",
+  "4632d53fc1e22522": "Workspace {name} (salvo no limite de gastos)",
+  "c1b797f58ea5ce03": "Workspace {name} (inacessível)",
   "e88c9d8769544731": "Automático",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
   "bb58748e4b230007": "ChatGPT (Codex)",
   "0ea88f03b9a32fd9": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "56ecc3987bc77669": [
+    "É executada no workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", na cópia deste repositório dele, e usa os logins do workspace."
+  ],
   "5a34ca16d3ffeb8f": "É executado em uma máquina remota na nuvem e usa os recursos dela.",
   "1b20197d1f4264ba": "É executado neste computador e usa os recursos dele.",
   "0606bddb2fb895bd": "Run in the cloud",
@@ -4946,6 +4958,15 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "2c4c4666b0b7d80e": [
+    "No workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "9db1f4bd56357a35": "O workspace está salvo ou inacessível. Estas são as tarefas que ele informou por último.",
   "5810051944742768": "Este comando executa arquivos do projeto. A aprovação vale para eles como estão agora, e qualquer alteração em um deles pede aprovação de novo:",
   "a2947c86f59136c0": "Aguardando o destinatário assumir a tarefa",
   "36065867b7adee54": "Aguardando um worker remoto",
@@ -5042,6 +5063,7 @@
   "fb683f5224c73aab": "The {count} acceptance criteria take {length} characters, more than the {limit} LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first.",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
+  "b5707adf05126c53": "É executada no workspace {name}.",
   "5d93119a3f2967d9": "Executa em um Cloud Worker.",
   "a623a5ad170aca24": "Executa nesta máquina.",
   "51e5a66add056008": "Executa nesta máquina: {reason}.",

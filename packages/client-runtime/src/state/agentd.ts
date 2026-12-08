@@ -358,6 +358,15 @@ export function createAgentdEnvironmentAtoms<R, E>(
           whenUnknownRequest(WS_METHODS.agentdWorkspaces, { state: "unsupported" } as const),
         ),
     }),
+    // Engine reads inside a running workspace at most every 10 seconds and never wakes a saved one.
+    workspaceTasks: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:workspace-tasks",
+      staleTimeMs: 5_000,
+      execute: (_input: Record<string, never>) =>
+        request(WS_METHODS.agentdWorkspaceTasks, {}).pipe(
+          whenUnknownRequest(WS_METHODS.agentdWorkspaceTasks, []),
+        ),
+    }),
     workspaceAction: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-action",
       tag: WS_METHODS.agentdWorkspaceAction,

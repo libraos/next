@@ -38,6 +38,7 @@ import {
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
   type AgentdWorkspaces,
+  type AgentdWorkspaceTasks,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
@@ -194,6 +195,7 @@ export class AgentdBridge extends Context.Service<
       input: AgentdCloudReposInput,
     ) => Effect.Effect<AgentdCloudRepos, AgentdError>;
     readonly workspaces: () => Effect.Effect<AgentdWorkspaces, AgentdError>;
+    readonly workspaceTasks: () => Effect.Effect<ReadonlyArray<AgentdWorkspaceTasks>, AgentdError>;
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
@@ -984,6 +986,15 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     yield* decodeStartTask(input).pipe(
       Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
     );
+    const workspace = input.workspace;
+    if (workspace !== undefined) {
+      const started = yield* workspaces.start(
+        workspace,
+        yield* args(() => agentdArgs.newInWorkspace({ ...input, workspace })),
+      );
+      if (started.kind === "error") return yield* commandError(started.error.message);
+      return started.task;
+    }
     if (input.worker === "claude")
       yield* ensureClaudeTrust(input.cwd, input.trustClaudeFolder === true);
     return yield* input.where === "auto" ? startRouted(input) : startLocal(input);
@@ -1437,6 +1448,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudRepos: cloud.repos,
     cloudEstimate: cloud.estimate,
     workspaces: workspaces.list,
+    workspaceTasks: workspaces.tasks,
     workspaceAction: workspaces.act,
     workspaceCredential: workspaceCredentials.credential,
     cloudReview,

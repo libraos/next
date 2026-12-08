@@ -65,6 +65,18 @@ export type AgentdError = typeof AgentdError.Type;
 
 const NullableString = Schema.optionalKey(Schema.NullOr(Schema.String));
 const NullableNumber = Schema.optionalKey(Schema.NullOr(Schema.Number));
+/** `local` or `cloud`; an Engine inside a workspace names the workspace instead. */
+const PlacementJson = Schema.optionalKey(
+  Schema.NullOr(
+    Schema.Union([Schema.String, Schema.Struct({ kind: Schema.String, name: Schema.String })]),
+  ),
+);
+
+/** A workspace name as Engine accepts it. */
+export const AgentdWorkspaceName = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,39}$/),
+);
+
 export const AgentdCloudModelAccess = Schema.Literals(["libraos", "byok", "subscription"]);
 export type AgentdCloudModelAccess = typeof AgentdCloudModelAccess.Type;
 /** Whose plan a subscription job runs on: Claude Code on a Claude plan, Codex on a ChatGPT plan. */
@@ -102,7 +114,7 @@ export const AgentdHandoffListJsonRow = Schema.Struct({
   updated: NullableString,
   version: Schema.optionalKey(Schema.Number),
   cloud_usd: NullableNumber,
-  placement: NullableString,
+  placement: PlacementJson,
   route_reason: NullableString,
   route_where: NullableString,
   /** The offering session, and the tool and directory it joined from (absent once it is gone). */
@@ -217,7 +229,7 @@ export const AgentdHandoffShowJson = Schema.Struct({
   lease_branch: NullableString,
   lease_device: NullableString,
   cloud_state: NullableString,
-  placement: NullableString,
+  placement: PlacementJson,
   route_reason: NullableString,
   route_where: NullableString,
   /** checkout: an uploaded job's branch comes back only into the checkout it went up from. */
@@ -499,6 +511,8 @@ export const AgentdTaskRow = Schema.Struct({
   a2aState: NullableString,
   cloudUsd: NullableNumber,
   ...AgentdRouteFields,
+  /** The workspace it runs in, as that workspace's own Engine names it. */
+  workspace: Schema.optionalKey(AgentdWorkspaceName),
 });
 export type AgentdTaskRow = typeof AgentdTaskRow.Type;
 
@@ -721,6 +735,11 @@ export const AgentdStartTaskInput = Schema.Struct({
   where: Schema.optionalKey(Schema.Literal("auto")),
   /** With auto: Engine pushes the branch's commits first so the cloud job starts from them. */
   push: Schema.optionalKey(Schema.Boolean),
+  /** Run it in this workspace, in its checkout of `repository` (else the workspace's own repository). */
+  workspace: Schema.optionalKey(AgentdWorkspaceName),
+  repository: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/)),
+  ),
   cloud: Schema.optionalKey(Schema.Never),
 });
 export type AgentdStartTaskInput = typeof AgentdStartTaskInput.Type;
@@ -747,6 +766,8 @@ export const AgentdStartTaskResult = Schema.Struct({
   /** Where Engine placed an automatic task, and its code for why it stayed here. */
   placement: Schema.optionalKey(AgentdPlacement),
   routeReason: Schema.optionalKey(Schema.String),
+  /** Started in this workspace. */
+  workspace: Schema.optionalKey(AgentdWorkspaceName),
 });
 export type AgentdStartTaskResult = typeof AgentdStartTaskResult.Type;
 
@@ -958,11 +979,6 @@ export const AgentdCloudRepos = Schema.Union([
 ]);
 export type AgentdCloudRepos = typeof AgentdCloudRepos.Type;
 
-/** A workspace name as Engine accepts it. */
-export const AgentdWorkspaceName = Schema.String.check(
-  Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,39}$/),
-);
-
 export const AgentdWorkspaceState = Schema.Literals([
   "creating",
   "starting",
@@ -1009,6 +1025,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "set_failed",
   "clear_incomplete",
   "connection_lost",
+  "repo_not_in_workspace",
+  "not_ready",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -1026,6 +1044,15 @@ export const AgentdWorkspaces = Schema.Union([
   Schema.Struct({ state: Schema.Literal("failed"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaces = typeof AgentdWorkspaces.Type;
+
+/** One workspace's tasks, as its Engine last answered; unreachable ones keep the last read. */
+export const AgentdWorkspaceTasks = Schema.Struct({
+  name: AgentdWorkspaceName,
+  reachable: Schema.Boolean,
+  updatedAt: Schema.NullOr(Schema.String),
+  tasks: Schema.Array(AgentdTaskRow),
+});
+export type AgentdWorkspaceTasks = typeof AgentdWorkspaceTasks.Type;
 
 export const AgentdWorkspaceActionInput = Schema.Struct({
   name: AgentdWorkspaceName,

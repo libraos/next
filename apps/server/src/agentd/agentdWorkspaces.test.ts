@@ -1,7 +1,13 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
-import { makeWorkspaces, workspaceActionOf, workspacesOf } from "./agentdWorkspaces.ts";
+import {
+  makeWorkspaces,
+  workspaceActionOf,
+  workspacesOf,
+  workspaceStartOf,
+  workspaceTasksOf,
+} from "./agentdWorkspaces.ts";
 
 // A workspace object as docs/cli.md ("Workspace commands as JSON") gives it.
 const DEV = {
@@ -220,6 +226,138 @@ describe("makeWorkspaces", () => {
         ["workspace", "stop", "dev", "--json"],
         ["workspace", "rm", "dev", "--json"],
         ["workspace", "list", "--json"],
+      ]);
+    }),
+  );
+});
+
+const json = (...objects: Array<unknown>) => objects.map((o) => JSON.stringify(o)).join("\n");
+
+describe("workspaceTasksOf", () => {
+  it("reads a workspace's tasks, each shown in that workspace", () => {
+    const answer = workspaceTasksOf("dev", {
+      stdout: json({
+        workspace: "dev",
+        updated_at: "2026-12-08T13:00:00Z",
+        reachable: true,
+        tasks: [
+          { id: "hof-1", title: "Fix the build", state: "claimed", worker_running: true },
+          {
+            id: "hof-2",
+            title: "Old",
+            state: "done",
+            placement: { kind: "workspace", name: "dev" },
+          },
+          {
+            id: "hof-3",
+            title: "Sent on",
+            state: "claimed",
+            placement: "cloud",
+            cloud_state: "running",
+          },
+          { id: 7, title: "not a row" },
+        ],
+      }),
+      stderr: "",
+      code: 0,
+    });
+    expect(answer?.reachable).toBe(true);
+    expect(answer?.updatedAt).toBe("2026-12-08T13:00:00Z");
+    expect(answer?.tasks.map((task) => [task.id, task.workspace ?? null])).toEqual([
+      ["hof-1", "dev"],
+      ["hof-2", "dev"],
+      ["hof-3", null],
+    ]);
+  });
+
+  it("keeps a saved workspace's last read as unreachable", () => {
+    const answer = workspaceTasksOf("dev", {
+      stdout: json({ workspace: "dev", updated_at: null, reachable: false, tasks: [] }),
+      stderr: "",
+      code: 0,
+    });
+    expect(answer).toEqual({ name: "dev", reachable: false, updatedAt: null, tasks: [] });
+  });
+
+  it("is nothing when Engine has no workspace tasks", () => {
+    expect(
+      workspaceTasksOf("dev", { stdout: "", stderr: 'unknown command "tasks"', code: 1 }),
+    ).toBeNull();
+  });
+});
+
+describe("workspaceStartOf", () => {
+  it("reads the task after the wake stages", () => {
+    expect(
+      workspaceStartOf("dev", {
+        stdout: json(
+          { stage: "starting_engine", at: "2026-12-08T13:00:00Z" },
+          { stage: "ready", at: "2026-12-08T13:00:05Z" },
+          { id: "hof-9", state: "claimed", placement: { kind: "workspace", name: "dev" } },
+        ),
+        stderr: "",
+        code: 0,
+      }),
+    ).toEqual({
+      kind: "started",
+      task: { id: "hof-9", started: true, note: null, workspace: "dev" },
+    });
+  });
+
+  it("passes on Engine's refusal, such as no checkout of the repository inside", () => {
+    expect(
+      workspaceStartOf("dev", {
+        stdout: json({
+          error: { code: "repo_not_in_workspace", message: "dev has no checkout of example/web." },
+        }),
+        stderr: "",
+        code: 1,
+      }),
+    ).toEqual({
+      kind: "error",
+      error: { code: "repo_not_in_workspace", message: "dev has no checkout of example/web." },
+    });
+  });
+
+  it("says to update an Engine without workspace new", () => {
+    const answer = workspaceStartOf("dev", {
+      stdout: "",
+      stderr: 'unknown command "new" for "workspace"',
+      code: 2,
+    });
+    expect(answer.kind === "error" && answer.error.code).toBe("engine_older");
+  });
+});
+
+describe("makeWorkspaces tasks", () => {
+  it.effect("reads only the workspaces this computer holds the key of", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const workspaces = makeWorkspaces({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: (input) => {
+          calls.push(input.args);
+          const stdout =
+            input.args[1] === "list"
+              ? json({
+                  workspaces: [DEV, { ...DEV, name: "elsewhere", local_key: false }],
+                })
+              : json({ workspace: "dev", updated_at: null, reachable: true, tasks: [] });
+          return Effect.succeed({
+            stdout,
+            stderr: "",
+            code: 0,
+            timedOut: false,
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          } as never);
+        },
+      });
+      const answers = yield* workspaces.tasks();
+      expect(answers.map((answer) => answer.name)).toEqual(["dev"]);
+      expect(calls).toEqual([
+        ["workspace", "list", "--json"],
+        ["workspace", "tasks", "dev", "--json"],
       ]);
     }),
   );

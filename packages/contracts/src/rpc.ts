@@ -472,6 +472,7 @@ import {
   AgentdWorkspaceCredentialInput,
   AgentdWorkspaceCredential,
   AgentdWorkspaces,
+  AgentdWorkspaceTasks,
   AgentdCloudEstimate,
   AgentdCloudEstimateInput,
   AgentdCloudConfigureInput,
@@ -940,6 +941,7 @@ export const WS_METHODS = {
   agentdCloudRepos: "agentd.cloudRepos",
   agentdCloudEstimate: "agentd.cloudEstimate",
   agentdWorkspaces: "agentd.workspaces",
+  agentdWorkspaceTasks: "agentd.workspaceTasks",
   agentdWorkspaceAction: "agentd.workspaceAction",
   agentdWorkspaceSession: "agentd.workspaceSession",
   agentdWorkspaceCredential: "agentd.workspaceCredential",
@@ -2995,6 +2997,13 @@ const WsAgentdWorkspacesRpc = Rpc.make(WS_METHODS.agentdWorkspaces, {
   error: AgentdRpcError,
 });
 
+// The tasks of each workspace this computer can reach, from Engine's record of what each last said.
+const WsAgentdWorkspaceTasksRpc = Rpc.make(WS_METHODS.agentdWorkspaceTasks, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(AgentdWorkspaceTasks),
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceActionRpc = Rpc.make(WS_METHODS.agentdWorkspaceAction, {
   payload: AgentdWorkspaceActionInput,
   success: AgentdWorkspaceActionResult,
@@ -3735,6 +3744,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudReposRpc,
   WsAgentdCloudEstimateRpc,
   WsAgentdWorkspacesRpc,
+  WsAgentdWorkspaceTasksRpc,
   WsAgentdWorkspaceActionRpc,
   WsAgentdWorkspaceSessionRpc,
   WsAgentdWorkspaceCredentialRpc,

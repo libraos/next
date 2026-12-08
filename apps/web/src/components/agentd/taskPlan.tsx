@@ -148,9 +148,11 @@ export function useTaskPlan({
   const git = useEnvironmentQuery(
     cwd === null ? null : vcsEnvironment.status({ environmentId, input: { cwd } }),
   );
+  // A task in a workspace runs on its own checkout there, with the workspace's git identity.
+  const inWorkspace = cloud.workspace?.name ?? null;
   // Cloud workers commit as their own account, so only a local Start reads this host's identity.
   const gitIdentity = useAgentdGitIdentity(
-    cloud.enabled || cloud.waiting ? null : cwd,
+    cloud.enabled || cloud.waiting || inWorkspace !== null ? null : cwd,
     environmentId,
   );
   const gitIdentityMissing =
@@ -193,7 +195,7 @@ export function useTaskPlan({
   const editable: TaskFields = { ...filled, budget: fields.budget };
   const validation = prepareTaskFields(filled, { dollarBudgets });
   const worker = filled.worker ?? status.data?.defaultWorker ?? null;
-  const branch = git.data ? taskBranchProblem(git.data) : null;
+  const branch = git.data && inWorkspace === null ? taskBranchProblem(git.data) : null;
   // Where Engine would place an automatic task, shown before Start; Engine decides at Start.
   const route = cloud.routing.route;
   const account = cloud.routing.account;
@@ -302,7 +304,8 @@ export function useTaskPlan({
     engine,
     status: status.data,
     worker,
-    cloud: cloud.enabled || cloud.waiting,
+    // The workspace's Engine says when its worker can't run there.
+    cloud: cloud.enabled || cloud.waiting || inWorkspace !== null,
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
   const readinessText = useWorkerReadinessText(readiness);
@@ -446,7 +449,7 @@ export function useTaskPlan({
     ? cloud.checkingBalance
     : cloud.waiting ||
       readiness.kind === "unknown" ||
-      (cwd !== null && (git.data === null || gitIdentity.isPending));
+      (cwd !== null && inWorkspace === null && (git.data === null || gitIdentity.isPending));
 
   // A local dollar limit is promised only when agentd can hold it. An automatic task bound for the
   // cloud, now or once pushed, promises the budget Start sends, without the local default's dollars.
@@ -479,6 +482,7 @@ export function useTaskPlan({
       ? gt("LibraOS models")
       : null;
   const summary = [
+    inWorkspace === null ? null : gt("Workspace {name}", { name: inWorkspace }),
     cloud.enabled || cloud.waiting
       ? gt("Cloud Workers")
       : worker === null
@@ -523,7 +527,7 @@ export function useTaskPlan({
 
   const defaultBranch = branch === "protected" ? (git.data?.refName ?? null) : null;
   const whereLine =
-    cloud.enabled || cloud.waiting || defaultBranch === null
+    cloud.enabled || cloud.waiting || inWorkspace !== null || defaultBranch === null
       ? null
       : gt("Runs on a new branch in its own worktree, from {branch}.", { branch: defaultBranch });
 
@@ -550,7 +554,7 @@ export function useTaskPlan({
         kind: "refused",
         reason: gt("Couldn’t reach LibraOS Engine to check Cloud Workers."),
       };
-    if (!cloud.enabled) {
+    if (!cloud.enabled && inWorkspace === null) {
       const current = await refreshBranch({ environmentId, input: { cwd } });
       if (current._tag === "Failure") {
         return {
@@ -564,28 +568,38 @@ export function useTaskPlan({
       if (reason !== null) return { kind: "refused", reason };
     }
     const { goal, accept, check } = validation.input;
-    const input = cloud.enabled
-      ? cloud.input && {
-          goal,
-          accept,
-          check: check || null,
-          cwd,
-          cloud:
-            replacing === null ? cloud.input : { ...cloud.input, replaceSubmission: replacing },
-        }
-      : worker !== null && {
-          ...validation.input,
-          cwd,
-          worker,
-          ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-          ...(routed && route.local !== true
-            ? {
-                where: "auto" as const,
-                budget: autoSentBudget,
-                ...(route.push === true ? { push: true } : {}),
-              }
-            : {}),
-        };
+    const input =
+      inWorkspace !== null
+        ? worker !== null && {
+            ...validation.input,
+            cwd,
+            worker,
+            workspace: inWorkspace,
+            // Engine finds the workspace's checkout of this repository; else the workspace's own.
+            ...(cloud.origin === null ? {} : { repository: cloud.origin }),
+          }
+        : cloud.enabled
+          ? cloud.input && {
+              goal,
+              accept,
+              check: check || null,
+              cwd,
+              cloud:
+                replacing === null ? cloud.input : { ...cloud.input, replaceSubmission: replacing },
+            }
+          : worker !== null && {
+              ...validation.input,
+              cwd,
+              worker,
+              ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
+              ...(routed && route.local !== true
+                ? {
+                    where: "auto" as const,
+                    budget: autoSentBudget,
+                    ...(route.push === true ? { push: true } : {}),
+                  }
+                : {}),
+            };
     if (!input) return { kind: "refused", reason: gt("LibraOS Engine could not start the task.") };
     // The prompt was in view for this Start: once per window, not again on the next task.
     if (allowancePrompt !== null) dismissAllowancePrompt();

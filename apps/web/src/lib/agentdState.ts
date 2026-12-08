@@ -359,6 +359,14 @@ export function useAgentdWorkspaces(target: EnvironmentId) {
   );
 }
 
+export function useAgentdWorkspaceTasks(target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workspaceTasks({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
 /** What recent cloud jobs with this tool cost; null data when Engine has no estimate. */
 export function useAgentdCloudEstimate(
   tool: AgentdCloudEstimateInput["tool"] | null,

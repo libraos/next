@@ -17,6 +17,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
+import type { AgentdWorkspace } from "@t3tools/contracts";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import {
@@ -24,6 +25,7 @@ import {
   useAgentdCloudKeyFile,
   useAgentdCloudSetup,
   useAgentdCommands,
+  useAgentdWorkspaces,
 } from "~/lib/agentdState";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
@@ -105,10 +107,29 @@ export function useStartTaskCloud(
   // With routing the account decides (auto) unless the person picks a place; else Settings →
   // Workers' choice kept here, which the checkbox overrides per task.
   const routing = useCloudRouting(environmentId);
-  const [chosenWhere, setWhere] = useState<TaskWhere | null>(runOn ?? null);
-  const where = chosenWhere ?? defaultTaskWhere(routing.mode, workerDefaults.runTasksOn);
+  const [chosenWhere, chooseWhere] = useState<TaskWhere | null>(runOn ?? null);
+  // Workspaces this computer can reach; one chosen runs the task there, so it is no cloud choice.
+  const workspaceList = useAgentdWorkspaces(environmentId).data;
+  const workspaces =
+    workspaceList?.state === "listed"
+      ? workspaceList.workspaces.filter((workspace) => workspace.localKey)
+      : [];
+  const [chosenWorkspace, chooseWorkspace] = useState<string | null>(null);
+  const workspace = workspaces.find((entry) => entry.name === chosenWorkspace) ?? null;
+  const where =
+    workspace !== null
+      ? "local"
+      : (chosenWhere ?? defaultTaskWhere(routing.mode, workerDefaults.runTasksOn));
   const auto = routing.mode === "routing" && where === "auto";
   const requested = where === "cloud";
+  const setWhere = (next: TaskWhere) => {
+    chooseWorkspace(null);
+    chooseWhere(next);
+  };
+  const setWorkspace = (name: string) => {
+    chooseWorkspace(name);
+    chooseWhere("local");
+  };
   const setRequested = (checked: boolean) => setWhere(checked ? "cloud" : "local");
   const availability = useAgentdCloudSetup(cwd, environmentId, false);
   const probed = availability.data;
@@ -328,6 +349,9 @@ export function useStartTaskCloud(
     routing,
     where,
     setWhere,
+    workspaces,
+    workspace,
+    setWorkspace,
     auto,
     githubReady,
     // The App missing on the checkout's origin is no problem for another repository chosen.
@@ -383,53 +407,96 @@ export function useStartTaskCloud(
   };
 }
 
-/** Run on: automatic (the account decides), this machine, or Cloud Workers, which never falls back. */
+/**
+ * Run on: automatic (the account decides), this machine, Cloud Workers (which never falls back),
+ * or one of the workspaces this computer can reach.
+ */
 function WhereChoice({
   cloud,
   disabled,
   describedBy,
+  offersCloud = true,
 }: {
   readonly cloud: ReturnType<typeof useStartTaskCloud>;
   readonly disabled: boolean;
   readonly describedBy: string;
+  readonly offersCloud?: boolean;
 }) {
   const gt = useGT();
   const id = useId();
-  const items: Record<TaskWhere, string> = {
-    auto: gt("Automatic"),
-    local: gt("This machine"),
-    cloud: gt("Cloud Workers"),
+  const routing = cloud.mode === "routing";
+  const workspaceLabel = (workspace: AgentdWorkspace) => {
+    switch (workspace.state) {
+      case "saved":
+      case "saving":
+        return gt("Workspace {name} (saved: Start wakes it)", { name: workspace.name });
+      case "saved_at_limit":
+        return gt("Workspace {name} (saved at its spending limit)", { name: workspace.name });
+      case "unreachable":
+        return gt("Workspace {name} (can’t be reached)", { name: workspace.name });
+      default:
+        return gt("Workspace {name}", { name: workspace.name });
+    }
   };
+  const items: Record<string, string> = {
+    ...(routing ? { auto: gt("Automatic") } : {}),
+    local: gt("This machine"),
+    ...(offersCloud ? { cloud: gt("Cloud Workers") } : {}),
+    ...Object.fromEntries(
+      cloud.workspaces.map((workspace) => [
+        `workspace:${workspace.name}`,
+        workspaceLabel(workspace),
+      ]),
+    ),
+  };
+  const value = cloud.workspace === null ? cloud.where : `workspace:${cloud.workspace.name}`;
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>
         <T>Run on</T>
       </Label>
       <Select
-        value={cloud.where}
+        value={value}
         items={items}
         disabled={disabled}
-        onValueChange={(value) => {
-          if (value === "auto" || value === "local" || value === "cloud") cloud.setWhere(value);
+        onValueChange={(next) => {
+          if (typeof next !== "string") return;
+          if (next.startsWith("workspace:")) cloud.setWorkspace(next.slice("workspace:".length));
+          else if (next === "auto" || next === "local" || next === "cloud") cloud.setWhere(next);
         }}
       >
         <SelectTrigger id={id} aria-describedby={describedBy}>
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>
-          <SelectItem value="auto">{items.auto}</SelectItem>
-          <SelectItem value="local">{items.local}</SelectItem>
-          <SelectItem value="cloud">{items.cloud}</SelectItem>
+          {Object.entries(items).map(([key, label]) => (
+            <SelectItem key={key} value={key}>
+              {label}
+            </SelectItem>
+          ))}
         </SelectPopup>
       </Select>
     </div>
   );
 }
 
-function WorkerLocation({ id, cloud }: { readonly id: string; readonly cloud: boolean }) {
+function WorkerLocation({
+  id,
+  cloud,
+  workspace = null,
+}: {
+  readonly id: string;
+  readonly cloud: boolean;
+  readonly workspace?: string | null;
+}) {
   return (
     <p id={id} className="text-xs text-muted-foreground">
-      {cloud ? (
+      {workspace !== null ? (
+        <T>
+          Runs in workspace <Var>{workspace}</Var>, in its own checkout of this repository, and uses
+          the workspace’s sign-ins.
+        </T>
+      ) : cloud ? (
         <T>Runs on a remote cloud machine and uses its resources.</T>
       ) : (
         <T>Runs on this computer and uses its resources.</T>
@@ -516,7 +583,7 @@ export function StartTaskCloud({
   if (cloud.unreachable) {
     return (
       <div className="space-y-1.5">
-        {cloud.mode === "routing" ? (
+        {cloud.mode === "routing" || cloud.workspaces.length > 0 ? (
           <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where ${id}-down`} />
         ) : (
           <div className="flex items-center gap-2">
@@ -532,7 +599,11 @@ export function StartTaskCloud({
             </Label>
           </div>
         )}
-        <WorkerLocation id={`${id}-where`} cloud={cloud.requested} />
+        <WorkerLocation
+          id={`${id}-where`}
+          cloud={cloud.requested}
+          workspace={cloud.workspace?.name ?? null}
+        />
         <div className="flex items-center gap-2">
           <p id={`${id}-down`} role="status" className="text-xs text-muted-foreground">
             {cloud.checkoutUnknown ? (
@@ -561,10 +632,27 @@ export function StartTaskCloud({
     );
   }
   if (!setup?.supported) {
-    return cloud.waiting ? null : <WorkerLocation id={`${id}-where`} cloud={false} />;
+    if (cloud.waiting) return null;
+    const location = (
+      <WorkerLocation id={`${id}-where`} cloud={false} workspace={cloud.workspace?.name ?? null} />
+    );
+    // No Cloud Workers here: the picker still offers the workspaces.
+    return cloud.workspaces.length > 0 ? (
+      <div className="space-y-1.5">
+        <WhereChoice
+          cloud={cloud}
+          disabled={disabled}
+          describedBy={`${id}-where`}
+          offersCloud={false}
+        />
+        {location}
+      </div>
+    ) : (
+      location
+    );
   }
   const whereChoice =
-    cloud.mode === "routing" ? (
+    cloud.mode === "routing" || cloud.workspaces.length > 0 ? (
       <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where`} />
     ) : (
       <div className="flex items-center gap-2">
@@ -614,7 +702,11 @@ export function StartTaskCloud({
           </T>
         </p>
       ) : (
-        <WorkerLocation id={`${id}-where`} cloud={cloud.enabled} />
+        <WorkerLocation
+          id={`${id}-where`}
+          cloud={cloud.enabled}
+          workspace={cloud.workspace?.name ?? null}
+        />
       )}
       {cloud.enabled ? (
         <div className="space-y-3 rounded-lg border border-border p-3">
