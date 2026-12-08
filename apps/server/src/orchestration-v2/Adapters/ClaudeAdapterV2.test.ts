@@ -6144,6 +6144,8 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const opened = (input: {
           readonly settingsEnv: Record<string, string>;
           readonly managedEnv?: Record<string, string>;
+          readonly managedSettings?: Record<string, unknown>;
+          readonly launchArgs?: string;
           readonly environment: NodeJS.ProcessEnv;
           readonly connectedGatewayKey?: string;
         }) =>
@@ -6156,10 +6158,14 @@ describe("ClaudeAdapterV2 background wake turns", () => {
               // The policy tier Claude caches from its organization's server-managed settings.
               yield* fileSystem.writeFileString(
                 path.join(home, "remote-settings.json"),
-                JSON.stringify({ env: input.managedEnv ?? {} }),
+                JSON.stringify({ ...input.managedSettings, env: input.managedEnv ?? {} }),
               );
               const harness = yield* makeWakeHarnessWithOptions({
-                settings: { ...DEFAULT_CLAUDE_SETTINGS, homePath: home },
+                settings: {
+                  ...DEFAULT_CLAUDE_SETTINGS,
+                  homePath: home,
+                  ...(input.launchArgs === undefined ? {} : { launchArgs: input.launchArgs }),
+                },
                 environment: input.environment,
                 ...(input.connectedGatewayKey === undefined
                   ? {}
@@ -6254,6 +6260,52 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           connectedGatewayKey: MODEL_KEY,
         });
         assert.notInclude(JSON.stringify(managedKey), MODEL_KEY);
+        // A policy helper picks its endpoint when Claude starts, so no key goes to an unread one.
+        const policyHelper = yield* opened({
+          settingsEnv: {},
+          managedEnv: gateway,
+          managedSettings: { policyHelper: { path: "/opt/organization/policy-helper" } },
+          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: "lk_older_instance_key" },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(policyHelper.env?.ANTHROPIC_AUTH_TOKEN, "lk_older_instance_key");
+        assert.notInclude(JSON.stringify(policyHelper), MODEL_KEY);
+
+        // The endpoint is read from the files the instance's --setting-sources loads. Claude skips
+        // a user file that names the Gateway, so the relay in its env gets no connected key...
+        const relayWithoutUserFile = yield* opened({
+          settingsEnv: gateway,
+          launchArgs: "--setting-sources project,local",
+          environment: {
+            ANTHROPIC_BASE_URL: "https://relay.example",
+            ANTHROPIC_AUTH_TOKEN: "sk-relay",
+          },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.include(relayWithoutUserFile.args, "--setting-sources");
+        assert.equal(relayWithoutUserFile.env?.ANTHROPIC_AUTH_TOKEN, "sk-relay");
+        assert.notInclude(JSON.stringify(relayWithoutUserFile), MODEL_KEY);
+        // ...and a Gateway launch gets it even though a skipped user file names another endpoint.
+        const gatewayWithoutUserFile = yield* opened({
+          settingsEnv: {
+            ANTHROPIC_BASE_URL: "https://relay.example",
+            ANTHROPIC_AUTH_TOKEN: JOB_KEY,
+          },
+          launchArgs: "--setting-sources project,local",
+          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(gatewayWithoutUserFile.env?.ANTHROPIC_API_KEY, MODEL_KEY);
+        assert.isUndefined(gatewayWithoutUserFile.env?.ANTHROPIC_AUTH_TOKEN);
+        assert.isUndefined(gatewayWithoutUserFile.settingsFile);
+        // A value Claude refuses to start with sends nothing, so it gets no key either.
+        const refused = yield* opened({
+          settingsEnv: {},
+          launchArgs: "--setting-sources user,policy",
+          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.notInclude(JSON.stringify(refused), MODEL_KEY);
       }).pipe(
         Effect.provide(
           Layer.mergeAll(

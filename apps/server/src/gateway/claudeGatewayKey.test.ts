@@ -9,6 +9,7 @@ import { vi } from "vite-plus/test";
 import {
   claudeAtLibraosGateway,
   claudeEndpointKey,
+  claudeLaunchSettingSources,
   readClaudeKeySettings,
   withLibraosClaudeKey,
 } from "./claudeGatewayKey.ts";
@@ -22,6 +23,7 @@ const GATEWAY = "https://api.libraos.com";
 const MODEL_KEY = "lk_model_key_0123456789";
 // The Cloud Workers key a device sign-in also makes; the Gateway refuses it on /v1.
 const JOB_KEY = "lk_job_api_key_9876543210";
+const ALL_SOURCES = ["user", "project", "local"] as const;
 
 describe("claudeEndpointKey", () => {
   it("sends the connected key to LibraOS Gateway whatever Claude's settings name", () => {
@@ -170,6 +172,33 @@ describe("managed settings", () => {
   });
 });
 
+describe("claudeLaunchSettingSources", () => {
+  it("reads --setting-sources as Claude does", () => {
+    assert.deepStrictEqual(claudeLaunchSettingSources(undefined), ALL_SOURCES);
+    assert.deepStrictEqual(claudeLaunchSettingSources("--verbose"), ALL_SOURCES);
+    assert.deepStrictEqual(claudeLaunchSettingSources("--setting-sources project,local"), [
+      "project",
+      "local",
+    ]);
+    assert.deepStrictEqual(claudeLaunchSettingSources("--setting-sources=' user , local'"), [
+      "user",
+      "local",
+    ]);
+    assert.deepStrictEqual(claudeLaunchSettingSources('--setting-sources ""'), []);
+    // The last one counts.
+    assert.deepStrictEqual(
+      claudeLaunchSettingSources("--setting-sources user --setting-sources project"),
+      ["project"],
+    );
+  });
+
+  it("gives none for a value Claude refuses to start with", () => {
+    assert.isUndefined(claudeLaunchSettingSources("--setting-sources"));
+    assert.isUndefined(claudeLaunchSettingSources("--setting-sources user,policy"));
+    assert.isUndefined(claudeLaunchSettingSources("--setting-sources user,,local"));
+  });
+});
+
 describe("readClaudeKeySettings", () => {
   const layout = Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -179,8 +208,8 @@ describe("readClaudeKeySettings", () => {
     const cwd = path.join(root, "workspace");
     yield* fileSystem.makeDirectory(homePath);
     yield* fileSystem.makeDirectory(path.join(cwd, ".claude"), { recursive: true });
-    const write = (file: string, env: Record<string, unknown>) =>
-      fileSystem.writeFileString(file, JSON.stringify({ env }));
+    const write = (file: string, env: Record<string, unknown>, rest?: Record<string, unknown>) =>
+      fileSystem.writeFileString(file, JSON.stringify({ ...rest, env }));
     return {
       homePath,
       cwd,
@@ -189,8 +218,8 @@ describe("readClaudeKeySettings", () => {
         write(path.join(cwd, ".claude", "settings.json"), env),
       local: (env: Record<string, unknown>) =>
         write(path.join(cwd, ".claude", "settings.local.json"), env),
-      managed: (env: Record<string, unknown>) =>
-        write(path.join(homePath, "remote-settings.json"), env),
+      managed: (env: Record<string, unknown>, rest?: Record<string, unknown>) =>
+        write(path.join(homePath, "remote-settings.json"), env, rest),
     };
   });
 
@@ -205,7 +234,7 @@ describe("readClaudeKeySettings", () => {
           homePath: files.homePath,
           cwd: files.cwd,
           flagSettings,
-          fileSources: true,
+          settingSources: ALL_SOURCES,
         });
       // Local beats project beats user; a value that is not a string is not read.
       assert.deepStrictEqual(yield* read(), {
@@ -238,16 +267,65 @@ describe("readClaudeKeySettings", () => {
         homePath: files.homePath,
         cwd: files.cwd,
         flagSettings: { env: { ANTHROPIC_BASE_URL: GATEWAY } },
-        fileSources: false,
+        settingSources: [],
       });
       assert.deepStrictEqual(noFiles?.settingsEnv, { ANTHROPIC_BASE_URL: GATEWAY });
       const noDirectory = yield* readClaudeKeySettings({
         homePath: files.homePath,
         cwd: null,
         flagSettings: undefined,
-        fileSources: true,
+        settingSources: ALL_SOURCES,
       });
       assert.deepStrictEqual(noDirectory?.settingsEnv, { ANTHROPIC_AUTH_TOKEN: JOB_KEY });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reads only the files the launch's setting sources load", () =>
+    Effect.gen(function* () {
+      const files = yield* layout;
+      yield* files.user({ ANTHROPIC_BASE_URL: GATEWAY, ANTHROPIC_AUTH_TOKEN: JOB_KEY });
+      yield* files.project({ ANTHROPIC_API_KEY: "sk-project" });
+      yield* files.local({ ANTHROPIC_BASE_URL: "https://local.example" });
+      const read = (settingSources: ReadonlyArray<"user" | "project" | "local">) =>
+        readClaudeKeySettings({
+          homePath: files.homePath,
+          cwd: files.cwd,
+          flagSettings: undefined,
+          settingSources,
+        });
+      // Claude does not read the user file that names the Gateway, so neither does this.
+      const withoutUser = yield* read(["project", "local"]);
+      assert.deepStrictEqual(withoutUser?.settingsEnv, {
+        ANTHROPIC_BASE_URL: "https://local.example",
+        ANTHROPIC_API_KEY: "sk-project",
+      });
+      assert.deepStrictEqual((yield* read(["project"]))?.settingsEnv, {
+        ANTHROPIC_API_KEY: "sk-project",
+      });
+      assert.deepStrictEqual((yield* read(["user"]))?.settingsEnv, {
+        ANTHROPIC_BASE_URL: GATEWAY,
+        ANTHROPIC_AUTH_TOKEN: JOB_KEY,
+      });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("gives none when managed settings run a policy helper", () =>
+    Effect.gen(function* () {
+      const files = yield* layout;
+      const read = readClaudeKeySettings({
+        homePath: files.homePath,
+        cwd: files.cwd,
+        flagSettings: undefined,
+        settingSources: ALL_SOURCES,
+      });
+      yield* files.managed({ ANTHROPIC_BASE_URL: GATEWAY });
+      assert.isDefined(yield* read);
+      // Claude applies the helper's output at startup, so it can send requests elsewhere.
+      yield* files.managed(
+        { ANTHROPIC_BASE_URL: GATEWAY },
+        { policyHelper: { path: "/opt/organization/policy-helper" } },
+      );
+      assert.isUndefined(yield* read);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -259,7 +337,7 @@ describe("readClaudeKeySettings", () => {
         homePath: files.homePath,
         cwd: files.cwd,
         flagSettings: { env: { ANTHROPIC_BASE_URL: GATEWAY } },
-        fileSources: true,
+        settingSources: ALL_SOURCES,
       });
       assert.isUndefined(read);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),

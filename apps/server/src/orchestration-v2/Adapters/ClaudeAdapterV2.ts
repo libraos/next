@@ -212,6 +212,7 @@ import {
 import * as ServerConfig from "../../config.ts";
 import {
   claudeAtLibraosGateway,
+  claudeLaunchSettingSources,
   readClaudeKeySettings,
   withLibraosClaudeKey,
 } from "../../gateway/claudeGatewayKey.ts";
@@ -6585,12 +6586,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     environment: NodeJS.ProcessEnv,
   ) {
     const unchanged = { environment, settingsEnv: undefined };
-    if (adapterOptions.connectedGatewayKey === undefined) return unchanged;
+    // The launch passes the instance's --setting-sources on to Claude, so read only those files.
+    const settingSources = claudeLaunchSettingSources(adapterOptions.settings.launchArgs);
+    if (adapterOptions.connectedGatewayKey === undefined || settingSources === undefined) {
+      return unchanged;
+    }
     const keySettings = yield* readClaudeKeySettings({
       homePath,
       cwd,
       flagSettings: launchArgSettings,
-      fileSources: true,
+      settingSources,
     }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),

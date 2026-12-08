@@ -3,6 +3,7 @@ import {
   type Settings as ClaudeSdkSettings,
 } from "@anthropic-ai/claude-agent-sdk";
 import { LIBRAOS_GATEWAY_ORIGIN } from "@t3tools/contracts";
+import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -12,6 +13,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { claudeLocalSettingsDirectory } from "../provider/Drivers/ClaudeHome.ts";
+import { claudeLaunchArgParseOptions } from "../provider/Drivers/ClaudeSkills.ts";
 
 // Which key a Claude Code process sends LibraOS Gateway. The device holds two LibraOS keys after a
 // sign-in: the model key this app connected, and a Cloud Workers key the Gateway refuses (403
@@ -136,18 +138,48 @@ export interface ClaudeKeySettings {
   readonly managedEnv: ClaudeKeyVariables;
 }
 
+/** The settings files `--setting-sources` picks from. */
+export type ClaudeSettingSource = "user" | "project" | "local";
+
+export const CLAUDE_SETTING_SOURCES: ReadonlyArray<ClaudeSettingSource> = [
+  "user",
+  "project",
+  "local",
+];
+
+const isClaudeSettingSource = (source: string): source is ClaudeSettingSource =>
+  CLAUDE_SETTING_SOURCES.some((known) => known === source);
+
+/**
+ * The settings files a launch reads, from its `--setting-sources` as Claude parses it: all without
+ * the flag, none for "", and undefined for a value Claude refuses to start with.
+ */
+export function claudeLaunchSettingSources(
+  launchArgs: string | undefined,
+): ReadonlyArray<ClaudeSettingSource> | undefined {
+  const value = parseCliArgs(launchArgs ?? "", claudeLaunchArgParseOptions).flags[
+    "setting-sources"
+  ];
+  if (value === undefined) return CLAUDE_SETTING_SOURCES;
+  if (value === null) return undefined;
+  if (value === "") return [];
+  const sources = value.split(",").map((source) => source.trim());
+  return sources.every(isClaudeSettingSource) ? sources : undefined;
+}
+
 /**
  * Claude's endpoint and key variables from its settings, in its precedence: managed over flag
- * (`--settings`) over local over project over user. None when the managed tier cannot be read, so
- * the connected key never goes to an endpoint chosen there.
+ * (`--settings`) over local over project over user, reading only the files the launch reads. None
+ * when the managed tier cannot be read, or runs a policy helper that can choose another endpoint
+ * at startup, so the connected key never goes to an endpoint chosen there.
  */
 export const readClaudeKeySettings = Effect.fn("readClaudeKeySettings")(function* (input: {
   /** The Claude home the process uses (CLAUDE_CONFIG_DIR). */
   readonly homePath: string;
   readonly cwd: string | null;
   readonly flagSettings: { readonly env?: unknown } | undefined;
-  /** False for a launch with `--setting-sources ""`, which reads no user, project or local file. */
-  readonly fileSources: boolean;
+  /** The files the launch reads (`--setting-sources`); an investigation reads none. */
+  readonly settingSources: ReadonlyArray<ClaudeSettingSource>;
 }): Effect.fn.Return<ClaudeKeySettings | undefined, never, FileSystem.FileSystem | Path.Path> {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -165,36 +197,38 @@ export const readClaudeKeySettings = Effect.fn("readClaudeKeySettings")(function
         ...(remote === undefined ? {} : { serverManagedSettings: remote as ClaudeSdkSettings }),
       }),
     catch: (cause) => new ClaudeManagedSettingsError({ cause }),
-  }).pipe(
-    Effect.map((resolved) => keyVariablesOf(resolved.effective.env)),
-    Effect.option,
-  );
-  if (Option.isNone(managed)) return undefined;
+  }).pipe(Effect.option);
+  // The SDK does not run a policy helper, whose output Claude puts above everything read here.
+  if (Option.isNone(managed) || managed.value.effective.policyHelper !== undefined) {
+    return undefined;
+  }
+  const managedEnv = keyVariablesOf(managed.value.effective.env);
+  const reads = (source: ClaudeSettingSource) => input.settingSources.includes(source);
   // The files and order of ClaudeAdapterV2's settingsFilesByPrecedence, lowest first.
   const localDirectory =
-    input.cwd === null || !input.fileSources
+    input.cwd === null || !reads("local")
       ? undefined
       : yield* claudeLocalSettingsDirectory(input.cwd);
-  const files = !input.fileSources
-    ? []
-    : [
-        path.join(input.homePath, "settings.json"),
-        ...(input.cwd === null || localDirectory === undefined
-          ? []
-          : [
-              path.join(input.cwd, ".claude", "settings.json"),
-              ...(localDirectory === input.cwd
-                ? []
-                : [path.join(input.cwd, ".claude", "settings.local.json")]),
-              path.join(localDirectory, ".claude", "settings.local.json"),
-            ]),
-      ];
+  const files = [
+    ...(reads("user") ? [path.join(input.homePath, "settings.json")] : []),
+    ...(input.cwd === null || !reads("project")
+      ? []
+      : [path.join(input.cwd, ".claude", "settings.json")]),
+    ...(input.cwd === null || localDirectory === undefined
+      ? []
+      : [
+          ...(localDirectory === input.cwd
+            ? []
+            : [path.join(input.cwd, ".claude", "settings.local.json")]),
+          path.join(localDirectory, ".claude", "settings.local.json"),
+        ]),
+  ];
   const fileEnv: ClaudeKeyVariables = {};
   for (const file of files) {
     Object.assign(fileEnv, keyVariablesOf((yield* readSettings(file))?.env));
   }
   return {
-    settingsEnv: { ...fileEnv, ...keyVariablesOf(input.flagSettings?.env), ...managed.value },
-    managedEnv: managed.value,
+    settingsEnv: { ...fileEnv, ...keyVariablesOf(input.flagSettings?.env), ...managedEnv },
+    managedEnv,
   };
 });

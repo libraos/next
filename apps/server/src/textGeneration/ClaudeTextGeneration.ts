@@ -43,6 +43,7 @@ import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/Claude
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import {
+  CLAUDE_SETTING_SOURCES,
   claudeAtLibraosGateway,
   readClaudeKeySettings,
   withLibraosClaudeKey,
@@ -301,7 +302,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
       homePath: claudeHomePath,
       cwd: workingDirectory,
       flagSettings: baseSettings,
-      fileSources: !investigate,
+      settingSources: investigate ? [] : CLAUDE_SETTING_SOURCES,
     }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
