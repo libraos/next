@@ -51,6 +51,12 @@ const PI_SESSIONS_DIR = "sessions";
 export const clearPiGatewayAgentDir = Effect.fn("PiGatewayAgent.clear")(function* (dir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  // A link to a directory moved elsewhere is the user's storage: only the link goes, its files stay.
+  const linked = yield* fs.lstat(dir).pipe(
+    Effect.map((info) => info.type === "SymbolicLink"),
+    Effect.orElseSucceed(() => false),
+  );
+  if (linked) return yield* removePiGatewayAgentDir(dir);
   if (!(yield* fs.exists(dir))) return;
   for (const entry of yield* fs.readDirectory(dir)) {
     if (entry === PI_SESSIONS_DIR) continue;

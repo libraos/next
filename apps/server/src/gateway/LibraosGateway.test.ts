@@ -930,6 +930,32 @@ it.effect.each(["signed-in key", "pasted key"] as const)(
   },
 );
 
+it.effect("disconnecting leaves the files of a Pi directory linked elsewhere", () => {
+  const { layer } = setup({ holdStartup: true });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const config = yield* ServerConfig.ServerConfig;
+    const piDir = path.join(config.stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
+
+    assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
+    const storage = yield* fs.makeTempDirectoryScoped();
+    const movedDir = path.join(storage, "libraos-pi");
+    yield* fs.rename(piDir, movedDir);
+    const userData = path.join(movedDir, "extensions", "local-notes.md");
+    yield* fs.makeDirectory(path.dirname(userData), { recursive: true });
+    yield* fs.writeFileString(userData, "User-owned extension notes");
+    yield* fs.symlink(movedDir, piDir);
+
+    assert.isFalse((yield* gateway.disconnect).connected);
+    assert.strictEqual(yield* fs.readFileString(userData), "User-owned extension notes");
+    assert.isTrue(yield* fs.exists(path.join(movedDir, "models.json")));
+    // Only the link, which is the server's, goes: as removing the directory always did.
+    assert.isFalse(yield* fs.exists(piDir));
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("sign-in gets the device's cloud key from Console and has agentd install it", () => {
   const { secrets, cloud, installs, logs, layer } = setup({ cloudKey: cloudKeyMade });
   return Effect.gen(function* () {
