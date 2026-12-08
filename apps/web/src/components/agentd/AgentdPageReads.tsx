@@ -119,7 +119,7 @@ export function AgentdStatusDetails({
               variant="outline"
               render={<Link to="/welcome" search={{ screen: "team" }} />}
             >
-              <T>Join a team</T>
+              <T>Connect to an Engine team server</T>
             </Button>
           </>
         ) : status.teamServer ? (

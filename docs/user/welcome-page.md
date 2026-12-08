@@ -3,8 +3,8 @@
 LibraOS Next shows a Welcome page, **Welcome to LibraOS Next**, when you open a
 new installation. Existing workspaces skip it. You can check your agents, sign in
 to LibraOS, connect a key or gateway, and import projects you have used before.
-You do not need an account to open the page. To join a team, use **Join a team**
-in Settings.
+You do not need an account to open the page. Invited to a LibraOS team? Accept
+the email invite in your browser, then sign in to LibraOS with that email.
 
 To see the page again, go to **Settings → About → Welcome page** and select
 **Open**. Direct links, such as Settings, open normally before setup is done.
@@ -154,9 +154,11 @@ installed on that computer. Until it is, the model picker shows that source as
 needing Claude Code, and **Install** opens the step that installs it. The same
 holds for Codex and opencode.
 
-**Join a team**, in the Settings sidebar, takes a **Team invitation link** from
-your team and enrolls this device with its LibraOS Engine server. Joining needs
-maintenance access to the environment.
+**Engine team server**, in the Settings sidebar, takes an **Engine invitation link**
+from a self-hosted LibraOS Engine team server and enrolls this device with it.
+Connecting needs maintenance access to the environment. It is not how you join a
+LibraOS team: if you paste a LibraOS team invite there, the page tells you to open
+it in your browser and offers to sign in to LibraOS.
 
 ### Hosted knowledge base
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { joinedPersonName, joinTeamReturnPath, parseTeamInvitation } from "./JoinTeamScreen.logic";
+import {
+  consoleTeamInvitation,
+  joinedPersonName,
+  joinTeamReturnPath,
+  parseTeamInvitation,
+} from "./JoinTeamScreen.logic";
 
 describe("team invitation links", () => {
   it.each([
@@ -54,6 +59,48 @@ describe("team invitation links", () => {
     ],
   ])("rejects %s without returning the link or ticket", (link, reason) => {
     expect(parseTeamInvitation(link)).toEqual({ ok: false, reason });
+  });
+});
+
+describe("LibraOS Team invitations from Console", () => {
+  const consoleOrigin = "https://console.libraos.com";
+
+  it.each([
+    "https://console.libraos.com/team/join?token=tok_0123456789abcdef",
+    " https://console.libraos.com/team/join?token=tok_0123456789abcdef&ws=acme ",
+    "https://Console.LibraOS.com:443/team/join/",
+    "https://console.libraos.com/team/join",
+  ])("recognises %s", (link) => {
+    expect(consoleTeamInvitation(link, consoleOrigin)).toBe(new URL(link.trim()).href);
+  });
+
+  it.each([
+    "https://team.example/team/join?token=tok_0123456789abcdef",
+    "https://console.libraos.com.evil.example/team/join?token=tok_0123456789abcdef",
+    "https://evil.example/https://console.libraos.com/team/join?token=tok_0123456789abcdef",
+    "http://console.libraos.com/team/join?token=tok_0123456789abcdef",
+    "https://someone@console.libraos.com/team/join?token=tok_0123456789abcdef",
+    "https://console.libraos.com/team/joined?token=tok_0123456789abcdef",
+    "https://console.libraos.com/credits?next=/team/join",
+    "https://team.example:21490/join?ticket=adt_0123456789abcdef",
+    "not a link",
+  ])("leaves %s alone", (link) => {
+    expect(consoleTeamInvitation(link, consoleOrigin)).toBeNull();
+  });
+
+  it("follows the Console origin a development run uses", () => {
+    const link = "http://localhost:8080/team/join?token=tok_0123456789abcdef";
+    expect(consoleTeamInvitation(link, "http://localhost:8080")).toBe(link);
+    expect(consoleTeamInvitation(link, consoleOrigin)).toBeNull();
+  });
+
+  it("leaves Engine invitation links to the ticket parse", () => {
+    const link = "https://team.example:21490/join?ticket=adt_0123456789abcdef";
+    expect(consoleTeamInvitation(link, consoleOrigin)).toBeNull();
+    expect(parseTeamInvitation(link)).toMatchObject({
+      ok: true,
+      server: "https://team.example:21490",
+    });
   });
 });
 
