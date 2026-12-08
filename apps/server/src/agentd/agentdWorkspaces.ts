@@ -17,16 +17,20 @@ import * as Schema from "effect/Schema";
 import type { ProcessRunner } from "../processRunner.ts";
 
 // An Engine before `workspace … --json` says so in these words.
-const UNSUPPORTED = /\bunknown (?:sub)?command\b|\bflag provided but not defined\b/i;
+export const UNSUPPORTED = /\bunknown (?:sub)?command\b|\bflag provided but not defined\b/i;
 
 const isName = Schema.is(AgentdWorkspaceName);
 const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
 
-type Output = { readonly stdout: string; readonly stderr: string; readonly code: number | null };
+export type Output = {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly code: number | null;
+};
 
-const record = (value: unknown): Record<string, unknown> | null =>
+export const record = (value: unknown): Record<string, unknown> | null =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
@@ -34,11 +38,11 @@ const record = (value: unknown): Record<string, unknown> | null =>
 const amount = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 
-const text = (value: unknown): string | null =>
+export const text = (value: unknown): string | null =>
   typeof value === "string" && value.length > 0 ? value.slice(0, 500) : null;
 
 /** The JSON objects Engine printed, one per line; anything else on a line is skipped. */
-function lines(stdout: string): Array<Record<string, unknown>> {
+export function lines(stdout: string): Array<Record<string, unknown>> {
   return stdout.split("\n").flatMap((line) => {
     try {
       const parsed = record(JSON.parse(line));

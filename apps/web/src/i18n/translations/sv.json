@@ -3873,9 +3873,45 @@
   "871625f40ba78a3d": "Stäng instrumentpanelen",
   "1df00de05b51b3cb": "Öppnar instrumentpanelen…",
   "e32354223110eee5": "Öppna instrumentpanelen",
+  "df31445817c2a770": "Dölj inloggningsuppgifter",
+  "9a9a0b180431832f": "Inloggningsuppgifter",
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
   "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
+  "4ecbe85f7c82f1e3": "Kontrollera",
+  "cf7c73410315c8c6": "Rensa",
+  "8f5e3aa9a5952dd7": "De stannar i arbetsytan när den sparas och väcks, tills du rensar dem. När de väl är sparade visas de aldrig igen.",
+  "2ed6574923d52e3e": "Git-identitet",
+  "effdcd633af15789": "E-post",
+  "24e28240329753a5": "Ange identitet",
+  "7ca9c9a15764489d": "GitHub",
+  "35a1e049c042e8b8": [
+    "Använd datorns GitHub-inloggning (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
+  "fd347d76d87b2be3": "Logga in där inne: öppna terminalen och kör gh auth login.",
+  "580b5659400b169e": [
+    "Det här kopierar GitHub-token som datorn använder för ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " till arbetsytan. Eller logga in där inne i stället: öppna terminalen och kör gh auth login."
+  ],
+  "8257030da7a4ad4e": "Modell",
+  "19cdb711743b8718": "API-nyckel för modell",
+  "f3ef6f351a60dd01": "Ange nyckel",
+  "8e57e6f210b658be": "En LibraOS-nyckel eller en annan API-nyckel för modeller, för Claude- och Codex-arbetarna där inne. Eller logga in på ett Claude- eller ChatGPT-abonnemang där inne: öppna terminalen och kör claude, eller codex login.",
+  "fc05a3512bf05489": "Kontrollerar…",
+  "dab1607c14cbd7c4": "Inte angiven",
+  "d817e1150bd781f2": "Inte inloggad",
+  "382c2e1d8621b6ec": "Gick inte att avgöra",
   "2252c202442904ae": [
     "Running ",
     {
@@ -8268,7 +8304,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "fc05a3512bf05489": "Kontrollerar…",
   "90f46dbf8782cfde": "Anslut",
   "0decc23255be18b4": "Logga in med LibraOS i stället",
   "72a43329319ab2bf": "OpenAI stöder Codex, opencode och Pi.",
@@ -10138,7 +10173,6 @@
     " för att använda diktering med OpenRouter."
   ],
   "d7acad5dde4c1d1b": "Söker efter en API-nyckel…",
-  "8257030da7a4ad4e": "Modell",
   "418d9b293a8983a9": [
     "Be en administratör på ",
     {

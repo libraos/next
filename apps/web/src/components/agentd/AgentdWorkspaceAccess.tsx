@@ -20,6 +20,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { Button } from "../ui/button";
+import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
 
 type Terminal = Extract<AgentdWorkspaceSession, { kind: "terminal" }>;
 
@@ -44,6 +45,10 @@ export function AgentdWorkspaceAccess({
   const gt = useGT();
   const allowed = useAtomValue(agentdEnvironment.workspaceSession.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceSession, { reportFailure: false });
+  const credentialsAllowed = useAtomValue(
+    agentdEnvironment.workspaceCredential.permissionAtom(environmentId),
+  );
+  const [credentials, setCredentials] = useState(false);
   const primary = usePrimaryEnvironmentId();
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [ended, setEnded] = useState(false);
@@ -158,8 +163,22 @@ export function AgentdWorkspaceAccess({
             )}
           </Button>
         ) : null}
+        {credentialsAllowed ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            aria-expanded={credentials}
+            onClick={() => setCredentials((open) => !open)}
+          >
+            {credentials ? <T>Hide credentials</T> : <T>Credentials</T>}
+          </Button>
+        ) : null}
         {children}
       </div>
+      {credentials ? (
+        <AgentdWorkspaceCredentials environmentId={environmentId} name={name} />
+      ) : null}
       {dash === "open" ? (
         <p className="text-muted-foreground">
           <T>The dash opened in your browser. It runs until you close it here.</T>

@@ -3873,9 +3873,45 @@
   "871625f40ba78a3d": "Cerrar panel",
   "1df00de05b51b3cb": "Abriendo panel…",
   "e32354223110eee5": "Abrir panel",
+  "df31445817c2a770": "Ocultar credenciales",
+  "9a9a0b180431832f": "Credenciales",
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
   "48b13cebee0c5676": "La sesión SSH terminó.",
   "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
+  "4ecbe85f7c82f1e3": "Comprobar",
+  "cf7c73410315c8c6": "Quitar",
+  "8f5e3aa9a5952dd7": "Se quedan dentro del espacio de trabajo al guardarlo y reactivarlo, hasta que las quites. Una vez guardadas, no se vuelven a mostrar.",
+  "2ed6574923d52e3e": "Identidad de Git",
+  "effdcd633af15789": "Correo electrónico",
+  "24e28240329753a5": "Establecer identidad",
+  "7ca9c9a15764489d": "GitHub",
+  "35a1e049c042e8b8": [
+    "Usar el inicio de sesión de GitHub de este equipo (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
+  "fd347d76d87b2be3": "Inicia sesión dentro: abre la terminal y ejecuta gh auth login.",
+  "580b5659400b169e": [
+    "Esto copia en el espacio de trabajo el token de GitHub que este equipo usa para ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". O inicia sesión dentro: abre la terminal y ejecuta gh auth login."
+  ],
+  "8257030da7a4ad4e": "Modelo",
+  "19cdb711743b8718": "Clave de API del modelo",
+  "f3ef6f351a60dd01": "Establecer clave",
+  "8e57e6f210b658be": "Una clave de LibraOS u otra clave de API de modelos, para los workers de Claude y Codex de dentro. O inicia sesión en una suscripción de Claude o ChatGPT dentro: abre la terminal y ejecuta claude, o codex login.",
+  "fc05a3512bf05489": "Comprobando…",
+  "dab1607c14cbd7c4": "Sin configurar",
+  "d817e1150bd781f2": "Sin iniciar sesión",
+  "382c2e1d8621b6ec": "No se pudo saber",
   "2252c202442904ae": [
     "Running ",
     {
@@ -8267,7 +8303,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "fc05a3512bf05489": "Comprobando…",
   "90f46dbf8782cfde": "Conectar",
   "0decc23255be18b4": "Iniciar sesión con LibraOS",
   "72a43329319ab2bf": "OpenAI admite Codex, opencode y Pi.",
@@ -10133,7 +10168,6 @@
     " para usar el dictado con OpenRouter."
   ],
   "d7acad5dde4c1d1b": "Buscando una clave de API…",
-  "8257030da7a4ad4e": "Modelo",
   "418d9b293a8983a9": [
     "Pide a un administrador de ",
     {

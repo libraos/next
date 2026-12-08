@@ -16,7 +16,13 @@ const fake = vi.hoisted(() => ({
 vi.mock("~/lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
   const allowed = Atom.make(true);
-  return { agentdEnvironment: { workspaceSession: { permissionAtom: () => allowed } } };
+  const denied = Atom.make(false);
+  return {
+    agentdEnvironment: {
+      workspaceSession: { permissionAtom: () => allowed },
+      workspaceCredential: { permissionAtom: () => denied },
+    },
+  };
 });
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => fake.primary }));

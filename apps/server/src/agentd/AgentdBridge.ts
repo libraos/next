@@ -35,6 +35,8 @@ import {
   type AgentdCloudRepos,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceCredential,
+  type AgentdWorkspaceCredentialInput,
   type AgentdWorkspaces,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
@@ -90,6 +92,7 @@ import * as Stream from "effect/Stream";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
+import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
 import { makeWorkspaces } from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
@@ -194,6 +197,10 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
+    /** `workspace check` / `set`; a value goes to Engine on stdin and is kept nowhere here. */
+    readonly workspaceCredential: (
+      input: AgentdWorkspaceCredentialInput,
+    ) => Effect.Effect<AgentdWorkspaceCredential, AgentdError>;
     /** `agentd cloud estimate`; null for any miss, an older Engine's included. */
     readonly cloudEstimate: (
       input: AgentdCloudEstimateInput,
@@ -502,6 +509,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const workspaces = makeWorkspaces({ binary, runProcess: runner.run });
+  const workspaceCredentials = makeWorkspaceCredentials({ binary, runProcess: runner.run });
 
   const readShow = (id: string) =>
     args(() => agentdArgs.show(id)).pipe(
@@ -1430,6 +1438,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudEstimate: cloud.estimate,
     workspaces: workspaces.list,
     workspaceAction: workspaces.act,
+    workspaceCredential: workspaceCredentials.credential,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
     cloudKeyFile,
