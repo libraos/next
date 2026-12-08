@@ -108,12 +108,16 @@ export const isLibraosGatewayInstanceId = (instanceId: string): boolean =>
 // own limit says "Your own limit on your team's plan" and stays a plan limit.
 const OUT_OF_CREDITS = /\binsufficient_credits\b|LibraOS credits have run out/i;
 const MEMBER_LIMIT = /\bmember_limit\b|\bYour limit on your team's plan\b/i;
-const PLAN_LIMIT = /\bplan_limit_reached\b/i;
+const PLAN_LIMIT =
+  /\bplan_limit_reached\b|\bplan['’]s usage limit is reached\b|\bUse credits after the plan limit\b/i;
 
 export type LibraosCreditsRefusal = "out-of-credits" | "plan-limit" | "member-limit";
 
 /** The Gateway refused a team member at their own limit, whatever agent words the refusal. */
 export const isLibraosMemberLimitError = (error: string): boolean => MEMBER_LIMIT.test(error);
+
+/** The Gateway refused a call at the plan's limit, whatever agent words the refusal. */
+export const isLibraosPlanLimitError = (error: string): boolean => PLAN_LIMIT.test(error);
 
 /** Which credit refusal a failed turn on a LibraOS Gateway agent is, or null for any other error. */
 export function libraosCreditsRefusal(
@@ -123,7 +127,7 @@ export function libraosCreditsRefusal(
   if (error == null || instanceId == null || !isLibraosGatewayInstanceId(instanceId)) return null;
   if (OUT_OF_CREDITS.test(error)) return "out-of-credits";
   if (isLibraosMemberLimitError(error)) return "member-limit";
-  if (PLAN_LIMIT.test(error)) return "plan-limit";
+  if (isLibraosPlanLimitError(error)) return "plan-limit";
   return null;
 }
 

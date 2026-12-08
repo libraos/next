@@ -10535,6 +10535,15 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         "API Error: 429 Your limit on your team's plan (25% of its monthly allowance) is reached until 1 Jan 2027 00:00 UTC. Ask the team's owner to raise it: they can on the Team page of the Console.",
     },
     {
+      name: "a LibraOS Gateway 429 at the plan's limit",
+      isError: true,
+      result:
+        'API Error: 429 Your plan\'s usage limit is reached until 9 Dec 2026 08:05 UTC. To keep going on your credits after a plan limit, turn on "Use credits after the plan limit" on the Plans page of the Console.',
+      apiErrorStatus: 429,
+      expected:
+        'API Error: 429 Your plan\'s usage limit is reached until 9 Dec 2026 08:05 UTC. To keep going on your credits after a plan limit, turn on "Use credits after the plan limit" on the Plans page of the Console.',
+    },
+    {
       name: "a different terminal reason",
       isError: true,
       result: "API Error: 400 Request rejected.",

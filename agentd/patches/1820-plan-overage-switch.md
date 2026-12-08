@@ -16,13 +16,14 @@ connected Gateway key, as `cloud_route` is sent. 200 `{"plan_overage": bool}`; 4
 
 Ours (no upstream counterpart):
 
-- `packages/contracts/src/libraosGateway.ts` — `LibraosPlanOverageInput` and `LibraosPlanOverageResult` (saved, or unsupported by an older Console).
+- `packages/contracts/src/libraosGateway.ts` (+ test) — `LibraosPlanOverageInput` and `LibraosPlanOverageResult` (saved, or unsupported by an older Console); the plan-limit refusal is also found by the Gateway's words, which Claude Code and opencode keep without the type.
 - `apps/server/src/gateway/gatewayCredits.ts` (+ test) — `readPlanOverageAnswer`: Console's answer and refusals in plain words.
 - `apps/server/src/gateway/LibraosGateway.ts` (+ test) — `setPlanOverage`, the PATCH with the connected key.
 - `apps/web/src/lib/libraosGatewayState.ts` — The command (reads the balance again after) and `useSetLibraosPlanOverage`.
 - `apps/web/src/components/agentd/libraosCredits.logic.ts` (+ test) — `libraosPlanLimitUntil`, the until time in the refused turn's text.
 - `apps/web/src/components/agentd/LibraosCreditsThreadError.tsx` (+ browser test) — The owner's plan-limit banner.
 - `apps/web/src/components/agentd/LibraosAccountCard.tsx` (+ browser test) — The switch on the LibraOS card.
+- `apps/web/src/components/agentd/LibraosPlanLimitChat.browser.test.tsx` — Through the chat route: a Claude Code turn stopped at the plan's limit gets the banner, the owner turns credits on and the run resumes.
 
 Upstream files changed:
 
@@ -31,9 +32,13 @@ Upstream files changed:
 - `apps/server/src/observability/RpcInstrumentation.ts` — Counted under `libraosGateway`.
 - `apps/server/src/ws.ts` — Handler.
 - `apps/web/src/components/chat/ChatBannerLane.tsx` — Passes the refused turn's text to the credits banner, for the until time.
+- `apps/web/src/components/ChatView.tsx` — A Gateway credit refusal that an agent classed as a usage limit (a 429 that keeps the Gateway's type or words, as Claude Code's and opencode's do) shows the credits banner, not the generic usage-limit notice; the failing run's instance is read before that choice.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` (+ test) — Keeps the Gateway's words for a plan-limit 429, as for a member's limit, instead of Claude's fixed rate-limit text.
 - `apps/web/src/i18n/translations/*.json` — New strings in all locales; the old plan-limit copy removed.
 - `docs/user/welcome-page.md` — The plan-limit card and where the setting lives.
 
 Mobile shows no LibraOS credits or banner, so nothing changes there. A plan-limit run is resumable
 only where it already was (an agent's `usage_limit` failure); elsewhere the banner says to send a
-message once the switch is on.
+message once the switch is on. Codex drops the body of a 429 (it fails with "exceeded retry limit,
+last status: 429"), so its turn at the plan's limit cannot be told from the Gateway's other 429s and
+keeps the generic usage-limit notice.
