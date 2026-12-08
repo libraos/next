@@ -7,5 +7,7 @@ const resolved = resolveWebConsoleOrigin(
 );
 if (resolved.refused !== undefined) console.error(resolved.refused);
 
+export const libraosConsoleOrigin = resolved.origin;
+
 /** A page of the Console, such as `/credits`. */
 export const libraosConsoleUrl = (path: `/${string}`) => `${resolved.origin}${path}`;

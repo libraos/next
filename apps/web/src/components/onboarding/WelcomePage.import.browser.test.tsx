@@ -841,8 +841,8 @@ it("lists every endpoint, asks which agents use a gateway, and keeps the Gateway
   const endpointHeading = screen.getByRole("heading", { name: "Use an API key or gateway" });
   const options = screen.getByRole("list", { name: "Endpoint options" });
 
-  // One footer link; Join a team is in Settings.
-  expect(screen.getByRole("link", { name: "Join a team" }).all()).toHaveLength(0);
+  // One footer link; the Engine team server is in Settings.
+  expect(screen.getByRole("link", { name: /team/i }).all()).toHaveLength(0);
   await screen.getByRole("link", { name: "Use an API key or custom gateway" }).click();
   await expect.element(endpointHeading).toBeVisible();
   await expect.element(options.getByRole("button").first()).toHaveAccessibleName("LibraOS Gateway");
