@@ -14,6 +14,8 @@ import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useRef, useState } from "react";
 
+import { randomUUID } from "../../lib/utils";
+
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
@@ -165,6 +167,8 @@ export function useTaskPlan({
   const taskThread = useQuietThreadShell(threadRef);
   const [starting, setStarting] = useState(false);
   const startingRef = useRef(false);
+  // The request key of the last task sent to a workspace, kept while the task stays the same.
+  const requestRef = useRef<{ readonly task: string; readonly key: string } | null>(null);
   const workerDefaults = useWorkerDefaults();
   const resolve = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
@@ -568,16 +572,18 @@ export function useTaskPlan({
       if (reason !== null) return { kind: "refused", reason };
     }
     const { goal, accept, check } = validation.input;
+    const inside = inWorkspace !== null &&
+      worker !== null && {
+        ...validation.input,
+        cwd,
+        worker,
+        workspace: inWorkspace,
+        // Engine finds the workspace's checkout of this repository; else the workspace's own.
+        ...(cloud.origin === null ? {} : { repository: cloud.origin }),
+      };
     const input =
       inWorkspace !== null
-        ? worker !== null && {
-            ...validation.input,
-            cwd,
-            worker,
-            workspace: inWorkspace,
-            // Engine finds the workspace's checkout of this repository; else the workspace's own.
-            ...(cloud.origin === null ? {} : { repository: cloud.origin }),
-          }
+        ? inside && { ...inside, idem: requestKey(requestRef, JSON.stringify(inside)) }
         : cloud.enabled
           ? cloud.input && {
               goal,
@@ -867,4 +873,13 @@ export function TaskAcceptRepair({
       ) : null}
     </div>
   );
+}
+
+/** One key per task as written: pressing Start again for the same task repeats the key. */
+function requestKey(
+  last: { current: { readonly task: string; readonly key: string } | null },
+  task: string,
+): string {
+  if (last.current?.task !== task) last.current = { task, key: `next-${randomUUID()}` };
+  return last.current.key;
 }
