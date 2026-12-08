@@ -90,6 +90,7 @@ import {
   type ServerProvider,
   type ScopedThreadRef,
   type ThreadId,
+  libraosCreditsRefusal,
   ProviderInteractionMode,
   resolveIdleCompaction,
   RuntimeMode,
@@ -1153,8 +1154,16 @@ export default function ChatView(props: ChatViewProps) {
   );
   const browserAvailable = isPreviewSupportedInRuntime() || activeEnvironmentServerBrowser;
   const activeThreadShell = serverThread;
+  const errorRun =
+    serverRuntime?.lastErrorClass != null
+      ? serverProjection?.runs.find((run) => run.id === serverLatestRun?.runId)
+      : undefined;
+  const errorInstanceId = errorRun?.providerInstanceId ?? serverRuntime?.providerInstanceId;
   const limitRecoveryRun =
-    serverRuntime?.status === "failed" && serverRuntime.lastErrorClass === "usage_limit"
+    serverRuntime?.status === "failed" &&
+    serverRuntime.lastErrorClass === "usage_limit" &&
+    // agentd: a LibraOS Gateway credit refusal keeps its own banner, which can lift the limit.
+    libraosCreditsRefusal(errorInstanceId, serverRuntime.lastError) === null
       ? (activeThreadShell?.latestRun ?? null)
       : null;
   // The recovery banner offers Wake now for a snooze it set.
@@ -1486,11 +1495,6 @@ export default function ChatView(props: ChatViewProps) {
   });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
-  const errorRun =
-    serverRuntime?.lastErrorClass != null
-      ? serverProjection?.runs.find((run) => run.id === serverLatestRun?.runId)
-      : undefined;
-  const errorInstanceId = errorRun?.providerInstanceId ?? serverRuntime?.providerInstanceId;
   const threadErrorProvider =
     threadErrorIsServerRuntimeError && timelineThreadError !== null
       ? threadErrorProviderLabel(errorInstanceId, providerInstanceEntries, messages)

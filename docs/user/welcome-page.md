@@ -90,9 +90,15 @@ the app cannot start a checkout.
 
 When the credits run out, a Gateway agent's turn stops with **Your LibraOS
 credits have run out.** Buy credits, then press **Retry** to continue where the
-agent stopped. Pi cannot resume a turn, so with Pi send a message instead. A
-used-up Token Plan shows the same card with **Buy credits**. Starting a cloud
-worker without enough credit offers **Buy credits** too.
+agent stopped. Pi cannot resume a turn, so with Pi send a message instead.
+Starting a cloud worker without enough credit offers **Buy credits** too.
+
+When your plan's limit is reached, the card says until when. Buying more
+credits does not help while **Use credits after the plan limit** is off: press
+**Use credits to keep going**, confirm, and the agent continues on your credits
+(or send a message, for an agent that cannot resume). With no credits left, buy
+some as well. Turn the setting off or on again on the LibraOS card in
+**Settings → Providers**. On a team, only the owner can change it.
 
 ### LibraOS plans
 
