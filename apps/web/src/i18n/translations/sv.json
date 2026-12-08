@@ -3722,7 +3722,6 @@
     },
     " togs bort från den här datorn, men gatewayen bekräftade det inte. Den kan fortfarande köra och debiteras: kontrollera ditt LibraOS-konto."
   ],
-  "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "aa2c4dfbbe7e3172": "Miljö: {names}",
   "96f92e13ce6d567f": "Ges inte till agenter förrän dessa är angivna: {names}",
   "ed9d6a125a8ba5f9": "Sparad; skriv för att ersätta",
@@ -3867,6 +3866,16 @@
   "e3ceb4aa50f129f6": "A worker can take this task in the background while you keep working.",
   "2903b7545da9f578": "Draft the task",
   "50d55d89adc66bde": "Don't suggest again",
+  "d90a6797ecab67b0": "Arbetsyta {name}",
+  "ec4f4829528daad0": "Stäng terminalen",
+  "403a00a83147e8e3": "Startar terminalen…",
+  "b0e84e35de44a0c3": "Terminal",
+  "871625f40ba78a3d": "Stäng instrumentpanelen",
+  "1df00de05b51b3cb": "Öppnar instrumentpanelen…",
+  "e32354223110eee5": "Öppna instrumentpanelen",
+  "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
+  "48b13cebee0c5676": "SSH-sessionen avslutades.",
+  "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "2252c202442904ae": [
     "Running ",
     {

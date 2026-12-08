@@ -3722,7 +3722,6 @@
     },
     " a été supprimé de cet ordinateur, mais la passerelle ne l’a pas confirmé. Il tourne peut-être encore et est facturé : vérifie ton compte LibraOS."
   ],
-  "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "aa2c4dfbbe7e3172": "Environnement : {names}",
   "96f92e13ce6d567f": "Non fourni aux agents tant que ces réglages ne sont pas définis : {names}",
   "ed9d6a125a8ba5f9": "Enregistré ; saisissez pour remplacer",
@@ -3867,6 +3866,16 @@
   "e3ceb4aa50f129f6": "A worker can take this task in the background while you keep working.",
   "2903b7545da9f578": "Draft the task",
   "50d55d89adc66bde": "Don't suggest again",
+  "d90a6797ecab67b0": "Espace de travail {name}",
+  "ec4f4829528daad0": "Fermer le terminal",
+  "403a00a83147e8e3": "Démarrage du terminal…",
+  "b0e84e35de44a0c3": "Terminal",
+  "871625f40ba78a3d": "Fermer le tableau de bord",
+  "1df00de05b51b3cb": "Ouverture du tableau de bord…",
+  "e32354223110eee5": "Ouvrir le tableau de bord",
+  "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
+  "48b13cebee0c5676": "La session SSH est terminée.",
+  "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "2252c202442904ae": [
     "Running ",
     {

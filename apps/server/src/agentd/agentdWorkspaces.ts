@@ -72,7 +72,7 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
   };
 }
 
-function errorOf(value: unknown, fallback: string): AgentdWorkspaceError | null {
+export function workspaceErrorOf(value: unknown, fallback: string): AgentdWorkspaceError | null {
   const raw = record(value);
   if (raw === null) return null;
   return {
@@ -86,7 +86,9 @@ const ACTION_FAILED = "LibraOS Engine didn’t finish the command.";
 
 export function workspacesOf(output: Output): AgentdWorkspaces {
   const found = lines(output.stdout);
-  const refusal = found.map((line) => errorOf(line.error, LIST_FAILED)).find((e) => e !== null);
+  const refusal = found
+    .map((line) => workspaceErrorOf(line.error, LIST_FAILED))
+    .find((e) => e !== null);
   if (refusal) return { state: "failed", error: refusal };
   if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
     return { state: "unsupported" };
@@ -108,7 +110,7 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
     error: { code: "failed", message: ACTION_FAILED },
   };
   if (last === undefined) return failed;
-  const refusal = errorOf(last.error, ACTION_FAILED);
+  const refusal = workspaceErrorOf(last.error, ACTION_FAILED);
   if (refusal !== null) return { kind: "error", error: refusal };
   if (output.code !== 0) return failed;
   const workspace = workspaceOf(last.workspace);

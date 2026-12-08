@@ -3724,7 +3724,6 @@
     },
     " z tego komputera, ale brama tego nie potwierdziła. Może nadal działać i być rozliczana: sprawdź swoje konto LibraOS."
   ],
-  "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "aa2c4dfbbe7e3172": "Environment: {names}",
   "96f92e13ce6d567f": "Not given to agents until these are set: {names}",
   "ed9d6a125a8ba5f9": "Saved; type to replace",
@@ -3869,6 +3868,16 @@
   "e3ceb4aa50f129f6": "A worker can take this task in the background while you keep working.",
   "2903b7545da9f578": "Draft the task",
   "50d55d89adc66bde": "Don't suggest again",
+  "d90a6797ecab67b0": "Przestrzeń robocza {name}",
+  "ec4f4829528daad0": "Zamknij terminal",
+  "403a00a83147e8e3": "Uruchamianie terminala…",
+  "b0e84e35de44a0c3": "Terminal",
+  "871625f40ba78a3d": "Zamknij panel",
+  "1df00de05b51b3cb": "Otwieranie panelu…",
+  "e32354223110eee5": "Otwórz panel",
+  "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
+  "48b13cebee0c5676": "Sesja SSH zakończyła się.",
+  "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "2252c202442904ae": [
     "Running ",
     {

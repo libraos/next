@@ -224,6 +224,7 @@ import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as ThreadTaskWakes from "./agentd/threadTaskWakes.ts";
 import * as CloudHandoffRule from "./agentd/cloudHandoffRule.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
+import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
 import * as AgentdPlugins from "./agentd/AgentdPlugins.ts";
@@ -376,6 +377,7 @@ const layerResourceDiagnostics = Layer.mergeAll(
 
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
+  AgentdWorkspaceSessions.layer,
   AgentdInit.layer,
   // Layers memoize by reference, so this is the same policy the settings layer reads.
   AgentdSkills.layer.pipe(Layer.provide(ManagedPolicy.layer)),

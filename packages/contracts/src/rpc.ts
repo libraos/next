@@ -467,6 +467,8 @@ import {
   AgentdCloudReposInput,
   AgentdWorkspaceActionInput,
   AgentdWorkspaceActionResult,
+  AgentdWorkspaceSession,
+  AgentdWorkspaceSessionInput,
   AgentdWorkspaces,
   AgentdCloudEstimate,
   AgentdCloudEstimateInput,
@@ -937,6 +939,7 @@ export const WS_METHODS = {
   agentdCloudEstimate: "agentd.cloudEstimate",
   agentdWorkspaces: "agentd.workspaces",
   agentdWorkspaceAction: "agentd.workspaceAction",
+  agentdWorkspaceSession: "agentd.workspaceSession",
   agentdCloudReview: "agentd.cloudReview",
   agentdCloudConfigure: "agentd.cloudConfigure",
   agentdCloudKeyFile: "agentd.cloudKeyFile",
@@ -2995,6 +2998,12 @@ const WsAgentdWorkspaceActionRpc = Rpc.make(WS_METHODS.agentdWorkspaceAction, {
   error: AgentdRpcError,
 });
 
+const WsAgentdWorkspaceSessionRpc = Rpc.make(WS_METHODS.agentdWorkspaceSession, {
+  payload: AgentdWorkspaceSessionInput,
+  success: AgentdWorkspaceSession,
+  error: AgentdRpcError,
+});
+
 const WsAgentdCloudConfigureRpc = Rpc.make(WS_METHODS.agentdCloudConfigure, {
   payload: AgentdCloudConfigureInput,
   success: AgentdCloudConfigured,
@@ -3718,6 +3727,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudEstimateRpc,
   WsAgentdWorkspacesRpc,
   WsAgentdWorkspaceActionRpc,
+  WsAgentdWorkspaceSessionRpc,
   WsAgentdCloudReviewRpc,
   WsAgentdCloudConfigureRpc,
   WsAgentdCloudKeyFileRpc,
