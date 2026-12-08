@@ -122,6 +122,23 @@ export const askGatewayModels = (key: string) =>
   askModels({ base: `${LIBRAOS_GATEWAY_ORIGIN}/v1`, name: "LibraOS Gateway", key });
 
 /**
+ * Reads, each time it runs, the key this app connected to the Gateway (a sign-in's model key or a
+ * pasted one); none without a secret store or a key.
+ */
+export const makeConnectedGatewayKey = Effect.gen(function* () {
+  const secrets = yield* Effect.serviceOption(ServerSecretStore.ServerSecretStore);
+  return Option.match(secrets, {
+    onNone: () => Effect.succeed(Option.none<string>()),
+    onSome: (store) =>
+      store.get(GATEWAY_KEY_SECRET).pipe(
+        Effect.map(Option.map((bytes) => new TextDecoder().decode(bytes).trim())),
+        Effect.map(Option.filter((key) => key !== "")),
+        Effect.orElseSucceed(() => Option.none<string>()),
+      ),
+  });
+});
+
+/**
  * Every model the key an agent sends to the Gateway allows (`family`'s own without the prefix, the
  * rest by full id); another endpoint is not asked. Down Gateway: the key's last answer (a refusal is empty),
  * else `known` only for the connected key it was stored from, else none.
@@ -130,15 +147,7 @@ export const makeGatewayKeyModels = Effect.fn("LibraosGateway.makeGatewayKeyMode
   family?: "anthropic" | "openai",
 ) {
   const http = yield* HttpClient.HttpClient;
-  const secrets = yield* Effect.serviceOption(ServerSecretStore.ServerSecretStore);
-  const connectedKey = Option.match(secrets, {
-    onNone: () => Effect.succeed(Option.none<string>()),
-    onSome: (store) =>
-      store.get(GATEWAY_KEY_SECRET).pipe(
-        Effect.map(Option.map((bytes) => new TextDecoder().decode(bytes).trim())),
-        Effect.orElseSucceed(() => Option.none<string>()),
-      ),
-  });
+  const connectedKey = yield* makeConnectedGatewayKey;
   // In memory only, beside the environment the key was read from; never written or logged.
   const lastAllowed = new Map<string, ReadonlyArray<CustomModelSetting>>();
   const keyModels: EndpointKeyModels = ({ endpoint, key, known }) => {

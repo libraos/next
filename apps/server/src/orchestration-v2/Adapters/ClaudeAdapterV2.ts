@@ -209,6 +209,7 @@ import {
   type CompiledClaudeModelSelection,
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
+import { withLibraosClaudeKey } from "../../gateway/claudeGatewayKey.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
@@ -2650,6 +2651,7 @@ export function makeClaudeQueryOptions(input: {
   readonly appendSystemPromptFileText?: string;
   // Flag settings, because a user's settings.json env beats the process env in Claude Code.
   readonly toolSearchOverride?: "true";
+  readonly gatewayKeySettingsEnv?: Readonly<Record<string, string>>;
 }): ClaudeAgentSdkQueryOptions {
   const compiledSelection = compileClaudeModelSelection(input.modelSelection, input.modelCatalog);
   const {
@@ -2754,7 +2756,8 @@ export function makeClaudeQueryOptions(input: {
   const effectiveQuerySettings =
     (input.toolSearchOverride === undefined &&
       aliasOverrideEnv === undefined &&
-      autoCompactWindow === undefined) ||
+      autoCompactWindow === undefined &&
+      input.gatewayKeySettingsEnv === undefined) ||
     typeof compactQuerySettings === "string"
       ? compactQuerySettings
       : ({
@@ -2769,6 +2772,7 @@ export function makeClaudeQueryOptions(input: {
             ...(input.toolSearchOverride === undefined
               ? {}
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
+            ...input.gatewayKeySettingsEnv,
           },
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
@@ -6436,6 +6440,8 @@ export interface ClaudeAdapterV2Options {
     cwd: string | null,
     launchSettings?: ClaudeSdkSettings,
   ) => Effect.Effect<ClaudeModelCatalog>;
+  /** The key this app connected to LibraOS Gateway, read at each launch; Claude sends it there. */
+  readonly connectedGatewayKey?: Effect.Effect<string | undefined>;
   readonly continuationRequests?: {
     readonly offer: (
       request: ProviderContinuationRequests.ProviderContinuationRequest,
@@ -6560,6 +6566,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     cwd: string | null,
     launchArgSettings: ClaudeSdkSettings | undefined,
     name: string,
+    environment: NodeJS.ProcessEnv = adapterOptions.environment,
   ) {
     const launchValue = launchArgSettings?.env?.[name];
     if (typeof launchValue === "string") return launchValue;
@@ -6567,7 +6574,26 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
       const value = yield* readSettingsEnv(settingsFile, name);
       if (value !== undefined) return value;
     }
-    return adapterOptions.environment[name];
+    return environment[name];
+  });
+  // The key Claude sends LibraOS Gateway is the connected one, whatever its settings files name.
+  const withGatewayKey = Effect.fn("ClaudeAdapterV2.withGatewayKey")(function* (
+    cwd: string | null,
+    launchArgSettings: ClaudeSdkSettings | undefined,
+    environment: NodeJS.ProcessEnv,
+  ) {
+    const key = yield* adapterOptions.connectedGatewayKey ?? Effect.undefined;
+    if (key === undefined) return { environment, settingsEnv: undefined };
+    const fromSettings = (name: string) => resolveClaudeEnv(cwd, launchArgSettings, name, {});
+    return withLibraosClaudeKey(
+      {
+        ANTHROPIC_BASE_URL: yield* fromSettings("ANTHROPIC_BASE_URL"),
+        ANTHROPIC_AUTH_TOKEN: yield* fromSettings("ANTHROPIC_AUTH_TOKEN"),
+        ANTHROPIC_API_KEY: yield* fromSettings("ANTHROPIC_API_KEY"),
+      },
+      environment,
+      key,
+    );
   });
   const resolveToolSearchOverride = (
     cwd: string | null,
@@ -14649,6 +14675,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               : claudeSdkLaunchArgSettings(launchArgSettings),
             mcpOverrides.sdkSettings,
           );
+          const gatewayKey = yield* withGatewayKey(
+            turnInput.runtimePolicy.cwd,
+            launchArgSettings,
+            claudeQueryEnvironment(
+              adapterOptions.environment,
+              turnInput.appThread,
+              turnInput.appThread.lineage.relationshipToParent === "subagent"
+                ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
+                : undefined,
+              shouldResume,
+            ),
+          );
           const queryOptions = makeClaudeQueryOptions({
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
@@ -14667,14 +14705,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             promptSuggestions:
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
-            environment: claudeQueryEnvironment(
-              adapterOptions.environment,
-              turnInput.appThread,
-              turnInput.appThread.lineage.relationshipToParent === "subagent"
-                ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
-                : undefined,
-              shouldResume,
-            ),
+            environment: gatewayKey.environment,
+            ...(gatewayKey.settingsEnv === undefined
+              ? {}
+              : { gatewayKeySettingsEnv: gatewayKey.settingsEnv }),
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
             ...(mcpOverrides.allowedTools === undefined
               ? {}
@@ -16601,7 +16635,12 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
     hooks: Pick<
       ClaudeAdapterV2Options,
-      "scopedLimitNames" | "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
+      | "scopedLimitNames"
+      | "onUsageLimits"
+      | "onSessionInit"
+      | "modelCatalog"
+      | "routeModelCatalog"
+      | "connectedGatewayKey"
     > = {},
   ) {
     const { instanceId, environment, enabled, config } = input;

@@ -70,7 +70,10 @@ function withFakeClaudeEnv<A, E, R>(
     configDirMustBe?: string;
     cwdMustNotBe?: string;
     settingsLog?: string;
+    keyLog?: string;
     claudeConfig?: Partial<ClaudeSettings>;
+    environment?: NodeJS.ProcessEnv;
+    connectedGatewayKey?: string;
   },
   effectFn: (textGeneration: TextGeneration.TextGeneration["Service"]) => Effect.Effect<A, E, R>,
 ) {
@@ -95,6 +98,7 @@ function withFakeClaudeEnv<A, E, R>(
       T3_FAKE_CLAUDE_IMAGE_ATTEMPT_LOG: input.imageAttemptLog,
       T3_FAKE_CLAUDE_CWD_MUST_NOT_BE: input.cwdMustNotBe,
       T3_FAKE_CLAUDE_SETTINGS_LOG: input.settingsLog,
+      T3_FAKE_CLAUDE_KEY_LOG: input.keyLog,
       T3_FAKE_CLAUDE_CONFIG_DIR_MUST_BE: input.configDirMustBe,
     };
     const environment: NodeJS.ProcessEnv = {
@@ -104,6 +108,7 @@ function withFakeClaudeEnv<A, E, R>(
       ...Object.fromEntries(
         Object.entries(fakeClaudeEnv).filter(([, value]) => value !== undefined),
       ),
+      ...input.environment,
       PATH: `${binDir}${pathDelimiter}${hostEnv.PATH ?? ""}`,
     };
 
@@ -112,6 +117,8 @@ function withFakeClaudeEnv<A, E, R>(
       config,
       environment,
       Effect.succeed(SYNTHETIC_CLAUDE_MODEL_CATALOG),
+      undefined,
+      Effect.succeed(input.connectedGatewayKey),
     );
     return yield* effectFn(textGeneration);
   }).pipe(Effect.scoped);
@@ -166,6 +173,53 @@ it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
       expect(JSON.parse(yield* fs.readFileString(settingsLog))).toEqual({
         env: { ORIGIN: "project" },
         disableAllHooks: true,
+      });
+    }),
+  );
+
+  it.effect("sends LibraOS Gateway the signed-in model key, kept off the command line", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-claude-gateway-key-" });
+      const home = path.join(root, "home");
+      yield* fs.makeDirectory(home);
+      // The device's Cloud Workers key, which the Gateway refuses on /v1.
+      yield* fs.writeFileString(
+        path.join(home, "settings.json"),
+        JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: "lk_job_api_key_456" } }),
+      );
+      const settingsLog = path.join(root, "settings.json");
+      const keyLog = path.join(root, "key.json");
+      yield* withFakeClaudeEnv(
+        {
+          output: JSON.stringify({ structured_output: { title: "Gateway title" } }),
+          argsMustNotContain: "lk_model_key_123",
+          settingsLog,
+          keyLog,
+          claudeConfig: { homePath: home },
+          environment: {
+            ANTHROPIC_BASE_URL: "https://api.libraos.com",
+            ANTHROPIC_AUTH_TOKEN: "lk_other_key_789",
+          },
+          connectedGatewayKey: "lk_model_key_123",
+        },
+        (textGeneration) =>
+          textGeneration.generateThreadTitle({
+            cwd: process.cwd(),
+            message: "Name this thread",
+            modelSelection: createModelSelection(
+              ProviderInstanceId.make("claudeAgent"),
+              SYNTHETIC_CLAUDE_STANDARD_MODEL,
+            ),
+          }),
+      );
+      expect(JSON.parse(yield* fs.readFileString(settingsLog)).env).toEqual({
+        ANTHROPIC_AUTH_TOKEN: "",
+        ANTHROPIC_API_KEY: "lk_model_key_123",
+      });
+      expect(JSON.parse(yield* fs.readFileString(keyLog))).toEqual({
+        ANTHROPIC_API_KEY: "lk_model_key_123",
       });
     }),
   );

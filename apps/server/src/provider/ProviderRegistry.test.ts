@@ -5492,6 +5492,66 @@ it.layer(
       ),
     );
 
+    it.effect(
+      "asks the Gateway with the signed-in model key, not a key Claude's settings name",
+      () =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const configDir = yield* fileSystem.makeTempDirectoryScoped({
+            prefix: "t3-claude-gateway-key-",
+          });
+          // The device's Cloud Workers key, which the Gateway refuses on /v1 (403).
+          yield* fileSystem.writeFileString(
+            path.join(configDir, "settings.json"),
+            JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: "lk_job_api_key_456" } }),
+          );
+          const asked: Array<string | undefined> = [];
+          const check = (connectedKey: string | undefined) =>
+            checkClaudeProviderStatus(
+              { ...defaultClaudeSettings, homePath: configDir, onlyCustomModels: true },
+              claudeCapabilities({
+                tokenSource: "none",
+                apiKeySource: "none",
+                apiProvider: "firstParty",
+              }),
+              {
+                ANTHROPIC_BASE_URL: "https://api.libraos.com",
+                ANTHROPIC_API_KEY: "lk_model_key_123",
+              },
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              (input) =>
+                Effect.sync(() => asked.push(input.key)).pipe(
+                  Effect.as(input.key === "lk_model_key_123" ? ["claude-sonnet-5"] : []),
+                ),
+              connectedKey,
+            );
+
+          const signedIn = yield* check("lk_model_key_123");
+          assert.deepStrictEqual(
+            signedIn.models.map((model) => model.slug),
+            ["claude-sonnet-5"],
+          );
+          assert.notStrictEqual(signedIn.message, NO_SERVED_MODELS_MESSAGE);
+          // With no key connected, Claude's settings still decide which key it sends.
+          const notSignedIn = yield* check(undefined);
+          assert.deepStrictEqual(notSignedIn.models, []);
+          assert.strictEqual(notSignedIn.message, NO_SERVED_MODELS_MESSAGE);
+          assert.deepStrictEqual(asked, ["lk_model_key_123", "lk_job_api_key_456"]);
+        }).pipe(
+          Effect.provide(
+            layerMockSpawner((args) => {
+              const joined = args.join(" ");
+              if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+              throw new Error(`Unexpected args: ${joined}`);
+            }),
+          ),
+        ),
+    );
+
     it.effect.each([
       { source: "inherited HTTPS endpoint", baseUrl: "https://proxy.example/api", overrides: [] },
       {

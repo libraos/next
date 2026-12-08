@@ -4174,6 +4174,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
     readonly offer?: (message: SDKUserMessage) => Effect.Effect<void>;
     readonly promptSuggestions?: boolean;
     readonly routeModelCatalog?: ClaudeAdapterV2.ClaudeAdapterV2Options["routeModelCatalog"];
+    readonly connectedGatewayKey?: string;
   }) =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -4240,6 +4241,9 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         idAllocator,
         ...(options?.onSessionInit ? { onSessionInit: options.onSessionInit } : {}),
         ...(options?.routeModelCatalog ? { routeModelCatalog: options.routeModelCatalog } : {}),
+        ...(options?.connectedGatewayKey === undefined
+          ? {}
+          : { connectedGatewayKey: Effect.succeed(options.connectedGatewayKey) }),
         continuationRequests: {
           offer: (request) =>
             Effect.sync(() => {
@@ -6097,6 +6101,98 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             ),
           ),
         ),
+    );
+
+    it.effect("launches Claude at LibraOS Gateway with the signed-in model key", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-claude-gateway-key-",
+        });
+        const MODEL_KEY = "lk_model_key_123";
+        const JOB_KEY = "lk_job_api_key_456";
+        const opened = (input: {
+          readonly settingsEnv: Record<string, string>;
+          readonly environment: NodeJS.ProcessEnv;
+          readonly connectedGatewayKey?: string;
+        }) =>
+          Effect.scoped(
+            Effect.gen(function* () {
+              yield* fileSystem.writeFileString(
+                path.join(home, "settings.json"),
+                JSON.stringify({ env: input.settingsEnv }),
+              );
+              const harness = yield* makeWakeHarnessWithOptions({
+                settings: { ...DEFAULT_CLAUDE_SETTINGS, homePath: home },
+                environment: input.environment,
+                ...(input.connectedGatewayKey === undefined
+                  ? {}
+                  : { connectedGatewayKey: input.connectedGatewayKey }),
+              });
+              yield* harness.runtime.startTurn(
+                makeClaudeTestTurnInput({
+                  threadId: harness.threadId,
+                  providerThread: harness.providerThread,
+                  now: yield* DateTime.now,
+                  attemptId: RunAttemptId.make("attempt-gateway-key"),
+                  text: "Run git status.",
+                  attachments: [],
+                }),
+              );
+              const options = harness.getOpenedOptions()!;
+              const settings = typeof options.settings === "object" ? options.settings : undefined;
+              return { env: options.env, settingsEnv: settings?.env };
+            }),
+          );
+        const gateway = { ANTHROPIC_BASE_URL: "https://api.libraos.com" };
+
+        // A Bearer token in the process env goes; the key stays off the command line.
+        const plain = yield* opened({
+          settingsEnv: {},
+          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(plain.env?.ANTHROPIC_API_KEY, MODEL_KEY);
+        assert.isUndefined(plain.env?.ANTHROPIC_AUTH_TOKEN);
+        assert.isUndefined(plain.settingsEnv?.ANTHROPIC_API_KEY);
+
+        // Claude's settings env beats the process env, so flag settings override its key.
+        const fromSettings = yield* opened({
+          settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          environment: { ...gateway, ANTHROPIC_API_KEY: MODEL_KEY },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.equal(fromSettings.env?.ANTHROPIC_API_KEY, MODEL_KEY);
+        assert.equal(fromSettings.settingsEnv?.ANTHROPIC_API_KEY, MODEL_KEY);
+        assert.equal(fromSettings.settingsEnv?.ANTHROPIC_AUTH_TOKEN, "");
+
+        // Another endpoint, or no key connected, launches as before.
+        const relay = yield* opened({
+          settingsEnv: {
+            ANTHROPIC_BASE_URL: "https://relay.example",
+            ANTHROPIC_AUTH_TOKEN: "sk-relay",
+          },
+          environment: { ...gateway, ANTHROPIC_API_KEY: MODEL_KEY },
+          connectedGatewayKey: MODEL_KEY,
+        });
+        assert.isUndefined(relay.settingsEnv?.ANTHROPIC_AUTH_TOKEN);
+        const signedOut = yield* opened({
+          settingsEnv: { ANTHROPIC_AUTH_TOKEN: JOB_KEY },
+          environment: { ...gateway, ANTHROPIC_AUTH_TOKEN: "lk_other_key_789" },
+        });
+        assert.equal(signedOut.env?.ANTHROPIC_AUTH_TOKEN, "lk_other_key_789");
+        assert.isUndefined(signedOut.settingsEnv?.ANTHROPIC_API_KEY);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
     );
 
     it.effect("pins tool search on when the user's Claude settings choose auto", () =>
