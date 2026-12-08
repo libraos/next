@@ -28,6 +28,27 @@ describe("libraosCreditsRefusal", () => {
     ).toBe("plan-limit");
   });
 
+  it("tells the plan's limit apart by the Gateway's words, which Claude Code and opencode keep alone", () => {
+    const owners =
+      'Your plan\'s usage limit is reached until 9 Dec 2026 08:05 UTC. To keep going on your credits after a plan limit, turn on "Use credits after the plan limit" on the Plans page of the Console.';
+    const failures = {
+      libraosClaude: `API Error: 429 ${owners}`,
+      libraosOpencode: owners,
+    };
+    for (const [instanceId, error] of Object.entries(failures)) {
+      expect(libraosCreditsRefusal(instanceId, error)).toBe("plan-limit");
+    }
+    const teams =
+      "Your team's plan's usage limit is reached until 9 Dec 2026 08:05 UTC. Ask the team's owner if you need to keep going sooner.";
+    expect(libraosCreditsRefusal("libraosOpencode", teams)).toBe("plan-limit");
+    const offPlanModel =
+      'Your plan does not include the model "anthropic/claude-x". To use it on your credits, turn on "Use credits after the plan limit" on the Plans page of the Console, or choose a model your plan includes.';
+    expect(libraosCreditsRefusal("libraosClaude", `API Error: 429 ${offPlanModel}`)).toBe(
+      "plan-limit",
+    );
+    expect(libraosCreditsRefusal("claudeAgent", `API Error: 429 ${owners}`)).toBeNull();
+  });
+
   it("tells a team member's own limit apart from the plan's and from the owner's own limit", () => {
     const said =
       "Your limit on your team's plan (25% of its monthly allowance) is reached until 1 Jan 2027 00:00 UTC. Ask the team's owner to raise it: they can on the Team page of the Console.";

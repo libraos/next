@@ -161,6 +161,13 @@ const libraosGatewayEnvironment = {
     scheduler,
     onSettled: refreshStatus,
   }),
+  // The balance carries the setting as `plan.overage`: it is read again after.
+  setPlanOverage: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:set-plan-overage",
+    tag: WS_METHODS.libraosGatewaySetPlanOverage,
+    scheduler,
+    onSettled: refreshStatus,
+  }),
 };
 
 /** The environment gateways are set up on: `target`, else the primary one; null if unreadable. */
@@ -474,6 +481,43 @@ export function useSetLibraosCloudRoute(environmentId: EnvironmentId | null) {
             gt("Could not reach this environment.")
           : null,
     });
+  };
+  return { canChange, set, ...state };
+}
+
+/**
+ * Turns the account's "Use credits after the plan limit" on or off in Console. `set` resolves to
+ * `unsupported` from a Console that cannot change it from the app (the owner then changes it in
+ * Console), `failed` with `error` holding Console's refusal, or null when a change is under way.
+ */
+export function useSetLibraosPlanOverage(environmentId: EnvironmentId | null) {
+  const gt = useGT();
+  const m = useMessages();
+  const canChange = useAtomValue(
+    libraosGatewayEnvironment.setPlanOverage.permissionAtom(environmentId ?? null),
+  );
+  const setPlanOverage = useAtomCommand(libraosGatewayEnvironment.setPlanOverage, {
+    reportFailure: false,
+  });
+  const [state, setState] = useState<{
+    readonly saving: boolean;
+    readonly error: string | null;
+  }>({ saving: false, error: null });
+  const set = async (on: boolean): Promise<"saved" | "unsupported" | "failed" | null> => {
+    if (environmentId === null || state.saving) return null;
+    setState({ saving: true, error: null });
+    const result = await setPlanOverage({ environmentId, input: { on } });
+    if (result._tag === "Failure") {
+      setState({
+        saving: false,
+        error:
+          thrownErrorMessage(squashAtomCommandFailure(result), m) ||
+          gt("Could not reach this environment."),
+      });
+      return "failed";
+    }
+    setState({ saving: false, error: null });
+    return "unsupported" in result.value ? "unsupported" : "saved";
   };
   return { canChange, set, ...state };
 }
