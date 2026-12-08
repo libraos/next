@@ -4452,26 +4452,18 @@
   "dbab8e4e1bf9ee0b": "Plan no disponible",
   "907c5fa74aa6fad2": "Conectado con una clave de API",
   "5592a38962f5ef36": "Abrir LibraOS Console",
-  "f2f23e07cf6ed0fc": "Cambiar de cuenta",
-  "54796a9745736d9f": "Para revocar la clave en LibraOS, inicia sesión en tu navegador y haz clic en Aprobar.",
-  "b1303ea8febc6925": [
-    "Comprueba que la página muestre",
+  "5e06a7900d90677f": "Planes",
+  "ee88c81ef47d5563": [
+    "Para usar otra cuenta,",
     " ",
     {
-      "t": "span",
+      "t": "Link",
       "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
+      "c": "desconecta"
     },
-    "."
+    " ",
+    "y vuelve a iniciar sesión."
   ],
-  "5e06a7900d90677f": "Planes",
-  "31c2a9afdf81e260": "¿Cambiar de cuenta de LibraOS?",
-  "4861aec4aa2035e4": "La clave de API se quita de este equipo y luego inicias sesión en tu navegador. La aprobación usa la cuenta con la que has iniciado sesión en LibraOS Console en ese navegador, así que comprueba allí el correo antes de aprobar.",
-  "da697fbd727388a6": "Primero aprueba en tu navegador que se revoque la clave de este equipo; después inicia sesión con la cuenta que quieras y vuelve a aprobar. Cada aprobación usa la cuenta con la que has iniciado sesión en LibraOS Console en ese navegador, así que comprueba allí el correo antes de aprobar.",
   "810d91c424589084": [
     "Sesión iniciada como",
     " ",
@@ -8396,6 +8388,7 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Elige de dónde obtienen sus modelos tus agentes.",
   "afe41e4541b9846e": "Conéctate primero a un entorno.",
+  "54796a9745736d9f": "Para revocar la clave en LibraOS, inicia sesión en tu navegador y haz clic en Aprobar.",
   "8ce883f5f230a34d": "Quitar solo aquí",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [

@@ -4452,26 +4452,18 @@
   "dbab8e4e1bf9ee0b": "Planen är inte tillgänglig",
   "907c5fa74aa6fad2": "Ansluten med en API-nyckel",
   "5592a38962f5ef36": "Öppna LibraOS Console",
-  "f2f23e07cf6ed0fc": "Byt konto",
-  "54796a9745736d9f": "Logga in i webbläsaren och klicka på Godkänn för att återkalla nyckeln i LibraOS.",
-  "b1303ea8febc6925": [
-    "Kontrollera att sidan visar",
+  "5e06a7900d90677f": "Planer",
+  "ee88c81ef47d5563": [
+    "Om du vill använda ett annat konto",
     " ",
     {
-      "t": "span",
+      "t": "Link",
       "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
+      "c": "kopplar du från"
     },
-    "."
+    " ",
+    "och loggar in igen."
   ],
-  "5e06a7900d90677f": "Planer",
-  "31c2a9afdf81e260": "Byta LibraOS-konto?",
-  "4861aec4aa2035e4": "API-nyckeln tas bort från den här datorn och sedan loggar du in i webbläsaren. Godkännandet använder kontot som är inloggat i LibraOS Console i den webbläsaren, så kontrollera e-postadressen där innan du godkänner.",
-  "da697fbd727388a6": "Godkänn först i webbläsaren att den här datorns nyckel återkallas, logga sedan in med kontot du vill använda och godkänn igen. Varje godkännande använder kontot som är inloggat i LibraOS Console i den webbläsaren, så kontrollera e-postadressen där innan du godkänner.",
   "810d91c424589084": [
     "Inloggad som",
     " ",
@@ -8398,6 +8390,7 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Välj varifrån dina agenter hämtar sina modeller.",
   "afe41e4541b9846e": "Anslut till en miljö först.",
+  "54796a9745736d9f": "Logga in i webbläsaren och klicka på Godkänn för att återkalla nyckeln i LibraOS.",
   "8ce883f5f230a34d": "Ta bort bara här",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [

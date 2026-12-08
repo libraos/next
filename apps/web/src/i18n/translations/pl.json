@@ -4455,26 +4455,18 @@
   "dbab8e4e1bf9ee0b": "Plan unavailable",
   "907c5fa74aa6fad2": "Połączono kluczem API",
   "5592a38962f5ef36": "Otwórz LibraOS Console",
-  "f2f23e07cf6ed0fc": "Zmień konto",
-  "54796a9745736d9f": "To revoke the key in LibraOS, sign in in your browser and click Approve.",
-  "b1303ea8febc6925": [
-    "Sprawdź, czy strona pokazuje",
+  "5e06a7900d90677f": "Plans",
+  "ee88c81ef47d5563": [
+    "Aby użyć innego konta,",
     " ",
     {
-      "t": "span",
+      "t": "Link",
       "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
+      "c": "rozłącz"
     },
-    "."
+    " ",
+    "i zaloguj się ponownie."
   ],
-  "5e06a7900d90677f": "Plans",
-  "31c2a9afdf81e260": "Zmienić konto LibraOS?",
-  "4861aec4aa2035e4": "Klucz API zostanie usunięty z tego komputera, a potem zalogujesz się w przeglądarce. Zatwierdzenie użyje konta zalogowanego w LibraOS Console w tej przeglądarce, więc przed zatwierdzeniem sprawdź tam adres e-mail.",
-  "da697fbd727388a6": "Najpierw zatwierdź w przeglądarce unieważnienie klucza tego komputera, potem zaloguj się na wybrane konto i zatwierdź ponownie. Każde zatwierdzenie używa konta zalogowanego w LibraOS Console w tej przeglądarce, więc przed zatwierdzeniem sprawdź tam adres e-mail.",
   "810d91c424589084": [
     "Zalogowano jako",
     " ",
@@ -8401,6 +8393,7 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Pick where your agents get their models from.",
   "afe41e4541b9846e": "Najpierw połącz się ze środowiskiem.",
+  "54796a9745736d9f": "To revoke the key in LibraOS, sign in in your browser and click Approve.",
   "8ce883f5f230a34d": "Remove here only",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [

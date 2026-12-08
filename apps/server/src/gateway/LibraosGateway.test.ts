@@ -5,7 +5,6 @@ import {
   type AgentdCloudSetup,
   libraosOwnerCredits,
   type ManagedPolicyDocument,
-  type ServerSettingsError,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { CommandAvailability } from "@t3tools/shared/shell";
@@ -26,13 +25,8 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { relayEndpoint } from "../agentd/relay/relayApi.ts";
-import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import {
-  layer as ServerSettingsLive,
-  redactServerSettingsForClient,
-  ServerSettingsService,
-} from "../serverSettings.ts";
+import { ServerSettingsService } from "../serverSettings.ts";
 import {
   codexGatewayLaunchArgs,
   GATEWAY_INSTANCE_IDS,
@@ -98,8 +92,6 @@ function setup(
     readonly found?: ReadonlyArray<string>;
     /** Settings never ready, so the startup refresh and backfill wait for the test to run them. */
     readonly holdStartup?: boolean;
-    /** The server's own settings service, which keeps sensitive variables in the secret store. */
-    readonly persistSettings?: boolean;
     readonly tokenScript?: TokenScript;
     readonly createdKey?: string;
     /** What Console answers GET /v1/credits and POST /v1/credits/checkout; 404 when absent. */
@@ -145,34 +137,10 @@ function setup(
   const cloud: CloudRequest[] = [];
   const secrets = new Map<string, Uint8Array>();
   const runs: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> = [];
-  const secretFaults = {
-    read: null as string | null,
-    remove: null as string | null,
-  };
   const secretStore = ServerSecretStore.ServerSecretStore.of({
-    get: (name) =>
-      Effect.suspend(() =>
-        secretFaults.read === name
-          ? Effect.fail(
-              new ServerSecretStore.SecretStoreReadError({
-                resource: name,
-                cause: new Error("Fixture I/O error"),
-              }),
-            )
-          : Effect.succeed(Option.fromUndefinedOr(secrets.get(name))),
-      ),
+    get: (name) => Effect.sync(() => Option.fromUndefinedOr(secrets.get(name))),
     set: (name, value) => Effect.sync(() => void secrets.set(name, value)),
-    remove: (name) =>
-      Effect.suspend(() =>
-        secretFaults.remove === name
-          ? Effect.fail(
-              new ServerSecretStore.SecretStoreRemoveError({
-                resource: name,
-                cause: new Error("Fixture I/O error"),
-              }),
-            )
-          : Effect.sync(() => void secrets.delete(name)),
-      ),
+    remove: (name) => Effect.sync(() => void secrets.delete(name)),
     create: () => Effect.die("unused"),
     getOrCreateRandom: () => Effect.die("unused"),
   });
@@ -274,21 +242,6 @@ function setup(
       );
     }),
   );
-  const configLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" });
-  const policyLayer = ManagedPolicy.layerTest(options.policy);
-  const secretLayer = Layer.succeed(ServerSecretStore.ServerSecretStore, secretStore);
-  const settingsLayer: Layer.Layer<
-    ServerSettingsService,
-    ServerSettingsError,
-    FileSystem.FileSystem | Path.Path
-  > = options.persistSettings
-    ? ServerSettingsLive.pipe(
-        Layer.provide(
-          Layer.mergeAll(configLayer, policyLayer, secretLayer, SqlitePersistence.layerMemory),
-        ),
-        Layer.orDie,
-      )
-    : ServerSettingsService.layerTest(options.settings);
   const layer = Layer.effect(LibraosGateway.LibraosGateway, LibraosGateway.make()).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -296,7 +249,7 @@ function setup(
         Layer.succeed(HostProcess.Platform, "linux"),
         Layer.succeed(HostProcess.Hostname, "testhost"),
         options.env ? Layer.succeed(HostProcess.Environment, options.env) : Layer.empty,
-        secretLayer,
+        Layer.succeed(ServerSecretStore.ServerSecretStore, secretStore),
         Layer.succeed(ProcessRunner.ProcessRunner, runner),
         Layer.succeed(HttpClient.HttpClient, http),
         Layer.mock(AgentdBridge)({
@@ -340,10 +293,10 @@ function setup(
               Effect.map(Effect.service(ServerSettingsService), (service) =>
                 ServerSettingsService.of({ ...service, ready: Effect.never }),
               ),
-            ).pipe(Layer.provide(settingsLayer))
-          : settingsLayer,
-        configLayer,
-        policyLayer,
+            ).pipe(Layer.provide(ServerSettingsService.layerTest(options.settings)))
+          : ServerSettingsService.layerTest(options.settings),
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" }),
+        ManagedPolicy.layerTest(options.policy),
       ),
     ),
     Layer.provideMerge(NodeServices.layer),
@@ -352,7 +305,6 @@ function setup(
     gatewayState,
     served,
     secrets,
-    secretFaults,
     runs,
     cloud,
     cloudKeys,
@@ -444,7 +396,7 @@ it.effect("connect keeps the key for agentd and the agents; disconnect removes i
       model: "default",
     });
 
-    const disconnected = yield* gateway.disconnect();
+    const disconnected = yield* gateway.disconnect;
     assert.deepStrictEqual(disconnected, {
       connected: false,
       models: [],
@@ -453,7 +405,6 @@ it.effect("connect keeps the key for agentd and the agents; disconnect removes i
       account: null,
       signIn: null,
       notice: null,
-      switchAccount: true,
     });
     assert.strictEqual(secrets.size, 0);
     assert.isFalse(yield* fs.exists(keyFile));
@@ -483,7 +434,7 @@ it.effect("with Claude Code or Codex on the host, connecting leaves the default 
       const settings = yield* ServerSettingsService;
       yield* gateway.connect(GOOD_KEY);
       assert.deepStrictEqual((yield* settings.getSettings).defaultModelSelection, chosen);
-      yield* gateway.disconnect();
+      yield* gateway.disconnect;
       assert.deepStrictEqual((yield* settings.getSettings).defaultModelSelection, chosen);
     }).pipe(Effect.provide(layer));
   }),
@@ -927,496 +878,6 @@ const signIn = (purpose: "connect" | "cloud" | "relay" = "connect") =>
     yield* TestClock.adjust("5 seconds");
     return yield* Effect.exit(Fiber.join(wait));
   });
-
-// Switch account is a disconnect (a revoke for a signed-in key) and a sign-in. Pi takes its
-// directory for the user's own: the threads on Pi · LibraOS resume, roll back and fork from its
-// session files, and the skills and settings the user made there are theirs.
-it.effect.each(["signed-in key", "pasted key"] as const)(
-  "switching account from a %s keeps Pi's sessions, skills and settings",
-  (credential) => {
-    const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
-    const { layer } = setup({
-      tokenScript: credential === "signed-in key" ? [granted, granted, nextAccount] : [nextAccount],
-      holdStartup: true,
-    });
-    return Effect.gen(function* () {
-      const gateway = yield* LibraosGateway.LibraosGateway;
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      if (credential === "signed-in key") {
-        const first = yield* signIn();
-        assert.isTrue(Exit.isSuccess(first) && first.value.connected);
-      } else {
-        assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-      }
-      // Clients offer Switch account only on a host that says it keeps these files.
-      assert.isTrue((yield* gateway.status).switchAccount);
-      const piDir = path.join(
-        (yield* ServerConfig.ServerConfig).stateDir,
-        "pi-gateway",
-        "libraosPi",
-      );
-      const sessionFile = path.join(piDir, "sessions", "--home-jo-project--", "thread.jsonl");
-      const contents = '{"type":"session","version":3,"id":"thread"}\n';
-      yield* fs.makeDirectory(path.dirname(sessionFile), { recursive: true });
-      yield* fs.writeFileString(sessionFile, contents);
-      const skillFile = path.join(piDir, "skills", "release-notes", "SKILL.md");
-      const skill = "---\nname: release-notes\ndescription: Write a release checklist.\n---\n";
-      yield* fs.makeDirectory(path.dirname(skillFile), { recursive: true });
-      yield* fs.writeFileString(skillFile, skill);
-      const settingsFile = path.join(piDir, "settings.json");
-      const saved = { ...JSON.parse(yield* fs.readFileString(settingsFile)), theme: "light" };
-      yield* fs.writeFileString(settingsFile, JSON.stringify(saved));
-
-      if (credential === "signed-in key") {
-        yield* gateway.signInStart("revoke");
-        const revoking = yield* Effect.forkChild(gateway.signInWait);
-        yield* TestClock.adjust("5 seconds");
-        assert.isFalse((yield* Fiber.join(revoking)).connected);
-      } else {
-        assert.isFalse((yield* gateway.disconnect()).connected);
-      }
-      // Signed out, the Gateway's model list is gone; Pi's own files stay.
-      assert.isFalse(yield* fs.exists(path.join(piDir, "models.json")));
-      assert.strictEqual(yield* fs.readFileString(sessionFile), contents);
-      assert.strictEqual(yield* fs.readFileString(skillFile), skill);
-      assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(settingsFile)), saved);
-
-      const second = yield* signIn();
-      assert.strictEqual(Exit.isSuccess(second) && second.value.account?.email, "new@example.com");
-      assert.strictEqual(yield* fs.readFileString(sessionFile), contents);
-      assert.strictEqual(yield* fs.readFileString(skillFile), skill);
-      assert.strictEqual(JSON.parse(yield* fs.readFileString(settingsFile)).theme, "light");
-      assert.isTrue(yield* fs.exists(path.join(piDir, "models.json")));
-    }).pipe(Effect.provide(layer));
-  },
-);
-
-// The Gateway agents are the same agents after Switch account: what the user set on them stays,
-// secrets with their values, and only what the Gateway writes (its key, models) is the new account's.
-it.effect.each(["signed-in key", "pasted key"] as const)(
-  "switching account from a %s keeps the settings and secrets the user gave the Gateway agents",
-  (credential) => {
-    const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
-    const { layer, secrets } = setup({
-      holdStartup: true,
-      persistSettings: true,
-      tokenScript: credential === "signed-in key" ? [granted, granted, nextAccount] : [nextAccount],
-    });
-    return Effect.gen(function* () {
-      const gateway = yield* LibraosGateway.LibraosGateway;
-      const settings = yield* ServerSettingsService;
-      const path = yield* Path.Path;
-      const { stateDir } = yield* ServerConfig.ServerConfig;
-      if (credential === "signed-in key") {
-        const first = yield* signIn();
-        assert.strictEqual(Exit.isSuccess(first) && first.value.account?.email, "jo@example.com");
-      } else {
-        assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-      }
-      const instanceId = GATEWAY_INSTANCE_IDS.pi;
-      const instance = (yield* settings.getSettings).providerInstances[instanceId]!;
-      const token = { name: "USER_TOOL_TOKEN", sensitive: true, value: "disposable-fixture" };
-      const plainVariable = { name: "USER_TOOL_MODE", sensitive: false, value: "strict" };
-      yield* settings.updateProviderInstance({
-        operation: "upsert",
-        instanceId,
-        instance: {
-          ...instance,
-          displayName: "Pi (work)",
-          accentColor: "#16a34a",
-          environment: [...(instance.environment ?? []), token, plainVariable],
-          config: { ...(instance.config as Record<string, unknown>), binaryPath: "/opt/pi/bin/pi" },
-        },
-      });
-      const codex = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.codex]!;
-      yield* settings.updateProviderInstance({
-        operation: "upsert",
-        instanceId: GATEWAY_INSTANCE_IDS.codex,
-        instance: { ...codex, enabled: false },
-      });
-      const tokenSecret = [...secrets].find(
-        ([, value]) => new TextDecoder().decode(value) === token.value,
-      )?.[0];
-      assert.isString(tokenSecret);
-
-      if (credential === "signed-in key") {
-        yield* gateway.signInStart("revoke", { switching: true });
-        const revoking = yield* Effect.forkChild(gateway.signInWait);
-        yield* TestClock.adjust("5 seconds");
-        const revoked = yield* Fiber.join(revoking);
-        assert.isFalse(revoked.connected);
-        assert.strictEqual(revoked.notice, "The key was revoked in LibraOS.");
-      } else {
-        assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
-      }
-      // Signed out, no Gateway agent is left, as a Disconnect leaves none.
-      const signedOut = (yield* settings.getSettings).providerInstances;
-      for (const id of GATEWAY_INSTANCES) assert.notProperty(signedOut, id);
-
-      const signedIn = yield* signIn();
-      assert.strictEqual(
-        Exit.isSuccess(signedIn) && signedIn.value.account?.email,
-        "new@example.com",
-      );
-      const after = (yield* settings.getSettings).providerInstances;
-      const pi = after[instanceId]!;
-      assert.strictEqual(pi.displayName, "Pi (work)");
-      assert.strictEqual(pi.accentColor, "#16a34a");
-      assert.deepStrictEqual(
-        pi.environment?.map(({ valueRedacted: _stored, ...variable }) => variable),
-        [
-          { name: "LIBRAOS_API_KEY", value: SIGNED_IN_KEY, sensitive: true },
-          {
-            name: "PI_CODING_AGENT_DIR",
-            value: path.join(stateDir, "pi-gateway", instanceId),
-            sensitive: false,
-          },
-          token,
-          plainVariable,
-        ],
-      );
-      assert.deepStrictEqual(pi.config, {
-        customModels: [
-          { slug: "libraos/anthropic/claude-opus-5-5" },
-          { slug: "libraos/openai/gpt-5.5" },
-        ],
-        binaryPath: "/opt/pi/bin/pi",
-      });
-      assert.strictEqual(new TextDecoder().decode(secrets.get(tokenSecret!)), token.value);
-      assert.isFalse(after[GATEWAY_INSTANCE_IDS.codex]!.enabled);
-      assert.isTrue(after[GATEWAY_INSTANCE_IDS.claude]!.enabled);
-    }).pipe(Effect.provide(layer));
-  },
-);
-
-// What the first step keeps is in the secret store: a restart before the new sign-in, or another
-// client's disconnect finding nothing left, must not lose it.
-it.effect.each(["a restart between the approvals", "a second disconnect"] as const)(
-  "switching account keeps the agents' settings and secrets through %s",
-  (interruption) => {
-    const restarts = interruption === "a restart between the approvals";
-    const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
-    const { layer, secrets } = setup({
-      holdStartup: true,
-      persistSettings: true,
-      tokenScript: restarts ? [granted, granted, nextAccount] : [nextAccount],
-    });
-    return Effect.gen(function* () {
-      const gateway = yield* LibraosGateway.LibraosGateway;
-      const settings = yield* ServerSettingsService;
-      if (restarts) {
-        const first = yield* signIn();
-        assert.strictEqual(Exit.isSuccess(first) && first.value.account?.email, "jo@example.com");
-      } else {
-        assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-      }
-      const instanceId = GATEWAY_INSTANCE_IDS.pi;
-      const instance = (yield* settings.getSettings).providerInstances[instanceId]!;
-      const token = { name: "USER_TOOL_TOKEN", sensitive: true, value: "disposable-tool-fixture" };
-      yield* settings.updateProviderInstance({
-        operation: "upsert",
-        instanceId,
-        instance: {
-          ...instance,
-          displayName: "Pi (work)",
-          environment: [...(instance.environment ?? []), token],
-        },
-      });
-      const hasStoredToken = () =>
-        [...secrets.values()].some((bytes) => new TextDecoder().decode(bytes) === token.value);
-      assert.isTrue(hasStoredToken());
-
-      if (restarts) {
-        yield* gateway.signInStart("revoke", { switching: true });
-        const revoked = yield* Effect.forkChild(gateway.signInWait);
-        yield* TestClock.adjust("5 seconds");
-        assert.isFalse((yield* Fiber.join(revoked)).connected);
-      } else {
-        assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
-        assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
-      }
-
-      // A fresh Gateway service sees the same persisted settings and secret store.
-      const nextGateway = restarts ? yield* LibraosGateway.make() : gateway;
-      const next = yield* signIn().pipe(
-        Effect.provideService(LibraosGateway.LibraosGateway, nextGateway),
-      );
-      assert.strictEqual(Exit.isSuccess(next) && next.value.account?.email, "new@example.com");
-      const restored = (yield* settings.getSettings).providerInstances[instanceId]!;
-      assert.deepStrictEqual(
-        {
-          displayName: restored.displayName,
-          hasTokenVariable: restored.environment?.some(({ name }) => name === token.name),
-          hasStoredToken: hasStoredToken(),
-        },
-        { displayName: "Pi (work)", hasTokenVariable: true, hasStoredToken: true },
-      );
-    }).pipe(Effect.provide(layer));
-  },
-);
-
-it.effect("switching account keeps an opencode config marked sensitive out of settings", () => {
-  const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
-  const { layer, secrets } = setup({
-    holdStartup: true,
-    persistSettings: true,
-    tokenScript: [granted, granted, nextAccount],
-  });
-  return Effect.gen(function* () {
-    const gateway = yield* LibraosGateway.LibraosGateway;
-    const settings = yield* ServerSettingsService;
-    const fs = yield* FileSystem.FileSystem;
-    const { settingsPath } = yield* ServerConfig.ServerConfig;
-    const first = yield* signIn();
-    assert.strictEqual(Exit.isSuccess(first) && first.value.account?.email, "jo@example.com");
-    const instanceId = GATEWAY_INSTANCE_IDS.opencode;
-    const instance = (yield* settings.getSettings).providerInstances[instanceId]!;
-    const name = "OPENCODE_CONFIG_CONTENT";
-    const marker = "synthetic-credential-fixture";
-    const value = JSON.stringify({
-      mcp: {
-        privateTool: {
-          type: "remote",
-          url: "https://example.invalid/mcp",
-          headers: { Authorization: `Bearer ${marker}` },
-        },
-      },
-    });
-    yield* settings.updateProviderInstance({
-      operation: "upsert",
-      instanceId,
-      instance: {
-        ...instance,
-        environment: (instance.environment ?? []).map((variable) =>
-          variable.name === name ? { name, value, sensitive: true } : variable,
-        ),
-      },
-    });
-    const exposure = Effect.gen(function* () {
-      const current = yield* settings.getSettings;
-      const client = redactServerSettingsForClient(current, { secretReferences: true });
-      return {
-        settingsFile: (yield* fs.readFileString(settingsPath)).includes(marker),
-        clientSettings: JSON.stringify(client).includes(marker),
-        secretStore: [...secrets.values()].some((bytes) =>
-          new TextDecoder().decode(bytes).includes(marker),
-        ),
-      };
-    });
-    const protectedValue = { settingsFile: false, clientSettings: false, secretStore: true };
-    assert.deepStrictEqual(yield* exposure, protectedValue);
-
-    yield* gateway.signInStart("revoke", { switching: true });
-    const revoked = yield* Effect.forkChild(gateway.signInWait);
-    yield* TestClock.adjust("5 seconds");
-    assert.isFalse((yield* Fiber.join(revoked)).connected);
-    const next = yield* signIn();
-    assert.strictEqual(Exit.isSuccess(next) && next.value.account?.email, "new@example.com");
-    assert.deepStrictEqual(yield* exposure, protectedValue);
-  }).pipe(Effect.provide(layer));
-});
-
-const SWITCHED_AGENTS = "libraos-gateway-switched-agents";
-const decoded = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
-
-it.effect(
-  "a Switch account retried after a disconnect that failed partway keeps every agent",
-  () => {
-    const { layer, secrets, secretFaults } = setup({ holdStartup: true, persistSettings: true });
-    return Effect.gen(function* () {
-      const gateway = yield* LibraosGateway.LibraosGateway;
-      const settings = yield* ServerSettingsService;
-      assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-      const claudeId = GATEWAY_INSTANCE_IDS.claude;
-      const codexId = GATEWAY_INSTANCE_IDS.codex;
-      const current = (yield* settings.getSettings).providerInstances;
-      const token = { name: "LOCAL_TOOL_TOKEN", sensitive: true, value: "synthetic-retry-fixture" };
-      yield* settings.updateProviderInstance({
-        operation: "upsert",
-        instanceId: claudeId,
-        instance: {
-          ...current[claudeId]!,
-          displayName: "Claude for tools",
-          environment: [...(current[claudeId]!.environment ?? []), token],
-        },
-      });
-      // The store fails to remove Codex's secret: Claude Code is gone, Codex is still there.
-      const storedCodexKey = [...secrets.keys()].find((name) =>
-        name.startsWith(`provider-env-${Buffer.from(codexId).toString("base64url")}-`),
-      );
-      assert.isString(storedCodexKey);
-      secretFaults.remove = storedCodexKey!;
-      const failed = yield* Effect.exit(gateway.disconnect({ switching: true }));
-      assert.isTrue(Exit.isFailure(failed));
-      assert.include(
-        String(Exit.isFailure(failed) && failed.cause),
-        "Could not remove the LibraOS Gateway agents",
-      );
-      const partialSettings = (yield* settings.getSettings).providerInstances;
-      assert.notProperty(partialSettings, claudeId);
-      assert.property(partialSettings, codexId);
-      assert.include(decoded(secrets.get(SWITCHED_AGENTS)), token.value);
-
-      secretFaults.remove = null;
-      // A retry that cannot read what the first attempt kept stops before it writes over it.
-      secretFaults.read = SWITCHED_AGENTS;
-      assert.isTrue(Exit.isFailure(yield* Effect.exit(gateway.disconnect({ switching: true }))));
-      assert.property((yield* settings.getSettings).providerInstances, codexId);
-      assert.include(decoded(secrets.get(SWITCHED_AGENTS)), token.value);
-      secretFaults.read = null;
-      assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
-      const connected = yield* signIn();
-      assert.isTrue(Exit.isSuccess(connected) && connected.value.connected);
-      const restored = (yield* settings.getSettings).providerInstances[claudeId]!;
-      assert.deepStrictEqual(
-        {
-          name: restored.displayName,
-          field: restored.environment?.some(
-            (entry) => entry.name === token.name && entry.value === token.value,
-          ),
-          secret: [...secrets.values()].some((value) => decoded(value) === token.value),
-        },
-        { name: "Claude for tools", field: true, secret: true },
-      );
-    }).pipe(Effect.provide(layer));
-  },
-);
-
-it.effect(
-  "a store that fails to read what Switch account kept fails the sign-in, losing nothing",
-  () => {
-    const { layer, secrets, secretFaults } = setup({ holdStartup: true, persistSettings: true });
-    return Effect.gen(function* () {
-      const gateway = yield* LibraosGateway.LibraosGateway;
-      const settings = yield* ServerSettingsService;
-      assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-      const id = GATEWAY_INSTANCE_IDS.pi;
-      const instance = (yield* settings.getSettings).providerInstances[id]!;
-      const token = { name: "LOCAL_TOOL_TOKEN", sensitive: true, value: "synthetic-read-fixture" };
-      yield* settings.updateProviderInstance({
-        operation: "upsert",
-        instanceId: id,
-        instance: { ...instance, environment: [...(instance.environment ?? []), token] },
-      });
-      assert.isFalse((yield* gateway.disconnect({ switching: true })).connected);
-      assert.include(decoded(secrets.get(SWITCHED_AGENTS)), token.value);
-      // The record is now the only copy of the secret.
-      assert.isFalse([...secrets.values()].some((value) => decoded(value) === token.value));
-
-      secretFaults.read = SWITCHED_AGENTS;
-      const failed = yield* signIn();
-      assert.isTrue(Exit.isFailure(failed));
-      assert.include(String(Exit.isFailure(failed) && failed.cause), "kept by Switch account");
-      assert.isFalse((yield* gateway.status).connected);
-      assert.include(decoded(secrets.get(SWITCHED_AGENTS)), token.value);
-
-      secretFaults.read = null;
-      const connected = yield* signIn();
-      assert.isTrue(Exit.isSuccess(connected) && connected.value.connected);
-      const restored = (yield* settings.getSettings).providerInstances[id]!;
-      assert.isTrue(restored.environment?.some((entry) => entry.value === token.value));
-      assert.isTrue([...secrets.values()].some((value) => decoded(value) === token.value));
-      assert.isFalse(secrets.has(SWITCHED_AGENTS));
-    }).pipe(Effect.provide(layer));
-  },
-);
-
-it.effect("a session Pi writes while Switch account empties its directory stays", () => {
-  const { layer } = setup({ holdStartup: true, persistSettings: true });
-  return Effect.gen(function* () {
-    const gateway = yield* LibraosGateway.LibraosGateway;
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const { stateDir } = yield* ServerConfig.ServerConfig;
-    assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-    const piDir = path.join(stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
-    const file = path.join(piDir, "sessions", "--home-jo-project--", "thread.jsonl");
-    const contents = '{"type":"session","version":3,"id":"thread"}\n';
-    let wroteSession = false;
-    // Pi saves its session right after the server finds the directory empty.
-    const interleavedFs: FileSystem.FileSystem = {
-      ...fs,
-      readDirectory: (target, options) =>
-        fs.readDirectory(target, options).pipe(
-          Effect.tap((entries) => {
-            if (target !== piDir || entries.length !== 0 || wroteSession) return Effect.void;
-            return fs.makeDirectory(path.dirname(file), { recursive: true }).pipe(
-              Effect.andThen(fs.writeFileString(file, contents)),
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  wroteSession = true;
-                }),
-              ),
-            );
-          }),
-        ),
-    };
-    const switchingGateway = yield* LibraosGateway.make().pipe(
-      Effect.provideService(FileSystem.FileSystem, interleavedFs),
-    );
-
-    assert.isFalse((yield* switchingGateway.disconnect({ switching: true })).connected);
-    assert.isTrue(wroteSession);
-    const connected = yield* signIn().pipe(
-      Effect.provideService(LibraosGateway.LibraosGateway, switchingGateway),
-    );
-    assert.isTrue(Exit.isSuccess(connected) && connected.value.connected);
-    assert.strictEqual(yield* fs.readFileString(file), contents);
-  }).pipe(Effect.provide(layer));
-});
-
-it.effect("a Disconnect that is not Switch account still removes the agents' own settings", () => {
-  const { layer, secrets } = setup({ holdStartup: true, persistSettings: true });
-  return Effect.gen(function* () {
-    const gateway = yield* LibraosGateway.LibraosGateway;
-    const settings = yield* ServerSettingsService;
-    assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-    const instanceId = GATEWAY_INSTANCE_IDS.pi;
-    const instance = (yield* settings.getSettings).providerInstances[instanceId]!;
-    const token = { name: "USER_TOOL_TOKEN", sensitive: true, value: "disposable-fixture" };
-    yield* settings.updateProviderInstance({
-      operation: "upsert",
-      instanceId,
-      instance: { ...instance, environment: [...(instance.environment ?? []), token] },
-    });
-
-    assert.isFalse((yield* gateway.disconnect()).connected);
-    for (const value of secrets.values()) {
-      assert.notStrictEqual(new TextDecoder().decode(value), token.value);
-    }
-    const signedIn = yield* signIn();
-    assert.isTrue(Exit.isSuccess(signedIn) && signedIn.value.connected);
-    const pi = (yield* settings.getSettings).providerInstances[instanceId]!;
-    assert.isFalse(pi.environment?.some(({ name }) => name === token.name));
-  }).pipe(Effect.provide(layer));
-});
-
-it.effect("disconnecting leaves the files of a Pi directory linked elsewhere", () => {
-  const { layer } = setup({ holdStartup: true });
-  return Effect.gen(function* () {
-    const gateway = yield* LibraosGateway.LibraosGateway;
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const config = yield* ServerConfig.ServerConfig;
-    const piDir = path.join(config.stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
-
-    assert.isTrue((yield* gateway.connect(GOOD_KEY)).connected);
-    const storage = yield* fs.makeTempDirectoryScoped();
-    const movedDir = path.join(storage, "libraos-pi");
-    yield* fs.rename(piDir, movedDir);
-    const userData = path.join(movedDir, "extensions", "local-notes.md");
-    yield* fs.makeDirectory(path.dirname(userData), { recursive: true });
-    yield* fs.writeFileString(userData, "User-owned extension notes");
-    yield* fs.symlink(movedDir, piDir);
-
-    assert.isFalse((yield* gateway.disconnect()).connected);
-    assert.strictEqual(yield* fs.readFileString(userData), "User-owned extension notes");
-    assert.isTrue(yield* fs.exists(path.join(movedDir, "models.json")));
-    // Only the link, which is the server's, goes: as removing the directory always did.
-    assert.isFalse(yield* fs.exists(piDir));
-  }).pipe(Effect.provide(layer));
-});
 
 it.effect("sign-in gets the device's cloud key from Console and has agentd install it", () => {
   const { secrets, cloud, installs, logs, layer } = setup({ cloudKey: cloudKeyMade });

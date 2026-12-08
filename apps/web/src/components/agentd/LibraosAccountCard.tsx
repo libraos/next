@@ -17,16 +17,6 @@ import {
 } from "../../lib/libraosGatewayState";
 import { cn } from "../../lib/utils";
 import { useSearchableSetting } from "../settings/settingsSearch";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogClose,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogPopup,
-  AlertDialogTitle,
-} from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -42,13 +32,11 @@ import {
 } from "./libraosAccount.logic";
 import { LibraosPlansPanel } from "./LibraosPlans";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
-import { useLibraosSwitchAccount } from "./useLibraosSwitchAccount";
 
 /**
- * Settings → Providers' LibraOS card: whose key it is, balance and plan, Buy credits and Plans, an
- * owner's "Use credits after the plan limit" switch, and Switch account. A team member sees who pays
- * and their own limit; signed out, Sign in. Nothing it has not read is stated: a read still out or
- * failed says so.
+ * Settings → Providers' LibraOS card: whose key it is, balance and plan, Buy credits and Plans, and
+ * an owner's "Use credits after the plan limit" switch. A team member sees who pays and their own
+ * limit; signed out, Sign in. Nothing it has not read is stated: a read still out or failed says so.
  */
 export function LibraosAccountCard({
   environmentId,
@@ -64,8 +52,6 @@ export function LibraosAccountCard({
   const plans = useLibraosPlans(environmentId);
   const signIn = useLibraosSignIn(environmentId);
   const member = useLibraosMemberLines(credits.data);
-  const switchAccount = useLibraosSwitchAccount(environmentId);
-  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
   if (environmentId === null) return null;
   const creditsSetting = searchableSetting("libraos-credits");
   const plansSetting = searchableSetting("libraos-plans");
@@ -82,16 +68,6 @@ export function LibraosAccountCard({
   let warn = false;
   let actions: ReactNode;
   let overageOwner: LibraosGatewayOwnerCredits | null = null;
-  const switchButton = !switchAccount.supported ? null : (
-    <Button
-      size="sm"
-      variant="ghost"
-      disabled={!switchAccount.canChange || switchAccount.busy}
-      onClick={() => setConfirmingSwitch(true)}
-    >
-      <T>Switch account</T>
-    </Button>
-  );
   switch (connection.kind) {
     case "checking":
       line = gt("Checking connection…");
@@ -139,40 +115,6 @@ export function LibraosAccountCard({
       break;
     case "connected": {
       signedIn = libraosSignedInAs(gateway.data?.account ?? null, credits.data);
-      const revoking = switchAccount.revoking;
-      if (revoking !== null) {
-        line = (
-          <>
-            <T>To revoke the key in LibraOS, sign in in your browser and click Approve.</T>{" "}
-            <T>
-              Check that the page shows{" "}
-              <span className="font-mono font-semibold text-foreground">
-                <Var>{revoking.userCode}</Var>
-              </span>
-              .
-            </T>
-          </>
-        );
-        actions = (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              onClick={() => openLibraosSignInPage(revoking.verificationUriComplete)}
-            >
-              {window.desktopBridge ? <T>Open LibraOS again</T> : <T>Continue in browser</T>}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!switchAccount.canChange}
-              onClick={() => void switchAccount.cancel()}
-            >
-              <T>Cancel</T>
-            </Button>
-          </div>
-        );
-        break;
-      }
       if (member !== null) {
         warn = member.reached;
         line = [
@@ -183,7 +125,7 @@ export function LibraosAccountCard({
         ]
           .filter((part) => part !== null)
           .join(" · ");
-        actions = switchButton;
+        actions = null;
         break;
       }
       const parts = [
@@ -243,7 +185,6 @@ export function LibraosAccountCard({
               <LibraosPlansPanel environmentId={environmentId} heading={false} />
             </PopoverPopup>
           </Popover>
-          {switchButton}
         </div>
       );
       break;
@@ -271,53 +212,26 @@ export function LibraosAccountCard({
         >
           {line}
         </p>
-        {switchAccount.error === null ? null : (
-          <p role="alert" className="text-xs text-destructive-foreground">
-            {switchAccount.error}
+        {connection.kind === "connected" ? (
+          <p className="text-xs text-muted-foreground">
+            <T>
+              To use another account,{" "}
+              <Link
+                to="/settings/providers"
+                search={(search) => ({ ...search, setupEndpoint: "gateway" as const })}
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                disconnect
+              </Link>{" "}
+              and sign in again.
+            </T>
           </p>
-        )}
+        ) : null}
       </div>
       {actions}
       {overageOwner === null ? null : (
         <PlanOverageSwitch environmentId={environmentId} credits={overageOwner} />
       )}
-      <AlertDialog open={confirmingSwitch} onOpenChange={setConfirmingSwitch}>
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>Switch LibraOS account?</T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {signedIn?.kind === "apiKey" ? (
-                <T>
-                  The API key is removed from this computer, then you sign in in your browser.
-                  Approval uses the account signed in to LibraOS Console in that browser, so check
-                  the email there before you approve.
-                </T>
-              ) : (
-                <T>
-                  First approve in your browser to revoke this computer’s key, then sign in with the
-                  account you want and approve again. Each approval uses the account signed in to
-                  LibraOS Console in that browser, so check the email there before you approve.
-                </T>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmingSwitch(false);
-                void switchAccount.start();
-              }}
-            >
-              <T>Switch account</T>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
     </section>
   );
 }

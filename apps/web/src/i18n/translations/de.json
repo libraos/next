@@ -4453,27 +4453,18 @@
   "dbab8e4e1bf9ee0b": "Plan nicht verfügbar",
   "907c5fa74aa6fad2": "Mit einem API-Schlüssel verbunden",
   "5592a38962f5ef36": "LibraOS Console öffnen",
-  "f2f23e07cf6ed0fc": "Konto wechseln",
-  "54796a9745736d9f": "Um den Schlüssel in LibraOS zu widerrufen, melde dich im Browser an und klicke auf Genehmigen.",
-  "b1303ea8febc6925": [
-    "Prüfe, ob die Seite",
+  "5e06a7900d90677f": "Pläne",
+  "ee88c81ef47d5563": [
+    "Um ein anderes Konto zu verwenden,",
     " ",
     {
-      "t": "span",
+      "t": "Link",
       "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
+      "c": "trenne die Verbindung"
     },
     " ",
-    "anzeigt."
+    "und melde dich erneut an."
   ],
-  "5e06a7900d90677f": "Pläne",
-  "31c2a9afdf81e260": "LibraOS-Konto wechseln?",
-  "4861aec4aa2035e4": "Der API-Schlüssel wird von diesem Computer entfernt, danach meldest du dich im Browser an. Die Genehmigung gilt für das Konto, das in diesem Browser bei LibraOS Console angemeldet ist. Prüfe also dort die E-Mail-Adresse, bevor du genehmigst.",
-  "da697fbd727388a6": "Genehmige zuerst im Browser, dass der Schlüssel dieses Computers widerrufen wird. Melde dich dann mit dem gewünschten Konto an und genehmige erneut. Jede Genehmigung gilt für das Konto, das in diesem Browser bei LibraOS Console angemeldet ist. Prüfe also dort die E-Mail-Adresse, bevor du genehmigst.",
   "810d91c424589084": [
     "Angemeldet als",
     " ",
@@ -8397,6 +8388,7 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Wähle, woher deine Agenten ihre Modelle beziehen.",
   "afe41e4541b9846e": "Verbinde dich zuerst mit einer Umgebung.",
+  "54796a9745736d9f": "Um den Schlüssel in LibraOS zu widerrufen, melde dich im Browser an und klicke auf Genehmigen.",
   "8ce883f5f230a34d": "Nur hier entfernen",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [

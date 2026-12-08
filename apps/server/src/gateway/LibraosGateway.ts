@@ -12,8 +12,6 @@ import {
   type LibraosGatewaySignIn,
   type LibraosGatewaySignInPurpose,
   type LibraosGatewayStatus,
-  type ProviderInstanceConfig,
-  ProviderInstanceConfigMap,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -68,15 +66,14 @@ import {
   readGatewayKey,
   withGatewayModels,
   withShortGatewayNames,
-  withUserAgentSettings,
 } from "./gatewaySetup.ts";
 import {
   backfillPiOnce,
   choosePiFirstRunDefault,
   clearPiDefault,
-  clearPiGatewayAgentDir,
   hadPiGatewayAgent,
   piGatewayAgentDir,
+  removePiGatewayAgentDir,
   writePiGatewayAgentDir,
 } from "./piGatewayAgent.ts";
 import {
@@ -95,12 +92,6 @@ import {
   type StoredAccount,
 } from "./deviceSignIn.ts";
 
-/**
- * Switch account's first step (`switching`): the agents' own settings come back with the next
- * connect, kept in the secret store until then.
- */
-type SwitchOption = { readonly switching?: boolean | undefined };
-
 export class LibraosGateway extends Context.Service<
   LibraosGateway,
   {
@@ -108,9 +99,7 @@ export class LibraosGateway extends Context.Service<
     /** Checks the key with the Gateway, keeps it, gives it to agentd and adds the Gateway agents. */
     readonly connect: (key: string) => Effect.Effect<LibraosGatewayStatus, LibraosGatewayError>;
     /** Removes the key, its agentd key file and the Gateway agents, here only. */
-    readonly disconnect: (
-      options?: SwitchOption,
-    ) => Effect.Effect<LibraosGatewayStatus, LibraosGatewayError>;
+    readonly disconnect: Effect.Effect<LibraosGatewayStatus, LibraosGatewayError>;
     /**
      * Asks the Gateway for the key's models again and gives the Gateway agents the new list; a
      * refused key leaves them none. An unreachable Gateway leaves the last list.
@@ -126,7 +115,6 @@ export class LibraosGateway extends Context.Service<
      */
     readonly signInStart: (
       purpose: LibraosGatewaySignInPurpose,
-      options?: SwitchOption,
     ) => Effect.Effect<LibraosGatewaySignIn, LibraosGatewayError>;
     /** Waits for the sign-in to end: the status after it, or why it ended (expiry, denial, Cancel). */
     readonly signInWait: Effect.Effect<LibraosGatewayStatus, LibraosGatewayError>;
@@ -157,12 +145,6 @@ export class LibraosGateway extends Context.Service<
 
 // The key id and account of a key a sign-in made; absent for a pasted key.
 const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
-// The Gateway agents Switch account's first step removed, secrets as values, for the next connect.
-// In the secret store, so a restart between the two approvals keeps them.
-const SWITCHED_AGENTS_SECRET_NAME = "libraos-gateway-switched-agents";
-const SwitchedAgentsJson = Schema.fromJsonString(ProviderInstanceConfigMap);
-const encodeSwitchedAgents = Schema.encodeEffect(SwitchedAgentsJson);
-const decodeSwitchedAgents = Schema.decodeUnknownEffect(SwitchedAgentsJson);
 const CLOUD_TIMEOUT = Duration.seconds(20);
 const REVOKED_NOTICE = "The key was revoked in LibraOS.";
 const REVOKE_IN_CONSOLE = "revoke it on Console's API keys page.";
@@ -183,8 +165,6 @@ interface PendingSignIn {
   readonly info: LibraosGatewaySignIn;
   readonly done: Deferred.Deferred<LibraosGatewayStatus, LibraosGatewayError>;
   readonly fiber: Fiber.Fiber<unknown, unknown>;
-  /** A revoke Switch account started or joined. */
-  readonly switching: Ref.Ref<boolean>;
 }
 
 class KeyFileError extends Schema.TaggedError<KeyFileError>()("KeyFileError", {
@@ -203,27 +183,6 @@ const causeText = (cause: Cause.Cause<unknown>) => {
 };
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
-
-// Settings remove an agent's stored secrets with it, and keep none for a variable still marked as
-// stored: each secret goes back as its value, which the next connect stores again.
-const gatewayAgentsWithValues = (instances: ProviderInstanceConfigMap) => {
-  const kept: Record<string, ProviderInstanceConfig> = {};
-  for (const instanceId of Object.values(GATEWAY_INSTANCE_IDS)) {
-    const instance = instances[instanceId];
-    if (instance === undefined) continue;
-    kept[instanceId] = {
-      ...instance,
-      ...(instance.environment === undefined
-        ? {}
-        : {
-            environment: instance.environment.map(
-              ({ valueRedacted: _stored, ...variable }) => variable,
-            ),
-          }),
-    };
-  }
-  return kept;
-};
 
 export const make = Effect.fn("LibraosGateway.make")(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
@@ -282,25 +241,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Option.isSome(bytes) ? parseStoredAccount(textDecoder.decode(bytes.value)) : null,
     ),
     Effect.catch(storageFailure("read the LibraOS account")),
-  );
-
-  // A store that fails to answer fails the caller, which keeps the record, the only copy of the
-  // agents' secrets. A record that cannot be decoded never will be: it is dropped and the agents
-  // are made as a first sign-in makes them.
-  const readSwitchedAgents = secrets.get(SWITCHED_AGENTS_SECRET_NAME).pipe(
-    Effect.catch(storageFailure("read the LibraOS agents' settings kept by Switch account")),
-    Effect.flatMap((bytes) =>
-      Option.isNone(bytes)
-        ? Effect.succeed(null)
-        : decodeSwitchedAgents(textDecoder.decode(bytes.value)).pipe(
-            Effect.catch((cause) =>
-              Effect.logWarning(
-                "LibraOS Gateway: could not decode the agents kept by Switch account",
-                { cause },
-              ).pipe(Effect.as(null)),
-            ),
-          ),
-    ),
   );
 
   // Cloud answers; the body is never logged, since a token answer carries the session token.
@@ -528,7 +468,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         account: null,
         signIn,
         notice: lastNotice,
-        switchAccount: true,
       };
     }
     let list = yield* Ref.get(models);
@@ -548,7 +487,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       account: account === null ? null : { email: account.email, workspace: account.workspace },
       signIn,
       notice: lastNotice,
-      switchAccount: true,
     };
   }).pipe(Effect.withSpan("LibraosGateway.status"));
 
@@ -561,8 +499,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         const list = yield* listModels(key).pipe(
           Effect.catchTags({ KeyRefusedError: (error) => fail(error.message) }),
         );
-        // Before anything is written, so a failed read leaves the key unconnected.
-        const previous = yield* readSwitchedAgents;
         yield* secrets
           .set(GATEWAY_KEY_SECRET, textEncoder.encode(key))
           .pipe(Effect.catch(storageFailure("store the LibraOS Gateway key")));
@@ -571,9 +507,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, list)).pipe(
           Effect.catch(storageFailure("write the Pi agent's model list")),
         );
-        for (const made of gatewayProviderInstances(key, list, piDir)) {
-          const { instanceId } = made;
-          const instance = withUserAgentSettings(made.instance, previous?.[instanceId], list);
+        for (const { instanceId, instance } of gatewayProviderInstances(key, list, piDir)) {
           yield* settings
             .updateProviderInstance({ operation: "upsert", instanceId, instance })
             .pipe(Effect.catch(storageFailure("add the LibraOS Gateway agents")));
@@ -591,13 +525,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* Ref.set(notice, null);
         yield* Ref.set(models, list);
         yield* Ref.set(refusal, null);
-        yield* secrets.remove(SWITCHED_AGENTS_SECRET_NAME).pipe(
-          Effect.catch((cause) =>
-            Effect.logWarning("LibraOS Gateway: could not forget the agents Switch account kept", {
-              cause,
-            }),
-          ),
-        );
         yield* Ref.set(agentdSetup, yield* runAgentdInit);
         yield* probeMcp(key);
         return yield* status;
@@ -608,25 +535,12 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     connectKey(raw, null).pipe(Effect.withSpan("LibraosGateway.connect"));
 
   // Everything connect wrote: the Gateway agents, agentd's key file, the key and its account.
-  // Pi's own files in its directory (sessions, skills, settings) are the user's and stay.
-  const removeLocal = (lastNotice: string | null, switching = false) =>
+  const removeLocal = (lastNotice: string | null) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
         const current = yield* settings.getSettings.pipe(
           Effect.catch(storageFailure("read settings")),
         );
-        const kept = gatewayAgentsWithValues(current.providerInstances);
-        // A retry after a disconnect that failed partway, or a second disconnect, finds some or
-        // none of the agents: those an earlier one removed stay as it kept them.
-        if (switching && Object.keys(kept).length > 0) {
-          const earlier = yield* readSwitchedAgents;
-          const json = yield* encodeSwitchedAgents({ ...earlier, ...kept }).pipe(
-            Effect.catch(storageFailure("keep the LibraOS agents' settings")),
-          );
-          yield* secrets
-            .set(SWITCHED_AGENTS_SECRET_NAME, textEncoder.encode(json))
-            .pipe(Effect.catch(storageFailure("keep the LibraOS agents' settings")));
-        }
         for (const instanceId of Object.values(GATEWAY_INSTANCE_IDS)) {
           if (!Object.hasOwn(current.providerInstances, instanceId)) continue;
           yield* settings
@@ -636,7 +550,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* fs
           .remove(keyFile, { force: true })
           .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));
-        yield* withFiles(clearPiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET)).pipe(
+        yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
           Effect.catch(storageFailure("remove the Pi agent's directory")),
         );
         yield* clearPiDefault(settings, GATEWAY_INSTANCE_IDS.pi).pipe(
@@ -787,13 +701,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (current !== null) yield* Fiber.interrupt(current.fiber);
   });
 
-  const disconnect: LibraosGateway["Service"]["disconnect"] = Effect.fn(
-    "LibraosGateway.disconnect",
-  )(function* (options) {
+  const disconnect: LibraosGateway["Service"]["disconnect"] = Effect.gen(function* () {
     yield* cancelPending;
     const account = yield* readAccount;
-    return yield* removeLocal(account === null ? null : STILL_ACTIVE, options?.switching);
-  });
+    return yield* removeLocal(account === null ? null : STILL_ACTIVE);
+  }).pipe(Effect.withSpan("LibraosGateway.disconnect"));
 
   // Polls at the interval Cloud gave, five seconds slower after each slow_down, until a token or
   // the code's expiry. A failed request is asked again; the expiry still ends it.
@@ -883,25 +795,21 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Effect.andThen(status),
     );
 
-  const revokeWithToken = Effect.fn("LibraosGateway.revokeWithToken")(function* (
-    token: string,
-    switching: boolean,
-  ) {
+  const revokeWithToken = Effect.fn("LibraosGateway.revokeWithToken")(function* (token: string) {
     const account = yield* readAccount;
-    if (account === null) return yield* removeLocal(null, switching);
+    if (account === null) return yield* removeLocal(null);
     const revoked = yield* revokeInCloud(token, account.keyId).pipe(
       Effect.as(REVOKED_NOTICE),
       Effect.catch((error) =>
         Effect.succeed(`${error.message} It was removed here; ${REVOKE_IN_CONSOLE}`),
       ),
     );
-    return yield* removeLocal(revoked, switching);
+    return yield* removeLocal(revoked);
   });
 
   const signInStart: LibraosGateway["Service"]["signInStart"] = Effect.fn(
     "LibraosGateway.signInStart",
-  )(function* (purpose, options) {
-    const switching = purpose === "revoke" && options?.switching === true;
+  )(function* (purpose) {
     // A second Connect while one waits keeps its code: the browser page opened for it stays valid.
     const waiting = yield* Ref.get(pending);
     if (
@@ -909,7 +817,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       waiting.info.purpose === purpose &&
       waiting.info.expiresAt > (yield* Clock.currentTimeMillis)
     ) {
-      if (switching) yield* Ref.set(waiting.switching, true);
       return waiting.info;
     }
     yield* cancelPending;
@@ -953,7 +860,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       expiresAt,
     };
     const done = yield* Deferred.make<LibraosGatewayStatus, LibraosGatewayError>();
-    const switchingRef = yield* Ref.make(switching);
     const cancelled =
       purpose === "connect"
         ? "Sign-in cancelled. Nothing was connected."
@@ -983,22 +889,15 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             ? turnOnCloudWorkers(token).pipe(Effect.andThen(status))
             : purpose === "relay"
               ? turnOnRelay(token)
-              : Ref.get(switchingRef).pipe(
-                  Effect.flatMap((switching) => revokeWithToken(token, switching)),
-                ),
+              : revokeWithToken(token),
       );
     const ended = (message: string) =>
       settle(
         purpose !== "revoke"
           ? Effect.fail(fail(message))
           : // Revoking could not happen: still disconnect here, and say so.
-            Ref.get(switchingRef).pipe(
-              Effect.flatMap((switching) =>
-                removeLocal(
-                  `LibraOS did not revoke the key: ${message} It was removed here; ${REVOKE_IN_CONSOLE}`,
-                  switching,
-                ),
-              ),
+            removeLocal(
+              `LibraOS did not revoke the key: ${message} It was removed here; ${REVOKE_IN_CONSOLE}`,
             ),
       );
 
@@ -1011,7 +910,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Effect.ensuring(Ref.update(pending, (current) => (current?.done === done ? null : current))),
     );
     const fiber = yield* Effect.forkIn(flow, scope);
-    yield* Ref.set(pending, { info, done, fiber, switching: switchingRef });
+    yield* Ref.set(pending, { info, done, fiber });
     return info;
   });
 

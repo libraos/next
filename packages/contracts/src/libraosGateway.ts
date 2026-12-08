@@ -169,11 +169,6 @@ export const LibraosGatewayStatus = Schema.Struct({
   signIn: Schema.NullOr(LibraosGatewaySignIn),
   /** What the last disconnect did to the key in LibraOS (revoked, or why not). */
   notice: Schema.NullOr(Schema.String),
-  /**
-   * The host keeps Pi's files and the Gateway agents' settings through Switch account. Hosts before
-   * it leave this out: their disconnect deletes Pi's directory, so clients offer no Switch account.
-   */
-  switchAccount: Schema.optional(Schema.Boolean),
 });
 export type LibraosGatewayStatus = typeof LibraosGatewayStatus.Type;
 
@@ -182,20 +177,10 @@ export const LibraosGatewayConnectInput = Schema.Struct({
 });
 export type LibraosGatewayConnectInput = typeof LibraosGatewayConnectInput.Type;
 
-/**
- * Switch account's first step (a revoke, or a disconnect): the next connect makes the Gateway agents
- * again with the settings and secrets the user gave them.
- */
-const Switching = Schema.optional(Schema.Boolean);
-
 export const LibraosGatewaySignInStartInput = Schema.Struct({
   purpose: LibraosGatewaySignInPurpose,
-  switching: Switching,
 });
 export type LibraosGatewaySignInStartInput = typeof LibraosGatewaySignInStartInput.Type;
-
-export const LibraosGatewayDisconnectInput = Schema.Struct({ switching: Switching });
-export type LibraosGatewayDisconnectInput = typeof LibraosGatewayDisconnectInput.Type;
 
 /** The account's "Run tasks on": Cloud Workers first (auto) or this machine (local). */
 export const LibraosCloudRouteSetting = Schema.Literals(["auto", "local"]);

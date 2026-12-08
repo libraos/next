@@ -548,7 +548,6 @@ import {
   LibraosCloudRouteInput,
   LibraosGatewayConnectInput,
   LibraosGatewayCredits,
-  LibraosGatewayDisconnectInput,
   LibraosGatewayError,
   LibraosGatewayPlanCheckoutInput,
   LibraosGatewayPlans,
@@ -3393,7 +3392,7 @@ const WsLibraosGatewayConnectRpc = Rpc.make(WS_METHODS.libraosGatewayConnect, {
 });
 
 const WsLibraosGatewayDisconnectRpc = Rpc.make(WS_METHODS.libraosGatewayDisconnect, {
-  payload: LibraosGatewayDisconnectInput,
+  payload: Schema.Struct({}),
   success: LibraosGatewayStatus,
   error: LibraosGatewayRpcError,
 });

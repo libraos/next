@@ -336,23 +336,6 @@ export function piGatewayFiles(
   };
 }
 
-/** Whether a settings.json holds only the default model `piGatewayFiles` gives the gateway. */
-export function isOnlyPiGatewayDefault(target: PiGatewayTarget, settingsText: string): boolean {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(settingsText);
-  } catch {
-    return false;
-  }
-  return (
-    isRecord(parsed) &&
-    Object.entries(parsed).every(
-      ([name, value]) =>
-        name === "defaultModel" || (name === "defaultProvider" && value === target.providerId),
-    )
-  );
-}
-
 export const LIBRAOS_PI_TARGET: PiGatewayTarget = {
   providerId: PROVIDER_ID,
   base: `${LIBRAOS_GATEWAY_ORIGIN}/v1`,
@@ -444,41 +427,6 @@ export const gatewayProviderInstances = (
   models: ReadonlyArray<LibraosGatewayModel>,
   piAgentDir: string,
 ): GatewayInstances => shapeInstances(LIBRAOS_SHAPE, key, models, piAgentDir);
-
-/**
- * A Gateway agent made for a new key, keeping what the user set on the one it replaces: its name,
- * color and on/off, the variables and config entries the Gateway does not write (with their values),
- * and opencode's inline config with the new models, as a refresh keeps it. The Gateway's own (its
- * key, address and models) are the new ones.
- */
-export function withUserAgentSettings(
-  made: ProviderInstanceConfig,
-  previous: ProviderInstanceConfig | undefined,
-  models: ReadonlyArray<LibraosGatewayModel>,
-): ProviderInstanceConfig {
-  if (previous === undefined) return made;
-  const { driver: _driver, environment = [], config, ...fields } = previous;
-  const written = new Set((made.environment ?? []).map((variable) => variable.name));
-  const inline = environment.find((variable) => variable.name === OPENCODE_CONFIG_ENV);
-  return {
-    ...made,
-    ...fields,
-    environment: [
-      ...(made.environment ?? []).map((variable) =>
-        // The user's config can hold credentials: a row they marked sensitive stays in the store.
-        variable.name === OPENCODE_CONFIG_ENV && typeof inline?.value === "string"
-          ? {
-              ...variable,
-              sensitive: inline.sensitive,
-              value: patchOpencodeGatewayConfig(LIBRAOS_SHAPE, inline.value, models, true),
-            }
-          : variable,
-      ),
-      ...environment.filter((variable) => !written.has(variable.name)),
-    ],
-    config: { ...(isRecord(config) ? config : {}), ...(isRecord(made.config) ? made.config : {}) },
-  };
-}
 
 const CUSTOM_KEY_ENV = "CUSTOM_GATEWAY_API_KEY";
 const CUSTOM_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";

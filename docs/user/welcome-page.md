@@ -68,13 +68,9 @@ it would run as another model, such as `best`, `default` or a name ending in
 `[1m]`; Codex still lists them.
 
 The **LibraOS** card at the top of **Settings → Providers** shows which account
-is signed in, or that a pasted API key is connected. **Switch account** there
-disconnects and signs in again; the LibraOS agents keep the names, variables and
-other settings you gave them. A key made by signing in is revoked first, which
-takes its own approval in your browser before you sign in with the other account.
-Each approval uses the account signed in to the LibraOS Console in that browser,
-so check its email before you approve. For another computer you connect to, the
-card shows **Switch account** once LibraOS Next on that computer is updated.
+is signed in, or that a pasted API key is connected. To use another account,
+disconnect and sign in again. Approval uses the account signed in to the LibraOS
+Console in your browser, so check its email there before you approve.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:

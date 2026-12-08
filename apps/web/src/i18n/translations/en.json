@@ -4456,26 +4456,18 @@
   "dbab8e4e1bf9ee0b": "Plan unavailable",
   "907c5fa74aa6fad2": "Connected with an API key",
   "5592a38962f5ef36": "Open LibraOS Console",
-  "f2f23e07cf6ed0fc": "Switch account",
-  "54796a9745736d9f": "To revoke the key in LibraOS, sign in in your browser and click Approve.",
-  "b1303ea8febc6925": [
-    "Check that the page shows",
+  "5e06a7900d90677f": "Plans",
+  "ee88c81ef47d5563": [
+    "To use another account,",
     " ",
     {
-      "t": "span",
+      "t": "Link",
       "i": 1,
-      "c": {
-        "i": 2,
-        "k": "_gt_value_2",
-        "v": "v"
-      }
+      "c": "disconnect"
     },
-    "."
+    " ",
+    "and sign in again."
   ],
-  "5e06a7900d90677f": "Plans",
-  "31c2a9afdf81e260": "Switch LibraOS account?",
-  "4861aec4aa2035e4": "The API key is removed from this computer, then you sign in in your browser. Approval uses the account signed in to LibraOS Console in that browser, so check the email there before you approve.",
-  "da697fbd727388a6": "First approve in your browser to revoke this computer’s key, then sign in with the account you want and approve again. Each approval uses the account signed in to LibraOS Console in that browser, so check the email there before you approve.",
   "810d91c424589084": [
     "Signed in as",
     " ",
@@ -8406,6 +8398,7 @@
   "a0477f9b76b7c129": "Requires a LibraOS account.",
   "46f863624808dbfc": "Pick where your agents get their models from.",
   "afe41e4541b9846e": "Connect to an environment first.",
+  "54796a9745736d9f": "To revoke the key in LibraOS, sign in in your browser and click Approve.",
   "8ce883f5f230a34d": "Remove here only",
   "76b6067a87335bac": "LibraOS Gateway connected.",
   "a8cffafcbdba01d6": [
