@@ -1099,6 +1099,26 @@ export const AgentdWorkspaceTasks = Schema.Struct({
 });
 export type AgentdWorkspaceTasks = typeof AgentdWorkspaceTasks.Type;
 
+/** One task in a workspace, as `workspace task NAME ID --json` gives it. */
+export const AgentdWorkspaceTaskInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  id: AgentdHandoffId,
+});
+export type AgentdWorkspaceTaskInput = typeof AgentdWorkspaceTaskInput.Type;
+
+export const AgentdWorkspaceTask = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("task"),
+    /** False: saved, unreachable or busy, so this is the workspace's last answer. */
+    reachable: Schema.Boolean,
+    updatedAt: Schema.NullOr(Schema.String),
+    /** Null until a read inside found it. */
+    task: Schema.NullOr(AgentdTask),
+  }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceTask = typeof AgentdWorkspaceTask.Type;
+
 /** What the person may spend on one workspace before the gateway saves it. */
 export const AgentdWorkspaceLimit = Schema.Struct({
   per: Schema.Literals(["day", "month"]),

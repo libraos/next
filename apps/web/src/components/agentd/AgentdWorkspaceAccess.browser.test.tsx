@@ -3,7 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { render, stubGlobal } from "../../../test/render";
 
 const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef";
 
@@ -11,6 +11,8 @@ const fake = vi.hoisted(() => ({
   primary: "env-here" as string,
   answers: [] as AgentdWorkspaceSession[],
   run: vi.fn(),
+  // The desktop app's system browser: opens, forwards, or refuses a loopback link.
+  openSystem: vi.fn<(url: string) => Promise<void>>(),
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -26,6 +28,9 @@ vi.mock("~/lib/agentdState", async () => {
 });
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => fake.primary }));
+vi.mock("~/browser/useOpenInSystemBrowser", () => ({
+  useOpenInSystemBrowser: () => fake.openSystem,
+}));
 vi.mock("~/state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const config = Atom.make({ keybindings: [] });
@@ -46,6 +51,7 @@ const here = EnvironmentId.make("env-here");
 function setup(answers: AgentdWorkspaceSession[], primary = "env-here") {
   fake.primary = primary;
   fake.answers = answers;
+  fake.openSystem.mockReset().mockResolvedValue(undefined);
   fake.run.mockReset().mockImplementation(async () => ({
     _tag: "Success",
     value: fake.answers.shift() ?? { kind: "closed" },
@@ -105,9 +111,39 @@ it("closes the tab and shows Engine's message when the dash is refused", async (
   expect(tab.location.replace).not.toHaveBeenCalled();
 });
 
-it("offers no Open dash for another computer's environment, whose loopback isn't this one", async () => {
-  setup([], "env-elsewhere");
+it("says where the dash runs for another computer's environment, opening no tab here", async () => {
+  using tab = fakeTab();
+  setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
-  await expect.element(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Open dash" })).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect
+    .element(page.getByText(/runs this LibraOS Next server, at http:\/\/127\.0\.0\.1:41234/))
+    .toBeVisible();
+  await expect.element(page.getByText(LINK)).toBeVisible();
+  await expect.element(page.getByText(/The dash opened in your browser/)).not.toBeInTheDocument();
+  expect(window.open).not.toHaveBeenCalled();
+  expect(tab.location.replace).not.toHaveBeenCalled();
+  await expect.element(page.getByRole("button", { name: "Close dash" })).toBeVisible();
+});
+
+it("lets the desktop app open the dash, forwarding another computer's port", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect.element(page.getByText(/The dash opened in your browser/)).toBeVisible();
+  expect(fake.openSystem).toHaveBeenCalledExactlyOnceWith(LINK);
+});
+
+it("says where the dash runs when the desktop app can't reach it", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
+  fake.openSystem.mockRejectedValue(
+    new Error("localhost:41234 runs on another machine, and port forwarding isn't available."),
+  );
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect.element(page.getByText(/port forwarding isn't available/)).toBeVisible();
+  await expect.element(page.getByText(LINK)).toBeVisible();
+  await expect.element(page.getByText(/The dash opened in your browser/)).not.toBeInTheDocument();
 });

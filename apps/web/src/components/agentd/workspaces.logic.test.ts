@@ -1,7 +1,12 @@
 import type { AgentdWorkspace } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
+import {
+  dashOpensIn,
+  workspaceActions,
+  workspaceBudget,
+  workspacePollMs,
+} from "./workspaces.logic";
 
 const DEV: AgentdWorkspace = {
   name: "dev",
@@ -74,5 +79,22 @@ describe("workspacePollMs", () => {
     expect(workspacePollMs([DEV], true)).toBe(5_000);
     expect(workspacePollMs([{ ...DEV, state: "waking" }], false)).toBe(5_000);
     expect(workspacePollMs([], false)).toBe(10_000);
+  });
+});
+
+describe("dashOpensIn", () => {
+  it("opens a tab only for a page served from the primary environment's own loopback", () => {
+    expect(dashOpensIn({ desktop: false, primary: true, pageHost: "localhost" })).toBe("tab");
+    expect(dashOpensIn({ desktop: false, primary: true, pageHost: "127.0.0.1" })).toBe("tab");
+    expect(dashOpensIn({ desktop: false, primary: true, pageHost: "next.example.com" })).toBe(
+      "elsewhere",
+    );
+    expect(dashOpensIn({ desktop: false, primary: false, pageHost: "localhost" })).toBe(
+      "elsewhere",
+    );
+  });
+
+  it("leaves the desktop app's system browser to open or forward it", () => {
+    expect(dashOpensIn({ desktop: true, primary: false, pageHost: "localhost" })).toBe("system");
   });
 });

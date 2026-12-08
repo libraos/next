@@ -306,6 +306,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdCloudRepos]: "agentd",
   [WS_METHODS.agentdWorkspaces]: "agentd",
   [WS_METHODS.agentdWorkspaceTasks]: "agentd",
+  [WS_METHODS.agentdWorkspaceTask]: "agentd",
   [WS_METHODS.agentdWorkspaceDefaults]: "agentd",
   [WS_METHODS.agentdWorkspaceAction]: "agentd",
   [WS_METHODS.agentdWorkspaceGatewayKey]: "agentd",

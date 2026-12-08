@@ -1,5 +1,6 @@
 import {
   AgentdHandoffListJsonRow,
+  AgentdHandoffShowJson,
   AgentdWorkspaceErrorCode,
   AgentdWorkspaceName,
   AgentdWorkspaceRemains,
@@ -14,14 +15,17 @@ import {
   type AgentdWorkspaceGatewayKey,
   type AgentdWorkspaceGatewayKeyInput,
   type AgentdWorkspaces,
+  type AgentdWorkspaceTask,
+  type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
 import type { ProcessRunner } from "../processRunner.ts";
-import { agentdTaskRow } from "./agentdJson.ts";
+import { agentdTask, agentdTaskRow } from "./agentdJson.ts";
 
 // An Engine before `workspace … --json` says so in these words.
 export const UNSUPPORTED = /\bunknown (?:sub)?command\b|\bflag provided but not defined\b/i;
@@ -31,6 +35,7 @@ const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
 const isRow = Schema.is(AgentdHandoffListJsonRow);
+const decodeShow = Schema.decodeUnknownOption(AgentdHandoffShowJson);
 
 export type Output = {
   readonly stdout: string;
@@ -212,6 +217,38 @@ export function workspaceTasksOf(name: string, output: Output): AgentdWorkspaceT
   };
 }
 
+const TASK_FAILED = "LibraOS Engine couldn’t read the task in the workspace.";
+
+/**
+ * `workspace task NAME ID --json`: `task` is the inside Engine's `handoff show`, data from a machine
+ * tasks run in, read through the same decoder as this computer's own tasks.
+ */
+export function workspaceTaskOf(id: string, output: Output): AgentdWorkspaceTask {
+  const last = lines(output.stdout).at(-1);
+  const refusal = workspaceErrorOf(last?.error, TASK_FAILED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
+    return {
+      kind: "error",
+      error: {
+        code: "engine_older",
+        message: "This LibraOS Engine can’t show a workspace task. Update LibraOS Engine.",
+      },
+    };
+  if (output.code !== 0 || last === undefined || last.id !== id)
+    return { kind: "error", error: { code: "failed", message: TASK_FAILED } };
+  const show = last.task === null ? Option.none() : decodeShow(last.task);
+  const task = Option.isSome(show) && show.value.id === id ? agentdTask(show.value, null) : null;
+  if (last.task !== null && task === null)
+    return { kind: "error", error: { code: "failed", message: TASK_FAILED } };
+  return {
+    kind: "task",
+    reachable: last.reachable === true,
+    updatedAt: text(last.updated_at),
+    task,
+  };
+}
+
 const STARTED = "LibraOS Engine didn’t say which task it started in the workspace.";
 
 /** `workspace new`'s last line: the task as `handoff show --json` gives it, or the refusal. */
@@ -299,6 +336,13 @@ export const makeWorkspaces = ({
         { concurrency: 4 },
       );
       return answers.filter((answer) => answer !== null);
+    }),
+    /** Engine answers from its record and goes inside only when due; it never wakes one. */
+    task: Effect.fn("AgentdWorkspaces.task")(function* ({ name, id }: AgentdWorkspaceTaskInput) {
+      return workspaceTaskOf(
+        id,
+        yield* engine(["workspace", "task", name, id, "--json"], "1 minute"),
+      );
     }),
     /** Wakes a saved workspace first, so it has open's time. */
     start: Effect.fn("AgentdWorkspaces.start")(function* (

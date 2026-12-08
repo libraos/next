@@ -377,6 +377,18 @@ export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   );
 }
 
+/** One task in a workspace, while its row is open. */
+export function useAgentdWorkspaceTask(
+  target: EnvironmentId,
+  input: { readonly name: string; readonly id: string },
+) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workspaceTask({ environmentId, input }),
+    useMessages(),
+  );
+}
+
 /** What recent cloud jobs with this tool cost; null data when Engine has no estimate. */
 export function useAgentdCloudEstimate(
   tool: AgentdCloudEstimateInput["tool"] | null,

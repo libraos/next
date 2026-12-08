@@ -40,3 +40,21 @@ export function workspacePollMs(
 ): number {
   return acting || workspaces.some((workspace) => CHANGING.has(workspace.state)) ? 5_000 : 10_000;
 }
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/**
+ * Where Open dash shows the dash, which listens on the loopback address of the computer running
+ * Engine: a tab of this browser when the page is served from that computer's loopback; the desktop
+ * app's system browser, which forwards another computer's port or refuses; else nowhere here, so
+ * the page says where it runs.
+ */
+export function dashOpensIn(input: {
+  readonly desktop: boolean;
+  /** The environment is this client's primary one. */
+  readonly primary: boolean;
+  readonly pageHost: string;
+}): "tab" | "system" | "elsewhere" {
+  if (input.desktop) return "system";
+  return input.primary && LOOPBACK.has(input.pageHost) ? "tab" : "elsewhere";
+}

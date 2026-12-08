@@ -4100,6 +4100,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
         [WS_METHODS.agentdWorkspaces]: (_input) => agentd.workspaces(),
         [WS_METHODS.agentdWorkspaceTasks]: (_input) => agentd.workspaceTasks(),
+        [WS_METHODS.agentdWorkspaceTask]: (input) => agentd.workspaceTask(input),
         [WS_METHODS.agentdWorkspaceDefaults]: (_input) => agentd.workspaceDefaults(),
         [WS_METHODS.agentdWorkspaceAction]: (input) => agentd.workspaceAction(input),
         [WS_METHODS.agentdWorkspaceGatewayKey]: (input) => agentd.workspaceGatewayKey(input),

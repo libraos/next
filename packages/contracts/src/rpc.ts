@@ -472,6 +472,8 @@ import {
   AgentdWorkspaceCredentialInput,
   AgentdWorkspaceCredential,
   AgentdWorkspaces,
+  AgentdWorkspaceTask,
+  AgentdWorkspaceTaskInput,
   AgentdWorkspaceTasks,
   AgentdWorkspaceDefaults,
   AgentdWorkspaceGatewayKey,
@@ -947,6 +949,7 @@ export const WS_METHODS = {
   agentdCloudEstimate: "agentd.cloudEstimate",
   agentdWorkspaces: "agentd.workspaces",
   agentdWorkspaceTasks: "agentd.workspaceTasks",
+  agentdWorkspaceTask: "agentd.workspaceTask",
   agentdWorkspaceDefaults: "agentd.workspaceDefaults",
   agentdWorkspaceGatewayKey: "agentd.workspaceGatewayKey",
   agentdWorkspaceAction: "agentd.workspaceAction",
@@ -3012,6 +3015,13 @@ const WsAgentdWorkspaceTasksRpc = Rpc.make(WS_METHODS.agentdWorkspaceTasks, {
   error: AgentdRpcError,
 });
 
+// One workspace task's details; Engine reads inside only when its record is due, never waking it.
+const WsAgentdWorkspaceTaskRpc = Rpc.make(WS_METHODS.agentdWorkspaceTask, {
+  payload: AgentdWorkspaceTaskInput,
+  success: AgentdWorkspaceTask,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceDefaultsRpc = Rpc.make(WS_METHODS.agentdWorkspaceDefaults, {
   payload: Schema.Struct({}),
   success: AgentdWorkspaceDefaults,
@@ -3772,6 +3782,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudEstimateRpc,
   WsAgentdWorkspacesRpc,
   WsAgentdWorkspaceTasksRpc,
+  WsAgentdWorkspaceTaskRpc,
   WsAgentdWorkspaceDefaultsRpc,
   WsAgentdWorkspaceGatewayKeyRpc,
   WsAgentdWorkspaceActionRpc,

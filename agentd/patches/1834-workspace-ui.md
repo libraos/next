@@ -1,5 +1,9 @@
 # Workspace UI fixes from the end-to-end test (libraos/core#1834)
 
+- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceTask`, one workspace task's details.
+- `apps/server/src/ws.ts`: route the method to the agentd bridge.
+- `apps/server/src/auth/RpcAuthorization.ts`: `agentd.workspaceTask` is a read, like `agentd.workspaceTasks`.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
 - `apps/web/src/i18n/translations/*.json`: the copy below.
 
 Only checks of this machine's Engine itself (binary, config, ledger) stop a task bound for a workspace or Cloud Workers; its worker tools, sign-ins and limits are for local workers. A blocked Start names what it waits for beside the button. With Run on set to a workspace, the dialog leaves out this machine's model prices, local worker count and sign-in hints, and Run on shows Cloud Workers disabled, with the reason, until they are set up here.
@@ -7,3 +11,7 @@ Only checks of this machine's Engine itself (binary, config, ledger) stop a task
 New workspace takes a repository, filled from the current project's GitHub origin, and opens with `workspace open NAME --repo OWNER/REPO`, with or without `workspace defaults`. The GitHub row of a workspace's credentials takes a pasted token (`workspace set NAME github-token`, on stdin) and asks for a sign-in only while GitHub isn't ready.
 
 The workspace terminal is handed to the page only after the typed `workspace ssh` line has cleared the screen and the history before it is dropped, so this computer's prompt and Engine path never show. A workspace opened elsewhere shows one sentence, not Engine's problem text as well. The list is read every 10 seconds, and the page's Refresh reads it too.
+
+A task row under "In workspace NAME" opens to its state, check result, branch and cost from `workspace task NAME ID --json`, read again every 5 seconds while it is open and unfinished; Engine goes inside only when its record is due and never wakes a saved workspace. Background tasks prints no "No background tasks" beneath a workspace's tasks.
+
+Open dash shows on every running workspace this computer holds the key of. It opens a tab only when the page is served from the primary environment's loopback; the desktop app opens it through `useOpenInSystemBrowser`, which forwards another computer's port when it can. Otherwise the card says the dash runs on the server's computer, with its address and one-time link, and never that it opened.
