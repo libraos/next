@@ -370,6 +370,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.libraosGatewayPlans]: "libraosGateway",
   [WS_METHODS.libraosGatewayPlanCheckout]: "libraosGateway",
   [WS_METHODS.libraosGatewaySetCloudRoute]: "libraosGateway",
+  [WS_METHODS.libraosGatewaySetPlanOverage]: "libraosGateway",
   [WS_METHODS.relayHostStatus]: "relayHost",
   [WS_METHODS.relayHostRevokeDevice]: "relayHost",
   [WS_METHODS.relayHostDisconnect]: "relayHost",

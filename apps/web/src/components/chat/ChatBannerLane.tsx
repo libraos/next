@@ -73,6 +73,7 @@ export function ChatBannerLane(props: {
         <LibraosCreditsThreadError
           environmentId={props.environmentId}
           refusal={creditsRefusal}
+          message={threadError}
           provider={props.threadErrorProvider}
           onRetry={props.onRetryThreadError}
           retrying={props.threadErrorRetrying}

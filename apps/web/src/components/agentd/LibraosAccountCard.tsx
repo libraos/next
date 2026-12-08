@@ -1,29 +1,36 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  libraosOwnerCredits,
+  type EnvironmentId,
+  type LibraosGatewayOwnerCredits,
+} from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import {
+  openLibraosSignInPage,
   useLibraosCredits,
   useLibraosGateway,
   useLibraosPlans,
   useLibraosSignIn,
+  useSetLibraosPlanOverage,
 } from "../../lib/libraosGatewayState";
 import { cn } from "../../lib/utils";
 import { useSearchableSetting } from "../settings/settingsSearch";
 import { Button } from "../ui/button";
+import { Label } from "../ui/label";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { BuyLibraosCreditsButton } from "./LibraosCredits";
+import { Switch } from "../ui/switch";
+import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { libraosBalance, libraosConnection, libraosPlan } from "./libraosAccount.logic";
 import { LibraosPlansPanel } from "./LibraosPlans";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 /**
- * Settings → Providers' LibraOS card: one line with the balance and plan, Buy credits and Plans
- * each opening its list beside it. A team member's key shows who pays, the plan and their own
- * limit instead, with nothing to buy. Signed out, one line and Sign in, which starts the sign-in.
- * Nothing it has not read is stated: a read still out or failed says so.
+ * Settings → Providers' LibraOS card: balance and plan, Buy credits and Plans, and an owner's "Use
+ * credits after the plan limit" switch. A team member sees who pays and their own limit; signed out,
+ * Sign in. Nothing it has not read is stated: a read still out or failed says so.
  */
 export function LibraosAccountCard({
   environmentId,
@@ -53,6 +60,7 @@ export function LibraosAccountCard({
   let line: ReactNode;
   let warn = false;
   let actions: ReactNode;
+  let overageOwner: LibraosGatewayOwnerCredits | null = null;
   switch (connection.kind) {
     case "checking":
       line = gt("Checking connection…");
@@ -134,6 +142,8 @@ export function LibraosAccountCard({
                 ? gt("Reading plan…")
                 : gt("Plan unavailable"),
       ].filter((part) => part !== null);
+      const owner = libraosOwnerCredits(credits.data);
+      overageOwner = owner?.plan ? owner : null;
       const failed = balance.kind === "failed" || plan.kind === "failed";
       warn = balance.kind === "usedUp" || balance.kind === "low";
       line = (
@@ -191,6 +201,74 @@ export function LibraosAccountCard({
         </p>
       </div>
       {actions}
+      {overageOwner === null ? null : (
+        <PlanOverageSwitch environmentId={environmentId} credits={overageOwner} />
+      )}
     </section>
+  );
+}
+
+/**
+ * The account's "Use credits after the plan limit", as Console last read it; a change shows as
+ * made until the balance is read again with it.
+ */
+function PlanOverageSwitch({
+  environmentId,
+  credits,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly credits: LibraosGatewayOwnerCredits;
+}) {
+  const gt = useGT();
+  const id = useId();
+  const overage = useSetLibraosPlanOverage(environmentId);
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const [unsupported, setUnsupported] = useState(false);
+  const saved = credits.plan?.overage === true;
+  if (asked !== null && asked === saved) setAsked(null);
+  const consolePage = credits.route?.overageUrl ?? null;
+  const change = async (on: boolean) => {
+    setAsked(on);
+    const outcome = await overage.set(on);
+    if (outcome === "saved") return;
+    setAsked(null);
+    if (outcome === "unsupported") {
+      setUnsupported(true);
+      if (consolePage !== null) openLibraosSignInPage(consolePage);
+    }
+  };
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+      <div className="min-w-0 space-y-0.5">
+        <Label htmlFor={id}>
+          <T>Use credits after the plan limit</T>
+        </Label>
+        <p className="text-xs text-muted-foreground">
+          <T>When your plan’s limit is reached, keep going on your LibraOS credits.</T>
+        </p>
+        {overage.error === null ? null : (
+          <p role="alert" className="text-xs text-destructive-foreground">
+            {overage.error}
+          </p>
+        )}
+        {unsupported ? (
+          <p className="text-xs text-muted-foreground">
+            <T>Change it in LibraOS Console.</T>
+            {consolePage === null ? null : (
+              <>
+                {" "}
+                <ExternalLink href={consolePage}>{gt("Open LibraOS Console")}</ExternalLink>
+              </>
+            )}
+          </p>
+        ) : null}
+      </div>
+      <Switch
+        id={id}
+        checked={asked ?? saved}
+        disabled={!overage.canChange || overage.saving}
+        onCheckedChange={(checked) => void change(checked)}
+      />
+    </div>
   );
 }

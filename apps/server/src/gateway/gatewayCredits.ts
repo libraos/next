@@ -172,6 +172,42 @@ export function readCloudRouteAnswer(status: number, body: unknown): { readonly 
   return { refusal: cloudRefusal(status, body, "change where tasks run") };
 }
 
+export type PlanOverageAnswer =
+  | { readonly planOverage: boolean }
+  | { readonly unsupported: true }
+  | { readonly refusal: string };
+
+/**
+ * PATCH /v1/account/settings `plan_overage`: a Console from before the setting answers 404 or 405,
+ * and the owner turns it on on Console's Plans page instead.
+ */
+export function readPlanOverageAnswer(
+  status: number,
+  body: unknown,
+  asked: boolean,
+): PlanOverageAnswer {
+  if (status >= 200 && status < 300) {
+    const saved = isRecord(body) ? body.plan_overage : undefined;
+    return { planOverage: typeof saved === "boolean" ? saved : asked };
+  }
+  if (status === 404 || status === 405) return { unsupported: true };
+  const code = refusalCode(body);
+  if (status === 403 && code === "owner_only")
+    return {
+      refusal:
+        "Only your team's owner can turn on credits after the plan limit. Ask them to turn it on in LibraOS.",
+    };
+  if (status === 409 && code === "overage_unavailable")
+    return {
+      refusal: cloudSaid(body) || "Your plan has no setting to use credits after its limit.",
+    };
+  if (status === 403)
+    return {
+      refusal: `LibraOS refused to change credits after the plan limit (${code ?? `HTTP ${status}`}).`,
+    };
+  return { refusal: cloudRefusal(status, body, "change credits after the plan limit") };
+}
+
 export type CheckoutAnswer = LibraosGatewayCheckout | { readonly refusal: string };
 
 /**

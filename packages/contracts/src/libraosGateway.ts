@@ -227,6 +227,18 @@ export type LibraosCloudRoute = typeof LibraosCloudRoute.Type;
 export const LibraosCloudRouteInput = Schema.Struct({ setting: LibraosCloudRouteSetting });
 export type LibraosCloudRouteInput = typeof LibraosCloudRouteInput.Type;
 
+/** The account's "Use credits after the plan limit" in Console; owners only. */
+export const LibraosPlanOverageInput = Schema.Struct({ on: Schema.Boolean });
+export type LibraosPlanOverageInput = typeof LibraosPlanOverageInput.Type;
+
+export const LibraosPlanOverageResult = Schema.Union([
+  /** Console saved it; the credits read shows it as `plan.overage` once read again. */
+  Schema.Struct({ planOverage: Schema.Boolean }),
+  /** An older Console cannot change it from the app (404/405): the owner turns it on in Console. */
+  Schema.Struct({ unsupported: Schema.Literal(true) }),
+]);
+export type LibraosPlanOverageResult = typeof LibraosPlanOverageResult.Type;
+
 /** The connected key's account balance, as Console reports it to the account's owner. */
 export const LibraosGatewayOwnerCredits = Schema.Struct({
   availableUsd: Schema.Finite,
