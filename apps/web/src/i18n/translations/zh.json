@@ -3693,7 +3693,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "达到支出上限时，网关将其保存。磁盘已保留；待上限允许时再唤醒它，或在 Engine 的 config.toml 中提高上限。",
-  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
+  "aaca5335bf8077d4": "已从另一台电脑或另一个 LibraOS Engine 打开。请在那里管理。",
   "76e1e3b9349e773e": "保存",
   "4d82b54adad6e8b5": "正在唤醒…",
   "765971c9e3d64be8": "唤醒",
@@ -3711,7 +3711,7 @@
     "。启动机器及其中的 LibraOS Engine 需要几分钟。"
   ],
   "1d6db8abc0d689cc": "新建工作区",
-  "7135838a9ae97fa4": "Repository to check out (optional)",
+  "7135838a9ae97fa4": "要检出的仓库（可选）",
   "1b3223fb0aa19e50": [
     "支出上限（",
     {
@@ -3731,7 +3731,7 @@
     }
   ],
   "f29da840d94956dd": "达到上限时，工作区会被保存，磁盘会保留。",
-  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
+  "8f0b9c1efb7163ba": "请以 OWNER/REPO 格式输入仓库，或留空。",
   "7f0099ebf8d828f8": "请使用小写字母、数字和连字符，并以字母或数字开头。",
   "3916d497fa9ed796": "请先在上方保存网关密钥，才能打开工作区。",
   "d52442a6b1b7240e": "请先接受 LibraOS Engine 的协议：在此页面设置 LibraOS Engine。",
@@ -3909,16 +3909,16 @@
   "9807a16f5d609c2c": "仪表板已在浏览器中打开。在这里关闭之前它会一直运行。",
   "48b13cebee0c5676": "SSH 会话已结束。",
   "2a0265bd90dd8943": [
-    "The dash runs on the computer that runs this LibraOS Next server, at",
+    "仪表板运行在运行此 LibraOS Next 服务器的电脑上，地址为",
     " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", so it didn’t open here. Its sign-in link works once, within 2 minutes, in a browser on that computer:"
+    "，因此没有在这里打开。它的登录链接只能在那台电脑的浏览器中、2 分钟内使用一次："
   ],
-  "d50c0fede138f2b5": "It runs until you close it here.",
+  "d50c0fede138f2b5": "在这里关闭之前它会一直运行。",
   "76c5223fcdcbed25": "工作区只能从人的会话中管理，不能从智能体的会话中管理。",
   "4ecbe85f7c82f1e3": "检查",
   "cf7c73410315c8c6": "清除",
@@ -3927,8 +3927,8 @@
   "effdcd633af15789": "邮箱",
   "24e28240329753a5": "设置身份",
   "7ca9c9a15764489d": "GitHub",
-  "5232efb035e382e0": "GitHub token",
-  "7635f9494fcf7cc6": "Set token",
+  "5232efb035e382e0": "GitHub 令牌",
+  "7635f9494fcf7cc6": "设置令牌",
   "35a1e049c042e8b8": [
     "使用这台电脑的 GitHub 登录（",
     {
@@ -3938,15 +3938,15 @@
     },
     "）"
   ],
-  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "5206a87402ef8d23": "粘贴 GitHub 令牌，或在工作区内登录：打开终端并运行 gh auth login。",
   "d01435c877ce67ec": [
-    "Paste a GitHub token, copy the one this computer uses for ",
+    "粘贴 GitHub 令牌、复制这台电脑用于 ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", or sign in inside: open Terminal and run gh auth login."
+    " 的令牌，或在工作区内登录：打开终端并运行 gh auth login。"
   ],
   "8257030da7a4ad4e": "模型",
   "19cdb711743b8718": "模型 API 密钥",
@@ -4683,7 +4683,7 @@
   "4632d53fc1e22522": "工作区 {name}（因达到支出上限已保存）",
   "c1b797f58ea5ce03": "工作区 {name}（无法连接）",
   "e88c9d8769544731": "自动",
-  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
+  "4803d8cf6d965c5a": "云端 Worker（未在此电脑上设置）",
   "480b43a826eb2720": "你的 API key",
   "ddd1940b8d6bbdd7": "你的订阅",
   "2582796b9cd929a5": "Claude（Claude Code）",
@@ -5027,7 +5027,7 @@
   "5c5ca496f3dc7701": "在 LibraOS Engine 无法估算任务时使用。此机器上的 LibraOS Engine 没有模型价格，因此这里的任务只使用分钟数；美元金额用于 Cloud Workers。",
   "dc1a56ecbf21637a": "在 LibraOS Engine 无法估算任务时使用。",
   "45364730b756553d": "分钟",
-  "d1a4490a3ca40951": "about {cost}",
+  "d1a4490a3ca40951": "约 {cost}",
   "2c4c4666b0b7d80e": [
     "工作区 ",
     {
@@ -5038,12 +5038,12 @@
     " 中"
   ],
   "9db1f4bd56357a35": "工作区已保存或无法连接。以下是它最后报告的任务。",
-  "b72402de5c66a906": "Reading the task…",
-  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
-  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
-  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
-  "d3e8bb7d23e4f51a": "State",
-  "da8810df563702e9": "No check",
+  "b72402de5c66a906": "正在读取任务…",
+  "a072898b9409a3f7": "请更新此环境的 LibraOS Next 服务器以查看此任务的详情。",
+  "669a58a04af69d10": "工作区尚未报告此任务的详情。",
+  "fdc9594a73c00292": "工作区已保存或无法连接。以下是它最后报告的内容。",
+  "d3e8bb7d23e4f51a": "状态",
+  "da8810df563702e9": "无检查",
   "57b0b79f179d1238": [
     {
       "t": "code",
@@ -5055,7 +5055,7 @@
       }
     },
     " ",
-    "hasn’t run yet"
+    "尚未运行"
   ],
   "9c21e27438d5e3f7": [
     {
@@ -5067,14 +5067,14 @@
         "v": "v"
       }
     },
-    ": ",
+    "：",
     {
       "i": 3,
       "k": "_gt_value_3",
       "v": "v"
     }
   ],
-  "16062ac4bcd9ab9e": "Note",
+  "16062ac4bcd9ab9e": "备注",
   "5810051944742768": "此命令会运行项目中的文件。批准针对它们当前的内容，其中任何一个发生变化都会再次请求批准：",
   "a2947c86f59136c0": "正在等待接收者接手任务",
   "36065867b7adee54": "正在等待远程工作器",
@@ -5134,10 +5134,10 @@
   "3f1b23143bc85a89": "工作目录",
   "32b1f76f321a351e": "Git 仓库",
   "a9f14d01cdb4969e": "Git 姓名和邮箱",
-  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
-  "269128ba171beb1f": "an answer from LibraOS Engine",
-  "766644855d2a819e": "{worker} sign-in",
-  "940eb58a4ab90e21": "LibraOS Engine setup",
+  "0f19fef9b3f6354b": "通过 LibraOS Engine 检查 {check}",
+  "269128ba171beb1f": "LibraOS Engine 的应答",
+  "766644855d2a819e": "{worker} 登录",
+  "940eb58a4ab90e21": "LibraOS Engine 设置",
   "22db8b503d3c3c3b": "仍需：{items}",
   "ae8470f8ec58cfa1": "无法为 Cloud Workers 读取此检出的 origin。请重试，或选择“编辑”并关闭“在云端运行”，以在此处运行此任务。",
   "576d127b20ad5743": "无法连接 LibraOS Engine 以检查 Cloud Workers。请重试，或选择“编辑”并关闭“在云端运行”，以在此处运行此任务。",

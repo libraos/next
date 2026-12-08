@@ -3689,7 +3689,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "利用上限に達したため、ゲートウェイが保存しました。ディスクは保持されています。上限に余裕ができたら再開するか、Engine の config.toml で上限を引き上げてください。",
-  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
+  "aaca5335bf8077d4": "別のコンピューターまたは別の LibraOS Engine から開かれています。そちらで管理してください。",
   "76e1e3b9349e773e": "保存",
   "4d82b54adad6e8b5": "再開中…",
   "765971c9e3d64be8": "再開",
@@ -3706,7 +3706,7 @@
     " を開いています。マシンとその中の LibraOS Engine の起動には数分かかります。"
   ],
   "1d6db8abc0d689cc": "新しいワークスペース",
-  "7135838a9ae97fa4": "Repository to check out (optional)",
+  "7135838a9ae97fa4": "チェックアウトするリポジトリ (任意)",
   "1b3223fb0aa19e50": [
     "支出上限（",
     {
@@ -3726,7 +3726,7 @@
     }
   ],
   "f29da840d94956dd": "上限に達するとワークスペースは保存され、ディスクは保持されます。",
-  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
+  "8f0b9c1efb7163ba": "リポジトリを OWNER/REPO の形式で入力するか、空欄のままにしてください。",
   "7f0099ebf8d828f8": "小文字、数字、ハイフンを使い、先頭は文字か数字にしてください。",
   "3916d497fa9ed796": "ワークスペースを開くには、上でゲートウェイキーを保存してください。",
   "d52442a6b1b7240e": "まず LibraOS Engine の契約に同意してください。このページで LibraOS Engine をセットアップします。",
@@ -3904,16 +3904,16 @@
   "9807a16f5d609c2c": "ダッシュボードをブラウザーで開きました。ここで閉じるまで動作し続けます。",
   "48b13cebee0c5676": "SSH セッションが終了しました。",
   "2a0265bd90dd8943": [
-    "The dash runs on the computer that runs this LibraOS Next server, at",
+    "ダッシュボードはこの LibraOS Next サーバーを実行しているコンピューター上の",
     " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", so it didn’t open here. Its sign-in link works once, within 2 minutes, in a browser on that computer:"
+    "で動作しているため、ここでは開きませんでした。サインインリンクは、そのコンピューターのブラウザーで 2 分以内に 1 回だけ使えます:"
   ],
-  "d50c0fede138f2b5": "It runs until you close it here.",
+  "d50c0fede138f2b5": "ここで閉じるまで動作し続けます。",
   "76c5223fcdcbed25": "ワークスペースはエージェントではなく、人のセッションからのみ管理できます。",
   "4ecbe85f7c82f1e3": "確認",
   "cf7c73410315c8c6": "消去",
@@ -3922,8 +3922,8 @@
   "effdcd633af15789": "メールアドレス",
   "24e28240329753a5": "ID を設定",
   "7ca9c9a15764489d": "GitHub",
-  "5232efb035e382e0": "GitHub token",
-  "7635f9494fcf7cc6": "Set token",
+  "5232efb035e382e0": "GitHub トークン",
+  "7635f9494fcf7cc6": "トークンを設定",
   "35a1e049c042e8b8": [
     "このコンピューターの GitHub サインインを使う (",
     {
@@ -3933,15 +3933,15 @@
     },
     ")"
   ],
-  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "5206a87402ef8d23": "GitHub トークンを貼り付けるか、ワークスペース内でサインインしてください: ターミナルを開いて gh auth login を実行します。",
   "d01435c877ce67ec": [
-    "Paste a GitHub token, copy the one this computer uses for ",
+    "GitHub トークンを貼り付けるか、このコンピューターが ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", or sign in inside: open Terminal and run gh auth login."
+    " に使っているトークンをコピーするか、ワークスペース内でサインインしてください: ターミナルを開いて gh auth login を実行します。"
   ],
   "8257030da7a4ad4e": "モデル",
   "19cdb711743b8718": "モデル API キー",
@@ -4678,7 +4678,7 @@
   "4632d53fc1e22522": "ワークスペース {name}（支出上限で保存済み）",
   "c1b797f58ea5ce03": "ワークスペース {name}（接続できません）",
   "e88c9d8769544731": "自動",
-  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
+  "4803d8cf6d965c5a": "Cloud Workers (このコンピューターでは未設定)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5021,7 +5021,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
-  "d1a4490a3ca40951": "about {cost}",
+  "d1a4490a3ca40951": "約 {cost}",
   "2c4c4666b0b7d80e": [
     "ワークスペース ",
     {
@@ -5032,12 +5032,12 @@
     " 内"
   ],
   "9db1f4bd56357a35": "ワークスペースは保存済みか、接続できません。以下は最後に報告されたタスクです。",
-  "b72402de5c66a906": "Reading the task…",
-  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
-  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
-  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
-  "d3e8bb7d23e4f51a": "State",
-  "da8810df563702e9": "No check",
+  "b72402de5c66a906": "タスクを読み込んでいます…",
+  "a072898b9409a3f7": "このタスクの詳細を見るには、この環境の LibraOS Next サーバーを更新してください。",
+  "669a58a04af69d10": "ワークスペースはまだこのタスクの詳細を報告していません。",
+  "fdc9594a73c00292": "ワークスペースは保存済みか、接続できません。以下は最後に報告された内容です。",
+  "d3e8bb7d23e4f51a": "状態",
+  "da8810df563702e9": "チェックなし",
   "57b0b79f179d1238": [
     {
       "t": "code",
@@ -5049,7 +5049,7 @@
       }
     },
     " ",
-    "hasn’t run yet"
+    "はまだ実行されていません"
   ],
   "9c21e27438d5e3f7": [
     {
@@ -5068,7 +5068,7 @@
       "v": "v"
     }
   ],
-  "16062ac4bcd9ab9e": "Note",
+  "16062ac4bcd9ab9e": "メモ",
   "5810051944742768": "このコマンドはプロジェクト内のファイルを実行します。承認は現在の内容に対して有効で、いずれかが変更されると再度承認を求めます:",
   "a2947c86f59136c0": "受信者がタスクを引き受けるのを待っています",
   "36065867b7adee54": "リモートワーカーを待っています",
@@ -5128,10 +5128,10 @@
   "3f1b23143bc85a89": "作業ディレクトリ",
   "32b1f76f321a351e": "Git リポジトリ",
   "a9f14d01cdb4969e": "Git の名前とメール",
-  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
-  "269128ba171beb1f": "an answer from LibraOS Engine",
-  "766644855d2a819e": "{worker} sign-in",
-  "940eb58a4ab90e21": "LibraOS Engine setup",
+  "0f19fef9b3f6354b": "LibraOS Engine のチェック {check} の合格",
+  "269128ba171beb1f": "LibraOS Engine からの応答",
+  "766644855d2a819e": "{worker} へのサインイン",
+  "940eb58a4ab90e21": "LibraOS Engine のセットアップ",
   "22db8b503d3c3c3b": "まだ必要: {items}",
   "ae8470f8ec58cfa1": "Cloud Workers 用にこのチェックアウトの origin を読み取れませんでした。再試行するか、「編集」を選んで「Run in the cloud」をオフにし、このタスクをここで実行してください。",
   "576d127b20ad5743": "Cloud Workers を確認するために LibraOS Engine に接続できませんでした。再試行するか、「編集」を選んで「Run in the cloud」をオフにし、このタスクをここで実行してください。",

@@ -3689,7 +3689,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "Gatewayen sparade den när utgiftsgränsen nåddes. Disken finns kvar; väck den när gränsen tillåter mer, eller höj gränsen i Engines config.toml.",
-  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
+  "aaca5335bf8077d4": "Öppnad från en annan dator eller en annan LibraOS Engine. Hantera den därifrån.",
   "76e1e3b9349e773e": "Spara",
   "4d82b54adad6e8b5": "Väcks …",
   "765971c9e3d64be8": "Väck",
@@ -3707,7 +3707,7 @@
     ". Det tar några minuter att starta maskinen och LibraOS Engine i den."
   ],
   "1d6db8abc0d689cc": "Ny arbetsyta",
-  "7135838a9ae97fa4": "Repository to check out (optional)",
+  "7135838a9ae97fa4": "Repo att checka ut (valfritt)",
   "1b3223fb0aa19e50": [
     "Utgiftsgräns (",
     {
@@ -3727,7 +3727,7 @@
     " tillgängligt"
   ],
   "f29da840d94956dd": "Vid gränsen sparas arbetsytan och dess disk behålls.",
-  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
+  "8f0b9c1efb7163ba": "Ange repot som OWNER/REPO eller lämna fältet tomt.",
   "7f0099ebf8d828f8": "Använd gemener, siffror och bindestreck, och börja med en bokstav eller siffra.",
   "3916d497fa9ed796": "Spara en gateway-nyckel ovan för att öppna en arbetsyta.",
   "d52442a6b1b7240e": "Godkänn först LibraOS Engines avtal: konfigurera LibraOS Engine på den här sidan.",
@@ -3905,16 +3905,16 @@
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
   "2a0265bd90dd8943": [
-    "The dash runs on the computer that runs this LibraOS Next server, at",
+    "Instrumentpanelen körs på datorn som kör den här LibraOS Next-servern, på",
     " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", so it didn’t open here. Its sign-in link works once, within 2 minutes, in a browser on that computer:"
+    ", så den öppnades inte här. Dess inloggningslänk fungerar en gång, inom 2 minuter, i en webbläsare på den datorn:"
   ],
-  "d50c0fede138f2b5": "It runs until you close it here.",
+  "d50c0fede138f2b5": "Den körs tills du stänger den här.",
   "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "4ecbe85f7c82f1e3": "Kontrollera",
   "cf7c73410315c8c6": "Rensa",
@@ -3923,8 +3923,8 @@
   "effdcd633af15789": "E-post",
   "24e28240329753a5": "Ange identitet",
   "7ca9c9a15764489d": "GitHub",
-  "5232efb035e382e0": "GitHub token",
-  "7635f9494fcf7cc6": "Set token",
+  "5232efb035e382e0": "GitHub-token",
+  "7635f9494fcf7cc6": "Ange token",
   "35a1e049c042e8b8": [
     "Använd datorns GitHub-inloggning (",
     {
@@ -3934,15 +3934,15 @@
     },
     ")"
   ],
-  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "5206a87402ef8d23": "Klistra in en GitHub-token eller logga in där inne: öppna terminalen och kör gh auth login.",
   "d01435c877ce67ec": [
-    "Paste a GitHub token, copy the one this computer uses for ",
+    "Klistra in en GitHub-token, kopiera den som den här datorn använder för ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", or sign in inside: open Terminal and run gh auth login."
+    ", eller logga in där inne: öppna terminalen och kör gh auth login."
   ],
   "8257030da7a4ad4e": "Modell",
   "19cdb711743b8718": "API-nyckel för modell",
@@ -4680,7 +4680,7 @@
   "4632d53fc1e22522": "Arbetsyta {name} (sparad vid sin utgiftsgräns)",
   "c1b797f58ea5ce03": "Arbetsyta {name} (går inte att nå)",
   "e88c9d8769544731": "Automatisk",
-  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
+  "4803d8cf6d965c5a": "Cloud Workers (inte konfigurerade på den här datorn)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5024,7 +5024,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
-  "d1a4490a3ca40951": "about {cost}",
+  "d1a4490a3ca40951": "cirka {cost}",
   "2c4c4666b0b7d80e": [
     "I arbetsytan ",
     {
@@ -5034,12 +5034,12 @@
     }
   ],
   "9db1f4bd56357a35": "Arbetsytan är sparad eller går inte att nå. Det här är uppgifterna den senast rapporterade.",
-  "b72402de5c66a906": "Reading the task…",
-  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
-  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
-  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
-  "d3e8bb7d23e4f51a": "State",
-  "da8810df563702e9": "No check",
+  "b72402de5c66a906": "Läser uppgiften…",
+  "a072898b9409a3f7": "Uppdatera den här miljöns LibraOS Next-server för att se uppgiftens detaljer.",
+  "669a58a04af69d10": "Arbetsytan har inte rapporterat uppgiftens detaljer än.",
+  "fdc9594a73c00292": "Arbetsytan är sparad eller går inte att nå. Det här är vad den senast rapporterade.",
+  "d3e8bb7d23e4f51a": "Status",
+  "da8810df563702e9": "Ingen kontroll",
   "57b0b79f179d1238": [
     {
       "t": "code",
@@ -5051,7 +5051,7 @@
       }
     },
     " ",
-    "hasn’t run yet"
+    "har inte körts än"
   ],
   "9c21e27438d5e3f7": [
     {
@@ -5070,7 +5070,7 @@
       "v": "v"
     }
   ],
-  "16062ac4bcd9ab9e": "Note",
+  "16062ac4bcd9ab9e": "Anteckning",
   "5810051944742768": "Det här kommandot kör filer från projektet. Godkännandet gäller dem som de är nu, och en ändring i någon av dem frågar igen:",
   "a2947c86f59136c0": "Väntar på att mottagaren tar uppgiften",
   "36065867b7adee54": "Väntar på en fjärrarbetare",
@@ -5130,10 +5130,10 @@
   "3f1b23143bc85a89": "arbetskatalog",
   "32b1f76f321a351e": "Git-repo",
   "a9f14d01cdb4969e": "Git-namn och e-post",
-  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
-  "269128ba171beb1f": "an answer from LibraOS Engine",
-  "766644855d2a819e": "{worker} sign-in",
-  "940eb58a4ab90e21": "LibraOS Engine setup",
+  "0f19fef9b3f6354b": "godkänd LibraOS Engine-kontroll {check}",
+  "269128ba171beb1f": "ett svar från LibraOS Engine",
+  "766644855d2a819e": "inloggning i {worker}",
+  "940eb58a4ab90e21": "konfiguration av LibraOS Engine",
   "22db8b503d3c3c3b": "Behövs fortfarande: {items}",
   "ae8470f8ec58cfa1": "Det gick inte att läsa den här utcheckningens origin för Cloud Workers. Försök igen, eller välj ”Redigera” och stäng av ”Run in the cloud” för att köra uppgiften här.",
   "576d127b20ad5743": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers. Försök igen, eller välj ”Redigera” och stäng av ”Run in the cloud” för att köra uppgiften här.",

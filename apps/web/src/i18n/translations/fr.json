@@ -3689,7 +3689,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "La passerelle l’a enregistré quand la limite de dépenses a été atteinte. Son disque est conservé ; réveille-le quand la limite le permet, ou augmente la limite dans le config.toml d’Engine.",
-  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
+  "aaca5335bf8077d4": "Ouvert depuis un autre ordinateur ou un autre LibraOS Engine. Gère-le depuis là.",
   "76e1e3b9349e773e": "Enregistrer",
   "4d82b54adad6e8b5": "Réveil…",
   "765971c9e3d64be8": "Réveiller",
@@ -3707,7 +3707,7 @@
     ". Démarrer la machine et LibraOS Engine à l’intérieur prend quelques minutes."
   ],
   "1d6db8abc0d689cc": "Nouvel espace de travail",
-  "7135838a9ae97fa4": "Repository to check out (optional)",
+  "7135838a9ae97fa4": "Dépôt à récupérer (facultatif)",
   "1b3223fb0aa19e50": [
     "Limite de dépenses (",
     {
@@ -3727,7 +3727,7 @@
     " disponibles"
   ],
   "f29da840d94956dd": "À la limite, l’espace de travail est enregistré et son disque est conservé.",
-  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
+  "8f0b9c1efb7163ba": "Saisissez le dépôt sous la forme OWNER/REPO, ou laissez le champ vide.",
   "7f0099ebf8d828f8": "Utilise des minuscules, des chiffres et des tirets, en commençant par une lettre ou un chiffre.",
   "3916d497fa9ed796": "Enregistrez une clé de passerelle ci-dessus pour ouvrir un espace de travail.",
   "d52442a6b1b7240e": "Acceptez d’abord l’accord de LibraOS Engine : configurez LibraOS Engine sur cette page.",
@@ -3905,16 +3905,16 @@
   "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
   "48b13cebee0c5676": "La session SSH est terminée.",
   "2a0265bd90dd8943": [
-    "The dash runs on the computer that runs this LibraOS Next server, at",
+    "Le tableau de bord s’exécute sur l’ordinateur qui fait tourner ce serveur LibraOS Next, à l’adresse",
     " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", so it didn’t open here. Its sign-in link works once, within 2 minutes, in a browser on that computer:"
+    ", il ne s’est donc pas ouvert ici. Son lien de connexion fonctionne une fois, dans les 2 minutes, dans un navigateur de cet ordinateur :"
   ],
-  "d50c0fede138f2b5": "It runs until you close it here.",
+  "d50c0fede138f2b5": "Il reste actif jusqu’à ce que vous le fermiez ici.",
   "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "4ecbe85f7c82f1e3": "Vérifier",
   "cf7c73410315c8c6": "Retirer",
@@ -3923,8 +3923,8 @@
   "effdcd633af15789": "E-mail",
   "24e28240329753a5": "Définir l’identité",
   "7ca9c9a15764489d": "GitHub",
-  "5232efb035e382e0": "GitHub token",
-  "7635f9494fcf7cc6": "Set token",
+  "5232efb035e382e0": "Jeton GitHub",
+  "7635f9494fcf7cc6": "Définir le jeton",
   "35a1e049c042e8b8": [
     "Utiliser la connexion GitHub de cet ordinateur (",
     {
@@ -3934,15 +3934,15 @@
     },
     ")"
   ],
-  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "5206a87402ef8d23": "Collez un jeton GitHub ou connectez-vous à l’intérieur : ouvrez le terminal et lancez gh auth login.",
   "d01435c877ce67ec": [
-    "Paste a GitHub token, copy the one this computer uses for ",
+    "Collez un jeton GitHub, copiez celui que cet ordinateur utilise pour ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", or sign in inside: open Terminal and run gh auth login."
+    ", ou connectez-vous à l’intérieur : ouvrez le terminal et lancez gh auth login."
   ],
   "8257030da7a4ad4e": "Modèle",
   "19cdb711743b8718": "Clé d’API du modèle",
@@ -4680,7 +4680,7 @@
   "4632d53fc1e22522": "Espace de travail {name} (enregistré à sa limite de dépenses)",
   "c1b797f58ea5ce03": "Espace de travail {name} (injoignable)",
   "e88c9d8769544731": "Automatique",
-  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
+  "4803d8cf6d965c5a": "Cloud Workers (non configurés sur cet ordinateur)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5024,7 +5024,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
-  "d1a4490a3ca40951": "about {cost}",
+  "d1a4490a3ca40951": "environ {cost}",
   "2c4c4666b0b7d80e": [
     "Dans l’espace de travail ",
     {
@@ -5034,12 +5034,12 @@
     }
   ],
   "9db1f4bd56357a35": "L’espace de travail est enregistré ou injoignable. Voici les tâches qu’il a signalées en dernier.",
-  "b72402de5c66a906": "Reading the task…",
-  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
-  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
-  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
-  "d3e8bb7d23e4f51a": "State",
-  "da8810df563702e9": "No check",
+  "b72402de5c66a906": "Lecture de la tâche…",
+  "a072898b9409a3f7": "Mettez à jour le serveur LibraOS Next de cet environnement pour voir les détails de cette tâche.",
+  "669a58a04af69d10": "L’espace de travail n’a pas encore signalé les détails de cette tâche.",
+  "fdc9594a73c00292": "L’espace de travail est enregistré ou injoignable. Voici ce qu’il a signalé en dernier.",
+  "d3e8bb7d23e4f51a": "État",
+  "da8810df563702e9": "Aucune vérification",
   "57b0b79f179d1238": [
     {
       "t": "code",
@@ -5051,7 +5051,7 @@
       }
     },
     " ",
-    "hasn’t run yet"
+    "n’a pas encore été lancé"
   ],
   "9c21e27438d5e3f7": [
     {
@@ -5063,7 +5063,7 @@
         "v": "v"
       }
     },
-    ": ",
+    " : ",
     {
       "i": 3,
       "k": "_gt_value_3",
@@ -5130,10 +5130,10 @@
   "3f1b23143bc85a89": "répertoire de travail",
   "32b1f76f321a351e": "dépôt Git",
   "a9f14d01cdb4969e": "nom et e-mail Git",
-  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
-  "269128ba171beb1f": "an answer from LibraOS Engine",
-  "766644855d2a819e": "{worker} sign-in",
-  "940eb58a4ab90e21": "LibraOS Engine setup",
+  "0f19fef9b3f6354b": "la réussite de la vérification {check} de LibraOS Engine",
+  "269128ba171beb1f": "une réponse de LibraOS Engine",
+  "766644855d2a819e": "la connexion à {worker}",
+  "940eb58a4ab90e21": "la configuration de LibraOS Engine",
   "22db8b503d3c3c3b": "Encore requis : {items}",
   "ae8470f8ec58cfa1": "Impossible de lire l’origin de ce checkout pour Cloud Workers. Réessayez, ou choisissez « Modifier » et désactivez « Run in the cloud » pour exécuter cette tâche ici.",
   "576d127b20ad5743": "Impossible de joindre LibraOS Engine pour vérifier Cloud Workers. Réessayez, ou choisissez « Modifier » et désactivez « Run in the cloud » pour exécuter cette tâche ici.",

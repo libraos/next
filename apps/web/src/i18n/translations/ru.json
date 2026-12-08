@@ -3688,7 +3688,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "Шлюз сохранил его, когда был достигнут лимит расходов. Диск сохранён; разбудите его, когда лимит позволит, или увеличьте лимит в config.toml Engine.",
-  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
+  "aaca5335bf8077d4": "Открыто с другого компьютера или из другого LibraOS Engine. Управляйте им оттуда.",
   "76e1e3b9349e773e": "Сохранить",
   "4d82b54adad6e8b5": "Просыпается…",
   "765971c9e3d64be8": "Разбудить",
@@ -3706,7 +3706,7 @@
     ". Запуск машины и LibraOS Engine внутри неё занимает несколько минут."
   ],
   "1d6db8abc0d689cc": "Новое рабочее пространство",
-  "7135838a9ae97fa4": "Repository to check out (optional)",
+  "7135838a9ae97fa4": "Репозиторий для извлечения (необязательно)",
   "1b3223fb0aa19e50": [
     "Лимит расходов (",
     {
@@ -3726,7 +3726,7 @@
     }
   ],
   "f29da840d94956dd": "На лимите рабочее пространство сохраняется, а его диск остаётся.",
-  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
+  "8f0b9c1efb7163ba": "Введите репозиторий в формате OWNER/REPO или оставьте поле пустым.",
   "7f0099ebf8d828f8": "Используйте строчные буквы, цифры и дефисы, начиная с буквы или цифры.",
   "3916d497fa9ed796": "Сохраните выше ключ шлюза, чтобы открыть рабочее пространство.",
   "d52442a6b1b7240e": "Сначала примите соглашение LibraOS Engine: настройте LibraOS Engine на этой странице.",
@@ -3904,16 +3904,16 @@
   "9807a16f5d609c2c": "Панель открылась в браузере. Она работает, пока вы не закроете её здесь.",
   "48b13cebee0c5676": "SSH-сеанс завершён.",
   "2a0265bd90dd8943": [
-    "The dash runs on the computer that runs this LibraOS Next server, at",
+    "Панель работает на компьютере, на котором запущен этот сервер LibraOS Next, по адресу",
     " ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", so it didn’t open here. Its sign-in link works once, within 2 minutes, in a browser on that computer:"
+    ", поэтому она не открылась здесь. Её ссылка для входа срабатывает один раз в течение 2 минут в браузере на том компьютере:"
   ],
-  "d50c0fede138f2b5": "It runs until you close it here.",
+  "d50c0fede138f2b5": "Она работает, пока вы не закроете её здесь.",
   "76c5223fcdcbed25": "Рабочими пространствами можно управлять только из сеанса человека, а не агента.",
   "4ecbe85f7c82f1e3": "Проверить",
   "cf7c73410315c8c6": "Очистить",
@@ -3922,8 +3922,8 @@
   "effdcd633af15789": "Эл. почта",
   "24e28240329753a5": "Задать идентичность",
   "7ca9c9a15764489d": "GitHub",
-  "5232efb035e382e0": "GitHub token",
-  "7635f9494fcf7cc6": "Set token",
+  "5232efb035e382e0": "Токен GitHub",
+  "7635f9494fcf7cc6": "Задать токен",
   "35a1e049c042e8b8": [
     "Использовать вход GitHub с этого компьютера (",
     {
@@ -3933,15 +3933,15 @@
     },
     ")"
   ],
-  "5206a87402ef8d23": "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
+  "5206a87402ef8d23": "Вставьте токен GitHub или войдите внутри: откройте терминал и выполните gh auth login.",
   "d01435c877ce67ec": [
-    "Paste a GitHub token, copy the one this computer uses for ",
+    "Вставьте токен GitHub, скопируйте тот, который этот компьютер использует для ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    ", or sign in inside: open Terminal and run gh auth login."
+    ", или войдите внутри: откройте терминал и выполните gh auth login."
   ],
   "8257030da7a4ad4e": "Модель",
   "19cdb711743b8718": "API-ключ модели",
@@ -4679,7 +4679,7 @@
   "4632d53fc1e22522": "Рабочее пространство {name} (сохранено на лимите расходов)",
   "c1b797f58ea5ce03": "Рабочее пространство {name} (недоступно)",
   "e88c9d8769544731": "Автоматически",
-  "4803d8cf6d965c5a": "Cloud Workers (not set up on this machine)",
+  "4803d8cf6d965c5a": "Cloud Workers (не настроены на этом компьютере)",
   "480b43a826eb2720": "Your API key",
   "ddd1940b8d6bbdd7": "Your subscription",
   "2582796b9cd929a5": "Claude (Claude Code)",
@@ -5023,7 +5023,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
-  "d1a4490a3ca40951": "about {cost}",
+  "d1a4490a3ca40951": "около {cost}",
   "2c4c4666b0b7d80e": [
     "В рабочем пространстве ",
     {
@@ -5033,12 +5033,12 @@
     }
   ],
   "9db1f4bd56357a35": "Рабочее пространство сохранено или недоступно. Это задачи, о которых оно сообщило последними.",
-  "b72402de5c66a906": "Reading the task…",
-  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
-  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
-  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
-  "d3e8bb7d23e4f51a": "State",
-  "da8810df563702e9": "No check",
+  "b72402de5c66a906": "Чтение задачи…",
+  "a072898b9409a3f7": "Обновите сервер LibraOS Next в этом окружении, чтобы увидеть сведения об этой задаче.",
+  "669a58a04af69d10": "Рабочее пространство ещё не сообщило сведения об этой задаче.",
+  "fdc9594a73c00292": "Рабочее пространство сохранено или недоступно. Это то, о чём оно сообщило последним.",
+  "d3e8bb7d23e4f51a": "Состояние",
+  "da8810df563702e9": "Без проверки",
   "57b0b79f179d1238": [
     {
       "t": "code",
@@ -5050,7 +5050,7 @@
       }
     },
     " ",
-    "hasn’t run yet"
+    "ещё не запускалась"
   ],
   "9c21e27438d5e3f7": [
     {
@@ -5069,7 +5069,7 @@
       "v": "v"
     }
   ],
-  "16062ac4bcd9ab9e": "Note",
+  "16062ac4bcd9ab9e": "Примечание",
   "5810051944742768": "Эта команда запускает файлы проекта. Одобрение распространяется на них в нынешнем виде, а любое изменение любого из них потребует одобрения снова:",
   "a2947c86f59136c0": "Ожидает, пока получатель возьмёт задачу",
   "36065867b7adee54": "Ожидает удалённого исполнителя",
@@ -5129,10 +5129,10 @@
   "3f1b23143bc85a89": "рабочий каталог",
   "32b1f76f321a351e": "Git-репозиторий",
   "a9f14d01cdb4969e": "имя и почта для Git",
-  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
-  "269128ba171beb1f": "an answer from LibraOS Engine",
-  "766644855d2a819e": "{worker} sign-in",
-  "940eb58a4ab90e21": "LibraOS Engine setup",
+  "0f19fef9b3f6354b": "пройденная проверка LibraOS Engine {check}",
+  "269128ba171beb1f": "ответ от LibraOS Engine",
+  "766644855d2a819e": "вход в {worker}",
+  "940eb58a4ab90e21": "настройка LibraOS Engine",
   "22db8b503d3c3c3b": "Ещё нужно: {items}",
   "ae8470f8ec58cfa1": "Не удалось прочитать origin этого checkout для Cloud Workers. Повторите попытку или выберите «Изменить» и выключите «Run in the cloud», чтобы выполнить задачу здесь.",
   "576d127b20ad5743": "Не удалось связаться с LibraOS Engine для проверки Cloud Workers. Повторите попытку или выберите «Изменить» и выключите «Run in the cloud», чтобы выполнить задачу здесь.",
