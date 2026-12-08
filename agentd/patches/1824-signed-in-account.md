@@ -14,3 +14,4 @@ Ours (no upstream counterpart):
 Upstream files changed:
 
 - `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale.
+- `docs/user/welcome-page.md` — Where to see the account, and that Switch account asks for two approvals in the browser.
