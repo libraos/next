@@ -3615,8 +3615,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "O LibraOS Engine não concluiu o comando.",
   "8ad652327ecb4e52": "Gasto em relação ao limite",
+  "03fb103e45f6b853": "por dia",
+  "d2a32ee06271e2c5": "por mês",
+  "3b9bccc13ce7c870": "Período do limite de gastos",
   "db1fac633a1824c8": "Workspaces",
-  "884aa140f3d6a2db": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua rodando quando este computador entra em repouso e é cobrado por hora, até o limite de gastos definido no Engine.",
+  "3e94ae32ede4b5ab": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua em execução quando este computador dorme e é cobrado por hora até o limite de gastos dele.",
   "a8a0a0a44b9af20c": [
     "Remover o workspace ",
     {
@@ -3704,8 +3707,30 @@
     ". Iniciar a máquina e o LibraOS Engine dentro dela leva alguns minutos."
   ],
   "1d6db8abc0d689cc": "Novo workspace",
+  "1b3223fb0aa19e50": [
+    "Limite de gastos (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Abrir workspace",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " disponíveis"
+  ],
+  "f29da840d94956dd": "No limite, o workspace é salvo e o disco dele é mantido.",
   "7f0099ebf8d828f8": "Use letras minúsculas, dígitos e hifens, começando por uma letra ou dígito.",
+  "3916d497fa9ed796": "Salve uma chave de gateway acima para abrir um workspace.",
+  "d52442a6b1b7240e": "Aceite primeiro o contrato do LibraOS Engine: configure o LibraOS Engine nesta página.",
+  "6c3f12e5d1616aea": "Não há mais espaço no seu orçamento para executar um workspace.",
+  "f1d54b1ff3c1ab27": "O LibraOS Engine informa que não é possível abrir um workspace agora.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Não definido",
   "d817e1150bd781f2": "Sem login",
   "382c2e1d8621b6ec": "Não foi possível saber",
+  "abfb37cf881bca1b": "O LibraOS Engine não respondeu. Tente novamente.",
+  "6a0c29761e993d6c": "Os workspaces são abertos com uma chave de gateway.",
+  "1997955d6459c34c": [
+    "Os workspaces são abertos com uma chave para ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "0e8b39933f68ff59": "Remover chave",
+  "feab34e19452f910": "Um workspace é aberto por meio de um gateway. Informe o endereço do gateway e uma chave dele; a chave vai para o LibraOS Engine e não fica guardada aqui.",
+  "3fcb3801fcd41c6c": "Endereço do gateway",
+  "00f30d156d4a5c56": "Chave de gateway",
+  "cfebf10d05a066bb": "Salvar chave",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4428,14 +4469,6 @@
   "95a7a3fbffff7981": "Conclua o pagamento no navegador; o saldo é atualizado quando você voltar.",
   "6533bd823fc5c1e7": "Comprar créditos",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " disponíveis"
-  ],
   "f361df7c168544f1": "Dispensar erro",
   "d5c5375523dd9f85": "O proprietário da sua equipe pode aumentá-lo.",
   "d90697baf4eec89e": "O proprietário da sua equipe, {owner}, pode aumentá-lo.",
@@ -10227,7 +10260,6 @@
   ],
   "04d1b655740efd75": "Esta escolha vale só para este dispositivo. Escolha Desativado para parar de compartilhar.",
   "7c34683f9c12650d": "Remover chave…",
-  "0e8b39933f68ff59": "Remover chave",
   "f483c3f170663a6e": [
     "Usar ",
     {

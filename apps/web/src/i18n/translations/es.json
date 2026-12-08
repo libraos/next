@@ -3615,8 +3615,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "LibraOS Engine no terminó el comando.",
   "8ad652327ecb4e52": "Gasto frente al límite",
+  "03fb103e45f6b853": "al día",
+  "d2a32ee06271e2c5": "al mes",
+  "3b9bccc13ce7c870": "Periodo del límite de gasto",
   "db1fac633a1824c8": "Espacios de trabajo",
-  "884aa140f3d6a2db": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por horas hasta el límite de gasto fijado en Engine.",
+  "3e94ae32ede4b5ab": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por hora hasta su límite de gasto.",
   "a8a0a0a44b9af20c": [
     "¿Quitar el espacio de trabajo ",
     {
@@ -3704,8 +3707,30 @@
     ". Iniciar la máquina y LibraOS Engine dentro tarda unos minutos."
   ],
   "1d6db8abc0d689cc": "Nuevo espacio de trabajo",
+  "1b3223fb0aa19e50": [
+    "Límite de gasto (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Abrir espacio de trabajo",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " disponibles"
+  ],
+  "f29da840d94956dd": "Al llegar al límite, el espacio de trabajo se guarda y su disco se conserva.",
   "7f0099ebf8d828f8": "Usa minúsculas, dígitos y guiones, empezando por una letra o un dígito.",
+  "3916d497fa9ed796": "Guarda arriba una clave de gateway para abrir un espacio de trabajo.",
+  "d52442a6b1b7240e": "Acepta primero el acuerdo de LibraOS Engine: configura LibraOS Engine en esta página.",
+  "6c3f12e5d1616aea": "No queda margen en tu presupuesto para ejecutar un espacio de trabajo.",
+  "f1d54b1ff3c1ab27": "LibraOS Engine indica que ahora no se puede abrir un espacio de trabajo.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Sin configurar",
   "d817e1150bd781f2": "Sin iniciar sesión",
   "382c2e1d8621b6ec": "No se pudo saber",
+  "abfb37cf881bca1b": "LibraOS Engine no respondió. Inténtalo de nuevo.",
+  "6a0c29761e993d6c": "Los espacios de trabajo se abren con una clave de gateway.",
+  "1997955d6459c34c": [
+    "Los espacios de trabajo se abren con una clave para ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "0e8b39933f68ff59": "Quitar clave",
+  "feab34e19452f910": "Un espacio de trabajo se abre a través de un gateway. Introduce la dirección del gateway y una clave suya; la clave va a LibraOS Engine y no se guarda aquí.",
+  "3fcb3801fcd41c6c": "Dirección del gateway",
+  "00f30d156d4a5c56": "Clave de gateway",
+  "cfebf10d05a066bb": "Guardar clave",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4429,14 +4470,6 @@
   "95a7a3fbffff7981": "Termina el pago en tu navegador; el saldo se actualiza cuando vuelvas.",
   "6533bd823fc5c1e7": "Comprar créditos",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " disponibles"
-  ],
   "f361df7c168544f1": "Descartar error",
   "d5c5375523dd9f85": "El propietario de tu equipo puede aumentarlo.",
   "d90697baf4eec89e": "El propietario de tu equipo, {owner}, puede aumentarlo.",
@@ -10228,7 +10261,6 @@
   ],
   "04d1b655740efd75": "Esta elección solo se aplica a este dispositivo. Elige Desactivado para dejar de compartir.",
   "7c34683f9c12650d": "Quitar clave…",
-  "0e8b39933f68ff59": "Quitar clave",
   "f483c3f170663a6e": [
     "Usar ",
     {

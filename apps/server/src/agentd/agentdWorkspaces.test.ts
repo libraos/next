@@ -2,8 +2,10 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 
 import {
+  gatewayOriginOf,
   makeWorkspaces,
   workspaceActionOf,
+  workspaceDefaultsOf,
   workspacesOf,
   workspaceStartOf,
   workspaceTasksOf,
@@ -393,4 +395,207 @@ describe("makeWorkspaces tasks", () => {
       ]);
     }),
   );
+});
+
+const DEFAULTS = {
+  credential: { state: "account", gateway: "https://gateway.example.com" },
+  agreement: { accepted: true, digest: "abc" },
+  available: { usd: 12.5, limited_by: "person" },
+  sizes: [
+    { name: "small", vcpu: 2, memory_mib: 4096, price_per_hour: 0.1 },
+    { name: "large", vcpu: 8, memory_mib: 16384, price_per_hour: 0.4 },
+  ],
+  default_size: "small",
+  limit: { per_day: 20, per_month: null },
+  currency: "USD",
+  can_open: true,
+  reason: null,
+  updated_at: "2026-12-08T10:00:00Z",
+};
+
+describe("workspaceDefaultsOf", () => {
+  const out = (stdout: string, code = 0, stderr = "") => ({ stdout, stderr, code });
+
+  it("reads the credential, the room left, the default size's price and the default limit", () => {
+    expect(workspaceDefaultsOf(out(json(DEFAULTS)))).toEqual({
+      state: "read",
+      credential: "account",
+      gateway: "https://gateway.example.com",
+      agreementAccepted: true,
+      availableUsd: 12.5,
+      pricePerHour: 0.1,
+      limitPerDay: 20,
+      limitPerMonth: null,
+      currency: "USD",
+      canOpen: true,
+      reason: null,
+    });
+  });
+
+  it("keeps an unknown amount or price as not known, never zero, and passes Engine's reason", () => {
+    const answer = workspaceDefaultsOf(
+      out(
+        json({
+          ...DEFAULTS,
+          credential: { state: "none", gateway: null },
+          available: { usd: null, limited_by: null },
+          sizes: [],
+          can_open: false,
+          reason: "no_credential",
+        }),
+      ),
+    );
+    expect(answer).toMatchObject({
+      credential: "none",
+      gateway: null,
+      availableUsd: null,
+      pricePerHour: null,
+      canOpen: false,
+      reason: "no_credential",
+    });
+  });
+
+  it("is unsupported for an Engine without the command", () => {
+    expect(workspaceDefaultsOf(out("", 2, "unknown subcommand defaults"))).toEqual({
+      state: "unsupported",
+    });
+  });
+});
+
+describe("makeWorkspaces open", () => {
+  const opened = (calls: Array<ReadonlyArray<string>>) =>
+    makeWorkspaces({
+      binary: Effect.succeed("/opt/engine"),
+      runProcess: (input) => {
+        calls.push(input.args);
+        return Effect.succeed({
+          stdout: json({ workspace: DEV }),
+          stderr: "",
+          code: 0,
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        } as never);
+      },
+    });
+
+  it.effect("passes the form's spending limit to open", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      yield* opened(calls).act({ name: "dev", action: "open", limit: { per: "month", usd: 50 } });
+      expect(calls).toEqual([["workspace", "open", "dev", "--limit-per-month", "50", "--json"]]);
+    }),
+  );
+
+  it.effect("sends no limit flag without one, nor on wake", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const workspaces = opened(calls);
+      yield* workspaces.act({ name: "dev", action: "open" });
+      yield* workspaces.act({ name: "dev", action: "wake", limit: { per: "day", usd: 5 } });
+      expect(calls).toEqual([
+        ["workspace", "open", "dev", "--json"],
+        ["workspace", "wake", "dev", "--json"],
+      ]);
+    }),
+  );
+});
+
+describe("makeWorkspaces gatewayKey", () => {
+  type Call = { readonly args: ReadonlyArray<string>; readonly stdin: string | undefined };
+  const engine = (calls: Array<Call>, stdout = "", code = 0) =>
+    makeWorkspaces({
+      binary: Effect.succeed("/opt/engine"),
+      runProcess: (input) => {
+        calls.push({ args: input.args, stdin: input.stdin });
+        return Effect.succeed({
+          stdout,
+          stderr: "",
+          code,
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        } as never);
+      },
+    });
+
+  it.effect("sends the key on stdin and only the gateway's origin as an argument", () =>
+    Effect.gen(function* () {
+      const calls: Array<Call> = [];
+      const result = yield* engine(calls).gatewayKey({
+        action: "set",
+        url: " https://gateway.example.com/console?x=1 ",
+        key: " cg-example-key ",
+      });
+      expect(result).toEqual({ kind: "done" });
+      expect(calls).toEqual([
+        {
+          args: [
+            "workspace",
+            "credential",
+            "set",
+            "--url",
+            "https://gateway.example.com",
+            "--json",
+          ],
+          stdin: "cg-example-key\n",
+        },
+      ]);
+    }),
+  );
+
+  it.effect("refuses an address that isn't https, or a key of several lines, before Engine", () =>
+    Effect.gen(function* () {
+      const calls: Array<Call> = [];
+      const workspaces = engine(calls);
+      const address = yield* workspaces.gatewayKey({
+        action: "set",
+        url: "http://gateway.example.com",
+        key: "k",
+      });
+      const key = yield* workspaces.gatewayKey({
+        action: "set",
+        url: "https://gateway.example.com",
+        key: "a\nb",
+      });
+      expect([address.kind, key.kind]).toEqual(["error", "error"]);
+      expect(calls).toEqual([]);
+    }),
+  );
+
+  it.effect("gives Engine's reason without the key in it", () =>
+    Effect.gen(function* () {
+      const calls: Array<Call> = [];
+      const stdout = json({
+        error: { code: "failed", message: "the gateway refused cg-example-key" },
+      });
+      const result = yield* engine(calls, stdout, 1).gatewayKey({
+        action: "set",
+        url: "https://gateway.example.com",
+        key: "cg-example-key",
+      });
+      expect(result).toEqual({
+        kind: "error",
+        error: { code: "failed", message: "the gateway refused [redacted]" },
+      });
+    }),
+  );
+
+  it.effect("clears the key, and says so when Engine has no such command", () =>
+    Effect.gen(function* () {
+      const calls: Array<Call> = [];
+      expect(yield* engine(calls).gatewayKey({ action: "clear" })).toEqual({ kind: "done" });
+      expect(calls[0]?.args).toEqual(["workspace", "credential", "clear", "--json"]);
+      const old = yield* engine([], "", 2).gatewayKey({ action: "clear" });
+      expect(old.kind).toBe("error");
+    }),
+  );
+});
+
+describe("gatewayOriginOf", () => {
+  it("takes https and loopback http, and nothing carrying a sign-in", () => {
+    expect(gatewayOriginOf("http://127.0.0.1:8080/x")).toBe("http://127.0.0.1:8080");
+    expect(gatewayOriginOf("https://user:pw@gateway.example.com")).toBeNull();
+    expect(gatewayOriginOf("gateway.example.com")).toBeNull();
+  });
 });

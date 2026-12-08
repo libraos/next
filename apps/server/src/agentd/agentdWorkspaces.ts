@@ -9,7 +9,10 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceDefaults,
   type AgentdWorkspaceError,
+  type AgentdWorkspaceGatewayKey,
+  type AgentdWorkspaceGatewayKeyInput,
   type AgentdWorkspaces,
   type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
@@ -109,6 +112,62 @@ export function workspacesOf(output: Output): AgentdWorkspaces {
     return workspace === null ? [] : [workspace];
   });
   return { state: "listed", workspaces };
+}
+
+/**
+ * `workspace defaults --json`. An Engine without it, or an answer that can't be read, is
+ * "unsupported": the form then asks for a name only and Engine's own configured limit applies.
+ */
+const KEY_FAILED = "LibraOS Engine didn’t save the gateway key.";
+
+/** The gateway's origin, for https or a loopback address; null for anything else. */
+export function gatewayOriginOf(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (url.username !== "" || url.password !== "") return null;
+  return url.protocol === "https:" || (url.protocol === "http:" && loopback) ? url.origin : null;
+}
+
+/** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
+function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
+  const refusal = lines(output.stdout)
+    .map((line) => workspaceErrorOf(line.error, KEY_FAILED))
+    .find((error) => error !== null);
+  if (refusal === undefined) {
+    if (output.code === 0) return { kind: "done" };
+    return { kind: "error", error: { code: "failed", message: KEY_FAILED } };
+  }
+  const message =
+    secret === "" ? refusal.message : refusal.message.split(secret).join("[redacted]");
+  return { kind: "error", error: { ...refusal, message } };
+}
+
+export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
+  const answer = lines(output.stdout).find((line) => record(line.credential) !== null);
+  if (output.code !== 0 || answer === undefined) return { state: "unsupported" };
+  const credential = record(answer.credential)?.state;
+  const limit = record(answer.limit);
+  const sizes = Array.isArray(answer.sizes) ? answer.sizes.map(record) : [];
+  const size = sizes.find((entry) => entry?.name === answer.default_size) ?? sizes[0];
+  const currency = answer.currency;
+  return {
+    state: "read",
+    credential: credential === "key_file" || credential === "account" ? credential : "none",
+    gateway: text(record(answer.credential)?.gateway),
+    agreementAccepted: record(answer.agreement)?.accepted === true,
+    availableUsd: amount(record(answer.available)?.usd),
+    pricePerHour: amount(size?.price_per_hour),
+    limitPerDay: amount(limit?.per_day),
+    limitPerMonth: amount(limit?.per_month),
+    currency: typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "USD",
+    canOpen: answer.can_open === true,
+    reason: isCode(answer.reason) ? answer.reason : null,
+  };
 }
 
 /** open's stages come first; its last line, like every other command's only one, is the answer. */
@@ -211,11 +270,16 @@ export const makeWorkspaces = ({
   const engine = Effect.fn("AgentdWorkspaces.engine")(function* (
     args: ReadonlyArray<string>,
     timeout: Duration.Input,
+    stdin?: string,
   ) {
     const command = yield* binary;
-    return yield* runProcess({ command, args, timeout, maxOutputBytes: 1024 * 1024 }).pipe(
-      Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })),
-    );
+    return yield* runProcess({
+      command,
+      args,
+      timeout,
+      maxOutputBytes: 1024 * 1024,
+      ...(stdin === undefined ? {} : { stdin }),
+    }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
   });
   const list = Effect.fn("AgentdWorkspaces.list")(function* () {
     return workspacesOf(yield* engine(["workspace", "list", "--json"], "30 seconds"));
@@ -243,12 +307,47 @@ export const makeWorkspaces = ({
     ) {
       return workspaceStartOf(name, yield* engine(args, "20 minutes"));
     }),
+    defaults: Effect.fn("AgentdWorkspaces.defaults")(function* () {
+      return workspaceDefaultsOf(yield* engine(["workspace", "defaults", "--json"], "30 seconds"));
+    }),
+    gatewayKey: Effect.fn("AgentdWorkspaces.gatewayKey")(function* (
+      input: AgentdWorkspaceGatewayKeyInput,
+    ) {
+      const refused = (message: string): AgentdWorkspaceGatewayKey => ({
+        kind: "error",
+        error: { code: "failed", message },
+      });
+      if (input.action === "clear")
+        return workspaceGatewayKeyOf(
+          yield* engine(["workspace", "credential", "clear", "--json"], "30 seconds"),
+          "",
+        );
+      const origin = gatewayOriginOf(input.url);
+      if (origin === null) return refused("Enter the gateway’s address, starting with https://.");
+      const secret = input.key.trim();
+      if (secret === "" || /[\r\n\0]/.test(secret))
+        return refused("Paste the gateway key on one line.");
+      return workspaceGatewayKeyOf(
+        yield* engine(
+          ["workspace", "credential", "set", "--url", origin, "--json"],
+          "1 minute",
+          `${secret}\n`,
+        ),
+        secret,
+      );
+    }),
     act: Effect.fn("AgentdWorkspaces.act")(function* ({
       name,
       action,
+      limit,
     }: AgentdWorkspaceActionInput) {
+      // Only the form of an Engine with `workspace defaults` sends a limit, so the flag is known.
+      const flags =
+        action === "open" && limit !== undefined
+          ? [limit.per === "day" ? "--limit-per-day" : "--limit-per-month", String(limit.usd)]
+          : [];
       return workspaceActionOf(
-        yield* engine(["workspace", action, name, "--json"], ACTION_TIMEOUT[action]),
+        yield* engine(["workspace", action, name, ...flags, "--json"], ACTION_TIMEOUT[action]),
       );
     }),
   };
