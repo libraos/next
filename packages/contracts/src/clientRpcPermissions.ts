@@ -112,6 +112,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Cloud setup writes agentd's account key and [cloud] settings on this host.
   [WS_METHODS.agentdCloudConfigure]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAction]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdWorkspaceSession]: AuthTerminalOperateScope,
   [WS_METHODS.agentdCloudGitHubConnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdCloudGitHubWait]: AuthEnvironmentMaintainScope,
   // Making a key file private changes a mode anywhere the server user can, not only in a workspace.

@@ -3726,7 +3726,6 @@
     },
     " from this computer, but the gateway didn’t confirm. It may still be running and billed: check your LibraOS account."
   ],
-  "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "aa2c4dfbbe7e3172": "Environment: {names}",
   "96f92e13ce6d567f": "Not given to agents until these are set: {names}",
   "ed9d6a125a8ba5f9": "Saved; type to replace",
@@ -3871,6 +3870,16 @@
   "e3ceb4aa50f129f6": "A worker can take this task in the background while you keep working.",
   "2903b7545da9f578": "Draft the task",
   "50d55d89adc66bde": "Don't suggest again",
+  "d90a6797ecab67b0": "Workspace {name}",
+  "ec4f4829528daad0": "Close terminal",
+  "403a00a83147e8e3": "Starting terminal…",
+  "b0e84e35de44a0c3": "Terminal",
+  "871625f40ba78a3d": "Close dash",
+  "1df00de05b51b3cb": "Opening dash…",
+  "e32354223110eee5": "Open dash",
+  "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
+  "48b13cebee0c5676": "The SSH session ended.",
+  "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "2252c202442904ae": [
     "Running ",
     {

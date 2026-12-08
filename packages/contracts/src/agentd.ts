@@ -1049,6 +1049,29 @@ export const AgentdWorkspaceActionResult = Schema.Union([
 ]);
 export type AgentdWorkspaceActionResult = typeof AgentdWorkspaceActionResult.Type;
 
+/** Opens or closes a workspace's terminal (`workspace ssh`) or its dash (`workspace dash`). */
+export const AgentdWorkspaceSessionInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  kind: Schema.Literals(["terminal", "dash"]),
+  open: Schema.Boolean,
+});
+export type AgentdWorkspaceSessionInput = typeof AgentdWorkspaceSessionInput.Type;
+
+export const AgentdWorkspaceSession = Schema.Union([
+  /** The server's terminal session running `workspace ssh`; the page attaches to it. */
+  Schema.Struct({
+    kind: Schema.Literal("terminal"),
+    threadId: Schema.String,
+    terminalId: Schema.String,
+    cwd: Schema.String,
+  }),
+  /** The dash's one-time sign-in link on this computer's loopback address. */
+  Schema.Struct({ kind: Schema.Literal("dash"), signInUrl: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("closed") }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceSession = typeof AgentdWorkspaceSession.Type;
+
 export const AgentdCloudEstimateInput = Schema.Struct({
   /** The tool the cloud job will run, as `agentd cloud estimate --tool` names it. */
   tool: Schema.Literals(["claude", "codex"]),

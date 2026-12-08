@@ -3722,7 +3722,6 @@
     },
     " se quitó de este equipo, pero la pasarela no lo confirmó. Puede seguir ejecutándose y facturándose: revisa tu cuenta de LibraOS."
   ],
-  "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
   "aa2c4dfbbe7e3172": "Entorno: {names}",
   "96f92e13ce6d567f": "No se da a los agentes hasta que se configuren: {names}",
   "ed9d6a125a8ba5f9": "Guardado; escribe para reemplazar",
@@ -3867,6 +3866,16 @@
   "e3ceb4aa50f129f6": "A worker can take this task in the background while you keep working.",
   "2903b7545da9f578": "Draft the task",
   "50d55d89adc66bde": "Don't suggest again",
+  "d90a6797ecab67b0": "Espacio de trabajo {name}",
+  "ec4f4829528daad0": "Cerrar terminal",
+  "403a00a83147e8e3": "Iniciando terminal…",
+  "b0e84e35de44a0c3": "Terminal",
+  "871625f40ba78a3d": "Cerrar panel",
+  "1df00de05b51b3cb": "Abriendo panel…",
+  "e32354223110eee5": "Abrir panel",
+  "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
+  "48b13cebee0c5676": "La sesión SSH terminó.",
+  "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
   "2252c202442904ae": [
     "Running ",
     {

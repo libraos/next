@@ -2,7 +2,6 @@ import type {
   AgentdWorkspace,
   AgentdWorkspaceActionInput,
   AgentdWorkspaceActionResult,
-  AgentdWorkspaceError,
   EnvironmentId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -24,6 +23,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
+import { AgentdWorkspaceAccess, WorkspaceError } from "./AgentdWorkspaceAccess";
 import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -91,6 +91,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
               {workspaces.map((workspace) => (
                 <WorkspaceCard
                   key={workspace.name}
+                  environmentId={environmentId}
                   workspace={workspace}
                   acting={acting?.name === workspace.name ? acting.action : null}
                   disabled={!allowed || acting !== null}
@@ -175,11 +176,13 @@ function StateLabel({ state }: { readonly state: AgentdWorkspace["state"] }) {
 }
 
 function WorkspaceCard({
+  environmentId,
   workspace,
   acting,
   disabled,
   onAct,
 }: {
+  readonly environmentId: EnvironmentId;
   readonly workspace: AgentdWorkspace;
   readonly acting: AgentdWorkspaceActionInput["action"] | null;
   readonly disabled: boolean;
@@ -190,6 +193,18 @@ function WorkspaceCard({
   const cost = (value: number) => money(locale, workspace.currency, value);
   const budget = workspaceBudget(workspace);
   const actions = workspaceActions(workspace);
+  const buttons = actions.map((action) => (
+    <Button
+      key={action}
+      type="button"
+      size="xs"
+      variant={action === "rm" ? "ghost" : "outline"}
+      disabled={disabled}
+      onClick={() => onAct(action)}
+    >
+      <ActionLabel action={action} busy={acting === action} />
+    </Button>
+  ));
   return (
     <li className="space-y-2 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -272,21 +287,12 @@ function WorkspaceCard({
           <T>Opened from another computer. Manage it from there.</T>
         </p>
       )}
-      {actions.length === 0 ? null : (
-        <div className="flex flex-wrap gap-2">
-          {actions.map((action) => (
-            <Button
-              key={action}
-              type="button"
-              size="xs"
-              variant={action === "rm" ? "ghost" : "outline"}
-              disabled={disabled}
-              onClick={() => onAct(action)}
-            >
-              <ActionLabel action={action} busy={acting === action} />
-            </Button>
-          ))}
-        </div>
+      {workspace.state === "running" && workspace.localKey ? (
+        <AgentdWorkspaceAccess environmentId={environmentId} name={workspace.name}>
+          {buttons}
+        </AgentdWorkspaceAccess>
+      ) : actions.length === 0 ? null : (
+        <div className="flex flex-wrap gap-2">{buttons}</div>
       )}
     </li>
   );
@@ -380,18 +386,6 @@ function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceAction
           Removed <Var>{outcome.name}</Var> from this computer, but the gateway didn’t confirm. It
           may still be running and billed: check your LibraOS account.
         </T>
-      )}
-    </p>
-  );
-}
-
-function WorkspaceError({ error }: { readonly error: AgentdWorkspaceError }) {
-  return (
-    <p role="alert" className="whitespace-pre-wrap break-words text-destructive">
-      {error.code === "agent_terminal" ? (
-        <T>Workspaces can only be managed from a person’s session, not an agent’s.</T>
-      ) : (
-        error.message
       )}
     </p>
   );

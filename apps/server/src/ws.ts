@@ -272,6 +272,7 @@ import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
+import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
 import * as AgentdPlugins from "./agentd/AgentdPlugins.ts";
@@ -1702,6 +1703,7 @@ export const layerWsRpc = (
       const agentd = yield* AgentdBridge.AgentdBridge;
       const threadTasks = yield* ThreadTasks.ThreadTasks;
       const teamNode = yield* AgentdTeamNode.AgentdTeamNode;
+      const workspaceSessions = yield* AgentdWorkspaceSessions.AgentdWorkspaceSessions;
       const agentdInit = yield* AgentdInit.AgentdInit;
       const agentdSkills = yield* AgentdSkills.AgentdSkillsService;
       const agentdPlugins = yield* AgentdPlugins.AgentdPluginsService;
@@ -4098,6 +4100,10 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
         [WS_METHODS.agentdWorkspaces]: (_input) => agentd.workspaces(),
         [WS_METHODS.agentdWorkspaceAction]: (input) => agentd.workspaceAction(input),
+        [WS_METHODS.agentdWorkspaceSession]: (input) =>
+          workspaceSessions
+            .session(input)
+            .pipe(Effect.provideService(TerminalManager.TerminalManager, terminalManager)),
         [WS_METHODS.agentdCloudReview]: (input) =>
           agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
