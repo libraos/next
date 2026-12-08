@@ -84,17 +84,31 @@ describe("workspacePollMs", () => {
 
 describe("dashOpensIn", () => {
   it("opens a tab only for a page served from the primary environment's own loopback", () => {
-    expect(dashOpensIn({ desktop: false, primary: true, pageHost: "localhost" })).toBe("tab");
-    expect(dashOpensIn({ desktop: false, primary: true, pageHost: "127.0.0.1" })).toBe("tab");
-    expect(dashOpensIn({ desktop: false, primary: true, pageHost: "next.example.com" })).toBe(
+    expect(dashOpensIn({ desktop: null, primary: true, pageHost: "localhost" })).toBe("tab");
+    expect(dashOpensIn({ desktop: null, primary: true, pageHost: "127.0.0.1" })).toBe("tab");
+    expect(dashOpensIn({ desktop: null, primary: true, pageHost: "next.example.com" })).toBe(
       "elsewhere",
     );
-    expect(dashOpensIn({ desktop: false, primary: false, pageHost: "localhost" })).toBe(
+    expect(dashOpensIn({ desktop: null, primary: false, pageHost: "localhost" })).toBe("elsewhere");
+  });
+
+  it("opens the primary environment's dash in the desktop app's system browser", () => {
+    expect(dashOpensIn({ desktop: "darwin", primary: true, pageHost: "localhost" })).toBe("system");
+    expect(dashOpensIn({ desktop: "win32", primary: true, pageHost: "localhost" })).toBe("system");
+  });
+
+  it("never forwards another computer's dash into this computer's browser", () => {
+    // A forward lands on localhost here, where this browser's cookies for other ports would go
+    // along into the workspace.
+    expect(dashOpensIn({ desktop: "darwin", primary: false, pageHost: "localhost" })).toBe(
       "elsewhere",
     );
   });
 
-  it("leaves the desktop app's system browser to open or forward it", () => {
-    expect(dashOpensIn({ desktop: true, primary: false, pageHost: "localhost" })).toBe("system");
+  it("keeps the one-time link away from Linux's external launcher", () => {
+    expect(dashOpensIn({ desktop: "linux", primary: true, pageHost: "localhost" })).toBe("copy");
+    expect(dashOpensIn({ desktop: "linux", primary: false, pageHost: "localhost" })).toBe(
+      "elsewhere",
+    );
   });
 });

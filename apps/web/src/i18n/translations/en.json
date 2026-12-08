@@ -3908,6 +3908,15 @@
   "9a9a0b180431832f": "Credentials",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
+  "253d433a0321653a": [
+    "The dash runs on this computer, at ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Open its sign-in link in your browser. It works once, within 2 minutes:"
+  ],
   "2a0265bd90dd8943": [
     "The dash runs on the computer that runs this LibraOS Next server, at",
     " ",

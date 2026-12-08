@@ -3904,6 +3904,15 @@
   "9a9a0b180431832f": "Inloggningsuppgifter",
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
+  "253d433a0321653a": [
+    "Instrumentpanelen körs på den här datorn, på ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Öppna dess inloggningslänk i webbläsaren. Den fungerar en gång, inom 2 minuter:"
+  ],
   "2a0265bd90dd8943": [
     "Instrumentpanelen körs på datorn som kör den här LibraOS Next-servern, på",
     " ",

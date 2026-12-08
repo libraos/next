@@ -3904,6 +3904,15 @@
   "9a9a0b180431832f": "Identifiants",
   "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
   "48b13cebee0c5676": "La session SSH est terminée.",
+  "253d433a0321653a": [
+    "Le tableau de bord s’exécute sur cet ordinateur, à l’adresse ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Ouvrez son lien de connexion dans votre navigateur. Il fonctionne une fois, dans les 2 minutes :"
+  ],
   "2a0265bd90dd8943": [
     "Le tableau de bord s’exécute sur l’ordinateur qui fait tourner ce serveur LibraOS Next, à l’adresse",
     " ",

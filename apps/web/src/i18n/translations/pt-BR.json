@@ -3904,6 +3904,15 @@
   "9a9a0b180431832f": "Credenciais",
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
   "48b13cebee0c5676": "A sessão SSH terminou.",
+  "253d433a0321653a": [
+    "O painel roda neste computador, em ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Abra o link de login dele no seu navegador. Ele funciona uma vez, em até 2 minutos:"
+  ],
   "2a0265bd90dd8943": [
     "O painel roda no computador que executa este servidor do LibraOS Next, em",
     " ",

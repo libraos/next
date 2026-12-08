@@ -3904,6 +3904,15 @@
   "9a9a0b180431832f": "Credenciales",
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
   "48b13cebee0c5676": "La sesión SSH terminó.",
+  "253d433a0321653a": [
+    "El panel se ejecuta en este equipo, en ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Abre su enlace de inicio de sesión en tu navegador. Funciona una vez, en menos de 2 minutos:"
+  ],
   "2a0265bd90dd8943": [
     "El panel se ejecuta en el equipo donde se ejecuta este servidor de LibraOS Next, en",
     " ",

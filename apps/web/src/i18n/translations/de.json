@@ -3904,6 +3904,15 @@
   "9a9a0b180431832f": "Zugangsdaten",
   "9807a16f5d609c2c": "Das Dashboard wurde in deinem Browser geöffnet. Es läuft, bis du es hier schließt.",
   "48b13cebee0c5676": "Die SSH-Sitzung wurde beendet.",
+  "253d433a0321653a": [
+    "Das Dashboard läuft auf diesem Computer unter ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Öffne seinen Anmeldelink in deinem Browser. Er funktioniert einmal, innerhalb von 2 Minuten:"
+  ],
   "2a0265bd90dd8943": [
     "Das Dashboard läuft auf dem Computer, auf dem dieser LibraOS-Next-Server läuft, unter",
     " ",

@@ -44,17 +44,19 @@ export function workspacePollMs(
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /**
- * Where Open dash shows the dash, which listens on the loopback address of the computer running
- * Engine: a tab of this browser when the page is served from that computer's loopback; the desktop
- * app's system browser, which forwards another computer's port or refuses; else nowhere here, so
- * the page says where it runs.
+ * Where Open dash shows the dash, which listens on Engine's loopback. Another computer's is never
+ * forwarded here: this browser would send its localhost cookies into the workspace. Linux's
+ * launcher shows its arguments to other accounts, so the one-time link is shown to copy.
  */
 export function dashOpensIn(input: {
-  readonly desktop: boolean;
+  /** The desktop app's platform (`process.platform`); null on the web. */
+  readonly desktop: string | null;
   /** The environment is this client's primary one. */
   readonly primary: boolean;
   readonly pageHost: string;
-}): "tab" | "system" | "elsewhere" {
-  if (input.desktop) return "system";
-  return input.primary && LOOPBACK.has(input.pageHost) ? "tab" : "elsewhere";
+}): "tab" | "system" | "copy" | "elsewhere" {
+  if (!input.primary) return "elsewhere";
+  if (input.desktop !== null)
+    return input.desktop === "darwin" || input.desktop === "win32" ? "system" : "copy";
+  return LOOPBACK.has(input.pageHost) ? "tab" : "elsewhere";
 }

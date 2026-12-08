@@ -11,8 +11,8 @@ const fake = vi.hoisted(() => ({
   primary: "env-here" as string,
   answers: [] as AgentdWorkspaceSession[],
   run: vi.fn(),
-  // The desktop app's system browser: opens, forwards, or refuses a loopback link.
-  openSystem: vi.fn<(url: string) => Promise<void>>(),
+  // The desktop app's launcher of links in the system browser.
+  openExternal: vi.fn<(url: string) => Promise<boolean>>(),
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -28,9 +28,6 @@ vi.mock("~/lib/agentdState", async () => {
 });
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
 vi.mock("~/state/environments", () => ({ usePrimaryEnvironmentId: () => fake.primary }));
-vi.mock("~/browser/useOpenInSystemBrowser", () => ({
-  useOpenInSystemBrowser: () => fake.openSystem,
-}));
 vi.mock("~/state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const config = Atom.make({ keybindings: [] });
@@ -51,7 +48,7 @@ const here = EnvironmentId.make("env-here");
 function setup(answers: AgentdWorkspaceSession[], primary = "env-here") {
   fake.primary = primary;
   fake.answers = answers;
-  fake.openSystem.mockReset().mockResolvedValue(undefined);
+  fake.openExternal.mockReset().mockResolvedValue(true);
   fake.run.mockReset().mockImplementation(async () => ({
     _tag: "Success",
     value: fake.answers.shift() ?? { kind: "closed" },
@@ -126,24 +123,56 @@ it("says where the dash runs for another computer's environment, opening no tab 
   await expect.element(page.getByRole("button", { name: "Close dash" })).toBeVisible();
 });
 
-it("lets the desktop app open the dash, forwarding another computer's port", async () => {
-  using _bridge = stubGlobal("desktopBridge", {});
-  setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
+/** The desktop app on `platform`, its link launcher the fake's. */
+function desktop(platform: string) {
+  return stubGlobal("desktopBridge", {
+    getClientPlatform: () => platform,
+    openExternal: fake.openExternal,
+  });
+}
+
+it("lets the desktop app open its own computer's dash in the system browser", async () => {
+  using _bridge = desktop("darwin");
+  setup([{ kind: "dash", signInUrl: LINK }]);
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect.element(page.getByText(/The dash opened in your browser/)).toBeVisible();
-  expect(fake.openSystem).toHaveBeenCalledExactlyOnceWith(LINK);
+  expect(fake.openExternal).toHaveBeenCalledExactlyOnceWith(LINK);
 });
 
-it("says where the dash runs when the desktop app can't reach it", async () => {
-  using _bridge = stubGlobal("desktopBridge", {});
+it("never opens another computer's dash in the desktop app's browser", async () => {
+  using _bridge = desktop("darwin");
   setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
-  fake.openSystem.mockRejectedValue(
-    new Error("localhost:41234 runs on another machine, and port forwarding isn't available."),
-  );
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
   await page.getByRole("button", { name: "Open dash" }).click();
-  await expect.element(page.getByText(/port forwarding isn't available/)).toBeVisible();
+  await expect
+    .element(page.getByText(/runs this LibraOS Next server, at http:\/\/127\.0\.0\.1:41234/))
+    .toBeVisible();
+  await expect.element(page.getByText(LINK)).toBeVisible();
+  await expect.element(page.getByText(/The dash opened in your browser/)).not.toBeInTheDocument();
+  expect(fake.openExternal).not.toHaveBeenCalled();
+});
+
+it("shows the Linux desktop the dash's link instead of handing it to the launcher", async () => {
+  using _bridge = desktop("linux");
+  setup([{ kind: "dash", signInUrl: LINK }]);
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect
+    .element(page.getByText(/runs on this computer, at http:\/\/127\.0\.0\.1:41234/))
+    .toBeVisible();
+  await expect.element(page.getByText(LINK)).toBeVisible();
+  expect(fake.openExternal).not.toHaveBeenCalled();
+  await expect.element(page.getByRole("button", { name: "Close dash" })).toBeVisible();
+});
+
+it("shows the dash's link when the desktop app can't open it", async () => {
+  using _bridge = desktop("win32");
+  setup([{ kind: "dash", signInUrl: LINK }]);
+  fake.openExternal.mockResolvedValue(false);
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect.element(page.getByText("Unable to open link.")).toBeVisible();
   await expect.element(page.getByText(LINK)).toBeVisible();
   await expect.element(page.getByText(/The dash opened in your browser/)).not.toBeInTheDocument();
 });

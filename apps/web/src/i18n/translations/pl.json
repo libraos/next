@@ -3906,6 +3906,15 @@
   "9a9a0b180431832f": "Dane logowania",
   "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
   "48b13cebee0c5676": "Sesja SSH zakończyła się.",
+  "253d433a0321653a": [
+    "Panel działa na tym komputerze pod adresem ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Otwórz jego link logowania w przeglądarce. Działa raz, w ciągu 2 minut:"
+  ],
   "2a0265bd90dd8943": [
     "Panel działa na komputerze, na którym działa ten serwer LibraOS Next, pod adresem",
     " ",
