@@ -698,9 +698,10 @@ export function AddProjectSourceScreen(props: { readonly environmentId?: string 
             ) : null}
             <ListRow
               title={gt("Local folder")}
+              // The Git URL source is ready exactly when git is; a folder still opens without it.
               subtitle={
                 canCreateProject
-                  ? gt("Browse a folder on disk")
+                  ? (readiness("url").hint ?? gt("Browse a folder on disk"))
                   : gt("This connection cannot add projects.")
               }
               icon={
