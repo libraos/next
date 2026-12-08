@@ -66,86 +66,104 @@ export function LibraosCreditsThreadError({
       <XIcon />
     </Button>
   );
+  if (!forMember && refusal === "plan-limit") {
+    return (
+      <OwnerPlanLimit
+        environmentId={environmentId}
+        owner={owner}
+        message={message}
+        provider={provider}
+        onRetry={onRetry}
+        retry={retry}
+        dismiss={dismiss}
+      />
+    );
+  }
+  return (
+    <CreditsAlert
+      description={
+        <>
+          {provider ? <p className="font-medium">{provider}</p> : null}
+          {forMember ? (
+            <>
+              <p className="font-medium">
+                {refusal === "member-limit" ? (
+                  <T>Your limit on your team’s plan is reached.</T>
+                ) : refusal === "out-of-credits" ? (
+                  <T>Your team’s LibraOS credits have run out.</T>
+                ) : (
+                  <T>Your team’s plan limit is reached.</T>
+                )}
+              </p>
+              <p>
+                {refusal === "member-limit"
+                  ? teamOwner === null
+                    ? gt("Your team’s owner can raise it.")
+                    : gt("Your team’s owner, {owner}, can raise it.", { owner: teamOwner })
+                  : refusal === "out-of-credits"
+                    ? teamOwner === null
+                      ? gt("Ask your team’s owner to add credits.")
+                      : gt("Ask your team’s owner, {owner}, to add credits.", {
+                          owner: teamOwner,
+                        })
+                    : teamOwner === null
+                      ? gt("Ask your team’s owner if you need to keep going sooner.")
+                      : gt("Ask your team’s owner, {owner}, if you need to keep going sooner.", {
+                          owner: teamOwner,
+                        })}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-medium">
+                <T>Your LibraOS credits have run out.</T>
+              </p>
+              <p>
+                {onRetry === null
+                  ? gt("Buy credits, then send a message to continue.")
+                  : gt("Buy credits, then retry to continue where the agent stopped.")}
+              </p>
+              {owner === null ? null : (
+                <p className="text-muted-foreground">
+                  {gt("{available} available", {
+                    available: formatCreditsUsd(owner.availableUsd, locale),
+                  })}
+                </p>
+              )}
+            </>
+          )}
+        </>
+      }
+      actions={
+        <>
+          {forMember ? null : (
+            <>
+              <BuyLibraosCreditsButton environmentId={environmentId} />
+              <SeeLibraosPlansButton environmentId={environmentId} />
+            </>
+          )}
+          {retry}
+          {dismiss}
+        </>
+      }
+    />
+  );
+}
+
+/** `Alert` sorts its slots by its direct children only, so text and buttons go straight in here. */
+function CreditsAlert({
+  description,
+  actions,
+}: {
+  readonly description: ReactNode;
+  readonly actions: ReactNode;
+}) {
   return (
     <div className="pointer-events-auto mx-auto w-fit max-w-[min(48rem,calc(100%-2rem))] pt-3">
       <Alert variant="warning" surface="glass" controlAlignment="first-line">
         <CircleAlertIcon />
-        {!forMember && refusal === "plan-limit" ? (
-          <OwnerPlanLimit
-            environmentId={environmentId}
-            owner={owner}
-            message={message}
-            provider={provider}
-            onRetry={onRetry}
-            retry={retry}
-            dismiss={dismiss}
-          />
-        ) : (
-          <>
-            <AlertDescription>
-              {provider ? <p className="font-medium">{provider}</p> : null}
-              {forMember ? (
-                <>
-                  <p className="font-medium">
-                    {refusal === "member-limit" ? (
-                      <T>Your limit on your team’s plan is reached.</T>
-                    ) : refusal === "out-of-credits" ? (
-                      <T>Your team’s LibraOS credits have run out.</T>
-                    ) : (
-                      <T>Your team’s plan limit is reached.</T>
-                    )}
-                  </p>
-                  <p>
-                    {refusal === "member-limit"
-                      ? teamOwner === null
-                        ? gt("Your team’s owner can raise it.")
-                        : gt("Your team’s owner, {owner}, can raise it.", { owner: teamOwner })
-                      : refusal === "out-of-credits"
-                        ? teamOwner === null
-                          ? gt("Ask your team’s owner to add credits.")
-                          : gt("Ask your team’s owner, {owner}, to add credits.", {
-                              owner: teamOwner,
-                            })
-                        : teamOwner === null
-                          ? gt("Ask your team’s owner if you need to keep going sooner.")
-                          : gt(
-                              "Ask your team’s owner, {owner}, if you need to keep going sooner.",
-                              { owner: teamOwner },
-                            )}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="font-medium">
-                    <T>Your LibraOS credits have run out.</T>
-                  </p>
-                  <p>
-                    {onRetry === null
-                      ? gt("Buy credits, then send a message to continue.")
-                      : gt("Buy credits, then retry to continue where the agent stopped.")}
-                  </p>
-                  {owner === null ? null : (
-                    <p className="text-muted-foreground">
-                      {gt("{available} available", {
-                        available: formatCreditsUsd(owner.availableUsd, locale),
-                      })}
-                    </p>
-                  )}
-                </>
-              )}
-            </AlertDescription>
-            <AlertAction>
-              {forMember ? null : (
-                <>
-                  <BuyLibraosCreditsButton environmentId={environmentId} />
-                  <SeeLibraosPlansButton environmentId={environmentId} />
-                </>
-              )}
-              {retry}
-              {dismiss}
-            </AlertAction>
-          </>
-        )}
+        <AlertDescription>{description}</AlertDescription>
+        <AlertAction>{actions}</AlertAction>
       </Alert>
     </div>
   );
@@ -359,16 +377,20 @@ function OwnerPlanLimit({
   }
 
   return (
-    <>
-      <AlertDescription>
-        {provider ? <p className="font-medium">{provider}</p> : null}
-        <p className="font-medium">{headline}</p>
-        {body}
-      </AlertDescription>
-      <AlertAction>
-        {actions}
-        {dismiss}
-      </AlertAction>
-    </>
+    <CreditsAlert
+      description={
+        <>
+          {provider ? <p className="font-medium">{provider}</p> : null}
+          <p className="font-medium">{headline}</p>
+          {body}
+        </>
+      }
+      actions={
+        <>
+          {actions}
+          {dismiss}
+        </>
+      }
+    />
   );
 }

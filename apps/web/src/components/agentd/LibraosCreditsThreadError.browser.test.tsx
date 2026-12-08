@@ -535,3 +535,76 @@ it("tells a team member at the team plan's limit to ask the owner, with nothing 
     .not.toBeInTheDocument();
   await expect.element(page.getByRole("link", { name: "Buy credits" })).not.toBeInTheDocument();
 });
+
+it.each([
+  {
+    banner: "an owner at the plan's limit",
+    credits: owner(),
+    refusal: "plan-limit",
+    headline: plusHeadline,
+    action: "Use credits to keep going",
+  },
+  {
+    banner: "an owner out of credits",
+    credits: owner({ availableUsd: 0, plan: null }),
+    refusal: "out-of-credits",
+    headline: "Your LibraOS credits have run out.",
+    action: "Buy credits",
+  },
+  {
+    banner: "a team member at the team plan's limit",
+    credits: {
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: { name: "Team", memberLimit: null },
+    },
+    refusal: "plan-limit",
+    headline: "Your team’s plan limit is reached.",
+    action: "Retry",
+  },
+] as const)(
+  "keeps the text and buttons inside the banner in a 560 px chat ($banner)",
+  async ({ credits, refusal, headline, action }) => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(900, 400);
+    await using _viewport = {
+      [Symbol.asyncDispose]: () => page.viewport(viewport.width, viewport.height),
+    };
+    planLimit(credits);
+    await using screen = await render(
+      <div style={{ width: 560 }}>
+        <LibraosCreditsThreadError
+          environmentId={environmentId}
+          refusal={refusal}
+          message={PLAN_LIMIT_MESSAGE}
+          provider="Claude Code · LibraOS"
+          onRetry={noop}
+          retrying={false}
+          onDismiss={noop}
+        />
+      </div>,
+    );
+    const alert = screen.getByRole("alert");
+    const parts = {
+      headline: screen.getByText(headline),
+      action: screen.getByRole("button", { name: action }),
+      dismiss: screen.getByRole("button", { name: "Dismiss error" }),
+    };
+    for (const part of Object.values(parts)) await expect.element(part).toBeVisible();
+    const box = alert.element().getBoundingClientRect();
+    const inside = (part: (typeof parts)[keyof typeof parts]) => {
+      const rect = part.element().getBoundingClientRect();
+      return (
+        rect.left >= box.left &&
+        rect.right <= box.right &&
+        rect.top >= box.top &&
+        rect.bottom <= box.bottom
+      );
+    };
+    expect({
+      headline: inside(parts.headline),
+      action: inside(parts.action),
+      dismiss: inside(parts.dismiss),
+    }).toEqual({ headline: true, action: true, dismiss: true });
+  },
+);
