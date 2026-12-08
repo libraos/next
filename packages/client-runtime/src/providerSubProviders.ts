@@ -1,4 +1,10 @@
-import type { ServerProviderSubProvider } from "@t3tools/contracts";
+import {
+  customGatewayIdOfInstance,
+  isLibraosGatewayInstanceId,
+  LIBRAOS_GATEWAY_ORIGIN,
+  type ServerProvider,
+  type ServerProviderSubProvider,
+} from "@t3tools/contracts";
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;
@@ -58,4 +64,57 @@ export function subProviderDisplayName(name: string): string {
   const known = MAKER_NAMES.get(name.toLowerCase());
   if (known !== undefined) return known;
   return name === name.toLowerCase() ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+}
+
+const LIBRAOS_GATEWAY_NAME = "LibraOS Gateway";
+
+/** The gateway an instance's models go through, by name, or null when it is not a gateway's. */
+export function gatewayNameOfInstance(instanceId: string, displayName: string): string | null {
+  if (isLibraosGatewayInstanceId(instanceId)) return LIBRAOS_GATEWAY_NAME;
+  if (customGatewayIdOfInstance(instanceId) === null) return null;
+  const [, ...gatewayName] = displayName.split(" · ");
+  return gatewayName.length > 0 ? gatewayName.join(" · ") : null;
+}
+
+/**
+ * A family section's title. A gateway's family names the gateway too: "Anthropic" alone reads
+ * as a direct Anthropic connection when the requests go to the gateway.
+ */
+export function subProviderSectionTitle(name: string, gatewayName: string | null): string {
+  const maker = subProviderDisplayName(name);
+  return gatewayName === null ? maker : `${maker} · ${gatewayName}`;
+}
+
+/**
+ * What a Claude agent signs in with, such as "Claude Pro" or "Claude API Key", or "LibraOS
+ * Gateway" when its endpoint is the Gateway's. Another endpoint has its own badge in the picker.
+ */
+function claudeLoginLabel(auth: ServerProvider["auth"]): string | undefined {
+  if (auth.endpoint !== undefined) {
+    return URL.parse(auth.endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN
+      ? LIBRAOS_GATEWAY_NAME
+      : undefined;
+  }
+  if (auth.status !== "authenticated") return undefined;
+  return auth.label?.replace(/\s+subscription$/i, "");
+}
+
+/**
+ * The name a picker gives where a provider's models run. A Claude agent's own instance names its
+ * sign-in, so it reads apart from "Claude Code · LibraOS" and shows when a key wins over a login.
+ */
+export function providerSourceLabel(
+  provider: Pick<ServerProvider, "instanceId" | "driver" | "auth">,
+  displayName: string,
+): string {
+  if (
+    provider.driver !== "claudeAgent" ||
+    gatewayNameOfInstance(provider.instanceId, displayName)
+  ) {
+    return displayName;
+  }
+  const login = claudeLoginLabel(provider.auth);
+  return login === undefined || displayName.endsWith(login)
+    ? displayName
+    : `${displayName} · ${login}`;
 }

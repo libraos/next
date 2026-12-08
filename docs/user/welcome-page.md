@@ -59,7 +59,7 @@ environment. **Use an API key instead** takes a **LibraOS API key** you paste.
 The key stays on that environment; **Disconnect** removes it. Codex on the Gateway lists every
 model the key allows, and Claude Code all but a few named below, other families
 too. In the model picker each other family is a closed section under the agent
-(`openai`, `gemini`), and so are the agent's own models by full id; click one to open it. An agent's own models show twice,
+(**OpenAI · LibraOS Gateway**, **Google · LibraOS Gateway**), and so are the agent's own models by full id; click one to open it. An agent's own models show twice,
 by catalog name and by full Gateway id (`openai/gpt-5.5`), with the same options,
 except that a full Claude id has no 1M context choice; both run that model,
 unless the key also lists the bare id (`gpt-5.5`) as a route of its own: the
@@ -73,6 +73,13 @@ LibraOS Next ships Pi and uses it when no `pi` is on your `PATH` (your own
 install wins). This Pi keeps its own settings, so your `~/.pi` stays as it is.
 If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
+
+Your own Claude Code stays apart from **Claude Code · LibraOS**, and the model
+picker names what it signs in with, such as **Claude Code · Claude Pro**. If it
+reads **Claude Code · LibraOS Gateway** or **Claude Code · Claude API Key**
+instead, a key set in your environment (`ANTHROPIC_API_KEY`,
+`ANTHROPIC_BASE_URL`) wins over your Claude login: remove it from your shell
+profile to use your subscription.
 
 ### LibraOS credits
 

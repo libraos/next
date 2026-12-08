@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { subProviderDisplayName } from "./providerSubProviders.ts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+
+import {
+  gatewayNameOfInstance,
+  providerSourceLabel,
+  subProviderDisplayName,
+  subProviderSectionTitle,
+} from "./providerSubProviders.ts";
 
 describe("subProviderDisplayName", () => {
   it("gives a gateway's mixed-case family prefixes consistent maker names", () => {
@@ -42,5 +49,91 @@ describe("subProviderDisplayName", () => {
   it("keeps an unknown prefix that is not all lowercase as it is", () => {
     expect(subProviderDisplayName("NousResearch")).toBe("NousResearch");
     expect(subProviderDisplayName("Codex subscription")).toBe("Codex subscription");
+  });
+});
+
+describe("subProviderSectionTitle", () => {
+  it("names the gateway beside a gateway family's maker", () => {
+    expect(subProviderSectionTitle("anthropic", gatewayNameOfInstance("libraosClaude", ""))).toBe(
+      "Anthropic · LibraOS Gateway",
+    );
+    expect(
+      subProviderSectionTitle("gemini", gatewayNameOfInstance("gw-abc-codex", "Codex · Work GW")),
+    ).toBe("Google · Work GW");
+  });
+
+  it("keeps the maker alone outside a gateway", () => {
+    expect(gatewayNameOfInstance("claudeAgent", "Claude Code")).toBeNull();
+    expect(subProviderSectionTitle("Grok subscription", null)).toBe("Grok subscription");
+  });
+});
+
+describe("providerSourceLabel", () => {
+  const claude = (
+    auth: Parameters<typeof providerSourceLabel>[0]["auth"],
+    instanceId = "claudeAgent",
+  ) => ({
+    instanceId: ProviderInstanceId.make(instanceId),
+    driver: ProviderDriverKind.make("claudeAgent"),
+    auth,
+  });
+
+  it("names the built-in Claude agent's sign-in", () => {
+    expect(
+      providerSourceLabel(
+        claude({ status: "authenticated", type: "pro", label: "Claude Pro Subscription" }),
+        "Claude Code",
+      ),
+    ).toBe("Claude Code · Claude Pro");
+    expect(
+      providerSourceLabel(
+        claude({ status: "authenticated", type: "apiKey", label: "Claude API Key" }),
+        "Claude Code",
+      ),
+    ).toBe("Claude Code · Claude API Key");
+  });
+
+  it("says LibraOS Gateway when the built-in agent's requests go there", () => {
+    expect(
+      providerSourceLabel(
+        claude({
+          status: "authenticated",
+          type: "customEndpoint",
+          label: "Custom API endpoint",
+          endpoint: "https://api.libraos.com",
+        }),
+        "Claude Code",
+      ),
+    ).toBe("Claude Code · LibraOS Gateway");
+  });
+
+  it("leaves another endpoint, an unknown sign-in and gateway agents as named", () => {
+    expect(
+      providerSourceLabel(
+        claude({
+          status: "authenticated",
+          type: "customEndpoint",
+          label: "Custom API endpoint",
+          endpoint: "https://relay.example.com",
+        }),
+        "Claude Code",
+      ),
+    ).toBe("Claude Code");
+    expect(providerSourceLabel(claude({ status: "unknown" }), "Claude Code")).toBe("Claude Code");
+    expect(
+      providerSourceLabel(
+        claude(
+          { status: "authenticated", type: "customEndpoint", endpoint: "https://api.libraos.com" },
+          "libraosClaude",
+        ),
+        "Claude Code · LibraOS",
+      ),
+    ).toBe("Claude Code · LibraOS");
+    expect(
+      providerSourceLabel(
+        claude({ status: "authenticated", label: "Claude Max Subscription" }),
+        "Claude Code · Claude Max",
+      ),
+    ).toBe("Claude Code · Claude Max");
   });
 });

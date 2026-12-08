@@ -73,6 +73,48 @@ describe("mobile model options", () => {
     ]);
   });
 
+  it("names the built-in Claude agent's sign-in apart from the LibraOS Gateway agent", () => {
+    const claude = (instanceId: string, displayName: string, auth: object) => ({
+      instanceId,
+      driver: "claudeAgent",
+      displayName,
+      enabled: true,
+      installed: true,
+      auth,
+      models: [
+        { slug: "claude-opus-5-5", name: "Claude Opus 5.5", isCustom: false, capabilities: null },
+      ],
+    });
+    const labels = (auth: object) => {
+      const config = {
+        providers: [
+          claude("claudeAgent", "Claude Code", auth),
+          claude("libraosClaude", "Claude Code · LibraOS", {
+            status: "authenticated",
+            type: "customEndpoint",
+            endpoint: "https://api.libraos.com",
+          }),
+        ],
+      } as unknown as ServerConfig;
+      return groupByProvider(buildModelOptions(config, null, undefined, null)).map(
+        (group) => group.providerLabel,
+      );
+    };
+
+    expect(
+      labels({ status: "authenticated", type: "max", label: "Claude Max Subscription" }),
+    ).toEqual(["Claude Code · Claude Max", "Claude Code · LibraOS"]);
+    // A Gateway key in the environment wins over the login; the label says so.
+    expect(
+      labels({
+        status: "authenticated",
+        type: "customEndpoint",
+        label: "Custom API endpoint",
+        endpoint: "https://api.libraos.com",
+      }),
+    ).toEqual(["Claude Code · LibraOS Gateway", "Claude Code · LibraOS"]);
+  });
+
   it("groups fx's models under its backends, keeping a signed-out backend", () => {
     const subProviders = [
       { name: "Codex subscription" },

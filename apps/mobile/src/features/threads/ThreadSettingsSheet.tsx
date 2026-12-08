@@ -74,8 +74,9 @@ import {
   withStoredThreadModelOptions,
 } from "../../lib/modelOptions";
 import {
+  gatewayNameOfInstance,
   groupModelsBySubProvider,
-  subProviderDisplayName,
+  subProviderSectionTitle,
 } from "@t3tools/client-runtime/providerSubProviders";
 import { applyProviderOptionSelection } from "../../lib/providerOptions";
 import { resolveProviderOptionDescriptors } from "../../lib/providerOptions";
@@ -928,7 +929,10 @@ function subProviderCatalogItems(
           kind: "subProvider" as const,
           key: `sub-provider:${expansionKey}`,
           expansionKey,
-          label: subProviderDisplayName(subProvider.name),
+          label: subProviderSectionTitle(
+            subProvider.name,
+            gatewayNameOfInstance(group.providerKey, group.providerLabel),
+          ),
           detail: subProvider.unavailableReason,
           collapsed,
           modelCount: backendModels.length,

@@ -762,12 +762,12 @@ it("titles a gateway's model families by maker and picks the model by its raw id
     );
   await vi.waitFor(() =>
     expect(sectionTitles()).toEqual([
-      "Anthropic",
-      "Google",
-      "OpenAI",
-      "Qwen",
-      "Nousresearch",
-      "LiquidAI",
+      "Anthropic · Work GW",
+      "Google · Work GW",
+      "OpenAI · Work GW",
+      "Qwen · Work GW",
+      "Nousresearch · Work GW",
+      "LiquidAI · Work GW",
     ]),
   );
   // The thread's family opens, and its rows name the maker the same way.
@@ -780,6 +780,85 @@ it("titles a gateway's model families by maker and picks the model by its raw id
   await expect.element(gemini.getByText("Google", { exact: true })).toBeVisible();
   await gemini.click();
   expect(onInstanceModelChange).toHaveBeenLastCalledWith(gateway, "gemini/gemini-2.5-pro");
+});
+
+it("names the LibraOS Gateway on its Claude families and the built-in agent's sign-in (#463)", async () => {
+  const builtInClaude = ProviderInstanceId.make("claudeAgent");
+  const gatewayClaude = ProviderInstanceId.make("libraosClaude");
+  const gatewayModels = [
+    { slug: "anthropic/claude-sonnet-5", name: "Claude Sonnet 5", subProvider: "anthropic" },
+    { slug: "openai/gpt-6", name: "GPT-6", subProvider: "openai" },
+  ].map((model) => ({ ...model, isCustom: true, capabilities: {} }));
+  const builtInModels = [
+    { slug: "claude-opus-5-5", name: "Claude Opus 5.5", isCustom: false, capabilities: {} },
+  ];
+  const entries = deriveProviderInstanceEntries([
+    {
+      instanceId: builtInClaude,
+      driver: ProviderDriverKind.make("claudeAgent"),
+      displayName: "Claude Code",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated", type: "pro", label: "Claude Pro Subscription" },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: builtInModels,
+      slashCommands: [],
+      skills: [],
+    },
+    {
+      instanceId: gatewayClaude,
+      driver: ProviderDriverKind.make("claudeAgent"),
+      displayName: "Claude Code · LibraOS",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: {
+        status: "authenticated",
+        type: "customEndpoint",
+        endpoint: "https://api.libraos.com",
+      },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models: gatewayModels,
+      subProviders: [{ name: "anthropic" }, { name: "openai" }],
+      slashCommands: [],
+      skills: [],
+    },
+  ]);
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={builtInClaude}
+      model="claude-opus-5-5"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={
+        new Map([
+          [builtInClaude, builtInModels],
+          [gatewayClaude, gatewayModels],
+        ])
+      }
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await vi.waitFor(() =>
+    expect(
+      [...document.querySelectorAll<HTMLElement>('[role="option"][aria-expanded]')].map(
+        (section) => section.querySelector(".truncate")?.textContent,
+      ),
+    ).toEqual(["Anthropic · LibraOS Gateway", "OpenAI · LibraOS Gateway"]),
+  );
+  expect(
+    page
+      .getByRole("option", { name: /Claude Opus 5\.5/ })
+      .element()
+      .querySelector("[data-model-source]")
+      ?.getAttribute("data-model-source"),
+  ).toBe("Claude Code · Claude Pro");
 });
 
 it("marks a Claude model served by a third-party relay (#458)", async () => {
