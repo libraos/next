@@ -3,8 +3,8 @@
 LibraOS Next shows a Welcome page, **Welcome to LibraOS Next**, when you open a
 new installation. Existing workspaces skip it. You can check your agents, sign in
 to LibraOS, connect a key or gateway, and import projects you have used before.
-You do not need an account to open the page. To join a team, use **Join a team**
-in Settings.
+You do not need an account to open the page. Invited to a LibraOS team? Accept
+the email invite in your browser, then sign in to LibraOS with that email.
 
 To see the page again, go to **Settings → About → Welcome page** and select
 **Open**. Direct links, such as Settings, open normally before setup is done.
@@ -97,9 +97,15 @@ the app cannot start a checkout.
 
 When the credits run out, a Gateway agent's turn stops with **Your LibraOS
 credits have run out.** Buy credits, then press **Retry** to continue where the
-agent stopped. Pi cannot resume a turn, so with Pi send a message instead. A
-used-up Token Plan shows the same card with **Buy credits**. Starting a cloud
-worker without enough credit offers **Buy credits** too.
+agent stopped. Pi cannot resume a turn, so with Pi send a message instead.
+Starting a cloud worker without enough credit offers **Buy credits** too.
+
+When your plan's limit is reached, the card says until when. Buying more
+credits does not help while **Use credits after the plan limit** is off: press
+**Use credits to keep going**, confirm, and the agent continues on your credits
+(or send a message, for an agent that cannot resume). With no credits left, buy
+some as well. Turn the setting off or on again on the LibraOS card in
+**Settings → Providers**. On a team, only the owner can change it.
 
 ### LibraOS plans
 
@@ -155,9 +161,11 @@ installed on that computer. Until it is, the model picker shows that source as
 needing Claude Code, and **Install** opens the step that installs it. The same
 holds for Codex and opencode.
 
-**Join a team**, in the Settings sidebar, takes a **Team invitation link** from
-your team and enrolls this device with its LibraOS Engine server. Joining needs
-maintenance access to the environment.
+**Engine team server**, in the Settings sidebar, takes an **Engine invitation link**
+from a self-hosted LibraOS Engine team server and enrolls this device with it.
+Connecting needs maintenance access to the environment. It is not how you join a
+LibraOS team: if you paste a LibraOS team invite there, the page tells you to open
+it in your browser and offers to sign in to LibraOS.
 
 ### Hosted knowledge base
 

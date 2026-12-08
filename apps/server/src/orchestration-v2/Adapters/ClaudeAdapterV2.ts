@@ -113,6 +113,7 @@ import {
   defaultInstanceIdForDriver,
   isCompactionCommandMessage,
   isLibraosMemberLimitError,
+  isLibraosPlanLimitError,
   parseGoalCommand,
   type MessageId,
   mcpServerVariableRecord,
@@ -5611,8 +5612,9 @@ function providerFailureFromResult(
   const structuredError = isOverloadedResult(message)
     ? "Claude API is overloaded (529). Try again shortly."
     : message.subtype === "success" && message.api_error_status === 429
-      ? // agentd: the LibraOS Gateway's member limit names who can raise it; keep its words.
-        apiErrorMessage !== undefined && isLibraosMemberLimitError(apiErrorMessage)
+      ? // agentd: the LibraOS Gateway's limits say until when and what lifts them; keep its words.
+        apiErrorMessage !== undefined &&
+        (isLibraosMemberLimitError(apiErrorMessage) || isLibraosPlanLimitError(apiErrorMessage))
         ? apiErrorMessage
         : "Claude API rate limit reached. Try again later."
       : terminalResultError(message.terminal_reason, failureHint ?? apiErrorMessage);

@@ -554,6 +554,8 @@ import {
   LibraosGatewaySignIn,
   LibraosGatewaySignInStartInput,
   LibraosGatewayStatus,
+  LibraosPlanOverageInput,
+  LibraosPlanOverageResult,
 } from "./libraosGateway.ts";
 import {
   RelayHostError,
@@ -1016,6 +1018,7 @@ export const WS_METHODS = {
   libraosGatewayPlans: "libraosGateway.plans",
   libraosGatewayPlanCheckout: "libraosGateway.planCheckout",
   libraosGatewaySetCloudRoute: "libraosGateway.setCloudRoute",
+  libraosGatewaySetPlanOverage: "libraosGateway.setPlanOverage",
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
   relayHostDisconnect: "relayHost.disconnect",
@@ -3484,6 +3487,13 @@ const WsLibraosGatewaySetCloudRouteRpc = Rpc.make(WS_METHODS.libraosGatewaySetCl
   error: LibraosGatewayRpcError,
 });
 
+// The account's "Use credits after the plan limit" in Console; only the account's owner may change it.
+const WsLibraosGatewaySetPlanOverageRpc = Rpc.make(WS_METHODS.libraosGatewaySetPlanOverage, {
+  payload: LibraosPlanOverageInput,
+  success: LibraosPlanOverageResult,
+  error: LibraosGatewayRpcError,
+});
+
 export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthorization>()(
   "t3/contracts/RpcScopeAuthorization",
   { error: EnvironmentAuthorizationError },
@@ -3832,6 +3842,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLibraosGatewayPlansRpc,
   WsLibraosGatewayPlanCheckoutRpc,
   WsLibraosGatewaySetCloudRouteRpc,
+  WsLibraosGatewaySetPlanOverageRpc,
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
   WsRelayHostDisconnectRpc,

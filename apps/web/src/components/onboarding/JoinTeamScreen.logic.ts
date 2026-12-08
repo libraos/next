@@ -40,6 +40,25 @@ export function parseTeamInvitation(value: string) {
   return { ok: true, server: url.origin, host: url.host, ticket, insecure } as const;
 }
 
+/**
+ * A LibraOS Team invitation from Console's email (`/team/join?token=…`), which is accepted in the
+ * browser, not by an Engine team server: the link to open there, else null.
+ */
+export function consoleTeamInvitation(value: string, consoleOrigin: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  return url.origin === consoleOrigin &&
+    !url.username &&
+    !url.password &&
+    /^\/team\/join\/?$/.test(url.pathname)
+    ? url.href
+    : null;
+}
+
 export function joinedPersonName(output: string): string | null {
   return /^joined \S+ as device \S+ \(cli, person (.+)\), protocol \d+;/m.exec(output)?.[1] ?? null;
 }

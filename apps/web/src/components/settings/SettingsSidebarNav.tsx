@@ -452,7 +452,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                       >
                         <UsersIcon />
                         <span className="truncate max-md:sr-only">
-                          <T>Join a team</T>
+                          <T>Engine team server</T>
                         </span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

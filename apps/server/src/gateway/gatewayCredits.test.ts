@@ -4,6 +4,7 @@ import {
   readCheckoutAnswer,
   readCloudRouteAnswer,
   readCreditsAnswer,
+  readPlanOverageAnswer,
   readPlansAnswer,
 } from "./gatewayCredits.ts";
 
@@ -338,5 +339,49 @@ describe("Console route block", () => {
     expect(readCloudRouteAnswer(403, { message: "owner only" }).refusal).toBe(
       "LibraOS refused to change where tasks run (HTTP 403).",
     );
+  });
+});
+
+describe("Console plan overage answer", () => {
+  it("reads the saved setting, or the one asked for when Console names none", () => {
+    expect(readPlanOverageAnswer(200, { plan_overage: true }, true)).toEqual({ planOverage: true });
+    expect(readPlanOverageAnswer(200, { plan_overage: false }, true)).toEqual({
+      planOverage: false,
+    });
+    expect(readPlanOverageAnswer(204, null, false)).toEqual({ planOverage: false });
+  });
+
+  it("tells an older Console that cannot change it apart from a refusal", () => {
+    expect(readPlanOverageAnswer(404, { error: "not_found" }, true)).toEqual({ unsupported: true });
+    expect(readPlanOverageAnswer(405, null, true)).toEqual({ unsupported: true });
+  });
+
+  it("says a team member's refused change is the owner's to make", () => {
+    const ownerOnly = { error: { type: "owner_only", message: "Only the account owner can." } };
+    expect(readPlanOverageAnswer(403, ownerOnly, true)).toEqual({
+      refusal:
+        "Only your team's owner can turn on credits after the plan limit. Ask them to turn it on in LibraOS.",
+    });
+  });
+
+  it("gives Console's reason when the plan has no such setting", () => {
+    const unavailable = {
+      error: { type: "overage_unavailable", message: "The Free plan has no overage." },
+    };
+    expect(readPlanOverageAnswer(409, unavailable, true)).toEqual({
+      refusal: "The Free plan has no overage.",
+    });
+    expect(readPlanOverageAnswer(409, { error: { code: "overage_unavailable" } }, true)).toEqual({
+      refusal: "Your plan has no setting to use credits after its limit.",
+    });
+  });
+
+  it("names any other refusal", () => {
+    expect(readPlanOverageAnswer(403, { error: { type: "missing_scope" } }, true)).toEqual({
+      refusal: "LibraOS refused to change credits after the plan limit (missing_scope).",
+    });
+    expect(readPlanOverageAnswer(500, { message: "boom" }, true)).toEqual({
+      refusal: "LibraOS could not change credits after the plan limit: boom",
+    });
   });
 });

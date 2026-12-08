@@ -306,6 +306,38 @@ describe("workspaceStartOf", () => {
     });
   });
 
+  // `workspace new --json` on Engine main: read back right after the worker started, so the
+  // state is still "offered" although the task is running.
+  it("takes exit 0 with a task as started, whatever state the task was read in", () => {
+    expect(
+      workspaceStartOf("dev", {
+        stdout: json({ task: { id: "hof-9", state: "offered" } }),
+        stderr: "",
+        code: 0,
+      }),
+    ).toEqual({
+      kind: "started",
+      task: { id: "hof-9", started: true, note: null, workspace: "dev" },
+    });
+  });
+
+  it("says why a created task was not started when Engine says so", () => {
+    expect(
+      workspaceStartOf("dev", {
+        stdout: json({
+          task: { id: "hof-9", state: "offered" },
+          started: false,
+          not_started: { code: "queued", message: "Queued behind hof-8." },
+        }),
+        stderr: "",
+        code: 0,
+      }),
+    ).toEqual({
+      kind: "started",
+      task: { id: "hof-9", started: false, note: "Queued behind hof-8.", workspace: "dev" },
+    });
+  });
+
   it("passes on Engine's refusal, such as no checkout of the repository inside", () => {
     expect(
       workspaceStartOf("dev", {

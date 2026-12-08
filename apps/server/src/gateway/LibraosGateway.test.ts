@@ -100,6 +100,8 @@ function setup(
     /** What Console answers GET /v1/plans and POST /v1/plans/checkout; 404 when absent. */
     readonly plans?: { readonly status: number; readonly body: unknown };
     readonly planCheckout?: { readonly status: number; readonly body: unknown };
+    /** What Console answers PATCH /v1/account/settings; 404 when absent. */
+    readonly accountSettings?: { readonly status: number; readonly body: unknown };
     /** What Console answers POST /v1/cloud-keys; 404, as a Console without the endpoint, when absent. */
     readonly cloudKey?: { readonly status: number; readonly body: unknown };
     /** What Console answers POST /v1/relay/hosts; 404 when absent. */
@@ -201,7 +203,9 @@ function setup(
             ? options.plans
             : url.pathname === "/v1/plans/checkout" && method === "POST"
               ? options.planCheckout
-              : undefined;
+              : url.pathname === "/v1/account/settings" && method === "PATCH"
+                ? options.accountSettings
+                : undefined;
     if (billing !== undefined) return Response.json(billing.body, { status: billing.status });
     return Response.json({ error: "not_found" }, { status: 404 });
   };
@@ -1214,6 +1218,43 @@ it.effect("a key Console refuses fails credits with Console's message", () => {
     assert.strictEqual((yield* gateway.status).refusal, "This API key is not valid.");
   }).pipe(Effect.provide(layer));
 });
+
+it.effect("plan overage is sent to Console with the connected key, as Run tasks on is", () =>
+  Effect.gen(function* () {
+    const saved = setup({ accountSettings: { status: 200, body: { plan_overage: true } } });
+    yield* Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      const before = yield* Effect.flip(gateway.setPlanOverage(true));
+      assert.strictEqual(before.message, "Sign in to LibraOS to use credits after the plan limit.");
+      yield* gateway.connect(GOOD_KEY);
+      assert.deepStrictEqual(yield* gateway.setPlanOverage(true), { planOverage: true });
+      assert.deepStrictEqual(saved.cloud.at(-1), {
+        method: "PATCH",
+        url: "/v1/account/settings",
+        authorization: `Bearer ${GOOD_KEY}`,
+        body: JSON.stringify({ plan_overage: true }),
+      });
+    }).pipe(Effect.provide(saved.layer));
+
+    // An older Console without the setting: the app opens Console's page instead.
+    const older = setup();
+    yield* Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* gateway.connect(GOOD_KEY);
+      assert.deepStrictEqual(yield* gateway.setPlanOverage(true), { unsupported: true });
+    }).pipe(Effect.provide(older.layer));
+
+    const member = setup({
+      accountSettings: { status: 403, body: { error: { type: "owner_only", message: "No." } } },
+    });
+    yield* Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* gateway.connect(GOOD_KEY);
+      const error = yield* Effect.flip(gateway.setPlanOverage(true));
+      assert.include(error.message, "Only your team's owner");
+    }).pipe(Effect.provide(member.layer));
+  }),
+);
 
 it.effect("checkout returns Stripe's page for the amount chosen", () => {
   const url = "https://checkout.stripe.com/c/pay/cs_test_123";

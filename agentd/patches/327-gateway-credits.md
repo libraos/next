@@ -43,7 +43,7 @@ Upstream files changed:
 
 What each Gateway agent's failed turn carries (all pass through `makeProviderFailure`, capped at 4096 characters):
 
-- Claude Code: `API Error: 402 Your LibraOS credits have run out. …`; the CLI drops the type, matched on the message. A 429 becomes Claude's fixed rate-limit text (class `usage_limit`), so `plan_limit_reached` never shows.
+- Claude Code: `API Error: 402 Your LibraOS credits have run out. …`; the CLI drops the type, matched on the message. A 429 becomes Claude's fixed rate-limit text (class `usage_limit`), except the Gateway's member and plan limits, whose words are kept (#568, #1820).
 - Codex: `unexpected status 402 Payment Required: <body>`; the body keeps type and message. Its 429 becomes a retry-limit error (class `usage_limit`).
 - opencode: the Gateway's message only (1.x code `APIError`; 2.x code `provider.quota`). A 429 is retried silently.
 - Pi: `402: {"type":"insufficient_credits",…}`, type kept; a 429 shows `plan_limit_reached`. Pi has no native resume, so its card has Buy credits but no Retry.

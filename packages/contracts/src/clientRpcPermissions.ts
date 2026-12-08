@@ -173,6 +173,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.libraosGatewayCheckout]: AuthEnvironmentMaintainScope,
   [WS_METHODS.libraosGatewayPlanCheckout]: AuthEnvironmentMaintainScope,
   [WS_METHODS.libraosGatewaySetCloudRoute]: AuthEnvironmentMaintainScope,
+  // Lets the host's key spend credits past the plan's limit, as a checkout charges it.
+  [WS_METHODS.libraosGatewaySetPlanOverage]: AuthEnvironmentMaintainScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,
