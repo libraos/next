@@ -3615,8 +3615,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "LibraOS Engine slutförde inte kommandot.",
   "8ad652327ecb4e52": "Utgifter mot gränsen",
+  "03fb103e45f6b853": "per dag",
+  "d2a32ee06271e2c5": "per månad",
+  "3b9bccc13ce7c870": "Period för utgiftsgränsen",
   "db1fac633a1824c8": "Arbetsytor",
-  "884aa140f3d6a2db": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till utgiftsgränsen som är satt i Engine.",
+  "3e94ae32ede4b5ab": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till sin utgiftsgräns.",
   "a8a0a0a44b9af20c": [
     "Ta bort arbetsytan ",
     {
@@ -3704,8 +3707,30 @@
     ". Det tar några minuter att starta maskinen och LibraOS Engine i den."
   ],
   "1d6db8abc0d689cc": "Ny arbetsyta",
+  "1b3223fb0aa19e50": [
+    "Utgiftsgräns (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Öppna arbetsyta",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " tillgängligt"
+  ],
+  "f29da840d94956dd": "Vid gränsen sparas arbetsytan och dess disk behålls.",
   "7f0099ebf8d828f8": "Använd gemener, siffror och bindestreck, och börja med en bokstav eller siffra.",
+  "3916d497fa9ed796": "Spara en gateway-nyckel ovan för att öppna en arbetsyta.",
+  "d52442a6b1b7240e": "Godkänn först LibraOS Engines avtal: konfigurera LibraOS Engine på den här sidan.",
+  "6c3f12e5d1616aea": "Det finns inget utrymme kvar i din budget för att köra en arbetsyta.",
+  "f1d54b1ff3c1ab27": "LibraOS Engine säger att en arbetsyta inte kan öppnas nu.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Inte angiven",
   "d817e1150bd781f2": "Inte inloggad",
   "382c2e1d8621b6ec": "Gick inte att avgöra",
+  "abfb37cf881bca1b": "LibraOS Engine svarade inte. Försök igen.",
+  "6a0c29761e993d6c": "Arbetsytor öppnas med en gateway-nyckel.",
+  "1997955d6459c34c": [
+    "Arbetsytor öppnas med en nyckel för ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "0e8b39933f68ff59": "Ta bort nyckeln",
+  "feab34e19452f910": "En arbetsyta öppnas via en gateway. Ange gatewayens adress och en nyckel från den; nyckeln går till LibraOS Engine och sparas inte här.",
+  "3fcb3801fcd41c6c": "Gateway-adress",
+  "00f30d156d4a5c56": "Gateway-nyckel",
+  "cfebf10d05a066bb": "Spara nyckeln",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4425,14 +4466,6 @@
   "95a7a3fbffff7981": "Slutför betalningen i webbläsaren; saldot uppdateras när du kommer tillbaka.",
   "6533bd823fc5c1e7": "Köp krediter",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " tillgängligt"
-  ],
   "d5c5375523dd9f85": "Teamets ägare kan höja den.",
   "d90697baf4eec89e": "Teamets ägare, {owner}, kan höja den.",
   "c335903d587c16b8": "Be teamets ägare att fylla på krediter.",
@@ -10215,7 +10248,6 @@
   ],
   "04d1b655740efd75": "Det här valet gäller bara den här enheten. Välj Av för att sluta dela.",
   "7c34683f9c12650d": "Ta bort nyckel…",
-  "0e8b39933f68ff59": "Ta bort nyckel",
   "f483c3f170663a6e": [
     "Använd ",
     {

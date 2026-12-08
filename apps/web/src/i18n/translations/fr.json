@@ -3615,8 +3615,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "LibraOS Engine n’a pas terminé la commande.",
   "8ad652327ecb4e52": "Dépenses par rapport à la limite",
+  "03fb103e45f6b853": "par jour",
+  "d2a32ee06271e2c5": "par mois",
+  "3b9bccc13ce7c870": "Période de la limite de dépenses",
   "db1fac633a1824c8": "Espaces de travail",
-  "884aa140f3d6a2db": "Un espace de travail est une machine dans le cloud avec LibraOS Engine à l’intérieur. Il continue de tourner quand cet ordinateur est en veille, et il est facturé à l’heure jusqu’à la limite de dépenses définie dans Engine.",
+  "3e94ae32ede4b5ab": "Un espace de travail est une machine dans le cloud avec LibraOS Engine à l’intérieur. Il continue de fonctionner quand cet ordinateur est en veille et il est facturé à l’heure jusqu’à sa limite de dépenses.",
   "a8a0a0a44b9af20c": [
     "Supprimer l’espace de travail ",
     {
@@ -3704,8 +3707,30 @@
     ". Démarrer la machine et LibraOS Engine à l’intérieur prend quelques minutes."
   ],
   "1d6db8abc0d689cc": "Nouvel espace de travail",
+  "1b3223fb0aa19e50": [
+    "Limite de dépenses (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Ouvrir l’espace de travail",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " disponibles"
+  ],
+  "f29da840d94956dd": "À la limite, l’espace de travail est enregistré et son disque est conservé.",
   "7f0099ebf8d828f8": "Utilise des minuscules, des chiffres et des tirets, en commençant par une lettre ou un chiffre.",
+  "3916d497fa9ed796": "Enregistrez une clé de passerelle ci-dessus pour ouvrir un espace de travail.",
+  "d52442a6b1b7240e": "Acceptez d’abord l’accord de LibraOS Engine : configurez LibraOS Engine sur cette page.",
+  "6c3f12e5d1616aea": "Il ne reste plus de marge dans votre budget pour faire fonctionner un espace de travail.",
+  "f1d54b1ff3c1ab27": "LibraOS Engine indique qu’un espace de travail ne peut pas être ouvert pour le moment.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Non défini",
   "d817e1150bd781f2": "Non connecté",
   "382c2e1d8621b6ec": "Impossible à déterminer",
+  "abfb37cf881bca1b": "LibraOS Engine n’a pas répondu. Réessayez.",
+  "6a0c29761e993d6c": "Les espaces de travail s’ouvrent avec une clé de passerelle.",
+  "1997955d6459c34c": [
+    "Les espaces de travail s’ouvrent avec une clé pour ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
+  "0e8b39933f68ff59": "Supprimer la clé",
+  "feab34e19452f910": "Un espace de travail s’ouvre via une passerelle. Saisissez l’adresse de la passerelle et une clé fournie par elle ; la clé est transmise à LibraOS Engine et n’est pas conservée ici.",
+  "3fcb3801fcd41c6c": "Adresse de la passerelle",
+  "00f30d156d4a5c56": "Clé de passerelle",
+  "cfebf10d05a066bb": "Enregistrer la clé",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4425,14 +4466,6 @@
   "95a7a3fbffff7981": "Terminez le paiement dans votre navigateur ; le solde se met à jour à votre retour.",
   "6533bd823fc5c1e7": "Acheter des crédits",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " disponibles"
-  ],
   "d5c5375523dd9f85": "Le propriétaire de votre équipe peut l’augmenter.",
   "d90697baf4eec89e": "Le propriétaire de votre équipe, {owner}, peut l’augmenter.",
   "c335903d587c16b8": "Demandez au propriétaire de votre équipe d’ajouter des crédits.",
@@ -10211,7 +10244,6 @@
   ],
   "04d1b655740efd75": "Ce choix ne s’applique qu’à cet appareil. Choisissez Désactivé pour arrêter le partage.",
   "7c34683f9c12650d": "Supprimer la clé…",
-  "0e8b39933f68ff59": "Supprimer la clé",
   "f483c3f170663a6e": [
     "Utiliser ",
     {

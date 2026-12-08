@@ -3616,8 +3616,11 @@
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
   "cfb09ea8d7dd12c7": "LibraOS Engine hat den Befehl nicht abgeschlossen.",
   "8ad652327ecb4e52": "Ausgaben im Verhältnis zum Limit",
+  "03fb103e45f6b853": "pro Tag",
+  "d2a32ee06271e2c5": "pro Monat",
+  "3b9bccc13ce7c870": "Zeitraum des Ausgabenlimits",
   "db1fac633a1824c8": "Workspaces",
-  "884aa140f3d6a2db": "Ein Workspace ist ein Rechner in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise abgerechnet, bis zum in Engine festgelegten Ausgabenlimit.",
+  "3e94ae32ede4b5ab": "Ein Workspace ist eine Maschine in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise bis zu seinem Ausgabenlimit abgerechnet.",
   "a8a0a0a44b9af20c": [
     "Workspace ",
     {
@@ -3704,8 +3707,30 @@
     " wird geöffnet. Den Rechner und LibraOS Engine darin zu starten dauert ein paar Minuten."
   ],
   "1d6db8abc0d689cc": "Neuer Workspace",
+  "1b3223fb0aa19e50": [
+    "Ausgabenlimit (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ")"
+  ],
   "86a341a094d78a82": "Workspace öffnen",
+  "02d4adaf546f4ec6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " verfügbar"
+  ],
+  "f29da840d94956dd": "Am Limit wird der Workspace gesichert und seine Festplatte bleibt erhalten.",
   "7f0099ebf8d828f8": "Verwende Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
+  "3916d497fa9ed796": "Speichere oben einen Gateway-Schlüssel, um einen Workspace zu öffnen.",
+  "d52442a6b1b7240e": "Akzeptiere zuerst die Vereinbarung von LibraOS Engine: Richte LibraOS Engine auf dieser Seite ein.",
+  "6c3f12e5d1616aea": "Unter deinem Budget ist kein Spielraum mehr, um einen Workspace zu betreiben.",
+  "f1d54b1ff3c1ab27": "LibraOS Engine meldet, dass jetzt kein Workspace geöffnet werden kann.",
   "e2323e92284cb9c5": [
     {
       "i": 1,
@@ -3912,6 +3937,22 @@
   "dab1607c14cbd7c4": "Nicht festgelegt",
   "d817e1150bd781f2": "Nicht angemeldet",
   "382c2e1d8621b6ec": "Unklar",
+  "abfb37cf881bca1b": "LibraOS Engine hat nicht geantwortet. Versuche es erneut.",
+  "6a0c29761e993d6c": "Workspaces werden mit einem Gateway-Schlüssel geöffnet.",
+  "1997955d6459c34c": [
+    "Workspaces werden mit einem Schlüssel für ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " geöffnet."
+  ],
+  "0e8b39933f68ff59": "Schlüssel entfernen",
+  "feab34e19452f910": "Ein Workspace wird über ein Gateway geöffnet. Gib die Adresse des Gateways und einen Schlüssel von dort ein; der Schlüssel geht an LibraOS Engine und wird hier nicht gespeichert.",
+  "3fcb3801fcd41c6c": "Gateway-Adresse",
+  "00f30d156d4a5c56": "Gateway-Schlüssel",
+  "cfebf10d05a066bb": "Schlüssel speichern",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4426,14 +4467,6 @@
   "95a7a3fbffff7981": "Schließe die Zahlung im Browser ab; das Guthaben wird aktualisiert, wenn du zurückkommst.",
   "6533bd823fc5c1e7": "Guthaben kaufen",
   "f8832c8f71d02e3b": "LibraOS Gateway",
-  "02d4adaf546f4ec6": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " verfügbar"
-  ],
   "d5c5375523dd9f85": "Der Inhaber deines Teams kann es erhöhen.",
   "d90697baf4eec89e": "Der Inhaber deines Teams, {owner}, kann es erhöhen.",
   "c335903d587c16b8": "Bitte den Inhaber deines Teams, Guthaben aufzuladen.",
@@ -10212,7 +10245,6 @@
   ],
   "04d1b655740efd75": "Diese Auswahl gilt nur für dieses Gerät. Wähle „Aus“, um die Freigabe zu beenden.",
   "7c34683f9c12650d": "Schlüssel entfernen…",
-  "0e8b39933f68ff59": "Schlüssel entfernen",
   "f483c3f170663a6e": [
     {
       "i": 1,

@@ -2,13 +2,19 @@ import type {
   AgentdWorkspace,
   AgentdWorkspaceActionInput,
   AgentdWorkspaceActionResult,
+  AgentdWorkspaceDefaults,
+  AgentdWorkspaceLimit,
   EnvironmentId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
+import {
+  agentdEnvironment,
+  useAgentdWorkspaceDefaults,
+  useAgentdWorkspaces,
+} from "../../lib/agentdState";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   AlertDialog,
@@ -22,8 +28,10 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
 import { AgentdWorkspaceAccess, WorkspaceError } from "./AgentdWorkspaceAccess";
+import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
 import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -34,6 +42,8 @@ type Acting = { readonly name: string; readonly action: AgentdWorkspaceActionInp
 export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
   const list = useAgentdWorkspaces(environmentId);
+  const defaultsQuery = useAgentdWorkspaceDefaults(environmentId);
+  const defaults = defaultsQuery.data?.state === "read" ? defaultsQuery.data : null;
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const [acting, setActing] = useState<Acting | null>(null);
@@ -51,11 +61,14 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
 
   if (data?.state === "unsupported") return null;
 
-  async function act(name: string, action: Acting["action"]) {
+  async function act(name: string, action: Acting["action"], limit?: AgentdWorkspaceLimit) {
     if (!allowed || acting !== null) return;
     setActing({ name, action });
     setOutcome(null);
-    const result = await run({ environmentId, input: { name, action } });
+    const result = await run({
+      environmentId,
+      input: limit === undefined ? { name, action } : { name, action, limit },
+    });
     setActing(null);
     setOutcome(
       result._tag === "Success"
@@ -82,8 +95,8 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             <p className="text-muted-foreground">
               <T>
                 A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps
-                running when this computer sleeps, and it’s billed by the hour up to the spending
-                limit set in Engine.
+                running when this computer sleeps, and it’s billed by the hour up to its spending
+                limit.
               </T>
             </p>
           ) : (
@@ -103,12 +116,20 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             </ul>
           )}
           {outcome === null ? null : <WorkspaceOutcome outcome={outcome} />}
+          {allowed && defaults !== null ? (
+            <AgentdWorkspaceGateway
+              environmentId={environmentId}
+              defaults={defaults}
+              onChanged={defaultsQuery.refresh}
+            />
+          ) : null}
           {allowed ? (
             <OpenWorkspace
               taken={workspaces.map((workspace) => workspace.name)}
               opening={acting?.action === "open" ? acting.name : null}
               disabled={acting !== null}
-              onOpen={(name) => void act(name, "open")}
+              defaults={defaults}
+              onOpen={(name, limit) => void act(name, "open", limit)}
             />
           ) : null}
         </div>
@@ -322,15 +343,33 @@ function OpenWorkspace({
   taken,
   opening,
   disabled,
+  defaults,
   onOpen,
 }: {
   readonly taken: ReadonlyArray<string>;
   readonly opening: string | null;
   readonly disabled: boolean;
-  readonly onOpen: (name: string) => void;
+  /** Null for an Engine that can't say: the form asks for a name and Engine's own limit applies. */
+  readonly defaults: WorkspaceDefaults | null;
+  readonly onOpen: (name: string, limit?: AgentdWorkspaceLimit) => void;
 }) {
+  const gt = useGT();
+  const locale = useLocale();
   const [name, setName] = useState(() => (taken.includes("dev") ? "" : "dev"));
-  const valid = NAME.test(name) && !taken.includes(name);
+  // The person's own entry; until they type, the default Engine would use is shown.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [chosenPer, setChosenPer] = useState<AgentdWorkspaceLimit["per"] | null>(null);
+  const per =
+    chosenPer ??
+    (defaults?.limitPerDay == null && defaults?.limitPerMonth != null ? "month" : "day");
+  const suggested = per === "day" ? defaults?.limitPerDay : defaults?.limitPerMonth;
+  const amount = typed ?? (suggested == null ? "" : String(suggested));
+  const usd = /^\d+(\.\d{1,2})?$/.test(amount) ? Number(amount) : null;
+  const limit = usd !== null && usd > 0 && usd <= 100_000 ? { per, usd } : null;
+  const blocked = defaults !== null && !defaults.canOpen;
+  const valid =
+    NAME.test(name) && !taken.includes(name) && !blocked && (defaults === null || limit !== null);
+  const periods = { day: gt("a day"), month: gt("a month") };
   if (opening !== null)
     return (
       <p role="status" className="text-muted-foreground">
@@ -345,7 +384,7 @@ function OpenWorkspace({
       className="flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (valid && !disabled) onOpen(name);
+        if (valid && !disabled) onOpen(name, limit ?? undefined);
       }}
     >
       <div className="space-y-1">
@@ -360,15 +399,96 @@ function OpenWorkspace({
           aria-invalid={name !== "" && !valid}
         />
       </div>
+      {defaults === null ? null : (
+        <div className="space-y-1">
+          <Label htmlFor="agentd-workspace-limit">
+            <T>
+              Spending limit (<Var>{defaults.currency}</Var>)
+            </T>
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              id="agentd-workspace-limit"
+              size="sm"
+              inputMode="decimal"
+              className="w-24"
+              value={amount}
+              onChange={(event) => setTyped(event.target.value.trim())}
+              aria-invalid={amount !== "" && limit === null}
+            />
+            <Select
+              value={per}
+              items={periods}
+              onValueChange={(next) => {
+                if (next !== "day" && next !== "month") return;
+                setChosenPer(next);
+                setTyped(null);
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt("Spending limit period")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup>
+                {Object.entries(periods).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </div>
+        </div>
+      )}
       <Button type="submit" size="sm" disabled={!valid || disabled}>
         <T>Open workspace</T>
       </Button>
+      {defaults === null ? null : (
+        <p className="basis-full text-muted-foreground">
+          {defaults.pricePerHour === null ? (
+            <T>The gateway hasn’t named a price.</T>
+          ) : (
+            <T>
+              <Var>{money(locale, defaults.currency, defaults.pricePerHour)}</Var> an hour while
+              running
+            </T>
+          )}
+          {defaults.availableUsd === null ? null : (
+            <>
+              {" · "}
+              <T>
+                <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
+              </T>
+            </>
+          )}
+          {". "}
+          <T>At the limit the workspace is saved and its disk is kept.</T>
+        </p>
+      )}
+      {blocked ? <CantOpen reason={defaults.reason} /> : null}
       {name !== "" && !NAME.test(name) ? (
         <p className="basis-full text-muted-foreground">
           <T>Use lowercase letters, digits and hyphens, starting with a letter or digit.</T>
         </p>
       ) : null}
     </form>
+  );
+}
+
+type WorkspaceDefaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
+
+function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) {
+  return (
+    <p role="alert" className="basis-full text-destructive">
+      {reason === "no_credential" ? (
+        <T>Save a gateway key above to open a workspace.</T>
+      ) : reason === "eula_not_accepted" ? (
+        <T>Accept LibraOS Engine’s agreement first: set up LibraOS Engine on this page.</T>
+      ) : reason === "budget_exceeded" ? (
+        <T>There’s no room left under your budget to run a workspace.</T>
+      ) : (
+        <T>LibraOS Engine says a workspace can’t be opened now.</T>
+      )}
+    </p>
   );
 }
 

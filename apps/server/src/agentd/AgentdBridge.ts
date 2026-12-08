@@ -39,6 +39,9 @@ import {
   type AgentdWorkspaceCredentialInput,
   type AgentdWorkspaces,
   type AgentdWorkspaceTasks,
+  type AgentdWorkspaceDefaults,
+  type AgentdWorkspaceGatewayKey,
+  type AgentdWorkspaceGatewayKeyInput,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
@@ -196,6 +199,11 @@ export class AgentdBridge extends Context.Service<
     ) => Effect.Effect<AgentdCloudRepos, AgentdError>;
     readonly workspaces: () => Effect.Effect<AgentdWorkspaces, AgentdError>;
     readonly workspaceTasks: () => Effect.Effect<ReadonlyArray<AgentdWorkspaceTasks>, AgentdError>;
+    readonly workspaceDefaults: () => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
+    /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
+    readonly workspaceGatewayKey: (
+      input: AgentdWorkspaceGatewayKeyInput,
+    ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
@@ -1449,7 +1457,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudEstimate: cloud.estimate,
     workspaces: workspaces.list,
     workspaceTasks: workspaces.tasks,
+    workspaceDefaults: workspaces.defaults,
     workspaceAction: workspaces.act,
+    workspaceGatewayKey: workspaces.gatewayKey,
     workspaceCredential: workspaceCredentials.credential,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
