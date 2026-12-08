@@ -30,6 +30,8 @@ Windows: the PATH refresh and winget wording are covered by tests with the platf
 - `apps/mobile/src/features/projects/AddProjectScreen.tsx` — the Local folder row's subtitle shows discovery's Git install hint when git is missing; the row stays usable, as on web.
 - `apps/mobile/src/features/projects/AddProjectScreen.test.ts` — cover that subtitle and that the row still opens.
 
+- `packages/provider-testing/src/replayWorkspace.ts` — the fixture's git commands set the test author and committer in their environment, so a host that exports `GIT_AUTHOR_NAME`/`GIT_COMMITTER_NAME` no longer fails `replayWorkspace.test.ts`. File outside **Owns**; it blocked this branch's check.
+
 Other git spawns (status, worktrees, checkpoints) go through the same process environment, which discovery refreshes on every run and the clone now refreshes on its own; they do not re-read the registry themselves. Windows: covered by a test with the platform set to `win32`, not run on a Windows machine.
 
 ## Checkpoint refs (79-c)
