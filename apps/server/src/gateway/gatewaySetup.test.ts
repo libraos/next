@@ -17,6 +17,7 @@ import {
   withCustomGateway,
   withGatewayModels,
   withShortGatewayNames,
+  withUserAgentSettings,
 } from "./gatewaySetup.ts";
 
 // Another family's model keeps its Gateway id, sits under its family and has no agent options.
@@ -389,6 +390,76 @@ describe("gatewaySetup", () => {
       ...config,
       onlyCustomModels: true,
     });
+  });
+
+  it("keeps what the user set on a Gateway agent made again for a new key", () => {
+    const made = (key: string, models: ReadonlyArray<{ id: string }>) =>
+      Object.fromEntries(
+        gatewayProviderInstances(key, models, "/pi").map(({ instanceId, instance }) => [
+          instanceId,
+          instance,
+        ]),
+      );
+    const before = made("lk_old_key_123456", [{ id: "openai/gpt-5.5" }]);
+    const after = made("lk_new_key_123456", [{ id: "openai/gpt-6-luna" }]);
+    const token = { name: "USER_TOOL_TOKEN", value: "tool-secret", sensitive: true };
+    const pi = before[GATEWAY_INSTANCE_IDS.pi]!;
+    const previousPi = {
+      ...pi,
+      displayName: "Pi (work)",
+      accentColor: "#16a34a",
+      enabled: false,
+      // A value the user typed over a Gateway variable is the Gateway's to write again.
+      environment: [...pi.environment!.map((v) => ({ ...v, value: "edited" })), token],
+      config: { ...(pi.config as object), binaryPath: "/opt/pi/bin/pi" },
+    };
+    expect(
+      withUserAgentSettings(after[GATEWAY_INSTANCE_IDS.pi]!, previousPi, [
+        { id: "openai/gpt-6-luna" },
+      ]),
+    ).toEqual({
+      driver: "pi",
+      displayName: "Pi (work)",
+      accentColor: "#16a34a",
+      enabled: false,
+      environment: [
+        { name: "LIBRAOS_API_KEY", value: "lk_new_key_123456", sensitive: true },
+        { name: "PI_CODING_AGENT_DIR", value: "/pi", sensitive: false },
+        token,
+      ],
+      config: {
+        customModels: [{ slug: "libraos/openai/gpt-6-luna" }],
+        binaryPath: "/opt/pi/bin/pi",
+      },
+    });
+
+    // opencode's inline config keeps the user's preferences and takes the new key's models.
+    const opencode = before[GATEWAY_INSTANCE_IDS.opencode]!;
+    const userConfig = JSON.parse(String(opencode.environment![1]?.value));
+    userConfig.autoupdate = false;
+    const previousOpencode = {
+      ...opencode,
+      environment: [
+        opencode.environment![0]!,
+        { ...opencode.environment![1]!, value: JSON.stringify(userConfig) },
+      ],
+    };
+    const next = withUserAgentSettings(after[GATEWAY_INSTANCE_IDS.opencode]!, previousOpencode, [
+      { id: "openai/gpt-6-luna" },
+    ]);
+    expect(next.environment?.[0]).toEqual({
+      name: "LIBRAOS_API_KEY",
+      value: "lk_new_key_123456",
+      sensitive: true,
+    });
+    const config = JSON.parse(String(next.environment?.[1]?.value));
+    expect(config.autoupdate).toBe(false);
+    expect(config.model).toBe("libraos/openai/gpt-6-luna");
+    expect(Object.keys(config.provider.libraos.models)).toEqual(["openai/gpt-6-luna"]);
+
+    // An agent with nothing kept is the one made.
+    const claude = after[GATEWAY_INSTANCE_IDS.claude]!;
+    expect(withUserAgentSettings(claude, undefined, [])).toBe(claude);
   });
 
   it("shows the Gateway's own message for a refused key", () => {

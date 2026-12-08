@@ -411,9 +411,10 @@ it("Switch account revokes this computer's key in LibraOS, then starts a new sig
   await page.getByRole("alertdialog").getByRole("button", { name: "Switch account" }).click();
   await vi.waitFor(() => expect(state.start).toHaveBeenCalledOnce());
   expect(state.calls).toEqual(["signInStart", "signInWait", "signIn.start"]);
+  // Switching: the sign-in after it gives the Gateway agents back the settings made on them.
   expect(state.signInStart).toHaveBeenCalledExactlyOnceWith({
     environmentId,
-    input: { purpose: "revoke" },
+    input: { purpose: "revoke", switching: true },
   });
   expect(state.disconnect).not.toHaveBeenCalled();
   expect(toast).toHaveBeenCalledExactlyOnceWith({
@@ -431,6 +432,10 @@ it("Switch account with a pasted key removes it here, then starts a new sign-in"
   await dialog.getByRole("button", { name: "Switch account" }).click();
   await vi.waitFor(() => expect(state.start).toHaveBeenCalledOnce());
   expect(state.calls).toEqual(["disconnect", "signIn.start"]);
+  expect(state.disconnect).toHaveBeenCalledExactlyOnceWith({
+    environmentId,
+    input: { switching: true },
+  });
   expect(state.signInStart).not.toHaveBeenCalled();
 });
 

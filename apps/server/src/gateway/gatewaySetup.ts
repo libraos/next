@@ -445,6 +445,36 @@ export const gatewayProviderInstances = (
   piAgentDir: string,
 ): GatewayInstances => shapeInstances(LIBRAOS_SHAPE, key, models, piAgentDir);
 
+/**
+ * A Gateway agent made for a new key, keeping what the user set on the one it replaces: its name,
+ * color and on/off, the variables and config entries the Gateway does not write (with their values),
+ * and opencode's inline config with the new models, as a refresh keeps it. The Gateway's own (its
+ * key, address and models) are the new ones.
+ */
+export function withUserAgentSettings(
+  made: ProviderInstanceConfig,
+  previous: ProviderInstanceConfig | undefined,
+  models: ReadonlyArray<LibraosGatewayModel>,
+): ProviderInstanceConfig {
+  if (previous === undefined) return made;
+  const { driver: _driver, environment = [], config, ...fields } = previous;
+  const written = new Set((made.environment ?? []).map((variable) => variable.name));
+  const inline = environment.find((variable) => variable.name === OPENCODE_CONFIG_ENV)?.value;
+  return {
+    ...made,
+    ...fields,
+    environment: [
+      ...(made.environment ?? []).map((variable) =>
+        variable.name === OPENCODE_CONFIG_ENV && typeof inline === "string"
+          ? { ...variable, value: patchOpencodeGatewayConfig(LIBRAOS_SHAPE, inline, models, true) }
+          : variable,
+      ),
+      ...environment.filter((variable) => !written.has(variable.name)),
+    ],
+    config: { ...(isRecord(config) ? config : {}), ...(isRecord(made.config) ? made.config : {}) },
+  };
+}
+
 const CUSTOM_KEY_ENV = "CUSTOM_GATEWAY_API_KEY";
 const CUSTOM_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 

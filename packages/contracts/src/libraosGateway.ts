@@ -177,10 +177,20 @@ export const LibraosGatewayConnectInput = Schema.Struct({
 });
 export type LibraosGatewayConnectInput = typeof LibraosGatewayConnectInput.Type;
 
+/**
+ * Switch account's first step (a revoke, or a disconnect): the next connect makes the Gateway agents
+ * again with the settings and secrets the user gave them.
+ */
+const Switching = Schema.optional(Schema.Boolean);
+
 export const LibraosGatewaySignInStartInput = Schema.Struct({
   purpose: LibraosGatewaySignInPurpose,
+  switching: Switching,
 });
 export type LibraosGatewaySignInStartInput = typeof LibraosGatewaySignInStartInput.Type;
+
+export const LibraosGatewayDisconnectInput = Schema.Struct({ switching: Switching });
+export type LibraosGatewayDisconnectInput = typeof LibraosGatewayDisconnectInput.Type;
 
 /** The account's "Run tasks on": Cloud Workers first (auto) or this machine (local). */
 export const LibraosCloudRouteSetting = Schema.Literals(["auto", "local"]);

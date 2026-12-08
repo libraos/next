@@ -4210,7 +4210,7 @@ export const layerWsRpc = (
         [WS_METHODS.relayHostDisconnect]: (_input) => relayHost.disconnect(),
         [WS_METHODS.libraosGatewayStatus]: (_input) => libraosGateway.status,
         [WS_METHODS.libraosGatewayConnect]: (input) => libraosGateway.connect(input.key),
-        [WS_METHODS.libraosGatewayDisconnect]: (_input) => libraosGateway.disconnect,
+        [WS_METHODS.libraosGatewayDisconnect]: (input) => libraosGateway.disconnect(input),
         [WS_METHODS.customGatewayList]: (_input) => customGateway.list,
         [WS_METHODS.customGatewayAdd]: (input) => customGateway.add(input),
         [WS_METHODS.customGatewayRename]: (input) => customGateway.rename(input.id, input.name),
@@ -4219,7 +4219,7 @@ export const layerWsRpc = (
         [WS_METHODS.customGatewayRemove]: (input) => customGateway.remove(input.id),
         [WS_METHODS.customGatewayRefreshModels]: (input) => customGateway.refreshModels(input.id),
         [WS_METHODS.libraosGatewaySignInStart]: (input) =>
-          libraosGateway.signInStart(input.purpose),
+          libraosGateway.signInStart(input.purpose, input),
         [WS_METHODS.libraosGatewaySignInWait]: (_input) => libraosGateway.signInWait,
         [WS_METHODS.libraosGatewaySignInCancel]: (_input) => libraosGateway.signInCancel,
         [WS_METHODS.libraosGatewayCredits]: (_input) => libraosGateway.credits,

@@ -16,10 +16,9 @@ import { toastManager } from "../ui/toast";
 const revokeWaits = new Set<EnvironmentId>();
 
 /**
- * Switch account: the connect screen's Disconnect, then a new sign-in. A key a sign-in made is
- * revoked in LibraOS first, which takes its own approval in the browser (the token that made it
- * was never kept); a pasted key is only removed here. `revoking` is that approval while it waits,
- * whichever client started it.
+ * Switch account: the connect screen's Disconnect (a revoke for a signed-in key, its own approval)
+ * marked as switching, so the new sign-in gives the Gateway agents back their settings. `revoking`
+ * is that approval while it waits, whichever client started it.
  */
 export function useLibraosSwitchAccount(target: EnvironmentId | null) {
   const gt = useGT();
@@ -50,7 +49,7 @@ export function useLibraosSwitchAccount(target: EnvironmentId | null) {
     setError(null);
     if (!status?.account) {
       setBusy(true);
-      const removed = await disconnect({ environmentId, input: {} });
+      const removed = await disconnect({ environmentId, input: { switching: true } });
       setBusy(false);
       if (removed._tag === "Failure") {
         setError(failure(removed));
@@ -64,7 +63,10 @@ export function useLibraosSwitchAccount(target: EnvironmentId | null) {
     const tab = desktop ? null : window.open("", "_blank");
     if (tab !== null) tab.opener = null;
     setBusy(true);
-    const started = await signInStart({ environmentId, input: { purpose: "revoke" } });
+    const started = await signInStart({
+      environmentId,
+      input: { purpose: "revoke", switching: true },
+    });
     setBusy(false);
     if (started._tag === "Failure") {
       tab?.close();

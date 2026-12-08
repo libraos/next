@@ -69,7 +69,8 @@ it would run as another model, such as `best`, `default` or a name ending in
 
 The **LibraOS** card at the top of **Settings → Providers** shows which account
 is signed in, or that a pasted API key is connected. **Switch account** there
-disconnects and signs in again. A key made by signing in is revoked first, which
+disconnects and signs in again; the LibraOS agents keep the names, variables and
+other settings you gave them. A key made by signing in is revoked first, which
 takes its own approval in your browser before you sign in with the other account.
 Each approval uses the account signed in to the LibraOS Console in that browser,
 so check its email before you approve.
