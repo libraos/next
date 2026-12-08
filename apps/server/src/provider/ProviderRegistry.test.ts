@@ -5507,7 +5507,8 @@ it.layer(
             JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: "lk_job_api_key_456" } }),
           );
           const asked: Array<string | undefined> = [];
-          const check = (connectedKey: string | undefined) =>
+          let keyReads = 0;
+          const check = (connectedKey: string | undefined, baseUrl = "https://api.libraos.com") =>
             checkClaudeProviderStatus(
               { ...defaultClaudeSettings, homePath: configDir, onlyCustomModels: true },
               claudeCapabilities({
@@ -5515,10 +5516,7 @@ it.layer(
                 apiKeySource: "none",
                 apiProvider: "firstParty",
               }),
-              {
-                ANTHROPIC_BASE_URL: "https://api.libraos.com",
-                ANTHROPIC_API_KEY: "lk_model_key_123",
-              },
+              { ANTHROPIC_BASE_URL: baseUrl, ANTHROPIC_API_KEY: "lk_model_key_123" },
               undefined,
               undefined,
               undefined,
@@ -5527,7 +5525,10 @@ it.layer(
                 Effect.sync(() => asked.push(input.key)).pipe(
                   Effect.as(input.key === "lk_model_key_123" ? ["claude-sonnet-5"] : []),
                 ),
-              connectedKey,
+              Effect.sync(() => {
+                keyReads += 1;
+                return connectedKey;
+              }),
             );
 
           const signedIn = yield* check("lk_model_key_123");
@@ -5541,6 +5542,9 @@ it.layer(
           assert.deepStrictEqual(notSignedIn.models, []);
           assert.strictEqual(notSignedIn.message, NO_SERVED_MODELS_MESSAGE);
           assert.deepStrictEqual(asked, ["lk_model_key_123", "lk_job_api_key_456"]);
+          // Another endpoint never reads the connected key.
+          yield* check("lk_model_key_123", "https://relay.example");
+          assert.strictEqual(keyReads, 2);
         }).pipe(
           Effect.provide(
             layerMockSpawner((args) => {

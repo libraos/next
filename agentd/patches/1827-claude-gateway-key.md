@@ -6,7 +6,7 @@ How a launch is made to send it: the process env gets the key as `ANTHROPIC_API_
 
 Providers: the Gateway's Codex, opencode and Pi agents read the key from their instance's own variable, and none of them has a settings layer above its process env, so they need no change. Pi behaves as before. A Codex or opencode configured by hand at the Gateway still sends its own key.
 
-Ours: `apps/server/src/gateway/claudeGatewayKey.ts` (which key Claude sends, and what makes a launch send it) and its test. `apps/server/src/gateway/gatewayKeyModels.ts`: `makeConnectedGatewayKey` reads the connected key at each use.
+Ours: `apps/server/src/gateway/claudeGatewayKey.ts` (which key Claude sends, and what makes a launch send it) and its test. `apps/server/src/gateway/gatewayKeyModels.ts`: `makeConnectedGatewayKey` reads the connected key at each use. The status check, launches and text generation read it only when Claude's endpoint is the Gateway, so another endpoint never touches the secret store.
 
 ## Upstream files changed
 

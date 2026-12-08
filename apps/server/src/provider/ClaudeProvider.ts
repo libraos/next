@@ -46,7 +46,7 @@ import {
   spawnAndCollect,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import { claudeEndpointKey } from "../gateway/claudeGatewayKey.ts";
+import { claudeAtLibraosGateway, claudeEndpointKey } from "../gateway/claudeGatewayKey.ts";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
   claudeSignedOutMessage,
@@ -692,7 +692,7 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
   resolveResetCredits?: (version: string) => Effect.Effect<ServerProviderResetCredits | undefined>,
   endpointKeyModels?: EndpointKeyModels,
   /** The key this app connected to LibraOS Gateway, which Claude sends there instead of its own. */
-  connectedGatewayKey?: string,
+  connectedGatewayKey?: Effect.Effect<string | undefined>,
 ): Effect.fn.Return<
   ServerProviderDraft,
   never,
@@ -810,7 +810,11 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
   // Claude lists its own catalog whatever endpoint it sends requests to; one that serves only some
   // models for the key Claude sends (LibraOS Gateway) decides which of them work, whether or not
   // Claude's own initialization answered.
-  const endpointKey = claudeEndpointKey(settingsEnv, resolvedEnvironment, connectedGatewayKey);
+  const connectedKey =
+    connectedGatewayKey !== undefined && claudeAtLibraosGateway(settingsEnv, resolvedEnvironment)
+      ? yield* connectedGatewayKey
+      : undefined;
+  const endpointKey = claudeEndpointKey(settingsEnv, resolvedEnvironment, connectedKey);
   // A Gateway agent's stored list is the connected key's; the key it sends now may be another.
   const endpointModels =
     endpointKeyModels && endpoint

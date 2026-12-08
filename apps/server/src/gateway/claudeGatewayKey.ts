@@ -15,17 +15,26 @@ export interface ClaudeKeyVariables {
 // Claude Code reads an empty variable as unset.
 const nonEmpty = (value: string | undefined) => value?.trim() || undefined;
 
-/** The connected key when Claude sends LibraOS Gateway its requests; settings env beats the process env. */
+/**
+ * Whether Claude sends LibraOS Gateway its requests; settings env beats the process env. Callers
+ * read the connected key only then, so another endpoint never touches the secret store.
+ */
+export function claudeAtLibraosGateway(
+  settingsEnv: ClaudeKeyVariables,
+  environment: ClaudeKeyVariables,
+): boolean {
+  const baseUrl = settingsEnv.ANTHROPIC_BASE_URL ?? environment.ANTHROPIC_BASE_URL;
+  return URL.parse(baseUrl?.trim() ?? "")?.origin === LIBRAOS_GATEWAY_ORIGIN;
+}
+
+/** The connected key when Claude sends LibraOS Gateway its requests. */
 function libraosKey(
   settingsEnv: ClaudeKeyVariables,
   environment: ClaudeKeyVariables,
   connectedKey: string | undefined,
 ): string | undefined {
   const key = nonEmpty(connectedKey);
-  const baseUrl = settingsEnv.ANTHROPIC_BASE_URL ?? environment.ANTHROPIC_BASE_URL;
-  return key !== undefined && URL.parse(baseUrl?.trim() ?? "")?.origin === LIBRAOS_GATEWAY_ORIGIN
-    ? key
-    : undefined;
+  return key !== undefined && claudeAtLibraosGateway(settingsEnv, environment) ? key : undefined;
 }
 
 /**

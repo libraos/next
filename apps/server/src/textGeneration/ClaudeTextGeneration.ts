@@ -41,7 +41,7 @@ import { readClaudeSettingsEnv, readClaudeUserSettings } from "../provider/Drive
 import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
-import { withLibraosClaudeKey } from "../gateway/claudeGatewayKey.ts";
+import { claudeAtLibraosGateway, withLibraosClaudeKey } from "../gateway/claudeGatewayKey.ts";
 
 const CLAUDE_TIMEOUT_MS = 180_000;
 /** `--tools` takes bare names; patterns go in the allow list. */
@@ -290,27 +290,22 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         )
       : launchArgSettings;
     const baseEnv = Predicate.isObject(baseSettings?.env) ? baseSettings.env : {};
-    const connectedKey = yield* connectedGatewayKey;
-    const gatewayKey =
-      connectedKey === undefined
-        ? { environment: claudeEnvironment, settingsEnv: undefined }
-        : withLibraosClaudeKey(
-            {
-              ...(yield* readClaudeSettingsEnv(
-                claudeSettings,
-                workingDirectory,
-                claudeEnvironment,
-              ).pipe(
-                Effect.provideService(FileSystem.FileSystem, fileSystem),
-                Effect.provideService(Path.Path, path),
-              )),
-              ...Object.fromEntries(
-                Object.entries(baseEnv).filter((entry) => typeof entry[1] === "string"),
-              ),
-            },
-            claudeEnvironment,
-            connectedKey,
-          );
+    const keySettingsEnv = {
+      ...(yield* readClaudeSettingsEnv(claudeSettings, workingDirectory, claudeEnvironment).pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, path),
+      )),
+      ...Object.fromEntries(
+        Object.entries(baseEnv).filter((entry) => typeof entry[1] === "string"),
+      ),
+    };
+    const gatewayKey = withLibraosClaudeKey(
+      keySettingsEnv,
+      claudeEnvironment,
+      claudeAtLibraosGateway(keySettingsEnv, claudeEnvironment)
+        ? yield* connectedGatewayKey
+        : undefined,
+    );
     const settings = {
       ...baseSettings,
       ...(gatewayKey.settingsEnv === undefined

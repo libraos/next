@@ -322,8 +322,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
 
     const checkProvider = catalogService.refreshInBackground.pipe(
       Effect.andThen(
-        Effect.all([modelCatalog, connectedGatewayKey]).pipe(
-          Effect.flatMap(([catalog, connectedKey]) =>
+        modelCatalog.pipe(
+          Effect.flatMap((catalog) =>
             checkClaudeProviderStatus(
               effectiveConfig,
               () => resolveCapabilities,
@@ -345,7 +345,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
                 ),
 
               gatewayKeyModels.keyModels,
-              connectedKey,
+              connectedGatewayKey,
             ),
           ),
           Effect.tap((provider) =>

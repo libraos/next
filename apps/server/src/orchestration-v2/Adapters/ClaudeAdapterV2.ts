@@ -209,7 +209,7 @@ import {
   type CompiledClaudeModelSelection,
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
-import { withLibraosClaudeKey } from "../../gateway/claudeGatewayKey.ts";
+import { claudeAtLibraosGateway, withLibraosClaudeKey } from "../../gateway/claudeGatewayKey.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
@@ -6582,12 +6582,16 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     launchArgSettings: ClaudeSdkSettings | undefined,
     environment: NodeJS.ProcessEnv,
   ) {
-    const key = yield* adapterOptions.connectedGatewayKey ?? Effect.undefined;
-    if (key === undefined) return { environment, settingsEnv: undefined };
+    const unchanged = { environment, settingsEnv: undefined };
+    if (adapterOptions.connectedGatewayKey === undefined) return unchanged;
     const fromSettings = (name: string) => resolveClaudeEnv(cwd, launchArgSettings, name, {});
+    const baseUrl = yield* fromSettings("ANTHROPIC_BASE_URL");
+    if (!claudeAtLibraosGateway({ ANTHROPIC_BASE_URL: baseUrl }, environment)) return unchanged;
+    const key = yield* adapterOptions.connectedGatewayKey;
+    if (key === undefined) return unchanged;
     return withLibraosClaudeKey(
       {
-        ANTHROPIC_BASE_URL: yield* fromSettings("ANTHROPIC_BASE_URL"),
+        ANTHROPIC_BASE_URL: baseUrl,
         ANTHROPIC_AUTH_TOKEN: yield* fromSettings("ANTHROPIC_AUTH_TOKEN"),
         ANTHROPIC_API_KEY: yield* fromSettings("ANTHROPIC_API_KEY"),
       },
