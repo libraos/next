@@ -1,4 +1,4 @@
-import type { AgentdDoctorCheck, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdDoctorCheck, AgentdWorkerTool, EnvironmentId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -63,9 +63,14 @@ const hooksFailing: AgentdDoctorCheck = {
   fix: HOOKS_FIX,
 };
 
-function Panel() {
+function Panel({ worker }: { readonly worker?: AgentdWorkerTool }) {
   const status = useAgentdStatus(environmentId).data;
-  const readiness = workerReadiness({ engine: "attention", status, isRepo: true });
+  const readiness = workerReadiness({
+    engine: "attention",
+    status,
+    worker: worker ?? null,
+    isRepo: true,
+  });
   return (
     <WorkerReadinessNotice environmentId={environmentId} readiness={readiness} enginePage={false} />
   );
@@ -153,7 +158,7 @@ it("shows why connect failed and the remaining failure", async () => {
 it("runs connect codex for a codex check and connect opencode for opencode's", async () => {
   setup([{ id: "codex-approval", status: "fail", detail: "approval off", fix: "x" }]);
   {
-    await using _screen = await render(<Panel />);
+    await using _screen = await render(<Panel worker="codex" />);
     await expect.element(page.getByText("Adds LibraOS Engine to Codex’s settings.")).toBeVisible();
     await page.getByRole("button", { name: "Fix", exact: true }).click();
     expect(engine.connect).toHaveBeenLastCalledWith({
@@ -162,12 +167,23 @@ it("runs connect codex for a codex check and connect opencode for opencode's", a
     });
   }
   setup([{ id: "opencode-mcp", status: "fail", detail: "not registered", fix: "y" }]);
-  await using _screen = await render(<Panel />);
+  await using _screen = await render(<Panel worker="opencode" />);
   await page.getByRole("button", { name: "Fix", exact: true }).click();
   expect(engine.connect).toHaveBeenLastCalledWith({
     environmentId,
     input: { agent: "opencode", dryRun: false },
   });
+});
+
+it("offers no Fix for another worker's check while Claude is the worker", async () => {
+  setup([
+    { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-engine connect pi" },
+  ]);
+  await using _screen = await render(<Panel />);
+  await expect.element(page.getByText(/pi-mcp/)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Fix", exact: true }))
+    .not.toBeInTheDocument();
 });
 
 it("keeps today's text and command, with no Fix, for a check connect does not fix", async () => {
