@@ -1,3 +1,6 @@
+// @effect-diagnostics nodeBuiltinImport:off -- Effect's FileSystem removes a folder only with what it holds; an emptied one needs rmdir.
+import * as NodeFSP from "node:fs/promises";
+
 import type { LibraosGatewayModel, ProviderInstanceId } from "@t3tools/contracts";
 import { CommandAvailability } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
@@ -65,7 +68,11 @@ export const clearPiGatewayAgentDir = Effect.fn("PiGatewayAgent.clear")(function
     owned.push("settings.json");
   }
   for (const file of owned) yield* fs.remove(path.join(dir, file), { force: true });
-  if ((yield* fs.readDirectory(dir)).length === 0) yield* fs.remove(dir, { recursive: true });
+  if ((yield* fs.readDirectory(dir)).length > 0) return;
+  // rmdir, not a recursive remove: a session Pi writes after the listing makes it fail, and stays.
+  yield* Effect.tryPromise({ try: () => NodeFSP.rmdir(dir), catch: () => "kept" as const }).pipe(
+    Effect.ignore,
+  );
 });
 
 /**

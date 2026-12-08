@@ -284,17 +284,22 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     Effect.catch(storageFailure("read the LibraOS account")),
   );
 
-  // Unreadable kept settings are dropped: the agents are made as a first sign-in makes them.
+  // A store that fails to answer fails the caller, which keeps the record, the only copy of the
+  // agents' secrets. A record that cannot be decoded never will be: it is dropped and the agents
+  // are made as a first sign-in makes them.
   const readSwitchedAgents = secrets.get(SWITCHED_AGENTS_SECRET_NAME).pipe(
+    Effect.catch(storageFailure("read the LibraOS agents' settings kept by Switch account")),
     Effect.flatMap((bytes) =>
       Option.isNone(bytes)
         ? Effect.succeed(null)
-        : decodeSwitchedAgents(textDecoder.decode(bytes.value)),
-    ),
-    Effect.catch((cause) =>
-      Effect.logWarning("LibraOS Gateway: could not read the agents kept by Switch account", {
-        cause,
-      }).pipe(Effect.as(null)),
+        : decodeSwitchedAgents(textDecoder.decode(bytes.value)).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning(
+                "LibraOS Gateway: could not decode the agents kept by Switch account",
+                { cause },
+              ).pipe(Effect.as(null)),
+            ),
+          ),
     ),
   );
 
@@ -556,6 +561,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         const list = yield* listModels(key).pipe(
           Effect.catchTags({ KeyRefusedError: (error) => fail(error.message) }),
         );
+        // Before anything is written, so a failed read leaves the key unconnected.
+        const previous = yield* readSwitchedAgents;
         yield* secrets
           .set(GATEWAY_KEY_SECRET, textEncoder.encode(key))
           .pipe(Effect.catch(storageFailure("store the LibraOS Gateway key")));
@@ -564,7 +571,6 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, list)).pipe(
           Effect.catch(storageFailure("write the Pi agent's model list")),
         );
-        const previous = yield* readSwitchedAgents;
         for (const made of gatewayProviderInstances(key, list, piDir)) {
           const { instanceId } = made;
           const instance = withUserAgentSettings(made.instance, previous?.[instanceId], list);
@@ -610,10 +616,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           Effect.catch(storageFailure("read settings")),
         );
         const kept = gatewayAgentsWithValues(current.providerInstances);
-        // A second disconnect (another client's, or a retry) finds no agents: it keeps what the
-        // first one kept.
+        // A retry after a disconnect that failed partway, or a second disconnect, finds some or
+        // none of the agents: those an earlier one removed stay as it kept them.
         if (switching && Object.keys(kept).length > 0) {
-          const json = yield* encodeSwitchedAgents(kept).pipe(
+          const earlier = yield* readSwitchedAgents;
+          const json = yield* encodeSwitchedAgents({ ...earlier, ...kept }).pipe(
             Effect.catch(storageFailure("keep the LibraOS agents' settings")),
           );
           yield* secrets
