@@ -958,6 +958,97 @@ export const AgentdCloudRepos = Schema.Union([
 ]);
 export type AgentdCloudRepos = typeof AgentdCloudRepos.Type;
 
+/** A workspace name as Engine accepts it. */
+export const AgentdWorkspaceName = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,39}$/),
+);
+
+export const AgentdWorkspaceState = Schema.Literals([
+  "creating",
+  "starting",
+  "running",
+  "saving",
+  "saved",
+  "waking",
+  "saved_at_limit",
+  "unreachable",
+]);
+export type AgentdWorkspaceState = typeof AgentdWorkspaceState.Type;
+
+/** One workspace as `workspace list --json` gives it; every figure is the gateway's, null when it names none. */
+export const AgentdWorkspace = Schema.Struct({
+  name: AgentdWorkspaceName,
+  state: AgentdWorkspaceState,
+  repo: Schema.NullOr(Schema.String),
+  problem: Schema.NullOr(Schema.String),
+  spentToday: Schema.NullOr(Schema.Number),
+  spentMonth: Schema.NullOr(Schema.Number),
+  limitPerDay: Schema.NullOr(Schema.Number),
+  limitPerMonth: Schema.NullOr(Schema.Number),
+  limitReached: Schema.NullOr(Schema.Literals(["day", "month"])),
+  pricePerHour: Schema.NullOr(Schema.Number),
+  currency: Schema.String,
+  /** False: opened from another computer, which this one can see but not reach. */
+  localKey: Schema.Boolean,
+});
+export type AgentdWorkspace = typeof AgentdWorkspace.Type;
+
+/** Engine's fixed refusal codes; anything else reads as `failed`. */
+export const AgentdWorkspaceErrorCode = Schema.Literals([
+  "agent_terminal",
+  "eula_not_accepted",
+  "no_spending_limit",
+  "limit_reached",
+  "engine_older",
+  "not_found",
+  "unreachable",
+  "busy",
+  "gateway_refused",
+  "failed",
+]);
+export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
+
+export const AgentdWorkspaceError = Schema.Struct({
+  code: AgentdWorkspaceErrorCode,
+  message: Schema.String,
+});
+export type AgentdWorkspaceError = typeof AgentdWorkspaceError.Type;
+
+export const AgentdWorkspaces = Schema.Union([
+  /** Engine has no `workspace list --json`. */
+  Schema.Struct({ state: Schema.Literal("unsupported") }),
+  Schema.Struct({ state: Schema.Literal("listed"), workspaces: Schema.Array(AgentdWorkspace) }),
+  Schema.Struct({ state: Schema.Literal("failed"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaces = typeof AgentdWorkspaces.Type;
+
+export const AgentdWorkspaceActionInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  /** `stop` saves the workspace and keeps its disk. */
+  action: Schema.Literals(["open", "stop", "wake", "rm"]),
+});
+export type AgentdWorkspaceActionInput = typeof AgentdWorkspaceActionInput.Type;
+
+export const AgentdWorkspaceRemains = Schema.Literals([
+  "saved_snapshots",
+  "pushed_branches_and_pull_requests",
+  "gateway_usage_records",
+  "credential_copies_until_revoked",
+]);
+
+export const AgentdWorkspaceActionResult = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("workspace"), workspace: AgentdWorkspace }),
+  Schema.Struct({
+    kind: Schema.Literal("removed"),
+    name: AgentdWorkspaceName,
+    /** False: the gateway did not confirm, so the workspace may still run and be billed. */
+    gatewayConfirmed: Schema.Boolean,
+    remains: Schema.Array(AgentdWorkspaceRemains),
+  }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceActionResult = typeof AgentdWorkspaceActionResult.Type;
+
 export const AgentdCloudEstimateInput = Schema.Struct({
   /** The tool the cloud job will run, as `agentd cloud estimate --tool` names it. */
   tool: Schema.Literals(["claude", "codex"]),

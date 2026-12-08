@@ -3613,6 +3613,116 @@
   "5b2287f7b10cfa2f": "Offline",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "LibraOS Engine slutförde inte kommandot.",
+  "8ad652327ecb4e52": "Utgifter mot gränsen",
+  "db1fac633a1824c8": "Arbetsytor",
+  "884aa140f3d6a2db": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till utgiftsgränsen som är satt i Engine.",
+  "a8a0a0a44b9af20c": [
+    "Ta bort arbetsytan ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "21ec3bc15b4d75e3": "Dess maskin och disk raderas, med allt arbete som inte pushats. Sparade ögonblicksbilder, pushade grenar och pull requests, användningsposter och inkopierade inloggningsuppgifter finns kvar tills du återkallar dem.",
+  "a0c832fcfba3914f": "Skapas",
+  "5fa281c639117f55": "Startar",
+  "0a390286be34ef82": "Sparar",
+  "1e850b13fa5eae43": "Sparad",
+  "f1d810e857f3b04c": "Väcks",
+  "8ad62b1a33cc9caf": "Sparad vid utgiftsgränsen",
+  "2687b6a69334c7a9": "Inte nåbar",
+  "545c1cc106c80e43": "Gatewayen har inte angett något pris.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " per timme när den körs"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " i dag"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " den här månaden"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " av dygnsgränsen på ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " av månadsgränsen på ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb0deb33c2dc0e9e": "Gatewayen sparade den när utgiftsgränsen nåddes. Disken finns kvar; väck den när gränsen tillåter mer, eller höj gränsen i Engines config.toml.",
+  "d217e65c31711c46": "Öppnad från en annan dator. Hantera den därifrån.",
+  "76e1e3b9349e773e": "Spara",
+  "4d82b54adad6e8b5": "Väcks …",
+  "765971c9e3d64be8": "Väck",
+  "235f25266f14adb6": "Tas bort …",
+  "9af647509bb61e63": "Ta bort",
+  "165b1e80e7911320": "Öppnar …",
+  "2b1fe432069e6d5c": "Öppna",
+  "a39b39523ab25ff6": [
+    "Öppnar ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Det tar några minuter att starta maskinen och LibraOS Engine i den."
+  ],
+  "1d6db8abc0d689cc": "Ny arbetsyta",
+  "86a341a094d78a82": "Öppna arbetsyta",
+  "7f0099ebf8d828f8": "Använd gemener, siffror och bindestreck, och börja med en bokstav eller siffra.",
+  "e2323e92284cb9c5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " togs bort. Gatewayen bekräftade att den inte har något kvar av den."
+  ],
+  "75497f6a69e15d7e": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " togs bort från den här datorn, men gatewayen bekräftade det inte. Den kan fortfarande köra och debiteras: kontrollera ditt LibraOS-konto."
+  ],
+  "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "aa2c4dfbbe7e3172": "Miljö: {names}",
   "96f92e13ce6d567f": "Ges inte till agenter förrän dessa är angivna: {names}",
   "ed9d6a125a8ba5f9": "Sparad; skriv för att ersätta",
@@ -4338,10 +4448,6 @@
     ". Inget konto än? Du kan skapa ett där."
   ],
   "e876010ded029674": "Hämta en ny kod",
-  "33be61e64f9137f8": "Betalas av ditt team",
-  "dfbd92d79f476a10": "Betalas av ditt team (ägare: {owner})",
-  "135fe1bb742a6548": "Din gräns: {limit} av månadens tilldelning, {used} använt",
-  "a63d6b1b8d7572cc": "Din gräns: {limit} av månadens tilldelning, {used} använt, återställs {date}",
   "49e8eb3d408b3484": "LibraOS Engine ändrade inte inställningen.",
   "9b41cfc6a42a5187": "Lokala workers samtidigt",
   "0ed3af8010b5b837": "Ange ett heltal från 1 till 64.",
@@ -4900,6 +5006,10 @@
   "672171219df96e68": "Åtgärdar kontrollfel",
   "3c504678888984ec": "Pushar",
   "578bfb362bdb2fd1": "Avslutar",
+  "33be61e64f9137f8": "Betalas av ditt team",
+  "dfbd92d79f476a10": "Betalas av ditt team (ägare: {owner})",
+  "135fe1bb742a6548": "Din gräns: {limit} av månadens tilldelning, {used} använt",
+  "a63d6b1b8d7572cc": "Din gräns: {limit} av månadens tilldelning, {used} använt, återställs {date}",
   "87e3e1be8d076ca6": "Kunde inte nå den här miljön. Försök igen.",
   "74a8fc3d3e10acaf": "Den här inloggningslänken är ofullständig",
   "820397d04d4ea2df": "Stäng den här sidan och starta inloggningen igen från din agent.",
@@ -5877,7 +5987,6 @@
   "fd97bb02b958b003": "Automatisering",
   "fdd8b3127a343102": "Agent",
   "d506b798402041ab": "Skicka nu",
-  "0a390286be34ef82": "Sparar",
   "aa48b4d278b7fae5": "Redigeras i inmatningsfältet",
   "49414ffb9aed57ab": "Ta bort från kön",
   "8b74dfa98765be75": "Skickat av LibraOS Next",

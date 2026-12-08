@@ -3614,6 +3614,115 @@
   "5b2287f7b10cfa2f": "Offline",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "LibraOS Engine hat den Befehl nicht abgeschlossen.",
+  "8ad652327ecb4e52": "Ausgaben im Verhältnis zum Limit",
+  "db1fac633a1824c8": "Workspaces",
+  "884aa140f3d6a2db": "Ein Workspace ist ein Rechner in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise abgerechnet, bis zum in Engine festgelegten Ausgabenlimit.",
+  "a8a0a0a44b9af20c": [
+    "Workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " entfernen?"
+  ],
+  "21ec3bc15b4d75e3": "Der Rechner und seine Festplatte werden gelöscht, samt aller nicht gepushten Arbeit. Gespeicherte Snapshots, gepushte Branches und Pull Requests, Nutzungsdaten und hineinkopierte Zugangsdaten bleiben bestehen, bis du sie widerrufst.",
+  "a0c832fcfba3914f": "Wird erstellt",
+  "5fa281c639117f55": "Startet",
+  "0a390286be34ef82": "Wird gespeichert",
+  "1e850b13fa5eae43": "Gespeichert",
+  "f1d810e857f3b04c": "Wacht auf",
+  "8ad62b1a33cc9caf": "Beim Ausgabenlimit gespeichert",
+  "2687b6a69334c7a9": "Nicht erreichbar",
+  "545c1cc106c80e43": "Das Gateway hat keinen Preis genannt.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " pro Stunde im Betrieb"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " heute"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " diesen Monat"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " des Tageslimits von ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " des Monatslimits von ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb0deb33c2dc0e9e": "Das Gateway hat ihn gespeichert, als das Ausgabenlimit erreicht war. Seine Festplatte bleibt erhalten; wecke ihn auf, sobald das Limit mehr erlaubt, oder erhöhe das Limit in der config.toml von Engine.",
+  "d217e65c31711c46": "Von einem anderen Computer geöffnet. Verwalte ihn von dort aus.",
+  "76e1e3b9349e773e": "Speichern",
+  "4d82b54adad6e8b5": "Wacht auf …",
+  "765971c9e3d64be8": "Aufwecken",
+  "235f25266f14adb6": "Wird entfernt …",
+  "9af647509bb61e63": "Entfernen",
+  "165b1e80e7911320": "Wird geöffnet …",
+  "2b1fe432069e6d5c": "Öffnen",
+  "a39b39523ab25ff6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " wird geöffnet. Den Rechner und LibraOS Engine darin zu starten dauert ein paar Minuten."
+  ],
+  "1d6db8abc0d689cc": "Neuer Workspace",
+  "86a341a094d78a82": "Workspace öffnen",
+  "7f0099ebf8d828f8": "Verwende Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
+  "e2323e92284cb9c5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " entfernt. Das Gateway hat bestätigt, dass nichts mehr davon bei ihm liegt."
+  ],
+  "75497f6a69e15d7e": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " wurde von diesem Computer entfernt, aber das Gateway hat es nicht bestätigt. Er läuft möglicherweise noch und wird abgerechnet: Prüfe dein LibraOS-Konto."
+  ],
+  "76c5223fcdcbed25": "Workspaces lassen sich nur aus der Sitzung einer Person verwalten, nicht aus der eines Agenten.",
   "aa2c4dfbbe7e3172": "Umgebung: {names}",
   "96f92e13ce6d567f": "Wird Agenten erst gegeben, wenn diese gesetzt sind: {names}",
   "ed9d6a125a8ba5f9": "Gespeichert; zum Ersetzen tippen",
@@ -4340,10 +4449,6 @@
     "anzeigt. Noch kein Konto? Du kannst dort eines erstellen."
   ],
   "e876010ded029674": "Neuen Code anfordern",
-  "33be61e64f9137f8": "Bezahlt von deinem Team",
-  "dfbd92d79f476a10": "Bezahlt von deinem Team (Inhaber: {owner})",
-  "135fe1bb742a6548": "Dein Limit: {limit} des monatlichen Kontingents, {used} verbraucht",
-  "a63d6b1b8d7572cc": "Dein Limit: {limit} des monatlichen Kontingents, {used} verbraucht, wird am {date} zurückgesetzt",
   "49e8eb3d408b3484": "LibraOS Engine hat die Einstellung nicht geändert.",
   "9b41cfc6a42a5187": "Lokale Worker gleichzeitig",
   "0ed3af8010b5b837": "Gib eine ganze Zahl von 1 bis 64 ein.",
@@ -4901,6 +5006,10 @@
   "672171219df96e68": "Prüffehler werden behoben",
   "3c504678888984ec": "Wird gepusht",
   "578bfb362bdb2fd1": "Wird abgeschlossen",
+  "33be61e64f9137f8": "Bezahlt von deinem Team",
+  "dfbd92d79f476a10": "Bezahlt von deinem Team (Inhaber: {owner})",
+  "135fe1bb742a6548": "Dein Limit: {limit} des monatlichen Kontingents, {used} verbraucht",
+  "a63d6b1b8d7572cc": "Dein Limit: {limit} des monatlichen Kontingents, {used} verbraucht, wird am {date} zurückgesetzt",
   "87e3e1be8d076ca6": "Diese Umgebung ist nicht erreichbar. Versuche es erneut.",
   "74a8fc3d3e10acaf": "Dieser Anmeldelink ist unvollständig",
   "820397d04d4ea2df": "Schließe diese Seite und starte die Anmeldung erneut über deinen Agenten.",
@@ -5880,7 +5989,6 @@
   "fd97bb02b958b003": "Automatisierung",
   "fdd8b3127a343102": "Agent",
   "d506b798402041ab": "Jetzt senden",
-  "0a390286be34ef82": "Wird gespeichert",
   "aa48b4d278b7fae5": "Wird im Eingabefeld bearbeitet",
   "49414ffb9aed57ab": "Aus der Warteschlange entfernen",
   "8b74dfa98765be75": "Von LibraOS Next gesendet",
