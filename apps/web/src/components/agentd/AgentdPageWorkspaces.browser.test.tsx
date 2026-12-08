@@ -202,6 +202,45 @@ it("sends the repository beside the spending limit, and none when left empty", a
   ]);
 });
 
+const OPENED: AgentdWorkspace = {
+  name: "dev",
+  state: "running",
+  repo: "example/app",
+  problem: null,
+  spentToday: 0,
+  spentMonth: 0,
+  limitPerDay: 20,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: 0.1,
+  currency: "USD",
+  localKey: true,
+};
+
+it("says when open skipped the repository's checkout for want of a GitHub sign-in, and how to finish it", async () => {
+  await using _screen = await setup(READ, { project: "example/app" });
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: ["github", "model_sign_in"] },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
+  await expect
+    .element(page.getByText("gh repo clone example/app src/app && libraos-engine repo add src/app"))
+    .toBeVisible();
+});
+
+it("says nothing more after an open that checked the repository out", async () => {
+  await using _screen = await setup(READ, { project: "example/app" });
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: ["model_sign_in"] },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/Opening dev/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+});
+
 const ELSEWHERE: AgentdWorkspace = {
   name: "ui1",
   state: "running",

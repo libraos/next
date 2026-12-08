@@ -1144,8 +1144,21 @@ export const AgentdWorkspaceRemains = Schema.Literals([
   "credential_copies_until_revoked",
 ]);
 
+/** What open and wake say is still to set inside before a worker there can run (`to_set`). */
+export const AgentdWorkspaceToSet = Schema.Literals([
+  "git_identity",
+  "github",
+  "model_sign_in",
+  "engine_connect",
+]);
+export type AgentdWorkspaceToSet = typeof AgentdWorkspaceToSet.Type;
+
 export const AgentdWorkspaceActionResult = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("workspace"), workspace: AgentdWorkspace }),
+  Schema.Struct({
+    kind: Schema.Literal("workspace"),
+    workspace: AgentdWorkspace,
+    toSet: Schema.optionalKey(Schema.Array(AgentdWorkspaceToSet)),
+  }),
   Schema.Struct({
     kind: Schema.Literal("removed"),
     name: AgentdWorkspaceName,

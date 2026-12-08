@@ -160,7 +160,29 @@ describe("workspaceActionOf", () => {
     expect(workspaceActionOf(ok(`${stdout}\n`))).toEqual({
       kind: "workspace",
       workspace: DEV_CARD,
+      toSet: [],
     });
+  });
+
+  it("keeps what open says is still to set inside, by Engine's item names", () => {
+    // Open's answer without a GitHub sign-in inside: Engine skipped the repository's clone.
+    const toSet = [
+      {
+        item: "github",
+        reason: "gh inside has no GitHub sign-in that git uses",
+        one_of: true,
+        commands: [
+          { where: "inside", command: "gh auth login" },
+          { where: "here", command: "libraos-engine workspace set dev github-token" },
+        ],
+      },
+      { item: "model_sign_in", reason: "", one_of: true, commands: [] },
+      { item: "something_new", reason: "", one_of: false, commands: [] },
+      "not an item",
+    ];
+    expect(workspaceActionOf(ok(JSON.stringify({ workspace: { ...DEV, to_set: toSet } })))).toEqual(
+      { kind: "workspace", workspace: DEV_CARD, toSet: ["github", "model_sign_in"] },
+    );
   });
 
   it("reads an open that failed part way as its error", () => {

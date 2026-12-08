@@ -5,6 +5,7 @@ import {
   AgentdWorkspaceName,
   AgentdWorkspaceRemains,
   AgentdWorkspaceState,
+  AgentdWorkspaceToSet,
   type AgentdError,
   type AgentdStartTaskResult,
   type AgentdWorkspace,
@@ -34,6 +35,7 @@ const isName = Schema.is(AgentdWorkspaceName);
 const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
+const isToSet = Schema.is(AgentdWorkspaceToSet);
 const isRow = Schema.is(AgentdHandoffListJsonRow);
 const decodeShow = Schema.decodeUnknownOption(AgentdHandoffShowJson);
 
@@ -187,7 +189,14 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   if (refusal !== null) return { kind: "error", error: refusal };
   if (output.code !== 0) return failed;
   const workspace = workspaceOf(last.workspace);
-  if (workspace !== null) return { kind: "workspace", workspace };
+  if (workspace !== null) {
+    const toSet = record(last.workspace)?.to_set;
+    return {
+      kind: "workspace",
+      workspace,
+      toSet: Array.isArray(toSet) ? toSet.map((entry) => record(entry)?.item).filter(isToSet) : [],
+    };
+  }
   const removed = record(last.removed);
   if (removed !== null && isName(removed.name))
     return {

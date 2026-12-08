@@ -3749,6 +3749,30 @@
     },
     " a été supprimé de cet ordinateur, mais la passerelle ne l’a pas confirmé. Il tourne peut-être encore et est facturé : vérifie ton compte LibraOS."
   ],
+  "6504b0ce71dc5d2b": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " n’est pas encore extrait dans ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " : GitHub n’y est pas connecté, donc LibraOS Engine n’a pas pu le cloner. Une tâche ne peut pas y démarrer tant qu’il ne l’est pas."
+  ],
+  "823a10d9aa170c67": [
+    "Configurez GitHub dans Identifiants ou lancez gh auth login dans le terminal. Ensuite, si ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "n’y est pas encore, clonez-le et enregistrez-le dans le terminal :"
+  ],
   "aa2c4dfbbe7e3172": "Environnement : {names}",
   "96f92e13ce6d567f": "Non fourni aux agents tant que ces réglages ne sont pas définis : {names}",
   "ed9d6a125a8ba5f9": "Enregistré ; saisissez pour remplacer",

@@ -3749,6 +3749,30 @@
     },
     " foi removido deste computador, mas o gateway não confirmou. Ele pode ainda estar rodando e sendo cobrado: verifique sua conta LibraOS."
   ],
+  "6504b0ce71dc5d2b": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ainda não foi baixado em ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    ": o GitHub não está conectado lá dentro, então o LibraOS Engine não conseguiu cloná-lo. Uma tarefa não pode começar lá até que ele esteja."
+  ],
+  "823a10d9aa170c67": [
+    "Configure o GitHub em Credenciais ou execute gh auth login no terminal. Depois, se ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "ainda não existir, clone e registre no terminal:"
+  ],
   "aa2c4dfbbe7e3172": "Ambiente: {names}",
   "96f92e13ce6d567f": "Não é dado aos agentes até que estes sejam definidos: {names}",
   "ed9d6a125a8ba5f9": "Salvo; digite para substituir",

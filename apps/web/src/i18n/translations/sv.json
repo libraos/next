@@ -3749,6 +3749,30 @@
     },
     " togs bort från den här datorn, men gatewayen bekräftade det inte. Den kan fortfarande köra och debiteras: kontrollera ditt LibraOS-konto."
   ],
+  "6504b0ce71dc5d2b": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " är inte utcheckat i ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " än: GitHub är inte inloggat där inne, så LibraOS Engine kunde inte klona det. En uppgift kan inte starta där förrän det är utcheckat."
+  ],
+  "823a10d9aa170c67": [
+    "Ställ in GitHub under Inloggningsuppgifter eller kör gh auth login i terminalen. Om ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "sedan fortfarande saknas, klona och registrera det i terminalen:"
+  ],
   "aa2c4dfbbe7e3172": "Miljö: {names}",
   "96f92e13ce6d567f": "Ges inte till agenter förrän dessa är angivna: {names}",
   "ed9d6a125a8ba5f9": "Sparad; skriv för att ersätta",

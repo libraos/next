@@ -547,7 +547,14 @@ function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) 
 
 function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceActionResult }) {
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
-  if (outcome.kind === "workspace") return null;
+  if (outcome.kind === "workspace") {
+    const { name, repo } = outcome.workspace;
+    // Engine clones the repository only with a GitHub sign-in inside, and says the sign-in is
+    // still to set; its words of how to clone it by hand are text only.
+    return repo !== null && isRepository(repo) && outcome.toSet?.includes("github") ? (
+      <PendingCheckout name={name} repo={repo} />
+    ) : null;
+  }
   return (
     <p role="status">
       {outcome.gatewayConfirmed ? (
@@ -561,5 +568,28 @@ function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceAction
         </T>
       )}
     </p>
+  );
+}
+
+function PendingCheckout({ name, repo }: { readonly name: string; readonly repo: string }) {
+  const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
+  return (
+    <div role="status" className="space-y-1">
+      <p>
+        <T>
+          <Var>{repo}</Var> isn’t checked out in <Var>{name}</Var> yet: GitHub isn’t signed in
+          inside it, so LibraOS Engine couldn’t clone it. A task there can’t start until it is.
+        </T>
+      </p>
+      <p className="text-muted-foreground">
+        <T>
+          Set GitHub under Credentials, or run gh auth login in Terminal. Then, if <Var>{dir}</Var>{" "}
+          isn’t there yet, clone and register it in Terminal:
+        </T>
+      </p>
+      <code className="block wrap-anywhere rounded-md bg-muted px-2 py-1 text-foreground">
+        {`gh repo clone ${repo} ${dir} && libraos-engine repo add ${dir}`}
+      </code>
+    </div>
   );
 }
