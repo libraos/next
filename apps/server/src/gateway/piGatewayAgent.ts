@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import type { ServerSettingsService } from "../serverSettings.ts";
-import { piGatewayFiles, type PiGatewayTarget } from "./gatewaySetup.ts";
+import { isOnlyPiGatewayDefault, piGatewayFiles, type PiGatewayTarget } from "./gatewaySetup.ts";
 
 // A gateway's Pi agent reads its models.json and settings.json from a directory the server owns,
 // one per instance, so neither ~/.pi nor the user's own Pi instance is touched.
@@ -41,14 +41,15 @@ export const removePiGatewayAgentDir = Effect.fn("PiGatewayAgent.remove")(functi
   yield* fs.remove(dir, { recursive: true, force: true });
 });
 
-/** Where Pi keeps its session files, inside its agent directory (no PI_CODING_AGENT_SESSION_DIR). */
-const PI_SESSIONS_DIR = "sessions";
-
 /**
- * Removes the directory but Pi's sessions. A LibraOS sign-in again (Switch account) brings back
- * the same instance, whose threads resume, roll back and fork from those files.
+ * Removes what the server wrote there: models.json and a settings.json holding only the gateway's
+ * default. Pi takes the directory as its user's own, so its sessions (which the same instance
+ * resumes after a sign-in again), skills, extensions, prompts and settings stay.
  */
-export const clearPiGatewayAgentDir = Effect.fn("PiGatewayAgent.clear")(function* (dir: string) {
+export const clearPiGatewayAgentDir = Effect.fn("PiGatewayAgent.clear")(function* (
+  dir: string,
+  target: PiGatewayTarget,
+) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   // A link to a directory moved elsewhere is the user's storage: only the link goes, its files stay.
@@ -58,10 +59,12 @@ export const clearPiGatewayAgentDir = Effect.fn("PiGatewayAgent.clear")(function
   );
   if (linked) return yield* removePiGatewayAgentDir(dir);
   if (!(yield* fs.exists(dir))) return;
-  for (const entry of yield* fs.readDirectory(dir)) {
-    if (entry === PI_SESSIONS_DIR) continue;
-    yield* fs.remove(path.join(dir, entry), { recursive: true, force: true });
+  const owned = ["models.json", "models.json.tmp", "settings.json.tmp"];
+  const settings = yield* fs.readFileString(path.join(dir, "settings.json")).pipe(Effect.option);
+  if (Option.isSome(settings) && isOnlyPiGatewayDefault(target, settings.value)) {
+    owned.push("settings.json");
   }
+  for (const file of owned) yield* fs.remove(path.join(dir, file), { force: true });
   if ((yield* fs.readDirectory(dir)).length === 0) yield* fs.remove(dir, { recursive: true });
 });
 

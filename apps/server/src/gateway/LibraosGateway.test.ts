@@ -879,10 +879,11 @@ const signIn = (purpose: "connect" | "cloud" | "relay" = "connect") =>
     return yield* Effect.exit(Fiber.join(wait));
   });
 
-// Switch account is a disconnect (a revoke for a signed-in key) and a sign-in: the threads on
-// Pi · LibraOS resume, roll back and fork from Pi's session files, which live in its directory.
+// Switch account is a disconnect (a revoke for a signed-in key) and a sign-in. Pi takes its
+// directory for the user's own: the threads on Pi · LibraOS resume, roll back and fork from its
+// session files, and the skills and settings the user made there are theirs.
 it.effect.each(["signed-in key", "pasted key"] as const)(
-  "switching account from a %s keeps Pi's sessions",
+  "switching account from a %s keeps Pi's sessions, skills and settings",
   (credential) => {
     const nextAccount = { ...granted, body: { ...granted.body, email: "new@example.com" } };
     const { layer } = setup({
@@ -908,6 +909,13 @@ it.effect.each(["signed-in key", "pasted key"] as const)(
       const contents = '{"type":"session","version":3,"id":"thread"}\n';
       yield* fs.makeDirectory(path.dirname(sessionFile), { recursive: true });
       yield* fs.writeFileString(sessionFile, contents);
+      const skillFile = path.join(piDir, "skills", "release-notes", "SKILL.md");
+      const skill = "---\nname: release-notes\ndescription: Write a release checklist.\n---\n";
+      yield* fs.makeDirectory(path.dirname(skillFile), { recursive: true });
+      yield* fs.writeFileString(skillFile, skill);
+      const settingsFile = path.join(piDir, "settings.json");
+      const saved = { ...JSON.parse(yield* fs.readFileString(settingsFile)), theme: "light" };
+      yield* fs.writeFileString(settingsFile, JSON.stringify(saved));
 
       if (credential === "signed-in key") {
         yield* gateway.signInStart("revoke");
@@ -917,14 +925,17 @@ it.effect.each(["signed-in key", "pasted key"] as const)(
       } else {
         assert.isFalse((yield* gateway.disconnect).connected);
       }
-      // Signed out, the Gateway's model list and Pi's settings are gone; the sessions stay.
+      // Signed out, the Gateway's model list is gone; Pi's own files stay.
       assert.isFalse(yield* fs.exists(path.join(piDir, "models.json")));
-      assert.isFalse(yield* fs.exists(path.join(piDir, "settings.json")));
       assert.strictEqual(yield* fs.readFileString(sessionFile), contents);
+      assert.strictEqual(yield* fs.readFileString(skillFile), skill);
+      assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(settingsFile)), saved);
 
       const second = yield* signIn();
       assert.strictEqual(Exit.isSuccess(second) && second.value.account?.email, "new@example.com");
       assert.strictEqual(yield* fs.readFileString(sessionFile), contents);
+      assert.strictEqual(yield* fs.readFileString(skillFile), skill);
+      assert.strictEqual(JSON.parse(yield* fs.readFileString(settingsFile)).theme, "light");
       assert.isTrue(yield* fs.exists(path.join(piDir, "models.json")));
     }).pipe(Effect.provide(layer));
   },

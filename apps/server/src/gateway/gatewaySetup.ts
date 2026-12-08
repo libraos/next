@@ -336,6 +336,23 @@ export function piGatewayFiles(
   };
 }
 
+/** Whether a settings.json holds only the default model `piGatewayFiles` gives the gateway. */
+export function isOnlyPiGatewayDefault(target: PiGatewayTarget, settingsText: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(settingsText);
+  } catch {
+    return false;
+  }
+  return (
+    isRecord(parsed) &&
+    Object.entries(parsed).every(
+      ([name, value]) =>
+        name === "defaultModel" || (name === "defaultProvider" && value === target.providerId),
+    )
+  );
+}
+
 export const LIBRAOS_PI_TARGET: PiGatewayTarget = {
   providerId: PROVIDER_ID,
   base: `${LIBRAOS_GATEWAY_ORIGIN}/v1`,

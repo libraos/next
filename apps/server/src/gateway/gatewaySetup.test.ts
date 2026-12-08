@@ -11,6 +11,7 @@ import {
   gatewayRefusal,
   customGatewayModels,
   customPiTarget,
+  isOnlyPiGatewayDefault,
   LIBRAOS_PI_TARGET,
   piGatewayFiles,
   withCustomGateway,
@@ -609,5 +610,21 @@ describe("piGatewayFiles", () => {
       defaultProvider: "libraos",
       defaultModel: "anthropic/claude-opus-5-5",
     });
+  });
+
+  it("takes a settings.json for the server's only while it holds just the gateway's default", () => {
+    const ours = piGatewayFiles(LIBRAOS_PI_TARGET, models, undefined).settings;
+    expect(isOnlyPiGatewayDefault(LIBRAOS_PI_TARGET, ours)).toBe(true);
+    expect(isOnlyPiGatewayDefault(LIBRAOS_PI_TARGET, "{}")).toBe(true);
+    const userOwn = [
+      { defaultProvider: "libraos", defaultModel: "openai/gpt-5.5", theme: "light" },
+      { defaultProvider: "anthropic", defaultModel: "claude-opus-5-5" },
+      { skills: ["~/team-skills"] },
+    ];
+    for (const settings of userOwn) {
+      expect(isOnlyPiGatewayDefault(LIBRAOS_PI_TARGET, JSON.stringify(settings))).toBe(false);
+    }
+    expect(isOnlyPiGatewayDefault(LIBRAOS_PI_TARGET, "{not json")).toBe(false);
+    expect(isOnlyPiGatewayDefault(LIBRAOS_PI_TARGET, "[]")).toBe(false);
   });
 });

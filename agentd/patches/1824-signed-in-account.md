@@ -10,7 +10,7 @@ Ours (no upstream counterpart):
 - `apps/web/src/components/agentd/useLibraosSwitchAccount.ts` — Switch account: revoke sign-in (or local disconnect for a pasted key), then the sign-in; follows a revoke already waiting.
 - `apps/web/src/components/agentd/LibraosAccountCard.tsx` (+ browser test) — The account line, Switch account with its confirmation, the revoke's waiting state.
 - `apps/web/src/components/agentd/LibraosSignIn.tsx` — The waiting view's line on which account approves.
-- `apps/server/src/gateway/piGatewayAgent.ts`, `LibraosGateway.ts` (+ test) — Disconnecting LibraOS (Switch account's first step) keeps Pi's `sessions/` in its agent directory, so the Pi · LibraOS threads still resume, roll back and fork after the new sign-in. An agent directory that is a link to one moved elsewhere loses only the link, as before: its files are the user's.
+- `apps/server/src/gateway/piGatewayAgent.ts`, `gatewaySetup.ts`, `LibraosGateway.ts` (+ tests) — Disconnecting LibraOS (Switch account's first step) removes only what the server wrote in Pi's agent directory: `models.json`, and `settings.json` while it holds just the gateway's default. Pi takes that directory as its user's, so its `sessions/` (the Pi · LibraOS threads still resume, roll back and fork after the new sign-in) and the skills, extensions, prompts and settings made there stay. An agent directory that is a link to one moved elsewhere loses only the link, as before: its files are the user's.
 
 Upstream files changed:
 

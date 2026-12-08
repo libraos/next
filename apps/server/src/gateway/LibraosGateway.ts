@@ -535,7 +535,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     connectKey(raw, null).pipe(Effect.withSpan("LibraosGateway.connect"));
 
   // Everything connect wrote: the Gateway agents, agentd's key file, the key and its account.
-  // Pi's sessions stay for the threads a sign-in again resumes.
+  // Pi's own files in its directory (sessions, skills, settings) are the user's and stay.
   const removeLocal = (lastNotice: string | null) =>
     lock.withPermits(1)(
       Effect.gen(function* () {
@@ -551,7 +551,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* fs
           .remove(keyFile, { force: true })
           .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));
-        yield* withFiles(clearPiGatewayAgentDir(piDir)).pipe(
+        yield* withFiles(clearPiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET)).pipe(
           Effect.catch(storageFailure("remove the Pi agent's directory")),
         );
         yield* clearPiDefault(settings, GATEWAY_INSTANCE_IDS.pi).pipe(
