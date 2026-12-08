@@ -3613,6 +3613,116 @@
   "5b2287f7b10cfa2f": "Offline",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "O LibraOS Engine não concluiu o comando.",
+  "8ad652327ecb4e52": "Gasto em relação ao limite",
+  "db1fac633a1824c8": "Workspaces",
+  "884aa140f3d6a2db": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua rodando quando este computador entra em repouso e é cobrado por hora, até o limite de gastos definido no Engine.",
+  "a8a0a0a44b9af20c": [
+    "Remover o workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "21ec3bc15b4d75e3": "A máquina e o disco dele são excluídos, junto com qualquer trabalho não enviado. Snapshots salvos, branches e pull requests enviados, registros de uso e credenciais copiadas para ele permanecem até você revogá-las.",
+  "a0c832fcfba3914f": "Criando",
+  "5fa281c639117f55": "Iniciando",
+  "0a390286be34ef82": "Salvando",
+  "1e850b13fa5eae43": "Salvo",
+  "f1d810e857f3b04c": "Reativando",
+  "8ad62b1a33cc9caf": "Salvo no limite de gastos",
+  "2687b6a69334c7a9": "Inacessível",
+  "545c1cc106c80e43": "O gateway não informou um preço.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " por hora em execução"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " hoje"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " este mês"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " do limite diário de ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " do limite mensal de ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb0deb33c2dc0e9e": "O gateway o salvou quando o limite de gastos foi atingido. O disco foi mantido; reative-o quando o limite permitir mais, ou aumente o limite no config.toml do Engine.",
+  "d217e65c31711c46": "Aberto em outro computador. Gerencie-o de lá.",
+  "76e1e3b9349e773e": "Salvar",
+  "4d82b54adad6e8b5": "Reativando…",
+  "765971c9e3d64be8": "Reativar",
+  "235f25266f14adb6": "Removendo…",
+  "9af647509bb61e63": "Remover",
+  "165b1e80e7911320": "Abrindo…",
+  "2b1fe432069e6d5c": "Abrir",
+  "a39b39523ab25ff6": [
+    "Abrindo ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Iniciar a máquina e o LibraOS Engine dentro dela leva alguns minutos."
+  ],
+  "1d6db8abc0d689cc": "Novo workspace",
+  "86a341a094d78a82": "Abrir workspace",
+  "7f0099ebf8d828f8": "Use letras minúsculas, dígitos e hifens, começando por uma letra ou dígito.",
+  "e2323e92284cb9c5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " removido. O gateway confirmou que não guarda mais nada dele."
+  ],
+  "75497f6a69e15d7e": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " foi removido deste computador, mas o gateway não confirmou. Ele pode ainda estar rodando e sendo cobrado: verifique sua conta LibraOS."
+  ],
+  "76c5223fcdcbed25": "Workspaces só podem ser gerenciados pela sessão de uma pessoa, não pela de um agente.",
   "aa2c4dfbbe7e3172": "Ambiente: {names}",
   "96f92e13ce6d567f": "Não é dado aos agentes até que estes sejam definidos: {names}",
   "ed9d6a125a8ba5f9": "Salvo; digite para substituir",
@@ -4337,10 +4447,6 @@
     ". Ainda não tem conta? Você pode criar uma lá."
   ],
   "e876010ded029674": "Obter um novo código",
-  "33be61e64f9137f8": "Pago pela sua equipe",
-  "dfbd92d79f476a10": "Pago pela sua equipe (proprietário: {owner})",
-  "135fe1bb742a6548": "Seu limite: {limit} da cota mensal, {used} usado",
-  "a63d6b1b8d7572cc": "Seu limite: {limit} da cota mensal, {used} usado, redefine em {date}",
   "49e8eb3d408b3484": "O LibraOS Engine não alterou a configuração.",
   "9b41cfc6a42a5187": "Workers locais ao mesmo tempo",
   "0ed3af8010b5b837": "Digite um número inteiro de 1 a 64.",
@@ -4899,6 +5005,10 @@
   "672171219df96e68": "Corrigindo falhas da verificação",
   "3c504678888984ec": "Enviando",
   "578bfb362bdb2fd1": "Finalizando",
+  "33be61e64f9137f8": "Pago pela sua equipe",
+  "dfbd92d79f476a10": "Pago pela sua equipe (proprietário: {owner})",
+  "135fe1bb742a6548": "Seu limite: {limit} da cota mensal, {used} usado",
+  "a63d6b1b8d7572cc": "Seu limite: {limit} da cota mensal, {used} usado, redefine em {date}",
   "87e3e1be8d076ca6": "Não foi possível acessar este ambiente. Tente novamente.",
   "74a8fc3d3e10acaf": "Este link de login está incompleto",
   "820397d04d4ea2df": "Feche esta página e inicie o login novamente pelo seu agente.",
@@ -5876,7 +5986,6 @@
   "fd97bb02b958b003": "Automação",
   "fdd8b3127a343102": "Agente",
   "d506b798402041ab": "Enviar agora",
-  "0a390286be34ef82": "Salvando",
   "aa48b4d278b7fae5": "Editando no editor de mensagens",
   "49414ffb9aed57ab": "Remover da fila",
   "8b74dfa98765be75": "Enviado pelo LibraOS Next",

@@ -3613,6 +3613,118 @@
   "5b2287f7b10cfa2f": "Offline",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "LibraOS Engine nie dokończył polecenia.",
+  "8ad652327ecb4e52": "Wydatki względem limitu",
+  "db1fac633a1824c8": "Przestrzenie robocze",
+  "884aa140f3d6a2db": "Przestrzeń robocza to maszyna w chmurze z LibraOS Engine w środku. Działa dalej, gdy ten komputer śpi, i jest rozliczana godzinowo do limitu wydatków ustawionego w Engine.",
+  "a8a0a0a44b9af20c": [
+    "Usunąć przestrzeń roboczą ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "21ec3bc15b4d75e3": "Jej maszyna i dysk zostaną usunięte wraz z całą niewypchniętą pracą. Zapisane migawki, wypchnięte gałęzie i pull requesty, rejestry użycia oraz skopiowane do niej dane uwierzytelniające pozostają, dopóki ich nie unieważnisz.",
+  "a0c832fcfba3914f": "Tworzenie",
+  "5fa281c639117f55": "Uruchamianie",
+  "0a390286be34ef82": "Zapisywanie",
+  "1e850b13fa5eae43": "Zapisana",
+  "f1d810e857f3b04c": "Wybudzanie",
+  "8ad62b1a33cc9caf": "Zapisana przy limicie wydatków",
+  "2687b6a69334c7a9": "Niedostępna",
+  "545c1cc106c80e43": "Brama nie podała ceny.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " za godzinę pracy"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " dzisiaj"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " w tym miesiącu"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " z dziennego limitu ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " z miesięcznego limitu ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb0deb33c2dc0e9e": "Brama zapisała ją po osiągnięciu limitu wydatków. Jej dysk został zachowany; wybudź ją, gdy limit pozwoli na więcej, lub podnieś limit w pliku config.toml Engine.",
+  "d217e65c31711c46": "Otwarta z innego komputera. Zarządzaj nią stamtąd.",
+  "76e1e3b9349e773e": "Zapisz",
+  "4d82b54adad6e8b5": "Wybudzanie…",
+  "765971c9e3d64be8": "Wybudź",
+  "235f25266f14adb6": "Usuwanie…",
+  "9af647509bb61e63": "Usuń",
+  "165b1e80e7911320": "Otwieranie…",
+  "2b1fe432069e6d5c": "Otwórz",
+  "a39b39523ab25ff6": [
+    "Otwieranie ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Uruchomienie maszyny i LibraOS Engine w środku zajmuje kilka minut."
+  ],
+  "1d6db8abc0d689cc": "Nowa przestrzeń robocza",
+  "86a341a094d78a82": "Otwórz przestrzeń roboczą",
+  "7f0099ebf8d828f8": "Użyj małych liter, cyfr i myślników, zaczynając od litery lub cyfry.",
+  "e2323e92284cb9c5": [
+    "Usunięto ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Brama potwierdziła, że nie przechowuje już niczego z niej."
+  ],
+  "75497f6a69e15d7e": [
+    "Usunięto ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " z tego komputera, ale brama tego nie potwierdziła. Może nadal działać i być rozliczana: sprawdź swoje konto LibraOS."
+  ],
+  "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "aa2c4dfbbe7e3172": "Environment: {names}",
   "96f92e13ce6d567f": "Not given to agents until these are set: {names}",
   "ed9d6a125a8ba5f9": "Saved; type to replace",
@@ -4339,10 +4451,6 @@
     ". No account yet? You can create one there."
   ],
   "e876010ded029674": "Get a new code",
-  "33be61e64f9137f8": "Opłacane przez twój zespół",
-  "dfbd92d79f476a10": "Opłacane przez twój zespół (właściciel: {owner})",
-  "135fe1bb742a6548": "Twój limit: {limit} miesięcznego przydziału, wykorzystano {used}",
-  "a63d6b1b8d7572cc": "Twój limit: {limit} miesięcznego przydziału, wykorzystano {used}, odnowienie {date}",
   "49e8eb3d408b3484": "LibraOS Engine did not change the setting.",
   "9b41cfc6a42a5187": "Local workers at once",
   "0ed3af8010b5b837": "Enter a whole number from 1 to 64.",
@@ -4901,6 +5009,10 @@
   "672171219df96e68": "Naprawianie błędów sprawdzania",
   "3c504678888984ec": "Wypychanie",
   "578bfb362bdb2fd1": "Kończenie",
+  "33be61e64f9137f8": "Opłacane przez twój zespół",
+  "dfbd92d79f476a10": "Opłacane przez twój zespół (właściciel: {owner})",
+  "135fe1bb742a6548": "Twój limit: {limit} miesięcznego przydziału, wykorzystano {used}",
+  "a63d6b1b8d7572cc": "Twój limit: {limit} miesięcznego przydziału, wykorzystano {used}, odnowienie {date}",
   "87e3e1be8d076ca6": "Nie udało się dotrzeć do tego środowiska. Spróbuj ponownie.",
   "74a8fc3d3e10acaf": "Ten link logowania jest niekompletny",
   "820397d04d4ea2df": "Zamknij tę stronę i rozpocznij logowanie ponownie ze swojego agenta.",
@@ -5879,7 +5991,6 @@
   "fd97bb02b958b003": "Automatyzacja",
   "fdd8b3127a343102": "Agent",
   "d506b798402041ab": "Wyślij teraz",
-  "0a390286be34ef82": "Zapisywanie",
   "aa48b4d278b7fae5": "Edytowanie w kompozytorze",
   "49414ffb9aed57ab": "Usuń z kolejki",
   "8b74dfa98765be75": "Wysłane przez LibraOS Next",

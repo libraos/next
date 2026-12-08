@@ -3613,6 +3613,120 @@
   "5b2287f7b10cfa2f": "Offline",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "LibraOS Engine didn’t finish the command.",
+  "8ad652327ecb4e52": "Spending against the limit",
+  "db1fac633a1824c8": "Workspaces",
+  "884aa140f3d6a2db": "A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps running when this computer sleeps, and it’s billed by the hour up to the spending limit set in Engine.",
+  "a8a0a0a44b9af20c": [
+    "Remove the workspace ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "21ec3bc15b4d75e3": "Its machine and disk are deleted, with any work not pushed. Saved snapshots, pushed branches and pull requests, usage records, and credentials copied into it until you revoke them stay.",
+  "a0c832fcfba3914f": "Creating",
+  "5fa281c639117f55": "Starting",
+  "0a390286be34ef82": "Saving",
+  "1e850b13fa5eae43": "Saved",
+  "f1d810e857f3b04c": "Waking",
+  "8ad62b1a33cc9caf": "Saved at the spending limit",
+  "2687b6a69334c7a9": "Not reachable",
+  "545c1cc106c80e43": "The gateway hasn’t named a price.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " an hour while running"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " today"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " this month"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " daily limit"
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " of the ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " monthly limit"
+  ],
+  "eb0deb33c2dc0e9e": "The gateway saved it when the spending limit was reached. Its disk is kept; wake it once the limit allows more, or raise the limit in Engine’s config.toml.",
+  "d217e65c31711c46": "Opened from another computer. Manage it from there.",
+  "76e1e3b9349e773e": "Save",
+  "4d82b54adad6e8b5": "Waking…",
+  "765971c9e3d64be8": "Wake",
+  "235f25266f14adb6": "Removing…",
+  "9af647509bb61e63": "Remove",
+  "165b1e80e7911320": "Opening…",
+  "2b1fe432069e6d5c": "Open",
+  "a39b39523ab25ff6": [
+    "Opening ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Starting the machine and LibraOS Engine inside it takes a few minutes."
+  ],
+  "1d6db8abc0d689cc": "New workspace",
+  "86a341a094d78a82": "Open workspace",
+  "7f0099ebf8d828f8": "Use lowercase letters, digits and hyphens, starting with a letter or digit.",
+  "e2323e92284cb9c5": [
+    "Removed ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". The gateway confirmed it holds nothing more of it."
+  ],
+  "75497f6a69e15d7e": [
+    "Removed ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " from this computer, but the gateway didn’t confirm. It may still be running and billed: check your LibraOS account."
+  ],
+  "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "aa2c4dfbbe7e3172": "Environment: {names}",
   "96f92e13ce6d567f": "Not given to agents until these are set: {names}",
   "ed9d6a125a8ba5f9": "Saved; type to replace",
@@ -4338,10 +4452,6 @@
     ". No account yet? You can create one there."
   ],
   "e876010ded029674": "Get a new code",
-  "33be61e64f9137f8": "Paid by your team",
-  "dfbd92d79f476a10": "Paid by your team (owner: {owner})",
-  "135fe1bb742a6548": "Your limit: {limit} of the monthly allowance, {used} used",
-  "a63d6b1b8d7572cc": "Your limit: {limit} of the monthly allowance, {used} used, resets {date}",
   "49e8eb3d408b3484": "LibraOS Engine did not change the setting.",
   "9b41cfc6a42a5187": "Local workers at once",
   "0ed3af8010b5b837": "Enter a whole number from 1 to 64.",
@@ -4900,6 +5010,10 @@
   "672171219df96e68": "Fixing check failures",
   "3c504678888984ec": "Pushing",
   "578bfb362bdb2fd1": "Finishing",
+  "33be61e64f9137f8": "Paid by your team",
+  "dfbd92d79f476a10": "Paid by your team (owner: {owner})",
+  "135fe1bb742a6548": "Your limit: {limit} of the monthly allowance, {used} used",
+  "a63d6b1b8d7572cc": "Your limit: {limit} of the monthly allowance, {used} used, resets {date}",
   "87e3e1be8d076ca6": "Could not reach this environment. Try again.",
   "74a8fc3d3e10acaf": "This sign-in link is incomplete",
   "820397d04d4ea2df": "Close this page and start the sign-in again from your agent.",
@@ -5878,7 +5992,6 @@
   "fd97bb02b958b003": "Automation",
   "fdd8b3127a343102": "Agent",
   "d506b798402041ab": "Send now",
-  "0a390286be34ef82": "Saving",
   "aa48b4d278b7fae5": "Editing in the composer",
   "49414ffb9aed57ab": "Remove from queue",
   "8b74dfa98765be75": "Sent by LibraOS Next",

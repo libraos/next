@@ -33,6 +33,7 @@ import { AgentdNeedsYou, AgentdRead, AgentdSection, AgentdStatusDetails } from "
 import { TaskWaiting } from "./WorkerPermissionMode";
 import { AgentdCloudSummary } from "./AgentdPageCloud";
 import { AgentdPageWorkers } from "./AgentdPageWorkers";
+import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { AgentdTeamNodeSwitch } from "./AgentdTeamNodeSwitch";
 import { agentdTaskLink } from "./backgroundTasks.logic";
@@ -226,6 +227,7 @@ export function AgentdPage() {
               </AgentdSection>
               {activeEnvironmentId !== null ? (
                 <>
+                  <AgentdPageWorkspaces environmentId={activeEnvironmentId} />
                   <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
                     <AgentdCloudSummary environmentId={activeEnvironmentId} />
                   </AgentdSection>

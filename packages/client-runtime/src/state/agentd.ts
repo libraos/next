@@ -348,6 +348,20 @@ export function createAgentdEnvironmentAtoms<R, E>(
           whenUnknownRequest(WS_METHODS.agentdCloudEstimate, null),
         ),
     }),
+    // Engine answers from a cache under 10 seconds old, so the page's poll asks the gateway at
+    // most every other time. A server older than the list has no Workspaces section.
+    workspaces: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:workspaces",
+      staleTimeMs: 5_000,
+      execute: (_input: Record<string, never>) =>
+        request(WS_METHODS.agentdWorkspaces, {}).pipe(
+          whenUnknownRequest(WS_METHODS.agentdWorkspaces, { state: "unsupported" } as const),
+        ),
+    }),
+    workspaceAction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-action",
+      tag: WS_METHODS.agentdWorkspaceAction,
+    }),
     cloudGitHubConnect: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:cloud-github-connect",
       tag: WS_METHODS.agentdCloudGitHubConnect,

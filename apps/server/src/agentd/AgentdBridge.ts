@@ -33,6 +33,9 @@ import {
   type AgentdCloudEstimate,
   type AgentdCloudEstimateInput,
   type AgentdCloudRepos,
+  type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaces,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
@@ -87,6 +90,7 @@ import * as Stream from "effect/Stream";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
+import { makeWorkspaces } from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   AgentdArgumentError,
@@ -186,6 +190,10 @@ export class AgentdBridge extends Context.Service<
     readonly cloudRepos: (
       input: AgentdCloudReposInput,
     ) => Effect.Effect<AgentdCloudRepos, AgentdError>;
+    readonly workspaces: () => Effect.Effect<AgentdWorkspaces, AgentdError>;
+    readonly workspaceAction: (
+      input: AgentdWorkspaceActionInput,
+    ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
     /** `agentd cloud estimate`; null for any miss, an older Engine's included. */
     readonly cloudEstimate: (
       input: AgentdCloudEstimateInput,
@@ -492,6 +500,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       ),
     bundled: env.AGENTD_DESKTOP_BUNDLED === "1",
   });
+
+  const workspaces = makeWorkspaces({ binary, runProcess: runner.run });
 
   const readShow = (id: string) =>
     args(() => agentdArgs.show(id)).pipe(
@@ -1418,6 +1428,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudGitHubWait: cloud.github.wait,
     cloudRepos: cloud.repos,
     cloudEstimate: cloud.estimate,
+    workspaces: workspaces.list,
+    workspaceAction: workspaces.act,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
     cloudKeyFile,

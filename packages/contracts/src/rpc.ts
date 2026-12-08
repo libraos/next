@@ -465,6 +465,9 @@ import {
   AgentdCloudGitHubConnectResult,
   AgentdCloudRepos,
   AgentdCloudReposInput,
+  AgentdWorkspaceActionInput,
+  AgentdWorkspaceActionResult,
+  AgentdWorkspaces,
   AgentdCloudEstimate,
   AgentdCloudEstimateInput,
   AgentdCloudConfigureInput,
@@ -932,6 +935,8 @@ export const WS_METHODS = {
   agentdCloudGitHubWait: "agentd.cloudGitHubWait",
   agentdCloudRepos: "agentd.cloudRepos",
   agentdCloudEstimate: "agentd.cloudEstimate",
+  agentdWorkspaces: "agentd.workspaces",
+  agentdWorkspaceAction: "agentd.workspaceAction",
   agentdCloudReview: "agentd.cloudReview",
   agentdCloudConfigure: "agentd.cloudConfigure",
   agentdCloudKeyFile: "agentd.cloudKeyFile",
@@ -2978,6 +2983,18 @@ const WsAgentdCloudEstimateRpc = Rpc.make(WS_METHODS.agentdCloudEstimate, {
   error: AgentdRpcError,
 });
 
+const WsAgentdWorkspacesRpc = Rpc.make(WS_METHODS.agentdWorkspaces, {
+  payload: Schema.Struct({}),
+  success: AgentdWorkspaces,
+  error: AgentdRpcError,
+});
+
+const WsAgentdWorkspaceActionRpc = Rpc.make(WS_METHODS.agentdWorkspaceAction, {
+  payload: AgentdWorkspaceActionInput,
+  success: AgentdWorkspaceActionResult,
+  error: AgentdRpcError,
+});
+
 const WsAgentdCloudConfigureRpc = Rpc.make(WS_METHODS.agentdCloudConfigure, {
   payload: AgentdCloudConfigureInput,
   success: AgentdCloudConfigured,
@@ -3699,6 +3716,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudGitHubWaitRpc,
   WsAgentdCloudReposRpc,
   WsAgentdCloudEstimateRpc,
+  WsAgentdWorkspacesRpc,
+  WsAgentdWorkspaceActionRpc,
   WsAgentdCloudReviewRpc,
   WsAgentdCloudConfigureRpc,
   WsAgentdCloudKeyFileRpc,

@@ -350,6 +350,15 @@ export function useAgentdCloudRepos(query: string | null, target: EnvironmentId 
   );
 }
 
+/** Engine's workspaces, this computer's and the account's others. */
+export function useAgentdWorkspaces(target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workspaces({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
 /** What recent cloud jobs with this tool cost; null data when Engine has no estimate. */
 export function useAgentdCloudEstimate(
   tool: AgentdCloudEstimateInput["tool"] | null,

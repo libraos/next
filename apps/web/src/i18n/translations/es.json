@@ -3613,6 +3613,116 @@
   "5b2287f7b10cfa2f": "Sin conexión",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "LibraOS Engine no terminó el comando.",
+  "8ad652327ecb4e52": "Gasto frente al límite",
+  "db1fac633a1824c8": "Espacios de trabajo",
+  "884aa140f3d6a2db": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por horas hasta el límite de gasto fijado en Engine.",
+  "a8a0a0a44b9af20c": [
+    "¿Quitar el espacio de trabajo ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "21ec3bc15b4d75e3": "Se eliminan su máquina y su disco, junto con cualquier trabajo sin subir. Se conservan las instantáneas guardadas, las ramas y pull requests subidas, los registros de uso y las credenciales copiadas en él hasta que las revoques.",
+  "a0c832fcfba3914f": "Creando",
+  "5fa281c639117f55": "Iniciando",
+  "0a390286be34ef82": "Guardando",
+  "1e850b13fa5eae43": "Guardado",
+  "f1d810e857f3b04c": "Reactivando",
+  "8ad62b1a33cc9caf": "Guardado en el límite de gasto",
+  "2687b6a69334c7a9": "No accesible",
+  "545c1cc106c80e43": "La pasarela no ha indicado un precio.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " por hora en ejecución"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " hoy"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " este mes"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " del límite diario de ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " del límite mensual de ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb0deb33c2dc0e9e": "La pasarela lo guardó al alcanzarse el límite de gasto. Su disco se conserva; reactívalo cuando el límite permita más, o sube el límite en el config.toml de Engine.",
+  "d217e65c31711c46": "Abierto desde otro equipo. Adminístralo desde allí.",
+  "76e1e3b9349e773e": "Guardar",
+  "4d82b54adad6e8b5": "Reactivando…",
+  "765971c9e3d64be8": "Reactivar",
+  "235f25266f14adb6": "Quitando…",
+  "9af647509bb61e63": "Quitar",
+  "165b1e80e7911320": "Abriendo…",
+  "2b1fe432069e6d5c": "Abrir",
+  "a39b39523ab25ff6": [
+    "Abriendo ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Iniciar la máquina y LibraOS Engine dentro tarda unos minutos."
+  ],
+  "1d6db8abc0d689cc": "Nuevo espacio de trabajo",
+  "86a341a094d78a82": "Abrir espacio de trabajo",
+  "7f0099ebf8d828f8": "Usa minúsculas, dígitos y guiones, empezando por una letra o un dígito.",
+  "e2323e92284cb9c5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " quitado. La pasarela confirmó que ya no conserva nada de él."
+  ],
+  "75497f6a69e15d7e": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " se quitó de este equipo, pero la pasarela no lo confirmó. Puede seguir ejecutándose y facturándose: revisa tu cuenta de LibraOS."
+  ],
+  "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
   "aa2c4dfbbe7e3172": "Entorno: {names}",
   "96f92e13ce6d567f": "No se da a los agentes hasta que se configuren: {names}",
   "ed9d6a125a8ba5f9": "Guardado; escribe para reemplazar",
@@ -4338,10 +4448,6 @@
     ". ¿Aún no tienes cuenta? Puedes crear una allí."
   ],
   "e876010ded029674": "Obtener un código nuevo",
-  "33be61e64f9137f8": "Pagado por tu equipo",
-  "dfbd92d79f476a10": "Pagado por tu equipo (propietario: {owner})",
-  "135fe1bb742a6548": "Tu límite: {limit} de la asignación mensual, {used} usado",
-  "a63d6b1b8d7572cc": "Tu límite: {limit} de la asignación mensual, {used} usado, se restablece el {date}",
   "49e8eb3d408b3484": "LibraOS Engine no cambió el ajuste.",
   "9b41cfc6a42a5187": "Workers locales a la vez",
   "0ed3af8010b5b837": "Escribe un número entero del 1 al 64.",
@@ -4900,6 +5006,10 @@
   "672171219df96e68": "Corrigiendo los fallos de la comprobación",
   "3c504678888984ec": "Enviando",
   "578bfb362bdb2fd1": "Terminando",
+  "33be61e64f9137f8": "Pagado por tu equipo",
+  "dfbd92d79f476a10": "Pagado por tu equipo (propietario: {owner})",
+  "135fe1bb742a6548": "Tu límite: {limit} de la asignación mensual, {used} usado",
+  "a63d6b1b8d7572cc": "Tu límite: {limit} de la asignación mensual, {used} usado, se restablece el {date}",
   "87e3e1be8d076ca6": "No se pudo acceder a este entorno. Vuelve a intentarlo.",
   "74a8fc3d3e10acaf": "Este enlace de inicio de sesión está incompleto",
   "820397d04d4ea2df": "Cierra esta página y vuelve a iniciar sesión desde tu agente.",
@@ -5876,7 +5986,6 @@
   "fd97bb02b958b003": "Automatización",
   "fdd8b3127a343102": "Agente",
   "d506b798402041ab": "Enviar ahora",
-  "0a390286be34ef82": "Guardando",
   "aa48b4d278b7fae5": "Editando en el cuadro de mensaje",
   "49414ffb9aed57ab": "Quitar de la cola",
   "8b74dfa98765be75": "Enviado por LibraOS Next",

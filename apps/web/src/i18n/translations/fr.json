@@ -3613,6 +3613,116 @@
   "5b2287f7b10cfa2f": "Hors ligne",
   "ff7073d416e5882b": "No task reported.",
   "5d4dbe8e9827c146": "No active workers or team nodes reported.",
+  "cfb09ea8d7dd12c7": "LibraOS Engine n’a pas terminé la commande.",
+  "8ad652327ecb4e52": "Dépenses par rapport à la limite",
+  "db1fac633a1824c8": "Espaces de travail",
+  "884aa140f3d6a2db": "Un espace de travail est une machine dans le cloud avec LibraOS Engine à l’intérieur. Il continue de tourner quand cet ordinateur est en veille, et il est facturé à l’heure jusqu’à la limite de dépenses définie dans Engine.",
+  "a8a0a0a44b9af20c": [
+    "Supprimer l’espace de travail ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ?"
+  ],
+  "21ec3bc15b4d75e3": "Sa machine et son disque sont supprimés, avec tout travail non poussé. Les instantanés enregistrés, les branches et pull requests poussées, les relevés d’usage et les identifiants copiés dedans restent, jusqu’à ce que tu les révoques.",
+  "a0c832fcfba3914f": "Création",
+  "5fa281c639117f55": "Démarrage",
+  "0a390286be34ef82": "Enregistrement",
+  "1e850b13fa5eae43": "Enregistré",
+  "f1d810e857f3b04c": "Réveil",
+  "8ad62b1a33cc9caf": "Enregistré à la limite de dépenses",
+  "2687b6a69334c7a9": "Injoignable",
+  "545c1cc106c80e43": "La passerelle n’a indiqué aucun prix.",
+  "6e4eacf059489386": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " par heure en fonctionnement"
+  ],
+  "f43e3a87ffe288a4": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " aujourd’hui"
+  ],
+  "669917def7ba8121": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ce mois-ci"
+  ],
+  "edb939fb77398c81": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " sur la limite quotidienne de ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "a7b87d3e3129cff2": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " sur la limite mensuelle de ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
+  "eb0deb33c2dc0e9e": "La passerelle l’a enregistré quand la limite de dépenses a été atteinte. Son disque est conservé ; réveille-le quand la limite le permet, ou augmente la limite dans le config.toml d’Engine.",
+  "d217e65c31711c46": "Ouvert depuis un autre ordinateur. Gère-le depuis là.",
+  "76e1e3b9349e773e": "Enregistrer",
+  "4d82b54adad6e8b5": "Réveil…",
+  "765971c9e3d64be8": "Réveiller",
+  "235f25266f14adb6": "Suppression…",
+  "9af647509bb61e63": "Supprimer",
+  "165b1e80e7911320": "Ouverture…",
+  "2b1fe432069e6d5c": "Ouvrir",
+  "a39b39523ab25ff6": [
+    "Ouverture de ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Démarrer la machine et LibraOS Engine à l’intérieur prend quelques minutes."
+  ],
+  "1d6db8abc0d689cc": "Nouvel espace de travail",
+  "86a341a094d78a82": "Ouvrir l’espace de travail",
+  "7f0099ebf8d828f8": "Utilise des minuscules, des chiffres et des tirets, en commençant par une lettre ou un chiffre.",
+  "e2323e92284cb9c5": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " supprimé. La passerelle a confirmé qu’elle n’en conserve plus rien."
+  ],
+  "75497f6a69e15d7e": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " a été supprimé de cet ordinateur, mais la passerelle ne l’a pas confirmé. Il tourne peut-être encore et est facturé : vérifie ton compte LibraOS."
+  ],
+  "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "aa2c4dfbbe7e3172": "Environnement : {names}",
   "96f92e13ce6d567f": "Non fourni aux agents tant que ces réglages ne sont pas définis : {names}",
   "ed9d6a125a8ba5f9": "Enregistré ; saisissez pour remplacer",
@@ -4338,10 +4448,6 @@
     ". Pas encore de compte ? Vous pouvez en créer un sur cette page."
   ],
   "e876010ded029674": "Obtenir un nouveau code",
-  "33be61e64f9137f8": "Payé par votre équipe",
-  "dfbd92d79f476a10": "Payé par votre équipe (propriétaire : {owner})",
-  "135fe1bb742a6548": "Votre limite : {limit} de l’allocation mensuelle, {used} utilisé",
-  "a63d6b1b8d7572cc": "Votre limite : {limit} de l’allocation mensuelle, {used} utilisé, réinitialisée le {date}",
   "49e8eb3d408b3484": "LibraOS Engine n’a pas modifié le réglage.",
   "9b41cfc6a42a5187": "Workers locaux simultanés",
   "0ed3af8010b5b837": "Saisissez un nombre entier de 1 à 64.",
@@ -4900,6 +5006,10 @@
   "672171219df96e68": "Correction des échecs de la vérification",
   "3c504678888984ec": "Envoi en cours",
   "578bfb362bdb2fd1": "Finalisation",
+  "33be61e64f9137f8": "Payé par votre équipe",
+  "dfbd92d79f476a10": "Payé par votre équipe (propriétaire : {owner})",
+  "135fe1bb742a6548": "Votre limite : {limit} de l’allocation mensuelle, {used} utilisé",
+  "a63d6b1b8d7572cc": "Votre limite : {limit} de l’allocation mensuelle, {used} utilisé, réinitialisée le {date}",
   "87e3e1be8d076ca6": "Impossible de joindre cet environnement. Réessayez.",
   "74a8fc3d3e10acaf": "Ce lien de connexion est incomplet",
   "820397d04d4ea2df": "Fermez cette page et relancez la connexion depuis votre agent.",
@@ -5877,7 +5987,6 @@
   "fd97bb02b958b003": "Automatisation",
   "fdd8b3127a343102": "Agent",
   "d506b798402041ab": "Envoyer maintenant",
-  "0a390286be34ef82": "Enregistrement",
   "aa48b4d278b7fae5": "Modification dans la zone de saisie",
   "49414ffb9aed57ab": "Retirer de la file d’attente",
   "8b74dfa98765be75": "Envoyé par LibraOS Next",
