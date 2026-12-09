@@ -1,0 +1,430 @@
+import { RegistryContext } from "@effect/atom-react";
+import {
+  EnvironmentId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ServerConfig,
+  type ServerProvider,
+} from "@t3tools/contracts";
+import { AtomRegistry } from "effect/reactivity";
+import * as Schema from "effect/Schema";
+import { useState } from "react";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+
+import { render } from "../../../test/render";
+import { deriveProviderInstanceEntries } from "../../providerInstances";
+import { serverEnvironment } from "../../state/server";
+import { ProviderModelPicker } from "./ProviderModelPicker";
+
+const environmentId = EnvironmentId.make("picker-test");
+const decodeServerConfig = Schema.decodeUnknownSync(ServerConfig);
+
+/** A registry holding this environment's server config, disposed with `stack`. */
+function pickerRegistry(
+  stack: DisposableStack,
+  showOtherAgents: boolean,
+  allowedDrivers?: readonly string[],
+) {
+  const config = decodeServerConfig({
+    environment: {
+      environmentId,
+      label: "Desk",
+      platform: { os: "linux", arch: "x64" },
+      serverVersion: "1.0.0",
+      orchestrationProtocolVersion: 2,
+      capabilities: {},
+    },
+    auth: {
+      policy: "loopback-browser",
+      bootstrapMethods: ["one-time-token"],
+      sessionMethods: ["browser-session-cookie"],
+      sessionCookieName: "t3_session",
+    },
+    cwd: "/workspace",
+    keybindingsConfigPath: "/workspace/keybindings.json",
+    keybindings: [],
+    issues: [],
+    providers: [],
+    availableEditors: [],
+    observability: {
+      logsDirectoryPath: "/workspace/logs",
+      localTracingEnabled: false,
+      otlpTracesEnabled: false,
+      otlpMetricsEnabled: false,
+    },
+    settings: { showOtherAgents },
+    ...(allowedDrivers === undefined
+      ? {}
+      : {
+          managedPolicy: {
+            organization: "Example Corp",
+            lockedSettings: [],
+            limits: { providers: { allowedDrivers } },
+          },
+        }),
+  });
+  const configAtom = serverEnvironment.configValueAtom(environmentId);
+  const registry = stack.adopt(
+    AtomRegistry.make({ initialValues: [[configAtom, config, { skipInitialRun: true }]] }),
+    (registry) => registry.dispose(),
+  );
+  stack.defer(registry.mount(configAtom));
+  return registry;
+}
+
+function provider(
+  instanceId: string,
+  driver: string,
+  overrides: Partial<ServerProvider> = {},
+): ServerProvider {
+  return {
+    instanceId: ProviderInstanceId.make(instanceId),
+    driver: ProviderDriverKind.make(driver),
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+    ...overrides,
+  };
+}
+
+const hoverChoices = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-model-source-choice]")].map(
+    (choice) => choice.dataset.modelSourceChoice,
+  );
+
+it.each([
+  { profile: "fresh", showOtherAgents: false, expected: ["Claude", "Codex"] },
+  {
+    profile: "managed",
+    showOtherAgents: true,
+    allowedDrivers: ["cursor"],
+    expected: ["Existing Work Agent"],
+  },
+  {
+    profile: "locked to a hidden agent",
+    showOtherAgents: false,
+    locked: true,
+    expected: ["Existing Work Agent"],
+  },
+])(
+  "lists models from the right agents in a $profile profile",
+  async ({ showOtherAgents, allowedDrivers, locked, expected }) => {
+    using stack = new DisposableStack();
+    const registry = pickerRegistry(stack, showOtherAgents, allowedDrivers);
+    const entries = deriveProviderInstanceEntries(
+      ["claudeAgent", "codex", "cursor"].map((driver) =>
+        provider(driver, driver, {
+          ...(driver === "cursor" ? { displayName: "Existing Work Agent" } : {}),
+          models: [{ slug: "model", name: `${driver} model`, isCustom: false, capabilities: {} }],
+        }),
+      ),
+    );
+    await using screen = await render(
+      <RegistryContext.Provider value={registry}>
+        <ProviderModelPicker
+          environmentId={environmentId}
+          activeInstanceId={ProviderInstanceId.make(locked ? "cursor" : "codex")}
+          model="model"
+          lockedProvider={locked ? ProviderDriverKind.make("cursor") : null}
+          instanceEntries={entries}
+          modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+          onInstanceModelChange={vi.fn()}
+        />
+      </RegistryContext.Provider>,
+    );
+    await screen
+      .getByRole("button", { name: locked ? "cursor model" : "codex model", exact: true })
+      .click();
+    // Every agent's model has the same id, so they share one row that offers each when pointed at.
+    await page.getByRole("option").first().hover();
+    await vi.waitFor(() => {
+      const sources = [...document.querySelectorAll<HTMLElement>("[data-model-source]")].map(
+        (source) => source.dataset.modelSource,
+      );
+      expect(expected.length > 1 ? hoverChoices() : sources).toEqual(expected);
+    });
+  },
+);
+
+it("names the built-in Claude Code apart from a gateway's agents on a shared model", async () => {
+  const builtInClaude = ProviderInstanceId.make("claudeAgent");
+  const entries = deriveProviderInstanceEntries([
+    provider("claudeAgent", "claudeAgent", { displayName: "Claude Code" }),
+    provider("gw-abc-claude", "claudeAgent", { displayName: "Claude Code · Work GW" }),
+    provider("gw-abc-codex", "codex", { displayName: "Codex · Work GW" }),
+  ]);
+  const models = [{ slug: "chat-small", name: "chat-small" }];
+
+  function Picker() {
+    const [selection, setSelection] = useState({ instanceId: builtInClaude, model: "chat-small" });
+    return (
+      <ProviderModelPicker
+        environmentId={null}
+        activeInstanceId={selection.instanceId}
+        model={selection.model}
+        isComposerOwned
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, models]))}
+        triggerAriaLabel="Choose model"
+        onInstanceModelChange={(instanceId, model) => setSelection({ instanceId, model })}
+      />
+    );
+  }
+
+  await using screen = await render(<Picker />);
+  await expect
+    .element(screen.getByText("Claude Code (built-in) · chat-small", { exact: true }))
+    .toBeVisible();
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await page.getByRole("option", { name: /chat-small/ }).hover();
+  await vi.waitFor(() =>
+    expect(hoverChoices()).toEqual(["Claude Code", "Work GW · Claude Code", "Work GW · Codex"]),
+  );
+  await page.getByRole("button", { name: "Work GW · Claude Code", exact: true }).click();
+  await expect
+    .element(screen.getByText("Claude Code · Work GW · chat-small", { exact: true }))
+    .toBeVisible();
+});
+
+it("shows a gateway source whose agent is not installed as needing it, with an install action", async () => {
+  using stack = new DisposableStack();
+  const registry = pickerRegistry(stack, false);
+  const gatewayClaude = ProviderInstanceId.make("gw-abc-claude");
+  const gatewayCodex = ProviderInstanceId.make("gw-abc-codex");
+  const entries = deriveProviderInstanceEntries([
+    provider(gatewayClaude, "claudeAgent", {
+      displayName: "Claude Code · Work GW",
+      installed: false,
+      status: "error",
+      auth: { status: "unknown" },
+    }),
+    provider(gatewayCodex, "codex", { displayName: "Codex · Work GW" }),
+  ]);
+  const onInstanceModelChange = vi.fn();
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={environmentId}
+        activeInstanceId={gatewayCodex}
+        model="chat-small"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={
+          new Map([
+            [
+              gatewayClaude,
+              [
+                { slug: "chat-small", name: "chat-small" },
+                { slug: "claude-only", name: "claude-only" },
+              ],
+            ],
+            [gatewayCodex, [{ slug: "chat-small", name: "chat-small" }]],
+          ])
+        }
+        triggerAriaLabel="Choose model"
+        onInstanceModelChange={onInstanceModelChange}
+      />
+    </RegistryContext.Provider>,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  // A model only the missing agent offers is no row of its own.
+  await page.getByRole("option", { name: /chat-small/ }).hover();
+  expect(page.getByRole("option", { name: /claude-only/ }).query()).toBeNull();
+  await expect
+    .element(page.getByRole("button", { name: "Work GW · needs Claude Code", exact: true }))
+    .toBeDisabled();
+  await expect
+    .element(page.getByText("Work GW needs Claude Code, which is not installed.", { exact: false }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Install Claude Code", exact: true }).click();
+  await vi.waitFor(() => {
+    expect(screen.router?.state.location.pathname).toBe("/welcome");
+    expect(screen.router?.state.location.hash).toBe(`agents:${environmentId}`);
+  });
+  expect(onInstanceModelChange).not.toHaveBeenCalled();
+});
+
+it("offers every source of a model shared by four of them when pointed at", async () => {
+  const entries = deriveProviderInstanceEntries(
+    ["claudeAgent", "codex", "opencode", "extra-codex"].map((id) =>
+      provider(id, id === "extra-codex" ? "codex" : id),
+    ),
+  );
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={ProviderInstanceId.make("claudeAgent")}
+      model="shared"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={
+        new Map(entries.map((entry) => [entry.instanceId, [{ slug: "shared", name: "shared" }]]))
+      }
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await page.getByRole("option", { name: /shared/ }).hover();
+  await vi.waitFor(() => expect(hoverChoices()).toHaveLength(4));
+});
+
+it("folds every source but the thread's past two, and keeps one the user opened open", async () => {
+  localStorage.clear();
+  using stack = new DisposableStack();
+  stack.defer(() => localStorage.clear());
+  const registry = pickerRegistry(stack, false);
+  const entries = deriveProviderInstanceEntries(
+    [
+      { id: "claudeAgent", driver: "claudeAgent", name: "Claude" },
+      { id: "codex", driver: "codex", name: "Codex" },
+      { id: "libraosCodex", driver: "codex", name: "Codex · LibraOS" },
+    ].map(({ id, driver, name }) =>
+      provider(id, driver, {
+        displayName: name,
+        models: ["a", "b"].map((slug) => ({
+          slug: `${id}-${slug}`,
+          name: `${id}-${slug}`,
+          isCustom: false,
+          capabilities: {},
+        })),
+      }),
+    ),
+  );
+  await using screen = await render(
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={environmentId}
+        activeInstanceId={ProviderInstanceId.make("codex")}
+        model="codex-a"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        onInstanceModelChange={vi.fn()}
+      />
+    </RegistryContext.Provider>,
+  );
+  const trigger = screen.getByRole("button", { name: "codex-a", exact: true });
+  const libraosRow = page.getByRole("option", { name: /^libraosCodex-a/ });
+  await trigger.click();
+  await expect.element(page.getByRole("option", { name: /^codex-b/ })).toBeVisible();
+  await expect.element(libraosRow).not.toBeInTheDocument();
+  await page.getByRole("option", { name: "Codex · LibraOS: 2 models" }).click();
+  await expect.element(libraosRow).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(libraosRow).not.toBeInTheDocument();
+
+  await trigger.click();
+  await expect.element(libraosRow).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Claude: 2 models" })).toBeVisible();
+  await page.getByRole("option", { name: "Show fewer Codex · LibraOS models" }).click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("option", { name: /^codex-b/ })).not.toBeInTheDocument();
+
+  await trigger.click();
+  await expect
+    .element(page.getByRole("option", { name: "Codex · LibraOS: 2 models" }))
+    .toBeVisible();
+  await expect.element(libraosRow).not.toBeInTheDocument();
+});
+
+it("titles a gateway's model families by maker and picks the model by its raw id", async () => {
+  const gateway = ProviderInstanceId.make("gw-abc-claude");
+  const models = ["anthropic/claude-sonnet-5", "gemini/gemini-2.5-pro", "Qwen/Qwen4-35B-A3B"].map(
+    (slug) => ({
+      slug,
+      name: slug,
+      subProvider: slug.split("/")[0]!,
+      isCustom: true,
+      capabilities: {},
+    }),
+  );
+  const entries = deriveProviderInstanceEntries([
+    provider(gateway, "claudeAgent", {
+      displayName: "Claude Code · Work GW",
+      models,
+      subProviders: ["anthropic", "gemini", "Qwen"].map((name) => ({ name })),
+    }),
+  ]);
+  const onInstanceModelChange = vi.fn();
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={gateway}
+      model="Qwen/Qwen4-35B-A3B"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={new Map([[gateway, models]])}
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={onInstanceModelChange}
+    />,
+  );
+  const trigger = screen.getByRole("button", { name: "Choose model" });
+  await expect.element(trigger).toHaveTextContent("Qwen4-35B-A3B");
+  await trigger.click();
+  await vi.waitFor(() =>
+    expect(
+      [...document.querySelectorAll<HTMLElement>('[role="option"][aria-expanded]')].map(
+        (section) => section.querySelector(".truncate")?.textContent,
+      ),
+    ).toEqual(["Anthropic · Work GW", "Google · Work GW", "Qwen · Work GW"]),
+  );
+  // The thread's family opens, and its rows name the maker the same way.
+  await expect
+    .element(page.getByRole("option", { name: /Qwen4-35B-A3B/ }).getByText("Qwen", { exact: true }))
+    .toBeVisible();
+
+  await page.getByRole("option", { name: /^Google/ }).click();
+  const gemini = page.getByRole("option", { name: /gemini-2\.5-pro/ });
+  await expect.element(gemini.getByText("Google", { exact: true })).toBeVisible();
+  await gemini.click();
+  expect(onInstanceModelChange).toHaveBeenLastCalledWith(gateway, "gemini/gemini-2.5-pro");
+});
+
+it("marks a Claude model served by a third-party relay", async () => {
+  const entries = deriveProviderInstanceEntries(
+    [
+      { id: "claudeAgent", endpoint: undefined, slug: "claude-official" },
+      { id: "claude_relay", endpoint: "https://relay.example.com", slug: "claude-relay" },
+    ].map(({ id, endpoint, slug }) =>
+      provider(id, "claudeAgent", {
+        displayName: id === "claude_relay" ? "Claude Relay" : "Claude",
+        auth: {
+          status: "authenticated",
+          ...(endpoint ? { type: "customEndpoint", label: "Custom API endpoint", endpoint } : {}),
+        },
+        models: [{ slug, name: slug, isCustom: false, capabilities: {} }],
+      }),
+    ),
+  );
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={ProviderInstanceId.make("claudeAgent")}
+      model="claude-official"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "claude-official", exact: true }).click();
+  await expect.element(page.getByRole("option", { name: /claude-relay/ })).toBeVisible();
+  const relayBadges = [...document.querySelectorAll<HTMLElement>("[data-model-relay]")].map(
+    (badge) => [
+      badge.dataset.modelRelay,
+      badge.closest("[role=option]")?.textContent?.includes("claude-relay"),
+    ],
+  );
+  expect(relayBadges).toEqual([["relay.example.com", true]]);
+});
