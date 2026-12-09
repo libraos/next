@@ -16,6 +16,7 @@ import {
   libraosPlan,
   libraosPlansList,
   libraosReadyAgents,
+  libraosSignedInAs,
   libraosTeamOwner,
 } from "./libraosAccount.logic";
 
@@ -142,6 +143,42 @@ describe("team member", () => {
       libraosMemberLimitReached(memberCredits({ plan: { name: "Team", memberLimit: null } })),
     ).toBe(false);
     expect(libraosMemberLimitReached(memberCredits({ plan: null }))).toBe(false);
+  });
+});
+
+describe("libraosSignedInAs", () => {
+  const account = (email: string, workspace = "") => ({ email, workspace });
+
+  it("is an API key for a pasted key, whatever the balance says", () => {
+    expect(libraosSignedInAs(null, credits())).toEqual({ kind: "apiKey" });
+    expect(libraosSignedInAs(null, memberCredits())).toEqual({ kind: "apiKey" });
+  });
+
+  it("names the owner's email, and the workspace only when it adds something", () => {
+    expect(libraosSignedInAs(account("ada@example.com", "Lab"), credits())).toEqual({
+      kind: "owner",
+      email: "ada@example.com",
+      workspace: "Lab",
+    });
+    for (const workspace of ["", "  ", "Ada@Example.com"]) {
+      expect(libraosSignedInAs(account("ada@example.com", workspace), null)).toEqual({
+        kind: "owner",
+        email: "ada@example.com",
+        workspace: null,
+      });
+    }
+  });
+
+  it("names a team member's email and their team's owner", () => {
+    expect(libraosSignedInAs(account("bo@example.com", "Team"), memberCredits())).toEqual({
+      kind: "member",
+      email: "bo@example.com",
+      owner: "owner@example.com",
+    });
+  });
+
+  it("says nothing for a sign-in that named no email", () => {
+    expect(libraosSignedInAs(account(" ", "Lab"), credits())).toBeNull();
   });
 });
 

@@ -47,6 +47,13 @@ if (JSON.parse(settingsText).disableAllHooks !== true) {
 if (process.env.T3_FAKE_CLAUDE_SETTINGS_LOG) {
   NodeFS.writeFileSync(process.env.T3_FAKE_CLAUDE_SETTINGS_LOG, settingsText);
 }
+if (process.env.T3_FAKE_CLAUDE_KEY_LOG) {
+  const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN } = process.env;
+  NodeFS.writeFileSync(
+    process.env.T3_FAKE_CLAUDE_KEY_LOG,
+    JSON.stringify({ ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN }),
+  );
+}
 const cwdMustNotBe = process.env.T3_FAKE_CLAUDE_CWD_MUST_NOT_BE;
 if (cwdMustNotBe && NodeFS.realpathSync(process.cwd()) === NodeFS.realpathSync(cwdMustNotBe)) {
   fail("text generation ran in the project directory", 11);

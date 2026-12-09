@@ -22,10 +22,18 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { Button } from "../ui/button";
 import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
+import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
 import { dashShown } from "./workspaces.logic";
 
 type Terminal = Extract<AgentdWorkspaceSession, { kind: "terminal" }>;
 type DashShown = ReturnType<typeof dashShown>;
+
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+/** A forwarded port listens on the loopback address of the computer running Engine. */
+function portsOpenHere() {
+  return Boolean(window.desktopBridge) || LOOPBACK.has(window.location.hostname);
+}
 
 /** A running workspace's Terminal (`workspace ssh`) and Open dash (`workspace dash`). */
 export function AgentdWorkspaceAccess({
@@ -47,6 +55,7 @@ export function AgentdWorkspaceAccess({
     agentdEnvironment.workspaceCredential.permissionAtom(environmentId),
   );
   const [credentials, setCredentials] = useState(false);
+  const [ports, setPorts] = useState(false);
   const primary = usePrimaryEnvironmentId();
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [ended, setEnded] = useState(false);
@@ -76,6 +85,7 @@ export function AgentdWorkspaceAccess({
   );
 
   if (!allowed) return <div className="flex flex-wrap gap-2">{children}</div>;
+  const portsHere = environmentId === primary && portsOpenHere();
 
   async function toggleTerminal() {
     setError(null);
@@ -158,6 +168,20 @@ export function AgentdWorkspaceAccess({
             <T>Open dash</T>
           )}
         </Button>
+        {portsHere ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            aria-expanded={ports}
+            onClick={() => {
+              setError(null);
+              setPorts((open) => !open);
+            }}
+          >
+            {ports ? <T>Hide ports</T> : <T>Ports</T>}
+          </Button>
+        ) : null}
         {credentialsAllowed ? (
           <Button
             type="button"
@@ -177,6 +201,9 @@ export function AgentdWorkspaceAccess({
           name={name}
           onUpdated={onCredentialUpdated}
         />
+      ) : null}
+      {ports ? (
+        <AgentdWorkspacePorts environmentId={environmentId} name={name} onError={setError} />
       ) : null}
       {dash === "open" && shown?.kind === "browser" ? (
         <p className="text-muted-foreground">

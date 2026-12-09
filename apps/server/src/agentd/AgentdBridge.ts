@@ -44,6 +44,7 @@ import {
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceGatewayKey,
   type AgentdWorkspaceGatewayKeyInput,
+  type AgentdWorkspacePorts,
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
@@ -209,6 +210,8 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceGatewayKey: (
       input: AgentdWorkspaceGatewayKeyInput,
     ) => Effect.Effect<AgentdWorkspaceGatewayKey, AgentdError>;
+    /** `workspace ports`: what listens inside a workspace. */
+    readonly workspaceListening: (name: string) => Effect.Effect<AgentdWorkspacePorts, AgentdError>;
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
@@ -1465,6 +1468,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceTask: workspaces.task,
     workspaceDefaults: workspaces.defaults,
     workspaceAction: workspaces.act,
+    workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
     workspaceCredential: workspaceCredentials.credential,
     cloudReview,

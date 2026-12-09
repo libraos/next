@@ -3924,6 +3924,8 @@
   "871625f40ba78a3d": "Dashboard schließen",
   "1df00de05b51b3cb": "Dashboard wird geöffnet…",
   "e32354223110eee5": "Dashboard öffnen",
+  "96e4ae0136701168": "Ports ausblenden",
+  "8dbd1af8b465b39a": "Ports",
   "df31445817c2a770": "Zugangsdaten ausblenden",
   "9a9a0b180431832f": "Zugangsdaten",
   "9807a16f5d609c2c": "Das Dashboard wurde in deinem Browser geöffnet. Es läuft, bis du es hier schließt.",
@@ -3983,6 +3985,23 @@
   "3fcb3801fcd41c6c": "Gateway-Adresse",
   "00f30d156d4a5c56": "Gateway-Schlüssel",
   "cfebf10d05a066bb": "Schlüssel speichern",
+  "68f5f4e94ac9b6d4": "Ports in {name}",
+  "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
+  "6e7fc6e6f0914ae6": "Es wird gelesen, was im Workspace lauscht…",
+  "e908b635dea02395": "In diesem Workspace lauscht nichts.",
+  "266ff6132d545ccb": "Leite einen Port weiter, um ihn auf diesem Computer zu öffnen.",
+  "a7e74ca5996ee348": "Wird weitergeleitet…",
+  "5cdbac5a24a5c12c": "Weiterleiten",
+  "0bc72950072ee1aa": [
+    "auf ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "115c69de3202f664": "Öffnen",
+  "6c94321b218051fa": "Weiterleitung beenden",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4481,8 +4500,74 @@
   "edacf4eaab783885": "Kein Plan",
   "d3aeed1e9ba612b6": "Plan wird gelesen…",
   "dbab8e4e1bf9ee0b": "Plan nicht verfügbar",
+  "907c5fa74aa6fad2": "Mit einem API-Schlüssel verbunden",
   "5592a38962f5ef36": "LibraOS Console öffnen",
   "5e06a7900d90677f": "Pläne",
+  "810d91c424589084": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · Teammitglied"
+  ],
+  "e1a637f3f05b4804": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · Mitglied im Team von ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
+  "d4bbb5e94fff4da3": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Guthaben nach dem Plan-Limit nutzen",
   "28ebbeaa02a7fee3": "Wenn das Limit deines Plans erreicht ist, machst du mit deinem LibraOS-Guthaben weiter.",
   "b9ad34bb7656f9ff": "Ändere es in der LibraOS Console.",
@@ -6562,14 +6647,6 @@
       "v": "v"
     },
     " fehlgeschlagen"
-  ],
-  "0bc72950072ee1aa": [
-    "auf ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
   ],
   "3237699bd13dd4bb": "Subagent stoppen",
   "075398ac562d74b0": "Agentensitzung trennen",
@@ -15014,7 +15091,6 @@
   "672a3dae06b39402": "Auf eigener Seite öffnen",
   "7755500a4cde5066": "Bereich schließen",
   "b8dcbc93a2ca1861": "Diese Ausführung führt es nicht mehr auf.",
-  "115c69de3202f664": "Öffnen",
   "a2bbf464a3be4882": "{count, plural, =1 {1. Versuch} =2 {2. Versuch} =3 {3. Versuch} other {{count}. Versuch}}",
   "0398ca6c1d24b92d": "wartet, als Nächstes dran",
   "0af6d5ffd5166214": "{count, plural, one {wartet, {count} davor} other {wartet, {count} davor}}",
