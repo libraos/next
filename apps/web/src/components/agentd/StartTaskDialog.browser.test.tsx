@@ -18,7 +18,9 @@ import {
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentAuthorizationError,
   EnvironmentId,
+  type ModelSelection,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
+  ProviderInstanceId,
   ThreadId,
   type ExecutionEnvironmentPlatformOs,
   type LibraosCloudRoute,
@@ -100,7 +102,21 @@ const state = vi.hoisted(() => ({
   estimatesAsked: [] as string[],
   // Engine's `workspace list --json`, as the Run on picker reads it.
   workspaces: [] as AgentdWorkspace[],
+  // Next's default agent and model in Settings, on the task's server.
+  modelSelection: null as ModelSelection | null,
 }));
+
+vi.mock("~/hooks/useSettings", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/hooks/useSettings")>();
+  const { DEFAULT_SERVER_SETTINGS } = await import("@t3tools/contracts");
+  return {
+    ...actual,
+    useEnvironmentSettings: (_environmentId: unknown, selector?: (settings: never) => unknown) => {
+      const settings = { ...DEFAULT_SERVER_SETTINGS, defaultModelSelection: state.modelSelection };
+      return selector ? selector(settings as never) : settings;
+    },
+  };
+});
 
 vi.mock("~/lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -332,6 +348,7 @@ function setup(
   state.cloudEstimates = {};
   state.estimatesAsked = [];
   state.workspaces = [];
+  state.modelSelection = null;
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -738,6 +755,49 @@ it("runs a task in a workspace from Run on, without this checkout's branch gate"
   });
   // The local branch is main, which a task here may not start from.
   expect(state.refresh).not.toHaveBeenCalled();
+});
+
+it("starts a task in a workspace with the agent from your settings, which the person can change", async () => {
+  setup("main");
+  state.cloud = {
+    supported: false,
+    project: "fork-owner/export",
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.workspaces = [WORKSPACE];
+  state.modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-777aaa", started: true, note: null, workspace: "dev" }),
+  );
+  await using _screen = await renderDialog();
+  await fillTask();
+  await page.getByRole("combobox", { name: "Run on" }).click();
+  await page.getByRole("option", { name: "Workspace dev (saved: Start wakes it)" }).click();
+  const worker = page.getByRole("combobox", { name: "Worker", exact: true });
+  await expect.element(worker).toHaveTextContent("Codex");
+  const fromSettings = page.getByText("From your settings. You can pick another for this task.");
+  await expect.element(fromSettings).toBeVisible();
+  await worker.click();
+  await page.getByRole("option", { name: "Claude Code", exact: true }).click();
+  await expect.element(fromSettings).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ worker: "claude", workspace: "dev" }),
+  });
+});
+
+it("keeps LibraOS Engine's default worker for a task on this computer", async () => {
+  setup("feature/export");
+  state.modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" };
+  await using _screen = await renderDialog();
+  await expect
+    .element(page.getByRole("combobox", { name: "Worker", exact: true }))
+    .toHaveTextContent("opencode");
+  await expect.element(page.getByText(/From your settings/)).not.toBeInTheDocument();
 });
 
 it("sends the same request key when Start is pressed again, and a new one for a changed task", async () => {

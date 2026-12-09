@@ -57,7 +57,7 @@ import {
   type TaskFields,
 } from "./startTask.logic";
 import { workerReadiness } from "./agentdVisibility.logic";
-import { useWorkerDefaults } from "./workerSettings";
+import { useSettingsWorker, useWorkerDefaults } from "./workerSettings";
 import {
   allowancePromptKey,
   allowanceWindow,
@@ -198,7 +198,15 @@ export function useTaskPlan({
   // What an edit starts from: the budget stays as typed, so the default stays a default.
   const editable: TaskFields = { ...filled, budget: fields.budget };
   const validation = prepareTaskFields(filled, { dollarBudgets });
-  const worker = filled.worker ?? status.data?.defaultWorker ?? null;
+  // In a workspace the worker follows the agent Settings starts sessions with, not Engine's default.
+  const settingsWorker = useSettingsWorker(environmentId, taskThread?.projectId ?? null);
+  const workerFromSettings =
+    inWorkspace !== null && filled.worker === null && settingsWorker !== null;
+  const worker =
+    filled.worker ??
+    (workerFromSettings ? settingsWorker : null) ??
+    status.data?.defaultWorker ??
+    null;
   const branch = git.data && inWorkspace === null ? taskBranchProblem(git.data) : null;
   // Where Engine would place an automatic task, shown before Start; Engine decides at Start.
   const route = cloud.routing.route;
@@ -691,6 +699,7 @@ export function useTaskPlan({
     editable,
     validation,
     worker,
+    workerFromSettings,
     branch,
     gatewayConnected,
     git,
