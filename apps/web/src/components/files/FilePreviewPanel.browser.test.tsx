@@ -507,6 +507,7 @@ describe("source file scroll", () => {
       startLine: 65,
       initialScrollLine: 65,
       direction: "down" as const,
+      anchorUnmountsBeforeTarget: false,
       targetFirstMounted: 101,
       expectedIncludedLine: 121,
     },
@@ -515,6 +516,7 @@ describe("source file scroll", () => {
       startLine: 5,
       initialScrollLine: null,
       direction: "down" as const,
+      anchorUnmountsBeforeTarget: true,
       targetFirstMounted: 101,
       expectedIncludedLine: 121,
     },
@@ -523,6 +525,7 @@ describe("source file scroll", () => {
       startLine: 385,
       initialScrollLine: 385,
       direction: "up" as const,
+      anchorUnmountsBeforeTarget: false,
       targetFirstMounted: 201,
       expectedIncludedLine: 290,
     },
@@ -533,6 +536,7 @@ describe("source file scroll", () => {
       startLine,
       initialScrollLine,
       direction,
+      anchorUnmountsBeforeTarget,
       targetFirstMounted,
       expectedIncludedLine,
     }) => {
@@ -607,12 +611,27 @@ describe("source file scroll", () => {
         });
 
       const startX = direction === "up" ? startRect.left + 140 : startRect.left + 2;
+      // One end of the browser's selection in the editor, as a line and column of the file.
+      const caret = (boundary: "start" | "end") => {
+        const range = document
+          .getSelection()
+          ?.getComposedRanges({ shadowRoots: [shadowRoot()!] })[0];
+        const node = boundary === "start" ? range?.startContainer : range?.endContainer;
+        const row = (node instanceof Element ? node : node?.parentElement)?.closest("[data-line]");
+        expect(row).toBeTruthy();
+        const before = document.createRange();
+        before.setStart(row!, 0);
+        before.setEnd(node!, boundary === "start" ? range!.startOffset : range!.endOffset);
+        return { line: Number(row!.getAttribute("data-line")), column: before.toString().length };
+      };
       // The editor records the drag anchor on the press's selectionchange; drag only after it.
       const anchored = new Promise((resolve) =>
         document.addEventListener("selectionchange", resolve, { once: true }),
       );
       await mouse("mousePressed", startX, startRect.top + 5);
       await anchored;
+      const anchor = caret("start");
+      expect(anchor.line).toBe(startLine);
       await mouse("mouseMoved", startRect.left + 80, nearEdgeY);
       // Native drag autoscroll moves one step per frame, so a slow runner can take seconds to
       // cross a window. Scroll a few rows at a time instead, extending the drag after each step.
@@ -622,7 +641,12 @@ describe("source file scroll", () => {
           ? firstMounted >= targetFirstMounted
           : firstMounted <= targetFirstMounted;
       };
+      const anchorMounted = () =>
+        [...rows()].some((row) => row.getAttribute("data-line") === String(startLine));
+      expect(anchorMounted()).toBe(true);
+      let unmountedBeforeTarget = false;
       for (let step = 0; step < 20 && !reachedTarget(); step++) {
+        if (!anchorMounted()) unmountedBeforeTarget = true;
         scroller.scrollTop += (direction === "down" ? 20 : -20) * startRect.height;
         await vi.waitFor(() => {
           const topLine = String(Math.floor(scroller.scrollTop / startRect.height) + 1);
@@ -631,7 +655,12 @@ describe("source file scroll", () => {
         await mouse("mouseMoved", startRect.left + 80, outsideEdgeY);
       }
       expect(reachedTarget()).toBe(true);
+      // Mid-drag for the second case; for the others, only the target window drops the anchor.
+      expect(unmountedBeforeTarget).toBe(anchorUnmountsBeforeTarget);
+      expect(anchorMounted()).toBe(false);
       await mouse("mouseReleased", startRect.left + 80, outsideEdgeY);
+      // The browser keeps the drag's live end; its other end now sits on the first mounted row.
+      const focus = caret(direction === "down" ? "end" : "start");
 
       const overlayRanges = shadowRoot()!.querySelectorAll("[data-selection-range]");
       expect(overlayRanges.length).toBeGreaterThan(0);
@@ -648,8 +677,12 @@ describe("source file scroll", () => {
       );
       expect(handled).toBe(true);
       const copied = clipboardData.getData("text/plain");
-      expect(copied).toContain(`line ${startLine} `);
       expect(copied).toContain(`line ${expectedIncludedLine} markdown content`);
+      // Exactly from the unmounted anchor to the live end, not from the mounted row it left.
+      const offset = ({ line, column }: { line: number; column: number }) =>
+        lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0) + column;
+      const [from, to] = direction === "down" ? [anchor, focus] : [focus, anchor];
+      expect(copied).toBe(contents.slice(offset(from), offset(to)));
     },
   );
 });

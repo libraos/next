@@ -17,9 +17,12 @@ const listedPaths = (command: Command.Command.Any, prefix: string): ReadonlyArra
 };
 
 describe("resolveFeedbackSubject", () => {
-  it("keeps every listed t3 command as the subject", () => {
+  it("keeps every listed lnext command as the subject, under any of the command's names", () => {
     const paths = listedPaths(makeCli({ cloudEnabled: true }), "");
-    expect(paths).toContain("t3 thread send");
-    expect(paths.filter((path) => resolveFeedbackSubject(path, []) !== path)).toEqual([]);
+    expect(paths).toContain("lnext thread send");
+    for (const name of ["lnext", "libraos-next", "agentd-next", "t3"]) {
+      const named = (path: string) => path.replace(/^lnext/u, name);
+      expect(paths.filter((path) => resolveFeedbackSubject(named(path), []) !== path)).toEqual([]);
+    }
   });
 });

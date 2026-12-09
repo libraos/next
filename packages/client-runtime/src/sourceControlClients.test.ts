@@ -1,6 +1,13 @@
 import { SourceControlProviderKind } from "@t3tools/contracts";
+import {
+  gitHubCliInstallHint,
+  gitLabCliInstallHint,
+  jujutsuInstallHint,
+} from "@t3tools/source-control-core/shared/installHints";
+import { mFallback, type M } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
+import { sourceControlInstallHintText } from "./contractLabels.ts";
 import { appSignInTargetForRemote, sourceControlClients } from "./sourceControlClients.ts";
 
 const parse = (url: string) => {
@@ -232,6 +239,25 @@ describe("appSignInTargetForRemote", () => {
         host: "github.com",
         repository: "octocat/Hello-World",
       });
+    }
+  });
+});
+
+describe("sourceControlInstallHintText", () => {
+  const hints = [jujutsuInstallHint, gitHubCliInstallHint, gitLabCliInstallHint];
+
+  it.each(["darwin", "linux", "win32"])("translates every %s install hint", (platform) => {
+    for (const hint of hints.map((forPlatform) => forPlatform(platform))) {
+      // An unknown hint comes back as is without reaching the translator.
+      let translated = 0;
+      const resolve: M = (message, options) => {
+        translated += 1;
+        return mFallback(message, options);
+      };
+      expect(sourceControlInstallHintText(hint, resolve)).toBe(hint);
+      expect(translated, hint).toBe(1);
+      // Homebrew is a macOS package manager; other hosts get their own commands.
+      if (platform !== "darwin") expect(hint).not.toContain("brew");
     }
   });
 });
