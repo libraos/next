@@ -92,14 +92,13 @@ export function workerReadiness(input: {
     return { kind: "setup-required", missing: "engine", engine };
   if (status === null) return { kind: "setup-failed", missing: "engine" };
   const worker = input.worker ?? status.defaultWorker ?? null;
+  // A worker's login and connect checks are its own: only the worker that would run matters.
   // Engine gives managed Pi runs their own MCP config; the interactive registration is separate.
-  // A worker's login is its own prerequisite: only the one that would run matters.
-  const failing = status.checks.find(
-    (check) =>
-      check.status === "fail" &&
-      !SIGN_IN_CHECKS.has(check.id) &&
-      !(worker === "pi" && check.id === "pi-mcp"),
-  );
+  const failing = status.checks.find((check) => {
+    if (check.status !== "fail" || SIGN_IN_CHECKS.has(check.id)) return false;
+    const owner = connectFixFor(check.id);
+    return owner === null || (owner === worker && check.id !== "pi-mcp");
+  });
   if (failing) return { kind: "setup-failed", missing: "engine", check: failing };
   if (!input.cloud) {
     if (worker === null) return { kind: "setup-required", missing: "sign-in", worker };

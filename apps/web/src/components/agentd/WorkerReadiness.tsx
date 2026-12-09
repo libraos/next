@@ -78,7 +78,7 @@ export function useWorkerReadinessText(readiness: WorkerReadiness) {
                 label,
                 reason: gt("LibraOS Engine is not set up."),
                 fix: gt("Choose Set up LibraOS Engine, or run this on the environment:"),
-                command: "libraos-core init",
+                command: "libraos-engine init",
               };
         case "sign-in": {
           const worker = readiness.worker ? TASK_WORKERS[readiness.worker] : null;
@@ -87,7 +87,7 @@ export function useWorkerReadinessText(readiness: WorkerReadiness) {
               label,
               reason: gt("LibraOS Engine names no default worker."),
               fix: gt("Choose one in a terminal on the environment:"),
-              command: "libraos-core config set dispatch.default_tool claude",
+              command: "libraos-engine config set dispatch.default_tool claude",
             };
           if (readiness.worker === "pi")
             return {
@@ -297,7 +297,7 @@ function SkillsFix({ environmentId }: { readonly environmentId: EnvironmentId })
         <T>To add them, run this on the environment:</T>
       </p>
       <code className="block whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 text-foreground">
-        libraos-core connect {worker}
+        libraos-engine connect {worker}
       </code>
     </>
   );

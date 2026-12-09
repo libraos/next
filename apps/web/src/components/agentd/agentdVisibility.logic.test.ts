@@ -66,6 +66,31 @@ describe("workerReadiness", () => {
     expect(workerReadiness({ ...base, engine, status: null })).toEqual(expected);
   });
 
+  it("leaves another worker's failing setup check to that worker", () => {
+    const piMcp = { id: "pi-mcp", status: "fail", detail: "not registered", fix: "connect pi" };
+    const codexMcp = { id: "codex-mcp", status: "fail", detail: "missing", fix: "connect codex" };
+    const checks = [...status.checks, piMcp, codexMcp];
+    expect(
+      workerReadiness({ ...base, engine: "attention", status: { ...status, checks } }),
+    ).toEqual({ kind: "ready", missingSkills: [] });
+    expect(
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        worker: "codex",
+        status: { ...status, checks },
+      }),
+    ).toEqual({ kind: "setup-failed", missing: "engine", check: codexMcp });
+    const claudeHooks = { id: "claude-hooks", status: "fail", detail: "missing", fix: "connect" };
+    expect(
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        status: { ...status, checks: [...status.checks, claudeHooks] },
+      }),
+    ).toEqual({ kind: "setup-failed", missing: "engine", check: claudeHooks });
+  });
+
   it("fails on a failing required check with agentd's fix, or when agentd does not answer", () => {
     const server = { id: "server", status: "fail", detail: "device revoked", fix: "join again" };
     expect(
@@ -134,7 +159,7 @@ describe("workerReadiness", () => {
       id: "pi-mcp",
       status: "fail",
       detail: "not registered",
-      fix: "libraos-core connect pi",
+      fix: "libraos-engine connect pi",
     };
     const checks = [...status.checks, pass("pi"), piMcp];
     const withPi = { ...base, engine: "attention" as const, status: { ...status, checks } };
@@ -142,11 +167,8 @@ describe("workerReadiness", () => {
       kind: "ready",
       missingSkills: [],
     });
-    expect(workerReadiness(withPi)).toEqual({
-      kind: "setup-failed",
-      missing: "engine",
-      check: piMcp,
-    });
+    // Interactive Pi registration is Pi's own and never blocks a Claude worker either.
+    expect(workerReadiness(withPi)).toEqual({ kind: "ready", missingSkills: [] });
     const config = { id: "config", status: "fail", detail: "invalid config", fix: null };
     expect(
       workerReadiness({
