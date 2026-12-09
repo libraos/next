@@ -15,16 +15,19 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { beforeEach, vi } from "vite-plus/test";
 
-const { handleMock, netFetchMock, unhandleMock } = vi.hoisted(() => ({
+const { handleMock, netFetchMock, unhandleMock, profile } = vi.hoisted(() => ({
   handleMock: vi.fn(),
   netFetchMock: vi.fn(),
   unhandleMock: vi.fn(),
+  profile: { browserCookieImport: false, customFrontend: true },
 }));
 
 vi.mock("electron", () => ({
   net: { fetch: netFetchMock },
   protocol: { handle: handleMock, unhandle: unhandleMock },
 }));
+// This build hides the custom frontend; its code stays for upstream merges, so test it turned on.
+vi.mock("../agentd/productProfile.ts", () => ({ desktopProductProfile: profile }));
 
 import * as ElectronProtocol from "./ElectronProtocol.ts";
 import * as DesktopCustomFrontend from "../app/DesktopCustomFrontend.ts";
@@ -54,7 +57,26 @@ describe("ElectronProtocol", () => {
     handleMock.mockReset();
     netFetchMock.mockReset();
     unhandleMock.mockReset();
+    profile.customFrontend = true;
   });
+
+  it.effect("loads no saved custom frontend while the product profile hides it", () =>
+    Effect.gen(function* () {
+      profile.customFrontend = false;
+      const fs = yield* FileSystem.FileSystem;
+      const custom = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      yield* fs.writeFileString(`${custom}/index.html`, "custom");
+      const settings = DesktopAppSettings.layerTest({
+        ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+        customFrontend: { directory: custom },
+      });
+      yield* Effect.gen(function* () {
+        const frontend = yield* DesktopCustomFrontend.DesktopCustomFrontend;
+        yield* frontend.start;
+        assert.isUndefined(frontend.current());
+      }).pipe(Effect.provide(frontendLayer(settings)));
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
 
   it.effect("serves the bundled client from disk without a backend", () =>
     Effect.gen(function* () {

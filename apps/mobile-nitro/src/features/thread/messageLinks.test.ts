@@ -44,7 +44,8 @@ describe("messageLinkTarget", () => {
       }),
     ).toEqual([
       "thread env-there thread-1",
-      "thread env-there thread-1",
+      // This build has no hosted app, so upstream's hosted thread link is a web page.
+      "web https://app.t3.codes/threads/env-there/thread-1",
       "web https://github.com/pingdotgg/t3code/pull/49508",
       "web https://example.com/docs",
       "loopback http://localhost:3000/page",

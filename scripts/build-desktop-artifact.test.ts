@@ -21,6 +21,7 @@ import {
   createBuildConfig,
   DESKTOP_EXTRA_RESOURCES,
   DESKTOP_FILE_EXCLUSIONS,
+  LINUX_REQUIRED_RESOURCE_EXECUTABLES,
   packWindowsServerAsar,
   renderMacPasskeyEntitlements,
   renderMacRuntimeEntitlements,
@@ -228,6 +229,7 @@ const elfHeader = (machine: number) => {
   return header;
 };
 const ELF_MACHINE_AARCH64 = 0xb7;
+const ELF_MACHINE_X86_64 = 0x3e;
 
 const makeLinuxPackagedAppFixture = Effect.fn("test.makeLinuxPackagedAppFixture")(
   function* (input: { readonly nativeElfMachine: number }) {
@@ -1071,10 +1073,18 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("rejects an app whose shipped Pi does not start", () =>
     Effect.scoped(
       Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
         const fixture = yield* makePackagedAppFixture({
           resourcesPath: "linux-unpacked/resources",
           piCliSource: 'import "pi-deliberately-missing-dependency";\n',
         });
+        // The helpers are checked before the bundle starts.
+        for (const helper of LINUX_REQUIRED_RESOURCE_EXECUTABLES) {
+          const helperPath = path.join(fixture.stageDistDir, "linux-unpacked/resources", helper);
+          yield* fs.makeDirectory(path.dirname(helperPath), { recursive: true });
+          yield* fs.writeFile(helperPath, elfHeader(ELF_MACHINE_X86_64));
+        }
         const error = yield* validateLinuxPackagedPayload({
           stageDistDir: fixture.stageDistDir,
         }).pipe(Effect.flip);

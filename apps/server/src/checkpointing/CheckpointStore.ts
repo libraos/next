@@ -125,9 +125,9 @@ export class CheckpointStore extends Context.Service<
   }
 >()("t3/checkpointing/CheckpointStore") {}
 
-/** @public */
 type Driver = VcsDriverRegistry.VcsDriverHandle["driver"];
 
+/** @public */
 export const make = Effect.gen(function* () {
   const vcsRegistry = yield* VcsDriverRegistry.VcsDriverRegistry;
 
