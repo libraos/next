@@ -41,8 +41,6 @@ export function ModelRowContent(
   props: ModelRowProps &
     RowSelectionProps & {
       readonly labelNumberOfLines: number;
-      readonly selectedClassName?: string;
-      readonly surfaceClassName?: string;
     },
 ) {
   const gt = useGT();
@@ -50,15 +48,13 @@ export function ModelRowContent(
   const providerNameLabel = props.showProvider && badge?.showBadge ? badge.displayName : null;
   const subProviderLabel = subProviderDisplayName(props.option.subtitle);
   const subtitle = [providerNameLabel, subProviderLabel].filter(Boolean).join(" · ");
-  const surfaceClassName = props.surfaceClassName ?? "border-grouped-card";
   return (
     <View
       style={props.minimumHeight === undefined ? undefined : { minHeight: props.minimumHeight }}
       className={cn(
-        "mx-4 min-h-[44px] flex-row items-center gap-2 bg-grouped-card px-4 android:min-h-[48px]",
-        props.selectedClassName,
-        props.isFirst && "rounded-t-2xl",
-        props.isLast ? "rounded-b-2xl" : "border-b border-border-subtle",
+        "mx-4 min-h-[44px] flex-row items-center bg-grouped-card pl-4 pr-1 android:min-h-[48px] android:pr-0.5",
+        props.isFirst && "rounded-t-2xl pt-1",
+        props.isLast ? "rounded-b-2xl pb-1" : "border-b border-border-subtle",
       )}
     >
       <Pressable
@@ -80,7 +76,7 @@ export function ModelRowContent(
       >
         {props.leadingSelection}
         {props.showProvider ? (
-          <View className="shrink-0">
+          <View className="w-5 shrink-0 items-center justify-center">
             {badge?.showBadge ? (
               <ProviderInstanceIcon
                 iconUrl={props.option.providerIconUrl}
@@ -88,7 +84,7 @@ export function ModelRowContent(
                 displayName={badge.displayName}
                 accentColor={badge.accentColor}
                 showBadge
-                surfaceClassName={surfaceClassName}
+                surfaceClassName="border-grouped-card"
                 size={16}
               />
             ) : (
@@ -100,7 +96,7 @@ export function ModelRowContent(
             )}
           </View>
         ) : null}
-        <View className="min-w-0 flex-1">
+        <View className="min-w-0 flex-1 py-1.5">
           <View className="flex-row items-center gap-2">
             <Text
               className="min-w-0 shrink text-base font-t3-medium text-foreground"
@@ -111,25 +107,25 @@ export function ModelRowContent(
             {props.option.isDefault ? (
               <View className="rounded-md bg-subtle-strong px-1.5 py-0.5">
                 <Text className="text-3xs font-t3-bold text-foreground-muted">
-                  {gt("Default", { $context: "badge on the default model" })}
+                  {gt({ context: "badge on the default model" })`Default`}
                 </Text>
               </View>
             ) : null}
             {props.option.isLegacy ? (
               <View className="rounded-md bg-subtle px-1.5 py-0.5">
                 <Text className="text-3xs font-t3-bold text-foreground-muted">
-                  {gt("Legacy", { $context: "badge on an older model" })}
+                  {gt({ context: "badge on an older model" })`Legacy`}
                 </Text>
               </View>
             ) : null}
             {props.option.isHidden ? (
               <Text className="text-xs text-foreground-muted">
-                {gt("Hidden", { $context: "model is hidden from the picker" })}
+                {gt({ context: "model is hidden from the picker" })`Hidden`}
               </Text>
             ) : null}
             {props.option.isUnavailable ? (
               <Text className="text-xs text-foreground">
-                {gt("Unavailable", { $context: "model cannot be used" })}
+                {gt({ context: "model cannot be used" })`Unavailable`}
               </Text>
             ) : null}
           </View>
@@ -148,14 +144,8 @@ export function ModelRowContent(
         <Pressable
           accessibilityLabel={
             props.option.isHidden
-              ? gt("Show model: {provider}, {model}", {
-                  provider: props.option.providerLabel,
-                  model: props.option.label,
-                })
-              : gt("Hide model: {provider}, {model}", {
-                  provider: props.option.providerLabel,
-                  model: props.option.label,
-                })
+              ? gt`Show model: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`
+              : gt`Hide model: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`
           }
           accessibilityRole="button"
           accessibilityState={{ disabled: props.hiddenUpdatePending === true }}
@@ -174,14 +164,8 @@ export function ModelRowContent(
       <Pressable
         accessibilityLabel={
           props.isFavorite
-            ? gt("Remove from favorites: {provider}, {model}", {
-                provider: props.option.providerLabel,
-                model: props.option.label,
-              })
-            : gt("Add to favorites: {provider}, {model}", {
-                provider: props.option.providerLabel,
-                model: props.option.label,
-              })
+            ? gt`Remove from favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`
+            : gt`Add to favorites: ${{ provider: props.option.providerLabel }}, ${{ model: props.option.label }}`
         }
         accessibilityRole="button"
         accessibilityState={{ disabled: !props.favoritesLoaded, selected: props.isFavorite }}

@@ -32,15 +32,12 @@ export function WorkspaceEmptyDetail(props: {
         {props.onAddConnection ? (
           <View className="w-full max-w-[430px]">
             <EmptyState
-              title={gt("Pair with your computer")}
-              detail={gt(
-                "On your computer, run {command} or open Settings → Sharing & access, then scan the code.",
-                { command: "lnext pair" },
-              )}
+              title={gt`Pair with your computer`}
+              detail={gt`On your computer, run ${{ command: "lnext pair" }} or open Settings → Sharing & access, then scan the code.`}
               variant="plain"
               action={
                 <FloatingActionButton
-                  label={gt("Add environment")}
+                  label={gt`Add environment`}
                   icon="plus"
                   variant="extended"
                   tone="primary"
@@ -59,23 +56,23 @@ export function WorkspaceEmptyDetail(props: {
             />
             <Text className="text-center text-xl font-t3-bold">
               {settings
-                ? gt("Select a setting")
+                ? gt`Select a setting`
                 : pullRequests
-                  ? gt("Select a pull request")
+                  ? gt`Select a pull request`
                   : issues
-                    ? gt("Select an issue")
-                    : gt("Select a thread")}
+                    ? gt`Select an issue`
+                    : gt`Select a thread`}
             </Text>
             <Text className="text-center text-base text-foreground-muted">
               {settings
-                ? gt("Choose a page from the sidebar.")
+                ? gt`Choose a page from the sidebar.`
                 : pullRequests
-                  ? gt("Choose a pull request from the sidebar to review it.")
+                  ? gt`Choose a pull request from the sidebar to review it.`
                   : issues
-                    ? gt("Choose an issue from the sidebar to read it.")
+                    ? gt`Choose an issue from the sidebar to read it.`
                     : Platform.OS === "android"
-                      ? gt("Choose a thread from the sidebar or start a new thread.")
-                      : gt("Choose a thread from the sidebar or start a new task.")}
+                      ? gt`Choose a thread from the sidebar or start a new thread.`
+                      : gt`Choose a thread from the sidebar or start a new task.`}
             </Text>
             {props.onStartNewTask && !pullRequests && !issues && !settings ? (
               Platform.OS === "android" ? (
