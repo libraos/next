@@ -96,7 +96,6 @@ import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { RowIcon } from "./WelcomeAgentSetup";
 import { ACPRegistryIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -446,6 +445,16 @@ function TelemetryNotice({ environmentId }: { readonly environmentId: Environmen
         </>
       )}
     </p>
+  );
+}
+
+// Each part of the page is one band: its label on the left, its rows on the right.
+// Rows share one icon column, so names, checkboxes, and steps line up down the page.
+function RowIcon({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground">
+      {children}
+    </span>
   );
 }
 
