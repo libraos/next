@@ -337,6 +337,25 @@ describe("DesktopApplicationMenu", () => {
     }),
   );
 
+  it.effect("offers no custom frontend while the product profile hides it", () =>
+    Effect.gen(function* () {
+      const selectedAction = yield* Deferred.make<string>();
+      const applicationMenuTemplate =
+        yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
+
+      yield* configureMenu(selectedAction, applicationMenuTemplate, { platform: "linux" });
+
+      const viewMenu = (yield* Deferred.await(applicationMenuTemplate)).find(
+        (item) => item.label === "View",
+      );
+      if (!Array.isArray(viewMenu?.submenu)) {
+        throw new Error("Expected View menu submenu to be an array.");
+      }
+      assert.isUndefined(viewMenu.submenu.find((item) => item.label === "Use Custom Frontend…"));
+      assert.isDefined(viewMenu.submenu.find((item) => item.label === "Reload"));
+    }),
+  );
+
   it.effect("never binds Cmd/Ctrl+W to closing the window", () =>
     Effect.gen(function* () {
       for (const platform of ["darwin", "linux", "win32"] as const) {

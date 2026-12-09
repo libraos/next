@@ -8,6 +8,7 @@ import type { DesktopUpdateChannel } from "@t3tools/contracts";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
+import { desktopProductProfile } from "../agentd/productProfile.ts";
 import { makeComponentLogger } from "../app/DesktopObservability.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
@@ -364,10 +365,14 @@ export const make = Effect.gen(function* () {
             accelerator: environment.platform === "darwin" ? "Alt+Command+I" : "Ctrl+Shift+I",
             click: mainContentsClick("toggleDevTools"),
           },
-          {
-            label: m(msg("Use Custom Frontend…")),
-            click: () => runMenuEffect("use-custom-frontend", chooseFrontend),
-          },
+          ...(desktopProductProfile.customFrontend
+            ? [
+                {
+                  label: m(msg("Use Custom Frontend…")),
+                  click: () => runMenuEffect("use-custom-frontend", chooseFrontend),
+                },
+              ]
+            : []),
           ...(source
             ? [
                 { label: source.replaceAll("&", "&&"), enabled: false },

@@ -9,6 +9,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import { msg } from "gt-i18n";
 
+import { desktopProductProfile } from "../agentd/productProfile.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import { openDevFrontend, type ProxySource } from "../electron/FrontendServer.ts";
 import { m } from "../i18n/messages.ts";
@@ -131,6 +132,7 @@ const make = Effect.gen(function* () {
   });
 
   const start = Effect.gen(function* () {
+    if (!desktopProductProfile.customFrontend) return;
     const saved = (yield* settings.get).customFrontend;
     if (!saved) return;
     const next = yield* open(saved);
