@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import { vi } from "vite-plus/test";
 
 import { makeCloudCliOAuthConfig } from "./publicConfig.ts";
 
@@ -23,4 +24,23 @@ it.effect("derives direct Clerk OAuth endpoints from statically injected public 
       scopes: ["openid", "profile", "email", "offline_access"],
     });
   }),
+);
+
+// LibraOS Next: the server's host enrollment, link recovery and `connect` CLI all wait on this.
+it.effect("has no hosted relay config with this build's defaults, even with every value set", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("T3CODE_RELAY_URL", "https://relay.example.test");
+    vi.stubEnv("T3CODE_CLERK_PUBLISHABLE_KEY", "pk_test_Y2xlcmsuZXhhbXBsZS50ZXN0JA==");
+    vi.stubEnv("T3CODE_CLERK_CLI_OAUTH_CLIENT_ID", "oauth_client_env");
+    vi.resetModules();
+    const { hasCloudPublicConfig } = yield* Effect.promise(() => import("./publicConfig.ts"));
+    assert.isFalse(hasCloudPublicConfig);
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        vi.unstubAllEnvs();
+        vi.resetModules();
+      }),
+    ),
+  ),
 );
