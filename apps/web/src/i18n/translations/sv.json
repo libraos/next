@@ -3692,6 +3692,7 @@
   ],
   "eb0deb33c2dc0e9e": "Gatewayen sparade den när utgiftsgränsen nåddes. Disken finns kvar; väck den när gränsen tillåter mer, eller höj gränsen i Engines config.toml.",
   "d217e65c31711c46": "Öppnad från en annan dator. Hantera den därifrån.",
+  "ab56f6ac9fed7b11": "Öppnad av en AI-session.",
   "76e1e3b9349e773e": "Spara",
   "4d82b54adad6e8b5": "Väcks …",
   "765971c9e3d64be8": "Väck",
@@ -3912,6 +3913,46 @@
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
   "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
+  "4c4d6961131cdca2": "Den här arbetsytan tillåter inte AI-sessioner. Slå först på ”Tillåt AI-sessioner” i dess detaljer.",
+  "341de6eac3abd59b": "Bara du kan göra det här, inte en AI-session.",
+  "cc7159734989cead": "AI-sessioner kan inte öppna arbetsytor på den här datorn.",
+  "63fabdf135af4d79": "En AI-session kan bara öppna en arbetsyta med en månatlig utgiftsgräns inom den som LibraOS Engine tillåter AI-sessioner, och bara så många som den tillåter.",
+  "c8c30ce8582ea573": "AI-sessioner har sparat eller väckt den här arbetsytan för ofta den senaste timmen. Försök igen senare.",
+  "1c1ca7b4e965de13": "Bara personen som öppnade den här arbetsytan kan ändra det.",
+  "fce87873228b5eeb": "Tillåt AI-sessioner",
+  "f184ba48d34137c4": "Tillåt AI-sessioner",
+  "ec95a5684fbc059f": "Dina egna AI-sessioner på den här datorn får använda den här arbetsytan.",
+  "b66b4ac210aa301b": "Av: AI-sessioner kan inte använda den här arbetsytan.",
+  "5f3f294cd064a3ea": [
+    "LibraOS Engine slår bara på det i din egen terminal: kör",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "k": "_gt_value_2",
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "där."
+  ],
+  "fa1eabe9fd756c0b": [
+    "Tillåta AI-sessioner i ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "f3f106894260ac32": "Dina egna AI-sessioner på den här datorn kan då kontrollera den, starta och följa uppgifter, köra kommandon inuti den som kan läsa nycklarna du lagt där, vidarebefordra dess portar och spara eller väcka den; att ta bort den, dess utgiftsgräns och dess inloggningsuppgifter förblir dina.",
+  "8edfbcfa6415dec8": "Tillåt",
   "4ecbe85f7c82f1e3": "Kontrollera",
   "cf7c73410315c8c6": "Rensa",
   "8f5e3aa9a5952dd7": "De stannar i arbetsytan när den sparas och väcks, tills du rensar dem. När de väl är sparade visas de aldrig igen.",

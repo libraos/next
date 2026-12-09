@@ -3692,6 +3692,7 @@
   ],
   "eb0deb33c2dc0e9e": "La pasarela lo guardó al alcanzarse el límite de gasto. Su disco se conserva; reactívalo cuando el límite permita más, o sube el límite en el config.toml de Engine.",
   "d217e65c31711c46": "Abierto desde otro equipo. Adminístralo desde allí.",
+  "ab56f6ac9fed7b11": "Abierto por una sesión de IA.",
   "76e1e3b9349e773e": "Guardar",
   "4d82b54adad6e8b5": "Reactivando…",
   "765971c9e3d64be8": "Reactivar",
@@ -3912,6 +3913,46 @@
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
   "48b13cebee0c5676": "La sesión SSH terminó.",
   "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
+  "4c4d6961131cdca2": "Este espacio de trabajo no permite sesiones de IA. Activa primero «Permitir sesiones de IA» en sus detalles.",
+  "341de6eac3abd59b": "Solo tú puedes hacer esto, no una sesión de IA.",
+  "cc7159734989cead": "Las sesiones de IA no pueden abrir espacios de trabajo en este equipo.",
+  "63fabdf135af4d79": "Una sesión de IA solo puede abrir un espacio de trabajo con un límite de gasto mensual dentro del que LibraOS Engine permite a las sesiones de IA, y solo tantos como permite.",
+  "c8c30ce8582ea573": "Las sesiones de IA han guardado o reactivado este espacio de trabajo demasiadas veces en la última hora. Inténtalo más tarde.",
+  "1c1ca7b4e965de13": "Solo la persona que abrió este espacio de trabajo puede cambiar eso.",
+  "fce87873228b5eeb": "Permitir sesiones de IA",
+  "f184ba48d34137c4": "Permitir sesiones de IA",
+  "ec95a5684fbc059f": "Tus propias sesiones de IA en este equipo pueden usar este espacio de trabajo.",
+  "b66b4ac210aa301b": "Desactivado: las sesiones de IA no pueden usar este espacio de trabajo.",
+  "5f3f294cd064a3ea": [
+    "LibraOS Engine solo lo activa en tu propia terminal: ejecuta",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "k": "_gt_value_2",
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "allí."
+  ],
+  "fa1eabe9fd756c0b": [
+    "¿Permitir sesiones de IA en ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "f3f106894260ac32": "Tus propias sesiones de IA en este equipo podrán consultarlo, iniciar y seguir tareas, ejecutar comandos dentro que pueden leer las claves que pusiste ahí, reenviar sus puertos y guardarlo o reactivarlo; eliminarlo, su límite de gasto y sus credenciales siguen siendo cosa tuya.",
+  "8edfbcfa6415dec8": "Permitir",
   "4ecbe85f7c82f1e3": "Comprobar",
   "cf7c73410315c8c6": "Quitar",
   "8f5e3aa9a5952dd7": "Se quedan dentro del espacio de trabajo al guardarlo y reactivarlo, hasta que las quites. Una vez guardadas, no se vuelven a mostrar.",

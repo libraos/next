@@ -3692,6 +3692,7 @@
   ],
   "eb0deb33c2dc0e9e": "O gateway o salvou quando o limite de gastos foi atingido. O disco foi mantido; reative-o quando o limite permitir mais, ou aumente o limite no config.toml do Engine.",
   "d217e65c31711c46": "Aberto em outro computador. Gerencie-o de lá.",
+  "ab56f6ac9fed7b11": "Aberto por uma sessão de IA.",
   "76e1e3b9349e773e": "Salvar",
   "4d82b54adad6e8b5": "Reativando…",
   "765971c9e3d64be8": "Reativar",
@@ -3912,6 +3913,46 @@
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
   "48b13cebee0c5676": "A sessão SSH terminou.",
   "76c5223fcdcbed25": "Workspaces só podem ser gerenciados pela sessão de uma pessoa, não pela de um agente.",
+  "4c4d6961131cdca2": "Este workspace não permite sessões de IA. Ative primeiro “Permitir sessões de IA” nos detalhes dele.",
+  "341de6eac3abd59b": "Só você pode fazer isso, não uma sessão de IA.",
+  "cc7159734989cead": "Sessões de IA não podem abrir workspaces neste computador.",
+  "63fabdf135af4d79": "Uma sessão de IA só pode abrir um workspace com um limite de gastos mensal dentro do que o LibraOS Engine permite a sessões de IA, e só quantos ele permitir.",
+  "c8c30ce8582ea573": "Sessões de IA salvaram ou reativaram este workspace vezes demais na última hora. Tente novamente mais tarde.",
+  "1c1ca7b4e965de13": "Só a pessoa que abriu este workspace pode mudar isso.",
+  "fce87873228b5eeb": "Permitir sessões de IA",
+  "f184ba48d34137c4": "Permitir sessões de IA",
+  "ec95a5684fbc059f": "Suas próprias sessões de IA neste computador podem usar este workspace.",
+  "b66b4ac210aa301b": "Desativado: sessões de IA não podem usar este workspace.",
+  "5f3f294cd064a3ea": [
+    "O LibraOS Engine só ativa isso no seu próprio terminal: execute",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "k": "_gt_value_2",
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "lá."
+  ],
+  "fa1eabe9fd756c0b": [
+    "Permitir sessões de IA em ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "?"
+  ],
+  "f3f106894260ac32": "Suas próprias sessões de IA neste computador poderão consultá-lo, iniciar e acompanhar tarefas, executar comandos dentro dele que podem ler as chaves que você colocou lá, encaminhar as portas dele e salvá-lo ou reativá-lo; removê-lo, o limite de gastos e as credenciais continuam sendo só seus.",
+  "8edfbcfa6415dec8": "Permitir",
   "4ecbe85f7c82f1e3": "Verificar",
   "cf7c73410315c8c6": "Limpar",
   "8f5e3aa9a5952dd7": "Elas ficam dentro do workspace ao salvar e reativar, até você limpá-las. Depois de salvas, nunca são mostradas de novo.",
