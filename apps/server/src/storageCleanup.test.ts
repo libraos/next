@@ -1289,6 +1289,9 @@ if (operation === "create") {
           updatedAt: at(-2 * DAY_MS),
         }),
       ]);
+      // This build's approval also covers the files a command names, and the create step and the
+      // merge changed `task-cache` and `tracked.txt`, so a person approves the teardown again.
+      if (withTeardown) yield* Effect.provideContext(approveLayoutCommands, context);
 
       const report = yield* service.runNow;
 

@@ -41,6 +41,8 @@ effectIt.effect("hydrates PATH when the desktop handoff is absent", () =>
 
 // The inherited PATH already holds the absolute fallback dirs, so each case only
 // depends on whether the fixture HOME has ~/.local/bin, not on this host.
+// This build also always appends the folders agent CLIs install into, existing or not.
+const agentCliDirs = (home: string) => `${home}/.local/bin:${home}/.claude/local:${home}/bin`;
 effectIt.effect("falls back to existing CLI dirs when probes return no PATH", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -51,19 +53,21 @@ effectIt.effect("falls back to existing CLI dirs when probes return no PATH", ()
           `${home}/.nvm/bin:/usr/local/bin:/usr/bin:/opt/homebrew/bin:/usr/bin`,
         probe: "",
         expected: (home: string) =>
-          `${home}/.nvm/bin:/usr/local/bin:/usr/bin:/opt/homebrew/bin:${home}/.local/bin`,
+          `${home}/.nvm/bin:/usr/local/bin:/usr/bin:/opt/homebrew/bin:${agentCliDirs(home)}`,
       },
       {
         localBin: false,
         inherited: () => "/usr/local/bin:/opt/homebrew/bin:/usr/bin",
         probe: "",
-        expected: () => "/usr/local/bin:/opt/homebrew/bin:/usr/bin",
+        expected: (home: string) =>
+          `/usr/local/bin:/opt/homebrew/bin:/usr/bin:${agentCliDirs(home)}`,
       },
       {
         localBin: true,
         inherited: () => "/usr/bin",
         probe: "__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n",
-        expected: () => "/opt/tools/bin:/usr/bin",
+        expected: (home: string) =>
+          `/opt/tools/bin:/usr/bin:${agentCliDirs(home)}:/opt/homebrew/bin:/usr/local/bin`,
       },
     ];
 
