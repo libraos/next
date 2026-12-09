@@ -21,6 +21,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 import { workspaceErrorOf } from "./agentdWorkspaces.ts";
+import { serveDashProxy } from "./dashProxy.ts";
 
 const WORKSPACE_TERMINAL_ID = "ssh";
 const workspaceTerminalThreadId = (name: string) => `agentd-workspace-${name}`;
@@ -170,10 +171,21 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
         yield* child.stdout.pipe(
           Stream.decodeText(),
           Stream.splitLines,
-          Stream.runForEach((line) => {
-            const answer = dashLineOf(line);
-            return answer === null ? Effect.void : Deferred.succeed(first, answer);
-          }),
+          Stream.runForEach(
+            Effect.fnUntraced(function* (line) {
+              const answer = dashLineOf(line);
+              if (answer === null || (yield* Deferred.isDone(first))) return;
+              // The browser is given the link of a proxy that keeps this computer's cookies out.
+              const shown =
+                answer.kind === "dash"
+                  ? yield* serveDashProxy(answer.signInUrl, name).pipe(
+                      Effect.map((signInUrl) => ({ kind: "dash", signInUrl }) as const),
+                      Effect.orElseSucceed(() => failed(DASH_FAILED)),
+                    )
+                  : answer;
+              yield* Deferred.succeed(first, shown);
+            }),
+          ),
           Effect.ignore,
         );
         yield* child.exitCode.pipe(Effect.ignore);
