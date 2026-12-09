@@ -1664,7 +1664,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:hand-to-worker",
-      title: gt("Hand to a worker"),
+      title: gt`Hand to a worker`,
       searchTerms: ["agentd", "delegate", "task", "worker", "background"],
       icon: <UserPlusIcon className={ITEM_ICON_CLASS} />,
       run: async () => openStartTaskDialog(threadRef),
@@ -2062,7 +2062,7 @@ function OpenCommandPaletteDialog(props: {
         "libraos",
         "gateway",
       ],
-      title: gt("Buy LibraOS credits"),
+      title: gt`Buy LibraOS credits`,
       icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/settings/providers", hash: "libraos-credits" });
@@ -2074,7 +2074,7 @@ function OpenCommandPaletteDialog(props: {
       kind: "action",
       value: "action:see-libraos-plans",
       searchTerms: ["plans", "plan", "subscribe", "subscription", "billing", "libraos", "gateway"],
-      title: gt("See LibraOS plans"),
+      title: gt`See LibraOS plans`,
       icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/settings/providers", hash: "libraos-plans" });
@@ -2085,7 +2085,7 @@ function OpenCommandPaletteDialog(props: {
     kind: "action",
     value: "action:agentd",
     searchTerms: ["agentd", "status", "workers", "team", "nodes", "approvals", "inbox"],
-    title: gt("Open LibraOS Engine"),
+    title: gt`Open LibraOS Engine`,
     icon: <ActivityIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/agentd" });
@@ -2107,7 +2107,7 @@ function OpenCommandPaletteDialog(props: {
       "mcp",
       "skills",
     ],
-    title: gt("Open plugins"),
+    title: gt`Open plugins`,
     icon: <PuzzleIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/plugins" });
@@ -2994,13 +2994,13 @@ function OpenCommandPaletteDialog(props: {
         };
   const newProjectLocationGroup: CommandPaletteView["groups"][number] = {
     value: "new-project-location",
-    label: gt("Folder"),
+    label: gt`Folder`,
     items: [
       {
         kind: "action",
         value: "new-project:location",
         searchTerms: [],
-        title: gt("Choose folder"),
+        title: gt`Choose folder`,
         description: newProjectsRoot ?? "",
         icon: <FolderIcon className={ITEM_ICON_CLASS} />,
         disabled: isCreatingNewProject,
@@ -3025,7 +3025,7 @@ function OpenCommandPaletteDialog(props: {
               kind: "action" as const,
               value: "new-project:location-default",
               searchTerms: [],
-              title: gt("Use the default folder"),
+              title: gt`Use the default folder`,
               description: newProjectsRootFor(newProjectFlow.environmentId) ?? "",
               icon: <FolderIcon className={ITEM_ICON_CLASS} />,
               disabled: isCreatingNewProject,
@@ -3675,7 +3675,7 @@ function OpenCommandPaletteDialog(props: {
     ) : null;
 
   const footerActionLabel = isChoosingNewProjectFolder
-    ? gt("Select")
+    ? gt`Select`
     : newProjectFlow !== null
       ? highlightedItemValue === null
         ? gt`Create`

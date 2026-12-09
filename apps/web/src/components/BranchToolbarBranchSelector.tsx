@@ -921,10 +921,7 @@ export function BranchToolbarBranchSelector({
         refs.some((refName) => isWorktreeChangeBlockedForRef(refName))
           ? messages(WORKTREE_CHANGE_BLOCKED_MESSAGE)
           : localBaseAheadCount > 0
-            ? gt(
-                "{count, plural, one {Local {branch} is {count} commit ahead of the remote} other {Local {branch} is {count} commits ahead of the remote}}",
-                { count: localBaseAheadCount, branch: resolvedActiveBranch ?? "" },
-              )
+            ? gt`${plural({ count: localBaseAheadCount }, { one: part`Local ${{ branch: resolvedActiveBranch ?? "" }} is ${{ count: localBaseAheadCount }} commit ahead of the remote`, other: part`Local ${{ branch: resolvedActiveBranch ?? "" }} is ${{ count: localBaseAheadCount }} commits ahead of the remote` })}`
             : null
       }
       renderItem={renderPickerItem}

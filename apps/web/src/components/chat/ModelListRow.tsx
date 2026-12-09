@@ -141,17 +141,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
                 variant="warning"
                 size="sm"
                 data-model-relay={props.relayHost}
-                aria-label={gt("Third-party endpoint: requests go to {host}, not Anthropic", {
-                  host: props.relayHost,
-                })}
+                aria-label={gt`Third-party endpoint: requests go to ${{ host: props.relayHost }}, not Anthropic`}
               >
-                {gt("Third-party", { $context: "badge on a Claude model served by a relay" })}
+                {gt({ context: "badge on a Claude model served by a relay" })`Third-party`}
               </Badge>
             }
-            label={gt(
-              "Requests go to {host}, not Anthropic. A relay can serve another model under a Claude name.",
-              { host: props.relayHost },
-            )}
+            label={gt`Requests go to ${{ host: props.relayHost }}, not Anthropic. A relay can serve another model under a Claude name.`}
             align="center"
           />
         ) : null}
@@ -192,7 +187,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
             className={cn(props.sources && !props.disabledReason && "group-hover:hidden")}
             data-model-source={props.sourceLabel}
             aria-expanded={props.variantsExpanded === true}
-            aria-label={gt("{source}. Other sources of this model", { source: props.sourceLabel })}
+            aria-label={gt`${{ source: props.sourceLabel }}. Other sources of this model`}
             onClick={(event) => {
               event.stopPropagation();
               props.onToggleVariants?.();

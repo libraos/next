@@ -251,7 +251,7 @@ export function routeReasonText(
     case "allowance_exhausted":
     case "plan_limit_reached":
       return options.until
-        ? resolve(msg("allowance used until {until}"), { until: options.until })
+        ? resolve(msg`allowance used until ${{ until: options.until }}`)
         : resolve(msg("plan allowance used up"));
     case "no_credit":
     case "insufficient_credit":

@@ -47,7 +47,7 @@ export function ThreadDetailsOutputs({ threadRef }: { readonly threadRef: Scoped
   };
 
   return (
-    <ThreadDetailsSection headingId="thread-details-outputs-heading" title={gt("Outputs")}>
+    <ThreadDetailsSection headingId="thread-details-outputs-heading" title={gt`Outputs`}>
       {rows.length === 0 ? (
         <div className="px-2.5 text-xs text-muted-foreground">
           <T>No file changes recorded</T>
@@ -58,7 +58,7 @@ export function ThreadDetailsOutputs({ threadRef }: { readonly threadRef: Scoped
             <ThreadDetailsControl
               key={file.path}
               title={file.path}
-              aria-label={gt("Open diff for {path}", { path: file.path })}
+              aria-label={gt`Open diff for ${{ path: file.path }}`}
               onClick={() => openDiff(runId, file.path)}
             >
               <FileDiffIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />

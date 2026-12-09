@@ -24,10 +24,10 @@ export function StartTaskOthers({
         <AlertDescription>
           <ul className="max-h-24 space-y-1 overflow-y-auto wrap-anywhere">
             {data.map(({ person, work, activity, paths }) => {
-              const name = person ?? gt("Another team member");
+              const name = person ?? gt`Another team member`;
               return (
                 <li key={JSON.stringify([person, work, work === null ? activity : null])}>
-                  <strong>{work === null ? name : gt("{name}: {work}", { name, work })}</strong>
+                  <strong>{work === null ? name : gt`${{ name }}: ${{ work }}`}</strong>
                   {activity !== null && <div>{activity}</div>}
                   {paths.map((path) => (
                     <code key={path} className="block">

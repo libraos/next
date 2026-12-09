@@ -312,7 +312,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       return null;
     }
     return activeEntry.driverKind === "claudeAgent"
-      ? gt("Claude Code (built-in)")
+      ? gt`Claude Code (built-in)`
       : activeEntry.displayName;
   })();
   const plainTriggerText = props.triggerLabel ?? multipleLabel;

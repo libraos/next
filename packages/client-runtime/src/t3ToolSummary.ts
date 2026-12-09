@@ -1140,16 +1140,10 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Used gateway media tools {count} time} other {Used gateway media tools {count} times}}",
-              { count },
-            ),
+            msg`${plural({ count }, { one: part`Used gateway media tools ${{ count }} time`, other: part`Used gateway media tools ${{ count }} times` })}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to use gateway media tools {count} time} other {Tried to use gateway media tools {count} times}}",
-              { count },
-            ),
+            msg`${plural({ count }, { one: part`Tried to use gateway media tools ${{ count }} time`, other: part`Tried to use gateway media tools ${{ count }} times` })}`,
           );
       break;
     }

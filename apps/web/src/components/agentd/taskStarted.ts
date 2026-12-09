@@ -11,7 +11,7 @@ export function startedPlacement(
 ): { readonly description?: string } {
   if (task.workspace !== undefined)
     return {
-      description: resolve(msg("Runs in workspace {name}."), { name: task.workspace }),
+      description: resolve(msg`Runs in workspace ${{ name: task.workspace }}.`),
     };
   if (task.placement === "cloud") return { description: resolve(msg("Runs on a Cloud Worker.")) };
   if (task.placement !== "local") return {};
@@ -20,6 +20,6 @@ export function startedPlacement(
     description:
       reason === null
         ? resolve(msg("Runs on this machine."))
-        : resolve(msg("Runs on this machine: {reason}."), { reason }),
+        : resolve(msg`Runs on this machine: ${{ reason }}.`),
   };
 }

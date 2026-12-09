@@ -4,7 +4,7 @@ import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
-import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import { mFallback, msg, plural, part, type Msg, num } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -41,15 +41,12 @@ const CURSOR_USAGE_WINDOW_COPY: Readonly<
 };
 
 /** English unless a resolver is given; numbers are grouped for the resolver's locale. */
-export function libraosCopy(resolve: MFunctionType = mFallback): LibraosCopy {
+export function libraosCopy(resolve: M = mFallback): LibraosCopy {
   return {
-    windowLabel: resolve(msg("Worker minutes", { $context: "LibraOS monthly plan allowance" })),
+    windowLabel: resolve(msg({ context: "LibraOS monthly plan allowance" })`Worker minutes`),
     minutesLeft: (left, included) =>
       resolve(
-        msg("{left, number} of {included, number} min left", {
-          left: Math.round(left),
-          included: Math.round(included),
-        }),
+        msg`${num({ left: Math.round(left) })} of ${num({ included: Math.round(included) })} min left`,
       ),
   };
 }

@@ -63,7 +63,7 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
     <SettingsScreen
       title="LibraOS Engine"
       refresh={{
-        accessibilityLabel: gt("Refresh"),
+        accessibilityLabel: gt`Refresh`,
         onPress: () => {
           status.refresh();
           approvals.refresh();
@@ -92,7 +92,7 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
         ) : (
           <>
             {screen.sections.length === 0 ? (
-              <Text className="px-2 text-base text-foreground-muted">{gt("No tasks yet")}</Text>
+              <Text className="px-2 text-base text-foreground-muted">{gt`No tasks yet`}</Text>
             ) : (
               screen.sections.map((section) => (
                 <ListSection key={section.id} title={section.title}>
@@ -102,7 +102,7 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
                 </ListSection>
               ))
             )}
-            <ListSection title={gt("Approvals")} footer={screen.approvalFooter}>
+            <ListSection title={gt`Approvals`} footer={screen.approvalFooter}>
               {screen.approvals.kind === "list" ? (
                 screen.approvals.items.map((item) => (
                   <ListRowLayout key={item.id} label={item.title} description={item.detail} />
@@ -124,8 +124,8 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
               )}
             </ListSection>
             <ListSection
-              title={gt("Hosted knowledge base")}
-              footer={gt("Turn it on or off in LibraOS Next on your computer.")}
+              title={gt`Hosted knowledge base`}
+              footer={gt`Turn it on or off in LibraOS Next on your computer.`}
             >
               {hostedKnowledge.kind === "loading" ? (
                 <View className="items-center py-4">
@@ -176,9 +176,9 @@ function TaskRow(props: { readonly environmentId: EnvironmentId; readonly task: 
 
   const stop = () =>
     Dialog.confirm({
-      title: gt("Stop this background task?"),
+      title: gt`Stop this background task?`,
       message: task.title,
-      confirmText: gt("Stop", { $context: "verb, stop a background task" }),
+      confirmText: gt({ context: "verb, stop a background task" })`Stop`,
       destructive: true,
       onConfirm: () => {
         setState("pending");
@@ -189,7 +189,7 @@ function TaskRow(props: { readonly environmentId: EnvironmentId; readonly task: 
         }).then((result) => {
           if (AsyncResult.isFailure(result)) {
             const cause = squashAtomCommandFailure(result);
-            setError(cause instanceof Error ? cause.message : gt("Couldn't stop the task."));
+            setError(cause instanceof Error ? cause.message : gt`Couldn't stop the task.`);
             setState("idle");
             return;
           }
@@ -206,8 +206,8 @@ function TaskRow(props: { readonly environmentId: EnvironmentId; readonly task: 
         tone="danger"
         label={
           state === "requested"
-            ? gt("Stop requested")
-            : gt("Stop", { $context: "verb, stop a background task" })
+            ? gt`Stop requested`
+            : gt({ context: "verb, stop a background task" })`Stop`
         }
         disabled={state === "requested"}
         loading={state === "pending"}

@@ -836,12 +836,12 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
 export function singleToolCallLabelWithSource(
   entry: Pick<WorkLogPresentationEntry, "toolSource" | "toolIcon">,
   label: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const source = entry.toolSource;
   if (source?.kind !== "integration" || entry.toolIcon || source.icon) return label;
   if (label.toLowerCase().includes(source.name.toLowerCase())) return label;
-  return resolve(msg("{label}: {value}", { label: source.name, value: label }));
+  return resolve(msg`${{ label: source.name }}: ${{ value: label }}`);
 }
 
 // An approval answers another step in the group; counting it would add a phantom "used 1 tool".

@@ -42,7 +42,7 @@ export function GitIdentitySetup({
     setSaving(false);
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
-      setError(failure instanceof Error ? failure.message : gt("Git could not save them."));
+      setError(failure instanceof Error ? failure.message : gt`Git could not save them.`);
       return;
     }
     onSaved();
@@ -61,7 +61,7 @@ export function GitIdentitySetup({
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0 space-y-1.5">
-          <Label htmlFor={`${id}-name`}>{gt("Your name")}</Label>
+          <Label htmlFor={`${id}-name`}>{gt`Your name`}</Label>
           <Input
             id={`${id}-name`}
             autoComplete="name"
@@ -72,7 +72,7 @@ export function GitIdentitySetup({
           />
         </div>
         <div className="min-w-0 space-y-1.5">
-          <Label htmlFor={`${id}-email`}>{gt("Your email")}</Label>
+          <Label htmlFor={`${id}-email`}>{gt`Your email`}</Label>
           <Input
             id={`${id}-email`}
             type="email"

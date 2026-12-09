@@ -44,7 +44,7 @@ export function AgentdWorkspaceCredentials({
   const [gitEmail, setGitEmail] = useState<string | null>(null);
   const [modelKey, setModelKey] = useState("");
 
-  const failed = gt("LibraOS Engine didn’t finish the command.");
+  const failed = gt`LibraOS Engine didn’t finish the command.`;
 
   async function call(
     item: Item,
@@ -116,7 +116,7 @@ export function AgentdWorkspaceCredentials({
       disabled={busy[item] === true}
       onClick={() => void call(item, "clear")}
     >
-      <T $context="Button: removes a saved credential from the workspace">Clear</T>
+      <T context="Button: removes a saved credential from the workspace">Clear</T>
     </Button>
   );
 

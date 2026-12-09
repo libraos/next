@@ -74,16 +74,16 @@ export function CustomGatewayForm({
   const availableAgents = customGatewayAgentsOf(format);
   const chosen = availableAgents.filter((agent) => !declined.has(agent));
   const formats = [
-    { id: "openai", label: "OpenAI", description: gt("OpenAI supports Codex, opencode, and Pi.") },
+    { id: "openai", label: "OpenAI", description: gt`OpenAI supports Codex, opencode, and Pi.` },
     {
       id: "anthropic",
       label: "Anthropic",
-      description: gt("Anthropic supports Claude Code and opencode."),
+      description: gt`Anthropic supports Claude Code and opencode.`,
     },
     {
       id: "both",
-      label: gt("Both"),
-      description: gt("One key for Claude Code, Codex, opencode, and Pi."),
+      label: gt`Both`,
+      description: gt`One key for Claude Code, Codex, opencode, and Pi.`,
     },
   ] as const;
 
@@ -97,7 +97,7 @@ export function CustomGatewayForm({
     setBusy(false);
     if (result._tag === "Failure") {
       const cause = squashAtomCommandFailure(result);
-      setError(thrownErrorMessage(cause, m) || gt("Could not reach this environment."));
+      setError(thrownErrorMessage(cause, m) || gt`Could not reach this environment.`);
       return;
     }
     if (result.value.kind === "modelsProblem") {
@@ -139,7 +139,7 @@ export function CustomGatewayForm({
   return (
     <form
       onSubmit={submit}
-      aria-label={preset?.name ?? gt("Custom endpoint")}
+      aria-label={preset?.name ?? gt`Custom endpoint`}
       className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
     >
       {preset && !preset.urlEditable ? null : (
@@ -163,7 +163,7 @@ export function CustomGatewayForm({
             }}
           />
           <p id={`${id}-url-hint`} className="text-xs text-muted-foreground">
-            {gt("A trailing /v1 is optional for every format.")}
+            {gt`A trailing /v1 is optional for every format.`}
           </p>
         </div>
       )}
@@ -232,7 +232,7 @@ export function CustomGatewayForm({
         <Input
           id={`${id}-name`}
           autoComplete="off"
-          placeholder={url.trim() ? defaultGatewayName(url) : gt("Named after its URL's host")}
+          placeholder={url.trim() ? defaultGatewayName(url) : gt`Named after its URL's host`}
           value={name}
           disabled={disabled}
           onChange={(event) => setName(event.currentTarget.value)}
@@ -277,22 +277,21 @@ export function CustomGatewayForm({
         <div className="space-y-2 rounded-md border border-border p-3">
           <div role="status">
             <p>
-              {gt("{gateway} is used by {agents}.", {
-                gateway: saved.name,
+              {gt`${{ gateway: saved.name }} is used by ${{
                 agents: saved.agents
                   .map((id) => agents.find((agent) => agent.id === id)?.label ?? id)
                   .join(", "),
-              })}
+              }}.`}
             </p>
             {otherAgent === null ? null : (
-              <p>{gt("The built-in {agent} still uses its own sign-in.", { agent: otherAgent })}</p>
+              <p>{gt`The built-in ${{ agent: otherAgent }} still uses its own sign-in.`}</p>
             )}
           </div>
           {otherAgent === null ? null : (
             <>
               {saved.hasKey ? null : (
                 <div className="space-y-1">
-                  <label htmlFor={`${id}-extension-key`}>{gt("Gateway key")}</label>
+                  <label htmlFor={`${id}-extension-key`}>{gt`Gateway key`}</label>
                   <Input
                     id={`${id}-extension-key`}
                     type="password"
@@ -318,7 +317,7 @@ export function CustomGatewayForm({
                   })
                 }
               >
-                {gt("Also use {gateway} for {agent}", { gateway: saved.name, agent: otherAgent })}
+                {gt`Also use ${{ gateway: saved.name }} for ${{ agent: otherAgent }}`}
               </Button>
             </>
           )}
@@ -355,7 +354,7 @@ export function CustomGatewayForm({
           <Textarea
             id={`${id}-models`}
             spellCheck={false}
-            placeholder={gt("One per line, or separated by commas")}
+            placeholder={gt`One per line, or separated by commas`}
             value={models}
             disabled={disabled}
             onChange={(event) => setModels(event.currentTarget.value)}

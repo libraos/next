@@ -81,13 +81,11 @@ export function getDesktopUpdateActionLabel(
   if (action === "download") {
     return state.availableVersion === null
       ? resolve(msg("Download"))
-      : resolve(msg("Download {version}", { version: state.availableVersion }));
+      : resolve(msg`Download ${{ version: state.availableVersion }}`);
   }
   if (action === "install") {
     const version = getDesktopUpdateDownloadedVersion(state);
-    return version === null
-      ? resolve(msg("Install"))
-      : resolve(msg("Install {version}", { version }));
+    return version === null ? resolve(msg("Install")) : resolve(msg`Install ${{ version }}`);
   }
   return null;
 }
@@ -103,7 +101,7 @@ export function getDesktopUpdateOfferDescription(
     action === "install" ? getDesktopUpdateDownloadedVersion(state) : state.availableVersion;
   return version === null
     ? resolve(msg("Update available."))
-    : resolve(msg("Version {version} is available.", { version }));
+    : resolve(msg`Version ${{ version }} is available.`);
 }
 
 export function shouldShowArm64IntelBuildWarning(state: DesktopUpdateState | null): boolean {

@@ -184,7 +184,7 @@ function UsageAccessRow({
 export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot | null }) {
   const gt = useGT();
   return (
-    <ThreadDetailsSection headingId="thread-details-context-heading" title={gt("Context")}>
+    <ThreadDetailsSection headingId="thread-details-context-heading" title={gt`Context`}>
       {usage ? (
         <ContextUsageRow usage={usage} />
       ) : (

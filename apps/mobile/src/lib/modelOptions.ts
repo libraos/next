@@ -296,9 +296,7 @@ export function describeUnavailableModelSelection(
   return isDroppedGatewayModel(provider, selection)
     ? {
         title: m(
-          msg("{provider} model unavailable", {
-            provider: provider?.displayName ?? selection.instanceId,
-          }),
+          msg`${{ provider: provider?.displayName ?? selection.instanceId }} model unavailable`,
         ),
         detail: m(
           msg("Your LibraOS Gateway key no longer allows this model. Choose another model."),

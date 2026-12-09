@@ -37,7 +37,7 @@ export function WorkerGatewaySettings({ environmentId }: { environmentId: Enviro
     status.refresh();
   };
   return (
-    <SettingsSection id="workers-gateway" title={gt("Worker gateway")}>
+    <SettingsSection id="workers-gateway" title={gt`Worker gateway`}>
       {TOOLS.map((tool) => (
         <WorkerGatewayRow
           key={tool}
@@ -79,7 +79,7 @@ function WorkerGatewayRow({
   const models = now?.models.filter((model) => !now.hiddenModels.includes(model)) ?? [];
   const model = setting.models[tool];
   const gatewayItems: Record<string, string> = {
-    [OWN_LOGIN]: gt("{name}'s own login", { name }),
+    [OWN_LOGIN]: gt`${{ name }}'s own login`,
     ...Object.fromEntries(offered.map((gateway) => [gateway.id, gateway.name])),
   };
 
@@ -91,7 +91,7 @@ function WorkerGatewayRow({
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
       setFailure(
-        error instanceof Error ? error.message : gt("LibraOS Engine did not change the setting."),
+        error instanceof Error ? error.message : gt`LibraOS Engine did not change the setting.`,
       );
     }
     onChanged();
@@ -127,12 +127,12 @@ function WorkerGatewayRow({
               const gateway = offered.find((candidate) => candidate.id === value);
               const first = gateway?.models.find((id) => !gateway.hiddenModels.includes(id));
               if (gateway === undefined || first === undefined) {
-                return setFailure(gt("That gateway has no model to use."));
+                return setFailure(gt`That gateway has no model to use.`);
               }
               void choose({ id: gateway.id, model: first });
             }}
           >
-            <SelectTrigger aria-label={gt("{name} gateway", { name })}>
+            <SelectTrigger aria-label={gt`${{ name }} gateway`}>
               <SelectValue />
             </SelectTrigger>
             <SelectPopup>
@@ -151,8 +151,8 @@ function WorkerGatewayRow({
                 if (typeof value === "string") void choose({ id: now.id, model: value });
               }}
             >
-              <SelectTrigger aria-label={gt("{name} model", { name })}>
-                <SelectValue placeholder={gt("Model")} />
+              <SelectTrigger aria-label={gt`${{ name }} model`}>
+                <SelectValue placeholder={gt`Model`} />
               </SelectTrigger>
               <SelectPopup>
                 {models.map((id) => (

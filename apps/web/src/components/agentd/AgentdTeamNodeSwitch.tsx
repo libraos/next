@@ -118,7 +118,7 @@ export function AgentdTeamNodeSwitch({
           ? ticket
             ? message.replaceAll(ticket, "[redacted]")
             : message
-          : gt("LibraOS Engine could not change team work."),
+          : gt`LibraOS Engine could not change team work.`,
       );
       return;
     }
@@ -165,8 +165,8 @@ export function AgentdTeamNodeSwitch({
               <SelectValue
                 placeholder={
                   data.tools.length === 0
-                    ? gt("No agent installed")
-                    : gt("Choose", { $context: "placeholder of a select" })
+                    ? gt`No agent installed`
+                    : gt({ context: "placeholder of a select" })`Choose`
                 }
               />
             </SelectTrigger>
@@ -190,7 +190,7 @@ export function AgentdTeamNodeSwitch({
             onValueChange={(value) => choose({ tool, repo: value as string })}
           >
             <SelectTrigger id={`${id}-repo`}>
-              <SelectValue placeholder={gt("Choose", { $context: "placeholder of a select" })} />
+              <SelectValue placeholder={gt({ context: "placeholder of a select" })`Choose`} />
             </SelectTrigger>
             <SelectPopup>
               {(repo !== null && !folders.includes(repo) ? [repo, ...folders] : folders).map(

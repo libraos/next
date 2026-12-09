@@ -279,7 +279,7 @@ export function useComposerMenuItems({
         ...(handToWorkerAvailable
           ? [
               handToWorkerSlashItem(
-                gt("Start a background task, or draft one from this chat as a task card"),
+                gt`Start a background task, or draft one from this chat as a task card`,
               ),
             ]
           : []),

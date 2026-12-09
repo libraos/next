@@ -7,7 +7,7 @@ import {
 } from "@t3tools/shared/model";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import type { M, Msg } from "gt-i18n";
 
 const REASONING_DESCRIPTOR_IDS: ReadonlySet<string> = new Set([
   ...REASONING_EFFORT_OPTION_IDS,
@@ -61,19 +61,19 @@ export function getDescriptorStringValue(
 }
 
 // Option descriptions the server sends in English, keyed by that text. Codex's Ultra comes first.
-const PROVIDER_OPTION_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+const PROVIDER_OPTION_DESCRIPTIONS: ReadonlyMap<string, string | Msg> = new Map([
   [
     "Delegates to sub-agents on its own, so it costs more",
-    msg("Delegates to sub-agents on its own, so it costs more", {
-      $context: "description of a reasoning effort level",
-    }),
+    msg({
+      context: "description of a reasoning effort level",
+    })`Delegates to sub-agents on its own, so it costs more`,
   ],
 ]);
 
 /** A provider option's description in the reader's language, where the clients know its text. */
 export function providerOptionDescription(
   description: string | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | undefined {
   const message =
     description === undefined ? undefined : PROVIDER_OPTION_DESCRIPTIONS.get(description);

@@ -39,7 +39,7 @@ function LibraosSignInView({
   const desktop = typeof window !== "undefined" && window.desktopBridge !== undefined;
 
   const handBack = useEffectEvent(() => {
-    toastManager.add({ type: "success", title: gt("Signed in to LibraOS") });
+    toastManager.add({ type: "success", title: gt`Signed in to LibraOS` });
     signIn.finish();
     onFinished();
   });

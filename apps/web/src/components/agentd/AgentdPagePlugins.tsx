@@ -122,7 +122,7 @@ function PluginRow({
     setBusy(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setFailure(error instanceof Error ? error.message : gt("The plugin was not changed."));
+      setFailure(error instanceof Error ? error.message : gt`The plugin was not changed.`);
     }
     onChanged();
   }
@@ -166,7 +166,7 @@ function PluginRow({
             <Switch
               checked={plugin.enabled}
               disabled={!canChange || busy || (!setUp && !plugin.enabled)}
-              aria-label={gt("Turn {name} on", { name: plugin.name })}
+              aria-label={gt`Turn ${{ name: plugin.name }} on`}
               onCheckedChange={(checked) =>
                 void run(() =>
                   commands.setEnabled({
@@ -228,10 +228,7 @@ function PluginRow({
       ) : null}
       {plugin.sourceRemoved === true && plugin.origin.kind === "github" ? (
         <p className="text-muted-foreground text-xs">
-          {gt(
-            "{repository} is no longer a catalogue source. This plugin stays installed and keeps working, but it cannot be updated until the catalogue is added again.",
-            { repository: plugin.origin.repository },
-          )}
+          {gt`${{ repository: plugin.origin.repository }} is no longer a catalogue source. This plugin stays installed and keeps working, but it cannot be updated until the catalogue is added again.`}
         </p>
       ) : null}
       {plugin.problems === undefined ? null : (
@@ -251,7 +248,7 @@ function PluginRow({
       )}
       {plugin.author === "" ? null : (
         <p className="text-muted-foreground text-xs">
-          {gt("By {author} · {licence}", { author: plugin.author, licence: plugin.licence })}
+          {gt`By ${{ author: plugin.author }} · ${{ licence: plugin.licence }}`}
         </p>
       )}
       {setup === undefined || setup.status === "ready" ? null : (
@@ -268,7 +265,7 @@ function PluginRow({
       ) : null}
       {setup?.status === "running" ? (
         <p aria-live="polite" className="text-muted-foreground text-xs wrap-anywhere">
-          {setup.progress ?? gt("Starting setup…")}
+          {setup.progress ?? gt`Starting setup…`}
         </p>
       ) : null}
       {setup?.status === "failed" && setup.reason !== undefined ? (
@@ -286,14 +283,14 @@ function PluginRow({
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {gt("Install {name} {version}?", { name: plugin.name, version: plugin.version })}
+              {gt`Install ${{ name: plugin.name }} ${{ version: plugin.version }}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {gt("Source: {source}", { source: originLabel(plugin.origin) })}
+              {gt`Source: ${{ source: originLabel(plugin.origin) }}`}
             </AlertDialogDescription>
             {plugin.author === "" ? null : (
               <p className="text-muted-foreground text-sm">
-                {gt("By {author} · {licence}", { author: plugin.author, licence: plugin.licence })}
+                {gt`By ${{ author: plugin.author }} · ${{ licence: plugin.licence }}`}
               </p>
             )}
             <p className="text-muted-foreground text-sm">
@@ -329,7 +326,7 @@ function PluginRow({
       <AlertDialog open={confirmingRemove} onOpenChange={setConfirmingRemove}>
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>{gt("Remove {name}?", { name: plugin.name })}</AlertDialogTitle>
+            <AlertDialogTitle>{gt`Remove ${{ name: plugin.name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               <T>
                 Its data folder holds what its setup downloaded. Keep it to set up faster after

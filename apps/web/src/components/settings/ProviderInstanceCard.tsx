@@ -1110,13 +1110,10 @@ export function ProviderInstanceCard({
     <SharedTooltipTrigger
       render={
         <Badge variant="warning" size="sm" data-provider-relay={relayHost}>
-          {gt("Third-party endpoint: {host}", { host: relayHost })}
+          {gt`Third-party endpoint: ${{ host: relayHost }}`}
         </Badge>
       }
-      label={gt(
-        "Requests go to {host}, not Anthropic. A relay can serve another model under a Claude name.",
-        { host: relayHost },
-      )}
+      label={gt`Requests go to ${{ host: relayHost }}, not Anthropic. A relay can serve another model under a Claude name.`}
     />
   ) : null;
   const editorStatusNode =
