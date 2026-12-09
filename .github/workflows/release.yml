@@ -40,6 +40,7 @@ jobs:
           sparse-checkout: |
             apps/desktop/package.json
             agentd/scripts/release-notes.sh
+            agentd/scripts/engine-workspace-commands.sh
             docs/release-notes
           sparse-checkout-cone-mode: false
       - name: Resolve version
@@ -71,6 +72,17 @@ jobs:
           release=${release:-$(gh release view -R libraos/engine --json tagName -q .tagName)}
           gh release view "$release" -R libraos/engine --json tagName -q .tagName
           echo "release=$release" >> "$GITHUB_OUTPUT"
+      # The latest Engine can predate commands the app runs (v0.1.32 has no workspace new or set).
+      - name: Check the agentd release has the workspace commands
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.agentd.outputs.release }}
+        run: |
+          dir=$(mktemp -d)
+          gh release download "$RELEASE" -R libraos/engine -D "$dir" -p SHA256SUMS -p agentd-linux-amd64
+          (cd "$dir" && grep ' agentd-linux-amd64$' SHA256SUMS | sha256sum -c -)
+          chmod +x "$dir/agentd-linux-amd64"
+          bash agentd/scripts/engine-workspace-commands.sh "$dir/agentd-linux-amd64"
 
   # Windows is build-windows below.
   build:
