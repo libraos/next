@@ -89,6 +89,30 @@ describe("mobile background activity", () => {
     }),
   );
 
+  it.effect("holds the diagnostics lease while the Engine task list is subscribed", () =>
+    Effect.gen(function* () {
+      const activity = makeActivity();
+      const environmentId = EnvironmentId.make("mobile-environment");
+      const releaseTasks = yield* activity.observeSubscription({
+        environmentId,
+        method: WS_METHODS.agentdSubscribeTasks,
+        input: {},
+      });
+      expect(activity.retainedScopes(environmentId)).toEqual([{ type: "diagnostics" }]);
+
+      const releaseTelemetry = yield* activity.observeSubscription({
+        environmentId,
+        method: WS_METHODS.subscribeResourceTelemetry,
+        input: {},
+      });
+      yield* releaseTelemetry;
+      expect(activity.retainedScopes(environmentId)).toEqual([{ type: "diagnostics" }]);
+
+      yield* releaseTasks;
+      expect(activity.retainedScopes(environmentId)).toEqual([]);
+    }),
+  );
+
   it.effect("keeps delimiter-containing environment and scope values distinct", () =>
     Effect.gen(function* () {
       const activity = makeActivity();
