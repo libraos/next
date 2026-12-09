@@ -186,6 +186,52 @@ describe("workspaceActionOf", () => {
     });
   });
 
+  it("reads open's to_set, keeping only items and places Engine names", () => {
+    const toSet = [
+      {
+        item: "git_identity",
+        reason: "git has no name or email inside",
+        one_of: true,
+        commands: [{ where: "here", command: "libraos-engine workspace set dev git-identity" }],
+      },
+      {
+        item: "github",
+        reason: "gh inside has no GitHub token git uses",
+        one_of: true,
+        commands: [
+          { where: "inside", command: "gh auth login" },
+          { where: "elsewhere", command: "dropped" },
+        ],
+      },
+      { item: "something_new", reason: "unknown", one_of: false, commands: [] },
+    ];
+    expect(workspaceActionOf(ok(JSON.stringify({ workspace: { ...DEV, to_set: toSet } })))).toEqual(
+      {
+        kind: "workspace",
+        workspace: DEV_CARD,
+        toSet: [
+          {
+            item: "git_identity",
+            reason: "git has no name or email inside",
+            oneOf: true,
+            commands: [{ where: "here", command: "libraos-engine workspace set dev git-identity" }],
+          },
+          {
+            item: "github",
+            reason: "gh inside has no GitHub token git uses",
+            oneOf: true,
+            commands: [{ where: "inside", command: "gh auth login" }],
+          },
+        ],
+      },
+    );
+    expect(workspaceActionOf(ok(JSON.stringify({ workspace: { ...DEV, to_set: [] } })))).toEqual({
+      kind: "workspace",
+      workspace: DEV_CARD,
+      toSet: [],
+    });
+  });
+
   it("reads an open that failed part way as its error", () => {
     const stdout = [
       JSON.stringify({ stage: "creating", at: "2026-12-08T10:00:00Z" }),
