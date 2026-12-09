@@ -344,6 +344,8 @@ describe("EnvironmentProviderSettings routing", () => {
     const instanceId = ProviderInstanceId.make("antigravity");
     state.settings = {
       ...DEFAULT_UNIFIED_SETTINGS,
+      // This build lists agents other than Claude Code, Codex and opencode only when shown.
+      showOtherAgents: true,
       providerInstances: {
         [instanceId]: {
           driver: ProviderDriverKind.make("acpRegistry"),
