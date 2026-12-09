@@ -1,7 +1,7 @@
 # Workspace UI fixes from the end-to-end test (libraos/core#1834)
 
 - `packages/contracts/src/rpc.ts`: declare `agentd.workspaceTask`, one workspace task's details.
-- `apps/server/src/ws.ts`: route the method to the agentd bridge.
+- `apps/server/src/ws.ts`: route the method to the agentd bridge, and tell `AgentdWorkspaceSessions` whether the session is this computer's desktop app (`desktop-bootstrap`), the only client given the dash's one-time link.
 - `apps/server/src/auth/RpcAuthorization.ts`: `agentd.workspaceTask` is a read, like `agentd.workspaceTasks`.
 - `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
 - `apps/web/src/i18n/translations/*.json`: the copy below.
@@ -14,4 +14,4 @@ The workspace terminal is handed to the page only after the typed `workspace ssh
 
 A task row under "In workspace NAME" opens to its state, check result, branch and cost from `workspace task NAME ID --json`, read again every 5 seconds while it is open and unfinished; Engine goes inside only when its record is due and never wakes a saved workspace. Background tasks prints no "No background tasks" beneath a workspace's tasks.
 
-Open dash shows on every running workspace this computer holds the key of. It opens a tab only when the page is served from the primary environment's loopback, and the desktop app opens only its own computer's dash, in the system browser; on Linux it shows the one-time link to copy instead of handing it to the launcher. Another computer's dash is never forwarded to this one's localhost, where the browser would send its cookies for that host into the workspace: the card says the dash runs on the server's computer, with its address and one-time link, and never that it opened.
+Open dash shows on every running workspace this computer holds the key of. The dash listens on the loopback address of the computer running the server. The server gives its one-time sign-in link only to a session of this computer's desktop app, which opens it in the system browser as before. Every other client (the web, a page on an SSH forward of a loopback address included, or another computer's environment in the desktop app) gets only the dash's address: the card says it runs on the server's computer, gives the address and never says it opened. The server can't tell a forwarded loopback page from a local one, so the web is always told the address.

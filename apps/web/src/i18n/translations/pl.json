@@ -3921,26 +3921,8 @@
   "9a9a0b180431832f": "Dane logowania",
   "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
   "48b13cebee0c5676": "Sesja SSH zakończyła się.",
-  "253d433a0321653a": [
-    "Panel działa na tym komputerze pod adresem ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Otwórz jego link logowania w przeglądarce. Działa raz, w ciągu 2 minut:"
-  ],
-  "2a0265bd90dd8943": [
-    "Panel działa na komputerze, na którym działa ten serwer LibraOS Next, pod adresem",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", więc nie otworzył się tutaj. Jego link logowania działa raz, w ciągu 2 minut, w przeglądarce na tamtym komputerze:"
-  ],
-  "d50c0fede138f2b5": "Działa, dopóki nie zamkniesz go tutaj.",
+  "eceb38abac0d2a40": "Panel działa na komputerze, na którym działa ten serwer LibraOS Next, więc nie otworzył się tutaj. Działa, dopóki nie zamkniesz go tutaj.",
+  "10b7fa77d976bfa6": "Jego adres na tamtym komputerze:",
   "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "4ecbe85f7c82f1e3": "Sprawdź",
   "cf7c73410315c8c6": "Wyczyść",

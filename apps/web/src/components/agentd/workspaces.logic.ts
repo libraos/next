@@ -41,22 +41,29 @@ export function workspacePollMs(
   return acting || workspaces.some((workspace) => CHANGING.has(workspace.state)) ? 5_000 : 10_000;
 }
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
-
 /**
- * Where Open dash shows the dash, which listens on Engine's loopback. Another computer's is never
- * forwarded here: this browser would send its localhost cookies into the workspace. Linux's
- * launcher shows its arguments to other accounts, so the one-time link is shown to copy.
+ * How Open dash shows the running dash, which listens on the loopback address of the computer
+ * running the server. The server gives its one-time link only to that computer's desktop app,
+ * which opens it in the browser. Any other client, a browser on an SSH forward of a loopback page
+ * among them, is told where the dash runs and is never shown the link.
  */
-export function dashOpensIn(input: {
-  /** The desktop app's platform (`process.platform`); null on the web. */
-  readonly desktop: string | null;
-  /** The environment is this client's primary one. */
-  readonly primary: boolean;
-  readonly pageHost: string;
-}): "tab" | "system" | "copy" | "elsewhere" {
-  if (!input.primary) return "elsewhere";
-  if (input.desktop !== null)
-    return input.desktop === "darwin" || input.desktop === "win32" ? "system" : "copy";
-  return LOOPBACK.has(input.pageHost) ? "tab" : "elsewhere";
+export function dashShown(
+  answer: { readonly address?: string; readonly signInUrl?: string },
+  client: { readonly desktop: boolean; readonly primary: boolean },
+):
+  | { readonly kind: "browser"; readonly signInUrl: string }
+  | { readonly kind: "elsewhere"; readonly address: string | null } {
+  if (client.desktop && client.primary && answer.signInUrl !== undefined)
+    return { kind: "browser", signInUrl: answer.signInUrl };
+  // Older servers send every client the link and no address.
+  return { kind: "elsewhere", address: answer.address ?? hostOf(answer.signInUrl) };
+}
+
+function hostOf(url: string | undefined): string | null {
+  if (url === undefined) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
 }

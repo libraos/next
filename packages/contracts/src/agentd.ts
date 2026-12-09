@@ -1186,8 +1186,16 @@ export const AgentdWorkspaceSession = Schema.Union([
     terminalId: Schema.String,
     cwd: Schema.String,
   }),
-  /** The dash's one-time sign-in link on this computer's loopback address. */
-  Schema.Struct({ kind: Schema.Literal("dash"), signInUrl: Schema.String }),
+  /**
+   * The dash on the loopback address (`host:port`) of the computer running the server. Its one-time
+   * sign-in link goes only to that computer's desktop app. Older servers send the link to every
+   * client and no address.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("dash"),
+    address: Schema.optionalKey(Schema.String),
+    signInUrl: Schema.optionalKey(Schema.String),
+  }),
   Schema.Struct({ kind: Schema.Literal("closed") }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);

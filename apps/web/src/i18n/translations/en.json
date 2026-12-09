@@ -3923,26 +3923,8 @@
   "9a9a0b180431832f": "Credentials",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
-  "253d433a0321653a": [
-    "The dash runs on this computer, at ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Open its sign-in link in your browser. It works once, within 2 minutes:"
-  ],
-  "2a0265bd90dd8943": [
-    "The dash runs on the computer that runs this LibraOS Next server, at",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", so it didn’t open here. Its sign-in link works once, within 2 minutes, in a browser on that computer:"
-  ],
-  "d50c0fede138f2b5": "It runs until you close it here.",
+  "eceb38abac0d2a40": "The dash runs on the computer that runs this LibraOS Next server, so it didn’t open here. It runs until you close it here.",
+  "10b7fa77d976bfa6": "Its address on that computer:",
   "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "4ecbe85f7c82f1e3": "Check",
   "cf7c73410315c8c6": "Clear",

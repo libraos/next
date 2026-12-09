@@ -3919,26 +3919,8 @@
   "9a9a0b180431832f": "Inloggningsuppgifter",
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
-  "253d433a0321653a": [
-    "Instrumentpanelen körs på den här datorn, på ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Öppna dess inloggningslänk i webbläsaren. Den fungerar en gång, inom 2 minuter:"
-  ],
-  "2a0265bd90dd8943": [
-    "Instrumentpanelen körs på datorn som kör den här LibraOS Next-servern, på",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", så den öppnades inte här. Dess inloggningslänk fungerar en gång, inom 2 minuter, i en webbläsare på den datorn:"
-  ],
-  "d50c0fede138f2b5": "Den körs tills du stänger den här.",
+  "eceb38abac0d2a40": "Instrumentpanelen körs på datorn som kör den här LibraOS Next-servern, så den öppnades inte här. Den körs tills du stänger den här.",
+  "10b7fa77d976bfa6": "Dess adress på den datorn:",
   "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "4ecbe85f7c82f1e3": "Kontrollera",
   "cf7c73410315c8c6": "Rensa",

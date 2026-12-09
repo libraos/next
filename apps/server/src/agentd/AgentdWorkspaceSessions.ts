@@ -21,7 +21,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TerminalManager from "../terminal/Manager.ts";
 import { AgentdBridge } from "./AgentdBridge.ts";
 import { workspaceErrorOf } from "./agentdWorkspaces.ts";
-import { serveDashProxy } from "./dashProxy.ts";
 
 const WORKSPACE_TERMINAL_ID = "ssh";
 const workspaceTerminalThreadId = (name: string) => `agentd-workspace-${name}`;
@@ -100,7 +99,7 @@ export function dashLineOf(line: string): AgentdWorkspaceSession | null {
       ? (dash as { sign_in_url?: unknown }).sign_in_url
       : undefined;
   if (typeof signInUrl === "string" && SIGN_IN_URL.test(signInUrl))
-    return { kind: "dash", signInUrl };
+    return { kind: "dash", address: new URL(signInUrl).host, signInUrl };
   return { kind: "error", error: { code: "failed", message: DASH_FAILED } };
 }
 
@@ -112,9 +111,13 @@ const failed = (message: string): AgentdWorkspaceSession => ({
 export class AgentdWorkspaceSessions extends Context.Service<
   AgentdWorkspaceSessions,
   {
-    /** The terminal needs the server's terminals, which the RPC layer provides. */
+    /**
+     * The terminal needs the server's terminals, which the RPC layer provides. `local`: the client
+     * is the desktop app on this computer, the only one given the dash's one-time sign-in link.
+     */
     readonly session: (
       input: AgentdWorkspaceSessionInput,
+      local: boolean,
     ) => Effect.Effect<AgentdWorkspaceSession, AgentdError, TerminalManager.TerminalManager>;
   }
 >()("t3/agentd/AgentdWorkspaceSessions") {}
@@ -171,21 +174,10 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
         yield* child.stdout.pipe(
           Stream.decodeText(),
           Stream.splitLines,
-          Stream.runForEach(
-            Effect.fnUntraced(function* (line) {
-              const answer = dashLineOf(line);
-              if (answer === null || (yield* Deferred.isDone(first))) return;
-              // The browser is given the link of a proxy that keeps this computer's cookies out.
-              const shown =
-                answer.kind === "dash"
-                  ? yield* serveDashProxy(answer.signInUrl, name).pipe(
-                      Effect.map((signInUrl) => ({ kind: "dash", signInUrl }) as const),
-                      Effect.orElseSucceed(() => failed(DASH_FAILED)),
-                    )
-                  : answer;
-              yield* Deferred.succeed(first, shown);
-            }),
-          ),
+          Stream.runForEach((line) => {
+            const answer = dashLineOf(line);
+            return answer === null ? Effect.void : Deferred.succeed(first, answer);
+          }),
           Effect.ignore,
         );
         yield* child.exitCode.pipe(Effect.ignore);
@@ -203,11 +195,15 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
   });
 
   return AgentdWorkspaceSessions.of({
-    session: Effect.fn("AgentdWorkspaceSessions.session")(function* ({ name, kind, open }) {
+    session: Effect.fn("AgentdWorkspaceSessions.session")(function* ({ name, kind, open }, local) {
       if (kind === "terminal") return yield* terminal(name, open);
       yield* FiberMap.remove(dashes, name);
       if (!open) return { kind: "closed" } satisfies AgentdWorkspaceSession;
-      return yield* dash(name);
+      const answer = yield* dash(name);
+      if (answer.kind !== "dash" || local) return answer;
+      // Another computer's browser can't reach this loopback address; the link stays here.
+      const { signInUrl: _link, ...withoutLink } = answer;
+      return withoutLink;
     }),
   });
 });

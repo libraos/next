@@ -4107,7 +4107,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdWorkspaceCredential]: (input) => agentd.workspaceCredential(input),
         [WS_METHODS.agentdWorkspaceSession]: (input) =>
           workspaceSessions
-            .session(input)
+            .session(input, currentSession.subject === "desktop-bootstrap")
             .pipe(Effect.provideService(TerminalManager.TerminalManager, terminalManager)),
         [WS_METHODS.agentdCloudReview]: (input) =>
           agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),

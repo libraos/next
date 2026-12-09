@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
@@ -21,21 +21,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { Button } from "../ui/button";
 import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
-import { dashOpensIn } from "./workspaces.logic";
+import { dashShown } from "./workspaces.logic";
 
 type Terminal = Extract<AgentdWorkspaceSession, { kind: "terminal" }>;
-/**
- * Where the running dash is shown: opened in a browser, or its link given to open by hand on this
- * computer or on the one running the server.
- */
-type DashShown =
-  | { readonly kind: "browser" }
-  | {
-      readonly kind: "link";
-      readonly here: boolean;
-      readonly signInUrl: string;
-      readonly reason: string | null;
-    };
+type DashShown = ReturnType<typeof dashShown>;
 
 /** A running workspace's Terminal (`workspace ssh`) and Open dash (`workspace dash`). */
 export function AgentdWorkspaceAccess({
@@ -112,41 +101,25 @@ export function AgentdWorkspaceAccess({
       await session("dash", false);
       return;
     }
-    const opensIn = dashOpensIn({
-      desktop: window.desktopBridge?.getClientPlatform() ?? null,
-      primary: environmentId === primary,
-      pageHost: window.location.hostname,
-    });
-    // A browser blocks a tab opened after an await, so the web opens it during the click.
-    const tab = opensIn === "tab" ? window.open("about:blank", "_blank") : null;
     setDash("opening");
     const result = await session("dash", true);
     if (result.kind !== "dash") {
-      tab?.close();
       setDash(null);
       if (result.kind === "error") setError(result.error);
       return;
     }
     live.current.dash = true;
     setDash("open");
+    const next = dashShown(result, {
+      desktop: Boolean(window.desktopBridge),
+      primary: environmentId === primary,
+    });
+    setShown(next);
     // The link signs in once, so it is opened once and never reloaded.
-    if (tab !== null) {
-      tab.opener = null;
-      tab.location.replace(result.signInUrl);
-      setShown({ kind: "browser" });
-      return;
-    }
-    const link = { kind: "link", signInUrl: result.signInUrl, reason: null } as const;
-    if (opensIn !== "system") {
-      setShown({ ...link, here: opensIn !== "elsewhere" });
-      return;
-    }
-    try {
-      await readLocalApi()?.shell.openExternal(result.signInUrl);
-      setShown({ kind: "browser" });
-    } catch (cause) {
-      setShown({ ...link, here: true, reason: cause instanceof Error ? cause.message : null });
-    }
+    if (next.kind === "browser")
+      void readLocalApi()
+        ?.shell.openExternal(next.signInUrl)
+        .catch(() => undefined);
   }
 
   return (
@@ -202,8 +175,8 @@ export function AgentdWorkspaceAccess({
         <p className="text-muted-foreground">
           <T>The dash opened in your browser. It runs until you close it here.</T>
         </p>
-      ) : dash === "open" && shown?.kind === "link" ? (
-        <DashLink here={shown.here} signInUrl={shown.signInUrl} reason={shown.reason} />
+      ) : dash === "open" && shown?.kind === "elsewhere" ? (
+        <DashElsewhere address={shown.address} />
       ) : null}
       {error === null ? null : <WorkspaceError error={error} />}
       {terminal === null ? null : (
@@ -223,40 +196,22 @@ export function AgentdWorkspaceAccess({
   );
 }
 
-/** The dash's one-time link, to open by hand on the computer whose loopback the dash is on. */
-function DashLink({
-  here,
-  signInUrl,
-  reason,
-}: {
-  /** The dash runs on this computer, not only on the one running the server. */
-  readonly here: boolean;
-  readonly signInUrl: string;
-  readonly reason: string | null;
-}) {
+/** The dash listens on the loopback address of the computer running the server, not the viewer's. */
+function DashElsewhere({ address }: { readonly address: string | null }) {
   return (
     <div role="status" className="space-y-1 text-muted-foreground">
       <p>
-        {here ? (
-          <T>
-            The dash runs on this computer, at <Var>{new URL(signInUrl).origin}</Var>. Open its
-            sign-in link in your browser. It works once, within 2 minutes:
-          </T>
-        ) : (
-          <T>
-            The dash runs on the computer that runs this LibraOS Next server, at{" "}
-            <Var>{new URL(signInUrl).origin}</Var>, so it didn’t open here. Its sign-in link works
-            once, within 2 minutes, in a browser on that computer:
-          </T>
-        )}
+        <T>
+          The dash runs on the computer that runs this LibraOS Next server, so it didn’t open here.
+          It runs until you close it here.
+        </T>
       </p>
-      <code className="block wrap-anywhere rounded-md bg-muted px-2 py-1 text-foreground">
-        {signInUrl}
-      </code>
-      {reason === null ? null : <p className="wrap-anywhere">{reason}</p>}
-      <p>
-        <T>It runs until you close it here.</T>
-      </p>
+      {address === null ? null : (
+        <p>
+          <T>Its address on that computer:</T>{" "}
+          <code className="wrap-anywhere rounded-md bg-muted px-1 text-foreground">{address}</code>
+        </p>
+      )}
     </div>
   );
 }

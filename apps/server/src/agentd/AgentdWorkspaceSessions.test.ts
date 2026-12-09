@@ -1,6 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - a stand-in Engine, run by Node from a temporary home, serves the dash forward.
+// @effect-diagnostics nodeBuiltinImport:off - a stand-in Engine, run by Node from a temporary home, answers `workspace dash`.
 import * as NodeFS from "node:fs";
-import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -116,7 +115,7 @@ describe("dashLineOf", () => {
     const line = JSON.stringify({
       dash: { name: "dev", url: "http://127.0.0.1:41234", sign_in_url: LINK, pid: 7 },
     });
-    expect(dashLineOf(line)).toEqual({ kind: "dash", signInUrl: LINK });
+    expect(dashLineOf(line)).toEqual({ kind: "dash", address: "127.0.0.1:41234", signInUrl: LINK });
   });
 
   it("passes on Engine's refusal", () => {
@@ -143,39 +142,13 @@ describe("dashLineOf", () => {
   });
 });
 
-// Run as `node workspace dash NAME --json` from the home folder: Engine's forward answers with the
-// Cookie header that reached it, and the one JSON line gives its sign-in link.
+// Run as `node workspace dash NAME --json` from the home folder: one JSON line with the sign-in
+// link, then it serves until its stdin closes, as Engine's dash does.
 const FAKE_ENGINE = `
-const http = require("node:http");
-const server = http.createServer((request, response) => {
-  response.end(JSON.stringify({ cookie: request.headers.cookie ?? null }));
-});
-server.listen(0, "127.0.0.1", () => {
-  const link = "http://127.0.0.1:" + server.address().port + "/login?code=" + "a".repeat(32);
-  console.log(JSON.stringify({ dash: { name: process.argv[3], sign_in_url: link } }));
-});
+console.log(JSON.stringify({ dash: { name: process.argv[3], sign_in_url: ${JSON.stringify(LINK)} } }));
 process.stdin.on("end", () => process.exit(0));
 process.stdin.resume();
 `;
-
-/** A browser's GET: the body read as JSON and the Set-Cookie headers; null when refused. */
-function browserGet(url: string, cookie?: string) {
-  return new Promise<{ body: unknown; setCookie: Array<string> } | null>((resolve) => {
-    const request = NodeHttp.get(
-      url,
-      { headers: cookie === undefined ? {} : { cookie } },
-      (response) => {
-        let text = "";
-        response.setEncoding("utf8");
-        response.on("data", (chunk: string) => (text += chunk));
-        response.on("end", () =>
-          resolve({ body: JSON.parse(text), setCookie: response.headers["set-cookie"] ?? [] }),
-        );
-      },
-    );
-    request.on("error", () => resolve(null));
-  });
-}
 
 describe("AgentdWorkspaceSessions dash", () => {
   const sessions = Effect.gen(function* () {
@@ -190,24 +163,31 @@ describe("AgentdWorkspaceSessions dash", () => {
       Effect.provide(NodeServices.layer),
     );
     const service = Context.get(context, AgentdWorkspaceSessions);
-    return (open: boolean) =>
+    return (open: boolean, local: boolean) =>
       service
-        .session({ name: "dev", kind: "dash", open })
+        .session({ name: "dev", kind: "dash", open }, local)
         .pipe(Effect.provideService(TerminalManager.TerminalManager, {} as never));
   });
 
-  it.effect("gives a link whose requests carry none of this computer's Next cookies", () =>
+  it.effect("gives this computer's desktop app the one-time link and its address", () =>
     Effect.gen(function* () {
       const session = yield* sessions;
-      const opened = yield* session(true);
-      if (opened.kind !== "dash") throw new Error(`no dash: ${JSON.stringify(opened)}`);
-      const reached = yield* Effect.promise(() =>
-        browserGet(opened.signInUrl, "t3_session_3773=next-session"),
-      );
-      expect(reached?.body).toEqual({ cookie: null });
+      expect(yield* session(true, true)).toEqual({
+        kind: "dash",
+        address: "127.0.0.1:41234",
+        signInUrl: LINK,
+      });
+      expect((yield* session(false, true)).kind).toBe("closed");
+    }).pipe(Effect.scoped),
+  );
 
-      expect((yield* session(false)).kind).toBe("closed");
-      expect(yield* Effect.promise(() => browserGet(opened.signInUrl))).toBeNull();
+  it.effect("gives any other client only the address, never the one-time link", () =>
+    Effect.gen(function* () {
+      const session = yield* sessions;
+      const opened = yield* session(true, false);
+      expect(opened).toEqual({ kind: "dash", address: "127.0.0.1:41234" });
+      expect(JSON.stringify(opened)).not.toContain("code=");
+      expect((yield* session(false, false)).kind).toBe("closed");
     }).pipe(Effect.scoped),
   );
 });

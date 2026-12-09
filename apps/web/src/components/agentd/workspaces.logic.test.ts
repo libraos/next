@@ -1,12 +1,7 @@
 import type { AgentdWorkspace } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  dashOpensIn,
-  workspaceActions,
-  workspaceBudget,
-  workspacePollMs,
-} from "./workspaces.logic";
+import { dashShown, workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const DEV: AgentdWorkspace = {
   name: "dev",
@@ -82,33 +77,36 @@ describe("workspacePollMs", () => {
   });
 });
 
-describe("dashOpensIn", () => {
-  it("opens a tab only for a page served from the primary environment's own loopback", () => {
-    expect(dashOpensIn({ desktop: null, primary: true, pageHost: "localhost" })).toBe("tab");
-    expect(dashOpensIn({ desktop: null, primary: true, pageHost: "127.0.0.1" })).toBe("tab");
-    expect(dashOpensIn({ desktop: null, primary: true, pageHost: "next.example.com" })).toBe(
-      "elsewhere",
-    );
-    expect(dashOpensIn({ desktop: null, primary: false, pageHost: "localhost" })).toBe("elsewhere");
+describe("dashShown", () => {
+  const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef";
+  const local = { address: "127.0.0.1:41234", signInUrl: LINK };
+
+  it("opens the link the server gave this computer's desktop app", () => {
+    expect(dashShown(local, { desktop: true, primary: true })).toEqual({
+      kind: "browser",
+      signInUrl: LINK,
+    });
   });
 
-  it("opens the primary environment's dash in the desktop app's system browser", () => {
-    expect(dashOpensIn({ desktop: "darwin", primary: true, pageHost: "localhost" })).toBe("system");
-    expect(dashOpensIn({ desktop: "win32", primary: true, pageHost: "localhost" })).toBe("system");
+  it("gives any other client only the address the server reports", () => {
+    const remote = { address: "127.0.0.1:41234" };
+    for (const client of [
+      // The web, its page on a loopback address or not: the server can't tell an SSH forward.
+      { desktop: false, primary: true },
+      { desktop: true, primary: true },
+      { desktop: true, primary: false },
+    ])
+      expect(dashShown(remote, client)).toEqual({ kind: "elsewhere", address: "127.0.0.1:41234" });
   });
 
-  it("never forwards another computer's dash into this computer's browser", () => {
-    // A forward lands on localhost here, where this browser's cookies for other ports would go
-    // along into the workspace.
-    expect(dashOpensIn({ desktop: "darwin", primary: false, pageHost: "localhost" })).toBe(
-      "elsewhere",
-    );
-  });
-
-  it("keeps the one-time link away from Linux's external launcher", () => {
-    expect(dashOpensIn({ desktop: "linux", primary: true, pageHost: "localhost" })).toBe("copy");
-    expect(dashOpensIn({ desktop: "linux", primary: false, pageHost: "localhost" })).toBe(
-      "elsewhere",
-    );
+  it("never opens or shows a link an older server sends to every client", () => {
+    for (const client of [
+      { desktop: false, primary: true },
+      { desktop: true, primary: false },
+    ])
+      expect(dashShown({ signInUrl: LINK }, client)).toEqual({
+        kind: "elsewhere",
+        address: "127.0.0.1:41234",
+      });
   });
 });

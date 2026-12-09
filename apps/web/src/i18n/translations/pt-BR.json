@@ -3919,26 +3919,8 @@
   "9a9a0b180431832f": "Credenciais",
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
   "48b13cebee0c5676": "A sessão SSH terminou.",
-  "253d433a0321653a": [
-    "O painel roda neste computador, em ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Abra o link de login dele no seu navegador. Ele funciona uma vez, em até 2 minutos:"
-  ],
-  "2a0265bd90dd8943": [
-    "O painel roda no computador que executa este servidor do LibraOS Next, em",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", por isso não foi aberto aqui. O link de login dele funciona uma vez, em até 2 minutos, em um navegador naquele computador:"
-  ],
-  "d50c0fede138f2b5": "Ele fica ativo até você fechá-lo aqui.",
+  "eceb38abac0d2a40": "O painel roda no computador que executa este servidor do LibraOS Next, por isso não foi aberto aqui. Ele fica ativo até você fechá-lo aqui.",
+  "10b7fa77d976bfa6": "O endereço dele naquele computador:",
   "76c5223fcdcbed25": "Workspaces só podem ser gerenciados pela sessão de uma pessoa, não pela de um agente.",
   "4ecbe85f7c82f1e3": "Verificar",
   "cf7c73410315c8c6": "Limpar",

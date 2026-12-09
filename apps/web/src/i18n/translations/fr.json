@@ -3919,26 +3919,8 @@
   "9a9a0b180431832f": "Identifiants",
   "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
   "48b13cebee0c5676": "La session SSH est terminée.",
-  "253d433a0321653a": [
-    "Le tableau de bord s’exécute sur cet ordinateur, à l’adresse ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Ouvrez son lien de connexion dans votre navigateur. Il fonctionne une fois, dans les 2 minutes :"
-  ],
-  "2a0265bd90dd8943": [
-    "Le tableau de bord s’exécute sur l’ordinateur qui fait tourner ce serveur LibraOS Next, à l’adresse",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", il ne s’est donc pas ouvert ici. Son lien de connexion fonctionne une fois, dans les 2 minutes, dans un navigateur de cet ordinateur :"
-  ],
-  "d50c0fede138f2b5": "Il reste actif jusqu’à ce que vous le fermiez ici.",
+  "eceb38abac0d2a40": "Le tableau de bord s’exécute sur l’ordinateur qui fait tourner ce serveur LibraOS Next, il ne s’est donc pas ouvert ici. Il reste actif jusqu’à ce que vous le fermiez ici.",
+  "10b7fa77d976bfa6": "Son adresse sur cet ordinateur-là :",
   "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "4ecbe85f7c82f1e3": "Vérifier",
   "cf7c73410315c8c6": "Retirer",

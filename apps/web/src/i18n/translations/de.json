@@ -3919,26 +3919,8 @@
   "9a9a0b180431832f": "Zugangsdaten",
   "9807a16f5d609c2c": "Das Dashboard wurde in deinem Browser geöffnet. Es läuft, bis du es hier schließt.",
   "48b13cebee0c5676": "Die SSH-Sitzung wurde beendet.",
-  "253d433a0321653a": [
-    "Das Dashboard läuft auf diesem Computer unter ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Öffne seinen Anmeldelink in deinem Browser. Er funktioniert einmal, innerhalb von 2 Minuten:"
-  ],
-  "2a0265bd90dd8943": [
-    "Das Dashboard läuft auf dem Computer, auf dem dieser LibraOS-Next-Server läuft, unter",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", und wurde deshalb hier nicht geöffnet. Sein Anmeldelink funktioniert einmal, innerhalb von 2 Minuten, in einem Browser auf diesem Computer:"
-  ],
-  "d50c0fede138f2b5": "Es läuft, bis du es hier schließt.",
+  "eceb38abac0d2a40": "Das Dashboard läuft auf dem Computer, auf dem dieser LibraOS-Next-Server läuft, und wurde deshalb hier nicht geöffnet. Es läuft, bis du es hier schließt.",
+  "10b7fa77d976bfa6": "Seine Adresse dort:",
   "76c5223fcdcbed25": "Workspaces lassen sich nur aus der Sitzung einer Person verwalten, nicht aus der eines Agenten.",
   "4ecbe85f7c82f1e3": "Prüfen",
   "cf7c73410315c8c6": "Entfernen",

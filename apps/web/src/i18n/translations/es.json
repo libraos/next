@@ -3919,26 +3919,8 @@
   "9a9a0b180431832f": "Credenciales",
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
   "48b13cebee0c5676": "La sesión SSH terminó.",
-  "253d433a0321653a": [
-    "El panel se ejecuta en este equipo, en ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ". Abre su enlace de inicio de sesión en tu navegador. Funciona una vez, en menos de 2 minutos:"
-  ],
-  "2a0265bd90dd8943": [
-    "El panel se ejecuta en el equipo donde se ejecuta este servidor de LibraOS Next, en",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ", así que no se abrió aquí. Su enlace de inicio de sesión funciona una vez, en menos de 2 minutos, en un navegador de ese equipo:"
-  ],
-  "d50c0fede138f2b5": "Sigue activo hasta que lo cierres aquí.",
+  "eceb38abac0d2a40": "El panel se ejecuta en el equipo donde se ejecuta este servidor de LibraOS Next, así que no se abrió aquí. Sigue activo hasta que lo cierres aquí.",
+  "10b7fa77d976bfa6": "Su dirección en ese equipo:",
   "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
   "4ecbe85f7c82f1e3": "Comprobar",
   "cf7c73410315c8c6": "Quitar",
