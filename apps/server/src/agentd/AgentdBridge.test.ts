@@ -322,6 +322,7 @@ describe("AgentdBridge", () => {
         issue: null,
         workspace: "dev",
         repository: "example/app",
+        idem: "next-0b8f6e52",
       });
       expect(yield* bridge.startTask(input)).toEqual({
         id: "hof-777aaa",
@@ -344,6 +345,8 @@ describe("AgentdBridge", () => {
           "claude",
           "--budget",
           "30m",
+          "--idem",
+          "next-0b8f6e52",
           "--json",
         ],
       ]);

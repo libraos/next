@@ -296,6 +296,7 @@ export const agentdArgs = {
     input.worker,
     "--budget",
     input.budget,
+    ...(input.idem === undefined ? [] : ["--idem", input.idem]),
     "--json",
   ],
   // A new local task from an automatic cloud task's branch, in the checkout it was offered from.

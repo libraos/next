@@ -740,6 +740,13 @@ export const AgentdStartTaskInput = Schema.Struct({
   repository: Schema.optionalKey(
     Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/)),
   ),
+  /**
+   * With workspace: Engine's `--idem`. The same key again returns the task the first request
+   * made, so a Start pressed again after a lost connection never makes a second task.
+   */
+  idem: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9.:_-]{0,127}$/)),
+  ),
   cloud: Schema.optionalKey(Schema.Never),
 });
 export type AgentdStartTaskInput = typeof AgentdStartTaskInput.Type;

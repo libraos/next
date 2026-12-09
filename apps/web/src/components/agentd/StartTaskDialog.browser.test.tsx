@@ -733,10 +733,45 @@ it("runs a task in a workspace from Run on, without this checkout's branch gate"
       issue: null,
       workspace: "dev",
       repository: "fork-owner/export",
+      idem: expect.stringMatching(/^next-[0-9a-f-]{36}$/),
     },
   });
   // The local branch is main, which a task here may not start from.
   expect(state.refresh).not.toHaveBeenCalled();
+});
+
+it("sends the same request key when Start is pressed again, and a new one for a changed task", async () => {
+  setup("main");
+  state.cloud = {
+    supported: false,
+    project: "fork-owner/export",
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.workspaces = [WORKSPACE];
+  // The connection ended after the command was sent: the task may exist in the workspace.
+  state.start.mockResolvedValue(
+    AsyncResult.failure(
+      Cause.fail(new AgentdCommandError({ message: "connection lost", notSetUp: false })),
+    ),
+  );
+  await using _screen = await renderDialog();
+  await fillTask();
+  await page.getByRole("combobox", { name: "Run on" }).click();
+  await page.getByRole("option", { name: "Workspace dev (saved: Start wakes it)" }).click();
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await start.click();
+  await expect.poll(() => state.start.mock.calls.length).toBe(1);
+  await start.click();
+  await expect.poll(() => state.start.mock.calls.length).toBe(2);
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export and import");
+  await start.click();
+  await expect.poll(() => state.start.mock.calls.length).toBe(3);
+  const keys = state.start.mock.calls.map(([{ input }]) => input.idem);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
 });
 
 it("keeps the Run in the cloud checkbox while there is no workspace", async () => {
