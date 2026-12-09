@@ -78,11 +78,13 @@ If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
 
 Your own Claude Code stays apart from **Claude Code · LibraOS**, and the model
-picker names what it signs in with, such as **Claude Code · Claude Pro**. If it
-reads **Claude Code · LibraOS Gateway** or **Claude Code · Claude API Key**
-instead, a key set in your environment (`ANTHROPIC_API_KEY`,
-`ANTHROPIC_BASE_URL`) wins over your Claude login: remove it from your shell
-profile to use your subscription.
+picker names what it signs in with, such as **Claude Code · Claude Pro**. A
+LibraOS Gateway address and key in the environment AgentD Next starts from are
+left out, so your Claude login is used. If it reads **Claude Code · Claude API
+Key**, a key of your own (`ANTHROPIC_API_KEY`) wins over your Claude login:
+remove it from your shell profile to use your subscription. **Claude Code ·
+LibraOS Gateway** means Claude Code's own settings or the agent's variables
+send it to the Gateway.
 
 ### LibraOS credits
 
