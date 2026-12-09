@@ -35,6 +35,8 @@ import {
   type AgentdCloudRepos,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceAgentAccess,
+  type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
   type AgentdWorkspaces,
@@ -210,6 +212,10 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
+    /** `workspace set NAME agent-access on|off`, on the person's click only. */
+    readonly workspaceAgentAccess: (
+      input: AgentdWorkspaceAgentAccessInput,
+    ) => Effect.Effect<AgentdWorkspaceAgentAccess, AgentdError>;
     /** `workspace check` / `set`; a value goes to Engine on stdin and is kept nowhere here. */
     readonly workspaceCredential: (
       input: AgentdWorkspaceCredentialInput,
@@ -1462,6 +1468,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceTasks: workspaces.tasks,
     workspaceDefaults: workspaces.defaults,
     workspaceAction: workspaces.act,
+    workspaceAgentAccess: workspaces.agentAccess,
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
     workspaceCredential: workspaceCredentials.credential,

@@ -1013,12 +1013,21 @@ export const AgentdWorkspace = Schema.Struct({
   currency: Schema.String,
   /** False: opened from another computer, which this one can see but not reach. */
   localKey: Schema.Boolean,
+  /** Whether the person's own AI sessions may drive it; absent from an Engine without the switch. */
+  agentAccess: Schema.optionalKey(Schema.Boolean),
+  openedBy: Schema.optionalKey(Schema.Literals(["person", "agent"])),
 });
 export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 
 /** Engine's fixed refusal codes; anything else reads as `failed`. */
 export const AgentdWorkspaceErrorCode = Schema.Literals([
   "agent_terminal",
+  "agent_access_off",
+  "agent_not_allowed",
+  "agent_open_off",
+  "agent_limit_over",
+  "agent_rate_limited",
+  "not_workspace_person",
   "remote_not_listening",
   "eula_not_accepted",
   "no_spending_limit",
@@ -1143,6 +1152,19 @@ export const AgentdWorkspaceActionResult = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaceActionResult = typeof AgentdWorkspaceActionResult.Type;
+
+/** `workspace set NAME agent-access on|off`: whether the person's own AI sessions may drive it. */
+export const AgentdWorkspaceAgentAccessInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  on: Schema.Boolean,
+});
+export type AgentdWorkspaceAgentAccessInput = typeof AgentdWorkspaceAgentAccessInput.Type;
+
+export const AgentdWorkspaceAgentAccess = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("set"), agentAccess: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceAgentAccess = typeof AgentdWorkspaceAgentAccess.Type;
 
 /** Opens or closes a workspace's terminal (`workspace ssh`) or its dash (`workspace dash`). */
 export const AgentdWorkspaceSessionInput = Schema.Struct({
