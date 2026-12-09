@@ -89,7 +89,9 @@ it("starts the workspace's SSH terminal, and Close terminal ends it", async () =
 it("opens the dash's one-time link once, in the tab opened during the click", async () => {
   using tab = fakeTab();
   setup([{ kind: "dash", signInUrl: LINK }]);
-  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using _screen = await render(
+    <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
+  );
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect.element(page.getByRole("button", { name: "Close dash" })).toBeVisible();
   expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
@@ -106,7 +108,9 @@ it("opens the dash's one-time link once, in the tab opened during the click", as
 it("closes the tab and shows Engine's message when the dash is refused", async () => {
   using tab = fakeTab();
   setup([{ kind: "error", error: { code: "failed", message: "No sign-in link." } }]);
-  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using _screen = await render(
+    <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
+  );
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect.element(page.getByText("No sign-in link.")).toBeVisible();
   expect(tab.close).toHaveBeenCalled();
@@ -115,7 +119,9 @@ it("closes the tab and shows Engine's message when the dash is refused", async (
 
 it("offers no Open dash for another computer's environment, whose loopback isn't this one", async () => {
   setup([], "env-elsewhere");
-  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using _screen = await render(
+    <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
+  );
   await expect.element(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Open dash" })).not.toBeInTheDocument();
 });
