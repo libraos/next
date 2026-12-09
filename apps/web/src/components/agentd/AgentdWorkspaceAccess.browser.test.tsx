@@ -96,7 +96,10 @@ it("opens the one-time link the server gives this computer's desktop app, once",
   using _bridge = desktop();
   const open = vi.spyOn(window, "open");
   setup([{ kind: "dash", address: ADDRESS, signInUrl: LINK }]);
-  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using _screen = await render(
+    <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
+  );
+  await expect.element(page.getByText(/task board, opened in your browser/)).toBeVisible();
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect.element(page.getByText(/The dash opened in your browser/)).toBeVisible();
   expect(fake.openExternal).toHaveBeenCalledExactlyOnceWith(LINK);
@@ -112,7 +115,9 @@ it("opens the one-time link the server gives this computer's desktop app, once",
 it("shows Engine's message when the dash is refused", async () => {
   using _bridge = desktop();
   setup([{ kind: "error", error: { code: "failed", message: "No sign-in link." } }]);
-  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using _screen = await render(
+    <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
+  );
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect.element(page.getByText("No sign-in link.")).toBeVisible();
   expect(fake.openExternal).not.toHaveBeenCalled();
@@ -124,7 +129,12 @@ it("tells a web page where the dash runs, opening no tab, even on a loopback pag
   expect(["localhost", "127.0.0.1"]).toContain(window.location.hostname);
   const open = vi.spyOn(window, "open");
   setup([{ kind: "dash", address: ADDRESS }]);
-  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using _screen = await render(
+    <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
+  );
+  await expect
+    .element(page.getByText(/task board, on the computer that runs this LibraOS Next server/))
+    .toBeVisible();
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect
     .element(page.getByText(/runs on the computer that runs this LibraOS Next server/))
@@ -140,11 +150,28 @@ it("tells a web page where the dash runs, opening no tab, even on a loopback pag
   });
 });
 
+it("keeps Close dash beside where the dash runs once the details are shut", async () => {
+  setup([{ kind: "dash", address: ADDRESS }]);
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect.element(page.getByText(ADDRESS, { exact: true })).toBeVisible();
+  await screen.rerender(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect
+    .element(page.getByRole("region", { name: "Details of dev" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Close dash" }).click();
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { name: "dev", kind: "dash", open: false },
+  });
+  await expect.element(page.getByText(ADDRESS, { exact: true })).not.toBeInTheDocument();
+});
+
 it("never opens or shows another computer's dash link in the desktop app", async () => {
   using _bridge = desktop();
   // An older server sends its link to every client.
   setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
-  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect
     .element(page.getByText(/runs on the computer that runs this LibraOS Next server/))

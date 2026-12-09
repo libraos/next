@@ -41,12 +41,18 @@ export function AgentdWorkspaceAccess({
   name,
   onCredentialUpdated,
   children,
+  open = false,
+  details,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
   readonly onCredentialUpdated?: (item: AgentdWorkspaceCredentialItem) => void;
   /** The card's other actions, kept in the same row. */
   readonly children?: ReactNode;
+  /** The workspace's name was pressed: show what is set up once, then `details`. */
+  readonly open?: boolean;
+  /** The card's own detail rows, after this component's. */
+  readonly details?: ReactNode;
 }) {
   const gt = useGT();
   const allowed = useAtomValue(agentdEnvironment.workspaceSession.permissionAtom(environmentId));
@@ -84,8 +90,16 @@ export function AgentdWorkspaceAccess({
     [run, environmentId, name],
   );
 
-  if (!allowed) return <div className="flex flex-wrap gap-2">{children}</div>;
+  if (!allowed)
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2">{children}</div>
+        {open && details ? <WorkspaceDetails name={name}>{details}</WorkspaceDetails> : null}
+      </div>
+    );
   const portsHere = environmentId === primary && portsOpenHere();
+  // Only this computer's desktop app is given the dash's link; dashShown decides on the answer.
+  const dashInBrowser = Boolean(window.desktopBridge) && environmentId === primary;
 
   async function toggleTerminal() {
     setError(null);
@@ -135,6 +149,12 @@ export function AgentdWorkspaceAccess({
         .catch(() => undefined);
   }
 
+  const closeDash = (
+    <Button type="button" size="xs" variant="outline" onClick={() => void toggleDash()}>
+      <T>Close dash</T>
+    </Button>
+  );
+
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -153,21 +173,6 @@ export function AgentdWorkspaceAccess({
             <T>Terminal</T>
           )}
         </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant="outline"
-          disabled={dash === "opening"}
-          onClick={() => void toggleDash()}
-        >
-          {dash === "open" ? (
-            <T>Close dash</T>
-          ) : dash === "opening" ? (
-            <T>Opening dash…</T>
-          ) : (
-            <T>Open dash</T>
-          )}
-        </Button>
         {portsHere ? (
           <Button
             type="button"
@@ -182,35 +187,75 @@ export function AgentdWorkspaceAccess({
             {ports ? <T>Hide ports</T> : <T>Ports</T>}
           </Button>
         ) : null}
-        {credentialsAllowed ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            aria-expanded={credentials}
-            onClick={() => setCredentials((open) => !open)}
-          >
-            {credentials ? <T>Hide credentials</T> : <T>Credentials</T>}
-          </Button>
-        ) : null}
         {children}
       </div>
-      {credentials ? (
-        <AgentdWorkspaceCredentials
-          environmentId={environmentId}
-          name={name}
-          onUpdated={onCredentialUpdated}
-        />
+      {open ? (
+        <WorkspaceDetails name={name}>
+          <DetailRow
+            title={<T>Dash</T>}
+            note={
+              dashInBrowser ? (
+                <T>The workspace’s own task board, opened in your browser.</T>
+              ) : (
+                <T>
+                  The workspace’s own task board, on the computer that runs this LibraOS Next
+                  server.
+                </T>
+              )
+            }
+          >
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={dash === "opening"}
+              onClick={() => void toggleDash()}
+            >
+              {dash === "open" ? (
+                <T>Close dash</T>
+              ) : dash === "opening" ? (
+                <T>Opening dash…</T>
+              ) : (
+                <T>Open dash</T>
+              )}
+            </Button>
+          </DetailRow>
+          {credentialsAllowed ? (
+            <DetailRow
+              title={<T>Credentials</T>}
+              note={<T>The git identity, model key and GitHub token tasks use inside.</T>}
+            >
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                aria-expanded={credentials}
+                onClick={() => setCredentials((shown) => !shown)}
+              >
+                {credentials ? <T>Hide</T> : <T>Show</T>}
+              </Button>
+            </DetailRow>
+          ) : null}
+          {credentials ? (
+            <AgentdWorkspaceCredentials
+              environmentId={environmentId}
+              name={name}
+              onUpdated={onCredentialUpdated}
+            />
+          ) : null}
+          {details}
+        </WorkspaceDetails>
       ) : null}
       {ports ? (
         <AgentdWorkspacePorts environmentId={environmentId} name={name} onError={setError} />
       ) : null}
       {dash === "open" && shown?.kind === "browser" ? (
-        <p className="text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           <T>The dash opened in your browser. It runs until you close it here.</T>
+          {open ? null : closeDash}
         </p>
       ) : dash === "open" && shown?.kind === "elsewhere" ? (
-        <DashElsewhere address={shown.address} />
+        <DashElsewhere address={shown.address}>{open ? null : closeDash}</DashElsewhere>
       ) : null}
       {error === null ? null : <WorkspaceError error={error} />}
       {terminal === null ? null : (
@@ -231,14 +276,22 @@ export function AgentdWorkspaceAccess({
 }
 
 /** The dash listens on the loopback address of the computer running the server, not the viewer's. */
-function DashElsewhere({ address }: { readonly address: string | null }) {
+function DashElsewhere({
+  address,
+  children,
+}: {
+  readonly address: string | null;
+  /** Close dash, while the details are shut. */
+  readonly children?: ReactNode;
+}) {
   return (
     <div role="status" className="space-y-1 text-muted-foreground">
-      <p>
+      <p className="flex flex-wrap items-center gap-2">
         <T>
           The dash runs on the computer that runs this LibraOS Next server, so it didn’t open here.
           It runs until you close it here.
         </T>
+        {children}
       </p>
       {address === null ? null : (
         <p>
@@ -284,6 +337,45 @@ function WorkspaceTerminal({
         visible
         keybindings={keybindings}
       />
+    </div>
+  );
+}
+
+/** What a workspace is set up with once, and what ends it: behind its name, off the daily row. */
+export function WorkspaceDetails({
+  name,
+  children,
+}: {
+  readonly name: string;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  return (
+    <section
+      aria-label={gt("Details of {name}", { name })}
+      className="space-y-2 border-t border-border pt-2"
+    >
+      {children}
+    </section>
+  );
+}
+
+export function DetailRow({
+  title,
+  note,
+  children,
+}: {
+  readonly title: ReactNode;
+  readonly note: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p>
+        <span>{title}</span>
+        <span className="block text-muted-foreground">{note}</span>
+      </p>
+      {children}
     </div>
   );
 }

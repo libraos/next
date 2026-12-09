@@ -5,6 +5,7 @@ import {
   type AgentdWorkspaceDefaults,
 } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
+import type { ReactNode } from "react";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
@@ -43,24 +44,40 @@ vi.mock("~/lib/agentdState", async () => {
 });
 vi.mock("./taskPlan", () => ({ useTaskDirectory: () => ({ cwd: "/repo" }) }));
 // A running card's Terminal, dash and Credentials, down to the update its credentials report.
-vi.mock("./AgentdWorkspaceAccess", () => ({
-  WorkspaceError: (props: { error: { message: string } }) => (
-    <p role="alert">{props.error.message}</p>
-  ),
-  AgentdWorkspaceAccess: (props: {
-    name: string;
-    onCredentialUpdated?: (item: "git-identity" | "github-token" | "model-key") => void;
-  }) => (
-    <>
-      <button type="button" onClick={() => props.onCredentialUpdated?.("git-identity")}>
-        Set {props.name} git identity
-      </button>
-      <button type="button" onClick={() => props.onCredentialUpdated?.("github-token")}>
-        Set {props.name} GitHub
-      </button>
-    </>
-  ),
-}));
+vi.mock("./AgentdWorkspaceAccess", () => {
+  const WorkspaceDetails = (props: { name: string; children: ReactNode }) => (
+    <section aria-label={`Details of ${props.name}`}>{props.children}</section>
+  );
+  return {
+    WorkspaceError: (props: { error: { message: string } }) => (
+      <p role="alert">{props.error.message}</p>
+    ),
+    WorkspaceDetails,
+    DetailRow: (props: { title: ReactNode; note: ReactNode; children: ReactNode }) => (
+      <div>
+        {props.title} {props.note} {props.children}
+      </div>
+    ),
+    // Credentials sit in the details, as in the real one.
+    AgentdWorkspaceAccess: (props: {
+      name: string;
+      open?: boolean;
+      details?: ReactNode;
+      onCredentialUpdated?: (item: "git-identity" | "github-token" | "model-key") => void;
+    }) =>
+      props.open ? (
+        <WorkspaceDetails name={props.name}>
+          <button type="button" onClick={() => props.onCredentialUpdated?.("git-identity")}>
+            Set {props.name} git identity
+          </button>
+          <button type="button" onClick={() => props.onCredentialUpdated?.("github-token")}>
+            Set {props.name} GitHub
+          </button>
+          {props.details}
+        </WorkspaceDetails>
+      ) : null,
+  };
+});
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand: (command: { key?: boolean }) => (command.key ? fake.keyRun : fake.run),
 }));
@@ -279,6 +296,7 @@ it("asks only for GitHub's sign-in after a Wake, whose kept disk may hold the ch
   await expect.element(page.getByText(/gh repo clone/)).not.toBeInTheDocument();
 
   // Another credential leaves it; setting GitHub inside answers it.
+  await page.getByRole("button", { name: "dev", exact: true }).click();
   await page.getByRole("button", { name: "Set dev git identity" }).click();
   await expect.element(page.getByText(/GitHub isn’t signed in inside dev/)).toBeVisible();
   await page.getByRole("button", { name: "Set dev GitHub" }).click();
@@ -294,6 +312,7 @@ it("keeps open's clone step after GitHub is set, since the checkout still has to
   fake.workspaces = [OPENED];
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
+  await page.getByRole("button", { name: "dev", exact: true }).click();
   await page.getByRole("button", { name: "Set dev GitHub" }).click();
   await expect.element(page.getByText(/gh repo clone example\/app/)).toBeVisible();
 });
@@ -338,4 +357,38 @@ it("reads the list again on its own, so a change made elsewhere shows", async ()
   expect(fake.listRefreshed).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(10_000);
   expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
+});
+
+it("keeps Wake on a saved workspace's card and Remove behind its name and the question", async () => {
+  await using _screen = await setup(READ, {
+    workspaces: [
+      {
+        name: "docs",
+        state: "saved",
+        repo: null,
+        problem: null,
+        spentToday: null,
+        spentMonth: null,
+        limitPerDay: 20,
+        limitPerMonth: null,
+        limitReached: null,
+        pricePerHour: null,
+        currency: "USD",
+        localKey: true,
+      },
+    ],
+  });
+  await expect.element(page.getByRole("button", { name: "Wake", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Remove", exact: true }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Details of docs" })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  expect(sent()).toEqual([]);
+  await expect.element(page.getByText("Remove the workspace docs?")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  expect(sent()).toEqual([{ name: "docs", action: "rm" }]);
 });

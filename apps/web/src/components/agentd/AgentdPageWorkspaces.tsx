@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
+import { ChevronDownIcon } from "lucide-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -35,7 +36,12 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
-import { AgentdWorkspaceAccess, WorkspaceError } from "./AgentdWorkspaceAccess";
+import {
+  AgentdWorkspaceAccess,
+  DetailRow,
+  WorkspaceDetails,
+  WorkspaceError,
+} from "./AgentdWorkspaceAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
 import { useTaskDirectory } from "./taskPlan";
 import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
@@ -252,23 +258,57 @@ function WorkspaceCard({
   const cost = (value: number) => money(locale, workspace.currency, value);
   const budget = workspaceBudget(workspace);
   const actions = workspaceActions(workspace);
-  const buttons = actions.map((action) => (
+  const [open, setOpen] = useState(false);
+  const running = workspace.state === "running" && workspace.localKey;
+  const button = (action: AgentdWorkspaceActionInput["action"]) => (
     <Button
-      key={action}
       type="button"
       size="xs"
-      variant={action === "rm" ? "ghost" : "outline"}
+      variant={action === "rm" ? "destructive-outline" : "outline"}
       disabled={disabled}
       onClick={() => onAct(action)}
     >
       <ActionLabel action={action} busy={acting === action} />
     </Button>
-  ));
+  );
+  // A machine left idle is saved by the gateway, so Save is a detail; Wake is how a saved one is used.
+  const details = (
+    <>
+      {actions.includes("stop") ? (
+        <DetailRow
+          title={<T>Save</T>}
+          note={<T>Stops the machine and keeps its disk. Wake it to go on.</T>}
+        >
+          {button("stop")}
+        </DetailRow>
+      ) : null}
+      {actions.includes("rm") ? (
+        <DetailRow
+          title={<T>Remove</T>}
+          note={<T>Deletes the machine and its disk, with any work not pushed.</T>}
+        >
+          {button("rm")}
+        </DetailRow>
+      ) : null}
+    </>
+  );
   return (
     <li className="space-y-2 rounded-lg border border-border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p>
-          <span className="font-medium">{workspace.name}</span>
+          {actions.length === 0 ? (
+            <span className="font-medium">{workspace.name}</span>
+          ) : (
+            <button
+              type="button"
+              aria-expanded={open}
+              className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              onClick={() => setOpen((shown) => !shown)}
+            >
+              {workspace.name}
+              <ChevronDownIcon className={open ? "size-3.5 rotate-180" : "size-3.5"} />
+            </button>
+          )}
           {workspace.repo === null ? null : (
             <span className="text-muted-foreground"> · {workspace.repo}</span>
           )}
@@ -349,16 +389,21 @@ function WorkspaceCard({
           <T>Opened from another computer or another LibraOS Engine. Manage it from there.</T>
         </p>
       )}
-      {workspace.state === "running" && workspace.localKey ? (
+      {running ? (
         <AgentdWorkspaceAccess
           environmentId={environmentId}
           name={workspace.name}
           onCredentialUpdated={onCredentialUpdated}
-        >
-          {buttons}
-        </AgentdWorkspaceAccess>
+          open={open}
+          details={details}
+        />
       ) : actions.length === 0 ? null : (
-        <div className="flex flex-wrap gap-2">{buttons}</div>
+        <>
+          {actions.includes("wake") ? (
+            <div className="flex flex-wrap gap-2">{button("wake")}</div>
+          ) : null}
+          {open ? <WorkspaceDetails name={workspace.name}>{details}</WorkspaceDetails> : null}
+        </>
       )}
     </li>
   );

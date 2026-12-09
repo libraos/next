@@ -202,4 +202,45 @@ it.layer(NodeServices.layer)("ClaudeHome", (it) => {
       ).toMatchObject(keepModel);
     }),
   );
+
+  it.effect("leaves a Gateway key from the host out, so Claude Code uses its own sign-in", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const homePath = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-home-" });
+      const host = {
+        ANTHROPIC_BASE_URL: "https://api.libraos.com/",
+        ANTHROPIC_API_KEY: "lk_host",
+        ANTHROPIC_AUTH_TOKEN: "lk_host_token",
+        KEEP: "1",
+      };
+      const builtIn = yield* mergeClaudeProcessEnvironment(
+        { homePath, enabled: true },
+        undefined,
+        host,
+      );
+      expect(builtIn.ANTHROPIC_BASE_URL).toBeUndefined();
+      expect(builtIn.ANTHROPIC_API_KEY).toBeUndefined();
+      expect(builtIn.ANTHROPIC_AUTH_TOKEN).toBeUndefined();
+      expect(builtIn.CLAUDE_CODE_NO_MODEL_FALLBACK).toBeUndefined();
+      expect(builtIn.KEEP).toBe("1");
+
+      // An agent sent to the Gateway on purpose keeps its own endpoint and key.
+      const gatewayAgent = [
+        { name: "ANTHROPIC_BASE_URL", value: "https://api.libraos.com", sensitive: false },
+        { name: "ANTHROPIC_API_KEY", value: "lk_agent", sensitive: true },
+      ];
+      expect(
+        yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, gatewayAgent, host),
+      ).toMatchObject({
+        ANTHROPIC_BASE_URL: "https://api.libraos.com",
+        ANTHROPIC_API_KEY: "lk_agent",
+      });
+
+      // The user's own endpoint and key from the host stay.
+      const relay = { ANTHROPIC_BASE_URL: "https://relay.example", ANTHROPIC_API_KEY: "sk-own" };
+      expect(
+        yield* mergeClaudeProcessEnvironment({ homePath, enabled: true }, undefined, relay),
+      ).toMatchObject(relay);
+    }),
+  );
 });
