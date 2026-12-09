@@ -859,6 +859,15 @@ it("names the LibraOS Gateway on its Claude families and the built-in agent's si
       .querySelector("[data-model-source]")
       ?.getAttribute("data-model-source"),
   ).toBe("Claude Code · Claude Pro");
+  // The narrow picker cuts the source off; pointing at it names it in full.
+  const source = page
+    .getByRole("option", { name: /Claude Opus 5\.5/ })
+    .element()
+    .querySelector<HTMLElement>("[data-model-source] .truncate");
+  expect(source).not.toBeNull();
+  await userEvent.hover(source!);
+  await vi.waitFor(() => expect(source?.title).toBe("Claude Code · Claude Pro"));
+  expect(source!.scrollWidth).toBeGreaterThan(source!.clientWidth);
 });
 
 it("marks a Claude model served by a third-party relay (#458)", async () => {
