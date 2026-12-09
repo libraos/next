@@ -3898,6 +3898,8 @@
   "871625f40ba78a3d": "Stäng instrumentpanelen",
   "1df00de05b51b3cb": "Öppnar instrumentpanelen…",
   "e32354223110eee5": "Öppna instrumentpanelen",
+  "96e4ae0136701168": "Dölj portar",
+  "8dbd1af8b465b39a": "Portar",
   "df31445817c2a770": "Dölj inloggningsuppgifter",
   "9a9a0b180431832f": "Inloggningsuppgifter",
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
@@ -3953,6 +3955,23 @@
   "3fcb3801fcd41c6c": "Gateway-adress",
   "00f30d156d4a5c56": "Gateway-nyckel",
   "cfebf10d05a066bb": "Spara nyckeln",
+  "68f5f4e94ac9b6d4": "Portar i {name}",
+  "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
+  "6e7fc6e6f0914ae6": "Läser vad som lyssnar i arbetsytan…",
+  "e908b635dea02395": "Inget lyssnar i den här arbetsytan.",
+  "266ff6132d545ccb": "Vidarebefordra en port för att öppna den på den här datorn.",
+  "a7e74ca5996ee348": "Vidarebefordrar…",
+  "5cdbac5a24a5c12c": "Vidarebefordra",
+  "0bc72950072ee1aa": [
+    "på ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "115c69de3202f664": "Öppna",
+  "6c94321b218051fa": "Sluta vidarebefordra",
   "2252c202442904ae": [
     "Running ",
     {
@@ -4450,8 +4469,75 @@
   "edacf4eaab783885": "Ingen plan",
   "d3aeed1e9ba612b6": "Läser planen…",
   "dbab8e4e1bf9ee0b": "Planen är inte tillgänglig",
+  "907c5fa74aa6fad2": "Ansluten med en API-nyckel",
   "5592a38962f5ef36": "Öppna LibraOS Console",
   "5e06a7900d90677f": "Planer",
+  "810d91c424589084": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · teammedlem"
+  ],
+  "e1a637f3f05b4804": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · medlem i ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    },
+    "s team"
+  ],
+  "d4bbb5e94fff4da3": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Använd krediter efter plangränsen",
   "28ebbeaa02a7fee3": "När planens gräns är nådd fortsätter du med dina LibraOS-krediter.",
   "b9ad34bb7656f9ff": "Ändra det i LibraOS Console.",
@@ -6468,14 +6554,6 @@
       "v": "v"
     },
     " misslyckades"
-  ],
-  "0bc72950072ee1aa": [
-    "på ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
   ],
   "3237699bd13dd4bb": "Stoppa subagent",
   "075398ac562d74b0": "Koppla från agentsession",
@@ -14925,7 +15003,6 @@
   "672a3dae06b39402": "Öppna på en egen sida",
   "7755500a4cde5066": "Stäng panelen",
   "b8dcbc93a2ca1861": "Körningen listar det inte längre.",
-  "115c69de3202f664": "Öppna",
   "a2bbf464a3be4882": "{count, plural, =1 {1:a försöket} =2 {2:a försöket} =3 {3:e försöket} other {försök {count}}}",
   "0398ca6c1d24b92d": "i kö, näst på tur",
   "0af6d5ffd5166214": "{count, plural, one {i kö, {count} före} other {i kö, {count} före}}",

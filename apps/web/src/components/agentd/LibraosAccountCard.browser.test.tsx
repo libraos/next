@@ -1,5 +1,6 @@
 import type {
   EnvironmentId,
+  LibraosGatewayAccount,
   LibraosGatewayCredits,
   LibraosGatewayOwnerCredits,
   LibraosGatewayPlans,
@@ -13,9 +14,10 @@ import { render } from "../../../test/render";
 const state = vi.hoisted(() => ({
   gateway: {
     environmentId: "env-1",
-    data: { connected: true, refusal: null } as {
+    data: { connected: true, refusal: null, account: null } as {
       connected: boolean;
       refusal: string | null;
+      account: LibraosGatewayAccount | null;
     } | null,
     error: null as string | null,
     isPending: false,
@@ -118,13 +120,19 @@ const plansBody: LibraosGatewayPlans = {
   manageUrl: "https://console.libraos.com/plans",
 };
 
+const signedIn: LibraosGatewayAccount = { email: "ada@example.com", workspace: "Ada's Lab" };
+
 function setup(
   connected: boolean,
   credits: LibraosGatewayCredits | null,
   plans: LibraosGatewayPlans | null = plansBody,
   refusal: string | null = null,
+  account: LibraosGatewayAccount | null = null,
 ) {
-  state.gateway = { ...state.gateway, data: { connected, refusal } };
+  state.gateway = {
+    ...state.gateway,
+    data: { connected, refusal, account },
+  };
   state.credits = { ...state.credits, connected, data: credits, error: null, isSuccess: true };
   state.plans = {
     ...state.plans,
@@ -267,10 +275,91 @@ it("is checking until the status is in, and the Plans popover says when none are
     await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
     await expect.element(screen.getByText("Checking connection…")).toBeVisible();
   }
-  state.gateway = { ...state.gateway, data: { connected: true, refusal: null }, isSuccess: true };
+  setup(true, balance(), { ...plansBody, plans: [] });
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await screen.getByRole("button", { name: "Plans" }).click();
   await expect.element(page.getByText("No plans on offer right now.")).toBeVisible();
+});
+
+it("names the account a sign-in connected, with its workspace when that is not the email", async () => {
+  setup(true, balance(), plansBody, null, signedIn);
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(screen.getByText("Signed in as ada@example.com · Ada's Lab", { exact: true }))
+      .toBeVisible();
+    await expect.element(screen.getByText("$12.34 available · No plan")).toBeVisible();
+  }
+  setup(true, balance(), plansBody, null, {
+    email: "ada@example.com",
+    workspace: "ADA@example.com",
+  });
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(screen.getByText("Signed in as ada@example.com", { exact: true }))
+    .toBeVisible();
+});
+
+it("names a team member's own account and whose team it is", async () => {
+  setup(true, member(40), null, null, { email: "member@example.com", workspace: "Team" });
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(
+        screen.getByText("Signed in as member@example.com · member of owner@example.com’s team", {
+          exact: true,
+        }),
+      )
+      .toBeVisible();
+  }
+  setup(true, { member: true, admin: { name: null, email: null }, plan: null }, null, null, {
+    email: "member@example.com",
+    workspace: "",
+  });
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(screen.getByText("Signed in as member@example.com · team member", { exact: true }))
+    .toBeVisible();
+});
+
+it("with a pasted key, says it is connected with an API key and names no account", async () => {
+  setup(true, balance(), plansBody, null, null);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByText("Connected with an API key")).toBeVisible();
+  expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
+});
+
+it("connected, gives no account-change guidance and no way to the connect screen", async () => {
+  const accounts: [LibraosGatewayCredits, LibraosGatewayAccount | null][] = [
+    [balance(), signedIn],
+    [member(40), { email: "member@example.com", workspace: "Team" }],
+    [balance(), null],
+  ];
+  for (const [credits, account] of accounts) {
+    setup(true, credits, plansBody, null, account);
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByRole("status")).toBeVisible();
+    expect(screen.getByText(/another account|disconnect|sign out|sign in/i).all()).toHaveLength(0);
+    expect(
+      screen
+        .getByRole("link")
+        .all()
+        .filter((link) => link.element().getAttribute("href")?.includes("setupEndpoint")),
+    ).toHaveLength(0);
+  }
+});
+
+it("signed out or with a rejected key, shows no account", async () => {
+  setup(false, null, null, null, signedIn);
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
+    expect(screen.getByText(/Signed in as|@|API key/).all()).toHaveLength(0);
+  }
+  setup(true, balance(), plansBody, "Invalid API key", signedIn);
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByText("LibraOS Gateway rejected this key")).toBeVisible();
+  expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
 });
 
 const overageSwitch = () => page.getByRole("switch", { name: "Use credits after the plan limit" });

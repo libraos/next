@@ -1019,6 +1019,7 @@ export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 /** Engine's fixed refusal codes; anything else reads as `failed`. */
 export const AgentdWorkspaceErrorCode = Schema.Literals([
   "agent_terminal",
+  "remote_not_listening",
   "eula_not_accepted",
   "no_spending_limit",
   "limit_reached",
@@ -1036,6 +1037,7 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "not_ready",
   "no_credential",
   "budget_exceeded",
+  "folder_not_trusted",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -1164,6 +1166,45 @@ export const AgentdWorkspaceSession = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaceSession = typeof AgentdWorkspaceSession.Type;
+
+const AgentdWorkspacePortNumber = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: 65_535 }),
+);
+
+/**
+ * `list` reads what listens inside (`workspace ports`, one connection, never a wake); `forward`
+ * holds `workspace forward` open on the Engine computer's loopback until `stop`.
+ */
+export const AgentdWorkspacePortsInput = Schema.Union([
+  Schema.Struct({ name: AgentdWorkspaceName, action: Schema.Literal("list") }),
+  Schema.Struct({
+    name: AgentdWorkspaceName,
+    action: Schema.Literals(["forward", "stop"]),
+    port: AgentdWorkspacePortNumber,
+  }),
+]);
+export type AgentdWorkspacePortsInput = typeof AgentdWorkspacePortsInput.Type;
+
+export const AgentdWorkspacePort = Schema.Struct({
+  port: AgentdWorkspacePortNumber,
+  /** The listening program's name, as the workspace reports it: data, shown as text. */
+  process: Schema.NullOr(Schema.String),
+  /** `127.0.0.1:PORT` on the Engine's computer while this server forwards it. */
+  localAddress: Schema.NullOr(Schema.String),
+});
+export type AgentdWorkspacePort = typeof AgentdWorkspacePort.Type;
+
+export const AgentdWorkspacePorts = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("ports"), ports: Schema.Array(AgentdWorkspacePort) }),
+  Schema.Struct({
+    kind: Schema.Literal("forward"),
+    port: AgentdWorkspacePortNumber,
+    localAddress: Schema.String,
+  }),
+  Schema.Struct({ kind: Schema.Literal("stopped"), port: AgentdWorkspacePortNumber }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspacePorts = typeof AgentdWorkspacePorts.Type;
 
 export const AgentdWorkspaceCredentialItem = Schema.Literals([
   "git-identity",

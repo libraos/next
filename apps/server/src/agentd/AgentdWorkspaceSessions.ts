@@ -1,6 +1,9 @@
 import type {
   AgentdError,
   AgentdWorkspaceError,
+  AgentdWorkspacePort,
+  AgentdWorkspacePorts,
+  AgentdWorkspacePortsInput,
   AgentdWorkspaceSession,
   AgentdWorkspaceSessionInput,
 } from "@t3tools/contracts";
@@ -63,6 +66,58 @@ export function dashLineOf(line: string): AgentdWorkspaceSession | null {
   return { kind: "error", error: { code: "failed", message: DASH_FAILED } };
 }
 
+const dashKey = (name: string) => `dash:${name}`;
+const forwardKey = (name: string, port: number) => `forward:${name}:${port}`;
+
+const FORWARD_FAILED = "LibraOS Engine didn’t start forwarding the port.";
+const FORWARD_NOT_STARTED: AgentdWorkspacePorts = {
+  kind: "error",
+  error: { code: "failed", message: FORWARD_FAILED },
+};
+// Engine binds forwards to this computer's loopback; any other address is not shown as a link.
+const LOCAL_ADDRESS = /^127\.0\.0\.1:\d{1,5}$/;
+
+/** A line of `workspace forward --json`: where it listens, Engine's refusal, or a line to skip. */
+export function forwardLineOf(line: string, port: number): AgentdWorkspacePorts | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const { forward, error } = parsed as { forward?: unknown; error?: unknown };
+  const refusal = workspaceErrorOf(error, FORWARD_FAILED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  if (typeof forward !== "object" || forward === null) return null;
+  const localAddress = (forward as { local_address?: unknown }).local_address;
+  return typeof localAddress === "string" && LOCAL_ADDRESS.test(localAddress)
+    ? { kind: "forward", port, localAddress }
+    : FORWARD_NOT_STARTED;
+}
+
+/** The listed ports with this server's forwards marked; a forward not listed is still shown. */
+export function withForwards(
+  name: string,
+  ports: ReadonlyArray<AgentdWorkspacePort>,
+  forwards: ReadonlyMap<string, string>,
+): ReadonlyArray<AgentdWorkspacePort> {
+  const prefix = forwardKey(name, 0).slice(0, -1);
+  const listed = new Set(ports.map((entry) => entry.port));
+  const extra = [...forwards]
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, localAddress]) => ({ port: Number(key.slice(prefix.length)), localAddress }))
+    .filter((entry) => !listed.has(entry.port))
+    .map((entry) => ({ ...entry, process: null }));
+  return [
+    ...ports.map((entry) => ({
+      ...entry,
+      localAddress: forwards.get(forwardKey(name, entry.port)) ?? null,
+    })),
+    ...extra,
+  ].toSorted((a, b) => a.port - b.port);
+}
+
 const failed = (message: string): AgentdWorkspaceSession => ({
   kind: "error",
   error: { code: "failed", message } satisfies AgentdWorkspaceError,
@@ -75,6 +130,10 @@ export class AgentdWorkspaceSessions extends Context.Service<
     readonly session: (
       input: AgentdWorkspaceSessionInput,
     ) => Effect.Effect<AgentdWorkspaceSession, AgentdError, TerminalManager.TerminalManager>;
+    /** What listens inside, and forwarding one of those ports to this computer's loopback. */
+    readonly ports: (
+      input: AgentdWorkspacePortsInput,
+    ) => Effect.Effect<AgentdWorkspacePorts, AgentdError>;
   }
 >()("t3/agentd/AgentdWorkspaceSessions") {}
 
@@ -85,8 +144,10 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
   const pathService = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
-  // One dash per workspace; ending its fiber closes the scope, which ends the process.
-  const dashes = yield* FiberMap.make<string>();
+  // One dash per workspace and one process per forwarded port; ending its fiber ends the process.
+  const held = yield* FiberMap.make<string>();
+  // The local address of each forward this server holds, by `forwardKey`.
+  const forwards = new Map<string, string>();
 
   const terminal = Effect.fn("AgentdWorkspaceSessions.terminal")(function* (
     name: string,
@@ -108,15 +169,24 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
     }).pipe(Effect.orElseSucceed(() => failed("The terminal couldn’t be started.")));
   });
 
-  const dash = Effect.fn("AgentdWorkspaceSessions.dash")(function* (name: string) {
+  /**
+   * Runs an Engine command that serves until its stdin closes, and answers with its first line
+   * `read` understands. Removing `key` from `held` ends the process.
+   */
+  const hold = Effect.fn("AgentdWorkspaceSessions.hold")(function* <A>(
+    key: string,
+    args: ReadonlyArray<string>,
+    read: (line: string) => A | null,
+    fallback: A,
+    ended: Effect.Effect<void>,
+  ) {
     const binary = yield* bridge.binary;
-    const spawn = yield* resolveSpawnCommand(binary, ["workspace", "dash", name, "--json"]).pipe(
+    const spawn = yield* resolveSpawnCommand(binary, args).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, pathService),
       Effect.provideService(HostProcess.Platform, platform),
     );
-    const first = yield* Deferred.make<AgentdWorkspaceSession>();
-    // The dash serves until its stdin closes, so the process is held open until Close dash.
+    const first = yield* Deferred.make<A>();
     const serve = Effect.scoped(
       Effect.gen(function* () {
         const child = yield* spawner.spawn(
@@ -131,31 +201,79 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* () {
           Stream.decodeText(),
           Stream.splitLines,
           Stream.runForEach((line) => {
-            const answer = dashLineOf(line);
+            const answer = read(line);
             return answer === null ? Effect.void : Deferred.succeed(first, answer);
           }),
           Effect.ignore,
         );
         yield* child.exitCode.pipe(Effect.ignore);
       }),
-    ).pipe(Effect.ensuring(Deferred.succeed(first, failed(DASH_FAILED))), Effect.ignoreCause);
-    yield* FiberMap.run(dashes, name, serve);
-    const answer = yield* Deferred.await(first).pipe(
+    ).pipe(
+      Effect.ensuring(Deferred.succeed(first, fallback)),
+      Effect.ensuring(ended),
+      Effect.ignoreCause,
+    );
+    yield* FiberMap.run(held, key, serve);
+    return yield* Deferred.await(first).pipe(
       Effect.timeoutOrElse({
         duration: Duration.minutes(3),
-        orElse: () => Effect.succeed(failed(DASH_FAILED)),
+        orElse: () => Effect.succeed(fallback),
       }),
     );
-    if (answer.kind !== "dash") yield* FiberMap.remove(dashes, name);
+  });
+
+  const dash = Effect.fn("AgentdWorkspaceSessions.dash")(function* (name: string) {
+    const answer = yield* hold(
+      dashKey(name),
+      ["workspace", "dash", name, "--json"],
+      dashLineOf,
+      failed(DASH_FAILED),
+      Effect.void,
+    );
+    if (answer.kind !== "dash") yield* FiberMap.remove(held, dashKey(name));
+    return answer;
+  });
+
+  const forward = Effect.fn("AgentdWorkspaceSessions.forward")(function* (
+    name: string,
+    port: number,
+  ) {
+    const key = forwardKey(name, port);
+    const running = forwards.get(key);
+    if (running !== undefined)
+      return { kind: "forward", port, localAddress: running } satisfies AgentdWorkspacePorts;
+    const answer = yield* hold(
+      key,
+      ["workspace", "forward", name, String(port), "--json"],
+      (line) => {
+        const read = forwardLineOf(line, port);
+        if (read?.kind === "forward") forwards.set(key, read.localAddress);
+        return read;
+      },
+      FORWARD_NOT_STARTED,
+      Effect.sync(() => forwards.delete(key)),
+    );
+    if (answer.kind !== "forward") yield* FiberMap.remove(held, key);
     return answer;
   });
 
   return AgentdWorkspaceSessions.of({
     session: Effect.fn("AgentdWorkspaceSessions.session")(function* ({ name, kind, open }) {
       if (kind === "terminal") return yield* terminal(name, open);
-      yield* FiberMap.remove(dashes, name);
+      yield* FiberMap.remove(held, dashKey(name));
       if (!open) return { kind: "closed" } satisfies AgentdWorkspaceSession;
       return yield* dash(name);
+    }),
+    ports: Effect.fn("AgentdWorkspaceSessions.ports")(function* (input) {
+      if (input.action === "forward") return yield* forward(input.name, input.port);
+      if (input.action === "stop") {
+        yield* FiberMap.remove(held, forwardKey(input.name, input.port));
+        return { kind: "stopped", port: input.port } satisfies AgentdWorkspacePorts;
+      }
+      const listed = yield* bridge.workspaceListening(input.name);
+      return listed.kind === "ports"
+        ? { kind: "ports", ports: withForwards(input.name, listed.ports, forwards) }
+        : listed;
     }),
   });
 });
