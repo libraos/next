@@ -38,11 +38,17 @@ export function AgentdWorkspaceAccess({
   environmentId,
   name,
   children,
+  open = false,
+  details,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
   /** The card's other actions, kept in the same row. */
   readonly children?: ReactNode;
+  /** The workspace's name was pressed: show what is set up once, then `details`. */
+  readonly open?: boolean;
+  /** The card's own detail rows, after this component's. */
+  readonly details?: ReactNode;
 }) {
   const gt = useGT();
   const allowed = useAtomValue(agentdEnvironment.workspaceSession.permissionAtom(environmentId));
@@ -79,7 +85,13 @@ export function AgentdWorkspaceAccess({
     [run, environmentId, name],
   );
 
-  if (!allowed) return <div className="flex flex-wrap gap-2">{children}</div>;
+  if (!allowed)
+    return (
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-2">{children}</div>
+        {open && details ? <WorkspaceDetails name={name}>{details}</WorkspaceDetails> : null}
+      </div>
+    );
   const dashHere = environmentId === primary && dashOpensHere();
 
   async function toggleTerminal() {
@@ -154,23 +166,6 @@ export function AgentdWorkspaceAccess({
             type="button"
             size="xs"
             variant="outline"
-            disabled={dash === "opening"}
-            onClick={() => void toggleDash()}
-          >
-            {dash === "open" ? (
-              <T>Close dash</T>
-            ) : dash === "opening" ? (
-              <T>Opening dash…</T>
-            ) : (
-              <T>Open dash</T>
-            )}
-          </Button>
-        ) : null}
-        {dashHere ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
             aria-expanded={ports}
             onClick={() => {
               setError(null);
@@ -180,28 +175,65 @@ export function AgentdWorkspaceAccess({
             {ports ? <T>Hide ports</T> : <T>Ports</T>}
           </Button>
         ) : null}
-        {credentialsAllowed ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            aria-expanded={credentials}
-            onClick={() => setCredentials((open) => !open)}
-          >
-            {credentials ? <T>Hide credentials</T> : <T>Credentials</T>}
-          </Button>
-        ) : null}
         {children}
       </div>
-      {credentials ? (
-        <AgentdWorkspaceCredentials environmentId={environmentId} name={name} />
+      {open ? (
+        <WorkspaceDetails name={name}>
+          {dashHere ? (
+            <DetailRow
+              title={<T>Dash</T>}
+              note={<T>The workspace’s own task board, opened in your browser.</T>}
+            >
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={dash === "opening"}
+                onClick={() => void toggleDash()}
+              >
+                {dash === "open" ? (
+                  <T>Close dash</T>
+                ) : dash === "opening" ? (
+                  <T>Opening dash…</T>
+                ) : (
+                  <T>Open dash</T>
+                )}
+              </Button>
+            </DetailRow>
+          ) : null}
+          {credentialsAllowed ? (
+            <DetailRow
+              title={<T>Credentials</T>}
+              note={<T>The git identity, model key and GitHub token tasks use inside.</T>}
+            >
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                aria-expanded={credentials}
+                onClick={() => setCredentials((shown) => !shown)}
+              >
+                {credentials ? <T>Hide</T> : <T>Show</T>}
+              </Button>
+            </DetailRow>
+          ) : null}
+          {credentials ? (
+            <AgentdWorkspaceCredentials environmentId={environmentId} name={name} />
+          ) : null}
+          {details}
+        </WorkspaceDetails>
       ) : null}
       {ports ? (
         <AgentdWorkspacePorts environmentId={environmentId} name={name} onError={setError} />
       ) : null}
       {dash === "open" ? (
-        <p className="text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           <T>The dash opened in your browser. It runs until you close it here.</T>
+          {open ? null : (
+            <Button type="button" size="xs" variant="outline" onClick={() => void toggleDash()}>
+              <T>Close dash</T>
+            </Button>
+          )}
         </p>
       ) : null}
       {error === null ? null : <WorkspaceError error={error} />}
@@ -256,6 +288,45 @@ function WorkspaceTerminal({
         visible
         keybindings={keybindings}
       />
+    </div>
+  );
+}
+
+/** What a workspace is set up with once, and what ends it: behind its name, off the daily row. */
+export function WorkspaceDetails({
+  name,
+  children,
+}: {
+  readonly name: string;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  return (
+    <section
+      aria-label={gt("Details of {name}", { name })}
+      className="space-y-2 border-t border-border pt-2"
+    >
+      {children}
+    </section>
+  );
+}
+
+export function DetailRow({
+  title,
+  note,
+  children,
+}: {
+  readonly title: ReactNode;
+  readonly note: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p>
+        <span>{title}</span>
+        <span className="block text-muted-foreground">{note}</span>
+      </p>
+      {children}
     </div>
   );
 }

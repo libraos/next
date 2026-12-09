@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceDefaults,
 } from "@t3tools/contracts";
@@ -12,6 +13,7 @@ import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const fake = vi.hoisted(() => ({
   defaults: { state: "unsupported" } as AgentdWorkspaceDefaults,
+  workspaces: [] as AgentdWorkspace[],
   run: vi.fn(),
   keyRun: vi.fn(),
   refreshed: vi.fn(),
@@ -26,7 +28,7 @@ vi.mock("~/lib/agentdState", async () => {
       workspaceGatewayKey: { key: true },
     },
     useAgentdWorkspaces: () => ({
-      data: { state: "listed", workspaces: [] },
+      data: { state: "listed", workspaces: fake.workspaces },
       error: null,
       refresh: () => {},
     }),
@@ -54,8 +56,9 @@ const READ: Extract<AgentdWorkspaceDefaults, { state: "read" }> = {
   reason: null,
 };
 
-function setup(defaults: AgentdWorkspaceDefaults) {
+function setup(defaults: AgentdWorkspaceDefaults, workspaces: AgentdWorkspace[] = []) {
   fake.defaults = defaults;
+  fake.workspaces = workspaces;
   fake.run.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { kind: "error", error: { code: "failed", message: "stand-in" } },
@@ -150,4 +153,36 @@ it("asks for a name only with an Engine that can't say its defaults", async () =
   await expect.element(page.getByLabelText(/Spending limit/)).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Open workspace" }).click();
   expect(sent()).toEqual([{ name: "dev", action: "open" }]);
+});
+
+it("keeps Wake on a saved workspace's card and Remove behind its name and the question", async () => {
+  await using _screen = await setup(READ, [
+    {
+      name: "docs",
+      state: "saved",
+      repo: null,
+      problem: null,
+      spentToday: null,
+      spentMonth: null,
+      limitPerDay: 20,
+      limitPerMonth: null,
+      limitReached: null,
+      pricePerHour: null,
+      currency: "USD",
+      localKey: true,
+    },
+  ]);
+  await expect.element(page.getByRole("button", { name: "Wake", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Remove", exact: true }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Details of docs" })
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  expect(sent()).toEqual([]);
+  await expect.element(page.getByText("Remove the workspace docs?")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
+  expect(sent()).toEqual([{ name: "docs", action: "rm" }]);
 });
