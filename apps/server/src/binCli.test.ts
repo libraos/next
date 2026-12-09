@@ -1,6 +1,8 @@
 import * as NodeURL from "node:url";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NetService from "@t3tools/shared/Net";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -54,7 +56,14 @@ const helpText = (args: ReadonlyArray<string>) =>
     Effect.exit,
     Effect.andThen(TestConsole.logLines),
     Effect.map((lines) => lines.map(String).join("\n")),
-    Effect.provide(Layer.mergeAll(NodeServices.layer, Layer.fresh(TestConsole.layer))),
+    Effect.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        Layer.fresh(TestConsole.layer),
+      ),
+    ),
   );
 
 // LibraOS Next: the hosted relay is off, so neither help offers T3 Connect.
