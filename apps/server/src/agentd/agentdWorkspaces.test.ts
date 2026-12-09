@@ -5,6 +5,7 @@ import {
   gatewayOriginOf,
   makeWorkspaces,
   workspaceActionOf,
+  workspacePortsOf,
   workspaceDefaultsOf,
   workspacesOf,
   workspaceStartOf,
@@ -597,5 +598,45 @@ describe("gatewayOriginOf", () => {
     expect(gatewayOriginOf("http://127.0.0.1:8080/x")).toBe("http://127.0.0.1:8080");
     expect(gatewayOriginOf("https://user:pw@gateway.example.com")).toBeNull();
     expect(gatewayOriginOf("gateway.example.com")).toBeNull();
+  });
+});
+
+describe("workspacePortsOf", () => {
+  it("lists each port once in order and leaves out a row that isn't a port", () => {
+    expect(
+      workspacePortsOf({
+        stdout: json({
+          ports: [
+            { port: 8080, address: "0.0.0.0", process: "node" },
+            { port: 3000, address: "127.0.0.1", process: null },
+            { port: 3000, address: "::1", process: "vite" },
+            { port: "22", address: "0.0.0.0", process: "sshd" },
+            { port: 70000, address: "0.0.0.0", process: "x" },
+          ],
+          skipped: 1,
+          updated_at: "2026-12-08T19:00:00Z",
+        }),
+        stderr: "",
+        code: 0,
+      }),
+    ).toEqual({
+      kind: "ports",
+      ports: [
+        { port: 3000, process: "vite", localAddress: null },
+        { port: 8080, process: "node", localAddress: null },
+      ],
+    });
+  });
+
+  it("passes on Engine's refusal, and says to update an Engine without the command", () => {
+    expect(
+      workspacePortsOf({
+        stdout: json({ error: { code: "unreachable", message: "dev is saved." } }),
+        stderr: "",
+        code: 1,
+      }),
+    ).toEqual({ kind: "error", error: { code: "unreachable", message: "dev is saved." } });
+    const old = workspacePortsOf({ stdout: "", stderr: "unknown command ports", code: 2 });
+    expect(old.kind === "error" ? old.error.code : null).toBe("engine_older");
   });
 });

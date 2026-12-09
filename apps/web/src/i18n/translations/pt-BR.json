@@ -3898,6 +3898,8 @@
   "871625f40ba78a3d": "Fechar painel",
   "1df00de05b51b3cb": "Abrindo painel…",
   "e32354223110eee5": "Abrir painel",
+  "96e4ae0136701168": "Ocultar portas",
+  "8dbd1af8b465b39a": "Portas",
   "df31445817c2a770": "Ocultar credenciais",
   "9a9a0b180431832f": "Credenciais",
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
@@ -3953,6 +3955,23 @@
   "3fcb3801fcd41c6c": "Endereço do gateway",
   "00f30d156d4a5c56": "Chave de gateway",
   "cfebf10d05a066bb": "Salvar chave",
+  "68f5f4e94ac9b6d4": "Portas em {name}",
+  "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
+  "6e7fc6e6f0914ae6": "Lendo o que está escutando no workspace…",
+  "e908b635dea02395": "Nada está escutando neste workspace.",
+  "266ff6132d545ccb": "Encaminhe uma porta para abri-la neste computador.",
+  "a7e74ca5996ee348": "Encaminhando…",
+  "5cdbac5a24a5c12c": "Encaminhar",
+  "0bc72950072ee1aa": [
+    "em ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "115c69de3202f664": "Abrir",
+  "6c94321b218051fa": "Parar de encaminhar",
   "2252c202442904ae": [
     "Running ",
     {
@@ -6466,14 +6485,6 @@
       "v": "v"
     },
     " falhou"
-  ],
-  "0bc72950072ee1aa": [
-    "em ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
   ],
   "3237699bd13dd4bb": "Parar subagente",
   "075398ac562d74b0": "Desconectar a sessão do agente",
@@ -14917,7 +14928,6 @@
   "672a3dae06b39402": "Abrir na própria página",
   "7755500a4cde5066": "Fechar o painel",
   "b8dcbc93a2ca1861": "Esta execução não o lista mais.",
-  "115c69de3202f664": "Abrir",
   "a2bbf464a3be4882": "{count, plural, =1 {1ª tentativa} =2 {2ª tentativa} =3 {3ª tentativa} other {{count}ª tentativa}}",
   "0398ca6c1d24b92d": "na fila, o próximo",
   "0af6d5ffd5166214": "{count, plural, one {na fila, {count} à frente} other {na fila, {count} à frente}}",
