@@ -3749,6 +3749,15 @@
     },
     " wurde von diesem Computer entfernt, aber das Gateway hat es nicht bestätigt. Er läuft möglicherweise noch und wird abgerechnet: Prüfe dein LibraOS-Konto."
   ],
+  "be253ace4f182c3c": [
+    "GitHub ist in ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " nicht angemeldet. Richte GitHub unter Zugangsdaten ein oder führe gh auth login im Terminal aus."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5059,7 +5068,7 @@
     " ",
     "wurde noch nicht ausgeführt"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5069,12 +5078,31 @@
         "v": "v"
       }
     },
-    ": ",
+    ": bestanden"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": fehlgeschlagen"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": nicht bestätigt"
   ],
   "16062ac4bcd9ab9e": "Hinweis",
   "5810051944742768": "Dieser Befehl führt Dateien aus dem Projekt aus. Die Genehmigung gilt für sie in ihrem jetzigen Stand, und jede Änderung an einer von ihnen fragt erneut nach:",
@@ -5136,8 +5164,9 @@
   "3f1b23143bc85a89": "Arbeitsverzeichnis",
   "32b1f76f321a351e": "Git-Repository",
   "a9f14d01cdb4969e": "Git-Name und -E-Mail",
-  "0f19fef9b3f6354b": "bestandene LibraOS-Engine-Prüfung {check}",
   "269128ba171beb1f": "eine Antwort von LibraOS Engine",
+  "d08cb7c99f472620": "eine Behebung für „{detail}“ in LibraOS Engine",
+  "57aabb65c695a632": "eine bestandene LibraOS-Engine-Prüfung",
   "766644855d2a819e": "Anmeldung bei {worker}",
   "940eb58a4ab90e21": "Einrichtung von LibraOS Engine",
   "22db8b503d3c3c3b": "Noch nötig: {items}",

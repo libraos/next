@@ -3749,6 +3749,15 @@
     },
     " foi removido deste computador, mas o gateway não confirmou. Ele pode ainda estar rodando e sendo cobrado: verifique sua conta LibraOS."
   ],
+  "be253ace4f182c3c": [
+    "O GitHub não está conectado em ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Configure o GitHub em Credenciais ou execute gh auth login no Terminal."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5058,7 +5067,7 @@
     " ",
     "ainda não foi executado"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5068,12 +5077,31 @@
         "v": "v"
       }
     },
-    ": ",
+    ": aprovada"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": falhou"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": não verificada"
   ],
   "16062ac4bcd9ab9e": "Observação",
   "5810051944742768": "Este comando executa arquivos do projeto. A aprovação vale para eles como estão agora, e qualquer alteração em um deles pede aprovação de novo:",
@@ -5135,8 +5163,9 @@
   "3f1b23143bc85a89": "diretório de trabalho",
   "32b1f76f321a351e": "repositório Git",
   "a9f14d01cdb4969e": "nome e e-mail do Git",
-  "0f19fef9b3f6354b": "aprovação na verificação {check} do LibraOS Engine",
   "269128ba171beb1f": "uma resposta do LibraOS Engine",
+  "d08cb7c99f472620": "uma correção para “{detail}” do LibraOS Engine",
+  "57aabb65c695a632": "uma verificação do LibraOS Engine aprovada",
   "766644855d2a819e": "login no {worker}",
   "940eb58a4ab90e21": "configuração do LibraOS Engine",
   "22db8b503d3c3c3b": "Ainda falta: {items}",

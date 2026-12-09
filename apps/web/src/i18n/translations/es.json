@@ -3749,6 +3749,15 @@
     },
     " se quitó de este equipo, pero la pasarela no lo confirmó. Puede seguir ejecutándose y facturándose: revisa tu cuenta de LibraOS."
   ],
+  "be253ace4f182c3c": [
+    "GitHub no tiene la sesión iniciada en ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Configura GitHub en Credenciales o ejecuta gh auth login en la Terminal."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5059,7 +5068,7 @@
     " ",
     "aún no se ha ejecutado"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5069,12 +5078,31 @@
         "v": "v"
       }
     },
-    ": ",
+    ": superada"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": fallida"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": sin verificar"
   ],
   "16062ac4bcd9ab9e": "Nota",
   "5810051944742768": "Este comando ejecuta archivos del proyecto. La aprobación los cubre tal como están ahora, y cualquier cambio en uno de ellos vuelve a pedirla:",
@@ -5136,8 +5164,9 @@
   "3f1b23143bc85a89": "directorio de trabajo",
   "32b1f76f321a351e": "repositorio Git",
   "a9f14d01cdb4969e": "nombre y correo de Git",
-  "0f19fef9b3f6354b": "que pase la comprobación {check} de LibraOS Engine",
   "269128ba171beb1f": "una respuesta de LibraOS Engine",
+  "d08cb7c99f472620": "una solución para «{detail}» de LibraOS Engine",
+  "57aabb65c695a632": "una comprobación de LibraOS Engine superada",
   "766644855d2a819e": "inicio de sesión en {worker}",
   "940eb58a4ab90e21": "configuración de LibraOS Engine",
   "22db8b503d3c3c3b": "Aún falta: {items}",

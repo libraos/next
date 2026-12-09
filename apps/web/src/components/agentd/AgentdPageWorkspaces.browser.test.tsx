@@ -42,6 +42,25 @@ vi.mock("~/lib/agentdState", async () => {
   };
 });
 vi.mock("./taskPlan", () => ({ useTaskDirectory: () => ({ cwd: "/repo" }) }));
+// A running card's Terminal, dash and Credentials, down to the update its credentials report.
+vi.mock("./AgentdWorkspaceAccess", () => ({
+  WorkspaceError: (props: { error: { message: string } }) => (
+    <p role="alert">{props.error.message}</p>
+  ),
+  AgentdWorkspaceAccess: (props: {
+    name: string;
+    onCredentialUpdated?: (item: "git-identity" | "github-token" | "model-key") => void;
+  }) => (
+    <>
+      <button type="button" onClick={() => props.onCredentialUpdated?.("git-identity")}>
+        Set {props.name} git identity
+      </button>
+      <button type="button" onClick={() => props.onCredentialUpdated?.("github-token")}>
+        Set {props.name} GitHub
+      </button>
+    </>
+  ),
+}));
 vi.mock("~/state/use-atom-command", () => ({
   useAtomCommand: (command: { key?: boolean }) => (command.key ? fake.keyRun : fake.run),
 }));
@@ -243,6 +262,40 @@ it("says nothing more after an open that checked the repository out", async () =
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect.element(page.getByText(/Opening dev/)).not.toBeInTheDocument();
   await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+});
+
+it("asks only for GitHub's sign-in after a Wake, whose kept disk may hold the checkout", async () => {
+  await using _screen = await setup(READ, { workspaces: [{ ...OPENED, state: "saved" }] });
+  // Engine names GitHub still to set, but says nothing of a checkout the disk kept.
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: ["github"] },
+  });
+  fake.workspaces = [OPENED];
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  expect(sent()).toEqual([{ name: "dev", action: "wake" }]);
+  await expect.element(page.getByText(/GitHub isn’t signed in inside dev/)).toBeVisible();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/gh repo clone/)).not.toBeInTheDocument();
+
+  // Another credential leaves it; setting GitHub inside answers it.
+  await page.getByRole("button", { name: "Set dev git identity" }).click();
+  await expect.element(page.getByText(/GitHub isn’t signed in inside dev/)).toBeVisible();
+  await page.getByRole("button", { name: "Set dev GitHub" }).click();
+  await expect.element(page.getByText(/GitHub isn’t signed in inside dev/)).not.toBeInTheDocument();
+});
+
+it("keeps open's clone step after GitHub is set, since the checkout still has to be made", async () => {
+  await using _screen = await setup(READ, { project: "example/app" });
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: ["github"] },
+  });
+  fake.workspaces = [OPENED];
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
+  await page.getByRole("button", { name: "Set dev GitHub" }).click();
+  await expect.element(page.getByText(/gh repo clone example\/app/)).toBeVisible();
 });
 
 const ELSEWHERE: AgentdWorkspace = {

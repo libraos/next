@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   ThreadId,
+  type AgentdWorkspaceCredentialItem,
   type AgentdWorkspaceError,
   type AgentdWorkspaceSession,
   type AgentdWorkspaceSessionInput,
@@ -30,10 +31,12 @@ type DashShown = ReturnType<typeof dashShown>;
 export function AgentdWorkspaceAccess({
   environmentId,
   name,
+  onCredentialUpdated,
   children,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
+  readonly onCredentialUpdated?: (item: AgentdWorkspaceCredentialItem) => void;
   /** The card's other actions, kept in the same row. */
   readonly children?: ReactNode;
 }) {
@@ -169,7 +172,11 @@ export function AgentdWorkspaceAccess({
         {children}
       </div>
       {credentials ? (
-        <AgentdWorkspaceCredentials environmentId={environmentId} name={name} />
+        <AgentdWorkspaceCredentials
+          environmentId={environmentId}
+          name={name}
+          onUpdated={onCredentialUpdated}
+        />
       ) : null}
       {dash === "open" && shown?.kind === "browser" ? (
         <p className="text-muted-foreground">

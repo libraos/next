@@ -3749,6 +3749,15 @@
     },
     " a été supprimé de cet ordinateur, mais la passerelle ne l’a pas confirmé. Il tourne peut-être encore et est facturé : vérifie ton compte LibraOS."
   ],
+  "be253ace4f182c3c": [
+    "GitHub n’est pas connecté dans ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Configurez GitHub dans Identifiants, ou lancez gh auth login dans le Terminal."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5059,7 +5068,7 @@
     " ",
     "n’a pas encore été lancé"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5069,12 +5078,31 @@
         "v": "v"
       }
     },
-    " : ",
+    " : réussie"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " : échouée"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " : non vérifiée"
   ],
   "16062ac4bcd9ab9e": "Note",
   "5810051944742768": "Cette commande exécute des fichiers du projet. L’approbation les couvre tels qu’ils sont maintenant, et toute modification de l’un d’eux la redemande :",
@@ -5136,8 +5164,9 @@
   "3f1b23143bc85a89": "répertoire de travail",
   "32b1f76f321a351e": "dépôt Git",
   "a9f14d01cdb4969e": "nom et e-mail Git",
-  "0f19fef9b3f6354b": "la réussite de la vérification {check} de LibraOS Engine",
   "269128ba171beb1f": "une réponse de LibraOS Engine",
+  "d08cb7c99f472620": "une correction de « {detail} » signalé par LibraOS Engine",
+  "57aabb65c695a632": "une vérification LibraOS Engine réussie",
   "766644855d2a819e": "la connexion à {worker}",
   "940eb58a4ab90e21": "la configuration de LibraOS Engine",
   "22db8b503d3c3c3b": "Encore requis : {items}",

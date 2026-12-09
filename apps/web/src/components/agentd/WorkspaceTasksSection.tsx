@@ -1,10 +1,11 @@
 import type {
   AgentdTask,
   AgentdTaskRow,
+  AgentdTaskVerdict,
   AgentdWorkspaceTasks,
   EnvironmentId,
 } from "@t3tools/contracts";
-import { T, useGT, useLocale, Var } from "gt-react";
+import { T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 
@@ -12,7 +13,12 @@ import { useAgentdWorkspaceTask, useAgentdWorkspaceTasks } from "../../lib/agent
 import { Badge } from "../ui/badge";
 import { TaskBranch } from "./BackgroundTaskCard";
 import { WorkspaceError } from "./AgentdWorkspaceAccess";
-import { isFinishedAgentdTask } from "./backgroundTasks.logic";
+import {
+  finishedAgentdTaskLabel,
+  isFailedCheck,
+  isFinishedAgentdTask,
+  runningAgentdTaskLabel,
+} from "./backgroundTasks.logic";
 
 const POLL_MS = 5_000;
 
@@ -124,7 +130,7 @@ function WorkspaceTask({
           id={detailsId}
           environmentId={environmentId}
           workspace={workspace}
-          taskId={task.id}
+          row={task}
         />
       ) : null}
     </li>
@@ -136,14 +142,14 @@ function WorkspaceTaskDetails({
   id,
   environmentId,
   workspace,
-  taskId,
+  row,
 }: {
   readonly id: string;
   readonly environmentId: EnvironmentId;
   readonly workspace: string;
-  readonly taskId: string;
+  readonly row: AgentdTaskRow;
 }) {
-  const query = useAgentdWorkspaceTask(environmentId, { name: workspace, id: taskId });
+  const query = useAgentdWorkspaceTask(environmentId, { name: workspace, id: row.id });
   const refresh = query.refresh;
   const answer = query.data;
   const settled =
@@ -176,7 +182,7 @@ function WorkspaceTaskDetails({
         </p>
       ) : (
         <>
-          <TaskFacts task={answer.task} />
+          <TaskFacts task={answer.task} row={row} />
           {answer.reachable ? null : (
             <p role="status" className="text-muted-foreground">
               <T>The workspace is saved or can’t be reached. This is what it last reported.</T>
@@ -188,39 +194,70 @@ function WorkspaceTaskDetails({
   );
 }
 
-function TaskFacts({ task }: { readonly task: AgentdTask }) {
+/** Engine's check result in the page's words; its own text ("passed", "failed: …") never shows. */
+function checkOutcome(verdict: AgentdTaskVerdict): "passed" | "failed" | "unverified" {
+  if (isFailedCheck(verdict.check)) return "failed";
+  return verdict.verdict === "verified" || /^passed\b/u.test(verdict.check ?? "")
+    ? "passed"
+    : "unverified";
+}
+
+function TaskFacts({ task, row }: { readonly task: AgentdTask; readonly row: AgentdTaskRow }) {
   const gt = useGT();
+  const resolve = useMessages();
   const locale = useLocale();
   const cost =
     task.costUsd === null
       ? null
       : new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(task.costUsd);
-  const check = task.verdict?.check ?? null;
+  const outcome = task.verdict === null ? null : checkOutcome(task.verdict);
+  // The list row knows whether its worker runs; the record, read later, has the newer state.
+  const state = isFinishedAgentdTask(task.state)
+    ? finishedAgentdTaskLabel(task.state, task.verdict, resolve)
+    : runningAgentdTaskLabel(
+        { ...row, state: task.state, workerState: task.workerState },
+        task.budgetState,
+        resolve,
+      );
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
       <dt className="text-muted-foreground">
         <T>State</T>
       </dt>
-      <dd>{task.workerState ?? task.state}</dd>
+      <dd>{state}</dd>
       <dt className="text-muted-foreground">
         <T>Check</T>
       </dt>
       <dd className="wrap-anywhere">
         {task.check === null ? (
           <T>No check</T>
-        ) : check === null ? (
+        ) : outcome === null ? (
           <T>
             <code>
               <Var>{task.check}</Var>
             </code>{" "}
             hasn’t run yet
           </T>
+        ) : outcome === "passed" ? (
+          <T>
+            <code>
+              <Var>{task.check}</Var>
+            </code>
+            : passed
+          </T>
+        ) : outcome === "failed" ? (
+          <T>
+            <code>
+              <Var>{task.check}</Var>
+            </code>
+            : failed
+          </T>
         ) : (
           <T>
             <code>
               <Var>{task.check}</Var>
             </code>
-            : <Var>{check}</Var>
+            : not verified
           </T>
         )}
       </dd>

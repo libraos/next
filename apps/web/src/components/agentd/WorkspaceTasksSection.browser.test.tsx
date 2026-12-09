@@ -126,6 +126,8 @@ it("opens a task row to its state, check, branch and cost, read from the workspa
   await expect.element(toggle).toHaveAttribute("aria-expanded", "true");
   expect(fake.asked).toContainEqual({ name: "dev", id: "hof-2" });
   await expect.element(page.getByText("pnpm test")).toBeVisible();
+  // In the page's words, not Engine's `done` and `passed`.
+  await expect.element(page.getByRole("definition").first()).toHaveTextContent("Verified");
   await expect.element(page.getByText(/: passed/)).toBeVisible();
   await expect.element(page.getByText("agentd/hof-2")).toBeVisible();
   await expect.element(page.getByText("$1.25")).toBeVisible();
@@ -154,6 +156,7 @@ it("says what it can of a task the workspace can't answer for now", async () => 
   await using _screen = await render(<WorkspaceTasksSection environmentId={here} />);
   await page.getByRole("button", { name: /Fix the build/ }).click();
   await expect.element(page.getByText("hasn’t run yet", { exact: false })).toBeVisible();
+  await expect.element(page.getByRole("definition").first()).toHaveTextContent("Assigned");
   await expect
     .element(
       page.getByText("The workspace is saved or can’t be reached. This is what it last reported."),
@@ -162,4 +165,33 @@ it("says what it can of a task the workspace can't answer for now", async () => 
   await expect.element(page.getByText("Cost")).not.toBeInTheDocument();
   await page.getByRole("button", { name: /Other/ }).click();
   await expect.element(page.getByText("No task hof-3 there.")).toBeVisible();
+});
+
+it("words a failed check and a running worker as the page does, not as Engine records them", async () => {
+  fake.data = [
+    {
+      name: "dev",
+      reachable: true,
+      updatedAt: null,
+      tasks: [row("hof-4", "Fix the tests", "claimed", true)],
+    },
+  ];
+  fake.details = {
+    "hof-4": {
+      kind: "task",
+      reachable: true,
+      updatedAt: null,
+      task: {
+        ...TASK,
+        id: "hof-4",
+        state: "claimed",
+        verdict: { verdict: "rejected", check: "failed: exit 1", delivery: null, next: null },
+      },
+    },
+  };
+  await using _screen = await render(<WorkspaceTasksSection environmentId={here} />);
+  await page.getByRole("button", { name: /Fix the tests/ }).click();
+  await expect.element(page.getByRole("definition").first()).toHaveTextContent("Running");
+  await expect.element(page.getByText(/: failed$/)).toBeVisible();
+  await expect.element(page.getByText(/exit 1|claimed/)).not.toBeInTheDocument();
 });

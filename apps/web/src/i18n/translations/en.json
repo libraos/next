@@ -3753,6 +3753,15 @@
     },
     " from this computer, but the gateway didn’t confirm. It may still be running and billed: check your LibraOS account."
   ],
+  "be253ace4f182c3c": [
+    "GitHub isn’t signed in inside ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Set GitHub under Credentials, or run gh auth login in Terminal."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5063,7 +5072,7 @@
     " ",
     "hasn’t run yet"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5073,12 +5082,31 @@
         "v": "v"
       }
     },
-    ": ",
+    ": passed"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": failed"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": not verified"
   ],
   "16062ac4bcd9ab9e": "Note",
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
@@ -5140,8 +5168,9 @@
   "3f1b23143bc85a89": "working directory",
   "32b1f76f321a351e": "Git repository",
   "a9f14d01cdb4969e": "Git name and email",
-  "0f19fef9b3f6354b": "passing LibraOS Engine check {check}",
   "269128ba171beb1f": "an answer from LibraOS Engine",
+  "d08cb7c99f472620": "a fix for LibraOS Engine’s “{detail}”",
+  "57aabb65c695a632": "a passing LibraOS Engine check",
   "766644855d2a819e": "{worker} sign-in",
   "940eb58a4ab90e21": "LibraOS Engine setup",
   "22db8b503d3c3c3b": "Still needed: {items}",

@@ -3751,6 +3751,15 @@
     },
     " z tego komputera, ale brama tego nie potwierdziła. Może nadal działać i być rozliczana: sprawdź swoje konto LibraOS."
   ],
+  "be253ace4f182c3c": [
+    "GitHub nie jest zalogowany w ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Ustaw GitHub w sekcji Dane logowania albo uruchom gh auth login w Terminalu."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5062,7 +5071,7 @@
     " ",
     "jeszcze nie zostało uruchomione"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5072,12 +5081,31 @@
         "v": "v"
       }
     },
-    ": ",
+    ": zaliczone"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": niezaliczone"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": niezweryfikowane"
   ],
   "16062ac4bcd9ab9e": "Uwaga",
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
@@ -5139,8 +5167,9 @@
   "3f1b23143bc85a89": "working directory",
   "32b1f76f321a351e": "Repozytorium gita",
   "a9f14d01cdb4969e": "Git name and email",
-  "0f19fef9b3f6354b": "zaliczone sprawdzenie {check} LibraOS Engine",
   "269128ba171beb1f": "odpowiedź od LibraOS Engine",
+  "d08cb7c99f472620": "naprawa „{detail}” w LibraOS Engine",
+  "57aabb65c695a632": "zaliczone sprawdzenie LibraOS Engine",
   "766644855d2a819e": "logowanie do {worker}",
   "940eb58a4ab90e21": "konfiguracja LibraOS Engine",
   "22db8b503d3c3c3b": "Still needed: {items}",

@@ -307,9 +307,14 @@ export function useTaskPlan({
     engine,
     status: status.data,
     worker,
-    // The workspace's Engine says when its worker can't run there.
+    // The workspace's Engine says when its worker can't run there. An automatic task Engine would
+    // send to Cloud Workers is held to the same checks as one sent there by choice.
     placement:
-      cloud.enabled || cloud.waiting ? "cloud" : inWorkspace !== null ? "workspace" : "local",
+      cloud.enabled || cloud.waiting || autoCloud !== null
+        ? "cloud"
+        : inWorkspace !== null
+          ? "workspace"
+          : "local",
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
   const readinessText = useWorkerReadinessText(readiness);
@@ -377,14 +382,18 @@ export function useTaskPlan({
   const readinessNeed = !readinessBlocks
     ? null
     : readiness.kind === "setup-failed"
-      ? readiness.check
-        ? gt("passing LibraOS Engine check {check}", {
-            check: readiness.check.id,
+      ? readiness.check === undefined
+        ? gt("an answer from LibraOS Engine", {
             $context: "an input a task still needs before it can start",
           })
-        : gt("an answer from LibraOS Engine", {
-            $context: "an input a task still needs before it can start",
-          })
+        : readiness.check.detail
+          ? gt("a fix for LibraOS Engine’s “{detail}”", {
+              detail: readiness.check.detail,
+              $context: "an input a task still needs before it can start",
+            })
+          : gt("a passing LibraOS Engine check", {
+              $context: "an input a task still needs before it can start",
+            })
       : readiness.kind !== "setup-required" ||
           (readiness.missing === "repository" && missingKeys.includes("repository"))
         ? null

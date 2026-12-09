@@ -3,6 +3,7 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceCredentialItem,
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceLimit,
   type EnvironmentId,
@@ -56,6 +57,8 @@ function useProjectRepository(environmentId: EnvironmentId): string | null {
 }
 
 type Acting = { readonly name: string; readonly action: AgentdWorkspaceActionInput["action"] };
+/** The last action's answer, with the action: only an open says whether Engine cloned the repo. */
+type Outcome = { readonly action: Acting["action"]; readonly result: AgentdWorkspaceActionResult };
 
 /** The Engine page's workspaces: open one, see its state and spending, save, wake or remove it. */
 export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId: EnvironmentId }) {
@@ -67,7 +70,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const projectRepository = useProjectRepository(environmentId);
   const [acting, setActing] = useState<Acting | null>(null);
-  const [outcome, setOutcome] = useState<AgentdWorkspaceActionResult | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const data = list.data;
   const workspaces = data?.state === "listed" ? data.workspaces : [];
@@ -87,15 +90,29 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     setOutcome(null);
     const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
-    setOutcome(
-      result._tag === "Success"
-        ? result.value
-        : {
-            kind: "error",
-            error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
-          },
-    );
+    setOutcome({
+      action,
+      result:
+        result._tag === "Success"
+          ? result.value
+          : {
+              kind: "error",
+              error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
+            },
+    });
     refresh();
+  }
+
+  // Wake's sign-in step is stale once GitHub is set again inside; open's still names the clone.
+  function credentialUpdated(name: string, item: AgentdWorkspaceCredentialItem) {
+    setOutcome((now) =>
+      item === "github-token" &&
+      now?.action === "wake" &&
+      now.result.kind === "workspace" &&
+      now.result.workspace.name === name
+        ? null
+        : now,
+    );
   }
 
   return (
@@ -128,6 +145,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
                   onAct={(action) =>
                     action === "rm" ? setRemoving(workspace.name) : void act(workspace.name, action)
                   }
+                  onCredentialUpdated={(item) => credentialUpdated(workspace.name, item)}
                 />
               ))}
             </ul>
@@ -220,12 +238,14 @@ function WorkspaceCard({
   acting,
   disabled,
   onAct,
+  onCredentialUpdated,
 }: {
   readonly environmentId: EnvironmentId;
   readonly workspace: AgentdWorkspace;
   readonly acting: AgentdWorkspaceActionInput["action"] | null;
   readonly disabled: boolean;
   readonly onAct: (action: AgentdWorkspaceActionInput["action"]) => void;
+  readonly onCredentialUpdated: (item: AgentdWorkspaceCredentialItem) => void;
 }) {
   const locale = useLocale();
   const gt = useGT();
@@ -330,7 +350,11 @@ function WorkspaceCard({
         </p>
       )}
       {workspace.state === "running" && workspace.localKey ? (
-        <AgentdWorkspaceAccess environmentId={environmentId} name={workspace.name}>
+        <AgentdWorkspaceAccess
+          environmentId={environmentId}
+          name={workspace.name}
+          onCredentialUpdated={onCredentialUpdated}
+        >
           {buttons}
         </AgentdWorkspaceAccess>
       ) : actions.length === 0 ? null : (
@@ -545,15 +569,20 @@ function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) 
   );
 }
 
-function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceActionResult }) {
+function WorkspaceOutcome({ outcome: { action, result: outcome } }: { readonly outcome: Outcome }) {
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
   if (outcome.kind === "workspace") {
     const { name, repo } = outcome.workspace;
-    // Engine clones the repository only with a GitHub sign-in inside, and says the sign-in is
-    // still to set; its words of how to clone it by hand are text only.
-    return repo !== null && isRepository(repo) && outcome.toSet?.includes("github") ? (
+    if (repo === null || !isRepository(repo) || outcome.toSet?.includes("github") !== true)
+      return null;
+    // Engine clones the repository at open only with a GitHub sign-in inside, and says the sign-in
+    // is still to set; its words of how to clone it by hand are text only. A woken disk keeps the
+    // checkout it had, which Engine doesn't report.
+    return action === "open" ? (
       <PendingCheckout name={name} repo={repo} />
-    ) : null;
+    ) : (
+      <GitHubSignInNeeded name={name} />
+    );
   }
   return (
     <p role="status">
@@ -578,6 +607,17 @@ function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceAction
 function checkoutCommand(repo: string): string {
   const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
   return `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
+}
+
+function GitHubSignInNeeded({ name }: { readonly name: string }) {
+  return (
+    <p role="status">
+      <T>
+        GitHub isn’t signed in inside <Var>{name}</Var>. Set GitHub under Credentials, or run gh
+        auth login in Terminal.
+      </T>
+    </p>
+  );
 }
 
 function PendingCheckout({ name, repo }: { readonly name: string; readonly repo: string }) {

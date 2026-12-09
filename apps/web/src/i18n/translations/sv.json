@@ -3749,6 +3749,15 @@
     },
     " togs bort från den här datorn, men gatewayen bekräftade det inte. Den kan fortfarande köra och debiteras: kontrollera ditt LibraOS-konto."
   ],
+  "be253ace4f182c3c": [
+    "GitHub är inte inloggat i ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ". Ange GitHub under Inloggningsuppgifter, eller kör gh auth login i Terminal."
+  ],
   "6504b0ce71dc5d2b": [
     {
       "i": 1,
@@ -5059,7 +5068,7 @@
     " ",
     "har inte körts än"
   ],
-  "9c21e27438d5e3f7": [
+  "75d400d853cea656": [
     {
       "t": "code",
       "i": 1,
@@ -5069,12 +5078,31 @@
         "v": "v"
       }
     },
-    ": ",
+    ": godkänd"
+  ],
+  "6b8fffacd921a872": [
     {
-      "i": 3,
-      "k": "_gt_value_3",
-      "v": "v"
-    }
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": misslyckades"
+  ],
+  "9b3198690e65bc8f": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    ": inte verifierad"
   ],
   "16062ac4bcd9ab9e": "Anteckning",
   "5810051944742768": "Det här kommandot kör filer från projektet. Godkännandet gäller dem som de är nu, och en ändring i någon av dem frågar igen:",
@@ -5136,8 +5164,9 @@
   "3f1b23143bc85a89": "arbetskatalog",
   "32b1f76f321a351e": "Git-repo",
   "a9f14d01cdb4969e": "Git-namn och e-post",
-  "0f19fef9b3f6354b": "godkänd LibraOS Engine-kontroll {check}",
   "269128ba171beb1f": "ett svar från LibraOS Engine",
+  "d08cb7c99f472620": "en åtgärd för ”{detail}” i LibraOS Engine",
+  "57aabb65c695a632": "en godkänd LibraOS Engine-kontroll",
   "766644855d2a819e": "inloggning i {worker}",
   "940eb58a4ab90e21": "konfiguration av LibraOS Engine",
   "22db8b503d3c3c3b": "Behövs fortfarande: {items}",

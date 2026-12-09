@@ -143,10 +143,13 @@ it("sets a pasted GitHub token once, empties the field, then checks it", async (
     }
     return state(saved ? "ready" : "not_signed_in", HERE);
   });
+  const updated = vi.fn();
   await using _screen = await render(
-    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" onUpdated={updated} />,
   );
   await expect.element(page.getByText(/Paste a GitHub token, copy the one/)).toBeVisible();
+  await page.getByRole("button", { name: "Check" }).nth(1).click();
+  expect(updated).not.toHaveBeenCalled();
   const set = page.getByRole("button", { name: "Set token" });
   await expect.element(set).toBeDisabled();
   await page.getByLabelText("GitHub token").fill("  ghp_exampletoken  ");
@@ -160,6 +163,7 @@ it("sets a pasted GitHub token once, empties the field, then checks it", async (
   await expect.element(page.getByLabelText("GitHub token")).toHaveValue("");
   expect(inputs().at(-1)).toEqual({ name: "dev", item: "github-token", action: "check" });
   await expect.element(page.getByText(/gh auth login/)).not.toBeInTheDocument();
+  expect(updated).toHaveBeenCalledExactlyOnceWith("github-token");
 });
 
 it("sends the model key once and empties the field", async () => {
