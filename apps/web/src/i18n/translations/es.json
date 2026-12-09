@@ -4254,8 +4254,74 @@
   "edacf4eaab783885": "Sin plan",
   "d3aeed1e9ba612b6": "Leyendo el plan…",
   "dbab8e4e1bf9ee0b": "Plan no disponible",
+  "907c5fa74aa6fad2": "Conectado con una clave de API",
   "5592a38962f5ef36": "Abrir LibraOS Console",
   "5e06a7900d90677f": "Planes",
+  "810d91c424589084": [
+    "Sesión iniciada como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · miembro del equipo"
+  ],
+  "e1a637f3f05b4804": [
+    "Sesión iniciada como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · miembro del equipo de ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
+  "d4bbb5e94fff4da3": [
+    "Sesión iniciada como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Sesión iniciada como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Usar créditos después del límite del plan",
   "28ebbeaa02a7fee3": "Cuando se alcance el límite de tu plan, sigue con tus créditos de LibraOS.",
   "b9ad34bb7656f9ff": "Cámbialo en LibraOS Console.",

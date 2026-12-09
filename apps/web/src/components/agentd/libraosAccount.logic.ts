@@ -1,5 +1,7 @@
 import {
   isLibraosGatewayInstanceId,
+  libraosMemberCredits,
+  type LibraosGatewayAccount,
   type LibraosGatewayCredits,
   type LibraosGatewayMemberCredits,
   type LibraosGatewayOwnerCredits,
@@ -101,6 +103,31 @@ export function libraosTeamOwner(
   admin: { readonly name?: string | null; readonly email?: string | null } | null | undefined,
 ): string | null {
   return admin?.email || admin?.name || null;
+}
+
+export type LibraosSignedInAs =
+  /** A pasted key: Console never told the app whose it is. */
+  | { readonly kind: "apiKey" }
+  | { readonly kind: "owner"; readonly email: string; readonly workspace: string | null }
+  | { readonly kind: "member"; readonly email: string; readonly owner: string | null };
+
+/**
+ * Whose key is connected: the account a sign-in made it for, a team member's with their team's
+ * owner; null for a sign-in whose answer named no email. A workspace that only repeats the email
+ * is not shown twice.
+ */
+export function libraosSignedInAs(
+  account: LibraosGatewayAccount | null,
+  credits: LibraosGatewayCredits | null | undefined,
+): LibraosSignedInAs | null {
+  if (account === null) return { kind: "apiKey" };
+  const email = account.email.trim();
+  if (email === "") return null;
+  const member = libraosMemberCredits(credits);
+  if (member !== null) return { kind: "member", email, owner: libraosTeamOwner(member.admin) };
+  const workspace = account.workspace.trim();
+  const repeats = workspace.toLowerCase() === email.toLowerCase();
+  return { kind: "owner", email, workspace: workspace === "" || repeats ? null : workspace };
 }
 
 /** A team member's own limit on the team's plan is used up (what is reserved counts). */

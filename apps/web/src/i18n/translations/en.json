@@ -4254,8 +4254,78 @@
   "edacf4eaab783885": "No plan",
   "d3aeed1e9ba612b6": "Reading plan…",
   "dbab8e4e1bf9ee0b": "Plan unavailable",
+  "907c5fa74aa6fad2": "Connected with an API key",
   "5592a38962f5ef36": "Open LibraOS Console",
   "5e06a7900d90677f": "Plans",
+  "810d91c424589084": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " ",
+    "· team member"
+  ],
+  "e1a637f3f05b4804": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " ",
+    "· member of ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    },
+    "’s team"
+  ],
+  "d4bbb5e94fff4da3": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Signed in as",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " ",
+    "· ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Use credits after the plan limit",
   "28ebbeaa02a7fee3": "When your plan’s limit is reached, keep going on your LibraOS credits.",
   "b9ad34bb7656f9ff": "Change it in LibraOS Console.",

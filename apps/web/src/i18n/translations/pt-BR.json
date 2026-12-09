@@ -4253,8 +4253,74 @@
   "edacf4eaab783885": "Sem plano",
   "d3aeed1e9ba612b6": "Lendo o plano…",
   "dbab8e4e1bf9ee0b": "Plano indisponível",
+  "907c5fa74aa6fad2": "Conectado com uma chave de API",
   "5592a38962f5ef36": "Abrir o LibraOS Console",
   "5e06a7900d90677f": "Planos",
+  "810d91c424589084": [
+    "Conectado como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · membro da equipe"
+  ],
+  "e1a637f3f05b4804": [
+    "Conectado como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · membro da equipe de ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
+  "d4bbb5e94fff4da3": [
+    "Conectado como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Conectado como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Usar créditos após o limite do plano",
   "28ebbeaa02a7fee3": "Quando o limite do seu plano for atingido, continue com seus créditos LibraOS.",
   "b9ad34bb7656f9ff": "Altere isso no LibraOS Console.",

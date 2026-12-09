@@ -4256,8 +4256,74 @@
   "edacf4eaab783885": "Kein Plan",
   "d3aeed1e9ba612b6": "Plan wird gelesen…",
   "dbab8e4e1bf9ee0b": "Plan nicht verfügbar",
+  "907c5fa74aa6fad2": "Mit einem API-Schlüssel verbunden",
   "5592a38962f5ef36": "LibraOS Console öffnen",
   "5e06a7900d90677f": "Pläne",
+  "810d91c424589084": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · Teammitglied"
+  ],
+  "e1a637f3f05b4804": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · Mitglied im Team von ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
+  "d4bbb5e94fff4da3": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Angemeldet als",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Guthaben nach dem Plan-Limit nutzen",
   "28ebbeaa02a7fee3": "Wenn das Limit deines Plans erreicht ist, machst du mit deinem LibraOS-Guthaben weiter.",
   "b9ad34bb7656f9ff": "Ändere es in der LibraOS Console.",

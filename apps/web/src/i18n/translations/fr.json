@@ -4254,8 +4254,74 @@
   "edacf4eaab783885": "Aucun forfait",
   "d3aeed1e9ba612b6": "Lecture du forfait…",
   "dbab8e4e1bf9ee0b": "Forfait indisponible",
+  "907c5fa74aa6fad2": "Connecté avec une clé API",
   "5592a38962f5ef36": "Ouvrir LibraOS Console",
   "5e06a7900d90677f": "Forfaits",
+  "810d91c424589084": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · membre de l’équipe"
+  ],
+  "e1a637f3f05b4804": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · membre de l’équipe de ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
+  "d4bbb5e94fff4da3": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Connecté en tant que",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Utiliser les crédits après la limite du forfait",
   "28ebbeaa02a7fee3": "Une fois la limite de votre forfait atteinte, continuez avec vos crédits LibraOS.",
   "b9ad34bb7656f9ff": "Modifiez-le dans LibraOS Console.",
