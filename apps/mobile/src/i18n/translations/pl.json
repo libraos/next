@@ -2678,7 +2678,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Nie sprawdzono"],
   "dfcdf2554f728dcb": "Co spróbować",
   "6f84ddbca3a40eed": "Skopiuj diagnostykę",
-  "d4dbd9a00b4fdd05": "Więcej informacji",
   "0252bf89fc49c890": "Wyłączone",
   "77002829b26bf5da": "Nie udało się zaktualizować środowiska",
   "cd6d6c0e481568bc": "Nie udało się zaktualizować środowiska.",
@@ -3649,7 +3648,7 @@
     ", z którym to konto jest zalogowane."
   ],
   "5b811fe10c8da6b8": "Not available yet",
-  "fc230b458d2e6847": ["Nie znaleziono wydania ", ["channel"], "."],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "pinned by the markdown fork",
   "5da8957fc626070a": ["vendored in ", ["module"]],
   "eb98e651a49c646d": "bundled native library",
@@ -13827,7 +13826,6 @@
     },
     "% błędu)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "Nie udało się sprawdzić aktualizacji.",
   "caa740edef55246a": "Sprawdzanie aktualizacji przekroczyło czas. Spróbuj ponownie.",
   "843add799b088347": "rozmiar czcionki",

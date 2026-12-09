@@ -2411,7 +2411,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · 未確認"],
   "dfcdf2554f728dcb": "試すこと",
   "6f84ddbca3a40eed": "診断情報をコピー",
-  "d4dbd9a00b4fdd05": "詳細情報",
   "0252bf89fc49c890": "オフ",
   "77002829b26bf5da": "環境を更新できませんでした",
   "cd6d6c0e481568bc": "環境を更新できませんでした。",
@@ -3365,7 +3364,7 @@
     " の設定フォルダーを入力してください。"
   ],
   "5b811fe10c8da6b8": "まだ利用できません",
-  "fc230b458d2e6847": [["channel"], " のリリースが見つかりませんでした。"],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "markdown フォークで固定",
   "5da8957fc626070a": [["module"], " に同梱"],
   "eb98e651a49c646d": "bundled native library",
@@ -12102,7 +12101,6 @@
     },
     "%)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "更新を確認できませんでした。",
   "caa740edef55246a": "更新の確認がタイムアウトしました。もう一度お試しください。",
   "843add799b088347": "フォントサイズ",

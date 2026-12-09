@@ -2507,7 +2507,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Nicht geprüft"],
   "dfcdf2554f728dcb": "Was du versuchen kannst",
   "6f84ddbca3a40eed": "Diagnosedaten kopieren",
-  "d4dbd9a00b4fdd05": "Mehr Infos",
   "0252bf89fc49c890": "Aus",
   "77002829b26bf5da": "Umgebung konnte nicht aktualisiert werden",
   "cd6d6c0e481568bc": "Die Umgebung konnte nicht aktualisiert werden.",
@@ -3495,7 +3494,7 @@
     "-Konfigurationsordner ein, mit dem dieses Konto angemeldet ist."
   ],
   "5b811fe10c8da6b8": "Noch nicht verfügbar",
-  "fc230b458d2e6847": ["Kein ", ["channel"], "-Release gefunden."],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "vom Markdown-Fork festgelegt",
   "5da8957fc626070a": ["in ", ["module"], " eingebunden"],
   "eb98e651a49c646d": "bundled native library",
@@ -12825,7 +12824,6 @@
     },
     " % Fehler)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
   "caa740edef55246a": "Zeitüberschreitung bei der Suche nach Updates. Versuch es erneut.",
   "843add799b088347": "schriftgröße",

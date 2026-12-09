@@ -2541,7 +2541,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Não verificado"],
   "dfcdf2554f728dcb": "O que tentar",
   "6f84ddbca3a40eed": "Copiar diagnóstico",
-  "d4dbd9a00b4fdd05": "Mais informações",
   "0252bf89fc49c890": "Desligado",
   "77002829b26bf5da": "Não foi possível atualizar o ambiente",
   "cd6d6c0e481568bc": "Não foi possível atualizar o ambiente.",
@@ -3514,7 +3513,7 @@
     " com a qual esta conta está conectada."
   ],
   "5b811fe10c8da6b8": "Ainda não disponível",
-  "fc230b458d2e6847": ["Nenhuma versão ", ["channel"], " foi encontrada."],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "fixado pelo fork de markdown",
   "5da8957fc626070a": ["incluído em ", ["module"]],
   "eb98e651a49c646d": "bundled native library",
@@ -12775,7 +12774,6 @@
     },
     "% de erro)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
   "caa740edef55246a": "A verificação de atualizações demorou demais. Tente novamente.",
   "843add799b088347": "tamanho da fonte",

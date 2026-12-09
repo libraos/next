@@ -2519,7 +2519,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Not checked"],
   "dfcdf2554f728dcb": "What to try",
   "6f84ddbca3a40eed": "Copy diagnostics",
-  "d4dbd9a00b4fdd05": "More info",
   "0252bf89fc49c890": "Off",
   "77002829b26bf5da": "Could not update environment",
   "cd6d6c0e481568bc": "The environment could not be updated.",
@@ -3465,7 +3464,7 @@
     " config folder this account is signed in with."
   ],
   "5b811fe10c8da6b8": "Not available yet",
-  "fc230b458d2e6847": ["No ", ["channel"], " release was found."],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "pinned by the markdown fork",
   "5da8957fc626070a": ["vendored in ", ["module"]],
   "eb98e651a49c646d": "bundled native library",
@@ -12597,7 +12596,6 @@
     },
     "% error)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "Could not check for updates.",
   "caa740edef55246a": "Checking for updates timed out. Try again.",
   "843add799b088347": "font size",

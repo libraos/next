@@ -2537,7 +2537,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Sin comprobar"],
   "dfcdf2554f728dcb": "Qué probar",
   "6f84ddbca3a40eed": "Copiar diagnóstico",
-  "d4dbd9a00b4fdd05": "Más información",
   "0252bf89fc49c890": "Apagado",
   "77002829b26bf5da": "No se pudo actualizar el entorno",
   "cd6d6c0e481568bc": "No se pudo actualizar el entorno.",
@@ -3520,7 +3519,7 @@
     " con la que esta cuenta tiene la sesión iniciada."
   ],
   "5b811fe10c8da6b8": "Aún no disponible",
-  "fc230b458d2e6847": ["No se encontró ninguna versión ", ["channel"], "."],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "fijado por el fork de Markdown",
   "5da8957fc626070a": ["incluido en ", ["module"]],
   "eb98e651a49c646d": "bundled native library",
@@ -12800,7 +12799,6 @@
     },
     "% de error)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "No se pudo buscar actualizaciones.",
   "caa740edef55246a": "Se agotó el tiempo de búsqueda de actualizaciones. Inténtalo de nuevo.",
   "843add799b088347": "tamaño de fuente",

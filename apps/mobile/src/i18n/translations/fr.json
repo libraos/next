@@ -2550,7 +2550,6 @@
   "d3e9f11d91301868": [["mark"], "  ", ["hop"], " · Non vérifié"],
   "dfcdf2554f728dcb": "À essayer",
   "6f84ddbca3a40eed": "Copier les diagnostics",
-  "d4dbd9a00b4fdd05": "En savoir plus",
   "0252bf89fc49c890": "Éteint",
   "77002829b26bf5da": "Impossible de mettre à jour l’environnement",
   "cd6d6c0e481568bc": "L’environnement n’a pas pu être mis à jour.",
@@ -3537,7 +3536,7 @@
     " avec lequel ce compte est connecté."
   ],
   "5b811fe10c8da6b8": "Pas encore disponible",
-  "fc230b458d2e6847": ["Aucune version ", ["channel"], " trouvée."],
+  "2a328286346cdd0a": "Updates are not configured for this build.",
   "eef2e73fa6620cea": "fixé par le fork Markdown",
   "5da8957fc626070a": ["intégré dans ", ["module"]],
   "eb98e651a49c646d": "bundled native library",
@@ -12858,7 +12857,6 @@
     },
     " % d’erreur)"
   ],
-  "2a328286346cdd0a": "Updates are not configured for this build.",
   "fd5639b545281ae6": "Impossible de rechercher des mises à jour.",
   "caa740edef55246a": "La recherche de mises à jour a expiré. Réessayez.",
   "843add799b088347": "taille de police",
