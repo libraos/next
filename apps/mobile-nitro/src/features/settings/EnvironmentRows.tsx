@@ -24,7 +24,7 @@ import { useState } from "react";
 import { Text, TextInput, View } from "nitro-ui-renderer";
 
 import { m as mNow, type MessageResolver, useMessages } from "../../i18n/messages.ts";
-import { copyText, openUrl } from "../../platform/native.ts";
+import { copyText } from "../../platform/native.ts";
 import {
   availableRelayEnvironmentsAtom,
   cloudAccountAtom,
@@ -190,14 +190,6 @@ export function ConnectionDiagnosisDetails(props: {
         tone="primary"
         onPress={() => copyText(connectionDiagnosisText(props.hostLabel, diagnosis))}
       />
-      {diagnosis.moreInfoUrl ? (
-        <PillButton
-          icon="safari"
-          title={m(msg("More info"))}
-          tone="secondary"
-          onPress={() => openUrl(diagnosis.moreInfoUrl!)}
-        />
-      ) : null}
     </View>
   );
 }
