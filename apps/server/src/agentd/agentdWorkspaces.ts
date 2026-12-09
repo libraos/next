@@ -261,6 +261,14 @@ export function workspaceStartOf(
     } {
   const last = lines(output.stdout).at(-1);
   const refusal = workspaceErrorOf(last?.error, STARTED);
+  if (refusal?.code === "folder_not_trusted")
+    return {
+      kind: "error",
+      error: {
+        code: refusal.code,
+        message: `The task wasn’t started: the worker doesn’t trust the repository’s folder in workspace ${name} yet. Trust it once from the workspace’s Terminal, then start the task again. LibraOS Engine said: ${refusal.message}`,
+      },
+    };
   if (refusal !== null) return { kind: "error", error: refusal };
   if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
     return {

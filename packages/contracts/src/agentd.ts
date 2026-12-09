@@ -1030,6 +1030,7 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "not_ready",
   "no_credential",
   "budget_exceeded",
+  "folder_not_trusted",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
