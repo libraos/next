@@ -1,6 +1,6 @@
 import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { memo, type PointerEvent } from "react";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "lucide-react";
 import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
 import { getDisplayModelName } from "./providerIconUtils";
@@ -21,6 +21,13 @@ export interface ModelRowSource {
   /** Why this source cannot be picked, such as its agent not being installed. */
   readonly disabledReason?: string | null | undefined;
 }
+
+// Names a cut-off text in full on hover, and only then; a source such as "Claude Code · Claude
+// Pro" says which account bills the model, so it must stay readable in a narrow picker.
+const titleWhenCutOff = (text: string) => (event: PointerEvent<HTMLElement>) => {
+  const element = event.currentTarget;
+  element.title = element.scrollWidth > element.clientWidth ? text : "";
+};
 
 function SourceDot({ color }: { readonly color: string }) {
   return (
@@ -105,11 +112,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
       <div className="flex min-w-0 flex-auto items-center gap-2 text-left">
         <div
           className="min-w-0 truncate text-sm font-normal leading-snug"
-          // Names the row in full on hover only when it is cut off.
-          onPointerEnter={(event) => {
-            const name = event.currentTarget;
-            name.title = name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
-          }}
+          onPointerEnter={titleWhenCutOff(getDisplayModelName(model))}
         >
           {getDisplayModelName(model)}
           {/* The logo is decorative, so name the provider for screen readers. */}
@@ -175,7 +178,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
                 }}
               >
                 <SourceDot color={source.color} />
-                <span className="max-w-24 truncate">{source.label}</span>
+                <span className="max-w-24 truncate" onPointerEnter={titleWhenCutOff(source.label)}>
+                  {source.label}
+                </span>
               </Button>
             ))}
           </span>
@@ -197,7 +202,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
             }}
           >
             <SourceDot color={props.sourceColor} />
-            <span className="max-w-40 truncate">{props.sourceLabel}</span>
+            <span className="max-w-40 truncate" onPointerEnter={titleWhenCutOff(props.sourceLabel)}>
+              {props.sourceLabel}
+            </span>
             <ChevronDownIcon
               className={cn("size-3", props.variantsExpanded && "rotate-180")}
               aria-hidden="true"
@@ -209,7 +216,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
             data-model-source={props.sourceLabel}
           >
             <SourceDot color={props.sourceColor} />
-            <span className="max-w-40 truncate">{props.sourceLabel}</span>
+            <span className="max-w-40 truncate" onPointerEnter={titleWhenCutOff(props.sourceLabel)}>
+              {props.sourceLabel}
+            </span>
           </span>
         )}
         <SharedTooltipTrigger
