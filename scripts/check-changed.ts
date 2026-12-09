@@ -296,13 +296,22 @@ const CODE = /\.(?:[cm]?[jt]sx?|astro)$/;
 const TEST = /\.test\.[cm]?[jt]sx?$/;
 // CI runs the .github/scripts tests with `node --test`; vitest passes a failing node:test file.
 const NODE_TEST = /^\.github[/\\]scripts[/\\]/;
+const BROWSER_TEST = /\.browser\.test\.[cm]?[jt]sx?$/;
 export const splitTests = (tests: Iterable<string>) => {
   const all = [...new Set([...tests].map((file) => file.replaceAll("\\", "/")))];
+  const vitest = all.filter((file) => !NODE_TEST.test(file));
   return {
-    vitestTests: all.filter((file) => !NODE_TEST.test(file)),
+    vitestTests: vitest.filter((file) => !BROWSER_TEST.test(file)),
+    browserTests: vitest.filter((file) => BROWSER_TEST.test(file)),
     nodeTests: all.filter((file) => NODE_TEST.test(file)),
   };
 };
+
+// Vitest's main thread transforms every module its workers import. At its default of one
+// worker per core, a 192-core host starved that thread: imports and browser commands
+// waited past their timeouts. Browser tests get their own run so their pages do not
+// share it with node workers.
+const testWorkers = (cores: number) => Math.max(1, Math.min(32, cores - 1));
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A flag wins over its environment variable; either must be a positive integer.
@@ -511,7 +520,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   if (files.some((file) => /^docs\/.*\.md$|^agentd\/patches\/142-docs-sorting\.md$/.test(file))) {
     tests.add("scripts/agentd-docs-sorting.test.ts");
   }
-  const { vitestTests, nodeTests } = splitTests(tests);
+  const { vitestTests, browserTests, nodeTests } = splitTests(tests);
 
   // React Compiler coverage compiles every client source file, so run only the
   // changed files' cases, in one extra step: a -t filter in the main test step
@@ -658,7 +667,22 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
               "test",
               "run",
               "--passWithNoTests",
+              "--maxWorkers",
+              String(testWorkers(NodeOS.availableParallelism())),
               ...vitestTests,
+            ]),
+            serial: true,
+          },
+        ]
+      : []),
+    ...(browserTests.length > 0
+      ? [
+          {
+            ...command(`browser test (${browserTests.length} files)`, [
+              "test",
+              "run",
+              "--passWithNoTests",
+              ...browserTests,
             ]),
             serial: true,
           },

@@ -289,6 +289,26 @@ it("checks changed source paths through the Windows launcher", () => {
   expect(result.stdout).toContain("fixture stderr: lint");
 });
 
+it("runs browser tests apart from node tests, which get a capped worker count", () => {
+  using project = launcherFixture();
+  project.write("packages/example/a.test.ts", "export {};\n");
+  project.write("packages/example/b.browser.test.tsx", "export {};\n");
+  const result = project.run();
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  const runs = project
+    .calls()
+    .filter(({ args }) => args[0] === "test")
+    .map(({ args }) => args);
+  expect(runs).toHaveLength(2);
+  const node = runs.find((args) => args.includes("packages/example/a.test.ts"));
+  const browser = runs.find((args) => args.includes("packages/example/b.browser.test.tsx"));
+  expect(node).not.toContain("packages/example/b.browser.test.tsx");
+  expect(node?.[node.indexOf("--maxWorkers") + 1]).toMatch(/^[1-9]\d*$/);
+  expect(browser).not.toContain("packages/example/a.test.ts");
+  expect(browser).not.toContain("--maxWorkers");
+  expect(result.stdout).toContain("pass  browser test (1 files)");
+});
+
 it.each(["lint"])("reports a failing %s step with its output", (step) => {
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");

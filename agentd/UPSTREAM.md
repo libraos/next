@@ -60,7 +60,7 @@ After the merge: resolve conflicts, run `vp i`, run `vp run check:changed` and t
 
 Every sync gets the full tests and a security check before its pull request merges.
 
-- **Tests.** Run the whole `check-changed` with an hour per step: `node scripts/check-changed.ts --timeout 3600 origin/main`. The default 900 seconds is too short for a sync's test step, which then never runs. Run each failing file on `main` too: a test that passes there and fails on the branch is the sync's to fix, in code first, in the test only where our patch changes the behaviour (record why in the sync's note).
+- **Tests.** Run the whole `check-changed` with an hour and a half per step: `node scripts/check-changed.ts --timeout 5400 origin/main`. The default 900 seconds is too short for a sync's test step, which then never runs; it takes about an hour, as server test files run one at a time. Run each failing file on `main` too: a test that passes there and fails on the branch is the sync's to fix, in code first, in the test only where our patch changes the behaviour (record why in the sync's note).
 - **Security.** Review what upstream changed since the merge base, and how the merge resolved it:
   - new process launches, shell use, and commands read from repository files (`t3.json`, project settings, manifests);
   - new RPC methods, HTTP routes and MCP tools, and the scope each one needs;
