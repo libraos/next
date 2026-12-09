@@ -130,6 +130,36 @@ it("says why a workspace can't be opened and keeps Open off", async () => {
   await expect.element(page.getByRole("button", { name: "Open workspace" })).toBeDisabled();
 });
 
+it("says the gateway has workspaces turned off, with no form to open one", async () => {
+  await using _screen = await setup({
+    ...READ,
+    credential: "key_file",
+    canOpen: false,
+    reason: "workspaces_unavailable",
+  });
+  await expect
+    .element(page.getByText("The connected Computing Gateway has workspaces turned off."))
+    .toBeVisible();
+  await expect.element(page.getByLabelText("Name")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Open workspace" }))
+    .not.toBeInTheDocument();
+  // Another gateway may offer them: its key can still be changed.
+  await expect.element(page.getByRole("button", { name: "Remove key" })).toBeVisible();
+});
+
+it("says the same when the gateway refuses an open for having no workspaces", async () => {
+  await using _screen = await setup(READ);
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "error", error: { code: "workspaces_unavailable", message: "501" } },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect
+    .element(page.getByText("The connected Computing Gateway has workspaces turned off."))
+    .toBeVisible();
+});
+
 it("saves a gateway key from the page and reads the defaults again", async () => {
   await using _screen = await setup({
     ...READ,

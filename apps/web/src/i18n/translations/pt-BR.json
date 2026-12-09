@@ -3946,6 +3946,7 @@
   "85dce58cc95211df": "Mostrar",
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
   "48b13cebee0c5676": "A sessão SSH terminou.",
+  "ef411c0d89c9eed1": "O Computing Gateway conectado está com os workspaces desativados.",
   "76c5223fcdcbed25": "Workspaces só podem ser gerenciados pela sessão de uma pessoa, não pela de um agente.",
   "4c4d6961131cdca2": "Este workspace não permite sessões de IA. Ative primeiro “Permitir sessões de IA” nos detalhes dele.",
   "341de6eac3abd59b": "Só você pode fazer isso, não uma sessão de IA.",

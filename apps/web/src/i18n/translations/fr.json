@@ -3946,6 +3946,7 @@
   "85dce58cc95211df": "Afficher",
   "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
   "48b13cebee0c5676": "La session SSH est terminée.",
+  "ef411c0d89c9eed1": "Le Computing Gateway connecté a désactivé les espaces de travail.",
   "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "4c4d6961131cdca2": "Cet espace de travail n’autorise pas les sessions d’IA. Activez d’abord « Autoriser les sessions d’IA » dans ses détails.",
   "341de6eac3abd59b": "Vous seul pouvez faire cela, pas une session d’IA.",

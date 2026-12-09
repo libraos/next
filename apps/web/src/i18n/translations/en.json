@@ -3950,6 +3950,7 @@
   "85dce58cc95211df": "Show",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
+  "ef411c0d89c9eed1": "The connected Computing Gateway has workspaces turned off.",
   "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "4c4d6961131cdca2": "This workspace doesn’t allow AI sessions. Turn on Allow AI sessions in its details first.",
   "341de6eac3abd59b": "Only you can do this, not an AI session.",

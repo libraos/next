@@ -3948,6 +3948,7 @@
   "85dce58cc95211df": "Pokaż",
   "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
   "48b13cebee0c5676": "Sesja SSH zakończyła się.",
+  "ef411c0d89c9eed1": "Połączony Computing Gateway ma wyłączone przestrzenie robocze.",
   "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "4c4d6961131cdca2": "Ta przestrzeń robocza nie zezwala sesjom AI. Najpierw włącz „Zezwalaj sesjom AI” w jej szczegółach.",
   "341de6eac3abd59b": "Tylko ty możesz to zrobić, nie sesja AI.",

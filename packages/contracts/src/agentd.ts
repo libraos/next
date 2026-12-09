@@ -1037,6 +1037,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "unreachable",
   "busy",
   "gateway_refused",
+  /** The gateway's own code: it doesn't offer workspaces. */
+  "workspaces_unavailable",
   "not_running",
   "invalid_value",
   "set_failed",

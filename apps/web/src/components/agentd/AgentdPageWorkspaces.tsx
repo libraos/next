@@ -37,6 +37,7 @@ import {
   DetailRow,
   WorkspaceDetails,
   WorkspaceError,
+  WorkspacesOffText,
 } from "./AgentdWorkspaceAccess";
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
@@ -52,6 +53,8 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   const list = useAgentdWorkspaces(environmentId);
   const defaultsQuery = useAgentdWorkspaceDefaults(environmentId);
   const defaults = defaultsQuery.data?.state === "read" ? defaultsQuery.data : null;
+  // Nothing here can open one; another gateway's key still can.
+  const workspacesOff = defaults?.reason === "workspaces_unavailable";
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const [acting, setActing] = useState<Acting | null>(null);
@@ -100,14 +103,21 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
         <WorkspaceError error={data.error} />
       ) : (
         <div className="space-y-3 text-sm">
-          {workspaces.length === 0 ? (
+          {workspacesOff ? (
             <p className="text-muted-foreground">
-              <T>
-                A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps
-                running when this computer sleeps, and it’s billed by the hour up to its spending
-                limit.
-              </T>
+              <WorkspacesOffText />
             </p>
+          ) : null}
+          {workspaces.length === 0 ? (
+            workspacesOff ? null : (
+              <p className="text-muted-foreground">
+                <T>
+                  A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps
+                  running when this computer sleeps, and it’s billed by the hour up to its spending
+                  limit.
+                </T>
+              </p>
+            )
           ) : (
             <ul className="space-y-2">
               {workspaces.map((workspace) => (
@@ -142,7 +152,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
               onChanged={defaultsQuery.refresh}
             />
           ) : null}
-          {allowed ? (
+          {allowed && !workspacesOff ? (
             <OpenWorkspace
               taken={workspaces.map((workspace) => workspace.name)}
               opening={acting?.action === "open" ? acting.name : null}

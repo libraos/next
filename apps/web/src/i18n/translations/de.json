@@ -3946,6 +3946,7 @@
   "85dce58cc95211df": "Anzeigen",
   "9807a16f5d609c2c": "Das Dashboard wurde in deinem Browser geöffnet. Es läuft, bis du es hier schließt.",
   "48b13cebee0c5676": "Die SSH-Sitzung wurde beendet.",
+  "ef411c0d89c9eed1": "Das verbundene Computing Gateway hat Workspaces ausgeschaltet.",
   "76c5223fcdcbed25": "Workspaces lassen sich nur aus der Sitzung einer Person verwalten, nicht aus der eines Agenten.",
   "4c4d6961131cdca2": "Dieser Workspace erlaubt keine KI-Sitzungen. Schalte zuerst „KI-Sitzungen erlauben“ in seinen Details ein.",
   "341de6eac3abd59b": "Das kannst nur du tun, keine KI-Sitzung.",

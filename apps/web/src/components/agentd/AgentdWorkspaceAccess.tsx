@@ -339,9 +339,15 @@ export function WorkspaceError({ error }: { readonly error: AgentdWorkspaceError
   );
 }
 
+export function WorkspacesOffText() {
+  return <T>The connected Computing Gateway has workspaces turned off.</T>;
+}
+
 /** Engine's refusals of an agent session, in plain words; any other is Engine's own message. */
 function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): ReactNode {
   switch (error.code) {
+    case "workspaces_unavailable":
+      return <WorkspacesOffText />;
     case "agent_terminal":
       return <T>Workspaces can only be managed from a person’s session, not an agent’s.</T>;
     case "agent_access_off":

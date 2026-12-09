@@ -243,6 +243,16 @@ describe("workspaceActionOf", () => {
     });
   });
 
+  it("passes on an open the gateway refused for having no workspaces", () => {
+    const stdout = JSON.stringify({
+      error: { code: "workspaces_unavailable", message: "The gateway has no workspaces." },
+    });
+    expect(workspaceActionOf({ stdout, stderr: "", code: 1 })).toEqual({
+      kind: "error",
+      error: { code: "workspaces_unavailable", message: "The gateway has no workspaces." },
+    });
+  });
+
   it("reads rm's receipt, keeping only what Engine names", () => {
     const removed = {
       removed: {
@@ -523,6 +533,13 @@ describe("workspaceDefaultsOf", () => {
       canOpen: false,
       reason: "no_credential",
     });
+  });
+
+  it("passes on the gateway saying it has workspaces turned off", () => {
+    const answer = workspaceDefaultsOf(
+      out(json({ ...DEFAULTS, can_open: false, reason: "workspaces_unavailable" })),
+    );
+    expect(answer).toMatchObject({ canOpen: false, reason: "workspaces_unavailable" });
   });
 
   it("is unsupported for an Engine without the command", () => {

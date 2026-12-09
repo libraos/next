@@ -3946,6 +3946,7 @@
   "85dce58cc95211df": "Visa",
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
+  "ef411c0d89c9eed1": "Den anslutna Computing Gateway har arbetsytor avstängda.",
   "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "4c4d6961131cdca2": "Den här arbetsytan tillåter inte AI-sessioner. Slå först på ”Tillåt AI-sessioner” i dess detaljer.",
   "341de6eac3abd59b": "Bara du kan göra det här, inte en AI-session.",

@@ -3946,6 +3946,7 @@
   "85dce58cc95211df": "Mostrar",
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
   "48b13cebee0c5676": "La sesión SSH terminó.",
+  "ef411c0d89c9eed1": "El Computing Gateway conectado tiene los espacios de trabajo desactivados.",
   "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
   "4c4d6961131cdca2": "Este espacio de trabajo no permite sesiones de IA. Activa primero «Permitir sesiones de IA» en sus detalles.",
   "341de6eac3abd59b": "Solo tú puedes hacer esto, no una sesión de IA.",
