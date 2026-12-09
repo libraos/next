@@ -319,6 +319,9 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
     copyText: Effect.fn("test.copyText")(function* () {
       return yield* Effect.die("unexpected copy");
     }),
+    showItemInFolder: Effect.fn("test.showItemInFolder")(function* () {
+      return yield* Effect.die("unexpected show in folder");
+    }),
   });
 
   const layer = DesktopUpdates.layer.pipe(

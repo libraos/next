@@ -103,6 +103,7 @@ import {
   BUNDLED_CLAUDE_MODEL_CATALOG,
   type ClaudeModelCatalog,
   resolveClaudeModelCatalog,
+  scopeClaudeModelCatalog,
   withClaudeCodeModelRoutes,
 } from "../../provider/ClaudeModelCatalog.ts";
 import { resolveProviderCatalog } from "../../provider/ModelManifest.ts";

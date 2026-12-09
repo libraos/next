@@ -15,12 +15,18 @@ const decodeProviderInstanceId = Schema.decodeUnknownOption(ProviderInstanceId);
 export const Route = createFileRoute("/welcome")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { screen?: "endpoint" | "gateway" | "team" | undefined; from?: string | undefined } => ({
+  ): {
+    screen?: "endpoint" | "gateway" | "team" | undefined;
+    from?: string | undefined;
+    setup?: ProviderInstanceId | undefined;
+  } => ({
     ...(search.screen === "endpoint" || search.screen === "gateway" || search.screen === "team"
       ? { screen: search.screen }
       : {}),
     // The Settings page Join a team was opened from, which its Back and Done return to.
     ...(search.screen === "team" && typeof search.from === "string" ? { from: search.from } : {}),
+    // `setup` names an agent to start setting up, as a chat banner's Set up button asks.
+    setup: Option.getOrUndefined(decodeProviderInstanceId(search.setup)),
   }),
   beforeLoad: ({ context }) => {
     const { authGateState } = context;
@@ -28,10 +34,6 @@ export const Route = createFileRoute("/welcome")({
       throw redirect({ to: "/pair", replace: true });
     }
   },
-  // `setup` names an agent to start setting up, as a chat banner's Set up button asks.
-  validateSearch: (raw: Record<string, unknown>): { setup?: ProviderInstanceId | undefined } => ({
-    setup: Option.getOrUndefined(decodeProviderInstanceId(raw.setup)),
-  }),
   component: WelcomeRouteView,
 });
 

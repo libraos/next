@@ -527,7 +527,7 @@ export function useTaskPlan({
         reason: gt`Couldn’t reach LibraOS Engine to check Cloud Workers.`,
       };
     if (!cloud.enabled && inWorkspace === null) {
-      const current = await refreshBranch({ environmentId, input: { cwd } });
+      const current = await refreshBranch({ environmentId, input: { cwd, omitResult: false } });
       if (current._tag === "Failure") {
         return {
           kind: "failed",
@@ -536,7 +536,8 @@ export function useTaskPlan({
           replaceSubmission: null,
         };
       }
-      const reason = branchReason(taskBranchProblem(current.value));
+      const reason =
+        "omitted" in current.value ? null : branchReason(taskBranchProblem(current.value));
       if (reason !== null) return { kind: "refused", reason };
     }
     const { goal, accept, check } = validation.input;

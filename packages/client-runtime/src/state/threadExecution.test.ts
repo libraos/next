@@ -2,6 +2,7 @@ import {
   TurnItemId,
   NodeId,
   MessageId,
+  ProviderInstanceId,
   ProviderThreadId,
   ProviderSessionId,
   ProviderDriverKind,

@@ -425,6 +425,24 @@ function Panel({
   );
 }
 
+function agentdRow(index: number, overrides: Partial<AgentdTaskRow> = {}): AgentdTaskRow {
+  return {
+    id: `hof-${String(index).padStart(6, "0")}`,
+    title: `Task ${index}`,
+    state: "claimed",
+    workerState: "running",
+    workerRunning: true,
+    workerTool: null,
+    runsOn: "local",
+    project: "Team/Repo",
+    issue: null,
+    started: null,
+    branch: null,
+    updated: null,
+    ...overrides,
+  };
+}
+
 it("limits background tasks to this project and session, confirms Stop, and opens the pane", async () => {
   const projection = {
     ...makeThreadProjectionFixture(),

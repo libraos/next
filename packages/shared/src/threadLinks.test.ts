@@ -7,11 +7,13 @@ import { unified } from "unified";
 import type { M } from "gt-i18n";
 
 import {
+  formatHostedThreadLink,
   formatThreadLink,
   guessThreadLinkRef,
   hasThreadLinks,
   hostedThreadLink,
   parseThreadLinkHref,
+  replaceThreadLinks,
   threadLinkCandidates,
   threadLinkLabelText,
   threadLinkRefs,

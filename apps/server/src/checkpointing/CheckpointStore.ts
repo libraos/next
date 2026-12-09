@@ -234,8 +234,11 @@ export const make = Effect.gen(function* () {
 
   const copyCheckpointRefIfUnchanged: CheckpointStore["Service"]["copyCheckpointRefIfUnchanged"] =
     Effect.fn("CheckpointStore.copyCheckpointRefIfUnchanged")(function* (input) {
-      const checkpoints = yield* resolveCheckpoints(input.cwd);
-      return yield* checkpoints.copyCheckpointRefIfUnchanged(input);
+      const driver = yield* resolveDriver(input.cwd);
+      return yield* driver.checkpoints.copyCheckpointRefIfUnchanged({
+        ...input,
+        fromCheckpointRef: yield* storedRef(driver, input.cwd, input.fromCheckpointRef),
+      });
     });
 
   const restoreCheckpoint: CheckpointStore["Service"]["restoreCheckpoint"] = Effect.fn(

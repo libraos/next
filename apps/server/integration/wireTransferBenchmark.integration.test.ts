@@ -216,6 +216,18 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+import * as AgentdBridge from "../src/agentd/AgentdBridge.ts";
+import * as ThreadTasks from "../src/agentd/ThreadTasks.ts";
+import * as AgentdTeamNode from "../src/agentd/AgentdTeamNode.ts";
+import * as AgentdWorkspaceSessions from "../src/agentd/AgentdWorkspaceSessions.ts";
+import * as AgentdInit from "../src/agentd/agentdInit.ts";
+import * as AgentdSkills from "../src/agentd/AgentdSkills.ts";
+import * as AgentdPlugins from "../src/agentd/AgentdPlugins.ts";
+import * as AgentdConnectors from "../src/agentd/AgentdConnectors.ts";
+import * as HostedKnowledge from "../src/agentd/HostedKnowledge.ts";
+import * as AgentdCustomizeSkills from "../src/agentd/AgentdCustomizeSkills.ts";
+import * as LibraosGateway from "../src/gateway/LibraosGateway.ts";
+import * as CustomGateway from "../src/gateway/CustomGateway.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -1348,6 +1360,20 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PortScanner.PortDiscovery)({ trackAgent: () => () => undefined }),
         Layer.mock(PreviewManager.PreviewManager)({}),
         Layer.mock(ProcessDiagnostics.ProcessDiagnostics)({}),
+        Layer.mock(AgentdBridge.AgentdBridge)({}),
+        Layer.mock(ThreadTasks.ThreadTasks)({}),
+        Layer.mock(AgentdTeamNode.AgentdTeamNode)({}),
+        Layer.mock(AgentdWorkspaceSessions.AgentdWorkspaceSessions)({}),
+        Layer.mock(AgentdInit.AgentdInit)({}),
+        Layer.mock(AgentdSkills.AgentdSkillsService)({}),
+        Layer.mock(AgentdPlugins.AgentdPluginsService)({
+          hasBeforeSend: () => Effect.succeed(false),
+        }),
+        Layer.mock(AgentdConnectors.AgentdConnectorsService)({}),
+        Layer.mock(HostedKnowledge.HostedKnowledgeService)({}),
+        Layer.mock(AgentdCustomizeSkills.AgentdCustomizeSkillsService)({}),
+        Layer.mock(LibraosGateway.LibraosGateway)({ refreshModels: Effect.void }),
+        Layer.mock(CustomGateway.CustomGateway)({}),
         Layer.mock(ProcessResourceMonitor.ProcessResourceMonitor)({}),
         Layer.mock(ProjectCloneTracker.ProjectCloneTracker)({}),
         Layer.mock(ProjectService.ProjectService)({

@@ -192,7 +192,7 @@ function nextConfigBlobWithValue(
   return base;
 }
 
-function deriveProviderModelsForDisplay(input: {
+export function deriveProviderModelsForDisplay(input: {
   readonly liveModels: ReadonlyArray<ServerProviderModel> | undefined;
   readonly customModels: ReadonlyArray<CustomModelDefinition>;
   readonly gatewayListed?: boolean;

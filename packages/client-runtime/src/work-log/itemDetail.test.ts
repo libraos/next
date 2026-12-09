@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   CheckpointId,
   CheckpointScopeId,
+  EnvironmentId,
   NodeId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -14,6 +15,7 @@ import * as DateTime from "effect/DateTime";
 import {
   fileReadExcerpt,
   isJsonToolText,
+  threadReadTarget,
   toolArgumentLanguage,
   toolCallLines,
   turnItemHasDetail,
