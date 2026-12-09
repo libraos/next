@@ -3729,7 +3729,41 @@
     " tillgängligt"
   ],
   "f29da840d94956dd": "Vid gränsen sparas arbetsytan och dess disk behålls.",
+  "98d467bd3c9c440e": [
+    "Commits där inne använder ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "> från den här datorn, om inte LibraOS Console ger arbetsytan en egen identitet."
+  ],
+  "fad8c9304fb3fd76": [
+    "Ta med GitHub-inloggningen (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") till den här arbetsytan"
+  ],
+  "39a3f5cc1e7e5f51": "Dess token fungerar för uppgifter där inne tills du tar bort den där eller tar bort arbetsytan.",
   "7f0099ebf8d828f8": "Använd gemener, siffror och bindestreck, och börja med en bokstav eller siffra.",
+  "82af73a10cdfa071": "Git-identiteten har angetts från den här datorn.",
+  "804c40ce98ffcb30": "GitHub-inloggningen har tagits med.",
+  "d1c239345cddfebf": "Det gick inte att ange Git-identiteten där inne. Ange den under Inloggningsuppgifter i dess detaljer.",
+  "4a4bd6ae98f44a32": "Det gick inte att ta med GitHub-inloggningen. Försök igen under Inloggningsuppgifter i dess detaljer.",
+  "e47b7eeb4787aae7": "Återstår att ställa in där inne",
+  "815faa66c5c350ce": "Ett av dessa räcker, på den här datorn:",
+  "698f9c9c26636045": "På den här datorn:",
+  "88bbdd642b6fe51c": "Ett av dessa räcker, i arbetsytans terminal:",
+  "9b2d66ed0dc76bd6": "I arbetsytans terminal:",
   "3916d497fa9ed796": "Spara en gateway-nyckel ovan för att öppna en arbetsyta.",
   "d52442a6b1b7240e": "Godkänn först LibraOS Engines avtal: konfigurera LibraOS Engine på den här sidan.",
   "6c3f12e5d1616aea": "Det finns inget utrymme kvar i din budget för att köra en arbetsyta.",
@@ -3957,6 +3991,7 @@
   "cf7c73410315c8c6": "Rensa",
   "8f5e3aa9a5952dd7": "De stannar i arbetsytan när den sparas och väcks, tills du rensar dem. När de väl är sparade visas de aldrig igen.",
   "2ed6574923d52e3e": "Git-identitet",
+  "72dd69b7846e2a90": "Ändra",
   "effdcd633af15789": "E-post",
   "24e28240329753a5": "Ange identitet",
   "7ca9c9a15764489d": "GitHub",
@@ -3969,6 +4004,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Behövs för privata repon, pushar och pull requests.",
   "fd347d76d87b2be3": "Logga in där inne: öppna terminalen och kör gh auth login.",
   "580b5659400b169e": [
     "Det här kopierar GitHub-token som datorn använder för ",
@@ -3980,10 +4016,17 @@
     " till arbetsytan. Eller logga in där inne i stället: öppna terminalen och kör gh auth login."
   ],
   "8257030da7a4ad4e": "Modell",
+  "830a18185699d483": "Använd min egen nyckel",
   "19cdb711743b8718": "API-nyckel för modell",
   "f3ef6f351a60dd01": "Ange nyckel",
-  "8e57e6f210b658be": "En LibraOS-nyckel eller en annan API-nyckel för modeller, för Claude- och Codex-arbetarna där inne. Eller logga in på ett Claude- eller ChatGPT-abonnemang där inne: öppna terminalen och kör claude, eller codex login.",
+  "9e99fa51a2a7d63d": "Valfritt: LibraOS Engine ger arbetsytan en egen nyckel från gatewayen. Använd i stället en LibraOS-nyckel eller en annan API-nyckel för modell till Claude- och Codex-arbetarna där inne. Eller logga in där inne på en Claude- eller ChatGPT-prenumeration: öppna terminalen och kör claude eller codex login.",
+  "467bafaa8899a4d8": "Valfritt",
   "fc05a3512bf05489": "Kontrollerar…",
+  "db282f2c4cfba678": "Från LibraOS Console",
+  "1a08c45514763eba": "Via LibraOS-gatewayen",
+  "cf4068e0a1ce9d90": "Inloggad där inne",
+  "36299cd8d0e6c714": "Din egen nyckel",
+  "3c4dfb8108ae82ec": "Angiven av dig",
   "dab1607c14cbd7c4": "Inte angiven",
   "d817e1150bd781f2": "Inte inloggad",
   "382c2e1d8621b6ec": "Gick inte att avgöra",

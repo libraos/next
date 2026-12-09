@@ -3729,7 +3729,41 @@
     " verfügbar"
   ],
   "f29da840d94956dd": "Am Limit wird der Workspace gesichert und seine Festplatte bleibt erhalten.",
+  "98d467bd3c9c440e": [
+    "Commits im Workspace verwenden ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "> von diesem Computer, sofern LibraOS Console dem Workspace keine eigene Identität gibt."
+  ],
+  "fad8c9304fb3fd76": [
+    "GitHub-Anmeldung (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") in diesen Workspace übernehmen"
+  ],
+  "39a3f5cc1e7e5f51": "Ihr Token gilt für Aufgaben darin, bis du es dort entfernst oder den Workspace entfernst.",
   "7f0099ebf8d828f8": "Verwende Kleinbuchstaben, Ziffern und Bindestriche, beginnend mit einem Buchstaben oder einer Ziffer.",
+  "82af73a10cdfa071": "Git-Identität von diesem Computer übernommen.",
+  "804c40ce98ffcb30": "GitHub-Anmeldung übernommen.",
+  "d1c239345cddfebf": "Die Git-Identität konnte im Workspace nicht festgelegt werden. Lege sie unter Zugangsdaten in seinen Details fest.",
+  "4a4bd6ae98f44a32": "Die GitHub-Anmeldung konnte nicht übernommen werden. Versuche es erneut unter Zugangsdaten in seinen Details.",
+  "e47b7eeb4787aae7": "Im Workspace noch einzurichten",
+  "815faa66c5c350ce": "Einer dieser Befehle genügt, auf diesem Computer:",
+  "698f9c9c26636045": "Auf diesem Computer:",
+  "88bbdd642b6fe51c": "Einer dieser Befehle genügt, im Terminal des Workspace:",
+  "9b2d66ed0dc76bd6": "Im Terminal des Workspace:",
   "3916d497fa9ed796": "Speichere oben einen Gateway-Schlüssel, um einen Workspace zu öffnen.",
   "d52442a6b1b7240e": "Akzeptiere zuerst die Vereinbarung von LibraOS Engine: Richte LibraOS Engine auf dieser Seite ein.",
   "6c3f12e5d1616aea": "Unter deinem Budget ist kein Spielraum mehr, um einen Workspace zu betreiben.",
@@ -3957,6 +3991,7 @@
   "cf7c73410315c8c6": "Entfernen",
   "8f5e3aa9a5952dd7": "Sie bleiben im Workspace, auch beim Speichern und Aufwecken, bis du sie entfernst. Einmal gespeichert, wird nichts davon wieder angezeigt.",
   "2ed6574923d52e3e": "Git-Identität",
+  "72dd69b7846e2a90": "Ändern",
   "effdcd633af15789": "E-Mail",
   "24e28240329753a5": "Identität festlegen",
   "7ca9c9a15764489d": "GitHub",
@@ -3969,6 +4004,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Nötig für private Repositories, Pushes und Pull Requests.",
   "fd347d76d87b2be3": "Melde dich drinnen an: Öffne das Terminal und führe gh auth login aus.",
   "580b5659400b169e": [
     "Damit wird das GitHub-Token, das dieser Computer für ",
@@ -3980,10 +4016,17 @@
     " verwendet, in den Workspace kopiert. Oder melde dich stattdessen drinnen an: Öffne das Terminal und führe gh auth login aus."
   ],
   "8257030da7a4ad4e": "Modell",
+  "830a18185699d483": "Eigenen Schlüssel verwenden",
   "19cdb711743b8718": "Modell-API-Schlüssel",
   "f3ef6f351a60dd01": "Schlüssel festlegen",
-  "8e57e6f210b658be": "Ein LibraOS-Schlüssel oder ein anderer Modell-API-Schlüssel für die Claude- und Codex-Worker darin. Oder melde dich drinnen bei einem Claude- oder ChatGPT-Abo an: Öffne das Terminal und führe claude oder codex login aus.",
+  "9e99fa51a2a7d63d": "Optional: LibraOS Engine gibt dem Workspace einen eigenen Schlüssel vom Gateway. Verwende stattdessen einen LibraOS-Schlüssel oder einen anderen Modell-API-Schlüssel für die Claude- und Codex-Worker darin. Oder melde dich darin bei einem Claude- oder ChatGPT-Abo an: Öffne das Terminal und führe claude oder codex login aus.",
+  "467bafaa8899a4d8": "Optional",
   "fc05a3512bf05489": "Wird geprüft…",
+  "db282f2c4cfba678": "Von LibraOS Console",
+  "1a08c45514763eba": "Über das LibraOS-Gateway",
+  "cf4068e0a1ce9d90": "Darin angemeldet",
+  "36299cd8d0e6c714": "Dein eigener Schlüssel",
+  "3c4dfb8108ae82ec": "Von dir festgelegt",
   "dab1607c14cbd7c4": "Nicht festgelegt",
   "d817e1150bd781f2": "Nicht angemeldet",
   "382c2e1d8621b6ec": "Unklar",

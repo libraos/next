@@ -27,6 +27,7 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -68,14 +69,15 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
 
   if (data?.state === "unsupported") return null;
 
-  async function act(name: string, action: Acting["action"], limit?: AgentdWorkspaceLimit) {
+  async function act(
+    name: string,
+    action: Acting["action"],
+    options: Pick<AgentdWorkspaceActionInput, "limit" | "copyGithub"> = {},
+  ) {
     if (!allowed || acting !== null) return;
     setActing({ name, action });
     setOutcome(null);
-    const result = await run({
-      environmentId,
-      input: limit === undefined ? { name, action } : { name, action, limit },
-    });
+    const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
     setOutcome(
       result._tag === "Success"
@@ -119,11 +121,20 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
                     action === "rm" ? setRemoving(workspace.name) : void act(workspace.name, action)
                   }
                   onChanged={refresh}
+                  opened={
+                    outcome?.kind === "workspace" && outcome.workspace.name === workspace.name
+                      ? outcome
+                      : null
+                  }
                 />
               ))}
             </ul>
           )}
-          {outcome === null ? null : <WorkspaceOutcome outcome={outcome} />}
+          {outcome === null ||
+          (outcome.kind === "workspace" &&
+            workspaces.some((workspace) => workspace.name === outcome.workspace.name)) ? null : (
+            <WorkspaceOutcome outcome={outcome} />
+          )}
           {allowed && defaults !== null ? (
             <AgentdWorkspaceGateway
               environmentId={environmentId}
@@ -137,7 +148,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
               opening={acting?.action === "open" ? acting.name : null}
               disabled={acting !== null}
               defaults={defaults}
-              onOpen={(name, limit) => void act(name, "open", limit)}
+              onOpen={(name, options) => void act(name, "open", options)}
             />
           ) : null}
         </div>
@@ -211,6 +222,7 @@ function WorkspaceCard({
   disabled,
   onAct,
   onChanged,
+  opened,
 }: {
   readonly environmentId: EnvironmentId;
   readonly workspace: AgentdWorkspace;
@@ -218,6 +230,8 @@ function WorkspaceCard({
   readonly disabled: boolean;
   readonly onAct: (action: AgentdWorkspaceActionInput["action"]) => void;
   readonly onChanged: () => void;
+  /** This page's open of it: what was filled in and what Engine still lists to set. */
+  readonly opened: Opened | null;
 }) {
   const locale = useLocale();
   const gt = useGT();
@@ -365,6 +379,7 @@ function WorkspaceCard({
           <T>Opened by an AI session.</T>
         </p>
       ) : null}
+      {opened === null ? null : <OpenedNotes opened={opened} />}
       {running ? (
         <AgentdWorkspaceAccess
           environmentId={environmentId}
@@ -416,11 +431,18 @@ function OpenWorkspace({
   readonly disabled: boolean;
   /** Null for an Engine that can't say: the form asks for a name and Engine's own limit applies. */
   readonly defaults: WorkspaceDefaults | null;
-  readonly onOpen: (name: string, limit?: AgentdWorkspaceLimit) => void;
+  readonly onOpen: (
+    name: string,
+    options: Pick<AgentdWorkspaceActionInput, "limit" | "copyGithub">,
+  ) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
   const [name, setName] = useState(() => (taken.includes("dev") ? "" : "dev"));
+  // Unticked until the person ticks it: a token is never copied on a default.
+  const [bringGithub, setBringGithub] = useState(false);
+  const here = defaults?.here ?? null;
+  const githubAccount = here?.githubAccount ?? null;
   // The person's own entry; until they type, the default Engine would use is shown.
   const [typed, setTyped] = useState<string | null>(null);
   const [chosenPer, setChosenPer] = useState<AgentdWorkspaceLimit["per"] | null>(null);
@@ -449,7 +471,11 @@ function OpenWorkspace({
       className="flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        if (valid && !disabled) onOpen(name, limit ?? undefined);
+        if (!valid || disabled) return;
+        onOpen(name, {
+          ...(limit === null ? {} : { limit }),
+          ...(bringGithub && githubAccount !== null ? { copyGithub: true } : {}),
+        });
       }}
     >
       <div className="space-y-1">
@@ -529,6 +555,36 @@ function OpenWorkspace({
           <T>At the limit the workspace is saved and its disk is kept.</T>
         </p>
       )}
+      {here !== null && here.gitName !== "" && here.gitEmail !== "" ? (
+        <p className="basis-full text-muted-foreground">
+          <T>
+            Commits inside use <Var>{here.gitName}</Var> &lt;<Var>{here.gitEmail}</Var>&gt; from
+            this computer, unless LibraOS Console gives the workspace its own.
+          </T>
+        </p>
+      ) : null}
+      {githubAccount === null ? null : (
+        <div className="basis-full space-y-1">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="agentd-workspace-github"
+              checked={bringGithub}
+              aria-describedby="agentd-workspace-github-note"
+              onCheckedChange={(checked) => setBringGithub(checked)}
+            />
+            <Label htmlFor="agentd-workspace-github">
+              <T>
+                Bring GitHub sign-in (<Var>{githubAccount}</Var>) into this workspace
+              </T>
+            </Label>
+          </div>
+          <p id="agentd-workspace-github-note" className="text-muted-foreground">
+            <T>
+              Its token works for tasks inside until you remove it there or remove the workspace.
+            </T>
+          </p>
+        </div>
+      )}
       {blocked ? <CantOpen reason={defaults.reason} /> : null}
       {name !== "" && !NAME.test(name) ? (
         <p className="basis-full text-muted-foreground">
@@ -540,6 +596,90 @@ function OpenWorkspace({
 }
 
 type WorkspaceDefaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
+type Opened = Extract<AgentdWorkspaceActionResult, { kind: "workspace" }>;
+
+/** After an open: what was filled in from this computer, and what Engine still lists to set. */
+function OpenedNotes({ opened }: { readonly opened: Opened }) {
+  const toSet = opened.toSet ?? [];
+  return (
+    <div className="space-y-2">
+      {(opened.filled ?? []).map((filled) =>
+        filled.error === null ? (
+          <p key={filled.item} role="status" className="text-muted-foreground">
+            {filled.item === "git-identity" ? (
+              <T>Git identity set from this computer.</T>
+            ) : (
+              <T>GitHub sign-in brought in.</T>
+            )}
+          </p>
+        ) : (
+          <div key={filled.item}>
+            <p className="text-destructive">
+              {filled.item === "git-identity" ? (
+                <T>Couldn’t set the git identity inside. Set it from Credentials in its details.</T>
+              ) : (
+                <T>
+                  Couldn’t bring the GitHub sign-in in. Try again from Credentials in its details.
+                </T>
+              )}
+            </p>
+            <WorkspaceError error={filled.error} />
+          </div>
+        ),
+      )}
+      {toSet.length === 0 ? null : (
+        <section className="space-y-2 rounded-md border border-border p-3">
+          <h4 className="font-medium">
+            <T>Still to set inside</T>
+          </h4>
+          <ul className="space-y-2">
+            {toSet.map((entry) => (
+              <li key={entry.item} className="space-y-1">
+                <p>{entry.reason}</p>
+                <ToSetCommands entry={entry} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function ToSetCommands({ entry }: { readonly entry: NonNullable<Opened["toSet"]>[number] }) {
+  const places = (["here", "inside"] as const).filter((where) =>
+    entry.commands.some((command) => command.where === where),
+  );
+  return places.map((where) => {
+    const commands = entry.commands.filter((command) => command.where === where);
+    const several = commands.length > 1;
+    return (
+      <div key={where} className="space-y-1">
+        <p className="text-muted-foreground">
+          {where === "here" ? (
+            several && entry.oneOf ? (
+              <T>Any one of these, on this computer:</T>
+            ) : (
+              <T>On this computer:</T>
+            )
+          ) : several && entry.oneOf ? (
+            <T>Any one of these, in the workspace’s Terminal:</T>
+          ) : (
+            <T>In the workspace’s Terminal:</T>
+          )}
+        </p>
+        {commands.map((command) => (
+          <code
+            key={command.command}
+            className="block break-all rounded bg-muted px-2 py-1 font-mono text-xs"
+          >
+            {command.command}
+          </code>
+        ))}
+      </div>
+    );
+  });
+}
 
 function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) {
   return (
@@ -559,7 +699,8 @@ function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) 
 
 function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceActionResult }) {
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
-  if (outcome.kind === "workspace") return null;
+  // Shown on the workspace's card once the list has it.
+  if (outcome.kind === "workspace") return <OpenedNotes opened={outcome} />;
   return (
     <p role="status">
       {outcome.gatewayConfirmed ? (

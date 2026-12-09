@@ -3731,7 +3731,41 @@
     " available"
   ],
   "f29da840d94956dd": "At the limit the workspace is saved and its disk is kept.",
+  "98d467bd3c9c440e": [
+    "Commits inside use ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    "> from this computer, unless LibraOS Console gives the workspace its own."
+  ],
+  "fad8c9304fb3fd76": [
+    "Bring GitHub sign-in (",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ") into this workspace"
+  ],
+  "39a3f5cc1e7e5f51": "Its token works for tasks inside until you remove it there or remove the workspace.",
   "7f0099ebf8d828f8": "Use lowercase letters, digits and hyphens, starting with a letter or digit.",
+  "82af73a10cdfa071": "Git identity set from this computer.",
+  "804c40ce98ffcb30": "GitHub sign-in brought in.",
+  "d1c239345cddfebf": "Couldn’t set the git identity inside. Set it from Credentials in its details.",
+  "4a4bd6ae98f44a32": "Couldn’t bring the GitHub sign-in in. Try again from Credentials in its details.",
+  "e47b7eeb4787aae7": "Still to set inside",
+  "815faa66c5c350ce": "Any one of these, on this computer:",
+  "698f9c9c26636045": "On this computer:",
+  "88bbdd642b6fe51c": "Any one of these, in the workspace’s Terminal:",
+  "9b2d66ed0dc76bd6": "In the workspace’s Terminal:",
   "3916d497fa9ed796": "Save a gateway key above to open a workspace.",
   "d52442a6b1b7240e": "Accept LibraOS Engine’s agreement first: set up LibraOS Engine on this page.",
   "6c3f12e5d1616aea": "There’s no room left under your budget to run a workspace.",
@@ -3961,6 +3995,7 @@
   "cf7c73410315c8c6": "Clear",
   "8f5e3aa9a5952dd7": "These stay inside the workspace through save and wake until you clear them. Nothing is shown back once saved.",
   "2ed6574923d52e3e": "Git identity",
+  "72dd69b7846e2a90": "Change",
   "effdcd633af15789": "Email",
   "24e28240329753a5": "Set identity",
   "7ca9c9a15764489d": "GitHub",
@@ -3973,6 +4008,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Needed for private repositories, pushes and pull requests.",
   "fd347d76d87b2be3": "Sign in inside: open Terminal and run gh auth login.",
   "580b5659400b169e": [
     "This copies the GitHub token this computer uses for ",
@@ -3984,10 +4020,17 @@
     " into the workspace. Or sign in inside instead: open Terminal and run gh auth login."
   ],
   "8257030da7a4ad4e": "Model",
+  "830a18185699d483": "Use my own key",
   "19cdb711743b8718": "Model API key",
   "f3ef6f351a60dd01": "Set key",
-  "8e57e6f210b658be": "A LibraOS key or another model API key, for the Claude and Codex workers inside. Or sign in to a Claude or ChatGPT subscription inside: open Terminal and run claude, or codex login.",
+  "9e99fa51a2a7d63d": "Optional: LibraOS Engine gives the workspace a key of its own from the gateway. Use a LibraOS key or another model API key instead, for the Claude and Codex workers inside. Or sign in to a Claude or ChatGPT subscription inside: open Terminal and run claude, or codex login.",
+  "467bafaa8899a4d8": "Optional",
   "fc05a3512bf05489": "Checking…",
+  "db282f2c4cfba678": "From LibraOS Console",
+  "1a08c45514763eba": "Through the LibraOS gateway",
+  "cf4068e0a1ce9d90": "Signed in inside",
+  "36299cd8d0e6c714": "Your own key",
+  "3c4dfb8108ae82ec": "Set by you",
   "dab1607c14cbd7c4": "Not set",
   "d817e1150bd781f2": "Not signed in",
   "382c2e1d8621b6ec": "Couldn’t tell",
