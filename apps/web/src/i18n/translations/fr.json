@@ -4019,8 +4019,12 @@
   "db330a304b3c7a17": "Non connecté",
   "5bd53cc3c8ecec50": "Chargement des environnements",
   "06a6837ef2355d03": "Vérification des environnements enregistrés sur cet appareil.",
-  "476fd625ccf17b09": "Aucun environnement connecté",
-  "e5739bec88e46560": "Ajoutez un environnement pour charger des projets et démarrer des sessions de code.",
+  "a48ab4209dbb68cf": "Associez votre ordinateur",
+  "cfb066b94d7da814": [
+    "Sur votre ordinateur, exécutez ",
+    ["command"],
+    " ou ouvrez Paramètres → Partage et accès, puis scannez le code."
+  ],
   "b0a2aea74890dbd9": "Environnement indisponible",
   "a1b1ad7638c27b05": "L’environnement enregistré est hors ligne. Vérifiez l’URL ou démarrez l’environnement, puis réessayez.",
   "4232ec1946495fe2": "Chargement des fils",

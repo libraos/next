@@ -9383,8 +9383,12 @@
     ]
   ],
   "06a6837ef2355d03": "Sprawdzanie zapisanych środowisk na tym urządzeniu.",
-  "476fd625ccf17b09": "Brak połączonych środowisk",
-  "e5739bec88e46560": "Dodaj środowisko, aby wczytać projekty i rozpocząć sesje kodowania.",
+  "a48ab4209dbb68cf": "Pair with your computer",
+  "cfb066b94d7da814": [
+    "On your computer, run ",
+    ["command"],
+    " or open Settings → Sharing & access, then scan the code."
+  ],
   "b0a2aea74890dbd9": "Środowisko niedostępne",
   "a1b1ad7638c27b05": "Zapisane środowisko jest offline. Sprawdź adres URL albo uruchom środowisko, a następnie spróbuj ponownie.",
   "4232ec1946495fe2": "Wczytywanie wątków",
@@ -12846,12 +12850,6 @@
   "7b073faf6d51f8a6": "W wiadomościach",
   "cf0225a9a4404255": "Nie udało się wyświetlić paska bocznego",
   "861840a810a02123": "Ukryj pasek boczny",
-  "a48ab4209dbb68cf": "Pair with your computer",
-  "cfb066b94d7da814": [
-    "On your computer, run ",
-    ["command"],
-    " or open Settings → Sharing & access, then scan the code."
-  ],
   "53c4c5ac161a2ca9": "Wybierz wątek z paska bocznego albo zacznij nowe zadanie.",
   "276b8f37e4b18bd0": "Zmień rozmiar inspektora",
   "94aec532dda0da44": "Nie udało się wyświetlić inspektora",
@@ -14165,6 +14163,7 @@
     " nie ma dostępnego modelu. Zainstaluj lub zaloguj się tam do dostawcy, aby wybrać model."
   ],
   "3a3930717d8d73b4": "Twój szkic jest zapisany na tym urządzeniu. Połącz się ze środowiskiem, aby wybrać jego pierwszy model.",
+  "476fd625ccf17b09": "Brak połączonych środowisk",
   "8110118e77641eb1": "Dodaj środowisko przed utworzeniem zadania.",
   "bcac0eb9a240997a": "Ładowanie projektów z zapisanego środowiska.",
   "ead55509946ea5e7": "Wybierz projekt dla udostępnionej treści",

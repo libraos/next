@@ -3986,8 +3986,12 @@
   "db330a304b3c7a17": "Sin conexión",
   "5bd53cc3c8ecec50": "Cargando entornos",
   "06a6837ef2355d03": "Comprobando los entornos guardados en este dispositivo.",
-  "476fd625ccf17b09": "No hay entornos conectados",
-  "e5739bec88e46560": "Añade un entorno para cargar proyectos e iniciar sesiones de código.",
+  "a48ab4209dbb68cf": "Vincula con tu ordenador",
+  "cfb066b94d7da814": [
+    "En tu ordenador, ejecuta ",
+    ["command"],
+    " o abre Ajustes → Compartir y acceso y luego escanea el código."
+  ],
   "b0a2aea74890dbd9": "Entorno no disponible",
   "a1b1ad7638c27b05": "El entorno guardado está sin conexión. Revisa la URL o inicia el entorno y vuelve a intentarlo.",
   "4232ec1946495fe2": "Cargando hilos",

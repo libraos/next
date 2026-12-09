@@ -307,8 +307,10 @@ function deriveEmptyState(
 
   if (!catalogState.hasConnections) {
     return {
-      title: resolve(msg("No environments connected")),
-      detail: resolve(msg("Add an environment to load projects and start coding sessions.")),
+      title: resolve(msg("Pair with your computer")),
+      detail: resolve(
+        msg`On your computer, run ${{ command: "lnext pair" }} or open Settings → Sharing & access, then scan the code.`,
+      ),
       loading: false,
     };
   }

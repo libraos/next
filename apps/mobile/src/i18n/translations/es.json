@@ -8614,8 +8614,12 @@
     ]
   ],
   "06a6837ef2355d03": "Comprobando los entornos guardados en este dispositivo.",
-  "476fd625ccf17b09": "No hay entornos conectados",
-  "e5739bec88e46560": "Añade un entorno para cargar proyectos e iniciar sesiones de código.",
+  "a48ab4209dbb68cf": "Vincula con tu ordenador",
+  "cfb066b94d7da814": [
+    "En tu ordenador, ejecuta ",
+    ["command"],
+    " o abre Ajustes → Compartir y acceso y luego escanea el código."
+  ],
   "b0a2aea74890dbd9": "Entorno no disponible",
   "a1b1ad7638c27b05": "El entorno guardado está sin conexión. Revisa la URL o inicia el entorno y vuelve a intentarlo.",
   "4232ec1946495fe2": "Cargando hilos",
@@ -11853,12 +11857,6 @@
   "7b073faf6d51f8a6": "En los mensajes",
   "cf0225a9a4404255": "No se pudo mostrar la barra lateral",
   "861840a810a02123": "Ocultar barra lateral",
-  "a48ab4209dbb68cf": "Vincula con tu ordenador",
-  "cfb066b94d7da814": [
-    "En tu ordenador, ejecuta ",
-    ["command"],
-    " o abre Ajustes → Compartir y acceso y luego escanea el código."
-  ],
   "53c4c5ac161a2ca9": "Elige un hilo de la barra lateral o inicia una tarea nueva.",
   "276b8f37e4b18bd0": "Cambiar el tamaño del inspector",
   "94aec532dda0da44": "No se pudo mostrar el inspector",
@@ -13134,6 +13132,7 @@
     " no tiene ningún modelo disponible. Instala un proveedor o inicia sesión en uno allí para elegir uno."
   ],
   "3a3930717d8d73b4": "Tu borrador está guardado en este dispositivo. Conéctate a un entorno para elegir su primer modelo.",
+  "476fd625ccf17b09": "No hay entornos conectados",
   "8110118e77641eb1": "Añade un entorno antes de crear una tarea.",
   "bcac0eb9a240997a": "Cargando proyectos del entorno guardado.",
   "ead55509946ea5e7": "Elige un proyecto para lo que compartiste",

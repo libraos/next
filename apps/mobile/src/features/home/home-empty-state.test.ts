@@ -71,4 +71,17 @@ describe("home empty state", () => {
     const { title, loading, showsAddEnvironment } = deriveHomeEmptyState(state, projectCount);
     expect({ title, loading, showsAddEnvironment }).toEqual(expected);
   });
+
+  it("tells a device with no saved environment how to pair with its computer", () => {
+    const empty = deriveHomeEmptyState(
+      workspaceState({ hasConnections: false, hasReadyEnvironment: false }),
+      0,
+    );
+    expect(empty).toMatchObject({
+      title: "Pair with your computer",
+      loading: false,
+      showsAddEnvironment: true,
+    });
+    expect(empty.detail).toContain("lnext pair");
+  });
 });
