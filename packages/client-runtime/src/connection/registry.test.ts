@@ -66,7 +66,11 @@ import {
 import * as RpcSession from "../rpc/session.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
-import { adoptDiscoveredEnvironments, watchDiscoveredCompatibility } from "./layer.ts";
+import {
+  adoptDiscoveredEnvironments,
+  startDiscoveredEnvironmentAdoption,
+  watchDiscoveredCompatibility,
+} from "./layer.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import { v2ShellSnapshot } from "../state/orchestrationV2TestFixtures.ts";
@@ -884,6 +888,76 @@ describe("EnvironmentRegistry", () => {
           yield* list(discovered(first));
           yield* saved(first);
           expect(yield* entry(second)).toBeUndefined();
+        }).pipe(Effect.provide(harness.layer), Effect.scoped);
+      }),
+  );
+
+  // LibraOS Next: no hosted relay account is asked for machines with this build's defaults.
+  it.effect.each([{ enabled: undefined }, { enabled: true }])(
+    "startup adoption runs only with the hosted relay on (enabled: $enabled)",
+    ({ enabled }) =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness([]);
+        yield* Effect.gen(function* () {
+          const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+          const environmentId = RELAY_TARGET.environmentId;
+          const refreshes = yield* Ref.make(0);
+          const asked = yield* Deferred.make<void>();
+          const state =
+            yield* SubscriptionRef.make<RelayEnvironmentDiscovery.RelayEnvironmentDiscoveryState>(
+              RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
+            );
+          const refresh = Effect.gen(function* () {
+            yield* Ref.update(refreshes, (count) => count + 1);
+            yield* SubscriptionRef.set(state, {
+              ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
+              refreshing: true,
+            });
+            yield* SubscriptionRef.set(state, {
+              ...RelayEnvironmentDiscovery.EMPTY_RELAY_ENVIRONMENT_DISCOVERY_STATE,
+              listed: true,
+              environments: new Map([
+                [
+                  environmentId,
+                  {
+                    environment: {
+                      environmentId,
+                      label: environmentId,
+                      endpoint: {
+                        httpBaseUrl: "https://relay.example.test",
+                        wsBaseUrl: "wss://relay.example.test",
+                        providerKind: "manual" as const,
+                      },
+                      linkedAt: "2026-09-15T00:00:00Z",
+                    },
+                    availability: "online" as const,
+                    status: Option.none(),
+                    error: Option.none(),
+                  },
+                ],
+              ]),
+            });
+            yield* Deferred.succeed(asked, undefined);
+          });
+          const adoption = startDiscoveredEnvironmentAdoption(enabled).pipe(
+            Effect.provideService(
+              RelayEnvironmentDiscovery.RelayEnvironmentDiscovery,
+              RelayEnvironmentDiscovery.RelayEnvironmentDiscovery.of({ state, refresh }),
+            ),
+          );
+          if (enabled === undefined) {
+            // Ends at once when off; on, it would ask the account first and fail below.
+            yield* Effect.raceFirst(adoption, Deferred.await(asked));
+            expect(yield* Ref.get(refreshes)).toBe(0);
+            expect((yield* SubscriptionRef.get(registry.entries)).has(environmentId)).toBe(false);
+            return;
+          }
+          yield* adoption.pipe(Effect.forkScoped);
+          yield* SubscriptionRef.changes(registry.entries).pipe(
+            Stream.filter((entries) => entries.has(environmentId)),
+            Stream.runHead,
+          );
+          expect(yield* Ref.get(refreshes)).toBe(1);
         }).pipe(Effect.provide(harness.layer), Effect.scoped);
       }),
   );

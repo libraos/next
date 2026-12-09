@@ -1,4 +1,5 @@
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
+import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -142,6 +143,10 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
   },
 );
 
+/** Startup adoption. Off with the hosted relay: this build asks no T3 Connect account for machines. */
+export const startDiscoveredEnvironmentAdoption = (enabled: boolean = HOSTED_RELAY_ENABLED) =>
+  enabled ? adoptDiscoveredEnvironments() : Effect.void;
+
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
     readonly routeOrder?: ConnectionDriver.RouteOrder;
@@ -187,7 +192,7 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       );
       yield* Deferred.await(platformApplied).pipe(
         Effect.timeoutOption("10 seconds"),
-        Effect.andThen(adoptDiscoveredEnvironments()),
+        Effect.andThen(startDiscoveredEnvironmentAdoption()),
         Effect.forkScoped,
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),
