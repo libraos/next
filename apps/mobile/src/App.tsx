@@ -364,7 +364,7 @@ function AppContent() {
       <SplashScreenCoordinator />
       <QuickActionsLanguage />
       <SubscriptionUsageCoordinator />
-      <ConnectDeviceApprovalCoordinator />
+      {hasCloudPublicConfig() ? <ConnectDeviceApprovalCoordinator /> : null}
       <GestureHandlerRootView
         className="flex-1"
         onTouchStartCapture={perfProbe?.touchStart}
