@@ -4,7 +4,7 @@ import {
   type LibraosGatewayOwnerCredits,
 } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, useLocale } from "gt-react";
+import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 
 import {
@@ -23,14 +23,20 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
-import { libraosBalance, libraosConnection, libraosPlan } from "./libraosAccount.logic";
+import {
+  libraosBalance,
+  libraosConnection,
+  libraosPlan,
+  libraosSignedInAs,
+  type LibraosSignedInAs,
+} from "./libraosAccount.logic";
 import { LibraosPlansPanel } from "./LibraosPlans";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 /**
- * Settings → Providers' LibraOS card: balance and plan, Buy credits and Plans, and an owner's "Use
- * credits after the plan limit" switch. A team member sees who pays and their own limit; signed out,
- * Sign in. Nothing it has not read is stated: a read still out or failed says so.
+ * Settings → Providers' LibraOS card: whose key it is, balance and plan, Buy credits and Plans, and
+ * an owner's "Use credits after the plan limit" switch. A team member sees who pays and their own
+ * limit; signed out, Sign in. Nothing it has not read is stated: a read still out or failed says so.
  */
 export function LibraosAccountCard({
   environmentId,
@@ -57,6 +63,7 @@ export function LibraosAccountCard({
     if (plan.kind === "failed") plans.refresh();
   };
 
+  let signedIn: LibraosSignedInAs | null = null;
   let line: ReactNode;
   let warn = false;
   let actions: ReactNode;
@@ -107,6 +114,7 @@ export function LibraosAccountCard({
       );
       break;
     case "connected": {
+      signedIn = libraosSignedInAs(gateway.data?.account ?? null, credits.data);
       if (member !== null) {
         warn = member.reached;
         line = [
@@ -193,6 +201,11 @@ export function LibraosAccountCard({
         <h2 id={headingId} className="text-sm font-medium text-foreground">
           LibraOS
         </h2>
+        {signedIn === null ? null : (
+          <p className="text-xs text-muted-foreground">
+            <SignedInAs signedIn={signedIn} />
+          </p>
+        )}
         <p
           role="status"
           className={cn("text-xs", warn ? "text-warning-foreground" : "text-muted-foreground")}
@@ -206,6 +219,52 @@ export function LibraosAccountCard({
       )}
     </section>
   );
+}
+
+const emailClass = "font-medium text-foreground";
+
+/** The connected key's account; the email stands out, so it can be checked at a glance. */
+function SignedInAs({ signedIn }: { readonly signedIn: LibraosSignedInAs }) {
+  const gt = useGT();
+  switch (signedIn.kind) {
+    case "apiKey":
+      return gt("Connected with an API key");
+    case "member":
+      return signedIn.owner === null ? (
+        <T>
+          Signed in as{" "}
+          <span className={emailClass}>
+            <Var>{signedIn.email}</Var>
+          </span>{" "}
+          · team member
+        </T>
+      ) : (
+        <T>
+          Signed in as{" "}
+          <span className={emailClass}>
+            <Var>{signedIn.email}</Var>
+          </span>{" "}
+          · member of <Var>{signedIn.owner}</Var>’s team
+        </T>
+      );
+    case "owner":
+      return signedIn.workspace === null ? (
+        <T>
+          Signed in as{" "}
+          <span className={emailClass}>
+            <Var>{signedIn.email}</Var>
+          </span>
+        </T>
+      ) : (
+        <T>
+          Signed in as{" "}
+          <span className={emailClass}>
+            <Var>{signedIn.email}</Var>
+          </span>{" "}
+          · <Var>{signedIn.workspace}</Var>
+        </T>
+      );
+  }
 }
 
 /**

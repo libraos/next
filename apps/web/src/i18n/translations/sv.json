@@ -4469,8 +4469,75 @@
   "edacf4eaab783885": "Ingen plan",
   "d3aeed1e9ba612b6": "Läser planen…",
   "dbab8e4e1bf9ee0b": "Planen är inte tillgänglig",
+  "907c5fa74aa6fad2": "Ansluten med en API-nyckel",
   "5592a38962f5ef36": "Öppna LibraOS Console",
   "5e06a7900d90677f": "Planer",
+  "810d91c424589084": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · teammedlem"
+  ],
+  "e1a637f3f05b4804": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · medlem i ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    },
+    "s team"
+  ],
+  "d4bbb5e94fff4da3": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    }
+  ],
+  "df4c2bd5548f2296": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "k": "_gt_value_2",
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
+      "v": "v"
+    }
+  ],
   "e632e33cc14c306e": "Använd krediter efter plangränsen",
   "28ebbeaa02a7fee3": "När planens gräns är nådd fortsätter du med dina LibraOS-krediter.",
   "b9ad34bb7656f9ff": "Ändra det i LibraOS Console.",
