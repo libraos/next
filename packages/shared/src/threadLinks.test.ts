@@ -270,7 +270,7 @@ describe("hosted thread links", () => {
   it("writes a t3-thread link when this build has no hosted app", () => {
     expect(hostedThreadLink(ref("e", "t1"))).toBe("<t3-thread://v2/e/t1>");
     expect(formatHostedThreadLink(ref("e", "t1"), "Fix [ci]")).toBe(
-      "[Fix ci](t3-thread://v2/e/t1)",
+      "[Fix \\[ci\\]](t3-thread://v2/e/t1)",
     );
     expect(formatHostedThreadLink(ref("e", "t1"), " ")).toBe("<t3-thread://v2/e/t1>");
   });
