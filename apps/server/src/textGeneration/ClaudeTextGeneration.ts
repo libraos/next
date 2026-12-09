@@ -37,10 +37,18 @@ import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "../provider/Drivers/ClaudeHome.ts";
-import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
+import {
+  readClaudeUserSettings,
+  resolveClaudeConfigDirPath,
+} from "../provider/Drivers/ClaudeSkills.ts";
 import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
+import {
+  CLAUDE_SETTING_SOURCES,
+  readClaudeKeySettings,
+  withClaudeLaunchKey,
+} from "../gateway/claudeGatewayKey.ts";
 
 const CLAUDE_TIMEOUT_MS = 180_000;
 /** `--tools` takes bare names; patterns go in the allow list. */
@@ -133,6 +141,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     catalog: ClaudeModelCatalog,
     cwd: string,
   ) => Effect.Effect<ClaudeModelCatalog> = Effect.succeed,
+  connectedGatewayKey: Effect.Effect<string | undefined> = Effect.undefined,
 ) {
   const commandSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -278,16 +287,39 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         (cause) => new TextGenerationError({ operation, detail: cause.message, cause }),
       ),
     );
+    const baseSettings: Record<string, unknown> | undefined = investigate
+      ? investigationSettings(
+          yield* readClaudeUserSettings(claudeSettings, workingDirectory, claudeEnvironment).pipe(
+            Effect.provideService(FileSystem.FileSystem, fileSystem),
+            Effect.provideService(Path.Path, path),
+          ),
+          launchArgSettings,
+        )
+      : launchArgSettings;
+    const baseEnv = Predicate.isObject(baseSettings?.env) ? baseSettings.env : {};
+    const gatewayKey = yield* Effect.gen(function* () {
+      // Investigations start with --setting-sources "", which reads no user, project or local file.
+      const keySettings = yield* readClaudeKeySettings({
+        // Claude resolves a relative CLAUDE_CONFIG_DIR from the directory it starts in.
+        homePath: yield* resolveClaudeConfigDirPath(
+          claudeSettings,
+          claudeEnvironment,
+          workingDirectory,
+        ),
+        cwd: workingDirectory,
+        flagSettings: baseSettings,
+        settingSources: investigate ? [] : CLAUDE_SETTING_SOURCES,
+      });
+      return yield* withClaudeLaunchKey(keySettings, claudeEnvironment, connectedGatewayKey);
+    }).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
     const settings = {
-      ...(investigate
-        ? investigationSettings(
-            yield* readClaudeUserSettings(claudeSettings, workingDirectory, claudeEnvironment).pipe(
-              Effect.provideService(FileSystem.FileSystem, fileSystem),
-              Effect.provideService(Path.Path, path),
-            ),
-            launchArgSettings,
-          )
-        : launchArgSettings),
+      ...baseSettings,
+      ...(gatewayKey.settingsEnv === undefined
+        ? {}
+        : { env: { ...baseEnv, ...gatewayKey.settingsEnv } }),
       disableAllHooks: true,
       ...(typeof thinking === "boolean" ? { alwaysThinkingEnabled: thinking } : {}),
       ...(fastMode ? { fastMode: true } : {}),
@@ -298,17 +330,24 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
       settings,
       "Failed to encode Claude CLI settings.",
     );
-    // The user's settings can hold credentials; a file keeps them out of the process list.
-    const settingsArgument = investigate
-      ? yield* fileSystem
-          .makeTempFileScoped({ prefix: "t3code-claude-settings-", suffix: ".json" })
-          .pipe(
-            Effect.tap((filePath) => fileSystem.writeFileString(filePath, settingsJson)),
-            Effect.mapError((cause) =>
-              normalizeCliError("claude", operation, cause, "Failed to write Claude CLI settings"),
-            ),
-          )
-      : settingsJson;
+    // The user's settings or the Gateway key can hold credentials; a file keeps them out of the
+    // process list.
+    const settingsArgument =
+      investigate || gatewayKey.settingsEnv !== undefined
+        ? yield* fileSystem
+            .makeTempFileScoped({ prefix: "t3code-claude-settings-", suffix: ".json" })
+            .pipe(
+              Effect.tap((filePath) => fileSystem.writeFileString(filePath, settingsJson)),
+              Effect.mapError((cause) =>
+                normalizeCliError(
+                  "claude",
+                  operation,
+                  cause,
+                  "Failed to write Claude CLI settings",
+                ),
+              ),
+            )
+        : settingsJson;
 
     // `claude -p` accepts images only as content blocks of a stream-json user message.
     const apiModelId = resolveClaudeCatalogApiModelId(catalog, resolvedModelSelection);
@@ -364,10 +403,10 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
           "--permission-mode",
           "dontAsk",
         ],
-        { env: claudeEnvironment },
+        { env: gatewayKey.environment },
       );
       const command = ChildProcess.make(spawnCommand.command, spawnCommand.args, {
-        env: claudeEnvironment,
+        env: gatewayKey.environment,
         cwd: workingDirectory,
         shell: spawnCommand.shell,
         stdin: {

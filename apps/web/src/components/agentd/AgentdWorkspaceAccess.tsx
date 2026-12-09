@@ -21,12 +21,14 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { Button } from "../ui/button";
 import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
+import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
 
 type Terminal = Extract<AgentdWorkspaceSession, { kind: "terminal" }>;
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
 /** The dash listens on the loopback address of the computer running Engine. */
+// A forwarded port listens there too, so Ports follows the same rule.
 function dashOpensHere() {
   return Boolean(window.desktopBridge) || LOOPBACK.has(window.location.hostname);
 }
@@ -49,6 +51,7 @@ export function AgentdWorkspaceAccess({
     agentdEnvironment.workspaceCredential.permissionAtom(environmentId),
   );
   const [credentials, setCredentials] = useState(false);
+  const [ports, setPorts] = useState(false);
   const primary = usePrimaryEnvironmentId();
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [ended, setEnded] = useState(false);
@@ -163,6 +166,20 @@ export function AgentdWorkspaceAccess({
             )}
           </Button>
         ) : null}
+        {dashHere ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            aria-expanded={ports}
+            onClick={() => {
+              setError(null);
+              setPorts((open) => !open);
+            }}
+          >
+            {ports ? <T>Hide ports</T> : <T>Ports</T>}
+          </Button>
+        ) : null}
         {credentialsAllowed ? (
           <Button
             type="button"
@@ -178,6 +195,9 @@ export function AgentdWorkspaceAccess({
       </div>
       {credentials ? (
         <AgentdWorkspaceCredentials environmentId={environmentId} name={name} />
+      ) : null}
+      {ports ? (
+        <AgentdWorkspacePorts environmentId={environmentId} name={name} onError={setError} />
       ) : null}
       {dash === "open" ? (
         <p className="text-muted-foreground">

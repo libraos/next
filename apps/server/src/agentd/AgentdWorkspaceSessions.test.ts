@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { dashLineOf, sshCommandLine } from "./AgentdWorkspaceSessions.ts";
+import {
+  dashLineOf,
+  forwardLineOf,
+  sshCommandLine,
+  withForwards,
+} from "./AgentdWorkspaceSessions.ts";
 
 const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef";
 
@@ -60,5 +65,61 @@ describe("dashLineOf", () => {
 
   it("skips what isn't JSON", () => {
     expect(dashLineOf("starting tunnel…")).toBeNull();
+  });
+});
+
+describe("forwardLineOf", () => {
+  it("reads where the forward listens on this computer", () => {
+    const line = JSON.stringify({
+      forward: {
+        local_address: "127.0.0.1:3001",
+        local_port: 3001,
+        remote_port: 3000,
+        requested_local_port: 3000,
+        moved: true,
+      },
+    });
+    expect(forwardLineOf(line, 3000)).toEqual({
+      kind: "forward",
+      port: 3000,
+      localAddress: "127.0.0.1:3001",
+    });
+  });
+
+  it("passes on Engine's refusal when nothing listens on the port", () => {
+    const line = JSON.stringify({
+      error: { code: "remote_not_listening", message: "Nothing listens on 3000 in dev." },
+    });
+    expect(forwardLineOf(line, 3000)).toEqual({
+      kind: "error",
+      error: { code: "remote_not_listening", message: "Nothing listens on 3000 in dev." },
+    });
+  });
+
+  it("skips lines it doesn't know, and refuses an address that isn't this computer's", () => {
+    expect(forwardLineOf(JSON.stringify({ ended: "stdin" }), 3000)).toBeNull();
+    expect(forwardLineOf(JSON.stringify({ event: "refused" }), 3000)).toBeNull();
+    expect(forwardLineOf("not json", 3000)).toBeNull();
+    const elsewhere = JSON.stringify({ forward: { local_address: "0.0.0.0:3000" } });
+    expect(forwardLineOf(elsewhere, 3000)?.kind).toBe("error");
+  });
+});
+
+describe("withForwards", () => {
+  it("marks this workspace's forwards and keeps one whose port is no longer listed", () => {
+    const forwards = new Map([
+      ["forward:dev:3000", "127.0.0.1:3000"],
+      ["forward:dev:9229", "127.0.0.1:9229"],
+      ["forward:dev2:8080", "127.0.0.1:8080"],
+    ]);
+    const listed = [
+      { port: 8080, process: "node", localAddress: null },
+      { port: 3000, process: "vite", localAddress: null },
+    ];
+    expect(withForwards("dev", listed, forwards)).toEqual([
+      { port: 3000, process: "vite", localAddress: "127.0.0.1:3000" },
+      { port: 8080, process: "node", localAddress: null },
+      { port: 9229, process: null, localAddress: "127.0.0.1:9229" },
+    ]);
   });
 });

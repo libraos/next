@@ -3902,6 +3902,8 @@
   "871625f40ba78a3d": "Close dash",
   "1df00de05b51b3cb": "Opening dash…",
   "e32354223110eee5": "Open dash",
+  "96e4ae0136701168": "Hide ports",
+  "8dbd1af8b465b39a": "Ports",
   "df31445817c2a770": "Hide credentials",
   "9a9a0b180431832f": "Credentials",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
@@ -3957,6 +3959,23 @@
   "3fcb3801fcd41c6c": "Gateway address",
   "00f30d156d4a5c56": "Gateway key",
   "cfebf10d05a066bb": "Save key",
+  "68f5f4e94ac9b6d4": "Ports in {name}",
+  "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
+  "6e7fc6e6f0914ae6": "Reading what is listening in the workspace…",
+  "e908b635dea02395": "Nothing is listening in this workspace.",
+  "266ff6132d545ccb": "Forward a port to open it on this computer.",
+  "a7e74ca5996ee348": "Forwarding…",
+  "5cdbac5a24a5c12c": "Forward",
+  "0bc72950072ee1aa": [
+    "on ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "115c69de3202f664": "Open",
+  "6c94321b218051fa": "Stop forwarding",
   "2252c202442904ae": [
     "Running ",
     {
@@ -6473,14 +6492,6 @@
       "v": "v"
     },
     " failed"
-  ],
-  "0bc72950072ee1aa": [
-    "on ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
   ],
   "3237699bd13dd4bb": "Stop subagent",
   "075398ac562d74b0": "Disconnect agent session",
@@ -14931,7 +14942,6 @@
   "672a3dae06b39402": "Open on its own page",
   "7755500a4cde5066": "Close the pane",
   "b8dcbc93a2ca1861": "This run no longer lists it.",
-  "115c69de3202f664": "Open",
   "a2bbf464a3be4882": "{count, selectordinal, one {{count}st try} two {{count}nd try} few {{count}rd try} other {{count}th try}}",
   "0398ca6c1d24b92d": "queued, next in line",
   "0af6d5ffd5166214": "{count, plural, one {queued, {count} ahead} other {queued, {count} ahead}}",

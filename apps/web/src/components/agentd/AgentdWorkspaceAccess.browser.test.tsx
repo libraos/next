@@ -1,4 +1,8 @@
-import { EnvironmentId, type AgentdWorkspaceSession } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type AgentdWorkspacePorts,
+  type AgentdWorkspaceSession,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -9,7 +13,7 @@ const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef
 
 const fake = vi.hoisted(() => ({
   primary: "env-here" as string,
-  answers: [] as AgentdWorkspaceSession[],
+  answers: [] as Array<AgentdWorkspaceSession | AgentdWorkspacePorts>,
   run: vi.fn(),
 }));
 
@@ -21,6 +25,7 @@ vi.mock("~/lib/agentdState", async () => {
     agentdEnvironment: {
       workspaceSession: { permissionAtom: () => allowed },
       workspaceCredential: { permissionAtom: () => denied },
+      workspacePorts: {},
     },
   };
 });
@@ -43,7 +48,10 @@ import { AgentdWorkspaceAccess } from "./AgentdWorkspaceAccess";
 
 const here = EnvironmentId.make("env-here");
 
-function setup(answers: AgentdWorkspaceSession[], primary = "env-here") {
+function setup(
+  answers: Array<AgentdWorkspaceSession | AgentdWorkspacePorts>,
+  primary = "env-here",
+) {
   fake.primary = primary;
   fake.answers = answers;
   fake.run.mockReset().mockImplementation(async () => ({
@@ -110,4 +118,74 @@ it("offers no Open dash for another computer's environment, whose loopback isn't
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
   await expect.element(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Open dash" })).not.toBeInTheDocument();
+});
+
+it("lists what listens in the workspace, forwards a port, opens it and stops", async () => {
+  setup([
+    {
+      kind: "ports",
+      ports: [
+        { port: 3000, process: "vite", localAddress: null },
+        { port: 8080, process: null, localAddress: null },
+      ],
+    },
+    { kind: "forward", port: 3000, localAddress: "127.0.0.1:3001" },
+    { kind: "stopped", port: 3000 },
+  ]);
+  using tab = fakeTab();
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Ports", exact: true }).click();
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "list" },
+  });
+  await expect.element(page.getByText("vite")).toBeVisible();
+  await page.getByRole("button", { name: "Forward", exact: true }).first().click();
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "forward", port: 3000 },
+  });
+  await expect.element(page.getByText("on 127.0.0.1:3001")).toBeVisible();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  expect(window.open).toHaveBeenCalledWith(
+    "http://127.0.0.1:3001",
+    "_blank",
+    "noopener,noreferrer",
+  );
+  expect(tab.location.replace).not.toHaveBeenCalled();
+  await page.getByRole("button", { name: "Stop forwarding" }).click();
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { name: "dev", action: "stop", port: 3000 },
+  });
+  await expect.element(page.getByText("on 127.0.0.1:3001")).not.toBeInTheDocument();
+  // Listing connects to the workspace, so it happens once per opened panel, not on a timer.
+  expect(fake.run.mock.calls.filter(([{ input }]) => input.action === "list")).toHaveLength(1);
+});
+
+it("shows Engine's reason when a port can't be forwarded, and an empty workspace", async () => {
+  setup([
+    { kind: "ports", ports: [{ port: 3000, process: null, localAddress: null }] },
+    {
+      kind: "error",
+      error: { code: "remote_not_listening", message: "Nothing listens on 3000 in dev." },
+    },
+    { kind: "ports", ports: [] },
+  ]);
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Ports", exact: true }).click();
+  await page.getByRole("button", { name: "Forward", exact: true }).click();
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("Nothing listens on 3000 in dev.");
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect.element(page.getByText("Nothing is listening in this workspace.")).toBeVisible();
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+});
+
+it("offers no Ports where the forward would listen on another computer", async () => {
+  setup([], "env-other");
+  await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Ports" })).not.toBeInTheDocument();
 });

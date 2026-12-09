@@ -13,6 +13,7 @@ import {
   type AgentdWorkspaceError,
   type AgentdWorkspaceGatewayKey,
   type AgentdWorkspaceGatewayKeyInput,
+  type AgentdWorkspacePorts,
   type AgentdWorkspaces,
   type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
@@ -118,6 +119,40 @@ export function workspacesOf(output: Output): AgentdWorkspaces {
  * `workspace defaults --json`. An Engine without it, or an answer that can't be read, is
  * "unsupported": the form then asks for a name only and Engine's own configured limit applies.
  */
+const PORTS_FAILED = "LibraOS Engine didn’t say what is listening in the workspace.";
+
+/** `workspace ports NAME --json`: what listens inside; a row that isn't a port is left out. */
+export function workspacePortsOf(output: Output): AgentdWorkspacePorts {
+  const all = lines(output.stdout);
+  const refusal = all
+    .map((line) => workspaceErrorOf(line.error, PORTS_FAILED))
+    .find((error) => error !== null);
+  if (refusal !== undefined) return { kind: "error", error: refusal };
+  const rows = all.find((line) => Array.isArray(line.ports))?.ports;
+  if (output.code !== 0 || !Array.isArray(rows))
+    return {
+      kind: "error",
+      error: UNSUPPORTED.test(output.stderr)
+        ? {
+            code: "engine_older",
+            message: "This LibraOS Engine can’t list a workspace’s ports. Update LibraOS Engine.",
+          }
+        : { code: "failed", message: PORTS_FAILED },
+    };
+  const ports = new Map<number, string | null>();
+  for (const row of rows.map(record)) {
+    const port = row?.port;
+    if (typeof port === "number" && Number.isInteger(port) && port >= 1 && port <= 65_535)
+      ports.set(port, ports.get(port) ?? text(row?.process)?.slice(0, 80) ?? null);
+  }
+  return {
+    kind: "ports",
+    ports: [...ports]
+      .toSorted(([a], [b]) => a - b)
+      .map(([port, process]) => ({ port, process, localAddress: null })),
+  };
+}
+
 const KEY_FAILED = "LibraOS Engine didn’t save the gateway key.";
 
 /** The gateway's origin, for https or a loopback address; null for anything else. */
@@ -343,6 +378,10 @@ export const makeWorkspaces = ({
         ),
         secret,
       );
+    }),
+    /** One connection to the workspace; called on a person's action only, never on a timer. */
+    ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {
+      return workspacePortsOf(yield* engine(["workspace", "ports", name, "--json"], "1 minute"));
     }),
     act: Effect.fn("AgentdWorkspaces.act")(function* ({
       name,

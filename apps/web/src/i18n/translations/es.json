@@ -3898,6 +3898,8 @@
   "871625f40ba78a3d": "Cerrar panel",
   "1df00de05b51b3cb": "Abriendo panel…",
   "e32354223110eee5": "Abrir panel",
+  "96e4ae0136701168": "Ocultar puertos",
+  "8dbd1af8b465b39a": "Puertos",
   "df31445817c2a770": "Ocultar credenciales",
   "9a9a0b180431832f": "Credenciales",
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
@@ -3953,6 +3955,23 @@
   "3fcb3801fcd41c6c": "Dirección del gateway",
   "00f30d156d4a5c56": "Clave de gateway",
   "cfebf10d05a066bb": "Guardar clave",
+  "68f5f4e94ac9b6d4": "Puertos en {name}",
+  "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
+  "6e7fc6e6f0914ae6": "Leyendo qué está escuchando en el espacio de trabajo…",
+  "e908b635dea02395": "No hay nada escuchando en este espacio de trabajo.",
+  "266ff6132d545ccb": "Reenvía un puerto para abrirlo en este equipo.",
+  "a7e74ca5996ee348": "Reenviando…",
+  "5cdbac5a24a5c12c": "Reenviar",
+  "0bc72950072ee1aa": [
+    "en ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "115c69de3202f664": "Abrir",
+  "6c94321b218051fa": "Dejar de reenviar",
   "2252c202442904ae": [
     "Running ",
     {
@@ -6467,14 +6486,6 @@
       "v": "v"
     },
     " falló"
-  ],
-  "0bc72950072ee1aa": [
-    "en ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
   ],
   "3237699bd13dd4bb": "Detener subagente",
   "075398ac562d74b0": "Desconectar la sesión del agente",
@@ -14913,7 +14924,6 @@
   "672a3dae06b39402": "Abrir en su propia página",
   "7755500a4cde5066": "Cerrar el panel",
   "b8dcbc93a2ca1861": "Esta ejecución ya no lo incluye.",
-  "115c69de3202f664": "Abrir",
   "a2bbf464a3be4882": "{count, plural, =1 {1.er intento} =2 {2.º intento} =3 {3.er intento} other {{count}.º intento}}",
   "0398ca6c1d24b92d": "en cola, el siguiente",
   "0af6d5ffd5166214": "{count, plural, one {en cola, {count} delante} other {en cola, {count} delante}}",
