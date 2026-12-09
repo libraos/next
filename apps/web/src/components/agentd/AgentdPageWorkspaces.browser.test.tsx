@@ -11,18 +11,33 @@ import "../../index.css";
 import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
-const fake = vi.hoisted(() => ({
-  defaults: { state: "unsupported" } as AgentdWorkspaceDefaults,
-  workspaces: [] as AgentdWorkspace[],
-  run: vi.fn(),
-  keyRun: vi.fn(),
-  accessRun: vi.fn(),
-  refreshed: vi.fn(),
-  listRefreshed: vi.fn(),
-}));
+const fake = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const fake = {
+    defaults: { state: "unsupported" } as AgentdWorkspaceDefaults,
+    workspaces: [] as AgentdWorkspace[],
+    listeners,
+    /** Engine's list as read again, re-rendering the page that reads it. */
+    list(next: AgentdWorkspace[]) {
+      fake.workspaces = next;
+      for (const listener of listeners) listener();
+    },
+    run: vi.fn(),
+    keyRun: vi.fn(),
+    accessRun: vi.fn(),
+    refreshed: vi.fn(),
+    listRefreshed: vi.fn(),
+  };
+  return fake;
+});
 
 vi.mock("~/lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    fake.listeners.add(listener);
+    return () => void fake.listeners.delete(listener);
+  };
   const allowed = Atom.make(true);
   return {
     agentdEnvironment: {
@@ -31,7 +46,10 @@ vi.mock("~/lib/agentdState", async () => {
       workspaceAgentAccess: { access: true, permissionAtom: () => allowed },
     },
     useAgentdWorkspaces: () => ({
-      data: { state: "listed", workspaces: fake.workspaces },
+      data: {
+        state: "listed",
+        workspaces: useSyncExternalStore(subscribe, () => fake.workspaces),
+      },
       error: null,
       refresh: fake.listRefreshed,
     }),
@@ -226,6 +244,18 @@ it("turns AI sessions on only after saying what they may do, then reads the card
   expect(accessSent()).toEqual([{ name: "docs", on: true }]);
   await expect.element(aiSwitch()).toBeChecked();
   expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
+});
+
+it("follows the list once it reads the switch again, a change made at a terminal included", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  answer({ kind: "set", agentAccess: true });
+  fake.listRefreshed.mockImplementation(() => fake.list([{ ...SAVED, agentAccess: true }]));
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow", exact: true }).click();
+  await expect.element(aiSwitch()).toBeChecked();
+  fake.list([{ ...SAVED, agentAccess: false }]);
+  await expect.element(aiSwitch()).not.toBeChecked();
 });
 
 it("keeps AI sessions off when the person cancels the question", async () => {

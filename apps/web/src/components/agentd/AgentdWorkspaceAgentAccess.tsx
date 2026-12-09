@@ -40,9 +40,14 @@ export function WorkspaceAgentAccessRow({
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  // Engine's answer stands until the list read after it says otherwise.
-  const [answered, setAnswered] = useState<{ before: boolean; on: boolean } | null>(null);
-  const on = answered !== null && answered.before === agentAccess ? answered.on : agentAccess;
+  // Engine's answer stands until the list reads the switch again, then the list is the truth.
+  const [answer, setAnswer] = useState<boolean | null>(null);
+  const [listed, setListed] = useState(agentAccess);
+  if (listed !== agentAccess) {
+    setListed(agentAccess);
+    setAnswer(null);
+  }
+  const on = answer ?? agentAccess;
 
   async function set(next: boolean) {
     setAsking(false);
@@ -57,7 +62,7 @@ export function WorkspaceAgentAccessRow({
             kind: "error",
             error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
           } as const);
-    if (value.kind === "set") setAnswered({ before: agentAccess, on: value.agentAccess });
+    if (value.kind === "set") setAnswer(value.agentAccess);
     else setRefusal({ on: next, error: value.error });
     onChanged();
   }
