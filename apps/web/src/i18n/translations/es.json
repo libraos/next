@@ -3763,16 +3763,7 @@
     },
     ": GitHub no tiene la sesión iniciada dentro, así que LibraOS Engine no pudo clonarlo. Una tarea no puede empezar ahí hasta que lo esté."
   ],
-  "823a10d9aa170c67": [
-    "Configura GitHub en Credenciales o ejecuta gh auth login en la terminal. Después, si ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "aún no está, clónalo y regístralo en la terminal:"
-  ],
+  "87824d4e3aab3b39": "Configura GitHub en Credenciales o ejecuta gh auth login en Terminal. Después ejecuta esto en Terminal: clona el repositorio si aún no está y lo prepara para que un worker pueda empezar en él. Se puede volver a ejecutar sin problema.",
   "aa2c4dfbbe7e3172": "Entorno: {names}",
   "96f92e13ce6d567f": "No se da a los agentes hasta que se configuren: {names}",
   "ed9d6a125a8ba5f9": "Guardado; escribe para reemplazar",

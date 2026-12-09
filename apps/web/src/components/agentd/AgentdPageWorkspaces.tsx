@@ -571,8 +571,16 @@ function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceAction
   );
 }
 
-function PendingCheckout({ name, repo }: { readonly name: string; readonly repo: string }) {
+/**
+ * `workspace setup --repo` registers the checkout and makes Claude Code trust it, and, with
+ * core#1836, adds it to `[sync] repos`; `repo add` alone left Start and PR delivery refused.
+ */
+function checkoutCommand(repo: string): string {
   const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
+  return `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
+}
+
+function PendingCheckout({ name, repo }: { readonly name: string; readonly repo: string }) {
   return (
     <div role="status" className="space-y-1">
       <p>
@@ -583,12 +591,13 @@ function PendingCheckout({ name, repo }: { readonly name: string; readonly repo:
       </p>
       <p className="text-muted-foreground">
         <T>
-          Set GitHub under Credentials, or run gh auth login in Terminal. Then, if <Var>{dir}</Var>{" "}
-          isn’t there yet, clone and register it in Terminal:
+          Set GitHub under Credentials, or run gh auth login in Terminal. Then run this in Terminal:
+          it clones the repository if it isn’t there yet and sets it up so a worker can start in it.
+          It’s safe to run again.
         </T>
       </p>
       <code className="block wrap-anywhere rounded-md bg-muted px-2 py-1 text-foreground">
-        {`gh repo clone ${repo} ${dir} && libraos-engine repo add ${dir}`}
+        {checkoutCommand(repo)}
       </code>
     </div>
   );

@@ -3767,16 +3767,7 @@
     },
     " yet: GitHub isn’t signed in inside it, so LibraOS Engine couldn’t clone it. A task there can’t start until it is."
   ],
-  "823a10d9aa170c67": [
-    "Set GitHub under Credentials, or run gh auth login in Terminal. Then, if ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "isn’t there yet, clone and register it in Terminal:"
-  ],
+  "87824d4e3aab3b39": "Set GitHub under Credentials, or run gh auth login in Terminal. Then run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can start in it. It’s safe to run again.",
   "aa2c4dfbbe7e3172": "Environment: {names}",
   "96f92e13ce6d567f": "Not given to agents until these are set: {names}",
   "ed9d6a125a8ba5f9": "Saved; type to replace",

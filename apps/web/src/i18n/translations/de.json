@@ -3763,16 +3763,7 @@
     },
     " noch nicht ausgecheckt: GitHub ist darin nicht angemeldet, deshalb konnte LibraOS Engine es nicht klonen. Eine Aufgabe kann dort erst starten, wenn es ausgecheckt ist."
   ],
-  "823a10d9aa170c67": [
-    "Richte GitHub unter Zugangsdaten ein oder führe gh auth login im Terminal aus. Wenn ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "dann noch nicht da ist, klone und registriere es im Terminal:"
-  ],
+  "87824d4e3aab3b39": "Richte GitHub unter „Zugangsdaten“ ein oder führe gh auth login im Terminal aus. Führe dann dies im Terminal aus: Es klont das Repository, falls es noch nicht da ist, und richtet es so ein, dass ein Worker darin starten kann. Es lässt sich gefahrlos erneut ausführen.",
   "aa2c4dfbbe7e3172": "Umgebung: {names}",
   "96f92e13ce6d567f": "Wird Agenten erst gegeben, wenn diese gesetzt sind: {names}",
   "ed9d6a125a8ba5f9": "Gespeichert; zum Ersetzen tippen",

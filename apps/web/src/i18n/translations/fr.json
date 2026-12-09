@@ -3763,16 +3763,7 @@
     },
     " : GitHub n’y est pas connecté, donc LibraOS Engine n’a pas pu le cloner. Une tâche ne peut pas y démarrer tant qu’il ne l’est pas."
   ],
-  "823a10d9aa170c67": [
-    "Configurez GitHub dans Identifiants ou lancez gh auth login dans le terminal. Ensuite, si ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "n’y est pas encore, clonez-le et enregistrez-le dans le terminal :"
-  ],
+  "87824d4e3aab3b39": "Configurez GitHub dans Identifiants, ou lancez gh auth login dans le Terminal. Puis lancez ceci dans le Terminal : la commande clone le dépôt s’il n’y est pas encore et le prépare pour qu’un worker puisse y démarrer. Vous pouvez la relancer sans risque.",
   "aa2c4dfbbe7e3172": "Environnement : {names}",
   "96f92e13ce6d567f": "Non fourni aux agents tant que ces réglages ne sont pas définis : {names}",
   "ed9d6a125a8ba5f9": "Enregistré ; saisissez pour remplacer",

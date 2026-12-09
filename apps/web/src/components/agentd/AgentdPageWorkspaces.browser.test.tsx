@@ -226,7 +226,11 @@ it("says when open skipped the repository's checkout for want of a GitHub sign-i
   await page.getByRole("button", { name: "Open workspace" }).click();
   await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
   await expect
-    .element(page.getByText("gh repo clone example/app src/app && libraos-engine repo add src/app"))
+    .element(
+      page.getByText(
+        "test -d src/app || gh repo clone example/app src/app && libraos-engine workspace setup --repo src/app",
+      ),
+    )
     .toBeVisible();
 });
 

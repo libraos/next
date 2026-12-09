@@ -3763,16 +3763,7 @@
     },
     " än: GitHub är inte inloggat där inne, så LibraOS Engine kunde inte klona det. En uppgift kan inte starta där förrän det är utcheckat."
   ],
-  "823a10d9aa170c67": [
-    "Ställ in GitHub under Inloggningsuppgifter eller kör gh auth login i terminalen. Om ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "sedan fortfarande saknas, klona och registrera det i terminalen:"
-  ],
+  "87824d4e3aab3b39": "Ställ in GitHub under Inloggningsuppgifter, eller kör gh auth login i Terminalen. Kör sedan detta i Terminalen: det klonar repot om det inte finns där än och ställer in det så att en worker kan starta i det. Det går bra att köra igen.",
   "aa2c4dfbbe7e3172": "Miljö: {names}",
   "96f92e13ce6d567f": "Ges inte till agenter förrän dessa är angivna: {names}",
   "ed9d6a125a8ba5f9": "Sparad; skriv för att ersätta",
