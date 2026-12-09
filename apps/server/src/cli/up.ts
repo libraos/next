@@ -467,6 +467,7 @@ export const upCommand = Command.make("up", {
       "Allow access through the hosted relay with your hosted relay account. Turn off with --no-connect.",
     ),
     Flag.optional,
+    (flag) => (hasCloudPublicConfig ? flag : Flag.withHidden(flag)),
   ),
   lan: Flag.Boolean("lan").pipe(
     Flag.withDescription(
@@ -476,7 +477,9 @@ export const upCommand = Command.make("up", {
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets the hosted relay. A restart stops running agent turns.",
+      hasCloudPublicConfig
+        ? "Ask nothing. Keep the access settings; a new machine gets the hosted relay. A restart stops running agent turns."
+        : "Ask nothing. Keep the access settings. A restart stops running agent turns.",
     ),
     Flag.withDefault(false),
   ),
@@ -488,10 +491,14 @@ export const upCommand = Command.make("up", {
   ),
   Command.withExamples([
     { command: "lnext up", description: "Choose remote access." },
-    {
-      command: "lnext up --connect",
-      description: "Turn on the hosted relay. Keep other settings.",
-    },
+    ...(hasCloudPublicConfig
+      ? [
+          {
+            command: "lnext up --connect",
+            description: "Turn on the hosted relay. Keep other settings.",
+          },
+        ]
+      : []),
     { command: "lnext up --lan", description: "Allow LAN access with pairing codes." },
     { command: "lnext up --no-lan", description: "Stop LAN access." },
     { command: "lnext up --yes", description: "Take the defaults with no questions." },

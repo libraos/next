@@ -5,10 +5,14 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
+import * as TestConsole from "effect/testing/TestConsole";
+import { Command } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import packageJson from "../package.json" with { type: "json" };
+import { cli } from "./binCli.ts";
 
 it.live("every name of the command reads LIBRAOS_NEXT_HOME before T3CODE_HOME", () =>
   Effect.gen(function* () {
@@ -43,4 +47,31 @@ it.live("every name of the command reads LIBRAOS_NEXT_HOME before T3CODE_HOME", 
       );
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+const helpText = (args: ReadonlyArray<string>) =>
+  Command.runWith(cli, { version: "0.0.0" })(args).pipe(
+    Effect.exit,
+    Effect.andThen(TestConsole.logLines),
+    Effect.map((lines) => lines.map(String).join("\n")),
+    Effect.provide(Layer.mergeAll(NodeServices.layer, Layer.fresh(TestConsole.layer))),
+  );
+
+// LibraOS Next: the hosted relay is off, so neither help offers T3 Connect.
+it.effect("help offers no hosted relay command, flag or example", () =>
+  Effect.gen(function* () {
+    const root = yield* helpText(["--help"]);
+    assert.notMatch(root, /^\s+connect\s/mu);
+    const up = yield* helpText(["up", "--help"]);
+    assert.include(up, "--lan");
+    assert.notInclude(up, "--connect");
+    assert.notInclude(up, "hosted relay");
+    // `connect --for` (host enrollment) and `connect request` stop before doing anything.
+    for (const args of [
+      ["connect", "--for", "you@example.com"],
+      ["connect", "request", "status"],
+    ]) {
+      assert.include(yield* helpText(args), "The hosted relay is unavailable");
+    }
+  }),
 );
