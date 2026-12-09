@@ -649,6 +649,11 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
                     ? gt("Fast", { $context: "response speed" })
                     : gt("Standard", { $context: "response speed" })
                 }
+                description={
+                  value
+                    ? gt("Same model, faster output, at a higher price per token.")
+                    : gt("Normal speed and price.")
+                }
                 onPick={() => traits.changeBoolean(fastToggle.id, value)}
               />
             ))
@@ -658,22 +663,30 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
 }
 
 function UltracodeControl(props: { traits: TraitsSelectionInput }) {
+  const gt = useGT();
   const traits = useTraitsSelection(props.traits);
   const { ultracodeToggle } = splitSpeed(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   const on = ultracodeToggle.currentValue === true;
   return (
     <div className="flex rounded-lg bg-input/40 p-0.5">
-      <button
-        type="button"
-        aria-pressed={on}
-        data-checked={on || undefined}
-        className={FOOTER_SEGMENT}
-        onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
+      <SharedTooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-pressed={on}
+            data-checked={on || undefined}
+            className={FOOTER_SEGMENT}
+            onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
+          />
+        }
+        label={gt(
+          "Lets the agent split a large task across parallel subagents and check their work. Uses many times the tokens.",
+        )}
       >
         <WorkflowIcon aria-hidden="true" className="size-3" />
         {ultracodeToggle.label}
-      </button>
+      </SharedTooltipTrigger>
     </div>
   );
 }

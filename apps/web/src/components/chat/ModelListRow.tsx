@@ -1,4 +1,8 @@
-import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
+import {
+  isGatewayInstanceId,
+  type ProviderDriverKind,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { memo, type PointerEvent } from "react";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "lucide-react";
@@ -155,6 +159,19 @@ export const ModelListRow = memo(function ModelListRow(props: {
               "Requests go to {host}, not Anthropic. A relay can serve another model under a Claude name.",
               { host: props.relayHost },
             )}
+            align="center"
+          />
+        ) : null}
+        {isGatewayInstanceId(props.instanceId) ? (
+          <SharedTooltipTrigger
+            render={
+              <Badge variant="info" size="sm" data-model-billing="metered">
+                {gt("Metered", { $context: "badge on a model billed per token by a gateway" })}
+              </Badge>
+            }
+            label={gt("Billed per token through {source}, not a subscription you signed in with.", {
+              source: props.sourceLabel,
+            })}
             align="center"
           />
         ) : null}

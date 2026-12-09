@@ -870,6 +870,58 @@ it("names the LibraOS Gateway on its Claude families and the built-in agent's si
   expect(source!.scrollWidth).toBeGreaterThan(source!.clientWidth);
 });
 
+it("marks a gateway's models as metered and leaves a subscription's unmarked (#488)", async () => {
+  const signedIn = ProviderInstanceId.make("codex");
+  const gateway = ProviderInstanceId.make("gw-abc-codex");
+  const signedInModels = [
+    { slug: "gpt-6-sol", name: "GPT-6-Sol", isCustom: false, capabilities: {} },
+  ];
+  const gatewayModels = [
+    { slug: "gpt-6-luna", name: "GPT-6-Luna", isCustom: true, capabilities: {} },
+  ];
+  const entries = deriveProviderInstanceEntries(
+    [
+      { instanceId: signedIn, displayName: "Codex", models: signedInModels },
+      { instanceId: gateway, displayName: "Codex · Work GW", models: gatewayModels },
+    ].map(({ instanceId, displayName, models }) => ({
+      instanceId,
+      driver: ProviderDriverKind.make("codex"),
+      displayName,
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready" as const,
+      auth: { status: "authenticated" as const },
+      checkedAt: "2026-01-01T00:00:00.000Z",
+      models,
+      slashCommands: [],
+      skills: [],
+    })),
+  );
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={signedIn}
+      model="gpt-6-sol"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={
+        new Map([
+          [signedIn, signedInModels],
+          [gateway, gatewayModels],
+        ])
+      }
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  const metered = (name: RegExp) =>
+    page.getByRole("option", { name }).element().querySelector("[data-model-billing='metered']");
+  await vi.waitFor(() => expect(metered(/GPT-6-Luna/)).not.toBeNull());
+  expect(metered(/GPT-6-Sol/)).toBeNull();
+});
+
 it("marks a Claude model served by a third-party relay (#458)", async () => {
   using cleanup = new DisposableStack();
   const registry = cleanup.adopt(pickerRegistry(false, undefined), (registry) =>
