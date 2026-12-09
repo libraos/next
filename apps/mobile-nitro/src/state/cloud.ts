@@ -171,6 +171,10 @@ function restoreClerkSession(): Promise<void> {
 
 /** Configures Clerk and restores a stored session. Call once at app start; later calls share it. */
 export function startCloudAccount(): Promise<void> {
+  if (!CLERK_PUBLISHABLE_KEY) {
+    appAtomRegistry.set(cloudAccountLoadedAtom, true);
+    return Promise.resolve();
+  }
   ensureRetryOnActive();
   started ??= restoreClerkSession()
     .then(() => {
@@ -195,6 +199,7 @@ export async function presentCloudAccount(
   onDismiss?: () => void,
 ): Promise<void> {
   await startCloudAccount();
+  if (!CLERK_PUBLISHABLE_KEY) return;
   const before = appAtomRegistry.get(cloudAccountAtom)?.userId ?? null;
   nativeClerk().presentAccount(
     connectPage,
