@@ -4453,17 +4453,6 @@
   "907c5fa74aa6fad2": "Ansluten med en API-nyckel",
   "5592a38962f5ef36": "Öppna LibraOS Console",
   "5e06a7900d90677f": "Planer",
-  "ee88c81ef47d5563": [
-    "Om du vill använda ett annat konto",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "kopplar du från"
-    },
-    " ",
-    "och loggar in igen."
-  ],
   "810d91c424589084": [
     "Inloggad som",
     " ",
@@ -4619,7 +4608,6 @@
     },
     ". Inget konto än? Du kan skapa ett där."
   ],
-  "5a43b090e19d2936": "Godkännandet använder kontot som är inloggat i LibraOS Console i din webbläsare, så kontrollera e-postadressen där innan du godkänner.",
   "e876010ded029674": "Hämta en ny kod",
   "49e8eb3d408b3484": "LibraOS Engine ändrade inte inställningen.",
   "9b41cfc6a42a5187": "Lokala workers samtidigt",

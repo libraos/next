@@ -100,14 +100,6 @@ function LibraosSignInView({
             </T>
           </p>
         ) : null}
-        {view.kind === "waiting" ? (
-          <p className="text-muted-foreground">
-            <T>
-              Approval uses the account signed in to LibraOS Console in your browser, so check the
-              email there before you approve.
-            </T>
-          </p>
-        ) : null}
         {view.kind === "failed" ? (
           <p role="alert" className="text-destructive-foreground">
             {view.error}

@@ -212,21 +212,6 @@ export function LibraosAccountCard({
         >
           {line}
         </p>
-        {connection.kind === "connected" ? (
-          <p className="text-xs text-muted-foreground">
-            <T>
-              To use another account,{" "}
-              <Link
-                to="/settings/providers"
-                search={(search) => ({ ...search, setupEndpoint: "gateway" as const })}
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                disconnect
-              </Link>{" "}
-              and sign in again.
-            </T>
-          </p>
-        ) : null}
       </div>
       {actions}
       {overageOwner === null ? null : (

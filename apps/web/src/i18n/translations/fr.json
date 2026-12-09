@@ -4453,17 +4453,6 @@
   "907c5fa74aa6fad2": "Connecté avec une clé API",
   "5592a38962f5ef36": "Ouvrir LibraOS Console",
   "5e06a7900d90677f": "Forfaits",
-  "ee88c81ef47d5563": [
-    "Pour utiliser un autre compte,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "déconnecte"
-    },
-    " ",
-    "puis reconnecte-toi."
-  ],
   "810d91c424589084": [
     "Connecté en tant que",
     " ",
@@ -4618,7 +4607,6 @@
     },
     ". Pas encore de compte ? Vous pouvez en créer un sur cette page."
   ],
-  "5a43b090e19d2936": "L’approbation utilise le compte connecté à LibraOS Console dans votre navigateur : vérifiez-y l’adresse e-mail avant d’approuver.",
   "e876010ded029674": "Obtenir un nouveau code",
   "49e8eb3d408b3484": "LibraOS Engine n’a pas modifié le réglage.",
   "9b41cfc6a42a5187": "Workers locaux simultanés",

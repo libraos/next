@@ -329,7 +329,7 @@ it("with a pasted key, says it is connected with an API key and names no account
   expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
 });
 
-it("connected, says another account means disconnecting on the connect screen and signing in again", async () => {
+it("connected, gives no account-change guidance and no way to the connect screen", async () => {
   const accounts: [LibraosGatewayCredits, LibraosGatewayAccount | null][] = [
     [balance(), signedIn],
     [member(40), { email: "member@example.com", workspace: "Team" }],
@@ -338,29 +338,28 @@ it("connected, says another account means disconnecting on the connect screen an
   for (const [credits, account] of accounts) {
     setup(true, credits, plansBody, null, account);
     await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
-    await expect
-      .element(screen.getByText("To use another account, disconnect and sign in again."))
-      .toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "disconnect" }))
-      .toHaveAttribute("href", "/settings/providers?setupEndpoint=gateway");
-    expect(screen.getByRole("button", { name: /switch|disconnect|sign out/i }).all()).toHaveLength(
-      0,
-    );
+    await expect.element(screen.getByRole("status")).toBeVisible();
+    expect(screen.getByText(/another account|disconnect|sign out|sign in/i).all()).toHaveLength(0);
+    expect(
+      screen
+        .getByRole("link")
+        .all()
+        .filter((link) => link.element().getAttribute("href")?.includes("setupEndpoint")),
+    ).toHaveLength(0);
   }
 });
 
-it("signed out or with a rejected key, shows no account and no hint to use another", async () => {
+it("signed out or with a rejected key, shows no account", async () => {
   setup(false, null, null, null, signedIn);
   {
     await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
     await expect.element(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
-    expect(screen.getByText(/Signed in as|@|API key|another account/).all()).toHaveLength(0);
+    expect(screen.getByText(/Signed in as|@|API key/).all()).toHaveLength(0);
   }
   setup(true, balance(), plansBody, "Invalid API key", signedIn);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
   await expect.element(screen.getByText("LibraOS Gateway rejected this key")).toBeVisible();
-  expect(screen.getByText(/Signed in as|@|another account/).all()).toHaveLength(0);
+  expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
 });
 
 const overageSwitch = () => page.getByRole("switch", { name: "Use credits after the plan limit" });

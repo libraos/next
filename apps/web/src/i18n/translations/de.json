@@ -4454,17 +4454,6 @@
   "907c5fa74aa6fad2": "Mit einem API-Schlüssel verbunden",
   "5592a38962f5ef36": "LibraOS Console öffnen",
   "5e06a7900d90677f": "Pläne",
-  "ee88c81ef47d5563": [
-    "Um ein anderes Konto zu verwenden,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "trenne die Verbindung"
-    },
-    " ",
-    "und melde dich erneut an."
-  ],
   "810d91c424589084": [
     "Angemeldet als",
     " ",
@@ -4619,7 +4608,6 @@
     },
     "anzeigt. Noch kein Konto? Du kannst dort eines erstellen."
   ],
-  "5a43b090e19d2936": "Die Genehmigung gilt für das Konto, das im Browser bei LibraOS Console angemeldet ist. Prüfe also dort die E-Mail-Adresse, bevor du genehmigst.",
   "e876010ded029674": "Neuen Code anfordern",
   "49e8eb3d408b3484": "LibraOS Engine hat die Einstellung nicht geändert.",
   "9b41cfc6a42a5187": "Lokale Worker gleichzeitig",

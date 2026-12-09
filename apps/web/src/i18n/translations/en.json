@@ -4457,17 +4457,6 @@
   "907c5fa74aa6fad2": "Connected with an API key",
   "5592a38962f5ef36": "Open LibraOS Console",
   "5e06a7900d90677f": "Plans",
-  "ee88c81ef47d5563": [
-    "To use another account,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "disconnect"
-    },
-    " ",
-    "and sign in again."
-  ],
   "810d91c424589084": [
     "Signed in as",
     " ",
@@ -4626,7 +4615,6 @@
     },
     ". No account yet? You can create one there."
   ],
-  "5a43b090e19d2936": "Approval uses the account signed in to LibraOS Console in your browser, so check the email there before you approve.",
   "e876010ded029674": "Get a new code",
   "49e8eb3d408b3484": "LibraOS Engine did not change the setting.",
   "9b41cfc6a42a5187": "Local workers at once",

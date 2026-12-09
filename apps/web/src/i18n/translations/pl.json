@@ -4456,17 +4456,6 @@
   "907c5fa74aa6fad2": "Połączono kluczem API",
   "5592a38962f5ef36": "Otwórz LibraOS Console",
   "5e06a7900d90677f": "Plans",
-  "ee88c81ef47d5563": [
-    "Aby użyć innego konta,",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "rozłącz"
-    },
-    " ",
-    "i zaloguj się ponownie."
-  ],
   "810d91c424589084": [
     "Zalogowano jako",
     " ",
@@ -4621,7 +4610,6 @@
     },
     ". No account yet? You can create one there."
   ],
-  "5a43b090e19d2936": "Zatwierdzenie użyje konta zalogowanego w LibraOS Console w twojej przeglądarce, więc przed zatwierdzeniem sprawdź tam adres e-mail.",
   "e876010ded029674": "Get a new code",
   "49e8eb3d408b3484": "LibraOS Engine did not change the setting.",
   "9b41cfc6a42a5187": "Local workers at once",
