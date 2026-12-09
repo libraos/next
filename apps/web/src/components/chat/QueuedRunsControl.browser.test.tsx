@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadState } from "@t3tools/client-runtime/state/threads";
 import { RunId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
 import { createRef, Profiler, type ComponentProps } from "react";
@@ -198,6 +199,48 @@ it("keeps the send shortcut without sending while editing the first queued messa
     expect(ref.current?.steerNext(false)).toBe(true);
   });
   expect(state.commandCalls).toBe(1);
+});
+
+it("shows a scheduled prompt's own text with no automation link, and names a server prompt", async () => {
+  setup();
+  const queuedRun = (runId: string, text: string, fields: Record<string, unknown>) => ({
+    run: { id: runId, userMessageId: `${runId}:message` },
+    text,
+    attachments: [],
+    message: {
+      id: `${runId}:message`,
+      role: "user",
+      createdAt: DateTime.makeUnsafe("2026-10-27T12:00:00.000Z"),
+      text,
+      ...fields,
+    },
+  });
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: true,
+    queuedRuns: [
+      queuedRun("run:automation", "GitHub labeled a pull request.\nFollow the runbook.", {
+        createdBy: "agent",
+        scheduledTaskId: "task:webhook",
+      }),
+      queuedRun("run:server", "Continue where you left off.", {
+        createdBy: "agent",
+        creationSource: "server",
+      }),
+    ],
+  };
+  await using _screen = await renderQueue();
+
+  // Scheduled tasks are hidden here, so the fold shows the prompt instead of the task's title.
+  const automation = page.getByRole("button", { name: /GitHub labeled a pull request/ });
+  await expect.element(automation).toHaveAttribute("aria-expanded", "false");
+  await expect.element(page.getByText(/Follow the runbook/)).not.toBeInTheDocument();
+  await automation.click();
+  await expect.element(page.getByText(/Follow the runbook/)).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Open automation" })).not.toBeInTheDocument();
+
+  await expect.element(page.getByText("Sent by LibraOS Next")).toBeVisible();
+  await expect.element(page.getByText("Continue where you left off.")).toBeVisible();
 });
 
 it("shows a queued code fragment with its first line's indentation", async () => {

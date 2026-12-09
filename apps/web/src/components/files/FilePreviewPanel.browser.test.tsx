@@ -659,7 +659,7 @@ describe("source file scroll", () => {
       expect(unmountedBeforeTarget).toBe(anchorUnmountsBeforeTarget);
       expect(anchorMounted()).toBe(false);
       await mouse("mouseReleased", startRect.left + 80, outsideEdgeY);
-      // The browser keeps the drag's live end; its other end now sits on the first mounted row.
+      // The browser keeps the drag's live end; its anchor end is clamped to a mounted row.
       const focus = caret(direction === "down" ? "end" : "start");
 
       const overlayRanges = shadowRoot()!.querySelectorAll("[data-selection-range]");

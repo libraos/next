@@ -28,4 +28,13 @@ describe("resolveEffortGlyph", () => {
       });
     }
   });
+
+  it("names Codex's Ultra instead of drawing a level", () => {
+    expect(resolveEffortGlyph(codex, "ultra")).toEqual({
+      count: 4,
+      filled: 4,
+      special: "Ultra",
+      label: "Ultra",
+    });
+  });
 });

@@ -83,6 +83,8 @@ describe("environment grouping", () => {
       canonical.id,
       remote.id,
     ]);
+    expect(snapshots[0]?.environmentPresence).toBe("mixed");
+    expect(snapshots[0]?.remoteEnvironmentLabels).toEqual(["remote"]);
     expect(snapshots[0]?.memberProjectRefs).toEqual([
       {
         environmentId: primaryEnvironmentId,

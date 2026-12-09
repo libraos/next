@@ -425,6 +425,24 @@ function Panel({
   );
 }
 
+it("shows the run context, Context, Outputs and a missing LibraOS Engine in a plain folder", async () => {
+  using fixture = setup({ workspaceRoot: "/work/plain", folder: "/work/plain" });
+  await using _screen = await render(<Panel fixture={fixture} />);
+  await expect.element(page.getByLabelText(/^Run context:/)).toBeVisible();
+  const context = page.getByRole("region", { name: "Context" });
+  await expect.element(context.getByRole("heading", { name: "Context" })).toBeVisible();
+  await expect.element(context.getByText("Not reported by this agent")).toBeVisible();
+  const outputs = page.getByRole("region", { name: "Outputs" });
+  await expect.element(outputs.getByRole("heading", { name: "Outputs" })).toBeVisible();
+  await expect.element(outputs.getByText("No file changes recorded")).toBeVisible();
+  for (const name of ["Background tasks", "LibraOS Engine workers"]) {
+    const section = page.getByRole("region", { name });
+    await expect.element(section.getByText("LibraOS Engine was not found.")).toBeVisible();
+  }
+  await expect.element(page.getByText(/finished/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("No workers running")).not.toBeInTheDocument();
+});
+
 function agentdRow(index: number, overrides: Partial<AgentdTaskRow> = {}): AgentdTaskRow {
   return {
     id: `hof-${String(index).padStart(6, "0")}`,

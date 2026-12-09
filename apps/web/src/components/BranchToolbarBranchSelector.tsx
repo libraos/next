@@ -383,7 +383,8 @@ export function BranchToolbarBranchSelector({
     listedActiveBranch === null &&
     effectiveEnvMode === "worktree" &&
     !activeWorktreePath &&
-    startFromOrigin;
+    // With a remote, a local base is labelled "(local)" even while Start from remote is off.
+    (startFromOrigin || branchStatusQuery.data?.hasPrimaryRemote === true);
   const activeBranchRefQuery = useEnvironmentQuery(
     needsRemoteBranchCheck
       ? vcsEnvironment.listRefs({
@@ -775,7 +776,8 @@ export function BranchToolbarBranchSelector({
       resolvedActiveBranch,
       resolvedActiveBranchIsRemote,
       startFromOrigin,
-      hasRemote: branchRefState.data?.hasPrimaryRemote,
+      // Refs load only while the menu is open; the status already knows whether there is a remote.
+      hasRemote: branchRefState.data?.hasPrimaryRemote ?? branchStatusQuery.data?.hasPrimaryRemote,
     },
     messages,
   );
