@@ -45,7 +45,7 @@ export function WorkersSettings() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="workers-status" title={gt("LibraOS Engine")}>
+      <SettingsSection id="workers-status" title={gt`LibraOS Engine`}>
         <div className="space-y-3 px-3 py-3 sm:px-4">
           {environmentId === null ? null : (
             <AgentdStatusLines environmentId={environmentId} state={state} status={status} />
@@ -68,10 +68,10 @@ export function WorkersSettings() {
           <WorkerPermissionModeRow environmentId={environmentId} />
         ) : null}
       </SettingsSection>
-      <SettingsSection id="workers" title={gt("Workers")}>
+      <SettingsSection id="workers" title={gt`Workers`}>
         <SettingsRow
           id="workers-suggest"
-          title={gt("Suggest workers")}
+          title={gt`Suggest workers`}
           description={
             <T>
               Offer to hand a Code thread&apos;s task to a worker when a turn runs long or you send
@@ -84,7 +84,7 @@ export function WorkersSettings() {
               onCheckedChange={(checked) =>
                 void updateClientSettings({ agentdSuggestWorkers: checked })
               }
-              aria-label={gt("Suggest workers")}
+              aria-label={gt`Suggest workers`}
             />
           }
         />
@@ -111,10 +111,10 @@ export function WorkersSettings() {
       {status?.setUp === true && environmentId !== null ? (
         <WorkerGatewaySettings environmentId={environmentId} />
       ) : null}
-      <SettingsSection id="workers-cloud" title={gt("Cloud Workers")}>
+      <SettingsSection id="workers-cloud" title={gt`Cloud Workers`}>
         <SettingsRow
           id="workers-cloud-setup"
-          title={gt("LibraOS account")}
+          title={gt`LibraOS account`}
           description={
             linked === true ? (
               <T>Your LibraOS account is linked. Tasks can run on LibraOS machines.</T>
@@ -169,7 +169,7 @@ function DefaultBudgetRow({
   return (
     <SettingsRow
       id="workers-budget"
-      title={gt("Default budget")}
+      title={gt`Default budget`}
       description={
         !valid ? (
           <span id={`${id}-hint`}>
@@ -188,7 +188,7 @@ function DefaultBudgetRow({
       control={
         <div className="flex items-center gap-2">
           <Input
-            aria-label={gt("Minutes")}
+            aria-label={gt`Minutes`}
             aria-invalid={!valid}
             aria-describedby={valid ? undefined : `${id}-hint`}
             inputMode="numeric"
@@ -201,7 +201,7 @@ function DefaultBudgetRow({
             <T>min</T>
           </span>
           <Input
-            aria-label={gt("Dollars")}
+            aria-label={gt`Dollars`}
             aria-invalid={!valid}
             inputMode="decimal"
             className="w-20"

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { mFallback } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
@@ -29,7 +29,7 @@ const titlesIn =
   (titles: Record<string, Record<string, string>>) =>
   ({ environmentId, threadId }: ScopedThreadRef) =>
     titles[environmentId]?.[threadId];
-const japanese: MFunctionType = (encodedMsg, options) => {
+const japanese: M = (encodedMsg, options) => {
   const english = mFallback(encodedMsg, options);
   return (
     english === "Thread no longer available" ? "スレッドは利用できなくなりました" : english
@@ -546,9 +546,9 @@ describe("thread links", () => {
 
   it("formats a label that would otherwise break the Markdown link", () => {
     expect(formatThreadLink(ref("e", "t1"), "Fix [ci] \\ build")).toBe(
-      "[Fix ci build](t3-thread://v2/e/t1)",
+      "[Fix \\[ci\\] \\\\ build](t3-thread://v2/e/t1)",
     );
-    expect(formatThreadLink(ref("e", "t1"), " ] ")).toBe("<t3-thread://v2/e/t1>");
+    expect(formatThreadLink(ref("e", "t1"), " ] ")).toBe("[\\]](t3-thread://v2/e/t1)");
   });
 });
 
@@ -600,7 +600,7 @@ describe("hosted thread links", () => {
 
   it("writes a copied link a reader can follow, labeled when it has a title", () => {
     expect(formatHostedThreadLink(ref("e", "t1"), "Fix [ci]")).toBe(
-      "[Fix ci](https://hosted.example/threads/e/t1)",
+      "[Fix \\[ci\\]](https://hosted.example/threads/e/t1)",
     );
     expect(formatHostedThreadLink(ref("e", "t1"), " ")).toBe("https://hosted.example/threads/e/t1");
   });

@@ -29,6 +29,7 @@ interface ClosedViewStoreState {
   remember: (view: ClosedView) => string;
   defer: (id: string) => void;
   remove: (id: string) => void;
+  forget: (view: ClosedView) => void;
 }
 
 const sameTarget = (entry: ClosedViewEntry, view: ClosedView): boolean => {
@@ -65,6 +66,7 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
     case "files":
     case "pull-requests":
     case "background-tasks":
+    case "subagents":
       return surface.id === surface.kind;
     case "preview":
       return surface.resourceId === null || typeof surface.resourceId === "string";
@@ -153,6 +155,11 @@ export const useClosedViewStore = create<ClosedViewStoreState>()(
         }),
       remove: (id) =>
         set((state) => ({ entries: state.entries.filter((entry) => entry.id !== id) })),
+      forget: (view) =>
+        set((state) => {
+          const entries = state.entries.filter((entry) => !sameTarget(entry, view));
+          return entries.length === state.entries.length ? state : { entries };
+        }),
     }),
     {
       name: "t3code:closed-views:v2",

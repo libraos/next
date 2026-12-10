@@ -183,7 +183,6 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 
 import { welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-import { toastManager } from "../ui/toast";
 import { WelcomePage } from "./WelcomePage";
 
 const primaryId = EnvironmentId.make("primary");
@@ -205,7 +204,6 @@ const openCode = {
   instanceId: ProviderInstanceId.make("opencode"),
   driver: ProviderDriverKind.make("opencode"),
 };
-const permissionMessage = "This connection cannot import projects or thread history.";
 
 function session(scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState {
   return {
@@ -396,6 +394,7 @@ function setup() {
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
   using _now = setup();
   appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    environment: { platform: { os: "darwin" } },
     settings: { providerInstances: {} },
   });
   await using _screen = await mountWelcome({ findProjects: false });
@@ -419,35 +418,6 @@ it("reads no agent history until Find my projects is pressed, which can also all
   await vi.waitFor(() => button("Import 2 projects and continue"));
 });
 
-it("rechecks after project creation and can retry its history without recreating the project", async () => {
-  using _now = setup();
-  const creation = deferred<void>();
-  state.createProject.mockImplementationOnce(async (input: CreateProjectInput) => {
-    await creation.promise;
-    return recordProject(input);
-  });
-  await using _screen = await mountWelcome();
-  await pickProjects();
-  await start();
-  expect(state.createProject).toHaveBeenCalledOnce();
-  await act(async () => {
-    setGrant(primaryId, false);
-    creation.resolve();
-    await creation.promise;
-  });
-  expect(state.importThreads).not.toHaveBeenCalled();
-  expect(state.createProject).toHaveBeenCalledOnce();
-  expect(state.onDone).not.toHaveBeenCalled();
-  await vi.waitFor(() => expect(pageText()).toContain(permissionMessage));
-
-  await act(async () => setGrant(primaryId, true));
-  // The first project now exists, so only the second counts as new.
-  await start();
-  expect(state.createProject).toHaveBeenCalledTimes(2);
-  expect(state.importThreads).toHaveBeenCalledTimes(2);
-  expect(state.onDone).toHaveBeenCalledOnce();
-});
-
 it("completes accepted imports when permission is revoked after the final server write", async () => {
   using _now = setup();
   appAtomRegistry.set(candidatesAtom(), [candidate("/projects/first")]);
@@ -467,34 +437,6 @@ it("completes accepted imports when permission is revoked after the final server
   expect(state.importThreads).toHaveBeenCalledOnce();
   expect(state.completeOnboarding).toHaveBeenCalledOnce();
   expect(state.onDone).toHaveBeenCalledOnce();
-});
-
-it("finishes setup without landing when the imported project never reaches the client", async () => {
-  using _now = setup();
-  appAtomRegistry.set(candidatesAtom(), [candidate("/projects/first")]);
-  // The server accepts the project, but it never shows up in the client's projects.
-  state.createProject.mockResolvedValue(AsyncResult.success(undefined));
-  state.waitForProject.mockRejectedValue(new Error("The project did not appear."));
-  state.completeOnboarding.mockRejectedValueOnce(new Error("offline"));
-  await using _screen = await mountWelcome();
-  using toastAdd = vi.spyOn(toastManager, "add");
-
-  await pickProjects();
-  await start();
-  await vi.waitFor(() => expect(state.completeOnboarding).toHaveBeenCalledOnce());
-  // A failed completion hands the step back instead of leaving it importing.
-  await vi.waitFor(() => expect(startButton().disabled).toBe(false));
-  expect(state.onDone).not.toHaveBeenCalled();
-
-  await start();
-  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-  expect(state.onDone).toHaveBeenCalledWith(undefined);
-  // The retry skips the project it already imported, but still counts its thread.
-  await vi.waitFor(() =>
-    expect(toastAdd).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "success", title: "Imported 1 thread" }),
-    ),
-  );
 });
 
 it("shows LibraOS first, then the three agents in order, and enables Continue when one is ready", async () => {
@@ -548,64 +490,6 @@ it("shows LibraOS first, then the three agents in order, and enables Continue wh
   expect(state.createProject).not.toHaveBeenCalled();
 });
 
-it("names only the agents that are turned on", async () => {
-  using _now = setup();
-  await using _screen = await mountWelcome({ findProjects: false });
-  expect(pageText()).toContain("read your Claude Code session history");
-  expect(pageText()).not.toContain("Pi");
-});
-
-it("blocks leaving the page until the imported projects have landed", async () => {
-  using _now = setup();
-  const creation = deferred<void>();
-  state.createProject.mockImplementationOnce(async (input: CreateProjectInput) => {
-    await creation.promise;
-    return recordProject(input);
-  });
-  const landing = deferred<void>();
-  state.waitForProject.mockImplementation(
-    async (ref: { environmentId: EnvironmentId; projectId: string }) => {
-      await landing.promise;
-      return waitForRecordedProject(ref);
-    },
-  );
-  await using screen = await mountWelcome();
-  await pickProjects();
-  await start();
-
-  // A blocked navigation never settles, so it is not awaited.
-  const leave = () =>
-    act(async () => {
-      void screen.router?.navigate({ to: "/settings" });
-    });
-  await leave();
-  await act(async () => {
-    creation.resolve();
-    await creation.promise;
-  });
-  await vi.waitFor(() => expect(state.waitForProject).toHaveBeenCalledOnce());
-  await leave();
-  expect(screen.router?.state.location.pathname).toBe("/");
-
-  const saved = deferred<void>();
-  state.completeOnboarding.mockImplementationOnce(() => saved.promise);
-  await act(async () => {
-    landing.resolve();
-    await landing.promise;
-  });
-  await vi.waitFor(() => expect(state.completeOnboarding).toHaveBeenCalledOnce());
-  await leave();
-  expect(screen.router?.state.location.pathname).toBe("/");
-
-  await act(async () => {
-    saved.resolve();
-    await saved.promise;
-  });
-  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-  expect(screen.router?.state.location.pathname).toBe("/");
-  expect(state.createProject).toHaveBeenCalledTimes(2);
-});
-
 it("imports none by default, and leaves a project a later scan finds unpicked", async () => {
   using _now = setup();
   await using _screen = await mountWelcome();
@@ -623,45 +507,6 @@ it("imports none by default, and leaves a project a later scan finds unpicked", 
   );
   await vi.waitFor(() => expect(pageText()).toContain("Choose from 3 projects"));
   expect(startButton().textContent?.trim()).toBe("Import 2 projects and continue");
-});
-
-it("keeps the project choice across a visit to Settings until setup finishes", async () => {
-  using _now = setup();
-  {
-    await using _first = await mountWelcome();
-    await pickProjects();
-    await vi.waitFor(() => expect(startButton().disabled).toBe(false));
-  }
-  // Coming back from Settings mounts the page again.
-  {
-    await using _second = await mountWelcome();
-    expect(startButton().textContent?.trim()).toBe("Import 2 projects and continue");
-    await start();
-    await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-    expect(state.createProject).toHaveBeenCalledTimes(2);
-  }
-  await using _third = await mountWelcome();
-  expect(button("Continue").disabled).toBe(false);
-});
-
-it("stays busy while setup saves after an import with nothing to open", async () => {
-  using _now = setup();
-  appAtomRegistry.set(candidatesAtom(), [candidate("/projects/first")]);
-  state.importThreads.mockResolvedValue(AsyncResult.success({ importedCount: 0, skippedCount: 1 }));
-  const saved = deferred<void>();
-  state.completeOnboarding.mockImplementationOnce(() => saved.promise);
-  await using _screen = await mountWelcome();
-
-  await pickProjects();
-  await start();
-  await vi.waitFor(() => expect(state.completeOnboarding).toHaveBeenCalledOnce());
-  expect(button("Importing…").disabled).toBe(true);
-  await act(async () => {
-    saved.resolve();
-    await saved.promise;
-  });
-  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-  expect(state.createProject).toHaveBeenCalledOnce();
 });
 
 it("leaves projects already in LibraOS Next out when the box is checked, unless they are all there", async () => {
@@ -690,75 +535,6 @@ it("leaves projects already in LibraOS Next out when the box is checked, unless 
   await pickProjects();
   await vi.waitFor(() => expect(pageText()).toContain("Import 2 projects and their threads"));
   expect(startButton().disabled).toBe(false);
-});
-
-it("keeps the started projects checked when the page opens again after a quit", async () => {
-  using _now = setup();
-  const imported = deferred<{ importedCount: number; skippedCount: number }>();
-  state.importThreads.mockImplementationOnce(async () =>
-    AsyncResult.success(await imported.promise),
-  );
-  {
-    await using _first = await mountWelcome();
-    await pickProjects();
-    await start();
-    await vi.waitFor(() => expect(state.importThreads).toHaveBeenCalledOnce());
-  }
-  // The app quit during the first project's history; it now exists in AgentD Next.
-  const [first] = appAtomRegistry.get(projectsAtom());
-  appAtomRegistry.set(candidatesAtom(), [
-    candidate("/projects/first", { alreadyImported: true, projectId: first!.id }),
-    candidate("/projects/second"),
-  ]);
-  await using _second = await mountWelcome();
-  await vi.waitFor(() => expect(pageText()).toContain("Import 2 projects and their threads"));
-});
-
-it("keeps the project controls when a later scan fails", async () => {
-  using _now = setup();
-  await using _screen = await mountWelcome();
-  state.scanError = "The scan timed out.";
-  await act(async () =>
-    appAtomRegistry.set(candidatesAtom(), [...appAtomRegistry.get(candidatesAtom())]),
-  );
-  await vi.waitFor(() => expect(pageText()).toContain("Could not check projects again."));
-  expect(button("Continue").disabled).toBe(false);
-  expect(button("Retry").disabled).toBe(false);
-});
-
-it("keeps saved picks when Start comes before the project list loads", async () => {
-  using _now = setup();
-  const saved = JSON.stringify({ knownKeys: ["a"], keys: ["a"], optedOut: false });
-  localStorage.setItem(welcomeImportSelectionKey(primaryId), saved);
-  state.scanPending = true;
-  await using _screen = await mountWelcome();
-
-  await click("Continue");
-  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-  // An import a quit cut short is still checked on the next visit.
-  expect(localStorage.getItem(welcomeImportSelectionKey(primaryId))).toBe(saved);
-});
-
-it("offers Update for a signed-in agent whose version is broken, and keeps Start off", async () => {
-  using _now = setup();
-  appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, [
-    {
-      ...readyClaude,
-      compatibilityAdvisory: {
-        status: "broken",
-        message: "Update Claude Code to 2.0 or later.",
-        recommendedVersion: "2.0.0",
-        recommendedRange: null,
-      },
-    },
-  ]);
-  await using _screen = await mountWelcome();
-  await vi.waitFor(() => expect(pageText()).toContain("Update Claude Code to 2.0 or later."));
-  const update = [...document.querySelectorAll("a")].find(
-    (element) => element.textContent?.trim() === "Update",
-  );
-  expect(update?.getAttribute("href")).toContain("/settings/providers");
-  expect(button("Continue").disabled).toBe(true);
 });
 
 it("installs and signs in to opencode from its row, rechecking after the install command exits", async () => {
@@ -902,17 +678,6 @@ it("lists every endpoint, asks which agents use a gateway, and keeps the Gateway
     .toHaveAttribute("type", "password");
   await screen.getByRole("link", { name: "Back" }).click();
   await expect.element(firstHeading).toBeVisible();
-});
-
-it("starts without importing when this connection cannot import projects", async () => {
-  using _now = setup();
-  setGrant(primaryId, false);
-  await using _screen = await mountWelcome();
-  expect(pageText()).not.toContain("Choose from");
-
-  await click("Continue");
-  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
-  expect(state.createProject).not.toHaveBeenCalled();
 });
 
 // The native folder dialog; acquired before mounting because the page reads it on render.

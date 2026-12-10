@@ -82,7 +82,7 @@ function RemainingWorkOfferCard({
 
   return (
     <section
-      aria-label={gt("Work left")}
+      aria-label={gt`Work left`}
       className="mt-2 space-y-2 rounded-lg border border-border bg-card p-3 text-sm"
     >
       <div className="space-y-0.5">

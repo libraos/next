@@ -67,7 +67,7 @@ function CloudWorkersSignIn({
   const desktop = typeof window !== "undefined" && Boolean(window.desktopBridge);
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-    gt("Could not reach this environment.");
+    gt`Could not reach this environment.`;
 
   const start = async () => {
     if (signIn.busy) return;
@@ -306,7 +306,7 @@ function CloudWorkersSetupForm({
         reason:
           cause instanceof Error && cause.message
             ? cause.message.replaceAll(key, "[redacted]")
-            : gt("LibraOS Engine couldn’t set up Cloud Workers."),
+            : gt`LibraOS Engine couldn’t set up Cloud Workers.`,
       });
       return;
     }

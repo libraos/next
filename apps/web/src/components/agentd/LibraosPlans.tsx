@@ -57,7 +57,7 @@ export function LibraosPlansPanel({
               <Button size="sm" variant="outline" onClick={plans.refresh}>
                 <T>Retry</T>
               </Button>
-              <ExternalLink href={libraosConsoleUrl("/credits")}>{gt("See plans")}</ExternalLink>
+              <ExternalLink href={libraosConsoleUrl("/credits")}>{gt`See plans`}</ExternalLink>
             </div>
           </>
         ) : (
@@ -65,7 +65,7 @@ export function LibraosPlansPanel({
             <p className="text-muted-foreground">
               <T>No plans on offer right now.</T>
             </p>
-            <ExternalLink href={libraosConsoleUrl("/credits")}>{gt("See plans")}</ExternalLink>
+            <ExternalLink href={libraosConsoleUrl("/credits")}>{gt`See plans`}</ExternalLink>
           </>
         )}
       </div>
@@ -76,12 +76,12 @@ export function LibraosPlansPanel({
   const price = (plan: LibraosGatewayPlan) => {
     const amount = formatCreditsUsd(plan.priceUsd, locale);
     return plan.interval === "year"
-      ? gt("{price} per year", { price: amount })
-      : gt("{price} per month", { price: amount });
+      ? gt`${{ price: amount }} per year`
+      : gt`${{ price: amount }} per month`;
   };
   const hasCurrent = data.current !== null || data.plans.some((plan) => plan.state === "current");
   return (
-    <section className="space-y-2 text-sm" aria-label={gt("Plans")}>
+    <section className="space-y-2 text-sm" aria-label={gt`Plans`}>
       {heading ? (
         <h4 className="font-medium text-foreground">
           <T>Plans</T>
@@ -135,17 +135,17 @@ export function LibraosPlansPanel({
       {subscribing.opened === null ? null : (
         <p role="status" className="text-muted-foreground">
           <T>Finish subscribing in your browser; your plan updates when you come back.</T>{" "}
-          <ExternalLink href={subscribing.opened}>{gt("Open the checkout page")}</ExternalLink>
+          <ExternalLink href={subscribing.opened}>{gt`Open the checkout page`}</ExternalLink>
         </p>
       )}
       {subscribing.error === null ? null : (
         <p role="alert" className="text-destructive-foreground">
-          {subscribing.error} <ExternalLink href={data.manageUrl}>{gt("See plans")}</ExternalLink>
+          {subscribing.error} <ExternalLink href={data.manageUrl}>{gt`See plans`}</ExternalLink>
         </p>
       )}
       {hasCurrent ? (
         <p className="text-muted-foreground">
-          <ExternalLink href={data.manageUrl}>{gt("Manage plan")}</ExternalLink>
+          <ExternalLink href={data.manageUrl}>{gt`Manage plan`}</ExternalLink>
         </p>
       ) : null}
     </section>
@@ -172,10 +172,10 @@ function PlanAction({
             size="sm"
             variant="outline"
             disabled={disabled}
-            aria-label={opening ? undefined : gt("Subscribe to {plan}", { plan: plan.name })}
+            aria-label={opening ? undefined : gt`Subscribe to ${{ plan: plan.name }}`}
             onClick={onSubscribe}
           >
-            {opening ? gt("Opening checkout…") : gt("Subscribe")}
+            {opening ? gt`Opening checkout…` : gt`Subscribe`}
           </Button>
         </div>
       );
@@ -216,7 +216,7 @@ export function SeeLibraosPlansButton({
       <PopoverTrigger render={<Button size="sm" variant={variant} />}>
         <T>See plans</T>
       </PopoverTrigger>
-      <PopoverPopup align="end" width="lg" aria-label={gt("LibraOS plans")}>
+      <PopoverPopup align="end" width="lg" aria-label={gt`LibraOS plans`}>
         <LibraosPlansPanel environmentId={plans.environmentId} />
       </PopoverPopup>
     </Popover>
@@ -234,7 +234,7 @@ export function LibraosPlansUsageSection() {
   if (!plans.connected || libraosMemberCredits(credits.data) !== null) return null;
   return (
     <section
-      aria-label={gt("LibraOS Gateway plans")}
+      aria-label={gt`LibraOS Gateway plans`}
       className="rounded-lg border border-border px-4 py-3"
     >
       <LibraosPlansPanel environmentId={plans.environmentId} />

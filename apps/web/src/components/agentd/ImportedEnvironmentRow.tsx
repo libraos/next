@@ -31,7 +31,7 @@ export function ImportedEnvironmentRow(props: { readonly environment: string }) 
       icon={<InfoIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />}
       label={
         <span className="truncate text-sm text-foreground/80">
-          {gt("Original session environment")}
+          {gt`Original session environment`}
         </span>
       }
       trailing={

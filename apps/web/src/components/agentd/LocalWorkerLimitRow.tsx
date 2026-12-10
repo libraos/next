@@ -46,7 +46,7 @@ export function LocalWorkerLimitRow({
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
       setFailure(
-        error instanceof Error ? error.message : gt("LibraOS Engine did not change the setting."),
+        error instanceof Error ? error.message : gt`LibraOS Engine did not change the setting.`,
       );
       setText(String(maxWorkers));
     }
@@ -55,37 +55,28 @@ export function LocalWorkerLimitRow({
   return (
     <SettingsRow
       id="workers-max-local"
-      title={gt("Local workers at once")}
+      title={gt`Local workers at once`}
       description={
         <span className="flex flex-col gap-1">
           {typed === null ? (
-            <span id={`${id}-hint`}>{gt("Enter a whole number from 1 to 64.")}</span>
+            <span id={`${id}-hint`}>{gt`Enter a whole number from 1 to 64.`}</span>
           ) : (
             <T>How many workers may run on this machine at the same time.</T>
           )}
           {suggested !== null && cpuCount !== null && suggested !== maxWorkers ? (
             <span className="flex flex-wrap items-center gap-2">
               {memoryGb === null
-                ? gt("Suggested for this machine’s {cpuCount} CPU cores: {suggested}.", {
-                    cpuCount,
-                    suggested,
-                  })
+                ? gt`Suggested for this machine’s ${{ cpuCount }} CPU cores: ${{ suggested }}.`
                 : performanceCores !== undefined
-                  ? gt(
-                      "Suggested for this machine’s {performanceCores} performance cores and {memoryGb} GB of memory: {suggested}.",
-                      { performanceCores, memoryGb, suggested },
-                    )
-                  : gt(
-                      "Suggested for this machine’s {cpuCount} CPU cores and {memoryGb} GB of memory: {suggested}.",
-                      { cpuCount, memoryGb, suggested },
-                    )}
+                  ? gt`Suggested for this machine’s ${{ performanceCores }} performance cores and ${{ memoryGb }} GB of memory: ${{ suggested }}.`
+                  : gt`Suggested for this machine’s ${{ cpuCount }} CPU cores and ${{ memoryGb }} GB of memory: ${{ suggested }}.`}
               <Button
                 size="xs"
                 variant="outline"
                 disabled={!canSet || saving}
                 onClick={() => void save(suggested)}
               >
-                {gt("Use {suggested}", { suggested })}
+                {gt`Use ${{ suggested }}`}
               </Button>
             </span>
           ) : null}
@@ -98,7 +89,7 @@ export function LocalWorkerLimitRow({
       }
       control={
         <Input
-          aria-label={gt("Local workers at once")}
+          aria-label={gt`Local workers at once`}
           aria-invalid={typed === null}
           aria-describedby={typed === null ? `${id}-hint` : undefined}
           inputMode="numeric"

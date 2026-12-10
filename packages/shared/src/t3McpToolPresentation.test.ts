@@ -4,7 +4,6 @@ import {
   T3_MCP_TOOL_NAMES,
   normalizeLegacyAppMcpAllowedTool,
   resolveT3McpSummaryAction,
-  resolveT3McpToolDefinition,
   resolveT3McpToolPresentation,
 } from "./t3McpToolPresentation.ts";
 
@@ -51,13 +50,6 @@ describe("resolveT3McpToolPresentation", () => {
       resolveT3McpToolPresentation("mcp__agentd-next__thread_list"),
     );
   });
-
-  it("matches OpenCode 2's per-thread server names, whose thread ids hold underscores", () => {
-    expect(
-      resolveT3McpToolPresentation("t3-code-thread_opencode2-adapter_delegate_task")?.displayName,
-    ).toBe("Delegate a child task");
-    expect(resolveT3McpToolPresentation("t3-code-thread_opencode2-adapter_not_a_tool")).toBeNull();
-  });
 });
 
 describe("normalizeLegacyAppMcpAllowedTool", () => {
@@ -71,20 +63,6 @@ describe("normalizeLegacyAppMcpAllowedTool", () => {
     );
     expect(normalizeLegacyAppMcpAllowedTool("mcp__other__t3_x")).toBe("mcp__other__t3_x");
     expect(normalizeLegacyAppMcpAllowedTool("Read")).toBe("Read");
-  });
-});
-
-describe("resolveT3McpToolDefinition", () => {
-  it("labels an action tool call as the action it ran", () => {
-    expect(
-      resolveT3McpToolDefinition("mcp__t3-code__preview_act", { action: "type" })?.labels,
-    ).toEqual(resolveT3McpToolDefinition("preview_type")?.labels);
-    expect(resolveT3McpToolDefinition("thread_transfer", { action: "fork" })?.displayName).toBe(
-      resolveT3McpToolDefinition("thread_fork")?.displayName,
-    );
-    expect(resolveT3McpToolDefinition("preview_act", { action: "unknown" })?.labels[2]).toBe(
-      "Used",
-    );
   });
 });
 

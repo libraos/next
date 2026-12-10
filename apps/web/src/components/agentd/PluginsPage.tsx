@@ -17,13 +17,13 @@ export function PluginsPage() {
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const pane: CustomizePane = useSearch({ from: "/_chat/plugins" }).pane ?? "plugins";
   const labels: Record<CustomizePane, string> = {
-    plugins: gt("Plugins"),
-    connectors: gt("Connectors"),
-    skills: gt("Skills"),
+    plugins: gt`Plugins`,
+    connectors: gt`Connectors`,
+    skills: gt`Skills`,
   };
 
   return (
-    <AppRouteModal label={gt("Customize")}>
+    <AppRouteModal label={gt`Customize`}>
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 sm:px-7">
         <h1 className="text-lg font-semibold">
           <T>Customize</T>
@@ -32,7 +32,7 @@ export function PluginsPage() {
       </header>
       <div className="flex min-h-0 grow flex-col sm:flex-row">
         <nav
-          aria-label={gt("Customize")}
+          aria-label={gt`Customize`}
           className="flex shrink-0 gap-1 border-b border-border p-2 sm:w-44 sm:flex-col sm:border-e sm:border-b-0"
         >
           {CUSTOMIZE_PANES.map((candidate) => (

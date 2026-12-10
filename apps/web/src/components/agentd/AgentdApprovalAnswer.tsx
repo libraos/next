@@ -61,8 +61,8 @@ export function AgentdApprovalAnswer(props: {
           value={note}
           maxLength={2000}
           disabled={pending !== null}
-          placeholder={gt("Note (optional)")}
-          aria-label={gt("Note for this answer")}
+          placeholder={gt`Note (optional)`}
+          aria-label={gt`Note for this answer`}
           onChange={(event) => setNote(event.target.value)}
         />
       </div>

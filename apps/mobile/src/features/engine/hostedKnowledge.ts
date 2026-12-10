@@ -1,5 +1,5 @@
 import type { AgentdHostedKnowledgeStatus } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { msg, plural, part } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -30,9 +30,7 @@ export function deriveHostedKnowledge(
     return {
       kind: "line",
       warn: true,
-      text: resolve(
-        msg("Couldn't read the hosted knowledge base from {product}.", { product: PRODUCT }),
-      ),
+      text: resolve(msg`Couldn't read the hosted knowledge base from ${{ product: PRODUCT }}.`),
     };
   }
   if (status.state === "off") {
@@ -47,10 +45,7 @@ export function deriveHostedKnowledge(
       kind: "line",
       warn: false,
       text: resolve(
-        msg(
-          "On: {documents, plural, one {{documents} document} other {{documents} documents}}, {size}",
-          { documents: status.documents ?? 0, size: status.size ?? "" },
-        ),
+        msg`On: ${plural({ documents: status.documents ?? 0 }, { one: part`${{ documents: status.documents ?? 0 }} document`, other: part`${{ documents: status.documents ?? 0 }} documents` })}, ${{ size: status.size ?? "" }}`,
       ),
       ...(status.url === undefined ? {} : { url: status.url }),
     };
@@ -61,41 +56,27 @@ export function deriveHostedKnowledge(
 function unavailableText(status: AgentdHostedKnowledgeStatus, resolve: MessageResolver): string {
   switch (status.reason) {
     case "notSetUp":
-      return resolve(msg("Set up {product} on your computer", { product: PRODUCT }));
+      return resolve(msg`Set up ${{ product: PRODUCT }} on your computer`);
     case "eulaNotAccepted":
       return resolve(
-        msg(
-          "{product}'s End User Agreement is not accepted on your computer. Accept it there by running {command}.",
-          { product: PRODUCT, command: "libraos-core init" },
-        ),
+        msg`${{ product: PRODUCT }}'s End User Agreement is not accepted on your computer. Accept it there by running ${{ command: "libraos-core init" }}.`,
       );
     case "engineTooOld":
       return resolve(
-        msg("This {product} cannot turn it on. Update it on your computer with {command}.", {
-          product: PRODUCT,
-          command: "libraos-core upgrade",
-        }),
+        msg`This ${{ product: PRODUCT }} cannot turn it on. Update it on your computer with ${{ command: "libraos-core upgrade" }}.`,
       );
     case "runtimeConfigured":
       return resolve(
-        msg(
-          "A local Runtime is configured, so {product} searches it and uploads nothing to LibraOS.",
-          { product: PRODUCT },
-        ),
+        msg`A local Runtime is configured, so ${{ product: PRODUCT }} searches it and uploads nothing to LibraOS.`,
       );
     case "missingScope":
       return resolve(
-        msg(
-          "Your LibraOS key does not have the {scope} scope. Add it on Console's API keys page.",
-          {
-            scope: status.scope ?? "knowledge",
-          },
-        ),
+        msg`Your LibraOS key does not have the ${{ scope: status.scope ?? "knowledge" }} scope. Add it on Console's API keys page.`,
       );
     default:
       return (
         status.message ??
-        resolve(msg("{product} could not read the hosted knowledge base.", { product: PRODUCT }))
+        resolve(msg`${{ product: PRODUCT }} could not read the hosted knowledge base.`)
       );
   }
 }

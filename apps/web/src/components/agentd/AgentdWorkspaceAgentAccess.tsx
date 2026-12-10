@@ -65,7 +65,7 @@ export function WorkspaceAgentAccessRow({
 
   const unfinished = {
     kind: "error",
-    error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
+    error: { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
   } as const;
 
   // Engine's text is read fresh for each question: its digest is what turning on confirms.
@@ -110,7 +110,7 @@ export function WorkspaceAgentAccessRow({
         }
       >
         <Switch
-          aria-label={gt("Allow AI sessions")}
+          aria-label={gt`Allow AI sessions`}
           checked={on}
           disabled={!allowed || busy}
           onCheckedChange={(checked) => void (checked ? ask(false) : set(false))}

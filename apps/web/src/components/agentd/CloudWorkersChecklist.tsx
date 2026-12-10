@@ -36,9 +36,9 @@ export function CloudModelSource({
   const subscription = setup.subscription?.claude.supported === true;
   const value = setup.modelSource ?? "console";
   const items: Record<AgentdCloudModelSource, string> = {
-    console: gt("LibraOS models"),
-    subscription: gt("My subscription"),
-    byok: gt("My API key"),
+    console: gt`LibraOS models`,
+    subscription: gt`My subscription`,
+    byok: gt`My API key`,
   };
   const change = async (modelSource: AgentdCloudModelSource) => {
     setSaving(true);
@@ -59,7 +59,7 @@ export function CloudModelSource({
             void change(next);
         }}
       >
-        <SelectTrigger aria-label={gt("Model source for cloud tasks")}>
+        <SelectTrigger aria-label={gt`Model source for cloud tasks`}>
           <SelectValue />
         </SelectTrigger>
         <SelectPopup>

@@ -194,7 +194,7 @@ function SkillDetail({
           className="ms-auto"
           checked={enabled}
           disabled={!canChange || !switchable || busy}
-          aria-label={gt("Turn {name} on", { name: skill.name })}
+          aria-label={gt`Turn ${{ name: skill.name }} on`}
           onCheckedChange={async (checked) => {
             setBusy(true);
             setFailure(null);
@@ -205,7 +205,7 @@ function SkillDetail({
             setBusy(false);
             if (result._tag === "Failure") {
               const error = squashAtomCommandFailure(result);
-              setFailure(error instanceof Error ? error.message : gt("The skill was not changed."));
+              setFailure(error instanceof Error ? error.message : gt`The skill was not changed.`);
             } else {
               setEnabled(Boolean(checked));
             }
@@ -237,7 +237,7 @@ function SkillDetail({
           ) : null}
           {data.settingsFile !== undefined ? (
             <p className="text-xs text-muted-foreground">
-              {gt("Decided in {file}", { file: data.settingsFile })}
+              {gt`Decided in ${{ file: data.settingsFile }}`}
             </p>
           ) : null}
           <pre className="max-h-[60vh] overflow-auto rounded-md border border-border bg-muted/40 p-3 text-xs whitespace-pre-wrap">

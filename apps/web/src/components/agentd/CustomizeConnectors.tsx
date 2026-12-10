@@ -53,13 +53,13 @@ interface Selected {
 function useScopeLabels(): Record<AgentdConnectorScope, string> {
   const gt = useGT();
   return {
-    user: gt("All projects"),
-    local: gt("This project, only you"),
-    project: gt("The project's file"),
-    plugin: gt("Agent plugin"),
-    agentdPlugin: gt("LibraOS Next plugin"),
-    managed: gt("Managed"),
-    gateway: gt("Gateway"),
+    user: gt`All projects`,
+    local: gt`This project, only you`,
+    project: gt`The project's file`,
+    plugin: gt`Agent plugin`,
+    agentdPlugin: gt`LibraOS Next plugin`,
+    managed: gt`Managed`,
+    gateway: gt`Gateway`,
   };
 }
 
@@ -112,7 +112,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
             </h2>
             {!agent.supported || agent.reason !== undefined ? (
               <p className="text-xs text-muted-foreground">
-                {agent.reason ?? gt("Not supported here.")}
+                {agent.reason ?? gt`Not supported here.`}
               </p>
             ) : null}
             {agent.supported && agent.connectors.length === 0 ? (
@@ -270,7 +270,7 @@ function ConnectorRow({
         <Switch
           checked={connector.enabled}
           disabled={!switchable || busy}
-          aria-label={gt("Turn {name} on", { name: connector.gateway ?? connector.name })}
+          aria-label={gt`Turn ${{ name: connector.gateway ?? connector.name }} on`}
           onCheckedChange={async (checked) => {
             setBusy(true);
             setFailure(null);
@@ -288,7 +288,7 @@ function ConnectorRow({
             if (result._tag === "Failure") {
               const error = squashAtomCommandFailure(result);
               setFailure(
-                error instanceof Error ? error.message : gt("The connector was not changed."),
+                error instanceof Error ? error.message : gt`The connector was not changed.`,
               );
             }
             onChanged();
@@ -322,22 +322,22 @@ function ConnectorDetail({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const rows: Array<readonly [string, string]> = [
-    [gt("Agent"), agent],
-    [gt("Where"), scopeLabel],
-    [gt("Transport"), connector.transport],
+    [gt`Agent`, agent],
+    [gt`Where`, scopeLabel],
+    [gt`Transport`, connector.transport],
     ...(connector.command === undefined
       ? []
-      : [[gt("Command"), [connector.command, ...(connector.args ?? [])].join(" ")] as const]),
-    ...(connector.url === undefined ? [] : [[gt("URL"), connector.url] as const]),
+      : [[gt`Command`, [connector.command, ...(connector.args ?? [])].join(" ")] as const]),
+    ...(connector.url === undefined ? [] : [[gt`URL`, connector.url] as const]),
     ...(connector.envNames.length === 0
       ? []
-      : [[gt("Environment variables"), connector.envNames.join(", ")] as const]),
+      : [[gt`Environment variables`, connector.envNames.join(", ")] as const]),
     ...(connector.headerNames.length === 0
       ? []
-      : [[gt("Headers"), connector.headerNames.join(", ")] as const]),
-    ...(connector.plugin === undefined ? [] : [[gt("Plugin"), connector.plugin] as const]),
-    ...(connector.gateway === undefined ? [] : [[gt("Server name"), connector.name] as const]),
-    ...(connector.file === undefined ? [] : [[gt("Declared in"), connector.file] as const]),
+      : [[gt`Headers`, connector.headerNames.join(", ")] as const]),
+    ...(connector.plugin === undefined ? [] : [[gt`Plugin`, connector.plugin] as const]),
+    ...(connector.gateway === undefined ? [] : [[gt`Server name`, connector.name] as const]),
+    ...(connector.file === undefined ? [] : [[gt`Declared in`, connector.file] as const]),
   ];
   return (
     <div className="grid gap-4 text-sm">
@@ -394,7 +394,7 @@ function ConnectorDetail({
               if (result._tag === "Failure") {
                 const error = squashAtomCommandFailure(result);
                 setFailure(
-                  error instanceof Error ? error.message : gt("The connector was not removed."),
+                  error instanceof Error ? error.message : gt`The connector was not removed.`,
                 );
                 return;
               }
@@ -477,7 +477,7 @@ function AddConnectorDialog({
     setBusy(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setFailure(error instanceof Error ? error.message : gt("The connector was not added."));
+      setFailure(error instanceof Error ? error.message : gt`The connector was not added.`);
       return;
     }
     onAdded();
@@ -508,7 +508,7 @@ function AddConnectorDialog({
                 value={instanceId ?? ""}
                 onValueChange={(next) => next !== null && setInstanceId(next as ProviderInstanceId)}
               >
-                <SelectTrigger aria-label={gt("Agent")} size="sm">
+                <SelectTrigger aria-label={gt`Agent`} size="sm">
                   <SelectValue>{agent?.name}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
@@ -539,14 +539,14 @@ function AddConnectorDialog({
                   value={scope}
                   onValueChange={(next) => next !== null && setScope(next as "user" | "local")}
                 >
-                  <SelectTrigger aria-label={gt("Where")} size="sm">
+                  <SelectTrigger aria-label={gt`Where`} size="sm">
                     <SelectValue>
-                      {scope === "user" ? gt("All projects") : gt("This project, only you")}
+                      {scope === "user" ? gt`All projects` : gt`This project, only you`}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectPopup>
-                    <SelectItem value="user">{gt("All projects")}</SelectItem>
-                    <SelectItem value="local">{gt("This project, only you")}</SelectItem>
+                    <SelectItem value="user">{gt`All projects`}</SelectItem>
+                    <SelectItem value="local">{gt`This project, only you`}</SelectItem>
                   </SelectPopup>
                 </Select>
               </div>
@@ -559,14 +559,14 @@ function AddConnectorDialog({
                 value={transport}
                 onValueChange={(next) => next !== null && setTransport(next as "stdio" | "http")}
               >
-                <SelectTrigger aria-label={gt("Transport")} size="sm">
+                <SelectTrigger aria-label={gt`Transport`} size="sm">
                   <SelectValue>
-                    {transport === "stdio" ? gt("Command (stdio)") : gt("URL (HTTP)")}
+                    {transport === "stdio" ? gt`Command (stdio)` : gt`URL (HTTP)`}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
-                  <SelectItem value="stdio">{gt("Command (stdio)")}</SelectItem>
-                  <SelectItem value="http">{gt("URL (HTTP)")}</SelectItem>
+                  <SelectItem value="stdio">{gt`Command (stdio)`}</SelectItem>
+                  <SelectItem value="http">{gt`URL (HTTP)`}</SelectItem>
                 </SelectPopup>
               </Select>
             </div>

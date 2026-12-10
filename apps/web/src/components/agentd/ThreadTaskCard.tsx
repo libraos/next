@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { BotIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import { use, useEffect, useRef, useState } from "react";
@@ -182,7 +182,7 @@ export function ThreadTaskCard({
   const finished = status !== null && isFinishedAgentdTask(status.state);
   const costUsd = task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null;
   const startedAt = Date.parse(task?.started ?? status?.started ?? "");
-  const title = task?.title || task?.goal || status?.title || gt("Task handed to a worker");
+  const title = task?.title || task?.goal || status?.title || gt`Task handed to a worker`;
   const pullRequest = task?.cloud?.pullRequest?.url ?? null;
   const { cwd } = useTaskDirectory(threadRef);
   const [reviewing, setReviewing] = useState(false);
@@ -208,7 +208,7 @@ export function ThreadTaskCard({
 
   return (
     <section
-      aria-label={gt("Task handed to a worker")}
+      aria-label={gt`Task handed to a worker`}
       data-agentd-task={id}
       data-phase={phase}
       className="flex min-w-0 items-start gap-2 rounded-lg border border-border/60 bg-muted/30 p-2.5 text-xs"
@@ -242,17 +242,17 @@ export function ThreadTaskCard({
         <p className="flex flex-wrap gap-x-2 text-muted-foreground" data-testid="thread-task-state">
           <span>
             {status === null || phase === "starting"
-              ? gt("Starting…")
+              ? gt`Starting…`
               : finished
                 ? finishedAgentdTaskLabel(status.state, task?.verdict ?? null, resolve)
                 : stopped
                   ? failedCheck === null
-                    ? gt("Worker stopped")
-                    : gt("Check failed")
+                    ? gt`Worker stopped`
+                    : gt`Check failed`
                   : phase === "not-started"
-                    ? gt("Not started")
+                    ? gt`Not started`
                     : ended && status.runsOn === "cloud"
-                      ? gt("Cloud job ended: {state}", { state: status.cloudState ?? "" })
+                      ? gt`Cloud job ended: ${{ state: status.cloudState ?? "" }}`
                       : runningAgentdTaskLabel(status, task?.budgetState ?? null, resolve)}
           </span>
           {!ended && !stopped && Number.isFinite(startedAt) ? (
@@ -343,14 +343,7 @@ export function ThreadTaskCard({
               size="xs"
               variant="outline"
               disabled={cwd === null}
-              aria-label={gt(
-                "Review changes: {additions} additions, {deletions} deletions in {count, plural, one {{count} file} other {{count} files}}",
-                {
-                  additions: changes.additions,
-                  deletions: changes.deletions,
-                  count: changes.files,
-                },
-              )}
+              aria-label={gt`Review changes: ${{ additions: changes.additions }} additions, ${{ deletions: changes.deletions }} deletions in ${plural({ count: changes.files }, { one: part`${{ count: changes.files }} file`, other: part`${{ count: changes.files }} files` })}`}
               onClick={() => setReviewing(true)}
             >
               <DiffStatLabel
@@ -359,9 +352,7 @@ export function ThreadTaskCard({
                 layout="inline"
               />
               <span aria-hidden>
-                {gt("· {count, plural, one {{count} file} other {{count} files}}", {
-                  count: changes.files,
-                })}
+                {gt`· ${plural({ count: changes.files }, { one: part`${{ count: changes.files }} file`, other: part`${{ count: changes.files }} files` })}`}
               </span>
             </Button>
           ) : null}
@@ -389,10 +380,7 @@ export function ThreadTaskCard({
               onClick={() =>
                 useComposerDraftStore
                   .getState()
-                  .setPrompt(
-                    threadRef,
-                    gt("Continue task {id} on its branch {branch}: ", { id, branch }),
-                  )
+                  .setPrompt(threadRef, gt`Continue task ${{ id }} on its branch ${{ branch }}: `)
               }
             >
               <T>Continue</T>
@@ -442,7 +430,7 @@ function TaskProgressList({ events }: { readonly events: ReadonlyArray<AgentdPro
   return (
     <ol
       ref={list}
-      aria-label={gt("Task progress")}
+      aria-label={gt`Task progress`}
       onScroll={(event) => {
         const node = event.currentTarget;
         pinned.current = node.scrollHeight - node.scrollTop - node.clientHeight < 8;
@@ -596,7 +584,7 @@ function RetryStartButton({
       return;
     }
     if (!result.value.started) {
-      fail(result.value.note ?? gt("LibraOS Engine could not start the task."));
+      fail(result.value.note ?? gt`LibraOS Engine could not start the task.`);
       return;
     }
     onError?.(null);
@@ -660,50 +648,40 @@ function PullToLocalButton({
     switch (outcome) {
       case "uncommitted": {
         const confirmed = await requestConfirmDialog(
-          gt(
-            "This checkout has uncommitted changes. Bring in {branch} anyway? Only a fast-forward is tried, so your changes stay as they are.",
-            { branch },
-          ),
+          gt`This checkout has uncommitted changes. Bring in ${{ branch }} anyway? Only a fast-forward is tried, so your changes stay as they are.`,
         );
         if (confirmed === true) return pull(true);
         return;
       }
       case "merged":
-        setMessage(gt("{branch} is in this checkout now.", { branch }));
+        setMessage(gt`${{ branch }} is in this checkout now.`);
         return;
       case "applied":
         setMessage(
-          gt(
-            "The task’s changes are in this checkout now, uncommitted. Your branch and your own changes are as they were.",
-          ),
+          gt`The task’s changes are in this checkout now, uncommitted. Your branch and your own changes are as they were.`,
         );
         return;
       case "current":
       case "checked-out":
-        setMessage(gt("This checkout already has {branch}.", { branch }));
+        setMessage(gt`This checkout already has ${{ branch }}.`);
         return;
       case "conflict":
         // Only applying an uploaded task's changes names conflicts: its branch is here to check out.
         if (conflicts === undefined) {
           setMessage(
-            gt("{branch} could not be brought in without a conflict; merge it by hand.", {
-              branch,
-            }),
+            gt`${{ branch }} could not be brought in without a conflict; merge it by hand.`,
           );
           return;
         }
         setOfferCheckout(true);
         setMessage(
           conflicts.length === 0
-            ? gt("Nothing was applied: the task’s changes conflict with this checkout.")
-            : gt(
-                "Nothing was applied: {count, plural, one {{files} conflicts} other {{files} conflict}} with your changes.",
-                { count: conflicts.length, files: conflicts.join(", ") },
-              ),
+            ? gt`Nothing was applied: the task’s changes conflict with this checkout.`
+            : gt`Nothing was applied: ${plural({ count: conflicts.length }, { one: part`${{ files: conflicts.join(", ") }} conflicts`, other: part`${{ files: conflicts.join(", ") }} conflict` })} with your changes.`,
         );
         return;
       case "no-branch":
-        setMessage(gt("This task has no branch to bring in."));
+        setMessage(gt`This task has no branch to bring in.`);
         return;
     }
   };
@@ -725,25 +703,20 @@ function PullToLocalButton({
       case "checked-out":
       case "current":
         setOfferCheckout(false);
-        setMessage(gt("{branch} is checked out in this checkout now.", { branch }));
+        setMessage(gt`${{ branch }} is checked out in this checkout now.`);
         return;
       case "uncommitted":
         setMessage(
-          gt(
-            "This checkout has uncommitted changes. Commit or stash them, then check out {branch}.",
-            { branch },
-          ),
+          gt`This checkout has uncommitted changes. Commit or stash them, then check out ${{ branch }}.`,
         );
         return;
       case "conflict":
         setMessage(
-          gt("{branch} would replace files this checkout ignores; check it out by hand.", {
-            branch,
-          }),
+          gt`${{ branch }} would replace files this checkout ignores; check it out by hand.`,
         );
         return;
       case "no-branch":
-        setMessage(gt("This task has no branch to bring in."));
+        setMessage(gt`This task has no branch to bring in.`);
         return;
     }
   };

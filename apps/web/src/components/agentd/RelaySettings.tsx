@@ -31,7 +31,7 @@ export function RelaySettings() {
   if (!query.isPending && status === null && query.error === null) {
     return (
       <SettingsPageContainer>
-        <SettingsSection id="relay" title={gt("Relay")}>
+        <SettingsSection id="relay" title={gt`Relay`}>
           <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
             <T>This connection cannot view this computer&apos;s relay or its devices.</T>
           </p>
@@ -42,10 +42,10 @@ export function RelaySettings() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="relay" title={gt("Relay")}>
+      <SettingsSection id="relay" title={gt`Relay`}>
         {query.error !== null && status === null ? (
           <p role="alert" className="px-3 py-3 text-sm text-destructive sm:px-4">
-            {gt("The relay settings could not be read: {error}", { error: query.error })}
+            {gt`The relay settings could not be read: ${{ error: query.error }}`}
           </p>
         ) : status === null ? (
           <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4" aria-busy="true">
@@ -54,7 +54,7 @@ export function RelaySettings() {
         ) : status.relay === null ? (
           <SettingsRow
             id="relay-off"
-            title={gt("Remote access is off")}
+            title={gt`Remote access is off`}
             description={
               <span className="block space-y-2">
                 <span className="block">
@@ -72,15 +72,15 @@ export function RelaySettings() {
           <>
             <SettingsRow
               id="relay-route"
-              title={status.relay.libraos ? gt("Remote access through LibraOS") : gt("Relay")}
+              title={status.relay.libraos ? gt`Remote access through LibraOS` : gt`Relay`}
               description={
                 <span className="block">
                   {status.relay.libraos ? (
                     <span className="block break-all">{status.relay.relayUrl}</span>
                   ) : null}
                   {status.relay.hostId === null
-                    ? gt("The relay has not told this computer its host id yet.")
-                    : gt("Host id {hostId}", { hostId: status.relay.hostId })}
+                    ? gt`The relay has not told this computer its host id yet.`
+                    : gt`Host id ${{ hostId: status.relay.hostId }}`}
                 </span>
               }
               control={
@@ -93,22 +93,18 @@ export function RelaySettings() {
             />
             <SettingsRow
               id="relay-connection"
-              title={gt("Connection")}
+              title={gt`Connection`}
               description={
                 status.relay.online ? (
-                  gt("The server is connected to the relay; paired devices can reach it.")
+                  gt`The server is connected to the relay; paired devices can reach it.`
                 ) : policyDenial !== undefined ? (
                   policyDenial
                 ) : status.relay.notAllowed && status.relay.libraos ? (
                   <RelayPlanNotice />
                 ) : status.relay.notAllowed ? (
-                  gt(
-                    "Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.",
-                  )
+                  gt`Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.`
                 ) : (
-                  gt(
-                    "The server is not connected to the relay right now. It retries on its own while it runs.",
-                  )
+                  gt`The server is not connected to the relay right now. It retries on its own while it runs.`
                 )
               }
               control={
@@ -123,10 +119,10 @@ export function RelaySettings() {
                     }
                   >
                     {status.relay.online
-                      ? gt("Connected")
+                      ? gt`Connected`
                       : status.relay.notAllowed || policyDenial !== undefined
-                        ? gt("Not allowed")
-                        : gt("Not connected")}
+                        ? gt`Not allowed`
+                        : gt`Not connected`}
                   </span>
                   {/* The LibraOS relay's refusal carries its own Plans link in the description. */}
                   {!status.relay.online &&
@@ -143,7 +139,7 @@ export function RelaySettings() {
       </SettingsSection>
 
       {status === null ? null : (
-        <SettingsSection id="relay-devices" title={gt("Relay devices")}>
+        <SettingsSection id="relay-devices" title={gt`Relay devices`}>
           {status.devices.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
               <T>
@@ -184,20 +180,15 @@ function RelayDeviceRow({
     null,
   );
   const timestampFormat = useClientSettings().timestampFormat;
-  const name = device.label.length > 0 ? device.label : gt("Unnamed device");
+  const name = device.label.length > 0 ? device.label : gt`Unnamed device`;
   const seen =
     device.lastConnectedAt === null
-      ? gt("Not connected since it was paired")
-      : gt("Last connected {time}", {
-          time: formatAccessTimestamp(device.lastConnectedAt, timestampFormat),
-        });
+      ? gt`Not connected since it was paired`
+      : gt`Last connected ${{ time: formatAccessTimestamp(device.lastConnectedAt, timestampFormat) }}`;
 
   async function revoke() {
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Revoke {name}?\nThis computer deletes its relay key and closes its connection. It can reach this computer through the relay again only after pairing anew.",
-        { name },
-      ),
+      gt`Revoke ${{ name }}?\nThis computer deletes its relay key and closes its connection. It can reach this computer through the relay again only after pairing anew.`,
       { variant: "destructive" },
     );
     if (confirmed !== true) return;
@@ -209,17 +200,14 @@ function RelayDeviceRow({
       const error = squashAtomCommandFailure(result);
       setNotice({
         failed: true,
-        text: error instanceof Error ? error.message : gt("The device was not revoked."),
+        text: error instanceof Error ? error.message : gt`The device was not revoked.`,
       });
       return;
     }
     if (result.value.relayFailure !== null) {
       setNotice({
         failed: true,
-        text: gt(
-          "Its key is deleted here, so it cannot get in, but the relay did not drop it: {error}",
-          { error: result.value.relayFailure },
-        ),
+        text: gt`Its key is deleted here, so it cannot get in, but the relay did not drop it: ${{ error: result.value.relayFailure }}`,
       });
     }
   }
@@ -230,8 +218,7 @@ function RelayDeviceRow({
       title={name}
       description={
         <span className="break-words">
-          {gt("Paired {time}", { time: formatAccessTimestamp(device.addedAt, timestampFormat) })} ·{" "}
-          {seen}
+          {gt`Paired ${{ time: formatAccessTimestamp(device.addedAt, timestampFormat) }}`} · {seen}
           {notice === null ? null : (
             <span
               role={notice.failed ? "alert" : "status"}
@@ -248,10 +235,10 @@ function RelayDeviceRow({
             size="xs"
             variant="destructive-outline"
             disabled={revoking}
-            aria-label={gt("Revoke {name}", { name })}
+            aria-label={gt`Revoke ${{ name }}`}
             onClick={() => void revoke()}
           >
-            {revoking ? gt("Revoking…") : gt("Revoke")}
+            {revoking ? gt`Revoking…` : gt`Revoke`}
           </Button>
         ) : undefined
       }

@@ -7,7 +7,7 @@ import {
 } from "@t3tools/shared/model";
 import { REASONING_EFFORT_OPTION_IDS } from "./state/threadExecution.ts";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M, Msg } from "gt-i18n";
 
 const REASONING_DESCRIPTOR_IDS: ReadonlySet<string> = new Set([
   ...REASONING_EFFORT_OPTION_IDS,
@@ -61,19 +61,19 @@ export function getDescriptorStringValue(
 }
 
 // Option descriptions the server sends in English, keyed by that text. Codex's Ultra comes first.
-const PROVIDER_OPTION_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
+const PROVIDER_OPTION_DESCRIPTIONS: ReadonlyMap<string, string | Msg> = new Map([
   [
     "Delegates to sub-agents on its own, so it costs more",
-    msg("Delegates to sub-agents on its own, so it costs more", {
-      $context: "description of a reasoning effort level",
-    }),
+    msg({
+      context: "description of a reasoning effort level",
+    })`Delegates to sub-agents on its own, so it costs more`,
   ],
 ]);
 
 /** A provider option's description in the reader's language, where the clients know its text. */
 export function providerOptionDescription(
   description: string | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | undefined {
   const message =
     description === undefined ? undefined : PROVIDER_OPTION_DESCRIPTIONS.get(description);
@@ -135,7 +135,7 @@ export function buildTraitsTriggerDisplay(
     modelSelection?: ModelSelection | null;
     reportedModelSelection?: ModelSelection | null | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): {
   label: string;
   /** "Fast" or "Ultrafast" when a speed option is on. */
@@ -150,8 +150,7 @@ export function buildTraitsTriggerDisplay(
   for (const descriptor of input.descriptors) {
     if (descriptor.id === "fastMode" && descriptor.type === "boolean") {
       speedLabel = descriptor.currentValue === true ? "Fast" : null;
-      fastModeFallbackLabel =
-        speedLabel ?? resolve(msg("Normal", { $context: "model speed tier" }));
+      fastModeFallbackLabel = speedLabel ?? resolve(msg({ context: "model speed tier" })`Normal`);
       continue;
     }
     if (descriptor.id === "ultracode" && descriptor.type === "boolean") {
@@ -178,7 +177,7 @@ export function buildTraitsTriggerDisplay(
               : null;
         fastModeFallbackLabel =
           descriptor.options.find(({ id }) => id === currentValue)?.label ??
-          resolve(msg("Normal", { $context: "model speed tier" }));
+          resolve(msg({ context: "model speed tier" })`Normal`);
         continue;
       }
     }
@@ -187,8 +186,8 @@ export function buildTraitsTriggerDisplay(
         ? "Ultrathink"
         : descriptor.type === "boolean"
           ? descriptor.currentValue === true
-            ? resolve(msg("{label} On", { label: descriptor.label }))
-            : resolve(msg("{label} Off", { label: descriptor.label }))
+            ? resolve(msg`${{ label: descriptor.label }} On`)
+            : resolve(msg`${{ label: descriptor.label }} Off`)
           : (getProviderOptionCurrentLabel(
               descriptor,
               input.modelSelection,
