@@ -19,6 +19,22 @@ import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { serverEnvironment } from "../../state/server";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 
+const libraosPlan = vi.hoisted(() => ({ current: false as boolean | null }));
+// agentd reads the LibraOS account; each test says whether it has a plan allowance.
+vi.mock("../agentd/useLibraosLimitAccount", () => ({
+  useLibraosLimitAccount: () => null,
+  useLibraosPlanAllowance: () => libraosPlan.current,
+}));
+/** The LibraOS account has, or lacks, a plan allowance until the test ends. */
+function withLibraosPlan(plan: boolean | null): Disposable {
+  libraosPlan.current = plan;
+  return {
+    [Symbol.dispose]() {
+      libraosPlan.current = false;
+    },
+  };
+}
+
 const environmentId = EnvironmentId.make("picker-test");
 const decodeServerConfig = Schema.decodeUnknownSync(ServerConfig);
 
@@ -511,6 +527,69 @@ it("shows whether a model uses a subscription or bills per token", async () => {
   await expect.element(gateway.getByText("Metered")).toBeVisible();
   await included.hover();
   await expect.element(page.getByText(/billed to your subscription .*Claude Team/i)).toBeVisible();
+  await userEvent.unhover(included);
+  await gateway.getByText("Metered").hover();
+  await expect
+    .element(page.getByText(/billed per token .*charged from your LibraOS credits/i))
+    .toBeVisible();
+});
+
+it("says a LibraOS plan covers the Gateway's models, on its agents and a built-in agent", async () => {
+  using _plan = withLibraosPlan(true);
+  const entries = deriveProviderInstanceEntries([
+    provider("claudeAgent", "claudeAgent", {
+      displayName: "Claude Code",
+      auth: {
+        status: "authenticated",
+        type: "customEndpoint",
+        endpoint: "https://api.libraos.com",
+      },
+      models: [{ slug: "sent-model", name: "Sent model", isCustom: false, capabilities: {} }],
+    }),
+    provider("libraosCodex", "codex", {
+      displayName: "Codex · LibraOS",
+      models: [{ slug: "gateway-model", name: "Gateway model", isCustom: false, capabilities: {} }],
+    }),
+    provider("codex", "codex", {
+      displayName: "Codex",
+      auth: { status: "authenticated", type: "apiKey", label: "OpenAI API Key" },
+      models: [{ slug: "key-model", name: "Key model", isCustom: false, capabilities: {} }],
+    }),
+  ]);
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={ProviderInstanceId.make("libraosCodex")}
+      model="gateway-model"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  const gateway = page.getByRole("option", { name: /^Gateway model/ });
+  const plan = gateway.getByText("LibraOS plan");
+  await expect.element(plan).toBeVisible();
+  await page.getByRole("option", { name: /^Claude Code · LibraOS Gateway/ }).click();
+  await page.getByRole("option", { name: /^Codex(?! ·)/ }).click();
+  await expect
+    .element(page.getByRole("option", { name: /^Sent model/ }).getByText("LibraOS plan"))
+    .toBeVisible();
+  // An API key bills per token whatever the LibraOS plan.
+  await expect
+    .element(page.getByRole("option", { name: /^Key model/ }).getByText("Metered"))
+    .toBeVisible();
+  await expect.element(gateway.getByText("Metered")).not.toBeInTheDocument();
+  await plan.hover();
+  await expect
+    .element(
+      page.getByText(
+        /covered by your LibraOS plan .*uses your plan allowance first, then credits/i,
+      ),
+    )
+    .toBeVisible();
 });
 
 it("marks a Claude model served by a third-party relay", async () => {

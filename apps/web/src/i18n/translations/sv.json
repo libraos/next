@@ -10817,6 +10817,12 @@
   "4823ccd183e30468": "Appvyer är avstängda i den här miljön. Verktygets textresultat visas i stället.",
   "6d58c7f4aea5a260": "Visa appvyer från verktyg",
   "8882619fb20e29df": "En anslutnings verktyg kan returnera en vy, till exempel en förhandsvisning av ett e-postmeddelande, som visas i chatten i en isolerad ram. Av visas bara verktygets textresultat.",
+  "8c7fb3fc6c822ae6": ["Debiteras prenumerationen ", ["plan"]],
+  "0e76dd406bc4aab5": "Debiteras din prenumeration",
+  "ab3a4171b4eb6f7c": "Använder kvoten i din LibraOS-plan",
+  "f365e43eb1b70cef": "Debiteras per token från LibraOS-krediter",
+  "91935319f42cde9e": ["Debiteras per token (", ["source"], ")"],
+  "b953534dcdccaab9": "Debiteras per token (API-nyckel)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Anslutningar",
   "3625049ca3119da9": "Färdigheter",
@@ -11980,8 +11986,14 @@
   "0ed645b93e33d0b7": "Snabb",
   "12cf096dc7f93d43": "Standard",
   "bb399ba03b0d9286": "Låter agenten dela upp uppgiften, köra underagenter parallellt och verifiera deras resultat. Använder många gånger fler tokens.",
+  "926e99fc6437dc2a": "Normal hastighet. Använder prenumerationens kvot i vanlig takt. Standardvalet.",
+  "aec69dabecbcbb8e": "Normal hastighet. Använder kvoten i din LibraOS-plan i vanlig takt. Standardvalet.",
   "6f373c547173540c": "Normal hastighet och pris. Standardvalet.",
+  "ea176959ede34c04": "Normal hastighet. Standardvalet.",
+  "957eed2d7175155c": "Samma modell med snabbare svar. Förbrukar prenumerationens kvot snabbare.",
+  "d371a422188bac53": "Samma modell med snabbare svar. Förbrukar kvoten i din LibraOS-plan snabbare.",
   "86e837cbca5b10c0": "Samma modell med snabbare svar, till ett högre pris per token.",
+  "5860f42abb976bf4": "Samma modell med snabbare svar. Kostar mer än Standard.",
   "1ed68d1bf9db2d7a": "Inga ansträngningsnivåer",
   "c4a614427d045f96": "Avbryt",
   "b4707ca271ed6492": "Avböj",
@@ -12483,11 +12495,22 @@
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
   "dbdf26fb80490877": "Ingår",
-  "74dfc120a3a6fccf": "Debiteras per användning",
   "5c5653a79618441c": [
     "Debiteras din prenumeration (",
     ["source"],
     "): använder dess kvot, inga avgifter per token."
+  ],
+  "e128a8410bf59172": "LibraOS-plan",
+  "97217c5043cdef17": [
+    "Ingår i din LibraOS-plan (",
+    ["source"],
+    "): använder planens kvot först, sedan krediter."
+  ],
+  "74dfc120a3a6fccf": "Debiteras per användning",
+  "3a8a046c7efac934": [
+    "Debiteras per token (",
+    ["source"],
+    "): varje tur dras från dina LibraOS-krediter."
   ],
   "c912bd73cf2a47ce": [
     "Debiteras per token (",

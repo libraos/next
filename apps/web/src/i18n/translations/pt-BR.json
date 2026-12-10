@@ -10911,6 +10911,12 @@
   "4823ccd183e30468": "As visualizações de apps estão desativadas neste ambiente. O resultado em texto da ferramenta é mostrado no lugar.",
   "6d58c7f4aea5a260": "Mostrar visualizações de apps das ferramentas",
   "8882619fb20e29df": "A ferramenta de um conector pode retornar uma visualização, como a prévia de um e-mail, mostrada no chat em um quadro isolado. Desativado, só o resultado em texto da ferramenta é mostrado.",
+  "8c7fb3fc6c822ae6": ["Cobrado na assinatura ", ["plan"]],
+  "0e76dd406bc4aab5": "Cobrado na sua assinatura",
+  "ab3a4171b4eb6f7c": "Usa a cota do seu plano LibraOS",
+  "f365e43eb1b70cef": "Cobrado por token dos créditos LibraOS",
+  "91935319f42cde9e": ["Cobrado por token (", ["source"], ")"],
+  "b953534dcdccaab9": "Cobrado por token (chave de API)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Conectores",
   "3625049ca3119da9": "Skills",
@@ -12087,8 +12093,14 @@
   "0ed645b93e33d0b7": "Rápido",
   "12cf096dc7f93d43": "Padrão",
   "bb399ba03b0d9286": "Permite que o agente divida a tarefa, execute subagentes em paralelo e verifique os resultados. Usa muitas vezes mais tokens.",
+  "926e99fc6437dc2a": "Velocidade normal. Usa a cota da sua assinatura no ritmo de sempre. O padrão.",
+  "aec69dabecbcbb8e": "Velocidade normal. Usa a cota do seu plano LibraOS no ritmo de sempre. O padrão.",
   "6f373c547173540c": "Velocidade e preço normais. O padrão.",
+  "ea176959ede34c04": "Velocidade normal. O padrão.",
+  "957eed2d7175155c": "O mesmo modelo com saída mais rápida. Consome a cota da sua assinatura mais depressa.",
+  "d371a422188bac53": "O mesmo modelo com saída mais rápida. Consome a cota do seu plano LibraOS mais depressa.",
   "86e837cbca5b10c0": "O mesmo modelo com saída mais rápida, a um preço por token mais alto.",
+  "5860f42abb976bf4": "O mesmo modelo com saída mais rápida. Custa mais que o Padrão.",
   "1ed68d1bf9db2d7a": "Nenhum nível de esforço",
   "c4a614427d045f96": "Cancelar",
   "b4707ca271ed6492": "Recusar",
@@ -12586,11 +12598,22 @@
   ],
   "5e304d3afa0b58f1": "Interrompido por um redirecionamento",
   "dbdf26fb80490877": "Incluído",
-  "74dfc120a3a6fccf": "Por uso",
   "5c5653a79618441c": [
     "Cobrado na sua assinatura (",
     ["source"],
     "): usa a cota dela, sem cobrança por token."
+  ],
+  "e128a8410bf59172": "Plano LibraOS",
+  "97217c5043cdef17": [
+    "Coberto pelo seu plano LibraOS (",
+    ["source"],
+    "): usa primeiro a cota do plano e depois créditos."
+  ],
+  "74dfc120a3a6fccf": "Por uso",
+  "3a8a046c7efac934": [
+    "Cobrado por token (",
+    ["source"],
+    "): cada turno é debitado dos seus créditos LibraOS."
   ],
   "c912bd73cf2a47ce": [
     "Cobrado por token (",

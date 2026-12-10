@@ -311,7 +311,8 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdCloudSetup,
       staleTimeMs: 0,
     }),
-    // The Usage page's LibraOS account: read when it opens, at most once a minute.
+    // The LibraOS account for the Usage page and the model picker: read when one opens, at most
+    // once a minute.
     cloudBalance: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:cloud-balance",
       tag: WS_METHODS.agentdCloudSetup,
