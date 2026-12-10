@@ -34,10 +34,11 @@ vi.mock("expo-constants", () => ({
 }));
 vi.mock("expo/internal/bundle-origin", () => ({ getBundleOrigin: () => null }));
 vi.mock("expo-linking", () => import(expoLinking.createURL));
+let loadPreferences: () => Promise<unknown> = async () => ({
+  workspaceSelections: { threads: { environmentId: ENVIRONMENT_ID, threadId: MCP_THREAD_ID } },
+});
 vi.mock("../../../persistence/imperative", () => ({
-  loadPreferences: async () => ({
-    workspaceSelections: { threads: { environmentId: ENVIRONMENT_ID, threadId: MCP_THREAD_ID } },
-  }),
+  loadPreferences: () => loadPreferences(),
   savePreferencesPatch: async () => undefined,
 }));
 vi.mock("../../../native/native-layout-metrics", () => ({
@@ -80,4 +81,19 @@ it("reopens a remembered chat whose id has reserved characters at that same chat
     name: "Thread",
     params: { environmentId: ENVIRONMENT_ID, threadId: MCP_THREAD_ID },
   });
+});
+
+// The navigator renders nothing until its initial URL settles (iOS CI run 48423269108).
+it("opens without the remembered chat when the saved preferences never load", async () => {
+  vi.resetModules();
+  loadPreferences = () => new Promise(() => {});
+  const store = await import("./workspace-selection-store");
+  vi.useFakeTimers();
+  try {
+    const url = store.launchWorkspaceURL();
+    await vi.runAllTimersAsync();
+    await expect(url).resolves.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -32,6 +32,7 @@ import {
 
 // Only iOS columns reopen a remembered page; Android always opens a tab on its list.
 const REMEMBERS = Platform.OS === "ios";
+const LAUNCH_SELECTIONS_LIMIT_MS = 2_000;
 
 // Read synchronously when a tab opens, so it lives in memory and is saved when the app leaves
 // the foreground rather than on every chat switch.
@@ -230,7 +231,16 @@ export function settingsLinkPage() {
 export async function launchWorkspaceURL(): Promise<string | null> {
   if (!REMEMBERS) return null;
   const metrics = firstNativeLayoutMetrics(NATIVE_METRICS_TIMEOUT_MS);
-  await hydrateWorkspaceSelections();
+  // The navigator renders nothing until this settles, and an iOS keychain read can go unanswered,
+  // so a cold start opens without the remembered page rather than stay blank.
+  let limit: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    hydrateWorkspaceSelections(),
+    new Promise<void>((resolve) => {
+      limit = setTimeout(resolve, LAUNCH_SELECTIONS_LIMIT_MS);
+    }),
+  ]);
+  clearTimeout(limit);
   const thread = selections.threads;
   // Read the chat's cached copy while the layout metrics are still on their way.
   if (thread) {
