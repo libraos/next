@@ -21,6 +21,7 @@ import {
 import {
   gatewayNameOfInstance,
   groupModelsBySubProvider,
+  providerBillingRoute,
   providerSourceLabel,
   subProviderSectionTitle,
 } from "@t3tools/client-runtime/providerSubProviders";
@@ -652,6 +653,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       return host === null ? [] : [[entry.instanceId, host] as const];
     }),
   );
+  const billingRouteByInstanceId = new Map(
+    instanceEntries.map((entry) => [entry.instanceId, providerBillingRoute(entry.snapshot)]),
+  );
   const subProvidersByInstance = new Map(
     instanceEntries.flatMap((entry) =>
       entry.snapshot.subProviders?.length
@@ -1201,6 +1205,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     }
                     sourceColor={sourceColorOf(model)}
                     relayHost={relayHostByInstanceId.get(model.instanceId)}
+                    billingRoute={billingRouteByInstanceId.get(model.instanceId)}
                     sources={
                       !isVariant && row.variants.length > 1
                         ? row.variants.map((variant) => ({

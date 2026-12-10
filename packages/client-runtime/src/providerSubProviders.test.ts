@@ -4,6 +4,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 
 import {
   gatewayNameOfInstance,
+  providerBillingRoute,
   providerSourceLabel,
   subProviderDisplayName,
   subProviderSectionTitle,
@@ -135,5 +136,60 @@ describe("providerSourceLabel", () => {
         "Claude Code · Claude Max",
       ),
     ).toBe("Claude Code · Claude Max");
+  });
+});
+
+describe("providerBillingRoute", () => {
+  const route = (auth: Parameters<typeof providerBillingRoute>[0]["auth"], instanceId: string) =>
+    providerBillingRoute({ instanceId: ProviderInstanceId.make(instanceId), auth });
+
+  it("bills a Claude or ChatGPT plan login to the subscription, for every agent", () => {
+    expect(
+      route(
+        { status: "authenticated", type: "max", label: "Claude Max Subscription" },
+        "claudeAgent",
+      ),
+    ).toBe("subscription");
+    expect(
+      route(
+        { status: "authenticated", type: "chatgpt", label: "ChatGPT Plus Subscription" },
+        "codex",
+      ),
+    ).toBe("subscription");
+    expect(route({ status: "authenticated", type: "chatgpt", label: "ChatGPT" }, "codex")).toBe(
+      "subscription",
+    );
+  });
+
+  it("meters the LibraOS Gateway's agents, a host Gateway key and an API key", () => {
+    for (const instanceId of ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"]) {
+      expect(route({ status: "authenticated" }, instanceId)).toBe("metered");
+    }
+    expect(
+      route(
+        { status: "authenticated", type: "customEndpoint", endpoint: "https://api.libraos.com" },
+        "claudeAgent",
+      ),
+    ).toBe("metered");
+    expect(
+      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex"),
+    ).toBe("metered");
+  });
+
+  it("says nothing it cannot tell from the snapshot", () => {
+    expect(
+      route(
+        { status: "authenticated", type: "customEndpoint", endpoint: "https://relay.example.com" },
+        "claudeAgent",
+      ),
+    ).toBeNull();
+    expect(route({ status: "authenticated" }, "gw-work-codex")).toBeNull();
+    expect(route({ status: "unknown" }, "opencode")).toBeNull();
+    expect(
+      route({ status: "unauthenticated", label: "Claude Pro Subscription" }, "claudeAgent"),
+    ).toBeNull();
+    expect(
+      route({ status: "authenticated", type: "bedrock", label: "Amazon Bedrock" }, "claudeAgent"),
+    ).toBeNull();
   });
 });

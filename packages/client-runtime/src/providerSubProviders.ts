@@ -118,3 +118,25 @@ export function providerSourceLabel(
     ? displayName
     : `${displayName} · ${login}`;
 }
+
+/**
+ * Who pays for a turn on an instance's models: the user's own plan ("subscription"), or per token
+ * ("metered") through the LibraOS Gateway or an API key. Null when the snapshot cannot tell, such
+ * as a custom gateway or relay, whose billing is the gateway's own.
+ */
+export type ProviderBillingRoute = "subscription" | "metered";
+
+export function providerBillingRoute(
+  provider: Pick<ServerProvider, "instanceId" | "auth">,
+): ProviderBillingRoute | null {
+  const { auth } = provider;
+  if (isLibraosGatewayInstanceId(provider.instanceId)) return "metered";
+  if (auth.endpoint !== undefined) {
+    return URL.parse(auth.endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN ? "metered" : null;
+  }
+  if (customGatewayIdOfInstance(provider.instanceId) !== null) return null;
+  if (auth.status !== "authenticated") return null;
+  if (auth.type === "apiKey") return "metered";
+  if (auth.type === "chatgpt" || /\bsubscription$/i.test(auth.label ?? "")) return "subscription";
+  return null;
+}
