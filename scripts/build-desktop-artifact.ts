@@ -1085,9 +1085,9 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 
 // Upstream's 80 plus room for the bundled LibraOS Engine, its Skills and our resources (100 in 0.2.3).
 // It catches files that should not ship: 0.3.0's Pi added 7, now packed in the ASAR or dropped.
-// The 2026-11-25 upstream sync split the server bundle into 9 more startup chunks, each with a
-// server-compile-cache entry (99 to 108); dropping the two in-ASAR resource monitors gives 106.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 108;
+// Each server startup chunk adds a server-compile-cache entry, so upstream syncs that split the
+// server bundle raise the count: 40 entries in 0.6.4, 76 after the 2026-12-09 sync (143 files).
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 145;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
