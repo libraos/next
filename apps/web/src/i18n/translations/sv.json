@@ -10820,6 +10820,7 @@
   "8c7fb3fc6c822ae6": ["Debiteras prenumerationen ", ["plan"]],
   "0e76dd406bc4aab5": "Debiteras din prenumeration",
   "ab3a4171b4eb6f7c": "Använder kvoten i din LibraOS-plan",
+  "f2be1336e004d645": "Debiteras LibraOS-kontot som äger den här nyckeln",
   "f365e43eb1b70cef": "Debiteras per token från LibraOS-krediter",
   "91935319f42cde9e": ["Debiteras per token (", ["source"], ")"],
   "b953534dcdccaab9": "Debiteras per token (API-nyckel)",
@@ -12505,6 +12506,12 @@
     "Ingår i din LibraOS-plan (",
     ["source"],
     "): använder planens kvot först, sedan krediter."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Debiteras LibraOS-kontot som äger den här nyckeln (",
+    ["source"],
+    "), som kanske inte är kontot du är inloggad med."
   ],
   "74dfc120a3a6fccf": "Debiteras per användning",
   "3a8a046c7efac934": [

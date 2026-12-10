@@ -3,10 +3,14 @@ import {
   type ProviderBillingRoute,
   providerBillingRoute,
 } from "@t3tools/client-runtime/providerSubProviders";
-import type { EnvironmentId, ServerProvider } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  isLibraosGatewayInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 
-import { useLibraosPlanAllowance } from "./useLibraosLimitAccount";
+import { useLibraosSignInFacts } from "./useLibraosLimitAccount";
 
 export type BillingProvider = Pick<ServerProvider, "instanceId" | "auth">;
 
@@ -16,16 +20,18 @@ export interface ModelBilling {
   readonly throughLibraos: boolean;
 }
 
-/** Who pays for a turn on a model's source; the LibraOS plan is read only for a Gateway source. */
+/** Who pays for a turn on a model's source; the LibraOS sign-in is read only for a Gateway agent. */
 export function useModelBilling(
   environmentId: EnvironmentId | null | undefined,
   provider: BillingProvider | null | undefined,
 ): ModelBilling {
-  const throughLibraos = provider != null && isLibraosGatewaySource(provider);
-  const libraosPlan = useLibraosPlanAllowance(environmentId ?? undefined, throughLibraos);
+  const libraos = useLibraosSignInFacts(
+    environmentId ?? undefined,
+    provider != null && isLibraosGatewayInstanceId(provider.instanceId),
+  );
   return {
-    route: provider == null ? null : providerBillingRoute(provider, libraosPlan),
-    throughLibraos,
+    route: provider == null ? null : providerBillingRoute(provider, libraos),
+    throughLibraos: provider != null && isLibraosGatewaySource(provider),
   };
 }
 
@@ -46,11 +52,13 @@ export function ModelBillingLine(props: {
         : gt`Billed to your subscription`
       : route === "plan"
         ? gt`Uses your LibraOS plan allowance`
-        : throughLibraos
-          ? gt`Billed per token from LibraOS credits`
-          : login
-            ? gt`Billed per token (${{ source: login }})`
-            : gt`Billed per token (API key)`;
+        : route === "gatewayKey"
+          ? gt`Billed to the LibraOS account that owns this key`
+          : throughLibraos
+            ? gt`Billed per token from LibraOS credits`
+            : login
+              ? gt`Billed per token (${{ source: login }})`
+              : gt`Billed per token (API key)`;
   return (
     <p data-model-billing-line={route} className="min-w-0 text-muted-foreground text-xs">
       {text}

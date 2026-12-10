@@ -10914,6 +10914,7 @@
   "8c7fb3fc6c822ae6": ["Cobrado na assinatura ", ["plan"]],
   "0e76dd406bc4aab5": "Cobrado na sua assinatura",
   "ab3a4171b4eb6f7c": "Usa a cota do seu plano LibraOS",
+  "f2be1336e004d645": "Cobrado da conta LibraOS dona desta chave",
   "f365e43eb1b70cef": "Cobrado por token dos créditos LibraOS",
   "91935319f42cde9e": ["Cobrado por token (", ["source"], ")"],
   "b953534dcdccaab9": "Cobrado por token (chave de API)",
@@ -12608,6 +12609,12 @@
     "Coberto pelo seu plano LibraOS (",
     ["source"],
     "): usa primeiro a cota do plano e depois créditos."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Cobrado da conta LibraOS dona desta chave (",
+    ["source"],
+    "), que pode não ser a conta em que você entrou."
   ],
   "74dfc120a3a6fccf": "Por uso",
   "3a8a046c7efac934": [

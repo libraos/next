@@ -11830,6 +11830,7 @@
   "8c7fb3fc6c822ae6": ["Rozliczane w ramach subskrypcji ", ["plan"]],
   "0e76dd406bc4aab5": "Rozliczane w ramach subskrypcji",
   "ab3a4171b4eb6f7c": "Zużywa limit planu LibraOS",
+  "f2be1336e004d645": "Rozliczane na koncie LibraOS, do którego należy ten klucz",
   "f365e43eb1b70cef": "Rozliczane za token z kredytów LibraOS",
   "91935319f42cde9e": ["Rozliczane za token (", ["source"], ")"],
   "b953534dcdccaab9": "Rozliczane za token (klucz API)",
@@ -13551,6 +13552,12 @@
     "W ramach planu LibraOS (",
     ["source"],
     "): najpierw zużywa limit planu, potem kredyty."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Rozliczane na koncie LibraOS, do którego należy ten klucz (",
+    ["source"],
+    "). Może to nie być konto, na które się zalogowano."
   ],
   "74dfc120a3a6fccf": "Za użycie",
   "3a8a046c7efac934": [

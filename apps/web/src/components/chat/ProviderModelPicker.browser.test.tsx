@@ -19,18 +19,21 @@ import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { serverEnvironment } from "../../state/server";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 
-const libraosPlan = vi.hoisted(() => ({ current: false as boolean | null }));
-// agentd reads the LibraOS account; each test says whether it has a plan allowance.
+const libraosSignIn = vi.hoisted(() => ({
+  current: { plan: false as boolean | null, keyFromSignIn: true as boolean | null },
+}));
+// agentd reads the LibraOS sign-in; each test says whether its account has a plan allowance and
+// whether the Gateway agents' key was made by signing in.
 vi.mock("../agentd/useLibraosLimitAccount", () => ({
   useLibraosLimitAccount: () => null,
-  useLibraosPlanAllowance: () => libraosPlan.current,
+  useLibraosSignInFacts: () => libraosSignIn.current,
 }));
 /** The LibraOS account has, or lacks, a plan allowance until the test ends. */
-function withLibraosPlan(plan: boolean | null): Disposable {
-  libraosPlan.current = plan;
+function withLibraosPlan(plan: boolean | null, keyFromSignIn: boolean | null = true): Disposable {
+  libraosSignIn.current = { plan, keyFromSignIn };
   return {
     [Symbol.dispose]() {
-      libraosPlan.current = false;
+      libraosSignIn.current = { plan: false, keyFromSignIn: true };
     },
   };
 }
@@ -534,21 +537,37 @@ it("shows whether a model uses a subscription or bills per token", async () => {
     .toBeVisible();
 });
 
-it("says a LibraOS plan covers the Gateway's models, on its agents and a built-in agent", async () => {
+const libraosGatewayEndpoint = {
+  status: "authenticated",
+  type: "customEndpoint",
+  endpoint: "https://api.libraos.com",
+} as const;
+
+/** The billing badge on each model row of the open picker, by the row's model name. */
+const billingBadges = () =>
+  Object.fromEntries(
+    [...document.querySelectorAll<HTMLElement>("[data-model-billing]")].map((badge) => [
+      badge.closest("[role=option]")?.querySelector(".truncate")?.firstChild?.textContent,
+      badge.dataset.modelBilling,
+    ]),
+  );
+
+it("says a LibraOS plan covers the Gateway's agents, and claims none for a key of an agent's own", async () => {
   using _plan = withLibraosPlan(true);
   const entries = deriveProviderInstanceEntries([
     provider("claudeAgent", "claudeAgent", {
       displayName: "Claude Code",
-      auth: {
-        status: "authenticated",
-        type: "customEndpoint",
-        endpoint: "https://api.libraos.com",
-      },
+      auth: libraosGatewayEndpoint,
       models: [{ slug: "sent-model", name: "Sent model", isCustom: false, capabilities: {} }],
     }),
     provider("libraosCodex", "codex", {
       displayName: "Codex · LibraOS",
       models: [{ slug: "gateway-model", name: "Gateway model", isCustom: false, capabilities: {} }],
+    }),
+    provider("gw-acme-claude", "claudeAgent", {
+      displayName: "Claude Code · Acme",
+      auth: libraosGatewayEndpoint,
+      models: [{ slug: "custom-model", name: "Custom model", isCustom: false, capabilities: {} }],
     }),
     provider("codex", "codex", {
       displayName: "Codex",
@@ -569,20 +588,33 @@ it("says a LibraOS plan covers the Gateway's models, on its agents and a built-i
     />,
   );
   await screen.getByRole("button", { name: "Choose model" }).click();
-  const gateway = page.getByRole("option", { name: /^Gateway model/ });
-  const plan = gateway.getByText("Plan", { exact: true });
-  await expect.element(plan).toBeVisible();
-  await page.getByRole("option", { name: /^Claude Code · LibraOS Gateway/ }).click();
-  await page.getByRole("option", { name: /^Codex(?! ·)/ }).click();
+  // Opening a folded source moves the rows under it, so each is found again.
+  const folded = page.getByRole("option", { name: /: \d+ models?$/ });
+  while ((await folded.all()).length > 0) await folded.first().click();
+  // The key typed into Claude Code or the custom gateway may be another LibraOS account's.
+  await vi.waitFor(() =>
+    expect(billingBadges()).toEqual({
+      "Gateway model": "plan",
+      "Custom model": "gatewayKey",
+      "Sent model": "gatewayKey",
+      "Key model": "metered",
+    }),
+  );
+  const custom = page.getByRole("option", { name: /^Custom model/ });
+  await expect.element(custom.getByText("Plan", { exact: true })).not.toBeInTheDocument();
+  await custom.getByText("Gateway", { exact: true }).hover();
   await expect
-    .element(page.getByRole("option", { name: /^Sent model/ }).getByText("Plan", { exact: true }))
+    .element(
+      page.getByText(
+        /billed to the LibraOS account that owns this key .*may not be the one you're signed in to/i,
+      ),
+    )
     .toBeVisible();
-  // An API key bills per token whatever the LibraOS plan.
-  await expect
-    .element(page.getByRole("option", { name: /^Key model/ }).getByText("Metered"))
-    .toBeVisible();
-  await expect.element(gateway.getByText("Metered")).not.toBeInTheDocument();
-  await plan.hover();
+  await userEvent.unhover(custom.getByText("Gateway", { exact: true }));
+  await page
+    .getByRole("option", { name: /^Gateway model/ })
+    .getByText("Plan", { exact: true })
+    .hover();
   await expect
     .element(
       page.getByText(
@@ -590,6 +622,30 @@ it("says a LibraOS plan covers the Gateway's models, on its agents and a built-i
       ),
     )
     .toBeVisible();
+});
+
+it("claims no LibraOS plan for a Gateway key that was pasted, not made by signing in", async () => {
+  using _plan = withLibraosPlan(true, false);
+  const entries = deriveProviderInstanceEntries([
+    provider("libraosCodex", "codex", {
+      displayName: "Codex · LibraOS",
+      models: [{ slug: "gateway-model", name: "Gateway model", isCustom: false, capabilities: {} }],
+    }),
+  ]);
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={ProviderInstanceId.make("libraosCodex")}
+      model="gateway-model"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await vi.waitFor(() => expect(billingBadges()).toEqual({ "Gateway model": "gatewayKey" }));
 });
 
 // German is "Plan" too; it runs to prove the catalog keeps the badge short.

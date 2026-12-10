@@ -10885,6 +10885,7 @@
   "8c7fb3fc6c822ae6": ["Se factura a la suscripción ", ["plan"]],
   "0e76dd406bc4aab5": "Se factura a tu suscripción",
   "ab3a4171b4eb6f7c": "Usa la cuota de tu plan de LibraOS",
+  "f2be1336e004d645": "Se factura a la cuenta de LibraOS dueña de esta clave",
   "f365e43eb1b70cef": "Se factura por token con créditos de LibraOS",
   "91935319f42cde9e": ["Se factura por token (", ["source"], ")"],
   "b953534dcdccaab9": "Se factura por token (clave de API)",
@@ -12573,6 +12574,12 @@
     "Cubierto por tu plan de LibraOS (",
     ["source"],
     "): usa primero la cuota de tu plan y después créditos."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Se factura a la cuenta de LibraOS dueña de esta clave (",
+    ["source"],
+    "), que puede no ser la cuenta con la que iniciaste sesión."
   ],
   "74dfc120a3a6fccf": "Por uso",
   "3a8a046c7efac934": [

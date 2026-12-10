@@ -10033,6 +10033,7 @@
   "8c7fb3fc6c822ae6": ["计入 ", ["plan"], " 订阅"],
   "0e76dd406bc4aab5": "计入你的订阅",
   "ab3a4171b4eb6f7c": "使用你的 LibraOS 套餐额度",
+  "f2be1336e004d645": "由拥有此密钥的 LibraOS 账号付费",
   "f365e43eb1b70cef": "按 token 从 LibraOS 额度扣费",
   "91935319f42cde9e": ["按 token 计费（", ["source"], "）"],
   "b953534dcdccaab9": "按 token 计费（API 密钥）",
@@ -11613,6 +11614,12 @@
     "由你的 LibraOS 套餐覆盖（",
     ["source"],
     "）：先使用套餐额度，再使用 LibraOS 额度。"
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "由拥有此密钥的 LibraOS 账号付费（",
+    ["source"],
+    "），可能不是你当前登录的账号。"
   ],
   "74dfc120a3a6fccf": "按量计费",
   "3a8a046c7efac934": ["按 token 计费（", ["source"], "）：每轮从你的 LibraOS 额度中扣费。"],

@@ -10975,6 +10975,7 @@
   "8c7fb3fc6c822ae6": ["Über das Abo ", ["plan"], " abgerechnet"],
   "0e76dd406bc4aab5": "Über dein Abo abgerechnet",
   "ab3a4171b4eb6f7c": "Nutzt das Kontingent deines LibraOS-Plans",
+  "f2be1336e004d645": "Abgerechnet über das LibraOS-Konto, dem dieser Schlüssel gehört",
   "f365e43eb1b70cef": "Pro Token über LibraOS-Guthaben abgerechnet",
   "91935319f42cde9e": ["Pro Token abgerechnet (", ["source"], ")"],
   "b953534dcdccaab9": "Pro Token abgerechnet (API-Schlüssel)",
@@ -12674,6 +12675,12 @@
     "Durch deinen LibraOS-Plan abgedeckt (",
     ["source"],
     "): nutzt zuerst das Kontingent deines Plans, dann Guthaben."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Abgerechnet über das LibraOS-Konto, dem dieser Schlüssel gehört (",
+    ["source"],
+    "). Das muss nicht das Konto sein, mit dem du angemeldet bist."
   ],
   "74dfc120a3a6fccf": "Nach Verbrauch",
   "3a8a046c7efac934": [
