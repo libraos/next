@@ -59,9 +59,10 @@ function BillingRouteBadge(props: {
         }
       : props.route === "plan"
         ? {
+            // As short as its neighbours, so a narrow picker keeps the model's name; the tooltip names LibraOS.
             label: gt({
-              context: "badge on a model covered by the user's LibraOS plan",
-            })`LibraOS plan`,
+              context: "short badge on a model covered by the user's LibraOS plan",
+            })`Plan`,
             explanation: gt`Covered by your LibraOS plan (${{ source }}): uses your plan allowance first, then credits.`,
           }
         : {

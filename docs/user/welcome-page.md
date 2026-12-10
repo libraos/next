@@ -89,7 +89,7 @@ send it to the Gateway.
 Each model row also says who pays for a turn:
 
 - **Included**: your own plan's quota (a Claude or ChatGPT subscription).
-- **LibraOS plan**: the LibraOS Gateway while your account has a LibraOS plan.
+- **Plan**: the LibraOS Gateway while your account has a LibraOS plan.
   Turns use the plan's allowance first, then your credits if **Use credits
   after the plan limit** is on.
 - **Metered**: charged per token, from your LibraOS credits on the Gateway
