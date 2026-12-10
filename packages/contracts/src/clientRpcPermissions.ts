@@ -117,6 +117,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdCloudConfigure]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAction]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccess]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceGatewayKey]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceSession]: AuthTerminalOperateScope,
   [WS_METHODS.agentdWorkspacePorts]: AuthTerminalOperateScope,
