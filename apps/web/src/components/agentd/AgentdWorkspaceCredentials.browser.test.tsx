@@ -111,7 +111,7 @@ it("says to sign in inside when this computer has no GitHub sign-in", async () =
     <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
   );
   await expect
-    .element(page.getByText("Sign in inside: open Terminal and run gh auth login."))
+    .element(page.getByText(/Sign in inside: open Terminal and run gh auth login\./))
     .toBeVisible();
   await expect
     .element(page.getByRole("button", { name: /Use this computer’s GitHub sign-in/ }))
@@ -123,6 +123,7 @@ it("sends the model key once and empties the field", async () => {
   await using _screen = await render(
     <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
   );
+  await page.getByRole("button", { name: "Use my own key" }).click();
   await page.getByLabelText("Model API key").fill("sk-example-key");
   await page.getByRole("button", { name: "Set key" }).click();
   expect(inputs()).toContainEqual({
@@ -132,6 +133,65 @@ it("sends the model key once and empties the field", async () => {
     value: "sk-example-key",
   });
   await expect.element(page.getByLabelText("Model API key")).toHaveValue("");
+});
+
+const from = (
+  source: "workspace_key" | "person" | "sign_in" | "console",
+): AgentdWorkspaceCredential => ({
+  kind: "state",
+  state: "ready",
+  reason: null,
+  source,
+  here: null,
+});
+
+it("shows where model access comes from and keeps an own key optional", async () => {
+  setup(({ item }) => (item === "model-key" ? from("workspace_key") : state("ready")));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("Through the LibraOS gateway")).toBeVisible();
+  await expect.element(page.getByLabelText("Model API key")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Use my own key" })).toBeVisible();
+});
+
+it("names each item's source: Console, you, or a sign-in inside", async () => {
+  setup(({ item }) =>
+    item === "git-identity"
+      ? from("console")
+      : item === "github-token"
+        ? from("person")
+        : from("sign_in"),
+  );
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("From LibraOS Console")).toBeVisible();
+  await expect.element(page.getByText("Set by you")).toBeVisible();
+  await expect.element(page.getByText("Signed in inside")).toBeVisible();
+  // A ready git identity isn't asked for again unless the person wants to change it.
+  await expect.element(page.getByLabelText("Email")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Change" }).click();
+  await expect.element(page.getByLabelText("Email")).toBeVisible();
+});
+
+it("marks GitHub optional and says what it's for", async () => {
+  setup(({ item }) => (item === "github-token" ? state("not_signed_in", HERE) : state("ready")));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("Optional", { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByText(/Needed for private repositories, pushes and pull requests\./))
+    .toBeVisible();
+});
+
+it("asks for a model key straight away only when nothing gives model access", async () => {
+  setup(({ item }) => (item === "model-key" ? state("not_signed_in") : state("ready")));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByLabelText("Model API key")).toBeVisible();
 });
 
 it("shows Engine's refusal on the item", async () => {

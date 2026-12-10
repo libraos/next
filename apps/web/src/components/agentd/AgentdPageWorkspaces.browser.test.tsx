@@ -130,6 +130,36 @@ it("says why a workspace can't be opened and keeps Open off", async () => {
   await expect.element(page.getByRole("button", { name: "Open workspace" })).toBeDisabled();
 });
 
+it("says the gateway has workspaces turned off, with no form to open one", async () => {
+  await using _screen = await setup({
+    ...READ,
+    credential: "key_file",
+    canOpen: false,
+    reason: "workspaces_unavailable",
+  });
+  await expect
+    .element(page.getByText("The connected Computing Gateway has workspaces turned off."))
+    .toBeVisible();
+  await expect.element(page.getByLabelText("Name")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Open workspace" }))
+    .not.toBeInTheDocument();
+  // Another gateway may offer them: its key can still be changed.
+  await expect.element(page.getByRole("button", { name: "Remove key" })).toBeVisible();
+});
+
+it("says the same when the gateway refuses an open for having no workspaces", async () => {
+  await using _screen = await setup(READ);
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "error", error: { code: "workspaces_unavailable", message: "501" } },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect
+    .element(page.getByText("The connected Computing Gateway has workspaces turned off."))
+    .toBeVisible();
+});
+
 it("saves a gateway key from the page and reads the defaults again", async () => {
   await using _screen = await setup({
     ...READ,
@@ -177,6 +207,102 @@ it("asks for a name only with an Engine that can't say its defaults", async () =
   await expect.element(page.getByLabelText(/Spending limit/)).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Open workspace" }).click();
   expect(sent()).toEqual([{ name: "dev", action: "open" }]);
+});
+
+const HERE = { gitName: "Ana Example", gitEmail: "ana@example.com", githubAccount: "ana-example" };
+const bring = () =>
+  page.getByRole("checkbox", { name: "Bring GitHub sign-in (ana-example) into this workspace" });
+
+it("names the git identity it will set and opens without GitHub until the person ticks it", async () => {
+  await using _screen = await setup({ ...READ, here: HERE });
+  await expect
+    .element(page.getByText(/Commits inside use Ana Example <ana@example\.com> from this computer/))
+    .toBeVisible();
+  await expect.element(bring()).not.toBeChecked();
+  await expect.element(page.getByText(/works for tasks inside until you remove it/)).toBeVisible();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([{ name: "dev", action: "open", limit: { per: "day", usd: 20 } }]);
+});
+
+it("asks to bring the GitHub sign-in in only once the person ticks it", async () => {
+  await using _screen = await setup({ ...READ, here: HERE });
+  await bring().click();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([
+    { name: "dev", action: "open", limit: { per: "day", usd: 20 }, copyGithub: true },
+  ]);
+});
+
+it("offers no GitHub confirm when this computer has no GitHub sign-in", async () => {
+  await using _screen = await setup({ ...READ, here: { ...HERE, githubAccount: null } });
+  await expect.element(page.getByText(/Commits inside use Ana Example/)).toBeVisible();
+  await expect.element(page.getByRole("checkbox")).not.toBeInTheDocument();
+});
+
+it("says nothing of a git identity this computer doesn't have", async () => {
+  await using _screen = await setup({ ...READ, here: { ...HERE, gitName: "", gitEmail: "" } });
+  await expect.element(bring()).toBeVisible();
+  await expect.element(page.getByText(/Commits inside use/)).not.toBeInTheDocument();
+});
+
+it("shows on the opened workspace's card what was filled in, what failed and what's still to set", async () => {
+  await using _screen = await setup({ ...READ, here: HERE });
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: { ...SAVED, name: "dev", state: "running", localKey: false },
+      toSet: [
+        {
+          item: "model_sign_in",
+          reason: "No model sign-in inside.",
+          oneOf: true,
+          commands: [
+            { where: "inside", command: "claude" },
+            { where: "inside", command: "codex login" },
+          ],
+        },
+      ],
+      filled: [
+        { item: "git-identity", error: { code: "unreachable", message: "It didn't answer." } },
+        { item: "github-token", error: null },
+      ],
+    },
+  });
+  fake.listRefreshed.mockImplementation(() =>
+    fake.list([{ ...SAVED, name: "dev", state: "running", localKey: false }]),
+  );
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  const card = page.getByRole("listitem").filter({ hasText: "dev" });
+  await expect.element(card.getByText(/Couldn’t set the git identity inside/)).toBeVisible();
+  await expect.element(card.getByText("It didn't answer.")).toBeVisible();
+  await expect.element(card.getByText("GitHub sign-in brought in.")).toBeVisible();
+  await expect.element(card.getByText("Still to set inside")).toBeVisible();
+  await expect.element(card.getByText("No model sign-in inside.")).toBeVisible();
+  await expect.element(card.getByText("codex login")).toBeVisible();
+  await expect
+    .element(card.getByText(/Any one of these, in the workspace’s Terminal/))
+    .toBeVisible();
+});
+
+it("shows nothing more after an open with nothing left to set", async () => {
+  await using _screen = await setup(READ);
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: { ...SAVED, name: "dev", state: "running", localKey: false },
+      toSet: [],
+      filled: [{ item: "git-identity", error: null }],
+    },
+  });
+  fake.listRefreshed.mockImplementation(() =>
+    fake.list([{ ...SAVED, name: "dev", state: "running", localKey: false }]),
+  );
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  const card = page.getByRole("listitem").filter({ hasText: "dev" });
+  await expect.element(card.getByText("Git identity set from this computer.")).toBeVisible();
+  await expect.element(card.getByText("Still to set inside")).not.toBeInTheDocument();
 });
 
 it("keeps Wake on a saved workspace's card and Remove behind its name and the question", async () => {

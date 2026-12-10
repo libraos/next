@@ -4,6 +4,7 @@ import {
   AgentdWorkspaceName,
   AgentdWorkspaceRemains,
   AgentdWorkspaceState,
+  AgentdWorkspaceToSet,
   type AgentdError,
   type AgentdStartTaskResult,
   type AgentdWorkspace,
@@ -34,6 +35,7 @@ const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
 const isRow = Schema.is(AgentdHandoffListJsonRow);
+const isToSetItem = Schema.is(AgentdWorkspaceToSet.fields.item);
 
 export type Output = {
   readonly stdout: string;
@@ -209,6 +211,31 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
   };
 }
 
+/** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
+function toSetOf(value: unknown): Array<AgentdWorkspaceToSet> | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((entry) => {
+    const raw = record(entry);
+    if (raw === null || !isToSetItem(raw.item)) return [];
+    const commands = Array.isArray(raw.commands) ? raw.commands : [];
+    return [
+      {
+        item: raw.item,
+        reason: text(raw.reason) ?? "",
+        oneOf: raw.one_of === true,
+        commands: commands.flatMap((line) => {
+          const command = record(line);
+          const where = command?.where;
+          const shown = text(command?.command);
+          return (where === "here" || where === "inside") && shown !== null
+            ? [{ where, command: shown }]
+            : [];
+        }),
+      },
+    ];
+  });
+}
+
 /** open's stages come first; its last line, like every other command's only one, is the answer. */
 export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   const last = lines(output.stdout).at(-1);
@@ -221,7 +248,12 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   if (refusal !== null) return { kind: "error", error: refusal };
   if (output.code !== 0) return failed;
   const workspace = workspaceOf(last.workspace);
-  if (workspace !== null) return { kind: "workspace", workspace };
+  if (workspace !== null) {
+    const toSet = toSetOf(record(last.workspace)?.to_set);
+    return toSet === null
+      ? { kind: "workspace", workspace }
+      : { kind: "workspace", workspace, toSet };
+  }
   const removed = record(last.removed);
   if (removed !== null && isName(removed.name))
     return {

@@ -1,8 +1,11 @@
 import type {
   AgentdError,
+  AgentdWorkspaceActionResult,
   AgentdWorkspaceCredential,
   AgentdWorkspaceCredentialHere,
   AgentdWorkspaceCredentialInput,
+  AgentdWorkspaceFilled,
+  AgentdWorkspaceToSet,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
@@ -21,6 +24,7 @@ const OLDER = "This LibraOS Engine can’t set credentials in a workspace. Updat
 const NO_GITHUB =
   "This computer has no GitHub sign-in to copy. Run gh auth login here, or sign in inside the workspace.";
 const CHECKED = ["ready", "not_set", "not_signed_in", "unknown"] as const;
+const SOURCES = ["workspace_key", "person", "sign_in", "console"] as const;
 
 const refused = (code: "failed" | "invalid_value", message: string) =>
   ({ kind: "error", error: { code, message } }) satisfies AgentdWorkspaceCredential;
@@ -40,15 +44,26 @@ export function credentialAnswerOf(output: Output): AgentdWorkspaceCredential {
   const check = record(last?.check);
   if (check === null) return refused("failed", FAILED);
   const state = CHECKED.find((word) => word === check.state) ?? "unknown";
+  const source = state === "ready" ? SOURCES.find((word) => word === check.source) : undefined;
   return {
     kind: "state",
     state,
     reason: state === "ready" ? null : text(check.reason),
+    ...(source === undefined ? {} : { source }),
     here: null,
   };
 }
 
 const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+
+/** Engine removes keys from its messages; a token piped in is taken out here as well. */
+function withoutSecret(answer: AgentdWorkspaceCredential, secret: string) {
+  if (answer.kind !== "error" || secret === "") return answer;
+  return {
+    ...answer,
+    error: { ...answer.error, message: answer.error.message.split(secret).join("[redacted]") },
+  };
+}
 
 export const makeWorkspaceCredentials = ({
   binary,
@@ -81,60 +96,135 @@ export const makeWorkspaceCredentials = ({
       Effect.orElseSucceed(() => ""),
     );
 
-  const here = Effect.fn("AgentdWorkspaceCredentials.here")(function* (
+  const gitIdentity = () =>
+    Effect.all(
+      [
+        local("git", ["config", "--global", "--get", "user.name"]),
+        local("git", ["config", "--global", "--get", "user.email"]),
+      ],
+      { concurrency: "unbounded" },
+    );
+  const githubAccount = () =>
+    local("gh", ["api", "user", "--jq", ".login"]).pipe(
+      Effect.map((login) => (GITHUB_LOGIN.test(login) ? login : null)),
+    );
+
+  const offer = Effect.fn("AgentdWorkspaceCredentials.offer")(function* (
     item: AgentdWorkspaceCredentialInput["item"],
   ) {
     if (item === "git-identity") {
-      const [gitName, gitEmail] = yield* Effect.all(
-        [
-          local("git", ["config", "--global", "--get", "user.name"]),
-          local("git", ["config", "--global", "--get", "user.email"]),
-        ],
-        { concurrency: "unbounded" },
-      );
+      const [gitName, gitEmail] = yield* gitIdentity();
       return { gitName, gitEmail, githubAccount: null } satisfies AgentdWorkspaceCredentialHere;
     }
-    if (item === "github-token") {
-      const login = yield* local("gh", ["api", "user", "--jq", ".login"]);
+    if (item === "github-token")
       return {
         gitName: "",
         gitEmail: "",
-        githubAccount: GITHUB_LOGIN.test(login) ? login : null,
+        githubAccount: yield* githubAccount(),
       } satisfies AgentdWorkspaceCredentialHere;
-    }
     return null;
   });
 
-  return {
-    credential: Effect.fn("AgentdWorkspaceCredentials.credential")(function* ({
-      name,
-      item,
-      action,
-      value,
-    }: AgentdWorkspaceCredentialInput) {
-      const set = ["workspace", "set", name, item] as const;
-      switch (action) {
-        case "check": {
-          const [answer, offer] = yield* Effect.all(
-            [engine(["workspace", "check", name, item, "--json"]), here(item)],
-            { concurrency: "unbounded" },
-          );
-          return answer.kind === "state" ? { ...answer, here: offer } : answer;
-        }
-        case "clear":
-          return yield* engine([...set, "--clear", "--json"]);
-        case "set":
-          if (value === undefined || value.trim() === "")
-            return refused("invalid_value", "Enter a value to save.");
-          return yield* engine([...set, "--json"], `${value.replace(/\n+$/, "")}\n`);
-        case "copy": {
-          if (item !== "github-token") return refused("failed", FAILED);
-          // Read here and piped on, so the token reaches no client, argument or log.
-          const token = yield* local("gh", ["auth", "token", "--hostname", "github.com"]);
-          if (token === "") return refused("failed", NO_GITHUB);
-          return yield* engine([...set, "--json"], `${token}\n`);
-        }
+  /** Read here and piped on, so the token reaches no client, argument or log. */
+  const copyGithub = Effect.fn("AgentdWorkspaceCredentials.copyGithub")(function* (name: string) {
+    const token = yield* local("gh", ["auth", "token", "--hostname", "github.com"]);
+    if (token === "") return refused("failed", NO_GITHUB);
+    return withoutSecret(
+      yield* engine(["workspace", "set", name, "github-token", "--json"], `${token}\n`),
+      token,
+    );
+  });
+
+  const credential = Effect.fn("AgentdWorkspaceCredentials.credential")(function* ({
+    name,
+    item,
+    action,
+    value,
+  }: AgentdWorkspaceCredentialInput) {
+    const set = ["workspace", "set", name, item] as const;
+    switch (action) {
+      case "check": {
+        const [answer, here] = yield* Effect.all(
+          [engine(["workspace", "check", name, item, "--json"]), offer(item)],
+          { concurrency: "unbounded" },
+        );
+        return answer.kind === "state" ? { ...answer, here } : answer;
       }
+      case "clear":
+        return yield* engine([...set, "--clear", "--json"]);
+      case "set":
+        if (value === undefined || value.trim() === "")
+          return refused("invalid_value", "Enter a value to save.");
+        return yield* engine([...set, "--json"], `${value.replace(/\n+$/, "")}\n`);
+      case "copy":
+        if (item !== "github-token") return refused("failed", FAILED);
+        return yield* copyGithub(name);
+    }
+  });
+
+  return {
+    credential,
+    /** This computer's git identity and GitHub account, for the create form to name. */
+    here: Effect.fn("AgentdWorkspaceCredentials.here")(function* () {
+      const [[gitName, gitEmail], account] = yield* Effect.all([gitIdentity(), githubAccount()], {
+        concurrency: "unbounded",
+      });
+      return { gitName, gitEmail, githubAccount: account } satisfies AgentdWorkspaceCredentialHere;
+    }),
+    /**
+     * After an open: sets this computer's git identity and, only with the person's tick, copies its
+     * GitHub sign-in, each only while Engine still lists it (so not what Console gave). A failure is
+     * reported beside the open, never instead of it.
+     */
+    fillAfterOpen: Effect.fn("AgentdWorkspaceCredentials.fillAfterOpen")(function* (
+      result: AgentdWorkspaceActionResult,
+      withGithub: boolean,
+    ) {
+      if (result.kind !== "workspace") return result;
+      const name = result.workspace.name;
+      const toSet = result.toSet;
+      // An Engine whose open names nothing to set is asked item by item.
+      const needs = (item: AgentdWorkspaceToSet["item"], check: "git-identity" | "github-token") =>
+        toSet !== undefined
+          ? Effect.succeed(toSet.some((entry) => entry.item === item))
+          : engine(["workspace", "check", name, check, "--json"]).pipe(
+              Effect.map(
+                (answer) =>
+                  answer.kind === "state" &&
+                  (answer.state === "not_set" || answer.state === "not_signed_in"),
+              ),
+            );
+      const filled: Array<AgentdWorkspaceFilled> = [];
+      const note = (item: AgentdWorkspaceFilled["item"], answer: AgentdWorkspaceCredential) =>
+        filled.push({ item, error: answer.kind === "error" ? answer.error : null });
+      if (yield* needs("git_identity", "git-identity")) {
+        const [gitName, gitEmail] = yield* gitIdentity();
+        if (gitName !== "" && gitEmail !== "" && !/[\r\n]/.test(gitName + gitEmail))
+          note(
+            "git-identity",
+            yield* engine(
+              ["workspace", "set", name, "git-identity", "--json"],
+              `${gitName}\n${gitEmail}\n`,
+            ),
+          );
+      }
+      if (withGithub && (yield* needs("github", "github-token")))
+        note("github-token", yield* copyGithub(name));
+      if (filled.length === 0) return result;
+      const done = new Set(filled.filter((entry) => entry.error === null).map((e) => e.item));
+      return {
+        ...result,
+        ...(toSet === undefined
+          ? {}
+          : {
+              toSet: toSet.filter(
+                (entry) =>
+                  !(entry.item === "git_identity" && done.has("git-identity")) &&
+                  !(entry.item === "github" && done.has("github-token")),
+              ),
+            }),
+        filled,
+      };
     }),
   };
 };

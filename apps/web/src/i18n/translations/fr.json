@@ -9879,7 +9879,38 @@
     " disponibles"
   ],
   "f29da840d94956dd": "À la limite, l’espace de travail est enregistré et son disque est conservé.",
+  "55cf90f9052f844e": [
+    "Les commits à l’intérieur utilisent ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "> de cet ordinateur, sauf si LibraOS Console donne à l’espace de travail sa propre identité."
+  ],
+  "fb01818505073d36": [
+    "Apporter la connexion GitHub (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") dans cet espace de travail"
+  ],
+  "39a3f5cc1e7e5f51": "Son jeton sert aux tâches à l’intérieur jusqu’à ce que vous le retiriez là-bas ou supprimiez l’espace de travail.",
   "7f0099ebf8d828f8": "Utilise des minuscules, des chiffres et des tirets, en commençant par une lettre ou un chiffre.",
+  "82af73a10cdfa071": "Identité Git définie depuis cet ordinateur.",
+  "804c40ce98ffcb30": "Connexion GitHub apportée.",
+  "d1c239345cddfebf": "Impossible de définir l’identité Git à l’intérieur. Définissez-la depuis Identifiants dans ses détails.",
+  "4a4bd6ae98f44a32": "Impossible d’apporter la connexion GitHub. Réessayez depuis Identifiants dans ses détails.",
+  "e47b7eeb4787aae7": "Reste à configurer à l’intérieur",
+  "815faa66c5c350ce": "Une seule de ces commandes suffit, sur cet ordinateur :",
+  "698f9c9c26636045": "Sur cet ordinateur :",
+  "88bbdd642b6fe51c": "Une seule de ces commandes suffit, dans le terminal de l’espace de travail :",
+  "9b2d66ed0dc76bd6": "Dans le terminal de l’espace de travail :",
   "3916d497fa9ed796": "Enregistrez une clé de passerelle ci-dessus pour ouvrir un espace de travail.",
   "d52442a6b1b7240e": "Acceptez d’abord l’accord de LibraOS Engine : configurez LibraOS Engine sur cette page.",
   "6c3f12e5d1616aea": "Il ne reste plus de marge dans votre budget pour faire fonctionner un espace de travail.",
@@ -10070,6 +10101,7 @@
   "85dce58cc95211df": "Afficher",
   "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
   "48b13cebee0c5676": "La session SSH est terminée.",
+  "ef411c0d89c9eed1": "Le Computing Gateway connecté a désactivé les espaces de travail.",
   "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
   "4c4d6961131cdca2": "Cet espace de travail n’autorise pas les sessions d’IA. Activez d’abord « Autoriser les sessions d’IA » dans ses détails.",
   "341de6eac3abd59b": "Vous seul pouvez faire cela, pas une session d’IA.",
@@ -10113,6 +10145,7 @@
   "cf7c73410315c8c6": "Retirer",
   "8f5e3aa9a5952dd7": "Ils restent dans l’espace de travail lors de la mise en veille et du réveil, jusqu’à ce que vous les retiriez. Une fois enregistrés, ils ne sont plus jamais affichés.",
   "2ed6574923d52e3e": "Identité Git",
+  "72dd69b7846e2a90": "Modifier",
   "effdcd633af15789": "E-mail",
   "24e28240329753a5": "Définir l’identité",
   "7ca9c9a15764489d": "GitHub",
@@ -10124,6 +10157,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Nécessaire pour les dépôts privés, les pushs et les pull requests.",
   "fd347d76d87b2be3": "Connectez-vous à l’intérieur : ouvrez le terminal et lancez gh auth login.",
   "6bae8175c978fdc4": [
     "Cela copie dans l’espace de travail le jeton GitHub que cet ordinateur utilise pour ",
@@ -10134,10 +10168,17 @@
     ". Ou connectez-vous plutôt à l’intérieur : ouvrez le terminal et lancez gh auth login."
   ],
   "8257030da7a4ad4e": "Modèle",
+  "830a18185699d483": "Utiliser ma propre clé",
   "19cdb711743b8718": "Clé d’API du modèle",
   "f3ef6f351a60dd01": "Définir la clé",
-  "8e57e6f210b658be": "Une clé LibraOS ou une autre clé d’API de modèle, pour les workers Claude et Codex à l’intérieur. Ou connectez-vous à un abonnement Claude ou ChatGPT à l’intérieur : ouvrez le terminal et lancez claude, ou codex login.",
+  "9e99fa51a2a7d63d": "Facultatif : LibraOS Engine donne à l’espace de travail sa propre clé issue de la passerelle. Utilisez plutôt une clé LibraOS ou une autre clé d’API de modèle pour les workers Claude et Codex à l’intérieur. Ou connectez-vous à l’intérieur à un abonnement Claude ou ChatGPT : ouvrez le terminal et lancez claude, ou codex login.",
+  "467bafaa8899a4d8": "Facultatif",
   "fc05a3512bf05489": "Vérification…",
+  "db282f2c4cfba678": "De LibraOS Console",
+  "1a08c45514763eba": "Via la passerelle LibraOS",
+  "cf4068e0a1ce9d90": "Connecté à l’intérieur",
+  "36299cd8d0e6c714": "Votre propre clé",
+  "3c4dfb8108ae82ec": "Définie par vous",
   "dab1607c14cbd7c4": "Non défini",
   "d817e1150bd781f2": "Non connecté",
   "382c2e1d8621b6ec": "Impossible à déterminer",
@@ -11191,6 +11232,7 @@
   "6961eb2f5b2c4d11": "Check command",
   "f87c96de3372e731": "Without a check command, you’ll need to accept the result yourself.",
   "b725d5af5e6ac805": "Worker",
+  "420c9cc6bb0f2a87": "Depuis vos réglages. Vous pouvez en choisir un autre pour cette tâche.",
   "292e58d23526e9f4": "Choose a worker",
   "52e047cbd5b4ee1f": "Budget (facultatif)",
   "bd5324bc98d86ec6": "Budget",

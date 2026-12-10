@@ -9807,7 +9807,38 @@
     " disponibles"
   ],
   "f29da840d94956dd": "Al llegar al límite, el espacio de trabajo se guarda y su disco se conserva.",
+  "55cf90f9052f844e": [
+    "Los commits dentro usan ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "> de este equipo, salvo que LibraOS Console le dé al espacio de trabajo una identidad propia."
+  ],
+  "fb01818505073d36": [
+    "Traer el inicio de sesión de GitHub (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") a este espacio de trabajo"
+  ],
+  "39a3f5cc1e7e5f51": "Su token sirve para las tareas de dentro hasta que lo quites allí o quites el espacio de trabajo.",
   "7f0099ebf8d828f8": "Usa minúsculas, dígitos y guiones, empezando por una letra o un dígito.",
+  "82af73a10cdfa071": "Identidad de Git establecida desde este equipo.",
+  "804c40ce98ffcb30": "Inicio de sesión de GitHub traído.",
+  "d1c239345cddfebf": "No se pudo establecer la identidad de Git dentro. Establécela desde Credenciales en sus detalles.",
+  "4a4bd6ae98f44a32": "No se pudo traer el inicio de sesión de GitHub. Vuelve a intentarlo desde Credenciales en sus detalles.",
+  "e47b7eeb4787aae7": "Falta configurar dentro",
+  "815faa66c5c350ce": "Basta con uno de estos, en este equipo:",
+  "698f9c9c26636045": "En este equipo:",
+  "88bbdd642b6fe51c": "Basta con uno de estos, en la terminal del espacio de trabajo:",
+  "9b2d66ed0dc76bd6": "En la terminal del espacio de trabajo:",
   "3916d497fa9ed796": "Guarda arriba una clave de gateway para abrir un espacio de trabajo.",
   "d52442a6b1b7240e": "Acepta primero el acuerdo de LibraOS Engine: configura LibraOS Engine en esta página.",
   "6c3f12e5d1616aea": "No queda margen en tu presupuesto para ejecutar un espacio de trabajo.",
@@ -9995,6 +10026,7 @@
   "85dce58cc95211df": "Mostrar",
   "9807a16f5d609c2c": "El panel se abrió en tu navegador. Sigue activo hasta que lo cierres aquí.",
   "48b13cebee0c5676": "La sesión SSH terminó.",
+  "ef411c0d89c9eed1": "El Computing Gateway conectado tiene los espacios de trabajo desactivados.",
   "76c5223fcdcbed25": "Los espacios de trabajo solo se pueden administrar desde la sesión de una persona, no desde la de un agente.",
   "4c4d6961131cdca2": "Este espacio de trabajo no permite sesiones de IA. Activa primero «Permitir sesiones de IA» en sus detalles.",
   "341de6eac3abd59b": "Solo tú puedes hacer esto, no una sesión de IA.",
@@ -10038,6 +10070,7 @@
   "cf7c73410315c8c6": "Quitar",
   "8f5e3aa9a5952dd7": "Se quedan dentro del espacio de trabajo al guardarlo y reactivarlo, hasta que las quites. Una vez guardadas, no se vuelven a mostrar.",
   "2ed6574923d52e3e": "Identidad de Git",
+  "72dd69b7846e2a90": "Cambiar",
   "effdcd633af15789": "Correo electrónico",
   "24e28240329753a5": "Establecer identidad",
   "7ca9c9a15764489d": "GitHub",
@@ -10049,6 +10082,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Necesario para repositorios privados, pushes y pull requests.",
   "fd347d76d87b2be3": "Inicia sesión dentro: abre la terminal y ejecuta gh auth login.",
   "6bae8175c978fdc4": [
     "Esto copia en el espacio de trabajo el token de GitHub que este equipo usa para ",
@@ -10059,10 +10093,17 @@
     ". O inicia sesión dentro: abre la terminal y ejecuta gh auth login."
   ],
   "8257030da7a4ad4e": "Modelo",
+  "830a18185699d483": "Usar mi propia clave",
   "19cdb711743b8718": "Clave de API del modelo",
   "f3ef6f351a60dd01": "Establecer clave",
-  "8e57e6f210b658be": "Una clave de LibraOS u otra clave de API de modelos, para los workers de Claude y Codex de dentro. O inicia sesión en una suscripción de Claude o ChatGPT dentro: abre la terminal y ejecuta claude, o codex login.",
+  "9e99fa51a2a7d63d": "Opcional: LibraOS Engine le da al espacio de trabajo una clave propia del gateway. Usa en su lugar una clave de LibraOS u otra clave de API de modelo para los workers de Claude y Codex de dentro. O inicia sesión dentro en una suscripción de Claude o ChatGPT: abre la terminal y ejecuta claude o codex login.",
+  "467bafaa8899a4d8": "Opcional",
   "fc05a3512bf05489": "Comprobando…",
+  "db282f2c4cfba678": "De LibraOS Console",
+  "1a08c45514763eba": "A través del gateway de LibraOS",
+  "cf4068e0a1ce9d90": "Sesión iniciada dentro",
+  "36299cd8d0e6c714": "Tu propia clave",
+  "3c4dfb8108ae82ec": "Establecida por ti",
   "dab1607c14cbd7c4": "Sin configurar",
   "d817e1150bd781f2": "Sin iniciar sesión",
   "382c2e1d8621b6ec": "No se pudo saber",
@@ -11106,6 +11147,7 @@
   "6961eb2f5b2c4d11": "Check command",
   "f87c96de3372e731": "Without a check command, you’ll need to accept the result yourself.",
   "b725d5af5e6ac805": "Worker",
+  "420c9cc6bb0f2a87": "De tu configuración. Puedes elegir otro para esta tarea.",
   "292e58d23526e9f4": "Choose a worker",
   "52e047cbd5b4ee1f": "Presupuesto (opcional)",
   "bd5324bc98d86ec6": "Budget",
