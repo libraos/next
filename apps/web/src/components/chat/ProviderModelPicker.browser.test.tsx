@@ -570,12 +570,12 @@ it("says a LibraOS plan covers the Gateway's models, on its agents and a built-i
   );
   await screen.getByRole("button", { name: "Choose model" }).click();
   const gateway = page.getByRole("option", { name: /^Gateway model/ });
-  const plan = gateway.getByText("LibraOS plan");
+  const plan = gateway.getByText("Plan", { exact: true });
   await expect.element(plan).toBeVisible();
   await page.getByRole("option", { name: /^Claude Code · LibraOS Gateway/ }).click();
   await page.getByRole("option", { name: /^Codex(?! ·)/ }).click();
   await expect
-    .element(page.getByRole("option", { name: /^Sent model/ }).getByText("LibraOS plan"))
+    .element(page.getByRole("option", { name: /^Sent model/ }).getByText("Plan", { exact: true }))
     .toBeVisible();
   // An API key bills per token whatever the LibraOS plan.
   await expect
@@ -591,6 +591,46 @@ it("says a LibraOS plan covers the Gateway's models, on its agents and a built-i
     )
     .toBeVisible();
 });
+
+// German is "Plan" too; it runs to prove the catalog keeps the badge short.
+it.each(["en", "de"])(
+  "keeps model names whole beside the plan badge at 420 px (%s)",
+  async (locale) => {
+    using _plan = withLibraosPlan(true);
+    await page.viewport(420, 800);
+    const names = ["Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5"];
+    const entries = deriveProviderInstanceEntries([
+      provider("libraosClaude", "claudeAgent", {
+        displayName: "Claude Code · LibraOS",
+        models: names.map((name) => ({ slug: name, name, isCustom: false, capabilities: {} })),
+      }),
+    ]);
+    await using screen = await render(
+      <ProviderModelPicker
+        environmentId={null}
+        activeInstanceId={ProviderInstanceId.make("libraosClaude")}
+        // The selected row also carries a check mark, so it has the least room.
+        model="Claude Sonnet 5.5"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        triggerAriaLabel="Choose model"
+        onInstanceModelChange={vi.fn()}
+      />,
+      { locale },
+    );
+    await screen.getByRole("button", { name: "Choose model" }).click();
+    for (const name of names) {
+      const row = page.getByRole("option", { name: new RegExp(`^${name}`) });
+      await expect.element(row.getByText("Plan", { exact: true })).toBeVisible();
+      const nameText = [...row.element().querySelectorAll<HTMLElement>(".truncate")].find(
+        (element) => element.firstChild?.textContent === name,
+      );
+      expect(nameText, name).toBeDefined();
+      expect(nameText!.scrollWidth, name).toBeLessThanOrEqual(nameText!.clientWidth);
+    }
+  },
+);
 
 it("marks a Claude model served by a third-party relay", async () => {
   const entries = deriveProviderInstanceEntries(
