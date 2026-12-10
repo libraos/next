@@ -8,10 +8,10 @@ export function usePluginOriginLabel() {
   const gt = useGT();
   return (origin: AgentdPluginOrigin) =>
     origin.kind === "official"
-      ? gt("Official", { $context: "plugin source: the LibraOS catalogue" })
+      ? gt({ context: "plugin source: the LibraOS catalogue" })`Official`
       : origin.kind === "local"
-        ? gt("Local", { $context: "plugin source: a folder on this computer" })
-        : gt("{owner} (private)", { owner: origin.repository.split("/")[0] ?? origin.repository });
+        ? gt({ context: "plugin source: a folder on this computer" })`Local`
+        : gt`${{ owner: origin.repository.split("/")[0] ?? origin.repository }} (private)`;
 }
 
 export function PluginOriginBadge({ origin }: { readonly origin: AgentdPluginOrigin }) {

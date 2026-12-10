@@ -429,19 +429,19 @@ function WhereChoice({
     switch (workspace.state) {
       case "saved":
       case "saving":
-        return gt("Workspace {name} (saved: Start wakes it)", { name: workspace.name });
+        return gt`Workspace ${{ name: workspace.name }} (saved: Start wakes it)`;
       case "saved_at_limit":
-        return gt("Workspace {name} (saved at its spending limit)", { name: workspace.name });
+        return gt`Workspace ${{ name: workspace.name }} (saved at its spending limit)`;
       case "unreachable":
-        return gt("Workspace {name} (can’t be reached)", { name: workspace.name });
+        return gt`Workspace ${{ name: workspace.name }} (can’t be reached)`;
       default:
-        return gt("Workspace {name}", { name: workspace.name });
+        return gt`Workspace ${{ name: workspace.name }}`;
     }
   };
   const items: Record<string, string> = {
-    ...(routing ? { auto: gt("Automatic") } : {}),
-    local: gt("This machine"),
-    ...(offersCloud ? { cloud: gt("Cloud Workers") } : {}),
+    ...(routing ? { auto: gt`Automatic` } : {}),
+    local: gt`This machine`,
+    ...(offersCloud ? { cloud: gt`Cloud Workers` } : {}),
     ...Object.fromEntries(
       cloud.workspaces.map((workspace) => [
         `workspace:${workspace.name}`,
@@ -679,8 +679,8 @@ export function StartTaskCloud({
         }).format(setup.balanceUsd);
   const modelAccessItems = {
     libraos: "LibraOS",
-    byok: gt("Your API key"),
-    subscription: gt("Your subscription"),
+    byok: gt`Your API key`,
+    subscription: gt`Your subscription`,
   };
   const subscriptionChoice = modelAccessChoices(cloud.subscription)[2];
   const libraosApp = isLibraosJobApi(setup.setupUrl);
@@ -1198,10 +1198,8 @@ function SubscriptionPlan({
   const { plan, subscription, planProblem } = cloud;
   const codexSupported = subscription?.codex.supported === true;
   const planItems = {
-    claude: gt("Claude (Claude Code)"),
-    codex: codexSupported
-      ? gt("ChatGPT (Codex)")
-      : gt("ChatGPT (Codex): needs a newer LibraOS Engine"),
+    claude: gt`Claude (Claude Code)`,
+    codex: codexSupported ? gt`ChatGPT (Codex)` : gt`ChatGPT (Codex): needs a newer LibraOS Engine`,
   };
   const state = subscription?.[plan] ?? null;
   const expires =

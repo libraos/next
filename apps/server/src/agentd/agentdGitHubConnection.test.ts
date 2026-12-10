@@ -8,23 +8,28 @@ import * as Redacted from "effect/Redacted";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import * as AgentdGitHubConnection from "./agentdGitHubConnection.ts";
 
-const read = (drivers: ReadonlyArray<SourceControlBuiltInDrivers.SourceControlDriverEntry>) =>
+const read = (drivers: ReadonlyArray<SourceControlDriverInstance>) =>
   Effect.gen(function* () {
     const connection = yield* AgentdGitHubConnection.AgentdGitHubConnection;
     return yield* connection.credential("acme/private");
   }).pipe(
     Effect.provide(
       AgentdGitHubConnection.layer.pipe(
-        Layer.provide(Layer.succeed(SourceControlBuiltInDrivers.SourceControlDrivers, drivers)),
+        Layer.provide(
+          Layer.succeed(
+            SourceControlBuiltInDrivers.SourceControlDrivers,
+            SourceControlBuiltInDrivers.fromInstances(drivers),
+          ),
+        ),
       ),
     ),
   );
 
 const entry = (kind: string, instance: Partial<SourceControlDriverInstance>) =>
   ({
-    driver: { kind },
-    instance,
-  }) as unknown as SourceControlBuiltInDrivers.SourceControlDriverEntry;
+    ...instance,
+    sourceControl: { kind },
+  }) as unknown as SourceControlDriverInstance;
 
 it.effect("asks the GitHub driver's connection for github.com and that repository only", () =>
   Effect.gen(function* () {

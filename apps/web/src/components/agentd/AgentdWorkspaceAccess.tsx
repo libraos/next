@@ -72,7 +72,7 @@ export function AgentdWorkspaceAccess({
       ? result.value
       : ({
           kind: "error",
-          error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
+          error: { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
         } satisfies AgentdWorkspaceSession);
   }
 
@@ -280,7 +280,7 @@ function WorkspaceTerminal({
         threadRef={scopeThreadRef(environmentId, threadId)}
         threadId={threadId}
         terminalId={terminal.terminalId}
-        terminalLabel={gt("Workspace {name}", { name })}
+        terminalLabel={gt`Workspace ${{ name }}`}
         cwd={terminal.cwd}
         advancedTypography={advancedTypography}
         onSessionExited={onEnded}
@@ -303,7 +303,7 @@ export function WorkspaceDetails({
   const gt = useGT();
   return (
     <section
-      aria-label={gt("Details of {name}", { name })}
+      aria-label={gt`Details of ${{ name }}`}
       className="space-y-2 border-t border-border pt-2"
     >
       {children}

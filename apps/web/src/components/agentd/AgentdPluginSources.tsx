@@ -85,7 +85,7 @@ export function AgentdPluginSources({
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
       if (refused?.(error) !== true) {
-        setFailure(error instanceof Error ? error.message : gt("Nothing was changed."));
+        setFailure(error instanceof Error ? error.message : gt`Nothing was changed.`);
       }
     } else after?.(result.value);
     onChanged();
@@ -136,7 +136,7 @@ export function AgentdPluginSources({
               <span className="font-mono text-xs">{source.repository}</span>
               {source.official ? (
                 <Badge variant="outline">
-                  {gt("Official", { $context: "plugin source: the LibraOS catalogue" })}
+                  {gt({ context: "plugin source: the LibraOS catalogue" })`Official`}
                 </Badge>
               ) : source.hasToken ? (
                 <Badge variant="info">
@@ -145,8 +145,8 @@ export function AgentdPluginSources({
               ) : source.githubConnection === true ? (
                 <Badge variant="info">
                   {account === null
-                    ? gt("Uses your GitHub connection")
-                    : gt("Uses your GitHub connection ({account})", { account })}
+                    ? gt`Uses your GitHub connection`
+                    : gt`Uses your GitHub connection (${{ account }})`}
                 </Badge>
               ) : null}
               {source.state === "none" ? (
@@ -160,10 +160,9 @@ export function AgentdPluginSources({
               ) : null}
               {source.fetchedAt === undefined ? null : (
                 <span className="text-muted-foreground text-xs">
-                  {gt("Read {when}", {
-                    when: formatRelativeTimeLabel(source.fetchedAt, undefined, messages),
-                    $context: "when a plugin catalogue was last read, such as 5m ago",
-                  })}
+                  {gt({
+                    context: "when a plugin catalogue was last read, such as 5m ago",
+                  })`Read ${{ when: formatRelativeTimeLabel(source.fetchedAt, undefined, messages) }}`}
                 </span>
               )}
               {source.official ? null : (
@@ -175,7 +174,7 @@ export function AgentdPluginSources({
                   disabled={!canChange || busy}
                   onClick={() => setRemoving(source.repository)}
                 >
-                  {gt("Remove {repository}", { repository: source.repository })}
+                  {gt`Remove ${{ repository: source.repository }}`}
                 </Button>
               )}
             </li>
@@ -306,17 +305,10 @@ export function AgentdPluginSources({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {!askConnected
-                ? gt("Connect GitHub to read {repository}", {
-                    repository: asking?.repository ?? "",
-                  })
+                ? gt`Connect GitHub to read ${{ repository: asking?.repository ?? "" }}`
                 : account === null
-                  ? gt("Use your GitHub connection to read {repository}?", {
-                      repository: asking?.repository ?? "",
-                    })
-                  : gt("Use your GitHub connection ({account}) to read {repository}?", {
-                      account,
-                      repository: asking?.repository ?? "",
-                    })}
+                  ? gt`Use your GitHub connection to read ${{ repository: asking?.repository ?? "" }}?`
+                  : gt`Use your GitHub connection (${{ account }}) to read ${{ repository: asking?.repository ?? "" }}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {askConnected ? (
@@ -349,7 +341,7 @@ export function AgentdPluginSources({
                 }
               }}
             >
-              {askConnected ? gt("Use my GitHub connection") : gt("Try again")}
+              {askConnected ? gt`Use my GitHub connection` : gt`Try again`}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
@@ -363,7 +355,7 @@ export function AgentdPluginSources({
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {gt("Remove the catalogue {repository}?", { repository: removing ?? "" })}
+              {gt`Remove the catalogue ${{ repository: removing ?? "" }}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               <T>

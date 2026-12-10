@@ -173,7 +173,7 @@ export function CloudRepositoryField({
             onMouseDown={(event) => event.preventDefault()}
             onClick={onCommit}
           >
-            {gt("Use {repository}", { repository: typed })}
+            {gt`Use ${{ repository: typed }}`}
           </Button>
         ) : null}
       </div>
@@ -247,13 +247,13 @@ export function CloudRepositoryPicker({
   const privateRepos = new Set(matches.filter((repo) => repo.private).map((repo) => repo.fullName));
   const status =
     searching && remote.data === null && remote.error === null
-      ? gt("Searching GitHub repositories…")
+      ? gt`Searching GitHub repositories…`
       : searching && remoteList === null
-        ? gt("Couldn’t search your GitHub repositories.")
+        ? gt`Couldn’t search your GitHub repositories.`
         : matches.length > SHOWN
-          ? gt("Showing the first {shown}. Type to search for more.", { shown: SHOWN })
+          ? gt`Showing the first ${{ shown: SHOWN }}. Type to search for more.`
           : list.truncated && query === ""
-            ? gt("Not every repository is listed. Type to search for more.")
+            ? gt`Not every repository is listed. Type to search for more.`
             : null;
   const selected =
     items.find((name) => name.toLowerCase() === value.toLowerCase()) ?? (value || null);
@@ -290,14 +290,14 @@ export function CloudRepositoryPicker({
           <span
             className={value === "" ? "min-w-0 truncate text-muted-foreground" : "min-w-0 truncate"}
           >
-            {value === "" ? gt("Choose a repository") : value}
+            {value === "" ? gt`Choose a repository` : value}
           </span>
           <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
         </ComboboxTrigger>
         <ComboboxPopup className="flex w-80 flex-col">
           <ComboboxSearchInput
-            placeholder={gt("Search or enter OWNER/REPO…")}
-            aria-label={gt("Search repositories")}
+            placeholder={gt`Search or enter OWNER/REPO…`}
+            aria-label={gt`Search repositories`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
@@ -308,9 +308,7 @@ export function CloudRepositoryPicker({
             {items.map((name, index) =>
               name === typed ? (
                 <ComboboxItem key={`typed:${name}`} index={index} value={name}>
-                  <span className="min-w-0 flex-1 truncate">
-                    {gt("Use {repository}", { repository: name })}
-                  </span>
+                  <span className="min-w-0 flex-1 truncate">{gt`Use ${{ repository: name }}`}</span>
                 </ComboboxItem>
               ) : (
                 <ComboboxItem key={name} index={index} value={name}>
@@ -321,7 +319,7 @@ export function CloudRepositoryPicker({
                     </span>
                   ) : null}
                   {privateRepos.has(name) ? (
-                    <LockIcon aria-label={gt("Private")} className="size-3.5" />
+                    <LockIcon aria-label={gt`Private`} className="size-3.5" />
                   ) : null}
                 </ComboboxItem>
               ),

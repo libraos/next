@@ -62,7 +62,7 @@ export function LibraosCreditsThreadError({
       </Button>
     );
   const dismiss = (
-    <Button variant="ghost" size="icon-xs" aria-label={gt("Dismiss error")} onClick={onDismiss}>
+    <Button variant="ghost" size="icon-xs" aria-label={gt`Dismiss error`} onClick={onDismiss}>
       <XIcon />
     </Button>
   );
@@ -98,19 +98,15 @@ export function LibraosCreditsThreadError({
               <p>
                 {refusal === "member-limit"
                   ? teamOwner === null
-                    ? gt("Your team’s owner can raise it.")
-                    : gt("Your team’s owner, {owner}, can raise it.", { owner: teamOwner })
+                    ? gt`Your team’s owner can raise it.`
+                    : gt`Your team’s owner, ${{ owner: teamOwner }}, can raise it.`
                   : refusal === "out-of-credits"
                     ? teamOwner === null
-                      ? gt("Ask your team’s owner to add credits.")
-                      : gt("Ask your team’s owner, {owner}, to add credits.", {
-                          owner: teamOwner,
-                        })
+                      ? gt`Ask your team’s owner to add credits.`
+                      : gt`Ask your team’s owner, ${{ owner: teamOwner }}, to add credits.`
                     : teamOwner === null
-                      ? gt("Ask your team’s owner if you need to keep going sooner.")
-                      : gt("Ask your team’s owner, {owner}, if you need to keep going sooner.", {
-                          owner: teamOwner,
-                        })}
+                      ? gt`Ask your team’s owner if you need to keep going sooner.`
+                      : gt`Ask your team’s owner, ${{ owner: teamOwner }}, if you need to keep going sooner.`}
               </p>
             </>
           ) : (
@@ -120,14 +116,12 @@ export function LibraosCreditsThreadError({
               </p>
               <p>
                 {onRetry === null
-                  ? gt("Buy credits, then send a message to continue.")
-                  : gt("Buy credits, then retry to continue where the agent stopped.")}
+                  ? gt`Buy credits, then send a message to continue.`
+                  : gt`Buy credits, then retry to continue where the agent stopped.`}
               </p>
               {owner === null ? null : (
                 <p className="text-muted-foreground">
-                  {gt("{available} available", {
-                    available: formatCreditsUsd(owner.availableUsd, locale),
-                  })}
+                  {gt`${{ available: formatCreditsUsd(owner.availableUsd, locale) }} available`}
                 </p>
               )}
             </>
@@ -227,15 +221,15 @@ function OwnerPlanLimit({
   const headline =
     plan === null
       ? time === null
-        ? gt("Your plan’s limit is reached.")
-        : gt("Your plan’s limit is reached until {time}.", { time })
+        ? gt`Your plan’s limit is reached.`
+        : gt`Your plan’s limit is reached until ${{ time }}.`
       : time === null
-        ? gt("Your {plan} limit is reached.", { plan })
-        : gt("Your {plan} limit is reached until {time}.", { plan, time });
+        ? gt`Your ${{ plan }} limit is reached.`
+        : gt`Your ${{ plan }} limit is reached until ${{ time }}.`;
   const buyThen =
     onRetry === null
-      ? gt("Buy credits, then send a message to continue.")
-      : gt("Buy credits, then retry to continue where the agent stopped.");
+      ? gt`Buy credits, then send a message to continue.`
+      : gt`Buy credits, then retry to continue where the agent stopped.`;
   const turnOnButton = (variant: "default" | "outline") => (
     <Button
       size="sm"
@@ -248,7 +242,7 @@ function OwnerPlanLimit({
   );
   const availableLine =
     available === null ? null : (
-      <p className="text-muted-foreground">{gt("{available} available", { available })}</p>
+      <p className="text-muted-foreground">{gt`${{ available }} available`}</p>
     );
   const error =
     overage.error === null ? null : (
@@ -261,10 +255,7 @@ function OwnerPlanLimit({
   if (step === "confirming" && turnable !== null) {
     body = (
       <p>
-        {gt(
-          "Charge use past your plan’s limit to your credits ({available} available). You can turn this off in Settings.",
-          { available: formatCreditsUsd(turnable.availableUsd, locale) },
-        )}
+        {gt`Charge use past your plan’s limit to your credits (${{ available: formatCreditsUsd(turnable.availableUsd, locale) }} available). You can turn this off in Settings.`}
       </p>
     );
     actions = (
@@ -275,8 +266,8 @@ function OwnerPlanLimit({
           onClick={() => void turnOn()}
         >
           {overage.saving
-            ? gt("Turning on…")
-            : gt("Turn on", { $context: "verb, turns on using credits after the plan limit" })}
+            ? gt`Turning on…`
+            : gt({ context: "verb, turns on using credits after the plan limit" })`Turn on`}
         </Button>
         <Button
           size="sm"
@@ -315,16 +306,12 @@ function OwnerPlanLimit({
     body = (
       <p>
         {onRetry === null
-          ? gt(
-              "Turn on “Use credits after the plan limit” in LibraOS Console, then send a message to continue.",
-            )
-          : gt(
-              "Turn on “Use credits after the plan limit” in LibraOS Console, then retry to continue where the agent stopped.",
-            )}
+          ? gt`Turn on “Use credits after the plan limit” in LibraOS Console, then send a message to continue.`
+          : gt`Turn on “Use credits after the plan limit” in LibraOS Console, then retry to continue where the agent stopped.`}
         {consolePage === null ? null : (
           <>
             {" "}
-            <ExternalLink href={consolePage}>{gt("Open LibraOS Console")}</ExternalLink>
+            <ExternalLink href={consolePage}>{gt`Open LibraOS Console`}</ExternalLink>
           </>
         )}
       </p>
@@ -340,8 +327,8 @@ function OwnerPlanLimit({
       <>
         <p>
           {funded
-            ? gt("Turn on “Use credits after the plan limit” to keep going on your credits.")
-            : gt("Turn on “Use credits after the plan limit” and buy credits to keep going.")}
+            ? gt`Turn on “Use credits after the plan limit” to keep going on your credits.`
+            : gt`Turn on “Use credits after the plan limit” and buy credits to keep going.`}
         </p>
         {availableLine}
         {error}

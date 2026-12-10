@@ -88,14 +88,14 @@ function AgentdRunningTaskRow({
     if (id === null || !canStop || stopping) return;
     setStopping(true);
     void ensureLocalApi()
-      .dialogs.confirm(gt("Stop this background task?\n{goal}", { goal }), {
+      .dialogs.confirm(gt`Stop this background task?\n${{ goal }}`, {
         variant: "destructive",
       })
       .then((confirmed) => {
         if (confirmed) {
           return stopTask({
             environmentId,
-            input: { id, reason: gt("Stopped from the session panel.") },
+            input: { id, reason: gt`Stopped from the session panel.` },
           });
         }
       })
@@ -113,7 +113,7 @@ function AgentdRunningTaskRow({
             part="icon"
             tone="destructive"
             disabled={stopping}
-            aria-label={gt("Stop {goal}", { goal })}
+            aria-label={gt`Stop ${{ goal }}`}
             onClick={confirmStop}
           >
             <SquareIcon className="size-2.5 fill-current" aria-hidden />
@@ -161,7 +161,7 @@ export function ThreadDetailsBackgroundTasks({
   };
 
   return (
-    <ThreadDetailsSection headingId={headingId} title={gt("Background tasks")} showHeading={false}>
+    <ThreadDetailsSection headingId={headingId} title={gt`Background tasks`} showHeading={false}>
       <div>
         <h3 className="mb-1 px-2.5 text-2xs font-medium text-muted-foreground">
           <button

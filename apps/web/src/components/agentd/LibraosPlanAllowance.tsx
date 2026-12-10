@@ -18,7 +18,7 @@ export function LibraosPlanAllowance({
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
-  const labels = { "5h": gt("5-hour"), "7d": gt("Weekly"), month: gt("Monthly") };
+  const labels = { "5h": gt`5-hour`, "7d": gt`Weekly`, month: gt`Monthly` };
 
   return (
     <section
@@ -27,12 +27,12 @@ export function LibraosPlanAllowance({
     >
       <div className="space-y-1">
         <h3 id={headingId} className="text-sm font-medium text-foreground">
-          {gt("Plan allowance")}
+          {gt`Plan allowance`}
         </h3>
         <p className="text-xs text-muted-foreground">
           {allowance.includesWorkerTime
-            ? gt("Shared by model use and Cloud Worker time.")
-            : gt("For model use.")}
+            ? gt`Shared by model use and Cloud Worker time.`
+            : gt`For model use.`}
         </p>
       </div>
       {allowance.windows.length > 0 ? (
@@ -42,7 +42,7 @@ export function LibraosPlanAllowance({
               <dt className="text-xs font-medium text-foreground">{labels[window.name]}</dt>
               <dd className="space-y-1.5">
                 <div className="text-sm font-semibold text-foreground tabular-nums">
-                  {gt("{percent} used", { percent: percent.format(window.usedPercent / 100) })}
+                  {gt`${{ percent: percent.format(window.usedPercent / 100) }} used`}
                 </div>
                 <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
@@ -55,7 +55,7 @@ export function LibraosPlanAllowance({
                     dateTime={window.resetsAt}
                     className="block text-xs text-muted-foreground tabular-nums"
                   >
-                    {gt("Resets {resetsAt}", {
+                    {gt`Resets ${{
                       resetsAt: formatUpcomingTimestamp(
                         window.resetsAt,
                         timestampFormat,
@@ -63,7 +63,7 @@ export function LibraosPlanAllowance({
                         undefined,
                         m,
                       ),
-                    })}
+                    }}`}
                   </time>
                 ) : null}
               </dd>
@@ -73,9 +73,7 @@ export function LibraosPlanAllowance({
       ) : null}
       {allowance.reservedPercent !== null ? (
         <p className="text-xs text-muted-foreground tabular-nums">
-          {gt("{percent} reserved by open jobs", {
-            percent: percent.format(allowance.reservedPercent / 100),
-          })}
+          {gt`${{ percent: percent.format(allowance.reservedPercent / 100) }} reserved by open jobs`}
         </p>
       ) : null}
     </section>

@@ -1,3 +1,4 @@
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -19,12 +20,13 @@ export class AgentdGitHubConnection extends Context.Service<
   }
 >()("t3/agentd/agentdGitHubConnection") {}
 
+const GITHUB = SourceControlProviderKind.make("github");
+
 const make = Effect.gen(function* () {
   const drivers = yield* SourceControlBuiltInDrivers.SourceControlDrivers;
-  const read = drivers.find(({ driver }) => driver.kind === "github")?.instance
-    .repositoryCredential;
   return AgentdGitHubConnection.of({
     credential: Effect.fn("AgentdGitHubConnection.credential")(function* (repository: string) {
+      const read = (yield* drivers.get(GITHUB))?.repositoryCredential;
       return read === undefined ? Option.none() : yield* read("github.com", repository);
     }),
   });

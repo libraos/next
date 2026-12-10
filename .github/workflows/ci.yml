@@ -40,6 +40,7 @@ jobs:
             /.github/actions/ci-changes/
             /*/package.json
             /*/*/package.json
+            /apps/mobile-nitro/Modules/*/package.json
           sparse-checkout-cone-mode: false
       - name: Detect affected jobs
         id: detect

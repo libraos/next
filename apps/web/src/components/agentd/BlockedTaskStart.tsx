@@ -49,7 +49,7 @@ export function BlockedTaskStart({
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
       setError(
-        failure instanceof Error ? failure.message : gt("LibraOS Engine could not start the task."),
+        failure instanceof Error ? failure.message : gt`LibraOS Engine could not start the task.`,
       );
       return;
     }
@@ -60,16 +60,11 @@ export function BlockedTaskStart({
     <div className="space-y-2">
       <p>
         {blocking.goal
-          ? gt("Another task, “{goal}” ({taskId}), already holds this folder.", {
-              goal: blocking.goal,
-              taskId: blocking.id,
-            })
-          : gt("Another task, {taskId}, already holds this folder.", { taskId: blocking.id })}{" "}
+          ? gt`Another task, “${{ goal: blocking.goal }}” (${{ taskId: blocking.id }}), already holds this folder.`
+          : gt`Another task, ${{ taskId: blocking.id }}, already holds this folder.`}{" "}
         {blocking.running
-          ? gt(
-              "Its worker is still running, so it can’t be released here. Start anyway runs both tasks in this folder.",
-            )
-          : gt("It has no worker running. Release it to cancel it, or start anyway to run both.")}
+          ? gt`Its worker is still running, so it can’t be released here. Start anyway runs both tasks in this folder.`
+          : gt`It has no worker running. Release it to cancel it, or start anyway to run both.`}
       </p>
       {error !== null ? <p className="wrap-anywhere whitespace-pre-wrap">{error}</p> : null}
       <div className="flex gap-2">

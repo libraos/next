@@ -3,6 +3,7 @@ import {
   defaultInstanceIdForDriver,
   type ProviderInstanceConfig,
   ProviderDriverKind,
+  ProviderInstanceId,
   resolveProjectProviderInstanceEnabled,
   type ServerProvider,
   type ServerSettings,
@@ -19,6 +20,9 @@ type FoundState = keyof typeof FOUND_ORDER;
 const isFoundState = (state: string): state is FoundState => state in FOUND_ORDER;
 
 const ACP_REGISTRY_DRIVER = ProviderDriverKind.make("acpRegistry");
+// Dev servers register this free agent (see ProviderInstanceRegistryHydration.ts). It is always
+// ready, so it would tell a new machine it is set up; it waits under More agents instead.
+const DEV_REPLAY_INSTANCE_ID = ProviderInstanceId.make("devReplay");
 
 const PRIMARY_WELCOME_AGENTS = [
   { driver: ProviderDriverKind.make("claudeAgent"), name: "Claude Code" },
@@ -65,10 +69,31 @@ export function welcomeAgentState(
   return state === "checking" && provider.driver === ACP_REGISTRY_DRIVER ? "attention" : state;
 }
 
+/** Claude Code, Codex, and Antigravity head the Welcome page in this order, whatever their state. */
+const FIRST_CLASS_AGENT_DRIVERS = ["claudeAgent", "codex", "antigravity"] as const;
+
+const firstClassAgents = (allowed: ReadonlyArray<ServerProvider>) =>
+  FIRST_CLASS_AGENT_DRIVERS.flatMap((driver) => {
+    const pick =
+      allowed.find((provider) => provider.instanceId === driver && provider.driver === driver) ??
+      allowed.find((provider) => provider.driver === driver);
+    return pick === undefined ? [] : [pick];
+  });
+
 /**
- * Splits a computer's allowed providers into agents already on it and agents the user can add.
- * Order inside each group is by state, then by the name the user sees. Agents still being
- * checked are listed with the ones to add, so a slow check never drops an agent.
+ * Whether the Welcome page guides this instance's setup. It guides only the first-class rows, so
+ * a second account of the same agent, such as `codex-work`, is set up in Settings instead.
+ */
+export const welcomeGuidesInstance = (
+  allowed: ReadonlyArray<ServerProvider>,
+  instanceId: ProviderInstanceId,
+) => firstClassAgents(allowed).some((provider) => provider.instanceId === instanceId);
+
+/**
+ * Splits allowed providers into first-class agents (each driver's default instance, else its
+ * first), other agents already on the computer, and agents to add. Other groups sort by state,
+ * then name. Agents still being checked go with the ones to add, so a slow check drops none.
+ * `readyCount` leaves out the dev-only replay agent, which goes with the ones to add.
  */
 export function groupWelcomeAgents(
   providers: ReadonlyArray<ServerProvider> | null | undefined,
@@ -78,14 +103,17 @@ export function groupWelcomeAgents(
 ) {
   const found: Array<{ readonly provider: ServerProvider; readonly state: FoundState }> = [];
   const available: ServerProvider[] = [];
+  const allowed = (providers ?? []).filter(isAllowed);
+  const firstClass = firstClassAgents(allowed);
   let checking = providers == null;
   let readyCount = 0;
-  for (const provider of providers ?? []) {
-    if (!isAllowed(provider)) continue;
+  for (const provider of allowed) {
     const state = welcomeAgentState(provider, settings);
-    if (state === "ready") readyCount += 1;
+    const devReplay = provider.instanceId === DEV_REPLAY_INSTANCE_ID;
+    if (state === "ready" && !devReplay) readyCount += 1;
     if (state === "checking") checking = true;
-    if (isFoundState(state)) found.push({ provider, state });
+    if (firstClass.includes(provider)) continue;
+    if (isFoundState(state) && !devReplay) found.push({ provider, state });
     else available.push(provider);
   }
   const byName = (a: ServerProvider, b: ServerProvider) => nameOf(a).localeCompare(nameOf(b));
@@ -93,7 +121,13 @@ export function groupWelcomeAgents(
     (a, b) => FOUND_ORDER[a.state] - FOUND_ORDER[b.state] || byName(a.provider, b.provider),
   );
   available.sort(byName);
-  return { checking, readyCount, found: found.map((entry) => entry.provider), available };
+  return {
+    checking,
+    readyCount,
+    firstClass,
+    found: found.map((entry) => entry.provider),
+    available,
+  };
 }
 
 /** Older settings can also keep `enabled: false` inside `config`, which still turns the agent off. */

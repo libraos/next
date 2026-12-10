@@ -82,7 +82,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
         ? result.value
         : {
             kind: "error",
-            error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
+            error: { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
           },
     );
     refresh();
@@ -323,7 +323,7 @@ function WorkspaceCard({
             aria-valuemin={0}
             aria-valuemax={budget.limit}
             aria-valuenow={Math.min(budget.spent, budget.limit)}
-            aria-label={gt("Spending against the limit")}
+            aria-label={gt`Spending against the limit`}
             className="h-1.5 overflow-hidden rounded-full bg-muted"
           >
             <div
@@ -434,7 +434,7 @@ function OpenWorkspace({
   const blocked = defaults !== null && !defaults.canOpen;
   const valid =
     NAME.test(name) && !taken.includes(name) && !blocked && (defaults === null || limit !== null);
-  const periods = { day: gt("a day"), month: gt("a month") };
+  const periods = { day: gt`a day`, month: gt`a month` };
   if (opening !== null)
     return (
       <p role="status" className="text-muted-foreground">
@@ -490,7 +490,7 @@ function OpenWorkspace({
                 setTyped(null);
               }}
             >
-              <SelectTrigger size="sm" aria-label={gt("Spending limit period")}>
+              <SelectTrigger size="sm" aria-label={gt`Spending limit period`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectPopup>
