@@ -637,7 +637,15 @@ function StartTaskDialog({
               />
               {!cloud.enabled && !cloud.waiting ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <TaskField label={gt`Worker`} id={workerProps.id}>
+                  <TaskField
+                    label={gt`Worker`}
+                    id={workerProps.id}
+                    reason={
+                      plan.workerFromSettings
+                        ? gt`From your settings. You can pick another for this task.`
+                        : null
+                    }
+                  >
                     <Select
                       value={worker}
                       items={TASK_WORKERS}

@@ -1472,8 +1472,21 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudEstimate: cloud.estimate,
     workspaces: workspaces.list,
     workspaceTasks: workspaces.tasks,
-    workspaceDefaults: workspaces.defaults,
-    workspaceAction: workspaces.act,
+    workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* () {
+      const [defaults, here] = yield* Effect.all(
+        [workspaces.defaults(), workspaceCredentials.here()],
+        { concurrency: "unbounded" },
+      );
+      return defaults.state === "read" ? { ...defaults, here } : defaults;
+    }),
+    // Only an open fills in the git identity, and GitHub when the person ticked it.
+    workspaceAction: Effect.fn("AgentdBridge.workspaceAction")(function* (
+      input: AgentdWorkspaceActionInput,
+    ) {
+      const result = yield* workspaces.act(input);
+      if (input.action !== "open") return result;
+      return yield* workspaceCredentials.fillAfterOpen(result, input.copyGithub === true);
+    }),
     workspaceAgentAccess: workspaces.agentAccess,
     workspaceAgentAccessDisclosure: workspaces.agentAccessDisclosure,
     workspaceListening: workspaces.ports,

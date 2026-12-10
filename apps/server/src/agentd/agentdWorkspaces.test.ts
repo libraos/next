@@ -187,6 +187,52 @@ describe("workspaceActionOf", () => {
     });
   });
 
+  it("reads open's to_set, keeping only items and places Engine names", () => {
+    const toSet = [
+      {
+        item: "git_identity",
+        reason: "git has no name or email inside",
+        one_of: true,
+        commands: [{ where: "here", command: "libraos-engine workspace set dev git-identity" }],
+      },
+      {
+        item: "github",
+        reason: "gh inside has no GitHub token git uses",
+        one_of: true,
+        commands: [
+          { where: "inside", command: "gh auth login" },
+          { where: "elsewhere", command: "dropped" },
+        ],
+      },
+      { item: "something_new", reason: "unknown", one_of: false, commands: [] },
+    ];
+    expect(workspaceActionOf(ok(JSON.stringify({ workspace: { ...DEV, to_set: toSet } })))).toEqual(
+      {
+        kind: "workspace",
+        workspace: DEV_CARD,
+        toSet: [
+          {
+            item: "git_identity",
+            reason: "git has no name or email inside",
+            oneOf: true,
+            commands: [{ where: "here", command: "libraos-engine workspace set dev git-identity" }],
+          },
+          {
+            item: "github",
+            reason: "gh inside has no GitHub token git uses",
+            oneOf: true,
+            commands: [{ where: "inside", command: "gh auth login" }],
+          },
+        ],
+      },
+    );
+    expect(workspaceActionOf(ok(JSON.stringify({ workspace: { ...DEV, to_set: [] } })))).toEqual({
+      kind: "workspace",
+      workspace: DEV_CARD,
+      toSet: [],
+    });
+  });
+
   it("reads an open that failed part way as its error", () => {
     const stdout = [
       JSON.stringify({ stage: "creating", at: "2026-12-08T10:00:00Z" }),
@@ -195,6 +241,16 @@ describe("workspaceActionOf", () => {
     expect(workspaceActionOf({ stdout, stderr: "", code: 1 })).toEqual({
       kind: "error",
       error: { code: "limit_reached", message: "The day's limit is reached." },
+    });
+  });
+
+  it("passes on an open the gateway refused for having no workspaces", () => {
+    const stdout = JSON.stringify({
+      error: { code: "workspaces_unavailable", message: "The gateway has no workspaces." },
+    });
+    expect(workspaceActionOf({ stdout, stderr: "", code: 1 })).toEqual({
+      kind: "error",
+      error: { code: "workspaces_unavailable", message: "The gateway has no workspaces." },
     });
   });
 
@@ -478,6 +534,13 @@ describe("workspaceDefaultsOf", () => {
       canOpen: false,
       reason: "no_credential",
     });
+  });
+
+  it("passes on the gateway saying it has workspaces turned off", () => {
+    const answer = workspaceDefaultsOf(
+      out(json({ ...DEFAULTS, can_open: false, reason: "workspaces_unavailable" })),
+    );
+    expect(answer).toMatchObject({ canOpen: false, reason: "workspaces_unavailable" });
   });
 
   it("is unsupported for an Engine without the command", () => {

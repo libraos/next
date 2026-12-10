@@ -10746,7 +10746,38 @@
     " available"
   ],
   "f29da840d94956dd": "Po osiągnięciu limitu przestrzeń robocza jest zapisywana, a jej dysk zostaje zachowany.",
+  "55cf90f9052f844e": [
+    "Commity w środku używają ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "> z tego komputera, chyba że LibraOS Console nada przestrzeni roboczej własną tożsamość."
+  ],
+  "fb01818505073d36": [
+    "Przenieś logowanie GitHub (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") do tej przestrzeni roboczej"
+  ],
+  "39a3f5cc1e7e5f51": "Jego token działa dla zadań w środku, dopóki go tam nie usuniesz albo nie usuniesz przestrzeni roboczej.",
   "7f0099ebf8d828f8": "Użyj małych liter, cyfr i myślników, zaczynając od litery lub cyfry.",
+  "82af73a10cdfa071": "Ustawiono tożsamość Git z tego komputera.",
+  "804c40ce98ffcb30": "Przeniesiono logowanie GitHub.",
+  "d1c239345cddfebf": "Nie udało się ustawić tożsamości Git w środku. Ustaw ją w sekcji Dane logowania w jej szczegółach.",
+  "4a4bd6ae98f44a32": "Nie udało się przenieść logowania GitHub. Spróbuj ponownie w sekcji Dane logowania w jej szczegółach.",
+  "e47b7eeb4787aae7": "Do ustawienia w środku",
+  "815faa66c5c350ce": "Wystarczy jedno z tych poleceń, na tym komputerze:",
+  "698f9c9c26636045": "Na tym komputerze:",
+  "88bbdd642b6fe51c": "Wystarczy jedno z tych poleceń, w terminalu przestrzeni roboczej:",
+  "9b2d66ed0dc76bd6": "W terminalu przestrzeni roboczej:",
   "3916d497fa9ed796": "Zapisz powyżej klucz bramy, aby otworzyć przestrzeń roboczą.",
   "d52442a6b1b7240e": "Najpierw zaakceptuj umowę LibraOS Engine: skonfiguruj LibraOS Engine na tej stronie.",
   "6c3f12e5d1616aea": "W Twoim budżecie nie ma już miejsca na uruchomienie przestrzeni roboczej.",
@@ -10936,6 +10967,7 @@
   "85dce58cc95211df": "Pokaż",
   "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
   "48b13cebee0c5676": "Sesja SSH zakończyła się.",
+  "ef411c0d89c9eed1": "Połączony Computing Gateway ma wyłączone przestrzenie robocze.",
   "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "4c4d6961131cdca2": "Ta przestrzeń robocza nie zezwala sesjom AI. Najpierw włącz „Zezwalaj sesjom AI” w jej szczegółach.",
   "341de6eac3abd59b": "Tylko ty możesz to zrobić, nie sesja AI.",
@@ -10981,6 +11013,7 @@
   "cf7c73410315c8c6": "Wyczyść",
   "8f5e3aa9a5952dd7": "Zostają w przestrzeni roboczej przy zapisaniu i wybudzeniu, dopóki ich nie wyczyścisz. Po zapisaniu nie są już nigdy pokazywane.",
   "2ed6574923d52e3e": "Tożsamość Git",
+  "72dd69b7846e2a90": "Zmień",
   "effdcd633af15789": "E-mail",
   "24e28240329753a5": "Ustaw tożsamość",
   "7ca9c9a15764489d": "GitHub",
@@ -10992,6 +11025,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Potrzebne do prywatnych repozytoriów, pushy i pull requestów.",
   "fd347d76d87b2be3": "Zaloguj się w środku: otwórz terminal i uruchom gh auth login.",
   "6bae8175c978fdc4": [
     "To kopiuje do przestrzeni roboczej token GitHub, którego ten komputer używa dla ",
@@ -11002,10 +11036,17 @@
     ". Albo zaloguj się w środku: otwórz terminal i uruchom gh auth login."
   ],
   "8257030da7a4ad4e": "Model",
+  "830a18185699d483": "Użyj własnego klucza",
   "19cdb711743b8718": "Klucz API modelu",
   "f3ef6f351a60dd01": "Ustaw klucz",
-  "8e57e6f210b658be": "Klucz LibraOS lub inny klucz API modelu dla workerów Claude i Codex w środku. Albo zaloguj się w środku do subskrypcji Claude lub ChatGPT: otwórz terminal i uruchom claude albo codex login.",
+  "9e99fa51a2a7d63d": "Opcjonalne: LibraOS Engine daje przestrzeni roboczej własny klucz z bramy. Zamiast tego użyj klucza LibraOS lub innego klucza API modelu dla workerów Claude i Codex w środku. Albo zaloguj się w środku do subskrypcji Claude lub ChatGPT: otwórz terminal i uruchom claude albo codex login.",
+  "467bafaa8899a4d8": "Opcjonalne",
   "fc05a3512bf05489": "Sprawdzanie…",
+  "db282f2c4cfba678": "Z LibraOS Console",
+  "1a08c45514763eba": "Przez bramę LibraOS",
+  "cf4068e0a1ce9d90": "Zalogowano w środku",
+  "36299cd8d0e6c714": "Twój własny klucz",
+  "3c4dfb8108ae82ec": "Ustawione przez ciebie",
   "dab1607c14cbd7c4": "Nie ustawiono",
   "d817e1150bd781f2": "Nie zalogowano",
   "382c2e1d8621b6ec": "Nie udało się ustalić",
@@ -12057,6 +12098,7 @@
   "6961eb2f5b2c4d11": "Check command",
   "f87c96de3372e731": "Without a check command, you’ll need to accept the result yourself.",
   "b725d5af5e6ac805": "Worker",
+  "420c9cc6bb0f2a87": "Z Twoich ustawień. Możesz wybrać inny dla tego zadania.",
   "292e58d23526e9f4": "Choose a worker",
   "52e047cbd5b4ee1f": "Budget (optional)",
   "bd5324bc98d86ec6": "Budget",

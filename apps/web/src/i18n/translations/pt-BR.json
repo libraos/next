@@ -9833,7 +9833,38 @@
     " disponíveis"
   ],
   "f29da840d94956dd": "No limite, o workspace é salvo e o disco dele é mantido.",
+  "55cf90f9052f844e": [
+    "Os commits lá dentro usam ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " <",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "> deste computador, a menos que o LibraOS Console dê ao workspace uma identidade própria."
+  ],
+  "fb01818505073d36": [
+    "Trazer o login do GitHub (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ") para este workspace"
+  ],
+  "39a3f5cc1e7e5f51": "O token dele vale para as tarefas lá dentro até você removê-lo de lá ou remover o workspace.",
   "7f0099ebf8d828f8": "Use letras minúsculas, dígitos e hifens, começando por uma letra ou dígito.",
+  "82af73a10cdfa071": "Identidade do Git definida a partir deste computador.",
+  "804c40ce98ffcb30": "Login do GitHub trazido.",
+  "d1c239345cddfebf": "Não foi possível definir a identidade do Git lá dentro. Defina-a em Credenciais, nos detalhes dele.",
+  "4a4bd6ae98f44a32": "Não foi possível trazer o login do GitHub. Tente de novo em Credenciais, nos detalhes dele.",
+  "e47b7eeb4787aae7": "Ainda falta configurar lá dentro",
+  "815faa66c5c350ce": "Basta um destes, neste computador:",
+  "698f9c9c26636045": "Neste computador:",
+  "88bbdd642b6fe51c": "Basta um destes, no terminal do workspace:",
+  "9b2d66ed0dc76bd6": "No terminal do workspace:",
   "3916d497fa9ed796": "Salve uma chave de gateway acima para abrir um workspace.",
   "d52442a6b1b7240e": "Aceite primeiro o contrato do LibraOS Engine: configure o LibraOS Engine nesta página.",
   "6c3f12e5d1616aea": "Não há mais espaço no seu orçamento para executar um workspace.",
@@ -10021,6 +10052,7 @@
   "85dce58cc95211df": "Mostrar",
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
   "48b13cebee0c5676": "A sessão SSH terminou.",
+  "ef411c0d89c9eed1": "O Computing Gateway conectado está com os workspaces desativados.",
   "76c5223fcdcbed25": "Workspaces só podem ser gerenciados pela sessão de uma pessoa, não pela de um agente.",
   "4c4d6961131cdca2": "Este workspace não permite sessões de IA. Ative primeiro “Permitir sessões de IA” nos detalhes dele.",
   "341de6eac3abd59b": "Só você pode fazer isso, não uma sessão de IA.",
@@ -10066,6 +10098,7 @@
   "cf7c73410315c8c6": "Limpar",
   "8f5e3aa9a5952dd7": "Elas ficam dentro do workspace ao salvar e reativar, até você limpá-las. Depois de salvas, nunca são mostradas de novo.",
   "2ed6574923d52e3e": "Identidade do Git",
+  "72dd69b7846e2a90": "Alterar",
   "effdcd633af15789": "E-mail",
   "24e28240329753a5": "Definir identidade",
   "7ca9c9a15764489d": "GitHub",
@@ -10077,6 +10110,7 @@
     },
     ")"
   ],
+  "1d0265141e7d0c7c": "Necessário para repositórios privados, pushes e pull requests.",
   "fd347d76d87b2be3": "Entre lá dentro: abra o terminal e execute gh auth login.",
   "6bae8175c978fdc4": [
     "Isso copia para o workspace o token do GitHub que este computador usa para ",
@@ -10087,10 +10121,17 @@
     ". Ou entre lá dentro: abra o terminal e execute gh auth login."
   ],
   "8257030da7a4ad4e": "Modelo",
+  "830a18185699d483": "Usar minha própria chave",
   "19cdb711743b8718": "Chave de API do modelo",
   "f3ef6f351a60dd01": "Definir chave",
-  "8e57e6f210b658be": "Uma chave da LibraOS ou outra chave de API de modelo, para os workers do Claude e do Codex lá dentro. Ou entre em uma assinatura do Claude ou do ChatGPT lá dentro: abra o terminal e execute claude, ou codex login.",
+  "9e99fa51a2a7d63d": "Opcional: o LibraOS Engine dá ao workspace uma chave própria do gateway. Use em vez disso uma chave da LibraOS ou outra chave de API de modelo para os workers do Claude e do Codex lá dentro. Ou entre lá dentro em uma assinatura do Claude ou do ChatGPT: abra o terminal e execute claude ou codex login.",
+  "467bafaa8899a4d8": "Opcional",
   "fc05a3512bf05489": "Verificando…",
+  "db282f2c4cfba678": "Do LibraOS Console",
+  "1a08c45514763eba": "Pelo gateway da LibraOS",
+  "cf4068e0a1ce9d90": "Login feito lá dentro",
+  "36299cd8d0e6c714": "Sua própria chave",
+  "3c4dfb8108ae82ec": "Definido por você",
   "dab1607c14cbd7c4": "Não definido",
   "d817e1150bd781f2": "Sem login",
   "382c2e1d8621b6ec": "Não foi possível saber",
@@ -11137,6 +11178,7 @@
   "6961eb2f5b2c4d11": "Check command",
   "f87c96de3372e731": "Without a check command, you’ll need to accept the result yourself.",
   "b725d5af5e6ac805": "Worker",
+  "420c9cc6bb0f2a87": "Das suas configurações. Você pode escolher outro para esta tarefa.",
   "292e58d23526e9f4": "Choose a worker",
   "52e047cbd5b4ee1f": "Orçamento (opcional)",
   "bd5324bc98d86ec6": "Budget",

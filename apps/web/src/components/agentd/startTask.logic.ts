@@ -35,6 +35,20 @@ export const TASK_WORKERS = {
   pi: "Pi",
 } satisfies Record<AgentdWorkerTool, string>;
 
+/** The Engine worker that runs the same tool as one of Next's agents, or none. */
+export function workerOfDriver(driver: string): AgentdWorkerTool | null {
+  switch (driver) {
+    case "claudeAgent":
+      return "claude";
+    case "codex":
+    case "opencode":
+    case "pi":
+      return driver;
+    default:
+      return null;
+  }
+}
+
 export interface TaskFields {
   readonly goal: string;
   readonly accept: string;

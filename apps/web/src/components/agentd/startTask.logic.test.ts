@@ -34,6 +34,7 @@ import {
   taskStartProblem,
   trimTaskAccept,
   usdAmount,
+  workerOfDriver,
 } from "./startTask.logic";
 
 it("matches listed repositories on any part of OWNER/REPO, ignoring case", () => {
@@ -566,4 +567,12 @@ it("reads an offered cloud task as started once its job is past submitting", () 
   }
   for (const open of ["submitting", "queued", "running"])
     expect(cloudOfferEnded([{ id: "hof-aa", cloudState: open }], "hof-aa")).toBe(false);
+});
+
+it("names the Engine worker for each of Next's agents that Engine runs, and none for others", () => {
+  expect(workerOfDriver("claudeAgent")).toBe("claude");
+  expect(workerOfDriver("codex")).toBe("codex");
+  expect(workerOfDriver("opencode")).toBe("opencode");
+  expect(workerOfDriver("pi")).toBe("pi");
+  for (const other of ["cursor", "grok", "constructor"]) expect(workerOfDriver(other)).toBeNull();
 });
