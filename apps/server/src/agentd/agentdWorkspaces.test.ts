@@ -736,6 +736,23 @@ describe("workspaceAgentAccessDisclosureOf", () => {
     ).toEqual({ kind: "unsupported" });
   });
 
+  it("passes any other usage refusal on, rather than taking it for an older Engine", () => {
+    expect(
+      workspaceAgentAccessDisclosureOf(
+        refused(
+          "usage",
+          "workspace set NAME agent-access --disclosure takes no on, off or --confirm",
+        ),
+      ),
+    ).toEqual({
+      kind: "error",
+      error: {
+        code: "failed",
+        message: "workspace set NAME agent-access --disclosure takes no on, off or --confirm",
+      },
+    });
+  });
+
   it("passes Engine's refusal on with its code", () => {
     expect(workspaceAgentAccessDisclosureOf(refused("agent_not_allowed", "Not here."))).toEqual({
       kind: "error",

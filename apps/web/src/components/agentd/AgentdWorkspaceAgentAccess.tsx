@@ -150,12 +150,12 @@ export function WorkspaceAgentAccessRow({
                   <T>LibraOS Engine asks you to read this before you allow it:</T>
                 </p>
                 {/* Engine's words as written, untranslated: its digest is what Allow confirms. */}
-                <pre
+                <div
                   lang="en"
-                  className="wrap-anywhere whitespace-pre-wrap rounded-md border bg-muted/40 p-3 font-sans text-foreground"
+                  className="wrap-anywhere whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-left text-foreground"
                 >
                   {question.text}
-                </pre>
+                </div>
               </AlertDialogDescription>
             ) : (
               <AlertDialogDescription>

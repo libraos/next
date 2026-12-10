@@ -272,21 +272,23 @@ export function workspaceAgentAccessDisclosureOf(
 ): AgentdWorkspaceAgentAccessDisclosure {
   const all = lines(output.stdout);
   const error = all.map((line) => record(line.error)).find((value) => value !== null);
-  // Next sends a fixed, valid form, so a usage refusal is an Engine without --disclosure.
-  if (error?.code === "usage") return { kind: "unsupported" };
+  const said = error?.message;
+  // An Engine before --disclosure refuses the flag as a usage error, in Go's flag words.
+  if (error?.code === "usage" && typeof said === "string" && UNSUPPORTED.test(said))
+    return { kind: "unsupported" };
   const refusal = workspaceErrorOf(error, DISCLOSURE_FAILED);
   if (refusal !== null) return { kind: "error", error: refusal };
   const disclosure = all.map((line) => record(line.disclosure)).find((value) => value !== null);
-  const said = disclosure?.text;
+  const shown = disclosure?.text;
   const sha256 = disclosure?.sha256;
   if (
     output.code === 0 &&
-    typeof said === "string" &&
-    said.trim() !== "" &&
-    said.length <= DISCLOSURE_MAX &&
+    typeof shown === "string" &&
+    shown.trim() !== "" &&
+    shown.length <= DISCLOSURE_MAX &&
     isSha256(sha256)
   )
-    return { kind: "disclosure", text: said, sha256 };
+    return { kind: "disclosure", text: shown, sha256 };
   if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
     return { kind: "unsupported" };
   return { kind: "error", error: { code: "failed", message: DISCLOSURE_FAILED } };
