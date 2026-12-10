@@ -10732,6 +10732,12 @@
   "4823ccd183e30468": "App views are off in this environment. The tool's text result is shown instead.",
   "6d58c7f4aea5a260": "Show app views from tools",
   "8882619fb20e29df": "A connector's tool can return a view, such as an email preview, shown in the chat in a sandboxed frame. Off, only the tool's text result is shown.",
+  "8c7fb3fc6c822ae6": ["Billed to ", ["plan"], " subscription"],
+  "0e76dd406bc4aab5": "Billed to your subscription",
+  "ab3a4171b4eb6f7c": "Uses your LibraOS plan allowance",
+  "f365e43eb1b70cef": "Billed per token from LibraOS credits",
+  "91935319f42cde9e": ["Billed per token (", ["source"], ")"],
+  "b953534dcdccaab9": "Billed per token (API key)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Connectors",
   "3625049ca3119da9": "Skills",
@@ -11895,8 +11901,14 @@
   "0ed645b93e33d0b7": "Fast",
   "12cf096dc7f93d43": "Standard",
   "bb399ba03b0d9286": "Lets the agent split the task, run subagents in parallel and verify their results. Uses many times the tokens.",
+  "926e99fc6437dc2a": "Normal speed. Uses your subscription's quota at the usual rate. The default.",
+  "aec69dabecbcbb8e": "Normal speed. Uses your LibraOS plan allowance at the usual rate. The default.",
   "6f373c547173540c": "Normal speed and price. The default.",
+  "ea176959ede34c04": "Normal speed. The default.",
+  "957eed2d7175155c": "Same model with faster output. Uses your subscription's quota faster.",
+  "d371a422188bac53": "Same model with faster output. Uses your LibraOS plan allowance faster.",
   "86e837cbca5b10c0": "Same model with faster output, at a higher price per token.",
+  "5860f42abb976bf4": "Same model with faster output. Costs more than Standard.",
   "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Cancel",
   "b4707ca271ed6492": "Decline",
@@ -12383,11 +12395,22 @@
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
   "dbdf26fb80490877": "Included",
-  "74dfc120a3a6fccf": "Metered",
   "5c5653a79618441c": [
     "Billed to your subscription (",
     ["source"],
     "): uses its quota, not per-token charges."
+  ],
+  "e128a8410bf59172": "LibraOS plan",
+  "97217c5043cdef17": [
+    "Covered by your LibraOS plan (",
+    ["source"],
+    "): uses your plan allowance first, then credits."
+  ],
+  "74dfc120a3a6fccf": "Metered",
+  "3a8a046c7efac934": [
+    "Billed per token (",
+    ["source"],
+    "): each turn is charged from your LibraOS credits."
   ],
   "c912bd73cf2a47ce": [
     "Billed per token (",

@@ -11827,6 +11827,12 @@
   "4823ccd183e30468": "App views are off in this environment. The tool's text result is shown instead.",
   "6d58c7f4aea5a260": "Show app views from tools",
   "8882619fb20e29df": "A connector's tool can return a view, such as an email preview, shown in the chat in a sandboxed frame. Off, only the tool's text result is shown.",
+  "8c7fb3fc6c822ae6": ["Rozliczane w ramach subskrypcji ", ["plan"]],
+  "0e76dd406bc4aab5": "Rozliczane w ramach subskrypcji",
+  "ab3a4171b4eb6f7c": "Zużywa limit planu LibraOS",
+  "f365e43eb1b70cef": "Rozliczane za token z kredytów LibraOS",
+  "91935319f42cde9e": ["Rozliczane za token (", ["source"], ")"],
+  "b953534dcdccaab9": "Rozliczane za token (klucz API)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Connectors",
   "3625049ca3119da9": "Umiejętności",
@@ -13011,8 +13017,14 @@
   "0ed645b93e33d0b7": "Szybki",
   "12cf096dc7f93d43": "Standardowy",
   "bb399ba03b0d9286": "Pozwala agentowi podzielić zadanie, uruchomić subagentów równolegle i zweryfikować ich wyniki. Zużywa wielokrotnie więcej tokenów.",
+  "926e99fc6437dc2a": "Normalna szybkość. Zużywa limit subskrypcji w zwykłym tempie. Ustawienie domyślne.",
+  "aec69dabecbcbb8e": "Normalna szybkość. Zużywa limit planu LibraOS w zwykłym tempie. Ustawienie domyślne.",
   "6f373c547173540c": "Normalna szybkość i cena. Ustawienie domyślne.",
+  "ea176959ede34c04": "Normalna szybkość. Ustawienie domyślne.",
+  "957eed2d7175155c": "Ten sam model z szybszą odpowiedzią. Szybciej zużywa limit subskrypcji.",
+  "d371a422188bac53": "Ten sam model z szybszą odpowiedzią. Szybciej zużywa limit planu LibraOS.",
   "86e837cbca5b10c0": "Ten sam model z szybszą odpowiedzią, w wyższej cenie za token.",
+  "5860f42abb976bf4": "Ten sam model z szybszą odpowiedzią. Kosztuje więcej niż tryb standardowy.",
   "1ed68d1bf9db2d7a": "Brak poziomów wysiłku",
   "c4a614427d045f96": "Anuluj",
   "b4707ca271ed6492": "Odrzuć",
@@ -13529,11 +13541,22 @@
   ],
   "5e304d3afa0b58f1": "Ucięte przez sterowanie",
   "dbdf26fb80490877": "W abonamencie",
-  "74dfc120a3a6fccf": "Za użycie",
   "5c5653a79618441c": [
     "Rozliczane w ramach subskrypcji (",
     ["source"],
     "): zużywa jej limit, bez opłat za tokeny."
+  ],
+  "e128a8410bf59172": "Plan LibraOS",
+  "97217c5043cdef17": [
+    "W ramach planu LibraOS (",
+    ["source"],
+    "): najpierw zużywa limit planu, potem kredyty."
+  ],
+  "74dfc120a3a6fccf": "Za użycie",
+  "3a8a046c7efac934": [
+    "Rozliczane za token (",
+    ["source"],
+    "): każda tura jest opłacana z kredytów LibraOS."
   ],
   "c912bd73cf2a47ce": [
     "Rozliczane za token (",

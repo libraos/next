@@ -10972,6 +10972,12 @@
   "4823ccd183e30468": "App-Ansichten sind in dieser Umgebung ausgeschaltet. Stattdessen wird das Textergebnis des Tools angezeigt.",
   "6d58c7f4aea5a260": "App-Ansichten von Tools anzeigen",
   "8882619fb20e29df": "Das Tool eines Connectors kann eine Ansicht liefern, etwa eine E-Mail-Vorschau, die im Chat in einem abgeschotteten Rahmen angezeigt wird. Aus: Nur das Textergebnis des Tools wird angezeigt.",
+  "8c7fb3fc6c822ae6": ["Über das Abo ", ["plan"], " abgerechnet"],
+  "0e76dd406bc4aab5": "Über dein Abo abgerechnet",
+  "ab3a4171b4eb6f7c": "Nutzt das Kontingent deines LibraOS-Plans",
+  "f365e43eb1b70cef": "Pro Token über LibraOS-Guthaben abgerechnet",
+  "91935319f42cde9e": ["Pro Token abgerechnet (", ["source"], ")"],
+  "b953534dcdccaab9": "Pro Token abgerechnet (API-Schlüssel)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Connectors",
   "3625049ca3119da9": "Skills",
@@ -12147,8 +12153,14 @@
   "0ed645b93e33d0b7": "Schnell",
   "12cf096dc7f93d43": "Standard",
   "bb399ba03b0d9286": "Lässt den Agenten die Aufgabe aufteilen, Subagenten parallel ausführen und ihre Ergebnisse prüfen. Verbraucht ein Vielfaches an Tokens.",
+  "926e99fc6437dc2a": "Normale Geschwindigkeit. Verbraucht das Kontingent deines Abos im üblichen Tempo. Die Standardeinstellung.",
+  "aec69dabecbcbb8e": "Normale Geschwindigkeit. Verbraucht das Kontingent deines LibraOS-Plans im üblichen Tempo. Die Standardeinstellung.",
   "6f373c547173540c": "Normale Geschwindigkeit und normaler Preis. Die Standardeinstellung.",
+  "ea176959ede34c04": "Normale Geschwindigkeit. Die Standardeinstellung.",
+  "957eed2d7175155c": "Dasselbe Modell mit schnellerer Ausgabe. Verbraucht das Kontingent deines Abos schneller.",
+  "d371a422188bac53": "Dasselbe Modell mit schnellerer Ausgabe. Verbraucht das Kontingent deines LibraOS-Plans schneller.",
   "86e837cbca5b10c0": "Dasselbe Modell mit schnellerer Ausgabe, zu einem höheren Preis pro Token.",
+  "5860f42abb976bf4": "Dasselbe Modell mit schnellerer Ausgabe. Kostet mehr als Standard.",
   "1ed68d1bf9db2d7a": "Keine Aufwandsstufen",
   "c4a614427d045f96": "Abbrechen",
   "b4707ca271ed6492": "Ablehnen",
@@ -12652,11 +12664,22 @@
   ],
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
   "dbdf26fb80490877": "Inklusive",
-  "74dfc120a3a6fccf": "Nach Verbrauch",
   "5c5653a79618441c": [
     "Über dein Abo abgerechnet (",
     ["source"],
     "): nutzt dessen Kontingent, keine Kosten pro Token."
+  ],
+  "e128a8410bf59172": "LibraOS-Plan",
+  "97217c5043cdef17": [
+    "Durch deinen LibraOS-Plan abgedeckt (",
+    ["source"],
+    "): nutzt zuerst das Kontingent deines Plans, dann Guthaben."
+  ],
+  "74dfc120a3a6fccf": "Nach Verbrauch",
+  "3a8a046c7efac934": [
+    "Pro Token abgerechnet (",
+    ["source"],
+    "): jeder Turn wird von deinem LibraOS-Guthaben abgebucht."
   ],
   "c912bd73cf2a47ce": [
     "Pro Token abgerechnet (",

@@ -10882,6 +10882,12 @@
   "4823ccd183e30468": "Las vistas de apps están desactivadas en este entorno. Se muestra el resultado de texto de la herramienta.",
   "6d58c7f4aea5a260": "Mostrar vistas de apps de las herramientas",
   "8882619fb20e29df": "La herramienta de un conector puede devolver una vista, como la vista previa de un correo, que se muestra en el chat en un marco aislado. Desactivado, solo se muestra el resultado de texto de la herramienta.",
+  "8c7fb3fc6c822ae6": ["Se factura a la suscripción ", ["plan"]],
+  "0e76dd406bc4aab5": "Se factura a tu suscripción",
+  "ab3a4171b4eb6f7c": "Usa la cuota de tu plan de LibraOS",
+  "f365e43eb1b70cef": "Se factura por token con créditos de LibraOS",
+  "91935319f42cde9e": ["Se factura por token (", ["source"], ")"],
+  "b953534dcdccaab9": "Se factura por token (clave de API)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Conectores",
   "3625049ca3119da9": "Skills",
@@ -12053,8 +12059,14 @@
   "0ed645b93e33d0b7": "Rápido",
   "12cf096dc7f93d43": "Estándar",
   "bb399ba03b0d9286": "Permite al agente dividir la tarea, ejecutar subagentes en paralelo y verificar sus resultados. Usa muchas veces más tokens.",
+  "926e99fc6437dc2a": "Velocidad normal. Usa la cuota de tu suscripción al ritmo habitual. La opción predeterminada.",
+  "aec69dabecbcbb8e": "Velocidad normal. Usa la cuota de tu plan de LibraOS al ritmo habitual. La opción predeterminada.",
   "6f373c547173540c": "Velocidad y precio normales. La opción predeterminada.",
+  "ea176959ede34c04": "Velocidad normal. La opción predeterminada.",
+  "957eed2d7175155c": "El mismo modelo con salida más rápida. Gasta la cuota de tu suscripción más rápido.",
+  "d371a422188bac53": "El mismo modelo con salida más rápida. Gasta la cuota de tu plan de LibraOS más rápido.",
   "86e837cbca5b10c0": "El mismo modelo con salida más rápida, a un precio por token más alto.",
+  "5860f42abb976bf4": "El mismo modelo con salida más rápida. Cuesta más que Estándar.",
   "1ed68d1bf9db2d7a": "Sin niveles de esfuerzo",
   "c4a614427d045f96": "Cancelar",
   "b4707ca271ed6492": "Rechazar",
@@ -12551,11 +12563,22 @@
   ],
   "5e304d3afa0b58f1": "Cortado por una redirección",
   "dbdf26fb80490877": "Incluido",
-  "74dfc120a3a6fccf": "Por uso",
   "5c5653a79618441c": [
     "Se factura a tu suscripción (",
     ["source"],
     "): usa su cuota, sin cargos por token."
+  ],
+  "e128a8410bf59172": "Plan de LibraOS",
+  "97217c5043cdef17": [
+    "Cubierto por tu plan de LibraOS (",
+    ["source"],
+    "): usa primero la cuota de tu plan y después créditos."
+  ],
+  "74dfc120a3a6fccf": "Por uso",
+  "3a8a046c7efac934": [
+    "Se factura por token (",
+    ["source"],
+    "): cada turno se cobra de tus créditos de LibraOS."
   ],
   "c912bd73cf2a47ce": [
     "Se factura por token (",

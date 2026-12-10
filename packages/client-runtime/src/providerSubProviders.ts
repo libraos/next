@@ -119,21 +119,33 @@ export function providerSourceLabel(
     : `${displayName} · ${login}`;
 }
 
-/**
- * Who pays for a turn on an instance's models: the user's own plan ("subscription"), or per token
- * ("metered") through the LibraOS Gateway or an API key. Null when the snapshot cannot tell, such
- * as a custom gateway or relay, whose billing is the gateway's own.
- */
-export type ProviderBillingRoute = "subscription" | "metered";
+/** The LibraOS Gateway serves the instance's models: one of its agents, or an agent sent to it. */
+export function isLibraosGatewaySource(provider: Pick<ServerProvider, "instanceId" | "auth">) {
+  const { endpoint } = provider.auth;
+  return (
+    isLibraosGatewayInstanceId(provider.instanceId) ||
+    (endpoint !== undefined && URL.parse(endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN)
+  );
+}
 
+/**
+ * Who pays for a turn on an instance's models: the user's own plan ("subscription"), the LibraOS
+ * plan's allowance and then credits ("plan", a Gateway source while the account has a LibraOS
+ * plan), or per token ("metered") through the Gateway or an API key. Null when nobody can tell:
+ * a custom gateway or relay bills on its own, and the Gateway's is unknown until the plan is read.
+ */
+export type ProviderBillingRoute = "subscription" | "plan" | "metered";
+
+/** `libraosPlan`: the signed-in LibraOS account has a plan allowance; null while that is unknown. */
 export function providerBillingRoute(
   provider: Pick<ServerProvider, "instanceId" | "auth">,
+  libraosPlan: boolean | null,
 ): ProviderBillingRoute | null {
   const { auth } = provider;
-  if (isLibraosGatewayInstanceId(provider.instanceId)) return "metered";
-  if (auth.endpoint !== undefined) {
-    return URL.parse(auth.endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN ? "metered" : null;
+  if (isLibraosGatewaySource(provider)) {
+    return libraosPlan === null ? null : libraosPlan ? "plan" : "metered";
   }
+  if (auth.endpoint !== undefined) return null;
   if (customGatewayIdOfInstance(provider.instanceId) !== null) return null;
   if (auth.status !== "authenticated") return null;
   if (auth.type === "apiKey") return "metered";

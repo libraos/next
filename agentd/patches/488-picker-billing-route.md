@@ -4,7 +4,7 @@ Every Gateway row read like any other source ("Codex · LibraOS"), so a user cou
 
 The footer's **Standard** / **Fast** segments and the **Ultracode** toggle explain themselves on hover: Fast is the same model at a higher per-token price, Ultracode runs parallel subagents and uses many times the tokens. A Codex tier the agent describes keeps its own description.
 
-Not yet done from #488: grouping rows by billing route, a route filter, live quota on subscription groups, a one-line "billed to" summary, run-mode cards, and the mobile picker.
+Not yet done from #488: grouping rows by billing route, a route filter, live quota on subscription groups, run-mode cards, and the mobile picker. The LibraOS plan route and the one-line "billed to" summary came with [816](816-plan-billing-route.md).
 
 Ours: `agentd/patches/488-picker-billing-route.md`.
 

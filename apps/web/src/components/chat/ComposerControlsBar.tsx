@@ -230,6 +230,11 @@ export function ComposerControlsBar(props: {
       footer={
         <ComposerPickerFooter
           traits={traitsInput}
+          environmentId={environmentId}
+          provider={
+            providerInstanceEntries.find((entry) => entry.instanceId === selectedInstanceId)
+              ?.snapshot
+          }
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}

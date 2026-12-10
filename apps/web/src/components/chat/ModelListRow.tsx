@@ -42,21 +42,39 @@ function SourceDot({ color }: { readonly color: string }) {
   );
 }
 
-function BillingRouteBadge(props: { route: ProviderBillingRoute; source: string }) {
+function BillingRouteBadge(props: {
+  route: ProviderBillingRoute;
+  source: string;
+  throughLibraos: boolean;
+}) {
   const gt = useGT();
-  const subscription = props.route === "subscription";
   const source = props.source;
-  const label = subscription
-    ? gt({ context: "badge on a model billed to the user's own subscription" })`Included`
-    : gt({ context: "badge on a model billed per token" })`Metered`;
-  const explanation = subscription
-    ? gt`Billed to your subscription (${{ source }}): uses its quota, not per-token charges.`
-    : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`;
+  const { label, explanation } =
+    props.route === "subscription"
+      ? {
+          label: gt({
+            context: "badge on a model billed to the user's own subscription",
+          })`Included`,
+          explanation: gt`Billed to your subscription (${{ source }}): uses its quota, not per-token charges.`,
+        }
+      : props.route === "plan"
+        ? {
+            label: gt({
+              context: "badge on a model covered by the user's LibraOS plan",
+            })`LibraOS plan`,
+            explanation: gt`Covered by your LibraOS plan (${{ source }}): uses your plan allowance first, then credits.`,
+          }
+        : {
+            label: gt({ context: "badge on a model billed per token" })`Metered`,
+            explanation: props.throughLibraos
+              ? gt`Billed per token (${{ source }}): each turn is charged from your LibraOS credits.`
+              : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`,
+          };
   return (
     <SharedTooltipTrigger
       render={
         <Badge
-          variant={subscription ? "success" : "info"}
+          variant={props.route === "metered" ? "info" : "success"}
           size="sm"
           data-model-billing={props.route}
           aria-label={explanation}
@@ -91,6 +109,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   relayHost?: string | undefined;
   /** Who pays for a turn on this source, when its snapshot tells. */
   billingRoute?: ProviderBillingRoute | null | undefined;
+  /** The source is the LibraOS Gateway, so per-token charges come from LibraOS credits. */
+  billedThroughLibraos?: boolean | undefined;
   /** Every source of a model that has several, this row's included; shown while the row is pointed at. */
   sources?: ReadonlyArray<ModelRowSource> | undefined;
   onPickSource?: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -187,7 +207,11 @@ export const ModelListRow = memo(function ModelListRow(props: {
           />
         ) : null}
         {props.billingRoute ? (
-          <BillingRouteBadge route={props.billingRoute} source={props.sourceLabel} />
+          <BillingRouteBadge
+            route={props.billingRoute}
+            source={props.sourceLabel}
+            throughLibraos={props.billedThroughLibraos === true}
+          />
         ) : null}
       </div>
 
