@@ -9620,6 +9620,7 @@
   ],
   "eb0deb33c2dc0e9e": "The gateway saved it when the spending limit was reached. Its disk is kept; wake it once the limit allows more, or raise the limit in Engine’s config.toml.",
   "d217e65c31711c46": "Opened from another computer. Manage it from there.",
+  "ab56f6ac9fed7b11": "Opened by an AI session.",
   "76e1e3b9349e773e": "Save",
   "4d82b54adad6e8b5": "Waking…",
   "765971c9e3d64be8": "Wake",
@@ -9844,6 +9845,44 @@
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
   "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
+  "4c4d6961131cdca2": "This workspace doesn’t allow AI sessions. Turn on Allow AI sessions in its details first.",
+  "341de6eac3abd59b": "Only you can do this, not an AI session.",
+  "cc7159734989cead": "AI sessions can’t open workspaces on this computer.",
+  "63fabdf135af4d79": "An AI session can open a workspace only with a monthly spending limit within the one LibraOS Engine allows AI sessions, and only as many as it allows.",
+  "c8c30ce8582ea573": "AI sessions have saved or woken this workspace too often in the last hour. Try again later.",
+  "1c1ca7b4e965de13": "Only the person who opened this workspace can change that.",
+  "adcd3aa0ed8a8a6e": "Allow AI sessions",
+  "f184ba48d34137c4": "Allow AI sessions",
+  "ec95a5684fbc059f": "Your own AI sessions on this computer may use this workspace.",
+  "b66b4ac210aa301b": "Off: AI sessions can’t use this workspace.",
+  "694d166d3bf3071f": [
+    "LibraOS Engine turns this on only at your own terminal: run",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "there."
+  ],
+  "e9d7cd8e9aa72b79": [
+    "Allow AI sessions in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "f3f106894260ac32": "Your own AI sessions on this computer can then check on it, start and follow tasks, run commands inside it that can read the keys you put there, forward its ports, and save or wake it; removing it, its spending limit and its credentials stay yours.",
+  "8edfbcfa6415dec8": "Allow",
   "4ecbe85f7c82f1e3": "Check",
   "cf7c73410315c8c6": "Clear",
   "8f5e3aa9a5952dd7": "These stay inside the workspace through save and wake until you clear them. Nothing is shown back once saved.",

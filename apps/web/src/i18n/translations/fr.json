@@ -9845,6 +9845,7 @@
   ],
   "eb0deb33c2dc0e9e": "La passerelle l’a enregistré quand la limite de dépenses a été atteinte. Son disque est conservé ; réveille-le quand la limite le permet, ou augmente la limite dans le config.toml d’Engine.",
   "d217e65c31711c46": "Ouvert depuis un autre ordinateur. Gère-le depuis là.",
+  "ab56f6ac9fed7b11": "Ouvert par une session d’IA.",
   "76e1e3b9349e773e": "Enregistrer",
   "4d82b54adad6e8b5": "Réveil…",
   "765971c9e3d64be8": "Réveiller",
@@ -10070,6 +10071,44 @@
   "9807a16f5d609c2c": "Le tableau de bord s’est ouvert dans votre navigateur. Il reste actif jusqu’à ce que vous le fermiez ici.",
   "48b13cebee0c5676": "La session SSH est terminée.",
   "76c5223fcdcbed25": "Les espaces de travail ne se gèrent que depuis la session d’une personne, pas celle d’un agent.",
+  "4c4d6961131cdca2": "Cet espace de travail n’autorise pas les sessions d’IA. Activez d’abord « Autoriser les sessions d’IA » dans ses détails.",
+  "341de6eac3abd59b": "Vous seul pouvez faire cela, pas une session d’IA.",
+  "cc7159734989cead": "Les sessions d’IA ne peuvent pas ouvrir d’espaces de travail sur cet ordinateur.",
+  "63fabdf135af4d79": "Une session d’IA ne peut ouvrir un espace de travail qu’avec une limite de dépenses mensuelle comprise dans celle que LibraOS Engine accorde aux sessions d’IA, et seulement autant qu’il en autorise.",
+  "c8c30ce8582ea573": "Des sessions d’IA ont enregistré ou réveillé cet espace de travail trop souvent au cours de la dernière heure. Réessayez plus tard.",
+  "1c1ca7b4e965de13": "Seule la personne qui a ouvert cet espace de travail peut modifier cela.",
+  "adcd3aa0ed8a8a6e": "Autoriser les sessions d’IA",
+  "f184ba48d34137c4": "Autoriser les sessions d’IA",
+  "ec95a5684fbc059f": "Vos propres sessions d’IA sur cet ordinateur peuvent utiliser cet espace de travail.",
+  "b66b4ac210aa301b": "Désactivé : les sessions d’IA ne peuvent pas utiliser cet espace de travail.",
+  "694d166d3bf3071f": [
+    "LibraOS Engine ne l’active que dans votre propre terminal : exécutez-y",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "."
+  ],
+  "e9d7cd8e9aa72b79": [
+    "Autoriser les sessions d’IA dans ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ?"
+  ],
+  "f3f106894260ac32": "Vos propres sessions d’IA sur cet ordinateur pourront alors le consulter, lancer et suivre des tâches, y exécuter des commandes capables de lire les clés que vous y avez placées, rediriger ses ports, et l’enregistrer ou le réveiller ; sa suppression, sa limite de dépenses et ses identifiants restent les vôtres.",
+  "8edfbcfa6415dec8": "Autoriser",
   "4ecbe85f7c82f1e3": "Vérifier",
   "cf7c73410315c8c6": "Retirer",
   "8f5e3aa9a5952dd7": "Ils restent dans l’espace de travail lors de la mise en veille et du réveil, jusqu’à ce que vous les retiriez. Une fois enregistrés, ils ne sont plus jamais affichés.",

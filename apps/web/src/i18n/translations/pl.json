@@ -10712,6 +10712,7 @@
   ],
   "eb0deb33c2dc0e9e": "Brama zapisała ją po osiągnięciu limitu wydatków. Jej dysk został zachowany; wybudź ją, gdy limit pozwoli na więcej, lub podnieś limit w pliku config.toml Engine.",
   "d217e65c31711c46": "Otwarta z innego komputera. Zarządzaj nią stamtąd.",
+  "ab56f6ac9fed7b11": "Otwarta przez sesję AI.",
   "76e1e3b9349e773e": "Zapisz",
   "4d82b54adad6e8b5": "Wybudzanie…",
   "765971c9e3d64be8": "Wybudź",
@@ -10936,6 +10937,44 @@
   "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
   "48b13cebee0c5676": "Sesja SSH zakończyła się.",
   "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
+  "4c4d6961131cdca2": "Ta przestrzeń robocza nie zezwala sesjom AI. Najpierw włącz „Zezwalaj sesjom AI” w jej szczegółach.",
+  "341de6eac3abd59b": "Tylko ty możesz to zrobić, nie sesja AI.",
+  "cc7159734989cead": "Sesje AI nie mogą otwierać przestrzeni roboczych na tym komputerze.",
+  "63fabdf135af4d79": "Sesja AI może otworzyć przestrzeń roboczą tylko z miesięcznym limitem wydatków mieszczącym się w tym, na co LibraOS Engine pozwala sesjom AI, i tylko tyle, ile pozwala.",
+  "c8c30ce8582ea573": "Sesje AI zbyt często zapisywały lub wybudzały tę przestrzeń roboczą w ciągu ostatniej godziny. Spróbuj ponownie później.",
+  "1c1ca7b4e965de13": "Tylko osoba, która otworzyła tę przestrzeń roboczą, może to zmienić.",
+  "adcd3aa0ed8a8a6e": "Zezwalaj sesjom AI",
+  "f184ba48d34137c4": "Zezwalaj sesjom AI",
+  "ec95a5684fbc059f": "Twoje własne sesje AI na tym komputerze mogą używać tej przestrzeni roboczej.",
+  "b66b4ac210aa301b": "Wyłączone: sesje AI nie mogą używać tej przestrzeni roboczej.",
+  "694d166d3bf3071f": [
+    "LibraOS Engine włącza to tylko w twoim własnym terminalu: uruchom tam",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "."
+  ],
+  "e9d7cd8e9aa72b79": [
+    "Zezwolić sesjom AI w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "?"
+  ],
+  "f3f106894260ac32": "Twoje własne sesje AI na tym komputerze będą mogły sprawdzać jej stan, uruchamiać i śledzić zadania, wykonywać w niej polecenia, które mogą odczytać umieszczone tam klucze, przekierowywać jej porty oraz zapisywać ją lub wybudzać; usunięcie, limit wydatków i dane uwierzytelniające pozostają w twoich rękach.",
+  "8edfbcfa6415dec8": "Zezwól",
   "4ecbe85f7c82f1e3": "Sprawdź",
   "cf7c73410315c8c6": "Wyczyść",
   "8f5e3aa9a5952dd7": "Zostają w przestrzeni roboczej przy zapisaniu i wybudzeniu, dopóki ich nie wyczyścisz. Po zapisaniu nie są już nigdy pokazywane.",

@@ -9,6 +9,8 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceAgentAccess,
+  type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceError,
   type AgentdWorkspaceGatewayKey,
@@ -82,6 +84,8 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
     pricePerHour: amount(raw.price_per_hour),
     currency: typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "USD",
     localKey: raw.local_key === true,
+    ...(typeof raw.agent_access === "boolean" ? { agentAccess: raw.agent_access } : {}),
+    ...(raw.opened_by === "person" || raw.opened_by === "agent" ? { openedBy: raw.opened_by } : {}),
   };
 }
 
@@ -227,6 +231,29 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
       remains: Array.isArray(removed.remains) ? removed.remains.filter(isRemains) : [],
     };
   return failed;
+}
+
+const ACCESS_FAILED = "LibraOS Engine didn’t say whether AI sessions may use the workspace.";
+
+/** `workspace set NAME agent-access on|off --json`: the switch as Engine now keeps it. */
+export function workspaceAgentAccessOf(output: Output): AgentdWorkspaceAgentAccess {
+  const all = lines(output.stdout);
+  const refusal = all
+    .map((line) => workspaceErrorOf(line.error, ACCESS_FAILED))
+    .find((error) => error !== null);
+  if (refusal !== undefined) return { kind: "error", error: refusal };
+  const on = all.map((line) => record(line.set)?.agent_access).find((v) => typeof v === "boolean");
+  if (output.code === 0 && on !== undefined) return { kind: "set", agentAccess: on };
+  return {
+    kind: "error",
+    error: UNSUPPORTED.test(output.stderr)
+      ? {
+          code: "engine_older",
+          message:
+            "This LibraOS Engine can’t let AI sessions use a workspace. Update LibraOS Engine.",
+        }
+      : { code: "failed", message: ACCESS_FAILED },
+  };
 }
 
 /** `workspace tasks NAME --json`: its rows are data from a machine tasks run in. */
@@ -382,6 +409,18 @@ export const makeWorkspaces = ({
     /** One connection to the workspace; called on a person's action only, never on a timer. */
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {
       return workspacePortsOf(yield* engine(["workspace", "ports", name, "--json"], "1 minute"));
+    }),
+    /** A person's click only: Engine refuses the switch to an agent session or a worker. */
+    agentAccess: Effect.fn("AgentdWorkspaces.agentAccess")(function* ({
+      name,
+      on,
+    }: AgentdWorkspaceAgentAccessInput) {
+      return workspaceAgentAccessOf(
+        yield* engine(
+          ["workspace", "set", name, "agent-access", on ? "on" : "off", "--json"],
+          "30 seconds",
+        ),
+      );
     }),
     act: Effect.fn("AgentdWorkspaces.act")(function* ({
       name,

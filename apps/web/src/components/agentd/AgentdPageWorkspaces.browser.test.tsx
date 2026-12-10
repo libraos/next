@@ -11,32 +11,54 @@ import "../../index.css";
 import { render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
-const fake = vi.hoisted(() => ({
-  defaults: { state: "unsupported" } as AgentdWorkspaceDefaults,
-  workspaces: [] as AgentdWorkspace[],
-  run: vi.fn(),
-  keyRun: vi.fn(),
-  refreshed: vi.fn(),
-}));
+const fake = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const fake = {
+    defaults: { state: "unsupported" } as AgentdWorkspaceDefaults,
+    workspaces: [] as AgentdWorkspace[],
+    listeners,
+    /** Engine's list as read again, re-rendering the page that reads it. */
+    list(next: AgentdWorkspace[]) {
+      fake.workspaces = next;
+      for (const listener of listeners) listener();
+    },
+    run: vi.fn(),
+    keyRun: vi.fn(),
+    accessRun: vi.fn(),
+    refreshed: vi.fn(),
+    listRefreshed: vi.fn(),
+  };
+  return fake;
+});
 
 vi.mock("~/lib/agentdState", async () => {
   const { Atom } = await import("effect/reactivity");
+  const { useSyncExternalStore } = await import("react");
+  const subscribe = (listener: () => void) => {
+    fake.listeners.add(listener);
+    return () => void fake.listeners.delete(listener);
+  };
   const allowed = Atom.make(true);
   return {
     agentdEnvironment: {
       workspaceAction: { permissionAtom: () => allowed },
       workspaceGatewayKey: { key: true },
+      workspaceAgentAccess: { access: true, permissionAtom: () => allowed },
     },
     useAgentdWorkspaces: () => ({
-      data: { state: "listed", workspaces: fake.workspaces },
+      data: {
+        state: "listed",
+        workspaces: useSyncExternalStore(subscribe, () => fake.workspaces),
+      },
       error: null,
-      refresh: () => {},
+      refresh: fake.listRefreshed,
     }),
     useAgentdWorkspaceDefaults: () => ({ data: fake.defaults, refresh: fake.refreshed }),
   };
 });
 vi.mock("~/state/use-atom-command", () => ({
-  useAtomCommand: (command: { key?: boolean }) => (command.key ? fake.keyRun : fake.run),
+  useAtomCommand: (command: { key?: boolean; access?: boolean }) =>
+    command.key ? fake.keyRun : command.access ? fake.accessRun : fake.run,
 }));
 
 import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
@@ -65,6 +87,8 @@ function setup(defaults: AgentdWorkspaceDefaults, workspaces: AgentdWorkspace[] 
   });
   fake.refreshed.mockReset();
   fake.keyRun.mockReset().mockResolvedValue({ _tag: "Success", value: { kind: "done" } });
+  fake.accessRun.mockReset();
+  fake.listRefreshed.mockReset();
   return render(
     <AppAtomRegistryProvider>
       <AgentdPageWorkspaces environmentId={here} />
@@ -185,4 +209,119 @@ it("keeps Wake on a saved workspace's card and Remove behind its name and the qu
   await expect.element(page.getByText("Remove the workspace docs?")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
   expect(sent()).toEqual([{ name: "docs", action: "rm" }]);
+});
+
+const SAVED: AgentdWorkspace = {
+  name: "docs",
+  state: "saved",
+  repo: null,
+  problem: null,
+  spentToday: null,
+  spentMonth: null,
+  limitPerDay: 20,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: null,
+  currency: "USD",
+  localKey: true,
+};
+
+const accessSent = () => fake.accessRun.mock.calls.map(([{ input }]) => input);
+const answer = (value: unknown) => fake.accessRun.mockResolvedValue({ _tag: "Success", value });
+const details = () => page.getByRole("region", { name: "Details of docs" });
+const aiSwitch = () => details().getByRole("switch", { name: "Allow AI sessions" });
+
+it("turns AI sessions on only after saying what they may do, then reads the card again", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false, openedBy: "person" }]);
+  answer({ kind: "set", agentAccess: true });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await expect.element(aiSwitch()).not.toBeChecked();
+  await aiSwitch().click();
+  const ask = page.getByRole("alertdialog");
+  await expect.element(ask.getByText(/run commands inside it/)).toBeVisible();
+  expect(accessSent()).toEqual([]);
+  await ask.getByRole("button", { name: "Allow", exact: true }).click();
+  expect(accessSent()).toEqual([{ name: "docs", on: true }]);
+  await expect.element(aiSwitch()).toBeChecked();
+  expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
+});
+
+it("follows the list once it reads the switch again, a change made at a terminal included", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  answer({ kind: "set", agentAccess: true });
+  fake.listRefreshed.mockImplementation(() => fake.list([{ ...SAVED, agentAccess: true }]));
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow", exact: true }).click();
+  await expect.element(aiSwitch()).toBeChecked();
+  fake.list([{ ...SAVED, agentAccess: false }]);
+  await expect.element(aiSwitch()).not.toBeChecked();
+});
+
+it("keeps AI sessions off when the person cancels the question", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  expect(accessSent()).toEqual([]);
+  await expect.element(aiSwitch()).not.toBeChecked();
+});
+
+it("turns AI sessions off without asking", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: true }]);
+  answer({ kind: "set", agentAccess: false });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await expect.element(aiSwitch()).toBeChecked();
+  await aiSwitch().click();
+  expect(accessSent()).toEqual([{ name: "docs", on: false }]);
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  await expect.element(aiSwitch()).not.toBeChecked();
+  expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
+});
+
+it("shows no AI sessions row for an Engine that doesn't report the switch", async () => {
+  await using _screen = await setup(READ, [SAVED]);
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await expect.element(details().getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect.element(details().getByText("Allow AI sessions")).not.toBeInTheDocument();
+  await expect.element(page.getByText("Opened by an AI session.")).not.toBeInTheDocument();
+});
+
+it("says a workspace was opened by an AI session", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: true, openedBy: "agent" }]);
+  await expect.element(page.getByText("Opened by an AI session.")).toBeVisible();
+});
+
+it("says to turn AI sessions on at the person's own terminal when Engine refuses it here", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  answer({
+    kind: "error",
+    error: { code: "agent_not_allowed", message: "refused: its input is no terminal" },
+  });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow", exact: true }).click();
+  await expect
+    .element(details().getByText(/libraos-engine workspace set docs agent-access on/))
+    .toBeVisible();
+  await expect.element(aiSwitch()).not.toBeChecked();
+  expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
+});
+
+it("says in plain words why Engine refused, for the switch and the card's actions", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: true }]);
+  answer({ kind: "error", error: { code: "not_workspace_person", message: "not yours" } });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await expect
+    .element(details().getByText("Only the person who opened this workspace can change that."))
+    .toBeVisible();
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "error", error: { code: "agent_rate_limited", message: "past 6 an hour" } },
+  });
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  await expect
+    .element(page.getByText(/AI sessions have saved or woken this workspace too often/))
+    .toBeVisible();
 });

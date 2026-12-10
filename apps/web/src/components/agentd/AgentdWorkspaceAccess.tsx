@@ -334,11 +334,43 @@ export function DetailRow({
 export function WorkspaceError({ error }: { readonly error: AgentdWorkspaceError }) {
   return (
     <p role="alert" className="whitespace-pre-wrap break-words text-destructive">
-      {error.code === "agent_terminal" ? (
-        <T>Workspaces can only be managed from a person’s session, not an agent’s.</T>
-      ) : (
-        error.message
-      )}
+      <RefusalText error={error} />
     </p>
   );
+}
+
+/** Engine's refusals of an agent session, in plain words; any other is Engine's own message. */
+function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): ReactNode {
+  switch (error.code) {
+    case "agent_terminal":
+      return <T>Workspaces can only be managed from a person’s session, not an agent’s.</T>;
+    case "agent_access_off":
+      return (
+        <T>
+          This workspace doesn’t allow AI sessions. Turn on Allow AI sessions in its details first.
+        </T>
+      );
+    case "agent_not_allowed":
+      return <T>Only you can do this, not an AI session.</T>;
+    case "agent_open_off":
+      return <T>AI sessions can’t open workspaces on this computer.</T>;
+    case "agent_limit_over":
+      return (
+        <T>
+          An AI session can open a workspace only with a monthly spending limit within the one
+          LibraOS Engine allows AI sessions, and only as many as it allows.
+        </T>
+      );
+    case "agent_rate_limited":
+      return (
+        <T>
+          AI sessions have saved or woken this workspace too often in the last hour. Try again
+          later.
+        </T>
+      );
+    case "not_workspace_person":
+      return <T>Only the person who opened this workspace can change that.</T>;
+    default:
+      return error.message;
+  }
 }

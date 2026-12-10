@@ -9857,6 +9857,7 @@
   ],
   "eb0deb33c2dc0e9e": "Das Gateway hat ihn gespeichert, als das Ausgabenlimit erreicht war. Seine Festplatte bleibt erhalten; wecke ihn auf, sobald das Limit mehr erlaubt, oder erhöhe das Limit in der config.toml von Engine.",
   "d217e65c31711c46": "Von einem anderen Computer geöffnet. Verwalte ihn von dort aus.",
+  "ab56f6ac9fed7b11": "Von einer KI-Sitzung geöffnet.",
   "76e1e3b9349e773e": "Speichern",
   "4d82b54adad6e8b5": "Wacht auf …",
   "765971c9e3d64be8": "Aufwecken",
@@ -10078,6 +10079,44 @@
   "9807a16f5d609c2c": "Das Dashboard wurde in deinem Browser geöffnet. Es läuft, bis du es hier schließt.",
   "48b13cebee0c5676": "Die SSH-Sitzung wurde beendet.",
   "76c5223fcdcbed25": "Workspaces lassen sich nur aus der Sitzung einer Person verwalten, nicht aus der eines Agenten.",
+  "4c4d6961131cdca2": "Dieser Workspace erlaubt keine KI-Sitzungen. Schalte zuerst „KI-Sitzungen erlauben“ in seinen Details ein.",
+  "341de6eac3abd59b": "Das kannst nur du tun, keine KI-Sitzung.",
+  "cc7159734989cead": "KI-Sitzungen können auf diesem Computer keine Workspaces öffnen.",
+  "63fabdf135af4d79": "Eine KI-Sitzung kann einen Workspace nur mit einem monatlichen Ausgabenlimit öffnen, das innerhalb dessen liegt, was LibraOS Engine KI-Sitzungen erlaubt, und nur so viele, wie sie erlaubt.",
+  "c8c30ce8582ea573": "KI-Sitzungen haben diesen Workspace in der letzten Stunde zu oft gespeichert oder aufgeweckt. Versuche es später erneut.",
+  "1c1ca7b4e965de13": "Das kann nur die Person ändern, die diesen Workspace geöffnet hat.",
+  "adcd3aa0ed8a8a6e": "KI-Sitzungen erlauben",
+  "f184ba48d34137c4": "KI-Sitzungen erlauben",
+  "ec95a5684fbc059f": "Deine eigenen KI-Sitzungen auf diesem Computer dürfen diesen Workspace verwenden.",
+  "b66b4ac210aa301b": "Aus: KI-Sitzungen können diesen Workspace nicht verwenden.",
+  "694d166d3bf3071f": [
+    "LibraOS Engine schaltet das nur in deinem eigenen Terminal ein: Führe dort",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": [
+        "libraos-engine workspace set ",
+        {
+          "i": 2,
+          "v": "v"
+        },
+        " agent-access on"
+      ]
+    },
+    " ",
+    "aus."
+  ],
+  "e9d7cd8e9aa72b79": [
+    "KI-Sitzungen in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " erlauben?"
+  ],
+  "f3f106894260ac32": "Deine eigenen KI-Sitzungen auf diesem Computer können ihn dann prüfen, Aufgaben starten und verfolgen, darin Befehle ausführen, die die dort hinterlegten Schlüssel lesen können, seine Ports weiterleiten und ihn speichern oder aufwecken; das Entfernen, sein Ausgabenlimit und seine Zugangsdaten bleiben dir vorbehalten.",
+  "8edfbcfa6415dec8": "Erlauben",
   "4ecbe85f7c82f1e3": "Prüfen",
   "cf7c73410315c8c6": "Entfernen",
   "8f5e3aa9a5952dd7": "Sie bleiben im Workspace, auch beim Speichern und Aufwecken, bis du sie entfernst. Einmal gespeichert, wird nichts davon wieder angezeigt.",

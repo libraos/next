@@ -384,6 +384,10 @@ export function createAgentdEnvironmentAtoms<R, E>(
       label: "environment-data:agentd:workspace-action",
       tag: WS_METHODS.agentdWorkspaceAction,
     }),
+    workspaceAgentAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-agent-access",
+      tag: WS_METHODS.agentdWorkspaceAgentAccess,
+    }),
     workspacePorts: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-ports",
       tag: WS_METHODS.agentdWorkspacePorts,

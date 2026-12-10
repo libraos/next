@@ -5,6 +5,7 @@ import {
   gatewayOriginOf,
   makeWorkspaces,
   workspaceActionOf,
+  workspaceAgentAccessOf,
   workspacePortsOf,
   workspaceDefaultsOf,
   workspacesOf,
@@ -115,6 +116,28 @@ describe("workspacesOf", () => {
           limitPerDay: null,
           limitReached: null,
         },
+      ],
+    });
+  });
+
+  it("reads agent access and who opened it, and leaves both out for an older Engine", () => {
+    const listed = workspacesOf(
+      ok(
+        JSON.stringify({
+          workspaces: [
+            { ...DEV, agent_access: true, opened_by: "agent" },
+            { ...DEV, name: "docs", agent_access: false, opened_by: "person" },
+            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot" },
+          ],
+        }),
+      ),
+    );
+    expect(listed).toEqual({
+      state: "listed",
+      workspaces: [
+        { ...DEV_CARD, agentAccess: true, openedBy: "agent" },
+        { ...DEV_CARD, name: "docs", agentAccess: false, openedBy: "person" },
+        { ...DEV_CARD, name: "odd" },
       ],
     });
   });
@@ -591,6 +614,71 @@ describe("makeWorkspaces gatewayKey", () => {
       expect(old.kind).toBe("error");
     }),
   );
+});
+
+describe("makeWorkspaces agentAccess", () => {
+  const engine = (calls: Array<ReadonlyArray<string>>, stdout: string, code = 0) =>
+    makeWorkspaces({
+      binary: Effect.succeed("/opt/engine"),
+      runProcess: (input) => {
+        calls.push(input.args);
+        return Effect.succeed({
+          stdout,
+          stderr: "",
+          code,
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        } as never);
+      },
+    });
+  const set = (on: boolean) =>
+    json({
+      set: { name: "dev", item: "agent-access", state: on ? "on" : "off", agent_access: on },
+    });
+
+  it.effect("turns a workspace's agent access on and off with Engine's set command", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      expect(yield* engine(calls, set(true)).agentAccess({ name: "dev", on: true })).toEqual({
+        kind: "set",
+        agentAccess: true,
+      });
+      expect(yield* engine(calls, set(false)).agentAccess({ name: "dev", on: false })).toEqual({
+        kind: "set",
+        agentAccess: false,
+      });
+      expect(calls).toEqual([
+        ["workspace", "set", "dev", "agent-access", "on", "--json"],
+        ["workspace", "set", "dev", "agent-access", "off", "--json"],
+      ]);
+    }),
+  );
+});
+
+describe("workspaceAgentAccessOf", () => {
+  it("passes Engine's refusal on with its code", () => {
+    expect(
+      workspaceAgentAccessOf(refused("agent_not_allowed", "Turn it on at your own terminal.")),
+    ).toEqual({
+      kind: "error",
+      error: { code: "agent_not_allowed", message: "Turn it on at your own terminal." },
+    });
+    expect(workspaceAgentAccessOf(refused("not_workspace_person", "Not yours."))).toEqual({
+      kind: "error",
+      error: { code: "not_workspace_person", message: "Not yours." },
+    });
+  });
+
+  it("says to update an Engine without the switch, and fails on what it can't read", () => {
+    expect(
+      workspaceAgentAccessOf({ stdout: "", stderr: 'unknown command "set"', code: 2 }),
+    ).toMatchObject({ error: { code: "engine_older" } });
+    expect(workspaceAgentAccessOf(ok("{}"))).toMatchObject({ error: { code: "failed" } });
+    expect(
+      workspaceAgentAccessOf(ok(JSON.stringify({ set: { name: "dev", agent_access: "on" } }))),
+    ).toMatchObject({ error: { code: "failed" } });
+  });
 });
 
 describe("gatewayOriginOf", () => {

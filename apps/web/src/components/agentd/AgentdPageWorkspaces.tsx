@@ -37,6 +37,7 @@ import {
   WorkspaceDetails,
   WorkspaceError,
 } from "./AgentdWorkspaceAccess";
+import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
 import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
@@ -117,6 +118,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
                   onAct={(action) =>
                     action === "rm" ? setRemoving(workspace.name) : void act(workspace.name, action)
                   }
+                  onChanged={refresh}
                 />
               ))}
             </ul>
@@ -208,12 +210,14 @@ function WorkspaceCard({
   acting,
   disabled,
   onAct,
+  onChanged,
 }: {
   readonly environmentId: EnvironmentId;
   readonly workspace: AgentdWorkspace;
   readonly acting: AgentdWorkspaceActionInput["action"] | null;
   readonly disabled: boolean;
   readonly onAct: (action: AgentdWorkspaceActionInput["action"]) => void;
+  readonly onChanged: () => void;
 }) {
   const locale = useLocale();
   const gt = useGT();
@@ -236,6 +240,14 @@ function WorkspaceCard({
   // A machine left idle is saved by the gateway, so Save is a detail; Wake is how a saved one is used.
   const details = (
     <>
+      {workspace.agentAccess === undefined ? null : (
+        <WorkspaceAgentAccessRow
+          environmentId={environmentId}
+          name={workspace.name}
+          agentAccess={workspace.agentAccess}
+          onChanged={onChanged}
+        />
+      )}
       {actions.includes("stop") ? (
         <DetailRow
           title={<T>Save</T>}
@@ -348,6 +360,11 @@ function WorkspaceCard({
           <T>Opened from another computer. Manage it from there.</T>
         </p>
       )}
+      {workspace.openedBy === "agent" ? (
+        <p className="text-muted-foreground">
+          <T>Opened by an AI session.</T>
+        </p>
+      ) : null}
       {running ? (
         <AgentdWorkspaceAccess
           environmentId={environmentId}
