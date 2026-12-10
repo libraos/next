@@ -601,8 +601,8 @@ it("says a LibraOS plan covers the Gateway's agents, and claims none for a key o
     }),
   );
   const custom = page.getByRole("option", { name: /^Custom model/ });
-  await expect.element(custom.getByText("LibraOS plan")).not.toBeInTheDocument();
-  await custom.getByText("LibraOS Gateway", { exact: true }).hover();
+  await expect.element(custom.getByText("Plan", { exact: true })).not.toBeInTheDocument();
+  await custom.getByText("Gateway", { exact: true }).hover();
   await expect
     .element(
       page.getByText(
@@ -610,10 +610,10 @@ it("says a LibraOS plan covers the Gateway's agents, and claims none for a key o
       ),
     )
     .toBeVisible();
-  await userEvent.unhover(custom.getByText("LibraOS Gateway", { exact: true }));
+  await userEvent.unhover(custom.getByText("Gateway", { exact: true }));
   await page
     .getByRole("option", { name: /^Gateway model/ })
-    .getByText("LibraOS plan")
+    .getByText("Plan", { exact: true })
     .hover();
   await expect
     .element(
@@ -647,6 +647,46 @@ it("claims no LibraOS plan for a Gateway key that was pasted, not made by signin
   await screen.getByRole("button", { name: "Choose model" }).click();
   await vi.waitFor(() => expect(billingBadges()).toEqual({ "Gateway model": "gatewayKey" }));
 });
+
+// German is "Plan" too; it runs to prove the catalog keeps the badge short.
+it.each(["en", "de"])(
+  "keeps model names whole beside the plan badge at 420 px (%s)",
+  async (locale) => {
+    using _plan = withLibraosPlan(true);
+    await page.viewport(420, 800);
+    const names = ["Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5"];
+    const entries = deriveProviderInstanceEntries([
+      provider("libraosClaude", "claudeAgent", {
+        displayName: "Claude Code · LibraOS",
+        models: names.map((name) => ({ slug: name, name, isCustom: false, capabilities: {} })),
+      }),
+    ]);
+    await using screen = await render(
+      <ProviderModelPicker
+        environmentId={null}
+        activeInstanceId={ProviderInstanceId.make("libraosClaude")}
+        // The selected row also carries a check mark, so it has the least room.
+        model="Claude Sonnet 5.5"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        triggerAriaLabel="Choose model"
+        onInstanceModelChange={vi.fn()}
+      />,
+      { locale },
+    );
+    await screen.getByRole("button", { name: "Choose model" }).click();
+    for (const name of names) {
+      const row = page.getByRole("option", { name: new RegExp(`^${name}`) });
+      await expect.element(row.getByText("Plan", { exact: true })).toBeVisible();
+      const nameText = [...row.element().querySelectorAll<HTMLElement>(".truncate")].find(
+        (element) => element.firstChild?.textContent === name,
+      );
+      expect(nameText, name).toBeDefined();
+      expect(nameText!.scrollWidth, name).toBeLessThanOrEqual(nameText!.clientWidth);
+    }
+  },
+);
 
 it("marks a Claude model served by a third-party relay", async () => {
   const entries = deriveProviderInstanceEntries(

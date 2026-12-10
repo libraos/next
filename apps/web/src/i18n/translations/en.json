@@ -12401,13 +12401,13 @@
     ["source"],
     "): uses its quota, not per-token charges."
   ],
-  "e128a8410bf59172": "LibraOS plan",
+  "cff6b1f74c452cd9": "Plan",
   "97217c5043cdef17": [
     "Covered by your LibraOS plan (",
     ["source"],
     "): uses your plan allowance first, then credits."
   ],
-  "1265a2390eea0894": "LibraOS Gateway",
+  "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": [
     "Billed to the LibraOS account that owns this key (",
     ["source"],

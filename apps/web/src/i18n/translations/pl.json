@@ -13547,13 +13547,13 @@
     ["source"],
     "): zużywa jej limit, bez opłat za tokeny."
   ],
-  "e128a8410bf59172": "Plan LibraOS",
+  "cff6b1f74c452cd9": "Plan",
   "97217c5043cdef17": [
     "W ramach planu LibraOS (",
     ["source"],
     "): najpierw zużywa limit planu, potem kredyty."
   ],
-  "1265a2390eea0894": "LibraOS Gateway",
+  "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": [
     "Rozliczane na koncie LibraOS, do którego należy ten klucz (",
     ["source"],

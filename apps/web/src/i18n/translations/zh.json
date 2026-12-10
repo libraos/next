@@ -11609,13 +11609,13 @@
   "5e304d3afa0b58f1": "被引导打断",
   "dbdf26fb80490877": "已包含",
   "5c5653a79618441c": ["计入你的订阅（", ["source"], "）：使用订阅额度，不按 token 收费。"],
-  "e128a8410bf59172": "LibraOS 套餐",
+  "cff6b1f74c452cd9": "套餐",
   "97217c5043cdef17": [
     "由你的 LibraOS 套餐覆盖（",
     ["source"],
     "）：先使用套餐额度，再使用 LibraOS 额度。"
   ],
-  "1265a2390eea0894": "LibraOS Gateway",
+  "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": [
     "由拥有此密钥的 LibraOS 账号付费（",
     ["source"],

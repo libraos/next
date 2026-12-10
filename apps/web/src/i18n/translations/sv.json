@@ -12501,13 +12501,13 @@
     ["source"],
     "): använder dess kvot, inga avgifter per token."
   ],
-  "e128a8410bf59172": "LibraOS-plan",
+  "cff6b1f74c452cd9": "Plan",
   "97217c5043cdef17": [
     "Ingår i din LibraOS-plan (",
     ["source"],
     "): använder planens kvot först, sedan krediter."
   ],
-  "1265a2390eea0894": "LibraOS Gateway",
+  "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": [
     "Debiteras LibraOS-kontot som äger den här nyckeln (",
     ["source"],

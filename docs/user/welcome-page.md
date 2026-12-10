@@ -89,12 +89,12 @@ send it to the Gateway.
 Each model row also says who pays for a turn:
 
 - **Included**: your own plan's quota (a Claude or ChatGPT subscription).
-- **LibraOS plan**: the LibraOS Gateway while your account has a LibraOS plan.
+- **Plan**: the LibraOS Gateway while your account has a LibraOS plan.
   Turns use the plan's allowance first, then your credits if **Use credits
   after the plan limit** is on.
 - **Metered**: charged per token, from your LibraOS credits on the Gateway
   without a plan, or to an API key.
-- **LibraOS Gateway**: the Gateway with a key that was not made by signing in
+- **Gateway**: the Gateway with a key that was not made by signing in
   here: a key you pasted, or one an agent or a gateway you added sends. The
   LibraOS account that owns the key pays, by its plan or its credits, and it
   may not be the account you are signed in to.

@@ -12604,13 +12604,13 @@
     ["source"],
     "): usa a cota dela, sem cobrança por token."
   ],
-  "e128a8410bf59172": "Plano LibraOS",
+  "cff6b1f74c452cd9": "Plano",
   "97217c5043cdef17": [
     "Coberto pelo seu plano LibraOS (",
     ["source"],
     "): usa primeiro a cota do plano e depois créditos."
   ],
-  "1265a2390eea0894": "LibraOS Gateway",
+  "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": [
     "Cobrado da conta LibraOS dona desta chave (",
     ["source"],

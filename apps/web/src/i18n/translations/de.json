@@ -12670,13 +12670,13 @@
     ["source"],
     "): nutzt dessen Kontingent, keine Kosten pro Token."
   ],
-  "e128a8410bf59172": "LibraOS-Plan",
+  "cff6b1f74c452cd9": "Plan",
   "97217c5043cdef17": [
     "Durch deinen LibraOS-Plan abgedeckt (",
     ["source"],
     "): nutzt zuerst das Kontingent deines Plans, dann Guthaben."
   ],
-  "1265a2390eea0894": "LibraOS Gateway",
+  "d08654a857516cce": "Gateway",
   "c74aed58ac1495bf": [
     "Abgerechnet über das LibraOS-Konto, dem dieser Schlüssel gehört (",
     ["source"],
