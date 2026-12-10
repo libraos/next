@@ -129,22 +129,33 @@ export function isLibraosGatewaySource(provider: Pick<ServerProvider, "instanceI
 }
 
 /**
- * Who pays for a turn on an instance's models: the user's own plan ("subscription"), the LibraOS
- * plan's allowance and then credits ("plan", a Gateway source while the account has a LibraOS
- * plan), or per token ("metered") through the Gateway or an API key. Null when nobody can tell:
- * a custom gateway or relay bills on its own, and the Gateway's is unknown until the plan is read.
+ * Who pays for a turn: the user's own plan ("subscription"), the LibraOS plan's allowance ("plan",
+ * the Gateway's agents on a key the sign-in made), per token ("metered"), or whichever LibraOS
+ * account owns a key the sign-in did not make ("gatewayKey"). Null when nobody can tell.
  */
-export type ProviderBillingRoute = "subscription" | "plan" | "metered";
+export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewayKey";
 
-/** `libraosPlan`: the signed-in LibraOS account has a plan allowance; null while that is unknown. */
+/**
+ * The LibraOS sign-in on the local Engine, each null until read: whether its account has a plan
+ * allowance, and whether the key of the Gateway's own agents was made by signing in, not pasted.
+ */
+export interface LibraosSignInFacts {
+  readonly plan: boolean | null;
+  readonly keyFromSignIn: boolean | null;
+}
+
 export function providerBillingRoute(
   provider: Pick<ServerProvider, "instanceId" | "auth">,
-  libraosPlan: boolean | null,
+  libraos: LibraosSignInFacts,
 ): ProviderBillingRoute | null {
   const { auth } = provider;
-  if (isLibraosGatewaySource(provider)) {
-    return libraosPlan === null ? null : libraosPlan ? "plan" : "metered";
+  if (isLibraosGatewayInstanceId(provider.instanceId)) {
+    if (libraos.keyFromSignIn === false) return "gatewayKey";
+    if (libraos.keyFromSignIn === null || libraos.plan === null) return null;
+    return libraos.plan ? "plan" : "metered";
   }
+  // A key typed into an agent or a custom gateway may be another LibraOS account's.
+  if (isLibraosGatewaySource(provider)) return "gatewayKey";
   if (auth.endpoint !== undefined) return null;
   if (customGatewayIdOfInstance(provider.instanceId) !== null) return null;
   if (auth.status !== "authenticated") return null;

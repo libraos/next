@@ -140,11 +140,13 @@ describe("providerSourceLabel", () => {
 });
 
 describe("providerBillingRoute", () => {
+  const signedIn = { plan: false, keyFromSignIn: true } as const;
   const route = (
     auth: Parameters<typeof providerBillingRoute>[0]["auth"],
     instanceId: string,
-    libraosPlan: boolean | null = false,
-  ) => providerBillingRoute({ instanceId: ProviderInstanceId.make(instanceId), auth }, libraosPlan);
+    libraos: Parameters<typeof providerBillingRoute>[1] = signedIn,
+  ) => providerBillingRoute({ instanceId: ProviderInstanceId.make(instanceId), auth }, libraos);
+  const gatewayAgents = ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"];
   const gatewayEndpoint = {
     status: "authenticated",
     type: "customEndpoint",
@@ -169,52 +171,73 @@ describe("providerBillingRoute", () => {
     );
   });
 
-  it("meters the LibraOS Gateway's agents, a host Gateway key and an API key", () => {
-    for (const instanceId of ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"]) {
+  it("meters the LibraOS Gateway's agents and an API key", () => {
+    for (const instanceId of gatewayAgents) {
       expect(route({ status: "authenticated" }, instanceId)).toBe("metered");
     }
-    expect(route(gatewayEndpoint, "claudeAgent")).toBe("metered");
     expect(
       route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex"),
     ).toBe("metered");
   });
 
-  it("bills the Gateway to a LibraOS plan's allowance, on its agents and a built-in agent", () => {
-    for (const instanceId of ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"]) {
-      expect(route({ status: "authenticated" }, instanceId, true)).toBe("plan");
+  it("bills the Gateway's agents to the signed-in account's LibraOS plan", () => {
+    for (const instanceId of gatewayAgents) {
+      expect(route({ status: "authenticated" }, instanceId, { ...signedIn, plan: true })).toBe(
+        "plan",
+      );
     }
-    expect(route(gatewayEndpoint, "claudeAgent", true)).toBe("plan");
-    expect(route({ ...gatewayEndpoint, endpoint: "https://api.libraos.com/v1" }, "pi", true)).toBe(
-      "plan",
-    );
-    expect(route(gatewayEndpoint, "claudeAgent", false)).toBe("metered");
   });
 
-  it("leaves a plan out of every route but the Gateway's", () => {
+  it("claims no plan for a Gateway key the sign-in did not make, whatever the plan", () => {
+    for (const plan of [true, false, null]) {
+      // A key pasted into the Gateway's agents, sent from a built-in agent or a custom gateway.
+      expect(
+        route({ status: "authenticated" }, "libraosCodex", { plan, keyFromSignIn: false }),
+      ).toBe("gatewayKey");
+      expect(route(gatewayEndpoint, "claudeAgent", { ...signedIn, plan })).toBe("gatewayKey");
+      expect(
+        route({ ...gatewayEndpoint, endpoint: "https://api.libraos.com/v1" }, "pi", {
+          ...signedIn,
+          plan,
+        }),
+      ).toBe("gatewayKey");
+      expect(route(gatewayEndpoint, "gw-work-claude", { ...signedIn, plan })).toBe("gatewayKey");
+    }
+  });
+
+  it("leaves a plan out of every route but the Gateway agents'", () => {
+    const plan = { ...signedIn, plan: true };
     expect(
       route(
         { status: "authenticated", type: "max", label: "Claude Max Subscription" },
         "claudeAgent",
-        true,
+        plan,
       ),
     ).toBe("subscription");
     expect(
-      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex", true),
+      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex", plan),
     ).toBe("metered");
     expect(
       route(
         { status: "authenticated", type: "customEndpoint", endpoint: "https://relay.example.com" },
         "claudeAgent",
-        true,
+        plan,
       ),
     ).toBeNull();
   });
 
-  it("names no route for the Gateway until the plan is known", () => {
-    expect(route({ status: "authenticated" }, "libraosCodex", null)).toBeNull();
-    expect(route(gatewayEndpoint, "claudeAgent", null)).toBeNull();
+  it("names no route for the Gateway's agents until the sign-in is read", () => {
     expect(
-      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex", null),
+      route({ status: "authenticated" }, "libraosCodex", { ...signedIn, plan: null }),
+    ).toBeNull();
+    expect(
+      route({ status: "authenticated" }, "libraosCodex", { plan: true, keyFromSignIn: null }),
+    ).toBeNull();
+    expect(
+      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex", {
+        plan: null,
+        keyFromSignIn: null,
+      }),
     ).toBe("metered");
   });
 

@@ -10970,6 +10970,7 @@
   "8c7fb3fc6c822ae6": ["Facturé à l’abonnement ", ["plan"]],
   "0e76dd406bc4aab5": "Facturé à votre abonnement",
   "ab3a4171b4eb6f7c": "Utilise le quota de votre forfait LibraOS",
+  "f2be1336e004d645": "Facturé au compte LibraOS propriétaire de cette clé",
   "f365e43eb1b70cef": "Facturé au token sur vos crédits LibraOS",
   "91935319f42cde9e": ["Facturé au token (", ["source"], ")"],
   "b953534dcdccaab9": "Facturé au token (clé API)",
@@ -12677,6 +12678,12 @@
     "Couvert par votre forfait LibraOS (",
     ["source"],
     ") : utilise d’abord le quota de votre forfait, puis vos crédits."
+  ],
+  "1265a2390eea0894": "LibraOS Gateway",
+  "c74aed58ac1495bf": [
+    "Facturé au compte LibraOS propriétaire de cette clé (",
+    ["source"],
+    "), qui n'est peut-être pas celui auquel vous êtes connecté."
   ],
   "74dfc120a3a6fccf": "À l'usage",
   "3a8a046c7efac934": [

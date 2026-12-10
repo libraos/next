@@ -1,3 +1,4 @@
+import type { LibraosSignInFacts } from "@t3tools/client-runtime/providerSubProviders";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type LibraosReading,
@@ -11,6 +12,7 @@ import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useAgentdCloudBalance } from "../../lib/agentdState";
+import { useLibraosGateway } from "../../lib/libraosGatewayState";
 
 /** The last good LibraOS reading; `settled` is false while the first read is still out. */
 function useLibraosReading(target?: EnvironmentId | null, enabled = true) {
@@ -39,14 +41,19 @@ export function useLibraosLimitAccount(
 }
 
 /**
- * Whether the LibraOS account on an environment's agentd has a plan allowance, which Gateway use
- * draws on before credits. Null while the first read is out; read only while `enabled`.
+ * What ties the LibraOS Gateway's own agents to the sign-in on an environment's agentd: whether its
+ * account has a plan allowance, which Gateway use draws on before credits, and whether the Gateway
+ * key was made by that sign-in rather than pasted, so the account is the key's. Each is null until
+ * read; read only while `enabled`.
  */
-export function useLibraosPlanAllowance(
+export function useLibraosSignInFacts(
   target: EnvironmentId | null | undefined,
   enabled: boolean,
-): boolean | null {
+): LibraosSignInFacts {
   const { reading, settled } = useLibraosReading(target, enabled);
-  if (!settled) return null;
-  return reading?.plan ? libraosPlanAllowance(reading.plan) !== null : false;
+  const gateway = useLibraosGateway(target, enabled).data;
+  return {
+    plan: settled ? (reading?.plan ? libraosPlanAllowance(reading.plan) !== null : false) : null,
+    keyFromSignIn: gateway?.connected ? gateway.account !== null : null,
+  };
 }

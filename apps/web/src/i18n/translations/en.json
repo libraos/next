@@ -10735,6 +10735,7 @@
   "8c7fb3fc6c822ae6": ["Billed to ", ["plan"], " subscription"],
   "0e76dd406bc4aab5": "Billed to your subscription",
   "ab3a4171b4eb6f7c": "Uses your LibraOS plan allowance",
+  "f2be1336e004d645": "Billed to the LibraOS account that owns this key",
   "f365e43eb1b70cef": "Billed per token from LibraOS credits",
   "91935319f42cde9e": ["Billed per token (", ["source"], ")"],
   "b953534dcdccaab9": "Billed per token (API key)",
@@ -12405,6 +12406,12 @@
     "Covered by your LibraOS plan (",
     ["source"],
     "): uses your plan allowance first, then credits."
+  ],
+  "1265a2390eea0894": "LibraOS Gateway",
+  "c74aed58ac1495bf": [
+    "Billed to the LibraOS account that owns this key (",
+    ["source"],
+    "), which may not be the one you're signed in to."
   ],
   "74dfc120a3a6fccf": "Metered",
   "3a8a046c7efac934": [

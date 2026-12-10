@@ -180,11 +180,14 @@ export function useGatewayEnvironment(
   return canRead ? environmentId : null;
 }
 
-/** The environment the Gateway is set up on (the primary one unless named) and its status. */
-export function useLibraosGateway(target?: EnvironmentId | null) {
+/**
+ * The environment the Gateway is set up on (the primary one unless named) and its status, read
+ * only while `enabled`.
+ */
+export function useLibraosGateway(target?: EnvironmentId | null, enabled = true) {
   const environmentId = useGatewayEnvironment(target);
   const query = useEnvironmentQuery(
-    environmentId === null ? null : liveStatus(environmentId),
+    environmentId === null || !enabled ? null : liveStatus(environmentId),
     useMessages(),
   );
   return { environmentId, ...query };

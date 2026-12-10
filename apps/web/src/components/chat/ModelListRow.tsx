@@ -64,17 +64,30 @@ function BillingRouteBadge(props: {
             })`LibraOS plan`,
             explanation: gt`Covered by your LibraOS plan (${{ source }}): uses your plan allowance first, then credits.`,
           }
-        : {
-            label: gt({ context: "badge on a model billed per token" })`Metered`,
-            explanation: props.throughLibraos
-              ? gt`Billed per token (${{ source }}): each turn is charged from your LibraOS credits.`
-              : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`,
-          };
+        : props.route === "gatewayKey"
+          ? {
+              label: gt({
+                context: "badge on a model served through LibraOS Gateway with a key of its own",
+              })`LibraOS Gateway`,
+              explanation: gt`Billed to the LibraOS account that owns this key (${{ source }}), which may not be the one you're signed in to.`,
+            }
+          : {
+              label: gt({ context: "badge on a model billed per token" })`Metered`,
+              explanation: props.throughLibraos
+                ? gt`Billed per token (${{ source }}): each turn is charged from your LibraOS credits.`
+                : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`,
+            };
   return (
     <SharedTooltipTrigger
       render={
         <Badge
-          variant={props.route === "metered" ? "info" : "success"}
+          variant={
+            props.route === "metered"
+              ? "info"
+              : props.route === "gatewayKey"
+                ? "secondary"
+                : "success"
+          }
           size="sm"
           data-model-billing={props.route}
           aria-label={explanation}

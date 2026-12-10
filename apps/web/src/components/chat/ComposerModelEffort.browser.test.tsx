@@ -20,18 +20,21 @@ import {
 } from "./ComposerModelEffort";
 import type { TraitsSelectionInput } from "./TraitsPicker";
 
-const libraosPlan = vi.hoisted(() => ({ current: false as boolean | null }));
-// agentd reads the LibraOS account; each test says whether it has a plan allowance.
+const libraosSignIn = vi.hoisted(() => ({
+  current: { plan: false as boolean | null, keyFromSignIn: true as boolean | null },
+}));
+// agentd reads the LibraOS sign-in; each test says whether its account has a plan allowance and
+// whether the Gateway agents' key was made by signing in.
 vi.mock("../agentd/useLibraosLimitAccount", () => ({
   useLibraosLimitAccount: () => null,
-  useLibraosPlanAllowance: () => libraosPlan.current,
+  useLibraosSignInFacts: () => libraosSignIn.current,
 }));
 /** The LibraOS account has, or lacks, a plan allowance until the test ends. */
-function withLibraosPlan(plan: boolean | null): Disposable {
-  libraosPlan.current = plan;
+function withLibraosPlan(plan: boolean | null, keyFromSignIn: boolean | null = true): Disposable {
+  libraosSignIn.current = { plan, keyFromSignIn };
   return {
     [Symbol.dispose]() {
-      libraosPlan.current = false;
+      libraosSignIn.current = { plan: false, keyFromSignIn: true };
     },
   };
 }
@@ -244,8 +247,25 @@ it.each([
     fast: /faster output\. Costs more than Standard/,
     line: null,
   },
+  {
+    route: "a custom gateway at the LibraOS Gateway, while the sign-in has a plan",
+    instanceId: "gw-acme-claude",
+    auth: { status: "authenticated", type: "customEndpoint", endpoint: "https://api.libraos.com" },
+    plan: true,
+    fast: /faster output\. Costs more than Standard/,
+    line: "Billed to the LibraOS account that owns this key",
+  },
+  {
+    route: "a pasted Gateway key, while the sign-in has a plan",
+    instanceId: "libraosClaude",
+    auth: { status: "authenticated" },
+    plan: true,
+    fromSignIn: false,
+    fast: /faster output\. Costs more than Standard/,
+    line: "Billed to the LibraOS account that owns this key",
+  },
 ] as const)("says what Fast costs and who pays on $route", async (billing) => {
-  using _plan = withLibraosPlan(billing.plan);
+  using _plan = withLibraosPlan(billing.plan, "fromSignIn" in billing ? billing.fromSignIn : true);
   await using screen = await renderSpeedFooter({
     instanceId: ProviderInstanceId.make(billing.instanceId),
     auth: billing.auth,
