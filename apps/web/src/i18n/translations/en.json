@@ -3955,6 +3955,8 @@
     },
     "?"
   ],
+  "69febc19e17007d7": "LibraOS Engine’s text changed since you read it. Read it again as it is now.",
+  "f0b1e0b1a8bcb0e6": "LibraOS Engine asks you to read this before you allow it:",
   "f3f106894260ac32": "Your own AI sessions on this computer can then check on it, start and follow tasks, run commands inside it that can read the keys you put there, forward its ports, and save or wake it; removing it, its spending limit and its credentials stay yours.",
   "8edfbcfa6415dec8": "Allow",
   "4ecbe85f7c82f1e3": "Check",

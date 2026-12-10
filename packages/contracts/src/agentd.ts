@@ -1028,6 +1028,7 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "agent_limit_over",
   "agent_rate_limited",
   "not_workspace_person",
+  "disclosure_mismatch",
   "remote_not_listening",
   "eula_not_accepted",
   "no_spending_limit",
@@ -1153,10 +1154,15 @@ export const AgentdWorkspaceActionResult = Schema.Union([
 ]);
 export type AgentdWorkspaceActionResult = typeof AgentdWorkspaceActionResult.Type;
 
+/** The SHA-256 Engine prints for a text it asks a person to read, as it prints it. */
+export const AgentdSha256 = Schema.String.check(Schema.isPattern(/^[0-9a-fA-F]{64}$/));
+
 /** `workspace set NAME agent-access on|off`: whether the person's own AI sessions may drive it. */
 export const AgentdWorkspaceAgentAccessInput = Schema.Struct({
   name: AgentdWorkspaceName,
   on: Schema.Boolean,
+  /** Engine's digest of the disclosure the person was shown; on with it needs no terminal. */
+  confirm: Schema.optionalKey(AgentdSha256),
 });
 export type AgentdWorkspaceAgentAccessInput = typeof AgentdWorkspaceAgentAccessInput.Type;
 
@@ -1165,6 +1171,22 @@ export const AgentdWorkspaceAgentAccess = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaceAgentAccess = typeof AgentdWorkspaceAgentAccess.Type;
+
+export const AgentdWorkspaceAgentAccessDisclosureInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+});
+export type AgentdWorkspaceAgentAccessDisclosureInput =
+  typeof AgentdWorkspaceAgentAccessDisclosureInput.Type;
+
+/** `workspace set NAME agent-access --disclosure`: the text to show before turning it on. */
+export const AgentdWorkspaceAgentAccessDisclosure = Schema.Union([
+  /** Engine's own words, shown as written; `sha256` is what turning on confirms. */
+  Schema.Struct({ kind: Schema.Literal("disclosure"), text: Schema.String, sha256: AgentdSha256 }),
+  /** An Engine that turns it on only at a terminal. */
+  Schema.Struct({ kind: Schema.Literal("unsupported") }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceAgentAccessDisclosure = typeof AgentdWorkspaceAgentAccessDisclosure.Type;
 
 /** Opens or closes a workspace's terminal (`workspace ssh`) or its dash (`workspace dash`). */
 export const AgentdWorkspaceSessionInput = Schema.Struct({

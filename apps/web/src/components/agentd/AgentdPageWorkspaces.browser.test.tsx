@@ -25,6 +25,7 @@ const fake = vi.hoisted(() => {
     run: vi.fn(),
     keyRun: vi.fn(),
     accessRun: vi.fn(),
+    disclosureRun: vi.fn(),
     refreshed: vi.fn(),
     listRefreshed: vi.fn(),
   };
@@ -44,6 +45,7 @@ vi.mock("~/lib/agentdState", async () => {
       workspaceAction: { permissionAtom: () => allowed },
       workspaceGatewayKey: { key: true },
       workspaceAgentAccess: { access: true, permissionAtom: () => allowed },
+      workspaceAgentAccessDisclosure: { disclosure: true },
     },
     useAgentdWorkspaces: () => ({
       data: {
@@ -57,8 +59,14 @@ vi.mock("~/lib/agentdState", async () => {
   };
 });
 vi.mock("~/state/use-atom-command", () => ({
-  useAtomCommand: (command: { key?: boolean; access?: boolean }) =>
-    command.key ? fake.keyRun : command.access ? fake.accessRun : fake.run,
+  useAtomCommand: (command: { key?: boolean; access?: boolean; disclosure?: boolean }) =>
+    command.key
+      ? fake.keyRun
+      : command.access
+        ? fake.accessRun
+        : command.disclosure
+          ? fake.disclosureRun
+          : fake.run,
 }));
 
 import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
@@ -88,6 +96,10 @@ function setup(defaults: AgentdWorkspaceDefaults, workspaces: AgentdWorkspace[] 
   fake.refreshed.mockReset();
   fake.keyRun.mockReset().mockResolvedValue({ _tag: "Success", value: { kind: "done" } });
   fake.accessRun.mockReset();
+  // An Engine before `--disclosure` unless a test says otherwise: today's question and refusal.
+  fake.disclosureRun
+    .mockReset()
+    .mockResolvedValue({ _tag: "Success", value: { kind: "unsupported" } });
   fake.listRefreshed.mockReset();
   return render(
     <AppAtomRegistryProvider>
@@ -324,4 +336,93 @@ it("says in plain words why Engine refused, for the switch and the card's action
   await expect
     .element(page.getByText(/AI sessions have saved or woken this workspace too often/))
     .toBeVisible();
+});
+
+const DIGEST = "0123456789abcdef".repeat(4);
+const OTHER_DIGEST = "fedcba9876543210".repeat(4);
+// Engine's disclosure, shown as Engine wrote it.
+const ENGINE_TEXT = [
+  "Turn on agent access to workspace docs (id wsp-0123456789abcdef01234567, record 0a1b2c3d4e5f), you@example.com's.",
+  "What becomes readable: an agent's exec runs commands inside this workspace as you.",
+  "Who can turn it off: you@example.com, at any time.",
+].join("\n\n");
+const disclosed = (text: string, sha256: string) => ({
+  _tag: "Success",
+  value: { kind: "disclosure", text, sha256 },
+});
+const engineText = () => page.getByRole("alertdialog").getByText(/^Turn on agent access/);
+
+it("shows Engine's own text and turns AI sessions on with its digest, no terminal", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  fake.disclosureRun.mockResolvedValue(disclosed(ENGINE_TEXT, DIGEST));
+  answer({ kind: "set", agentAccess: true });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  const ask = page.getByRole("alertdialog");
+  await expect.element(ask.getByText(/asks you to read this/)).toBeVisible();
+  await expect.element(engineText()).toBeVisible();
+  expect(engineText().element().textContent).toBe(ENGINE_TEXT);
+  await expect.element(ask.getByText(/run commands inside it/)).not.toBeInTheDocument();
+  expect(fake.disclosureRun.mock.calls.map(([{ input }]) => input)).toEqual([{ name: "docs" }]);
+  expect(accessSent()).toEqual([]);
+  await ask.getByRole("button", { name: "Allow", exact: true }).click();
+  expect(accessSent()).toEqual([{ name: "docs", on: true, confirm: DIGEST }]);
+  await expect.element(aiSwitch()).toBeChecked();
+  await expect.element(details().getByRole("alert")).not.toBeInTheDocument();
+});
+
+it("shows Engine's new text when it changed, and turns nothing on until Allow is clicked again", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  const newer = ENGINE_TEXT.replace("record 0a1b2c3d4e5f", "record 9f8e7d6c5b4a");
+  fake.disclosureRun
+    .mockResolvedValueOnce(disclosed(ENGINE_TEXT, DIGEST))
+    .mockResolvedValueOnce(disclosed(newer, OTHER_DIGEST));
+  answer({
+    kind: "error",
+    error: { code: "disclosure_mismatch", message: "agent access was not changed" },
+  });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow", exact: true }).click();
+  await expect.element(page.getByText(/text changed since you read it/)).toBeVisible();
+  expect(engineText().element().textContent).toBe(newer);
+  expect(accessSent()).toEqual([{ name: "docs", on: true, confirm: DIGEST }]);
+  // Behind the open question the switch is out of the accessibility tree, but still off.
+  await expect
+    .element(page.getByRole("switch", { name: "Allow AI sessions", includeHidden: true }))
+    .not.toBeChecked();
+  answer({ kind: "set", agentAccess: true });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow", exact: true }).click();
+  expect(accessSent()).toEqual([
+    { name: "docs", on: true, confirm: DIGEST },
+    { name: "docs", on: true, confirm: OTHER_DIGEST },
+  ]);
+  await expect.element(aiSwitch()).toBeChecked();
+});
+
+it("keeps AI sessions off when the person cancels Engine's text", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  fake.disclosureRun.mockResolvedValue(disclosed(ENGINE_TEXT, DIGEST));
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await expect.element(engineText()).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(accessSent()).toEqual([]);
+  await expect.element(aiSwitch()).not.toBeChecked();
+});
+
+it("says why when Engine won't give its text, and asks nothing", async () => {
+  await using _screen = await setup(READ, [{ ...SAVED, agentAccess: false }]);
+  fake.disclosureRun.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "error", error: { code: "not_workspace_person", message: "not yours" } },
+  });
+  await page.getByRole("button", { name: "docs", exact: true }).click();
+  await aiSwitch().click();
+  await expect
+    .element(details().getByText("Only the person who opened this workspace can change that."))
+    .toBeVisible();
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  expect(accessSent()).toEqual([]);
 });

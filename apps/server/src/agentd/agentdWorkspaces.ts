@@ -1,5 +1,6 @@
 import {
   AgentdHandoffListJsonRow,
+  AgentdSha256,
   AgentdWorkspaceErrorCode,
   AgentdWorkspaceName,
   AgentdWorkspaceRemains,
@@ -10,6 +11,8 @@ import {
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
   type AgentdWorkspaceAgentAccess,
+  type AgentdWorkspaceAgentAccessDisclosure,
+  type AgentdWorkspaceAgentAccessDisclosureInput,
   type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceError,
@@ -34,6 +37,7 @@ const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
 const isRow = Schema.is(AgentdHandoffListJsonRow);
+const isSha256 = Schema.is(AgentdSha256);
 
 export type Output = {
   readonly stdout: string;
@@ -256,6 +260,38 @@ export function workspaceAgentAccessOf(output: Output): AgentdWorkspaceAgentAcce
   };
 }
 
+const DISCLOSURE_FAILED =
+  "LibraOS Engine didn’t say what AI sessions could do in the workspace, so nothing was changed.";
+// Engine's text is a few paragraphs; a longer one is refused whole, as cutting it would show the
+// person less than the digest they confirm covers.
+const DISCLOSURE_MAX = 16_000;
+
+/** `workspace set NAME agent-access --disclosure --json`: Engine's text and its digest, verbatim. */
+export function workspaceAgentAccessDisclosureOf(
+  output: Output,
+): AgentdWorkspaceAgentAccessDisclosure {
+  const all = lines(output.stdout);
+  const error = all.map((line) => record(line.error)).find((value) => value !== null);
+  // Next sends a fixed, valid form, so a usage refusal is an Engine without --disclosure.
+  if (error?.code === "usage") return { kind: "unsupported" };
+  const refusal = workspaceErrorOf(error, DISCLOSURE_FAILED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  const disclosure = all.map((line) => record(line.disclosure)).find((value) => value !== null);
+  const said = disclosure?.text;
+  const sha256 = disclosure?.sha256;
+  if (
+    output.code === 0 &&
+    typeof said === "string" &&
+    said.trim() !== "" &&
+    said.length <= DISCLOSURE_MAX &&
+    isSha256(sha256)
+  )
+    return { kind: "disclosure", text: said, sha256 };
+  if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
+    return { kind: "unsupported" };
+  return { kind: "error", error: { code: "failed", message: DISCLOSURE_FAILED } };
+}
+
 /** `workspace tasks NAME --json`: its rows are data from a machine tasks run in. */
 export function workspaceTasksOf(name: string, output: Output): AgentdWorkspaceTasks | null {
   const answer = lines(output.stdout).find((line) => Array.isArray(line.tasks));
@@ -410,14 +446,30 @@ export const makeWorkspaces = ({
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {
       return workspacePortsOf(yield* engine(["workspace", "ports", name, "--json"], "1 minute"));
     }),
-    /** A person's click only: Engine refuses the switch to an agent session or a worker. */
+    /**
+     * A person's click only: Engine refuses the switch to an agent session or a worker. On with
+     * `confirm`, the digest of the disclosure the person was shown, needs no terminal.
+     */
     agentAccess: Effect.fn("AgentdWorkspaces.agentAccess")(function* ({
       name,
       on,
+      confirm,
     }: AgentdWorkspaceAgentAccessInput) {
+      const confirmed = on && confirm !== undefined ? ["--confirm", confirm] : [];
       return workspaceAgentAccessOf(
         yield* engine(
-          ["workspace", "set", name, "agent-access", on ? "on" : "off", "--json"],
+          ["workspace", "set", name, "agent-access", on ? "on" : "off", ...confirmed, "--json"],
+          "30 seconds",
+        ),
+      );
+    }),
+    /** Read on the person's click to turn it on, never kept: Engine checks the digest then. */
+    agentAccessDisclosure: Effect.fn("AgentdWorkspaces.agentAccessDisclosure")(function* ({
+      name,
+    }: AgentdWorkspaceAgentAccessDisclosureInput) {
+      return workspaceAgentAccessDisclosureOf(
+        yield* engine(
+          ["workspace", "set", name, "agent-access", "--disclosure", "--json"],
           "30 seconds",
         ),
       );

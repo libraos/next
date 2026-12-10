@@ -5,6 +5,7 @@ import {
   gatewayOriginOf,
   makeWorkspaces,
   workspaceActionOf,
+  workspaceAgentAccessDisclosureOf,
   workspaceAgentAccessOf,
   workspacePortsOf,
   workspaceDefaultsOf,
@@ -654,6 +655,114 @@ describe("makeWorkspaces agentAccess", () => {
       ]);
     }),
   );
+
+  it.effect("turns it on with the digest the person was shown, and off without one", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      expect(
+        yield* engine(calls, set(true)).agentAccess({ name: "dev", on: true, confirm: DIGEST }),
+      ).toEqual({ kind: "set", agentAccess: true });
+      yield* engine(calls, set(false)).agentAccess({ name: "dev", on: false, confirm: DIGEST });
+      expect(calls).toEqual([
+        ["workspace", "set", "dev", "agent-access", "on", "--confirm", DIGEST, "--json"],
+        ["workspace", "set", "dev", "agent-access", "off", "--json"],
+      ]);
+    }),
+  );
+
+  it.effect("asks Engine for the disclosure with --disclosure", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      expect(yield* engine(calls, disclosureLine()).agentAccessDisclosure({ name: "dev" })).toEqual(
+        { kind: "disclosure", text: DISCLOSURE_TEXT, sha256: DIGEST },
+      );
+      expect(calls).toEqual([
+        ["workspace", "set", "dev", "agent-access", "--disclosure", "--json"],
+      ]);
+    }),
+  );
+});
+
+const DIGEST = "0123456789abcdef".repeat(4);
+// Engine's disclosure, as workspace_agent_confirm.go words it, for an example workspace.
+const DISCLOSURE_TEXT = [
+  "Turn on agent access to workspace dev (id wsp-0123456789abcdef01234567, record 0a1b2c3d4e5f), you@example.com's.",
+  "What becomes readable: an agent's exec runs commands inside this workspace as you.",
+  "Who can turn it off: you@example.com, at any time.",
+].join("\n\n");
+const disclosureLine = (fields: Record<string, unknown> = {}) =>
+  json({
+    disclosure: {
+      name: "dev",
+      id: "wsp-0123456789abcdef01234567, record 0a1b2c3d4e5f",
+      person: "you@example.com",
+      agent_access: false,
+      text: DISCLOSURE_TEXT,
+      sha256: DIGEST,
+      confirm: `libraos-engine workspace set dev agent-access on --confirm ${DIGEST}`,
+      ...fields,
+    },
+  });
+
+describe("workspaceAgentAccessDisclosureOf", () => {
+  it("keeps Engine's text exactly as written, with its digest", () => {
+    expect(workspaceAgentAccessDisclosureOf(ok(disclosureLine()))).toEqual({
+      kind: "disclosure",
+      text: DISCLOSURE_TEXT,
+      sha256: DIGEST,
+    });
+  });
+
+  it("says an Engine that rejects --disclosure turns it on only at a terminal", () => {
+    // An Engine before --disclosure, with --json, prints its usage error as a JSON line.
+    const older = {
+      stdout: `${JSON.stringify({
+        error: {
+          code: "usage",
+          message:
+            "workspace set: flag provided but not defined: -disclosure\nusage: libraos-engine workspace set NAME agent-access on|off [--json]",
+        },
+      })}\n`,
+      stderr: "",
+      code: 2,
+    };
+    expect(workspaceAgentAccessDisclosureOf(older)).toEqual({ kind: "unsupported" });
+    expect(
+      workspaceAgentAccessDisclosureOf({
+        stdout: "",
+        stderr: "flag provided but not defined: -disclosure",
+        code: 2,
+      }),
+    ).toEqual({ kind: "unsupported" });
+  });
+
+  it("passes Engine's refusal on with its code", () => {
+    expect(workspaceAgentAccessDisclosureOf(refused("agent_not_allowed", "Not here."))).toEqual({
+      kind: "error",
+      error: { code: "agent_not_allowed", message: "Not here." },
+    });
+    expect(workspaceAgentAccessDisclosureOf(refused("not_workspace_person", "Not yours."))).toEqual(
+      { kind: "error", error: { code: "not_workspace_person", message: "Not yours." } },
+    );
+  });
+
+  it("offers nothing to confirm when the text or its digest can't be read whole", () => {
+    for (const fields of [
+      { sha256: "not-a-digest" },
+      { sha256: DIGEST.slice(1) },
+      { text: "" },
+      { text: 42 },
+      { text: "x".repeat(16_001) },
+    ])
+      expect(workspaceAgentAccessDisclosureOf(ok(disclosureLine(fields)))).toMatchObject({
+        kind: "error",
+        error: { code: "failed" },
+      });
+    expect(
+      workspaceAgentAccessDisclosureOf({ stdout: disclosureLine(), stderr: "", code: 1 }),
+    ).toMatchObject({ kind: "error", error: { code: "failed" } });
+    expect(workspaceAgentAccessDisclosureOf(ok("{}"))).toMatchObject({ kind: "error" });
+  });
 });
 
 describe("workspaceAgentAccessOf", () => {
@@ -667,6 +776,15 @@ describe("workspaceAgentAccessOf", () => {
     expect(workspaceAgentAccessOf(refused("not_workspace_person", "Not yours."))).toEqual({
       kind: "error",
       error: { code: "not_workspace_person", message: "Not yours." },
+    });
+  });
+
+  it("says when the digest is not that of the workspace's text as it is now", () => {
+    expect(
+      workspaceAgentAccessOf(refused("disclosure_mismatch", "agent access was not changed")),
+    ).toEqual({
+      kind: "error",
+      error: { code: "disclosure_mismatch", message: "agent access was not changed" },
     });
   });
 

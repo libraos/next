@@ -309,6 +309,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdWorkspaceDefaults]: "agentd",
   [WS_METHODS.agentdWorkspaceAction]: "agentd",
   [WS_METHODS.agentdWorkspaceAgentAccess]: "agentd",
+  [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: "agentd",
   [WS_METHODS.agentdWorkspaceGatewayKey]: "agentd",
   [WS_METHODS.agentdWorkspaceSession]: "agentd",
   [WS_METHODS.agentdWorkspacePorts]: "agentd",

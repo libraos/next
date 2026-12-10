@@ -36,6 +36,8 @@ import {
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
   type AgentdWorkspaceAgentAccess,
+  type AgentdWorkspaceAgentAccessDisclosure,
+  type AgentdWorkspaceAgentAccessDisclosureInput,
   type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
@@ -212,10 +214,14 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
-    /** `workspace set NAME agent-access on|off`, on the person's click only. */
+    /** `workspace set NAME agent-access on|off [--confirm SHA256]`, on the person's click only. */
     readonly workspaceAgentAccess: (
       input: AgentdWorkspaceAgentAccessInput,
     ) => Effect.Effect<AgentdWorkspaceAgentAccess, AgentdError>;
+    /** `workspace set NAME agent-access --disclosure`: what the person reads before turning it on. */
+    readonly workspaceAgentAccessDisclosure: (
+      input: AgentdWorkspaceAgentAccessDisclosureInput,
+    ) => Effect.Effect<AgentdWorkspaceAgentAccessDisclosure, AgentdError>;
     /** `workspace check` / `set`; a value goes to Engine on stdin and is kept nowhere here. */
     readonly workspaceCredential: (
       input: AgentdWorkspaceCredentialInput,
@@ -1469,6 +1475,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceDefaults: workspaces.defaults,
     workspaceAction: workspaces.act,
     workspaceAgentAccess: workspaces.agentAccess,
+    workspaceAgentAccessDisclosure: workspaces.agentAccessDisclosure,
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
     workspaceCredential: workspaceCredentials.credential,
