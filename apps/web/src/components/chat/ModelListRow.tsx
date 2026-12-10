@@ -2,7 +2,10 @@ import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contr
 import { T, useGT } from "gt-react";
 import { memo, type PointerEvent } from "react";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "lucide-react";
-import { subProviderDisplayName } from "@t3tools/client-runtime/providerSubProviders";
+import {
+  type ProviderBillingRoute,
+  subProviderDisplayName,
+} from "@t3tools/client-runtime/providerSubProviders";
 import { getDisplayModelName } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
@@ -39,6 +42,34 @@ function SourceDot({ color }: { readonly color: string }) {
   );
 }
 
+function BillingRouteBadge(props: { route: ProviderBillingRoute; source: string }) {
+  const gt = useGT();
+  const subscription = props.route === "subscription";
+  const source = props.source;
+  const label = subscription
+    ? gt({ context: "badge on a model billed to the user's own subscription" })`Included`
+    : gt({ context: "badge on a model billed per token" })`Metered`;
+  const explanation = subscription
+    ? gt`Billed to your subscription (${{ source }}): uses its quota, not per-token charges.`
+    : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`;
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Badge
+          variant={subscription ? "success" : "info"}
+          size="sm"
+          data-model-billing={props.route}
+          aria-label={explanation}
+        >
+          {label}
+        </Badge>
+      }
+      label={explanation}
+      align="center"
+    />
+  );
+}
+
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
   slug: string;
@@ -58,6 +89,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   sourceColor: string;
   /** The host a Claude source sends requests to when it is not Anthropic's API. */
   relayHost?: string | undefined;
+  /** Who pays for a turn on this source, when its snapshot tells. */
+  billingRoute?: ProviderBillingRoute | null | undefined;
   /** Every source of a model that has several, this row's included; shown while the row is pointed at. */
   sources?: ReadonlyArray<ModelRowSource> | undefined;
   onPickSource?: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -152,6 +185,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
             label={gt`Requests go to ${{ host: props.relayHost }}, not Anthropic. A relay can serve another model under a Claude name.`}
             align="center"
           />
+        ) : null}
+        {props.billingRoute ? (
+          <BillingRouteBadge route={props.billingRoute} source={props.sourceLabel} />
         ) : null}
       </div>
 

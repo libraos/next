@@ -12086,6 +12086,9 @@
   "3fbd7249c987df12": "Esforço",
   "0ed645b93e33d0b7": "Rápido",
   "12cf096dc7f93d43": "Padrão",
+  "bb399ba03b0d9286": "Permite que o agente divida a tarefa, execute subagentes em paralelo e verifique os resultados. Usa muitas vezes mais tokens.",
+  "6f373c547173540c": "Velocidade e preço normais. O padrão.",
+  "86e837cbca5b10c0": "O mesmo modelo com saída mais rápida, a um preço por token mais alto.",
   "1ed68d1bf9db2d7a": "Nenhum nível de esforço",
   "c4a614427d045f96": "Cancelar",
   "b4707ca271ed6492": "Recusar",
@@ -12582,6 +12585,18 @@
     " tokens"
   ],
   "5e304d3afa0b58f1": "Interrompido por um redirecionamento",
+  "dbdf26fb80490877": "Incluído",
+  "74dfc120a3a6fccf": "Por uso",
+  "5c5653a79618441c": [
+    "Cobrado na sua assinatura (",
+    ["source"],
+    "): usa a cota dela, sem cobrança por token."
+  ],
+  "c912bd73cf2a47ce": [
+    "Cobrado por token (",
+    ["source"],
+    "): cada turno é cobrado pelos tokens que usa."
+  ],
   "a060187e70ab99ff": "Novo modelo",
   "9c02cb24883723b8": "Novo",
   "854d7ad04b4027fa": [

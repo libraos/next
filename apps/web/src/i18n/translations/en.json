@@ -11894,6 +11894,9 @@
   "3fbd7249c987df12": "Effort",
   "0ed645b93e33d0b7": "Fast",
   "12cf096dc7f93d43": "Standard",
+  "bb399ba03b0d9286": "Lets the agent split the task, run subagents in parallel and verify their results. Uses many times the tokens.",
+  "6f373c547173540c": "Normal speed and price. The default.",
+  "86e837cbca5b10c0": "Same model with faster output, at a higher price per token.",
   "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Cancel",
   "b4707ca271ed6492": "Decline",
@@ -12379,6 +12382,18 @@
     " tokens"
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
+  "dbdf26fb80490877": "Included",
+  "74dfc120a3a6fccf": "Metered",
+  "5c5653a79618441c": [
+    "Billed to your subscription (",
+    ["source"],
+    "): uses its quota, not per-token charges."
+  ],
+  "c912bd73cf2a47ce": [
+    "Billed per token (",
+    ["source"],
+    "): each turn is charged for the tokens it uses."
+  ],
   "a060187e70ab99ff": "New model",
   "9c02cb24883723b8": "New",
   "854d7ad04b4027fa": ["Third-party endpoint: requests go to ", ["host"], ", not Anthropic"],
