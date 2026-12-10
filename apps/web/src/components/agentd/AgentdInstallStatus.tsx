@@ -244,16 +244,10 @@ function ServicesNotice({
         <p>
           {failure.message ??
             (problem.services.length === 0 && problem.watchdogOff === true
-              ? gt(
-                  "Turning on LibraOS Engine’s watchdog timer failed. Try Repair again, or run systemctl --user enable --now agentd-watchdog.timer in a terminal.",
-                )
+              ? gt`Turning on LibraOS Engine’s watchdog timer failed. Try Repair again, or run systemctl --user enable --now agentd-watchdog.timer in a terminal.`
               : problem.services.length === 0 && problem.launcher !== undefined
-                ? gt(
-                    "Replacing the launcher of LibraOS Engine’s background services failed. Try Repair again, or run libraos-core install in a terminal.",
-                  )
-                : gt(
-                    "LibraOS Engine’s background services run a LibraOS Engine that is missing or belongs to the old AgentD Desktop, and moving them to this app’s LibraOS Engine failed. Run libraos-core install in a terminal.",
-                  ))}
+                ? gt`Replacing the launcher of LibraOS Engine’s background services failed. Try Repair again, or run libraos-core install in a terminal.`
+                : gt`LibraOS Engine’s background services run a LibraOS Engine that is missing or belongs to the old AgentD Desktop, and moving them to this app’s LibraOS Engine failed. Run libraos-core install in a terminal.`)}
         </p>
       ) : null}
       {agentd !== null && problem.moves.length > 0 && allowed ? (

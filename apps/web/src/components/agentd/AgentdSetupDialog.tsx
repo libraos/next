@@ -258,24 +258,20 @@ function AgentdSetupDialog({
       setStartError(
         failure instanceof Error && failure.message
           ? failure.message
-          : gt("LibraOS Engine could not start libraos-core init."),
+          : gt`LibraOS Engine could not start libraos-core init.`,
       );
     }
   };
 
   const stoppedReason =
     shown?.stopped === "prompt"
-      ? gt(
-          "libraos-core init asked a question this app does not answer, so it was stopped. Run libraos-core init in a terminal to answer it.",
-        )
+      ? gt`libraos-core init asked a question this app does not answer, so it was stopped. Run libraos-core init in a terminal to answer it.`
       : shown?.stopped === "timeout"
-        ? gt("libraos-core init took longer than 10 minutes and was stopped.")
+        ? gt`libraos-core init took longer than 10 minutes and was stopped.`
         : shown?.stopped === "spawn"
-          ? gt("libraos-core init could not be started.")
+          ? gt`libraos-core init could not be started.`
           : shown?.phase === "failed"
-            ? gt("libraos-core init did not finish (exit code {code}). What it said is above.", {
-                code: String(shown.exitCode ?? "?"),
-              })
+            ? gt`libraos-core init did not finish (exit code ${{ code: String(shown.exitCode ?? "?") }}). What it said is above.`
             : null;
 
   return (
@@ -335,14 +331,14 @@ function AgentdSetupDialog({
                       ) : (
                         <div
                           role="document"
-                          aria-label={gt("LibraOS Engine End User Agreement")}
+                          aria-label={gt`LibraOS Engine End User Agreement`}
                           tabIndex={0}
                           className="max-h-72 overflow-y-auto rounded-lg border border-border p-3"
                         >
                           {eula.data?.text ? (
                             <AgreementMarkdown text={eula.data.text} />
                           ) : (
-                            <p className="text-xs">{gt("Loading…")}</p>
+                            <p className="text-xs">{gt`Loading…`}</p>
                           )}
                         </div>
                       )}
@@ -389,11 +385,11 @@ function AgentdSetupDialog({
                 </p>
                 <div
                   role="log"
-                  aria-label={gt("libraos-core init output")}
+                  aria-label={gt`libraos-core init output`}
                   className="max-h-72 overflow-y-auto rounded-lg border border-border p-3"
                 >
                   <pre className="wrap-anywhere whitespace-pre-wrap font-mono text-xs">
-                    {shown.output === "" ? gt("Starting libraos-core init…") : shown.output}
+                    {shown.output === "" ? gt`Starting libraos-core init…` : shown.output}
                   </pre>
                 </div>
                 {stoppedReason !== null && (

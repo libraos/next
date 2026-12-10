@@ -33,19 +33,19 @@ See [Install LibraOS Next](./install.md#command-line) for installation.
 
 ## Environments, auth, themes, and policy
 
-| Command             | Description                                                                                                                               |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `lnext environment` | Link or manage peer environments (`lnext environment link <addr> --pairing-code <code> --access <mode>`, `--from <file>`).                |
-| `lnext auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                        |
-| `lnext theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                       |
-| `lnext policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`). |
+| Command             | Description                                                                                                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lnext environment` | Name this environment on every device (`lnext environment name "Big Box"`, `--reset`), or link peer environments (`link <addr> --pairing-code <code> --access <mode>`, `--from <file>`). |
+| `lnext auth`        | Manage pairing codes and sessions (`pairing create`, `session list/revoke/issue`).                                                                                                       |
+| `lnext theme`       | Manage server-published themes (`set <id>`, `clear`, `show`). See [Appearance](./appearance.md#environment-themes).                                                                      |
+| `lnext policy`      | Validate, inspect, and generate MDM/GPO templates for [managed policies](./managed-policy.md) (`check`, `show`, `settings`, `templates`).                                                |
 
 ## Diagnostics and maintenance
 
-| Command               | Description                                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| `lnext doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`).                                     |
-| `lnext browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser. |
-| `lnext trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                           |
-| `lnext triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the triage playbook.                     |
-| `lnext feedback`      | Inspect local agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`). |
+| Command               | Description                                                                                                |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `lnext doctor`        | Inspect database size and reclaim disk space (`--dry-run`, `--fix`); names a settings file it cannot read. |
+| `lnext browser setup` | One-time Linux host setup (AppArmor sandbox profile, libraries, fonts) for the headless preview browser.   |
+| `lnext trace summary` | Summarize local server trace latency and errors (`--since 30m`, `--limit 50`).                             |
+| `lnext triage`        | Launch Claude Code, Codex, or Antigravity in your terminal with the triage playbook.                       |
+| `lnext feedback`      | Inspect local agent feedback reports (`list [--json]`, `--kind`, `--subject`, `--expected`, `--actual`).   |

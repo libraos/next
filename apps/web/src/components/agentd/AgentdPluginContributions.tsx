@@ -39,7 +39,7 @@ export function AgentdPluginContributions({
             </T>
           </p>
           <p className="text-muted-foreground text-xs">
-            {gt("Source: {source}", { source: originLabel(plugin.origin) })}
+            {gt`Source: ${{ source: originLabel(plugin.origin) }}`}
           </p>
           <ul className="flex flex-col gap-1">
             {servers.map((server) => (
@@ -50,19 +50,19 @@ export function AgentdPluginContributions({
                 </code>
                 {server.env.length === 0 ? null : (
                   <span className="text-muted-foreground text-xs wrap-anywhere">
-                    {gt("Environment: {names}", { names: server.env.join(", ") })}
+                    {gt`Environment: ${{ names: server.env.join(", ") }}`}
                   </span>
                 )}
                 {server.missing.length === 0 ? null : (
                   <span className="text-warning-foreground text-xs">
-                    {gt("Not given to agents until these are set: {names}", {
+                    {gt`Not given to agents until these are set: ${{
                       names: server.missing
                         .map(
                           (name) =>
                             settings.find((setting) => setting.name === name)?.label ?? name,
                         )
                         .join(", "),
-                    })}
+                    }}`}
                   </span>
                 )}
                 {server.problem === undefined ? null : (
@@ -104,7 +104,7 @@ export function AgentdPluginContributions({
                     autoComplete="off"
                     disabled={disabled}
                     value={draft[setting.name] ?? (setting.secret ? "" : (setting.value ?? ""))}
-                    placeholder={setting.secret && setting.set ? gt("Saved; type to replace") : ""}
+                    placeholder={setting.secret && setting.set ? gt`Saved; type to replace` : ""}
                     onChange={(event) =>
                       setDraft((current) => ({ ...current, [setting.name]: event.target.value }))
                     }
@@ -115,7 +115,7 @@ export function AgentdPluginContributions({
                       size="xs"
                       variant="outline"
                       disabled={disabled}
-                      aria-label={gt("Clear {label}", { label: setting.label })}
+                      aria-label={gt`Clear ${{ label: setting.label }}`}
                       onClick={() => onSave({ [setting.name]: null })}
                     >
                       <T>Clear</T>

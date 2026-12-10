@@ -6,7 +6,7 @@ import type {
   EnvironmentId,
   RepositoryIdentity,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
 import { randomUUID } from "../../lib/utils";
@@ -180,19 +180,19 @@ export function queuedAgentdTaskReason(
   if (pickup === "remote") return resolve(msg("Waiting for a remote worker"));
   return worker === null
     ? resolve(msg("Won't start on its own: no agent chosen"))
-    : resolve(msg("Waiting for a {worker} worker"), { worker });
+    : resolve(msg`Waiting for a ${{ worker }} worker`);
 }
 
 export function queueBlockLabel(reason: string, resolve: MessageResolver): string {
   const details = reason.slice(reason.indexOf(":") + 1).trim();
   if (reason.startsWith("spec before code:")) {
-    return resolve(msg("Needs a specification: {details}"), { details });
+    return resolve(msg`Needs a specification: ${{ details }}`);
   }
   if (reason.startsWith("project concurrency limit:")) {
-    return resolve(msg("Reached the project’s concurrent task limit: {details}"), { details });
+    return resolve(msg`Reached the project’s concurrent task limit: ${{ details }}`);
   }
   if (reason.startsWith("person concurrency limit:")) {
-    return resolve(msg("Reached the person’s concurrent task limit: {details}"), { details });
+    return resolve(msg`Reached the person’s concurrent task limit: ${{ details }}`);
   }
   return reason;
 }
@@ -210,27 +210,24 @@ export function queuedAgentdTaskWait(
   const long = elapsed > day;
   if (elapsed >= day) {
     return {
-      label: resolve(msg("Queued for {count, plural, one {{count} day} other {{count} days}}"), {
-        count: Math.floor(elapsed / day),
-      }),
+      label: resolve(
+        msg`Queued for ${plural({ count: Math.floor(elapsed / day) }, { one: part`${{ count: Math.floor(elapsed / day) }} day`, other: part`${{ count: Math.floor(elapsed / day) }} days` })}`,
+      ),
       long,
     };
   }
   if (elapsed >= hour) {
     return {
-      label: resolve(msg("Queued for {count, plural, one {{count} hour} other {{count} hours}}"), {
-        count: Math.floor(elapsed / hour),
-      }),
+      label: resolve(
+        msg`Queued for ${plural({ count: Math.floor(elapsed / hour) }, { one: part`${{ count: Math.floor(elapsed / hour) }} hour`, other: part`${{ count: Math.floor(elapsed / hour) }} hours` })}`,
+      ),
       long,
     };
   }
   if (elapsed >= minute) {
     return {
       label: resolve(
-        msg("Queued for {count, plural, one {{count} minute} other {{count} minutes}}"),
-        {
-          count: Math.floor(elapsed / minute),
-        },
+        msg`Queued for ${plural({ count: Math.floor(elapsed / minute) }, { one: part`${{ count: Math.floor(elapsed / minute) }} minute`, other: part`${{ count: Math.floor(elapsed / minute) }} minutes` })}`,
       ),
       long,
     };
@@ -249,12 +246,12 @@ export function runningAgentdTaskLabel(
   }
   if (workerState === "gone") return resolve(msg("Worker exited"));
   if (workerState === "stopped" || budgetState === "stopped") return resolve(msg("Worker stopped"));
-  if (workerRunning) return resolve(msg("Running", { $context: "status of background work" }));
+  if (workerRunning) return resolve(msg({ context: "status of background work" })`Running`);
   if (state === "blocked") return resolve(msg("Waiting for other tasks"));
-  if (state === "offered") return resolve(msg("Queued", { $context: "status of background work" }));
+  if (state === "offered") return resolve(msg({ context: "status of background work" })`Queued`);
   if (state === "held" || state === "checkpoint")
-    return resolve(msg("On hold", { $context: "status of background work" }));
-  return resolve(msg("Assigned", { $context: "status of background work" }));
+    return resolve(msg({ context: "status of background work" })`On hold`);
+  return resolve(msg({ context: "status of background work" })`Assigned`);
 }
 
 /** A check result Engine words as failed or timed out. */
@@ -285,16 +282,15 @@ export function finishedAgentdTaskLabel(
   verdict: Pick<AgentdTaskVerdict, "verdict" | "check"> | null,
   resolve: MessageResolver = m,
 ): string {
-  if (state === "cancelled")
-    return resolve(msg("Stopped", { $context: "result of background work" }));
+  if (state === "cancelled") return resolve(msg({ context: "result of background work" })`Stopped`);
   if (isFailedAgentdTask(state, verdict)) {
-    return resolve(msg("Failed", { $context: "result of background work" }));
+    return resolve(msg({ context: "result of background work" })`Failed`);
   }
   if (verdict?.verdict === "verified") {
-    return resolve(msg("Verified", { $context: "result of background work" }));
+    return resolve(msg({ context: "result of background work" })`Verified`);
   }
   if (verdict === null) return resolve(msg("Result unavailable"));
-  return resolve(msg("Needs work", { $context: "result of background work" }));
+  return resolve(msg({ context: "result of background work" })`Needs work`);
 }
 
 /**

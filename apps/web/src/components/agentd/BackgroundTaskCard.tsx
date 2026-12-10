@@ -65,7 +65,7 @@ export function TaskBranch({ branch }: { readonly branch: string }) {
               ref={ref}
               size="icon-micro"
               variant="ghost-muted"
-              aria-label={gt("Copy branch name")}
+              aria-label={gt`Copy branch name`}
               onClick={() => copyToClipboard(branch, undefined)}
             />
           }
@@ -76,7 +76,7 @@ export function TaskBranch({ branch }: { readonly branch: string }) {
             <CopyIcon className="size-3" />
           )}
         </TooltipTrigger>
-        <TooltipPopup>{isCopied ? gt("Copied") : gt("Copy branch name")}</TooltipPopup>
+        <TooltipPopup>{isCopied ? gt`Copied` : gt`Copy branch name`}</TooltipPopup>
       </Tooltip>
     </span>
   );

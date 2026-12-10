@@ -6,6 +6,10 @@ import {
   type ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
+import {
+  vendorCliInstallCommand,
+  type VendorCliInstallDriver,
+} from "@t3tools/shared/vendorCliInstall";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -54,34 +58,22 @@ export function getOnboardingProviderState(provider: ServerProvider | undefined)
   return "attention";
 }
 
-// These need no Node/npm and install where provider maintenance recognizes native binaries.
-const NATIVE_INSTALL_COMMANDS = {
-  claudeAgent: {
-    windows: "irm https://claude.ai/install.ps1 | iex",
-    posix: "curl -fsSL https://claude.ai/install.sh | bash",
-  },
-  codex: {
-    windows: "irm https://chatgpt.com/codex/install.ps1 | iex",
-    posix: "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
-  },
-} as const;
-
 export function resolveOnboardingProviderInstallCommand(
-  driver: keyof typeof NATIVE_INSTALL_COMMANDS | "opencode",
+  driver: VendorCliInstallDriver | "opencode",
   platform: ExecutionEnvironmentPlatformOs,
 ): string {
   if (driver === "opencode") {
     return platform === "windows" ? "npm.cmd install -g opencode-ai" : "npm install -g opencode-ai";
   }
-  const commands = NATIVE_INSTALL_COMMANDS[driver];
-  return platform === "windows" ? commands.windows : commands.posix;
+  return vendorCliInstallCommand(driver, platform);
 }
 
+/** The terminal sign-in command for Claude Code, Codex and OpenCode; other agents have none. */
 export function resolveOnboardingProviderLoginCommand(
   provider: ServerProvider,
   settings: ServerSettings,
   platform: ExecutionEnvironmentPlatformOs,
-): string {
+): string | null {
   const instance = settings.providerInstances[provider.instanceId];
 
   if (provider.driver === "claudeAgent") {
@@ -102,5 +94,5 @@ export function resolveOnboardingProviderLoginCommand(
     return `${quoteProviderBinary(binaryPath, "opencode", platform)} auth login`;
   }
 
-  return provider.driver;
+  return null;
 }

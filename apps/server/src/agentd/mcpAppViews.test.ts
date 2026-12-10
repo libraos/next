@@ -44,7 +44,7 @@ const layerAssets = Layer.mergeAll(
   ),
   WorkspacePreviewRevisions.layer,
   // Source-control media is another asset kind; these are never reached here.
-  Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, BuiltInDrivers.fromInstances([])),
   Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
 ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 

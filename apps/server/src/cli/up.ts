@@ -28,6 +28,11 @@ import {
   runCloudCommand,
   waitForReachability,
 } from "./connect.ts";
+import {
+  connectRequestCommand,
+  hostRequestFlags,
+  requestHostEnrollment,
+} from "./connectRequest.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
 
@@ -462,6 +467,7 @@ export const upCommand = Command.make("up", {
       "Allow access through the hosted relay with your hosted relay account. Turn off with --no-connect.",
     ),
     Flag.optional,
+    (flag) => (hasCloudPublicConfig ? flag : Flag.withHidden(flag)),
   ),
   lan: Flag.Boolean("lan").pipe(
     Flag.withDescription(
@@ -471,7 +477,9 @@ export const upCommand = Command.make("up", {
   ),
   yes: Flag.Boolean("yes").pipe(
     Flag.withDescription(
-      "Ask nothing. Keep the access settings; a new machine gets the hosted relay. A restart stops running agent turns.",
+      hasCloudPublicConfig
+        ? "Ask nothing. Keep the access settings; a new machine gets the hosted relay. A restart stops running agent turns."
+        : "Ask nothing. Keep the access settings. A restart stops running agent turns.",
     ),
     Flag.withDefault(false),
   ),
@@ -483,10 +491,14 @@ export const upCommand = Command.make("up", {
   ),
   Command.withExamples([
     { command: "lnext up", description: "Choose remote access." },
-    {
-      command: "lnext up --connect",
-      description: "Turn on the hosted relay. Keep other settings.",
-    },
+    ...(hasCloudPublicConfig
+      ? [
+          {
+            command: "lnext up --connect",
+            description: "Turn on the hosted relay. Keep other settings.",
+          },
+        ]
+      : []),
     { command: "lnext up --lan", description: "Allow LAN access with pairing codes." },
     { command: "lnext up --no-lan", description: "Stop LAN access." },
     { command: "lnext up --yes", description: "Take the defaults with no questions." },
@@ -498,18 +510,47 @@ export const upCommand = Command.make("up", {
 export const connectCommand = Command.make("connect", {
   ...projectLocationFlags,
   headless: headlessFlag,
+  ...hostRequestFlags,
 }).pipe(
   Command.withDescription(
-    "Set up the hosted relay for this machine. Same as `lnext up --connect`.",
+    "Set up the hosted relay for this machine. Same as `lnext up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
   ),
+  Command.withExamples([
+    { command: "lnext connect", description: "Sign in here and turn on the hosted relay." },
+    {
+      command: "lnext connect --for you@example.com --json",
+      description: "Ask to join that account. Approve from a signed-in device, even hours later.",
+    },
+    { command: "lnext connect request status", description: "Check that request." },
+  ]),
   Command.withHandler((flags) =>
     runCloudCommand(
       flags,
-      setUp({ ...flags, connect: Option.some(true), lan: Option.none(), yes: false }),
+      Effect.gen(function* () {
+        if (Option.isSome(flags.for)) {
+          return yield* requestHostEnrollment({
+            baseDir: flags.baseDir,
+            address: flags.for.value,
+            json: flags.json,
+          });
+        }
+        if (flags.json) {
+          return yield* new CliError.UserError({
+            cause: "connect",
+            userMessage: "--json needs --for.",
+          });
+        }
+        return yield* setUp({
+          ...flags,
+          connect: Option.some(true),
+          lan: Option.none(),
+          yes: false,
+        });
+      }),
       { quietLogs: true },
     ),
   ),
-  Command.withSubcommands(connectSubcommands),
+  Command.withSubcommands([...connectSubcommands, connectRequestCommand]),
 );
 
 /** `t3 status --json`, for scripts and agents. */

@@ -202,7 +202,7 @@ function TaskBudgetBar(props: {
     <span className="flex basis-full items-center gap-1.5 pt-0.5">
       <span
         role="progressbar"
-        aria-label={gt("Budget used")}
+        aria-label={gt`Budget used`}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
@@ -356,7 +356,7 @@ function ContinueLocallyButton(props: {
     }
     toastManager.add({
       type: "success",
-      title: gt("Started task {taskId} on this machine.", { taskId: result.value.id }),
+      title: gt`Started task ${{ taskId: result.value.id }} on this machine.`,
     });
   };
 
@@ -459,9 +459,7 @@ export function StopTaskButton(props: {
     setStatus("pending");
     setError(null);
     const confirmed = await requestConfirmDialog(
-      cancel
-        ? gt("Cancel this task?\n{title}", { title })
-        : gt("Stop this background task?\n{title}", { title }),
+      cancel ? gt`Cancel this task?\n${{ title }}` : gt`Stop this background task?\n${{ title }}`,
       { variant: "destructive" },
     );
     if (confirmed !== true) {
@@ -679,7 +677,7 @@ export function AgentdBackgroundTaskRow(props: {
   const pending = useAgentdApprovals(environmentId).data;
   const approvals = finished || !pending ? [] : agentdTaskApprovals(pending, row.id);
 
-  const title = task?.goal?.trim() || row.title || gt("Untitled task");
+  const title = task?.goal?.trim() || row.title || gt`Untitled task`;
   const worker = workerName(task?.workerTool ?? row.workerTool);
   const location = task?.runsOn ?? (row.runsOn === "cloud" ? row.runsOn : null);
   const cloud = location === "cloud";

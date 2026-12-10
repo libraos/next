@@ -5,8 +5,8 @@ import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";
 import { expect, it } from "vite-plus/test";
 
-// What knip-schemas.ts looks for on an Effect schema's type; knip-schemas.test.ts
-// checks real Effect schemas. Type-checking Effect itself slowed every uncached run here.
+// What knip-schemas.ts looks for on an Effect schema's type. Type-checking Effect
+// itself slowed every uncached run here.
 const SCHEMA = `{ readonly "~effect/Schema/Schema": "~effect/Schema/Schema" }`;
 
 // Each knip-check run starts Node, Knip and a TypeScript worker, so these tests

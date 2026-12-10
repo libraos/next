@@ -33,20 +33,14 @@ export function useLibraosMemberLines(answer: LibraosGatewayCredits | null | und
           used: percent.format(Math.min(limit.usedPercent, 100) / 100),
         };
   return {
-    paidBy:
-      owner === null
-        ? gt("Paid by your team")
-        : gt("Paid by your team (owner: {owner})", { owner }),
-    plan: credits.plan === null ? null : gt("Plan: {plan}", { plan: credits.plan.name }),
+    paidBy: owner === null ? gt`Paid by your team` : gt`Paid by your team (owner: ${{ owner }})`,
+    plan: credits.plan === null ? null : gt`Plan: ${{ plan: credits.plan.name }}`,
     limit:
       shares === null
         ? null
         : resets === null
-          ? gt("Your limit: {limit} of the monthly allowance, {used} used", shares)
-          : gt("Your limit: {limit} of the monthly allowance, {used} used, resets {date}", {
-              ...shares,
-              date: resets,
-            }),
+          ? gt`Your limit: ${{ limit: shares.limit }} of the monthly allowance, ${{ used: shares.used }} used`
+          : gt`Your limit: ${{ limit: shares.limit }} of the monthly allowance, ${{ used: shares.used }} used, resets ${{ date: resets }}`,
     reached: libraosMemberLimitReached(credits),
   };
 }
