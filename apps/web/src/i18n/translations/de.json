@@ -10085,11 +10085,11 @@
   "63fabdf135af4d79": "Eine KI-Sitzung kann einen Workspace nur mit einem monatlichen Ausgabenlimit öffnen, das innerhalb dessen liegt, was LibraOS Engine KI-Sitzungen erlaubt, und nur so viele, wie sie erlaubt.",
   "c8c30ce8582ea573": "KI-Sitzungen haben diesen Workspace in der letzten Stunde zu oft gespeichert oder aufgeweckt. Versuche es später erneut.",
   "1c1ca7b4e965de13": "Das kann nur die Person ändern, die diesen Workspace geöffnet hat.",
-  "fce87873228b5eeb": "KI-Sitzungen erlauben",
+  "adcd3aa0ed8a8a6e": "KI-Sitzungen erlauben",
   "f184ba48d34137c4": "KI-Sitzungen erlauben",
   "ec95a5684fbc059f": "Deine eigenen KI-Sitzungen auf diesem Computer dürfen diesen Workspace verwenden.",
   "b66b4ac210aa301b": "Aus: KI-Sitzungen können diesen Workspace nicht verwenden.",
-  "5f3f294cd064a3ea": [
+  "694d166d3bf3071f": [
     "LibraOS Engine schaltet das nur in deinem eigenen Terminal ein: Führe dort",
     " ",
     {
@@ -10099,7 +10099,6 @@
         "libraos-engine workspace set ",
         {
           "i": 2,
-          "k": "_gt_value_2",
           "v": "v"
         },
         " agent-access on"
@@ -10108,11 +10107,10 @@
     " ",
     "aus."
   ],
-  "fa1eabe9fd756c0b": [
+  "e9d7cd8e9aa72b79": [
     "KI-Sitzungen in ",
     {
       "i": 1,
-      "k": "_gt_value_1",
       "v": "v"
     },
     " erlauben?"

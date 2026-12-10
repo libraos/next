@@ -9940,11 +9940,11 @@
   "63fabdf135af4d79": "En AI-session kan bara öppna en arbetsyta med en månatlig utgiftsgräns inom den som LibraOS Engine tillåter AI-sessioner, och bara så många som den tillåter.",
   "c8c30ce8582ea573": "AI-sessioner har sparat eller väckt den här arbetsytan för ofta den senaste timmen. Försök igen senare.",
   "1c1ca7b4e965de13": "Bara personen som öppnade den här arbetsytan kan ändra det.",
-  "fce87873228b5eeb": "Tillåt AI-sessioner",
+  "adcd3aa0ed8a8a6e": "Tillåt AI-sessioner",
   "f184ba48d34137c4": "Tillåt AI-sessioner",
   "ec95a5684fbc059f": "Dina egna AI-sessioner på den här datorn får använda den här arbetsytan.",
   "b66b4ac210aa301b": "Av: AI-sessioner kan inte använda den här arbetsytan.",
-  "5f3f294cd064a3ea": [
+  "694d166d3bf3071f": [
     "LibraOS Engine slår bara på det i din egen terminal: kör",
     " ",
     {
@@ -9954,7 +9954,6 @@
         "libraos-engine workspace set ",
         {
           "i": 2,
-          "k": "_gt_value_2",
           "v": "v"
         },
         " agent-access on"
@@ -9963,11 +9962,10 @@
     " ",
     "där."
   ],
-  "fa1eabe9fd756c0b": [
+  "e9d7cd8e9aa72b79": [
     "Tillåta AI-sessioner i ",
     {
       "i": 1,
-      "k": "_gt_value_1",
       "v": "v"
     },
     "?"

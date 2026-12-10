@@ -10943,11 +10943,11 @@
   "63fabdf135af4d79": "Sesja AI może otworzyć przestrzeń roboczą tylko z miesięcznym limitem wydatków mieszczącym się w tym, na co LibraOS Engine pozwala sesjom AI, i tylko tyle, ile pozwala.",
   "c8c30ce8582ea573": "Sesje AI zbyt często zapisywały lub wybudzały tę przestrzeń roboczą w ciągu ostatniej godziny. Spróbuj ponownie później.",
   "1c1ca7b4e965de13": "Tylko osoba, która otworzyła tę przestrzeń roboczą, może to zmienić.",
-  "fce87873228b5eeb": "Zezwalaj sesjom AI",
+  "adcd3aa0ed8a8a6e": "Zezwalaj sesjom AI",
   "f184ba48d34137c4": "Zezwalaj sesjom AI",
   "ec95a5684fbc059f": "Twoje własne sesje AI na tym komputerze mogą używać tej przestrzeni roboczej.",
   "b66b4ac210aa301b": "Wyłączone: sesje AI nie mogą używać tej przestrzeni roboczej.",
-  "5f3f294cd064a3ea": [
+  "694d166d3bf3071f": [
     "LibraOS Engine włącza to tylko w twoim własnym terminalu: uruchom tam",
     " ",
     {
@@ -10957,7 +10957,6 @@
         "libraos-engine workspace set ",
         {
           "i": 2,
-          "k": "_gt_value_2",
           "v": "v"
         },
         " agent-access on"
@@ -10966,11 +10965,10 @@
     " ",
     "."
   ],
-  "fa1eabe9fd756c0b": [
+  "e9d7cd8e9aa72b79": [
     "Zezwolić sesjom AI w ",
     {
       "i": 1,
-      "k": "_gt_value_1",
       "v": "v"
     },
     "?"

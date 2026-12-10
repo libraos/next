@@ -10028,11 +10028,11 @@
   "63fabdf135af4d79": "Uma sessão de IA só pode abrir um workspace com um limite de gastos mensal dentro do que o LibraOS Engine permite a sessões de IA, e só quantos ele permitir.",
   "c8c30ce8582ea573": "Sessões de IA salvaram ou reativaram este workspace vezes demais na última hora. Tente novamente mais tarde.",
   "1c1ca7b4e965de13": "Só a pessoa que abriu este workspace pode mudar isso.",
-  "fce87873228b5eeb": "Permitir sessões de IA",
+  "adcd3aa0ed8a8a6e": "Permitir sessões de IA",
   "f184ba48d34137c4": "Permitir sessões de IA",
   "ec95a5684fbc059f": "Suas próprias sessões de IA neste computador podem usar este workspace.",
   "b66b4ac210aa301b": "Desativado: sessões de IA não podem usar este workspace.",
-  "5f3f294cd064a3ea": [
+  "694d166d3bf3071f": [
     "O LibraOS Engine só ativa isso no seu próprio terminal: execute",
     " ",
     {
@@ -10042,7 +10042,6 @@
         "libraos-engine workspace set ",
         {
           "i": 2,
-          "k": "_gt_value_2",
           "v": "v"
         },
         " agent-access on"
@@ -10051,11 +10050,10 @@
     " ",
     "lá."
   ],
-  "fa1eabe9fd756c0b": [
+  "e9d7cd8e9aa72b79": [
     "Permitir sessões de IA em ",
     {
       "i": 1,
-      "k": "_gt_value_1",
       "v": "v"
     },
     "?"

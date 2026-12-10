@@ -9851,11 +9851,11 @@
   "63fabdf135af4d79": "An AI session can open a workspace only with a monthly spending limit within the one LibraOS Engine allows AI sessions, and only as many as it allows.",
   "c8c30ce8582ea573": "AI sessions have saved or woken this workspace too often in the last hour. Try again later.",
   "1c1ca7b4e965de13": "Only the person who opened this workspace can change that.",
-  "fce87873228b5eeb": "Allow AI sessions",
+  "adcd3aa0ed8a8a6e": "Allow AI sessions",
   "f184ba48d34137c4": "Allow AI sessions",
   "ec95a5684fbc059f": "Your own AI sessions on this computer may use this workspace.",
   "b66b4ac210aa301b": "Off: AI sessions can’t use this workspace.",
-  "5f3f294cd064a3ea": [
+  "694d166d3bf3071f": [
     "LibraOS Engine turns this on only at your own terminal: run",
     " ",
     {
@@ -9865,7 +9865,6 @@
         "libraos-engine workspace set ",
         {
           "i": 2,
-          "k": "_gt_value_2",
           "v": "v"
         },
         " agent-access on"
@@ -9874,11 +9873,10 @@
     " ",
     "there."
   ],
-  "fa1eabe9fd756c0b": [
+  "e9d7cd8e9aa72b79": [
     "Allow AI sessions in ",
     {
       "i": 1,
-      "k": "_gt_value_1",
       "v": "v"
     },
     "?"
