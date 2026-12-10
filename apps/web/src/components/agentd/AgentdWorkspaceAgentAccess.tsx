@@ -60,7 +60,7 @@ export function WorkspaceAgentAccessRow({
         ? result.value
         : ({
             kind: "error",
-            error: { code: "failed", message: gt("LibraOS Engine didn’t finish the command.") },
+            error: { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
           } as const);
     if (value.kind === "set") setAnswer(value.agentAccess);
     else setRefusal({ on: next, error: value.error });
@@ -80,7 +80,7 @@ export function WorkspaceAgentAccessRow({
         }
       >
         <Switch
-          aria-label={gt("Allow AI sessions")}
+          aria-label={gt`Allow AI sessions`}
           checked={on}
           disabled={!allowed || busy}
           onCheckedChange={(checked) => (checked ? setAsking(true) : void set(false))}
