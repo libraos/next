@@ -46,7 +46,7 @@ export function AgentdWorkspaceCredentials({
   // A ready item's form stays folded until the person chooses to change it.
   const [changing, setChanging] = useState<Partial<Record<Item, boolean>>>({});
 
-  const failed = gt("LibraOS Engine didn’t finish the command.");
+  const failed = gt`LibraOS Engine didn’t finish the command.`;
 
   async function call(
     item: Item,
@@ -123,7 +123,7 @@ export function AgentdWorkspaceCredentials({
       disabled={busy[item] === true}
       onClick={() => void call(item, "clear")}
     >
-      <T $context="Button: removes a saved credential from the workspace">Clear</T>
+      <T context="Button: removes a saved credential from the workspace">Clear</T>
     </Button>
   );
 
@@ -148,7 +148,7 @@ export function AgentdWorkspaceCredentials({
               variant="outline"
               onClick={() => unfold("git-identity")}
             >
-              <T $context="Button: shows the form to change a saved git identity">Change</T>
+              <T context="Button: shows the form to change a saved git identity">Change</T>
             </Button>
             {clearButton("git-identity")}
             {checkButton("git-identity")}
@@ -306,7 +306,7 @@ function CredentialRow({
         <h4 className="font-medium">{title}</h4>
         {optional ? (
           <span className="text-muted-foreground">
-            <T $context="Tag: a workspace credential that isn't needed to run tasks">Optional</T>
+            <T context="Tag: a workspace credential that isn't needed to run tasks">Optional</T>
           </span>
         ) : null}
         {answer?.kind === "state" ? (

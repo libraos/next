@@ -194,21 +194,12 @@ export function CloudTaskReviewDialog(props: {
           </DialogTitle>
           <DialogDescription>
             {review?.source === "local" && review.uploaded === true
-              ? gt(
-                  "The task’s own changes on its branch {branch} in {checkout}, without the uncommitted changes it was uploaded with.",
-                  { branch: review.branch, checkout: props.cwd },
-                )
+              ? gt`The task’s own changes on its branch ${{ branch: review.branch }} in ${{ checkout: props.cwd }}, without the uncommitted changes it was uploaded with.`
               : review?.source === "local"
-                ? gt(
-                    "GitHub doesn’t have branch {branch}, so its copy in {checkout} is compared with the commit checked out there.",
-                    { branch: review.branch, checkout: props.cwd },
-                  )
+                ? gt`GitHub doesn’t have branch ${{ branch: review.branch }}, so its copy in ${{ checkout: props.cwd }} is compared with the commit checked out there.`
                 : branch === null
-                  ? gt("The task’s changes, compared in {checkout}.", { checkout: props.cwd })
-                  : gt("Branch {branch} against the default branch, compared in {checkout}.", {
-                      branch,
-                      checkout: props.cwd,
-                    })}
+                  ? gt`The task’s changes, compared in ${{ checkout: props.cwd }}.`
+                  : gt`Branch ${{ branch }} against the default branch, compared in ${{ checkout: props.cwd }}.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>

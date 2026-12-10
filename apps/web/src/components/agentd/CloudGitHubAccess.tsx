@@ -34,23 +34,21 @@ function useCloudGitHubProblemText(
   const gt = useGT();
   switch (problem) {
     case "checking":
-      return gt("Checking GitHub access…");
+      return gt`Checking GitHub access…`;
     case "unavailable":
-      return gt("Couldn’t check GitHub access for Cloud Workers.");
+      return gt`Couldn’t check GitHub access for Cloud Workers.`;
     case "not_connected":
-      return gt("Connect GitHub to run tasks on Cloud Workers.");
+      return gt`Connect GitHub to run tasks on Cloud Workers.`;
     case "token_revoked":
-      return gt("Your GitHub connection has expired or been revoked. Reconnect GitHub.");
+      return gt`Your GitHub connection has expired or been revoked. Reconnect GitHub.`;
     case "no_push":
       return login === null
-        ? gt("Your GitHub account needs write access to this repository.")
-        : gt("{login} needs write access to this repository on GitHub.", { login });
+        ? gt`Your GitHub account needs write access to this repository.`
+        : gt`${{ login }} needs write access to this repository on GitHub.`;
     case "not_found":
-      return gt("Cloud Workers couldn’t find this repository with your connected GitHub account.");
+      return gt`Cloud Workers couldn’t find this repository with your connected GitHub account.`;
     case "app_not_installed":
-      return gt(
-        "The repository owner must install the Cloud Workers GitHub App on this repository.",
-      );
+      return gt`The repository owner must install the Cloud Workers GitHub App on this repository.`;
     case null:
       return null;
   }

@@ -75,7 +75,7 @@ export function AgentdWorkspacePorts({
   }
 
   return (
-    <section className="space-y-2" aria-label={gt("Ports in {name}", { name })}>
+    <section className="space-y-2" aria-label={gt`Ports in ${{ name }}`}>
       <div className="flex items-center gap-2">
         <p className="text-muted-foreground">
           {unanswered ? (

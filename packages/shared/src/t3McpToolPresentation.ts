@@ -57,6 +57,9 @@ export type T3McpToolSummaryAction =
   | "environment-update"
   | "theme-read"
   | "theme-set"
+  | "mcp-server-list"
+  | "mcp-server-update"
+  | "mcp-server-remove"
   | "attachment-prepare"
   | "attachment-discard"
   | "attachment-send"
@@ -146,6 +149,12 @@ export function normalizeLegacyAppMcpAllowedTool(entry: string): string {
     ? entry
     : `mcp__${APP_MCP_SERVER_NAME}__${normalizeLegacyAppMcpToolName(tool)}`;
 }
+
+// `server: null` removes the server, so that call reads as a removal.
+const MCP_SERVER_REMOVE = tool(
+  ["Remove", "Removing", "Removed", "an MCP server"],
+  "mcp-server-remove",
+);
 const PULL_REQUEST_SEARCH = tool(
   ["Search", "Searching", "Searched", "pull requests"],
   "search-repo-prs",
@@ -460,6 +469,8 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
   ),
   theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
+  mcp_server_update: tool(["Set up", "Setting up", "Set up", "an MCP server"], "mcp-server-update"),
   thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
   thread_import: tool(
     ["Import", "Importing", "Imported", "a thread from another environment"],
@@ -575,6 +586,7 @@ export function resolveT3McpToolDefinition(
     const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
     if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
   }
+  if (name === "mcp_server_update" && fields?.server === null) return MCP_SERVER_REMOVE;
   const action = fields?.action;
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(T3_MCP_TOOLS, actionTool)

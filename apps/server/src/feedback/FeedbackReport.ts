@@ -129,8 +129,8 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `t3 feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
 
-/** Listed `lnext` command paths a report may name. A CLI test keeps this in step with binCli. */
-export const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
+/** Listed `lnext` command paths a report may name. */
+const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext",
   "lnext help",
   "lnext serve",
@@ -156,6 +156,7 @@ export const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext auth session list",
   "lnext auth session revoke",
   "lnext environment",
+  "lnext environment name",
   "lnext environment link",
   "lnext environment list",
   "lnext environment unlink",
@@ -215,15 +216,15 @@ export const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext connect login",
   "lnext connect logout",
   "lnext connect publish",
+  "lnext connect request",
+  "lnext connect request status",
+  "lnext connect request cancel",
   "lnext connect status",
   "lnext connect unlink",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
-
-export const FEEDBACK_SUBJECT_MESSAGE =
-  "Set subject to the exact LibraOS Next tool name, the `lnext` command, or `general`.";
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `agentd-next-direct` for AgentD tools it keeps out of Code Mode.
@@ -244,11 +245,14 @@ export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>
 // The command's earlier names; a subject naming one is stored under `lnext`.
 const EARLIER_COMMAND_NAME = /^(?:t3|agentd-next|libraos-next)(?= |$)/u;
 
-/** The stored subject, or undefined when the value names no LibraOS Next tool, `lnext` command, or `general`. */
+/**
+ * The stored subject: a LibraOS Next tool, an `lnext` command, or `general` for anything else. An
+ * agent names what it had trouble with, such as a bundled CLI; refusing that loses the report, and
+ * storing it would send its free text.
+ */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
-  if (subject === "general") return subject;
   const command = subject.replace(EARLIER_COMMAND_NAME, "lnext");
   if (CLI_COMMAND_SUBJECTS.includes(command)) return command;
-  return resolveT3ToolName(subject, toolNames);
+  return resolveT3ToolName(subject, toolNames) ?? "general";
 };

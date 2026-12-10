@@ -37,14 +37,14 @@ export function SessionBackgroundTaskRow(props: {
 
   return (
     <BackgroundTaskCard
-      title={task.description?.trim() || command || gt("Background work")}
+      title={task.description?.trim() || command || gt`Background work`}
       summary={
         <>
           <span className="font-medium text-foreground">
             {waitedOn.length > 0 ? (
               <T>Waiting for a LibraOS Engine worker</T>
             ) : (
-              <T $context="status of background work">Running</T>
+              <T context="status of background work">Running</T>
             )}
           </span>
           {waitedOn.map((row) =>

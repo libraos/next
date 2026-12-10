@@ -117,7 +117,7 @@ export function ConnectEndpointScreen({
           <T>Pick where your agents get their models from.</T>
         )}
       </p>
-      <ul aria-label={gt("Endpoint options")} className="space-y-2">
+      <ul aria-label={gt`Endpoint options`} className="space-y-2">
         {endpoints.map((endpoint) => {
           const isGateway = endpoint.id === "gateway";
           const isCustom = endpoint.id === "custom";
@@ -129,11 +129,11 @@ export function ConnectEndpointScreen({
           const labelId = `${id}-${endpoint.id}`;
           const descriptionId = `${labelId}-description`;
           const detail = isGateway
-            ? gt("Requires a LibraOS account.")
+            ? gt`Requires a LibraOS account.`
             : isCustom
-              ? gt("A gateway in OpenAI or Anthropic format.")
+              ? gt`A gateway in OpenAI or Anthropic format.`
               : endpoint.id === "ollama"
-                ? gt("Ollama running on this environment, or another host.")
+                ? gt`Ollama running on this environment, or another host.`
                 : null;
 
           return (
@@ -160,7 +160,7 @@ export function ConnectEndpointScreen({
                   <span id={descriptionId} className="block text-xs text-muted-foreground">
                     {detail === null ? null : <span className="block">{detail}</span>}
                     <span className="block">
-                      {gt("For {agents}", { agents: endpoint.agents.join(", ") })}
+                      {gt`For ${{ agents: endpoint.agents.join(", ") }}`}
                     </span>
                   </span>
                 </span>
@@ -237,7 +237,7 @@ function GatewayConnectPanel({
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
     const cause = squashAtomCommandFailure(result);
-    return thrownErrorMessage(cause, m) || gt("Could not reach this environment.");
+    return thrownErrorMessage(cause, m) || gt`Could not reach this environment.`;
   };
 
   const submit = async (event: FormEvent) => {
@@ -325,7 +325,7 @@ function GatewayConnectPanel({
   if (pendingSignIn !== null) {
     return (
       <section
-        aria-label={gt("LibraOS Gateway")}
+        aria-label={gt`LibraOS Gateway`}
         className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
       >
         <p className="text-foreground">
@@ -369,7 +369,7 @@ function GatewayConnectPanel({
     const more = status.models.length - shown.length;
     return (
       <section
-        aria-label={gt("LibraOS Gateway")}
+        aria-label={gt`LibraOS Gateway`}
         className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
       >
         <p className="font-medium text-foreground">
@@ -404,7 +404,7 @@ function GatewayConnectPanel({
             <T>
               Models: <Var>{shown.join(", ")}</Var>
             </T>
-            {more > 0 ? <> {gt("and {count} more", { count: more })}</> : null}
+            {more > 0 ? <> {gt`and ${{ count: more }} more`}</> : null}
           </p>
         ) : null}
         <p className="text-muted-foreground">
@@ -454,7 +454,7 @@ function GatewayConnectPanel({
   if (!useKey) {
     return (
       <section
-        aria-label={gt("LibraOS Gateway")}
+        aria-label={gt`LibraOS Gateway`}
         className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
       >
         {noticeLine}
@@ -487,7 +487,7 @@ function GatewayConnectPanel({
   return (
     <form
       onSubmit={submit}
-      aria-label={gt("LibraOS Gateway")}
+      aria-label={gt`LibraOS Gateway`}
       className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
     >
       <label htmlFor={`${id}-key`} className="block font-medium text-foreground">

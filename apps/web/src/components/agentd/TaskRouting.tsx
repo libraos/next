@@ -131,20 +131,15 @@ export function CloudAllowancePrompt({
         </p>
         <p>
           {credit
-            ? gt("Tasks run on this machine. Buy credits or upgrade to run them in the cloud.")
+            ? gt`Tasks run on this machine. Buy credits or upgrade to run them in the cloud.`
             : prompt.until !== null
-              ? gt(
-                  "Tasks run on this machine until it resets {until}. Upgrade, or buy credits to keep using Cloud Workers.",
-                  { until: prompt.until },
-                )
-              : gt(
-                  "Tasks run on this machine until it resets. Upgrade, or buy credits to keep using Cloud Workers.",
-                )}
+              ? gt`Tasks run on this machine until it resets ${{ until: prompt.until }}. Upgrade, or buy credits to keep using Cloud Workers.`
+              : gt`Tasks run on this machine until it resets. Upgrade, or buy credits to keep using Cloud Workers.`}
         </p>
         {!credit && overage === false && route?.overageUrl ? (
           <p>
             <ExternalLink href={route.overageUrl}>
-              {gt("Turn on Use credits after the plan limit")}
+              {gt`Turn on Use credits after the plan limit`}
             </ExternalLink>
           </p>
         ) : null}
@@ -152,7 +147,7 @@ export function CloudAllowancePrompt({
       <AlertAction>
         <SeeLibraosPlansButton environmentId={environmentId} />
         <BuyLibraosCreditsButton environmentId={environmentId} variant="outline" />
-        <Button variant="ghost" size="icon-xs" aria-label={gt("Dismiss")} onClick={onDismiss}>
+        <Button variant="ghost" size="icon-xs" aria-label={gt`Dismiss`} onClick={onDismiss}>
           <XIcon />
         </Button>
       </AlertAction>

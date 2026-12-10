@@ -62,7 +62,7 @@ export function StartQueuedTaskMenu({
     setError(
       result.started || blocking
         ? null
-        : (result.note ?? gt("LibraOS Engine could not start the task.")),
+        : (result.note ?? gt`LibraOS Engine could not start the task.`),
     );
   };
 
@@ -87,13 +87,13 @@ export function StartQueuedTaskMenu({
         const refusal = isCommandError(failure) ? failure.queuedStartRefusal : undefined;
         switch (refusal) {
           case "no-longer-queued":
-            setError(gt("This task is no longer waiting for an agent."));
+            setError(gt`This task is no longer waiting for an agent.`);
             break;
           case "has-recipient":
-            setError(gt("This task was sent to a specific session."));
+            setError(gt`This task was sent to a specific session.`);
             break;
           case "no-checkout":
-            setError(gt("No local checkout is available for this task."));
+            setError(gt`No local checkout is available for this task.`);
             break;
           default:
             setError(formatEnvironmentQueryError(result.cause, resolve));

@@ -57,7 +57,7 @@ export function TurnOnRemoteAccess({
       notAllowed: isNotAllowed(result),
       error:
         thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-        gt("Could not reach this environment."),
+        gt`Could not reach this environment.`,
     });
 
   const start = async () => {
@@ -133,9 +133,7 @@ export function TurnOffRemoteAccess({ environmentId }: { readonly environmentId:
 
   const turnOff = async () => {
     const confirmed = await requestConfirmDialog(
-      gt(
-        "Turn off remote access?\nPaired devices can no longer reach this computer from other networks. They stay paired for when you turn it on again.",
-      ),
+      gt`Turn off remote access?\nPaired devices can no longer reach this computer from other networks. They stay paired for when you turn it on again.`,
       { variant: "destructive" },
     );
     if (confirmed !== true) return;
@@ -146,7 +144,7 @@ export function TurnOffRemoteAccess({ environmentId }: { readonly environmentId:
     if (result._tag === "Failure") {
       setError(
         thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-          gt("Remote access was not turned off."),
+          gt`Remote access was not turned off.`,
       );
     }
   };
@@ -159,7 +157,7 @@ export function TurnOffRemoteAccess({ environmentId }: { readonly environmentId:
         disabled={busy}
         onClick={() => void turnOff()}
       >
-        {busy ? gt("Turning off…") : gt("Turn off")}
+        {busy ? gt`Turning off…` : gt`Turn off`}
       </Button>
       {error === null ? null : (
         <span role="alert" className="text-sm wrap-anywhere text-destructive">

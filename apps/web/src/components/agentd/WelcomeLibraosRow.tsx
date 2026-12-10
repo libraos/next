@@ -47,7 +47,7 @@ export function WelcomeLibraosRow({
       className="shrink-0"
       size="xs"
       variant="outline"
-      aria-label={gt("{action}: {agent}", { action, agent: "LibraOS" })}
+      aria-label={gt`${{ action }}: ${{ agent: "LibraOS" }}`}
       render={gatewayLink}
     >
       {action}
@@ -58,20 +58,20 @@ export function WelcomeLibraosRow({
   let action: ReactNode;
   switch (connection.kind) {
     case "checking":
-      lines = <Line>{gt("Checking connection…")}</Line>;
+      lines = <Line>{gt`Checking connection…`}</Line>;
       action = null;
       break;
     case "failed":
       lines = <Line tone="error">{connection.error}</Line>;
       action = (
         <Button className="shrink-0" size="xs" variant="outline" onClick={gateway.refresh}>
-          {gt("Retry")}
+          {gt`Retry`}
         </Button>
       );
       break;
     case "signedOut":
       lines = (
-        <Line>{gt("No agent to install. Use models through LibraOS Gateway, pay as you go.")}</Line>
+        <Line>{gt`No agent to install. Use models through LibraOS Gateway, pay as you go.`}</Line>
       );
       action = (
         <Button
@@ -79,25 +79,23 @@ export function WelcomeLibraosRow({
           size="xs"
           variant="outline"
           disabled={!signIn.canChange}
-          aria-label={gt("{action}: {agent}", { action: gt("Sign in"), agent: "LibraOS" })}
+          aria-label={gt`${{ action: gt`Sign in` }}: ${{ agent: "LibraOS" }}`}
           onClick={() => void signIn.start()}
         >
-          {gt("Sign in")}
+          {gt`Sign in`}
         </Button>
       );
       break;
     case "rejected":
-      lines = <Line tone="error">{gt("LibraOS Gateway rejected this key")}</Line>;
-      action = link(gt("Reconnect", { $context: "verb, connects the LibraOS Gateway again" }));
+      lines = <Line tone="error">{gt`LibraOS Gateway rejected this key`}</Line>;
+      action = link(gt({ context: "verb, connects the LibraOS Gateway again" })`Reconnect`);
       break;
     case "connected": {
-      const manage = link(gt("Manage", { $context: "verb, opens the LibraOS account panel" }));
+      const manage = link(gt({ context: "verb, opens the LibraOS account panel" })`Manage`);
       const agents =
         ready.gateway.length === 0
           ? null
-          : gt("{agents} ready, nothing to install", {
-              agents: new Intl.ListFormat(locale, { type: "conjunction" }).format(ready.gateway),
-            });
+          : gt`${{ agents: new Intl.ListFormat(locale, { type: "conjunction" }).format(ready.gateway) }} ready, nothing to install`;
       const money =
         member !== null ? (
           <Line tone={member.reached ? "warning" : "muted"}>
@@ -106,22 +104,20 @@ export function WelcomeLibraosRow({
               : member.paidBy}
           </Line>
         ) : balance.kind === "usedUp" ? (
-          <Line tone="warning">{gt("Credits used up. Buy credits to use LibraOS Gateway.")}</Line>
+          <Line tone="warning">{gt`Credits used up. Buy credits to use LibraOS Gateway.`}</Line>
         ) : balance.kind === "low" || balance.kind === "ok" ? (
           <Line tone={balance.kind === "low" ? "warning" : "muted"}>
-            {gt("{available} available", {
-              available: formatCreditsUsd(balance.credits.availableUsd, locale),
-            })}
+            {gt`${{ available: formatCreditsUsd(balance.credits.availableUsd, locale) }} available`}
           </Line>
         ) : balance.kind === "reading" ? (
-          <Line>{gt("Reading balance…")}</Line>
+          <Line>{gt`Reading balance…`}</Line>
         ) : balance.kind === "failed" ? (
-          <Line>{gt("Balance unavailable")}</Line>
+          <Line>{gt`Balance unavailable`}</Line>
         ) : null;
       lines = (
         <>
           <Line tone="success">
-            {agents ?? gt("Connected", { $context: "LibraOS account status" })}
+            {agents ?? gt({ context: "LibraOS account status" })`Connected`}
           </Line>
           {money}
         </>
@@ -148,7 +144,7 @@ export function WelcomeLibraosRow({
           {lines}
         </div>
         {ready.othersReady ? (
-          <Line>{gt("Agents you already use keep their own sign-in and billing.")}</Line>
+          <Line>{gt`Agents you already use keep their own sign-in and billing.`}</Line>
         ) : null}
       </div>
       {action}

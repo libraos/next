@@ -17,7 +17,7 @@ import * as IpcChannels from "./channels.ts";
 import * as DesktopIpc from "./DesktopIpc.ts";
 import { installDesktopIpcHandlers } from "./DesktopIpcHandlers.ts";
 
-it.effect("does not register the browser cookie import handlers", () =>
+it.effect("does not register the hidden cookie import and custom frontend handlers", () =>
   Effect.gen(function* () {
     const channels = new Set<string>();
     const ipc: DesktopIpc.DesktopIpc["Service"] = {
@@ -36,5 +36,7 @@ it.effect("does not register the browser cookie import handlers", () =>
     assert.isTrue(channels.has(IpcChannels.PREVIEW_CREATE_TAB_CHANNEL));
     assert.isFalse(channels.has(IpcChannels.PREVIEW_IMPORT_SOURCES_CHANNEL));
     assert.isFalse(channels.has(IpcChannels.PREVIEW_IMPORT_COOKIES_CHANNEL));
+    assert.isTrue(channels.has(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL));
+    assert.isFalse(channels.has(IpcChannels.RESTORE_BUNDLED_FRONTEND_CHANNEL));
   }),
 );

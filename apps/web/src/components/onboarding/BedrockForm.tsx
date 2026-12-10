@@ -65,7 +65,7 @@ export function BedrockForm({ environmentId }: { readonly environmentId: Environ
     setBusy(false);
     if (result._tag === "Failure") {
       const cause = squashAtomCommandFailure(result);
-      setError(thrownErrorMessage(cause, m) || gt("Could not reach this environment."));
+      setError(thrownErrorMessage(cause, m) || gt`Could not reach this environment.`);
       return;
     }
     setKey("");
@@ -75,7 +75,7 @@ export function BedrockForm({ environmentId }: { readonly environmentId: Environ
   return (
     <form
       onSubmit={submit}
-      aria-label={gt("AWS Bedrock")}
+      aria-label={gt`AWS Bedrock`}
       className="space-y-3 rounded-lg border border-border bg-card px-4 py-3 text-sm"
     >
       <div className="space-y-1">

@@ -8,7 +8,7 @@ import {
   type CustomGatewaySummary,
   type EnvironmentId,
 } from "@t3tools/contracts";
-import { T, msg, useGT, useMessages } from "gt-react";
+import { T, msg, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { useId, useState, type FormEvent } from "react";
 
 import { requestConfirmDialog } from "../../confirmDialog";
@@ -25,11 +25,11 @@ const AGENT_LABELS: Record<CustomGatewayAgent, string> = {
   pi: "Pi",
 };
 
-const MEDIA_KIND_LABELS: Record<CustomGatewayMediaKind, string> = {
-  video: msg("Video", { $context: "kind of AI model" }),
-  image: msg("Image", { $context: "kind of AI model" }),
-  audio: msg("Audio", { $context: "kind of AI model" }),
-  other: msg("Embedding or other", { $context: "kind of AI model" }),
+const MEDIA_KIND_LABELS: Record<CustomGatewayMediaKind, string | Msg> = {
+  video: msg({ context: "kind of AI model" })`Video`,
+  image: msg({ context: "kind of AI model" })`Image`,
+  audio: msg({ context: "kind of AI model" })`Audio`,
+  other: msg({ context: "kind of AI model" })`Embedding or other`,
 };
 
 export function CustomGatewayList({
@@ -45,7 +45,7 @@ export function CustomGatewayList({
   const gateways = data?.gateways ?? [];
   if (gateways.length === 0) return null;
   return (
-    <section aria-label={gt("Your gateways")} className="space-y-2">
+    <section aria-label={gt`Your gateways`} className="space-y-2">
       {heading ? (
         <h2 className="text-sm font-medium text-foreground">
           <T>Your gateways</T>
@@ -84,7 +84,7 @@ function GatewayRow({
 
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-    gt("Could not reach this environment.");
+    gt`Could not reach this environment.`;
 
   const submitRename = async (event: FormEvent) => {
     event.preventDefault();
@@ -101,9 +101,7 @@ function GatewayRow({
 
   const confirmRemove = async () => {
     const confirmed = await (requestConfirmDialog(
-      gt("Remove {name}? Its agents and key are removed from this environment.", {
-        name: gateway.name,
-      }),
+      gt`Remove ${{ name: gateway.name }}? Its agents and key are removed from this environment.`,
       { variant: "destructive" },
     ) ?? Promise.resolve(false));
     if (!confirmed) return;
@@ -134,7 +132,7 @@ function GatewayRow({
   );
 
   const format =
-    gateway.format === "both" ? gt("Both") : gateway.format === "openai" ? "OpenAI" : "Anthropic";
+    gateway.format === "both" ? gt`Both` : gateway.format === "openai" ? "OpenAI" : "Anthropic";
   const agents = gateway.agents
     .map((agent) => {
       const provider = providers.find(
@@ -142,7 +140,7 @@ function GatewayRow({
       );
       // The model list shows this agent's source as needing it; say why here too.
       return provider?.enabled && !provider.installed && provider.status === "error"
-        ? gt("{agent} (not installed)", { agent: AGENT_LABELS[agent] })
+        ? gt`${{ agent: AGENT_LABELS[agent] }} (not installed)`
         : AGENT_LABELS[agent];
     })
     .join(", ");
@@ -187,23 +185,13 @@ function GatewayRow({
             <p className="truncate text-xs text-muted-foreground">
               {gateway.url} · {format} ·{" "}
               {gateway.hiddenModels.length > 0
-                ? gt("{on} of {count} models on", {
-                    on: gateway.modelCount,
-                    count: allModels.length,
-                  })
-                : gt("{count, plural, one {{count} model} other {{count} models}}", {
-                    count: gateway.modelCount,
-                  })}
+                ? gt`${{ on: gateway.modelCount }} of ${{ count: allModels.length }} models on`
+                : gt`${plural({ count: gateway.modelCount }, { one: part`${{ count: gateway.modelCount }} model`, other: part`${{ count: gateway.modelCount }} models` })}`}
             </p>
-            <p className="truncate text-xs text-muted-foreground">
-              {gt("Used by {agents}", { agents })}
-            </p>
+            <p className="truncate text-xs text-muted-foreground">{gt`Used by ${{ agents }}`}</p>
             {gateway.mediaModels.length > 0 ? (
               <p className="truncate text-xs text-muted-foreground">
-                {gt(
-                  "{count, plural, one {{count} more model is not for chat. See Models.} other {{count} more models are not for chat. See Models.}}",
-                  { count: gateway.mediaModels.length },
-                )}
+                {gt`${plural({ count: gateway.mediaModels.length }, { one: part`${{ count: gateway.mediaModels.length }} more model is not for chat. See Models.`, other: part`${{ count: gateway.mediaModels.length }} more models are not for chat. See Models.` })}`}
               </p>
             ) : null}
           </div>
@@ -248,12 +236,9 @@ function GatewayRow({
         </fieldset>
       ) : null}
       {choosingModels && gateway.mediaModels.length > 0 ? (
-        <section aria-label={gt("Not for chat")} className="space-y-1">
+        <section aria-label={gt`Not for chat`} className="space-y-1">
           <p className="text-xs text-muted-foreground">
-            {gt(
-              "{count, plural, one {{count} model on this gateway makes video, images, audio or vectors, so no agent can chat with it.} other {{count} models on this gateway make video, images, audio or vectors, so no agent can chat with them.}}",
-              { count: gateway.mediaModels.length },
-            )}{" "}
+            {gt`${plural({ count: gateway.mediaModels.length }, { one: part`${{ count: gateway.mediaModels.length }} model on this gateway makes video, images, audio or vectors, so no agent can chat with it.`, other: part`${{ count: gateway.mediaModels.length }} models on this gateway make video, images, audio or vectors, so no agent can chat with them.` })}`}{" "}
             <T>
               Ask an agent in a thread for a video, speech, sound or a transcript and it uses the
               video and audio ones. Image and embedding models are not supported yet.

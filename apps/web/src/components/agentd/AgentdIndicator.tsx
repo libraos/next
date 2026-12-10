@@ -120,18 +120,18 @@ export function AgentdStatusLines({
   const worker = status?.defaultWorker ? TASK_WORKERS[status.defaultWorker] : null;
   const machine =
     state === "not-installed"
-      ? gt("LibraOS Engine is not installed")
+      ? gt`LibraOS Engine is not installed`
       : state === "not-set-up"
-        ? gt("not set up")
+        ? gt`not set up`
         : state === "attention"
           ? failing
-            ? gt("check failing: {check}", { check: failing.detail ?? failing.id })
-            : gt("LibraOS Engine did not answer")
+            ? gt`check failing: ${{ check: failing.detail ?? failing.id }}`
+            : gt`LibraOS Engine did not answer`
           : state === "on"
             ? worker
-              ? gt("set up, default worker {worker}", { worker })
-              : gt("set up")
-            : gt("checking…");
+              ? gt`set up, default worker ${{ worker }}`
+              : gt`set up`
+            : gt`checking…`;
   const linked = account?.supported === true && account.problem !== "setup";
   const credit =
     account?.balanceUsd == null
@@ -142,13 +142,13 @@ export function AgentdStatusLines({
   const libraos =
     account === null || account === undefined
       ? state === "on"
-        ? gt("checking…")
-        : gt("not linked (optional): Cloud Workers and reporting need it")
+        ? gt`checking…`
+        : gt`not linked (optional): Cloud Workers and reporting need it`
       : linked
         ? credit
-          ? gt("linked, Cloud Workers credit {credit}", { credit })
-          : gt("linked")
-        : gt("not linked (optional): Cloud Workers and reporting need it");
+          ? gt`linked, Cloud Workers credit ${{ credit }}`
+          : gt`linked`
+        : gt`not linked (optional): Cloud Workers and reporting need it`;
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       <dt className="font-medium">

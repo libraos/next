@@ -87,13 +87,13 @@ function sectionOf(row: AgentdTaskRow, approvals: readonly AgentdApproval[]): En
 function sectionTitle(id: EngineSectionId, resolve: MessageResolver): string {
   switch (id) {
     case "running":
-      return resolve(msg("Running", { $context: "status of background work" }));
+      return resolve(msg({ context: "status of background work" })`Running`);
     case "waiting":
       return resolve(msg("Waiting on you"));
     case "offered":
-      return resolve(msg("Offered", { $context: "background task not yet picked up" }));
+      return resolve(msg({ context: "background task not yet picked up" })`Offered`);
     case "done":
-      return resolve(msg("Done", { $context: "finished background work" }));
+      return resolve(msg({ context: "finished background work" })`Done`);
   }
 }
 
@@ -112,16 +112,12 @@ export function deriveEngineScreen(
   if (status === "loading") return { kind: "loading" };
   const notSetUp = {
     kind: "notSetUp",
-    message: resolve(msg("Set up {product} on your computer", { product: "LibraOS Engine" })),
+    message: resolve(msg`Set up ${{ product: "LibraOS Engine" }} on your computer`),
   } as const;
   if (status === "error") {
     return {
       kind: "unreachable",
-      message: resolve(
-        msg("Couldn't reach {product} on this computer.", {
-          product: "LibraOS Engine",
-        }),
-      ),
+      message: resolve(msg`Couldn't reach ${{ product: "LibraOS Engine" }} on this computer.`),
     };
   }
   if ("_tag" in status) {
@@ -133,7 +129,7 @@ export function deriveEngineScreen(
   if (tasks === "error") {
     return {
       kind: "unreachable",
-      message: resolve(msg("Couldn't read tasks from {product}.", { product: "LibraOS Engine" })),
+      message: resolve(msg`Couldn't read tasks from ${{ product: "LibraOS Engine" }}.`),
     };
   }
 

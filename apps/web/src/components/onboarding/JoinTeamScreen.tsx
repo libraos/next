@@ -68,12 +68,10 @@ export function JoinTeamScreen() {
     if (!invitation.ok) {
       setError(
         invitation.reason === "https-required"
-          ? gt("Use an HTTPS invitation link. HTTP is only allowed for a server on this computer.")
+          ? gt`Use an HTTPS invitation link. HTTP is only allowed for a server on this computer.`
           : invitation.reason === "invalid-ticket"
-            ? gt(
-                "This link must contain one valid LibraOS Engine device ticket. Ask your team for a new link.",
-              )
-            : gt("Paste a complete LibraOS Engine team invitation link."),
+            ? gt`This link must contain one valid LibraOS Engine device ticket. Ask your team for a new link.`
+            : gt`Paste a complete LibraOS Engine team invitation link.`,
       );
       field.focus();
       return;
@@ -89,7 +87,7 @@ export function JoinTeamScreen() {
       setError(
         cause instanceof Error && cause.message
           ? cause.message.replaceAll(ticket, "[redacted]")
-          : gt("Could not join the team. Try again with a new invitation link."),
+          : gt`Could not join the team. Try again with a new invitation link.`,
       );
       return;
     }
@@ -114,10 +112,10 @@ export function JoinTeamScreen() {
       </div>
       {joined ? (
         <div className="space-y-2 break-words" role="status">
-          <p className="font-medium">{gt("Joined the team at {host}.", { host: joined.host })}</p>
+          <p className="font-medium">{gt`Joined the team at ${{ host: joined.host }}.`}</p>
           {joined.person ? (
             <p className="text-sm text-muted-foreground">
-              {gt("You joined as {person}.", { person: joined.person })}
+              {gt`You joined as ${{ person: joined.person }}.`}
             </p>
           ) : null}
         </div>
@@ -150,7 +148,7 @@ export function JoinTeamScreen() {
             />
             {preview ? (
               <div role="status" className="space-y-1 break-words text-sm text-muted-foreground">
-                <p>{gt("Team server: {host}", { host: preview.host })}</p>
+                <p>{gt`Team server: ${{ host: preview.host }}`}</p>
                 {preview.insecure ? (
                   <p className="text-warning-foreground">
                     <T>
@@ -208,8 +206,8 @@ export function JoinTeamScreen() {
           ) : null}
           <Button type="submit" disabled={!canJoin || isJoining}>
             {isJoining
-              ? gt("Connecting…")
-              : gt("Connect", { $context: "button, joins an Engine team server" })}
+              ? gt`Connecting…`
+              : gt({ context: "button, joins an Engine team server" })`Connect`}
           </Button>
         </form>
       )}
@@ -225,8 +223,8 @@ export function JoinTeamScreen() {
           }
         >
           {joined
-            ? gt("Done", { $context: "button, exits a finished setup step" })
-            : gt("Back", { $context: "button, returns to the previous setup step" })}
+            ? gt({ context: "button, exits a finished setup step" })`Done`
+            : gt({ context: "button, returns to the previous setup step" })`Back`}
         </Button>
       </div>
     </div>

@@ -48,7 +48,7 @@ import {
   resolveHeadlessConnectionString,
 } from "../startupAccess.ts";
 import { addRelayToPairingUrl, buildHostedAppUrl } from "../agentd/relay/relayPairing.ts";
-import { hostedAppUrlConfig } from "../cloud/publicConfig.ts";
+import { hasCloudPublicConfig, hostedAppUrlConfig } from "../cloud/publicConfig.ts";
 import { authScopesFlag } from "./authScopes.ts";
 import { baseDirFlag, DurationFromString } from "./config.ts";
 import { hostShellWord, resolveHostCliCommand } from "./invocation.ts";
@@ -70,7 +70,7 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
     checkedStatePaths: Schema.Array(Schema.String),
     inLinkedWorktree: Schema.Boolean,
     serveCommand: Schema.String,
-    connectCommand: Schema.String,
+    connectCommand: Schema.NullOr(Schema.String),
   },
 ) {
   override get message(): string {
@@ -80,7 +80,9 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
       ...(this.inLinkedWorktree
         ? ["In a linked worktree, pass --base-dir to pair with a server outside it."]
         : []),
-      `Start one with \`${this.serveCommand}\`, or connect this machine with the hosted relay: \`${this.connectCommand}\`.`,
+      this.connectCommand === null
+        ? `Start one with \`${this.serveCommand}\`.`
+        : `Start one with \`${this.serveCommand}\`, or connect this machine with the hosted relay: \`${this.connectCommand}\`.`,
     ].join("\n");
   }
 }
@@ -195,7 +197,7 @@ export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotP
 const isDevServerNotProxiableError = Schema.is(DevServerNotProxiableError);
 
 /** Publish the single-origin web dev port, which proxies the backend. Serve requires HTTP targets. */
-export const resolveTailscaleLocalTarget = (
+const resolveTailscaleLocalTarget = (
   state: PersistedServerRuntimeState,
 ): { readonly localPort: number; readonly localHost?: string } | DevServerNotProxiableError => {
   if (state.devUrl !== undefined) {
@@ -204,7 +206,7 @@ export const resolveTailscaleLocalTarget = (
       return new DevServerNotProxiableError({ devUrl: state.devUrl });
     }
     const localPort = devUrl.port.length > 0 ? Number.parseInt(devUrl.port, 10) : 80;
-    return isLoopbackHost(devUrl.hostname)
+    return devUrl.hostname !== "[::1]" && isLoopbackHost(devUrl.hostname)
       ? { localPort }
       : { localPort, localHost: devUrl.hostname };
   }
@@ -330,7 +332,9 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
     checkedStatePaths,
     inLinkedWorktree,
     serveCommand: (yield* resolveHostCliCommand("serve", baseDirArgs)).command,
-    connectCommand: (yield* resolveHostCliCommand("connect", baseDirArgs)).command,
+    connectCommand: hasCloudPublicConfig
+      ? (yield* resolveHostCliCommand("connect", baseDirArgs)).command
+      : null,
   });
 });
 

@@ -36,12 +36,7 @@ export function McpAppViewGate(props: {
   if (from.kind === "off") {
     return (
       <p className="px-1 text-xs text-muted-foreground">
-        {gt(
-          "{plugin} is off, so its app view is not shown. The tool's text result is shown instead.",
-          {
-            plugin: from.plugin.name,
-          },
-        )}
+        {gt`${{ plugin: from.plugin.name }} is off, so its app view is not shown. The tool's text result is shown instead.`}
       </p>
     );
   }
@@ -50,10 +45,7 @@ export function McpAppViewGate(props: {
     <>
       {from.kind === "on" ? (
         <p className="px-1 pb-1 text-xs text-muted-foreground">
-          {gt("App view from {plugin} ({source})", {
-            plugin: from.plugin.name,
-            source: originLabel(from.plugin.origin),
-          })}
+          {gt`App view from ${{ plugin: from.plugin.name }} (${{ source: originLabel(from.plugin.origin) }})`}
         </p>
       ) : null}
       {props.children}
@@ -80,7 +72,7 @@ export function McpAppViewsSwitch({ environmentId }: { readonly environmentId: E
         </span>
       </span>
       <Switch
-        aria-label={gt("Show app views from tools")}
+        aria-label={gt`Show app views from tools`}
         checked={enabled}
         onCheckedChange={(next) => updateSettings({ enableMcpAppViews: next })}
       />

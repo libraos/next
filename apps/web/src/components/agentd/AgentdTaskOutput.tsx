@@ -47,7 +47,7 @@ export function AgentdTaskOutput(props: {
     <div
       ref={scrollRef}
       role="region"
-      aria-label={gt("Task output")}
+      aria-label={gt`Task output`}
       tabIndex={0}
       onScroll={({ currentTarget }) => {
         followRef.current =
