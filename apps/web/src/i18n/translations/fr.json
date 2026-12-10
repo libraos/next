@@ -12147,6 +12147,9 @@
   "3fbd7249c987df12": "Effort",
   "0ed645b93e33d0b7": "Rapide",
   "12cf096dc7f93d43": "Standard",
+  "bb399ba03b0d9286": "Permet à l'agent de découper la tâche, d'exécuter des sous-agents en parallèle et de vérifier leurs résultats. Consomme beaucoup plus de tokens.",
+  "6f373c547173540c": "Vitesse et prix normaux. Le choix par défaut.",
+  "86e837cbca5b10c0": "Le même modèle avec une sortie plus rapide, à un prix par token plus élevé.",
   "1ed68d1bf9db2d7a": "Aucun niveau d’effort",
   "c4a614427d045f96": "Annuler",
   "b4707ca271ed6492": "Refuser",
@@ -12651,6 +12654,18 @@
     " tokens"
   ],
   "5e304d3afa0b58f1": "Interrompu par une réorientation",
+  "dbdf26fb80490877": "Inclus",
+  "74dfc120a3a6fccf": "À l'usage",
+  "5c5653a79618441c": [
+    "Facturé à votre abonnement (",
+    ["source"],
+    ") : utilise son quota, sans frais par token."
+  ],
+  "c912bd73cf2a47ce": [
+    "Facturé au token (",
+    ["source"],
+    ") : chaque tour est facturé selon les tokens utilisés."
+  ],
   "a060187e70ab99ff": "Nouveau modèle",
   "9c02cb24883723b8": "Nouveau",
   "854d7ad04b4027fa": [

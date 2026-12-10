@@ -11979,6 +11979,9 @@
   "3fbd7249c987df12": "Ansträngning",
   "0ed645b93e33d0b7": "Snabb",
   "12cf096dc7f93d43": "Standard",
+  "bb399ba03b0d9286": "Låter agenten dela upp uppgiften, köra underagenter parallellt och verifiera deras resultat. Använder många gånger fler tokens.",
+  "6f373c547173540c": "Normal hastighet och pris. Standardvalet.",
+  "86e837cbca5b10c0": "Samma modell med snabbare svar, till ett högre pris per token.",
   "1ed68d1bf9db2d7a": "Inga ansträngningsnivåer",
   "c4a614427d045f96": "Avbryt",
   "b4707ca271ed6492": "Avböj",
@@ -12479,6 +12482,18 @@
     " token"
   ],
   "5e304d3afa0b58f1": "Avbröts av en omstyrning",
+  "dbdf26fb80490877": "Ingår",
+  "74dfc120a3a6fccf": "Debiteras per användning",
+  "5c5653a79618441c": [
+    "Debiteras din prenumeration (",
+    ["source"],
+    "): använder dess kvot, inga avgifter per token."
+  ],
+  "c912bd73cf2a47ce": [
+    "Debiteras per token (",
+    ["source"],
+    "): varje tur kostar de tokens den använder."
+  ],
   "a060187e70ab99ff": "Ny modell",
   "9c02cb24883723b8": "Ny",
   "854d7ad04b4027fa": [

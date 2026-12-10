@@ -13010,6 +13010,9 @@
   "3fbd7249c987df12": "Wysiłek",
   "0ed645b93e33d0b7": "Szybki",
   "12cf096dc7f93d43": "Standardowy",
+  "bb399ba03b0d9286": "Pozwala agentowi podzielić zadanie, uruchomić subagentów równolegle i zweryfikować ich wyniki. Zużywa wielokrotnie więcej tokenów.",
+  "6f373c547173540c": "Normalna szybkość i cena. Ustawienie domyślne.",
+  "86e837cbca5b10c0": "Ten sam model z szybszą odpowiedzią, w wyższej cenie za token.",
   "1ed68d1bf9db2d7a": "Brak poziomów wysiłku",
   "c4a614427d045f96": "Anuluj",
   "b4707ca271ed6492": "Odrzuć",
@@ -13525,6 +13528,18 @@
     " tokenów"
   ],
   "5e304d3afa0b58f1": "Ucięte przez sterowanie",
+  "dbdf26fb80490877": "W abonamencie",
+  "74dfc120a3a6fccf": "Za użycie",
+  "5c5653a79618441c": [
+    "Rozliczane w ramach subskrypcji (",
+    ["source"],
+    "): zużywa jej limit, bez opłat za tokeny."
+  ],
+  "c912bd73cf2a47ce": [
+    "Rozliczane za token (",
+    ["source"],
+    "): każda tura kosztuje tyle, ile zużyje tokenów."
+  ],
   "a060187e70ab99ff": "Nowy model",
   "9c02cb24883723b8": "Nowy",
   "854d7ad04b4027fa": [

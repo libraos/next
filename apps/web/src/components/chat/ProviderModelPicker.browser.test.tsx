@@ -479,6 +479,40 @@ it("names the LibraOS Gateway on its Claude families and the built-in agent's si
   expect(source!.scrollWidth).toBeGreaterThan(source!.clientWidth);
 });
 
+it("shows whether a model uses a subscription or bills per token", async () => {
+  const entries = deriveProviderInstanceEntries([
+    provider("claudeAgent", "claudeAgent", {
+      displayName: "Claude Code",
+      auth: { status: "authenticated", type: "team", label: "Claude Team Subscription" },
+      models: [{ slug: "team-model", name: "Team model", isCustom: false, capabilities: {} }],
+    }),
+    provider("libraosCodex", "codex", {
+      displayName: "Codex · LibraOS",
+      models: [{ slug: "gateway-model", name: "Gateway model", isCustom: false, capabilities: {} }],
+    }),
+  ]);
+  await using screen = await render(
+    <ProviderModelPicker
+      environmentId={null}
+      activeInstanceId={ProviderInstanceId.make("claudeAgent")}
+      model="team-model"
+      lockedProvider={null}
+      instanceEntries={entries}
+      modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+      triggerAriaLabel="Choose model"
+      onInstanceModelChange={vi.fn()}
+    />,
+  );
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  const team = page.getByRole("option", { name: /^Team model/ });
+  const gateway = page.getByRole("option", { name: /^Gateway model/ });
+  const included = team.getByText("Included");
+  await expect.element(included).toBeVisible();
+  await expect.element(gateway.getByText("Metered")).toBeVisible();
+  await included.hover();
+  await expect.element(page.getByText(/billed to your subscription .*Claude Team/i)).toBeVisible();
+});
+
 it("marks a Claude model served by a third-party relay", async () => {
   const entries = deriveProviderInstanceEntries(
     [
@@ -507,7 +541,9 @@ it("marks a Claude model served by a third-party relay", async () => {
     />,
   );
   await screen.getByRole("button", { name: "claude-official", exact: true }).click();
-  await expect.element(page.getByRole("option", { name: /claude-relay/ })).toBeVisible();
+  const relay = page.getByRole("option", { name: /claude-relay/ });
+  await expect.element(relay).toBeVisible();
+  await expect.element(relay.getByText(/Included|Metered/)).not.toBeInTheDocument();
   const relayBadges = [...document.querySelectorAll<HTMLElement>("[data-model-relay]")].map(
     (badge) => [
       badge.dataset.modelRelay,

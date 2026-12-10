@@ -12,7 +12,11 @@ import { page, userEvent } from "vite-plus/test/browser";
 import "~/index.css";
 
 import { render } from "../../../test/render";
-import { ComposerEffortColumn, describeComposerEffort } from "./ComposerModelEffort";
+import {
+  ComposerEffortColumn,
+  ComposerPickerFooter,
+  describeComposerEffort,
+} from "./ComposerModelEffort";
 import type { TraitsSelectionInput } from "./TraitsPicker";
 
 // Shaped like Devin over ACP: its session mode comes first, and its reasoning id is its own.
@@ -123,4 +127,51 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
     .element(screen.getByRole("button", { name: "Session Mode: Plan" }))
     .toBeInTheDocument();
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
+});
+
+it("explains Standard, Fast and Ultracode where they are picked", async () => {
+  const model: ServerProviderModel = {
+    slug: "claude-opus-5-5",
+    name: "Claude Opus 5.5",
+    isCustom: false,
+    capabilities: createModelCapabilities({
+      optionDescriptors: [
+        { id: "fastMode", label: "Fast Mode", type: "boolean" },
+        { id: "ultracode", label: "Ultracode", type: "boolean" },
+      ],
+    }),
+  };
+  await using screen = await render(
+    <ComposerPickerFooter
+      traits={{
+        provider: ProviderDriverKind.make("claudeAgent"),
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        models: [model],
+        model: model.slug,
+        modelOptions: [],
+        onModelOptionsChange: () => {},
+      }}
+      runtimeMode="full-access"
+      runtimeModeOptions={[]}
+      onRuntimeModeChange={() => {}}
+    />,
+    { router: false }, // no routes involved
+  );
+  const standard = screen.getByRole("radio", { name: "Standard" });
+  const fast = screen.getByRole("radio", { name: "Fast" });
+  const ultracode = screen.getByRole("button", { name: "Ultracode" });
+  const fastDescription = page.getByText(/higher price per token/);
+  const standardDescription = page.getByText(/Normal speed and price/);
+
+  await fast.hover();
+  await expect.element(fastDescription).toBeVisible();
+  // A shared tooltip can cover the adjacent segments while it is open.
+  await userEvent.unhover(fast);
+  await expect.element(fastDescription).not.toBeInTheDocument();
+  await standard.hover();
+  await expect.element(standardDescription).toBeVisible();
+  await userEvent.unhover(standard);
+  await expect.element(standardDescription).not.toBeInTheDocument();
+  await ultracode.hover();
+  await expect.element(page.getByText(/Uses many times the tokens/)).toBeVisible();
 });

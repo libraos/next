@@ -622,6 +622,12 @@ function SpeedSegment(props: {
   );
 }
 
+function speedDescription(speed: string, gt: ReturnType<typeof useGT>): string | undefined {
+  if (speed === "Standard") return gt`Normal speed and price. The default.`;
+  if (speed === "Fast") return gt`Same model with faster output, at a higher price per token.`;
+  return undefined;
+}
+
 function SpeedControl(props: { traits: TraitsSelectionInput }) {
   const gt = useGT();
   const traits = useTraitsSelection(props.traits);
@@ -642,7 +648,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
               key={option.id}
               checked={option.id === traits.selectValue(speedSelect)}
               label={option.label}
-              description={option.description}
+              description={option.description ?? speedDescription(option.label, gt)}
               onPick={() => traits.changeSelect(speedSelect, option.id)}
             />
           ))
@@ -657,6 +663,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
                     ? gt({ context: "response speed" })`Fast`
                     : gt({ context: "response speed" })`Standard`
                 }
+                description={speedDescription(value ? "Fast" : "Standard", gt)}
                 onPick={() => traits.changeBoolean(fastToggle.id, value)}
               />
             ))
@@ -666,22 +673,28 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
 }
 
 function UltracodeControl(props: { traits: TraitsSelectionInput }) {
+  const gt = useGT();
   const traits = useTraitsSelection(props.traits);
   const { ultracodeToggle } = splitSpeed(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   const on = ultracodeToggle.currentValue === true;
   return (
     <div className="flex rounded-lg bg-input/40 p-0.5">
-      <button
-        type="button"
-        aria-pressed={on}
-        data-checked={on || undefined}
-        className={FOOTER_SEGMENT}
-        onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
+      <SharedTooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-pressed={on}
+            data-checked={on || undefined}
+            className={FOOTER_SEGMENT}
+            onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
+          />
+        }
+        label={gt`Lets the agent split the task, run subagents in parallel and verify their results. Uses many times the tokens.`}
       >
         <WorkflowIcon aria-hidden="true" className="size-3" />
         {ultracodeToggle.label}
-      </button>
+      </SharedTooltipTrigger>
     </div>
   );
 }

@@ -12146,6 +12146,9 @@
   "3fbd7249c987df12": "Aufwand",
   "0ed645b93e33d0b7": "Schnell",
   "12cf096dc7f93d43": "Standard",
+  "bb399ba03b0d9286": "Lässt den Agenten die Aufgabe aufteilen, Subagenten parallel ausführen und ihre Ergebnisse prüfen. Verbraucht ein Vielfaches an Tokens.",
+  "6f373c547173540c": "Normale Geschwindigkeit und normaler Preis. Die Standardeinstellung.",
+  "86e837cbca5b10c0": "Dasselbe Modell mit schnellerer Ausgabe, zu einem höheren Preis pro Token.",
   "1ed68d1bf9db2d7a": "Keine Aufwandsstufen",
   "c4a614427d045f96": "Abbrechen",
   "b4707ca271ed6492": "Ablehnen",
@@ -12648,6 +12651,18 @@
     " Tokens"
   ],
   "5e304d3afa0b58f1": "Durch Umlenken abgebrochen",
+  "dbdf26fb80490877": "Inklusive",
+  "74dfc120a3a6fccf": "Nach Verbrauch",
+  "5c5653a79618441c": [
+    "Über dein Abo abgerechnet (",
+    ["source"],
+    "): nutzt dessen Kontingent, keine Kosten pro Token."
+  ],
+  "c912bd73cf2a47ce": [
+    "Pro Token abgerechnet (",
+    ["source"],
+    "): jeder Turn kostet die Tokens, die er verbraucht."
+  ],
   "a060187e70ab99ff": "Neues Modell",
   "9c02cb24883723b8": "Neu",
   "854d7ad04b4027fa": [

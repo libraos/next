@@ -86,6 +86,14 @@ remove it from your shell profile to use your subscription. **Claude Code ·
 LibraOS Gateway** means Claude Code's own settings or the agent's variables
 send it to the Gateway.
 
+Each model row also says who pays for a turn: **Included** uses your own plan's
+quota (a Claude or ChatGPT subscription), and **Metered** is charged per token
+(LibraOS Gateway or an API key). Point at the badge to see which account it
+bills. In the picker's footer, point at **Standard**, **Fast** or **Ultracode**
+to see what each costs: Fast is the same model with faster output at a higher
+price per token, and Ultracode lets the agent split the task across parallel
+subagents, which uses many times the tokens.
+
 ### LibraOS credits
 
 Gateway use is paid from your LibraOS credits. While the Gateway is connected, its
