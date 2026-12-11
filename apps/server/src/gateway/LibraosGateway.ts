@@ -1,4 +1,5 @@
 import {
+  AuthSessionId,
   LIBRAOS_DEVICE_CLIENT_ID,
   LIBRAOS_JOB_API_URL,
   LibraosGatewayError,
@@ -38,6 +39,7 @@ import {
   LIBRAOS_GATEWAY_MCP_ID,
   libraosGatewayMcpTarget,
 } from "../agentd/GatewayMcp.ts";
+import { EnvironmentAuth } from "../auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { getOrCreateEnvironmentKeyPairFromSecretStore } from "../cloud/environmentKeys.ts";
 import * as ServerConfig from "../config.ts";
@@ -198,6 +200,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { stateDir } = yield* ServerConfig.ServerConfig;
+  // Optional so the gateway runs in tests without it; the server always provides it.
+  const auth = yield* Effect.serviceOption(EnvironmentAuth);
   const platform = yield* HostProcess.Platform;
   const env = yield* HostProcess.Environment;
   const username = yield* HostProcess.Username;
@@ -708,10 +712,21 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (current !== null) yield* Fiber.interrupt(current.fiber);
   });
 
-  // Signing out of LibraOS also ends remote access through it; the person's off choice stays.
+  // Signing out of LibraOS also ends remote access through it, and the sessions of the phones that
+  // came in through the account; the person's off choice stays.
   const signOutLocal = (lastNotice: string | null) =>
     forgetLibraosRelay(stateDir).pipe(
       Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
+      Effect.tap((sessionIds) =>
+        Option.isNone(auth)
+          ? Effect.void
+          : Effect.forEach(
+              sessionIds,
+              (sessionId) =>
+                auth.value.revokeSession(AuthSessionId.make(sessionId)).pipe(Effect.ignore),
+              { discard: true },
+            ),
+      ),
       Effect.catch(storageFailure("remove the relay settings")),
       Effect.andThen(removeLocal(lastNotice)),
     );

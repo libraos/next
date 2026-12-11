@@ -15,12 +15,14 @@ import { parseRelayUrl, relayEndpoint, relayErrorCode } from "./relayApi.ts";
 import {
   LIBRAOS_RELAY_TOKEN_SECRET,
   listPendingRelayDevices,
+  listRelaySessionLinks,
   loadOrCreateHostKey,
   readRelayConfig,
   readRelayPreferences,
   removeAccountRelayDevices,
   removePendingRelayDevice,
   removeRelayConfig,
+  removeRelaySessionLink,
   toBase64Url,
   writeRelayConfig,
   writeRelayPreferences,
@@ -211,21 +213,27 @@ export const setLibraosActivityPublishing = Effect.fn("LibraosRelay.setActivityP
 );
 
 /**
- * Signing out of LibraOS: the Console's relay settings and host token go, with the account phones
- * the Console vouched for, any still waiting for approval, and what the server publishes to the
- * Console. Phones paired with a code stay paired, as does a relay connected by hand.
+ * Signing out of LibraOS: the Console's relay, its account phones and what is published go; code
+ * pairings and a hand-set relay stay. Returns the account phones' sessions for the caller to end,
+ * since a phone on the same network reaches this computer without the relay.
  */
 export const forgetLibraosRelay = Effect.fn("LibraosRelay.forget")(function* (stateDir: string) {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
-  yield* Effect.tryPromise({
+  const sessionIds = yield* Effect.tryPromise({
     try: async () => {
       const config = await readRelayConfig(stateDir).catch(() => null);
       // None: a LibraOS relay whose token is already gone, or settings no relay can use.
       if (config === null || config.source === "libraos") await removeRelayConfig(stateDir);
-      await removeAccountRelayDevices(stateDir);
+      const removed = await removeAccountRelayDevices(stateDir);
       for (const pending of await listPendingRelayDevices(stateDir)) {
         await removePendingRelayDevice(stateDir, pending.deviceId);
       }
+      const hashes = new Set(removed.flatMap((device) => device.pairingCodeHash ?? []));
+      const links = (await listRelaySessionLinks(stateDir)).filter((link) =>
+        hashes.has(link.pairingCodeHash),
+      );
+      for (const link of links) await removeRelaySessionLink(stateDir, link.sessionId);
+      return links.map((link) => link.sessionId);
     },
     catch: () =>
       new LibraosRelayError({ message: "Could not remove the relay settings.", notAllowed: false }),
@@ -240,4 +248,5 @@ export const forgetLibraosRelay = Effect.fn("LibraosRelay.forget")(function* (st
     ],
     (name) => secrets.remove(name),
   ).pipe(Effect.ignore);
+  return sessionIds;
 });
