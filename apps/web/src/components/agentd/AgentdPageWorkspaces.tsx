@@ -10,6 +10,12 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
+import {
+  workspaceActions,
+  workspaceBudget,
+  workspaceCanOpen,
+  workspacePollMs,
+} from "@t3tools/client-runtime/agentd/workspaces";
 import { ChevronDownIcon } from "lucide-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -47,7 +53,6 @@ import {
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
 import { useTaskDirectory } from "./taskPlan";
-import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const isRepository = Schema.is(AgentdGitHubRepository);
@@ -293,7 +298,7 @@ function WorkspaceCard({
   const budget = workspaceBudget(workspace);
   const actions = workspaceActions(workspace);
   const [open, setOpen] = useState(false);
-  const running = workspace.state === "running" && workspace.localKey;
+  const running = workspaceCanOpen(workspace);
   const button = (action: AgentdWorkspaceActionInput["action"]) => (
     <Button
       type="button"

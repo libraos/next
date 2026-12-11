@@ -452,6 +452,10 @@
       "types": "./src/state/shell.ts",
       "default": "./src/state/shell.ts"
     },
+    "./agentd/workspaces": {
+      "types": "./src/agentd/workspaces.ts",
+      "default": "./src/agentd/workspaces.ts"
+    },
     "./state/agentd": {
       "types": "./src/state/agentd.ts",
       "default": "./src/state/agentd.ts"
