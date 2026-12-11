@@ -46,9 +46,10 @@ export function AgentdWorkspaceCredentials({
   const [gitName, setGitName] = useState<string | null>(null);
   const [gitEmail, setGitEmail] = useState<string | null>(null);
   const [modelKey, setModelKey] = useState("");
-  const [githubToken, setGithubToken] = useState("");
+  // A ready item's form stays folded until the person chooses to change it.
+  const [changing, setChanging] = useState<Partial<Record<Item, boolean>>>({});
 
-  const failed = gt("LibraOS Engine didn’t finish the command.");
+  const failed = gt`LibraOS Engine didn’t finish the command.`;
 
   async function call(
     item: Item,
@@ -102,6 +103,11 @@ export function AgentdWorkspaceCredentials({
 
   const name_ = gitName ?? here?.gitName ?? "";
   const email = gitEmail ?? here?.gitEmail ?? "";
+  const folded = (item: Item) => {
+    const answer = answers[item];
+    return answer?.kind === "state" && answer.state === "ready" && changing[item] !== true;
+  };
+  const unfold = (item: Item) => setChanging((now) => ({ ...now, [item]: true }));
   const checkButton = (item: Item) => (
     <Button
       type="button"
@@ -121,7 +127,7 @@ export function AgentdWorkspaceCredentials({
       disabled={busy[item] === true}
       onClick={() => void call(item, "clear")}
     >
-      <T $context="Button: removes a saved credential from the workspace">Clear</T>
+      <T context="Button: removes a saved credential from the workspace">Clear</T>
     </Button>
   );
 
@@ -133,83 +139,78 @@ export function AgentdWorkspaceCredentials({
           shown back once saved.
         </T>
       </p>
-      <CredentialRow title={<T>Git identity</T>} answer={answers["git-identity"]}>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void call("git-identity", "set", `${name_.trim()}\n${email.trim()}`);
-          }}
-        >
-          <div className="space-y-1">
-            <Label htmlFor={`ws-${name}-git-name`}>
-              <T>Name</T>
-            </Label>
-            <Input
-              id={`ws-${name}-git-name`}
-              size="sm"
-              value={name_}
-              onChange={(event) => setGitName(event.target.value)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor={`ws-${name}-git-email`}>
-              <T>Email</T>
-            </Label>
-            <Input
-              id={`ws-${name}-git-email`}
-              size="sm"
-              type="email"
-              value={email}
-              onChange={(event) => setGitEmail(event.target.value)}
-            />
-          </div>
-          <Button
-            type="submit"
-            size="xs"
-            disabled={busy["git-identity"] === true || name_.trim() === "" || email.trim() === ""}
-          >
-            <T>Set identity</T>
-          </Button>
-          {clearButton("git-identity")}
-          {checkButton("git-identity")}
-        </form>
-      </CredentialRow>
-      <CredentialRow title={<T>GitHub</T>} answer={answers["github-token"]}>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = githubToken.trim();
-            setGithubToken("");
-            void call("github-token", "set", value);
-          }}
-        >
-          <div className="space-y-1">
-            <Label htmlFor={`ws-${name}-github-token`}>
-              <T>GitHub token</T>
-            </Label>
-            <Input
-              id={`ws-${name}-github-token`}
-              size="sm"
-              type="password"
-              autoComplete="off"
-              value={githubToken}
-              onChange={(event) => setGithubToken(event.target.value)}
-            />
-          </div>
-          <Button
-            type="submit"
-            size="xs"
-            disabled={busy["github-token"] === true || githubToken.trim() === ""}
-          >
-            <T>Set token</T>
-          </Button>
-          {githubAccount === null ? null : (
+      <CredentialRow
+        item="git-identity"
+        title={<T>Git identity</T>}
+        answer={answers["git-identity"]}
+      >
+        {folded("git-identity") ? (
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               size="xs"
               variant="outline"
+              onClick={() => unfold("git-identity")}
+            >
+              <T context="Button: shows the form to change a saved git identity">Change</T>
+            </Button>
+            {clearButton("git-identity")}
+            {checkButton("git-identity")}
+          </div>
+        ) : (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void call("git-identity", "set", `${name_.trim()}\n${email.trim()}`);
+            }}
+          >
+            <div className="space-y-1">
+              <Label htmlFor={`ws-${name}-git-name`}>
+                <T>Name</T>
+              </Label>
+              <Input
+                id={`ws-${name}-git-name`}
+                size="sm"
+                value={name_}
+                onChange={(event) => setGitName(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={`ws-${name}-git-email`}>
+                <T>Email</T>
+              </Label>
+              <Input
+                id={`ws-${name}-git-email`}
+                size="sm"
+                type="email"
+                value={email}
+                onChange={(event) => setGitEmail(event.target.value)}
+              />
+            </div>
+            <Button
+              type="submit"
+              size="xs"
+              disabled={busy["git-identity"] === true || name_.trim() === "" || email.trim() === ""}
+            >
+              <T>Set identity</T>
+            </Button>
+            {clearButton("git-identity")}
+            {checkButton("git-identity")}
+          </form>
+        )}
+      </CredentialRow>
+      <CredentialRow
+        item="github-token"
+        title={<T>GitHub</T>}
+        optional
+        answer={answers["github-token"]}
+      >
+        <div className="flex flex-wrap gap-2">
+          {githubAccount === null ? null : (
+            <Button
+              type="button"
+              size="xs"
               disabled={busy["github-token"] === true}
               onClick={() => void call("github-token", "copy")}
             >
@@ -220,76 +221,86 @@ export function AgentdWorkspaceCredentials({
           )}
           {clearButton("github-token")}
           {checkButton("github-token")}
-        </form>
-        {/* Ready needs no sign-in; the token field above still replaces it. */}
-        {isReady(answers["github-token"]) ? null : (
+        </div>
+        <p className="text-muted-foreground">
+          <T>Needed for private repositories, pushes and pull requests.</T>{" "}
+          {githubAccount === null ? (
+            <T>Sign in inside: open Terminal and run gh auth login.</T>
+          ) : (
+            <T>
+              This copies the GitHub token this computer uses for <Var>{githubAccount}</Var> into
+              the workspace. Or sign in inside instead: open Terminal and run gh auth login.
+            </T>
+          )}
+        </p>
+      </CredentialRow>
+      <CredentialRow item="model-key" title={<T>Model</T>} answer={answers["model-key"]}>
+        {folded("model-key") ? (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="xs" variant="outline" onClick={() => unfold("model-key")}>
+              <T>Use my own key</T>
+            </Button>
+            {checkButton("model-key")}
+          </div>
+        ) : (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = modelKey.trim();
+              setModelKey("");
+              void call("model-key", "set", value);
+            }}
+          >
+            <div className="space-y-1">
+              <Label htmlFor={`ws-${name}-model-key`}>
+                <T>Model API key</T>
+              </Label>
+              <Input
+                id={`ws-${name}-model-key`}
+                size="sm"
+                type="password"
+                autoComplete="off"
+                value={modelKey}
+                onChange={(event) => setModelKey(event.target.value)}
+              />
+            </div>
+            <Button
+              type="submit"
+              size="xs"
+              disabled={busy["model-key"] === true || modelKey.trim() === ""}
+            >
+              <T>Set key</T>
+            </Button>
+            {clearButton("model-key")}
+            {checkButton("model-key")}
+          </form>
+        )}
+        {folded("model-key") ? null : (
           <p className="text-muted-foreground">
-            {githubAccount === null ? (
-              <T>Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.</T>
-            ) : (
-              <T>
-                Paste a GitHub token, copy the one this computer uses for <Var>{githubAccount}</Var>
-                , or sign in inside: open Terminal and run gh auth login.
-              </T>
-            )}
+            <T>
+              Optional: LibraOS Engine gives the workspace a key of its own from the gateway. Use a
+              LibraOS key or another model API key instead, for the Claude and Codex workers inside.
+              Or sign in to a Claude or ChatGPT subscription inside: open Terminal and run claude,
+              or codex login.
+            </T>
           </p>
         )}
-      </CredentialRow>
-      <CredentialRow title={<T>Model</T>} answer={answers["model-key"]}>
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = modelKey.trim();
-            setModelKey("");
-            void call("model-key", "set", value);
-          }}
-        >
-          <div className="space-y-1">
-            <Label htmlFor={`ws-${name}-model-key`}>
-              <T>Model API key</T>
-            </Label>
-            <Input
-              id={`ws-${name}-model-key`}
-              size="sm"
-              type="password"
-              autoComplete="off"
-              value={modelKey}
-              onChange={(event) => setModelKey(event.target.value)}
-            />
-          </div>
-          <Button
-            type="submit"
-            size="xs"
-            disabled={busy["model-key"] === true || modelKey.trim() === ""}
-          >
-            <T>Set key</T>
-          </Button>
-          {clearButton("model-key")}
-          {checkButton("model-key")}
-        </form>
-        <p className="text-muted-foreground">
-          <T>
-            A LibraOS key or another model API key, for the Claude and Codex workers inside. Or sign
-            in to a Claude or ChatGPT subscription inside: open Terminal and run claude, or codex
-            login.
-          </T>
-        </p>
       </CredentialRow>
     </div>
   );
 }
 
-function isReady(answer: Answer | undefined): boolean {
-  return answer?.kind === "state" && answer.state === "ready";
-}
-
 function CredentialRow({
+  item,
   title,
+  optional = false,
   answer,
   children,
 }: {
+  readonly item: Item;
   readonly title: ReactNode;
+  readonly optional?: boolean;
   readonly answer: Answer | undefined;
   readonly children: ReactNode;
 }) {
@@ -297,9 +308,18 @@ function CredentialRow({
     <section className="space-y-2">
       <div className="flex flex-wrap items-baseline gap-2">
         <h4 className="font-medium">{title}</h4>
+        {optional ? (
+          <span className="text-muted-foreground">
+            <T context="Tag: a workspace credential that isn't needed to run tasks">Optional</T>
+          </span>
+        ) : null}
         {answer?.kind === "state" ? (
           <span className={answer.state === "ready" ? "text-success" : "text-muted-foreground"}>
-            <CredentialState state={answer.state} />
+            {answer.state === "ready" && answer.source !== undefined ? (
+              <CredentialSource item={item} source={answer.source} />
+            ) : (
+              <CredentialState state={answer.state} />
+            )}
           </span>
         ) : answer === undefined ? (
           <span className="text-muted-foreground">
@@ -314,6 +334,26 @@ function CredentialRow({
       {children}
     </section>
   );
+}
+
+/** Where a ready item comes from, as Engine's check names it. */
+function CredentialSource({
+  item,
+  source,
+}: {
+  readonly item: Item;
+  readonly source: NonNullable<Extract<Answer, { kind: "state" }>["source"]>;
+}) {
+  switch (source) {
+    case "console":
+      return <T>From LibraOS Console</T>;
+    case "workspace_key":
+      return <T>Through the LibraOS gateway</T>;
+    case "sign_in":
+      return <T>Signed in inside</T>;
+    case "person":
+      return item === "model-key" ? <T>Your own key</T> : <T>Set by you</T>;
+  }
 }
 
 function CredentialState({

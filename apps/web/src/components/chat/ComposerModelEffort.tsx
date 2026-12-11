@@ -5,7 +5,8 @@ import {
   providerOptionDescription,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
+import type { ProviderBillingRoute } from "@t3tools/client-runtime/providerSubProviders";
+import type { EnvironmentId, ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -35,6 +36,11 @@ import {
   useTraitsSelection,
 } from "./TraitsPicker";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  type BillingProvider,
+  ModelBillingLine,
+  useModelBilling,
+} from "../agentd/ModelBillingLine";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 type BooleanDescriptor = Extract<ProviderOptionDescriptor, { type: "boolean" }>;
@@ -129,8 +135,8 @@ export function describeComposerEffort(
       ? null
       : reasoning.type === "boolean"
         ? reasoning.currentValue === true
-          ? resolve(msg("{option} On", { option: reasoning.label }))
-          : resolve(msg("{option} Off", { option: reasoning.label }))
+          ? resolve(msg`${{ option: reasoning.label }} On`)
+          : resolve(msg`${{ option: reasoning.label }} Off`)
         : ultrathink
           ? "Ultrathink"
           : (getProviderOptionCurrentLabel(
@@ -220,15 +226,13 @@ function ColumnRow(props: {
       {props.selected ? (
         <>
           {props.isDefault ? (
-            <span className="sr-only">
-              {gt("Default", { $context: "marks the default option" })}
-            </span>
+            <span className="sr-only">{gt({ context: "marks the default option" })`Default`}</span>
           ) : null}
           <CheckIcon aria-hidden="true" className="size-3.5" />
         </>
       ) : props.isDefault ? (
         <span className="text-muted-foreground/70 text-xs">
-          {gt("Default", { $context: "marks the default option" })}
+          {gt({ context: "marks the default option" })`Default`}
         </span>
       ) : null}
     </>
@@ -342,9 +346,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
           <ColumnRow
             key={String(value)}
             label={
-              value
-                ? gt("On", { $context: "option state" })
-                : gt("Off", { $context: "option state" })
+              value ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`
             }
             selected={(control.descriptor.currentValue === true) === value}
             tabStop={(control.descriptor.currentValue === true) === value}
@@ -408,6 +410,7 @@ function OptionMenuRow(props: {
   const messages = useMessages();
   const { descriptor, traits } = props;
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const choices = selectableProviderOptionChoices(descriptor);
   const value = traits.selectValue(descriptor);
@@ -431,6 +434,7 @@ function OptionMenuRow(props: {
       <MenuTrigger
         render={
           <button
+            ref={triggerRef}
             type="button"
             data-effort-row
             tabIndex={props.tabStop ? 0 : -1}
@@ -461,6 +465,18 @@ function OptionMenuRow(props: {
         className="max-w-72"
         data-model-picker-option-menu
         {...composerFloatingLayerProps}
+        onBlur={(event) => {
+          // Base UI skips focus-out dismissal when a shortcut moves focus programmatically.
+          // Check the positioner, not the popup, so Tab through its focus guards still works.
+          const container = event.currentTarget.parentElement ?? event.currentTarget;
+          if (
+            event.relatedTarget instanceof Node &&
+            !container.contains(event.relatedTarget) &&
+            !triggerRef.current?.contains(event.relatedTarget)
+          ) {
+            setOpen(false);
+          }
+        }}
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft") return;
           event.preventDefault();
@@ -488,7 +504,7 @@ function OptionMenuRow(props: {
                 </span>
                 {choice.isDefault ? (
                   <span className="text-muted-foreground/70 text-xs">
-                    {gt("Default", { $context: "marks the default option" })}
+                    {gt({ context: "marks the default option" })`Default`}
                   </span>
                 ) : null}
                 <MenuRadioItemIndicator />
@@ -514,9 +530,7 @@ function OptionSwitchRow(props: {
     <label className={cn(OPTION_ROW, "has-focus-visible:bg-foreground/[0.09]")}>
       <OptionRowText
         label={descriptor.label}
-        value={
-          checked ? gt("On", { $context: "option state" }) : gt("Off", { $context: "option state" })
-        }
+        value={checked ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`}
       />
       <Switch
         size="sm"
@@ -558,8 +572,8 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
           <span className="text-muted-foreground">
             {controls?.effort?.descriptor.label ??
               (controls?.others.length
-                ? gt("Options", { $context: "heading for model options" })
-                : gt("Effort", { $context: "heading for reasoning effort levels" }))}
+                ? gt({ context: "heading for model options" })`Options`
+                : gt({ context: "heading for reasoning effort levels" })`Effort`)}
           </span>
           <span className="ms-auto min-w-0 truncate text-muted-foreground text-xs">
             {picker.modelLabel}
@@ -614,7 +628,35 @@ function SpeedSegment(props: {
   );
 }
 
-function SpeedControl(props: { traits: TraitsSelectionInput }) {
+/** What Standard and Fast cost depends on who pays: a quota, a plan allowance or each token. */
+function speedDescription(
+  speed: string,
+  route: ProviderBillingRoute | null,
+  gt: ReturnType<typeof useGT>,
+): string | undefined {
+  if (speed === "Standard") {
+    if (route === "subscription")
+      return gt`Normal speed. Uses your subscription's quota at the usual rate. The default.`;
+    if (route === "plan")
+      return gt`Normal speed. Uses your LibraOS plan allowance at the usual rate. The default.`;
+    if (route === "metered") return gt`Normal speed and price. The default.`;
+    return gt`Normal speed. The default.`;
+  }
+  if (speed === "Fast") {
+    if (route === "subscription")
+      return gt`Same model with faster output. Uses your subscription's quota faster.`;
+    if (route === "plan")
+      return gt`Same model with faster output. Uses your LibraOS plan allowance faster.`;
+    if (route === "metered") return gt`Same model with faster output, at a higher price per token.`;
+    return gt`Same model with faster output. Costs more than Standard.`;
+  }
+  return undefined;
+}
+
+function SpeedControl(props: {
+  traits: TraitsSelectionInput;
+  billingRoute: ProviderBillingRoute | null;
+}) {
   const gt = useGT();
   const traits = useTraitsSelection(props.traits);
   const { speedSelect, fastToggle } = splitSpeed(
@@ -634,7 +676,9 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
               key={option.id}
               checked={option.id === traits.selectValue(speedSelect)}
               label={option.label}
-              description={option.description}
+              description={
+                option.description ?? speedDescription(option.label, props.billingRoute, gt)
+              }
               onPick={() => traits.changeSelect(speedSelect, option.id)}
             />
           ))
@@ -646,9 +690,10 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
                 speed={value ? "Fast" : "Standard"}
                 label={
                   value
-                    ? gt("Fast", { $context: "response speed" })
-                    : gt("Standard", { $context: "response speed" })
+                    ? gt({ context: "response speed" })`Fast`
+                    : gt({ context: "response speed" })`Standard`
                 }
+                description={speedDescription(value ? "Fast" : "Standard", props.billingRoute, gt)}
                 onPick={() => traits.changeBoolean(fastToggle.id, value)}
               />
             ))
@@ -658,22 +703,28 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
 }
 
 function UltracodeControl(props: { traits: TraitsSelectionInput }) {
+  const gt = useGT();
   const traits = useTraitsSelection(props.traits);
   const { ultracodeToggle } = splitSpeed(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   const on = ultracodeToggle.currentValue === true;
   return (
     <div className="flex rounded-lg bg-input/40 p-0.5">
-      <button
-        type="button"
-        aria-pressed={on}
-        data-checked={on || undefined}
-        className={FOOTER_SEGMENT}
-        onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
+      <SharedTooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-pressed={on}
+            data-checked={on || undefined}
+            className={FOOTER_SEGMENT}
+            onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
+          />
+        }
+        label={gt`Lets the agent split the task, run subagents in parallel and verify their results. Uses many times the tokens.`}
       >
         <WorkflowIcon aria-hidden="true" className="size-3" />
         {ultracodeToggle.label}
-      </button>
+      </SharedTooltipTrigger>
     </div>
   );
 }
@@ -704,7 +755,7 @@ function PermissionsMenu(props: {
             ref={triggerRef}
             type="button"
             data-composer-permissions-trigger
-            aria-label={gt("Permissions: {mode}", { mode: current.label })}
+            aria-label={gt`Permissions: ${{ mode: current.label }}`}
             className="ms-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
           />
         }
@@ -746,17 +797,25 @@ function PermissionsMenu(props: {
   );
 }
 
-/** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
+/**
+ * The model picker's footer: speed stays one click away, permissions sit one menu deeper, and a
+ * line says who pays for the selected model's turns.
+ */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;
+  /** The selected model's source, whose sign-in says who pays for its turns. */
+  provider?: BillingProvider | null | undefined;
+  environmentId?: EnvironmentId | null | undefined;
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
+  const billing = useModelBilling(props.environmentId, props.provider);
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
-      {props.traits ? <SpeedControl traits={props.traits} /> : null}
+      {props.traits ? <SpeedControl traits={props.traits} billingRoute={billing.route} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
+      <ModelBillingLine billing={billing} provider={props.provider} />
       <PermissionsMenu
         runtimeMode={props.runtimeMode}
         options={props.runtimeModeOptions}

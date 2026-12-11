@@ -70,7 +70,7 @@ export function LibraosAccountCard({
   let overageOwner: LibraosGatewayOwnerCredits | null = null;
   switch (connection.kind) {
     case "checking":
-      line = gt("Checking connection…");
+      line = gt`Checking connection…`;
       actions = null;
       break;
     case "failed":
@@ -83,7 +83,7 @@ export function LibraosAccountCard({
       );
       break;
     case "signedOut":
-      line = gt("Use models through LibraOS Gateway, pay as you go.");
+      line = gt`Use models through LibraOS Gateway, pay as you go.`;
       actions = (
         <Button
           size="sm"
@@ -96,7 +96,7 @@ export function LibraosAccountCard({
       );
       break;
     case "rejected":
-      line = gt("LibraOS Gateway rejected this key");
+      line = gt`LibraOS Gateway rejected this key`;
       warn = true;
       actions = (
         <Button
@@ -109,7 +109,7 @@ export function LibraosAccountCard({
             />
           }
         >
-          {gt("Reconnect", { $context: "verb, connects the LibraOS Gateway again" })}
+          {gt({ context: "verb, connects the LibraOS Gateway again" })`Reconnect`}
         </Button>
       );
       break;
@@ -121,7 +121,7 @@ export function LibraosAccountCard({
           member.paidBy,
           member.plan,
           member.limit,
-          member.reached ? gt("Your team’s owner can raise your limit.") : null,
+          member.reached ? gt`Your team’s owner can raise your limit.` : null,
         ]
           .filter((part) => part !== null)
           .join(" · ");
@@ -130,25 +130,23 @@ export function LibraosAccountCard({
       }
       const parts = [
         balance.kind === "usedUp"
-          ? gt("Credits used up. Buy credits to use LibraOS Gateway.")
+          ? gt`Credits used up. Buy credits to use LibraOS Gateway.`
           : balance.kind === "low" || balance.kind === "ok"
-            ? gt("{available} available", {
-                available: formatCreditsUsd(balance.credits.availableUsd, locale),
-              })
+            ? gt`${{ available: formatCreditsUsd(balance.credits.availableUsd, locale) }} available`
             : balance.kind === "reading"
-              ? gt("Reading balance…")
+              ? gt`Reading balance…`
               : balance.kind === "failed"
-                ? gt("Balance unavailable")
+                ? gt`Balance unavailable`
                 : null,
         plan.kind === "named"
-          ? gt("Plan: {plan}", { plan: plan.name })
+          ? gt`Plan: ${{ plan: plan.name }}`
           : plan.kind === "active"
-            ? gt("Current plan")
+            ? gt`Current plan`
             : plan.kind === "none"
-              ? gt("No plan")
+              ? gt`No plan`
               : plan.kind === "reading"
-                ? gt("Reading plan…")
-                : gt("Plan unavailable"),
+                ? gt`Reading plan…`
+                : gt`Plan unavailable`,
       ].filter((part) => part !== null);
       const owner = libraosOwnerCredits(credits.data);
       overageOwner = owner?.plan ? owner : null;
@@ -228,7 +226,7 @@ function SignedInAs({ signedIn }: { readonly signedIn: LibraosSignedInAs }) {
   const gt = useGT();
   switch (signedIn.kind) {
     case "apiKey":
-      return gt("Connected with an API key");
+      return gt`Connected with an API key`;
     case "member":
       return signedIn.owner === null ? (
         <T>
@@ -316,7 +314,7 @@ function PlanOverageSwitch({
             {consolePage === null ? null : (
               <>
                 {" "}
-                <ExternalLink href={consolePage}>{gt("Open LibraOS Console")}</ExternalLink>
+                <ExternalLink href={consolePage}>{gt`Open LibraOS Console`}</ExternalLink>
               </>
             )}
           </p>

@@ -72,15 +72,15 @@ export function CustomizeProjectPicker({
         onChange(next === null || next === NO_PROJECT ? null : (next as ProjectId))
       }
     >
-      <SelectTrigger aria-label={gt("Project")} className="min-w-40" size="xs">
+      <SelectTrigger aria-label={gt`Project`} className="min-w-40" size="xs">
         <SelectValue>
           {value === null
-            ? gt("No project")
-            : (projects.find((project) => project.id === value)?.title ?? gt("No project"))}
+            ? gt`No project`
+            : (projects.find((project) => project.id === value)?.title ?? gt`No project`)}
         </SelectValue>
       </SelectTrigger>
       <SelectPopup>
-        <SelectItem value={NO_PROJECT}>{gt("No project")}</SelectItem>
+        <SelectItem value={NO_PROJECT}>{gt`No project`}</SelectItem>
         {projects.map((project) => (
           <SelectItem key={project.id} value={project.id}>
             {project.title}

@@ -312,7 +312,8 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdCloudSetup,
       staleTimeMs: 0,
     }),
-    // The Usage page's LibraOS account: read when it opens, at most once a minute.
+    // The LibraOS account for the Usage page and the model picker: read when one opens, at most
+    // once a minute.
     cloudBalance: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:cloud-balance",
       tag: WS_METHODS.agentdCloudSetup,
@@ -394,6 +395,14 @@ export function createAgentdEnvironmentAtoms<R, E>(
     workspaceAction: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-action",
       tag: WS_METHODS.agentdWorkspaceAction,
+    }),
+    workspaceAgentAccess: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-agent-access",
+      tag: WS_METHODS.agentdWorkspaceAgentAccess,
+    }),
+    workspaceAgentAccessDisclosure: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-agent-access-disclosure",
+      tag: WS_METHODS.agentdWorkspaceAgentAccessDisclosure,
     }),
     workspacePorts: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-ports",

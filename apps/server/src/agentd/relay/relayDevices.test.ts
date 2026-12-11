@@ -106,6 +106,7 @@ describe("relay devices", () => {
     expect(overview.devices).toEqual([
       {
         deviceId: phone.deviceId,
+        kind: "paired",
         label: "My phone",
         addedAt: EPOCH_ISO,
         lastConnectedAt: EPOCH_ISO,

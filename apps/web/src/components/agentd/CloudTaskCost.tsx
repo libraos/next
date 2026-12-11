@@ -1,5 +1,5 @@
 import type { AgentdCloudEstimate, AgentdTask } from "@t3tools/contracts";
-import { T, useGT, useLocale, Var } from "gt-react";
+import { T, useGT, useLocale, Var, plural, part } from "gt-react";
 
 import { ExternalLinkButton } from "./GitHubAppInstall";
 import { budgetDollarLimit, usdAmount } from "./startTask.logic";
@@ -43,20 +43,12 @@ export function CloudCostLines({
     <>
       {cap === null ? null : (
         <p className="text-muted-foreground text-xs">
-          {gt("Stops at US${cap}", { cap: usdAmount(cap, locale) })}
+          {gt`Stops at US$${{ cap: usdAmount(cap, locale) }}`}
         </p>
       )}
       {estimate === null ? null : (
         <p className="text-muted-foreground text-xs">
-          {gt(
-            "Usually US${low}–US${high} (median US${median}, from {jobs, plural, one {{jobs} recent job} other {{jobs} recent jobs}})",
-            {
-              low: usdAmount(estimate.lowUsd, locale),
-              high: usdAmount(estimate.highUsd, locale),
-              median: usdAmount(estimate.medianUsd, locale),
-              jobs: estimate.jobs,
-            },
-          )}
+          {gt`Usually US$${{ low: usdAmount(estimate.lowUsd, locale) }}–US$${{ high: usdAmount(estimate.highUsd, locale) }} (median US$${{ median: usdAmount(estimate.medianUsd, locale) }}, from ${plural({ jobs: estimate.jobs }, { one: part`${{ jobs: estimate.jobs }} recent job`, other: part`${{ jobs: estimate.jobs }} recent jobs` })})`}
         </p>
       )}
     </>

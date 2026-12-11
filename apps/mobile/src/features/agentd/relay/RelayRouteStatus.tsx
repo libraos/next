@@ -33,20 +33,21 @@ export function RelayRouteStatus(props: {
   if (refusal === "not-allowed") {
     return (
       <Text className="text-xs text-danger-foreground">
-        {gt(
-          "Remote access isn't turned on for your account, so this phone can't reach {host} through the relay. Ask your admin to turn it on.",
-          { host: props.hostLabel },
-        )}
+        {gt`Remote access isn't turned on for your account, so this phone can't reach ${{ host: props.hostLabel }} through the relay. Ask your admin to turn it on.`}
+      </Text>
+    );
+  }
+  if (refusal === "device-limit") {
+    return (
+      <Text className="text-xs text-danger-foreground">
+        {gt`${{ host: props.hostLabel }} already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on ${{ host: props.hostLabel }}, or choose a plan with more.`}
       </Text>
     );
   }
   if (refusal === "unauthorized") {
     return (
       <Text className="text-xs text-danger-foreground">
-        {gt(
-          "{host} no longer lets this phone in through the relay. Pair it again with a new pairing link from {host}.",
-          { host: props.hostLabel },
-        )}
+        {gt`${{ host: props.hostLabel }} no longer lets this phone in through the relay. Pair it again with a new pairing link from ${{ host: props.hostLabel }}.`}
       </Text>
     );
   }
@@ -54,7 +55,7 @@ export function RelayRouteStatus(props: {
   const viaRelay = relayHostLabelOfUrl(prepared.value.httpBaseUrl) !== null;
   return (
     <Text className="text-xs text-foreground-muted" numberOfLines={1}>
-      {viaRelay ? gt("Connected through the relay") : gt("Connected directly")}
+      {viaRelay ? gt`Connected through the relay` : gt`Connected directly`}
     </Text>
   );
 }

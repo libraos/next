@@ -1,6 +1,7 @@
 import {
   AgentdHandoffListJsonRow,
   AgentdHandoffShowJson,
+  AgentdSha256,
   AgentdWorkspaceErrorCode,
   AgentdWorkspaceName,
   AgentdWorkspaceRemains,
@@ -11,6 +12,10 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceAgentAccess,
+  type AgentdWorkspaceAgentAccessDisclosure,
+  type AgentdWorkspaceAgentAccessDisclosureInput,
+  type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceError,
   type AgentdWorkspaceGatewayKey,
@@ -36,9 +41,10 @@ const isName = Schema.is(AgentdWorkspaceName);
 const isState = Schema.is(AgentdWorkspaceState);
 const isCode = Schema.is(AgentdWorkspaceErrorCode);
 const isRemains = Schema.is(AgentdWorkspaceRemains);
-const isToSet = Schema.is(AgentdWorkspaceToSet);
 const isRow = Schema.is(AgentdHandoffListJsonRow);
 const decodeShow = Schema.decodeUnknownOption(AgentdHandoffShowJson);
+const isSha256 = Schema.is(AgentdSha256);
+const isToSetItem = Schema.is(AgentdWorkspaceToSet.fields.item);
 
 export type Output = {
   readonly stdout: string;
@@ -89,6 +95,8 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
     pricePerHour: amount(raw.price_per_hour),
     currency: typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "USD",
     localKey: raw.local_key === true,
+    ...(typeof raw.agent_access === "boolean" ? { agentAccess: raw.agent_access } : {}),
+    ...(raw.opened_by === "person" || raw.opened_by === "agent" ? { openedBy: raw.opened_by } : {}),
   };
 }
 
@@ -212,6 +220,31 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
   };
 }
 
+/** open's and wake's `to_set`: an item or a place Engine doesn't name is left out; null for none. */
+function toSetOf(value: unknown): Array<AgentdWorkspaceToSet> | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((entry) => {
+    const raw = record(entry);
+    if (raw === null || !isToSetItem(raw.item)) return [];
+    const commands = Array.isArray(raw.commands) ? raw.commands : [];
+    return [
+      {
+        item: raw.item,
+        reason: text(raw.reason) ?? "",
+        oneOf: raw.one_of === true,
+        commands: commands.flatMap((line) => {
+          const command = record(line);
+          const where = command?.where;
+          const shown = text(command?.command);
+          return (where === "here" || where === "inside") && shown !== null
+            ? [{ where, command: shown }]
+            : [];
+        }),
+      },
+    ];
+  });
+}
+
 /** open's stages come first; its last line, like every other command's only one, is the answer. */
 export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   const last = lines(output.stdout).at(-1);
@@ -225,12 +258,10 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
   if (output.code !== 0) return failed;
   const workspace = workspaceOf(last.workspace);
   if (workspace !== null) {
-    const toSet = record(last.workspace)?.to_set;
-    return {
-      kind: "workspace",
-      workspace,
-      toSet: Array.isArray(toSet) ? toSet.map((entry) => record(entry)?.item).filter(isToSet) : [],
-    };
+    const toSet = toSetOf(record(last.workspace)?.to_set);
+    return toSet === null
+      ? { kind: "workspace", workspace }
+      : { kind: "workspace", workspace, toSet };
   }
   const removed = record(last.removed);
   if (removed !== null && isName(removed.name))
@@ -241,6 +272,63 @@ export function workspaceActionOf(output: Output): AgentdWorkspaceActionResult {
       remains: Array.isArray(removed.remains) ? removed.remains.filter(isRemains) : [],
     };
   return failed;
+}
+
+const ACCESS_FAILED = "LibraOS Engine didn’t say whether AI sessions may use the workspace.";
+
+/** `workspace set NAME agent-access on|off --json`: the switch as Engine now keeps it. */
+export function workspaceAgentAccessOf(output: Output): AgentdWorkspaceAgentAccess {
+  const all = lines(output.stdout);
+  const refusal = all
+    .map((line) => workspaceErrorOf(line.error, ACCESS_FAILED))
+    .find((error) => error !== null);
+  if (refusal !== undefined) return { kind: "error", error: refusal };
+  const on = all.map((line) => record(line.set)?.agent_access).find((v) => typeof v === "boolean");
+  if (output.code === 0 && on !== undefined) return { kind: "set", agentAccess: on };
+  return {
+    kind: "error",
+    error: UNSUPPORTED.test(output.stderr)
+      ? {
+          code: "engine_older",
+          message:
+            "This LibraOS Engine can’t let AI sessions use a workspace. Update LibraOS Engine.",
+        }
+      : { code: "failed", message: ACCESS_FAILED },
+  };
+}
+
+const DISCLOSURE_FAILED =
+  "LibraOS Engine didn’t say what AI sessions could do in the workspace, so nothing was changed.";
+// Engine's text is a few paragraphs; a longer one is refused whole, as cutting it would show the
+// person less than the digest they confirm covers.
+const DISCLOSURE_MAX = 16_000;
+
+/** `workspace set NAME agent-access --disclosure --json`: Engine's text and its digest, verbatim. */
+export function workspaceAgentAccessDisclosureOf(
+  output: Output,
+): AgentdWorkspaceAgentAccessDisclosure {
+  const all = lines(output.stdout);
+  const error = all.map((line) => record(line.error)).find((value) => value !== null);
+  const said = error?.message;
+  // An Engine before --disclosure refuses the flag as a usage error, in Go's flag words.
+  if (error?.code === "usage" && typeof said === "string" && UNSUPPORTED.test(said))
+    return { kind: "unsupported" };
+  const refusal = workspaceErrorOf(error, DISCLOSURE_FAILED);
+  if (refusal !== null) return { kind: "error", error: refusal };
+  const disclosure = all.map((line) => record(line.disclosure)).find((value) => value !== null);
+  const shown = disclosure?.text;
+  const sha256 = disclosure?.sha256;
+  if (
+    output.code === 0 &&
+    typeof shown === "string" &&
+    shown.trim() !== "" &&
+    shown.length <= DISCLOSURE_MAX &&
+    isSha256(sha256)
+  )
+    return { kind: "disclosure", text: shown, sha256 };
+  if (output.code !== 0 && (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout)))
+    return { kind: "unsupported" };
+  return { kind: "error", error: { code: "failed", message: DISCLOSURE_FAILED } };
 }
 
 /** `workspace tasks NAME --json`: its rows are data from a machine tasks run in. */
@@ -435,6 +523,34 @@ export const makeWorkspaces = ({
     /** One connection to the workspace; called on a person's action only, never on a timer. */
     ports: Effect.fn("AgentdWorkspaces.ports")(function* (name: string) {
       return workspacePortsOf(yield* engine(["workspace", "ports", name, "--json"], "1 minute"));
+    }),
+    /**
+     * A person's click only: Engine refuses the switch to an agent session or a worker. On with
+     * `confirm`, the digest of the disclosure the person was shown, needs no terminal.
+     */
+    agentAccess: Effect.fn("AgentdWorkspaces.agentAccess")(function* ({
+      name,
+      on,
+      confirm,
+    }: AgentdWorkspaceAgentAccessInput) {
+      const confirmed = on && confirm !== undefined ? ["--confirm", confirm] : [];
+      return workspaceAgentAccessOf(
+        yield* engine(
+          ["workspace", "set", name, "agent-access", on ? "on" : "off", ...confirmed, "--json"],
+          "30 seconds",
+        ),
+      );
+    }),
+    /** Read on the person's click to turn it on, never kept: Engine checks the digest then. */
+    agentAccessDisclosure: Effect.fn("AgentdWorkspaces.agentAccessDisclosure")(function* ({
+      name,
+    }: AgentdWorkspaceAgentAccessDisclosureInput) {
+      return workspaceAgentAccessDisclosureOf(
+        yield* engine(
+          ["workspace", "set", name, "agent-access", "--disclosure", "--json"],
+          "30 seconds",
+        ),
+      );
     }),
     act: Effect.fn("AgentdWorkspaces.act")(function* ({
       name,

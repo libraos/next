@@ -46,9 +46,7 @@ export function BeforeSendControls({
   const originLabel = usePluginOriginLabel();
   const names = (plugins.data?.plugins ?? [])
     .filter((plugin) => plugin.state === "on" && plugin.hooks.includes("before-send"))
-    .map((plugin) =>
-      gt("{name} ({source})", { name: plugin.name, source: originLabel(plugin.origin) }),
-    )
+    .map((plugin) => gt`${{ name: plugin.name }} (${{ source: originLabel(plugin.origin) }})`)
     .join(", ");
   return (
     <>
@@ -58,7 +56,7 @@ export function BeforeSendControls({
             render={
               <span
                 role="img"
-                aria-label={gt("Checked before sending")}
+                aria-label={gt`Checked before sending`}
                 className="inline-flex shrink-0 items-center text-muted-foreground"
               />
             }
@@ -66,7 +64,7 @@ export function BeforeSendControls({
             <ShieldCheckIcon aria-hidden className="size-4" />
           </TooltipTrigger>
           <TooltipPopup side="top">
-            {gt("{names} checks each message before it is sent.", { names })}
+            {gt`${{ names }} checks each message before it is sent.`}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -166,7 +164,7 @@ function ReviewDialog({
     setFailure(null);
     const reason = await onConfirm(content);
     setSending(false);
-    if (reason !== undefined) setFailure(reason ?? gt("The message was not sent."));
+    if (reason !== undefined) setFailure(reason ?? gt`The message was not sent.`);
   }
 
   return (
@@ -182,10 +180,7 @@ function ReviewDialog({
             <T>Review the changed message</T>
           </DialogTitle>
           <DialogDescription>
-            {gt(
-              "{plugins} changed this message. Send it as shown, edit it first, or close to keep your draft unsent.",
-              { plugins },
-            )}
+            {gt`${{ plugins }} changed this message. Send it as shown, edit it first, or close to keep your draft unsent.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -204,10 +199,7 @@ function ReviewDialog({
                 <span className="wrap-anywhere">{attachment.name}</span>
                 {replacedName(attachment.id) === undefined ? null : (
                   <span className="text-muted-foreground text-xs wrap-anywhere">
-                    {gt(
-                      "The text read from {name}, sent in its place. The file is not sent; its layout, comments, tracked changes and images are left out.",
-                      { name: replacedName(attachment.id) },
-                    )}
+                    {gt`The text read from ${{ name: replacedName(attachment.id) }}, sent in its place. The file is not sent; its layout, comments, tracked changes and images are left out.`}
                   </span>
                 )}
                 <Textarea

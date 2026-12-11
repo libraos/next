@@ -15,7 +15,7 @@ export function SidebarTabSwitch({
   return (
     <div className="shrink-0 px-3 pb-2">
       <ToggleGroup
-        aria-label={gt("Sidebar tab")}
+        aria-label={gt`Sidebar tab`}
         data-sidebar-tab-switch
         value={[tab]}
         onValueChange={([value]) => {

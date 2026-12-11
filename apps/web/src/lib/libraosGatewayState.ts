@@ -180,11 +180,14 @@ export function useGatewayEnvironment(
   return canRead ? environmentId : null;
 }
 
-/** The environment the Gateway is set up on (the primary one unless named) and its status. */
-export function useLibraosGateway(target?: EnvironmentId | null) {
+/**
+ * The environment the Gateway is set up on (the primary one unless named) and its status, read
+ * only while `enabled`.
+ */
+export function useLibraosGateway(target?: EnvironmentId | null, enabled = true) {
   const environmentId = useGatewayEnvironment(target);
   const query = useEnvironmentQuery(
-    environmentId === null ? null : liveStatus(environmentId),
+    environmentId === null || !enabled ? null : liveStatus(environmentId),
     useMessages(),
   );
   return { environmentId, ...query };
@@ -309,7 +312,7 @@ export function useLibraosSignIn(target?: EnvironmentId | null) {
   const view = libraosSignInView(attempt, pending);
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
     thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-    gt("Could not reach this environment.");
+    gt`Could not reach this environment.`;
 
   const set = (target: EnvironmentId, next: LibraosSignInAttempt, onlyId?: number) => {
     const atom = signInAttempt(target);
@@ -438,7 +441,7 @@ export function useBuyLibraosCredits(environmentId: EnvironmentId | null) {
     readonly opened: string | null;
   }>({ buying: null, error: null, opened: null });
   const failed = (cause: unknown) =>
-    thrownErrorMessage(cause, m) || gt("Could not reach this environment.");
+    thrownErrorMessage(cause, m) || gt`Could not reach this environment.`;
 
   const buy = async (usd: number) => {
     if (environmentId === null || state.buying !== null) return;
@@ -478,7 +481,7 @@ export function useSetLibraosCloudRoute(environmentId: EnvironmentId | null) {
       error:
         result._tag === "Failure"
           ? thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-            gt("Could not reach this environment.")
+            gt`Could not reach this environment.`
           : null,
     });
   };
@@ -512,7 +515,7 @@ export function useSetLibraosPlanOverage(environmentId: EnvironmentId | null) {
         saving: false,
         error:
           thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-          gt("Could not reach this environment."),
+          gt`Could not reach this environment.`,
       });
       return "failed";
     }
@@ -541,7 +544,7 @@ export function useSubscribeLibraosPlan(environmentId: EnvironmentId | null) {
     readonly opened: string | null;
   }>({ subscribing: null, error: null, opened: null });
   const failed = (cause: unknown) =>
-    thrownErrorMessage(cause, m) || gt("Could not reach this environment.");
+    thrownErrorMessage(cause, m) || gt`Could not reach this environment.`;
 
   const subscribe = async (plan: string) => {
     if (environmentId === null || state.subscribing !== null) return;

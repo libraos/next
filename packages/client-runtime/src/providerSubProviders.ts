@@ -118,3 +118,48 @@ export function providerSourceLabel(
     ? displayName
     : `${displayName} · ${login}`;
 }
+
+/** The LibraOS Gateway serves the instance's models: one of its agents, or an agent sent to it. */
+export function isLibraosGatewaySource(provider: Pick<ServerProvider, "instanceId" | "auth">) {
+  const { endpoint } = provider.auth;
+  return (
+    isLibraosGatewayInstanceId(provider.instanceId) ||
+    (endpoint !== undefined && URL.parse(endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN)
+  );
+}
+
+/**
+ * Who pays for a turn: the user's own plan ("subscription"), the LibraOS plan's allowance ("plan",
+ * the Gateway's agents on a key the sign-in made), per token ("metered"), or whichever LibraOS
+ * account owns a key the sign-in did not make ("gatewayKey"). Null when nobody can tell.
+ */
+export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewayKey";
+
+/**
+ * The LibraOS sign-in on the local Engine, each null until read: whether its account has a plan
+ * allowance, and whether the key of the Gateway's own agents was made by signing in, not pasted.
+ */
+export interface LibraosSignInFacts {
+  readonly plan: boolean | null;
+  readonly keyFromSignIn: boolean | null;
+}
+
+export function providerBillingRoute(
+  provider: Pick<ServerProvider, "instanceId" | "auth">,
+  libraos: LibraosSignInFacts,
+): ProviderBillingRoute | null {
+  const { auth } = provider;
+  if (isLibraosGatewayInstanceId(provider.instanceId)) {
+    if (libraos.keyFromSignIn === false) return "gatewayKey";
+    if (libraos.keyFromSignIn === null || libraos.plan === null) return null;
+    return libraos.plan ? "plan" : "metered";
+  }
+  // A key typed into an agent or a custom gateway may be another LibraOS account's.
+  if (isLibraosGatewaySource(provider)) return "gatewayKey";
+  if (auth.endpoint !== undefined) return null;
+  if (customGatewayIdOfInstance(provider.instanceId) !== null) return null;
+  if (auth.status !== "authenticated") return null;
+  if (auth.type === "apiKey") return "metered";
+  if (auth.type === "chatgpt" || /\bsubscription$/i.test(auth.label ?? "")) return "subscription";
+  return null;
+}

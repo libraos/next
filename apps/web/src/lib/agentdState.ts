@@ -300,11 +300,11 @@ export function useAgentdCloudAccount(target: EnvironmentId | null) {
   );
 }
 
-/** The cloud account for the Usage page, through the primary environment's agentd. */
-export function useAgentdCloudBalance() {
-  const environmentId = useAgentdEnvironment(undefined);
+/** The cloud account through an environment's agentd, the primary's unless one is named. */
+export function useAgentdCloudBalance(target?: EnvironmentId | null, enabled = true) {
+  const environmentId = useAgentdEnvironment(target);
   const query = useEnvironmentQuery(
-    environmentId === null
+    environmentId === null || !enabled
       ? null
       : agentdEnvironment.cloudBalance({
           environmentId,
@@ -312,7 +312,12 @@ export function useAgentdCloudBalance() {
         }),
     useMessages(),
   );
-  return { environmentId, data: query.data, dataUpdatedAt: query.dataUpdatedAt };
+  return {
+    environmentId,
+    data: query.data,
+    dataUpdatedAt: query.dataUpdatedAt,
+    isPending: query.isPending,
+  };
 }
 
 export function useAgentdCloudSetup(

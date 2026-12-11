@@ -2,6 +2,10 @@
 
 Drive LibraOS Next from your phone, browser at its server address, or another desktop app while your agents run on a host computer or server. The host must stay awake and running while you work.
 
+## Name your environments
+
+Environments use their machine's name. To rename one on every device, choose **Rename…** from its menu in **Settings → Environments**, run `lnext environment name "Big Box"` on the host, or set `"environmentName"` in its `userdata/settings.json`. Connected devices show the new name right away.
+
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
@@ -16,12 +20,16 @@ A host can have multiple routes (LAN, Tailscale, VPN, public URL, SSH). LibraOS 
 
 Join both devices to a tailnet with [MagicDNS and HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) enabled (on Linux, grant [operator permission](https://tailscale.com/docs/reference/troubleshooting/linux/linux-operator-permission)).
 
-- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**.
+- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**. In WSL-only mode, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
 - **CLI**: Run `lnext serve --tailscale-serve` or `lnext pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
 
 ### Balance new threads across machines
 
 On web and desktop with 2+ connected machines, enable **Settings → Environments → Load balancing** (per client) to auto-select a host for new threads in shared projects. Set each machine to **Prefer**, **Normal**, **Less often**, or **Manual only**.
+
+### Machines that are often offline
+
+LibraOS Next learns which machines stay online. A machine that is online less than 22 hours on most days, such as a laptop, counts as often offline after two days of use. While another machine is connected or connecting, mobile loads without waiting for it and does not report it as failing to connect. Load balancing picks it only when no other machine can take the thread, also while it is online. There is no setting.
 
 ## Reach this computer through a relay
 
@@ -32,34 +40,65 @@ encrypted between the phone and this computer, so the relay passes them on
 without being able to read or change them. It sees only which device talks to
 which computer, when, and how much.
 
-Signing in to the relay is not enough to reach the computer. A phone gets in
-only after it pairs with a link from this computer, and the phone still signs in
-to LibraOS Next with that link, as on a LAN.
+A phone gets in only when this computer lets it: by scanning a code from this
+computer, or by being signed in to the same LibraOS account as this computer.
+Signing in to some other relay is not enough.
 
-### Turn on remote access with LibraOS
+### Connect a phone
 
-With a LibraOS account, the LibraOS Console runs the relay for you. In
-**Settings → Relay**, choose **Turn on remote access** and approve in your
-browser, checking that the page shows the same code. The computer registers
-with the Console and connects within a few seconds; nothing is copied by hand.
-It then appears under **My computers** in the Console.
+Open **Settings → Phone** on the computer and scan the code with the LibraOS app
+on your phone. The code is ready when the page opens and is replaced every few
+minutes. With remote access on it works from any network; without it, the phone
+has to be on this computer's network.
 
-Pairing links made while it is on open the LibraOS Next web app, so a browser
-on any network can pair and reach the computer through the relay. A phone pairs
-with the same link, and `lnext pair` prints it too.
+### Remote access with LibraOS
 
-Remote access has to be part of your LibraOS plan. If it is not, turning it on
-says so and links to **Plans**, and nothing is kept on the computer.
+With a LibraOS account, the LibraOS Console runs the relay for you, and signing
+in to LibraOS on the computer turns remote access on. The approval page in your
+browser says so. The computer registers with the Console and connects within a
+few seconds; nothing is copied by hand. It then appears under **My computers**
+in the Console, and on a phone signed in to the same LibraOS account.
+
+A phone signed in to your account reaches the computer without a code. The
+first time it connects, the computer shows a notice naming the phone, with
+**Revoke**. To decide each time, turn on **Ask before a new phone connects** in
+**Settings → Phone**: a new phone then waits, the computer asks, and the phone
+gets in after you choose **Approve**. Phones you already let in are not asked
+again.
+
+### See all your computers from another one
+
+On any computer, open **Settings → Connections** and choose **Sign in to
+LibraOS** under **Your computers**. Every computer where you turned on remote
+access is added to the environments on that page when it is online. One that is
+offline, or that waits for you to approve this device, is listed with what to
+do. **Sign out** removes the computers your account added from this device;
+ones you added with a code or an address stay.
+
+On the phone, open **Settings → LibraOS account** and sign in; your computers
+appear on the home screen without a code to scan. The same page turns on
+notifications from your agents and can leave names out of them.
+
+To delete your LibraOS account, open **Settings → LibraOS account → Delete
+account** on the phone, or use the LibraOS Console in a browser. LibraOS mails
+you a code to confirm. Every device is signed out and your computers lose remote
+access; the computers and the code on them are not touched. For 30 days you can
+get the account back by signing in to the Console.
+
+Remote access has to be part of your LibraOS plan. If it is not, signing in
+still works, **Settings → Phone** says remote access is not included and links
+to **Plans**, and nothing about the relay is kept on the computer.
 
 If your organization's policy does not allow connecting from other devices,
 remote access cannot be turned on. A computer that already has it stays
 registered but does not connect to the relay until the policy allows it again.
 
-**Turn off** in **Settings → Relay** stops using the relay. Paired phones and
-browsers stay paired for when you turn it on again; remove the computer from
-**My computers** in the Console to drop it there as well. A computer already
-connected to another relay with `lnext relay connect` keeps it: disconnect that
-relay first.
+The **Remote access through LibraOS** switch in **Settings → Phone** turns it
+off on this computer. It stays off when you sign in again, and turning it back
+on needs no sign-in. Signing out of LibraOS on the computer removes it, with the
+phones that got in through your account; phones paired with a code stay paired.
+A computer already connected to another relay with `lnext relay connect` keeps
+it: disconnect that relay first.
 
 ### Connect the computer
 
@@ -84,15 +123,15 @@ directory, readable only by your user account. A managed policy that does not
 allow remote clients turns the relay off.
 
 A relay can also leave remote access to your admin. If none of your plans turns
-it on, the relay refuses the computer and its phones: **Settings → Relay** says
+it on, the relay refuses the computer and its phones: **Settings → Phone** says
 **Not allowed** with **See plans** beside it, pairing links work only over the
 computer's own address, and a phone paired before says to ask your admin. Once your admin turns it on, the
 computer and its phones connect again on their own within a minute.
 
 ### Pair a phone through the relay
 
-While the computer is connected, pairing links from `lnext pair` and from
-**Settings → Sharing & access** also carry the relay's address and what the
+While the computer is connected, the code in **Settings → Phone** and pairing
+links from `lnext pair` and **Settings → Sharing & access** also carry the relay's address and what the
 phone needs to check that it is talking to this computer. A link works for one
 device, once, until it expires; through the relay, that is at most 10 minutes,
 even when the link itself lasts longer.
@@ -119,7 +158,7 @@ them, and the browser has to pair again.
 
 ### Revoke a phone or stop using the relay
 
-**Settings → Relay** shows the relay this computer uses, whether the server is
+**Settings → Phone** shows the relay this computer uses, whether the server is
 connected to it, and each phone paired through it with when it last connected.
 **Revoke** there does what `lnext relay revoke` does. From the terminal:
 
@@ -146,6 +185,7 @@ In the desktop app, open **Settings → Environments → Add environment → SSH
 - Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).
 - For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.
 - Revoke unused SSH sessions in **Settings → Sharing & access** or `lnext auth session revoke <id>`.
+- If you open the LibraOS Next app on the host itself while a server started over SSH uses the host's default LibraOS Next home, the app stops that server and uses the home, and the SSH environment reconnects to the app's server. This interrupts work running on that server. A server from a newer LibraOS Next version is left running, and the app explains how to stop it.
 
 ## Browser on a remote environment
 
@@ -191,9 +231,17 @@ You can also tell the agent to move it, for example "I need to wrap up, move thi
 
 If you choose a machine this app is connected to and it still needs a link, you can set up that link from the move card. If the project is missing, choose **Add project and move** to clone it on the destination as part of the move.
 
-The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Thread moves require a repository without Git submodules.
+The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
 
-If the other machine's branch has commits this one lacks, the move is refused and nothing changes on either side. Repositories with Git LFS files stay on the source machine.
+If the other machine's branch has commits this one lacks, the move is refused and nothing changes on either side. A thread whose folder is not a Git repository with at least one commit cannot move.
+
+Update LibraOS Next on both machines before moving a thread with Git LFS files or subagent branches. Stage any renames, copies or deletions of LFS files before moving. Commit and push new or changed LFS content first. LFS files inside a submodule cannot move.
+
+Git LFS files arrive as pointers. To download their contents, the other machine needs Git LFS installed and a trusted LFS endpoint. If the agent cannot verify the endpoint, it will ask you to confirm it before downloading.
+
+Let subagents finish or stop them before moving. Their threads stay on the original machine. The conversation brings their tasks and last reports, with shorter summaries for older tasks when space is limited.
+
+If a subagent’s separate checkout has only pushed commits that the thread’s branch lacks, the report gives the remote commit. Unpushed work travels as a branch named `t3code/moved/…`. Its last commit includes any uncommitted changes. If the staged version differed, the preceding commit preserves it. These branches travel with the thread on later moves. The report lists work left behind, for example when a checkout contains unpushed LFS files or the bundle would exceed 50 MB.
 
 Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
 

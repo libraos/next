@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { libraosConsoleUrl } from "./libraosConsole";
 import type * as Cause from "effect/Cause";
-import { T, Var, useGT } from "gt-react";
+import { T, Var, useGT, plural, part } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 
 import {
@@ -76,7 +76,7 @@ function Reason({
   const gt = useGT();
   switch (reason) {
     case "notSetUp":
-      return <>{gt("Set up LibraOS Engine on this computer to use it.")}</>;
+      return <>{gt`Set up LibraOS Engine on this computer to use it.`}</>;
     case "eulaNotAccepted":
       return (
         <T>
@@ -93,9 +93,7 @@ function Reason({
     case "runtimeConfigured":
       return (
         <>
-          {gt(
-            "A local Runtime is configured, so LibraOS Engine searches it and uploads nothing to LibraOS.",
-          )}
+          {gt`A local Runtime is configured, so LibraOS Engine searches it and uploads nothing to LibraOS.`}
         </>
       );
     case "missingScope":
@@ -136,7 +134,7 @@ function Reason({
         </T>
       );
     default:
-      return <>{message ?? gt("LibraOS Engine could not do this.")}</>;
+      return <>{message ?? gt`LibraOS Engine could not do this.`}</>;
   }
 }
 
@@ -197,11 +195,11 @@ function TurnOnDialog({
     preview === null
       ? []
       : [
-          [gt("Pull requests"), preview.counts.pullRequests],
-          [gt("Issues"), preview.counts.issues],
-          [gt("Test runs"), preview.counts.testRuns],
-          [gt("Handoffs: goal, state, decisions, open items and paths"), preview.counts.handoffs],
-          [gt("Session summaries, with their working folder"), preview.counts.sessions],
+          [gt`Pull requests`, preview.counts.pullRequests],
+          [gt`Issues`, preview.counts.issues],
+          [gt`Test runs`, preview.counts.testRuns],
+          [gt`Handoffs: goal, state, decisions, open items and paths`, preview.counts.handoffs],
+          [gt`Session summaries, with their working folder`, preview.counts.sessions],
         ];
 
   return (
@@ -274,10 +272,7 @@ function TurnOnDialog({
                   ))}
                 </ul>
                 <p>
-                  {gt(
-                    "{documents, plural, one {{documents} document} other {{documents} documents}}, about {size}.",
-                    { documents: preview.documents, size: formatBytes(preview.bytes) },
-                  )}
+                  {gt`${plural({ documents: preview.documents }, { one: part`${{ documents: preview.documents }} document`, other: part`${{ documents: preview.documents }} documents` })}, about ${{ size: formatBytes(preview.bytes) }}.`}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   <T>
@@ -450,7 +445,7 @@ export function HostedKnowledgeRow({
   let action: ReactNode = null;
   if (status === null) {
     if (knowledge.error === null) {
-      line = gt("Checking…");
+      line = gt`Checking…`;
     } else {
       line = knowledge.error;
       warn = true;
@@ -461,19 +456,16 @@ export function HostedKnowledgeRow({
       );
     }
   } else if (status.state === "off") {
-    line = gt("Off. Search and ask use only this computer's ledger.");
+    line = gt`Off. Search and ask use only this computer's ledger.`;
     action = canChange ? (
       <Button size="sm" variant="outline" onClick={() => setDialog("on")}>
-        {gt("Turn on", { $context: "verb, turns on the hosted knowledge base" })}
+        {gt({ context: "verb, turns on the hosted knowledge base" })`Turn on`}
       </Button>
     ) : null;
   } else if (status.state === "on") {
     line = (
       <>
-        {gt(
-          "On: {documents, plural, one {{documents} document} other {{documents} documents}}, {size}",
-          { documents: status.documents ?? 0, size: status.size ?? "" },
-        )}
+        {gt`On: ${plural({ documents: status.documents ?? 0 }, { one: part`${{ documents: status.documents ?? 0 }} document`, other: part`${{ documents: status.documents ?? 0 }} documents` })}, ${{ size: status.size ?? "" }}`}
         {status.url === undefined ? null : (
           <span className="block truncate font-mono">{status.url}</span>
         )}
@@ -486,7 +478,7 @@ export function HostedKnowledgeRow({
   if (status?.connected === true && canChange) {
     action = (
       <Button size="sm" variant="outline" onClick={() => setDialog("off")}>
-        {gt("Turn off", { $context: "verb, turns off the hosted knowledge base" })}
+        {gt({ context: "verb, turns off the hosted knowledge base" })`Turn off`}
       </Button>
     );
   }
@@ -530,8 +522,8 @@ export function HostedKnowledgeRow({
           onDone={(deleted) => {
             setNotice(
               deleted
-                ? gt("Turned off. The uploaded copy was deleted.")
-                : gt("Turned off. The uploaded copy stays in your workspace."),
+                ? gt`Turned off. The uploaded copy was deleted.`
+                : gt`Turned off. The uploaded copy stays in your workspace.`,
             );
             knowledge.refresh();
           }}

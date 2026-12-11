@@ -112,7 +112,7 @@ export function AgentdPage() {
   };
 
   return (
-    <AppRouteModal label={gt("LibraOS Engine")}>
+    <AppRouteModal label={gt`LibraOS Engine`}>
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 py-3 sm:px-7">
         <h1 className="text-lg font-semibold">
           <T>LibraOS Engine</T>

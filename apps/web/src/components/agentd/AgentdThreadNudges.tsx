@@ -133,7 +133,7 @@ function FirstTaskCard({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const { environmentId } = threadRef;
   return (
     <section
-      aria-label={gt("Try a worker")}
+      aria-label={gt`Try a worker`}
       className="mb-2 flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm"
     >
       <div className="min-w-0 flex-1 space-y-1">
@@ -151,7 +151,7 @@ function FirstTaskCard({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
         </Button>
       </div>
       <Menu>
-        <MenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={gt("Dismiss")} />}>
+        <MenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={gt`Dismiss`} />}>
           <XIcon />
         </MenuTrigger>
         <MenuPopup align="end">
@@ -290,7 +290,7 @@ function WorkerOfferCard({
       const cause = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: gt("Could not ask the session’s agent for a draft."),
+        title: gt`Could not ask the session’s agent for a draft.`,
         ...(cause instanceof Error ? { description: cause.message } : {}),
       });
       return;
@@ -300,7 +300,7 @@ function WorkerOfferCard({
 
   return (
     <section
-      aria-label={gt("Hand this to a worker")}
+      aria-label={gt`Hand this to a worker`}
       className="mb-2 space-y-2 rounded-lg border border-border bg-card p-3 text-sm"
     >
       <div className="space-y-0.5">

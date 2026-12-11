@@ -111,58 +111,35 @@ it("says to sign in inside when this computer has no GitHub sign-in", async () =
     <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
   );
   await expect
-    .element(
-      page.getByText(
-        "Paste a GitHub token, or sign in inside: open Terminal and run gh auth login.",
-      ),
-    )
+    .element(page.getByText(/Sign in inside: open Terminal and run gh auth login\./))
     .toBeVisible();
   await expect
     .element(page.getByRole("button", { name: /Use this computer’s GitHub sign-in/ }))
     .not.toBeInTheDocument();
 });
 
-it("asks for no sign-in once GitHub is ready", async () => {
-  setup(() => state("ready", HERE));
-  await using _screen = await render(
-    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
-  );
-  await expect.element(page.getByText("Ready").nth(1)).toBeVisible();
-  await expect.element(page.getByText(/gh auth login/)).not.toBeInTheDocument();
-  // A token can still replace it.
-  await expect.element(page.getByLabelText("GitHub token")).toBeVisible();
-});
-
-it("sets a pasted GitHub token once, empties the field, then checks it", async () => {
-  let saved = false;
+it("reports an item copied in once its check answers, and not after a check alone", async () => {
+  let copied = false;
   setup(({ item, action }) => {
     if (item !== "github-token") return state("ready");
-    if (action === "set") {
-      saved = true;
+    if (action === "copy") {
+      copied = true;
       return state("set");
     }
-    return state(saved ? "ready" : "not_signed_in", HERE);
+    return state(copied ? "ready" : "not_signed_in", HERE);
   });
   const updated = vi.fn();
   await using _screen = await render(
     <AgentdWorkspaceCredentials environmentId={here} name="dev" onUpdated={updated} />,
   );
-  await expect.element(page.getByText(/Paste a GitHub token, copy the one/)).toBeVisible();
+  await expect.element(page.getByText("Not signed in")).toBeVisible();
   await page.getByRole("button", { name: "Check" }).nth(1).click();
   expect(updated).not.toHaveBeenCalled();
-  const set = page.getByRole("button", { name: "Set token" });
-  await expect.element(set).toBeDisabled();
-  await page.getByLabelText("GitHub token").fill("  ghp_exampletoken  ");
-  await set.click();
-  expect(inputs()).toContainEqual({
-    name: "dev",
-    item: "github-token",
-    action: "set",
-    value: "ghp_exampletoken",
-  });
-  await expect.element(page.getByLabelText("GitHub token")).toHaveValue("");
+  await page
+    .getByRole("button", { name: "Use this computer’s GitHub sign-in (ana-example)" })
+    .click();
+  await expect.element(page.getByText("Not signed in")).not.toBeInTheDocument();
   expect(inputs().at(-1)).toEqual({ name: "dev", item: "github-token", action: "check" });
-  await expect.element(page.getByText(/gh auth login/)).not.toBeInTheDocument();
   expect(updated).toHaveBeenCalledExactlyOnceWith("github-token");
 });
 
@@ -171,6 +148,7 @@ it("sends the model key once and empties the field", async () => {
   await using _screen = await render(
     <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
   );
+  await page.getByRole("button", { name: "Use my own key" }).click();
   await page.getByLabelText("Model API key").fill("sk-example-key");
   await page.getByRole("button", { name: "Set key" }).click();
   expect(inputs()).toContainEqual({
@@ -180,6 +158,65 @@ it("sends the model key once and empties the field", async () => {
     value: "sk-example-key",
   });
   await expect.element(page.getByLabelText("Model API key")).toHaveValue("");
+});
+
+const from = (
+  source: "workspace_key" | "person" | "sign_in" | "console",
+): AgentdWorkspaceCredential => ({
+  kind: "state",
+  state: "ready",
+  reason: null,
+  source,
+  here: null,
+});
+
+it("shows where model access comes from and keeps an own key optional", async () => {
+  setup(({ item }) => (item === "model-key" ? from("workspace_key") : state("ready")));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("Through the LibraOS gateway")).toBeVisible();
+  await expect.element(page.getByLabelText("Model API key")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Use my own key" })).toBeVisible();
+});
+
+it("names each item's source: Console, you, or a sign-in inside", async () => {
+  setup(({ item }) =>
+    item === "git-identity"
+      ? from("console")
+      : item === "github-token"
+        ? from("person")
+        : from("sign_in"),
+  );
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("From LibraOS Console")).toBeVisible();
+  await expect.element(page.getByText("Set by you")).toBeVisible();
+  await expect.element(page.getByText("Signed in inside")).toBeVisible();
+  // A ready git identity isn't asked for again unless the person wants to change it.
+  await expect.element(page.getByLabelText("Email")).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Change" }).click();
+  await expect.element(page.getByLabelText("Email")).toBeVisible();
+});
+
+it("marks GitHub optional and says what it's for", async () => {
+  setup(({ item }) => (item === "github-token" ? state("not_signed_in", HERE) : state("ready")));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByText("Optional", { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByText(/Needed for private repositories, pushes and pull requests\./))
+    .toBeVisible();
+});
+
+it("asks for a model key straight away only when nothing gives model access", async () => {
+  setup(({ item }) => (item === "model-key" ? state("not_signed_in") : state("ready")));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+  );
+  await expect.element(page.getByLabelText("Model API key")).toBeVisible();
 });
 
 it("shows Engine's refusal on the item", async () => {

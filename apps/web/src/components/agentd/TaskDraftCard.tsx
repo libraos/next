@@ -1,5 +1,5 @@
 import type { AgentdBlockingTask, ScopedThreadRef } from "@t3tools/contracts";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
@@ -81,7 +81,7 @@ export function TaskDraftCard({
         useRightPanelStore.getState().open(rightPanelHostRef(threadRef), "background-tasks");
         toastManager.add({
           type: "success",
-          title: gt("Started task {taskId}.", { taskId: outcome.task.id }),
+          title: gt`Started task ${{ taskId: outcome.task.id }}.`,
           ...startedPlacement(outcome.task, resolve),
         });
         return;
@@ -94,7 +94,7 @@ export function TaskDraftCard({
         } else {
           setResult(
             outcome.task.note ??
-              gt("Task {taskId} was offered but did not start.", { taskId: outcome.task.id }),
+              gt`Task ${{ taskId: outcome.task.id }} was offered but did not start.`,
           );
         }
         return;
@@ -114,7 +114,7 @@ export function TaskDraftCard({
             ? replaceQuestion(gt)
             : outcome.error instanceof Error
               ? outcome.error.message
-              : gt("LibraOS Engine could not start the task."),
+              : gt`LibraOS Engine could not start the task.`,
         );
     }
   }
@@ -134,7 +134,7 @@ export function TaskDraftCard({
 
   return (
     <section
-      aria-label={gt("Drafted task")}
+      aria-label={gt`Drafted task`}
       className="my-1 min-w-0 space-y-2 rounded-lg border border-border p-3"
     >
       <p className="wrap-anywhere whitespace-pre-wrap text-sm font-medium">{plan.filled.goal}</p>
@@ -153,13 +153,8 @@ export function TaskDraftCard({
       {repaired !== null && startedId === null ? (
         <p role="status" className="text-muted-foreground text-xs">
           {repaired.trimmed === null
-            ? gt(
-                "The acceptance criteria were shortened to fit, each with its full text in the goal. Review them with Edit, or Start.",
-              )
-            : gt(
-                "{count, plural, =1 {One acceptance criterion was cut short to fit, ending in …, and its cut text is dropped.} other {{count} acceptance criteria were cut short to fit, each ending in …, and their cut text is dropped.}} Review them with Edit, or Start.",
-                { count: repaired.trimmed },
-              )}
+            ? gt`The acceptance criteria were shortened to fit, each with its full text in the goal. Review them with Edit, or Start.`
+            : gt`${plural({ count: repaired.trimmed }, { "=1": "One acceptance criterion was cut short to fit, ending in …, and its cut text is dropped.", other: part`${{ count: repaired.trimmed }} acceptance criteria were cut short to fit, each ending in …, and their cut text is dropped.` })} Review them with Edit, or Start.`}
         </p>
       ) : null}
       {githubRefusal.reason === null && startedId === null ? (
@@ -253,7 +248,7 @@ export function TaskDraftCard({
         </div>
       ) : (
         <p className="text-muted-foreground text-xs">
-          {gt("Task {taskId} is in Background tasks.", { taskId: startedId })}
+          {gt`Task ${{ taskId: startedId }} is in Background tasks.`}
         </p>
       )}
     </section>

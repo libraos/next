@@ -74,7 +74,7 @@ export function LibraosCreditsPanel({
       <div className="space-y-1 text-sm">
         {credits.error === null ? null : <p className="text-muted-foreground">{credits.error}</p>}
         <p>
-          <ExternalLink href={libraosConsoleUrl("/credits")}>{gt("Buy credits")}</ExternalLink>
+          <ExternalLink href={libraosConsoleUrl("/credits")}>{gt`Buy credits`}</ExternalLink>
         </p>
       </div>
     );
@@ -90,16 +90,13 @@ export function LibraosCreditsPanel({
           className={cn("font-medium", low ? "text-warning-foreground" : "text-foreground")}
         >
           {data.heldUsd > 0
-            ? gt("{available} available, {held} held by running work", {
-                available: money(data.availableUsd),
-                held: money(data.heldUsd),
-              })
-            : gt("{available} available", { available: money(data.availableUsd) })}
+            ? gt`${{ available: money(data.availableUsd) }} available, ${{ held: money(data.heldUsd) }} held by running work`
+            : gt`${{ available: money(data.availableUsd) }} available`}
         </p>
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label={gt("Refresh balance")}
+          aria-label={gt`Refresh balance`}
           disabled={credits.isPending}
           onClick={credits.refresh}
         >
@@ -116,7 +113,7 @@ export function LibraosCreditsPanel({
         </p>
       ) : null}
       {data.amountsUsd.length > 0 ? (
-        <div role="group" aria-label={gt("Buy credits")} className="flex flex-wrap gap-2">
+        <div role="group" aria-label={gt`Buy credits`} className="flex flex-wrap gap-2">
           {data.amountsUsd.map((usd) => (
             <Button
               key={usd}
@@ -125,9 +122,7 @@ export function LibraosCreditsPanel({
               disabled={!buying.canBuy || buying.buying !== null}
               onClick={() => void buying.buy(usd)}
             >
-              {buying.buying === usd
-                ? gt("Opening checkout…")
-                : gt("Buy {amount}", { amount: money(usd) })}
+              {buying.buying === usd ? gt`Opening checkout…` : gt`Buy ${{ amount: money(usd) }}`}
             </Button>
           ))}
         </div>
@@ -135,17 +130,17 @@ export function LibraosCreditsPanel({
       {buying.opened === null ? null : (
         <p role="status" className="text-muted-foreground">
           <T>Finish paying in your browser; the balance updates when you come back.</T>{" "}
-          <ExternalLink href={buying.opened}>{gt("Open the checkout page")}</ExternalLink>
+          <ExternalLink href={buying.opened}>{gt`Open the checkout page`}</ExternalLink>
         </p>
       )}
       {buying.error === null ? null : (
         <p role="alert" className="text-destructive-foreground">
           {buying.error}{" "}
-          <ExternalLink href={data.creditsUrl}>{gt("Buy on the Credits page")}</ExternalLink>
+          <ExternalLink href={data.creditsUrl}>{gt`Buy on the Credits page`}</ExternalLink>
         </p>
       )}
       <p className="text-muted-foreground">
-        <ExternalLink href={data.creditsUrl}>{gt("Manage billing")}</ExternalLink>
+        <ExternalLink href={data.creditsUrl}>{gt`Manage billing`}</ExternalLink>
       </p>
     </div>
   );
@@ -190,7 +185,7 @@ export function BuyLibraosCreditsButton({
       <PopoverTrigger render={<Button size={size} variant={variant} />}>
         <T>Buy credits</T>
       </PopoverTrigger>
-      <PopoverPopup align="end" width="md" aria-label={gt("Buy LibraOS credits")}>
+      <PopoverPopup align="end" width="md" aria-label={gt`Buy LibraOS credits`}>
         <LibraosCreditsPanel environmentId={credits.environmentId} />
       </PopoverPopup>
     </Popover>
@@ -210,7 +205,7 @@ export function LibraosCreditsUsageRow() {
   if (member !== null) {
     return (
       <section
-        aria-label={gt("LibraOS Gateway balance")}
+        aria-label={gt`LibraOS Gateway balance`}
         className="space-y-0.5 rounded-lg border border-border px-4 py-3 text-sm"
       >
         <p className="font-medium text-foreground">
@@ -233,7 +228,7 @@ export function LibraosCreditsUsageRow() {
   const data = libraosOwnerCredits(credits.data);
   return (
     <section
-      aria-label={gt("LibraOS Gateway balance")}
+      aria-label={gt`LibraOS Gateway balance`}
       className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-4 py-3 text-sm"
     >
       <div className="min-w-0 space-y-0.5">

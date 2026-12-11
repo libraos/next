@@ -276,7 +276,7 @@ function TaskFacts({ task, row }: { readonly task: AgentdTask; readonly row: Age
           <dt className="text-muted-foreground">
             <T>Cost</T>
           </dt>
-          <dd>{task.costEstimate ? gt("about {cost}", { cost }) : cost}</dd>
+          <dd>{task.costEstimate ? gt`about ${{ cost }}` : cost}</dd>
         </>
       )}
       {task.note === null ? null : (

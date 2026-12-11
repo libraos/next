@@ -36,7 +36,7 @@ export function ClaudeTrustDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>
             <span className="wrap-anywhere">
-              {gt("Let Claude Code work in {folder}?", { folder: folder ?? "" })}
+              {gt`Let Claude Code work in ${{ folder: folder ?? "" }}?`}
             </span>
           </AlertDialogTitle>
           <AlertDialogDescription>

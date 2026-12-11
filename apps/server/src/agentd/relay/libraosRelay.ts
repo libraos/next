@@ -3,15 +3,34 @@ import * as Schema from "effect/Schema";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
+import {
+  PUBLISH_AGENT_ACTIVITY_SECRET,
+  RELAY_ENVIRONMENT_CREDENTIAL_SECRET,
+  RELAY_ISSUER_SECRET,
+  RELAY_URL_SECRET,
+} from "../../cloud/config.ts";
 import * as ManagedLimits from "../../policy/managedLimits.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import { parseRelayUrl, relayEndpoint, relayErrorCode } from "./relayApi.ts";
-import { LIBRAOS_RELAY_TOKEN_SECRET, readRelayConfig, writeRelayConfig } from "./relayStore.ts";
+import {
+  LIBRAOS_RELAY_TOKEN_SECRET,
+  listPendingRelayDevices,
+  listRelaySessionLinks,
+  loadOrCreateHostKey,
+  readRelayConfig,
+  readRelayPreferences,
+  removeAccountRelayDevices,
+  removePendingRelayDevice,
+  removeRelayConfig,
+  removeRelaySessionLink,
+  toBase64Url,
+  writeRelayConfig,
+  writeRelayPreferences,
+} from "./relayStore.ts";
 
-// Remote access through the LibraOS Console's relay (libraos/cloud#642): a computer signed in to
-// LibraOS registers with POST {console}/v1/relay/hosts, using the device sign-in's access token
-// once, and connects to {console}/relay/v1 with the host token it gets, as to a Computing
-// Gateway's relay.
+// A computer signed in to LibraOS registers with the Console's relay using the sign-in's access
+// token once, then connects with the host token it gets. The registration names its Noise key,
+// its environment and the key that signs its agent-activity proofs; never an address.
 
 const LIBRAOS_RELAY_NOT_ALLOWED_MESSAGE =
   "Remote access isn't included in your LibraOS plan. Choose a plan that includes it on Plans.";
@@ -74,17 +93,33 @@ export const turnOnLibraosRelay = Effect.fn("LibraosRelay.turnOn")(function* (in
   /** The device sign-in's access token, used for this request only. */
   readonly accessToken: string;
   readonly deviceName: string;
+  /** This server's environment id: phones list and open the computer by it. */
+  readonly environmentId: string;
+  /** The SPKI PEM of the key this server signs agent-activity proofs with. */
+  readonly environmentKey: string;
 }) {
   yield* ensureRemoteClientsAllowed;
   const relayUrl = parseRelayUrl(input.consoleUrl);
   if (typeof relayUrl === "string") return yield* fail(relayUrl);
   yield* ensureNoOtherRelay(input.stateDir);
-
+  const hostKey = yield* Effect.tryPromise({
+    try: () => loadOrCreateHostKey(input.stateDir),
+    catch: () =>
+      new LibraosRelayError({
+        message: "Could not read this computer's relay key.",
+        notAllowed: false,
+      }),
+  });
   const http = yield* HttpClient.HttpClient;
   const request = HttpClientRequest.post(relayEndpoint(input.consoleUrl, "/v1/relay/hosts")).pipe(
     HttpClientRequest.acceptJson,
     HttpClientRequest.bearerToken(input.accessToken),
-    HttpClientRequest.bodyJsonUnsafe({ device_name: input.deviceName }),
+    HttpClientRequest.bodyJsonUnsafe({
+      device_name: input.deviceName,
+      host_key: toBase64Url(hostKey.publicKey),
+      environment_id: input.environmentId,
+      environment_key: input.environmentKey,
+    }),
   );
   const answer = yield* http.execute(request).pipe(
     // The token must not follow a redirect elsewhere.
@@ -139,5 +174,79 @@ export const turnOnLibraosRelay = Effect.fn("LibraosRelay.turnOn")(function* (in
     catch: () =>
       new LibraosRelayError({ message: "Could not save the relay settings.", notAllowed: false }),
   }).pipe(Effect.tapError(() => secrets.remove(LIBRAOS_RELAY_TOKEN_SECRET).pipe(Effect.ignore)));
+  // The phones signed in to the account are told what the agents here are doing: the server
+  // publishes each thread's state to the Console with the host token and its environment key.
+  const text = (value: string) => new TextEncoder().encode(value);
+  yield* Effect.all([
+    secrets.set(RELAY_URL_SECRET, text(input.consoleUrl)),
+    secrets.set(RELAY_ISSUER_SECRET, text(input.consoleUrl)),
+    secrets.set(RELAY_ENVIRONMENT_CREDENTIAL_SECRET, text(hostToken)),
+    secrets.set(PUBLISH_AGENT_ACTIVITY_SECRET, text("true")),
+  ]).pipe(
+    // Remote access works without notifications; the next sign-in sets them up again.
+    Effect.catch(() => Effect.logWarning("LibraOS relay: could not set up phone notifications")),
+  );
+  // Turning it on is the person's choice too: an earlier "off" no longer holds.
+  yield* Effect.tryPromise({
+    try: () => writeRelayPreferences(input.stateDir, { off: false }),
+    catch: () =>
+      new LibraosRelayError({ message: "Could not save the relay settings.", notAllowed: false }),
+  });
   return { hostId };
+});
+
+/** Whether the person turned remote access off here; signing in leaves it off then. */
+export const relayTurnedOff = (stateDir: string) =>
+  Effect.promise(() => readRelayPreferences(stateDir).then((preferences) => preferences.off));
+
+/**
+ * Stops or resumes telling the account's phones what the agents here do, with remote access: a
+ * computer whose remote access is off sends the Console nothing.
+ */
+export const setLibraosActivityPublishing = Effect.fn("LibraosRelay.setActivityPublishing")(
+  function* (on: boolean) {
+    const secrets = yield* ServerSecretStore.ServerSecretStore;
+    yield* secrets
+      .set(PUBLISH_AGENT_ACTIVITY_SECRET, new TextEncoder().encode(on ? "true" : "false"))
+      .pipe(Effect.ignore);
+  },
+);
+
+/**
+ * Signing out of LibraOS: the Console's relay, its account phones and what is published go; code
+ * pairings and a hand-set relay stay. Returns the account phones' sessions for the caller to end,
+ * since a phone on the same network reaches this computer without the relay.
+ */
+export const forgetLibraosRelay = Effect.fn("LibraosRelay.forget")(function* (stateDir: string) {
+  const secrets = yield* ServerSecretStore.ServerSecretStore;
+  const sessionIds = yield* Effect.tryPromise({
+    try: async () => {
+      const config = await readRelayConfig(stateDir).catch(() => null);
+      // None: a LibraOS relay whose token is already gone, or settings no relay can use.
+      if (config === null || config.source === "libraos") await removeRelayConfig(stateDir);
+      const removed = await removeAccountRelayDevices(stateDir);
+      for (const pending of await listPendingRelayDevices(stateDir)) {
+        await removePendingRelayDevice(stateDir, pending.deviceId);
+      }
+      const hashes = new Set(removed.flatMap((device) => device.pairingCodeHash ?? []));
+      const links = (await listRelaySessionLinks(stateDir)).filter((link) =>
+        hashes.has(link.pairingCodeHash),
+      );
+      for (const link of links) await removeRelaySessionLink(stateDir, link.sessionId);
+      return links.map((link) => link.sessionId);
+    },
+    catch: () =>
+      new LibraosRelayError({ message: "Could not remove the relay settings.", notAllowed: false }),
+  });
+  yield* Effect.forEach(
+    [
+      LIBRAOS_RELAY_TOKEN_SECRET,
+      RELAY_URL_SECRET,
+      RELAY_ISSUER_SECRET,
+      RELAY_ENVIRONMENT_CREDENTIAL_SECRET,
+      PUBLISH_AGENT_ACTIVITY_SECRET,
+    ],
+    (name) => secrets.remove(name),
+  ).pipe(Effect.ignore);
+  return sessionIds;
 });

@@ -30,6 +30,7 @@ import { runtime } from "../../lib/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { MobilePreferencesStore, type Preferences } from "../../persistence/mobile-preferences";
+import { libraosConsoleOrigin } from "../agentd/account/consoleOrigin";
 import * as MobileStorage from "../../persistence/mobile-storage";
 import {
   clearAgentAwarenessRegistrationRecord,
@@ -161,6 +162,8 @@ interface DeviceRegistrationInput {
 
 interface RegisterDeviceInput extends DeviceRegistrationInput {
   readonly preferencesOverride?: Partial<Preferences>;
+  /** Send even when the saved record matches, because the relay reported the device missing. */
+  readonly force?: boolean;
 }
 
 function mergeAgentAwarenessRegistrationPreferences(
@@ -171,12 +174,7 @@ function mergeAgentAwarenessRegistrationPreferences(
 }
 
 function readRelayConfig(): { readonly url: string } | null {
-  const relayUrl = resolveCloudPublicConfig().relay.url;
-  if (!relayUrl) {
-    return null;
-  }
-
-  return { url: relayUrl };
+  return { url: resolveCloudPublicConfig().relay.url || libraosConsoleOrigin };
 }
 
 function canRegisterRemoteLiveActivities(): boolean {
@@ -383,12 +381,14 @@ function registrationSignature(body: RelayDeviceRegistrationRequest): string {
     body.preferences.notifyOnInput,
     body.preferences.notifyOnCompletion,
     body.preferences.notifyOnFailure,
+    body.hideContent === true,
   ].join("|");
 }
 
 const registerDeviceWithRelay = Effect.fn("remoteRegistration.registerDeviceWithRelay")(function* (
   body: RelayDeviceRegistrationRequest,
   expectedGeneration: number,
+  force = false,
 ): Effect.fn.Return<void, AgentAwarenessRegistrationError, AgentAwarenessRegistrationServices> {
   if (expectedGeneration !== deviceRegistrationGeneration) {
     return;
@@ -431,6 +431,7 @@ const registerDeviceWithRelay = Effect.fn("remoteRegistration.registerDeviceWith
     (androidDeviceReplayedAt === null ||
       now - androidDeviceReplayedAt >= ACTIVITY_TOKEN_REREGISTER_INTERVAL_MS);
   if (
+    !force &&
     persisted &&
     persisted.identity === identity &&
     persisted.signature === signature &&
@@ -540,7 +541,7 @@ function armAgentAwarenessLiveActivityForLocalWorkNow(input: {
             threadTitle: input.threadTitle,
             modelTitle: "",
             phase: "starting",
-            status: m(msg("Connecting", { $context: "agent status" })),
+            status: m(msg({ context: "agent status" })`Connecting`),
             updatedAt: nowIso,
             deepLink: "/",
           },
@@ -764,6 +765,7 @@ const registerDevice = Effect.fn("remoteRegistration.registerDevice")(function* 
       preferences,
     }),
     expectedGeneration,
+    input.force,
   );
 });
 
@@ -988,6 +990,7 @@ const registerLiveActivityPushTokenValue = Effect.fn(
   ) {
     return true;
   }
+  const generation = deviceRegistrationGeneration;
   const storage = yield* MobileStorage.MobileStorage;
   const deviceId = yield* storage.loadOrCreateAgentAwarenessDeviceId.pipe(
     Effect.mapError(
@@ -998,10 +1001,25 @@ const registerLiveActivityPushTokenValue = Effect.fn(
         }),
     ),
   );
-  const registered = yield* registerLiveActivityWithRelay({
+  const register = registerLiveActivityWithRelay({
     deviceId,
     activityPushToken: input.activityPushToken,
   });
+  const registered = yield* register.pipe(
+    // The relay pruned this device, so the saved record no longer proves it is registered.
+    // A sign-out or account switch meanwhile must not re-send this token under the new account.
+    Effect.catchIf(ManagedRelay.isDeviceNotRegisteredError, (error) =>
+      generation !== deviceRegistrationGeneration
+        ? Effect.fail(error)
+        : registerDevice({ force: true }, generation).pipe(
+            Effect.andThen(
+              Effect.suspend(() =>
+                generation === deviceRegistrationGeneration ? register : Effect.fail(error),
+              ),
+            ),
+          ),
+    ),
+  );
   if (registered) {
     registeredActivityPushTokens.set(input.activityPushToken, yield* Clock.currentTimeMillis);
   }

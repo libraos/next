@@ -1013,12 +1013,22 @@ export const AgentdWorkspace = Schema.Struct({
   currency: Schema.String,
   /** False: opened from another computer, which this one can see but not reach. */
   localKey: Schema.Boolean,
+  /** Whether the person's own AI sessions may drive it; absent from an Engine without the switch. */
+  agentAccess: Schema.optionalKey(Schema.Boolean),
+  openedBy: Schema.optionalKey(Schema.Literals(["person", "agent"])),
 });
 export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 
 /** Engine's fixed refusal codes; anything else reads as `failed`. */
 export const AgentdWorkspaceErrorCode = Schema.Literals([
   "agent_terminal",
+  "agent_access_off",
+  "agent_not_allowed",
+  "agent_open_off",
+  "agent_limit_over",
+  "agent_rate_limited",
+  "not_workspace_person",
+  "disclosure_mismatch",
   "remote_not_listening",
   "eula_not_accepted",
   "no_spending_limit",
@@ -1028,6 +1038,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "unreachable",
   "busy",
   "gateway_refused",
+  /** The gateway's own code: it doesn't offer workspaces. */
+  "workspaces_unavailable",
   "not_running",
   "invalid_value",
   "set_failed",
@@ -1056,6 +1068,14 @@ export const AgentdWorkspaces = Schema.Union([
 ]);
 export type AgentdWorkspaces = typeof AgentdWorkspaces.Type;
 
+/** What this computer has to offer the item: the git identity to prefill, the GitHub account to copy. */
+export const AgentdWorkspaceCredentialHere = Schema.Struct({
+  gitName: Schema.String,
+  gitEmail: Schema.String,
+  githubAccount: Schema.NullOr(Schema.String),
+});
+export type AgentdWorkspaceCredentialHere = typeof AgentdWorkspaceCredentialHere.Type;
+
 /**
  * What opening a workspace would use, from Engine's `workspace defaults --json`: one cached gateway
  * read that opens no connection. A null amount or price is not known, never zero.
@@ -1078,6 +1098,8 @@ export const AgentdWorkspaceDefaults = Schema.Union([
     canOpen: Schema.Boolean,
     /** Engine's code for why it can't, shown through the same copy as a refusal. */
     reason: Schema.NullOr(AgentdWorkspaceErrorCode),
+    /** This computer's git identity and GitHub account, which an open fills in from. */
+    here: Schema.optionalKey(AgentdWorkspaceCredentialHere),
   }),
 ]);
 export type AgentdWorkspaceDefaults = typeof AgentdWorkspaceDefaults.Type;
@@ -1143,6 +1165,11 @@ export const AgentdWorkspaceActionInput = Schema.Struct({
   limit: Schema.optionalKey(AgentdWorkspaceLimit),
   /** With `open`: the GitHub repository Engine checks out inside (`--repo OWNER/REPO`). */
   repo: Schema.optionalKey(AgentdGitHubRepository),
+  /**
+   * With `open`: the person ticked bringing this computer's GitHub sign-in in. It is copied only
+   * once the open succeeded, and only when Engine still lists GitHub to set.
+   */
+  copyGithub: Schema.optionalKey(Schema.Boolean),
 });
 export type AgentdWorkspaceActionInput = typeof AgentdWorkspaceActionInput.Type;
 
@@ -1153,20 +1180,32 @@ export const AgentdWorkspaceRemains = Schema.Literals([
   "credential_copies_until_revoked",
 ]);
 
-/** What open and wake say is still to set inside before a worker there can run (`to_set`). */
-export const AgentdWorkspaceToSet = Schema.Literals([
-  "git_identity",
-  "github",
-  "model_sign_in",
-  "engine_connect",
-]);
+/** One entry of open's `to_set`: what is still to set inside, in Engine's own words. */
+export const AgentdWorkspaceToSet = Schema.Struct({
+  item: Schema.Literals(["git_identity", "github", "model_sign_in", "engine_connect"]),
+  reason: Schema.String,
+  /** Any one command is enough; else run each. */
+  oneOf: Schema.Boolean,
+  commands: Schema.Array(
+    Schema.Struct({ where: Schema.Literals(["here", "inside"]), command: Schema.String }),
+  ),
+});
 export type AgentdWorkspaceToSet = typeof AgentdWorkspaceToSet.Type;
+
+/** What the server filled in after an open: null error is set; a failure never fails the open. */
+export const AgentdWorkspaceFilled = Schema.Struct({
+  item: Schema.Literals(["git-identity", "github-token"]),
+  error: Schema.NullOr(AgentdWorkspaceError),
+});
+export type AgentdWorkspaceFilled = typeof AgentdWorkspaceFilled.Type;
 
 export const AgentdWorkspaceActionResult = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("workspace"),
     workspace: AgentdWorkspace,
+    /** Open's and wake's `to_set`, less what was filled in; absent from an Engine without it. */
     toSet: Schema.optionalKey(Schema.Array(AgentdWorkspaceToSet)),
+    filled: Schema.optionalKey(Schema.Array(AgentdWorkspaceFilled)),
   }),
   Schema.Struct({
     kind: Schema.Literal("removed"),
@@ -1178,6 +1217,40 @@ export const AgentdWorkspaceActionResult = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaceActionResult = typeof AgentdWorkspaceActionResult.Type;
+
+/** The SHA-256 Engine prints for a text it asks a person to read, as it prints it. */
+export const AgentdSha256 = Schema.String.check(Schema.isPattern(/^[0-9a-fA-F]{64}$/));
+
+/** `workspace set NAME agent-access on|off`: whether the person's own AI sessions may drive it. */
+export const AgentdWorkspaceAgentAccessInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  on: Schema.Boolean,
+  /** Engine's digest of the disclosure the person was shown; on with it needs no terminal. */
+  confirm: Schema.optionalKey(AgentdSha256),
+});
+export type AgentdWorkspaceAgentAccessInput = typeof AgentdWorkspaceAgentAccessInput.Type;
+
+export const AgentdWorkspaceAgentAccess = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("set"), agentAccess: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceAgentAccess = typeof AgentdWorkspaceAgentAccess.Type;
+
+export const AgentdWorkspaceAgentAccessDisclosureInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+});
+export type AgentdWorkspaceAgentAccessDisclosureInput =
+  typeof AgentdWorkspaceAgentAccessDisclosureInput.Type;
+
+/** `workspace set NAME agent-access --disclosure`: the text to show before turning it on. */
+export const AgentdWorkspaceAgentAccessDisclosure = Schema.Union([
+  /** Engine's own words, shown as written; `sha256` is what turning on confirms. */
+  Schema.Struct({ kind: Schema.Literal("disclosure"), text: Schema.String, sha256: AgentdSha256 }),
+  /** An Engine that turns it on only at a terminal. */
+  Schema.Struct({ kind: Schema.Literal("unsupported") }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceAgentAccessDisclosure = typeof AgentdWorkspaceAgentAccessDisclosure.Type;
 
 /** Opens or closes a workspace's terminal (`workspace ssh`) or its dash (`workspace dash`). */
 export const AgentdWorkspaceSessionInput = Schema.Struct({
@@ -1269,20 +1342,17 @@ export const AgentdWorkspaceCredentialInput = Schema.Struct({
 });
 export type AgentdWorkspaceCredentialInput = typeof AgentdWorkspaceCredentialInput.Type;
 
-/** What this computer has to offer the item: the git identity to prefill, the GitHub account to copy. */
-export const AgentdWorkspaceCredentialHere = Schema.Struct({
-  gitName: Schema.String,
-  gitEmail: Schema.String,
-  githubAccount: Schema.NullOr(Schema.String),
-});
-export type AgentdWorkspaceCredentialHere = typeof AgentdWorkspaceCredentialHere.Type;
-
 export const AgentdWorkspaceCredential = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("state"),
     state: Schema.Literals(["ready", "not_set", "not_signed_in", "unknown", "set", "cleared"]),
     /** Engine's short reason when the item is not ready. */
     reason: Schema.NullOr(Schema.String),
+    /**
+     * Where a ready item comes from: the model's `workspace_key` (the gateway's), `person` (set by
+     * you) or `sign_in`; the git identity's or GitHub's `console` or `person`. Absent when unsaid.
+     */
+    source: Schema.optionalKey(Schema.Literals(["workspace_key", "person", "sign_in", "console"])),
     /** Only on a check of the git identity or GitHub. */
     here: Schema.NullOr(AgentdWorkspaceCredentialHere),
   }),

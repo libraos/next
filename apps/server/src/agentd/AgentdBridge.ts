@@ -35,6 +35,10 @@ import {
   type AgentdCloudRepos,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceAgentAccess,
+  type AgentdWorkspaceAgentAccessDisclosure,
+  type AgentdWorkspaceAgentAccessDisclosureInput,
+  type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
   type AgentdWorkspaces,
@@ -215,6 +219,14 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceAction: (
       input: AgentdWorkspaceActionInput,
     ) => Effect.Effect<AgentdWorkspaceActionResult, AgentdError>;
+    /** `workspace set NAME agent-access on|off [--confirm SHA256]`, on the person's click only. */
+    readonly workspaceAgentAccess: (
+      input: AgentdWorkspaceAgentAccessInput,
+    ) => Effect.Effect<AgentdWorkspaceAgentAccess, AgentdError>;
+    /** `workspace set NAME agent-access --disclosure`: what the person reads before turning it on. */
+    readonly workspaceAgentAccessDisclosure: (
+      input: AgentdWorkspaceAgentAccessDisclosureInput,
+    ) => Effect.Effect<AgentdWorkspaceAgentAccessDisclosure, AgentdError>;
     /** `workspace check` / `set`; a value goes to Engine on stdin and is kept nowhere here. */
     readonly workspaceCredential: (
       input: AgentdWorkspaceCredentialInput,
@@ -1466,8 +1478,23 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaces: workspaces.list,
     workspaceTasks: workspaces.tasks,
     workspaceTask: workspaces.task,
-    workspaceDefaults: workspaces.defaults,
-    workspaceAction: workspaces.act,
+    workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* () {
+      const [defaults, here] = yield* Effect.all(
+        [workspaces.defaults(), workspaceCredentials.here()],
+        { concurrency: "unbounded" },
+      );
+      return defaults.state === "read" ? { ...defaults, here } : defaults;
+    }),
+    // Only an open fills in the git identity, and GitHub when the person ticked it.
+    workspaceAction: Effect.fn("AgentdBridge.workspaceAction")(function* (
+      input: AgentdWorkspaceActionInput,
+    ) {
+      const result = yield* workspaces.act(input);
+      if (input.action !== "open") return result;
+      return yield* workspaceCredentials.fillAfterOpen(result, input.copyGithub === true);
+    }),
+    workspaceAgentAccess: workspaces.agentAccess,
+    workspaceAgentAccessDisclosure: workspaces.agentAccessDisclosure,
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
     workspaceCredential: workspaceCredentials.credential,

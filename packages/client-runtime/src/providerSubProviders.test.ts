@@ -4,6 +4,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 
 import {
   gatewayNameOfInstance,
+  providerBillingRoute,
   providerSourceLabel,
   subProviderDisplayName,
   subProviderSectionTitle,
@@ -135,5 +136,125 @@ describe("providerSourceLabel", () => {
         "Claude Code · Claude Max",
       ),
     ).toBe("Claude Code · Claude Max");
+  });
+});
+
+describe("providerBillingRoute", () => {
+  const signedIn = { plan: false, keyFromSignIn: true } as const;
+  const route = (
+    auth: Parameters<typeof providerBillingRoute>[0]["auth"],
+    instanceId: string,
+    libraos: Parameters<typeof providerBillingRoute>[1] = signedIn,
+  ) => providerBillingRoute({ instanceId: ProviderInstanceId.make(instanceId), auth }, libraos);
+  const gatewayAgents = ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"];
+  const gatewayEndpoint = {
+    status: "authenticated",
+    type: "customEndpoint",
+    endpoint: "https://api.libraos.com",
+  } as const;
+
+  it("bills a Claude or ChatGPT plan login to the subscription, for every agent", () => {
+    expect(
+      route(
+        { status: "authenticated", type: "max", label: "Claude Max Subscription" },
+        "claudeAgent",
+      ),
+    ).toBe("subscription");
+    expect(
+      route(
+        { status: "authenticated", type: "chatgpt", label: "ChatGPT Plus Subscription" },
+        "codex",
+      ),
+    ).toBe("subscription");
+    expect(route({ status: "authenticated", type: "chatgpt", label: "ChatGPT" }, "codex")).toBe(
+      "subscription",
+    );
+  });
+
+  it("meters the LibraOS Gateway's agents and an API key", () => {
+    for (const instanceId of gatewayAgents) {
+      expect(route({ status: "authenticated" }, instanceId)).toBe("metered");
+    }
+    expect(
+      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex"),
+    ).toBe("metered");
+  });
+
+  it("bills the Gateway's agents to the signed-in account's LibraOS plan", () => {
+    for (const instanceId of gatewayAgents) {
+      expect(route({ status: "authenticated" }, instanceId, { ...signedIn, plan: true })).toBe(
+        "plan",
+      );
+    }
+  });
+
+  it("claims no plan for a Gateway key the sign-in did not make, whatever the plan", () => {
+    for (const plan of [true, false, null]) {
+      // A key pasted into the Gateway's agents, sent from a built-in agent or a custom gateway.
+      expect(
+        route({ status: "authenticated" }, "libraosCodex", { plan, keyFromSignIn: false }),
+      ).toBe("gatewayKey");
+      expect(route(gatewayEndpoint, "claudeAgent", { ...signedIn, plan })).toBe("gatewayKey");
+      expect(
+        route({ ...gatewayEndpoint, endpoint: "https://api.libraos.com/v1" }, "pi", {
+          ...signedIn,
+          plan,
+        }),
+      ).toBe("gatewayKey");
+      expect(route(gatewayEndpoint, "gw-work-claude", { ...signedIn, plan })).toBe("gatewayKey");
+    }
+  });
+
+  it("leaves a plan out of every route but the Gateway agents'", () => {
+    const plan = { ...signedIn, plan: true };
+    expect(
+      route(
+        { status: "authenticated", type: "max", label: "Claude Max Subscription" },
+        "claudeAgent",
+        plan,
+      ),
+    ).toBe("subscription");
+    expect(
+      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex", plan),
+    ).toBe("metered");
+    expect(
+      route(
+        { status: "authenticated", type: "customEndpoint", endpoint: "https://relay.example.com" },
+        "claudeAgent",
+        plan,
+      ),
+    ).toBeNull();
+  });
+
+  it("names no route for the Gateway's agents until the sign-in is read", () => {
+    expect(
+      route({ status: "authenticated" }, "libraosCodex", { ...signedIn, plan: null }),
+    ).toBeNull();
+    expect(
+      route({ status: "authenticated" }, "libraosCodex", { plan: true, keyFromSignIn: null }),
+    ).toBeNull();
+    expect(
+      route({ status: "authenticated", type: "apiKey", label: "OpenAI API Key" }, "codex", {
+        plan: null,
+        keyFromSignIn: null,
+      }),
+    ).toBe("metered");
+  });
+
+  it("says nothing it cannot tell from the snapshot", () => {
+    expect(
+      route(
+        { status: "authenticated", type: "customEndpoint", endpoint: "https://relay.example.com" },
+        "claudeAgent",
+      ),
+    ).toBeNull();
+    expect(route({ status: "authenticated" }, "gw-work-codex")).toBeNull();
+    expect(route({ status: "unknown" }, "opencode")).toBeNull();
+    expect(
+      route({ status: "unauthenticated", label: "Claude Pro Subscription" }, "claudeAgent"),
+    ).toBeNull();
+    expect(
+      route({ status: "authenticated", type: "bedrock", label: "Amazon Bedrock" }, "claudeAgent"),
+    ).toBeNull();
   });
 });

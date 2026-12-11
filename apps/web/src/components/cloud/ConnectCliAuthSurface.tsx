@@ -79,12 +79,12 @@ export function ConnectCliAuthorizeSurface() {
   return (
     <StandalonePage>
       <StandalonePageHeader
-        context={gt("Browser authorization")}
-        title={gt("Connecting your terminal")}
+        context={gt`Browser authorization`}
+        title={gt`Connecting your terminal`}
         description={
           isSignedIn
-            ? gt("Redirecting to authorize the hosted relay for your CLI…")
-            : gt("Sign in to continue authorizing the hosted relay for your CLI.")
+            ? gt`Redirecting to authorize the hosted relay for your CLI…`
+            : gt`Sign in to continue authorizing the hosted relay for your CLI.`
         }
       />
       {loadFailed ? (
