@@ -11,6 +11,7 @@ import {
   workspaceDefaultsOf,
   workspacesOf,
   workspaceStartOf,
+  workspaceTaskOf,
   workspaceTasksOf,
 } from "./agentdWorkspaces.ts";
 
@@ -575,6 +576,26 @@ describe("makeWorkspaces open", () => {
     }),
   );
 
+  it.effect("passes the repository to check out, with or without a limit", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const workspaces = opened(calls);
+      yield* workspaces.act({ name: "dev", action: "open", repo: "example/app" });
+      yield* workspaces.act({
+        name: "dev",
+        action: "open",
+        repo: "example/app",
+        limit: { per: "day", usd: 5 },
+      });
+      yield* workspaces.act({ name: "dev", action: "wake", repo: "example/app" });
+      expect(calls).toEqual([
+        ["workspace", "open", "dev", "--repo", "example/app", "--json"],
+        ["workspace", "open", "dev", "--repo", "example/app", "--limit-per-day", "5", "--json"],
+        ["workspace", "wake", "dev", "--json"],
+      ]);
+    }),
+  );
+
   it.effect("sends no limit flag without one, nor on wake", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
@@ -884,6 +905,87 @@ describe("gatewayOriginOf", () => {
     expect(gatewayOriginOf("http://127.0.0.1:8080/x")).toBe("http://127.0.0.1:8080");
     expect(gatewayOriginOf("https://user:pw@gateway.example.com")).toBeNull();
     expect(gatewayOriginOf("gateway.example.com")).toBeNull();
+  });
+});
+
+describe("workspaceTaskOf", () => {
+  const out = (stdout: string, code = 0, stderr = "") => ({ stdout, stderr, code });
+  // `handoff show ID --json` inside, as `workspace task` passes it on.
+  const SHOW = {
+    id: "hof-1a2b3c",
+    state: "done",
+    title: "Fix the build",
+    body: { goal: "Fix the build" },
+    check_cmd: "pnpm test",
+    verdict: { verdict: "verified", check: "passed", delivery: null, next: null },
+    worker_branch: "agentd/hof-1a2b3c",
+    cost: { total: { usd: 1.25, estimate: false } },
+    placement: { kind: "workspace", name: "dev" },
+  };
+
+  it("reads the task's state, check, branch and cost through this computer's decoder", () => {
+    const answer = workspaceTaskOf(
+      "hof-1a2b3c",
+      out(
+        json({
+          workspace: "dev",
+          id: "hof-1a2b3c",
+          updated_at: "2026-12-08T10:00:00Z",
+          reachable: true,
+          task: SHOW,
+          progress: null,
+        }),
+      ),
+    );
+    expect(answer).toMatchObject({
+      kind: "task",
+      reachable: true,
+      updatedAt: "2026-12-08T10:00:00Z",
+      task: {
+        id: "hof-1a2b3c",
+        state: "done",
+        check: "pnpm test",
+        verdict: { check: "passed" },
+        branch: "agentd/hof-1a2b3c",
+        costUsd: 1.25,
+      },
+    });
+  });
+
+  it("keeps a task not read yet, and a saved workspace's last answer", () => {
+    expect(
+      workspaceTaskOf(
+        "hof-1a2b3c",
+        out(
+          json({
+            workspace: "dev",
+            id: "hof-1a2b3c",
+            updated_at: null,
+            reachable: false,
+            task: null,
+          }),
+        ),
+      ),
+    ).toEqual({ kind: "task", reachable: false, updatedAt: null, task: null });
+  });
+
+  it("passes on Engine's refusal, and refuses an answer about another task or of another shape", () => {
+    expect(
+      workspaceTaskOf(
+        "hof-1a2b3c",
+        out(json({ error: { code: "not_found", message: "No such task." } }), 1),
+      ),
+    ).toEqual({ kind: "error", error: { code: "not_found", message: "No such task." } });
+    for (const line of [
+      { workspace: "dev", id: "hof-999999", reachable: true, task: SHOW },
+      { workspace: "dev", id: "hof-1a2b3c", reachable: true, task: { ...SHOW, id: "hof-999999" } },
+      { workspace: "dev", id: "hof-1a2b3c", reachable: true, task: { state: 7 } },
+    ])
+      expect(workspaceTaskOf("hof-1a2b3c", out(json(line))).kind).toBe("error");
+    expect(workspaceTaskOf("hof-1a2b3c", out("", 2, "unknown subcommand task"))).toMatchObject({
+      kind: "error",
+      error: { code: "engine_older" },
+    });
   });
 });
 

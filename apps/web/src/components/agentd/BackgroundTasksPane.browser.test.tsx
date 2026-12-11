@@ -14,6 +14,7 @@ import {
   type AgentdCloudGitHubRefusal,
   type AgentdTask,
   type AgentdTaskRow,
+  type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -52,6 +53,7 @@ const bridge = vi.hoisted(() => ({
   useAgentdCloudAccount: vi.fn<(environmentId: EnvironmentId | null) => { data: unknown }>(() => ({
     data: { setupUrl: "https://cloud-api.libraos.com" },
   })),
+  workspaceTasks: vi.fn<() => AgentdWorkspaceTasks[]>(() => []),
 }));
 
 vi.mock("../../lib/agentdState", async () => {
@@ -59,7 +61,7 @@ vi.mock("../../lib/agentdState", async () => {
   const canStop = Atom.make(true);
   return {
     ...bridge,
-    useAgentdWorkspaceTasks: () => ({ data: [], refresh: () => {} }),
+    useAgentdWorkspaceTasks: () => ({ data: bridge.workspaceTasks(), refresh: () => {} }),
     agentdEnvironment: {
       retryStart: { permissionAtom: () => canStop },
       tasks: ({ environmentId }: { environmentId: EnvironmentId }) =>
@@ -1199,4 +1201,25 @@ it.each([
   expect(screen.getByText(next).query()).toBeNull();
   expect(screen.getByText("Next step").query()).toBeNull();
   await expect.element(screen.getByTitle("agentd/hof-456def")).toBeVisible();
+});
+
+it("says nothing of no tasks beneath the tasks a workspace lists", async () => {
+  setup();
+  bridge.useAgentdTasks.mockReturnValue(answer([]));
+  bridge.workspaceTasks.mockReturnValue([]);
+  {
+    await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+    await expect.element(screen.getByText("No background tasks")).toBeVisible();
+  }
+  bridge.workspaceTasks.mockReturnValue([
+    {
+      name: "dev",
+      reachable: true,
+      updatedAt: null,
+      tasks: [{ ...finished, id: "hof-777aaa", workspace: "dev" }],
+    },
+  ]);
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect.element(screen.getByText("In workspace dev")).toBeVisible();
+  await expect.element(screen.getByText("No background tasks")).not.toBeInTheDocument();
 });

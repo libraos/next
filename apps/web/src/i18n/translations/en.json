@@ -9625,7 +9625,7 @@
     " monthly limit"
   ],
   "eb0deb33c2dc0e9e": "The gateway saved it when the spending limit was reached. Its disk is kept; wake it once the limit allows more, or raise the limit in Engine’s config.toml.",
-  "d217e65c31711c46": "Opened from another computer. Manage it from there.",
+  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
   "ab56f6ac9fed7b11": "Opened by an AI session.",
   "76e1e3b9349e773e": "Save",
   "4d82b54adad6e8b5": "Waking…",
@@ -9643,6 +9643,7 @@
     ". Starting the machine and LibraOS Engine inside it takes a few minutes."
   ],
   "1d6db8abc0d689cc": "New workspace",
+  "7135838a9ae97fa4": "Repository to check out (optional)",
   "6d2f7233f0345005": [
     "Spending limit (",
     {
@@ -9682,6 +9683,7 @@
     ") into this workspace"
   ],
   "39a3f5cc1e7e5f51": "Its token works for tasks inside until you remove it there or remove the workspace.",
+  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
   "7f0099ebf8d828f8": "Use lowercase letters, digits and hyphens, starting with a letter or digit.",
   "82af73a10cdfa071": "Git identity set from this computer.",
   "804c40ce98ffcb30": "GitHub sign-in brought in.",
@@ -9712,6 +9714,32 @@
     },
     " from this computer, but the gateway didn’t confirm. It may still be running and billed: check your LibraOS account."
   ],
+  "eae3265424e3edb6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " isn’t checked out in ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " yet: GitHub was brought in after LibraOS Engine opened it, too late to clone it. A task there can’t start until it is."
+  ],
+  "ecff00acea2d078c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " isn’t checked out in ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " yet: GitHub isn’t signed in inside it, so LibraOS Engine couldn’t clone it. A task there can’t start until it is."
+  ],
+  "dd6ec662d45578d0": "Run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can start in it. It’s safe to run again.",
+  "87824d4e3aab3b39": "Set GitHub under Credentials, or run gh auth login in Terminal. Then run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can start in it. It’s safe to run again.",
   "9709e617524e1931": ["Environment: ", ["names"]],
   "48bd180a89e8984d": ["Not given to agents until these are set: ", ["names"]],
   "e90a538c9d3133c3": "Saved; type to replace",
@@ -9865,6 +9893,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Details of ", ["name"]],
+  "871625f40ba78a3d": "Close dash",
   "ec4f4829528daad0": "Close terminal",
   "403a00a83147e8e3": "Starting terminal…",
   "b0e84e35de44a0c3": "Terminal",
@@ -9872,7 +9901,7 @@
   "8dbd1af8b465b39a": "Ports",
   "dd2ab1b866d1c1a3": "Dash",
   "d7d8e0b8bf27fd76": "The workspace’s own task board, opened in your browser.",
-  "871625f40ba78a3d": "Close dash",
+  "e2ef877f0b413e2c": "The workspace’s own task board, on the computer that runs this LibraOS Next server.",
   "1df00de05b51b3cb": "Opening dash…",
   "e32354223110eee5": "Open dash",
   "9a9a0b180431832f": "Credentials",
@@ -9881,6 +9910,8 @@
   "85dce58cc95211df": "Show",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
+  "eceb38abac0d2a40": "The dash runs on the computer that runs this LibraOS Next server, so it didn’t open here. It runs until you close it here.",
+  "10b7fa77d976bfa6": "Its address on that computer:",
   "ef411c0d89c9eed1": "The connected Computing Gateway has workspaces turned off.",
   "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "4c4d6961131cdca2": "This workspace doesn’t allow AI sessions. Turn on Allow AI sessions in its details first.",
@@ -10878,6 +10909,7 @@
   "128fd4abd4587ffb": ["Workspace ", ["name"], " (saved at its spending limit)"],
   "173546e4cd0b9738": ["Workspace ", ["name"], " (can’t be reached)"],
   "7649181bd2173f19": "Automatic",
+  "407be2da15d413bf": "Cloud Workers (not set up on this machine)",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
   "9a6aca30c6a5e148": "Claude (Claude Code)",
@@ -11304,6 +11336,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "c4ed0a68ee621b46": ["about ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "In workspace ",
     {
@@ -11312,6 +11345,58 @@
     }
   ],
   "9db1f4bd56357a35": "The workspace is saved or can’t be reached. These are the tasks it last reported.",
+  "b72402de5c66a906": "Reading the task…",
+  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
+  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
+  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
+  "d3e8bb7d23e4f51a": "State",
+  "da8810df563702e9": "No check",
+  "58e9866cf46ffecc": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "hasn’t run yet"
+  ],
+  "f1c5782d4cd101b8": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": passed"
+  ],
+  "4612a72bebb1d1b2": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": failed"
+  ],
+  "c44c2e71db4ccc9c": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": not verified"
+  ],
+  "16062ac4bcd9ab9e": "Note",
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
   "9c96c6d763302f90": "Waiting for the recipient to pick up this task",
   "24a450628f465493": "Waiting for a remote worker",
@@ -11409,6 +11494,11 @@
   "f4c5893465a8583d": "working directory",
   "7dba5f3531924961": "Git repository",
   "927800d0b18fbbb4": "Git name and email",
+  "302a847e2140145d": "an answer from LibraOS Engine",
+  "37502ad92e71a3a4": ["a fix for LibraOS Engine’s “", ["detail"], "”"],
+  "0b561b69b06803eb": "a passing LibraOS Engine check",
+  "603747f4d94ae7ea": [["worker"], " sign-in"],
+  "ada1e79ee48f5419": "LibraOS Engine setup",
   "b4469d4ea464e04c": ["Still needed: ", ["items"]],
   "1b79458818026bd9": "Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",
   "0119bdbc7273f43f": "Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",

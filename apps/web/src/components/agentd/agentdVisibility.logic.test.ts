@@ -90,9 +90,12 @@ describe("workerReadiness", () => {
       missing: "sign-in",
       worker: "codex",
     });
-    expect(workerReadiness({ ...base, status: mixed, worker: "codex", cloud: true })).toMatchObject(
-      { kind: "ready" },
-    );
+    expect(
+      workerReadiness({ ...base, status: mixed, worker: "codex", placement: "cloud" }),
+    ).toMatchObject({ kind: "ready" });
+    expect(
+      workerReadiness({ ...base, status: mixed, worker: "codex", placement: "workspace" }),
+    ).toMatchObject({ kind: "ready" });
     expect(workerReadiness({ ...base, status: { ...status, defaultWorker: null } })).toMatchObject({
       missing: "sign-in",
       worker: null,
@@ -158,6 +161,54 @@ describe("workerReadiness", () => {
       kind: "setup-failed",
       missing: "engine",
       check: config,
+    });
+  });
+
+  it("lets no check of this machine's worker tools stop a task in a workspace or Cloud Workers", () => {
+    const fail = (id: string) => ({ id, status: "fail", detail: "broken", fix: null });
+    const local = ["pi-mcp", "claude-mcp", "codex-approval", "claude", "worker-limit", "git"];
+    for (const id of local) {
+      const broken = { ...base, engine: "attention" as const };
+      const checks = { ...status, checks: [...status.checks, fail(id)] };
+      expect(workerReadiness({ ...broken, status: checks })).toMatchObject({
+        kind: "setup-failed",
+        check: { id },
+      });
+      for (const placement of ["workspace", "cloud"] as const)
+        expect(workerReadiness({ ...broken, status: checks, placement })).toEqual({
+          kind: "ready",
+          missingSkills: [],
+        });
+    }
+    // The Engine that places the task is still this machine's: its own config holds everywhere.
+    const config = fail("config");
+    for (const placement of ["workspace", "cloud", "local"] as const)
+      expect(
+        workerReadiness({
+          ...base,
+          engine: "attention",
+          status: { ...status, checks: [...status.checks, config] },
+          placement,
+        }),
+      ).toEqual({ kind: "setup-failed", missing: "engine", check: config });
+  });
+
+  it("warns about missing Skills only for a worker on this machine", () => {
+    const skills = { ...status, missingSkills: ["agentd-setup"] };
+    expect(workerReadiness({ ...base, status: skills, placement: "workspace" })).toEqual({
+      kind: "ready",
+      missingSkills: [],
+    });
+  });
+
+  it("runs a workspace task in the workspace's checkout, whatever this folder is", () => {
+    for (const isRepo of [false, null] as const)
+      expect(workerReadiness({ ...base, isRepo, placement: "workspace" })).toEqual({
+        kind: "ready",
+        missingSkills: [],
+      });
+    expect(workerReadiness({ ...base, isRepo: false, placement: "cloud" })).toMatchObject({
+      missing: "repository",
     });
   });
 

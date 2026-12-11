@@ -9716,7 +9716,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "Gatewayen sparade den när utgiftsgränsen nåddes. Disken finns kvar; väck den när gränsen tillåter mer, eller höj gränsen i Engines config.toml.",
-  "d217e65c31711c46": "Öppnad från en annan dator. Hantera den därifrån.",
+  "aaca5335bf8077d4": "Öppnad från en annan dator eller en annan LibraOS Engine. Hantera den därifrån.",
   "ab56f6ac9fed7b11": "Öppnad av en AI-session.",
   "76e1e3b9349e773e": "Spara",
   "4d82b54adad6e8b5": "Väcks …",
@@ -9734,6 +9734,7 @@
     ". Det tar några minuter att starta maskinen och LibraOS Engine i den."
   ],
   "1d6db8abc0d689cc": "Ny arbetsyta",
+  "7135838a9ae97fa4": "Repo att checka ut (valfritt)",
   "6d2f7233f0345005": [
     "Utgiftsgräns (",
     {
@@ -9773,6 +9774,7 @@
     ") till den här arbetsytan"
   ],
   "39a3f5cc1e7e5f51": "Dess token fungerar för uppgifter där inne tills du tar bort den där eller tar bort arbetsytan.",
+  "8f0b9c1efb7163ba": "Ange repot som OWNER/REPO eller lämna fältet tomt.",
   "7f0099ebf8d828f8": "Använd gemener, siffror och bindestreck, och börja med en bokstav eller siffra.",
   "82af73a10cdfa071": "Git-identiteten har angetts från den här datorn.",
   "804c40ce98ffcb30": "GitHub-inloggningen har tagits med.",
@@ -9801,6 +9803,32 @@
     },
     " togs bort från den här datorn, men gatewayen bekräftade det inte. Den kan fortfarande köra och debiteras: kontrollera ditt LibraOS-konto."
   ],
+  "eae3265424e3edb6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är inte utcheckat i ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " än: GitHub kom in först efter att LibraOS Engine öppnade det, för sent för att klona det. En uppgift kan inte starta där förrän det är utcheckat."
+  ],
+  "ecff00acea2d078c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är inte utcheckat i ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " än: GitHub är inte inloggat där inne, så LibraOS Engine kunde inte klona det. En uppgift kan inte starta där förrän det är utcheckat."
+  ],
+  "dd6ec662d45578d0": "Kör detta i Terminalen: det klonar repot om det inte finns där än och ställer in det så att en worker kan starta i det. Det går bra att köra igen.",
+  "87824d4e3aab3b39": "Ställ in GitHub under Inloggningsuppgifter, eller kör gh auth login i Terminalen. Kör sedan detta i Terminalen: det klonar repot om det inte finns där än och ställer in det så att en worker kan starta i det. Det går bra att köra igen.",
   "9709e617524e1931": ["Miljö: ", ["names"]],
   "48bd180a89e8984d": ["Ges inte till agenter förrän dessa är angivna: ", ["names"]],
   "e90a538c9d3133c3": "Sparad; skriv för att ersätta",
@@ -9954,6 +9982,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Arbetsyta ", ["name"]],
   "8ba8f98cd6ef40b9": ["Detaljer för ", ["name"]],
+  "871625f40ba78a3d": "Stäng instrumentpanelen",
   "ec4f4829528daad0": "Stäng terminalen",
   "403a00a83147e8e3": "Startar terminalen…",
   "b0e84e35de44a0c3": "Terminal",
@@ -9961,7 +9990,7 @@
   "8dbd1af8b465b39a": "Portar",
   "dd2ab1b866d1c1a3": "Instrumentpanel",
   "d7d8e0b8bf27fd76": "Arbetsytans egen uppgiftstavla, öppnad i din webbläsare.",
-  "871625f40ba78a3d": "Stäng instrumentpanelen",
+  "e2ef877f0b413e2c": "Arbetsytans egen uppgiftstavla, på datorn som kör den här LibraOS Next-servern.",
   "1df00de05b51b3cb": "Öppnar instrumentpanelen…",
   "e32354223110eee5": "Öppna instrumentpanelen",
   "9a9a0b180431832f": "Inloggningsuppgifter",
@@ -9970,6 +9999,8 @@
   "85dce58cc95211df": "Visa",
   "9807a16f5d609c2c": "Instrumentpanelen öppnades i webbläsaren. Den körs tills du stänger den här.",
   "48b13cebee0c5676": "SSH-sessionen avslutades.",
+  "eceb38abac0d2a40": "Instrumentpanelen körs på datorn som kör den här LibraOS Next-servern, så den öppnades inte här. Den körs tills du stänger den här.",
+  "10b7fa77d976bfa6": "Dess adress på den datorn:",
   "ef411c0d89c9eed1": "Den anslutna Computing Gateway har arbetsytor avstängda.",
   "76c5223fcdcbed25": "Arbetsytor kan bara hanteras från en persons session, inte en agents.",
   "4c4d6961131cdca2": "Den här arbetsytan tillåter inte AI-sessioner. Slå först på ”Tillåt AI-sessioner” i dess detaljer.",
@@ -10963,6 +10994,7 @@
   "128fd4abd4587ffb": ["Arbetsyta ", ["name"], " (sparad vid sin utgiftsgräns)"],
   "173546e4cd0b9738": ["Arbetsyta ", ["name"], " (går inte att nå)"],
   "7649181bd2173f19": "Automatisk",
+  "407be2da15d413bf": "Cloud Workers (inte konfigurerade på den här datorn)",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
   "9a6aca30c6a5e148": "Claude (Claude Code)",
@@ -11389,6 +11421,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "c4ed0a68ee621b46": ["cirka ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "I arbetsytan ",
     {
@@ -11397,6 +11430,58 @@
     }
   ],
   "9db1f4bd56357a35": "Arbetsytan är sparad eller går inte att nå. Det här är uppgifterna den senast rapporterade.",
+  "b72402de5c66a906": "Läser uppgiften…",
+  "a072898b9409a3f7": "Uppdatera den här miljöns LibraOS Next-server för att se uppgiftens detaljer.",
+  "669a58a04af69d10": "Arbetsytan har inte rapporterat uppgiftens detaljer än.",
+  "fdc9594a73c00292": "Arbetsytan är sparad eller går inte att nå. Det här är vad den senast rapporterade.",
+  "d3e8bb7d23e4f51a": "Status",
+  "da8810df563702e9": "Ingen kontroll",
+  "58e9866cf46ffecc": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "har inte körts än"
+  ],
+  "f1c5782d4cd101b8": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": godkänd"
+  ],
+  "4612a72bebb1d1b2": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": misslyckades"
+  ],
+  "c44c2e71db4ccc9c": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": inte verifierad"
+  ],
+  "16062ac4bcd9ab9e": "Obs",
   "5810051944742768": "Det här kommandot kör filer från projektet. Godkännandet gäller dem som de är nu, och en ändring i någon av dem frågar igen:",
   "9c96c6d763302f90": "Väntar på att mottagaren tar uppgiften",
   "24a450628f465493": "Väntar på en fjärrarbetare",
@@ -11494,6 +11579,11 @@
   "f4c5893465a8583d": "arbetskatalog",
   "7dba5f3531924961": "Git-repo",
   "927800d0b18fbbb4": "Git-namn och e-post",
+  "302a847e2140145d": "ett svar från LibraOS Engine",
+  "37502ad92e71a3a4": ["en åtgärd för ”", ["detail"], "” i LibraOS Engine"],
+  "0b561b69b06803eb": "en godkänd LibraOS Engine-kontroll",
+  "603747f4d94ae7ea": ["inloggning i ", ["worker"]],
+  "ada1e79ee48f5419": "konfiguration av LibraOS Engine",
   "b4469d4ea464e04c": ["Behövs fortfarande: ", ["items"]],
   "1b79458818026bd9": "Det gick inte att läsa den här utcheckningens origin för Cloud Workers. Försök igen, eller välj ”Redigera” och stäng av ”Run in the cloud” för att köra uppgiften här.",
   "0119bdbc7273f43f": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers. Försök igen, eller välj ”Redigera” och stäng av ”Run in the cloud” för att köra uppgiften här.",

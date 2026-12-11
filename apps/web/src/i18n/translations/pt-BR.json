@@ -9804,7 +9804,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "O gateway o salvou quando o limite de gastos foi atingido. O disco foi mantido; reative-o quando o limite permitir mais, ou aumente o limite no config.toml do Engine.",
-  "d217e65c31711c46": "Aberto em outro computador. Gerencie-o de lá.",
+  "aaca5335bf8077d4": "Aberto em outro computador ou em outro LibraOS Engine. Gerencie-o de lá.",
   "ab56f6ac9fed7b11": "Aberto por uma sessão de IA.",
   "76e1e3b9349e773e": "Salvar",
   "4d82b54adad6e8b5": "Reativando…",
@@ -9822,6 +9822,7 @@
     ". Iniciar a máquina e o LibraOS Engine dentro dela leva alguns minutos."
   ],
   "1d6db8abc0d689cc": "Novo workspace",
+  "7135838a9ae97fa4": "Repositório para fazer checkout (opcional)",
   "6d2f7233f0345005": [
     "Limite de gastos (",
     {
@@ -9861,6 +9862,7 @@
     ") para este workspace"
   ],
   "39a3f5cc1e7e5f51": "O token dele vale para as tarefas lá dentro até você removê-lo de lá ou remover o workspace.",
+  "8f0b9c1efb7163ba": "Digite o repositório como OWNER/REPO ou deixe em branco.",
   "7f0099ebf8d828f8": "Use letras minúsculas, dígitos e hifens, começando por uma letra ou dígito.",
   "82af73a10cdfa071": "Identidade do Git definida a partir deste computador.",
   "804c40ce98ffcb30": "Login do GitHub trazido.",
@@ -9889,6 +9891,32 @@
     },
     " foi removido deste computador, mas o gateway não confirmou. Ele pode ainda estar rodando e sendo cobrado: verifique sua conta LibraOS."
   ],
+  "eae3265424e3edb6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ainda não foi baixado em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ": o GitHub chegou depois que o LibraOS Engine o abriu, tarde demais para cloná-lo. Uma tarefa não pode começar lá até que ele esteja."
+  ],
+  "ecff00acea2d078c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ainda não foi baixado em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ": o GitHub não está conectado lá dentro, então o LibraOS Engine não conseguiu cloná-lo. Uma tarefa não pode começar lá até que ele esteja."
+  ],
+  "dd6ec662d45578d0": "Execute isto no Terminal: ele clona o repositório se ainda não estiver lá e o prepara para que um worker possa começar nele. Pode ser executado de novo com segurança.",
+  "87824d4e3aab3b39": "Configure o GitHub em Credenciais ou execute gh auth login no Terminal. Depois execute isto no Terminal: ele clona o repositório se ainda não estiver lá e o prepara para que um worker possa começar nele. Pode ser executado de novo com segurança.",
   "9709e617524e1931": ["Ambiente: ", ["names"]],
   "48bd180a89e8984d": ["Não é dado aos agentes até que estes sejam definidos: ", ["names"]],
   "e90a538c9d3133c3": "Salvo; digite para substituir",
@@ -10042,6 +10070,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Detalhes de ", ["name"]],
+  "871625f40ba78a3d": "Fechar painel",
   "ec4f4829528daad0": "Fechar terminal",
   "403a00a83147e8e3": "Iniciando terminal…",
   "b0e84e35de44a0c3": "Terminal",
@@ -10049,7 +10078,7 @@
   "8dbd1af8b465b39a": "Portas",
   "dd2ab1b866d1c1a3": "Painel",
   "d7d8e0b8bf27fd76": "O quadro de tarefas do próprio workspace, aberto no seu navegador.",
-  "871625f40ba78a3d": "Fechar painel",
+  "e2ef877f0b413e2c": "O quadro de tarefas do próprio workspace, no computador que executa este servidor do LibraOS Next.",
   "1df00de05b51b3cb": "Abrindo painel…",
   "e32354223110eee5": "Abrir painel",
   "9a9a0b180431832f": "Credenciais",
@@ -10058,6 +10087,8 @@
   "85dce58cc95211df": "Mostrar",
   "9807a16f5d609c2c": "O painel foi aberto no seu navegador. Ele fica ativo até você fechá-lo aqui.",
   "48b13cebee0c5676": "A sessão SSH terminou.",
+  "eceb38abac0d2a40": "O painel roda no computador que executa este servidor do LibraOS Next, por isso não foi aberto aqui. Ele fica ativo até você fechá-lo aqui.",
+  "10b7fa77d976bfa6": "O endereço dele naquele computador:",
   "ef411c0d89c9eed1": "O Computing Gateway conectado está com os workspaces desativados.",
   "76c5223fcdcbed25": "Workspaces só podem ser gerenciados pela sessão de uma pessoa, não pela de um agente.",
   "4c4d6961131cdca2": "Este workspace não permite sessões de IA. Ative primeiro “Permitir sessões de IA” nos detalhes dele.",
@@ -11057,6 +11088,7 @@
   "128fd4abd4587ffb": ["Workspace ", ["name"], " (salvo no limite de gastos)"],
   "173546e4cd0b9738": ["Workspace ", ["name"], " (inacessível)"],
   "7649181bd2173f19": "Automático",
+  "407be2da15d413bf": "Cloud Workers (não configurado neste computador)",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
   "9a6aca30c6a5e148": "Claude (Claude Code)",
@@ -11492,6 +11524,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "c4ed0a68ee621b46": ["cerca de ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "No workspace ",
     {
@@ -11500,6 +11533,58 @@
     }
   ],
   "9db1f4bd56357a35": "O workspace está salvo ou inacessível. Estas são as tarefas que ele informou por último.",
+  "b72402de5c66a906": "Lendo a tarefa…",
+  "a072898b9409a3f7": "Atualize o servidor do LibraOS Next deste ambiente para ver os detalhes desta tarefa.",
+  "669a58a04af69d10": "O workspace ainda não informou os detalhes desta tarefa.",
+  "fdc9594a73c00292": "O workspace está salvo ou inacessível. Isto é o que ele informou por último.",
+  "d3e8bb7d23e4f51a": "Estado",
+  "da8810df563702e9": "Sem verificação",
+  "58e9866cf46ffecc": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "ainda não foi executado"
+  ],
+  "f1c5782d4cd101b8": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": aprovada"
+  ],
+  "4612a72bebb1d1b2": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": falhou"
+  ],
+  "c44c2e71db4ccc9c": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": não verificada"
+  ],
+  "16062ac4bcd9ab9e": "Nota",
   "5810051944742768": "Este comando executa arquivos do projeto. A aprovação vale para eles como estão agora, e qualquer alteração em um deles pede aprovação de novo:",
   "9c96c6d763302f90": "Aguardando o destinatário assumir a tarefa",
   "24a450628f465493": "Aguardando um worker remoto",
@@ -11597,6 +11682,11 @@
   "f4c5893465a8583d": "diretório de trabalho",
   "7dba5f3531924961": "repositório Git",
   "927800d0b18fbbb4": "nome e e-mail do Git",
+  "302a847e2140145d": "uma resposta do LibraOS Engine",
+  "37502ad92e71a3a4": ["uma correção para “", ["detail"], "” do LibraOS Engine"],
+  "0b561b69b06803eb": "uma verificação do LibraOS Engine aprovada",
+  "603747f4d94ae7ea": ["login no ", ["worker"]],
+  "ada1e79ee48f5419": "configuração do LibraOS Engine",
   "b4469d4ea464e04c": ["Ainda falta: ", ["items"]],
   "1b79458818026bd9": "Não foi possível ler o origin deste checkout para o Cloud Workers. Tente novamente ou escolha “Editar” e desative “Run in the cloud” para executar esta tarefa aqui.",
   "0119bdbc7273f43f": "Não foi possível acessar o LibraOS Engine para verificar o Cloud Workers. Tente novamente ou escolha “Editar” e desative “Run in the cloud” para executar esta tarefa aqui.",

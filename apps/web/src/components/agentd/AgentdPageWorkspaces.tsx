@@ -1,21 +1,26 @@
-import type {
-  AgentdWorkspace,
-  AgentdWorkspaceActionInput,
-  AgentdWorkspaceActionResult,
-  AgentdWorkspaceDefaults,
-  AgentdWorkspaceLimit,
-  EnvironmentId,
+import {
+  AgentdGitHubRepository,
+  type AgentdWorkspace,
+  type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceCredentialItem,
+  type AgentdWorkspaceDefaults,
+  type AgentdWorkspaceLimit,
+  type EnvironmentId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import * as Schema from "effect/Schema";
 import { ChevronDownIcon } from "lucide-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
   agentdEnvironment,
+  useAgentdCloudSetup,
   useAgentdWorkspaceDefaults,
   useAgentdWorkspaces,
 } from "../../lib/agentdState";
+import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   AlertDialog,
@@ -41,11 +46,28 @@ import {
 } from "./AgentdWorkspaceAccess";
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
+import { useTaskDirectory } from "./taskPlan";
 import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const isRepository = Schema.is(AgentdGitHubRepository);
+
+type OpenOptions = Pick<AgentdWorkspaceActionInput, "limit" | "copyGithub" | "repo">;
+
+/** The GitHub OWNER/REPO of the project the page was opened over, when it has one. */
+function useProjectRepository(environmentId: EnvironmentId): string | null {
+  const previous = getAppModalReturnThreadTarget();
+  const { cwd } = useTaskDirectory(
+    previous?.kind === "server" && previous.threadRef.environmentId === environmentId
+      ? previous.threadRef
+      : null,
+  );
+  return useAgentdCloudSetup(cwd, environmentId, false).data?.project ?? null;
+}
 
 type Acting = { readonly name: string; readonly action: AgentdWorkspaceActionInput["action"] };
+/** The last action's answer, with the action: only an open says whether Engine cloned the repo. */
+type Outcome = { readonly action: Acting["action"]; readonly result: AgentdWorkspaceActionResult };
 
 /** The Engine page's workspaces: open one, see its state and spending, save, wake or remove it. */
 export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId: EnvironmentId }) {
@@ -57,8 +79,9 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   const workspacesOff = defaults?.reason === "workspaces_unavailable";
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
+  const projectRepository = useProjectRepository(environmentId);
   const [acting, setActing] = useState<Acting | null>(null);
-  const [outcome, setOutcome] = useState<AgentdWorkspaceActionResult | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const data = list.data;
   const workspaces = data?.state === "listed" ? data.workspaces : [];
@@ -72,26 +95,48 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
 
   if (data?.state === "unsupported") return null;
 
-  async function act(
-    name: string,
-    action: Acting["action"],
-    options: Pick<AgentdWorkspaceActionInput, "limit" | "copyGithub"> = {},
-  ) {
+  async function act(name: string, action: Acting["action"], options: OpenOptions = {}) {
     if (!allowed || acting !== null) return;
     setActing({ name, action });
     setOutcome(null);
     const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
-    setOutcome(
-      result._tag === "Success"
-        ? result.value
-        : {
-            kind: "error",
-            error: { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
-          },
-    );
+    setOutcome({
+      action,
+      result:
+        result._tag === "Success"
+          ? result.value
+          : {
+              kind: "error",
+              error: { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
+            },
+    });
     refresh();
   }
+
+  // Wake's GitHub step is stale once GitHub is set again inside; open's still names the clone.
+  function credentialUpdated(name: string, item: AgentdWorkspaceCredentialItem) {
+    setOutcome((now) =>
+      item === "github-token" &&
+      now?.action === "wake" &&
+      now.result.kind === "workspace" &&
+      now.result.workspace.name === name &&
+      now.result.toSet !== undefined
+        ? {
+            ...now,
+            result: {
+              ...now.result,
+              toSet: now.result.toSet.filter((entry) => entry.item !== "github"),
+            },
+          }
+        : now,
+    );
+  }
+
+  const opened = (name: string): OpenedOutcome | null =>
+    outcome?.result.kind === "workspace" && outcome.result.workspace.name === name
+      ? { action: outcome.action, result: outcome.result }
+      : null;
 
   return (
     <AgentdSection id="agentd-workspaces" title={<T>Workspaces</T>}>
@@ -131,18 +176,14 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
                     action === "rm" ? setRemoving(workspace.name) : void act(workspace.name, action)
                   }
                   onChanged={refresh}
-                  opened={
-                    outcome?.kind === "workspace" && outcome.workspace.name === workspace.name
-                      ? outcome
-                      : null
-                  }
+                  onCredentialUpdated={(item) => credentialUpdated(workspace.name, item)}
+                  opened={opened(workspace.name)}
                 />
               ))}
             </ul>
           )}
           {outcome === null ||
-          (outcome.kind === "workspace" &&
-            workspaces.some((workspace) => workspace.name === outcome.workspace.name)) ? null : (
+          workspaces.some((workspace) => opened(workspace.name) !== null) ? null : (
             <WorkspaceOutcome outcome={outcome} />
           )}
           {allowed && defaults !== null ? (
@@ -158,6 +199,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
               opening={acting?.action === "open" ? acting.name : null}
               disabled={acting !== null}
               defaults={defaults}
+              repository={projectRepository}
               onOpen={(name, options) => void act(name, "open", options)}
             />
           ) : null}
@@ -232,6 +274,7 @@ function WorkspaceCard({
   disabled,
   onAct,
   onChanged,
+  onCredentialUpdated,
   opened,
 }: {
   readonly environmentId: EnvironmentId;
@@ -240,8 +283,9 @@ function WorkspaceCard({
   readonly disabled: boolean;
   readonly onAct: (action: AgentdWorkspaceActionInput["action"]) => void;
   readonly onChanged: () => void;
-  /** This page's open of it: what was filled in and what Engine still lists to set. */
-  readonly opened: Opened | null;
+  readonly onCredentialUpdated: (item: AgentdWorkspaceCredentialItem) => void;
+  /** This page's open or wake of it: what was filled in and what Engine still lists to set. */
+  readonly opened: OpenedOutcome | null;
 }) {
   const locale = useLocale();
   const gt = useGT();
@@ -378,10 +422,13 @@ function WorkspaceCard({
           </T>
         </p>
       ) : null}
-      {workspace.problem === null ? null : <p className="text-destructive">{workspace.problem}</p>}
+      {/* Engine's problem for one opened elsewhere says what the sentence below does. */}
+      {workspace.problem === null || !workspace.localKey ? null : (
+        <p className="text-destructive">{workspace.problem}</p>
+      )}
       {workspace.localKey ? null : (
         <p className="text-muted-foreground">
-          <T>Opened from another computer. Manage it from there.</T>
+          <T>Opened from another computer or another LibraOS Engine. Manage it from there.</T>
         </p>
       )}
       {workspace.openedBy === "agent" ? (
@@ -394,6 +441,7 @@ function WorkspaceCard({
         <AgentdWorkspaceAccess
           environmentId={environmentId}
           name={workspace.name}
+          onCredentialUpdated={onCredentialUpdated}
           open={open}
           details={details}
         />
@@ -434,6 +482,7 @@ function OpenWorkspace({
   opening,
   disabled,
   defaults,
+  repository,
   onOpen,
 }: {
   readonly taken: ReadonlyArray<string>;
@@ -441,14 +490,16 @@ function OpenWorkspace({
   readonly disabled: boolean;
   /** Null for an Engine that can't say: the form asks for a name and Engine's own limit applies. */
   readonly defaults: WorkspaceDefaults | null;
-  readonly onOpen: (
-    name: string,
-    options: Pick<AgentdWorkspaceActionInput, "limit" | "copyGithub">,
-  ) => void;
+  /** The current project's GitHub repository, offered until the person types another. */
+  readonly repository: string | null;
+  readonly onOpen: (name: string, options: OpenOptions) => void;
 }) {
   const gt = useGT();
   const locale = useLocale();
   const [name, setName] = useState(() => (taken.includes("dev") ? "" : "dev"));
+  const [typedRepo, setTypedRepo] = useState<string | null>(null);
+  const repo = (typedRepo ?? repository ?? "").trim();
+  const repoValid = repo === "" || isRepository(repo);
   // Unticked until the person ticks it: a token is never copied on a default.
   const [bringGithub, setBringGithub] = useState(false);
   const here = defaults?.here ?? null;
@@ -465,7 +516,11 @@ function OpenWorkspace({
   const limit = usd !== null && usd > 0 && usd <= 100_000 ? { per, usd } : null;
   const blocked = defaults !== null && !defaults.canOpen;
   const valid =
-    NAME.test(name) && !taken.includes(name) && !blocked && (defaults === null || limit !== null);
+    NAME.test(name) &&
+    !taken.includes(name) &&
+    !blocked &&
+    repoValid &&
+    (defaults === null || limit !== null);
   const periods = { day: gt`a day`, month: gt`a month` };
   if (opening !== null)
     return (
@@ -484,6 +539,7 @@ function OpenWorkspace({
         if (!valid || disabled) return;
         onOpen(name, {
           ...(limit === null ? {} : { limit }),
+          ...(repo === "" ? {} : { repo }),
           ...(bringGithub && githubAccount !== null ? { copyGithub: true } : {}),
         });
       }}
@@ -497,7 +553,20 @@ function OpenWorkspace({
           size="sm"
           value={name}
           onChange={(event) => setName(event.target.value.toLowerCase())}
-          aria-invalid={name !== "" && !valid}
+          aria-invalid={name !== "" && (!NAME.test(name) || taken.includes(name))}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="agentd-workspace-repo">
+          <T>Repository to check out (optional)</T>
+        </Label>
+        <Input
+          id="agentd-workspace-repo"
+          size="sm"
+          placeholder="owner/repo"
+          value={typedRepo ?? repository ?? ""}
+          onChange={(event) => setTypedRepo(event.target.value)}
+          aria-invalid={!repoValid}
         />
       </div>
       {defaults === null ? null : (
@@ -596,6 +665,11 @@ function OpenWorkspace({
         </div>
       )}
       {blocked ? <CantOpen reason={defaults.reason} /> : null}
+      {repoValid ? null : (
+        <p className="basis-full text-muted-foreground">
+          <T>Enter the repository as OWNER/REPO, or leave it empty.</T>
+        </p>
+      )}
       {name !== "" && !NAME.test(name) ? (
         <p className="basis-full text-muted-foreground">
           <T>Use lowercase letters, digits and hyphens, starting with a letter or digit.</T>
@@ -607,10 +681,23 @@ function OpenWorkspace({
 
 type WorkspaceDefaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
 type Opened = Extract<AgentdWorkspaceActionResult, { kind: "workspace" }>;
+type OpenedOutcome = { readonly action: Acting["action"]; readonly result: Opened };
 
 /** After an open: what was filled in from this computer, and what Engine still lists to set. */
-function OpenedNotes({ opened }: { readonly opened: Opened }) {
+function OpenedNotes({ opened: { action, result: opened } }: { readonly opened: OpenedOutcome }) {
   const toSet = opened.toSet ?? [];
+  const { name, repo } = opened.workspace;
+  // Engine clones the repository at open only with a GitHub sign-in inside, and then lists GitHub
+  // to set; one brought in after the open is too late for the clone. Its words of how to clone it
+  // by hand are text only. A woken disk keeps the checkout it had, which Engine doesn't report.
+  const githubBroughtIn = (opened.filled ?? []).some(
+    (filled) => filled.item === "github-token" && filled.error === null,
+  );
+  const cloneSkipped =
+    action === "open" &&
+    repo !== null &&
+    isRepository(repo) &&
+    (githubBroughtIn || toSet.some((entry) => entry.item === "github"));
   return (
     <div className="space-y-2">
       {(opened.filled ?? []).map((filled) =>
@@ -652,6 +739,9 @@ function OpenedNotes({ opened }: { readonly opened: Opened }) {
           </ul>
         </section>
       )}
+      {cloneSkipped ? (
+        <PendingCheckout name={name} repo={repo} githubBroughtIn={githubBroughtIn} />
+      ) : null}
     </div>
   );
 }
@@ -707,10 +797,10 @@ function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) 
   );
 }
 
-function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceActionResult }) {
+function WorkspaceOutcome({ outcome: { action, result: outcome } }: { readonly outcome: Outcome }) {
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
   // Shown on the workspace's card once the list has it.
-  if (outcome.kind === "workspace") return <OpenedNotes opened={outcome} />;
+  if (outcome.kind === "workspace") return <OpenedNotes opened={{ action, result: outcome }} />;
   return (
     <p role="status">
       {outcome.gatewayConfirmed ? (
@@ -724,5 +814,60 @@ function WorkspaceOutcome({ outcome }: { readonly outcome: AgentdWorkspaceAction
         </T>
       )}
     </p>
+  );
+}
+
+/**
+ * `workspace setup --repo` registers the checkout and makes Claude Code trust it, and, with
+ * core#1836, adds it to `[sync] repos`; `repo add` alone left Start and PR delivery refused.
+ */
+function checkoutCommand(repo: string): string {
+  const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
+  return `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
+}
+
+function PendingCheckout({
+  name,
+  repo,
+  githubBroughtIn,
+}: {
+  readonly name: string;
+  readonly repo: string;
+  readonly githubBroughtIn: boolean;
+}) {
+  return (
+    <div role="status" className="space-y-1">
+      <p>
+        {githubBroughtIn ? (
+          <T>
+            <Var>{repo}</Var> isn’t checked out in <Var>{name}</Var> yet: GitHub was brought in
+            after LibraOS Engine opened it, too late to clone it. A task there can’t start until it
+            is.
+          </T>
+        ) : (
+          <T>
+            <Var>{repo}</Var> isn’t checked out in <Var>{name}</Var> yet: GitHub isn’t signed in
+            inside it, so LibraOS Engine couldn’t clone it. A task there can’t start until it is.
+          </T>
+        )}
+      </p>
+      <p className="text-muted-foreground">
+        {githubBroughtIn ? (
+          <T>
+            Run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a
+            worker can start in it. It’s safe to run again.
+          </T>
+        ) : (
+          <T>
+            Set GitHub under Credentials, or run gh auth login in Terminal. Then run this in
+            Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can
+            start in it. It’s safe to run again.
+          </T>
+        )}
+      </p>
+      <code className="block wrap-anywhere rounded-md bg-muted px-2 py-1 text-foreground">
+        {checkoutCommand(repo)}
+      </code>
+    </div>
   );
 }

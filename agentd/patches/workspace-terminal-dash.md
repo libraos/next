@@ -8,4 +8,4 @@
 - `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
 - `apps/web/src/i18n/translations/*.json`: the buttons' and notes' copy.
 
-Terminal opens a server terminal session (not tied to a thread, like onboarding's) whose shell runs Engine's `workspace ssh NAME`, and the card shows it with the thread terminal's viewport. Open dash runs `workspace dash NAME --json`, holds it open until Close dash or leaving the page, and opens its one-time sign-in link once in the browser. The dash listens on the loopback address of the computer running Engine, so only a client on that computer gets the button.
+Terminal opens a server terminal session (not tied to a thread, like onboarding's) whose shell runs Engine's `workspace ssh NAME`, and the card shows it with the thread terminal's viewport. Open dash runs `workspace dash NAME --json`, holds it open until Close dash or leaving the page, and opens its one-time sign-in link once in the browser. The dash listens on the loopback address of the computer running Engine, so only this computer's desktop app is given the link; other clients are told where the dash runs (#1834).

@@ -118,6 +118,31 @@ it("says to sign in inside when this computer has no GitHub sign-in", async () =
     .not.toBeInTheDocument();
 });
 
+it("reports an item copied in once its check answers, and not after a check alone", async () => {
+  let copied = false;
+  setup(({ item, action }) => {
+    if (item !== "github-token") return state("ready");
+    if (action === "copy") {
+      copied = true;
+      return state("set");
+    }
+    return state(copied ? "ready" : "not_signed_in", HERE);
+  });
+  const updated = vi.fn();
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="dev" onUpdated={updated} />,
+  );
+  await expect.element(page.getByText("Not signed in")).toBeVisible();
+  await page.getByRole("button", { name: "Check" }).nth(1).click();
+  expect(updated).not.toHaveBeenCalled();
+  await page
+    .getByRole("button", { name: "Use this computer’s GitHub sign-in (ana-example)" })
+    .click();
+  await expect.element(page.getByText("Not signed in")).not.toBeInTheDocument();
+  expect(inputs().at(-1)).toEqual({ name: "dev", item: "github-token", action: "check" });
+  expect(updated).toHaveBeenCalledExactlyOnceWith("github-token");
+});
+
 it("sends the model key once and empties the field", async () => {
   setup(() => state("ready"));
   await using _screen = await render(

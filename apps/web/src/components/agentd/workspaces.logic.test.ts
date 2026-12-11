@@ -1,7 +1,7 @@
 import type { AgentdWorkspace } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
+import { dashShown, workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const DEV: AgentdWorkspace = {
   name: "dev",
@@ -69,10 +69,44 @@ describe("workspaceActions", () => {
 });
 
 describe("workspacePollMs", () => {
-  it("polls every 5 seconds while something changes, else every 30", () => {
-    expect(workspacePollMs([DEV], false)).toBe(30_000);
+  it("polls every 5 seconds while something changes, else every 10, as Engine's cache ages", () => {
+    expect(workspacePollMs([DEV], false)).toBe(10_000);
     expect(workspacePollMs([DEV], true)).toBe(5_000);
     expect(workspacePollMs([{ ...DEV, state: "waking" }], false)).toBe(5_000);
-    expect(workspacePollMs([], false)).toBe(30_000);
+    expect(workspacePollMs([], false)).toBe(10_000);
+  });
+});
+
+describe("dashShown", () => {
+  const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef";
+  const local = { address: "127.0.0.1:41234", signInUrl: LINK };
+
+  it("opens the link the server gave this computer's desktop app", () => {
+    expect(dashShown(local, { desktop: true, primary: true })).toEqual({
+      kind: "browser",
+      signInUrl: LINK,
+    });
+  });
+
+  it("gives any other client only the address the server reports", () => {
+    const remote = { address: "127.0.0.1:41234" };
+    for (const client of [
+      // The web, its page on a loopback address or not: the server can't tell an SSH forward.
+      { desktop: false, primary: true },
+      { desktop: true, primary: true },
+      { desktop: true, primary: false },
+    ])
+      expect(dashShown(remote, client)).toEqual({ kind: "elsewhere", address: "127.0.0.1:41234" });
+  });
+
+  it("never opens or shows a link an older server sends to every client", () => {
+    for (const client of [
+      { desktop: false, primary: true },
+      { desktop: true, primary: false },
+    ])
+      expect(dashShown({ signInUrl: LINK }, client)).toEqual({
+        kind: "elsewhere",
+        address: "127.0.0.1:41234",
+      });
   });
 });
