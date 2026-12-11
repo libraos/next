@@ -383,7 +383,8 @@ export interface LibraosAllowance {
   readonly includesWorkerTime: boolean;
 }
 
-function planAllowance(plan: AgentdCloudPlanUsage): LibraosAllowance | null {
+/** The plan allowance the Usage page shows, which the Gateway bills first; null without one. */
+export function libraosPlanAllowance(plan: AgentdCloudPlanUsage): LibraosAllowance | null {
   const windows: LibraosAllowanceWindow[] = [];
   for (const name of ["5h", "7d", "month"] as const) {
     const reported = plan.windows?.find((window) => window.name === name);
@@ -415,7 +416,7 @@ export function libraosLimitAccount(
 ): LimitAccount | null {
   if (reading === null) return null;
   const window = reading.plan ? minutesWindow(reading.plan, copy) : null;
-  const allowance = reading.plan ? planAllowance(reading.plan) : null;
+  const allowance = reading.plan ? libraosPlanAllowance(reading.plan) : null;
   return {
     key: `${environment.environmentId}:libraos`,
     driver: LIBRAOS_DRIVER,

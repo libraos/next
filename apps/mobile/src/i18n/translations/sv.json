@@ -7331,6 +7331,9 @@
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Logga in på LibraOS för att nå dina datorer.",
+  "24dfca6468943dba": "Det gick inte att nå LibraOS. Kontrollera anslutningen och försök igen.",
+  "f80d16ee5937d0cd": "LibraOS kunde inte starta en inloggning. Försök igen om en stund.",
   "b153ba11b13829e6": [
     "Godkänn den här enheten på ",
     ["host"],
@@ -7566,6 +7569,9 @@
     ["host"],
     ", en annan dator. Lägg till den som en egen miljö i stället."
   ],
+  "01afc4954e940197": "Datorn öppnade ingen session för det här kontot.",
+  "e0e73f5be0057889": "Appen kan inte nå datorer via reläet.",
+  "f05cae8680fbc113": "Väntar på godkännande på den datorn.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Anslut till den här miljön innan du parkopplar direkt.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -10619,6 +10625,8 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Arkiv",
   "16da8b4d8924a6a2": "Chatt",
+  "a2c3bbdba86926f3": "LibraOS-konto",
+  "ed03a451c79296dc": "Ta bort konto",
   "e16a5f04ad34bea6": "Redigera schemalagd uppgift",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-komponenter",
@@ -13818,10 +13826,95 @@
       "v": "v"
     }
   ],
+  "3225144f794b8aee": "Det gick inte att be om åtkomst till aviseringar. Försök igen.",
+  "9ec4c14f3ee8550d": "Åtkomst till aviseringar är på, men den här telefonen kunde inte registrera sig hos LibraOS än. Aviseringarna startar när det lyckas.",
+  "26ae6612a66dafeb": "Aviseringar är avstängda för den här appen. Öppna Inställningar för att tillåta dem.",
+  "c6897c16eab61f9e": "Avisera mig om mina agenter",
+  "b87629d4ee30350d": "När en agent behöver dig, blir klar eller misslyckas.",
+  "7928b21cbe6ba109": "Inte tillgängligt på den här telefonen.",
+  "13a889242f0d2f33": "Om du vill stoppa aviseringar stänger du av dem för den här appen i Inställningar.",
+  "fef21943cca25e60": "Dölj namn i aviseringar",
+  "9a2446c8f537ec42": "En avisering säger att en agent behöver dig, utan tråd- eller projektnamn.",
+  "75b0ece088f1f687": "Det gick inte att nå LibraOS.",
+  "e4fdc684e04b5b53": "Inloggningskoden har gått ut. Börja om.",
+  "174b19f6aab1b13f": "Inloggningen godkändes inte.",
+  "adaecc6c9109dcb7": "Den här enheten loggades ut från ditt LibraOS-konto. Logga in igen.",
+  "821e6fcdec84ff7e": "LibraOS kunde inte slutföra inloggningen. Försök igen.",
+  "f06736f577b23af6": "Logga in på LibraOS",
+  "a053db9b0952e00b": "Öppna LibraOS igen",
+  "10455d86a7958f3d": "Dina datorer",
+  "3afd82f38c67ae75": "Alla dina datorer finns i appen",
+  "1b475b0d9536c63f": "En dator visas när du slår på fjärråtkomst på den och den är online.",
+  "334faade19f3036f": "Väntar på godkännande. Öppna Inställningar på den datorn, sedan Telefon, och godkänn den här enheten.",
+  "56ede0b47469eb0a": "Offline. Öppna LibraOS Next på den datorn.",
+  "e574c18a59dfdad6": "LibraOS kunde inte kontrollera den här datorn.",
+  "40832d7f0db28477": "Logga in så visas varje dator där du slagit på fjärråtkomst i den här appen, redo att öppnas. Ingen kod att skanna.",
+  "99f1cd1afd4b1cba": [
+    "Godkänn inloggningen i webbläsaren. Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "850ae2363ae260c7": "Dina datorer med fjärråtkomst på visas i appen. Se vilka som saknas.",
+  "9c8fad5c722ca604": "Alla dina datorer med fjärråtkomst på visas här. Ingen kod att skanna.",
+  "cd0d6312ee316447": "Eller använd ditt LibraOS-konto",
+  "01c044d3cc5eb8d4": "Koden stämde inte. Kontrollera e-postmeddelandet och försök igen.",
+  "7a34ddce15f6aea9": "Koden har gått ut. Be om en ny.",
+  "376a730896323f5b": "Ditt team har fortfarande medlemmar. Ta bort dem i LibraOS Console och ta sedan bort kontot.",
+  "bc82a4cb6c395b4b": "För många försök. Vänta en stund och försök igen.",
+  "c169856ffea98060": "Det går inte att ta bort kontot här. Använd LibraOS Console i en webbläsare.",
+  "f2c2c89a8744ad08": "LibraOS kunde inte göra det. Försök igen.",
+  "6fa4865e2de33193": "Mejla mig en kod",
+  "bfb09ac27fe7a4ad": "Kod från e-postmeddelandet",
+  "018515cd12048d96": "Ta bort mitt konto",
+  "51588e8f608309f2": "Skicka en ny kod",
+  "c5f090fb79790062": "Du lämnade teamet",
+  "d6b54e211f76f6af": "Ditt konto är borttaget",
+  "5ce2f308903d7978": "Den här telefonen är utloggad. Teamets konto och dess datorer finns kvar.",
+  "0263efcedfb9b44c": [
+    "Den här telefonen är utloggad. För att få tillbaka kontot loggar du in på LibraOS Console i en webbläsare före ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Efter den dagen raderas dina personuppgifter."
+  ],
+  "08a0a6bfd9e7d2ff": "När du tar bort ditt LibraOS-konto loggas alla dina enheter ut, dina datorer tas bort från fjärråtkomst, dina nycklar återkallas och alla prenumerationer avslutas utan återbetalning.",
+  "d86440079dcad5d0": "I 30 dagar kan du få tillbaka kontot genom att logga in på LibraOS Console. Efter det raderas dina personuppgifter. Dina datorer och koden på dem rörs inte.",
+  "1283047db9c030ef": [
+    "För att bekräfta mejlar LibraOS en kod till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a5ddc1b7d527c07a": [
+    "Ange den sexsiffriga koden som LibraOS mejlade till ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "b2f30b8585f70632": "Se dina LibraOS-datorer",
   "4f026c59a11f31e4": [
     "Fjärråtkomst är inte aktiverad för ditt konto, så den här telefonen kan inte nå ",
     ["host"],
     " via reläet. Be din administratör att aktivera den."
+  ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " har redan så många telefoner och webbläsare som din LibraOS-plan tillåter. Ta bort en under Inställningar → Telefon på ",
+    ["host"],
+    ", eller välj en plan med fler."
   ],
   "269467287076e542": [
     ["host"],
@@ -13832,6 +13925,8 @@
   "dcd55731ce6abbcb": "Ansluten via reläet",
   "d4d3d4b16c361413": "Ansluten direkt",
   "c7c2409fc88fbd80": "Det gick inte att spara reläets nycklar i nyckelringen.",
+  "d7fa329613dd1afb": "Den datorn har redan så många telefoner och webbläsare som din LibraOS-plan tillåter. Ta bort en under Inställningar → Telefon på den datorn, eller välj en plan med fler.",
+  "e81c35601aa951c1": "Fjärråtkomst ingår inte i din LibraOS-plan, så den här telefonen kan inte nå den datorn via reläet.",
   "f86e230035fbc5eb": "Filtrera ärenden",
   "34bb3200495d37ad": "Filtrera pull requests",
   "51e4c77f8ed218f0": [

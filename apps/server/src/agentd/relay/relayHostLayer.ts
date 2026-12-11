@@ -1,13 +1,17 @@
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import { HttpServer } from "effect/http";
 
+import { EnvironmentAuth } from "../../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../../config.ts";
+import { DirectEndpoints } from "../../environment/DirectEndpoints.ts";
 import * as ManagedLimits from "../../policy/managedLimits.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import * as ServerActivation from "../../serverActivation.ts";
 import { loopbackUrlHostForAddress } from "../../startupAccess.ts";
-import { startRelayHost } from "./relayHost.ts";
+import { type RelayAccountSession, startRelayHost } from "./relayHost.ts";
 import { readRelayConfig } from "./relayStore.ts";
 
 const hasRelayConfig = (stateDir: string) =>
@@ -37,15 +41,35 @@ export const layerWithPolicy = Layer.effectDiscard(
     const address = server.address;
     if (typeof address === "string" || !("port" in address)) return;
     const target = { host: loopbackUrlHostForAddress(address), port: address.port };
+    // Optional so the relay host runs in tests without them; the server always provides both.
+    const auth = yield* Effect.serviceOption(EnvironmentAuth);
+    const endpoints = yield* Effect.serviceOption(DirectEndpoints);
+    const accountSession = Effect.fn("RelayHost.accountSession")(function* (label: string) {
+      if (Option.isNone(auth)) return yield* Effect.die(new Error("No sign-in service."));
+      const issued = yield* auth.value.issuePairingCredential({
+        label: label === "" ? "Phone" : label,
+      });
+      const directEndpoints = Option.isNone(endpoints)
+        ? []
+        : yield* endpoints.value.resolveAvailable();
+      return {
+        credential: issued.credential,
+        expiresAt: DateTime.formatIso(issued.expiresAt),
+        directEndpoints: directEndpoints.map(({ kind, httpBaseUrl }) => ({ kind, httpBaseUrl })),
+      } satisfies RelayAccountSession;
+    });
     // Parked until activation, so a standby server does not take over the relay's control socket.
     yield* ServerActivation.forkParked(
       Effect.gen(function* () {
-        const runFork = Effect.runForkWith(yield* Effect.context<never>());
+        const context = yield* Effect.context<never>();
+        const runFork = Effect.runForkWith(context);
+        const runPromise = Effect.runPromiseWith(context);
         yield* Effect.acquireRelease(
           Effect.sync(() =>
             startRelayHost({
               stateDir: config.stateDir,
               target,
+              issueAccountSession: (device) => runPromise(accountSession(device.label)),
               log: (level, message, fields) =>
                 void runFork(
                   level === "info"

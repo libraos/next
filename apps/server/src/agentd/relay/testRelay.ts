@@ -92,6 +92,7 @@ export const startTestRelay = async () => {
   });
   const upgrades: Array<{ readonly url: string; readonly selected: string }> = [];
   const devices = new Map<string, string>();
+  const accountLabels = new Map<string, string>();
   const revoked: Array<string> = [];
   const registrations: Array<string> = [];
   const requests: Array<string> = [];
@@ -184,7 +185,15 @@ export const startTestRelay = async () => {
         const entry = { device: ws, queued: [] as Array<Buffer> };
         pending.set(sessionId, entry);
         ws.on("message", (data: Buffer) => entry.queued.push(data));
-        control.send(JSON.stringify({ type: "session", sessionId, deviceId }));
+        const label = accountLabels.get(deviceId);
+        control.send(
+          JSON.stringify({
+            type: "session",
+            sessionId,
+            deviceId,
+            ...(label === undefined ? { kind: "paired" } : { kind: "account", label }),
+          }),
+        );
         return;
       }
       const match = /^\/relay\/v1\/host\/sessions\/(.+)$/.exec(url.pathname);
@@ -220,6 +229,14 @@ export const startTestRelay = async () => {
     mintDevice: (deviceId = id()) => {
       const deviceToken = `device-token-${deviceId}`;
       devices.set(deviceToken, deviceId);
+      return { deviceId, deviceToken };
+    },
+    /** A token for a phone signed in to the host owner's account, announced as the Console does. */
+    mintAccountDevice: (label: string) => {
+      const deviceId = id();
+      const deviceToken = `device-token-${deviceId}`;
+      devices.set(deviceToken, deviceId);
+      accountLabels.set(deviceId, label);
       return { deviceId, deviceToken };
     },
     /** Turns remote access off (every open socket closes with 4405) or back on. */

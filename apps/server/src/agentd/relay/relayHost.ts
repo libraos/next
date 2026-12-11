@@ -1,6 +1,7 @@
 // @effect-diagnostics globalTimers:off globalDate:off globalRandom:off - socket callbacks outside Effect; relayHostLayer.ts owns the lifetime.
-import { Multiplexer } from "@t3tools/relay-session/mux";
+import { Multiplexer, type MuxStream } from "@t3tools/relay-session/mux";
 import {
+  RELAY_ACCOUNT_SESSION_PATH,
   RELAY_CLOSE_NOT_ALLOWED,
   relayHostLabel,
   relayOriginHost,
@@ -16,14 +17,17 @@ import { WebSocket } from "undici";
 import { forwardHttpStream, forwardWsStream, type LoopbackTarget } from "./loopbackForward.ts";
 import { RELAY_SUBPROTOCOL, relayAuthHeaders, relayEndpoint } from "./relayApi.ts";
 import {
+  addPendingRelayDevice,
   addRelayDevice,
   consumePairingCode,
   listRelayDevices,
   loadOrCreateHostKey,
   pairingCodeHash,
-  readRelayConfig,
+  readActiveRelayConfig,
+  readRelayPreferences,
   recordRelayConnected,
   type RelayConfig,
+  linkAccountCredential,
   toBase64Url,
   writeRelayConfig,
   writeRelayHostStatus,
@@ -35,6 +39,16 @@ export type RelayHostLog = (
   fields?: Record<string, unknown>,
 ) => void;
 
+/** What an admitted account device gets inside the encrypted session, to sign in to this server. */
+export interface RelayAccountSession {
+  /** A one-time pairing credential of this server, redeemed as a scanned link's is. */
+  readonly credential: string;
+  /** ISO time the credential expires. */
+  readonly expiresAt: string;
+  /** This computer's direct addresses, so the phone tries them before the relay next time. */
+  readonly directEndpoints: ReadonlyArray<{ readonly kind: string; readonly httpBaseUrl: string }>;
+}
+
 export interface RelayHostOptions {
   readonly stateDir: string;
   readonly target: LoopbackTarget;
@@ -44,6 +58,11 @@ export interface RelayHostOptions {
   /** How often the relay settings and paired devices are reread. */
   readonly pollMs?: number;
   readonly now?: () => number;
+  /** Mints the sign-in an admitted account device asks for; none answers it 404. */
+  readonly issueAccountSession?: (device: {
+    readonly deviceId: string;
+    readonly label: string;
+  }) => Promise<RelayAccountSession>;
 }
 
 export interface RelayHost {
@@ -53,9 +72,18 @@ export interface RelayHost {
 }
 
 /** Messages the relay sends on the control socket. */
-type ControlMessage =
-  | { readonly type: "hello"; readonly hostId: string }
-  | { readonly type: "session"; readonly sessionId: string; readonly deviceId: string };
+type SessionMessage = {
+  readonly type: "session";
+  readonly sessionId: string;
+  readonly deviceId: string;
+  /** "account": a phone the Console's relay vouches for as the owner's; else one paired here. */
+  readonly kind: "paired" | "account";
+  /** The phone's name, for an account device. */
+  readonly label: string;
+};
+type ControlMessage = { readonly type: "hello"; readonly hostId: string } | SessionMessage;
+
+const MAX_LABEL_LENGTH = 120;
 
 const parseControlMessage = (data: string): ControlMessage | null => {
   try {
@@ -68,7 +96,13 @@ const parseControlMessage = (data: string): ControlMessage | null => {
       typeof value.sessionId === "string" &&
       typeof value.deviceId === "string"
     ) {
-      return { type: "session", sessionId: value.sessionId, deviceId: value.deviceId };
+      return {
+        type: "session",
+        sessionId: value.sessionId,
+        deviceId: value.deviceId,
+        kind: value.kind === "account" ? "account" : "paired",
+        label: typeof value.label === "string" ? value.label.trim().slice(0, MAX_LABEL_LENGTH) : "",
+      };
     }
   } catch {
     // Not JSON: ignored like any message this version does not know.
@@ -76,38 +110,68 @@ const parseControlMessage = (data: string): ControlMessage | null => {
   return null;
 };
 
+type Admission = "allowed" | "refused" | "pending";
+
 /**
  * Admits a device whose key is paired with this device id, or one that brings an unused pairing
- * code minted for it; that pairs its key.
+ * code minted for it; that pairs its key. On the LibraOS Console's relay, an account device is let
+ * in without a code, or queued for approval while that is required here.
  */
 const authorizeRelayDevice = async (input: {
   readonly stateDir: string;
-  readonly deviceId: string;
+  readonly config: RelayConfig;
+  readonly message: SessionMessage;
   readonly deviceKey: Uint8Array;
   readonly claims: HandshakeClaims;
   readonly now: number;
-}): Promise<boolean> => {
+}): Promise<Admission> => {
+  const { deviceId } = input.message;
   const publicKey = toBase64Url(input.deviceKey);
   const devices = await listRelayDevices(input.stateDir);
-  if (devices.some((entry) => entry.publicKey === publicKey && entry.deviceId === input.deviceId)) {
-    return true;
+  if (devices.some((entry) => entry.publicKey === publicKey && entry.deviceId === deviceId)) {
+    return "allowed";
   }
-  if (input.claims.pairing === undefined) return false;
-  const grant = await consumePairingCode(
-    input.stateDir,
-    input.claims.pairing,
-    input.deviceId,
-    input.now,
-  );
-  if (grant === null) return false;
+  // A relay connected by hand vouches for nobody: only the Console knows the owner's account.
+  if (input.message.kind === "account" && input.config.source === "libraos") {
+    const at = new Date(input.now).toISOString();
+    if ((await readRelayPreferences(input.stateDir)).requireApproval) {
+      await addPendingRelayDevice(input.stateDir, {
+        deviceId,
+        publicKey,
+        label: input.message.label,
+        requestedAt: at,
+      });
+      return "pending";
+    }
+    await addRelayDevice(input.stateDir, {
+      deviceId,
+      publicKey,
+      label: input.message.label,
+      addedAt: at,
+      kind: "account",
+    });
+    return "allowed";
+  }
+  if (input.claims.pairing === undefined) return "refused";
+  const grant = await consumePairingCode(input.stateDir, input.claims.pairing, deviceId, input.now);
+  if (grant === null) return "refused";
   await addRelayDevice(input.stateDir, {
-    deviceId: input.deviceId,
+    deviceId,
     publicKey,
     label: grant.label,
     addedAt: new Date(input.now).toISOString(),
     pairingCodeHash: pairingCodeHash(input.claims.pairing),
   });
-  return true;
+  return "allowed";
+};
+
+const answerJson = (stream: MuxStream, status: number, body: unknown) => {
+  stream.sendHead({
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+  stream.write(new TextEncoder().encode(JSON.stringify(body)));
+  stream.end();
 };
 
 const sameConfig = (a: RelayConfig | null, b: RelayConfig) =>
@@ -144,12 +208,13 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
 
   // Settings and `relay status` run apart from this socket, so its state is kept on disk.
   let statusWritten = Promise.resolve();
-  const reportStatus = (connected: boolean, notAllowed = false) => {
+  const reportStatus = (connected: boolean, refused?: "not-allowed" | "removed") => {
     statusWritten = statusWritten
       .then(() =>
         writeRelayHostStatus(options.stateDir, {
           connected,
-          ...(notAllowed ? { notAllowed } : {}),
+          ...(refused === "not-allowed" ? { notAllowed: true } : {}),
+          ...(refused === "removed" ? { removed: true } : {}),
           at: new Date(now()).toISOString(),
           pid: process.pid,
         }),
@@ -166,11 +231,36 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
     }
   };
 
+  const answerAccountSession = (message: SessionMessage, stream: MuxStream) => {
+    // Its body, if any, is read and dropped; the answer does not depend on it.
+    stream.onEvent = (event) => {
+      if (event.type === "data") stream.release(event.credit);
+    };
+    const issue = options.issueAccountSession;
+    if (message.kind !== "account" || issue === undefined) {
+      answerJson(stream, 404, { error: "not_found" });
+      return;
+    }
+    void issue({ deviceId: message.deviceId, label: message.label })
+      .then(async (issued) => {
+        if (!(await linkAccountCredential(options.stateDir, message.deviceId, issued.credential))) {
+          // Revoked while the credential was minted.
+          answerJson(stream, 403, { error: "revoked" });
+          return;
+        }
+        if (!stream.closed) answerJson(stream, 200, issued);
+      })
+      .catch((cause: unknown) => {
+        log("warn", "Could not sign in the account device", { cause: String(cause) });
+        if (!stream.closed) answerJson(stream, 503, { error: "unavailable" });
+      });
+  };
+
   const openSession = (
     config: RelayConfig,
     hostKey: KeyPair,
     hostId: string,
-    message: { readonly sessionId: string; readonly deviceId: string },
+    message: SessionMessage,
   ) => {
     const socket = new WebSocket(
       relayEndpoint(
@@ -198,13 +288,19 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
       authorize: (deviceKey, claims) =>
         authorizeRelayDevice({
           stateDir: options.stateDir,
-          deviceId: message.deviceId,
+          config,
+          message,
           deviceKey,
           claims,
           now: now(),
         })
-          .then(async (allowed) => {
-            if (allowed) {
+          .then(async (admission) => {
+            if (admission === "pending") {
+              // Closed here with its own code, so the phone says it waits rather than "refused".
+              session.close(SessionCloseCode.PENDING_APPROVAL, "pending_approval");
+              return false;
+            }
+            if (admission === "allowed") {
               await recordRelayConnected(
                 options.stateDir,
                 message.deviceId,
@@ -215,7 +311,7 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
                 }),
               );
             }
-            return allowed;
+            return admission === "allowed";
           })
           .catch((cause: unknown) => {
             log("warn", "Relay device check failed", { cause: String(cause) });
@@ -226,7 +322,10 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
         mux = new Multiplexer({
           role: "host",
           send: (frame) => opened.send(frame),
-          onHttpStream: (stream, open) => forwardHttpStream(target, stream, open),
+          onHttpStream: (stream, open) =>
+            open.path === RELAY_ACCOUNT_SESSION_PATH && open.method === "POST"
+              ? answerAccountSession(message, stream)
+              : forwardHttpStream(target, stream, open),
           onWsStream: (stream, open) => forwardWsStream(target, stream, open),
         });
       },
@@ -268,7 +367,8 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
         if (ended) return;
         ended = true;
         clearInterval(poll);
-        if (code === RELAY_CLOSE_NOT_ALLOWED) reportStatus(false, true);
+        if (code === RELAY_CLOSE_NOT_ALLOWED) reportStatus(false, "not-allowed");
+        else if (code === 4401 || code === 4403) reportStatus(false, "removed");
         else if (controlOpen) reportStatus(false);
         controlOpen = false;
         control = undefined;
@@ -282,7 +382,7 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
       };
       endControl = () => finish();
       const poll = setInterval(() => {
-        void readRelayConfig(options.stateDir)
+        void readActiveRelayConfig(options.stateDir)
           .then((next) => {
             if (!sameConfig(next, current)) finish();
           })
@@ -322,7 +422,7 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
   const waitUnlessConfigChanges = async (ms: number, config: RelayConfig) => {
     for (let left = ms; left > 0 && !isStopped(); left -= pollMs) {
       await sleep(Math.min(pollMs, left));
-      const next = await readRelayConfig(options.stateDir).catch(() => config);
+      const next = await readActiveRelayConfig(options.stateDir).catch(() => config);
       if (!sameConfig(next, config)) {
         // The refusal was for the old settings; the page must not keep showing it.
         reportStatus(false);
@@ -336,7 +436,7 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
     while (!isStopped()) {
       let config: RelayConfig | null = null;
       try {
-        config = await readRelayConfig(options.stateDir);
+        config = await readActiveRelayConfig(options.stateDir);
       } catch (cause) {
         log("warn", "Could not read the relay settings", { cause: String(cause) });
       }

@@ -2676,6 +2676,9 @@
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
   "714fc58594f960e9": [["seconds"], "s"],
+  "cf640d931f079bd3": "Sign in to LibraOS to reach your computers.",
+  "24dfca6468943dba": "Could not reach LibraOS. Check your connection and try again.",
+  "f80d16ee5937d0cd": "LibraOS could not start a sign-in. Try again in a moment.",
   "b153ba11b13829e6": [
     "Approve this device on ",
     ["host"],
@@ -2908,6 +2911,9 @@
     ["host"],
     ", a different machine. Add it as its own environment instead."
   ],
+  "01afc4954e940197": "The computer did not open a session for this account.",
+  "e0e73f5be0057889": "This app cannot reach computers through the relay.",
+  "f05cae8680fbc113": "Waiting for approval on that computer.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Connect to this environment before pairing directly.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -9619,7 +9625,7 @@
     " monthly limit"
   ],
   "eb0deb33c2dc0e9e": "The gateway saved it when the spending limit was reached. Its disk is kept; wake it once the limit allows more, or raise the limit in Engine’s config.toml.",
-  "d217e65c31711c46": "Opened from another computer. Manage it from there.",
+  "aaca5335bf8077d4": "Opened from another computer or another LibraOS Engine. Manage it from there.",
   "ab56f6ac9fed7b11": "Opened by an AI session.",
   "76e1e3b9349e773e": "Save",
   "4d82b54adad6e8b5": "Waking…",
@@ -9637,6 +9643,7 @@
     ". Starting the machine and LibraOS Engine inside it takes a few minutes."
   ],
   "1d6db8abc0d689cc": "New workspace",
+  "7135838a9ae97fa4": "Repository to check out (optional)",
   "6d2f7233f0345005": [
     "Spending limit (",
     {
@@ -9676,6 +9683,7 @@
     ") into this workspace"
   ],
   "39a3f5cc1e7e5f51": "Its token works for tasks inside until you remove it there or remove the workspace.",
+  "8f0b9c1efb7163ba": "Enter the repository as OWNER/REPO, or leave it empty.",
   "7f0099ebf8d828f8": "Use lowercase letters, digits and hyphens, starting with a letter or digit.",
   "82af73a10cdfa071": "Git identity set from this computer.",
   "804c40ce98ffcb30": "GitHub sign-in brought in.",
@@ -9706,6 +9714,32 @@
     },
     " from this computer, but the gateway didn’t confirm. It may still be running and billed: check your LibraOS account."
   ],
+  "eae3265424e3edb6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " isn’t checked out in ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " yet: GitHub was brought in after LibraOS Engine opened it, too late to clone it. A task there can’t start until it is."
+  ],
+  "ecff00acea2d078c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " isn’t checked out in ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " yet: GitHub isn’t signed in inside it, so LibraOS Engine couldn’t clone it. A task there can’t start until it is."
+  ],
+  "dd6ec662d45578d0": "Run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can start in it. It’s safe to run again.",
+  "87824d4e3aab3b39": "Set GitHub under Credentials, or run gh auth login in Terminal. Then run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can start in it. It’s safe to run again.",
   "9709e617524e1931": ["Environment: ", ["names"]],
   "48bd180a89e8984d": ["Not given to agents until these are set: ", ["names"]],
   "e90a538c9d3133c3": "Saved; type to replace",
@@ -9859,6 +9893,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Details of ", ["name"]],
+  "871625f40ba78a3d": "Close dash",
   "ec4f4829528daad0": "Close terminal",
   "403a00a83147e8e3": "Starting terminal…",
   "b0e84e35de44a0c3": "Terminal",
@@ -9866,7 +9901,7 @@
   "8dbd1af8b465b39a": "Ports",
   "dd2ab1b866d1c1a3": "Dash",
   "d7d8e0b8bf27fd76": "The workspace’s own task board, opened in your browser.",
-  "871625f40ba78a3d": "Close dash",
+  "e2ef877f0b413e2c": "The workspace’s own task board, on the computer that runs this LibraOS Next server.",
   "1df00de05b51b3cb": "Opening dash…",
   "e32354223110eee5": "Open dash",
   "9a9a0b180431832f": "Credentials",
@@ -9875,6 +9910,8 @@
   "85dce58cc95211df": "Show",
   "9807a16f5d609c2c": "The dash opened in your browser. It runs until you close it here.",
   "48b13cebee0c5676": "The SSH session ended.",
+  "eceb38abac0d2a40": "The dash runs on the computer that runs this LibraOS Next server, so it didn’t open here. It runs until you close it here.",
+  "10b7fa77d976bfa6": "Its address on that computer:",
   "ef411c0d89c9eed1": "The connected Computing Gateway has workspaces turned off.",
   "76c5223fcdcbed25": "Workspaces can only be managed from a person’s session, not an agent’s.",
   "4c4d6961131cdca2": "This workspace doesn’t allow AI sessions. Turn on Allow AI sessions in its details first.",
@@ -10732,28 +10769,53 @@
   "4823ccd183e30468": "App views are off in this environment. The tool's text result is shown instead.",
   "6d58c7f4aea5a260": "Show app views from tools",
   "8882619fb20e29df": "A connector's tool can return a view, such as an email preview, shown in the chat in a sandboxed frame. Off, only the tool's text result is shown.",
+  "8c7fb3fc6c822ae6": ["Billed to ", ["plan"], " subscription"],
+  "0e76dd406bc4aab5": "Billed to your subscription",
+  "ab3a4171b4eb6f7c": "Uses your LibraOS plan allowance",
+  "f2be1336e004d645": "Billed to the LibraOS account that owns this key",
+  "f365e43eb1b70cef": "Billed per token from LibraOS credits",
+  "91935319f42cde9e": ["Billed per token (", ["source"], ")"],
+  "b953534dcdccaab9": "Billed per token (API key)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Connectors",
   "3625049ca3119da9": "Skills",
   "cff83f587a9f214b": "Customize",
   "d2bbafbd1f0b3c3f": "Customize",
   "a7c7bf41d6b72f87": "Customize requires read access to this environment.",
-  "6b268e06ed44479c": "Relay",
+  "37594e7aadec2c39": "Phone",
+  "65fd5ba6f3e8d643": "Connect a phone",
+  "ffa8fb0b937b12d6": "Waiting for your approval",
+  "dc3efd230fd7c520": "Remote access",
   "993b0c7f131b6441": ["The relay settings could not be read: ", ["error"]],
   "678d8446bc60eaa9": "Remote access is off",
   "c863f2fdc4d1079f": "Remote access through LibraOS",
+  "6b268e06ed44479c": "Relay",
   "8723826ee729de6d": "The relay has not told this computer its host id yet.",
   "d13e82c4ec63aa69": ["Host id ", ["hostId"]],
   "4b600395ccdec9fc": "Connection",
-  "05e0e3b3a6d61378": "The server is connected to the relay; paired devices can reach it.",
+  "b82c87edfcf0bc7e": "The server is connected to the relay; your devices can reach it.",
+  "51bad2cf29164505": "Remote access is off on this computer. Phones reach it only on this network, and it stays off when you sign in again.",
+  "929b10f41a866276": "The relay no longer accepts this computer's token. Connect it again with lnext relay connect.",
   "c7e362347013e0ac": "Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.",
   "cf2d670baa7ff793": "The server is not connected to the relay right now. It retries on its own while it runs.",
   "923433741e1c10a2": "Connected",
+  "30744965b7824336": "Off",
   "fd22687cbd3524a3": "Not allowed",
-  "a40a2a5306f9a00c": "Relay devices",
+  "956adcc722552806": "Removed",
+  "0fe381ad327adac9": "Ask before a new phone connects",
+  "b3cc68f5a2e6c723": "A phone that signs in to your LibraOS account waits until you approve it on this computer. Phones you already let in are not asked again.",
+  "dd52aea15db9ef48": "Devices",
   "43ea6809256b50db": "Unnamed device",
+  "3cfb2cd31bc1bba4": ["Signed in to your LibraOS account · asked ", ["time"]],
+  "d9634919b07d7391": ["Decline ", ["name"]],
+  "5111fe5a488bbaf6": ["Approve ", ["name"]],
   "d5b874ec2d5f3570": "Not connected since it was paired",
   "02bd7fbe438241b8": ["Last connected ", ["time"]],
+  "13df392b1ea98597": [
+    "Revoke ",
+    ["name"],
+    "?\nThis computer deletes its key and closes its connection. While it stays signed in to your LibraOS account it can ask again; turn on \"Ask before a new phone connects\" to decide then."
+  ],
   "3b4467fc4db2adcb": [
     "Revoke ",
     ["name"],
@@ -10764,14 +10826,15 @@
     "Its key is deleted here, so it cannot get in, but the relay did not drop it: ",
     ["error"]
   ],
+  "23e2eae91d59cc54": ["Signed in to your LibraOS account · added ", ["time"]],
   "960b268a2d7a2bfa": ["Paired ", ["time"]],
   "4e1e8de4fae40bc8": ["Revoke ", ["name"]],
   "0f789aa53e979191": "Revoking…",
   "c3634a39f8c033a6": "Revoke",
   "33fff294d72270a0": "This connection cannot view this computer's relay or its devices.",
   "b708627c1c887f47": "Reading the relay settings…",
-  "cade82967e85087a": [
-    "Sign in to LibraOS to reach this computer from the web and paired phones anywhere, end-to-end encrypted. Or connect your own relay with",
+  "fe4ed45e9114dfdb": [
+    "Sign in to LibraOS to reach this computer from your phones and the web anywhere, end-to-end encrypted. Or connect your own relay with",
     " ",
     {
       "t": "code",
@@ -10780,7 +10843,9 @@
     },
     "."
   ],
-  "f3bd00a00b2bd87b": "No devices are paired through the relay. A pairing link made while the relay is on pairs the phone that opens it.",
+  "6801932257cc77ed": "LibraOS no longer has this computer: it was removed from your account, or the account signed out or was deleted. Turn remote access on again to sign it back in.",
+  "7d88d9ec90bf27f4": "No devices reach this computer through remote access yet. A phone that scans the code above while remote access is on appears here.",
+  "a5d211c810f56b07": "Decline",
   "ae9940b445a16ce2": "Work left",
   "733d7868da104e3b": "The agent says work is left",
   "2de9a58927866c76": "Hand it to a worker, or keep going in this chat. Nothing starts until you confirm.",
@@ -10844,6 +10909,7 @@
   "128fd4abd4587ffb": ["Workspace ", ["name"], " (saved at its spending limit)"],
   "173546e4cd0b9738": ["Workspace ", ["name"], " (can’t be reached)"],
   "7649181bd2173f19": "Automatic",
+  "407be2da15d413bf": "Cloud Workers (not set up on this machine)",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
   "9a6aca30c6a5e148": "Claude (Claude Code)",
@@ -11270,6 +11336,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "c4ed0a68ee621b46": ["about ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "In workspace ",
     {
@@ -11278,6 +11345,58 @@
     }
   ],
   "9db1f4bd56357a35": "The workspace is saved or can’t be reached. These are the tasks it last reported.",
+  "b72402de5c66a906": "Reading the task…",
+  "a072898b9409a3f7": "Update this environment’s LibraOS Next server to see this task’s details.",
+  "669a58a04af69d10": "The workspace hasn’t reported this task’s details yet.",
+  "fdc9594a73c00292": "The workspace is saved or can’t be reached. This is what it last reported.",
+  "d3e8bb7d23e4f51a": "State",
+  "da8810df563702e9": "No check",
+  "58e9866cf46ffecc": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "hasn’t run yet"
+  ],
+  "f1c5782d4cd101b8": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": passed"
+  ],
+  "4612a72bebb1d1b2": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": failed"
+  ],
+  "c44c2e71db4ccc9c": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": not verified"
+  ],
+  "16062ac4bcd9ab9e": "Note",
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
   "9c96c6d763302f90": "Waiting for the recipient to pick up this task",
   "24a450628f465493": "Waiting for a remote worker",
@@ -11375,6 +11494,11 @@
   "f4c5893465a8583d": "working directory",
   "7dba5f3531924961": "Git repository",
   "927800d0b18fbbb4": "Git name and email",
+  "302a847e2140145d": "an answer from LibraOS Engine",
+  "37502ad92e71a3a4": ["a fix for LibraOS Engine’s “", ["detail"], "”"],
+  "0b561b69b06803eb": "a passing LibraOS Engine check",
+  "603747f4d94ae7ea": [["worker"], " sign-in"],
+  "ada1e79ee48f5419": "LibraOS Engine setup",
   "b4469d4ea464e04c": ["Still needed: ", ["items"]],
   "1b79458818026bd9": "Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",
   "0119bdbc7273f43f": "Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",
@@ -11895,8 +12019,14 @@
   "0ed645b93e33d0b7": "Fast",
   "12cf096dc7f93d43": "Standard",
   "bb399ba03b0d9286": "Lets the agent split the task, run subagents in parallel and verify their results. Uses many times the tokens.",
+  "926e99fc6437dc2a": "Normal speed. Uses your subscription's quota at the usual rate. The default.",
+  "aec69dabecbcbb8e": "Normal speed. Uses your LibraOS plan allowance at the usual rate. The default.",
   "6f373c547173540c": "Normal speed and price. The default.",
+  "ea176959ede34c04": "Normal speed. The default.",
+  "957eed2d7175155c": "Same model with faster output. Uses your subscription's quota faster.",
+  "d371a422188bac53": "Same model with faster output. Uses your LibraOS plan allowance faster.",
   "86e837cbca5b10c0": "Same model with faster output, at a higher price per token.",
+  "5860f42abb976bf4": "Same model with faster output. Costs more than Standard.",
   "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Cancel",
   "b4707ca271ed6492": "Decline",
@@ -12175,7 +12305,6 @@
   "27c5912abdd81aef": "Use this link",
   "2e0d5a4cbdfc4afd": "Link",
   "a752a4c8a0a665c4": "Machine",
-  "a5d211c810f56b07": "Decline",
   "481373fbd4042755": "Only a session that manages access here can answer this.",
   "474774458cbb272c": "Address",
   "89a68ae66d9266dc": "This app has no address for a machine that another machine can reach. Enter its https or Tailscale address.",
@@ -12383,11 +12512,28 @@
   ],
   "5e304d3afa0b58f1": "Cut off by a steer",
   "dbdf26fb80490877": "Included",
-  "74dfc120a3a6fccf": "Metered",
   "5c5653a79618441c": [
     "Billed to your subscription (",
     ["source"],
     "): uses its quota, not per-token charges."
+  ],
+  "cff6b1f74c452cd9": "Plan",
+  "97217c5043cdef17": [
+    "Covered by your LibraOS plan (",
+    ["source"],
+    "): uses your plan allowance first, then credits."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Billed to the LibraOS account that owns this key (",
+    ["source"],
+    "), which may not be the one you're signed in to."
+  ],
+  "74dfc120a3a6fccf": "Metered",
+  "3a8a046c7efac934": [
+    "Billed per token (",
+    ["source"],
+    "): each turn is charged from your LibraOS credits."
   ],
   "c912bd73cf2a47ce": [
     "Billed per token (",
@@ -14319,7 +14465,6 @@
   "e6f93efffccbd441": "Check the host connection and network access, then retry. Your device settings are saved.",
   "c2f635b894a95b7a": "Step 1 of 2: open device",
   "6da5b0ba7637ae19": "Step 2 of 2: connect video",
-  "dd52aea15db9ef48": "Devices",
   "5416332145a621cd": "Opening device…",
   "aaab386121a03a5d": "Starting device…",
   "cce1a74db19ce7ce": "Installing device support…",
@@ -19866,7 +20011,6 @@
   "d3866ead082d14e5": "Add keybinding",
   "d4345c90894a3220": "Open keybindings.json",
   "e56a8d51219efaa0": "No keybindings match your search.",
-  "30744965b7824336": "Off",
   "67b629d0f2dcabdb": "When I ask",
   "22a18840ed2b93cd": "Agents send no feedback to the LibraOS Next team.",
   "84efc6101245da23": "When you ask, agents show you a short report about LibraOS Next and send it to the LibraOS Next team if you approve.",
@@ -23672,7 +23816,7 @@
   "4789486105d5b4aa": "model api api key openai openrouter anthropic ollama lm studio custom endpoint base url thread titles commit messages",
   "ba742ef27be1950e": "Health check interval",
   "17705d2a5c2f4986": "refresh availability versions auth state models background probes seconds off",
-  "e48b13085df3c554": "relay remote access phone devices revoke paired end-to-end encrypted any network",
+  "f1304a8413576c37": "phone mobile scan code qr connect relay remote access devices approve revoke paired end-to-end encrypted any network",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
   "d0a704131bf21945": "tools mcp server add edit remove sign in sign out oauth gateway connector token revoke",
   "152ac21fae301582": "import mcp servers claude codex grok cursor kiro antigravity config",
@@ -25162,10 +25306,32 @@
   "819c3ca502415a0b": "The local environment is disabled.",
   "79183ccad52902e4": "Terminal input",
   "44d5235a44eca3e1": "Terminal scrollback",
-  "26700971afd12738": "Turn off remote access?\nPaired devices can no longer reach this computer from other networks. They stay paired for when you turn it on again.",
-  "4c839683ab1c7125": "Remote access was not turned off.",
-  "007d4b865c68a6d9": "Turning off…",
-  "688280f8a1e75025": "Turn off",
+  "75b0ece088f1f687": "Could not reach LibraOS.",
+  "e4fdc684e04b5b53": "The sign-in code ran out. Start again.",
+  "174b19f6aab1b13f": "The sign-in was not approved.",
+  "adaecc6c9109dcb7": "This device was signed out of your LibraOS account. Sign in again.",
+  "821e6fcdec84ff7e": "LibraOS could not finish the sign-in. Try again.",
+  "10455d86a7958f3d": "Your computers",
+  "3fd82e0450fe756b": "See all your computers here",
+  "c487884e66d515e4": "Sign in to LibraOS and every computer where you turned on remote access is listed below, ready to open.",
+  "d153cbe68eff0774": "Approve the sign-in in your browser",
+  "a08e827316d9bdf6": "Computers where you turned on remote access are added to the environments below when they are online.",
+  "334faade19f3036f": "Waiting for approval. On that computer, open Settings, then Phone, and approve this device.",
+  "56ede0b47469eb0a": "Offline. Open LibraOS Next on that computer.",
+  "e574c18a59dfdad6": "LibraOS could not check this computer.",
+  "7a59c63b6016ae68": [
+    "Check that the page shows",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "282567ad6d3ca736": "Turn on remote access",
   "a2f98942541276f3": [
     "Approve in your browser to turn on remote access. Check that the page shows",
@@ -25180,8 +25346,24 @@
     },
     "."
   ],
+  "315ab250d5079215": "The code could not be made.",
+  "e5a2fdda73e74762": "Code to connect a phone to this computer",
+  "7b3f1cd747fdb801": "This connection cannot add a phone to this computer.",
+  "133a69bd076bbf44": "Show a new code",
+  "ff6e112e63c844f5": "Making a code…",
+  "945c7e461bc0fddb": "A phone cannot reach this computer yet. Turn on remote access below, or turn on Network access in Environments to connect on this network.",
+  "a062542e0d598cfc": "Scan this code with the LibraOS app on your phone.",
+  "7e5f0cce7d168403": "It connects while the phone is on this network. Turn on remote access below to reach this computer from anywhere.",
+  "bd7fa58ba3eea861": "It connects from anywhere, end-to-end encrypted, and uses this network directly when the phone is on it. The code is replaced every few minutes.",
+  "c896a540d8b29921": "A phone",
+  "ec0a9a6501a0639b": [["name"], " connected to this computer"],
+  "72a4ea3b4f576694": "It is signed in to your LibraOS account.",
+  "c46269bfea125ad6": "Open Phone settings",
+  "5618fd0784c51aac": [["name"], " wants to connect to this computer"],
+  "53859bd2172be08b": "It is signed in to your LibraOS account and waits for your approval.",
   "4253a73232769b8e": "Remote access isn't included in your LibraOS plan. Choose a plan that includes it on Plans.",
   "5712e81d0c51a3c4": "Open Plans",
+  "386f58598ecc100f": "That computer already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on that computer, or choose a plan with more on Plans.",
   "64b2bacf7df9fe6e": "Could not save the relay keys in this browser.",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",

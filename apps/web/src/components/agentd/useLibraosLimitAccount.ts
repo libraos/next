@@ -1,8 +1,10 @@
+import type { LibraosSignInFacts } from "@t3tools/client-runtime/providerSubProviders";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   type LibraosReading,
   type LimitAccount,
   libraosLimitAccount,
+  libraosPlanAllowance,
   nextLibraosReading,
 } from "@t3tools/shared/usageLimits";
 import { libraosCopy } from "@t3tools/shared/usageLimitsCopy";
@@ -10,13 +12,11 @@ import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useAgentdCloudBalance } from "../../lib/agentdState";
+import { useLibraosGateway } from "../../lib/libraosGatewayState";
 
-/** The LibraOS account as a usage row, or null; a failed read keeps the last good one. */
-export function useLibraosLimitAccount(
-  environmentLabel: (environmentId: EnvironmentId) => string | null,
-): LimitAccount | null {
-  const messages = useMessages();
-  const { environmentId, data, dataUpdatedAt } = useAgentdCloudBalance();
+/** The last good LibraOS reading; `settled` is false while the first read is still out. */
+function useLibraosReading(target?: EnvironmentId | null, enabled = true) {
+  const { environmentId, data, dataUpdatedAt, isPending } = useAgentdCloudBalance(target, enabled);
   const [kept, setKept] = useState<{
     readonly data: typeof data;
     readonly reading: LibraosReading | null;
@@ -26,7 +26,34 @@ export function useLibraosLimitAccount(
     reading = nextLibraosReading(kept.reading, data, dataUpdatedAt);
     setKept({ data, reading });
   }
+  return { environmentId, reading, settled: data !== null || !isPending };
+}
+
+/** The LibraOS account as a usage row, or null; a failed read keeps the last good one. */
+export function useLibraosLimitAccount(
+  environmentLabel: (environmentId: EnvironmentId) => string | null,
+): LimitAccount | null {
+  const messages = useMessages();
+  const { environmentId, reading } = useLibraosReading();
   const label = environmentId === null ? null : environmentLabel(environmentId);
   if (environmentId === null || label === null) return null;
   return libraosLimitAccount(reading, { environmentId, label }, libraosCopy(messages));
+}
+
+/**
+ * What ties the LibraOS Gateway's own agents to the sign-in on an environment's agentd: whether its
+ * account has a plan allowance, which Gateway use draws on before credits, and whether the Gateway
+ * key was made by that sign-in rather than pasted, so the account is the key's. Each is null until
+ * read; read only while `enabled`.
+ */
+export function useLibraosSignInFacts(
+  target: EnvironmentId | null | undefined,
+  enabled: boolean,
+): LibraosSignInFacts {
+  const { reading, settled } = useLibraosReading(target, enabled);
+  const gateway = useLibraosGateway(target, enabled).data;
+  return {
+    plan: settled ? (reading?.plan ? libraosPlanAllowance(reading.plan) !== null : false) : null,
+    keyFromSignIn: gateway?.connected ? gateway.account !== null : null,
+  };
 }

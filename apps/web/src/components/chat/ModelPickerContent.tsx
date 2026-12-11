@@ -9,6 +9,7 @@ import {
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   customGatewayIdOfInstance,
   isGatewayInstanceId,
+  isLibraosGatewayInstanceId,
   isManagedDriverAllowed,
   isProviderDriverOffered,
 } from "@t3tools/contracts";
@@ -21,6 +22,7 @@ import {
 import {
   gatewayNameOfInstance,
   groupModelsBySubProvider,
+  isLibraosGatewaySource,
   providerBillingRoute,
   providerSourceLabel,
   subProviderSectionTitle,
@@ -40,6 +42,7 @@ import {
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
 import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
+import { useLibraosSignInFacts } from "../agentd/useLibraosLimitAccount";
 import { barColor } from "../usage/UsageLimits";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
@@ -442,6 +445,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         entry.driverKind === props.lockedProvider &&
         isManagedDriverAllowed(managedPolicy, entry.driverKind)),
   );
+  const gatewaySourceIds = new Set(
+    instanceEntries.flatMap((entry) =>
+      isLibraosGatewaySource(entry.snapshot) ? [entry.instanceId] : [],
+    ),
+  );
+  // Read only when the Gateway's own agents are listed: no other route depends on the sign-in.
+  const libraosSignIn = useLibraosSignInFacts(
+    props.environmentId ?? undefined,
+    instanceEntries.some((entry) => isLibraosGatewayInstanceId(entry.instanceId)),
+  );
   const isUnconfiguredDefault = (entry: ProviderInstanceEntry) =>
     entry.isDefault && !entry.enabled && !configuredInstances?.[entry.instanceId];
   const offersSetup = (entry: ProviderInstanceEntry) =>
@@ -654,7 +667,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }),
   );
   const billingRouteByInstanceId = new Map(
-    instanceEntries.map((entry) => [entry.instanceId, providerBillingRoute(entry.snapshot)]),
+    instanceEntries.map((entry) => [
+      entry.instanceId,
+      providerBillingRoute(entry.snapshot, libraosSignIn),
+    ]),
   );
   const subProvidersByInstance = new Map(
     instanceEntries.flatMap((entry) =>
@@ -1206,6 +1222,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     sourceColor={sourceColorOf(model)}
                     relayHost={relayHostByInstanceId.get(model.instanceId)}
                     billingRoute={billingRouteByInstanceId.get(model.instanceId)}
+                    billedThroughLibraos={gatewaySourceIds.has(model.instanceId)}
                     sources={
                       !isVariant && row.variants.length > 1
                         ? row.variants.map((variant) => ({

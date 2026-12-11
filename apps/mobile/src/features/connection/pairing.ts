@@ -76,6 +76,18 @@ export function parsePairingUrl(url: string): { host: string; code: string } {
   }
 }
 
+/**
+ * The link to pair with. A scanned or opened link is sent as it came while the address and code
+ * shown are still its own, since it can carry more than those two fields (how to reach the
+ * computer through the relay); an edited field means the person chose another computer or code.
+ */
+export function pairingUrlToSubmit(source: string, host: string, code: string): string {
+  const built = buildPairingUrl(host, code);
+  if (source.trim() === "") return built;
+  const original = parsePairingUrl(source);
+  return buildPairingUrl(original.host, original.code) === built ? source.trim() : built;
+}
+
 /** Why pairing with a loopback address failed: on a phone it names the phone, not the computer. */
 export const LOOPBACK_PAIRING_ERROR = msg(
   "This address reaches only this device. On your computer, make a pairing link with an address this device can reach, such as its local network or Tailscale address.",

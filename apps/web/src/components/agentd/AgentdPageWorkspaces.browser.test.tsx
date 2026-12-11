@@ -4,11 +4,12 @@ import {
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceDefaults,
 } from "@t3tools/contracts";
+import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { fakeTimers, render } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 const fake = vi.hoisted(() => {
@@ -28,6 +29,8 @@ const fake = vi.hoisted(() => {
     disclosureRun: vi.fn(),
     refreshed: vi.fn(),
     listRefreshed: vi.fn(),
+    // The GitHub repository of the project the page opened over.
+    project: null as string | null,
   };
   return fake;
 });
@@ -56,6 +59,37 @@ vi.mock("~/lib/agentdState", async () => {
       refresh: fake.listRefreshed,
     }),
     useAgentdWorkspaceDefaults: () => ({ data: fake.defaults, refresh: fake.refreshed }),
+    useAgentdCloudSetup: (cwd: string | null) => ({
+      data: cwd === null ? null : { project: fake.project },
+    }),
+  };
+});
+vi.mock("./taskPlan", () => ({ useTaskDirectory: () => ({ cwd: "/repo" }) }));
+// Stubbed whole: it and AgentdWorkspaceAccess import each other, and a partial mock of one in a
+// cycle hangs the run.
+vi.mock("./AgentdWorkspaceCredentials", () => ({ AgentdWorkspaceCredentials: () => null }));
+// A running card's Terminal, dash and Credentials, down to the update its credentials report.
+vi.mock("./AgentdWorkspaceAccess", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./AgentdWorkspaceAccess")>();
+  return {
+    ...real,
+    AgentdWorkspaceAccess: (props: {
+      name: string;
+      open?: boolean;
+      details?: ReactNode;
+      onCredentialUpdated?: (item: "git-identity" | "github-token" | "model-key") => void;
+    }) =>
+      props.open ? (
+        <real.WorkspaceDetails name={props.name}>
+          <button type="button" onClick={() => props.onCredentialUpdated?.("git-identity")}>
+            Set {props.name} git identity
+          </button>
+          <button type="button" onClick={() => props.onCredentialUpdated?.("github-token")}>
+            Set {props.name} GitHub
+          </button>
+          {props.details}
+        </real.WorkspaceDetails>
+      ) : null,
   };
 });
 vi.mock("~/state/use-atom-command", () => ({
@@ -86,9 +120,14 @@ const READ: Extract<AgentdWorkspaceDefaults, { state: "read" }> = {
   reason: null,
 };
 
-function setup(defaults: AgentdWorkspaceDefaults, workspaces: AgentdWorkspace[] = []) {
+function setup(
+  defaults: AgentdWorkspaceDefaults,
+  workspaces: AgentdWorkspace[] = [],
+  project: string | null = null,
+) {
   fake.defaults = defaults;
   fake.workspaces = workspaces;
+  fake.project = project;
   fake.run.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { kind: "error", error: { code: "failed", message: "stand-in" } },
@@ -315,6 +354,205 @@ it("shows nothing more after an open with nothing left to set", async () => {
   const card = page.getByRole("listitem").filter({ hasText: "dev" });
   await expect.element(card.getByText("Git identity set from this computer.")).toBeVisible();
   await expect.element(card.getByText("Still to set inside")).not.toBeInTheDocument();
+});
+
+it("checks out the project's repository, or the one typed, in the old-Engine form too", async () => {
+  await using _screen = await setup({ state: "unsupported" }, [], "example/app");
+  const repo = page.getByLabelText("Repository to check out (optional)");
+  await expect.element(repo).toHaveValue("example/app");
+  const open = page.getByRole("button", { name: "Open workspace" });
+  await open.click();
+  await repo.fill("not a repository");
+  await expect
+    .element(page.getByText("Enter the repository as OWNER/REPO, or leave it empty."))
+    .toBeVisible();
+  await expect.element(open).toBeDisabled();
+  await repo.fill("example/other");
+  await page.getByLabelText("New workspace").fill("second");
+  await open.click();
+  expect(sent()).toEqual([
+    { name: "dev", action: "open", repo: "example/app" },
+    { name: "second", action: "open", repo: "example/other" },
+  ]);
+});
+
+it("sends the repository beside the spending limit and the GitHub tick, and none when left empty", async () => {
+  await using _screen = await setup({ ...READ, here: HERE }, [], "example/app");
+  await bring().click();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await page.getByLabelText("Repository to check out (optional)").fill("");
+  await page.getByLabelText("New workspace").fill("second");
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([
+    {
+      name: "dev",
+      action: "open",
+      limit: { per: "day", usd: 20 },
+      repo: "example/app",
+      copyGithub: true,
+    },
+    { name: "second", action: "open", limit: { per: "day", usd: 20 }, copyGithub: true },
+  ]);
+});
+
+const OPENED: AgentdWorkspace = {
+  name: "dev",
+  state: "running",
+  repo: "example/app",
+  problem: null,
+  spentToday: 0,
+  spentMonth: 0,
+  limitPerDay: 20,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: 0.1,
+  currency: "USD",
+  localKey: true,
+};
+
+/** An entry of open's or wake's `to_set`, as the server passes it on. */
+const toSet = (item: "github" | "model_sign_in", reason = `${item} is still to set.`) => ({
+  item,
+  reason,
+  oneOf: true,
+  commands: [],
+});
+
+it("says when open skipped the repository's checkout for want of a GitHub sign-in, and how to finish it", async () => {
+  await using _screen = await setup(READ, [], "example/app");
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [toSet("github"), toSet("model_sign_in")],
+    },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
+  await expect.element(page.getByText(/GitHub isn’t signed in inside it/)).toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "test -d src/app || gh repo clone example/app src/app && libraos-engine workspace setup --repo src/app",
+      ),
+    )
+    .toBeVisible();
+});
+
+it("still gives the clone step when the ticked GitHub sign-in came in after the open", async () => {
+  await using _screen = await setup({ ...READ, here: HERE }, [], "example/app");
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [],
+      filled: [{ item: "github-token", error: null }],
+    },
+  });
+  await bring().click();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText("GitHub sign-in brought in.")).toBeVisible();
+  await expect
+    .element(page.getByText(/GitHub was brought in after LibraOS Engine opened it/))
+    .toBeVisible();
+  await expect.element(page.getByText(/Set GitHub under Credentials/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/gh repo clone example\/app/)).toBeVisible();
+});
+
+it("says nothing more after an open that checked the repository out", async () => {
+  await using _screen = await setup(READ, [], "example/app");
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: [toSet("model_sign_in")] },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/Opening dev/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("model_sign_in is still to set.")).toBeVisible();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+});
+
+it("asks only for GitHub's sign-in after a Wake, whose kept disk may hold the checkout", async () => {
+  await using _screen = await setup(READ, [{ ...OPENED, state: "saved" }]);
+  // Engine names GitHub still to set, but says nothing of a checkout the disk kept.
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [toSet("github", "gh inside has no GitHub sign-in."), toSet("model_sign_in")],
+    },
+  });
+  fake.listRefreshed.mockImplementation(() => fake.list([OPENED]));
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  expect(sent()).toEqual([{ name: "dev", action: "wake" }]);
+  const signIn = page.getByText("gh inside has no GitHub sign-in.");
+  await expect.element(signIn).toBeVisible();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/gh repo clone/)).not.toBeInTheDocument();
+
+  // Another credential leaves it; setting GitHub inside answers it.
+  await page.getByRole("button", { name: "dev", exact: true }).click();
+  await page.getByRole("button", { name: "Set dev git identity" }).click();
+  await expect.element(signIn).toBeVisible();
+  await page.getByRole("button", { name: "Set dev GitHub" }).click();
+  await expect.element(signIn).not.toBeInTheDocument();
+  await expect.element(page.getByText("model_sign_in is still to set.")).toBeVisible();
+});
+
+it("keeps open's clone step after GitHub is set, since the checkout still has to be made", async () => {
+  await using _screen = await setup(READ, [], "example/app");
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: [toSet("github")] },
+  });
+  fake.listRefreshed.mockImplementation(() => fake.list([OPENED]));
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
+  await page.getByRole("button", { name: "dev", exact: true }).click();
+  await page.getByRole("button", { name: "Set dev GitHub" }).click();
+  await expect.element(page.getByText(/gh repo clone example\/app/)).toBeVisible();
+});
+
+const ELSEWHERE: AgentdWorkspace = {
+  name: "ui1",
+  state: "running",
+  repo: null,
+  problem: "opened from another computer or Engine root; its SSH key is not here",
+  spentToday: null,
+  spentMonth: null,
+  limitPerDay: null,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: null,
+  currency: "USD",
+  localKey: false,
+};
+
+it("says once, in its own words, that a workspace was opened elsewhere", async () => {
+  await using _screen = await setup(READ, [
+    ELSEWHERE,
+    { ...ELSEWHERE, name: "here", state: "saved", localKey: true, problem: "Disk full." },
+  ]);
+  await expect
+    .element(
+      page.getByText(
+        "Opened from another computer or another LibraOS Engine. Manage it from there.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText(/its SSH key is not here/)).not.toBeInTheDocument();
+  // A workspace of this computer still shows Engine's problem.
+  await expect.element(page.getByText("Disk full.")).toBeVisible();
+});
+
+it("reads the list again on its own, so a change made elsewhere shows", async () => {
+  using _timers = fakeTimers();
+  await using _screen = await setup(READ, [ELSEWHERE]);
+  expect(fake.listRefreshed).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
 });
 
 it("keeps Wake on a saved workspace's card and Remove behind its name and the question", async () => {

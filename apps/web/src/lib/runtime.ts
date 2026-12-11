@@ -16,10 +16,12 @@ import {
   resolveCloudPublicConfig,
   resolveRelayTracingConfig,
 } from "../cloud/publicConfig";
+import { libraosConsoleOrigin } from "../components/agentd/libraosConsole";
 import * as ClientTracer from "../observability/clientTracer";
 
 function configuredRelayUrl(): string {
-  return resolveCloudPublicConfig().relayUrl ?? "http://relay.invalid";
+  // With no hosted relay, the account's calls go to the LibraOS Console.
+  return resolveCloudPublicConfig().relayUrl ?? libraosConsoleOrigin;
 }
 
 const layerHttpClient = layerRemoteHttpClient(

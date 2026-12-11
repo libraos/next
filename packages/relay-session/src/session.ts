@@ -22,6 +22,8 @@ export const SessionCloseCode = {
   NOT_AUTHORIZED: 4501,
   /** The nonce limit is near; the device reconnects for a fresh handshake. */
   REKEY: 4502,
+  /** An account device waits for the owner to approve it on the host; reason "pending_approval". */
+  PENDING_APPROVAL: 4503,
 } as const;
 
 /** One WebSocket, or anything else that carries whole binary messages in order. */

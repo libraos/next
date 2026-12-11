@@ -405,6 +405,8 @@ const layerAgentd = Layer.mergeAll(
     Layer.provide(layerServerSettings),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(layerGatewayMcp),
+    // Signing out ends the account phones' sessions; memoized, so the server's own instance.
+    Layer.provide(Layer.suspend(() => layerAuth)),
   ),
   CustomGateway.layer.pipe(
     Layer.provide(layerServerSettings),

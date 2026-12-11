@@ -5,7 +5,8 @@ import {
   providerOptionDescription,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
+import type { ProviderBillingRoute } from "@t3tools/client-runtime/providerSubProviders";
+import type { EnvironmentId, ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -35,6 +36,11 @@ import {
   useTraitsSelection,
 } from "./TraitsPicker";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import {
+  type BillingProvider,
+  ModelBillingLine,
+  useModelBilling,
+} from "../agentd/ModelBillingLine";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 type BooleanDescriptor = Extract<ProviderOptionDescriptor, { type: "boolean" }>;
@@ -622,13 +628,35 @@ function SpeedSegment(props: {
   );
 }
 
-function speedDescription(speed: string, gt: ReturnType<typeof useGT>): string | undefined {
-  if (speed === "Standard") return gt`Normal speed and price. The default.`;
-  if (speed === "Fast") return gt`Same model with faster output, at a higher price per token.`;
+/** What Standard and Fast cost depends on who pays: a quota, a plan allowance or each token. */
+function speedDescription(
+  speed: string,
+  route: ProviderBillingRoute | null,
+  gt: ReturnType<typeof useGT>,
+): string | undefined {
+  if (speed === "Standard") {
+    if (route === "subscription")
+      return gt`Normal speed. Uses your subscription's quota at the usual rate. The default.`;
+    if (route === "plan")
+      return gt`Normal speed. Uses your LibraOS plan allowance at the usual rate. The default.`;
+    if (route === "metered") return gt`Normal speed and price. The default.`;
+    return gt`Normal speed. The default.`;
+  }
+  if (speed === "Fast") {
+    if (route === "subscription")
+      return gt`Same model with faster output. Uses your subscription's quota faster.`;
+    if (route === "plan")
+      return gt`Same model with faster output. Uses your LibraOS plan allowance faster.`;
+    if (route === "metered") return gt`Same model with faster output, at a higher price per token.`;
+    return gt`Same model with faster output. Costs more than Standard.`;
+  }
   return undefined;
 }
 
-function SpeedControl(props: { traits: TraitsSelectionInput }) {
+function SpeedControl(props: {
+  traits: TraitsSelectionInput;
+  billingRoute: ProviderBillingRoute | null;
+}) {
   const gt = useGT();
   const traits = useTraitsSelection(props.traits);
   const { speedSelect, fastToggle } = splitSpeed(
@@ -648,7 +676,9 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
               key={option.id}
               checked={option.id === traits.selectValue(speedSelect)}
               label={option.label}
-              description={option.description ?? speedDescription(option.label, gt)}
+              description={
+                option.description ?? speedDescription(option.label, props.billingRoute, gt)
+              }
               onPick={() => traits.changeSelect(speedSelect, option.id)}
             />
           ))
@@ -663,7 +693,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
                     ? gt({ context: "response speed" })`Fast`
                     : gt({ context: "response speed" })`Standard`
                 }
-                description={speedDescription(value ? "Fast" : "Standard", gt)}
+                description={speedDescription(value ? "Fast" : "Standard", props.billingRoute, gt)}
                 onPick={() => traits.changeBoolean(fastToggle.id, value)}
               />
             ))
@@ -767,17 +797,25 @@ function PermissionsMenu(props: {
   );
 }
 
-/** The model picker's footer: speed stays one click away, permissions sit one menu deeper. */
+/**
+ * The model picker's footer: speed stays one click away, permissions sit one menu deeper, and a
+ * line says who pays for the selected model's turns.
+ */
 export function ComposerPickerFooter(props: {
   traits: TraitsSelectionInput | null;
+  /** The selected model's source, whose sign-in says who pays for its turns. */
+  provider?: BillingProvider | null | undefined;
+  environmentId?: EnvironmentId | null | undefined;
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
+  const billing = useModelBilling(props.environmentId, props.provider);
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
-      {props.traits ? <SpeedControl traits={props.traits} /> : null}
+      {props.traits ? <SpeedControl traits={props.traits} billingRoute={billing.route} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
+      <ModelBillingLine billing={billing} provider={props.provider} />
       <PermissionsMenu
         runtimeMode={props.runtimeMode}
         options={props.runtimeModeOptions}

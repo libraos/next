@@ -54,5 +54,6 @@ export function makeRelayDeviceRegistrationRequest(
       notifyOnCompletion: true,
       notifyOnFailure: true,
     },
+    ...(input.preferences.hideNotificationContent === true ? { hideContent: true } : {}),
   };
 }

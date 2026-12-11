@@ -7,7 +7,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { render, stubGlobal } from "../../../test/render";
 
 const LINK = "http://127.0.0.1:41234/login?code=0123456789abcdef0123456789abcdef";
 
@@ -15,6 +15,8 @@ const fake = vi.hoisted(() => ({
   primary: "env-here" as string,
   answers: [] as Array<AgentdWorkspaceSession | AgentdWorkspacePorts>,
   run: vi.fn(),
+  // The desktop app's launcher of links in the system browser.
+  openExternal: vi.fn<(url: string) => Promise<boolean>>(),
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -54,18 +56,14 @@ function setup(
 ) {
   fake.primary = primary;
   fake.answers = answers;
+  fake.openExternal.mockReset().mockResolvedValue(true);
   fake.run.mockReset().mockImplementation(async () => ({
     _tag: "Success",
     value: fake.answers.shift() ?? { kind: "closed" },
   }));
 }
 
-/** The tab a click opens on the web, restored to the real `window.open` when the test ends. */
-function fakeTab() {
-  const tab = { opener: {} as unknown, location: { replace: vi.fn() }, close: vi.fn() };
-  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-  return Object.assign(tab, { [Symbol.dispose]: () => open.mockRestore() });
-}
+const ADDRESS = "127.0.0.1:41234";
 
 it("starts the workspace's SSH terminal, and Close terminal ends it", async () => {
   setup([
@@ -86,18 +84,27 @@ it("starts the workspace's SSH terminal, and Close terminal ends it", async () =
   await expect.element(page.getByText("terminal agentd-workspace-dev/ssh")).not.toBeInTheDocument();
 });
 
-it("opens the dash's one-time link once, in the tab opened during the click", async () => {
-  using tab = fakeTab();
-  setup([{ kind: "dash", signInUrl: LINK }]);
+/** The desktop app, its link launcher the fake's. */
+function desktop() {
+  return stubGlobal("desktopBridge", {
+    getClientPlatform: () => "darwin",
+    openExternal: fake.openExternal,
+  });
+}
+
+it("opens the one-time link the server gives this computer's desktop app, once", async () => {
+  using _bridge = desktop();
+  const open = vi.spyOn(window, "open");
+  setup([{ kind: "dash", address: ADDRESS, signInUrl: LINK }]);
   await using _screen = await render(
     <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
   );
+  await expect.element(page.getByText(/task board, opened in your browser/)).toBeVisible();
   await page.getByRole("button", { name: "Open dash" }).click();
-  await expect.element(page.getByRole("button", { name: "Close dash" })).toBeVisible();
-  expect(window.open).toHaveBeenCalledWith("about:blank", "_blank");
-  expect(tab.opener).toBeNull();
-  expect(tab.location.replace).toHaveBeenCalledTimes(1);
-  expect(tab.location.replace).toHaveBeenCalledWith(LINK);
+  await expect.element(page.getByText(/The dash opened in your browser/)).toBeVisible();
+  expect(fake.openExternal).toHaveBeenCalledExactlyOnceWith(LINK);
+  expect(open).not.toHaveBeenCalled();
+  open.mockRestore();
   await page.getByRole("button", { name: "Close dash" }).click();
   expect(fake.run).toHaveBeenLastCalledWith({
     environmentId: here,
@@ -105,26 +112,80 @@ it("opens the dash's one-time link once, in the tab opened during the click", as
   });
 });
 
-it("closes the tab and shows Engine's message when the dash is refused", async () => {
-  using tab = fakeTab();
+it("shows Engine's message when the dash is refused", async () => {
+  using _bridge = desktop();
   setup([{ kind: "error", error: { code: "failed", message: "No sign-in link." } }]);
   await using _screen = await render(
     <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
   );
   await page.getByRole("button", { name: "Open dash" }).click();
   await expect.element(page.getByText("No sign-in link.")).toBeVisible();
-  expect(tab.close).toHaveBeenCalled();
-  expect(tab.location.replace).not.toHaveBeenCalled();
+  expect(fake.openExternal).not.toHaveBeenCalled();
+  await expect.element(page.getByRole("button", { name: "Open dash" })).toBeVisible();
 });
 
-it("offers no Open dash for another computer's environment, whose loopback isn't this one", async () => {
-  setup([], "env-elsewhere");
+it("tells a web page where the dash runs, opening no tab, even on a loopback page", async () => {
+  // A browser on an SSH forward also sees a loopback page; only the server knows it's local.
+  expect(["localhost", "127.0.0.1"]).toContain(window.location.hostname);
+  const open = vi.spyOn(window, "open");
+  setup([{ kind: "dash", address: ADDRESS }]);
   await using _screen = await render(
     <AgentdWorkspaceAccess environmentId={here} name="dev" open />,
   );
-  await expect.element(page.getByRole("button", { name: "Terminal", exact: true })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Open dash" })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByText(/task board, on the computer that runs this LibraOS Next server/))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect
+    .element(page.getByText(/runs on the computer that runs this LibraOS Next server/))
+    .toBeVisible();
+  await expect.element(page.getByText(ADDRESS, { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/The dash opened in your browser/)).not.toBeInTheDocument();
+  expect(open).not.toHaveBeenCalled();
+  open.mockRestore();
+  await page.getByRole("button", { name: "Close dash" }).click();
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { name: "dev", kind: "dash", open: false },
+  });
 });
+
+it("keeps Close dash beside where the dash runs once the details are shut", async () => {
+  setup([{ kind: "dash", address: ADDRESS }]);
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect.element(page.getByText(ADDRESS, { exact: true })).toBeVisible();
+  await screen.rerender(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect
+    .element(page.getByRole("region", { name: "Details of dev" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Close dash" }).click();
+  expect(fake.run).toHaveBeenLastCalledWith({
+    environmentId: here,
+    input: { name: "dev", kind: "dash", open: false },
+  });
+  await expect.element(page.getByText(ADDRESS, { exact: true })).not.toBeInTheDocument();
+});
+
+it("never opens or shows another computer's dash link in the desktop app", async () => {
+  using _bridge = desktop();
+  // An older server sends its link to every client.
+  setup([{ kind: "dash", signInUrl: LINK }], "env-elsewhere");
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" open />);
+  await page.getByRole("button", { name: "Open dash" }).click();
+  await expect
+    .element(page.getByText(/runs on the computer that runs this LibraOS Next server/))
+    .toBeVisible();
+  await expect.element(page.getByText(ADDRESS, { exact: true })).toBeVisible();
+  expect(screen.container.textContent).not.toContain("code=");
+  expect(fake.openExternal).not.toHaveBeenCalled();
+});
+
+/** `window.open`, so Open loads nothing, restored when the test ends. */
+function stubOpen() {
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  return { [Symbol.dispose]: () => open.mockRestore() };
+}
 
 it("lists what listens in the workspace, forwards a port, opens it and stops", async () => {
   setup([
@@ -138,7 +199,7 @@ it("lists what listens in the workspace, forwards a port, opens it and stops", a
     { kind: "forward", port: 3000, localAddress: "127.0.0.1:3001" },
     { kind: "stopped", port: 3000 },
   ]);
-  using tab = fakeTab();
+  using _open = stubOpen();
   await using _screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
   await page.getByRole("button", { name: "Ports", exact: true }).click();
   expect(fake.run).toHaveBeenLastCalledWith({
@@ -158,7 +219,7 @@ it("lists what listens in the workspace, forwards a port, opens it and stops", a
     "_blank",
     "noopener,noreferrer",
   );
-  expect(tab.location.replace).not.toHaveBeenCalled();
+  expect(window.open).toHaveBeenCalledTimes(1);
   await page.getByRole("button", { name: "Stop forwarding" }).click();
   expect(fake.run).toHaveBeenLastCalledWith({
     environmentId: here,

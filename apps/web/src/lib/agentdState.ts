@@ -300,11 +300,11 @@ export function useAgentdCloudAccount(target: EnvironmentId | null) {
   );
 }
 
-/** The cloud account for the Usage page, through the primary environment's agentd. */
-export function useAgentdCloudBalance() {
-  const environmentId = useAgentdEnvironment(undefined);
+/** The cloud account through an environment's agentd, the primary's unless one is named. */
+export function useAgentdCloudBalance(target?: EnvironmentId | null, enabled = true) {
+  const environmentId = useAgentdEnvironment(target);
   const query = useEnvironmentQuery(
-    environmentId === null
+    environmentId === null || !enabled
       ? null
       : agentdEnvironment.cloudBalance({
           environmentId,
@@ -312,7 +312,12 @@ export function useAgentdCloudBalance() {
         }),
     useMessages(),
   );
-  return { environmentId, data: query.data, dataUpdatedAt: query.dataUpdatedAt };
+  return {
+    environmentId,
+    data: query.data,
+    dataUpdatedAt: query.dataUpdatedAt,
+    isPending: query.isPending,
+  };
 }
 
 export function useAgentdCloudSetup(
@@ -351,7 +356,7 @@ export function useAgentdCloudRepos(query: string | null, target: EnvironmentId 
 }
 
 /** Engine's workspaces, this computer's and the account's others. */
-export function useAgentdWorkspaces(target: EnvironmentId) {
+export function useAgentdWorkspaces(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaces({ environmentId, input: {} }),
@@ -373,6 +378,18 @@ export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaceTasks({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
+/** One task in a workspace, while its row is open. */
+export function useAgentdWorkspaceTask(
+  target: EnvironmentId,
+  input: { readonly name: string; readonly id: string },
+) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workspaceTask({ environmentId, input }),
     useMessages(),
   );
 }

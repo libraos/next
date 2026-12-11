@@ -3360,6 +3360,9 @@
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończono wcześniej",
   "714fc58594f960e9": [["seconds"], "s"],
+  "cf640d931f079bd3": "Zaloguj się do LibraOS, aby połączyć się ze swoimi komputerami.",
+  "24dfca6468943dba": "Nie udało się połączyć z LibraOS. Sprawdź połączenie i spróbuj ponownie.",
+  "f80d16ee5937d0cd": "LibraOS nie mógł rozpocząć logowania. Spróbuj ponownie za chwilę.",
   "b153ba11b13829e6": [
     "Zatwierdź to urządzenie na ",
     ["host"],
@@ -3594,6 +3597,9 @@
     ["host"],
     ", innej maszyny. Dodaj go zamiast tego jako osobne środowisko."
   ],
+  "01afc4954e940197": "Komputer nie otworzył sesji dla tego konta.",
+  "e0e73f5be0057889": "Ta aplikacja nie może połączyć się z komputerami przez relay.",
+  "f05cae8680fbc113": "Czekam na zatwierdzenie na tym komputerze.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Połącz się z tym środowiskiem przed bezpośrednim parowaniem.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -10711,7 +10717,7 @@
     }
   ],
   "eb0deb33c2dc0e9e": "Brama zapisała ją po osiągnięciu limitu wydatków. Jej dysk został zachowany; wybudź ją, gdy limit pozwoli na więcej, lub podnieś limit w pliku config.toml Engine.",
-  "d217e65c31711c46": "Otwarta z innego komputera. Zarządzaj nią stamtąd.",
+  "aaca5335bf8077d4": "Otwarta z innego komputera lub innego LibraOS Engine. Zarządzaj nią stamtąd.",
   "ab56f6ac9fed7b11": "Otwarta przez sesję AI.",
   "76e1e3b9349e773e": "Zapisz",
   "4d82b54adad6e8b5": "Wybudzanie…",
@@ -10729,6 +10735,7 @@
     ". Uruchomienie maszyny i LibraOS Engine w środku zajmuje kilka minut."
   ],
   "1d6db8abc0d689cc": "Nowa przestrzeń robocza",
+  "7135838a9ae97fa4": "Repozytorium do pobrania (opcjonalnie)",
   "6d2f7233f0345005": [
     "Limit wydatków (",
     {
@@ -10768,6 +10775,7 @@
     ") do tej przestrzeni roboczej"
   ],
   "39a3f5cc1e7e5f51": "Jego token działa dla zadań w środku, dopóki go tam nie usuniesz albo nie usuniesz przestrzeni roboczej.",
+  "8f0b9c1efb7163ba": "Wpisz repozytorium jako OWNER/REPO lub zostaw pole puste.",
   "7f0099ebf8d828f8": "Użyj małych liter, cyfr i myślników, zaczynając od litery lub cyfry.",
   "82af73a10cdfa071": "Ustawiono tożsamość Git z tego komputera.",
   "804c40ce98ffcb30": "Przeniesiono logowanie GitHub.",
@@ -10798,6 +10806,32 @@
     },
     " z tego komputera, ale brama tego nie potwierdziła. Może nadal działać i być rozliczana: sprawdź swoje konto LibraOS."
   ],
+  "eae3265424e3edb6": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie jest jeszcze pobrane w ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ": GitHub trafił tam dopiero po otwarciu przez LibraOS Engine, za późno, by je sklonować. Zadanie nie może tam ruszyć, dopóki nie zostanie pobrane."
+  ],
+  "ecff00acea2d078c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie jest jeszcze pobrane w ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ": GitHub nie jest tam zalogowany, więc LibraOS Engine nie mógł go sklonować. Zadanie nie może tam ruszyć, dopóki nie zostanie pobrane."
+  ],
+  "dd6ec662d45578d0": "Uruchom to w Terminalu: sklonuje repozytorium, jeśli jeszcze go nie ma, i przygotuje je tak, aby worker mógł w nim zacząć. Można to bezpiecznie uruchomić ponownie.",
+  "87824d4e3aab3b39": "Ustaw GitHub w sekcji Dane logowania albo uruchom gh auth login w Terminalu. Następnie uruchom to w Terminalu: sklonuje repozytorium, jeśli jeszcze go nie ma, i przygotuje je tak, aby worker mógł w nim zacząć. Można to bezpiecznie uruchomić ponownie.",
   "9709e617524e1931": ["Environment: ", ["names"]],
   "48bd180a89e8984d": ["Not given to agents until these are set: ", ["names"]],
   "e90a538c9d3133c3": "Saved; type to replace",
@@ -10951,6 +10985,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Przestrzeń robocza ", ["name"]],
   "8ba8f98cd6ef40b9": ["Szczegóły ", ["name"]],
+  "871625f40ba78a3d": "Zamknij panel",
   "ec4f4829528daad0": "Zamknij terminal",
   "403a00a83147e8e3": "Uruchamianie terminala…",
   "b0e84e35de44a0c3": "Terminal",
@@ -10958,7 +10993,7 @@
   "8dbd1af8b465b39a": "Porty",
   "dd2ab1b866d1c1a3": "Panel",
   "d7d8e0b8bf27fd76": "Własna tablica zadań przestrzeni roboczej, otwierana w przeglądarce.",
-  "871625f40ba78a3d": "Zamknij panel",
+  "e2ef877f0b413e2c": "Własna tablica zadań przestrzeni roboczej, na komputerze, na którym działa ten serwer LibraOS Next.",
   "1df00de05b51b3cb": "Otwieranie panelu…",
   "e32354223110eee5": "Otwórz panel",
   "9a9a0b180431832f": "Dane logowania",
@@ -10967,6 +11002,8 @@
   "85dce58cc95211df": "Pokaż",
   "9807a16f5d609c2c": "Panel otworzył się w przeglądarce. Działa, dopóki nie zamkniesz go tutaj.",
   "48b13cebee0c5676": "Sesja SSH zakończyła się.",
+  "eceb38abac0d2a40": "Panel działa na komputerze, na którym działa ten serwer LibraOS Next, więc nie otworzył się tutaj. Działa, dopóki nie zamkniesz go tutaj.",
+  "10b7fa77d976bfa6": "Jego adres na tamtym komputerze:",
   "ef411c0d89c9eed1": "Połączony Computing Gateway ma wyłączone przestrzenie robocze.",
   "76c5223fcdcbed25": "Przestrzeniami roboczymi można zarządzać tylko z sesji osoby, nie agenta.",
   "4c4d6961131cdca2": "Ta przestrzeń robocza nie zezwala sesjom AI. Najpierw włącz „Zezwalaj sesjom AI” w jej szczegółach.",
@@ -11827,28 +11864,53 @@
   "4823ccd183e30468": "App views are off in this environment. The tool's text result is shown instead.",
   "6d58c7f4aea5a260": "Show app views from tools",
   "8882619fb20e29df": "A connector's tool can return a view, such as an email preview, shown in the chat in a sandboxed frame. Off, only the tool's text result is shown.",
+  "8c7fb3fc6c822ae6": ["Rozliczane w ramach subskrypcji ", ["plan"]],
+  "0e76dd406bc4aab5": "Rozliczane w ramach subskrypcji",
+  "ab3a4171b4eb6f7c": "Zużywa limit planu LibraOS",
+  "f2be1336e004d645": "Rozliczane na koncie LibraOS, do którego należy ten klucz",
+  "f365e43eb1b70cef": "Rozliczane za token z kredytów LibraOS",
+  "91935319f42cde9e": ["Rozliczane za token (", ["source"], ")"],
+  "b953534dcdccaab9": "Rozliczane za token (klucz API)",
   "60b330d6c0b5f65c": "Plugins",
   "aca65c58e0097e90": "Connectors",
   "3625049ca3119da9": "Umiejętności",
   "cff83f587a9f214b": "Dostosuj",
   "d2bbafbd1f0b3c3f": "Dostosuj",
   "a7c7bf41d6b72f87": "Customize requires read access to this environment.",
-  "6b268e06ed44479c": "Relay",
+  "37594e7aadec2c39": "Telefon",
+  "65fd5ba6f3e8d643": "Połącz telefon",
+  "ffa8fb0b937b12d6": "Czeka na Twoje zatwierdzenie",
+  "dc3efd230fd7c520": "Dostęp zdalny",
   "993b0c7f131b6441": ["The relay settings could not be read: ", ["error"]],
   "678d8446bc60eaa9": "Dostęp zdalny jest wyłączony",
   "c863f2fdc4d1079f": "Dostęp zdalny przez LibraOS",
+  "6b268e06ed44479c": "Relay",
   "8723826ee729de6d": "The relay has not told this computer its host id yet.",
   "d13e82c4ec63aa69": ["Host id ", ["hostId"]],
   "4b600395ccdec9fc": "Connection",
-  "05e0e3b3a6d61378": "The server is connected to the relay; paired devices can reach it.",
+  "b82c87edfcf0bc7e": "Serwer jest połączony z relay; Twoje urządzenia mogą się z nim połączyć.",
+  "51bad2cf29164505": "Dostęp zdalny jest wyłączony na tym komputerze. Telefony łączą się z nim tylko w tej sieci, a po ponownym zalogowaniu pozostaje wyłączony.",
+  "929b10f41a866276": "Przekaźnik nie akceptuje już tokenu tego komputera. Połącz go ponownie poleceniem lnext relay connect.",
   "c7e362347013e0ac": "Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.",
   "cf2d670baa7ff793": "The server is not connected to the relay right now. It retries on its own while it runs.",
   "923433741e1c10a2": "Połączono",
+  "30744965b7824336": "Wyłączone",
   "fd22687cbd3524a3": "Not allowed",
-  "a40a2a5306f9a00c": "Relay devices",
+  "956adcc722552806": "Usunięty",
+  "0fe381ad327adac9": "Pytaj, zanim połączy się nowy telefon",
+  "b3cc68f5a2e6c723": "Telefon logujący się na Twoje konto LibraOS czeka, aż zatwierdzisz go na tym komputerze. Telefony, które zostały już zatwierdzone, nie są pytane ponownie.",
+  "dd52aea15db9ef48": "Urządzenia",
   "43ea6809256b50db": "Unnamed device",
+  "3cfb2cd31bc1bba4": ["Zalogowano na konto LibraOS · prośba ", ["time"]],
+  "d9634919b07d7391": ["Odrzuć ", ["name"]],
+  "5111fe5a488bbaf6": ["Zatwierdź ", ["name"]],
   "d5b874ec2d5f3570": "Not connected since it was paired",
   "02bd7fbe438241b8": ["Last connected ", ["time"]],
+  "13df392b1ea98597": [
+    "Unieważnij ",
+    ["name"],
+    "?\nTen komputer usuwa klucz urządzenia i zamyka jego połączenie. Dopóki urządzenie jest zalogowane na Twoje konto LibraOS, może poprosić ponownie; włącz \"Pytaj, zanim połączy się nowy telefon\", aby wtedy zdecydować."
+  ],
   "3b4467fc4db2adcb": [
     "Revoke ",
     ["name"],
@@ -11859,14 +11921,15 @@
     "Its key is deleted here, so it cannot get in, but the relay did not drop it: ",
     ["error"]
   ],
+  "23e2eae91d59cc54": ["Zalogowano na konto LibraOS · dodano ", ["time"]],
   "960b268a2d7a2bfa": ["Paired ", ["time"]],
   "4e1e8de4fae40bc8": ["Revoke ", ["name"]],
   "0f789aa53e979191": "Unieważnianie…",
   "c3634a39f8c033a6": "Unieważnij",
   "33fff294d72270a0": "This connection cannot view this computer's relay or its devices.",
   "b708627c1c887f47": "Reading the relay settings…",
-  "cade82967e85087a": [
-    "Zaloguj się do LibraOS, aby łączyć się z tym komputerem z przeglądarki i sparowanych telefonów z dowolnego miejsca, z szyfrowaniem end-to-end. Możesz też podłączyć własny relay poleceniem",
+  "fe4ed45e9114dfdb": [
+    "Zaloguj się do LibraOS, aby łączyć się z tym komputerem z telefonów i z sieci web z dowolnego miejsca, z szyfrowaniem end-to-end. Możesz też podłączyć własny relay za pomocą",
     " ",
     {
       "t": "code",
@@ -11875,7 +11938,9 @@
     },
     "."
   ],
-  "f3bd00a00b2bd87b": "No devices are paired through the relay. A pairing link made while the relay is on pairs the phone that opens it.",
+  "6801932257cc77ed": "LibraOS nie ma już tego komputera: został usunięty z Twojego konta albo konto zostało wylogowane lub usunięte. Włącz ponownie dostęp zdalny, aby zalogować go od nowa.",
+  "7d88d9ec90bf27f4": "Żadne urządzenia nie łączą się jeszcze z tym komputerem przez dostęp zdalny. Telefon, który zeskanuje powyższy kod, gdy dostęp zdalny jest włączony, pojawi się tutaj.",
+  "a5d211c810f56b07": "Odrzuć",
   "ae9940b445a16ce2": "Work left",
   "733d7868da104e3b": "The agent says work is left",
   "2de9a58927866c76": "Hand it to a worker, or keep going in this chat. Nothing starts until you confirm.",
@@ -11943,6 +12008,7 @@
   ],
   "173546e4cd0b9738": ["Przestrzeń robocza ", ["name"], " (nieosiągalna)"],
   "7649181bd2173f19": "Automatyczne",
+  "407be2da15d413bf": "Cloud Workers (nieskonfigurowane na tym komputerze)",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
   "9a6aca30c6a5e148": "Claude (Claude Code)",
@@ -12373,6 +12439,7 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "c4ed0a68ee621b46": ["około ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "W przestrzeni roboczej ",
     {
@@ -12381,6 +12448,58 @@
     }
   ],
   "9db1f4bd56357a35": "Przestrzeń robocza jest zapisana lub nieosiągalna. To zadania, które zgłosiła ostatnio.",
+  "b72402de5c66a906": "Odczytywanie zadania…",
+  "a072898b9409a3f7": "Zaktualizuj serwer LibraOS Next w tym środowisku, aby zobaczyć szczegóły tego zadania.",
+  "669a58a04af69d10": "Przestrzeń robocza nie zgłosiła jeszcze szczegółów tego zadania.",
+  "fdc9594a73c00292": "Przestrzeń robocza jest zapisana lub nieosiągalna. To jest to, co zgłosiła ostatnio.",
+  "d3e8bb7d23e4f51a": "Stan",
+  "da8810df563702e9": "Bez sprawdzenia",
+  "58e9866cf46ffecc": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "jeszcze nie zostało uruchomione"
+  ],
+  "f1c5782d4cd101b8": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": zaliczone"
+  ],
+  "4612a72bebb1d1b2": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": niezaliczone"
+  ],
+  "c44c2e71db4ccc9c": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ": niezweryfikowane"
+  ],
+  "16062ac4bcd9ab9e": "Uwaga",
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
   "9c96c6d763302f90": "Waiting for the recipient to pick up this task",
   "24a450628f465493": "Waiting for a remote worker",
@@ -12478,6 +12597,11 @@
   "f4c5893465a8583d": "working directory",
   "7dba5f3531924961": "Repozytorium gita",
   "927800d0b18fbbb4": "Git name and email",
+  "302a847e2140145d": "odpowiedź od LibraOS Engine",
+  "37502ad92e71a3a4": ["naprawa „", ["detail"], "” w LibraOS Engine"],
+  "0b561b69b06803eb": "zaliczone sprawdzenie LibraOS Engine",
+  "603747f4d94ae7ea": ["logowanie do ", ["worker"]],
+  "ada1e79ee48f5419": "konfiguracja LibraOS Engine",
   "b4469d4ea464e04c": ["Still needed: ", ["items"]],
   "1b79458818026bd9": "Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",
   "0119bdbc7273f43f": "Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.",
@@ -13011,8 +13135,14 @@
   "0ed645b93e33d0b7": "Szybki",
   "12cf096dc7f93d43": "Standardowy",
   "bb399ba03b0d9286": "Pozwala agentowi podzielić zadanie, uruchomić subagentów równolegle i zweryfikować ich wyniki. Zużywa wielokrotnie więcej tokenów.",
+  "926e99fc6437dc2a": "Normalna szybkość. Zużywa limit subskrypcji w zwykłym tempie. Ustawienie domyślne.",
+  "aec69dabecbcbb8e": "Normalna szybkość. Zużywa limit planu LibraOS w zwykłym tempie. Ustawienie domyślne.",
   "6f373c547173540c": "Normalna szybkość i cena. Ustawienie domyślne.",
+  "ea176959ede34c04": "Normalna szybkość. Ustawienie domyślne.",
+  "957eed2d7175155c": "Ten sam model z szybszą odpowiedzią. Szybciej zużywa limit subskrypcji.",
+  "d371a422188bac53": "Ten sam model z szybszą odpowiedzią. Szybciej zużywa limit planu LibraOS.",
   "86e837cbca5b10c0": "Ten sam model z szybszą odpowiedzią, w wyższej cenie za token.",
+  "5860f42abb976bf4": "Ten sam model z szybszą odpowiedzią. Kosztuje więcej niż tryb standardowy.",
   "1ed68d1bf9db2d7a": "Brak poziomów wysiłku",
   "c4a614427d045f96": "Anuluj",
   "b4707ca271ed6492": "Odrzuć",
@@ -13319,7 +13449,6 @@
   "27c5912abdd81aef": "Użyj tego linku",
   "2e0d5a4cbdfc4afd": "Powiąż",
   "a752a4c8a0a665c4": "Komputer",
-  "a5d211c810f56b07": "Odrzuć",
   "481373fbd4042755": "Odpowiedzieć może tylko sesja zarządzająca dostępem tutaj.",
   "474774458cbb272c": "Adres",
   "89a68ae66d9266dc": "Ta aplikacja nie ma adresu, pod którym inny komputer może się z nią połączyć. Podaj jej adres https lub Tailscale.",
@@ -13529,11 +13658,28 @@
   ],
   "5e304d3afa0b58f1": "Ucięte przez sterowanie",
   "dbdf26fb80490877": "W abonamencie",
-  "74dfc120a3a6fccf": "Za użycie",
   "5c5653a79618441c": [
     "Rozliczane w ramach subskrypcji (",
     ["source"],
     "): zużywa jej limit, bez opłat za tokeny."
+  ],
+  "cff6b1f74c452cd9": "Plan",
+  "97217c5043cdef17": [
+    "W ramach planu LibraOS (",
+    ["source"],
+    "): najpierw zużywa limit planu, potem kredyty."
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "Rozliczane na koncie LibraOS, do którego należy ten klucz (",
+    ["source"],
+    "). Może to nie być konto, na które się zalogowano."
+  ],
+  "74dfc120a3a6fccf": "Za użycie",
+  "3a8a046c7efac934": [
+    "Rozliczane za token (",
+    ["source"],
+    "): każda tura jest opłacana z kredytów LibraOS."
   ],
   "c912bd73cf2a47ce": [
     "Rozliczane za token (",
@@ -15571,7 +15717,6 @@
   "e6f93efffccbd441": "Sprawdź połączenie z hostem i dostęp do sieci, a następnie ponów próbę. Ustawienia urządzenia są zapisane.",
   "c2f635b894a95b7a": "Krok 1 z 2: otwórz urządzenie",
   "6da5b0ba7637ae19": "Krok 2 z 2: podłącz wideo",
-  "dd52aea15db9ef48": "Urządzenia",
   "5416332145a621cd": "Otwieranie urządzenia…",
   "aaab386121a03a5d": "Uruchamianie urządzenia…",
   "cce1a74db19ce7ce": "Instalowanie obsługi urządzeń…",
@@ -21501,7 +21646,6 @@
   "d3866ead082d14e5": "Dodaj skrót klawiszowy",
   "d4345c90894a3220": "Otwórz keybindings.json",
   "e56a8d51219efaa0": "Żaden skrót nie pasuje do Twojego wyszukiwania.",
-  "30744965b7824336": "Wyłączone",
   "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "22a18840ed2b93cd": "Agents send no feedback to the LibraOS Next team.",
   "84efc6101245da23": "When you ask, agents show you a short report about LibraOS Next and send it to the LibraOS Next team if you approve.",
@@ -25442,7 +25586,7 @@
   "4789486105d5b4aa": "model api klucz api openai openrouter anthropic ollama lm studio własny punkt końcowy bazowy url tytuły wątków komunikaty commitów",
   "ba742ef27be1950e": "Interwał sprawdzania stanu",
   "17705d2a5c2f4986": "odśwież dostępność wersje stan uwierzytelniania modele sondy w tle sekundy wyłączone",
-  "e48b13085df3c554": "relay remote access phone devices revoke paired end-to-end encrypted any network",
+  "f1304a8413576c37": "telefon mobilny skanuj kod qr połącz relay dostęp zdalny urządzenia zatwierdź unieważnij sparowane szyfrowanie end-to-end dowolna sieć",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
   "d0a704131bf21945": "narzędzia tools mcp serwer dodaj edytuj usuń zaloguj wyloguj oauth brama konektor token unieważnij",
   "152ac21fae301582": "importuj mcp serwery claude codex grok cursor kiro antigravity konfiguracja",
@@ -27091,10 +27235,32 @@
   "819c3ca502415a0b": "Lokalne środowisko jest wyłączone.",
   "79183ccad52902e4": "Wejście terminala",
   "44d5235a44eca3e1": "Historia przewijania terminala",
-  "26700971afd12738": "Wyłączyć dostęp zdalny?\nSparowane urządzenia nie będą już mogły łączyć się z tym komputerem z innych sieci. Pozostaną sparowane na wypadek ponownego włączenia.",
-  "4c839683ab1c7125": "Dostęp zdalny nie został wyłączony.",
-  "007d4b865c68a6d9": "Wyłączanie…",
-  "688280f8a1e75025": "Wyłącz",
+  "75b0ece088f1f687": "Nie udało się połączyć z LibraOS.",
+  "e4fdc684e04b5b53": "Kod logowania wygasł. Zacznij od nowa.",
+  "174b19f6aab1b13f": "Logowanie nie zostało zatwierdzone.",
+  "adaecc6c9109dcb7": "To urządzenie zostało wylogowane z Twojego konta LibraOS. Zaloguj się ponownie.",
+  "821e6fcdec84ff7e": "LibraOS nie mógł dokończyć logowania. Spróbuj ponownie.",
+  "10455d86a7958f3d": "Twoje komputery",
+  "3fd82e0450fe756b": "Zobacz tutaj wszystkie swoje komputery",
+  "c487884e66d515e4": "Zaloguj się do LibraOS, a każdy komputer z włączonym dostępem zdalnym pojawi się poniżej, gotowy do otwarcia.",
+  "d153cbe68eff0774": "Zatwierdź logowanie w przeglądarce",
+  "a08e827316d9bdf6": "Komputery z włączonym dostępem zdalnym są dodawane do środowisk poniżej, gdy są online.",
+  "334faade19f3036f": "Czekam na zatwierdzenie. Na tym komputerze otwórz Ustawienia, potem Telefon i zatwierdź to urządzenie.",
+  "56ede0b47469eb0a": "Offline. Otwórz LibraOS Next na tym komputerze.",
+  "e574c18a59dfdad6": "LibraOS nie mógł sprawdzić tego komputera.",
+  "7a59c63b6016ae68": [
+    "Sprawdź, czy strona pokazuje",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "282567ad6d3ca736": "Włącz dostęp zdalny",
   "a2f98942541276f3": [
     "Zatwierdź w przeglądarce, aby włączyć dostęp zdalny. Sprawdź, czy strona pokazuje",
@@ -27109,8 +27275,24 @@
     },
     "."
   ],
+  "315ab250d5079215": "Nie udało się utworzyć kodu.",
+  "e5a2fdda73e74762": "Kod do połączenia telefonu z tym komputerem",
+  "7b3f1cd747fdb801": "To połączenie nie może dodać telefonu do tego komputera.",
+  "133a69bd076bbf44": "Pokaż nowy kod",
+  "ff6e112e63c844f5": "Tworzenie kodu…",
+  "945c7e461bc0fddb": "Telefon nie może jeszcze połączyć się z tym komputerem. Włącz dostęp zdalny poniżej albo włącz Dostęp sieciowy w Środowiskach, aby połączyć się w tej sieci.",
+  "a062542e0d598cfc": "Zeskanuj ten kod aplikacją LibraOS na telefonie.",
+  "7e5f0cce7d168403": "Łączy się, gdy telefon jest w tej sieci. Włącz dostęp zdalny poniżej, aby łączyć się z tym komputerem z dowolnego miejsca.",
+  "bd7fa58ba3eea861": "Łączy się z dowolnego miejsca, z szyfrowaniem end-to-end, a gdy telefon jest w tej sieci, korzysta z niej bezpośrednio. Kod jest zmieniany co kilka minut.",
+  "c896a540d8b29921": "Telefon",
+  "ec0a9a6501a0639b": [["name"], " połączył się z tym komputerem"],
+  "72a4ea3b4f576694": "Jest zalogowany na Twoje konto LibraOS.",
+  "c46269bfea125ad6": "Otwórz ustawienia telefonu",
+  "5618fd0784c51aac": [["name"], " chce połączyć się z tym komputerem"],
+  "53859bd2172be08b": "Jest zalogowany na Twoje konto LibraOS i czeka na Twoje zatwierdzenie.",
   "4253a73232769b8e": "Dostęp zdalny nie jest objęty Twoim planem LibraOS. Wybierz plan, który go obejmuje, na stronie Plany.",
   "5712e81d0c51a3c4": "Otwórz Plany",
+  "386f58598ecc100f": "Ten komputer ma już tyle telefonów i przeglądarek, ile pozwala Twój plan LibraOS. Usuń jeden w Ustawienia → Telefon na tym komputerze albo wybierz w Plans plan z większym limitem.",
   "64b2bacf7df9fe6e": "Could not save the relay keys in this browser.",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",

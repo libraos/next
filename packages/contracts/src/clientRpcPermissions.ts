@@ -197,6 +197,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // A relay key lets a device reach this computer, as an authorized client's session does.
   [WS_METHODS.relayHostRevokeDevice]: AuthAccessWriteScope,
   [WS_METHODS.relayHostDisconnect]: AuthAccessWriteScope,
+  [WS_METHODS.relayHostSetOff]: AuthAccessWriteScope,
+  [WS_METHODS.relayHostSetRequireApproval]: AuthAccessWriteScope,
+  [WS_METHODS.relayHostApprove]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksLink]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksUnlink]: AuthAccessWriteScope,
   // A link lets every agent here reach the other environment: Settings' bar.
