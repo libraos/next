@@ -7,8 +7,14 @@ import { RELAY_CLOSE_NOT_ALLOWED } from "@t3tools/relay-session/route";
 import type { KeyPair } from "@t3tools/relay-session/noise";
 import { RELAY_SUBPROTOCOL, relayTokenProtocol } from "@t3tools/relay-session/route";
 import { SecureSession } from "@t3tools/relay-session/session";
-import { WebSocket } from "undici";
+import type * as Undici from "undici";
+
+import { loadUndici } from "../../outboundHttp.ts";
 import { WebSocketServer, type WebSocket as WsSocket } from "ws";
+
+// undici stays outside the CLI bundle, and a single-executable loads it from disk only with require.
+const { WebSocket } = loadUndici();
+type WebSocket = Undici.WebSocket;
 
 export const TEST_HOST_TOKEN = "host-token";
 export const TEST_HOST_ID = "0123456789abcdef0123456789abcdef";
