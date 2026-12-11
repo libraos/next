@@ -2,6 +2,7 @@ import {
   type AccountComputer,
   accountComputersChanges,
   forgetAccountComputersWhenSignedOut,
+  recheckRefusedSession,
   signOutConsoleAccount,
 } from "@t3tools/client-runtime/account";
 import { Discovery } from "@t3tools/client-runtime/relay";
@@ -30,9 +31,19 @@ export const signOutOfConsole = createRuntimeCommand(connectionAtomRuntime, {
   execute: () => Effect.promise(() => consoleAccount).pipe(Effect.flatMap(signOutConsoleAccount)),
 });
 
-/** Mounted for the app's lifetime: a session that ends anywhere takes its computers with it. */
+/**
+ * Mounted for the app's lifetime: a session that ends anywhere takes its computers with it, and one
+ * the relay refuses is checked with Console instead of showing the refusal for good.
+ */
 export const accountSessionEndsAtom = connectionAtomRuntime.atom(
-  Effect.promise(() => consoleAccount).pipe(Effect.flatMap(forgetAccountComputersWhenSignedOut)),
+  Effect.promise(() => consoleAccount).pipe(
+    Effect.flatMap((current) =>
+      Effect.all([forgetAccountComputersWhenSignedOut(current), recheckRefusedSession(current)], {
+        concurrency: "unbounded",
+        discard: true,
+      }),
+    ),
+  ),
 );
 
 export const refreshAccountComputers = createRuntimeCommand(connectionAtomRuntime, {

@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { mapManagedRelayError } from "../connection/errors.ts";
+import type { ConnectionAttemptError } from "../connection/model.ts";
 import * as ConnectionOnboarding from "../connection/onboarding.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import {
@@ -125,6 +126,30 @@ export const forgetAccountComputersWhenSignedOut = (account: ConsoleAccount) =>
     Stream.filter(([before, after]) => before !== null && before !== after),
     Stream.runForEach(() => forgetAccountComputers()),
   );
+
+/**
+ * The relay refused the account's token although this device thought it current: the account was
+ * deleted or signed out on another device. Checks with Console once (signing out here if Console
+ * agrees), then asks for the list again so the error does not stay.
+ */
+export const recheckRefusedSession = Effect.fn("account.recheckRefusedSession")(function* (
+  account: ConsoleAccount,
+) {
+  const discovery = yield* Discovery.RelayEnvironmentDiscovery;
+  yield* SubscriptionRef.changes(discovery.state).pipe(
+    Stream.map((state) => Option.exists(state.error, isRefusedSession)),
+    Stream.changes,
+    Stream.filter((refused) => refused),
+    Stream.runForEach(() => account.recheck.pipe(Effect.andThen(discovery.refresh))),
+  );
+});
+
+// A refused DPoP proof (failureCause) or one made on this device (hop) is not the session's fault.
+const isRefusedSession = (error: ConnectionAttemptError) =>
+  error._tag === "ConnectionBlockedError" &&
+  error.reason === "authentication" &&
+  error.hop === "relay" &&
+  error.failureCause === undefined;
 
 /**
  * Signs this device out of the account: unregisters its push notifications and ends its Console
