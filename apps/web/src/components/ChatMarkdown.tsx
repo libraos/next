@@ -2292,9 +2292,13 @@ function ChatMarkdown({
     if (isStreaming && streamingId !== undefined) shownStreamingIds.add(streamingId);
   }, [isStreaming, streamingId]);
   // Streaming re-renders only the last block; offsets for task edits, and extensions that read
-  // the whole message, need the whole text.
+  // the whole message, need the whole text. agentd: restoring placeholders reads only its block.
   const streamingBlocks =
-    props.isStreaming === true && !inline && extensions === NO_EXTENSIONS && !props.onTaskListChange
+    props.isStreaming === true &&
+    !inline &&
+    (extensions === NO_EXTENSIONS ||
+      Object.keys(extensions).every((key) => key === "placeholders")) &&
+    !props.onTaskListChange
       ? (splitMarkdownBlocks(text) ?? [text])
       : null;
   const { componentState, handleCopy, markdownRef, localMediaPreview, closeLocalMediaPreview } =
