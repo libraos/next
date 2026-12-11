@@ -33,6 +33,9 @@ and the relay-session files above.
   addresses through the relay.
 - `apps/mobile/src/connection/platform.ts`: provides `RelayRouteKeys`.
 - `apps/mobile/src/features/connection/ConnectionEnvironmentRow.tsx`: shows the relay status line.
+- `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx` and its test: the form
+  splits a scanned or pasted link into address and code; it submits the link's relay route with
+  them while both are still the link's own.
 - `apps/mobile/src/i18n/translations/*.json`: the new strings.
 - `apps/mobile/package.json`: the session package.
 - `pnpm-lock.yaml`: the new workspace dependencies.

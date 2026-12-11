@@ -40,10 +40,17 @@ start_host() {
 field() { node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).$1" "$out/host.json"; }
 
 # adb on a CI emulator sometimes drops the device for a second, and Maestro fails the step it was
-# on without reconnecting (mobile-dev-inc/maestro#3720). Such a failure, and only such a one,
-# runs the flow again in a new Maestro once the device is back.
+# on without reconnecting (mobile-dev-inc/maestro#3720), naming the lost device or, at times,
+# quitting mid-command with no error, which leaves that command RUNNING and nothing FAILED. Such a
+# failure, and only such a one, runs the flow again in a new Maestro once the device is back.
 #   flow <name> <command to run before a retry> <file> [host]: "host" passes the host's -e values.
 lost_device="device offline|device '[^']*' not found|DeviceServerDiedException"
+#   device_lost <log> <output dir>
+device_lost() {
+  grep -rqE "$lost_device" "$1" "$2" 2>/dev/null && return 0
+  ! grep -qE '\.\.\. FAILED' "$1" &&
+    grep -rqE '"status" *: *"RUNNING"' --include=commands.json "$2" 2>/dev/null
+}
 flow() {
   local name=$1 before=$2 file=$3 uses_host=${4:-}
   for attempt in 1 2 3; do
@@ -54,7 +61,7 @@ flow() {
     if maestro test --test-output-dir "$dir" ${env[@]+"${env[@]}"} "$file" 2>&1 | tee "$dir.log"; then
       return 0
     fi
-    if ! grep -rqE "$lost_device" "$dir.log" "$dir" 2>/dev/null || [ "$attempt" = 3 ]; then
+    if ! device_lost "$dir.log" "$dir" || [ "$attempt" = 3 ]; then
       return 1
     fi
     echo "adb lost the device during $name; running it again." >&2
