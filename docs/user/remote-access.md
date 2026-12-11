@@ -105,13 +105,14 @@ phone needs to check that it is talking to this computer. A link works for one
 device, once, until it expires; through the relay, that is at most 10 minutes,
 even when the link itself lasts longer.
 
-Open the link on the phone, or scan its QR code, as you would on a LAN. The
-phone pairs over the computer's own address when it answers and through the
-relay when it does not, and keeps both. Afterwards it uses the computer's
-address whenever that answers and the relay otherwise, and switches back on its
-own. Under **Settings → Environments**, the computer's row says which one it is
-using. The phone keeps its relay keys in the system keychain, on that phone
-only.
+Open the link on the phone, scan its QR code, or paste the whole link into
+**Add environment**, as you would on a LAN. An address and code typed by hand
+carry no relay, so that phone pairs only over the address. The phone pairs over
+the computer's own address when it answers and through the relay when it does
+not, and keeps both. Afterwards it uses the computer's address whenever that
+answers and the relay otherwise, and switches back on its own. Under
+**Settings → Environments**, the computer's row says which one it is using. The
+phone keeps its relay keys in the system keychain, on that phone only.
 
 When your build of LibraOS Next has a hosted web app, a pairing link that
 carries the relay opens that web app, whatever address the computer has, so any
