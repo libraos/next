@@ -1,8 +1,9 @@
 import { RelayHostError, type RelayHostStatus } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
-import { readRelayOverview, revokeRelayDevice } from "./relayDevices.ts";
-import { removeRelayConfig } from "./relayStore.ts";
+import { approveRelayDevice, readRelayOverview, revokeRelayDevice } from "./relayDevices.ts";
+import { removeRelayConfig, writeRelayPreferences } from "./relayStore.ts";
 
 const tryRelay = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({
@@ -11,8 +12,14 @@ const tryRelay = <A>(run: () => Promise<A>) =>
       new RelayHostError({ message: cause instanceof Error ? cause.message : String(cause) }),
   });
 
-/** Settings → Relay: the same reads, revoke and disconnect as `lnext relay`. */
-export const makeRelayHostRpc = (stateDir: string) => {
+/** Settings → Relay and Phone: the same reads, revoke and disconnect as `lnext relay`. */
+export const makeRelayHostRpc = (
+  stateDir: string,
+  options?: {
+    /** Stops or resumes what the server publishes for the account's phones, with remote access. */
+    readonly setActivityPublishing?: (on: boolean) => Effect.Effect<void>;
+  },
+) => {
   const status = Effect.fn("RelayHost.status")(function* () {
     const overview = yield* tryRelay(() => readRelayOverview(stateDir));
     return {
@@ -25,8 +32,11 @@ export const makeRelayHostRpc = (stateDir: string) => {
               online: overview.relay.online,
               notAllowed: overview.relay.notAllowed,
               libraos: overview.relay.libraos,
+              off: overview.relay.off,
             },
       devices: overview.devices,
+      pending: overview.pending,
+      requireApproval: overview.requireApproval,
     } satisfies RelayHostStatus;
   });
   const revokeDevice = Effect.fn("RelayHost.revokeDevice")(function* (deviceId: string) {
@@ -42,5 +52,24 @@ export const makeRelayHostRpc = (stateDir: string) => {
     yield* tryRelay(() => removeRelayConfig(stateDir));
     return yield* status();
   });
-  return { status, revokeDevice, disconnect };
+  // The registration stays, so turning it on again needs no sign-in; signing in leaves it off.
+  const setOff = Effect.fn("RelayHost.setOff")(function* (off: boolean) {
+    yield* tryRelay(() => writeRelayPreferences(stateDir, { off }));
+    yield* options?.setActivityPublishing?.(!off) ?? Effect.void;
+    return yield* status();
+  });
+  const setRequireApproval = Effect.fn("RelayHost.setRequireApproval")(function* (
+    requireApproval: boolean,
+  ) {
+    yield* tryRelay(() => writeRelayPreferences(stateDir, { requireApproval }));
+    return yield* status();
+  });
+  const approve = Effect.fn("RelayHost.approve")(function* (deviceId: string) {
+    const at = DateTime.formatIso(yield* DateTime.now);
+    if (!(yield* tryRelay(() => approveRelayDevice(stateDir, deviceId, at)))) {
+      return yield* new RelayHostError({ message: "That device no longer waits for approval." });
+    }
+    return yield* status();
+  });
+  return { status, revokeDevice, disconnect, setOff, setRequireApproval, approve };
 };

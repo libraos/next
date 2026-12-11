@@ -1,6 +1,6 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { RelayHostDevice } from "@t3tools/contracts";
+import type { RelayHostDevice, RelayHostPendingDevice } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -12,16 +12,22 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { formatAccessTimestamp } from "../settings/ConnectionsSettings.logic";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Button } from "../ui/button";
-import { TurnOffRemoteAccess, TurnOnRemoteAccess } from "./relay/LibraosRemoteAccess";
+import { Switch } from "../ui/switch";
+import { TurnOnRemoteAccess } from "./relay/LibraosRemoteAccess";
+import { PhonePairingCode } from "./relay/PhonePairingCode";
 import { RelayPlanNotice } from "./relay/RelayPlanNotice";
 import { SeeLibraosPlansButton } from "./LibraosPlans";
 
-/** Settings → Relay: what `lnext relay status|devices|revoke` show and do, for this computer. */
+/**
+ * Settings → Phone: the code a phone scans, remote access, and the phones that reach this
+ * computer. What `lnext relay status|devices|revoke` show and do.
+ */
 export function RelaySettings() {
   const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
   const query = useRelayHostStatus(environmentId);
-  const { canRevoke, revokeDevice } = useRelayHostCommands(environmentId);
+  const { canRevoke, canChange, revokeDevice, approve, setOff, setRequireApproval } =
+    useRelayHostCommands(environmentId);
   const status = query.data;
   const m = useMessages();
   // The server does not run the relay host under this policy, so it is not retrying either.
@@ -31,7 +37,7 @@ export function RelaySettings() {
   if (!query.isPending && status === null && query.error === null) {
     return (
       <SettingsPageContainer>
-        <SettingsSection id="relay" title={gt`Relay`}>
+        <SettingsSection id="relay" title={gt`Phone`}>
           <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
             <T>This connection cannot view this computer&apos;s relay or its devices.</T>
           </p>
@@ -40,9 +46,32 @@ export function RelaySettings() {
     );
   }
 
+  const relayOn = status?.relay != null && !status.relay.off;
   return (
     <SettingsPageContainer>
-      <SettingsSection id="relay" title={gt`Relay`}>
+      <SettingsSection id="phone" title={gt`Connect a phone`}>
+        <div className="px-3 py-4 sm:px-4">
+          <PhonePairingCode key={`${environmentId}:${relayOn}`} environmentId={environmentId} />
+        </div>
+      </SettingsSection>
+
+      {status === null || status.pending.length === 0 ? null : (
+        <SettingsSection id="relay-pending" title={gt`Waiting for your approval`}>
+          {status.pending.map((device) => (
+            <PendingDeviceRow
+              key={device.deviceId}
+              device={device}
+              canAnswer={canRevoke}
+              onApprove={() => approve({ environmentId, input: { deviceId: device.deviceId } })}
+              onDecline={() =>
+                revokeDevice({ environmentId, input: { deviceId: device.deviceId } })
+              }
+            />
+          ))}
+        </SettingsSection>
+      )}
+
+      <SettingsSection id="relay" title={gt`Remote access`}>
         {query.error !== null && status === null ? (
           <p role="alert" className="px-3 py-3 text-sm text-destructive sm:px-4">
             {gt`The relay settings could not be read: ${{ error: query.error }}`}
@@ -59,8 +88,8 @@ export function RelaySettings() {
               <span className="block space-y-2">
                 <span className="block">
                   <T>
-                    Sign in to LibraOS to reach this computer from the web and paired phones
-                    anywhere, end-to-end encrypted. Or connect your own relay with{" "}
+                    Sign in to LibraOS to reach this computer from your phones and the web anywhere,
+                    end-to-end encrypted. Or connect your own relay with{" "}
                     <code>lnext relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
                   </T>
                 </span>
@@ -85,7 +114,14 @@ export function RelaySettings() {
               }
               control={
                 status.relay.libraos ? (
-                  <TurnOffRemoteAccess environmentId={environmentId} />
+                  <Switch
+                    checked={!status.relay.off}
+                    disabled={!canChange}
+                    aria-label={gt`Remote access through LibraOS`}
+                    onCheckedChange={(checked) =>
+                      void setOff({ environmentId, input: { off: !checked } })
+                    }
+                  />
                 ) : (
                   <span className="break-all text-sm">{status.relay.relayUrl}</span>
                 )
@@ -96,7 +132,9 @@ export function RelaySettings() {
               title={gt`Connection`}
               description={
                 status.relay.online ? (
-                  gt`The server is connected to the relay; paired devices can reach it.`
+                  gt`The server is connected to the relay; your devices can reach it.`
+                ) : status.relay.off ? (
+                  gt`Remote access is off on this computer. Phones reach it only on this network, and it stays off when you sign in again.`
                 ) : policyDenial !== undefined ? (
                   policyDenial
                 ) : status.relay.notAllowed && status.relay.libraos ? (
@@ -113,19 +151,24 @@ export function RelaySettings() {
                     className={
                       status.relay.online
                         ? "text-sm text-success-foreground"
-                        : status.relay.notAllowed || policyDenial !== undefined
-                          ? "text-sm text-destructive"
-                          : "text-sm text-muted-foreground"
+                        : status.relay.off
+                          ? "text-sm text-muted-foreground"
+                          : status.relay.notAllowed || policyDenial !== undefined
+                            ? "text-sm text-destructive"
+                            : "text-sm text-muted-foreground"
                     }
                   >
                     {status.relay.online
                       ? gt`Connected`
-                      : status.relay.notAllowed || policyDenial !== undefined
-                        ? gt`Not allowed`
-                        : gt`Not connected`}
+                      : status.relay.off
+                        ? gt`Off`
+                        : status.relay.notAllowed || policyDenial !== undefined
+                          ? gt`Not allowed`
+                          : gt`Not connected`}
                   </span>
                   {/* The LibraOS relay's refusal carries its own Plans link in the description. */}
                   {!status.relay.online &&
+                  !status.relay.off &&
                   status.relay.notAllowed &&
                   !status.relay.libraos &&
                   policyDenial === undefined ? (
@@ -134,17 +177,37 @@ export function RelaySettings() {
                 </span>
               }
             />
+            {status.relay.libraos ? (
+              <SettingsRow
+                id="relay-require-approval"
+                title={gt`Ask before a new phone connects`}
+                description={gt`A phone that signs in to your LibraOS account waits until you approve it on this computer. Phones you already let in are not asked again.`}
+                control={
+                  <Switch
+                    checked={status.requireApproval}
+                    disabled={!canChange}
+                    aria-label={gt`Ask before a new phone connects`}
+                    onCheckedChange={(checked) =>
+                      void setRequireApproval({
+                        environmentId,
+                        input: { requireApproval: Boolean(checked) },
+                      })
+                    }
+                  />
+                }
+              />
+            ) : null}
           </>
         )}
       </SettingsSection>
 
       {status === null ? null : (
-        <SettingsSection id="relay-devices" title={gt`Relay devices`}>
+        <SettingsSection id="relay-devices" title={gt`Devices`}>
           {status.devices.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
               <T>
-                No devices are paired through the relay. A pairing link made while the relay is on
-                pairs the phone that opens it.
+                No devices reach this computer through remote access yet. A phone that scans the
+                code above while remote access is on appears here.
               </T>
             </p>
           ) : (
@@ -162,6 +225,58 @@ export function RelaySettings() {
         </SettingsSection>
       )}
     </SettingsPageContainer>
+  );
+}
+
+function PendingDeviceRow({
+  device,
+  canAnswer,
+  onApprove,
+  onDecline,
+}: {
+  readonly device: RelayHostPendingDevice;
+  readonly canAnswer: boolean;
+  readonly onApprove: () => Promise<unknown>;
+  readonly onDecline: () => Promise<unknown>;
+}) {
+  const gt = useGT();
+  const [busy, setBusy] = useState(false);
+  const timestampFormat = useClientSettings().timestampFormat;
+  const name = device.label.length > 0 ? device.label : gt`Unnamed device`;
+  const answer = async (run: () => Promise<unknown>) => {
+    setBusy(true);
+    await run();
+    setBusy(false);
+  };
+  return (
+    <SettingsRow
+      id={`relay-pending-${device.deviceId}`}
+      title={name}
+      description={gt`Signed in to your LibraOS account · asked ${{ time: formatAccessTimestamp(device.requestedAt, timestampFormat) }}`}
+      control={
+        canAnswer ? (
+          <span className="flex items-center gap-2">
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={busy}
+              aria-label={gt`Decline ${{ name }}`}
+              onClick={() => void answer(onDecline)}
+            >
+              <T>Decline</T>
+            </Button>
+            <Button
+              size="xs"
+              disabled={busy}
+              aria-label={gt`Approve ${{ name }}`}
+              onClick={() => void answer(onApprove)}
+            >
+              <T>Approve</T>
+            </Button>
+          </span>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -188,7 +303,9 @@ function RelayDeviceRow({
 
   async function revoke() {
     const confirmed = await requestConfirmDialog(
-      gt`Revoke ${{ name }}?\nThis computer deletes its relay key and closes its connection. It can reach this computer through the relay again only after pairing anew.`,
+      device.kind === "account"
+        ? gt`Revoke ${{ name }}?\nThis computer deletes its key and closes its connection. While it stays signed in to your LibraOS account it can ask again; turn on "Ask before a new phone connects" to decide then.`
+        : gt`Revoke ${{ name }}?\nThis computer deletes its relay key and closes its connection. It can reach this computer through the relay again only after pairing anew.`,
       { variant: "destructive" },
     );
     if (confirmed !== true) return;
@@ -218,7 +335,10 @@ function RelayDeviceRow({
       title={name}
       description={
         <span className="break-words">
-          {gt`Paired ${{ time: formatAccessTimestamp(device.addedAt, timestampFormat) }}`} · {seen}
+          {device.kind === "account"
+            ? gt`Signed in to your LibraOS account · added ${{ time: formatAccessTimestamp(device.addedAt, timestampFormat) }}`
+            : gt`Paired ${{ time: formatAccessTimestamp(device.addedAt, timestampFormat) }}`}{" "}
+          · {seen}
           {notice === null ? null : (
             <span
               role={notice.failed ? "alert" : "status"}

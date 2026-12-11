@@ -2,14 +2,18 @@
 import { isProcessAlive } from "../../serverRuntimeState.ts";
 import { deleteRelayDevice } from "./relayApi.ts";
 import {
+  addRelayDevice,
   forgetRelayConnected,
+  listPendingRelayDevices,
   listRelayDevices,
   listRelaySessionLinks,
   loadOrCreateHostKey,
   readRelayConfig,
   readRelayHostStatus,
   readRelayLastConnected,
+  readRelayPreferences,
   removePairingCodeByHash,
+  removePendingRelayDevice,
   removeRelayDevice,
   removeRelaySessionLink,
   toBase64Url,
@@ -20,6 +24,14 @@ export interface RelayOverviewDevice {
   readonly label: string;
   readonly addedAt: string;
   readonly lastConnectedAt: string | null;
+  /** "account": a phone signed in to the owner's LibraOS account; "paired": paired with a code. */
+  readonly kind: "paired" | "account";
+}
+
+export interface RelayOverviewPending {
+  readonly deviceId: string;
+  readonly label: string;
+  readonly requestedAt: string;
 }
 
 export interface RelayOverview {
@@ -34,17 +46,24 @@ export interface RelayOverview {
     readonly notAllowed: boolean;
     /** The LibraOS Console's relay, turned on with a LibraOS sign-in. */
     readonly libraos: boolean;
+    /** The person turned remote access off here, so the server does not connect. */
+    readonly off: boolean;
   } | null;
   readonly devices: ReadonlyArray<RelayOverviewDevice>;
+  /** Account devices waiting for approval here. */
+  readonly pending: ReadonlyArray<RelayOverviewPending>;
+  readonly requireApproval: boolean;
 }
 
 /** What `lnext relay status|devices` print and Settings → Relay shows. */
 export const readRelayOverview = async (stateDir: string): Promise<RelayOverview> => {
-  const [config, devices, lastConnected, hostStatus] = await Promise.all([
+  const [config, devices, lastConnected, hostStatus, preferences, pending] = await Promise.all([
     readRelayConfig(stateDir),
     listRelayDevices(stateDir),
     readRelayLastConnected(stateDir),
     readRelayHostStatus(stateDir),
+    readRelayPreferences(stateDir),
+    listPendingRelayDevices(stateDir),
   ]);
   const running = hostStatus !== null && isProcessAlive(hostStatus.pid);
   return {
@@ -55,16 +74,24 @@ export const readRelayOverview = async (stateDir: string): Promise<RelayOverview
             relayUrl: config.relayUrl,
             hostId: config.hostId,
             hostKey: toBase64Url((await loadOrCreateHostKey(stateDir)).publicKey),
-            online: running && hostStatus.connected,
-            notAllowed: running && !hostStatus.connected && hostStatus.notAllowed === true,
+            online: !preferences.off && running && hostStatus.connected,
+            notAllowed:
+              !preferences.off &&
+              running &&
+              !hostStatus.connected &&
+              hostStatus.notAllowed === true,
             libraos: config.source === "libraos",
+            off: preferences.off,
           },
     devices: devices.map((device) => ({
       deviceId: device.deviceId,
       label: device.label,
       addedAt: device.addedAt,
       lastConnectedAt: lastConnected[device.deviceId] ?? null,
+      kind: device.kind === "account" ? "account" : "paired",
     })),
+    pending: pending.map(({ deviceId, label, requestedAt }) => ({ deviceId, label, requestedAt })),
+    requireApproval: preferences.requireApproval,
   };
 };
 
@@ -86,7 +113,10 @@ export const revokeRelayDevice = async (
   stateDir: string,
   deviceId: string,
 ): Promise<RelayRevokeResult> => {
+  // Refusing an account device that waits for approval revokes it as well.
+  const refused = await removePendingRelayDevice(stateDir, deviceId);
   const removed = await removeRelayDevice(stateDir, deviceId);
+  const keyRemoved = removed !== undefined || refused !== undefined;
   await forgetRelayConnected(stateDir, deviceId);
   if (removed?.pairingCodeHash !== undefined) {
     for (const link of await listRelaySessionLinks(stateDir)) {
@@ -96,14 +126,13 @@ export const revokeRelayDevice = async (
     }
   }
   const config = await readRelayConfig(stateDir);
-  if (config === null)
-    return { keyRemoved: removed !== undefined, atRelay: { kind: "not-connected" } };
+  if (config === null) return { keyRemoved, atRelay: { kind: "not-connected" } };
   try {
     await deleteRelayDevice(config, deviceId);
-    return { keyRemoved: removed !== undefined, atRelay: { kind: "revoked" } };
+    return { keyRemoved, atRelay: { kind: "revoked" } };
   } catch (cause) {
     return {
-      keyRemoved: removed !== undefined,
+      keyRemoved,
       atRelay: { kind: "failed", message: cause instanceof Error ? cause.message : String(cause) },
     };
   }
@@ -144,3 +173,20 @@ export const revokeRelayKeysOfSessions = (stateDir: string, sessionIds: Readonly
  */
 export const revokeRelayKeysExceptSession = (stateDir: string, keptSessionId: string) =>
   revokeLinked(stateDir, (sessionId) => sessionId !== keptSessionId);
+
+/**
+ * Lets in an account device that waits for approval, with the key it asked with; it gets in on its
+ * next connection. False when none with that id waits.
+ */
+export const approveRelayDevice = async (stateDir: string, deviceId: string, at: string) => {
+  const pending = await removePendingRelayDevice(stateDir, deviceId);
+  if (pending === undefined) return false;
+  await addRelayDevice(stateDir, {
+    deviceId: pending.deviceId,
+    publicKey: pending.publicKey,
+    label: pending.label,
+    addedAt: at,
+    kind: "account",
+  });
+  return true;
+};

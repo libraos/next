@@ -12,8 +12,21 @@ export const RelayHostDevice = Schema.Struct({
   addedAt: Schema.String,
   /** ISO time it last opened a session through the relay; null when never seen since pairing. */
   lastConnectedAt: Schema.NullOr(Schema.String),
+  /** "account": a phone signed in to the owner's LibraOS account; "paired": paired with a code. */
+  kind: Schema.Literals(["paired", "account"]).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed("paired" as const)),
+  ),
 });
 export type RelayHostDevice = typeof RelayHostDevice.Type;
+
+/** An account phone that asked to reach this computer while new devices need approval. */
+export const RelayHostPendingDevice = Schema.Struct({
+  deviceId: Schema.String,
+  label: Schema.String,
+  /** ISO time it last asked. */
+  requestedAt: Schema.String,
+});
+export type RelayHostPendingDevice = typeof RelayHostPendingDevice.Type;
 
 export const RelayHostStatus = Schema.Struct({
   /** Null when this computer is not connected to a relay. */
@@ -27,9 +40,16 @@ export const RelayHostStatus = Schema.Struct({
       notAllowed: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
       /** The LibraOS Console's relay, turned on with a LibraOS sign-in; else one connected by hand. */
       libraos: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+      /** The person turned remote access off here; it stays off across sign-in until turned on. */
+      off: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
     }),
   ),
   devices: Schema.Array(RelayHostDevice),
+  pending: Schema.Array(RelayHostPendingDevice).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
+  /** New account phones wait for a one-tap approval here instead of getting in at once. */
+  requireApproval: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 });
 export type RelayHostStatus = typeof RelayHostStatus.Type;
 
@@ -37,6 +57,15 @@ export const RelayHostRevokeInput = Schema.Struct({
   deviceId: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
 });
 export type RelayHostRevokeInput = typeof RelayHostRevokeInput.Type;
+
+export const RelayHostApproveInput = RelayHostRevokeInput;
+export type RelayHostApproveInput = typeof RelayHostApproveInput.Type;
+
+export const RelayHostSetOffInput = Schema.Struct({ off: Schema.Boolean });
+export type RelayHostSetOffInput = typeof RelayHostSetOffInput.Type;
+
+export const RelayHostSetRequireApprovalInput = Schema.Struct({ requireApproval: Schema.Boolean });
+export type RelayHostSetRequireApprovalInput = typeof RelayHostSetRequireApprovalInput.Type;
 
 export const RelayHostRevokeResult = Schema.Struct({
   keyRemoved: Schema.Boolean,

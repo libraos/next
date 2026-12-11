@@ -23,9 +23,12 @@ const relay = (state: { online: boolean; notAllowed: boolean }): RelayHostStatus
     relayUrl: "https://relay.example.test",
     hostId: "host-1",
     libraos: true,
+    off: false,
     ...state,
   },
   devices: [],
+  pending: [],
+  requireApproval: false,
 });
 
 // A host whose `relayHost.status` answers with whatever state the relay host is in now.
@@ -89,7 +92,7 @@ describe("relay host status in Settings", () => {
       yield* wait(RELAY_HOST_STATUS_REFRESH_MS);
       expect(shown()).toMatchObject({ online: false, notAllowed: true });
 
-      host.status = { relay: null, devices: [] };
+      host.status = { relay: null, devices: [], pending: [], requireApproval: false };
       yield* wait(RELAY_HOST_STATUS_REFRESH_MS);
       expect(shown()).toBeNull();
     }),

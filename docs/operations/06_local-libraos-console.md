@@ -54,7 +54,7 @@ The relay is the same one as in production, so pairing and end-to-end encryption
 
    You can put both variables in `.env` instead. Do not commit them.
 
-4. **Turn on remote access** with **Settings → Relay → Turn on remote access**. The browser opens
+4. **Turn on remote access** with **Settings → Phone → Turn on remote access**. The browser opens
    `http://localhost:8080/device?user_code=…`. After you approve the code, the computer registers with
    the local Console. `relay.json` in the dev state directory then names `http://localhost:8080`, and
    the relay host connects to `ws://localhost:8080/relay/v1/host`. **My computers**
