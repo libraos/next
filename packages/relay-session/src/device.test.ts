@@ -7,8 +7,10 @@ import {
   openRelayTunnel,
   RelayTunnelError,
 } from "./device.ts";
+import { createRelayRouter, RELAY_PENDING_APPROVAL_CODE } from "./deviceRouter.ts";
 import { generateKeyPair } from "./noise.ts";
-import { RELAY_SUBPROTOCOL, type RelayRoute } from "./route.ts";
+import { RELAY_SUBPROTOCOL, relayBaseUrl, type RelayRoute } from "./route.ts";
+import { SessionCloseCode } from "./session.ts";
 
 const ROUTE: RelayRoute = {
   relayUrl: "https://relay.example.test",
@@ -17,7 +19,7 @@ const ROUTE: RelayRoute = {
   deviceToken: "cgrd-device_token-1",
 };
 
-const closedSocket = (): DeviceSocket => {
+const closedSocket = (code = 4401): DeviceSocket => {
   const socket: DeviceSocket = {
     binaryType: "",
     readyState: 3,
@@ -29,7 +31,7 @@ const closedSocket = (): DeviceSocket => {
     close: () => {},
   };
   // The relay refuses at once, so the tunnel ends without a handshake.
-  queueMicrotask(() => socket.onclose?.({ code: 4401, reason: "bad token" }));
+  queueMicrotask(() => socket.onclose?.({ code, reason: "refused" }));
   return socket;
 };
 
@@ -87,5 +89,24 @@ describe("relay device socket", () => {
     });
     await expect(opening).rejects.toBeInstanceOf(RelayTunnelError);
     await expect(opening).rejects.toMatchObject({ failure: "unauthorized" });
+  });
+
+  it("answers a request with pending_approval while the computer waits to approve this device", async () => {
+    const refused: Array<string> = [];
+    const router = createRelayRouter({
+      load: async () => ({ route: ROUTE, deviceSecretKey: generateKeyPair().secretKey }),
+      onPaired: () => {},
+      onRefused: (_label, reason) => refused.push(reason),
+      connect: () => closedSocket(SessionCloseCode.PENDING_APPROVAL),
+      randomBytes: () => generateKeyPair().secretKey,
+    });
+    const response = await router.fetch(() => Promise.reject(new Error("not the relay")))(
+      `${relayBaseUrl(ROUTE)}.relay/v1/account-session`,
+      { method: "POST" },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ code: RELAY_PENDING_APPROVAL_CODE });
+    // Waiting is not a refusal: the saved route stays and the next try opens a new tunnel.
+    expect(refused).toEqual([]);
   });
 });

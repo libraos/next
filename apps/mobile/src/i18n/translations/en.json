@@ -7274,6 +7274,9 @@
   "96e261ec462ae465": "Finished",
   "8ba17ef39c0af4ea": "Ended early",
   "714fc58594f960e9": [["seconds"], "s"],
+  "cf640d931f079bd3": "Sign in to LibraOS to reach your computers.",
+  "24dfca6468943dba": "Could not reach LibraOS. Check your connection and try again.",
+  "f80d16ee5937d0cd": "LibraOS could not start a sign-in. Try again in a moment.",
   "b153ba11b13829e6": [
     "Approve this device on ",
     ["host"],
@@ -7505,6 +7508,9 @@
     ["host"],
     ", a different machine. Add it as its own environment instead."
   ],
+  "01afc4954e940197": "The computer did not open a session for this account.",
+  "e0e73f5be0057889": "This app cannot reach computers through the relay.",
+  "f05cae8680fbc113": "Waiting for approval on that computer.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Connect to this environment before pairing directly.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",

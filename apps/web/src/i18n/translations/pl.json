@@ -3360,6 +3360,9 @@
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończono wcześniej",
   "714fc58594f960e9": [["seconds"], "s"],
+  "cf640d931f079bd3": "Zaloguj się do LibraOS, aby połączyć się ze swoimi komputerami.",
+  "24dfca6468943dba": "Nie udało się połączyć z LibraOS. Sprawdź połączenie i spróbuj ponownie.",
+  "f80d16ee5937d0cd": "LibraOS nie mógł rozpocząć logowania. Spróbuj ponownie za chwilę.",
   "b153ba11b13829e6": [
     "Zatwierdź to urządzenie na ",
     ["host"],
@@ -3594,6 +3597,9 @@
     ["host"],
     ", innej maszyny. Dodaj go zamiast tego jako osobne środowisko."
   ],
+  "01afc4954e940197": "Komputer nie otworzył sesji dla tego konta.",
+  "e0e73f5be0057889": "Ta aplikacja nie może połączyć się z komputerami przez relay.",
+  "f05cae8680fbc113": "Czekam na zatwierdzenie na tym komputerze.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Połącz się z tym środowiskiem przed bezpośrednim parowaniem.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -27136,6 +27142,32 @@
   "819c3ca502415a0b": "Lokalne środowisko jest wyłączone.",
   "79183ccad52902e4": "Wejście terminala",
   "44d5235a44eca3e1": "Historia przewijania terminala",
+  "75b0ece088f1f687": "Nie udało się połączyć z LibraOS.",
+  "e4fdc684e04b5b53": "Kod logowania wygasł. Zacznij od nowa.",
+  "174b19f6aab1b13f": "Logowanie nie zostało zatwierdzone.",
+  "adaecc6c9109dcb7": "To urządzenie zostało wylogowane z Twojego konta LibraOS. Zaloguj się ponownie.",
+  "821e6fcdec84ff7e": "LibraOS nie mógł dokończyć logowania. Spróbuj ponownie.",
+  "10455d86a7958f3d": "Twoje komputery",
+  "3fd82e0450fe756b": "Zobacz tutaj wszystkie swoje komputery",
+  "c487884e66d515e4": "Zaloguj się do LibraOS, a każdy komputer z włączonym dostępem zdalnym pojawi się poniżej, gotowy do otwarcia.",
+  "d153cbe68eff0774": "Zatwierdź logowanie w przeglądarce",
+  "a08e827316d9bdf6": "Komputery z włączonym dostępem zdalnym są dodawane do środowisk poniżej, gdy są online.",
+  "334faade19f3036f": "Czekam na zatwierdzenie. Na tym komputerze otwórz Ustawienia, potem Telefon i zatwierdź to urządzenie.",
+  "56ede0b47469eb0a": "Offline. Otwórz LibraOS Next na tym komputerze.",
+  "e574c18a59dfdad6": "LibraOS nie mógł sprawdzić tego komputera.",
+  "7a59c63b6016ae68": [
+    "Sprawdź, czy strona pokazuje",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "282567ad6d3ca736": "Włącz dostęp zdalny",
   "a2f98942541276f3": [
     "Zatwierdź w przeglądarce, aby włączyć dostęp zdalny. Sprawdź, czy strona pokazuje",

@@ -2713,6 +2713,9 @@
   "96e261ec462ae465": "Klar",
   "8ba17ef39c0af4ea": "Avslutad i förtid",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Logga in på LibraOS för att nå dina datorer.",
+  "24dfca6468943dba": "Det gick inte att nå LibraOS. Kontrollera anslutningen och försök igen.",
+  "f80d16ee5937d0cd": "LibraOS kunde inte starta en inloggning. Försök igen om en stund.",
   "b153ba11b13829e6": [
     "Godkänn den här enheten på ",
     ["host"],
@@ -2949,6 +2952,9 @@
     ["host"],
     ", en annan dator. Lägg till den som en egen miljö i stället."
   ],
+  "01afc4954e940197": "Datorn öppnade ingen session för det här kontot.",
+  "e0e73f5be0057889": "Appen kan inte nå datorer via reläet.",
+  "f05cae8680fbc113": "Väntar på godkännande på den datorn.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Anslut till den här miljön innan du parkopplar direkt.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -25347,6 +25353,32 @@
   "819c3ca502415a0b": "Den lokala miljön är inaktiverad.",
   "79183ccad52902e4": "Terminalinmatning",
   "44d5235a44eca3e1": "Terminalens rullningshistorik",
+  "75b0ece088f1f687": "Det gick inte att nå LibraOS.",
+  "e4fdc684e04b5b53": "Inloggningskoden har gått ut. Börja om.",
+  "174b19f6aab1b13f": "Inloggningen godkändes inte.",
+  "adaecc6c9109dcb7": "Den här enheten loggades ut från ditt LibraOS-konto. Logga in igen.",
+  "821e6fcdec84ff7e": "LibraOS kunde inte slutföra inloggningen. Försök igen.",
+  "10455d86a7958f3d": "Dina datorer",
+  "3fd82e0450fe756b": "Se alla dina datorer här",
+  "c487884e66d515e4": "Logga in på LibraOS så visas varje dator där du har aktiverat fjärråtkomst nedan, redo att öppnas.",
+  "d153cbe68eff0774": "Godkänn inloggningen i webbläsaren",
+  "a08e827316d9bdf6": "Datorer där du har aktiverat fjärråtkomst läggs till i miljöerna nedan när de är online.",
+  "334faade19f3036f": "Väntar på godkännande. Öppna Inställningar på den datorn, sedan Telefon, och godkänn den här enheten.",
+  "56ede0b47469eb0a": "Offline. Öppna LibraOS Next på den datorn.",
+  "e574c18a59dfdad6": "LibraOS kunde inte kontrollera den här datorn.",
+  "7a59c63b6016ae68": [
+    "Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "282567ad6d3ca736": "Slå på fjärråtkomst",
   "a2f98942541276f3": [
     "Godkänn i webbläsaren för att slå på fjärråtkomst. Kontrollera att sidan visar",

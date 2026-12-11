@@ -6894,6 +6894,9 @@
   "96e261ec462ae465": "완료",
   "8ba17ef39c0af4ea": "조기 종료",
   "714fc58594f960e9": [["seconds"], "초"],
+  "cf640d931f079bd3": "LibraOS에 로그인하여 컴퓨터에 접속하세요.",
+  "24dfca6468943dba": "LibraOS에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "f80d16ee5937d0cd": "LibraOS에서 로그인을 시작하지 못했습니다. 잠시 후 다시 시도하세요.",
   "b153ba11b13829e6": [
     ["host"],
     "에서 이 기기를 승인하세요. 코드 ",
@@ -7108,6 +7111,9 @@
     ["host"],
     "에 연결됩니다. 대신 별도의 환경으로 추가하세요."
   ],
+  "01afc4954e940197": "컴퓨터가 이 계정의 세션을 열지 않았습니다.",
+  "e0e73f5be0057889": "이 앱은 릴레이를 통해 컴퓨터에 연결할 수 없습니다.",
+  "f05cae8680fbc113": "해당 컴퓨터에서 승인을 기다리는 중입니다.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "직접 페어링하기 전에 이 환경에 연결하세요.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",

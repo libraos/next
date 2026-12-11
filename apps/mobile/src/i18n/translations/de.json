@@ -7363,6 +7363,9 @@
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Melde dich bei LibraOS an, um auf deine Computer zuzugreifen.",
+  "24dfca6468943dba": "LibraOS ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "f80d16ee5937d0cd": "LibraOS konnte keine Anmeldung starten. Versuche es gleich noch einmal.",
   "b153ba11b13829e6": [
     "Genehmige dieses Gerät auf ",
     ["host"],
@@ -7610,6 +7613,9 @@
     ["host"],
     ", einem anderen Rechner. Füge sie stattdessen als eigene Umgebung hinzu."
   ],
+  "01afc4954e940197": "Der Computer hat für dieses Konto keine Sitzung geöffnet.",
+  "e0e73f5be0057889": "Diese App kann Computer nicht über das Relay erreichen.",
+  "f05cae8680fbc113": "Warten auf die Genehmigung auf diesem Computer.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Verbinde dich mit dieser Umgebung, bevor du direkt koppelst.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",

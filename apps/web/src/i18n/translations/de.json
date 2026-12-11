@@ -2727,6 +2727,9 @@
   "96e261ec462ae465": "Abgeschlossen",
   "8ba17ef39c0af4ea": "Vorzeitig beendet",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Melde dich bei LibraOS an, um auf deine Computer zuzugreifen.",
+  "24dfca6468943dba": "LibraOS ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+  "f80d16ee5937d0cd": "LibraOS konnte keine Anmeldung starten. Versuche es gleich noch einmal.",
   "b153ba11b13829e6": [
     "Genehmige dieses Gerät auf ",
     ["host"],
@@ -2975,6 +2978,9 @@
     ["host"],
     ", einem anderen Rechner. Füge sie stattdessen als eigene Umgebung hinzu."
   ],
+  "01afc4954e940197": "Der Computer hat für dieses Konto keine Sitzung geöffnet.",
+  "e0e73f5be0057889": "Diese App kann Computer nicht über das Relay erreichen.",
+  "f05cae8680fbc113": "Warten auf die Genehmigung auf diesem Computer.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Verbinde dich mit dieser Umgebung, bevor du direkt koppelst.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -25590,6 +25596,32 @@
   "819c3ca502415a0b": "Die lokale Umgebung ist deaktiviert.",
   "79183ccad52902e4": "Terminal-Eingabe",
   "44d5235a44eca3e1": "Terminal-Verlauf",
+  "75b0ece088f1f687": "LibraOS ist nicht erreichbar.",
+  "e4fdc684e04b5b53": "Der Anmeldecode ist abgelaufen. Starte neu.",
+  "174b19f6aab1b13f": "Die Anmeldung wurde nicht genehmigt.",
+  "adaecc6c9109dcb7": "Dieses Gerät wurde von deinem LibraOS-Konto abgemeldet. Melde dich erneut an.",
+  "821e6fcdec84ff7e": "LibraOS konnte die Anmeldung nicht abschließen. Versuche es erneut.",
+  "10455d86a7958f3d": "Deine Computer",
+  "3fd82e0450fe756b": "Alle deine Computer hier sehen",
+  "c487884e66d515e4": "Melde dich bei LibraOS an, und jeder Computer, auf dem du den Fernzugriff aktiviert hast, wird unten aufgelistet und kann geöffnet werden.",
+  "d153cbe68eff0774": "Genehmige die Anmeldung in deinem Browser",
+  "a08e827316d9bdf6": "Computer, auf denen du den Fernzugriff aktiviert hast, werden zu den Umgebungen unten hinzugefügt, sobald sie online sind.",
+  "334faade19f3036f": "Warten auf Genehmigung. Öffne auf diesem Computer Einstellungen, dann Smartphone, und genehmige dieses Gerät.",
+  "56ede0b47469eb0a": "Offline. Öffne LibraOS Next auf diesem Computer.",
+  "e574c18a59dfdad6": "LibraOS konnte diesen Computer nicht prüfen.",
+  "7a59c63b6016ae68": [
+    "Prüfe, ob auf der Seite",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " steht."
+  ],
   "282567ad6d3ca736": "Fernzugriff einschalten",
   "a2f98942541276f3": [
     "Bestätige im Browser, um den Fernzugriff einzuschalten. Prüfe, dass die Seite",

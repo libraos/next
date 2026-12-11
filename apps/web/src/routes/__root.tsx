@@ -38,6 +38,7 @@ import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkC
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
+import { AccountSessionCoordinator } from "../components/agentd/account/AccountSessionCoordinator";
 import { RelayArrivalsCoordinator } from "../components/agentd/relay/RelayArrivalsCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
@@ -220,6 +221,7 @@ function RootRouteBranch() {
       <ProjectCloneToastCoordinator />
       {hasCloudPublicConfig() ? <ConnectDeviceApprovalCoordinator /> : null}
       {primaryEnvironmentAuthenticated ? <RelayArrivalsCoordinator /> : null}
+      <AccountSessionCoordinator />
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />
       {primaryEnvironmentAuthenticated ? <AgentdSetupDialogHost /> : null}

@@ -2712,6 +2712,9 @@
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Inicia sesión en LibraOS para acceder a tus ordenadores.",
+  "24dfca6468943dba": "No se pudo conectar con LibraOS. Comprueba tu conexión e inténtalo de nuevo.",
+  "f80d16ee5937d0cd": "LibraOS no pudo iniciar el inicio de sesión. Inténtalo de nuevo en un momento.",
   "b153ba11b13829e6": [
     "Aprueba este dispositivo en ",
     ["host"],
@@ -2956,6 +2959,9 @@
     ["host"],
     ", otra máquina. Añádela como un entorno propio."
   ],
+  "01afc4954e940197": "El ordenador no abrió una sesión para esta cuenta.",
+  "e0e73f5be0057889": "Esta app no puede acceder a los ordenadores a través del relay.",
+  "f05cae8680fbc113": "Esperando la aprobación en ese ordenador.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Conéctate a este entorno antes de emparejar directamente.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -25509,6 +25515,32 @@
   "819c3ca502415a0b": "El entorno local está desactivado.",
   "79183ccad52902e4": "Entrada de la terminal",
   "44d5235a44eca3e1": "Historial de desplazamiento de la terminal",
+  "75b0ece088f1f687": "No se pudo conectar con LibraOS.",
+  "e4fdc684e04b5b53": "El código de inicio de sesión ha caducado. Empieza de nuevo.",
+  "174b19f6aab1b13f": "No se aprobó el inicio de sesión.",
+  "adaecc6c9109dcb7": "Este dispositivo se desconectó de tu cuenta de LibraOS. Inicia sesión de nuevo.",
+  "821e6fcdec84ff7e": "LibraOS no pudo completar el inicio de sesión. Inténtalo de nuevo.",
+  "10455d86a7958f3d": "Tus ordenadores",
+  "3fd82e0450fe756b": "Consulta aquí todos tus ordenadores",
+  "c487884e66d515e4": "Inicia sesión en LibraOS y todos los ordenadores en los que activaste el acceso remoto aparecerán abajo, listos para abrir.",
+  "d153cbe68eff0774": "Aprueba el inicio de sesión en tu navegador",
+  "a08e827316d9bdf6": "Los ordenadores en los que activaste el acceso remoto se añaden a los entornos de abajo cuando están en línea.",
+  "334faade19f3036f": "Esperando aprobación. En ese ordenador, abre Ajustes, luego Teléfono, y aprueba este dispositivo.",
+  "56ede0b47469eb0a": "Sin conexión. Abre LibraOS Next en ese ordenador.",
+  "e574c18a59dfdad6": "LibraOS no pudo comprobar este ordenador.",
+  "7a59c63b6016ae68": [
+    "Comprueba que la página muestre",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "282567ad6d3ca736": "Activar el acceso remoto",
   "a2f98942541276f3": [
     "Aprueba en tu navegador para activar el acceso remoto. Comprueba que la página muestra",

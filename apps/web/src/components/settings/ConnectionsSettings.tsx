@@ -158,6 +158,7 @@ import {
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
+import { AccountComputers } from "../agentd/account/AccountComputers";
 import {
   type ConnectDeviceRevokeRequest,
   RevokeConnectDeviceDialog,
@@ -1854,6 +1855,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
           <LocalEnvironmentSetting />
         </SettingsSection>
       ) : null}
+      <AccountComputers />
       <SettingsSection
         {...searchableSetting("remote-environments")}
         title={gt`Environments`}

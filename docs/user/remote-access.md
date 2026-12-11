@@ -66,6 +66,15 @@ first time it connects, the computer shows a notice naming the phone, with
 gets in after you choose **Approve**. Phones you already let in are not asked
 again.
 
+### See all your computers from another one
+
+On any computer, open **Settings → Connections** and choose **Sign in to
+LibraOS** under **Your computers**. Every computer where you turned on remote
+access is added to the environments on that page when it is online. One that is
+offline, or that waits for you to approve this device, is listed with what to
+do. **Sign out** removes the computers your account added from this device;
+ones you added with a code or an address stay.
+
 Remote access has to be part of your LibraOS plan. If it is not, signing in
 still works, **Settings → Phone** says remote access is not included and links
 to **Plans**, and nothing about the relay is kept on the computer.

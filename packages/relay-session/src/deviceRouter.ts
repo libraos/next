@@ -20,6 +20,15 @@ export interface StoredRelayRoute {
   readonly pairingCode?: string;
 }
 
+/** The host's owner asked to approve new devices of the account, and has not approved this one. */
+export const RELAY_PENDING_APPROVAL_CODE = "pending_approval";
+
+const pendingApprovalResponse = () =>
+  new Response(JSON.stringify({ code: RELAY_PENDING_APPROVAL_CODE }), {
+    status: 403,
+    headers: { "content-type": "application/json" },
+  });
+
 export interface RelayRouterOptions {
   readonly load: (hostLabel: string) => Promise<StoredRelayRoute | null>;
   /** The host let this device's key in with its pairing code, so the code is spent. */
@@ -133,7 +142,9 @@ export const createRelayRouter = (options: RelayRouterOptions): RelayRouter => {
         (error: unknown) =>
           isRefused(error)
             ? refusedResponse()
-            : Promise.reject(new TypeError("Network request failed")),
+            : error instanceof RelayTunnelError && error.failure === "pending-approval"
+              ? pendingApprovalResponse()
+              : Promise.reject(new TypeError("Network request failed")),
       );
     },
     webSocket: (fallback) => (url, protocols) => {

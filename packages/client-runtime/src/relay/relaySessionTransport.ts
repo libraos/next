@@ -102,6 +102,28 @@ export const makeRelayRouteKeys = (input: {
         return Option.some(relayBaseUrl(route));
       },
     ),
+    saveAccountRoute: Effect.fn("RelayRouteKeys.saveAccountRoute")(function* (route) {
+      const label = relayHostLabel(route.hostId);
+      if (label === null) return yield* input.saveFailed();
+      const saved = yield* Effect.tryPromise({
+        try: () => input.transport.store.load(label),
+        catch: input.saveFailed,
+      });
+      const sameDevice =
+        saved !== null &&
+        saved.pairingCode === undefined &&
+        saved.route.hostKey === route.hostKey &&
+        saved.route.deviceToken === route.deviceToken;
+      if (sameDevice && saved.route.relayUrl === route.relayUrl) return relayBaseUrl(route);
+      const deviceSecretKey = sameDevice ? saved.deviceSecretKey : input.newSecretKey();
+      yield* Effect.tryPromise({
+        try: () => input.transport.store.save(label, { route, deviceSecretKey }),
+        catch: input.saveFailed,
+      });
+      input.transport.router.forget(label);
+      input.onChanged?.(label);
+      return relayBaseUrl(route);
+    }),
     remove: Effect.fn("RelayRouteKeys.remove")(function* (httpBaseUrl) {
       const label = relayHostLabelOfUrl(httpBaseUrl);
       if (label === null) return;
