@@ -529,6 +529,12 @@ export function agentdSshHosts(stdout: string): AgentdSshHost[] | null {
     if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65_535) return [];
     if (lastConnect !== undefined && lastConnect !== null && typeof lastConnect !== "string")
       return [];
-    return [{ name, user, host, port, lastConnect: nonEmpty(lastConnect) }];
+    // `allowed` false: the team's SSH policy refuses it (Engine says why in `refused`).
+    const refused =
+      env.allowed === false
+        ? ((typeof env.refused === "string" ? nonEmpty(env.refused) : null) ??
+          "your team's SSH policy does not allow this host")
+        : null;
+    return [{ name, user, host, port, lastConnect: nonEmpty(lastConnect), refused }];
   });
 }

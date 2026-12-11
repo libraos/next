@@ -114,23 +114,25 @@ function chooseSshTarget(value: unknown, ssh: SshTargets): boolean {
   if (typeof value !== "string") return false;
   const name = agentdSshHostOfTarget(value);
   if (name !== null) {
-    if (ssh.hosts.some((host) => host.name === name))
+    if (ssh.hosts.some((host) => host.name === name && host.refused === null))
       void updateClientSettings({ agentdRunTasksTarget: `ssh:${name}` });
     return true;
   }
-  if (ssh.chosen !== null || ssh.missing !== null)
+  if (ssh.chosen !== null || ssh.missing !== null || ssh.refused !== null)
     void updateClientSettings({ agentdRunTasksTarget: null });
   return false;
 }
 
 function SshHostItems({ ssh }: { readonly ssh: SshTargets }) {
   return ssh.hosts.map((host) => (
-    <SelectItem key={host.name} value={sshTargetValue(host)}>
+    <SelectItem key={host.name} value={sshTargetValue(host)} disabled={host.refused !== null}>
       <span className="flex flex-col">
         <T>
           SSH host <Var>{host.name}</Var>
         </T>
-        <span className="text-xs text-muted-foreground">{sshHostAddress(host)}</span>
+        <span className="text-xs text-muted-foreground">
+          {host.refused === null ? sshHostAddress(host) : host.refused}
+        </span>
       </span>
     </SelectItem>
   ));
@@ -144,6 +146,15 @@ function SshHostNote({ ssh }: { readonly ssh: SshTargets }): ReactNode {
         <T>
           SSH host <Var>{ssh.missing}</Var> is no longer in LibraOS Engine, so tasks run on this
           machine.
+        </T>
+      </span>
+    );
+  if (ssh.refused !== null)
+    return (
+      <span role="status" className="block">
+        <T>
+          SSH host <Var>{ssh.refused.name}</Var> is not allowed (<Var>{ssh.refused.why}</Var>), so
+          tasks run on this machine.
         </T>
       </span>
     );

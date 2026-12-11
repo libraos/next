@@ -125,7 +125,7 @@ export function useStartTaskCloud(
   const sshHost =
     chosenSshHost === undefined
       ? ssh.chosen
-      : (ssh.hosts.find((host) => host.name === chosenSshHost) ?? null);
+      : (ssh.hosts.find((host) => host.name === chosenSshHost && host.refused === null) ?? null);
   // A chosen host not (yet) listed runs the task here, never by routing that may send it away.
   const sshFallback = chosenSshHost === undefined && ssh.wanted !== null;
   const where =

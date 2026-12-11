@@ -331,6 +331,7 @@ describe("agentdSshHosts", () => {
         host: "box.example.com",
         port: 2222,
         lastConnect: "2026-12-10T09:00:00Z",
+        refused: null,
       },
     ]);
   });
@@ -352,7 +353,39 @@ describe("agentdSshHosts", () => {
           ],
         }),
       ),
-    ).toEqual([{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }]);
+    ).toEqual([
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ]);
+  });
+
+  it("carries the team policy's refusal", () => {
+    const entry = { name: "box", kind: "ssh", user: "ann", host: "box.example.com", port: 22 };
+    expect(
+      agentdSshHosts(
+        JSON.stringify({
+          environments: [
+            {
+              ...entry,
+              allowed: false,
+              refused: "SSH host box.example.com is not one your team's admin allows",
+            },
+            { ...entry, name: "off", allowed: false },
+            { ...entry, name: "ok", allowed: true },
+          ],
+        }),
+      )?.map((host) => [host.name, host.refused]),
+    ).toEqual([
+      ["box", "SSH host box.example.com is not one your team's admin allows"],
+      ["off", "your team's SSH policy does not allow this host"],
+      ["ok", null],
+    ]);
   });
 
   it("is null for an answer it can't read", () => {

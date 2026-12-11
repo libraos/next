@@ -10928,6 +10928,19 @@
     },
     " is no longer in LibraOS Engine, so tasks run on this machine."
   ],
+  "33603915e891731a": [
+    "SSH-värden ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är inte tillåten (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), så uppgifter körs på den här datorn."
+  ],
   "6c2a3a13b64f8432": [
     "To run tasks on a computer of yours over SSH, add it with",
     " ",

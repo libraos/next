@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
       host: string;
       port: number;
       lastConnect: string | null;
+      refused: string | null;
     }>;
   },
 }));
@@ -118,6 +119,7 @@ const BOX = {
   host: "box.example.com",
   port: 22,
   lastConnect: null,
+  refused: null,
 };
 
 function TargetSetting() {

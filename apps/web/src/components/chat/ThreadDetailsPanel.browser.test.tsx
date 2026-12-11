@@ -49,6 +49,7 @@ const state = vi.hoisted(() => ({
       host: string;
       port: number;
       lastConnect: string | null;
+      refused: string | null;
     }>;
   } | null,
   taskDetail: null as Pick<AgentdTask, "goal" | "started"> | null,
@@ -752,7 +753,16 @@ it("names the SSH host a worker runs on, and the one Hand to a worker starts on"
   });
   state.ssh = {
     supported: true,
-    hosts: [{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }],
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
   };
   __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdRunTasksTarget: "ssh:box" });
   await using _screen = await render(<Panel fixture={fixture} />);

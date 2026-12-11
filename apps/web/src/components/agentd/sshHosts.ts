@@ -14,6 +14,8 @@ export interface SshTargets {
   readonly missing: string | null;
   /** The host Settings chose, listed or not: until it is found, tasks stay on this machine. */
   readonly wanted: string | null;
+  /** The chosen host the team's SSH policy refuses, and why: tasks run on this machine. */
+  readonly refused: { readonly name: string; readonly why: string } | null;
 }
 
 export function sshTargets(
@@ -23,10 +25,14 @@ export function sshTargets(
   const supported = read?.supported === true;
   const hosts = supported && read !== null ? read.hosts : [];
   const name = agentdSshHostOfTarget(target);
-  const chosen = hosts.find((host) => host.name === name) ?? null;
+  const listed = hosts.find((host) => host.name === name) ?? null;
+  // A host the policy refuses is never chosen: the task would be refused at its start.
+  const chosen = listed !== null && listed.refused === null ? listed : null;
+  const refused =
+    listed !== null && listed.refused !== null ? { name: listed.name, why: listed.refused } : null;
   // Unread yet, nothing is said; the task still starts on this machine until the list arrives.
-  const missing = name !== null && chosen === null && read !== null ? name : null;
-  return { supported, hosts, chosen, missing, wanted: name };
+  const missing = name !== null && listed === null && read !== null ? name : null;
+  return { supported, hosts, chosen, missing, wanted: name, refused };
 }
 
 export function useSshTargets(environmentId: EnvironmentId | null): SshTargets {

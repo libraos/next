@@ -437,7 +437,16 @@ describe("AgentdBridge", () => {
       });
       expect(yield* bridge.sshHosts()).toEqual({
         supported: true,
-        hosts: [{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }],
+        hosts: [
+          {
+            name: "box",
+            user: "ann",
+            host: "box.example.com",
+            port: 22,
+            lastConnect: null,
+            refused: null,
+          },
+        ],
       });
       expect(calls).toEqual([["env", "list", "--json"]]);
       answer = { ...output("", 1), stderr: "error: unknown command env\n" };

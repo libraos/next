@@ -2,7 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { sshHostAddress, sshTargets, sshTaskBudget } from "./sshHosts";
 
-const BOX = { name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null };
+const BOX = {
+  name: "box",
+  user: "ann",
+  host: "box.example.com",
+  port: 22,
+  lastConnect: null,
+  refused: null,
+};
 
 describe("sshTargets", () => {
   it("finds the chosen host, and names one Engine no longer lists", () => {
@@ -10,6 +17,15 @@ describe("sshTargets", () => {
     expect(sshTargets(read, "ssh:box")).toMatchObject({ chosen: BOX, missing: null });
     expect(sshTargets(read, "ssh:old")).toMatchObject({ chosen: null, missing: "old" });
     expect(sshTargets(read, null)).toMatchObject({ chosen: null, missing: null, wanted: null });
+  });
+
+  it("never chooses a host the team's policy refuses, and says why", () => {
+    const read = { supported: true, hosts: [{ ...BOX, refused: "not allowed by your team" }] };
+    expect(sshTargets(read, "ssh:box")).toMatchObject({
+      chosen: null,
+      missing: null,
+      refused: { name: "box", why: "not allowed by your team" },
+    });
   });
 
   it("says nothing until the list is read, and lists none for an older Engine", () => {

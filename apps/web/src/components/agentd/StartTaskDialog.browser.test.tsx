@@ -54,6 +54,7 @@ const state = vi.hoisted(() => ({
       host: string;
       port: number;
       lastConnect: string | null;
+      refused: string | null;
     }>,
   },
   start: vi.fn(),
@@ -3664,7 +3665,16 @@ it("starts a task on the SSH host Settings chose, minutes only, never routed, an
   });
   state.ssh = {
     supported: true,
-    hosts: [{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }],
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
   };
   state.start.mockResolvedValue(
     AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),

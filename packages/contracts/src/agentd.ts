@@ -724,6 +724,8 @@ export const AgentdSshHost = Schema.Struct({
   host: Schema.String,
   port: Schema.Number,
   lastConnect: Schema.NullOr(Schema.String),
+  /** Why the team's SSH policy refuses this host; null when allowed (or an Engine that doesn't say). */
+  refused: Schema.NullOr(Schema.String),
 });
 export type AgentdSshHost = typeof AgentdSshHost.Type;
 

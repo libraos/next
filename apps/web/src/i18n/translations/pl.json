@@ -11938,6 +11938,19 @@
     },
     " is no longer in LibraOS Engine, so tasks run on this machine."
   ],
+  "33603915e891731a": [
+    "Host SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nie jest dozwolony (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), więc zadania działają na tym komputerze."
+  ],
   "6c2a3a13b64f8432": [
     "To run tasks on a computer of yours over SSH, add it with",
     " ",
