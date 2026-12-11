@@ -10702,6 +10702,8 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Arquivados",
   "16da8b4d8924a6a2": "Chat",
+  "a2c3bbdba86926f3": "Conta LibraOS",
+  "ed03a451c79296dc": "Excluir conta",
   "e16a5f04ad34bea6": "Editar tarefa agendada",
   "fc4d22d805be5987": "Conta",
   "62a91d7d9601d676": "Componentes de interface",
@@ -13963,6 +13965,85 @@
       "v": "v"
     }
   ],
+  "3225144f794b8aee": "Não foi possível pedir acesso às notificações. Tente de novo.",
+  "9ec4c14f3ee8550d": "O acesso às notificações está ativado, mas este celular ainda não conseguiu se registrar no LibraOS. As notificações começam assim que ele conseguir.",
+  "26ae6612a66dafeb": "As notificações estão desativadas para este app. Abra os Ajustes para permiti-las.",
+  "c6897c16eab61f9e": "Avisar sobre meus agentes",
+  "b87629d4ee30350d": "Quando um agente precisa de você, termina ou falha.",
+  "7928b21cbe6ba109": "Indisponível neste celular.",
+  "13a889242f0d2f33": "Para parar as notificações, desative-as para este app nos Ajustes.",
+  "fef21943cca25e60": "Ocultar nomes nas notificações",
+  "9a2446c8f537ec42": "Uma notificação diz que um agente precisa de você, sem o nome da conversa ou do projeto.",
+  "75b0ece088f1f687": "Não foi possível conectar ao LibraOS.",
+  "e4fdc684e04b5b53": "O código de login expirou. Comece de novo.",
+  "174b19f6aab1b13f": "O login não foi aprovado.",
+  "adaecc6c9109dcb7": "Este dispositivo foi desconectado da sua conta LibraOS. Entre de novo.",
+  "821e6fcdec84ff7e": "O LibraOS não conseguiu concluir o login. Tente de novo.",
+  "f06736f577b23af6": "Entrar no LibraOS",
+  "a053db9b0952e00b": "Abrir o LibraOS de novo",
+  "10455d86a7958f3d": "Seus computadores",
+  "3afd82f38c67ae75": "Todos os seus computadores estão no app",
+  "1b475b0d9536c63f": "Um computador aparece quando você ativa o acesso remoto nele e ele está online.",
+  "334faade19f3036f": "Aguardando aprovação. Nesse computador, abra os Ajustes, depois Celular, e aprove este dispositivo.",
+  "56ede0b47469eb0a": "Offline. Abra o LibraOS Next nesse computador.",
+  "e574c18a59dfdad6": "O LibraOS não conseguiu verificar este computador.",
+  "40832d7f0db28477": "Entre e todo computador com o acesso remoto ativado aparece neste app, pronto para abrir. Sem código para escanear.",
+  "99f1cd1afd4b1cba": [
+    "Aprove o login no navegador. Confira se a página mostra",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "850ae2363ae260c7": "Seus computadores com acesso remoto ativado aparecem no app. Veja quais estão faltando.",
+  "9c8fad5c722ca604": "Todos os seus computadores com acesso remoto ativado aparecem aqui. Sem código para escanear.",
+  "cd0d6312ee316447": "Ou use sua conta LibraOS",
+  "01c044d3cc5eb8d4": "Esse código não confere. Verifique o e-mail e tente de novo.",
+  "7a34ddce15f6aea9": "Esse código expirou. Peça um novo.",
+  "376a730896323f5b": "Sua equipe ainda tem membros. Remova-os no LibraOS Console e depois exclua a conta.",
+  "bc82a4cb6c395b4b": "Muitas tentativas. Aguarde um momento e tente de novo.",
+  "c169856ffea98060": "A exclusão da conta não está disponível aqui. Use o LibraOS Console em um navegador.",
+  "f2c2c89a8744ad08": "O LibraOS não conseguiu fazer isso. Tente de novo.",
+  "6fa4865e2de33193": "Enviar um código por e-mail",
+  "bfb09ac27fe7a4ad": "Código do e-mail",
+  "018515cd12048d96": "Excluir minha conta",
+  "51588e8f608309f2": "Enviar um novo código",
+  "c5f090fb79790062": "Você saiu da equipe",
+  "d6b54e211f76f6af": "Sua conta foi excluída",
+  "5ce2f308903d7978": "Este celular foi desconectado. A conta da equipe e seus computadores continuam.",
+  "0263efcedfb9b44c": [
+    "Este celular foi desconectado. Para recuperar a conta, entre no LibraOS Console em um navegador antes de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Depois desse dia, seus dados pessoais são apagados."
+  ],
+  "08a0a6bfd9e7d2ff": "Excluir sua conta LibraOS desconecta todos os seus dispositivos, tira seus computadores do acesso remoto, revoga suas chaves e cancela qualquer assinatura sem reembolso.",
+  "d86440079dcad5d0": "Por 30 dias você pode recuperar a conta entrando no LibraOS Console. Depois disso, seus dados pessoais são apagados. Seus computadores e o código neles não são afetados.",
+  "1283047db9c030ef": [
+    "Para confirmar, o LibraOS envia um código para ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a5ddc1b7d527c07a": [
+    "Digite o código de seis dígitos que o LibraOS enviou para ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "b2f30b8585f70632": "Ver seus computadores LibraOS",
   "4f026c59a11f31e4": [
     "O acesso remoto não está ativado na sua conta, então este telefone não consegue acessar ",
     ["host"],

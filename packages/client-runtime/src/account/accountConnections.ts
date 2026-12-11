@@ -20,7 +20,9 @@ import {
   routesAfterSignOut,
 } from "../connection/routes.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import * as Discovery from "../relay/discovery.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
+import { accountDevicesFromDiscovery, type DeviceUnavailableReason } from "../state/allDevices.ts";
 import type { ConsoleAccount } from "./consoleAccount.ts";
 
 /**
@@ -151,3 +153,30 @@ export const signOutConsoleAccount = Effect.fn("account.signOutConsoleAccount")(
   yield* forgetAccountComputers();
   yield* account.forget;
 });
+
+export interface AccountComputer {
+  readonly environmentId: string;
+  readonly name: string;
+  readonly online: boolean;
+  readonly unavailableReason?: DeviceUnavailableReason | undefined;
+}
+
+/** The account's computers, with the ones waiting for their owner's approval marked. */
+export const accountComputersChanges = Stream.unwrap(
+  Effect.gen(function* () {
+    const discovery = yield* Discovery.RelayEnvironmentDiscovery;
+    const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
+    return Stream.zipLatest(
+      SubscriptionRef.changes(discovery.state),
+      SubscriptionRef.changes(onboarding.accountWaiting),
+    ).pipe(
+      Stream.map(([state, waiting]): ReadonlyArray<AccountComputer> =>
+        accountDevicesFromDiscovery(state).map((device) =>
+          waiting.has(device.environmentId)
+            ? { ...device, online: false, unavailableReason: "pending-approval" as const }
+            : device,
+        ),
+      ),
+    );
+  }),
+);

@@ -10769,6 +10769,8 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Archives",
   "16da8b4d8924a6a2": "Discussion",
+  "a2c3bbdba86926f3": "Compte LibraOS",
+  "ed03a451c79296dc": "Supprimer le compte",
   "e16a5f04ad34bea6": "Modifier la tâche planifiée",
   "fc4d22d805be5987": "Compte",
   "62a91d7d9601d676": "Composants d’interface",
@@ -14032,6 +14034,85 @@
       "v": "v"
     }
   ],
+  "3225144f794b8aee": "Impossible de demander l’accès aux notifications. Réessayez.",
+  "9ec4c14f3ee8550d": "L’accès aux notifications est activé, mais ce téléphone n’a pas encore pu s’enregistrer auprès de LibraOS. Les notifications démarreront dès que ce sera fait.",
+  "26ae6612a66dafeb": "Les notifications sont désactivées pour cette app. Ouvrez les Réglages pour les autoriser.",
+  "c6897c16eab61f9e": "Me prévenir au sujet de mes agents",
+  "b87629d4ee30350d": "Quand un agent a besoin de vous, termine ou échoue.",
+  "7928b21cbe6ba109": "Indisponible sur ce téléphone.",
+  "13a889242f0d2f33": "Pour arrêter les notifications, désactivez-les pour cette app dans les Réglages.",
+  "fef21943cca25e60": "Masquer les noms dans les notifications",
+  "9a2446c8f537ec42": "Une notification indique qu’un agent a besoin de vous, sans le nom du fil ni du projet.",
+  "75b0ece088f1f687": "Impossible de joindre LibraOS.",
+  "e4fdc684e04b5b53": "Le code de connexion a expiré. Recommencez.",
+  "174b19f6aab1b13f": "La connexion n’a pas été approuvée.",
+  "adaecc6c9109dcb7": "Cet appareil a été déconnecté de votre compte LibraOS. Connectez-vous à nouveau.",
+  "821e6fcdec84ff7e": "LibraOS n’a pas pu terminer la connexion. Réessayez.",
+  "f06736f577b23af6": "Se connecter à LibraOS",
+  "a053db9b0952e00b": "Rouvrir LibraOS",
+  "10455d86a7958f3d": "Vos ordinateurs",
+  "3afd82f38c67ae75": "Tous vos ordinateurs sont dans l’app",
+  "1b475b0d9536c63f": "Un ordinateur apparaît quand vous y activez l’accès à distance et qu’il est en ligne.",
+  "334faade19f3036f": "En attente d’approbation. Sur cet ordinateur, ouvrez Réglages, puis Téléphone, et approuvez cet appareil.",
+  "56ede0b47469eb0a": "Hors ligne. Ouvrez LibraOS Next sur cet ordinateur.",
+  "e574c18a59dfdad6": "LibraOS n’a pas pu vérifier cet ordinateur.",
+  "40832d7f0db28477": "Connectez-vous et chaque ordinateur où l’accès à distance est activé apparaît dans cette app, prêt à être ouvert. Aucun code à scanner.",
+  "99f1cd1afd4b1cba": [
+    "Approuvez la connexion dans votre navigateur. Vérifiez que la page affiche",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "850ae2363ae260c7": "Vos ordinateurs avec l’accès à distance activé apparaissent dans l’app. Voyez ceux qui manquent.",
+  "9c8fad5c722ca604": "Tous vos ordinateurs avec l’accès à distance activé apparaissent ici. Aucun code à scanner.",
+  "cd0d6312ee316447": "Ou utilisez votre compte LibraOS",
+  "01c044d3cc5eb8d4": "Ce code ne correspond pas. Vérifiez l’e-mail et réessayez.",
+  "7a34ddce15f6aea9": "Ce code a expiré. Demandez-en un nouveau.",
+  "376a730896323f5b": "Votre équipe a encore des membres. Retirez-les dans la LibraOS Console, puis supprimez le compte.",
+  "bc82a4cb6c395b4b": "Trop de tentatives. Patientez un instant et réessayez.",
+  "c169856ffea98060": "La suppression du compte n’est pas disponible ici. Utilisez la LibraOS Console dans un navigateur.",
+  "f2c2c89a8744ad08": "LibraOS n’a pas pu le faire. Réessayez.",
+  "6fa4865e2de33193": "M’envoyer un code par e-mail",
+  "bfb09ac27fe7a4ad": "Code reçu par e-mail",
+  "018515cd12048d96": "Supprimer mon compte",
+  "51588e8f608309f2": "Envoyer un nouveau code",
+  "c5f090fb79790062": "Vous avez quitté l’équipe",
+  "d6b54e211f76f6af": "Votre compte est supprimé",
+  "5ce2f308903d7978": "Ce téléphone est déconnecté. Le compte de l’équipe et ses ordinateurs restent.",
+  "0263efcedfb9b44c": [
+    "Ce téléphone est déconnecté. Pour récupérer le compte, connectez-vous à la LibraOS Console dans un navigateur avant le ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Après ce jour, vos données personnelles sont effacées."
+  ],
+  "08a0a6bfd9e7d2ff": "Supprimer votre compte LibraOS déconnecte tous vos appareils, retire vos ordinateurs de l’accès à distance, révoque vos clés et annule tout abonnement sans remboursement.",
+  "d86440079dcad5d0": "Pendant 30 jours, vous pouvez récupérer le compte en vous connectant à la LibraOS Console. Après cela, vos données personnelles sont effacées. Vos ordinateurs et le code qu’ils contiennent ne sont pas touchés.",
+  "1283047db9c030ef": [
+    "Pour confirmer, LibraOS envoie un code à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a5ddc1b7d527c07a": [
+    "Saisissez le code à six chiffres que LibraOS a envoyé à ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "b2f30b8585f70632": "Voir vos ordinateurs LibraOS",
   "4f026c59a11f31e4": [
     "L’accès à distance n’est pas activé pour votre compte, ce téléphone ne peut donc pas joindre ",
     ["host"],

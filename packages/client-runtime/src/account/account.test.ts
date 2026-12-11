@@ -16,6 +16,7 @@ import {
   pairAccountEnvironment,
   signOutConsoleAccount,
 } from "./accountConnections.ts";
+import { deleteConsoleAccount, requestAccountDeleteCode } from "./accountDeletion.ts";
 import {
   type ConsoleAccountStore,
   type ConsoleAccountTokens,
@@ -383,5 +384,89 @@ describe("the account's computers", () => {
         "reset tokens",
       ]);
     }).pipe(Effect.provide(Layer.mergeAll(console_.layer, layerSession, layerCleanup(steps))));
+  });
+
+  it.effect("deletes the account with the mailed code and reads the Console's refusals", () => {
+    const sent: Array<{ method: string; path: string; auth: string | null; body: string }> = [];
+    const answers = [
+      Response.json({ sent: true }, { status: 202 }),
+      Response.json({ error: "invalid_code" }, { status: 400 }),
+      Response.json({ error: "team_owner" }, { status: 409 }),
+      Response.json({ deleted: true, restoreUntil: "2027-01-10T00:00:00Z" }, { status: 202 }),
+    ];
+    const fetchFn = ((input, init = {}) => {
+      const body =
+        init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : String(init.body);
+      sent.push({
+        method: init.method ?? "GET",
+        path: new URL(String(input)).pathname,
+        auth: new Headers(init.headers).get("authorization"),
+        body,
+      });
+      const answer = answers.shift();
+      return answer === undefined
+        ? Promise.reject(new TypeError("Network request failed"))
+        : Promise.resolve(answer);
+    }) satisfies typeof fetch;
+    const memory = memoryStore();
+    return Effect.gen(function* () {
+      yield* memory.store.save({
+        accountId: "t1:jo@example.com",
+        email: "jo@example.com",
+        workspace: "jo",
+        accessToken: "access-1",
+        refreshToken: "refresh-1",
+        expiresAtMillis: 3_600_000,
+      });
+      const account = yield* makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-mobile",
+        store: memory.store,
+      });
+      expect(yield* requestAccountDeleteCode(account)).toEqual({ _tag: "Sent" });
+      expect(yield* deleteConsoleAccount(account, "000000")).toEqual({
+        _tag: "Refused",
+        reason: "invalid-code",
+      });
+      expect(yield* deleteConsoleAccount(account, "123456")).toEqual({
+        _tag: "Refused",
+        reason: "team-owner",
+      });
+      expect(yield* deleteConsoleAccount(account, " 123456 ")).toEqual({
+        _tag: "Deleted",
+        restoreUntil: "2027-01-10T00:00:00Z",
+      });
+      // No answer at all is a refusal too, never a thrown error on the confirm screen.
+      expect(yield* deleteConsoleAccount(account, "123456")).toEqual({
+        _tag: "Refused",
+        reason: "unreachable",
+      });
+      expect(sent.slice(0, 4)).toEqual([
+        {
+          method: "POST",
+          path: "/v1/account/delete-code",
+          auth: "Bearer access-1",
+          body: "undefined",
+        },
+        {
+          method: "DELETE",
+          path: "/v1/account",
+          auth: "Bearer access-1",
+          body: '{"code":"000000"}',
+        },
+        {
+          method: "DELETE",
+          path: "/v1/account",
+          auth: "Bearer access-1",
+          body: '{"code":"123456"}',
+        },
+        {
+          method: "DELETE",
+          path: "/v1/account",
+          auth: "Bearer access-1",
+          body: '{"code":"123456"}',
+        },
+      ]);
+    }).pipe(Effect.provide(RpcHttp.layerRemoteHttpClient(fetchFn)));
   });
 });

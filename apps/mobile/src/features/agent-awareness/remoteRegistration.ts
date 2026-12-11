@@ -30,6 +30,7 @@ import { runtime } from "../../lib/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { MobilePreferencesStore, type Preferences } from "../../persistence/mobile-preferences";
+import { libraosConsoleOrigin } from "../agentd/account/consoleOrigin";
 import * as MobileStorage from "../../persistence/mobile-storage";
 import {
   clearAgentAwarenessRegistrationRecord,
@@ -173,12 +174,7 @@ function mergeAgentAwarenessRegistrationPreferences(
 }
 
 function readRelayConfig(): { readonly url: string } | null {
-  const relayUrl = resolveCloudPublicConfig().relay.url;
-  if (!relayUrl) {
-    return null;
-  }
-
-  return { url: relayUrl };
+  return { url: resolveCloudPublicConfig().relay.url || libraosConsoleOrigin };
 }
 
 function canRegisterRemoteLiveActivities(): boolean {
@@ -385,6 +381,7 @@ function registrationSignature(body: RelayDeviceRegistrationRequest): string {
     body.preferences.notifyOnInput,
     body.preferences.notifyOnCompletion,
     body.preferences.notifyOnFailure,
+    body.hideContent === true,
   ].join("|");
 }
 

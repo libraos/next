@@ -10750,6 +10750,8 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Archiv",
   "16da8b4d8924a6a2": "Chat",
+  "a2c3bbdba86926f3": "LibraOS-Konto",
+  "ed03a451c79296dc": "Konto löschen",
   "e16a5f04ad34bea6": "Geplante Aufgabe bearbeiten",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "UI-Komponenten",
@@ -14018,6 +14020,85 @@
       "v": "v"
     }
   ],
+  "3225144f794b8aee": "Der Zugriff auf Benachrichtigungen konnte nicht angefragt werden. Versuche es erneut.",
+  "9ec4c14f3ee8550d": "Benachrichtigungen sind erlaubt, aber dieses Telefon konnte sich noch nicht bei LibraOS registrieren. Sie starten, sobald es klappt.",
+  "26ae6612a66dafeb": "Benachrichtigungen sind für diese App ausgeschaltet. Öffne die Einstellungen, um sie zuzulassen.",
+  "c6897c16eab61f9e": "Über meine Agenten benachrichtigen",
+  "b87629d4ee30350d": "Wenn ein Agent dich braucht, fertig ist oder fehlschlägt.",
+  "7928b21cbe6ba109": "Auf diesem Telefon nicht verfügbar.",
+  "13a889242f0d2f33": "Um Benachrichtigungen zu beenden, schalte sie in den Einstellungen für diese App aus.",
+  "fef21943cca25e60": "Namen in Benachrichtigungen ausblenden",
+  "9a2446c8f537ec42": "Eine Benachrichtigung sagt, dass ein Agent dich braucht, ohne den Namen von Thread oder Projekt.",
+  "75b0ece088f1f687": "LibraOS ist nicht erreichbar.",
+  "e4fdc684e04b5b53": "Der Anmeldecode ist abgelaufen. Starte neu.",
+  "174b19f6aab1b13f": "Die Anmeldung wurde nicht bestätigt.",
+  "adaecc6c9109dcb7": "Dieses Gerät wurde von deinem LibraOS-Konto abgemeldet. Melde dich erneut an.",
+  "821e6fcdec84ff7e": "LibraOS konnte die Anmeldung nicht abschließen. Versuche es erneut.",
+  "f06736f577b23af6": "Bei LibraOS anmelden",
+  "a053db9b0952e00b": "LibraOS erneut öffnen",
+  "10455d86a7958f3d": "Deine Computer",
+  "3afd82f38c67ae75": "Alle deine Computer sind in der App",
+  "1b475b0d9536c63f": "Ein Computer erscheint, wenn du Fernzugriff darauf einschaltest und er online ist.",
+  "334faade19f3036f": "Warte auf Bestätigung. Öffne auf diesem Computer die Einstellungen, dann Telefon, und bestätige dieses Gerät.",
+  "56ede0b47469eb0a": "Offline. Öffne LibraOS Next auf diesem Computer.",
+  "e574c18a59dfdad6": "LibraOS konnte diesen Computer nicht prüfen.",
+  "40832d7f0db28477": "Melde dich an, und jeder Computer mit eingeschaltetem Fernzugriff erscheint in dieser App und ist bereit zum Öffnen. Kein Code zum Scannen.",
+  "99f1cd1afd4b1cba": [
+    "Bestätige die Anmeldung in deinem Browser. Prüfe, ob die Seite Folgendes zeigt",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "850ae2363ae260c7": "Deine Computer mit Fernzugriff erscheinen in der App. Sieh nach, welche fehlen.",
+  "9c8fad5c722ca604": "Alle deine Computer mit Fernzugriff erscheinen hier. Kein Code zum Scannen.",
+  "cd0d6312ee316447": "Oder nutze dein LibraOS-Konto",
+  "01c044d3cc5eb8d4": "Dieser Code stimmt nicht. Prüfe die E-Mail und versuche es erneut.",
+  "7a34ddce15f6aea9": "Dieser Code ist abgelaufen. Fordere einen neuen an.",
+  "376a730896323f5b": "Dein Team hat noch Mitglieder. Entferne sie in der LibraOS Console und lösche dann das Konto.",
+  "bc82a4cb6c395b4b": "Zu viele Versuche. Warte einen Moment und versuche es erneut.",
+  "c169856ffea98060": "Das Konto kann hier nicht gelöscht werden. Nutze die LibraOS Console in einem Browser.",
+  "f2c2c89a8744ad08": "LibraOS konnte das nicht ausführen. Versuche es erneut.",
+  "6fa4865e2de33193": "Code per E-Mail senden",
+  "bfb09ac27fe7a4ad": "Code aus der E-Mail",
+  "018515cd12048d96": "Mein Konto löschen",
+  "51588e8f608309f2": "Neuen Code senden",
+  "c5f090fb79790062": "Du hast das Team verlassen",
+  "d6b54e211f76f6af": "Dein Konto ist gelöscht",
+  "5ce2f308903d7978": "Dieses Telefon ist abgemeldet. Das Konto des Teams und seine Computer bleiben bestehen.",
+  "0263efcedfb9b44c": [
+    "Dieses Telefon ist abgemeldet. Um das Konto zurückzubekommen, melde dich vor dem ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " in einem Browser bei der LibraOS Console an. Nach diesem Tag werden deine persönlichen Daten gelöscht."
+  ],
+  "08a0a6bfd9e7d2ff": "Wenn du dein LibraOS-Konto löschst, werden alle deine Geräte abgemeldet, deine Computer vom Fernzugriff genommen, deine Schlüssel widerrufen und Abos ohne Erstattung gekündigt.",
+  "d86440079dcad5d0": "30 Tage lang kannst du das Konto zurückholen, indem du dich bei der LibraOS Console anmeldest. Danach werden deine persönlichen Daten gelöscht. Deine Computer und der Code darauf bleiben unberührt.",
+  "1283047db9c030ef": [
+    "Zur Bestätigung sendet LibraOS einen Code an ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a5ddc1b7d527c07a": [
+    "Gib den sechsstelligen Code ein, den LibraOS an ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " gesendet hat."
+  ],
+  "b2f30b8585f70632": "Deine LibraOS-Computer ansehen",
   "4f026c59a11f31e4": [
     "Fernzugriff ist für dein Konto nicht aktiviert, deshalb kann dieses Telefon ",
     ["host"],
