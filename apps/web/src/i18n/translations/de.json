@@ -14205,6 +14205,7 @@
   "ee0fa654072fd5eb": "Der Entwurf hat diesen Anhang abgelehnt (Duplikat oder Limit für Anhänge erreicht).",
   "9b9e4718603d7ee4": "Antwortmodell für diesen Thread wechseln",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Diesen Thread auf dem Smartphone oder im Web öffnen; mit off oder status ergänzen",
   "7622fc5f36567f48": "Eine Nebenfrage in einem neuen Nebenchat stellen",
   "fc03ea4f0b8998b7": "Wie /side",
   "cdba0f49a3696806": "Eine neue Sitzung starten; frühere Nachrichten bleiben sichtbar",
@@ -25748,6 +25749,31 @@
   "5712e81d0c51a3c4": "Pläne öffnen",
   "386f58598ecc100f": "Dieser Computer hat bereits so viele Smartphones und Browser, wie dein LibraOS-Plan erlaubt. Entferne einen unter Einstellungen → Smartphone auf diesem Computer oder wähle unter Pläne einen Plan mit mehr.",
   "64b2bacf7df9fe6e": "Die Relay-Schlüssel konnten in diesem Browser nicht gespeichert werden.",
+  "56a5cfb01be8cac0": "Code, um diesen Thread auf einem Smartphone zu öffnen",
+  "e8a3c9f9d9c331a1": "Diesen Thread im Web öffnen",
+  "9f613bed381eb092": "Melde dich zuerst bei LibraOS an. Die Anmeldung schaltet den Fernzugriff für diesen Computer ein.",
+  "9835510572164506": [
+    "Gib ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " ein, um ihn einzuschalten."
+  ],
+  "c158b7c23071abaa": [
+    "Dieser Computer nutzt sein eigenes Relay. Um stattdessen LibraOS zu nutzen, trenne es mit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Scanne ihn mit deinem Smartphone, um diesen Thread in der LibraOS-App zu öffnen. Das Smartphone muss beim selben LibraOS-Konto angemeldet oder unter Einstellungen → Smartphone verbunden sein.",
+  "74f1d3921fdf22c1": "Fernsteuerung",
+  "d3fb4dfed0cc9998": "Fernsteuerung schließen",
   "b10c32722fb81062": ["Folie ", ["number"]],
   "d27c0abf15356201": "Dieser Browser kann keine Folien darstellen.",
   "687612b219717474": "Vorschau nur für Präsentationen mit 1 bis 500 Folien.",

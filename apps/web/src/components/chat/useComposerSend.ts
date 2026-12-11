@@ -21,6 +21,10 @@ import {
   makeThreadErrorSetter,
 } from "../ChatView.logic";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
+import {
+  parseRemoteControlCommand,
+  type RemoteControlAction,
+} from "../agentd/remoteControl/remoteControl.logic";
 import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
 import {
   AuthOrchestrationOperateScope,
@@ -271,6 +275,8 @@ interface ComposerSendInput {
   readonly resumeCompactionTokens: number | null;
   readonly usageLimitsKey: string | null;
   readonly usageLimitsOffered: boolean;
+  /** Runs `/remote-control` in the thread; null where it is not offered. */
+  readonly onRemoteControlCommand: ((action: RemoteControlAction) => void) | null;
   readonly openUsageLimits: UsageLimitsPanel["open"];
   readonly clearUsageLimitsFor: UsageLimitsPanel["clearFor"];
   readonly needsLoadBalancing: boolean;
@@ -370,6 +376,7 @@ export function useComposerSend(input: ComposerSendInput) {
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
+    onRemoteControlCommand,
     openUsageLimits,
     clearUsageLimitsFor,
     needsLoadBalancing,
@@ -476,6 +483,24 @@ export function useComposerSend(input: ComposerSendInput) {
           composerRef.current?.resetCursorState();
         }
       }
+      return;
+    }
+
+    const remoteControl =
+      onRemoteControlCommand !== null && !directAnnotation && !queuedRunEdit.isEditing
+        ? parseRemoteControlCommand(promptAtSend)
+        : null;
+    if (
+      remoteControl !== null &&
+      onRemoteControlCommand !== null &&
+      !draftHasNonPromptContent(composerDraftTarget)
+    ) {
+      setComposerDraftPrompt(composerDraftTarget, "");
+      if (currentRouteThreadKeyRef.current === routeThreadKey) {
+        promptRef.current = "";
+        composerRef.current?.resetCursorState();
+      }
+      onRemoteControlCommand(remoteControl);
       return;
     }
 

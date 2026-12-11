@@ -66,6 +66,31 @@ first time it connects, the computer shows a notice naming the phone, with
 gets in after you choose **Approve**. Phones you already let in are not asked
 again.
 
+### From a thread or a terminal
+
+Type `/remote-control` in a thread to reach it from your phone or the web. It
+turns remote access on, as the switch in **Settings → Phone** does, and shows
+whether the computer is connected, the LibraOS account, a code to scan and a
+link that open this thread on the phone, and a link to it on the web when the
+computer has an address other devices reach. If the computer is not signed in
+to LibraOS, it asks you to sign in first and goes on once you approve in your
+browser. `/remote-control off` turns remote access off, and `/remote-control
+status` only shows it.
+
+On a computer without the desktop app, or over SSH, run the same from a
+terminal:
+
+```bash
+lnext remote-control          # turn it on; same as `on`
+lnext remote-control off
+lnext remote-control status
+```
+
+When the computer is not signed in, `lnext remote-control` prints a code and a
+link: open the link in a browser on any device, check that the page shows the
+code, and approve. A running LibraOS Next server connects within a few seconds.
+Neither replaces a relay connected with `lnext relay connect`; they show it.
+
 ### See all your computers from another one
 
 On any computer, open **Settings → Connections** and choose **Sign in to

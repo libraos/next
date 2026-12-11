@@ -36,6 +36,7 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { handToWorkerSlashItem } from "../agentd/handToWorkerSlash";
+import { remoteControlSlashItem } from "../agentd/remoteControl/remoteControl.logic";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
@@ -78,6 +79,7 @@ export function useComposerMenuItems({
   sideChatDisabledReason,
   freshSessionAvailable,
   handToWorkerAvailable,
+  remoteControlAvailable,
   compactSlashCommandAvailable,
   selectedProvider,
   selectedProviderSkills,
@@ -99,6 +101,7 @@ export function useComposerMenuItems({
   readonly sideChatDisabledReason: string | null;
   readonly freshSessionAvailable: boolean;
   readonly handToWorkerAvailable: boolean;
+  readonly remoteControlAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
@@ -283,6 +286,13 @@ export function useComposerMenuItems({
               ),
             ]
           : []),
+        ...(remoteControlAvailable
+          ? [
+              remoteControlSlashItem(
+                gt`Open this thread on your phone or the web; add off or status`,
+              ),
+            ]
+          : []),
         ...(sideChatAvailable
           ? ([
               {
@@ -340,11 +350,13 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
-      // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
+      // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live;
+      // our `/remote-control` replaces a provider's, which would hand its CLI session elsewhere.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
           (item.command.name !== "compact" || compactSlashCommandAvailable) &&
-          (item.command.name !== "clear" || !freshSessionAvailable),
+          (item.command.name !== "clear" || !freshSessionAvailable) &&
+          (item.command.name !== "remote-control" || !remoteControlAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
         [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
