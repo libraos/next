@@ -125,7 +125,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
     : msg("Source control"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
-  "/settings/relay": msg("Relay"),
+  "/settings/relay": msg("Phone"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -1265,10 +1265,12 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "relay",
-    title: msg("Relay"),
+    title: msg("Phone"),
     to: "/settings/relay",
     searchTerms: [
-      msg("relay remote access phone devices revoke paired end-to-end encrypted any network"),
+      msg(
+        "phone mobile scan code qr connect relay remote access devices approve revoke paired end-to-end encrypted any network",
+      ),
     ],
   },
   {

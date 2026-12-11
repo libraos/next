@@ -391,6 +391,9 @@ const RPC_AGGREGATES = {
   [WS_METHODS.relayHostStatus]: "relayHost",
   [WS_METHODS.relayHostRevokeDevice]: "relayHost",
   [WS_METHODS.relayHostDisconnect]: "relayHost",
+  [WS_METHODS.relayHostSetOff]: "relayHost",
+  [WS_METHODS.relayHostSetRequireApproval]: "relayHost",
+  [WS_METHODS.relayHostApprove]: "relayHost",
 } as const satisfies Readonly<Record<WsRpcMethod, string>>;
 
 const RPC_SPAN_PREFIX = "ws.rpc";

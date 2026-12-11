@@ -34,6 +34,27 @@ export interface RelayDevice {
   readonly addedAt: string;
   /** The hash of the pairing code it paired with, which ties it to the session that code made. */
   readonly pairingCodeHash?: string;
+  /**
+   * "account": a phone signed in to the owner's LibraOS account, which the Console's relay vouched
+   * for; absent for one paired with a code from this computer.
+   */
+  readonly kind?: "account";
+}
+
+/** An account device that asked in while approval is required, with the key it brought. */
+export interface RelayPendingDevice {
+  readonly deviceId: string;
+  readonly publicKey: string;
+  readonly label: string;
+  readonly requestedAt: string;
+}
+
+/** The person's own choices for this computer's relay, kept across sign-in and sign-out. */
+export interface RelayPreferences {
+  /** Remote access turned off here: the host stays off, and signing in does not turn it on. */
+  readonly off: boolean;
+  /** A new account device waits for approval here instead of getting in at once. */
+  readonly requireApproval: boolean;
 }
 
 const relayDir = (stateDir: string) => NodePath.join(stateDir, "relay");
@@ -45,6 +66,8 @@ const sessionLinksDir = (stateDir: string) => NodePath.join(relayDir(stateDir), 
 const lastConnectedPath = (stateDir: string) =>
   NodePath.join(relayDir(stateDir), "last-connected.json");
 const hostStatusPath = (stateDir: string) => NodePath.join(relayDir(stateDir), "host-status.json");
+const preferencesPath = (stateDir: string) => NodePath.join(relayDir(stateDir), "preferences.json");
+const pendingPath = (stateDir: string) => NodePath.join(relayDir(stateDir), "pending.json");
 // ServerSecretStore's file for a name (ServerConfig's secretsDir, `<name>.bin`), read here because
 // the relay host and the CLI run outside Effect.
 const libraosTokenPath = (stateDir: string) =>
@@ -93,6 +116,10 @@ export const readRelayConfig = async (stateDir: string): Promise<RelayConfig | n
   if (typeof value.token !== "string") return null;
   return { relayUrl: value.relayUrl, token: value.token, hostId };
 };
+
+/** The relay settings, or none while the person has turned remote access off here. */
+export const readActiveRelayConfig = async (stateDir: string): Promise<RelayConfig | null> =>
+  (await readRelayPreferences(stateDir)).off ? null : readRelayConfig(stateDir);
 
 /** A LibraOS relay's token stays in the secret store, so relay.json never holds it. */
 export const writeRelayConfig = (stateDir: string, config: RelayConfig) => {
@@ -163,11 +190,107 @@ export const removeRelayDevice = async (
   return removed;
 };
 
+/** Deletes the keys of every account device; returns the removed entries. */
+export const removeAccountRelayDevices = async (
+  stateDir: string,
+): Promise<ReadonlyArray<RelayDevice>> => {
+  const devices = await listRelayDevices(stateDir);
+  const removed = devices.filter((entry) => entry.kind === "account");
+  if (removed.length > 0) {
+    await writeRelayDevices(
+      stateDir,
+      devices.filter((entry) => entry.kind !== "account"),
+    );
+  }
+  return removed;
+};
+
+export const readRelayPreferences = async (stateDir: string): Promise<RelayPreferences> => {
+  const text = await readText(preferencesPath(stateDir));
+  let value: Partial<Record<keyof RelayPreferences, unknown>> = {};
+  try {
+    value = text === null ? {} : (JSON.parse(text) as typeof value);
+  } catch {
+    // A damaged file keeps the defaults.
+  }
+  return { off: value.off === true, requireApproval: value.requireApproval === true };
+};
+
+export const writeRelayPreferences = async (
+  stateDir: string,
+  change: Partial<RelayPreferences>,
+): Promise<RelayPreferences> => {
+  const next = { ...(await readRelayPreferences(stateDir)), ...change };
+  await writePrivateFile(preferencesPath(stateDir), `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+};
+
+export const listPendingRelayDevices = async (
+  stateDir: string,
+): Promise<ReadonlyArray<RelayPendingDevice>> => {
+  const text = await readText(pendingPath(stateDir));
+  if (text === null) return [];
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) ? (value as ReadonlyArray<RelayPendingDevice>) : [];
+  } catch {
+    return [];
+  }
+};
+
+const writePendingRelayDevices = (stateDir: string, devices: ReadonlyArray<RelayPendingDevice>) =>
+  writePrivateFile(pendingPath(stateDir), `${JSON.stringify(devices, null, 2)}\n`);
+
+/** Queues the device for approval; asking again replaces its entry with the key it brings now. */
+export const addPendingRelayDevice = async (stateDir: string, device: RelayPendingDevice) => {
+  const pending = await listPendingRelayDevices(stateDir);
+  await writePendingRelayDevices(stateDir, [
+    ...pending.filter((entry) => entry.deviceId !== device.deviceId),
+    device,
+  ]);
+};
+
+export const removePendingRelayDevice = async (
+  stateDir: string,
+  deviceId: string,
+): Promise<RelayPendingDevice | undefined> => {
+  const pending = await listPendingRelayDevices(stateDir);
+  const removed = pending.find((entry) => entry.deviceId === deviceId);
+  if (removed !== undefined) {
+    await writePendingRelayDevices(
+      stateDir,
+      pending.filter((entry) => entry !== removed),
+    );
+  }
+  return removed;
+};
+
 const sha256Hex = (text: string) =>
   NodeCrypto.createHash("sha256").update(text, "utf8").digest("hex");
 
 /** A pairing code is the link's one-time token, so its hash also names the session it made. */
 export const pairingCodeHash = sha256Hex;
+
+/**
+ * Ties the credential an account device was given to its key, so the session that credential makes
+ * is linked to the key as a pairing code's is. False when the device is no longer here.
+ */
+export const linkAccountCredential = async (
+  stateDir: string,
+  deviceId: string,
+  credential: string,
+) => {
+  const devices = await listRelayDevices(stateDir);
+  const device = devices.find((entry) => entry.deviceId === deviceId && entry.kind === "account");
+  if (device === undefined) return false;
+  await writeRelayDevices(
+    stateDir,
+    devices.map((entry) =>
+      entry === device ? { ...entry, pairingCodeHash: pairingCodeHash(credential) } : entry,
+    ),
+  );
+  return true;
+};
 
 // Codes are stored by hash, one file each, so taking one is a single atomic unlink.
 const pairingCodePath = (stateDir: string, code: string) =>

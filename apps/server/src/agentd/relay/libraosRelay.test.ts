@@ -10,7 +10,11 @@ import { it } from "@effect/vitest";
 import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import { browserDeviceSocketFactory } from "@t3tools/relay-session/device";
 import { createRelayRouter, type StoredRelayRoute } from "@t3tools/relay-session/deviceRouter";
+import type { Multiplexer } from "@t3tools/relay-session/mux";
+import { generateKeyPair } from "@t3tools/relay-session/noise";
+import { SessionCloseCode } from "@t3tools/relay-session/session";
 import {
+  RELAY_ACCOUNT_SESSION_PATH,
   RELAY_SUBPROTOCOL,
   readRelayRouteFromUrl,
   relayBaseUrl,
@@ -31,14 +35,21 @@ import { WebSocketServer } from "ws";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
-import { turnOnLibraosRelay } from "./libraosRelay.ts";
-import { readRelayOverview } from "./relayDevices.ts";
+import { forgetLibraosRelay, turnOnLibraosRelay } from "./libraosRelay.ts";
+import { approveRelayDevice, readRelayOverview } from "./relayDevices.ts";
 import { startRelayHost, type RelayHost } from "./relayHost.ts";
 import * as RelayHostLayer from "./relayHostLayer.ts";
 import { addRelayToPairingUrl, withRelayRoute } from "./relayPairing.ts";
 import { makeRelayHostRpc } from "./relayHostRpc.ts";
-import { readRelayConfig, writeRelayConfig } from "./relayStore.ts";
 import {
+  loadOrCreateHostKey,
+  readRelayConfig,
+  toBase64Url,
+  writeRelayConfig,
+  writeRelayPreferences,
+} from "./relayStore.ts";
+import {
+  connectDevice,
   listen,
   startTestRelay,
   TEST_HOST_ID,
@@ -47,6 +58,10 @@ import {
 } from "./testRelay.ts";
 
 const EPOCH = Date.UTC(2026, 0, 1);
+const TEST_ENVIRONMENT_ID = "env-test-laptop";
+const TEST_ENVIRONMENT_KEY = NodeCrypto.generateKeyPairSync("ed25519")
+  .publicKey.export({ type: "spki", format: "pem" })
+  .toString();
 const LABEL = relayHostLabel(TEST_HOST_ID)!;
 const HOSTED_APP = "https://next.example";
 /** An administrator's policy that keeps clients on this computer. */
@@ -146,6 +161,8 @@ const turnOn = (made: Fixture, accessToken = TEST_SIGN_IN_TOKEN) =>
     consoleUrl: made.relay.url,
     accessToken,
     deviceName: "laptop",
+    environmentId: TEST_ENVIRONMENT_ID,
+    environmentKey: TEST_ENVIRONMENT_KEY,
   }).pipe(Effect.exit);
 
 describe("remote access through the LibraOS Console's relay", () => {
@@ -165,8 +182,14 @@ describe("remote access through the LibraOS Console's relay", () => {
           );
 
           expect(Exit.isSuccess(yield* turnOn(made))).toBe(true);
+          const hostKey = yield* Effect.promise(() => loadOrCreateHostKey(stateDir));
           expect(relay.registrations.map((body) => JSON.parse(body))).toEqual([
-            { device_name: "laptop" },
+            {
+              device_name: "laptop",
+              host_key: toBase64Url(hostKey.publicKey),
+              environment_id: TEST_ENVIRONMENT_ID,
+              environment_key: TEST_ENVIRONMENT_KEY,
+            },
           ]);
           // The token is in the server's secret store and nowhere in relay.json.
           const relayJson = yield* Effect.promise(() =>
@@ -298,6 +321,141 @@ describe("remote access through the LibraOS Console's relay", () => {
           expect(off.devices).toHaveLength(1);
           const tokenFile = NodePath.join(stateDir, "secrets", "libraos-relay-host-token.bin");
           yield* Effect.promise(() => expect(NodeFSP.stat(tokenFile)).rejects.toThrow());
+        }),
+      ),
+  );
+
+  it.live(
+    "lets the account's phone in without a code, or after approval here, and signs it in inside the session",
+    () =>
+      withFixture((made) =>
+        Effect.gen(function* () {
+          const { stateDir, relay, local } = made;
+          expect(Exit.isSuccess(yield* turnOn(made))).toBe(true);
+          const hostKey = yield* Effect.promise(() => loadOrCreateHostKey(stateDir));
+          const LAN = "http://192.168.1.20:3773";
+          const connected = relay.nextControl();
+          made.hosts.push(
+            startRelayHost({
+              stateDir,
+              target: { host: "127.0.0.1", port: local.port },
+              backoff: { initialMs: 10, maxMs: 50 },
+              pollMs: 50,
+              now: () => EPOCH,
+              issueAccountSession: async () => ({
+                credential: "pairing-credential-1",
+                expiresAt: "2026-01-01T00:05:00.000Z",
+                directEndpoints: [{ kind: "lan", httpBaseUrl: LAN }],
+              }),
+            }),
+          );
+          yield* Effect.promise(() => connected);
+
+          const askForSession = async (mux: Multiplexer) => {
+            const stream = mux.openHttp({
+              method: "POST",
+              path: RELAY_ACCOUNT_SESSION_PATH,
+              headers: {},
+            });
+            stream.end();
+            const chunks: Array<Uint8Array> = [];
+            let status = 0;
+            await new Promise<void>((resolve) => {
+              stream.onEvent = (event) => {
+                if (event.type === "head") status = event.head.status;
+                if (event.type === "data") {
+                  chunks.push(event.data);
+                  stream.release(event.credit);
+                }
+                if (event.type === "end" || event.type === "reset") resolve();
+              };
+            });
+            return { status, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown };
+          };
+
+          // The Console's relay vouches for the phone: no code, and its key is kept as an account's.
+          const phone = relay.mintAccountDevice("Jo's phone");
+          const phoneKeys = generateKeyPair();
+          const session = yield* Effect.promise(() =>
+            connectDevice({
+              relayUrl: relay.url,
+              deviceToken: phone.deviceToken,
+              deviceKeys: phoneKeys,
+              hostKey: hostKey.publicKey,
+            }),
+          );
+          expect(yield* Effect.promise(() => askForSession(session.mux))).toEqual({
+            status: 200,
+            body: {
+              credential: "pairing-credential-1",
+              expiresAt: "2026-01-01T00:05:00.000Z",
+              directEndpoints: [{ kind: "lan", httpBaseUrl: LAN }],
+            },
+          });
+          // The sign-in is the host's own answer: the server behind it never sees the request, and
+          // the relay never sees this computer's address.
+          expect(local.requests).toEqual([]);
+          expect(
+            JSON.stringify([relay.registrations, relay.requests, relay.upgrades]),
+          ).not.toContain("192.168.1.20");
+          session.session.close();
+          expect((yield* Effect.promise(() => readRelayOverview(stateDir))).devices).toMatchObject([
+            { deviceId: phone.deviceId, label: "Jo's phone", kind: "account" },
+          ]);
+
+          // With approval required, a new phone waits, and gets in once approved here.
+          yield* Effect.promise(() => writeRelayPreferences(stateDir, { requireApproval: true }));
+          const second = relay.mintAccountDevice("Sam's phone");
+          const secondKeys = generateKeyPair();
+          const waiting = yield* Effect.promise(() =>
+            connectDevice({
+              relayUrl: relay.url,
+              deviceToken: second.deviceToken,
+              deviceKeys: secondKeys,
+              hostKey: hostKey.publicKey,
+            }),
+          );
+          expect(yield* Effect.promise(() => waiting.closed)).toBe(
+            SessionCloseCode.PENDING_APPROVAL,
+          );
+          const overview = yield* Effect.promise(() => readRelayOverview(stateDir));
+          expect(overview.requireApproval).toBe(true);
+          expect(overview.pending).toMatchObject([
+            { deviceId: second.deviceId, label: "Sam's phone" },
+          ]);
+          expect(overview.devices).toHaveLength(1);
+          expect(
+            yield* Effect.promise(() =>
+              approveRelayDevice(stateDir, second.deviceId, "2026-01-01T00:00:00.000Z"),
+            ),
+          ).toBe(true);
+          const approved = yield* Effect.promise(() =>
+            connectDevice({
+              relayUrl: relay.url,
+              deviceToken: second.deviceToken,
+              deviceKeys: secondKeys,
+              hostKey: hostKey.publicKey,
+            }),
+          );
+          yield* Effect.promise(() => approved.mux.ping());
+          // The first phone, already let in, is not asked again.
+          const back = yield* Effect.promise(() =>
+            connectDevice({
+              relayUrl: relay.url,
+              deviceToken: phone.deviceToken,
+              deviceKeys: phoneKeys,
+              hostKey: hostKey.publicKey,
+            }),
+          );
+          yield* Effect.promise(() => back.mux.ping());
+
+          // Signing out of LibraOS removes the relay and the account's phones.
+          yield* forgetLibraosRelay(stateDir);
+          expect(yield* Effect.promise(() => readRelayConfig(stateDir))).toBeNull();
+          const after = yield* Effect.promise(() => readRelayOverview(stateDir));
+          expect(after.devices).toEqual([]);
+          expect(after.pending).toEqual([]);
+          expect(yield* Effect.promise(() => back.closed)).toBeGreaterThan(0);
         }),
       ),
   );

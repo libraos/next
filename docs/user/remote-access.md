@@ -40,34 +40,46 @@ encrypted between the phone and this computer, so the relay passes them on
 without being able to read or change them. It sees only which device talks to
 which computer, when, and how much.
 
-Signing in to the relay is not enough to reach the computer. A phone gets in
-only after it pairs with a link from this computer, and the phone still signs in
-to LibraOS Next with that link, as on a LAN.
+A phone gets in only when this computer lets it: by scanning a code from this
+computer, or by being signed in to the same LibraOS account as this computer.
+Signing in to some other relay is not enough.
 
-### Turn on remote access with LibraOS
+### Connect a phone
 
-With a LibraOS account, the LibraOS Console runs the relay for you. In
-**Settings → Relay**, choose **Turn on remote access** and approve in your
-browser, checking that the page shows the same code. The computer registers
-with the Console and connects within a few seconds; nothing is copied by hand.
-It then appears under **My computers** in the Console.
+Open **Settings → Phone** on the computer and scan the code with the LibraOS app
+on your phone. The code is ready when the page opens and is replaced every few
+minutes. With remote access on it works from any network; without it, the phone
+has to be on this computer's network.
 
-Pairing links made while it is on open the LibraOS Next web app, so a browser
-on any network can pair and reach the computer through the relay. A phone pairs
-with the same link, and `lnext pair` prints it too.
+### Remote access with LibraOS
 
-Remote access has to be part of your LibraOS plan. If it is not, turning it on
-says so and links to **Plans**, and nothing is kept on the computer.
+With a LibraOS account, the LibraOS Console runs the relay for you, and signing
+in to LibraOS on the computer turns remote access on. The approval page in your
+browser says so. The computer registers with the Console and connects within a
+few seconds; nothing is copied by hand. It then appears under **My computers**
+in the Console, and on a phone signed in to the same LibraOS account.
+
+A phone signed in to your account reaches the computer without a code. The
+first time it connects, the computer shows a notice naming the phone, with
+**Revoke**. To decide each time, turn on **Ask before a new phone connects** in
+**Settings → Phone**: a new phone then waits, the computer asks, and the phone
+gets in after you choose **Approve**. Phones you already let in are not asked
+again.
+
+Remote access has to be part of your LibraOS plan. If it is not, signing in
+still works, **Settings → Phone** says remote access is not included and links
+to **Plans**, and nothing about the relay is kept on the computer.
 
 If your organization's policy does not allow connecting from other devices,
 remote access cannot be turned on. A computer that already has it stays
 registered but does not connect to the relay until the policy allows it again.
 
-**Turn off** in **Settings → Relay** stops using the relay. Paired phones and
-browsers stay paired for when you turn it on again; remove the computer from
-**My computers** in the Console to drop it there as well. A computer already
-connected to another relay with `lnext relay connect` keeps it: disconnect that
-relay first.
+The **Remote access through LibraOS** switch in **Settings → Phone** turns it
+off on this computer. It stays off when you sign in again, and turning it back
+on needs no sign-in. Signing out of LibraOS on the computer removes it, with the
+phones that got in through your account; phones paired with a code stay paired.
+A computer already connected to another relay with `lnext relay connect` keeps
+it: disconnect that relay first.
 
 ### Connect the computer
 
@@ -92,15 +104,15 @@ directory, readable only by your user account. A managed policy that does not
 allow remote clients turns the relay off.
 
 A relay can also leave remote access to your admin. If none of your plans turns
-it on, the relay refuses the computer and its phones: **Settings → Relay** says
+it on, the relay refuses the computer and its phones: **Settings → Phone** says
 **Not allowed** with **See plans** beside it, pairing links work only over the
 computer's own address, and a phone paired before says to ask your admin. Once your admin turns it on, the
 computer and its phones connect again on their own within a minute.
 
 ### Pair a phone through the relay
 
-While the computer is connected, pairing links from `lnext pair` and from
-**Settings → Sharing & access** also carry the relay's address and what the
+While the computer is connected, the code in **Settings → Phone** and pairing
+links from `lnext pair` and **Settings → Sharing & access** also carry the relay's address and what the
 phone needs to check that it is talking to this computer. A link works for one
 device, once, until it expires; through the relay, that is at most 10 minutes,
 even when the link itself lasts longer.
@@ -127,7 +139,7 @@ them, and the browser has to pair again.
 
 ### Revoke a phone or stop using the relay
 
-**Settings → Relay** shows the relay this computer uses, whether the server is
+**Settings → Phone** shows the relay this computer uses, whether the server is
 connected to it, and each phone paired through it with when it last connected.
 **Revoke** there does what `lnext relay revoke` does. From the terminal:
 

@@ -26,6 +26,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
+import * as Signature from "effect/crypto/Signature";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -38,13 +39,17 @@ import {
   libraosGatewayMcpTarget,
 } from "../agentd/GatewayMcp.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { getOrCreateEnvironmentKeyPairFromSecretStore } from "../cloud/environmentKeys.ts";
 import * as ServerConfig from "../config.ts";
 import {
   ensureNoOtherRelay,
   ensureRemoteClientsAllowed,
+  forgetLibraosRelay,
   type LibraosRelayError,
+  relayTurnedOff,
   turnOnLibraosRelay,
 } from "../agentd/relay/libraosRelay.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
@@ -198,6 +203,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const username = yield* HostProcess.Username;
   const hostname = yield* HostProcess.Hostname;
   const policy = yield* ManagedPolicy.ManagedPolicy;
+  const identity = yield* ServerEnvironment.ServerEnvironmentIdentity;
+  const signature = yield* Signature.Signature;
   const resolved = resolveConsoleOrigin(env);
   if ("refused" in resolved) return yield* Effect.die(new Error(resolved.refused));
   const consoleOrigin = resolved.origin;
@@ -701,10 +708,18 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     if (current !== null) yield* Fiber.interrupt(current.fiber);
   });
 
+  // Signing out of LibraOS also ends remote access through it; the person's off choice stays.
+  const signOutLocal = (lastNotice: string | null) =>
+    forgetLibraosRelay(stateDir).pipe(
+      Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
+      Effect.catch(storageFailure("remove the relay settings")),
+      Effect.andThen(removeLocal(lastNotice)),
+    );
+
   const disconnect: LibraosGateway["Service"]["disconnect"] = Effect.gen(function* () {
     yield* cancelPending;
     const account = yield* readAccount;
-    return yield* removeLocal(account === null ? null : STILL_ACTIVE);
+    return yield* signOutLocal(account === null ? null : STILL_ACTIVE);
   }).pipe(Effect.withSpan("LibraosGateway.disconnect"));
 
   // Polls at the interval Cloud gave, five seconds slower after each slow_down, until a token or
@@ -744,6 +759,32 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
   });
 
+  // The Console answers this computer's host token once; the relay host connects with it.
+  const registerRelay = (token: string) =>
+    Effect.all({
+      environmentId: identity.getEnvironmentId,
+      // The key the server signs agent-activity proofs with (EnvironmentSigningKey).
+      keys: getOrCreateEnvironmentKeyPairFromSecretStore(secrets),
+    }).pipe(
+      Effect.mapError(() =>
+        fail("This computer's key could not be read, so remote access stays off."),
+      ),
+      Effect.flatMap(({ environmentId, keys }) =>
+        turnOnLibraosRelay({
+          stateDir,
+          consoleUrl: consoleOrigin,
+          accessToken: token,
+          deviceName: hostname,
+          environmentId,
+          environmentKey: keys.publicKey,
+        }).pipe(Effect.mapError(relayFailure)),
+      ),
+      Effect.provideService(HttpClient.HttpClient, http),
+      Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
+      Effect.provideService(ManagedPolicy.ManagedPolicy, policy),
+      Effect.provideService(Signature.Signature, signature),
+    );
+
   // With the token: make a key and connect it, revoking it again if connecting fails, so a failed
   // sign-in leaves nothing behind here or in LibraOS.
   const connectWithToken = Effect.fn("LibraosGateway.connectWithToken")(function* (
@@ -777,34 +818,34 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         }),
       ),
     );
+    // Signing in makes this computer reachable from the person's phones, unless they turned
+    // remote access off here; the sign-in stands either way, and Settings shows why it is off.
+    if (yield* relayTurnedOff(stateDir)) {
+      yield* Effect.logInfo("LibraOS Gateway: remote access stays off, as chosen on this computer");
+    } else {
+      yield* registerRelay(token).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logInfo("LibraOS Gateway: sign-in did not turn on remote access", {
+            reason: causeText(cause),
+          }),
+        ),
+      );
+    }
     return connected;
   });
 
-  // The Console answers this computer's host token once; the relay host connects with it.
-  const turnOnRelay = (token: string) =>
-    turnOnLibraosRelay({
-      stateDir,
-      consoleUrl: consoleOrigin,
-      accessToken: token,
-      deviceName: hostname,
-    }).pipe(
-      Effect.provideService(HttpClient.HttpClient, http),
-      Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
-      Effect.provideService(ManagedPolicy.ManagedPolicy, policy),
-      Effect.mapError(relayFailure),
-      Effect.andThen(status),
-    );
+  const turnOnRelay = (token: string) => registerRelay(token).pipe(Effect.andThen(status));
 
   const revokeWithToken = Effect.fn("LibraosGateway.revokeWithToken")(function* (token: string) {
     const account = yield* readAccount;
-    if (account === null) return yield* removeLocal(null);
+    if (account === null) return yield* signOutLocal(null);
     const revoked = yield* revokeInCloud(token, account.keyId).pipe(
       Effect.as(REVOKED_NOTICE),
       Effect.catch((error) =>
         Effect.succeed(`${error.message} It was removed here; ${REVOKE_IN_CONSOLE}`),
       ),
     );
-    return yield* removeLocal(revoked);
+    return yield* signOutLocal(revoked);
   });
 
   const signInStart: LibraosGateway["Service"]["signInStart"] = Effect.fn(
@@ -896,7 +937,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         purpose !== "revoke"
           ? Effect.fail(fail(message))
           : // Revoking could not happen: still disconnect here, and say so.
-            removeLocal(
+            signOutLocal(
               `LibraOS did not revoke the key: ${message} It was removed here; ${REVOKE_IN_CONSOLE}`,
             ),
       );
@@ -1038,4 +1079,5 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
 
 export const layer = Layer.effect(LibraosGateway, make()).pipe(
   Layer.provide(FetchHttpClient.layer),
+  Layer.provide(ServerEnvironment.layerIdentity),
 );

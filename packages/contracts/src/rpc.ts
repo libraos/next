@@ -576,9 +576,12 @@ import {
   LibraosPlanOverageResult,
 } from "./libraosGateway.ts";
 import {
+  RelayHostApproveInput,
   RelayHostError,
   RelayHostRevokeInput,
   RelayHostRevokeResult,
+  RelayHostSetOffInput,
+  RelayHostSetRequireApprovalInput,
   RelayHostStatus,
 } from "./relayHost.ts";
 import {
@@ -1051,6 +1054,9 @@ export const WS_METHODS = {
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
   relayHostDisconnect: "relayHost.disconnect",
+  relayHostSetOff: "relayHost.setOff",
+  relayHostSetRequireApproval: "relayHost.setRequireApproval",
+  relayHostApprove: "relayHost.approve",
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -3510,6 +3516,24 @@ const WsRelayHostDisconnectRpc = Rpc.make(WS_METHODS.relayHostDisconnect, {
   error: RelayHostRpcError,
 });
 
+const WsRelayHostSetOffRpc = Rpc.make(WS_METHODS.relayHostSetOff, {
+  payload: RelayHostSetOffInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostSetRequireApprovalRpc = Rpc.make(WS_METHODS.relayHostSetRequireApproval, {
+  payload: RelayHostSetRequireApprovalInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostApproveRpc = Rpc.make(WS_METHODS.relayHostApprove, {
+  payload: RelayHostApproveInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
 const WsLibraosGatewayStatusRpc = Rpc.make(WS_METHODS.libraosGatewayStatus, {
   payload: Schema.Struct({}),
   success: LibraosGatewayStatus,
@@ -3987,6 +4011,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
   WsRelayHostDisconnectRpc,
+  WsRelayHostSetOffRpc,
+  WsRelayHostSetRequireApprovalRpc,
+  WsRelayHostApproveRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationV2GetNativeChildWorkRpc,

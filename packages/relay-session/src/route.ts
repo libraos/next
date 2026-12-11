@@ -68,6 +68,12 @@ export const relayTokenProtocol = (token: string): string => `libraos-relay.toke
  */
 export const RELAY_CLOSE_NOT_ALLOWED = 4405;
 
+/**
+ * On a session the relay announced as an account device's, the host answers a POST here itself,
+ * inside the encrypted session: a one-time pairing credential and its direct (LAN) addresses.
+ */
+export const RELAY_ACCOUNT_SESSION_PATH = "/.relay/v1/account-session";
+
 /** The route in a pairing link's fragment, or null when the link carries none or only part of it. */
 export const readRelayRouteFromUrl = (pairingUrl: string): RelayRoute | null => {
   let fragment: URLSearchParams;
