@@ -487,7 +487,10 @@ export function useComposerSend(input: ComposerSendInput) {
     }
 
     const remoteControl =
-      onRemoteControlCommand !== null && !directAnnotation && !queuedRunEdit.isEditing
+      onRemoteControlCommand !== null &&
+      !directAnnotation &&
+      !detachedOverride &&
+      !queuedRunEdit.isEditing
         ? parseRemoteControlCommand(promptAtSend)
         : null;
     if (
