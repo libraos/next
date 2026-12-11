@@ -1,17 +1,13 @@
 import {
+  type AccountComputer,
+  accountComputersChanges,
   forgetAccountComputersWhenSignedOut,
+  recheckRefusedSession,
   signOutConsoleAccount,
 } from "@t3tools/client-runtime/account";
-import { ConnectionOnboarding } from "@t3tools/client-runtime/connection";
 import { Discovery } from "@t3tools/client-runtime/relay";
-import {
-  accountDevicesFromDiscovery,
-  type DeviceUnavailableReason,
-} from "@t3tools/client-runtime/state/all-devices";
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
 import * as Effect from "effect/Effect";
-import * as Stream from "effect/Stream";
-import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { connectionAtomRuntime } from "../../../connection/runtime";
 import { consoleAccount } from "./consoleAccount";
@@ -35,9 +31,19 @@ export const signOutOfConsole = createRuntimeCommand(connectionAtomRuntime, {
   execute: () => Effect.promise(() => consoleAccount).pipe(Effect.flatMap(signOutConsoleAccount)),
 });
 
-/** Mounted for the app's lifetime: a session that ends anywhere takes its computers with it. */
+/**
+ * Mounted for the app's lifetime: a session that ends anywhere takes its computers with it, and one
+ * the relay refuses is checked with Console instead of showing the refusal for good.
+ */
 export const accountSessionEndsAtom = connectionAtomRuntime.atom(
-  Effect.promise(() => consoleAccount).pipe(Effect.flatMap(forgetAccountComputersWhenSignedOut)),
+  Effect.promise(() => consoleAccount).pipe(
+    Effect.flatMap((current) =>
+      Effect.all([forgetAccountComputersWhenSignedOut(current), recheckRefusedSession(current)], {
+        concurrency: "unbounded",
+        discard: true,
+      }),
+    ),
+  ),
 );
 
 export const refreshAccountComputers = createRuntimeCommand(connectionAtomRuntime, {
@@ -47,31 +53,6 @@ export const refreshAccountComputers = createRuntimeCommand(connectionAtomRuntim
     Discovery.RelayEnvironmentDiscovery.pipe(Effect.flatMap((discovery) => discovery.refresh)),
 });
 
-export interface AccountComputer {
-  readonly environmentId: string;
-  readonly name: string;
-  readonly online: boolean;
-  readonly unavailableReason?: DeviceUnavailableReason | undefined;
-}
+export type { AccountComputer };
 
-/** The account's computers, with the ones waiting for their owner's approval marked. */
-export const accountComputersAtom = connectionAtomRuntime.atom(
-  Stream.unwrap(
-    Effect.gen(function* () {
-      const discovery = yield* Discovery.RelayEnvironmentDiscovery;
-      const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
-      return Stream.zipLatest(
-        SubscriptionRef.changes(discovery.state),
-        SubscriptionRef.changes(onboarding.accountWaiting),
-      ).pipe(
-        Stream.map(([state, waiting]): ReadonlyArray<AccountComputer> =>
-          accountDevicesFromDiscovery(state).map((device) =>
-            waiting.has(device.environmentId)
-              ? { ...device, online: false, unavailableReason: "pending-approval" as const }
-              : device,
-          ),
-        ),
-      );
-    }),
-  ),
-);
+export const accountComputersAtom = connectionAtomRuntime.atom(accountComputersChanges);

@@ -11,6 +11,7 @@ import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { mapManagedRelayError } from "../connection/errors.ts";
+import type { ConnectionAttemptError } from "../connection/model.ts";
 import * as ConnectionOnboarding from "../connection/onboarding.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import {
@@ -20,7 +21,9 @@ import {
   routesAfterSignOut,
 } from "../connection/routes.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import * as Discovery from "../relay/discovery.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
+import { accountDevicesFromDiscovery, type DeviceUnavailableReason } from "../state/allDevices.ts";
 import type { ConsoleAccount } from "./consoleAccount.ts";
 
 /**
@@ -125,6 +128,30 @@ export const forgetAccountComputersWhenSignedOut = (account: ConsoleAccount) =>
   );
 
 /**
+ * The relay refused the account's token although this device thought it current: the account was
+ * deleted or signed out on another device. Checks with Console once (signing out here if Console
+ * agrees), then asks for the list again so the error does not stay.
+ */
+export const recheckRefusedSession = Effect.fn("account.recheckRefusedSession")(function* (
+  account: ConsoleAccount,
+) {
+  const discovery = yield* Discovery.RelayEnvironmentDiscovery;
+  yield* SubscriptionRef.changes(discovery.state).pipe(
+    Stream.map((state) => Option.exists(state.error, isRefusedSession)),
+    Stream.changes,
+    Stream.filter((refused) => refused),
+    Stream.runForEach(() => account.recheck.pipe(Effect.andThen(discovery.refresh))),
+  );
+});
+
+// A refused DPoP proof (failureCause) or one made on this device (hop) is not the session's fault.
+const isRefusedSession = (error: ConnectionAttemptError) =>
+  error._tag === "ConnectionBlockedError" &&
+  error.reason === "authentication" &&
+  error.hop === "relay" &&
+  error.failureCause === undefined;
+
+/**
  * Signs this device out of the account: unregisters its push notifications and ends its Console
  * session while the session can still ask, then removes what it reached through the account.
  */
@@ -151,3 +178,30 @@ export const signOutConsoleAccount = Effect.fn("account.signOutConsoleAccount")(
   yield* forgetAccountComputers();
   yield* account.forget;
 });
+
+export interface AccountComputer {
+  readonly environmentId: string;
+  readonly name: string;
+  readonly online: boolean;
+  readonly unavailableReason?: DeviceUnavailableReason | undefined;
+}
+
+/** The account's computers, with the ones waiting for their owner's approval marked. */
+export const accountComputersChanges = Stream.unwrap(
+  Effect.gen(function* () {
+    const discovery = yield* Discovery.RelayEnvironmentDiscovery;
+    const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
+    return Stream.zipLatest(
+      SubscriptionRef.changes(discovery.state),
+      SubscriptionRef.changes(onboarding.accountWaiting),
+    ).pipe(
+      Stream.map(([state, waiting]): ReadonlyArray<AccountComputer> =>
+        accountDevicesFromDiscovery(state).map((device) =>
+          waiting.has(device.environmentId)
+            ? { ...device, online: false, unavailableReason: "pending-approval" as const }
+            : device,
+        ),
+      ),
+    );
+  }),
+);

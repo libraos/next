@@ -19,3 +19,20 @@ export function RelayPlanNotice() {
     </span>
   );
 }
+
+/** The computer already has as many devices as the plan allows: what to do about it. */
+export function RelayDeviceLimitNotice() {
+  return (
+    <span role="alert" className="block space-y-2">
+      <span className="block text-destructive">
+        <T>
+          That computer already has as many phones and browsers as your LibraOS plan allows. Remove
+          one in Settings → Phone on that computer, or choose a plan with more on Plans.
+        </T>
+      </span>
+      <ExternalLinkButton href={libraosConsoleUrl("/plans")}>
+        <T>Open Plans</T>
+      </ExternalLinkButton>
+    </span>
+  );
+}

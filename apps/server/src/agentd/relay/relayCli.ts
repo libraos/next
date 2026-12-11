@@ -187,12 +187,18 @@ const connectCommand = Command.make("connect", {
   ),
 );
 
-const connectionText = (relay: { readonly online: boolean; readonly notAllowed: boolean }) =>
+const connectionText = (relay: {
+  readonly online: boolean;
+  readonly notAllowed: boolean;
+  readonly removed: boolean;
+}) =>
   relay.online
     ? "open"
     : relay.notAllowed
       ? `refused. ${RELAY_NOT_ALLOWED_MESSAGE}`
-      : "not open (is the server running?)";
+      : relay.removed
+        ? "refused: the relay no longer knows this computer. Turn remote access on again, or run lnext relay connect."
+        : "not open (is the server running?)";
 
 const statusCommand = Command.make("status", { baseDir: baseDirFlag }).pipe(
   Command.withDescription("Show the relay this computer uses and its paired relay devices."),

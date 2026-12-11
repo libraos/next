@@ -75,6 +75,16 @@ offline, or that waits for you to approve this device, is listed with what to
 do. **Sign out** removes the computers your account added from this device;
 ones you added with a code or an address stay.
 
+On the phone, open **Settings → LibraOS account** and sign in; your computers
+appear on the home screen without a code to scan. The same page turns on
+notifications from your agents and can leave names out of them.
+
+To delete your LibraOS account, open **Settings → LibraOS account → Delete
+account** on the phone, or use the LibraOS Console in a browser. LibraOS mails
+you a code to confirm. Every device is signed out and your computers lose remote
+access; the computers and the code on them are not touched. For 30 days you can
+get the account back by signing in to the Console.
+
 Remote access has to be part of your LibraOS plan. If it is not, signing in
 still works, **Settings → Phone** says remote access is not included and links
 to **Plans**, and nothing about the relay is kept on the computer.

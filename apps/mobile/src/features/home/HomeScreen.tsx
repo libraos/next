@@ -124,6 +124,8 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
+import { HomeAccountSignIn } from "../agentd/account/HomeAccountSignIn";
+import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -922,6 +924,9 @@ export function HomeScreen(props: HomeScreenProps) {
                 }
                 variant="plain"
               />
+              {emptyState.showsAddEnvironment && !hasCloudPublicConfig() ? (
+                <HomeAccountSignIn />
+              ) : null}
               {emptyState.loading ? (
                 <View className="mt-4 items-center">
                   <AppActivityIndicator colorClassName="accent-icon-muted" />

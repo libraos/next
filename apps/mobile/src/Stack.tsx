@@ -117,6 +117,8 @@ import {
   SettingsSourceControlProviderRouteScreen,
 } from "./features/settings/SettingsSourceControlDetailRouteScreens";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
+import { SettingsAccountRouteScreen } from "./features/agentd/account/AccountRouteScreen";
+import { SettingsDeleteAccountRouteScreen } from "./features/agentd/account/DeleteAccountRouteScreen";
 import { SettingsFollowUpRouteScreen } from "./features/settings/SettingsFollowUpRouteScreen";
 import { SettingsLanguageRouteScreen } from "./features/settings/SettingsLanguageRouteScreen";
 import {
@@ -205,6 +207,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsKeyboard: msg("Keyboard"),
   SettingsVoice: msg("Voice"),
   SettingsFollowUp: msg({ context: "noun, settings page title" })`Chat`,
+  SettingsAccount: msg("LibraOS account"),
+  SettingsDeleteAccount: msg("Delete account"),
   SettingsScheduledTasks: msg("Scheduled tasks"),
   SettingsScheduledTaskNew: msg("New scheduled task"),
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
@@ -388,6 +392,15 @@ const SETTINGS_SCREENS = {
   SettingsFollowUp: createNativeStackScreen({
     screen: SettingsFollowUpRouteScreen,
     linking: "settings/follow-ups",
+    options: settingsPage(),
+  }),
+  SettingsAccount: createNativeStackScreen({
+    screen: SettingsAccountRouteScreen,
+    linking: "settings/account",
+    options: settingsPage(),
+  }),
+  SettingsDeleteAccount: createNativeStackScreen({
+    screen: SettingsDeleteAccountRouteScreen,
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({

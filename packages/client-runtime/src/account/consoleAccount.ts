@@ -80,6 +80,12 @@ export interface ConsoleAccount {
   readonly cancelSignIn: Effect.Effect<void>;
   /** A current access token, refreshed first when it is about to expire. */
   readonly accessToken: Effect.Effect<string, ConnectionBlockedError | ConnectionTransientError>;
+  /**
+   * The relay refused this device's access token before it expired (the account was deleted or
+   * signed out elsewhere): trades the refresh token now, and signs out here if Console refuses it.
+   * A token a recheck just got is not traded again.
+   */
+  readonly recheck: Effect.Effect<void>;
   /** Asks Console to end this device's session; best effort, the device forgets it regardless. */
   readonly endConsoleSession: Effect.Effect<void>;
   /** Forgets this device's session. See `signOutConsoleAccount` for what else goes with it. */
@@ -222,60 +228,72 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
     return signInCode;
   }).pipe(Effect.provide(services), Effect.withSpan("ConsoleAccount.startSignIn"));
 
-  const accessToken = SynchronizedRef.modifyEffect(tokens, (held) =>
-    Effect.gen(function* () {
-      if (Option.isNone(held)) return yield* signInRequired();
-      const now = yield* Clock.currentTimeMillis;
-      if (held.value.expiresAtMillis > now + REFRESH_SKEW_MS) {
-        return [held.value.accessToken, held] as const;
-      }
-      // Another tab or window on this device may have traded the refresh token already, or signed
-      // out; trading the spent one again would sign every one of them out.
-      const current = yield* options.store.load;
-      if (Option.isNone(current)) {
-        yield* SubscriptionRef.set(state, { _tag: "SignedOut" });
-        return [null, current] as const;
-      }
-      if (current.value.refreshToken !== held.value.refreshToken) {
-        yield* SubscriptionRef.set(state, signedInState(current.value));
-      }
-      if (current.value.expiresAtMillis > now + REFRESH_SKEW_MS) {
-        return [current.value.accessToken, current] as const;
-      }
-      const refreshToken = current.value.refreshToken;
-      if (refreshToken === null) {
-        yield* endSession("expired");
-        return [null, Option.none<ConsoleAccountTokens>()] as const;
-      }
-      const answer = yield* refreshConsoleToken(
-        options.consoleUrl,
-        options.clientId,
-        refreshToken,
-      ).pipe(Effect.mapError(consoleUnreachable));
-      switch (answer._tag) {
-        case "Token": {
-          const next = yield* remember(answer.grant);
-          return [next.accessToken, Option.some(next)] as const;
+  const recheckedInto = yield* Ref.make<string | null>(null);
+
+  const currentToken = (force: boolean) =>
+    SynchronizedRef.modifyEffect(tokens, (held) =>
+      Effect.gen(function* () {
+        if (Option.isNone(held)) return yield* signInRequired();
+        const now = yield* Clock.currentTimeMillis;
+        if (!force && held.value.expiresAtMillis > now + REFRESH_SKEW_MS) {
+          return [held.value.accessToken, held] as const;
         }
-        case "Ended":
-          // A spent or revoked refresh token cannot come back; the person signs in again.
-          yield* endSession(answer.reason);
+        // Another tab or window on this device may have traded the refresh token already, or signed
+        // out; trading the spent one again would sign every one of them out.
+        const current = yield* options.store.load;
+        if (Option.isNone(current)) {
+          yield* SubscriptionRef.set(state, { _tag: "SignedOut" });
+          return [null, current] as const;
+        }
+        if (current.value.refreshToken !== held.value.refreshToken) {
+          yield* SubscriptionRef.set(state, signedInState(current.value));
+        }
+        const traded = current.value.accessToken !== held.value.accessToken;
+        if (force ? traded : current.value.expiresAtMillis > now + REFRESH_SKEW_MS) {
+          return [current.value.accessToken, current] as const;
+        }
+        const refreshToken = current.value.refreshToken;
+        if (refreshToken === null) {
+          yield* endSession("expired");
           return [null, Option.none<ConsoleAccountTokens>()] as const;
-        default:
-          return yield* consoleUnreachable();
-      }
-    }).pipe(
-      // A trade cut off midway would leave this device holding the spent token.
-      Effect.uninterruptible,
-    ),
-  ).pipe(
-    Effect.filterOrFail(
-      (token): token is string => token !== null,
-      () => signInRequired(),
-    ),
-    Effect.provide(services),
-    Effect.withSpan("ConsoleAccount.accessToken"),
-  );
+        }
+        const answer = yield* refreshConsoleToken(
+          options.consoleUrl,
+          options.clientId,
+          refreshToken,
+        ).pipe(Effect.mapError(consoleUnreachable));
+        switch (answer._tag) {
+          case "Token": {
+            const next = yield* remember(answer.grant);
+            if (force) yield* Ref.set(recheckedInto, next.accessToken);
+            return [next.accessToken, Option.some(next)] as const;
+          }
+          case "Ended":
+            // A spent or revoked refresh token cannot come back; the person signs in again.
+            yield* endSession(answer.reason);
+            return [null, Option.none<ConsoleAccountTokens>()] as const;
+          default:
+            return yield* consoleUnreachable();
+        }
+      }).pipe(
+        // A trade cut off midway would leave this device holding the spent token.
+        Effect.uninterruptible,
+      ),
+    ).pipe(
+      Effect.filterOrFail(
+        (token): token is string => token !== null,
+        () => signInRequired(),
+      ),
+      Effect.provide(services),
+    );
+
+  const accessToken = currentToken(false).pipe(Effect.withSpan("ConsoleAccount.accessToken"));
+
+  const recheck = Effect.gen(function* () {
+    const held = yield* SynchronizedRef.get(tokens);
+    if (Option.isNone(held) || held.value.accessToken === (yield* Ref.get(recheckedInto))) return;
+    yield* currentToken(true).pipe(Effect.ignore);
+  }).pipe(Effect.withSpan("ConsoleAccount.recheck"));
 
   const endConsoleSession = Effect.gen(function* () {
     const token = yield* accessToken.pipe(Effect.option);
@@ -299,6 +317,7 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
     startSignIn,
     cancelSignIn,
     accessToken,
+    recheck,
     endConsoleSession,
     forget,
   } satisfies ConsoleAccount;

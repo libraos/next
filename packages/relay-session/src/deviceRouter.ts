@@ -38,6 +38,7 @@ export interface RelayRouterOptions {
   /**
    * The relay or the host refused this device. "unauthorized" (revoked, or no keys): only pairing
    * again helps. "not-allowed": the person's plans lack remote access; an admin can turn it on.
+   * "device-limit": the computer has as many devices as the plan allows; removing one helps.
    */
   readonly onRefused?: (hostLabel: string, reason: RelayRefusal) => void;
   readonly connect: DeviceSocketFactory;
@@ -79,10 +80,15 @@ const requestUrl = (input: string | URL | Request): string =>
 const isRefused = (error: unknown) =>
   error instanceof RelayTunnelError && error.failure === "unauthorized";
 
-export type RelayRefusal = Extract<RelayTunnelFailure, "unauthorized" | "not-allowed">;
+export type RelayRefusal = Extract<
+  RelayTunnelFailure,
+  "unauthorized" | "not-allowed" | "device-limit"
+>;
 
 const refusalOf = (failure: RelayTunnelFailure | undefined): RelayRefusal | null =>
-  failure === "unauthorized" || failure === "not-allowed" ? failure : null;
+  failure === "unauthorized" || failure === "not-allowed" || failure === "device-limit"
+    ? failure
+    : null;
 
 export const createRelayRouter = (options: RelayRouterOptions): RelayRouter => {
   const tunnels = new Map<string, Promise<RelayTunnel>>();

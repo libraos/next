@@ -14,6 +14,7 @@ import {
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useAtomValue } from "@effect/atom-react";
 import { useAuth, useUser } from "@clerk/expo";
 import { useNavigation, useNavigationState } from "@react-navigation/native";
 import { use, type ComponentProps } from "react";
@@ -22,6 +23,7 @@ import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { consoleAccountStateAtom } from "../agentd/account/consoleAccount";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { useAdaptiveWorkspaceLayout } from "../layout/adaptive-workspace-context";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
@@ -148,9 +150,20 @@ function ConfiguredSettingsRouteScreen() {
 function LocalSettingsRouteScreen() {
   const gt = useGT();
   const { savedConnectionsById } = useSavedRemoteConnections();
+  const navigation = useNavigation();
+  const account = useAtomValue(consoleAccountStateAtom);
   return (
     <SettingsList
-      connections={[environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length)]}
+      connections={[
+        {
+          id: "SettingsAccount",
+          icon: "person.crop.circle",
+          label: gt`LibraOS account`,
+          value: account._tag === "SignedIn" ? account.email : gt`Sign in`,
+          onPress: () => navigation.navigate("SettingsAccount"),
+        },
+        environmentsRow(gt`Environments`, Object.keys(savedConnectionsById).length),
+      ]}
     />
   );
 }

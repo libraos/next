@@ -91,6 +91,20 @@ describe("relay device socket", () => {
     await expect(opening).rejects.toMatchObject({ failure: "unauthorized" });
   });
 
+  it("reports a computer that already has as many devices as the plan allows", async () => {
+    const refused: Array<string> = [];
+    const router = createRelayRouter({
+      load: async () => ({ route: ROUTE, deviceSecretKey: generateKeyPair().secretKey }),
+      onPaired: () => {},
+      onRefused: (_label, reason) => refused.push(reason),
+      connect: () => closedSocket(4406),
+      randomBytes: (length) => new Uint8Array(length),
+    });
+    const fetchViaRelay = router.fetch(() => Promise.reject(new Error("not the relay")));
+    await expect(fetchViaRelay(`${relayBaseUrl(ROUTE)}/api/x`)).rejects.toThrow();
+    expect(refused).toEqual(["device-limit"]);
+  });
+
   it("answers a request with pending_approval while the computer waits to approve this device", async () => {
     const refused: Array<string> = [];
     const router = createRelayRouter({

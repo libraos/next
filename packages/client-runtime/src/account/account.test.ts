@@ -6,16 +6,20 @@ import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
+import { ConnectionBlockedError } from "../connection/model.ts";
 import * as ConnectionOnboarding from "../connection/onboarding.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
+import * as Discovery from "../relay/discovery.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import * as RpcHttp from "../rpc/http.ts";
 import {
   forgetAccountComputersWhenSignedOut,
   pairAccountEnvironment,
+  recheckRefusedSession,
   signOutConsoleAccount,
 } from "./accountConnections.ts";
+import { deleteConsoleAccount, requestAccountDeleteCode } from "./accountDeletion.ts";
 import {
   type ConsoleAccountStore,
   type ConsoleAccountTokens,
@@ -180,6 +184,47 @@ describe("Console account session", () => {
       expect((yield* account.accessToken.pipe(Effect.flip))._tag).toBe("ConnectionTransientError");
       expect((yield* SubscriptionRef.get(account.state))._tag).toBe("SignedIn");
       expect(memory.saved()?.refreshToken).toBe("refresh-1");
+    }).pipe(Effect.provide(console_.layer));
+  });
+
+  it.effect("signs out here when Console refuses a token it has not expired yet", () => {
+    const console_ = fakeConsole({ refuseRefresh: true });
+    const memory = memoryStore();
+    return Effect.gen(function* () {
+      const account = yield* makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-web",
+        store: memory.store,
+      });
+      yield* account.startSignIn;
+      yield* TestClock.adjust("10 seconds");
+      // The account was deleted or signed out on another device; the token here looks current.
+      yield* account.recheck;
+      expect(yield* SubscriptionRef.get(account.state)).toEqual({
+        _tag: "SignedOut",
+        ended: "revoked",
+      });
+      expect(memory.saved()).toBeNull();
+    }).pipe(Effect.provide(console_.layer));
+  });
+
+  it.effect("trades a refused token once, and not again for the one it got", () => {
+    const console_ = fakeConsole();
+    const memory = memoryStore();
+    return Effect.gen(function* () {
+      const account = yield* makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-web",
+        store: memory.store,
+      });
+      yield* account.startSignIn;
+      yield* TestClock.adjust("10 seconds");
+      yield* account.recheck;
+      expect(yield* account.accessToken).toBe("access-2");
+      yield* account.recheck;
+      expect(yield* account.accessToken).toBe("access-2");
+      expect(console_.forms.filter((form) => form.grant_type === "refresh_token")).toHaveLength(1);
+      expect((yield* SubscriptionRef.get(account.state))._tag).toBe("SignedIn");
     }).pipe(Effect.provide(console_.layer));
   });
 
@@ -383,5 +428,161 @@ describe("the account's computers", () => {
         "reset tokens",
       ]);
     }).pipe(Effect.provide(Layer.mergeAll(console_.layer, layerSession, layerCleanup(steps))));
+  });
+
+  it.effect(
+    "a session the relay refuses is checked with Console, then the list is asked again",
+    () => {
+      const console_ = fakeConsole({ refuseRefresh: true });
+      const memory = memoryStore();
+      const relisted: Array<string> = [];
+      return Effect.gen(function* () {
+        const discovery = yield* Discovery.RelayEnvironmentDiscovery;
+        const account = yield* makeConsoleAccount({
+          consoleUrl: CONSOLE,
+          clientId: "libraos-web",
+          store: memory.store,
+        });
+        yield* account.startSignIn;
+        yield* TestClock.adjust("10 seconds");
+        yield* recheckRefusedSession(account).pipe(Effect.forkChild);
+        yield* Effect.yieldNow;
+
+        // A refused DPoP proof is this device's problem, not the session's.
+        yield* SubscriptionRef.update(discovery.state, (current) => ({
+          ...current,
+          error: Option.some(
+            new ConnectionBlockedError({
+              reason: "authentication",
+              detail: "proof",
+              hop: "relay",
+              failureCause: "dpop_proof_rejected",
+            }),
+          ),
+        }));
+        yield* Effect.yieldNow;
+        expect((yield* SubscriptionRef.get(account.state))._tag).toBe("SignedIn");
+
+        yield* SubscriptionRef.update(discovery.state, (current) => ({
+          ...current,
+          error: Option.some(
+            new ConnectionBlockedError({ reason: "authentication", detail: "token", hop: "relay" }),
+          ),
+        }));
+        yield* Effect.yieldNow;
+        expect(yield* SubscriptionRef.get(account.state)).toEqual({
+          _tag: "SignedOut",
+          ended: "revoked",
+        });
+        expect(relisted).toEqual(["refresh"]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            console_.layer,
+            Layer.effect(
+              Discovery.RelayEnvironmentDiscovery,
+              Effect.map(
+                SubscriptionRef.make<Discovery.RelayEnvironmentDiscoveryState>({
+                  environments: new Map(),
+                  listed: true,
+                  refreshing: false,
+                  offline: false,
+                  error: Option.none(),
+                }),
+                (state) =>
+                  Discovery.RelayEnvironmentDiscovery.of({
+                    state,
+                    refresh: Effect.sync(() => void relisted.push("refresh")),
+                  }),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  it.effect("deletes the account with the mailed code and reads the Console's refusals", () => {
+    const sent: Array<{ method: string; path: string; auth: string | null; body: string }> = [];
+    const answers = [
+      Response.json({ sent: true }, { status: 202 }),
+      Response.json({ error: "invalid_code" }, { status: 400 }),
+      Response.json({ error: "team_owner" }, { status: 409 }),
+      Response.json({ deleted: true, restoreUntil: "2027-01-10T00:00:00Z" }, { status: 202 }),
+    ];
+    const fetchFn = ((input, init = {}) => {
+      const body =
+        init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : String(init.body);
+      sent.push({
+        method: init.method ?? "GET",
+        path: new URL(String(input)).pathname,
+        auth: new Headers(init.headers).get("authorization"),
+        body,
+      });
+      const answer = answers.shift();
+      return answer === undefined
+        ? Promise.reject(new TypeError("Network request failed"))
+        : Promise.resolve(answer);
+    }) satisfies typeof fetch;
+    const memory = memoryStore();
+    return Effect.gen(function* () {
+      yield* memory.store.save({
+        accountId: "t1:jo@example.com",
+        email: "jo@example.com",
+        workspace: "jo",
+        accessToken: "access-1",
+        refreshToken: "refresh-1",
+        expiresAtMillis: 3_600_000,
+      });
+      const account = yield* makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-mobile",
+        store: memory.store,
+      });
+      expect(yield* requestAccountDeleteCode(account)).toEqual({ _tag: "Sent" });
+      expect(yield* deleteConsoleAccount(account, "000000")).toEqual({
+        _tag: "Refused",
+        reason: "invalid-code",
+      });
+      expect(yield* deleteConsoleAccount(account, "123456")).toEqual({
+        _tag: "Refused",
+        reason: "team-owner",
+      });
+      expect(yield* deleteConsoleAccount(account, " 123456 ")).toEqual({
+        _tag: "Deleted",
+        restoreUntil: "2027-01-10T00:00:00Z",
+      });
+      // No answer at all is a refusal too, never a thrown error on the confirm screen.
+      expect(yield* deleteConsoleAccount(account, "123456")).toEqual({
+        _tag: "Refused",
+        reason: "unreachable",
+      });
+      expect(sent.slice(0, 4)).toEqual([
+        {
+          method: "POST",
+          path: "/v1/account/delete-code",
+          auth: "Bearer access-1",
+          body: "undefined",
+        },
+        {
+          method: "DELETE",
+          path: "/v1/account",
+          auth: "Bearer access-1",
+          body: '{"code":"000000"}',
+        },
+        {
+          method: "DELETE",
+          path: "/v1/account",
+          auth: "Bearer access-1",
+          body: '{"code":"123456"}',
+        },
+        {
+          method: "DELETE",
+          path: "/v1/account",
+          auth: "Bearer access-1",
+          body: '{"code":"123456"}',
+        },
+      ]);
+    }).pipe(Effect.provide(RpcHttp.layerRemoteHttpClient(fetchFn)));
   });
 });

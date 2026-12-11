@@ -208,12 +208,13 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
 
   // Settings and `relay status` run apart from this socket, so its state is kept on disk.
   let statusWritten = Promise.resolve();
-  const reportStatus = (connected: boolean, notAllowed = false) => {
+  const reportStatus = (connected: boolean, refused?: "not-allowed" | "removed") => {
     statusWritten = statusWritten
       .then(() =>
         writeRelayHostStatus(options.stateDir, {
           connected,
-          ...(notAllowed ? { notAllowed } : {}),
+          ...(refused === "not-allowed" ? { notAllowed: true } : {}),
+          ...(refused === "removed" ? { removed: true } : {}),
           at: new Date(now()).toISOString(),
           pid: process.pid,
         }),
@@ -366,7 +367,8 @@ export const startRelayHost = (options: RelayHostOptions): RelayHost => {
         if (ended) return;
         ended = true;
         clearInterval(poll);
-        if (code === RELAY_CLOSE_NOT_ALLOWED) reportStatus(false, true);
+        if (code === RELAY_CLOSE_NOT_ALLOWED) reportStatus(false, "not-allowed");
+        else if (code === 4401 || code === 4403) reportStatus(false, "removed");
         else if (controlOpen) reportStatus(false);
         controlOpen = false;
         control = undefined;

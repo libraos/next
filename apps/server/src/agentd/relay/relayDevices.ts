@@ -44,6 +44,8 @@ export interface RelayOverview {
     readonly online: boolean;
     /** The relay refused that server because the person's plans don't include remote access. */
     readonly notAllowed: boolean;
+    /** The relay refuses this computer's token: it was removed, or its account signed out. */
+    readonly removed: boolean;
     /** The LibraOS Console's relay, turned on with a LibraOS sign-in. */
     readonly libraos: boolean;
     /** The person turned remote access off here, so the server does not connect. */
@@ -80,6 +82,8 @@ export const readRelayOverview = async (stateDir: string): Promise<RelayOverview
               running &&
               !hostStatus.connected &&
               hostStatus.notAllowed === true,
+            removed:
+              !preferences.off && running && !hostStatus.connected && hostStatus.removed === true,
             libraos: config.source === "libraos",
             off: preferences.off,
           },

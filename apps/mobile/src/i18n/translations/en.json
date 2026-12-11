@@ -10538,6 +10538,8 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Archive",
   "16da8b4d8924a6a2": "Chat",
+  "a2c3bbdba86926f3": "LibraOS account",
+  "ed03a451c79296dc": "Delete account",
   "e16a5f04ad34bea6": "Edit scheduled task",
   "fc4d22d805be5987": "Account",
   "62a91d7d9601d676": "UI components",
@@ -13760,10 +13762,95 @@
       "v": "v"
     }
   ],
+  "3225144f794b8aee": "Could not ask for notification access. Try again.",
+  "9ec4c14f3ee8550d": "Notification access is on, but this phone could not register with LibraOS yet. Notifications start once it does.",
+  "26ae6612a66dafeb": "Notifications are turned off for this app. Open Settings to allow them.",
+  "c6897c16eab61f9e": "Notify me about my agents",
+  "b87629d4ee30350d": "When an agent needs you, finishes or fails.",
+  "7928b21cbe6ba109": "Not available on this phone.",
+  "13a889242f0d2f33": "To stop notifications, turn them off for this app in Settings.",
+  "fef21943cca25e60": "Hide names in notifications",
+  "9a2446c8f537ec42": "A notification says an agent needs you, without the thread or project name.",
+  "75b0ece088f1f687": "Could not reach LibraOS.",
+  "e4fdc684e04b5b53": "The sign-in code ran out. Start again.",
+  "174b19f6aab1b13f": "The sign-in was not approved.",
+  "adaecc6c9109dcb7": "This device was signed out of your LibraOS account. Sign in again.",
+  "821e6fcdec84ff7e": "LibraOS could not finish the sign-in. Try again.",
+  "f06736f577b23af6": "Sign in to LibraOS",
+  "a053db9b0952e00b": "Open LibraOS again",
+  "10455d86a7958f3d": "Your computers",
+  "3afd82f38c67ae75": "All your computers are in the app",
+  "1b475b0d9536c63f": "A computer appears when you turn on remote access on it and it is online.",
+  "334faade19f3036f": "Waiting for approval. On that computer, open Settings, then Phone, and approve this device.",
+  "56ede0b47469eb0a": "Offline. Open LibraOS Next on that computer.",
+  "e574c18a59dfdad6": "LibraOS could not check this computer.",
+  "40832d7f0db28477": "Sign in and every computer where you turned on remote access appears in this app, ready to open. No code to scan.",
+  "99f1cd1afd4b1cba": [
+    "Approve the sign-in in your browser. Check that the page shows",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "850ae2363ae260c7": "Your computers with remote access on appear in the app. See the ones that are missing.",
+  "9c8fad5c722ca604": "All your computers with remote access on appear here. No code to scan.",
+  "cd0d6312ee316447": "Or use your LibraOS account",
+  "01c044d3cc5eb8d4": "That code did not match. Check the email and try again.",
+  "7a34ddce15f6aea9": "That code ran out. Ask for a new one.",
+  "376a730896323f5b": "Your team still has members. Remove them in the LibraOS Console, then delete the account.",
+  "bc82a4cb6c395b4b": "Too many tries. Wait a moment and try again.",
+  "c169856ffea98060": "Deleting the account is not available here. Use the LibraOS Console in a browser.",
+  "f2c2c89a8744ad08": "LibraOS could not do that. Try again.",
+  "6fa4865e2de33193": "Email me a code",
+  "bfb09ac27fe7a4ad": "Code from the email",
+  "018515cd12048d96": "Delete my account",
+  "51588e8f608309f2": "Send a new code",
+  "c5f090fb79790062": "You left the team",
+  "d6b54e211f76f6af": "Your account is deleted",
+  "5ce2f308903d7978": "This phone is signed out. The team's account and its computers stay.",
+  "0263efcedfb9b44c": [
+    "This phone is signed out. To get the account back, sign in to the LibraOS Console in a browser before ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". After that day your personal data is erased."
+  ],
+  "08a0a6bfd9e7d2ff": "Deleting your LibraOS account signs out all your devices, takes your computers off remote access, revokes your keys and cancels any subscription without a refund.",
+  "d86440079dcad5d0": "For 30 days you can get the account back by signing in to the LibraOS Console. After that your personal data is erased. Your computers and the code on them are not touched.",
+  "1283047db9c030ef": [
+    "To confirm, LibraOS mails a code to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a5ddc1b7d527c07a": [
+    "Enter the six-digit code LibraOS mailed to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "b2f30b8585f70632": "See your LibraOS computers",
   "4f026c59a11f31e4": [
     "Remote access isn't turned on for your account, so this phone can't reach ",
     ["host"],
     " through the relay. Ask your admin to turn it on."
+  ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on ",
+    ["host"],
+    ", or choose a plan with more."
   ],
   "269467287076e542": [
     ["host"],
@@ -13774,6 +13861,8 @@
   "dcd55731ce6abbcb": "Connected through the relay",
   "d4d3d4b16c361413": "Connected directly",
   "c7c2409fc88fbd80": "Could not save the relay keys to the keychain.",
+  "d7fa329613dd1afb": "That computer already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on that computer, or choose a plan with more.",
+  "e81c35601aa951c1": "Remote access isn't part of your LibraOS plan, so this phone can't reach that computer through the relay.",
   "f86e230035fbc5eb": "Filter issues",
   "34bb3200495d37ad": "Filter pull requests",
   "51e4c77f8ed218f0": [

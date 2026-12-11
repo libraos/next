@@ -11508,6 +11508,8 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "Archiwum",
   "16da8b4d8924a6a2": "Czat",
+  "a2c3bbdba86926f3": "Konto LibraOS",
+  "ed03a451c79296dc": "Usuń konto",
   "e16a5f04ad34bea6": "Edytuj zaplanowane zadanie",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "Komponenty UI",
@@ -15055,10 +15057,95 @@
       "v": "v"
     }
   ],
+  "3225144f794b8aee": "Nie udało się poprosić o dostęp do powiadomień. Spróbuj ponownie.",
+  "9ec4c14f3ee8550d": "Dostęp do powiadomień jest włączony, ale ten telefon nie mógł jeszcze zarejestrować się w LibraOS. Powiadomienia ruszą, gdy się uda.",
+  "26ae6612a66dafeb": "Powiadomienia są wyłączone dla tej aplikacji. Otwórz Ustawienia, aby je włączyć.",
+  "c6897c16eab61f9e": "Powiadamiaj mnie o moich agentach",
+  "b87629d4ee30350d": "Gdy agent cię potrzebuje, skończy lub zakończy się błędem.",
+  "7928b21cbe6ba109": "Niedostępne na tym telefonie.",
+  "13a889242f0d2f33": "Aby zatrzymać powiadomienia, wyłącz je dla tej aplikacji w Ustawieniach.",
+  "fef21943cca25e60": "Ukryj nazwy w powiadomieniach",
+  "9a2446c8f537ec42": "Powiadomienie mówi, że agent cię potrzebuje, bez nazwy wątku ani projektu.",
+  "75b0ece088f1f687": "Nie udało się połączyć z LibraOS.",
+  "e4fdc684e04b5b53": "Kod logowania wygasł. Zacznij od nowa.",
+  "174b19f6aab1b13f": "Logowanie nie zostało zatwierdzone.",
+  "adaecc6c9109dcb7": "To urządzenie zostało wylogowane z twojego konta LibraOS. Zaloguj się ponownie.",
+  "821e6fcdec84ff7e": "LibraOS nie mógł dokończyć logowania. Spróbuj ponownie.",
+  "f06736f577b23af6": "Zaloguj się do LibraOS",
+  "a053db9b0952e00b": "Otwórz LibraOS ponownie",
+  "10455d86a7958f3d": "Twoje komputery",
+  "3afd82f38c67ae75": "Wszystkie twoje komputery są w aplikacji",
+  "1b475b0d9536c63f": "Komputer pojawia się, gdy włączysz na nim dostęp zdalny i jest online.",
+  "334faade19f3036f": "Czekam na zatwierdzenie. Na tym komputerze otwórz Ustawienia, potem Telefon i zatwierdź to urządzenie.",
+  "56ede0b47469eb0a": "Offline. Otwórz LibraOS Next na tym komputerze.",
+  "e574c18a59dfdad6": "LibraOS nie mógł sprawdzić tego komputera.",
+  "40832d7f0db28477": "Zaloguj się, a każdy komputer z włączonym dostępem zdalnym pojawi się w tej aplikacji, gotowy do otwarcia. Bez skanowania kodu.",
+  "99f1cd1afd4b1cba": [
+    "Zatwierdź logowanie w przeglądarce. Sprawdź, czy strona pokazuje",
+    " ",
+    {
+      "t": "Text",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
+  "850ae2363ae260c7": "Twoje komputery z włączonym dostępem zdalnym pojawiają się w aplikacji. Zobacz, których brakuje.",
+  "9c8fad5c722ca604": "Wszystkie twoje komputery z włączonym dostępem zdalnym pojawiają się tutaj. Bez skanowania kodu.",
+  "cd0d6312ee316447": "Lub użyj konta LibraOS",
+  "01c044d3cc5eb8d4": "Ten kod się nie zgadza. Sprawdź e-mail i spróbuj ponownie.",
+  "7a34ddce15f6aea9": "Ten kod wygasł. Poproś o nowy.",
+  "376a730896323f5b": "Twój zespół wciąż ma członków. Usuń ich w LibraOS Console, a potem usuń konto.",
+  "bc82a4cb6c395b4b": "Zbyt wiele prób. Poczekaj chwilę i spróbuj ponownie.",
+  "c169856ffea98060": "Usunięcie konta nie jest tu dostępne. Użyj LibraOS Console w przeglądarce.",
+  "f2c2c89a8744ad08": "LibraOS nie mógł tego zrobić. Spróbuj ponownie.",
+  "6fa4865e2de33193": "Wyślij mi kod e-mailem",
+  "bfb09ac27fe7a4ad": "Kod z e-maila",
+  "018515cd12048d96": "Usuń moje konto",
+  "51588e8f608309f2": "Wyślij nowy kod",
+  "c5f090fb79790062": "Opuszczono zespół",
+  "d6b54e211f76f6af": "Twoje konto zostało usunięte",
+  "5ce2f308903d7978": "Ten telefon jest wylogowany. Konto zespołu i jego komputery zostają.",
+  "0263efcedfb9b44c": [
+    "Ten telefon jest wylogowany. Aby odzyskać konto, zaloguj się w LibraOS Console w przeglądarce przed ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Po tym dniu twoje dane osobowe zostaną usunięte."
+  ],
+  "08a0a6bfd9e7d2ff": "Usunięcie konta LibraOS wylogowuje wszystkie twoje urządzenia, wyłącza dostęp zdalny na twoich komputerach, unieważnia twoje klucze i anuluje każdą subskrypcję bez zwrotu pieniędzy.",
+  "d86440079dcad5d0": "Przez 30 dni możesz odzyskać konto, logując się w LibraOS Console. Potem twoje dane osobowe zostaną usunięte. Twoje komputery i kod na nich nie są ruszane.",
+  "1283047db9c030ef": [
+    "Aby potwierdzić, LibraOS wyśle kod na adres ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "a5ddc1b7d527c07a": [
+    "Wpisz sześciocyfrowy kod, który LibraOS wysłał na adres ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "b2f30b8585f70632": "Zobacz swoje komputery LibraOS",
   "4f026c59a11f31e4": [
     "Remote access isn't turned on for your account, so this phone can't reach ",
     ["host"],
     " through the relay. Ask your admin to turn it on."
+  ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " ma już tyle telefonów i przeglądarek, ile pozwala Twój plan LibraOS. Usuń jeden w Ustawienia → Telefon na komputerze ",
+    ["host"],
+    " albo wybierz plan z większym limitem."
   ],
   "269467287076e542": [
     ["host"],
@@ -15069,6 +15156,8 @@
   "dcd55731ce6abbcb": "Connected through the relay",
   "d4d3d4b16c361413": "Connected directly",
   "c7c2409fc88fbd80": "Could not save the relay keys to the keychain.",
+  "d7fa329613dd1afb": "Ten komputer ma już tyle telefonów i przeglądarek, ile pozwala Twój plan LibraOS. Usuń jeden w Ustawienia → Telefon na tym komputerze albo wybierz plan z większym limitem.",
+  "e81c35601aa951c1": "Zdalny dostęp nie jest częścią Twojego planu LibraOS, więc ten telefon nie może połączyć się z tym komputerem przez przekaźnik.",
   "f86e230035fbc5eb": "Filtruj zgłoszenia",
   "34bb3200495d37ad": "Filtruj pull requesty",
   "51e4c77f8ed218f0": [

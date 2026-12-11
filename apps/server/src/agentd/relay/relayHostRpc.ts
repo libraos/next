@@ -31,6 +31,7 @@ export const makeRelayHostRpc = (
               hostId: overview.relay.hostId,
               online: overview.relay.online,
               notAllowed: overview.relay.notAllowed,
+              removed: overview.relay.removed,
               libraos: overview.relay.libraos,
               off: overview.relay.off,
             },

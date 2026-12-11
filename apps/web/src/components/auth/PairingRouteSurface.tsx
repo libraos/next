@@ -23,7 +23,7 @@ import {
   stripRelayRouteFromLocation,
 } from "../agentd/relay/relayPairingLink";
 import { refusedRelayHostsAtom } from "../agentd/relay/browserRelayTransport";
-import { RelayPlanNotice } from "../agentd/relay/RelayPlanNotice";
+import { RelayDeviceLimitNotice, RelayPlanNotice } from "../agentd/relay/RelayPlanNotice";
 import { readRelayRouteFromUrl, relayHostLabel } from "@t3tools/relay-session/route";
 import { useAtomValue } from "@effect/atom-react";
 import { resolveRemotePairingTarget } from "@t3tools/shared/remote";
@@ -289,6 +289,8 @@ export function HostedPairingRouteSurface() {
           <AlertDescription>
             {relayLink !== null && relayRefusal === "not-allowed" ? (
               <RelayPlanNotice />
+            ) : relayLink !== null && relayRefusal === "device-limit" ? (
+              <RelayDeviceLimitNotice />
             ) : relayLink !== null ? (
               <T>
                 Neither the backend nor its relay answered. Check that LibraOS Next is running on
