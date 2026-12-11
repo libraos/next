@@ -11,9 +11,11 @@
 - `apps/mobile/src/features/settings/SettingsRouteScreen.tsx`: the local Settings list starts with the LibraOS account row.
 - `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`: export the permission status atom for the account page's notifications switch.
 - `apps/mobile/src/features/connection/pairing.ts`: `pairingUrlToSubmit` keeps a scanned link as it came while the fields shown are still its own.
-- `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`: submit with `pairingUrlToSubmit`, so a scanned code keeps what it says about the relay; offer signing in to LibraOS when the hosted relay is off.
+- `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`: submit with `pairingUrlToSubmit`, so a scanned code keeps what it says about the relay; offer signing in to LibraOS when the hosted relay is off; when pairing fails because the relay refused the phone, say why (no remote access, or the computer has as many devices as the plan allows).
 - `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx`: stub the account row, which needs the app runtime.
 - `apps/mobile/src/features/home/HomeScreen.tsx`: with no computer yet, offer signing in to LibraOS under the scan prompt.
+- `packages/relay-session/src/{route,device,deviceRouter}.ts`: the relay's close 4406 (the computer has as many devices as the plan allows) is a `device-limit` refusal.
+- `apps/web/src/components/auth/PairingRouteSurface.tsx`: a hosted pairing link refused that way says so.
 - `apps/mobile/src/i18n/translations/*.json`: the new copy.
 
 The phone signs in with the same device flow as Next (client `libraos-mobile`), keeps the tokens in the keychain, and reuses upstream's managed relay session, so discovery, pairing through the account route and notification registration work as they do with the hosted relay. `apps/mobile-nitro` is not changed: it does not ship (see [UPSTREAM.md](../UPSTREAM.md)).

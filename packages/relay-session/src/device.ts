@@ -3,6 +3,7 @@ import { encodeText, type HttpHead } from "./frames.ts";
 import { Multiplexer, type MuxStream } from "./mux.ts";
 import { KEY_LENGTH, type KeyPair } from "./noise.ts";
 import {
+  RELAY_CLOSE_DEVICE_LIMIT,
   RELAY_CLOSE_NOT_ALLOWED,
   RELAY_SUBPROTOCOL,
   type RelayRoute,
@@ -52,10 +53,12 @@ export const browserDeviceSocketFactory =
  * Why a tunnel failed or ended. "unauthorized": the relay refused the device token, or the host
  * refused the device key (revoked, or a spent pairing code); pairing again is the fix.
  * "not-allowed": the person's plans don't include remote access; only an admin can fix that.
+ * "device-limit": the computer already has as many devices as the plan allows.
  */
 export type RelayTunnelFailure =
   | "unauthorized"
   | "not-allowed"
+  | "device-limit"
   | "pending-approval"
   | "host-offline"
   | "unreachable"
@@ -77,6 +80,7 @@ const failureOfClose = (code: number): RelayTunnelFailure => {
     return "unauthorized";
   }
   if (code === RELAY_CLOSE_NOT_ALLOWED) return "not-allowed";
+  if (code === RELAY_CLOSE_DEVICE_LIMIT) return "device-limit";
   if (code === SessionCloseCode.PENDING_APPROVAL) return "pending-approval";
   return code === 4404 ? "host-offline" : "closed";
 };

@@ -14118,6 +14118,12 @@
     ["host"],
     " via le relais. Demandez à votre administrateur de l’activer."
   ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " a déjà autant de téléphones et de navigateurs que votre forfait LibraOS le permet. Retirez-en un dans Paramètres → Téléphone sur ",
+    ["host"],
+    ", ou choisissez un forfait plus large."
+  ],
   "269467287076e542": [
     ["host"],
     " ne laisse plus entrer ce téléphone par le relais. Associe-le à nouveau avec un nouveau lien d’association de ",
@@ -14127,6 +14133,8 @@
   "dcd55731ce6abbcb": "Connecté via le relais",
   "d4d3d4b16c361413": "Connecté directement",
   "c7c2409fc88fbd80": "Impossible d’enregistrer les clés du relais dans le trousseau.",
+  "d7fa329613dd1afb": "Cet ordinateur a déjà autant de téléphones et de navigateurs que votre forfait LibraOS le permet. Retirez-en un dans Paramètres → Téléphone sur cet ordinateur, ou choisissez un forfait plus large.",
+  "e81c35601aa951c1": "L'accès à distance ne fait pas partie de votre forfait LibraOS : ce téléphone ne peut donc pas joindre cet ordinateur via le relais.",
   "f86e230035fbc5eb": "Filtrer les tickets",
   "34bb3200495d37ad": "Filtrer les pull requests",
   "51e4c77f8ed218f0": [

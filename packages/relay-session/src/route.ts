@@ -69,6 +69,12 @@ export const relayTokenProtocol = (token: string): string => `libraos-relay.toke
 export const RELAY_CLOSE_NOT_ALLOWED = 4405;
 
 /**
+ * The relay closes a device's first connection with this code when its computer already has as
+ * many devices as the plan allows. Removing one of them, or a plan with more, lets it in.
+ */
+export const RELAY_CLOSE_DEVICE_LIMIT = 4406;
+
+/**
  * On a session the relay announced as an account device's, the host answers a POST here itself,
  * inside the encrypted session: a one-time pairing credential and its direct (LAN) addresses.
  */

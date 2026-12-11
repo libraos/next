@@ -13910,6 +13910,12 @@
     ["host"],
     " via reläet. Be din administratör att aktivera den."
   ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " har redan så många telefoner och webbläsare som din LibraOS-plan tillåter. Ta bort en under Inställningar → Telefon på ",
+    ["host"],
+    ", eller välj en plan med fler."
+  ],
   "269467287076e542": [
     ["host"],
     " släpper inte längre in den här telefonen via reläet. Parkoppla den igen med en ny parkopplingslänk från ",
@@ -13919,6 +13925,8 @@
   "dcd55731ce6abbcb": "Ansluten via reläet",
   "d4d3d4b16c361413": "Ansluten direkt",
   "c7c2409fc88fbd80": "Det gick inte att spara reläets nycklar i nyckelringen.",
+  "d7fa329613dd1afb": "Den datorn har redan så många telefoner och webbläsare som din LibraOS-plan tillåter. Ta bort en under Inställningar → Telefon på den datorn, eller välj en plan med fler.",
+  "e81c35601aa951c1": "Fjärråtkomst ingår inte i din LibraOS-plan, så den här telefonen kan inte nå den datorn via reläet.",
   "f86e230035fbc5eb": "Filtrera ärenden",
   "34bb3200495d37ad": "Filtrera pull requests",
   "51e4c77f8ed218f0": [

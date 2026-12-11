@@ -14065,6 +14065,12 @@
     ["host"],
     " a través del relay. Pide a tu administrador que lo active."
   ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " ya tiene tantos teléfonos y navegadores como permite tu plan de LibraOS. Quita uno en Ajustes → Teléfono en ",
+    ["host"],
+    " o elige un plan con más."
+  ],
   "269467287076e542": [
     ["host"],
     " ya no deja entrar a este teléfono a través del relay. Vuelve a vincularlo con un nuevo enlace de vinculación de ",
@@ -14074,6 +14080,8 @@
   "dcd55731ce6abbcb": "Conectado a través del relay",
   "d4d3d4b16c361413": "Conectado directamente",
   "c7c2409fc88fbd80": "No se pudieron guardar las claves del relay en el llavero.",
+  "d7fa329613dd1afb": "Ese ordenador ya tiene tantos teléfonos y navegadores como permite tu plan de LibraOS. Quita uno en Ajustes → Teléfono en ese ordenador o elige un plan con más.",
+  "e81c35601aa951c1": "El acceso remoto no forma parte de tu plan de LibraOS, así que este teléfono no puede llegar a ese ordenador a través del relé.",
   "f86e230035fbc5eb": "Filtrar issues",
   "34bb3200495d37ad": "Filtrar pull requests",
   "51e4c77f8ed218f0": [

@@ -14104,6 +14104,12 @@
     ["host"],
     " nicht über das Relay erreichen. Bitte deinen Admin, ihn zu aktivieren."
   ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " hat bereits so viele Smartphones und Browser, wie dein LibraOS-Plan erlaubt. Entferne einen unter Einstellungen → Smartphone auf ",
+    ["host"],
+    " oder wähle einen Plan mit mehr."
+  ],
   "269467287076e542": [
     ["host"],
     " lässt dieses Telefon nicht mehr über das Relay herein. Kopple es erneut mit einem neuen Kopplungslink von ",
@@ -14113,6 +14119,8 @@
   "dcd55731ce6abbcb": "Über das Relay verbunden",
   "d4d3d4b16c361413": "Direkt verbunden",
   "c7c2409fc88fbd80": "Die Relay-Schlüssel konnten nicht im Schlüsselbund gespeichert werden.",
+  "d7fa329613dd1afb": "Dieser Computer hat bereits so viele Smartphones und Browser, wie dein LibraOS-Plan erlaubt. Entferne einen unter Einstellungen → Smartphone auf diesem Computer oder wähle einen Plan mit mehr.",
+  "e81c35601aa951c1": "Fernzugriff ist nicht Teil deines LibraOS-Plans, daher kann dieses Smartphone diesen Computer nicht über das Relay erreichen.",
   "f86e230035fbc5eb": "Issues filtern",
   "34bb3200495d37ad": "Pull Requests filtern",
   "51e4c77f8ed218f0": [

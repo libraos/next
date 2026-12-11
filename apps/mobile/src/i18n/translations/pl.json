@@ -15141,6 +15141,12 @@
     ["host"],
     " through the relay. Ask your admin to turn it on."
   ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " ma już tyle telefonów i przeglądarek, ile pozwala Twój plan LibraOS. Usuń jeden w Ustawienia → Telefon na komputerze ",
+    ["host"],
+    " albo wybierz plan z większym limitem."
+  ],
   "269467287076e542": [
     ["host"],
     " no longer lets this phone in through the relay. Pair it again with a new pairing link from ",
@@ -15150,6 +15156,8 @@
   "dcd55731ce6abbcb": "Connected through the relay",
   "d4d3d4b16c361413": "Connected directly",
   "c7c2409fc88fbd80": "Could not save the relay keys to the keychain.",
+  "d7fa329613dd1afb": "Ten komputer ma już tyle telefonów i przeglądarek, ile pozwala Twój plan LibraOS. Usuń jeden w Ustawienia → Telefon na tym komputerze albo wybierz plan z większym limitem.",
+  "e81c35601aa951c1": "Zdalny dostęp nie jest częścią Twojego planu LibraOS, więc ten telefon nie może połączyć się z tym komputerem przez przekaźnik.",
   "f86e230035fbc5eb": "Filtruj zgłoszenia",
   "34bb3200495d37ad": "Filtruj pull requesty",
   "51e4c77f8ed218f0": [

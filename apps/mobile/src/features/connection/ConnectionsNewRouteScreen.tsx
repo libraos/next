@@ -28,6 +28,7 @@ import { extractPairingUrlFromQrPayload, pairingUrlToSubmit, parsePairingUrl } f
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AccountSignInRow } from "../agentd/account/AccountSignInRow";
+import { useRelayPairingRefusal } from "../agentd/relay/useRelayPairingRefusal";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { CloudEnvironmentRows } from "./CloudEnvironmentRows";
 import {
@@ -97,7 +98,9 @@ function PairingForm({
     ownAttempt,
   );
   const connecting = isSubmitting || autoConnect.connecting;
-  const pairingConnectionError = submitError ?? autoConnect.error;
+  const relayRefusal = useRelayPairingRefusal(sourcePairingUrl);
+  const pairingConnectionError =
+    submitError === null ? autoConnect.error : (relayRefusal ?? submitError);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const screenFocused = useIsFocused();
   const mountedRef = useRef(true);

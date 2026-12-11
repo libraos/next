@@ -13846,6 +13846,12 @@
     ["host"],
     " through the relay. Ask your admin to turn it on."
   ],
+  "2e3e05b0bb8e0aa4": [
+    ["host"],
+    " already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on ",
+    ["host"],
+    ", or choose a plan with more."
+  ],
   "269467287076e542": [
     ["host"],
     " no longer lets this phone in through the relay. Pair it again with a new pairing link from ",
@@ -13855,6 +13861,8 @@
   "dcd55731ce6abbcb": "Connected through the relay",
   "d4d3d4b16c361413": "Connected directly",
   "c7c2409fc88fbd80": "Could not save the relay keys to the keychain.",
+  "d7fa329613dd1afb": "That computer already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on that computer, or choose a plan with more.",
+  "e81c35601aa951c1": "Remote access isn't part of your LibraOS plan, so this phone can't reach that computer through the relay.",
   "f86e230035fbc5eb": "Filter issues",
   "34bb3200495d37ad": "Filter pull requests",
   "51e4c77f8ed218f0": [
