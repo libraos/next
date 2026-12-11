@@ -82,6 +82,7 @@ vi.mock("./agentd/StartTaskDialog", () => ({
   StartTaskDialogHost: () => null,
   useCanStartTask: () => false,
 }));
+vi.mock("./agentd/relay/RemoteControlDialog", () => ({ RemoteControlDialogHost: () => null }));
 vi.mock("../hooks/useHandleNewThread", () => ({
   useHandleNewThread: () => ({
     activeDraftThread: null,

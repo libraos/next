@@ -14,3 +14,4 @@ opens this thread in the phone app. Our code is `apps/web/src/components/agentd/
 - `apps/web/src/components/chat/useComposerMenuItems.ts`: lists them in the `/` menu for a thread.
 - `apps/web/src/components/chat/ChatComposer.tsx`: choosing one clears it and opens Remote control.
 - `apps/web/src/components/CommandPalette.tsx`: mounts the Remote control dialog next to Start task.
+- `apps/web/src/components/CommandPalette.composition.browser.test.tsx`: stubs the Remote control host, as it stubs Start task, since the test fakes every atom read.
