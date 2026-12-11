@@ -22,6 +22,16 @@ const state = vi.hoisted(() => ({
   routeError: null as string | null,
   setModelSource: vi.fn(),
   refreshAccount: vi.fn(),
+  ssh: { supported: true, hosts: [] } as {
+    supported: boolean;
+    hosts: Array<{
+      name: string;
+      user: string;
+      host: string;
+      port: number;
+      lastConnect: string | null;
+    }>;
+  },
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -38,6 +48,7 @@ vi.mock("~/lib/agentdState", async () => {
       refresh: state.refreshAccount,
     }),
     useAgentdCommands: () => ({ setCloudModelSource: state.setModelSource }),
+    useAgentdSshHosts: () => ({ data: state.ssh }),
   };
 });
 vi.mock("~/lib/libraosGatewayState", () => ({
@@ -98,6 +109,19 @@ function setup(credits: LibraosGatewayCredits | null = CREDITS, account = ACCOUN
   state.setRoute.mockReset().mockResolvedValue(undefined);
   state.refreshAccount.mockReset();
   state.setModelSource.mockReset().mockResolvedValue(AsyncResult.success({}));
+  state.ssh = { supported: true, hosts: [] };
+}
+
+const BOX = {
+  name: "box",
+  user: "ann",
+  host: "box.example.com",
+  port: 22,
+  lastConnect: null,
+};
+
+function TargetSetting() {
+  return <p>target: {useClientSettings((settings) => settings.agentdRunTasksTarget) ?? "none"}</p>;
 }
 
 function LocalSetting() {
@@ -238,4 +262,70 @@ it("sets the model source for cloud tasks in Engine", async () => {
     environmentId,
     input: { modelSource: "byok" },
   });
+});
+
+it("lists the SSH hosts and keeps the one chosen on this machine", async () => {
+  setup();
+  state.ssh = { supported: true, hosts: [BOX, { ...BOX, name: "lab", port: 2222 }] };
+  await using _screen = await render(
+    <>
+      <RunTasksOnSetting environmentId={environmentId} linked={true} />
+      <TargetSetting />
+    </>,
+  );
+  const select = page.getByRole("combobox", { name: "Run tasks on" });
+  await select.click();
+  await expect.element(page.getByText("ann@box.example.com")).toBeVisible();
+  await expect.element(page.getByText("ann@box.example.com:2222")).toBeVisible();
+  await page.getByRole("option", { name: /SSH host box/ }).click();
+  await expect.element(page.getByText("target: ssh:box")).toBeVisible();
+  await expect.element(select).toHaveTextContent("SSH host box");
+  expect(state.setRoute).not.toHaveBeenCalled();
+  // This machine clears it again.
+  await select.click();
+  await page.getByRole("option", { name: "This machine" }).click();
+  await expect.element(page.getByText("target: none")).toBeVisible();
+});
+
+it("says when the chosen SSH host is gone and runs tasks on this machine", async () => {
+  setup({ ...CREDITS, route: null }, ACCOUNT);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdCloudChecklistDone: true,
+    agentdRunTasksOn: "cloud",
+    agentdRunTasksTarget: "ssh:old",
+  });
+  state.ssh = { supported: true, hosts: [BOX] };
+  await using _screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect
+    .element(page.getByRole("combobox", { name: "Run tasks on" }))
+    .toHaveTextContent("This machine");
+  await expect
+    .element(
+      page.getByText("SSH host old is no longer in LibraOS Engine, so tasks run on this machine."),
+    )
+    .toBeVisible();
+});
+
+it("names the command to add an SSH host, and offers none with an older Engine", async () => {
+  setup({ ...CREDITS, route: null }, ACCOUNT);
+  await using screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect.element(page.getByText("libraos-engine env add ssh NAME user@host")).toBeVisible();
+  await screen.unmount();
+
+  setup({ ...CREDITS, route: null }, ACCOUNT);
+  state.ssh = { supported: false, hosts: [] };
+  await using _older = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  const select = page.getByRole("combobox", { name: "Run tasks on" });
+  await expect.element(select).toHaveTextContent("This machine");
+  await expect.element(page.getByText(/env add ssh/)).not.toBeInTheDocument();
+  await select.click();
+  await expect.element(page.getByRole("option", { name: "Cloud Workers" })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /SSH host/ })).not.toBeInTheDocument();
 });

@@ -68,6 +68,7 @@ import {
   type AgentdPermissionModeState,
   type AgentdJoinTeamInput,
   type AgentdPeople,
+  type AgentdSshHosts,
   type AgentdPeopleInput,
   AgentdStartTaskInput,
   type AgentdStartTaskResult,
@@ -102,7 +103,7 @@ import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
-import { makeWorkspaces } from "./agentdWorkspaces.ts";
+import { makeWorkspaces, UNSUPPORTED } from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
   AgentdArgumentError,
@@ -183,6 +184,8 @@ export class AgentdBridge extends Context.Service<
     readonly answerApproval: (input: AgentdAnswerApprovalInput) => Effect.Effect<{}, AgentdError>;
     readonly inbox: Effect.Effect<ReadonlyArray<AgentdInboxItem>, AgentdError>;
     readonly people: (input: AgentdPeopleInput) => Effect.Effect<AgentdPeople, AgentdError>;
+    /** `env list`: the person's SSH hosts; an Engine without `env` answers unsupported. */
+    readonly sshHosts: () => Effect.Effect<AgentdSshHosts, AgentdError>;
     readonly connectAgent: (
       input: AgentdConnectAgentInput,
     ) => Effect.Effect<AgentdCommandOutput, AgentdError>;
@@ -1009,6 +1012,10 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     yield* decodeStartTask(input).pipe(
       Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
     );
+    if (input.target !== undefined && (input.where !== undefined || input.workspace !== undefined))
+      return yield* commandError(
+        "A task on an SSH host runs there, not in a workspace or by routing.",
+      );
     const workspace = input.workspace;
     if (workspace !== undefined) {
       const started = yield* workspaces.start(
@@ -1018,6 +1025,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       if (started.kind === "error") return yield* commandError(started.error.message);
       return started.task;
     }
+    // On an SSH host the agent runs there, so this machine's Claude Code trust has no part in it,
+    // and the task never goes through routing, which could send it to Cloud Workers.
+    if (input.target !== undefined) return yield* startLocal(input);
     if (input.worker === "claude")
       yield* ensureClaudeTrust(input.cwd, input.trustClaudeFolder === true);
     return yield* input.where === "auto" ? startRouted(input) : startLocal(input);
@@ -1231,6 +1241,19 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       holders,
       ...(nodes === undefined ? {} : { nodes }),
     };
+  });
+
+  const sshHosts = Effect.fn("AgentdBridge.sshHosts")(function* () {
+    const answer = yield* run(agentdArgs.sshHosts()).pipe(Effect.result);
+    if (answer._tag === "Failure") {
+      const error = answer.failure;
+      if (error._tag === "AgentdCommandError" && !error.notSetUp && UNSUPPORTED.test(error.message))
+        return { supported: false, hosts: [] } satisfies AgentdSshHosts;
+      return yield* error;
+    }
+    const hosts = AgentdJson.agentdSshHosts(answer.success);
+    if (hosts === null) return yield* commandError(NO_ANSWER.unreadable);
+    return { supported: true, hosts } satisfies AgentdSshHosts;
   });
 
   const readTaskWho = Effect.fn("AgentdBridge.readTaskWho")(function* (target: string) {
@@ -1455,6 +1478,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       Effect.withSpan("AgentdBridge.inbox"),
     ),
     people,
+    sshHosts,
     connectAgent: Effect.fn("AgentdBridge.connectAgent")(function* (input) {
       return { output: (yield* run(agentdArgs.connectAgent(input))).trim() };
     }),

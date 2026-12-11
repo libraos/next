@@ -349,6 +349,15 @@ export function createAgentdEnvironmentAtoms<R, E>(
           whenUnknownRequest(WS_METHODS.agentdCloudEstimate, null),
         ),
     }),
+    // A server older than the read has no SSH hosts to offer, like an Engine without `env`.
+    sshHosts: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:ssh-hosts",
+      staleTimeMs: 30_000,
+      execute: (_input: Record<string, never>) =>
+        request(WS_METHODS.agentdSshHosts, {}).pipe(
+          whenUnknownRequest(WS_METHODS.agentdSshHosts, { supported: false, hosts: [] }),
+        ),
+    }),
     // Engine answers from a cache under 10 seconds old, so the page's poll asks the gateway at
     // most every other time. A server older than the list has no Workspaces section.
     workspaces: createEnvironmentQueryAtomFamily(runtime, {

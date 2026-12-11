@@ -448,6 +448,7 @@ import {
   AgentdTeamNodeStatus,
   AgentdPeople,
   AgentdPeopleInput,
+  AgentdSshHosts,
   AgentdStartTaskInput,
   AgentdStartTaskResult,
   AgentdRetryStartInput,
@@ -965,6 +966,7 @@ export const WS_METHODS = {
   agentdAnswerApproval: "agentd.answerApproval",
   agentdInbox: "agentd.inbox",
   agentdPeople: "agentd.people",
+  agentdSshHosts: "agentd.sshHosts",
   agentdConnectAgent: "agentd.connectAgent",
   agentdJoinTeam: "agentd.joinTeam",
   agentdBackupCreate: "agentd.backupCreate",
@@ -3060,6 +3062,13 @@ const WsAgentdPeopleRpc = Rpc.make(WS_METHODS.agentdPeople, {
   error: AgentdRpcError,
 });
 
+// The person's SSH hosts in this machine's Engine (`env list`), which tasks may run on.
+const WsAgentdSshHostsRpc = Rpc.make(WS_METHODS.agentdSshHosts, {
+  payload: Schema.Struct({}),
+  success: AgentdSshHosts,
+  error: AgentdRpcError,
+});
+
 const WsAgentdConnectAgentRpc = Rpc.make(WS_METHODS.agentdConnectAgent, {
   payload: AgentdConnectAgentInput,
   success: AgentdCommandOutput,
@@ -3923,6 +3932,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdAnswerApprovalRpc,
   WsAgentdInboxRpc,
   WsAgentdPeopleRpc,
+  WsAgentdSshHostsRpc,
   WsAgentdConnectAgentRpc,
   WsAgentdJoinTeamRpc,
   WsAgentdBackupCreateRpc,

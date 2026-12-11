@@ -10464,7 +10464,33 @@
   "f6b0dbca5f75622f": "Cloud Workers を優先（できなければこのマシン）",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
   "e8083256fb86bfc1": "LibraOS が Cloud Worker に送るタスクが使うモデル。このマシンに保存されます。",
+  "eb1399cdb533a279": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b7c26a66cf11fbf6": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is no longer in LibraOS Engine, so tasks run on this machine."
+  ],
+  "6c2a3a13b64f8432": [
+    "To run tasks on a computer of yours over SSH, add it with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Hand to a worker がタスクを開始する場所。LibraOS アカウントがすべてのマシンで共通に保存し、タスクごとに変更できます。",
   "ca21fb1712120910": "プランがない場合、Cloud Workers は LibraOS のクレジットで支払われます。",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -10521,6 +10547,14 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "edff2ca22a9d5fa4": [
+    "Runs on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
+  ],
   "4b4d32d22bdfc4ce": [
     "ワークスペース ",
     {
@@ -11069,6 +11103,7 @@
     " から作成した新しいブランチで、専用のワークツリー内で実行します。"
   ],
   "fd6da7c7ce51cb47": "Cloud Workers を確認するために LibraOS Engine に接続できませんでした。",
+  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
   "ffd5d229a33df2a3": "OpenAI キーの欄のファイルには Anthropic のキーが入っているため、何も送信されませんでした。各キーファイルはそれぞれのプロバイダーの欄に指定してください。",
   "a33fbb8baa2525a7": "Anthropic キーの欄のファイルには OpenAI のキーが入っているため、何も送信されませんでした。各キーファイルはそれぞれのプロバイダーの欄に指定してください。",
   "d07abf927fb38ca3": [

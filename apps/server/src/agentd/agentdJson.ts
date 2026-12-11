@@ -11,6 +11,7 @@ import type {
   AgentdPerson,
   AgentdProgressEvent,
   AgentdRunsOn,
+  AgentdSshHost,
   AgentdStatus,
   AgentdTask,
   AgentdTaskChanges,
@@ -20,6 +21,8 @@ import type {
   AgentdWhoJson,
   AgentdWorkerTool,
 } from "@t3tools/contracts";
+
+import { AGENTD_SSH_HOST_NAME } from "@t3tools/contracts";
 
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";
@@ -487,4 +490,37 @@ export function agentdHolders(who: typeof AgentdWhoJson.Type): AgentdHolder[] {
     path: nonEmpty(holder.path),
     since: nonEmpty(holder.since),
   }));
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * `env list --json`: the SSH hosts, null when the answer has no list. An entry missing a field the
+ * app shows, or with a name Engine would refuse, is left out; fields the app doesn't use are ignored.
+ */
+export function agentdSshHosts(stdout: string): AgentdSshHost[] | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(stdout);
+  } catch {
+    return null;
+  }
+  const list = record(json)?.environments;
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((entry): AgentdSshHost[] => {
+    const env = record(entry);
+    if (env === null || env.kind !== "ssh") return [];
+    const { name, user, host, port } = env;
+    const lastConnect = env.last_connect;
+    if (typeof name !== "string" || !AGENTD_SSH_HOST_NAME.test(name)) return [];
+    if (typeof user !== "string" || typeof host !== "string" || host === "") return [];
+    if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65_535) return [];
+    if (lastConnect !== undefined && lastConnect !== null && typeof lastConnect !== "string")
+      return [];
+    return [{ name, user, host, port, lastConnect: nonEmpty(lastConnect) }];
+  });
 }

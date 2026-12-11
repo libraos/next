@@ -353,6 +353,99 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("starts a task on an SSH host with new --to and its own dispatch, never routed", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        calls.push(input.args);
+        return Effect.succeed(
+          output(input.args[0] === "new" ? JSON.stringify({ handoff: "hof-555eee" }) : "{}"),
+        );
+      });
+      const input = yield* decodeStartTask({
+        goal: "Fix export",
+        accept: [],
+        check: "pnpm test",
+        worker: "claude",
+        budget: "30m",
+        cwd: "/work/app",
+        issue: null,
+        target: "ssh:box",
+      });
+      expect(yield* bridge.startTask(input)).toEqual({
+        id: "hof-555eee",
+        started: true,
+        note: null,
+      });
+      // No Claude Code trust is read or written here: the agent runs on the host.
+      expect(calls).toEqual([
+        [
+          "new",
+          "Fix export",
+          "--verify",
+          "pnpm test",
+          "--worker",
+          "claude",
+          "--budget",
+          "30m",
+          "--cwd",
+          "/work/app",
+          "--to",
+          "ssh:box",
+          "--no-start",
+        ],
+        ["handoff", "dispatch", "hof-555eee", "--tool", "claude"],
+      ]);
+      const routed = yield* decodeStartTask({ ...input, where: "auto" });
+      const refused = yield* Effect.flip(bridge.startTask(routed));
+      expect(refused._tag).toBe("AgentdCommandError");
+      expect(calls).toHaveLength(2);
+      expect(startTaskOption({ ...input, target: "ssh:Box" })._tag).toBe("None");
+      expect(startTaskOption({ ...input, target: "ssh:-box" })._tag).toBe("None");
+      expect(startTaskOption({ ...input, target: "device:box" })._tag).toBe("None");
+    }),
+  );
+
+  it.effect("lists SSH hosts from env list, and none for an Engine without env", () =>
+    Effect.gen(function* () {
+      let answer = output(
+        JSON.stringify({
+          environments: [
+            {
+              name: "box",
+              kind: "ssh",
+              person: "ann",
+              user: "ann",
+              host: "box.example.com",
+              port: 22,
+              key_file: "/home/ann/.ssh/id_ed25519",
+              workdir: "/home/ann/.libraos-engine/work",
+              fingerprint: "SHA256:example",
+              known_hosts: "/root/environments/ssh/box.known_hosts",
+              added: "2026-12-10T09:00:00Z",
+              last_connect: "",
+              installed: {},
+            },
+          ],
+        }),
+      );
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        calls.push(input.args);
+        return Effect.succeed(answer);
+      });
+      expect(yield* bridge.sshHosts()).toEqual({
+        supported: true,
+        hosts: [{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }],
+      });
+      expect(calls).toEqual([["env", "list", "--json"]]);
+      answer = { ...output("", 1), stderr: "error: unknown command env\n" };
+      expect(yield* bridge.sshHosts()).toEqual({ supported: false, hosts: [] });
+      answer = { ...output("", 1), stderr: "error: permission denied\n" };
+      expect((yield* Effect.flip(bridge.sshHosts()))._tag).toBe("AgentdCommandError");
+    }),
+  );
+
   it.effect("rejects unsupported Pi options before offering, dispatching or releasing a task", () =>
     Effect.gen(function* () {
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>

@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { AgentdBackupFileName } from "./assets.ts";
+import { AgentdRunTasksTarget, AgentdSshHostName } from "./agentdTarget.ts";
 
 // agentd is the authority for tasks, approvals and workers; these are its `--json` answers as the
 // server reads them and the shapes it serves. Fields agentd may leave out are optional or null.
@@ -703,6 +704,30 @@ export const AgentdAnswerApprovalInput = Schema.Struct({
 });
 export type AgentdAnswerApprovalInput = typeof AgentdAnswerApprovalInput.Type;
 
+export {
+  AGENTD_SSH_HOST_NAME,
+  AgentdRunTasksTarget,
+  AgentdSshHostName,
+  agentdSshHostOfTarget,
+} from "./agentdTarget.ts";
+
+/** A host of `env list --json`: only what the app shows. Its key file and pin stay in Engine. */
+export const AgentdSshHost = Schema.Struct({
+  name: AgentdSshHostName,
+  user: Schema.String,
+  host: Schema.String,
+  port: Schema.Number,
+  lastConnect: Schema.NullOr(Schema.String),
+});
+export type AgentdSshHost = typeof AgentdSshHost.Type;
+
+export const AgentdSshHosts = Schema.Struct({
+  /** False for an Engine without `env`: the app offers no SSH hosts then. */
+  supported: Schema.Boolean,
+  hosts: Schema.Array(AgentdSshHost),
+});
+export type AgentdSshHosts = typeof AgentdSshHosts.Type;
+
 // These policies belong to Engine configuration. Explicitly refuse them instead of stripping
 // unknown fields and launching a worker without the caller's requested protection or session.
 const UnsupportedWorkerOptions = {
@@ -747,6 +772,8 @@ export const AgentdStartTaskInput = Schema.Struct({
   idem: Schema.optionalKey(
     Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9.:_-]{0,127}$/)),
   ),
+  /** Run it on this SSH host (`--to ssh:NAME`); never with `where` or `workspace`. */
+  target: Schema.optionalKey(AgentdRunTasksTarget),
   cloud: Schema.optionalKey(Schema.Never),
 });
 export type AgentdStartTaskInput = typeof AgentdStartTaskInput.Type;

@@ -11064,7 +11064,33 @@
   "f6b0dbca5f75622f": "Zuerst Cloud Workers (sonst dieser Rechner)",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
   "e8083256fb86bfc1": "Welche Modelle eine Aufgabe nutzt, die LibraOS an einen Cloud Worker sendet. Wird auf diesem Rechner gespeichert.",
+  "eb1399cdb533a279": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b7c26a66cf11fbf6": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is no longer in LibraOS Engine, so tasks run on this machine."
+  ],
+  "6c2a3a13b64f8432": [
+    "To run tasks on a computer of yours over SSH, add it with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Wo Hand to a worker eine Aufgabe startet. Dein LibraOS-Konto speichert das für alle deine Rechner, und du kannst es für jede Aufgabe ändern.",
   "ca21fb1712120910": "Ohne Plan werden Cloud Workers mit deinem LibraOS-Guthaben bezahlt.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -11121,6 +11147,14 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "edff2ca22a9d5fa4": [
+    "Runs on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
+  ],
   "4b4d32d22bdfc4ce": [
     "Läuft im Workspace ",
     {
@@ -11695,6 +11729,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "LibraOS Engine war für die Prüfung der Cloud Workers nicht erreichbar.",
+  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
   "ffd5d229a33df2a3": "Die Datei im Feld für den OpenAI-Schlüssel enthält einen Anthropic-Schlüssel, daher wurde nichts übermittelt. Lege jede Schlüsseldatei in das Feld ihres eigenen Anbieters.",
   "a33fbb8baa2525a7": "Die Datei im Feld für den Anthropic-Schlüssel enthält einen OpenAI-Schlüssel, daher wurde nichts übermittelt. Lege jede Schlüsseldatei in das Feld ihres eigenen Anbieters.",
   "d07abf927fb38ca3": [

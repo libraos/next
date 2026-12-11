@@ -74,6 +74,7 @@ import {
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { memberLimitKind } from "./threadTaskCard.logic";
+import { sshTargetValue, sshTaskBudget } from "./sshHosts";
 
 const isCommandError = Schema.is(AgentdCommandError);
 
@@ -152,6 +153,7 @@ export function useTaskPlan({
   );
   // A task in a workspace runs on its own checkout there, with the workspace's git identity.
   const inWorkspace = cloud.workspace?.name ?? null;
+  const onSshHost = cloud.sshHost;
   // Cloud workers commit as their own account, so only a local Start reads this host's identity.
   const gitIdentity = useAgentdGitIdentity(
     cloud.enabled || cloud.waiting || inWorkspace !== null ? null : cwd,
@@ -308,8 +310,9 @@ export function useTaskPlan({
     engine,
     status: status.data,
     worker,
-    // The workspace's Engine says when its worker can't run there.
-    cloud: cloud.enabled || cloud.waiting || inWorkspace !== null,
+    // The workspace's Engine says when its worker can't run there; on an SSH host Engine sends a
+    // model key of its own, so this machine's sign-in doesn't apply either.
+    cloud: cloud.enabled || cloud.waiting || inWorkspace !== null || onSshHost !== null,
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
   const readinessText = useWorkerReadinessText(readiness);
@@ -549,6 +552,12 @@ export function useTaskPlan({
       if (reason !== null) return { kind: "refused", reason };
     }
     const { goal, accept, check } = validation.input;
+    const sshBudget = onSshHost === null ? null : sshTaskBudget(validation.input.budget);
+    if (onSshHost !== null && sshBudget === null)
+      return {
+        kind: "refused",
+        reason: gt`A task on an SSH host needs a budget in minutes, such as 60m.`,
+      };
     const inside = inWorkspace !== null &&
       worker !== null && {
         ...validation.input,
@@ -575,13 +584,15 @@ export function useTaskPlan({
               cwd,
               worker,
               ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-              ...(routed && route.local !== true
-                ? {
-                    where: "auto" as const,
-                    budget: autoSentBudget,
-                    ...(route.push === true ? { push: true } : {}),
-                  }
-                : {}),
+              ...(onSshHost !== null && sshBudget !== null
+                ? { target: sshTargetValue(onSshHost), budget: sshBudget }
+                : routed && route.local !== true
+                  ? {
+                      where: "auto" as const,
+                      budget: autoSentBudget,
+                      ...(route.push === true ? { push: true } : {}),
+                    }
+                  : {}),
             };
     if (!input) return { kind: "refused", reason: gt`LibraOS Engine could not start the task.` };
     // The prompt was in view for this Start: once per window, not again on the next task.

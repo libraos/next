@@ -10120,7 +10120,33 @@
   "f6b0dbca5f75622f": "优先使用云端 Worker（否则在本机）",
   "4162feee1ec4f2fe": "任务运行位置",
   "7231b7f601762805": "云端 Worker",
+  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
   "e8083256fb86bfc1": "LibraOS 发送给云端 Worker 的任务所用的模型。保存在本机。",
+  "eb1399cdb533a279": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b7c26a66cf11fbf6": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is no longer in LibraOS Engine, so tasks run on this machine."
+  ],
+  "6c2a3a13b64f8432": [
+    "To run tasks on a computer of yours over SSH, add it with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "交给 Worker 在哪里启动任务。你的 LibraOS 账户会为你所有的设备保存这一设置，你也可以为每个任务单独更改。",
   "ca21fb1712120910": "没有套餐时，云端 Worker 从你的 LibraOS 额度中付费。",
   "29aa62d2758f79f9": "由团队管理员设置。",
@@ -10177,6 +10203,14 @@
   "9a6aca30c6a5e148": "Claude（Claude Code）",
   "897fafeb05c10f10": "ChatGPT（Codex）",
   "4d9e000b89c5e274": "ChatGPT（Codex）：需要更新版本的 LibraOS Engine",
+  "edff2ca22a9d5fa4": [
+    "Runs on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
+  ],
   "4b4d32d22bdfc4ce": [
     "在工作区 ",
     {
@@ -10678,6 +10712,7 @@
   "25fc6d9ec1e73c53": ["预算最多 ", ["cap"], "（同类任务通常 ", ["low"], "–", ["high"], "）。"],
   "1b904cd1fc37fd3f": ["在独立工作树中的新分支上运行，基于 ", ["branch"], "。"],
   "fd6da7c7ce51cb47": "无法连接 LibraOS Engine 以检查 Cloud Workers。",
+  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
   "ffd5d229a33df2a3": "OpenAI 密钥栏中的文件包含 Anthropic 密钥，因此没有提交任何内容。请将每个密钥文件放在其对应提供方的栏中。",
   "a33fbb8baa2525a7": "Anthropic 密钥栏中的文件包含 OpenAI 密钥，因此没有提交任何内容。请将每个密钥文件放在其对应提供方的栏中。",
   "d07abf927fb38ca3": [

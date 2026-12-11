@@ -273,6 +273,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdApprovals]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdInbox]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdPeople]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdSshHosts]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdCloudSetup]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdCloudGitHubCheck]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdCloudRepos]: AuthOrchestrationReadScope,

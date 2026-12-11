@@ -17,7 +17,7 @@ import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
-import type { AgentdWorkspace } from "@t3tools/contracts";
+import type { AgentdSshHost, AgentdWorkspace } from "@t3tools/contracts";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import {
@@ -62,6 +62,7 @@ import {
   modelAccessChoices,
 } from "./startTask.logic";
 import { useWorkerDefaults } from "./workerSettings";
+import { sshHostAddress, useSshTargets } from "./sshHosts";
 import { defaultTaskWhere, type TaskWhere } from "./cloudRouting.logic";
 import { useCloudRouting } from "./useCloudRouting";
 
@@ -116,18 +117,37 @@ export function useStartTaskCloud(
       : [];
   const [chosenWorkspace, chooseWorkspace] = useState<string | null>(null);
   const workspace = workspaces.find((entry) => entry.name === chosenWorkspace) ?? null;
+  // Settings' SSH host unless the person asked for a place or picks another; undefined: Settings.
+  const ssh = useSshTargets(environmentId);
+  const [chosenSshHost, chooseSshHost] = useState<string | null | undefined>(
+    runOn === undefined ? undefined : null,
+  );
+  const sshHost =
+    chosenSshHost === undefined
+      ? ssh.chosen
+      : (ssh.hosts.find((host) => host.name === chosenSshHost) ?? null);
+  // A chosen host not (yet) listed runs the task here, never by routing that may send it away.
+  const sshFallback = chosenSshHost === undefined && ssh.wanted !== null;
   const where =
-    workspace !== null
+    workspace !== null || sshHost !== null
       ? "local"
-      : (chosenWhere ?? defaultTaskWhere(routing.mode, workerDefaults.runTasksOn));
+      : (chosenWhere ??
+        (sshFallback ? "local" : defaultTaskWhere(routing.mode, workerDefaults.runTasksOn)));
   const auto = routing.mode === "routing" && where === "auto";
   const requested = where === "cloud";
   const setWhere = (next: TaskWhere) => {
     chooseWorkspace(null);
+    chooseSshHost(null);
     chooseWhere(next);
   };
   const setWorkspace = (name: string) => {
     chooseWorkspace(name);
+    chooseSshHost(null);
+    chooseWhere("local");
+  };
+  const setSshHost = (name: string) => {
+    chooseWorkspace(null);
+    chooseSshHost(name);
     chooseWhere("local");
   };
   const setRequested = (checked: boolean) => setWhere(checked ? "cloud" : "local");
@@ -352,6 +372,9 @@ export function useStartTaskCloud(
     workspaces,
     workspace,
     setWorkspace,
+    sshHosts: ssh.hosts,
+    sshHost,
+    setSshHost,
     auto,
     githubReady,
     // The App missing on the checkout's origin is no problem for another repository chosen.
@@ -409,7 +432,7 @@ export function useStartTaskCloud(
 
 /**
  * Run on: automatic (the account decides), this machine, Cloud Workers (which never falls back),
- * or one of the workspaces this computer can reach.
+ * one of the workspaces this computer can reach, or one of the person's SSH hosts.
  */
 function WhereChoice({
   cloud,
@@ -448,8 +471,16 @@ function WhereChoice({
         workspaceLabel(workspace),
       ]),
     ),
+    ...Object.fromEntries(
+      cloud.sshHosts.map((host) => [`ssh:${host.name}`, gt`SSH host ${{ name: host.name }}`]),
+    ),
   };
-  const value = cloud.workspace === null ? cloud.where : `workspace:${cloud.workspace.name}`;
+  const value =
+    cloud.workspace !== null
+      ? `workspace:${cloud.workspace.name}`
+      : cloud.sshHost !== null
+        ? `ssh:${cloud.sshHost.name}`
+        : cloud.where;
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>
@@ -462,6 +493,7 @@ function WhereChoice({
         onValueChange={(next) => {
           if (typeof next !== "string") return;
           if (next.startsWith("workspace:")) cloud.setWorkspace(next.slice("workspace:".length));
+          else if (next.startsWith("ssh:")) cloud.setSshHost(next.slice("ssh:".length));
           else if (next === "auto" || next === "local" || next === "cloud") cloud.setWhere(next);
         }}
       >
@@ -484,14 +516,21 @@ function WorkerLocation({
   id,
   cloud,
   workspace = null,
+  sshHost = null,
 }: {
   readonly id: string;
   readonly cloud: boolean;
   readonly workspace?: string | null;
+  readonly sshHost?: AgentdSshHost | null;
 }) {
   return (
     <p id={id} className="text-xs text-muted-foreground">
-      {workspace !== null ? (
+      {sshHost !== null ? (
+        <T>
+          Runs on <Var>{sshHostAddress(sshHost)}</Var>. LibraOS Engine sends it the repository and
+          brings the commits back here. Its budget counts minutes only.
+        </T>
+      ) : workspace !== null ? (
         <T>
           Runs in workspace <Var>{workspace}</Var>, in its own checkout of this repository, and uses
           the workspace’s sign-ins.
@@ -583,7 +622,7 @@ export function StartTaskCloud({
   if (cloud.unreachable) {
     return (
       <div className="space-y-1.5">
-        {cloud.mode === "routing" || cloud.workspaces.length > 0 ? (
+        {cloud.mode === "routing" || cloud.workspaces.length > 0 || cloud.sshHosts.length > 0 ? (
           <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where ${id}-down`} />
         ) : (
           <div className="flex items-center gap-2">
@@ -603,6 +642,7 @@ export function StartTaskCloud({
           id={`${id}-where`}
           cloud={cloud.requested}
           workspace={cloud.workspace?.name ?? null}
+          sshHost={cloud.sshHost}
         />
         <div className="flex items-center gap-2">
           <p id={`${id}-down`} role="status" className="text-xs text-muted-foreground">
@@ -634,10 +674,15 @@ export function StartTaskCloud({
   if (!setup?.supported) {
     if (cloud.waiting) return null;
     const location = (
-      <WorkerLocation id={`${id}-where`} cloud={false} workspace={cloud.workspace?.name ?? null} />
+      <WorkerLocation
+        id={`${id}-where`}
+        cloud={false}
+        workspace={cloud.workspace?.name ?? null}
+        sshHost={cloud.sshHost}
+      />
     );
-    // No Cloud Workers here: the picker still offers the workspaces.
-    return cloud.workspaces.length > 0 ? (
+    // No Cloud Workers here: the picker still offers the workspaces and SSH hosts.
+    return cloud.workspaces.length > 0 || cloud.sshHosts.length > 0 ? (
       <div className="space-y-1.5">
         <WhereChoice
           cloud={cloud}
@@ -652,7 +697,7 @@ export function StartTaskCloud({
     );
   }
   const whereChoice =
-    cloud.mode === "routing" || cloud.workspaces.length > 0 ? (
+    cloud.mode === "routing" || cloud.workspaces.length > 0 || cloud.sshHosts.length > 0 ? (
       <WhereChoice cloud={cloud} disabled={disabled} describedBy={`${id}-where`} />
     ) : (
       <div className="flex items-center gap-2">
@@ -706,6 +751,7 @@ export function StartTaskCloud({
           id={`${id}-where`}
           cloud={cloud.enabled}
           workspace={cloud.workspace?.name ?? null}
+          sshHost={cloud.sshHost}
         />
       )}
       {cloud.enabled ? (

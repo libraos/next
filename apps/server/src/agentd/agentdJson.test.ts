@@ -2,7 +2,13 @@ import { describe, expect, it } from "@effect/vitest";
 import { AgentdHandoffProgressJson, AgentdHandoffShowJson } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import { agentdTask, agentdTaskRow, routeFields, taskProgress } from "./agentdJson.ts";
+import {
+  agentdSshHosts,
+  agentdTask,
+  agentdTaskRow,
+  routeFields,
+  taskProgress,
+} from "./agentdJson.ts";
 
 const decodeShow = Schema.decodeUnknownSync(Schema.fromJsonString(AgentdHandoffShowJson));
 const decodeProgress = Schema.decodeUnknownSync(Schema.fromJsonString(AgentdHandoffProgressJson));
@@ -293,5 +299,66 @@ describe("whether a worker took an offered task before", () => {
       results: [{ check_result: "not run", diff_stat: "" }],
     });
     expect(task).not.toHaveProperty("workedOn");
+  });
+});
+
+describe("agentdSshHosts", () => {
+  it("reads the SSH hosts of env list, ignoring unknown fields and other kinds", () => {
+    const hosts = agentdSshHosts(
+      JSON.stringify({
+        environments: [
+          {
+            name: "box",
+            kind: "ssh",
+            person: "ann",
+            user: "ann",
+            host: "box.example.com",
+            port: 2222,
+            key_file: "/home/ann/.ssh/id_ed25519",
+            last_connect: "2026-12-10T09:00:00Z",
+            installed: { claude: "2.0.1" },
+            future: true,
+          },
+          { name: "pod", kind: "k8s", user: "ann", host: "pod.example.com", port: 22 },
+        ],
+        more: 1,
+      }),
+    );
+    expect(hosts).toEqual([
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 2222,
+        lastConnect: "2026-12-10T09:00:00Z",
+      },
+    ]);
+  });
+
+  it("drops a host with a bad name, host or port", () => {
+    const entry = { name: "box", kind: "ssh", user: "ann", host: "box.example.com", port: 22 };
+    expect(
+      agentdSshHosts(
+        JSON.stringify({
+          environments: [
+            { ...entry, name: "Box" },
+            { ...entry, name: "../box" },
+            { ...entry, host: "" },
+            { ...entry, port: 0 },
+            { ...entry, port: 70000 },
+            { ...entry, port: "22" },
+            { ...entry, last_connect: 5 },
+            entry,
+          ],
+        }),
+      ),
+    ).toEqual([{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }]);
+  });
+
+  it("is null for an answer it can't read", () => {
+    expect(agentdSshHosts("not json")).toBeNull();
+    expect(agentdSshHosts("[]")).toBeNull();
+    expect(agentdSshHosts(JSON.stringify({ environments: {} }))).toBeNull();
+    expect(agentdSshHosts(JSON.stringify({ environments: [] }))).toEqual([]);
   });
 });

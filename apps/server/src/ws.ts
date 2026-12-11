@@ -4832,6 +4832,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdApprovals]: (_input) => agentd.approvals,
         [WS_METHODS.agentdInbox]: (_input) => agentd.inbox,
         [WS_METHODS.agentdPeople]: (input) => agentd.people(input),
+        [WS_METHODS.agentdSshHosts]: (_input) => agentd.sshHosts(),
         [WS_METHODS.agentdConnectAgent]: (input) => agentd.connectAgent(input),
         [WS_METHODS.agentdJoinTeam]: (input) => agentd.joinTeam(input),
         [WS_METHODS.agentdBackupCreate]: Effect.fnUntraced(function* (input) {

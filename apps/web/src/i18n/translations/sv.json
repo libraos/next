@@ -10911,7 +10911,33 @@
   "f6b0dbca5f75622f": "Cloud Workers först (annars den här datorn)",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
   "e8083256fb86bfc1": "Vilka modeller en uppgift som LibraOS skickar till en Cloud Worker använder. Sparas på den här datorn.",
+  "eb1399cdb533a279": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b7c26a66cf11fbf6": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is no longer in LibraOS Engine, so tasks run on this machine."
+  ],
+  "6c2a3a13b64f8432": [
+    "To run tasks on a computer of yours over SSH, add it with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Var Hand to a worker startar en uppgift. Ditt LibraOS-konto sparar detta för alla dina datorer, och du kan ändra det för varje uppgift.",
   "ca21fb1712120910": "Utan en plan betalas Cloud Workers med dina LibraOS-krediter.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -10968,6 +10994,14 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "edff2ca22a9d5fa4": [
+    "Runs on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
+  ],
   "4b4d32d22bdfc4ce": [
     "Körs i arbetsytan ",
     {
@@ -11536,6 +11570,7 @@
   ],
   "1b904cd1fc37fd3f": ["Körs på en ny gren i ett eget arbetsträd, utgående från ", ["branch"], "."],
   "fd6da7c7ce51cb47": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers.",
+  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
   "ffd5d229a33df2a3": "Filen i fältet för OpenAI-nyckeln innehåller en Anthropic-nyckel, så inget skickades. Lägg varje nyckelfil i sin egen leverantörs fält.",
   "a33fbb8baa2525a7": "Filen i fältet för Anthropic-nyckeln innehåller en OpenAI-nyckel, så inget skickades. Lägg varje nyckelfil i sin egen leverantörs fält.",
   "d07abf927fb38ca3": [
