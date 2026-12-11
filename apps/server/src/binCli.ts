@@ -17,6 +17,7 @@ import { appCommand } from "./cli/app.ts";
 import { browserCommand } from "./cli/browser.ts";
 import { pairCommand } from "./cli/pair.ts";
 import { relayCommand } from "./agentd/relay/relayCli.ts";
+import { remoteControlCommand } from "./agentd/relay/remoteControlCli.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 import { trustSystemCertificates } from "./agentd/systemCertificates.ts";
@@ -93,6 +94,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
       appCommand,
       pairCommand,
       relayCommand,
+      remoteControlCommand,
       authCommand,
       environmentCommand,
       browserCommand,

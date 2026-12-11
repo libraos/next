@@ -84,6 +84,7 @@ import {
   writePiGatewayAgentDir,
 } from "./piGatewayAgent.ts";
 import {
+  ACCOUNT_SECRET_NAME,
   cloudRefusal,
   DEVICE_GRANT_TYPE,
   gatewayKeyName,
@@ -150,8 +151,6 @@ export class LibraosGateway extends Context.Service<
   }
 >()("t3/gateway/LibraosGateway") {}
 
-// The key id and account of a key a sign-in made; absent for a pasted key.
-const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
 const CLOUD_TIMEOUT = Duration.seconds(20);
 const REVOKED_NOTICE = "The key was revoked in LibraOS.";
 const REVOKE_IN_CONSOLE = "revoke it on Console's API keys page.";

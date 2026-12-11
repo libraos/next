@@ -14,6 +14,8 @@ export const TEST_HOST_TOKEN = "host-token";
 export const TEST_HOST_ID = "0123456789abcdef0123456789abcdef";
 /** A LibraOS device sign-in's access token, which POST /v1/relay/hosts takes as the Console does. */
 export const TEST_SIGN_IN_TOKEN = "device-sign-in-token";
+export const TEST_USER_CODE = "ABCD-EFGH";
+export const TEST_ACCOUNT_EMAIL = "person@example.test";
 
 export interface DeviceConnection {
   readonly mux: Multiplexer;
@@ -106,6 +108,33 @@ export const startTestRelay = async () => {
 
   server.on("request", (request, response) => {
     requests.push(`${request.method ?? ""} ${request.url ?? ""}`);
+    // The Console's device sign-in, approved at once: the code, then the sign-in's access token.
+    if (request.method === "POST" && request.url === "/v1/device/code") {
+      const origin = `http://${request.headers.host ?? ""}`;
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          device_code: "test-device-code",
+          user_code: TEST_USER_CODE,
+          verification_uri: `${origin}/device`,
+          verification_uri_complete: `${origin}/device?code=${TEST_USER_CODE}`,
+          expires_in: 600,
+          interval: 1,
+        }),
+      );
+      return;
+    }
+    if (request.method === "POST" && request.url === "/v1/device/token") {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          access_token: TEST_SIGN_IN_TOKEN,
+          email: TEST_ACCOUNT_EMAIL,
+          workspace: "Personal",
+        }),
+      );
+      return;
+    }
     // The Console's registration: a signed-in computer gets its host id and token, the token once.
     if (request.method === "POST" && request.url === "/v1/relay/hosts") {
       const chunks: Array<Buffer> = [];
