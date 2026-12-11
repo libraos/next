@@ -16,10 +16,19 @@ name: A loopback pairing address is explained, not retried forever
 - extendedWaitUntil:
     visible: "Pair with your computer"
     timeout: 30000
-- tapOn: "Add environment"
-- extendedWaitUntil:
-    visible: "Address"
-    timeout: 10000
+# On a slow CI simulator a tap can land before the home screen takes input; tap again if
+# the pairing sheet did not open.
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Address"
+          commands:
+            - tapOn: "Add environment"
+      - extendedWaitUntil:
+          visible: "Address"
+          timeout: 10000
 - tapOn: "Address"
 - inputText: "127.0.0.1:9"
 # As in pair-and-engine.yaml: on Android a tap on the "Code" label leaves focus in Address, so tap
