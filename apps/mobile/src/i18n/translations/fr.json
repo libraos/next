@@ -7409,6 +7409,9 @@
   "96e261ec462ae465": "Terminée",
   "8ba17ef39c0af4ea": "Terminée prématurément",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Connectez-vous à LibraOS pour accéder à vos ordinateurs.",
+  "24dfca6468943dba": "Impossible de joindre LibraOS. Vérifiez votre connexion et réessayez.",
+  "f80d16ee5937d0cd": "LibraOS n’a pas pu démarrer la connexion. Réessayez dans un instant.",
   "b153ba11b13829e6": [
     "Approuvez cet appareil sur ",
     ["host"],
@@ -7652,6 +7655,9 @@
     ["host"],
     ", une autre machine. Ajoutez-la plutôt comme environnement distinct."
   ],
+  "01afc4954e940197": "L’ordinateur n’a pas ouvert de session pour ce compte.",
+  "e0e73f5be0057889": "Cette app ne peut pas joindre les ordinateurs via le relais.",
+  "f05cae8680fbc113": "En attente d’approbation sur cet ordinateur.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Connectez-vous à cet environnement avant de l’associer directement.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",

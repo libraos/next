@@ -8118,6 +8118,9 @@
   "96e261ec462ae465": "Zakończone",
   "8ba17ef39c0af4ea": "Zakończone przedwcześnie",
   "714fc58594f960e9": [["seconds"], "s"],
+  "cf640d931f079bd3": "Zaloguj się do LibraOS, aby połączyć się ze swoimi komputerami.",
+  "24dfca6468943dba": "Nie udało się połączyć z LibraOS. Sprawdź połączenie i spróbuj ponownie.",
+  "f80d16ee5937d0cd": "LibraOS nie mógł rozpocząć logowania. Spróbuj ponownie za chwilę.",
   "b153ba11b13829e6": [
     "Zatwierdź to urządzenie na ",
     ["host"],
@@ -8351,6 +8354,9 @@
     ["host"],
     ", innej maszyny. Dodaj go jako osobne środowisko."
   ],
+  "01afc4954e940197": "Komputer nie otworzył sesji dla tego konta.",
+  "e0e73f5be0057889": "Ta aplikacja nie może połączyć się z komputerami przez relay.",
+  "f05cae8680fbc113": "Czekam na zatwierdzenie na tym komputerze.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Połącz się z tym środowiskiem przed bezpośrednim parowaniem.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",

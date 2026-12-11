@@ -2706,6 +2706,9 @@
   "96e261ec462ae465": "Concluída",
   "8ba17ef39c0af4ea": "Encerrada antes do fim",
   "714fc58594f960e9": [["seconds"], "s"],
+  "cf640d931f079bd3": "Entre no LibraOS para acessar seus computadores.",
+  "24dfca6468943dba": "Não foi possível conectar ao LibraOS. Verifique sua conexão e tente novamente.",
+  "f80d16ee5937d0cd": "O LibraOS não conseguiu iniciar o login. Tente novamente em instantes.",
   "b153ba11b13829e6": [
     "Aprove este dispositivo em ",
     ["host"],
@@ -2942,6 +2945,9 @@
     ["host"],
     ", outra máquina. Adicione-a como um ambiente próprio."
   ],
+  "01afc4954e940197": "O computador não abriu uma sessão para esta conta.",
+  "e0e73f5be0057889": "Este app não consegue acessar computadores pelo relay.",
+  "f05cae8680fbc113": "Aguardando aprovação nesse computador.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Conecte-se a este ambiente antes de parear diretamente.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -25521,6 +25527,32 @@
   "819c3ca502415a0b": "O ambiente local está desativado.",
   "79183ccad52902e4": "Entrada do terminal",
   "44d5235a44eca3e1": "Histórico de rolagem do terminal",
+  "75b0ece088f1f687": "Não foi possível conectar ao LibraOS.",
+  "e4fdc684e04b5b53": "O código de login expirou. Comece de novo.",
+  "174b19f6aab1b13f": "O login não foi aprovado.",
+  "adaecc6c9109dcb7": "Este dispositivo foi desconectado da sua conta do LibraOS. Entre novamente.",
+  "821e6fcdec84ff7e": "O LibraOS não conseguiu concluir o login. Tente novamente.",
+  "10455d86a7958f3d": "Seus computadores",
+  "3fd82e0450fe756b": "Veja todos os seus computadores aqui",
+  "c487884e66d515e4": "Entre no LibraOS e todo computador em que você ativou o acesso remoto aparece abaixo, pronto para abrir.",
+  "d153cbe68eff0774": "Aprove o login no seu navegador",
+  "a08e827316d9bdf6": "Os computadores em que você ativou o acesso remoto são adicionados aos ambientes abaixo quando estão online.",
+  "334faade19f3036f": "Aguardando aprovação. Nesse computador, abra Configurações, depois Celular, e aprove este dispositivo.",
+  "56ede0b47469eb0a": "Offline. Abra o LibraOS Next nesse computador.",
+  "e574c18a59dfdad6": "O LibraOS não conseguiu verificar este computador.",
+  "7a59c63b6016ae68": [
+    "Verifique se a página mostra",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "282567ad6d3ca736": "Ativar o acesso remoto",
   "a2f98942541276f3": [
     "Aprove no navegador para ativar o acesso remoto. Confira se a página mostra",

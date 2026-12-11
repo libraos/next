@@ -56,6 +56,7 @@ export const browserDeviceSocketFactory =
 export type RelayTunnelFailure =
   | "unauthorized"
   | "not-allowed"
+  | "pending-approval"
   | "host-offline"
   | "unreachable"
   | "closed";
@@ -76,6 +77,7 @@ const failureOfClose = (code: number): RelayTunnelFailure => {
     return "unauthorized";
   }
   if (code === RELAY_CLOSE_NOT_ALLOWED) return "not-allowed";
+  if (code === SessionCloseCode.PENDING_APPROVAL) return "pending-approval";
   return code === 4404 ? "host-offline" : "closed";
 };
 

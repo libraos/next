@@ -15,6 +15,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import { RELAY_PENDING_APPROVAL_CODE } from "@t3tools/relay-session/deviceRouter";
+import type { RelayRoute } from "@t3tools/relay-session/route";
 
 import {
   bootstrapRemoteBearerSession,
@@ -82,6 +85,14 @@ export interface DirectPairingInput {
   readonly routeId: string;
 }
 
+export interface AccountConnectionInput {
+  readonly environmentId: EnvironmentId;
+  /** The route in Console's connect answer for this device. */
+  readonly route: RelayRoute;
+  /** The `relayGeneration` of the account listing that found it. */
+  readonly adopt?: number;
+}
+
 export interface BearerConnectionUpdateInput {
   readonly environmentId: EnvironmentId;
   readonly httpBaseUrl: string;
@@ -110,6 +121,15 @@ export class ConnectionOnboarding extends Context.Service<
     readonly pairDirectly: (
       input: DirectPairingInput,
     ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
+    /** The account's computers whose owner has yet to approve this device there. */
+    readonly accountWaiting: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>;
+    /** Pairs with a computer the signed-in account lists; see `AccountConnectionInput`. */
+    readonly registerAccount: (
+      input: AccountConnectionInput,
+    ) => Effect.Effect<
+      EnvironmentId,
+      ConnectionAttemptError | Persistence.ConnectionPersistenceError
+    >;
     readonly updateBearer: (
       input: BearerConnectionUpdateInput,
     ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
@@ -252,18 +272,34 @@ const RELAY_CHECK_TIMEOUT_MS = 15_000;
  */
 const preparePairingWithRelay = Effect.fn(
   "clientRuntime.connection.onboarding.preparePairingWithRelay",
-)(function* (input: PairingConnectionInput) {
+)(function* (
+  input: PairingConnectionInput,
+  /** The relay address of an account route already saved (see `saveAccountRoute`); it stays saved. */
+  accountRelayBaseUrl?: string,
+) {
   const relayKeys = yield* Effect.serviceOption(ClientCapabilities.RelayRouteKeys);
   const pairingUrl = input.pairingUrl?.trim() ?? "";
-  if (Option.isNone(relayKeys) || pairingUrl === "") {
+  if (accountRelayBaseUrl === undefined && (Option.isNone(relayKeys) || pairingUrl === "")) {
     return { registration: yield* preparePairingRegistration(input), relayRoute: undefined };
   }
   const target = yield* resolvePairingTarget(input);
-  const relayBaseUrl = yield* relayKeys.value.saveFromPairingUrl(pairingUrl, target.credential);
+  const relayBaseUrl =
+    accountRelayBaseUrl !== undefined
+      ? Option.some(accountRelayBaseUrl)
+      : Option.isSome(relayKeys)
+        ? yield* relayKeys.value.saveFromPairingUrl(pairingUrl, target.credential)
+        : Option.none<string>();
   if (Option.isNone(relayBaseUrl)) {
     return { registration: yield* preparePairingRegistration(input), relayRoute: undefined };
   }
-  const forgetRelay = relayKeys.value.remove(relayBaseUrl.value);
+  const forgetRelay =
+    accountRelayBaseUrl !== undefined || Option.isNone(relayKeys)
+      ? Effect.void
+      : relayKeys.value.remove(relayBaseUrl.value);
+  if (target.httpBaseUrl === relayBaseUrl.value) {
+    // The host's only address is its relay one, so there is no second route to add.
+    return { registration: yield* preparePairingRegistration(input), relayRoute: undefined };
+  }
   const direct = yield* preparePairingRegistration(input).pipe(Effect.result);
   const registration =
     direct._tag === "Success"
@@ -310,11 +346,17 @@ const preparePairingWithRelay = Effect.fn(
 
 const registerPairingConnection = Effect.fn(
   "clientRuntime.connection.onboarding.registerPairingConnection",
-)(function* (input: PairingConnectionInput) {
-  const { registration, relayRoute } = yield* preparePairingWithRelay(input);
+)(function* (input: PairingConnectionInput, account?: AccountPairing) {
+  const prepared = yield* preparePairingWithRelay(input, account?.relayBaseUrl);
+  const { registration, relayRoute } =
+    account === undefined ? prepared : pairedOverAccount(prepared);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const knownAddressOnly = input.expectedEnvironmentId === undefined;
-  if (!(yield* registry.register(registration, { knownAddressOnly }))) {
+  const registered = yield* registry.register(registration, {
+    knownAddressOnly,
+    ...(account?.adopt === undefined ? {} : { adopt: account.adopt }),
+  });
+  if (!registered) {
     return registration.target.environmentId;
   }
   if (relayRoute !== undefined) {
@@ -330,6 +372,130 @@ const registerPairingConnection = Effect.fn(
     .setEnabled(registration.target.environmentId, true)
     .pipe(Effect.catchTags({ EnvironmentNotRegisteredError: () => Effect.void }));
   return registration.target.environmentId;
+});
+
+interface AccountPairing {
+  readonly relayBaseUrl: string;
+  readonly adopt?: number;
+}
+
+// Marked like a direct pairing over the account, so signing out removes it with the account.
+const pairedOverAccount = (prepared: {
+  readonly registration: BearerConnectionRegistration;
+  readonly relayRoute: ConnectionRoute | undefined;
+}) => {
+  const markProfile = (profile: BearerConnectionProfile) =>
+    new BearerConnectionProfile({ ...profile, pairedOver: "t3-connect" });
+  const { registration, relayRoute } = prepared;
+  const relayProfile = relayRoute === undefined ? null : Option.getOrNull(relayRoute.profile);
+  return {
+    registration: new BearerConnectionRegistration({
+      target: registration.target,
+      credential: registration.credential,
+      profile: markProfile(registration.profile),
+    }),
+    relayRoute:
+      relayRoute === undefined || relayProfile?._tag !== "BearerConnectionProfile"
+        ? relayRoute
+        : { ...relayRoute, profile: Option.some(markProfile(relayProfile)) },
+  };
+};
+
+/** The host's answer on an account relay session: a one-time pairing code and its own addresses. */
+const AccountSessionAnswer = Schema.Struct({
+  credential: Schema.String.check(Schema.isNonEmpty()),
+  directEndpoints: Schema.optional(
+    Schema.Array(
+      Schema.Struct({
+        kind: Schema.String,
+        httpBaseUrl: Schema.String,
+      }),
+    ),
+  ),
+});
+const decodeAccountSessionAnswer = Schema.decodeUnknownEffect(AccountSessionAnswer);
+
+// Mirrors the relay host's RELAY_ACCOUNT_SESSION_PATH; the host answers it inside the tunnel.
+const ACCOUNT_SESSION_PATH = "/.relay/v1/account-session";
+const ACCOUNT_SESSION_TIMEOUT_MS = 15_000;
+
+const accountSessionFailed = () =>
+  new ConnectionTransientError({
+    reason: "remote-unavailable",
+    ...translatableDetail(msg("The computer did not open a session for this account.")),
+  });
+
+// The relay transport's answer while the computer's owner has not approved this device.
+const isPendingApproval = (answer: { readonly status: number; readonly body: unknown }) =>
+  answer.status === 403 &&
+  typeof answer.body === "object" &&
+  answer.body !== null &&
+  "code" in answer.body &&
+  answer.body.code === RELAY_PENDING_APPROVAL_CODE;
+
+/**
+ * Pairs with a computer the signed-in account lists, through the route Console's connect answer
+ * carries: the host admits this device as the account's, mints a pairing code inside the
+ * encrypted session, and the code is redeemed like a scanned link's, over the host's LAN address
+ * first and its relay address when that does not answer.
+ */
+const registerAccountConnection = Effect.fn(
+  "clientRuntime.connection.onboarding.registerAccountConnection",
+)(function* (
+  input: AccountConnectionInput,
+  accountWaiting: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>,
+) {
+  const waits = (waiting: boolean) =>
+    SubscriptionRef.update(accountWaiting, (current) => {
+      if (current.has(input.environmentId) === waiting) return current;
+      const next = new Set(current);
+      if (waiting) next.add(input.environmentId);
+      else next.delete(input.environmentId);
+      return next;
+    });
+  const relayKeys = yield* Effect.serviceOption(ClientCapabilities.RelayRouteKeys);
+  if (Option.isNone(relayKeys)) {
+    return yield* new ConnectionBlockedError({
+      reason: "unsupported",
+      ...translatableDetail(msg("This app cannot reach computers through the relay.")),
+    });
+  }
+  const relayBaseUrl = yield* relayKeys.value.saveAccountRoute(input.route);
+  const httpClient = yield* HttpClient.HttpClient;
+  const answered = yield* httpClient
+    .execute(
+      HttpClientRequest.post(environmentEndpointUrl(relayBaseUrl, ACCOUNT_SESSION_PATH)).pipe(
+        HttpClientRequest.acceptJson,
+      ),
+    )
+    .pipe(
+      Effect.flatMap((response) =>
+        Effect.map(response.json, (body) => ({ status: response.status, body })),
+      ),
+      Effect.timeout(ACCOUNT_SESSION_TIMEOUT_MS),
+      Effect.mapError(() => accountSessionFailed()),
+    );
+  yield* waits(isPendingApproval(answered));
+  if (isPendingApproval(answered)) {
+    return yield* new ConnectionBlockedError({
+      reason: "permission",
+      ...translatableDetail(msg("Waiting for approval on that computer.")),
+    });
+  }
+  const answer = yield* decodeAccountSessionAnswer(
+    answered.status >= 200 && answered.status < 300 ? answered.body : null,
+  ).pipe(Effect.mapError(() => accountSessionFailed()));
+  const direct =
+    answer.directEndpoints?.find((endpoint) => endpoint.kind === "lan") ??
+    answer.directEndpoints?.[0];
+  return yield* registerPairingConnection(
+    {
+      host: direct?.httpBaseUrl ?? relayBaseUrl,
+      pairingCode: answer.credential,
+      expectedEnvironmentId: input.environmentId,
+    },
+    { relayBaseUrl, ...(input.adopt === undefined ? {} : { adopt: input.adopt }) },
+  );
 });
 
 const DIRECT_PAIRING_REQUEST_TIMEOUT_MS = 8_000;
@@ -636,6 +802,7 @@ export const make = Effect.gen(function* () {
   const ssh = yield* ClientCapabilities.SshEnvironmentGateway;
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const relayKeys = yield* Effect.serviceOption(ClientCapabilities.RelayRouteKeys);
+  const accountWaiting = yield* SubscriptionRef.make<ReadonlySet<string>>(new Set());
   const withRelayKeys = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Option.isSome(relayKeys)
       ? Effect.provideService(effect, ClientCapabilities.RelayRouteKeys, relayKeys.value)
@@ -646,6 +813,16 @@ export const make = Effect.gen(function* () {
     registerPairing: Effect.fnUntraced(
       function* (input) {
         return yield* registerPairingConnection(input);
+      },
+      Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
+      Effect.provideService(ClientCapabilities.ClientPresentation, presentation),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+      withRelayKeys,
+    ),
+    accountWaiting,
+    registerAccount: Effect.fnUntraced(
+      function* (input) {
+        return yield* registerAccountConnection(input, accountWaiting);
       },
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Effect.provideService(ClientCapabilities.ClientPresentation, presentation),

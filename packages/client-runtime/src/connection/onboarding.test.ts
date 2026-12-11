@@ -50,6 +50,7 @@ import {
   connectionRoutes,
   credentialConnectionId,
   routeHttpBaseUrl,
+  routesAfterSignOut,
 } from "./routes.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 
@@ -77,6 +78,8 @@ function layerPairingHttp(
     readonly accessTokenRenewal?: boolean;
     /** Hosts whose requests fail as if nothing answered there. */
     readonly unreachableHosts?: ReadonlyArray<string>;
+    /** What the host answers an account phone inside the relay session. */
+    readonly accountSession?: "pending" | { readonly lan?: string };
   },
 ) {
   const grantScopes = options?.grantScopes ?? AuthStandardClientScopes;
@@ -86,6 +89,21 @@ function layerPairingHttp(
     calls.push({ url, init });
     if (options?.unreachableHosts?.includes(new URL(url).host) === true) {
       return Promise.reject(new TypeError("Network request failed"));
+    }
+
+    if (url.endsWith("/.relay/v1/account-session")) {
+      return Promise.resolve(
+        options?.accountSession === "pending"
+          ? Response.json({ code: "pending_approval" }, { status: 403 })
+          : Response.json({
+              credential: "account-code",
+              expiresAt: "2026-01-01T00:00:00.000Z",
+              directEndpoints:
+                options?.accountSession?.lan === undefined
+                  ? []
+                  : [{ kind: "lan", httpBaseUrl: options.accountSession.lan }],
+            }),
+      );
     }
 
     if (url.endsWith("/.well-known/t3/environment")) {
@@ -949,6 +967,7 @@ const RELAY_PAIRING_URL = `https://remote.example.test/pair#token=pairing-token&
 const recordingRelayKeys = () => {
   const saved: Array<{ readonly pairingUrl: string; readonly pairingCode: string }> = [];
   const removed: Array<string> = [];
+  const accountRoutes: Array<string> = [];
   const keys = ClientCapabilities.RelayRouteKeys.of({
     saveFromPairingUrl: (pairingUrl, pairingCode) =>
       Effect.sync(() => {
@@ -956,8 +975,13 @@ const recordingRelayKeys = () => {
         return pairingUrl.includes("&relay=") ? Option.some(RELAY_ADDRESS) : Option.none();
       }),
     remove: (httpBaseUrl) => Effect.sync(() => void removed.push(httpBaseUrl)),
+    saveAccountRoute: (route) =>
+      Effect.sync(() => {
+        accountRoutes.push(route.hostId);
+        return RELAY_ADDRESS;
+      }),
   });
-  return { keys, saved, removed };
+  return { keys, saved, removed, accountRoutes };
 };
 
 describe("pairing from a link with a relay route", () => {
@@ -1057,6 +1081,109 @@ describe("pairing from a link with a relay route", () => {
       );
     },
   );
+
+  const ACCOUNT_ROUTE = {
+    relayUrl: "https://relay.example.test",
+    hostId: RELAY_HOST_ID,
+    hostKey: "A".repeat(43),
+    deviceToken: "account-device-token",
+  };
+
+  it.effect(
+    "pairs a computer the account lists with the code its host mints in the session, LAN first",
+    () => {
+      const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
+      const relay = recordingRelayKeys();
+      return Effect.gen(function* () {
+        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+        const onboarding = yield* Onboarding.ConnectionOnboarding;
+
+        yield* onboarding.registerAccount({
+          environmentId: PAIRED_ENVIRONMENT_ID,
+          route: ACCOUNT_ROUTE,
+        });
+
+        expect(relay.accountRoutes).toEqual([RELAY_HOST_ID]);
+        // No scanned link: the account's route is the only relay key, and it stays saved.
+        expect(relay.saved).toEqual([]);
+        expect(relay.removed).toEqual([]);
+        expect(calls.map((call) => call.url)).toEqual([
+          `${RELAY_ADDRESS}.relay/v1/account-session`,
+          "http://192.168.1.20:3773/.well-known/t3/environment",
+          "http://192.168.1.20:3773/oauth/token",
+          `${RELAY_ADDRESS}.well-known/t3/environment`,
+        ]);
+        const entry = (yield* SubscriptionRef.get(registry.entries)).get(PAIRED_ENVIRONMENT_ID)!;
+        const routes = connectionRoutes(entry);
+        expect(routes.map(routeHttpBaseUrl)).toEqual(["http://192.168.1.20:3773/", RELAY_ADDRESS]);
+        // Signing out removes it with the account.
+        expect(routesAfterSignOut(routes)).toEqual([]);
+        expect(yield* SubscriptionRef.get(onboarding.accountWaiting)).toEqual(new Set());
+      }).pipe(
+        Effect.provide(
+          layerPairingOnboarding(
+            { accountSession: { lan: "http://192.168.1.20:3773" } },
+            calls,
+            undefined,
+            relay.keys,
+          ),
+        ),
+      );
+    },
+  );
+
+  it.effect(
+    "pairs through the relay when the host's own address does not answer, keeping both",
+    () => {
+      const relay = recordingRelayKeys();
+      return Effect.gen(function* () {
+        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+        const onboarding = yield* Onboarding.ConnectionOnboarding;
+        yield* onboarding.registerAccount({
+          environmentId: PAIRED_ENVIRONMENT_ID,
+          route: ACCOUNT_ROUTE,
+        });
+        const entry = (yield* SubscriptionRef.get(registry.entries)).get(PAIRED_ENVIRONMENT_ID)!;
+        expect(connectionRoutes(entry).map(routeHttpBaseUrl)).toEqual([
+          "http://192.168.1.20:3773/",
+          RELAY_ADDRESS,
+        ]);
+        expect(relay.removed).toEqual([]);
+      }).pipe(
+        Effect.provide(
+          layerPairingOnboarding(
+            {
+              accountSession: { lan: "http://192.168.1.20:3773" },
+              unreachableHosts: ["192.168.1.20:3773"],
+            },
+            [],
+            undefined,
+            relay.keys,
+          ),
+        ),
+      );
+    },
+  );
+
+  it.effect("says a computer waits for its owner's approval, and saves nothing", () => {
+    const relay = recordingRelayKeys();
+    return Effect.gen(function* () {
+      const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+      const onboarding = yield* Onboarding.ConnectionOnboarding;
+      const error = yield* onboarding
+        .registerAccount({ environmentId: PAIRED_ENVIRONMENT_ID, route: ACCOUNT_ROUTE })
+        .pipe(Effect.flip);
+      expect(error._tag).toBe("ConnectionBlockedError");
+      expect(yield* SubscriptionRef.get(onboarding.accountWaiting)).toEqual(
+        new Set([PAIRED_ENVIRONMENT_ID]),
+      );
+      expect((yield* SubscriptionRef.get(registry.entries)).size).toBe(0);
+    }).pipe(
+      Effect.provide(
+        layerPairingOnboarding({ accountSession: "pending" }, [], undefined, relay.keys),
+      ),
+    );
+  });
 
   it.effect("drops the relay keys when neither address pairs", () => {
     const relay = recordingRelayKeys();

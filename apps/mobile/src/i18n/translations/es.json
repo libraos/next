@@ -7374,6 +7374,9 @@
   "96e261ec462ae465": "Finalizada",
   "8ba17ef39c0af4ea": "Terminó antes de tiempo",
   "714fc58594f960e9": [["seconds"], " s"],
+  "cf640d931f079bd3": "Inicia sesión en LibraOS para acceder a tus ordenadores.",
+  "24dfca6468943dba": "No se pudo conectar con LibraOS. Comprueba tu conexión e inténtalo de nuevo.",
+  "f80d16ee5937d0cd": "LibraOS no pudo iniciar el inicio de sesión. Inténtalo de nuevo en un momento.",
   "b153ba11b13829e6": [
     "Aprueba este dispositivo en ",
     ["host"],
@@ -7617,6 +7620,9 @@
     ["host"],
     ", otra máquina. Añádela como un entorno propio."
   ],
+  "01afc4954e940197": "El ordenador no abrió una sesión para esta cuenta.",
+  "e0e73f5be0057889": "Esta app no puede acceder a los ordenadores a través del relay.",
+  "f05cae8680fbc113": "Esperando la aprobación en ese ordenador.",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "Conéctate a este entorno antes de emparejar directamente.",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",

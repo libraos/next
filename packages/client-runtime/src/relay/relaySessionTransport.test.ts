@@ -90,4 +90,33 @@ describe("makeRelayRouteKeys", () => {
       yield* keys.remove("https://next.example.test/");
     }),
   );
+
+  it.effect("saves an account route with no code and keeps its key while the token stays", () =>
+    Effect.gen(function* () {
+      const { routes, store } = memoryStore();
+      let made = 0;
+      const keys = makeRelayRouteKeys({
+        transport: makeRelaySessionTransport({
+          store,
+          connect: () => {
+            throw new Error("no relay in this test");
+          },
+          randomBytes: (length) => new Uint8Array(length),
+        }),
+        newSecretKey: () => new Uint8Array(32).fill(++made),
+        saveFailed: () =>
+          new ConnectionTransientError({ reason: "remote-unavailable", detail: "save failed" }),
+      });
+      expect(yield* keys.saveAccountRoute(ROUTE)).toBe(relayBaseUrl(ROUTE));
+      yield* keys.saveAccountRoute({ ...ROUTE, relayUrl: "https://relay2.example.test" });
+      expect([...routes.values()]).toEqual([
+        {
+          route: { ...ROUTE, relayUrl: "https://relay2.example.test" },
+          deviceSecretKey: new Uint8Array(32).fill(1),
+        },
+      ]);
+      yield* keys.saveAccountRoute({ ...ROUTE, deviceToken: "another-device-token" });
+      expect([...routes.values()][0]?.deviceSecretKey).toEqual(new Uint8Array(32).fill(2));
+    }),
+  );
 });
