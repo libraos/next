@@ -1,6 +1,7 @@
 # `/remote-control` and `lnext remote-control`
 
 - `apps/server/src/binCli.ts`: add the `remote-control` subcommand beside `relay`.
+- `apps/server/src/feedback/FeedbackReport.ts`: a report may name `lnext remote-control` as its subject.
 - `apps/server/src/gateway/deviceSignIn.ts`: export the secret name of the signed-in account, so the CLI reads the account the desktop sign-in stored.
 - `apps/server/src/gateway/LibraosGateway.ts`: import that name instead of declaring it.
 - `apps/web/src/composer-logic.ts`: `remote-control` is a built-in slash command.

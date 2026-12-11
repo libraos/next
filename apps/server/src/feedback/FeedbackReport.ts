@@ -142,6 +142,7 @@ const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext relay devices",
   "lnext relay revoke",
   "lnext relay disconnect",
+  "lnext remote-control",
   "lnext auth",
   "lnext auth connect-device",
   "lnext auth connect-device approve",
