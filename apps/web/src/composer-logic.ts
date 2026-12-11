@@ -19,6 +19,7 @@ import {
   type ComposerPromptSegment,
 } from "./composer-editor-mentions";
 
+import type { RemoteControlCommand } from "./components/agentd/relay/remoteControl.logic";
 import {
   resolveShortcutCommand,
   type ShortcutEventLike,
@@ -26,7 +27,13 @@ import {
 } from "./keybindings";
 
 export type ComposerTriggerKind = "path" | "pull-request" | "slash-command" | "skill";
-export type ComposerSlashCommand = "model" | "side" | "btw" | "clear" | "hand-to-worker";
+export type ComposerSlashCommand =
+  | "model"
+  | "side"
+  | "btw"
+  | "clear"
+  | "hand-to-worker"
+  | RemoteControlCommand;
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 export interface ComposerTrigger {

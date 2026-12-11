@@ -51,6 +51,16 @@ on your phone. The code is ready when the page opens and is replaced every few
 minutes. With remote access on it works from any network; without it, the phone
 has to be on this computer's network.
 
+### From a thread: /remote-control
+
+Type `/remote-control` in a thread's composer to reach that computer from your
+phone. If the computer is not signed in to LibraOS yet, it asks you to sign in
+first and turns remote access on once you approve. It then shows whether the
+computer is connected, the code a phone scans, and a code and link that open
+this thread in the LibraOS app on a phone that already reaches the computer.
+`/remote-control off` turns remote access off, and `/remote-control status`
+only shows where it stands. It is the same setting as **Settings → Phone**.
+
 ### Remote access with LibraOS
 
 With a LibraOS account, the LibraOS Console runs the relay for you, and signing

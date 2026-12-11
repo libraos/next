@@ -36,6 +36,7 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { handToWorkerSlashItem } from "../agentd/handToWorkerSlash";
+import { remoteControlSlashItems } from "../agentd/relay/remoteControl.logic";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
@@ -78,6 +79,7 @@ export function useComposerMenuItems({
   sideChatDisabledReason,
   freshSessionAvailable,
   handToWorkerAvailable,
+  remoteControlAvailable,
   compactSlashCommandAvailable,
   selectedProvider,
   selectedProviderSkills,
@@ -99,6 +101,7 @@ export function useComposerMenuItems({
   readonly sideChatDisabledReason: string | null;
   readonly freshSessionAvailable: boolean;
   readonly handToWorkerAvailable: boolean;
+  readonly remoteControlAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
   readonly selectedProvider: ProviderDriverKind;
   readonly selectedProviderSkills: ServerProvider["skills"];
@@ -282,6 +285,13 @@ export function useComposerMenuItems({
                 gt`Start a background task, or draft one from this chat as a task card`,
               ),
             ]
+          : []),
+        ...(remoteControlAvailable
+          ? remoteControlSlashItems({
+              on: gt`Reach this thread from your phone or the web`,
+              off: gt`Turn remote access off on this computer`,
+              status: gt`Show whether your phone can reach this computer`,
+            })
           : []),
         ...(sideChatAvailable
           ? ([

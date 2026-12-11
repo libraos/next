@@ -100,6 +100,7 @@ import {
   StartTaskDialogHost,
   useCanStartTask,
 } from "./agentd/StartTaskDialog";
+import { RemoteControlDialogHost } from "./agentd/relay/RemoteControlDialog";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
@@ -399,6 +400,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
         />
       </CommandDialog>
       <StartTaskDialogHost />
+      <RemoteControlDialogHost />
     </ComposerHandleContext>
   );
 }

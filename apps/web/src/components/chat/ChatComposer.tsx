@@ -137,6 +137,8 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
+import { openRemoteControl } from "../agentd/relay/RemoteControlDialog";
+import { remoteControlModeOf } from "../agentd/relay/remoteControl.logic";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
   type QueuedAttachmentContextBinding,
@@ -1364,6 +1366,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     freshSessionAvailable: props.onFreshSession !== undefined,
     compactSlashCommandAvailable,
     handToWorkerAvailable: activeThreadId !== null && canStartTask,
+    remoteControlAvailable: activeThreadId !== null,
     selectedProvider,
     selectedProviderSkills,
     selectedProviderSlashCommands,
@@ -2266,6 +2269,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) {
           setComposerHighlightedItemId(null);
           openStartTaskDialog(scopeThreadRef(environmentId, activeThreadId));
+        }
+        return;
+      }
+      const remoteControlMode = remoteControlModeOf(item.command);
+      if (remoteControlMode !== null) {
+        if (activeThreadId === null) return;
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+          focusEditorAfterReplace: false,
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          openRemoteControl(scopeThreadRef(environmentId, activeThreadId), remoteControlMode);
         }
         return;
       }
