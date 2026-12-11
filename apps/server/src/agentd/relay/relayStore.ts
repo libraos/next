@@ -504,6 +504,8 @@ export interface RelayHostStatusRecord {
   readonly connected: boolean;
   /** The relay last closed it because the person's plans don't include remote access. */
   readonly notAllowed?: boolean;
+  /** The relay last refused its token (4401, 4403): it no longer knows this computer. */
+  readonly removed?: boolean;
   readonly at: string;
   readonly pid: number;
 }
@@ -524,6 +526,7 @@ export const readRelayHostStatus = async (
       ? {
           connected: value.connected,
           ...(value.notAllowed === true ? { notAllowed: true } : {}),
+          ...(value.removed === true ? { removed: true } : {}),
           at: value.at,
           pid: value.pid,
         }

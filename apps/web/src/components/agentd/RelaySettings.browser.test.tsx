@@ -79,6 +79,7 @@ const connected: RelayHostStatus = {
     hostId: "host-1",
     online: true,
     notAllowed: false,
+    removed: false,
     libraos: false,
     off: false,
   },
@@ -272,6 +273,19 @@ it("turns LibraOS remote access off and on with a switch, and shows a refused pl
   expect(state.signInStart).not.toHaveBeenCalled();
 });
 
+it("says LibraOS no longer has this computer, and turns remote access on again", async () => {
+  setup({
+    status: {
+      ...connected,
+      relay: { ...connected.relay!, online: false, removed: true, libraos: true },
+    },
+  });
+  await using _screen = await render(<RelaySettings />);
+  await expect.element(page.getByText("Removed", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/LibraOS no longer has this computer/)).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Turn on remote access" })).toBeVisible();
+});
+
 it("lists account phones apart from paired ones, and lets a waiting phone in or not", async () => {
   setup({
     status: {
@@ -363,6 +377,7 @@ it("offers the plans when the relay refuses this computer for its plans", async 
         hostId: "host-1",
         online: false,
         notAllowed: true,
+        removed: false,
         libraos: false,
         off: false,
       },

@@ -38,6 +38,8 @@ export const RelayHostStatus = Schema.Struct({
       online: Schema.Boolean,
       /** The relay refused it because the person's plans don't include remote access. */
       notAllowed: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+      /** The relay refuses this computer's token: removed from the account, or signed out there. */
+      removed: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
       /** The LibraOS Console's relay, turned on with a LibraOS sign-in; else one connected by hand. */
       libraos: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
       /** The person turned remote access off here; it stays off across sign-in until turned on. */

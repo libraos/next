@@ -24,6 +24,7 @@ const relay = (state: { online: boolean; notAllowed: boolean }): RelayHostStatus
     hostId: "host-1",
     libraos: true,
     off: false,
+    removed: false,
     ...state,
   },
   devices: [],

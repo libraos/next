@@ -139,6 +139,19 @@ export function RelaySettings() {
                   policyDenial
                 ) : status.relay.notAllowed && status.relay.libraos ? (
                   <RelayPlanNotice />
+                ) : status.relay.removed && status.relay.libraos ? (
+                  <span className="block space-y-2">
+                    <span className="block">
+                      <T>
+                        LibraOS no longer has this computer: it was removed from your account, or
+                        the account signed out or was deleted. Turn remote access on again to sign
+                        it back in.
+                      </T>
+                    </span>
+                    <TurnOnRemoteAccess environmentId={environmentId} onTurnedOn={query.refresh} />
+                  </span>
+                ) : status.relay.removed ? (
+                  gt`The relay no longer accepts this computer's token. Connect it again with lnext relay connect.`
                 ) : status.relay.notAllowed ? (
                   gt`Remote access isn't turned on for you, so the relay refused this computer. Ask your admin to turn it on in one of your plans; the server tries again on its own.`
                 ) : (
@@ -153,7 +166,9 @@ export function RelaySettings() {
                         ? "text-sm text-success-foreground"
                         : status.relay.off
                           ? "text-sm text-muted-foreground"
-                          : status.relay.notAllowed || policyDenial !== undefined
+                          : status.relay.notAllowed ||
+                              status.relay.removed ||
+                              policyDenial !== undefined
                             ? "text-sm text-destructive"
                             : "text-sm text-muted-foreground"
                     }
@@ -164,7 +179,9 @@ export function RelaySettings() {
                         ? gt`Off`
                         : status.relay.notAllowed || policyDenial !== undefined
                           ? gt`Not allowed`
-                          : gt`Not connected`}
+                          : status.relay.removed
+                            ? gt`Removed`
+                            : gt`Not connected`}
                   </span>
                   {/* The LibraOS relay's refusal carries its own Plans link in the description. */}
                   {!status.relay.online &&
