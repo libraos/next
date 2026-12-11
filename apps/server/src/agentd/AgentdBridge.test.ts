@@ -17,6 +17,7 @@ import * as Queue from "effect/Queue";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
@@ -2033,6 +2034,120 @@ describe("AgentdBridge", () => {
         });
       }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("Retry and Release start an SSH host's task without this machine's Claude trust", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const repo = path.join(home, "new-repo");
+      yield* fs.makeDirectory(repo);
+      // Engine's record of a task on SSH host box whose worker left, in a folder Claude Code here
+      // doesn't trust: the agent runs on the host, so nothing here is asked.
+      const gone = {
+        id: "hof-abc789",
+        state: "offered",
+        to_session: "any",
+        worker: "claude",
+        worker_tool: "claude",
+        worker_cwd: repo,
+        worker_env: "ssh:box",
+        origin: { dir: repo },
+        dispatched: "2026-12-04T03:00:00+00:00",
+        dispatch_failed: 0,
+        claimer: null,
+        worker_running: false,
+        worker_state: "gone",
+      };
+      let details: Record<string, unknown> = gone;
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ PATH: "", AGENTD_BIN: process.execPath }, (input) => {
+        if (input.command === "git") return Effect.succeed(output(`${path.join(repo, ".git")}\n`));
+        const line = input.args.join(" ");
+        calls.push(line);
+        if (line.startsWith("handoff show "))
+          return Effect.succeed(output(JSON.stringify(details)));
+        if (line.startsWith("handoff dispatch ")) return Effect.succeed(output("{}"));
+        if (line.startsWith("handoff list ")) return Effect.succeed(output("[]"));
+        if (line.startsWith("new ")) return Effect.succeed(output('{"handoff":"hof-abc999"}'));
+        return Effect.die(`unexpected agentd ${line}`);
+      }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+
+      expect(
+        yield* bridge.retryStart({ id: gone.id, worker: "claude", action: "queued" }),
+      ).toMatchObject({ started: true });
+      expect(calls).toContain(`handoff dispatch ${gone.id} --tool claude`);
+      expect(yield* bridge.task({ id: gone.id })).toMatchObject({ sshHost: "box" });
+
+      // Engine's record without it: the app's own start of the task says it is on the host.
+      const input = yield* decodeStartTask({
+        goal: "Fix export",
+        accept: [],
+        check: "pnpm test",
+        worker: "claude",
+        budget: "30m",
+        cwd: repo,
+        issue: null,
+        target: "ssh:box",
+      });
+      yield* bridge.startTask(input);
+      details = { ...gone, id: "hof-abc999", worker_env: null };
+      calls.length = 0;
+      expect(
+        yield* bridge.retryStart({ id: "hof-abc999", worker: "claude", action: "queued" }),
+      ).toMatchObject({ started: true });
+      expect(calls).toContain("handoff dispatch hof-abc999 --tool claude");
+
+      // Any other task here is still asked.
+      details = { ...gone, id: "hof-abc111", worker_env: null };
+      expect(
+        yield* Effect.flip(
+          bridge.retryStart({ id: "hof-abc111", worker: "claude", action: "queued" }),
+        ),
+      ).toMatchObject({ untrustedFolder: repo });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("names the SSH host of a task Engine's list leaves out, from the app's own start", () =>
+    Effect.gen(function* () {
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        const line = input.args.join(" ");
+        if (line.startsWith("new ")) return Effect.succeed(output('{"handoff":"hof-555eee"}'));
+        if (line.startsWith("handoff dispatch ")) return Effect.succeed(output("{}"));
+        if (line.startsWith("handoff list "))
+          return Effect.succeed(
+            output(
+              JSON.stringify([
+                { id: "hof-555eee", state: "claimed", goal: "Fix export", worker_running: true },
+                {
+                  id: "hof-666fff",
+                  state: "claimed",
+                  goal: "Fix import",
+                  worker_env: "ssh:lab",
+                  worker_running: true,
+                },
+                { id: "hof-777aaa", state: "claimed", goal: "Here", worker_running: true },
+              ]),
+            ),
+          );
+        return Effect.die(`unexpected agentd ${line}`);
+      });
+      yield* bridge.startTask(
+        yield* decodeStartTask({
+          goal: "Fix export",
+          accept: [],
+          check: null,
+          worker: "codex",
+          budget: "30m",
+          cwd: "/work/app",
+          issue: null,
+          target: "ssh:box",
+        }),
+      );
+      const rows = Option.getOrThrow(yield* Stream.runHead(bridge.subscribeTasks));
+      expect(rows.map((row) => row.sshHost)).toEqual(["box", "lab", undefined]);
+    }),
   );
 
   it.effect("Trust and Retry start again a task whose worker did not start or left unclaimed", () =>

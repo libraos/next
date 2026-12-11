@@ -107,6 +107,8 @@ export const AgentdHandoffListJsonRow = Schema.Struct({
   worker_running: Schema.optionalKey(Schema.Boolean),
   a2a_state: NullableString,
   worker_cwd: NullableString,
+  /** `ssh:NAME` for a task on an SSH host; `handoff show` has it, `handoff list` not yet. */
+  worker_env: NullableString,
   claimer: NullableString,
   claimer_user: NullableString,
   cloud_state: NullableString,
@@ -219,6 +221,7 @@ export const AgentdHandoffShowJson = Schema.Struct({
     ),
   ),
   worker_cwd: NullableString,
+  worker_env: NullableString,
   origin: Schema.optionalKey(Schema.NullOr(Schema.Struct({ dir: NullableString }))),
   budget: NullableString,
   budget_state: NullableString,
@@ -502,6 +505,8 @@ export const AgentdTaskRow = Schema.Struct({
   /** The checkout the task was offered in; the worker runs in a worktree of it. */
   workerCwd: NullableString,
   runsOn: AgentdRunsOn,
+  /** The SSH host the task runs on: Engine's record, else the app's own start of it. */
+  sshHost: Schema.optionalKey(AgentdSshHostName),
   project: Schema.NullOr(Schema.String),
   issue: Schema.NullOr(Schema.String),
   /** Null in the list: `handoff list --json` carries neither; `agentd.task` has both. */
@@ -560,6 +565,7 @@ export const AgentdTask = Schema.Struct({
   workerState: Schema.NullOr(Schema.String),
   workerTool: Schema.NullOr(Schema.String),
   runsOn: AgentdRunsOn,
+  sshHost: Schema.optionalKey(AgentdSshHostName),
   accept: Schema.Array(Schema.String),
   check: Schema.NullOr(Schema.String),
   verdict: Schema.NullOr(AgentdTaskVerdict),

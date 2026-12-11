@@ -22,7 +22,7 @@ import type {
   AgentdWorkerTool,
 } from "@t3tools/contracts";
 
-import { AGENTD_SSH_HOST_NAME } from "@t3tools/contracts";
+import { AGENTD_SSH_HOST_NAME, agentdSshHostOfTarget } from "@t3tools/contracts";
 
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";
@@ -154,6 +154,12 @@ export function routeFields(json: {
   };
 }
 
+/** `sshHost` from Engine's `worker_env` (`ssh:NAME`); nothing for any other environment. */
+function sshHostField(env: string | null | undefined): { sshHost?: string } {
+  const name = agentdSshHostOfTarget(env);
+  return name === null ? {} : { sshHost: name };
+}
+
 export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
   const cloudState = nonEmpty(row.cloud_state);
   const node = row.claimer?.match(/^wrk-(.+)$/)?.[1];
@@ -170,6 +176,7 @@ export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
     ...(workerName === null || runsOn === "cloud" ? {} : { workerName }),
     ...(nonEmpty(row.worker_cwd) === null ? {} : { workerCwd: nonEmpty(row.worker_cwd) }),
     runsOn,
+    ...sshHostField(row.worker_env),
     project: nonEmpty(row.project),
     issue: nonEmpty(row.issue),
     started: null,
@@ -380,6 +387,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
       nonEmpty(show.start_tool) ??
       (show.state === "offered" ? nonEmpty(show.worker) : null),
     runsOn: runsOn(show),
+    ...sshHostField(show.worker_env),
     accept: show.accept ?? [],
     check: nonEmpty(show.check_cmd),
     verdict:

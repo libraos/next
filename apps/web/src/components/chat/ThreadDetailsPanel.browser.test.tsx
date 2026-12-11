@@ -4,6 +4,7 @@ import {
   AgentdNotFoundError,
   CheckpointRef,
   AuthSourceControlWriteScope,
+  DEFAULT_CLIENT_SETTINGS,
   EnvironmentId,
   ProjectId,
   RunId,
@@ -27,6 +28,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import "~/index.css";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 
 const SCRATCH_ROOT = "/home/user/.t3/scratch";
 
@@ -39,6 +41,16 @@ const state = vi.hoisted(() => ({
   repositoryIdentity: null as RepositoryIdentity | null,
   projection: null as ThreadStructure | null,
   tasks: null as readonly AgentdTaskRow[] | null,
+  ssh: null as {
+    supported: boolean;
+    hosts: Array<{
+      name: string;
+      user: string;
+      host: string;
+      port: number;
+      lastConnect: string | null;
+    }>;
+  } | null,
   taskDetail: null as Pick<AgentdTask, "goal" | "started"> | null,
   stopTask: vi.fn(),
   approvals: [] as AgentdApproval[],
@@ -181,6 +193,7 @@ vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
       data: state.tasks,
       failure: state.tasks === null ? new AgentdNotFoundError({ message: "missing" }) : null,
     })) as typeof actual.useAgentdTasks,
+    useAgentdSshHosts: (() => ({ data: state.ssh })) as unknown as typeof actual.useAgentdSshHosts,
     useAgentdTask: ((id) => ({
       data: id === "hof-000001" ? state.taskDetail : null,
     })) as typeof actual.useAgentdTask,
@@ -274,6 +287,7 @@ function setup(input: {
   state.repositoryIdentity = input.repositoryIdentity ?? null;
   state.projection = input.projection ?? null;
   state.tasks = input.tasks ?? null;
+  state.ssh = null;
   state.taskDetail = input.taskDetail ?? null;
   state.stopTask.mockReset();
   state.approvals = input.approvals ?? [];
@@ -725,4 +739,28 @@ it("names the Changes row's line counts in words for screen readers", async () =
 
   const changes = page.getByRole("button", { name: /^Changes/ });
   await expect.element(changes).toHaveAccessibleName(/84 additions, 2 deletions/);
+});
+
+it("names the SSH host a worker runs on, and the one Hand to a worker starts on", async () => {
+  using fixture = setup({
+    workspaceRoot: "/work/repo",
+    folder: "/work/repo",
+    tasks: [
+      agentdRow(1, { title: "Remote worker", workerTool: "claude", sshHost: "box" }),
+      agentdRow(2, { title: "Local worker", workerTool: "codex" }),
+    ],
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [{ name: "box", user: "ann", host: "box.example.com", port: 22, lastConnect: null }],
+  };
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdRunTasksTarget: "ssh:box" });
+  await using _screen = await render(<Panel fixture={fixture} />);
+
+  await expect.element(page.getByText("claude · SSH host box · Running")).toBeVisible();
+  await expect.element(page.getByText("codex · Running")).toBeVisible();
+  await expect
+    .element(page.getByRole("heading", { name: /LibraOS Engine workers SSH host box/ }))
+    .toBeVisible();
+  await expect.element(page.getByText("this machine", { exact: true })).not.toBeInTheDocument();
 });
