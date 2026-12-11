@@ -153,11 +153,7 @@ export function RemoteControlPanel({
         {action === "on" ? (
           <TurnOnRemoteAccess environmentId={environmentId} onTurnedOn={query.refresh} />
         ) : (
-          <p className="text-muted-foreground">
-            <T>
-              Type <code>/remote-control</code> to turn it on.
-            </T>
-          </p>
+          <TypeToTurnOn />
         )}
       </div>
     );
@@ -240,12 +236,13 @@ function RemoteAccessShown({
             </T>
           </p>
         )}
-        {relay.off ? (
-          <p className="text-muted-foreground">
-            {relay.libraos
-              ? gt`Remote access is off on this computer. Phones reach it only on this network, and it stays off when you sign in again.`
-              : null}
-          </p>
+        {relay.off && relay.libraos ? (
+          <>
+            <p className="text-muted-foreground">
+              {gt`Remote access is off on this computer. Phones reach it only on this network, and it stays off when you sign in again.`}
+            </p>
+            <TypeToTurnOn />
+          </>
         ) : relay.notAllowed && relay.libraos ? (
           <RelayPlanNotice />
         ) : !relay.online && !relay.removed ? (
@@ -302,5 +299,15 @@ function RemoteAccessShown({
         </div>
       )}
     </div>
+  );
+}
+
+function TypeToTurnOn() {
+  return (
+    <p className="text-muted-foreground">
+      <T>
+        Type <code>/remote-control</code> to turn it on.
+      </T>
+    </p>
   );
 }
