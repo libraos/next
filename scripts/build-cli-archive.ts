@@ -432,7 +432,9 @@ export const signMacArchiveContents = Effect.fn("signMacArchiveContents")(functi
         entry.endsWith(".node") ||
         entry.endsWith(".dylib") ||
         entry.endsWith("spawn-helper") ||
-        entry.endsWith("t3-resource-monitor"),
+        entry.endsWith("t3-resource-monitor") ||
+        // Apple notarizes every executable in the archive, the engine included.
+        entry === path.join("engine", "libraos-engine"),
     )
     .map((entry) => path.join(input.contentDir, entry));
 
@@ -645,8 +647,8 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
     version: input.version,
   });
 
-  // The engine goes in as it was released: it carries its publisher's own signature, so the
-  // archive's signing leaves it alone.
+  // The engine goes in as it was released; on macOS it is signed with the archive's identity
+  // below, since Apple notarizes every executable in it.
   if (Option.isSome(input.engine)) {
     yield* requireInput(input.engine.value, "Pass --engine the engine binary for this target.");
     const engineDir = path.join(contentDir, "engine");
