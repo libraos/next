@@ -28,9 +28,8 @@ Upstream files changed:
 
 - `packages/client-runtime/package.json` — Exports `./agentd/workspaces`.
 - `apps/mobile/src/features/terminal/ThreadTerminalRouteScreen.tsx` — Optional `workspace` and `cwd` route params stand in for the thread, so the terminal attaches to the workspace's session at its own cwd; Open new terminal is hidden there, since it would start a shell on the computer, not in the workspace.
-- `apps/mobile/src/i18n/translations/*.json` — 33 new phone strings (`vp run i18n:generate`), English values in every locale.
+- `apps/mobile/src/i18n/translations/*.json` — 33 new phone strings (`vp run i18n:generate`), translated in every locale; strings the web already has reuse its wording.
 
 Not done:
 
-- Translations: the new phone strings carry English in every locale until a translation pass.
 - Leaving the terminal screen leaves the computer's SSH session running, as a thread's terminal does; Open again closes it and starts a new one, and Close terminal in the screen's menu ends it.
