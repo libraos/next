@@ -409,6 +409,19 @@ const analyticsDevice = {
   ),
 };
 
+const RELAY_DEVICE_ID_KEY = "libraos:relay-device-id";
+
+// Console keeps one relay device per browser profile and sign-in, and refuses to connect without an id.
+const relayDeviceId = Effect.sync(
+  Option.liftThrowable(() => {
+    const existing = window.localStorage.getItem(RELAY_DEVICE_ID_KEY);
+    if (existing) return existing;
+    const created = randomUUID();
+    window.localStorage.setItem(RELAY_DEVICE_ID_KEY, created);
+    return created;
+  }),
+);
+
 const layerCapabilities = Layer.effectContext(
   Effect.map(
     Effect.promise(() => consoleAccount),
@@ -446,9 +459,7 @@ const layerCapabilities = Layer.effectContext(
           return token;
         }),
       });
-      const identity = ClientCapabilities.RelayDeviceIdentity.of({
-        deviceId: Effect.succeedNone,
-      });
+      const identity = ClientCapabilities.RelayDeviceIdentity.of({ deviceId: relayDeviceId });
       const primaryAuth = ClientCapabilities.PrimaryEnvironmentAuth.of({
         bearerToken: Effect.tryPromise({
           try: readDesktopPrimaryBearerToken,

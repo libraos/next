@@ -25,6 +25,7 @@ import {
   pollConsoleDeviceToken,
   refreshConsoleToken,
   requestConsoleDeviceCode,
+  signOutConsoleDevice,
 } from "./consoleDeviceFlow.ts";
 
 /** What a device keeps for its Console session; all of it but the email is secret. */
@@ -79,6 +80,8 @@ export interface ConsoleAccount {
   readonly cancelSignIn: Effect.Effect<void>;
   /** A current access token, refreshed first when it is about to expire. */
   readonly accessToken: Effect.Effect<string, ConnectionBlockedError | ConnectionTransientError>;
+  /** Asks Console to end this device's session; best effort, the device forgets it regardless. */
+  readonly endConsoleSession: Effect.Effect<void>;
   /** Forgets this device's session. See `signOutConsoleAccount` for what else goes with it. */
   readonly forget: Effect.Effect<void>;
 }
@@ -162,6 +165,7 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
       if (Option.isNone(answer)) continue;
       switch (answer.value._tag) {
         case "Pending":
+        case "Unavailable":
           continue;
         case "SlowDown":
           interval += CONSOLE_SLOW_DOWN_SECONDS;
@@ -218,10 +222,23 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
     return signInCode;
   }).pipe(Effect.provide(services), Effect.withSpan("ConsoleAccount.startSignIn"));
 
-  const accessToken = SynchronizedRef.modifyEffect(tokens, (current) =>
+  const accessToken = SynchronizedRef.modifyEffect(tokens, (held) =>
     Effect.gen(function* () {
-      if (Option.isNone(current)) return yield* signInRequired();
+      if (Option.isNone(held)) return yield* signInRequired();
       const now = yield* Clock.currentTimeMillis;
+      if (held.value.expiresAtMillis > now + REFRESH_SKEW_MS) {
+        return [held.value.accessToken, held] as const;
+      }
+      // Another tab or window on this device may have traded the refresh token already, or signed
+      // out; trading the spent one again would sign every one of them out.
+      const current = yield* options.store.load;
+      if (Option.isNone(current)) {
+        yield* SubscriptionRef.set(state, { _tag: "SignedOut" });
+        return [null, current] as const;
+      }
+      if (current.value.refreshToken !== held.value.refreshToken) {
+        yield* SubscriptionRef.set(state, signedInState(current.value));
+      }
       if (current.value.expiresAtMillis > now + REFRESH_SKEW_MS) {
         return [current.value.accessToken, current] as const;
       }
@@ -235,14 +252,22 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
         options.clientId,
         refreshToken,
       ).pipe(Effect.mapError(consoleUnreachable));
-      if (answer._tag !== "Token") {
-        // A spent or revoked refresh token cannot come back; the person signs in again.
-        yield* endSession(answer._tag === "Ended" ? answer.reason : "failed");
-        return [null, Option.none<ConsoleAccountTokens>()] as const;
+      switch (answer._tag) {
+        case "Token": {
+          const next = yield* remember(answer.grant);
+          return [next.accessToken, Option.some(next)] as const;
+        }
+        case "Ended":
+          // A spent or revoked refresh token cannot come back; the person signs in again.
+          yield* endSession(answer.reason);
+          return [null, Option.none<ConsoleAccountTokens>()] as const;
+        default:
+          return yield* consoleUnreachable();
       }
-      const next = yield* remember(answer.grant);
-      return [next.accessToken, Option.some(next)] as const;
-    }),
+    }).pipe(
+      // A trade cut off midway would leave this device holding the spent token.
+      Effect.uninterruptible,
+    ),
   ).pipe(
     Effect.filterOrFail(
       (token): token is string => token !== null,
@@ -251,6 +276,16 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
     Effect.provide(services),
     Effect.withSpan("ConsoleAccount.accessToken"),
   );
+
+  const endConsoleSession = Effect.gen(function* () {
+    const token = yield* accessToken.pipe(Effect.option);
+    if (Option.isNone(token)) return;
+    yield* signOutConsoleDevice(options.consoleUrl, token.value).pipe(
+      Effect.catch((error) =>
+        Effect.logWarning("Could not tell LibraOS this device signed out.", { error }),
+      ),
+    );
+  }).pipe(Effect.provide(services), Effect.withSpan("ConsoleAccount.endConsoleSession"));
 
   const forget = Effect.gen(function* () {
     yield* cancelSignIn;
@@ -264,6 +299,7 @@ export const makeConsoleAccount = Effect.fn("ConsoleAccount.make")(function* (
     startSignIn,
     cancelSignIn,
     accessToken,
+    endConsoleSession,
     forget,
   } satisfies ConsoleAccount;
 });

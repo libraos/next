@@ -11,7 +11,11 @@ import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import * as ManagedRelay from "../relay/managedRelay.ts";
 import * as RpcHttp from "../rpc/http.ts";
-import { pairAccountEnvironment, signOutConsoleAccount } from "./accountConnections.ts";
+import {
+  forgetAccountComputersWhenSignedOut,
+  pairAccountEnvironment,
+  signOutConsoleAccount,
+} from "./accountConnections.ts";
 import {
   type ConsoleAccountStore,
   type ConsoleAccountTokens,
@@ -23,7 +27,10 @@ const CONSOLE = "https://console.example.test";
 const ENVIRONMENT_ID = EnvironmentId.make("env-desk");
 
 /** A Console that approves the device code on the second ask and rotates refresh tokens. */
-const fakeConsole = (options?: { readonly refuseRefresh?: boolean }) => {
+const fakeConsole = (options?: {
+  readonly refuseRefresh?: boolean;
+  readonly refreshDown?: boolean;
+}) => {
   const forms: Array<Record<string, string>> = [];
   let polls = 0;
   let issued = 0;
@@ -43,7 +50,11 @@ const fakeConsole = (options?: { readonly refuseRefresh?: boolean }) => {
     const body =
       init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : String(init.body);
     const form = Object.fromEntries(new URLSearchParams(body));
-    forms.push({ path: url.pathname, ...form });
+    const auth = new Headers(init.headers).get("authorization");
+    forms.push({ path: url.pathname, ...form, ...(auth === null ? {} : { auth }) });
+    if (url.pathname === "/v1/device/sign-out") {
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
     if (url.pathname === "/v1/device/code") {
       return Promise.resolve(
         Response.json({
@@ -57,6 +68,9 @@ const fakeConsole = (options?: { readonly refuseRefresh?: boolean }) => {
       );
     }
     if (form.grant_type === "refresh_token") {
+      if (options?.refreshDown === true) {
+        return Promise.resolve(new Response("<html>bad gateway</html>", { status: 502 }));
+      }
       return Promise.resolve(
         options?.refuseRefresh === true || form.refresh_token !== `refresh-${issued}`
           ? Response.json({ error: "invalid_grant" }, { status: 400 })
@@ -150,6 +164,45 @@ describe("Console account session", () => {
       expect(Option.isNone(yield* session.identity)).toBe(true);
     }).pipe(Effect.provide(console_.layer));
   });
+
+  it.effect("stays signed in when Console cannot answer a refresh", () => {
+    const console_ = fakeConsole({ refreshDown: true });
+    const memory = memoryStore();
+    return Effect.gen(function* () {
+      const account = yield* makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-web",
+        store: memory.store,
+      });
+      yield* account.startSignIn;
+      yield* TestClock.adjust("10 seconds");
+      yield* TestClock.adjust("2 hours");
+      expect((yield* account.accessToken.pipe(Effect.flip))._tag).toBe("ConnectionTransientError");
+      expect((yield* SubscriptionRef.get(account.state))._tag).toBe("SignedIn");
+      expect(memory.saved()?.refreshToken).toBe("refresh-1");
+    }).pipe(Effect.provide(console_.layer));
+  });
+
+  it.effect("uses the pair another tab already traded for instead of reusing a spent one", () => {
+    const console_ = fakeConsole();
+    const memory = memoryStore();
+    return Effect.gen(function* () {
+      const make = makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-web",
+        store: memory.store,
+      });
+      const first = yield* make;
+      yield* first.startSignIn;
+      yield* TestClock.adjust("10 seconds");
+      const second = yield* make;
+      yield* TestClock.adjust("2 hours");
+      expect(yield* first.accessToken).toBe("access-2");
+      expect(yield* second.accessToken).toBe("access-2");
+      expect(console_.forms.filter((form) => form.grant_type === "refresh_token")).toHaveLength(1);
+      expect((yield* SubscriptionRef.get(second.state))._tag).toBe("SignedIn");
+    }).pipe(Effect.provide(console_.layer));
+  });
 });
 
 describe("the account's computers", () => {
@@ -226,8 +279,52 @@ describe("the account's computers", () => {
     );
   });
 
+  const layerCleanup = (steps: Array<string>) =>
+    Layer.mergeAll(
+      Layer.mock(ManagedRelay.ManagedRelayClient)({
+        relayUrl: CONSOLE,
+        unregisterDevice: (input) =>
+          Effect.sync(() => {
+            steps.push(`unregister ${input.clerkToken} ${input.deviceId}`);
+            return { ok: true as const };
+          }),
+        resetTokenCache: Effect.sync(() => void steps.push("reset tokens")),
+      }),
+      Layer.effect(
+        EnvironmentRegistry.EnvironmentRegistry,
+        Effect.map(SubscriptionRef.make(new Map()), (entries) =>
+          EnvironmentRegistry.EnvironmentRegistry.of({
+            entries,
+            removeRelayEnvironments: () => Effect.sync(() => void steps.push("remove computers")),
+          } as never),
+        ),
+      ),
+      // A pairing that never finished (still waiting for approval) left its relay key behind.
+      Layer.effect(
+        ConnectionOnboarding.ConnectionOnboarding,
+        Effect.gen(function* () {
+          const accountWaiting = yield* SubscriptionRef.make<ReadonlySet<string>>(
+            new Set([ENVIRONMENT_ID]),
+          );
+          const accountRouteAddresses = yield* SubscriptionRef.make<ReadonlySet<string>>(
+            new Set(["https://relay.example.test/waiting"]),
+          );
+          return ConnectionOnboarding.ConnectionOnboarding.of({
+            accountWaiting,
+            accountRouteAddresses,
+          } as never);
+        }),
+      ),
+      Layer.succeed(
+        ClientCapabilities.RelayRouteKeys,
+        ClientCapabilities.RelayRouteKeys.of({
+          remove: (address: string) => Effect.sync(() => void steps.push(`remove key ${address}`)),
+        } as never),
+      ),
+    );
+
   it.effect(
-    "signing out unregisters notifications, removes the account's computers and forgets",
+    "signing out tells Console, unregisters notifications, removes the account's computers and keys",
     () => {
       const console_ = fakeConsole();
       const memory = memoryStore();
@@ -243,36 +340,48 @@ describe("the account's computers", () => {
 
         yield* signOutConsoleAccount(account);
 
-        expect(steps).toEqual(["unregister access-1 phone-1", "remove computers", "reset tokens"]);
+        expect(steps).toEqual([
+          "unregister access-1 phone-1",
+          "remove computers",
+          "remove key https://relay.example.test/waiting",
+          "reset tokens",
+        ]);
+        expect(console_.forms.at(-1)).toMatchObject({
+          path: "/v1/device/sign-out",
+          auth: "Bearer access-1",
+        });
         expect(memory.saved()).toBeNull();
         expect(yield* SubscriptionRef.get(account.state)).toEqual({ _tag: "SignedOut" });
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            console_.layer,
-            layerSession,
-            Layer.mock(ManagedRelay.ManagedRelayClient)({
-              relayUrl: CONSOLE,
-              unregisterDevice: (input) =>
-                Effect.sync(() => {
-                  steps.push(`unregister ${input.clerkToken} ${input.deviceId}`);
-                  return { ok: true as const };
-                }),
-              resetTokenCache: Effect.sync(() => void steps.push("reset tokens")),
-            }),
-            Layer.effect(
-              EnvironmentRegistry.EnvironmentRegistry,
-              Effect.map(SubscriptionRef.make(new Map()), (entries) =>
-                EnvironmentRegistry.EnvironmentRegistry.of({
-                  entries,
-                  removeRelayEnvironments: () =>
-                    Effect.sync(() => void steps.push("remove computers")),
-                } as never),
-              ),
-            ),
-          ),
-        ),
-      );
+        const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
+        expect((yield* SubscriptionRef.get(onboarding.accountWaiting)).size).toBe(0);
+      }).pipe(Effect.provide(Layer.mergeAll(console_.layer, layerSession, layerCleanup(steps))));
     },
   );
+
+  it.effect("a session Console ended takes the account's computers with it", () => {
+    const console_ = fakeConsole({ refuseRefresh: true });
+    const memory = memoryStore();
+    const steps: Array<string> = [];
+    return Effect.gen(function* () {
+      const account = yield* makeConsoleAccount({
+        consoleUrl: CONSOLE,
+        clientId: "libraos-web",
+        store: memory.store,
+      });
+      yield* account.startSignIn;
+      yield* TestClock.adjust("10 seconds");
+      yield* forgetAccountComputersWhenSignedOut(account).pipe(Effect.forkChild);
+      yield* Effect.yieldNow;
+      expect(steps).toEqual([]);
+
+      yield* TestClock.adjust("2 hours");
+      yield* account.accessToken.pipe(Effect.flip);
+      yield* Effect.yieldNow;
+      expect(steps).toEqual([
+        "remove computers",
+        "remove key https://relay.example.test/waiting",
+        "reset tokens",
+      ]);
+    }).pipe(Effect.provide(Layer.mergeAll(console_.layer, layerSession, layerCleanup(steps))));
+  });
 });

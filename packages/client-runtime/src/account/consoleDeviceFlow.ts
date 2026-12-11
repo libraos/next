@@ -34,6 +34,8 @@ export type ConsoleTokenAnswer =
   | { readonly _tag: "Token"; readonly grant: ConsoleTokenGrant }
   | { readonly _tag: "Pending" }
   | { readonly _tag: "SlowDown" }
+  /** Not an answer Console gives on purpose (an outage, a proxy page): try again later. */
+  | { readonly _tag: "Unavailable" }
   | { readonly _tag: "Ended"; readonly reason: "expired" | "denied" | "revoked" | "failed" };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -102,7 +104,7 @@ function readConsoleTokenAnswer(status: number, body: unknown): ConsoleTokenAnsw
     case "invalid_grant":
       return { _tag: "Ended", reason: "revoked" };
   }
-  return { _tag: "Ended", reason: "failed" };
+  return { _tag: "Unavailable" };
 }
 
 const postForm = Effect.fn("ConsoleDeviceFlow.postForm")(function* (
@@ -134,6 +136,19 @@ export const pollConsoleDeviceToken = (
     device_code: deviceCode,
     client_id: clientId,
   }).pipe(Effect.map(({ status, body }) => readConsoleTokenAnswer(status, body)));
+
+/** Ends this device's Console session: its keys, relay devices and refresh tokens. */
+export const signOutConsoleDevice = Effect.fn("ConsoleDeviceFlow.signOut")(function* (
+  consoleUrl: string,
+  accessToken: string,
+) {
+  const client = yield* HttpClient.HttpClient;
+  yield* client.execute(
+    HttpClientRequest.post(new URL("/v1/device/sign-out", consoleUrl).toString()).pipe(
+      HttpClientRequest.bearerToken(accessToken),
+    ),
+  );
+});
 
 /** Refresh tokens rotate: the answer's pair replaces the one sent, which is spent. */
 export const refreshConsoleToken = (

@@ -7,6 +7,7 @@ import { RelayEnvironmentConnectScope } from "@t3tools/contracts/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { mapManagedRelayError } from "../connection/errors.ts";
@@ -55,39 +56,83 @@ export const pairAccountEnvironment = Effect.fn("account.pairAccountEnvironment"
   },
 );
 
-/** Relay addresses that only the account's routes use, so their keys go with the account. */
+/**
+ * Relay addresses that only the account's routes use, so their keys go with the account: those of
+ * the account's computers, and of pairings that never finished (`saved`), unless a computer paired
+ * another way still uses them.
+ */
 const accountRelayAddresses = (
   entries: Iterable<Parameters<typeof connectionRoutes>[0]>,
+  saved: ReadonlySet<string>,
 ): ReadonlyArray<string> => {
-  const addresses = new Set<string>();
+  const addresses = new Set<string>(saved);
+  const kept = new Set<string>();
   for (const entry of entries) {
     const routes = connectionRoutes(entry);
     const remaining = new Set(routesAfterSignOut(routes));
-    const kept = new Set(
-      [...remaining].filter(isRelayAddressRoute).map((route) => routeHttpBaseUrl(route)),
-    );
     for (const route of routes) {
       const address = routeHttpBaseUrl(route);
-      if (!remaining.has(route) && isRelayAddressRoute(route) && address !== null) {
-        if (!kept.has(address)) addresses.add(address);
-      }
+      if (address === null || !isRelayAddressRoute(route)) continue;
+      if (remaining.has(route)) kept.add(address);
+      else addresses.add(address);
     }
   }
-  return [...addresses];
+  return [...addresses].filter((address) => !kept.has(address));
 };
 
 /**
- * Signs this device out of the account: unregisters its push notifications while the session can
- * still ask, removes the computers it reached through the account and their relay keys, drops
- * cached relay tokens, and forgets the session. Computers paired by scanning stay.
+ * Removes what this device reached through the account: its computers, their relay keys and the
+ * cached relay tokens. Computers paired by scanning stay. Runs on every way a session ends.
+ */
+const forgetAccountComputers = Effect.fn("account.forgetAccountComputers")(function* () {
+  const relay = yield* ManagedRelay.ManagedRelayClient;
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
+  const relayKeys = yield* Effect.serviceOption(ClientCapabilities.RelayRouteKeys);
+
+  const addresses = accountRelayAddresses(
+    (yield* SubscriptionRef.get(registry.entries)).values(),
+    yield* SubscriptionRef.get(onboarding.accountRouteAddresses),
+  );
+  yield* registry.removeRelayEnvironments().pipe(
+    Effect.catch((error) =>
+      Effect.logWarning("Could not remove every computer reached through the account.", {
+        error,
+      }),
+    ),
+  );
+  if (Option.isSome(relayKeys)) {
+    yield* Effect.forEach(addresses, (address) => relayKeys.value.remove(address), {
+      discard: true,
+    });
+  }
+  yield* SubscriptionRef.set(onboarding.accountRouteAddresses, new Set());
+  yield* SubscriptionRef.set(onboarding.accountWaiting, new Set());
+  yield* relay.resetTokenCache;
+});
+
+/**
+ * Runs `forgetAccountComputers` whenever the signed-in person goes away without the sign-out
+ * button: Console ended the session, another tab signed out, or another person signed in.
+ */
+export const forgetAccountComputersWhenSignedOut = (account: ConsoleAccount) =>
+  SubscriptionRef.changes(account.state).pipe(
+    Stream.map((state) => (state._tag === "SignedIn" ? state.accountId : null)),
+    Stream.changes,
+    Stream.sliding(2),
+    Stream.filter(([before, after]) => before !== null && before !== after),
+    Stream.runForEach(() => forgetAccountComputers()),
+  );
+
+/**
+ * Signs this device out of the account: unregisters its push notifications and ends its Console
+ * session while the session can still ask, then removes what it reached through the account.
  */
 export const signOutConsoleAccount = Effect.fn("account.signOutConsoleAccount")(function* (
   account: ConsoleAccount,
 ) {
   const relay = yield* ManagedRelay.ManagedRelayClient;
-  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
   const devices = yield* ClientCapabilities.RelayDeviceIdentity;
-  const relayKeys = yield* Effect.serviceOption(ClientCapabilities.RelayRouteKeys);
 
   const token = yield* account.accessToken.pipe(Effect.option);
   const deviceId = yield* devices.deviceId.pipe(Effect.orElseSucceed(() => Option.none<string>()));
@@ -102,20 +147,7 @@ export const signOutConsoleAccount = Effect.fn("account.signOutConsoleAccount")(
         ),
       );
   }
-
-  const addresses = accountRelayAddresses((yield* SubscriptionRef.get(registry.entries)).values());
-  yield* registry.removeRelayEnvironments().pipe(
-    Effect.catch((error) =>
-      Effect.logWarning("Could not remove every computer reached through the account.", {
-        error,
-      }),
-    ),
-  );
-  if (Option.isSome(relayKeys)) {
-    yield* Effect.forEach(addresses, (address) => relayKeys.value.remove(address), {
-      discard: true,
-    });
-  }
-  yield* relay.resetTokenCache;
+  yield* account.endConsoleSession;
+  yield* forgetAccountComputers();
   yield* account.forget;
 });

@@ -123,6 +123,8 @@ export class ConnectionOnboarding extends Context.Service<
     ) => Effect.Effect<void, ConnectionAttemptError | Persistence.ConnectionPersistenceError>;
     /** The account's computers whose owner has yet to approve this device there. */
     readonly accountWaiting: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>;
+    /** Relay addresses whose keys account pairings saved here, finished or not. */
+    readonly accountRouteAddresses: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>;
     /** Pairs with a computer the signed-in account lists; see `AccountConnectionInput`. */
     readonly registerAccount: (
       input: AccountConnectionInput,
@@ -444,6 +446,7 @@ const registerAccountConnection = Effect.fn(
 )(function* (
   input: AccountConnectionInput,
   accountWaiting: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>,
+  accountRouteAddresses: SubscriptionRef.SubscriptionRef<ReadonlySet<string>>,
 ) {
   const waits = (waiting: boolean) =>
     SubscriptionRef.update(accountWaiting, (current) => {
@@ -461,6 +464,9 @@ const registerAccountConnection = Effect.fn(
     });
   }
   const relayBaseUrl = yield* relayKeys.value.saveAccountRoute(input.route);
+  yield* SubscriptionRef.update(accountRouteAddresses, (current) =>
+    current.has(relayBaseUrl) ? current : new Set([...current, relayBaseUrl]),
+  );
   const httpClient = yield* HttpClient.HttpClient;
   const answered = yield* httpClient
     .execute(
@@ -803,6 +809,7 @@ export const make = Effect.gen(function* () {
   const credentials = yield* ConnectionCredentialStore.ConnectionCredentialStore;
   const relayKeys = yield* Effect.serviceOption(ClientCapabilities.RelayRouteKeys);
   const accountWaiting = yield* SubscriptionRef.make<ReadonlySet<string>>(new Set());
+  const accountRouteAddresses = yield* SubscriptionRef.make<ReadonlySet<string>>(new Set());
   const withRelayKeys = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Option.isSome(relayKeys)
       ? Effect.provideService(effect, ClientCapabilities.RelayRouteKeys, relayKeys.value)
@@ -820,9 +827,10 @@ export const make = Effect.gen(function* () {
       withRelayKeys,
     ),
     accountWaiting,
+    accountRouteAddresses,
     registerAccount: Effect.fnUntraced(
       function* (input) {
-        return yield* registerAccountConnection(input, accountWaiting);
+        return yield* registerAccountConnection(input, accountWaiting, accountRouteAddresses);
       },
       Effect.provideService(EnvironmentRegistry.EnvironmentRegistry, registry),
       Effect.provideService(ClientCapabilities.ClientPresentation, presentation),

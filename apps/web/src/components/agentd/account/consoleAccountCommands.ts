@@ -1,4 +1,7 @@
-import { signOutConsoleAccount } from "@t3tools/client-runtime/account";
+import {
+  forgetAccountComputersWhenSignedOut,
+  signOutConsoleAccount,
+} from "@t3tools/client-runtime/account";
 import { ConnectionOnboarding } from "@t3tools/client-runtime/connection";
 import { Discovery } from "@t3tools/client-runtime/relay";
 import {
@@ -31,6 +34,11 @@ export const signOutOfConsole = createRuntimeCommand(connectionAtomRuntime, {
   concurrency: { mode: "singleFlight", key: () => "account" },
   execute: () => Effect.promise(() => consoleAccount).pipe(Effect.flatMap(signOutConsoleAccount)),
 });
+
+/** Mounted for the app's lifetime: a session that ends anywhere takes its computers with it. */
+export const accountSessionEndsAtom = connectionAtomRuntime.atom(
+  Effect.promise(() => consoleAccount).pipe(Effect.flatMap(forgetAccountComputersWhenSignedOut)),
+);
 
 export const refreshAccountComputers = createRuntimeCommand(connectionAtomRuntime, {
   label: "web:libraos-account:refresh",

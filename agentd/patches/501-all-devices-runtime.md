@@ -5,12 +5,13 @@
 - `packages/relay-session/src/deviceRouter.ts`: a request over such a tunnel answers 403 with `pending_approval`, so the caller can tell it from an unreachable computer.
 - `packages/client-runtime/src/platform/capabilities.ts`: the relay keys store saves the route an account connect answered with.
 - `packages/client-runtime/src/relay/relaySessionTransport.ts`: keep that route beside the scanned ones.
-- `packages/client-runtime/src/connection/onboarding.ts`: `registerAccount` pairs a computer from the account's route (local network first, relay kept) and records the ones waiting for approval.
+- `packages/client-runtime/src/connection/onboarding.ts`: `registerAccount` pairs a computer from the account's route (local network first, relay kept) and records the ones waiting for approval and the relay addresses it saved keys for, so signing out removes them.
 - `packages/client-runtime/src/connection/layer.ts`: with `accountPairing`, a discovered computer is paired through `registerAccount` instead of upstream's hosted tunnel.
 - `packages/client-runtime/package.json`: export `./account` and `./state/all-devices`.
 - `apps/web/src/lib/runtime.ts`: without a hosted relay URL, the managed relay client talks to the LibraOS Console.
 - `apps/web/src/connection/runtime.ts`: turn `accountPairing` on.
-- `apps/web/src/connection/platform.ts`: without the hosted relay, the cloud session is the LibraOS account's, and its changes wake discovery.
+- `apps/web/src/connection/platform.ts`: without the hosted relay, the cloud session is the LibraOS account's, and its changes wake discovery; the browser profile keeps a relay device id, which the Console needs to connect it.
+- `apps/web/src/routes/__root.tsx`: mount the cleanup that runs whenever the account's session ends.
 - `apps/web/src/components/settings/ConnectionsSettings.tsx`: mount the account's section above the environments.
 - `apps/{web,mobile}/src/i18n/translations/*.json`: the section's copy and the new connection errors.
 
