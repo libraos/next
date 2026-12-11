@@ -10964,6 +10964,12 @@
   "b4469d4ea464e04c": ["아직 필요: ", ["items"]],
   "1b79458818026bd9": "Cloud Workers용 이 체크아웃의 origin을 읽을 수 없습니다. 다시 시도하거나 “편집”을 선택해 “Run in the cloud”를 끄고 이 작업을 여기에서 실행하세요.",
   "0119bdbc7273f43f": "Cloud Workers를 확인하기 위해 LibraOS Engine에 연결할 수 없습니다. 다시 시도하거나 “편집”을 선택해 “Run in the cloud”를 끄고 이 작업을 여기에서 실행하세요.",
+  "dbb41da910244871": [
+    "SSH 호스트 ",
+    ["name"],
+    "의 작업에는 LibraOS Engine이 보낼 수 있는 모델 키가 필요합니다: ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",

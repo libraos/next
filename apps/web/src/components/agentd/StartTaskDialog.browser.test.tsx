@@ -56,6 +56,7 @@ const state = vi.hoisted(() => ({
       lastConnect: string | null;
       refused: string | null;
     }>,
+    modelMissing: {} as Record<string, string>,
   },
   start: vi.fn(),
   link: vi.fn(),
@@ -335,7 +336,7 @@ function setup(
   state.githubWait.mockReset();
   state.others = [];
   state.defaults = { estimate: null, check: null };
-  state.ssh = { supported: true, hosts: [] };
+  state.ssh = { supported: true, hosts: [], modelMissing: {} };
   state.gateway = false;
   state.account = null;
   state.signInStart.mockReset();
@@ -3675,6 +3676,7 @@ it("starts a task on the SSH host Settings chose, minutes only, never routed, an
         refused: null,
       },
     ],
+    modelMissing: {},
   };
   state.start.mockResolvedValue(
     AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
@@ -3691,6 +3693,40 @@ it("starts a task on the SSH host Settings chose, minutes only, never routed, an
   expect(sent.budget).toMatch(/^\d+m$/);
   expect(sent).not.toHaveProperty("where");
   expect(sent).not.toHaveProperty("workspace");
+});
+
+it("says before Start that an SSH task's worker has no model key, and starts nothing", async () => {
+  setupRouting();
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTarget: "ssh:box",
+    agentdDefaultBudget: "45m",
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
+    modelMissing: { claude: "set [dispatch] claude_base_url and claude_key_file" },
+  };
+  state.worker = "claude";
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await expect
+    .element(
+      page.getByText(/needs a model key LibraOS Engine can send: set \[dispatch\] claude_base_url/),
+    )
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  expect(state.start).not.toHaveBeenCalled();
 });
 
 it("runs a task here when the SSH host Settings chose is gone", async () => {

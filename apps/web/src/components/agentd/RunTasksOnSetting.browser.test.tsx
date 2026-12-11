@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({
   routeError: null as string | null,
   setModelSource: vi.fn(),
   refreshAccount: vi.fn(),
-  ssh: { supported: true, hosts: [] } as {
+  ssh: { supported: true, hosts: [], modelMissing: {} } as {
     supported: boolean;
     hosts: Array<{
       name: string;
@@ -32,6 +32,7 @@ const state = vi.hoisted(() => ({
       lastConnect: string | null;
       refused: string | null;
     }>;
+    modelMissing: Record<string, string>;
   },
 }));
 
@@ -110,7 +111,7 @@ function setup(credits: LibraosGatewayCredits | null = CREDITS, account = ACCOUN
   state.setRoute.mockReset().mockResolvedValue(undefined);
   state.refreshAccount.mockReset();
   state.setModelSource.mockReset().mockResolvedValue(AsyncResult.success({}));
-  state.ssh = { supported: true, hosts: [] };
+  state.ssh = { supported: true, hosts: [], modelMissing: {} };
 }
 
 const BOX = {
@@ -268,7 +269,11 @@ it("sets the model source for cloud tasks in Engine", async () => {
 
 it("lists the SSH hosts and keeps the one chosen on this machine", async () => {
   setup();
-  state.ssh = { supported: true, hosts: [BOX, { ...BOX, name: "lab", port: 2222 }] };
+  state.ssh = {
+    supported: true,
+    hosts: [BOX, { ...BOX, name: "lab", port: 2222 }],
+    modelMissing: {},
+  };
   await using _screen = await render(
     <>
       <RunTasksOnSetting environmentId={environmentId} linked={true} />
@@ -297,7 +302,7 @@ it("says when the chosen SSH host is gone and runs tasks on this machine", async
     agentdRunTasksOn: "cloud",
     agentdRunTasksTarget: "ssh:old",
   });
-  state.ssh = { supported: true, hosts: [BOX] };
+  state.ssh = { supported: true, hosts: [BOX], modelMissing: {} };
   await using _screen = await render(
     <RunTasksOnSetting environmentId={environmentId} linked={true} />,
   );
@@ -320,7 +325,7 @@ it("names the command to add an SSH host, and offers none with an older Engine",
   await screen.unmount();
 
   setup({ ...CREDITS, route: null }, ACCOUNT);
-  state.ssh = { supported: false, hosts: [] };
+  state.ssh = { supported: false, hosts: [], modelMissing: {} };
   await using _older = await render(
     <RunTasksOnSetting environmentId={environmentId} linked={true} />,
   );

@@ -733,6 +733,11 @@ export const AgentdSshHosts = Schema.Struct({
   /** False for an Engine without `env`: the app offers no SSH hosts then. */
   supported: Schema.Boolean,
   hosts: Schema.Array(AgentdSshHost),
+  /**
+   * Per agent CLI, why a task on an SSH host would have no model key (Engine's fix); a tool absent
+   * is ready, or an Engine that doesn't say.
+   */
+  modelMissing: Schema.Record(Schema.String, Schema.String),
 });
 export type AgentdSshHosts = typeof AgentdSshHosts.Type;
 

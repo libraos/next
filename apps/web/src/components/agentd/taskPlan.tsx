@@ -388,6 +388,11 @@ export function useTaskPlan({
         ? gt`Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.`
         : gt`Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.`;
     if (readinessProblem !== null) return readinessProblem;
+    // On an SSH host the only model access is a key Engine sends; without one Engine refuses it.
+    const sshModel =
+      onSshHost === null || worker === null ? undefined : cloud.sshModelMissing[worker];
+    if (sshModel !== undefined)
+      return gt`A task on SSH host ${{ name: onSshHost?.name ?? "" }} needs a model key LibraOS Engine can send: ${{ fix: sshModel }}`;
     switch (problemKind) {
       case "no-directory":
         return gt`This session has no project working directory.`;

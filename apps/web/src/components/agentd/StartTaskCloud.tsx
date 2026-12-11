@@ -374,6 +374,7 @@ export function useStartTaskCloud(
     setWorkspace,
     sshHosts: ssh.hosts,
     sshHost,
+    sshModelMissing: ssh.modelMissing,
     setSshHost,
     auto,
     githubReady,

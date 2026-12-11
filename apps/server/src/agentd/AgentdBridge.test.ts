@@ -447,10 +447,11 @@ describe("AgentdBridge", () => {
             refused: null,
           },
         ],
+        modelMissing: {},
       });
       expect(calls).toEqual([["env", "list", "--json"]]);
       answer = { ...output("", 1), stderr: "error: unknown command env\n" };
-      expect(yield* bridge.sshHosts()).toEqual({ supported: false, hosts: [] });
+      expect(yield* bridge.sshHosts()).toEqual({ supported: false, hosts: [], modelMissing: {} });
       answer = { ...output("", 1), stderr: "error: permission denied\n" };
       expect((yield* Effect.flip(bridge.sshHosts()))._tag).toBe("AgentdCommandError");
     }),

@@ -507,6 +507,30 @@ function record(value: unknown): Record<string, unknown> | null {
 }
 
 /**
+ * `env list --json`'s `model_access`: per agent CLI that would have no model key on an SSH host,
+ * Engine's fix. Empty for an Engine that doesn't say.
+ */
+export function agentdSshModelMissing(stdout: string): Record<string, string> {
+  let json: unknown;
+  try {
+    json = JSON.parse(stdout);
+  } catch {
+    return {};
+  }
+  const access = record(record(json)?.model_access);
+  if (access === null) return {};
+  const out: Record<string, string> = {};
+  for (const [tool, value] of Object.entries(access)) {
+    const entry = record(value);
+    if (entry === null || entry.ready !== false || !/^[a-z][a-z0-9-]{0,31}$/.test(tool)) continue;
+    out[tool] =
+      (typeof entry.fix === "string" ? nonEmpty(entry.fix) : null) ??
+      "LibraOS Engine has no model key to send to an SSH host";
+  }
+  return out;
+}
+
+/**
  * `env list --json`: the SSH hosts, null when the answer has no list. An entry missing a field the
  * app shows, or with a name Engine would refuse, is left out; fields the app doesn't use are ignored.
  */

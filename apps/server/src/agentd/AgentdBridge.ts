@@ -1263,12 +1263,16 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     if (answer._tag === "Failure") {
       const error = answer.failure;
       if (error._tag === "AgentdCommandError" && !error.notSetUp && UNSUPPORTED.test(error.message))
-        return { supported: false, hosts: [] } satisfies AgentdSshHosts;
+        return { supported: false, hosts: [], modelMissing: {} } satisfies AgentdSshHosts;
       return yield* error;
     }
     const hosts = AgentdJson.agentdSshHosts(answer.success);
     if (hosts === null) return yield* commandError(NO_ANSWER.unreadable);
-    return { supported: true, hosts } satisfies AgentdSshHosts;
+    return {
+      supported: true,
+      hosts,
+      modelMissing: AgentdJson.agentdSshModelMissing(answer.success),
+    } satisfies AgentdSshHosts;
   });
 
   const readTaskWho = Effect.fn("AgentdBridge.readTaskWho")(function* (target: string) {

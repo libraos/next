@@ -16,10 +16,16 @@ export interface SshTargets {
   readonly wanted: string | null;
   /** The chosen host the team's SSH policy refuses, and why: tasks run on this machine. */
   readonly refused: { readonly name: string; readonly why: string } | null;
+  /** Per agent CLI, why a task on an SSH host would have no model key (Engine's fix). */
+  readonly modelMissing: Readonly<Record<string, string>>;
 }
 
 export function sshTargets(
-  read: { readonly supported: boolean; readonly hosts: ReadonlyArray<AgentdSshHost> } | null,
+  read: {
+    readonly supported: boolean;
+    readonly hosts: ReadonlyArray<AgentdSshHost>;
+    readonly modelMissing?: Readonly<Record<string, string>>;
+  } | null,
   target: string | null,
 ): SshTargets {
   const supported = read?.supported === true;
@@ -32,7 +38,8 @@ export function sshTargets(
     listed !== null && listed.refused !== null ? { name: listed.name, why: listed.refused } : null;
   // Unread yet, nothing is said; the task still starts on this machine until the list arrives.
   const missing = name !== null && listed === null && read !== null ? name : null;
-  return { supported, hosts, chosen, missing, wanted: name, refused };
+  const modelMissing = supported && read?.modelMissing !== undefined ? read.modelMissing : {};
+  return { supported, hosts, chosen, missing, wanted: name, refused, modelMissing };
 }
 
 export function useSshTargets(environmentId: EnvironmentId | null): SshTargets {

@@ -11702,6 +11702,12 @@
   "b4469d4ea464e04c": ["Encore requis : ", ["items"]],
   "1b79458818026bd9": "Impossible de lire l’origin de ce checkout pour Cloud Workers. Réessayez, ou choisissez « Modifier » et désactivez « Run in the cloud » pour exécuter cette tâche ici.",
   "0119bdbc7273f43f": "Impossible de joindre LibraOS Engine pour vérifier Cloud Workers. Réessayez, ou choisissez « Modifier » et désactivez « Run in the cloud » pour exécuter cette tâche ici.",
+  "dbb41da910244871": [
+    "Une tâche sur l'hôte SSH ",
+    ["name"],
+    " a besoin d'une clé de modèle que LibraOS Engine peut envoyer : ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",

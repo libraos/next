@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 
 import {
   agentdSshHosts,
+  agentdSshModelMissing,
   agentdTask,
   agentdTaskRow,
   routeFields,
@@ -386,6 +387,27 @@ describe("agentdSshHosts", () => {
       ["off", "your team's SSH policy does not allow this host"],
       ["ok", null],
     ]);
+  });
+
+  it("names the agent CLIs an SSH task would have no model key for", () => {
+    expect(
+      agentdSshModelMissing(
+        JSON.stringify({
+          environments: [],
+          model_access: {
+            claude: { ready: false, fix: "set [dispatch] claude_base_url" },
+            codex: { ready: true },
+            "Bad Tool": { ready: false },
+            pi: { ready: false },
+          },
+        }),
+      ),
+    ).toEqual({
+      claude: "set [dispatch] claude_base_url",
+      pi: "LibraOS Engine has no model key to send to an SSH host",
+    });
+    expect(agentdSshModelMissing(JSON.stringify({ environments: [] }))).toEqual({});
+    expect(agentdSshModelMissing("nope")).toEqual({});
   });
 
   it("is null for an answer it can't read", () => {
