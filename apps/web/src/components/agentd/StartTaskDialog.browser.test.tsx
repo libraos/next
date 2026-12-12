@@ -3746,6 +3746,10 @@ it("says an automatic cloud task's cap from credits and what recent jobs on its 
   };
   await using _screen = await renderDialog();
   await expect.element(page.getByText("Cloud Worker · credits")).toBeVisible();
+  // Credits have no plan to set the cap.
+  await expect
+    .element(page.getByText(/your account’s suggested budget sets its limit/))
+    .toBeVisible();
   await expect
     .element(page.getByText("Usually US$0.38–US$2.40 (median US$0.91, from 214 recent jobs)"))
     .toBeVisible();

@@ -28409,5 +28409,8 @@
   "1782853752c79619": "No se pudo leer el origin de este checkout. Reinténtalo o pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
   "bf9b7c2b3bab61a4": "No se pudo contactar con LibraOS Engine. Reinténtalo o pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
   "97d61919131947a6": "No se pudo leer el origin de este checkout para Cloud Workers. Reinténtalo o elige «Editar» y pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
-  "8cc7a2ba66a63ed9": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers. Reinténtalo o elige «Editar» y pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí."
+  "8cc7a2ba66a63ed9": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers. Reinténtalo o elige «Editar» y pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
+  "b1bd426a4874ea37": "No enviada",
+  "fa94240acdc13887": "Rechazada",
+  "67b17cd278d0e549": "Una tarea en la nube no necesita presupuesto: el presupuesto sugerido de tu cuenta fija su límite. Los minutos siguen aplicándose en esta máquina."
 }

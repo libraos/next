@@ -1048,6 +1048,47 @@ it.each([
   },
 );
 
+it("names a routed task's place without its details, and a parked cloud offer in plain words", async () => {
+  setup();
+  const routed: AgentdTaskRow = {
+    ...running,
+    placement: "local",
+    routeReason: "allowance_exhausted",
+    routeWhere: "auto",
+  };
+  const parked: AgentdTaskRow = {
+    ...running,
+    id: "hof-789bbb",
+    title: "Port the renderer",
+    state: "claimed",
+    workerRunning: false,
+    runsOn: "cloud",
+    cloudState: "needs_attention",
+  };
+  bridge.useAgentdTasks.mockReturnValue(answer([routed, parked]));
+  bridge.useAgentdTask.mockReturnValue({
+    ...answer(null),
+    error: "unavailable",
+    isSuccess: false,
+  } as unknown as ReturnType<typeof AgentdState.useAgentdTask>);
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect
+    .element(
+      screen
+        .getByRole("button", { name: /Build the widget/ })
+        .filter({ hasText: "This machine · plan allowance used up" }),
+    )
+    .toBeVisible();
+  await expect
+    .element(
+      screen
+        .getByRole("button", { name: /Port the renderer/ })
+        .filter({ hasText: "Not submitted" }),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText("needs_attention")).not.toBeInTheDocument();
+});
+
 it("says why Engine kept a task here, and continues an automatic cloud task out of budget", async () => {
   setup();
   const routed: AgentdTaskRow = {

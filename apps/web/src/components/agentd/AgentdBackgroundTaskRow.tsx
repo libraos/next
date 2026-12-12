@@ -572,6 +572,11 @@ function CloudState({ state }: { readonly state: string | null }) {
       return <T>Stopped</T>;
     case "budget_exceeded":
       return <T>Budget exceeded</T>;
+    // Engine's own states: its submits stopped (parked until unparked), or the Job API refused.
+    case "needs_attention":
+      return <T>Not submitted</T>;
+    case "refused":
+      return <T>Refused</T>;
     default:
       return state ?? <T>Status unavailable</T>;
   }
@@ -709,7 +714,10 @@ export function AgentdBackgroundTaskRow(props: {
 
   const title = task?.goal?.trim() || row.title || gt`Untitled task`;
   const worker = workerName(task?.workerTool ?? row.workerTool);
-  const location = task?.runsOn ?? (row.runsOn === "cloud" ? row.runsOn : null);
+  // Engine's placement on the row still says where a routed task runs when its details fail.
+  const location =
+    task?.runsOn ??
+    (row.runsOn === "cloud" ? row.runsOn : row.placement === "local" ? "local" : null);
   const cloud = location === "cloud";
   const pickup = task?.queuePickup;
   const parked = !finished && !cloud ? task?.parked : undefined;

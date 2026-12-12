@@ -710,9 +710,11 @@ function StartTaskDialog({
                     id={budgetProps.id}
                     reason={
                       budgetHint ??
-                      (cloud.auto
-                        ? gt`A task in the cloud needs no budget: your plan sets its limit. The minutes still apply on this machine.`
-                        : null)
+                      (!cloud.auto
+                        ? null
+                        : cloud.routing.route?.funding === "credits"
+                          ? gt`A task in the cloud needs no budget: your account’s suggested budget sets its limit. The minutes still apply on this machine.`
+                          : gt`A task in the cloud needs no budget: your plan sets its limit. The minutes still apply on this machine.`)
                     }
                   >
                     <Input
