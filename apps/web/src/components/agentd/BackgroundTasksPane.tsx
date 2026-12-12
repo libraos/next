@@ -23,7 +23,7 @@ import {
   isFinishedAgentdTask,
 } from "./backgroundTasks.logic";
 import { SessionBackgroundTaskRow } from "./SessionBackgroundTaskRow";
-import { WorkspaceTasksSection } from "./WorkspaceTasksSection";
+import { useWorkspacesWithTasks, WorkspaceTasksSection } from "./WorkspaceTasksSection";
 
 const EMPTY_ROWS: readonly AgentdTaskRow[] = [];
 const EMPTY_APPROVALS: readonly AgentdApproval[] = [];
@@ -68,6 +68,9 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
   const { data, error, failure, isPending } = useAgentdTasks(environmentId);
   const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   const sessionTasks = deriveThreadPendingBackgroundTasks(projection);
+  // Tasks listed under a workspace are background tasks too: no "none" line beneath them.
+  const inWorkspaces = useWorkspacesWithTasks(environmentId).workspaces.length > 0;
+  const nothingListed = sessionTasks.length === 0 && !inWorkspaces;
   const streamsOutput = useCommandOutputStreaming(environmentId);
   const rows = data ?? EMPTY_ROWS;
   const { running, queued, waiting, finished } = useAtomValue(taskSections(environmentId));
@@ -241,7 +244,7 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
               </p>
             ) : (
               <>
-                {sessionTasks.length === 0 ? (
+                {nothingListed ? (
                   <p className="font-medium">
                     <T>No background tasks</T>
                   </p>
@@ -252,13 +255,9 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
               </>
             )}
           </div>
-        ) : data.length === 0 ? (
+        ) : data.length === 0 && !inWorkspaces ? (
           <p className="text-muted-foreground" role="status">
-            {sessionTasks.length === 0 ? (
-              <T>No background tasks</T>
-            ) : (
-              <T>No LibraOS Engine tasks.</T>
-            )}
+            {nothingListed ? <T>No background tasks</T> : <T>No LibraOS Engine tasks.</T>}
           </p>
         ) : null}
       </div>

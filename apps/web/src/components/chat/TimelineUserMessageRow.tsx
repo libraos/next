@@ -102,6 +102,7 @@ import {
   userMessageFileLabel,
 } from "./TimelineUserMessageRow.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useRestoredMarkdown } from "../agentd/RestoredPlaceholders";
 
 // Drawn inside the media so dark screenshots keep an edge on the dark background.
 const MEDIA_EDGE_CLASS_NAME =
@@ -1347,6 +1348,8 @@ const UserMessageBody = memo(function UserMessageBody(props: {
   markdownCwd: string | undefined;
 }) {
   const ctx = use(TimelineRowCtx);
+  // agentd: a message a before-send hook rewrote shows what the person typed.
+  const restored = useRestoredMarkdown(ctx.threadRef, props.text, USER_MESSAGE_MARKDOWN);
   if (props.text.length === 0) {
     return null;
   }
@@ -1359,7 +1362,7 @@ const UserMessageBody = memo(function UserMessageBody(props: {
       className="text-message-foreground user-message-markdown"
       lineBreaks
       parseRawHtml={false}
-      extensions={USER_MESSAGE_MARKDOWN}
+      {...restored.markdownProps}
       renderContextReference={props.renderContextReference}
       headingLevelOffset={MESSAGE_HEADING_LEVEL}
     />

@@ -21,6 +21,7 @@ import {
   sanitizeChatHast,
 } from "@t3tools/shared/markdownHast";
 
+import { restorePlaceholdersInHast } from "../components/agentd/restorePlaceholders.logic";
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
 import { rehypeTextDirection } from "../components/chat/markdownTextDirection";
@@ -52,6 +53,8 @@ export interface MarkdownExtensions {
    * - `"only"` keeps only the `<section data-footnotes>` element.
    */
   readonly footnotes?: "omit" | "omit-seeded" | "only";
+  /** agentd: a thread's before-send placeholders, shown as their original values. */
+  readonly placeholders?: Readonly<Record<string, string>>;
 }
 
 export interface WordsHastOptions {
@@ -1415,6 +1418,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   preserveImageSourceMeta(tree as never);
   normalizeLocalFileLinks(tree as never);
   const hast = sanitizeChatHast(tree);
+  if (extensions.placeholders) restorePlaceholdersInHast(hast, extensions.placeholders);
   if (insights) {
     restorePositions(hast, insights.toOriginal);
     // Stashed math sits outside the tree, and its wrapper copies the offsets when restored.

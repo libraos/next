@@ -1170,6 +1170,26 @@ export const AgentdWorkspaceTasks = Schema.Struct({
 });
 export type AgentdWorkspaceTasks = typeof AgentdWorkspaceTasks.Type;
 
+/** One task in a workspace, as `workspace task NAME ID --json` gives it. */
+export const AgentdWorkspaceTaskInput = Schema.Struct({
+  name: AgentdWorkspaceName,
+  id: AgentdHandoffId,
+});
+export type AgentdWorkspaceTaskInput = typeof AgentdWorkspaceTaskInput.Type;
+
+export const AgentdWorkspaceTask = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("task"),
+    /** False: saved, unreachable or busy, so this is the workspace's last answer. */
+    reachable: Schema.Boolean,
+    updatedAt: Schema.NullOr(Schema.String),
+    /** Null until a read inside found it. */
+    task: Schema.NullOr(AgentdTask),
+  }),
+  Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
+]);
+export type AgentdWorkspaceTask = typeof AgentdWorkspaceTask.Type;
+
 /** What the person may spend on one workspace before the gateway saves it. */
 export const AgentdWorkspaceLimit = Schema.Struct({
   per: Schema.Literals(["day", "month"]),
@@ -1183,6 +1203,8 @@ export const AgentdWorkspaceActionInput = Schema.Struct({
   action: Schema.Literals(["open", "stop", "wake", "rm"]),
   /** With `open`, from the form; without it Engine uses its own configured limit. */
   limit: Schema.optionalKey(AgentdWorkspaceLimit),
+  /** With `open`: the GitHub repository Engine checks out inside (`--repo OWNER/REPO`). */
+  repo: Schema.optionalKey(AgentdGitHubRepository),
   /**
    * With `open`: the person ticked bringing this computer's GitHub sign-in in. It is copied only
    * once the open succeeded, and only when Engine still lists GitHub to set.
@@ -1286,8 +1308,16 @@ export const AgentdWorkspaceSession = Schema.Union([
     terminalId: Schema.String,
     cwd: Schema.String,
   }),
-  /** The dash's one-time sign-in link on this computer's loopback address. */
-  Schema.Struct({ kind: Schema.Literal("dash"), signInUrl: Schema.String }),
+  /**
+   * The dash on the loopback address (`host:port`) of the computer running the server. Its one-time
+   * sign-in link goes only to that computer's desktop app. Older servers send the link to every
+   * client and no address.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("dash"),
+    address: Schema.optionalKey(Schema.String),
+    signInUrl: Schema.optionalKey(Schema.String),
+  }),
   Schema.Struct({ kind: Schema.Literal("closed") }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);

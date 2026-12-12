@@ -771,6 +771,88 @@ it("runs a task in a workspace from Run on, without this checkout's branch gate"
   expect(state.refresh).not.toHaveBeenCalled();
 });
 
+it("starts a workspace task past this machine's worker checks, without its local lines", async () => {
+  setup("feature/export");
+  state.cloud = {
+    supported: false,
+    project: "fork-owner/export",
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.worker = "claude";
+  state.checks = [
+    { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-core connect pi" },
+    { id: "claude-login", status: "fail", detail: "not logged in", fix: "claude auth login" },
+  ];
+  state.dollarBudgets = false;
+  state.maxWorkers = 4;
+  state.workspaces = [{ ...WORKSPACE, state: "running" }];
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-777aaa", started: true, note: null, workspace: "dev" }),
+  );
+  await using _screen = await renderDialog();
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  // Here, the local check blocks and says so beside Start.
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await expect.element(page.getByText(/pi-mcp is failing/)).toBeVisible();
+  await expect
+    .element(page.getByText("Still needed: a fix for LibraOS Engine’s “not registered”"))
+    .toBeVisible();
+  await expect.element(page.getByText("Local workers: 0 of 4 running")).toBeVisible();
+  await expect.element(start).toBeDisabled();
+
+  await page.getByRole("combobox", { name: "Run on" }).click();
+  await page.getByRole("option", { name: "Workspace dev" }).click();
+  await expect.element(page.getByText(/Runs in workspace dev/)).toBeVisible();
+  await expect.element(start).toBeEnabled();
+  for (const local of [
+    /pi-mcp is failing/,
+    /not signed in/,
+    /Still needed/,
+    /Local workers/,
+    /no model prices/,
+  ])
+    await expect.element(page.getByText(local)).not.toBeInTheDocument();
+  await start.click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: expect.objectContaining({ workspace: "dev", worker: "claude", budget: "60m" }),
+  });
+});
+
+it("says why Start is off when a check this machine's Engine needs fails", async () => {
+  setup("feature/export");
+  state.checks = [{ id: "config", status: "fail", detail: "no config.toml", fix: null }];
+  await using _screen = await renderDialog();
+  await fillTask();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await expect
+    .element(page.getByText("Still needed: a fix for LibraOS Engine’s “no config.toml”"))
+    .toBeVisible();
+});
+
+it("offers Cloud Workers in Run on only once they're set up on this machine", async () => {
+  setup("feature/export");
+  state.cloud = {
+    supported: true,
+    project: "fork-owner/export",
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: "setup",
+  };
+  state.workspaces = [{ ...WORKSPACE, state: "running" }];
+  await using _screen = await renderDialog();
+  await page.getByRole("combobox", { name: "Run on" }).click();
+  await expect
+    .element(page.getByRole("option", { name: "Cloud Workers (not set up on this machine)" }))
+    .toHaveAttribute("aria-disabled", "true");
+  await expect.element(page.getByRole("option", { name: "Workspace dev" })).toBeVisible();
+});
+
 it("starts a task in a workspace with the agent from your settings, which the person can change", async () => {
   setup("main");
   state.cloud = {
@@ -3743,4 +3825,29 @@ it("runs a task here when the SSH host Settings chose is gone", async () => {
   const sent = state.start.mock.lastCall?.[0]?.input;
   expect(sent).not.toHaveProperty("target");
   expect(sent).not.toHaveProperty("where");
+});
+
+it("starts an automatic task bound for Cloud Workers past this machine's worker checks", async () => {
+  setupRouting();
+  state.checks = [{ id: "pi-mcp", status: "fail", detail: "not registered", fix: null }];
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+  await expect.element(page.getByLabelText("Run on")).toHaveTextContent("Automatic");
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeEnabled();
+  await expect.element(page.getByText(/Still needed/)).not.toBeInTheDocument();
+});
+
+it("still holds an automatic Cloud Workers task to this machine's Engine checks", async () => {
+  setupRouting();
+  state.checks = [{ id: "config", status: "fail", detail: "no config.toml", fix: null }];
+  await using _screen = await renderDialog();
+  await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  await expect
+    .element(page.getByText("Still needed: a fix for LibraOS Engine’s “no config.toml”"))
+    .toBeVisible();
 });

@@ -53,6 +53,16 @@ export function connectFixFor(checkId: string): AgentdWorkerTool | null {
   return CONNECT_FIXES.get(checkId) ?? null;
 }
 
+// What this machine's Engine needs to place a task anywhere: it runs `workspace new` or submits the
+// cloud job itself. Its worker tools, sign-ins, limits and worktrees serve only local workers.
+const ENGINE_CHECKS = new Set(["binary", "config", "ledger", "ledger-format"]);
+
+/**
+ * Where a task would run: a worker on this machine, Cloud Workers, a workspace's own Engine, or a
+ * worker this machine's Engine starts on a person's SSH host (from this checkout).
+ */
+export type TaskPlacementKind = "local" | "cloud" | "workspace" | "ssh";
+
 /** What a background worker needs before it starts, in the order they are checked. */
 export type WorkerPrerequisite = "engine" | "sign-in" | "repository";
 
@@ -81,12 +91,16 @@ export function workerReadiness(input: {
   readonly status: Pick<AgentdStatus, "checks" | "defaultWorker" | "missingSkills"> | null;
   /** The worker a task would run; the default worker when the person chose none. */
   readonly worker?: AgentdWorkerTool | null;
-  /** Cloud Workers bring their own model access, so this machine's sign-in does not apply. */
-  readonly cloud?: boolean;
+  /**
+   * Cloud Workers, a workspace and an SSH host run their own worker with their own model access,
+   * so this machine's worker tools (their sign-in and registration) do not apply. Local by default.
+   */
+  readonly placement?: TaskPlacementKind;
   /** Undefined with no project open; null while its git status is unknown. */
   readonly isRepo: boolean | null | undefined;
 }): WorkerReadiness {
   const { engine, status } = input;
+  const local = (input.placement ?? "local") === "local";
   if (engine === "unknown") return { kind: "unknown" };
   if (engine === "not-installed" || engine === "not-set-up")
     return { kind: "setup-required", missing: "engine", engine };
@@ -97,20 +111,23 @@ export function workerReadiness(input: {
   const failing = status.checks.find(
     (check) =>
       check.status === "fail" &&
-      !SIGN_IN_CHECKS.has(check.id) &&
-      !(worker === "pi" && check.id === "pi-mcp"),
+      (local
+        ? !SIGN_IN_CHECKS.has(check.id) && !(worker === "pi" && check.id === "pi-mcp")
+        : ENGINE_CHECKS.has(check.id)),
   );
   if (failing) return { kind: "setup-failed", missing: "engine", check: failing };
-  if (!input.cloud) {
+  if (local) {
     if (worker === null) return { kind: "setup-required", missing: "sign-in", worker };
     // An agentd without the check cannot say; it refuses the worker itself if it cannot sign in.
     const signIn = status.checks.find((check) => check.id === WORKER_SIGN_IN_CHECK[worker]);
     if (signIn !== undefined && signIn.status !== "pass")
       return { kind: "setup-required", missing: "sign-in", worker, check: signIn };
   }
-  if (input.isRepo === false) return { kind: "setup-required", missing: "repository" };
-  if (input.isRepo === null) return { kind: "unknown" };
-  const skillsApply = !input.cloud && worker === (status.defaultWorker ?? null);
+  // A workspace's worker runs in the workspace's own checkout, whatever this folder is.
+  const isRepo = input.placement === "workspace" ? true : input.isRepo;
+  if (isRepo === false) return { kind: "setup-required", missing: "repository" };
+  if (isRepo === null) return { kind: "unknown" };
+  const skillsApply = local && worker === (status.defaultWorker ?? null);
   return { kind: "ready", missingSkills: skillsApply ? (status.missingSkills ?? []) : [] };
 }
 

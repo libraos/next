@@ -30,9 +30,40 @@ export function workspaceActions(
   return ["rm"];
 }
 
+/**
+ * How often the page reads the list again. Engine answers from a cache at most 10 seconds old, so
+ * a change made elsewhere (a CLI stop, the gateway saving at the limit) shows within about 20.
+ */
 export function workspacePollMs(
   workspaces: ReadonlyArray<AgentdWorkspace>,
   acting: boolean,
 ): number {
-  return acting || workspaces.some((workspace) => CHANGING.has(workspace.state)) ? 5_000 : 30_000;
+  return acting || workspaces.some((workspace) => CHANGING.has(workspace.state)) ? 5_000 : 10_000;
+}
+
+/**
+ * How Open dash shows the running dash, which listens on the loopback address of the computer
+ * running the server. The server gives its one-time link only to that computer's desktop app,
+ * which opens it in the browser. Any other client, a browser on an SSH forward of a loopback page
+ * among them, is told where the dash runs and is never shown the link.
+ */
+export function dashShown(
+  answer: { readonly address?: string; readonly signInUrl?: string },
+  client: { readonly desktop: boolean; readonly primary: boolean },
+):
+  | { readonly kind: "browser"; readonly signInUrl: string }
+  | { readonly kind: "elsewhere"; readonly address: string | null } {
+  if (client.desktop && client.primary && answer.signInUrl !== undefined)
+    return { kind: "browser", signInUrl: answer.signInUrl };
+  // Older servers send every client the link and no address.
+  return { kind: "elsewhere", address: answer.address ?? hostOf(answer.signInUrl) };
+}
+
+function hostOf(url: string | undefined): string | null {
+  if (url === undefined) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
 }

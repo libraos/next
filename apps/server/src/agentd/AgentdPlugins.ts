@@ -83,6 +83,7 @@ import {
   type PluginDefinition,
   type PluginSetting,
 } from "./claudePluginFormat.ts";
+import { confirmedTitleSeed } from "./confirmedTitle.ts";
 import { findEngine, isEngineCommand } from "./enginePath.ts";
 import {
   GITHUB_API,
@@ -2283,13 +2284,36 @@ const make = Effect.gen(function* () {
     if (resend.kind === "launch") {
       const initialMessage = resend.input.initialMessage;
       if (initialMessage === undefined) return resend;
+      // A seeded title was taken from the text as typed; it is taken again from the confirmed
+      // text, so nothing the hook masked is stored or sent as a title. A chosen title stays.
+      const title =
+        resend.input.generateTitle === true &&
+        resend.input.titleRenamed !== true &&
+        text !== initialMessage.text
+          ? confirmedTitleSeed(text)
+          : resend.input.title;
       return {
         kind: "launch",
-        input: { ...resend.input, initialMessage: { ...initialMessage, text, attachments } },
+        input: { ...resend.input, title, initialMessage: { ...initialMessage, text, attachments } },
       } satisfies BeforeSendResend;
     }
     const command = resend.command;
-    if (command.type === "message.dispatch" || command.type === "queued-run.edit") {
+    if (command.type === "message.dispatch") {
+      const titleSeed =
+        command.titleSeed === undefined || text === command.text
+          ? command.titleSeed
+          : confirmedTitleSeed(text);
+      return {
+        kind: "dispatch",
+        command: {
+          ...command,
+          text,
+          attachments,
+          ...(titleSeed === undefined ? {} : { titleSeed }),
+        },
+      } satisfies BeforeSendResend;
+    }
+    if (command.type === "queued-run.edit") {
       return {
         kind: "dispatch",
         command: { ...command, text, attachments },
