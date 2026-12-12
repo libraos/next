@@ -331,6 +331,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdTaskDefaults]: "agentd",
   [WS_METHODS.agentdGitIdentity]: "agentd",
   [WS_METHODS.agentdSetGitIdentity]: "agentd",
+  [WS_METHODS.agentdSelfcheck]: "agentd",
+  [WS_METHODS.agentdSelfcheckSend]: "agentd",
   [WS_METHODS.agentdTaskOthers]: "agentd",
   [WS_METHODS.agentdSubscribeTeamNode]: "agentd",
   [WS_METHODS.agentdSetTeamNode]: "agentd",

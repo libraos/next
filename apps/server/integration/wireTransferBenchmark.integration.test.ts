@@ -219,6 +219,7 @@ import * as Ws from "../src/ws.ts";
 import * as AgentdBridge from "../src/agentd/AgentdBridge.ts";
 import * as ThreadTasks from "../src/agentd/ThreadTasks.ts";
 import * as AgentdTeamNode from "../src/agentd/AgentdTeamNode.ts";
+import * as AgentdSelfcheckReports from "../src/agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "../src/agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdInit from "../src/agentd/agentdInit.ts";
 import * as AgentdSkills from "../src/agentd/AgentdSkills.ts";
@@ -1364,6 +1365,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(AgentdBridge.AgentdBridge)({}),
         Layer.mock(ThreadTasks.ThreadTasks)({}),
         Layer.mock(AgentdTeamNode.AgentdTeamNode)({}),
+        Layer.mock(AgentdSelfcheckReports.AgentdSelfcheckReports)({}),
         Layer.mock(AgentdWorkspaceSessions.AgentdWorkspaceSessions)({}),
         Layer.mock(AgentdInit.AgentdInit)({}),
         Layer.mock(AgentdSkills.AgentdSkillsService)({}),

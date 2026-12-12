@@ -184,6 +184,8 @@ export const agentdArgs = {
     /^\d{1,3}[dhm]$/.test(since) ? since : "7d",
     ...logs.flatMap((log) => ["--log", absolute(log)]),
   ],
+  /** The self-check report the person chose to send, as feedback with this install's credential. */
+  selfcheckSend: (report: string) => ["feedback", "--category", "bug", text("report", report)],
   defaultWorker: () => ["config", "get", "dispatch.default_tool"],
   maxWorkers: () => ["config", "get", "dispatch.max_workers"],
   setMaxWorkers: (max: number) => ["config", "set", "dispatch.max_workers", String(max)],

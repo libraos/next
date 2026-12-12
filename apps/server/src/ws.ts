@@ -301,6 +301,7 @@ import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
+import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
@@ -2230,6 +2231,7 @@ export const layerWsRpc = (
       const agentd = yield* AgentdBridge.AgentdBridge;
       const threadTasks = yield* ThreadTasks.ThreadTasks;
       const teamNode = yield* AgentdTeamNode.AgentdTeamNode;
+      const selfcheckReports = yield* AgentdSelfcheckReports.AgentdSelfcheckReports;
       const workspaceSessions = yield* AgentdWorkspaceSessions.AgentdWorkspaceSessions;
       const agentdInit = yield* AgentdInit.AgentdInit;
       const agentdSkills = yield* AgentdSkills.AgentdSkillsService;
@@ -4880,6 +4882,8 @@ export const layerWsRpc = (
         [WS_METHODS.agentdTaskDefaults]: (input) => agentd.taskDefaults(input),
         [WS_METHODS.agentdGitIdentity]: (input) => agentd.gitIdentity(input),
         [WS_METHODS.agentdSetGitIdentity]: (input) => agentd.setGitIdentity(input),
+        [WS_METHODS.agentdSelfcheck]: (_input) => selfcheckReports.view,
+        [WS_METHODS.agentdSelfcheckSend]: (input) => selfcheckReports.send(input),
         [WS_METHODS.agentdTaskOthers]: (input) => agentd.taskOthers(input),
         [WS_METHODS.agentdSubscribeTeamNode]: (_input) => teamNode.subscribe,
         [WS_METHODS.agentdSetTeamNode]: (input) => teamNode.set(input),

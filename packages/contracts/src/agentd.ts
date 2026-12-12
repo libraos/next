@@ -1715,3 +1715,40 @@ export const AgentdPermissionModeState = Schema.Struct({
   scopedYolo: Schema.Boolean,
 });
 export type AgentdPermissionModeState = typeof AgentdPermissionModeState.Type;
+
+/** One recurring problem the local self-check found on this machine, already redacted by agentd. */
+export const AgentdSelfcheckProblem = Schema.Struct({
+  fingerprint: Schema.String,
+  kind: Schema.String,
+  title: Schema.String,
+  count: Schema.Number,
+  first: Schema.String,
+  latest: Schema.String,
+  versions: Schema.Array(Schema.String),
+  samples: Schema.Array(Schema.String),
+});
+export type AgentdSelfcheckProblem = typeof AgentdSelfcheckProblem.Type;
+
+export const AgentdSelfcheck = Schema.Struct({
+  /** off: the setting is off; doNotTrack: DO_NOT_TRACK is set. Either way nothing was read. */
+  state: Schema.Literals(["off", "doNotTrack", "on"]),
+  /** The window read, as agentd printed it; null unless on. */
+  since: Schema.NullOr(Schema.String),
+  until: Schema.NullOr(Schema.String),
+  /** Most frequent first. */
+  problems: Schema.Array(AgentdSelfcheckProblem),
+  /** What Send would send, byte for byte; null unless on. */
+  report: Schema.NullOr(Schema.String),
+  /** Reports this install may still send today. */
+  reportsLeftToday: Schema.Number,
+});
+export type AgentdSelfcheck = typeof AgentdSelfcheck.Type;
+
+/** The report text the person was shown; the server refuses anything a report may not hold. */
+export const AgentdSelfcheckSendInput = Schema.Struct({
+  report: Schema.String.check(Schema.isMaxLength(8192)),
+});
+export type AgentdSelfcheckSendInput = typeof AgentdSelfcheckSendInput.Type;
+
+export const AgentdSelfcheckSent = Schema.Struct({ reportsLeftToday: Schema.Number });
+export type AgentdSelfcheckSent = typeof AgentdSelfcheckSent.Type;
