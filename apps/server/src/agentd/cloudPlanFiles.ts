@@ -1,3 +1,6 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- a random file name, as submissions use.
+import * as NodeCrypto from "node:crypto";
+
 import { AgentdCommandError } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
@@ -12,6 +15,8 @@ import type { ProcessRunner } from "../processRunner.ts";
 /** The token `claude setup-token` prints, alone: agentd refuses any other in the file. */
 export const CLAUDE_SETUP_TOKEN = /^sk-ant-oat[A-Za-z0-9_-]{8,4000}$/;
 
+const TOKEN_FILE = /^claude-setup-token-[a-f0-9]{16}$/;
+
 const failed = (message: string) => new AgentdCommandError({ message, notSetUp: false });
 
 export const makeCloudPlanFiles = (deps: {
@@ -25,7 +30,6 @@ export const makeCloudPlanFiles = (deps: {
 }) => {
   const { fs, path, runProcess, platform, home, env, username } = deps;
   const dir = home === null ? null : path.join(home, ".config", "libraos");
-  const claudeTokenFile = dir === null ? null : path.join(dir, "claude-setup-token");
 
   // Codex reads CODEX_HOME, else ~/.codex. A sign-in kept in the system keyring has no file.
   const codexSignIn = Effect.gen(function* () {
@@ -60,41 +64,37 @@ export const makeCloudPlanFiles = (deps: {
   });
 
   /**
-   * Saves a pasted token in its own file, private before it holds the token, and returns its path.
-   * Written beside it first and moved over it, so a failed save leaves an earlier token whole.
+   * Saves a pasted token in a new file of its own, private before it holds the token, and returns
+   * its path. The file agentd reads now is never touched: it stays in use until agentd takes this.
    */
   const writeClaudeToken = Effect.fn("CloudPlanFiles.writeClaudeToken")(function* (token: string) {
-    if (dir === null || claudeTokenFile === null)
+    if (dir === null)
       return yield* failed(
         "Couldn’t find your home folder on this machine, so the token wasn’t saved.",
       );
-    const temporary = `${claudeTokenFile}.new`;
+    const file = path.join(dir, `claude-setup-token-${NodeCrypto.randomBytes(8).toString("hex")}`);
     yield* Effect.gen(function* () {
       yield* fs.makeDirectory(dir, { recursive: true, mode: 0o700 });
-      yield* fs.remove(temporary, { force: true });
-      yield* fs.writeFile(temporary, new Uint8Array(), { mode: 0o600, flag: "wx" });
-      yield* restrictToUser(temporary);
-      yield* fs.writeFile(temporary, new TextEncoder().encode(`${token}\n`), { mode: 0o600 });
-      yield* fs.rename(temporary, claudeTokenFile);
+      yield* fs.writeFile(file, new Uint8Array(), { mode: 0o600, flag: "wx" });
+      yield* restrictToUser(file);
+      yield* fs.writeFile(file, new TextEncoder().encode(`${token}\n`), { mode: 0o600 });
     }).pipe(
-      Effect.tapError(() => fs.remove(temporary, { force: true }).pipe(Effect.ignore)),
+      Effect.tapError(() => fs.remove(file, { force: true }).pipe(Effect.ignore)),
       // The reason names the file, never what it holds.
       Effect.mapError((error) =>
         error._tag === "AgentdCommandError"
-          ? failed(
-              `Couldn’t keep ${temporary} private, so the token wasn’t saved: ${error.message}`,
-            )
-          : failed(
-              `Couldn’t save the token in ${claudeTokenFile}. Check that folder, then try again.`,
-            ),
+          ? failed(`Couldn’t keep ${file} private, so the token wasn’t saved: ${error.message}`)
+          : failed(`Couldn’t save the token in ${dir}. Check that folder, then try again.`),
       ),
     );
-    return claudeTokenFile;
+    return file;
   });
 
-  const removeClaudeToken = Effect.suspend(() =>
-    claudeTokenFile === null ? Effect.void : fs.remove(claudeTokenFile, { force: true }),
-  ).pipe(Effect.ignore);
+  /** Removes a token file this app saved; any other, such as one the person chose, stays. */
+  const removeClaudeToken = (file: string) =>
+    dir !== null && path.dirname(file) === dir && TOKEN_FILE.test(path.basename(file))
+      ? fs.remove(file, { force: true }).pipe(Effect.ignore)
+      : Effect.void;
 
   return { codexSignIn, writeClaudeToken, removeClaudeToken };
 };

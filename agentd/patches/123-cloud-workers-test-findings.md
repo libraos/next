@@ -28,7 +28,7 @@ Ten findings from testing 0.1.10-agentd.7 on macOS. Our own files carry most of 
 - `apps/web/src/i18n/translations/sv.json` — Add the new strings.
 - `apps/web/src/i18n/translations/zh.json` — Add the new strings.
 
-Findings 11 and 12, plan setup: a pasted Claude setup-token is saved by the server to `~/.config/libraos/claude-setup-token` (chmod 600, or on Windows icacls dropping inheritance before the token goes in) and agentd is pointed at it with `config set cloud.claude_token_file`; Codex's own auth.json (`$CODEX_HOME`, else `~/.codex`) is only found, never opened, and set with `config set cloud.codex_auth_file`. agentd checks either file before it points at it. The caller never names a path.
+Findings 11 and 12, plan setup: a pasted Claude setup-token is saved by the server to a new `~/.config/libraos/claude-setup-token-<random>` file each time (chmod 600, or on Windows icacls dropping inheritance before the token goes in; the file agentd read before is removed only once agentd takes the new one, and only if the app saved it) and agentd is pointed at it with `config set cloud.claude_token_file`; Codex's own auth.json (`$CODEX_HOME`, else `~/.codex`) is only found, never opened, and set with `config set cloud.codex_auth_file`. agentd checks either file before it points at it. The caller never names a path.
 
 - `packages/contracts/src/agentd.ts` — Append `planSetup` and `codexSignIn` to the subscription, and the plan setup input and result.
 - `packages/contracts/src/rpc.ts` — Append the plan setup RPC.

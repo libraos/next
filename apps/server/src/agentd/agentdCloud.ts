@@ -714,10 +714,10 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     }
     const previous = yield* configured(command, "cloud.claude_token_file");
     const file = yield* planFiles.writeClaudeToken(token);
-    // A file agentd refused holds a token nothing reads: removed, unless agentd still points at it.
-    yield* point(file).pipe(
-      Effect.tapError(() => (previous === file ? Effect.void : planFiles.removeClaudeToken)),
-    );
+    // Each save is a new file, so a refused token never replaces the one agentd reads.
+    yield* point(file).pipe(Effect.tapError(() => planFiles.removeClaudeToken(file)));
+    // The token it replaced goes once nothing reads it, if this app saved it.
+    if (previous !== null && previous !== file) yield* planFiles.removeClaudeToken(previous);
     return {};
   });
 

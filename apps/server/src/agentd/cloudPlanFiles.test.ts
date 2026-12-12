@@ -25,7 +25,8 @@ it.effect("on Windows, takes the token file's inherited access away before the t
     const path = yield* Path.Path;
     const home = yield* fs.makeTempDirectoryScoped();
     const token = `sk-ant-oat01-${"b".repeat(40)}`;
-    const file = path.join(home, ".config", "libraos", "claude-setup-token");
+    const dir = path.join(home, ".config", "libraos");
+    const saved = () => fs.readDirectory(dir).pipe(Effect.orElseSucceed(() => []));
     const icacls: Array<{ args: ReadonlyArray<string>; held: string }> = [];
     let code = 0;
     const files = makeCloudPlanFiles({
@@ -45,21 +46,19 @@ it.effect("on Windows, takes the token file's inherited access away before the t
         ),
     });
 
-    expect(yield* files.writeClaudeToken(token)).toBe(file);
+    const file = yield* files.writeClaudeToken(token);
+    expect(path.dirname(file)).toBe(dir);
     expect(icacls).toEqual([
-      {
-        args: ["icacls", `${file}.new`, "/inheritance:r", "/grant:r", "DESKTOP\\me:F"],
-        held: "",
-      },
+      { args: ["icacls", file, "/inheritance:r", "/grant:r", "DESKTOP\\me:F"], held: "" },
     ]);
     expect(yield* fs.readFileString(file)).toBe(`${token}\n`);
 
-    // An ACL that can't be set keeps the token out of the file, and the earlier one whole.
+    // An ACL that can't be set keeps the token out of any file; the earlier one stays whole.
     code = 5;
     const failed = yield* Effect.flip(files.writeClaudeToken(`sk-ant-oat01-${"c".repeat(40)}`));
     expect(failed.message).toContain("Access is denied.");
     expect(failed.message).not.toContain("sk-ant");
-    expect(yield* fs.exists(`${file}.new`)).toBe(false);
+    expect(yield* saved()).toEqual([path.basename(file)]);
     expect(yield* fs.readFileString(file)).toBe(`${token}\n`);
 
     // No user to grant it to: nothing written.
@@ -73,6 +72,17 @@ it.effect("on Windows, takes the token file's inherited access away before the t
       runProcess: () => Effect.die("icacls without a user"),
     });
     yield* Effect.flip(nobody.writeClaudeToken(token));
-    expect(yield* fs.exists(`${file}.new`)).toBe(false);
+    expect(yield* saved()).toEqual([path.basename(file)]);
+
+    // Only a token file the app saved is ever removed.
+    const own = path.join(dir, "claude-setup-token");
+    yield* fs.writeFileString(own, token);
+    yield* files.removeClaudeToken(own);
+    yield* files.removeClaudeToken(path.join(home, path.basename(file)));
+    expect((yield* saved()).toSorted()).toEqual(
+      [path.basename(file), "claude-setup-token"].toSorted(),
+    );
+    yield* files.removeClaudeToken(file);
+    expect(yield* saved()).toEqual(["claude-setup-token"]);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

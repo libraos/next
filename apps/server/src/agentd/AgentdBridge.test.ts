@@ -3220,7 +3220,7 @@ describe("AgentdBridge", () => {
         const path = yield* Path.Path;
         const home = yield* fs.makeTempDirectoryScoped();
         const token = `sk-ant-oat01-${"a".repeat(40)}`;
-        const tokenFile = path.join(home, ".config", "libraos", "claude-setup-token");
+        const tokens = path.join(home, ".config", "libraos");
         const sets: Array<ReadonlyArray<string>> = [];
         let codex = '{"configured":false,"valid":false}';
         let configured = '""';
@@ -3301,6 +3301,11 @@ describe("AgentdBridge", () => {
 
         // Anything but a setup-token alone is refused before a file is written or agentd is asked.
         sets.length = 0;
+        const saved = () =>
+          fs.readDirectory(tokens).pipe(
+            Effect.orElseSucceed((): Array<string> => []),
+            Effect.map((names) => names.map((name) => path.join(tokens, name)).toSorted()),
+          );
         for (const pasted of ["sk-ant-api03-abcdefghijkl", `${token}\n${token}`, "hello"]) {
           expect(
             (yield* Effect.flip(bridge.cloudPlanSetup({ plan: "claude", token: pasted }))).message,
@@ -3309,27 +3314,40 @@ describe("AgentdBridge", () => {
           );
         }
         expect(sets).toEqual([]);
-        expect(yield* fs.exists(tokenFile)).toBe(false);
+        expect(yield* saved()).toEqual([]);
 
         // Saved alone in a file only this user can read, before agentd is pointed at it.
         yield* bridge.cloudPlanSetup({ plan: "claude", token: `  ${token}\n` });
-        expect(sets).toEqual([["config", "set", "cloud.claude_token_file", tokenFile]]);
-        expect(held).toContain(`${token}\n`);
+        const [first] = yield* saved();
+        expect(sets).toEqual([["config", "set", "cloud.claude_token_file", first]]);
+        expect(held.at(-1)).toBe(`${token}\n`);
         if ((yield* HostProcess.Platform) !== "win32")
-          expect((yield* fs.stat(tokenFile)).mode & 0o777).toBe(0o600);
-        expect(yield* fs.exists(`${tokenFile}.new`)).toBe(false);
+          expect((yield* fs.stat(first!)).mode & 0o777).toBe(0o600);
 
-        // agentd refuses a new token while it points elsewhere: the file holds a token nothing
-        // reads, so it goes; its reason never carries the token.
+        // agentd refuses a new token: it goes, the one agentd reads stays whole, and the reason
+        // never carries the token.
+        configured = JSON.stringify(first);
         refusal = `error: cloud.claude_token_file must hold the token from claude setup-token, not ${token}`;
         const refused = yield* Effect.flip(bridge.cloudPlanSetup({ plan: "claude", token }));
         expect(refused.message).not.toContain(token);
         expect(refused.message).toContain("[redacted]");
-        expect(yield* fs.exists(tokenFile)).toBe(false);
-        // While agentd points at the file it is kept: the setting names it whatever happens.
-        configured = JSON.stringify(tokenFile);
-        yield* Effect.flip(bridge.cloudPlanSetup({ plan: "claude", token }));
-        expect(yield* fs.exists(tokenFile)).toBe(true);
+        expect(yield* saved()).toEqual([first]);
+        expect(yield* fs.readFileString(first!)).toBe(`${token}\n`);
+
+        // A new token agentd takes replaces the app's earlier file, which nothing reads any more.
+        refusal = null;
+        const renewed = `sk-ant-oat01-${"b".repeat(40)}`;
+        yield* bridge.cloudPlanSetup({ plan: "claude", token: renewed });
+        const [second] = yield* saved();
+        expect(second).not.toBe(first);
+        expect(yield* saved()).toEqual([second]);
+        expect(yield* fs.readFileString(second!)).toBe(`${renewed}\n`);
+        // A file the person chose is theirs: never removed.
+        const own = path.join(home, "my-claude-token");
+        yield* fs.writeFileString(own, `${token}\n`);
+        configured = JSON.stringify(own);
+        yield* bridge.cloudPlanSetup({ plan: "claude", token });
+        expect(yield* fs.exists(own)).toBe(true);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
