@@ -74,6 +74,7 @@ import {
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { memberLimitKind } from "./threadTaskCard.logic";
+import { sshTargetValue, sshTaskBudget } from "./sshHosts";
 
 const isCommandError = Schema.is(AgentdCommandError);
 
@@ -152,6 +153,7 @@ export function useTaskPlan({
   );
   // A task in a workspace runs on its own checkout there, with the workspace's git identity.
   const inWorkspace = cloud.workspace?.name ?? null;
+  const onSshHost = cloud.sshHost;
   // Cloud workers commit as their own account, so only a local Start reads this host's identity.
   const gitIdentity = useAgentdGitIdentity(
     cloud.enabled || cloud.waiting || inWorkspace !== null ? null : cwd,
@@ -312,13 +314,16 @@ export function useTaskPlan({
     status: status.data,
     worker,
     // The workspace's Engine says when its worker can't run there. An automatic task Engine would
-    // send to Cloud Workers is held to the same checks as one sent there by choice.
+    // send to Cloud Workers is held to the same checks as one sent there by choice. On an SSH host
+    // Engine sends a model key of its own, so this machine's sign-in doesn't apply either.
     placement:
       cloud.enabled || cloud.waiting || autoCloud !== null
         ? "cloud"
         : inWorkspace !== null
           ? "workspace"
-          : "local",
+          : onSshHost !== null
+            ? "ssh"
+            : "local",
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
   const readinessText = useWorkerReadinessText(readiness);
@@ -423,6 +428,11 @@ export function useTaskPlan({
         ? gt`Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.`
         : gt`Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.`;
     if (readinessProblem !== null) return readinessProblem;
+    // On an SSH host the only model access is a key Engine sends; without one Engine refuses it.
+    const sshModel =
+      onSshHost === null || worker === null ? undefined : cloud.sshModelMissing[worker];
+    if (sshModel !== undefined)
+      return gt`A task on SSH host ${{ name: onSshHost?.name ?? "" }} needs a model key LibraOS Engine can send: ${{ fix: sshModel }}`;
     switch (problemKind) {
       case "no-directory":
         return gt`This session has no project working directory.`;
@@ -589,6 +599,12 @@ export function useTaskPlan({
       if (reason !== null) return { kind: "refused", reason };
     }
     const { goal, accept, check } = validation.input;
+    const sshBudget = onSshHost === null ? null : sshTaskBudget(validation.input.budget);
+    if (onSshHost !== null && sshBudget === null)
+      return {
+        kind: "refused",
+        reason: gt`A task on an SSH host needs a budget in minutes, such as 60m.`,
+      };
     const inside = inWorkspace !== null &&
       worker !== null && {
         ...validation.input,
@@ -615,13 +631,15 @@ export function useTaskPlan({
               cwd,
               worker,
               ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-              ...(routed && route.local !== true
-                ? {
-                    where: "auto" as const,
-                    budget: autoSentBudget,
-                    ...(route.push === true ? { push: true } : {}),
-                  }
-                : {}),
+              ...(onSshHost !== null && sshBudget !== null
+                ? { target: sshTargetValue(onSshHost), budget: sshBudget }
+                : routed && route.local !== true
+                  ? {
+                      where: "auto" as const,
+                      budget: autoSentBudget,
+                      ...(route.push === true ? { push: true } : {}),
+                    }
+                  : {}),
             };
     if (!input) return { kind: "refused", reason: gt`LibraOS Engine could not start the task.` };
     // The prompt was in view for this Start: once per window, not again on the next task.

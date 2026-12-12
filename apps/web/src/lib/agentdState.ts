@@ -364,6 +364,15 @@ export function useAgentdWorkspaces(target: EnvironmentId | null) {
   );
 }
 
+/** The person's SSH hosts in this machine's Engine; null while unread or when it can't be read. */
+export function useAgentdSshHosts(target: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.sshHosts({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
 export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(

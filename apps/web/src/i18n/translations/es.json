@@ -11007,7 +11007,46 @@
   "f6b0dbca5f75622f": "Primero Cloud Workers (si no, esta máquina)",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
+  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
   "e8083256fb86bfc1": "Qué modelos usa una tarea que LibraOS envía a un Cloud Worker. Se guarda en esta máquina.",
+  "eb1399cdb533a279": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b7c26a66cf11fbf6": [
+    "SSH host ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is no longer in LibraOS Engine, so tasks run on this machine."
+  ],
+  "33603915e891731a": [
+    "El host SSH ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " no está permitido (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), así que las tareas se ejecutan en esta máquina."
+  ],
+  "6c2a3a13b64f8432": [
+    "To run tasks on a computer of yours over SSH, add it with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "libraos-engine env add ssh NAME user@host"
+    },
+    "."
+  ],
   "aa4d927f6e0f1df0": "Dónde inicia una tarea Hand to a worker. Tu cuenta de LibraOS lo guarda para todas tus máquinas, y puedes cambiarlo en cada tarea.",
   "ca21fb1712120910": "Sin un plan, los Cloud Workers se pagan con tus créditos de LibraOS.",
   "29aa62d2758f79f9": "Your team admin sets this.",
@@ -11065,6 +11104,14 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "edff2ca22a9d5fa4": [
+    "Runs on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
+  ],
   "4b4d32d22bdfc4ce": [
     "Se ejecuta en el espacio de trabajo ",
     {
@@ -11657,6 +11704,12 @@
   "b4469d4ea464e04c": ["Aún falta: ", ["items"]],
   "1b79458818026bd9": "No se pudo leer el origin de este checkout para Cloud Workers. Reinténtalo o elige «Editar» y desactiva «Run in the cloud» para ejecutar esta tarea aquí.",
   "0119bdbc7273f43f": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers. Reinténtalo o elige «Editar» y desactiva «Run in the cloud» para ejecutar esta tarea aquí.",
+  "dbb41da910244871": [
+    "Una tarea en el host SSH ",
+    ["name"],
+    " necesita una clave de modelo que LibraOS Engine pueda enviar: ",
+    ["fix"]
+  ],
   "a93d1e1c9e17a050": "This session has no project working directory.",
   "1b05396a572bf691": "There is not enough LibraOS credit for Cloud Workers.",
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
@@ -11700,6 +11753,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers.",
+  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
   "ffd5d229a33df2a3": "El archivo del campo de clave de OpenAI contiene una clave de Anthropic, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",
   "a33fbb8baa2525a7": "El archivo del campo de clave de Anthropic contiene una clave de OpenAI, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",
   "d07abf927fb38ca3": [

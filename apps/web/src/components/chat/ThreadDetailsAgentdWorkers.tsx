@@ -18,6 +18,7 @@ import { groupWorkerActivity } from "../agentd/AgentdPage.logic";
 import { agentdTaskLink, agentdTasksNeedingApproval } from "../agentd/backgroundTasks.logic";
 import { openStartTaskDialog, useCanStartTask } from "../agentd/StartTaskDialog";
 import { useCloudRouting } from "../agentd/useCloudRouting";
+import { useSshTargets } from "../agentd/sshHosts";
 import { LiveDuration } from "./ThreadDetailsBackgroundTasks";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -28,9 +29,17 @@ const MAX_WORKERS = 5;
 
 function WorkerRow(props: { row: AgentdTaskRow; needsApproval: boolean; onOpen: () => void }) {
   const { row, needsApproval, onOpen } = props;
+  const gt = useGT();
   const blocked = row.workerState === "blocked";
   const startedAt = Date.parse(row.started ?? "");
-  const who = [row.workerTool, row.runsOn === "local" ? null : row.workerName]
+  const who = [
+    row.workerTool,
+    row.sshHost !== undefined
+      ? gt`SSH host ${{ name: row.sshHost }}`
+      : row.runsOn === "local"
+        ? null
+        : row.workerName,
+  ]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -92,6 +101,8 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   // With routing the account's Run tasks on decides, as it does for the chat's own hand-offs.
   const runTasksOn =
     routing.mode === "routing" ? (routing.route?.setting === "auto" ? "cloud" : "local") : keptHere;
+  // A host Settings chose that Engine still lists: Hand to a worker starts tasks there.
+  const sshHost = useSshTargets(threadRef.environmentId).chosen;
   const canStartTask = useCanStartTask(threadRef.environmentId);
   const activity = groupWorkerActivity(tasks ?? [], []);
   const running = [
@@ -138,7 +149,15 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
             <T>LibraOS Engine workers</T>
           </button>
           <span className="ms-1.5 font-normal">
-            {runTasksOn === "cloud" ? <T>cloud</T> : <T>this machine</T>}
+            {sshHost !== null ? (
+              <T>
+                SSH host <Var>{sshHost.name}</Var>
+              </T>
+            ) : runTasksOn === "cloud" ? (
+              <T>cloud</T>
+            ) : (
+              <T>this machine</T>
+            )}
           </span>
           {pendingCount > 0 ? (
             <span className="ms-1.5 font-normal text-warning">
