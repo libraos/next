@@ -273,6 +273,7 @@ function StartTaskDialog({
     estimate: defaults?.estimate ?? null,
     gatewayConnected,
     runOn: options.runOn,
+    modelInstanceId: thread?.modelSelection.instanceId,
     // A repository chosen or typed in the inputs keeps them open, its GitHub step with it.
     onRepositoryInput: () => setEditing(true),
   });

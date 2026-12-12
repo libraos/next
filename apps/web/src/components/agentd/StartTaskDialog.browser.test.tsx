@@ -26,6 +26,7 @@ import {
   type LibraosCloudRoute,
   type LibraosGatewayCredits,
   type LibraosGatewayOwnerCredits,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -104,6 +105,8 @@ const state = vi.hoisted(() => ({
   workspaces: [] as AgentdWorkspace[],
   // Next's default agent and model in Settings, on the task's server.
   modelSelection: null as ModelSelection | null,
+  // The session's model entries on the task's server: the source and sign-in each bills.
+  providers: [] as Array<Pick<ServerProvider, "instanceId" | "auth">>,
 }));
 
 vi.mock("~/hooks/useSettings", async (importOriginal) => {
@@ -134,6 +137,13 @@ vi.mock("~/lib/agentdState", async () => {
       setGitIdentity: { permissionAtom: () => allowed },
       connectAgent: { permissionAtom: () => allowed },
     },
+    // The LibraOS sign-in behind a Gateway model entry: nothing read here.
+    useAgentdCloudBalance: () => ({
+      environmentId: null,
+      data: null,
+      dataUpdatedAt: 0,
+      isPending: false,
+    }),
     useAgentdStatus: () => ({
       data: {
         setUp: true,
@@ -265,6 +275,7 @@ vi.mock("~/lib/libraosGatewayState", () => ({
 vi.mock("~/state/environments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/environments")>()),
   usePrimaryEnvironmentId: () => state.primary,
+  useEnvironmentProviders: () => new Map([[thread.environmentId, state.providers]]),
   useEnvironment: () => ({
     serverConfig: { environment: { platform: { os: state.os } } },
   }),
@@ -349,6 +360,7 @@ function setup(
   state.estimatesAsked = [];
   state.workspaces = [];
   state.modelSelection = null;
+  state.providers = [];
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -1017,6 +1029,43 @@ it("starts a cloud task with a dollar cap and a provider key path, without the l
       cloud: { budget: "60m,$2.50", modelAccess: "byok", anthropicKeyFile: "/private/key file" },
     },
   });
+});
+
+function setupSessionEntry(auth: ServerProvider["auth"]) {
+  setup("main");
+  state.cloud = {
+    supported: true,
+    project: "fork-owner/export",
+    balanceUsd: 20,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.providers = [{ instanceId: thread.modelSelection.instanceId, auth }];
+}
+
+it("takes the session's own-key model entry as the cloud task's route", async () => {
+  setupSessionEntry({ status: "authenticated", type: "apiKey" });
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  // Signed in to LibraOS, yet the session's own key is the route.
+  await expect
+    .element(page.getByRole("combobox", { name: "Model access" }))
+    .toHaveTextContent("Your API key");
+  await expect.element(page.getByLabelText("Anthropic key file path")).toBeVisible();
+  await expect
+    .element(page.getByText(/that sign-in stays on this computer/))
+    .not.toBeInTheDocument();
+});
+
+it("keeps the session's subscription sign-in here and says why the cloud task uses another", async () => {
+  setupSessionEntry({ status: "authenticated", label: "Claude Max subscription" });
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect
+    .element(page.getByRole("combobox", { name: "Model access" }))
+    .toHaveTextContent("LibraOS");
+  await expect.element(page.getByText(/that sign-in stays on this computer/)).toBeVisible();
 });
 
 it("warns that a cloud task cannot open an issue or a pull request, and offers this computer", async () => {
