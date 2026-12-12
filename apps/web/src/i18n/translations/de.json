@@ -28466,5 +28466,10 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "Über diese Verbindung können von diesem Computer keine Berichte gesendet werden."
+  "d47c5c65ae5ee25f": "Über diese Verbindung können von diesem Computer keine Berichte gesendet werden.",
+  "37d5d69ca567bc98": ["Aufgabe ", ["taskId"], " ist auf diesem Rechner angeboten."],
+  "1782853752c79619": "Der Origin dieses Checkouts konnte nicht gelesen werden. Versuche es erneut oder setze „Ausführen auf“ auf „Dieser Rechner“, um diese Aufgabe hier auszuführen.",
+  "bf9b7c2b3bab61a4": "LibraOS Engine war nicht erreichbar. Versuche es erneut oder setze „Ausführen auf“ auf „Dieser Rechner“, um diese Aufgabe hier auszuführen.",
+  "97d61919131947a6": "Der Origin dieses Checkouts konnte für Cloud Workers nicht gelesen werden. Versuche es erneut oder wähle „Bearbeiten“ und setze „Ausführen auf“ auf „Dieser Rechner“, um diese Aufgabe hier auszuführen.",
+  "8cc7a2ba66a63ed9": "LibraOS Engine war für die Prüfung der Cloud Workers nicht erreichbar. Versuche es erneut oder wähle „Bearbeiten“ und setze „Ausführen auf“ auf „Dieser Rechner“, um diese Aufgabe hier auszuführen."
 }

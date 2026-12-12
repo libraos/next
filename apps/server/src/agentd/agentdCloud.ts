@@ -447,6 +447,18 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
   );
+  // `new --idem` came to Engine after `--where`: an Engine between the two refuses the flag.
+  const newKeys = yield* Cache.makeWith(
+    ([command]: readonly [string, string]) =>
+      run(agentdArgs.newHelp(), { command }).pipe(
+        Effect.filterOrFail(
+          (help) => /usage/i.test(help),
+          () => commandError("LibraOS Engine did not answer the new task probe."),
+        ),
+        Effect.map((help) => /(?:^|[\s[|])--idem(?=[\s\]|=,]|$)/u.test(help)),
+      ),
+    { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
+  );
   const cloudAgentd = Effect.gen(function* () {
     const command = yield* binary;
     const version = (yield* run(agentdArgs.version(), { command })).trim();
@@ -765,6 +777,13 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     Effect.map((found) => found?.features.where === true),
     Effect.orElseSucceed(() => false),
   );
+
+  /** Whether this Engine's `new` takes `--idem`; false for an older one or none that answers. */
+  const newIdem = Effect.gen(function* () {
+    const command = yield* binary;
+    const version = (yield* run(agentdArgs.version(), { command })).trim();
+    return yield* Cache.get(newKeys, [command, version]);
+  }).pipe(Effect.orElseSucceed(() => false));
 
   const setModelSource = Effect.fn("AgentdCloud.setModelSource")(function* (
     modelSource: AgentdCloudModelSource,
@@ -1127,6 +1146,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     repos,
     estimate,
     routing,
+    newIdem,
     setModelSource,
   };
 });

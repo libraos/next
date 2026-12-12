@@ -461,6 +461,15 @@ export function useTaskPlan({
   const repositoryReason = gt`The repository owner must install the Cloud Workers GitHub App on this repository.`;
   const problem = (() => {
     // Cloud was asked for: local checks such as the branch gate say nothing about it.
+    // A routed dialog (or one with workspaces) has Run on, not the older checkbox.
+    if (
+      cloud.waiting &&
+      cloud.unreachable &&
+      (cloud.mode === "routing" || cloud.workspaces.length > 0)
+    )
+      return cloud.checkoutUnknown
+        ? gt`Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here.`
+        : gt`Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here.`;
     if (cloud.waiting && cloud.unreachable)
       return cloud.checkoutUnknown
         ? gt`Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and turn off Run in the cloud to run this task here.`
@@ -673,6 +682,20 @@ export function useTaskPlan({
         // Engine finds the workspace's checkout of this repository; else the workspace's own.
         ...(cloud.origin === null ? {} : { repository: cloud.origin }),
       };
+    const automatic = routed && route.local !== true;
+    const here = worker !== null && {
+      ...validation.input,
+      ...(route.noCheck === true ? { check: null } : {}),
+      cwd,
+      worker,
+      ...(automatic
+        ? {
+            where: "auto" as const,
+            budget: autoSentBudget,
+            ...(route.push === true ? { push: true } : {}),
+          }
+        : {}),
+    };
     const input =
       inWorkspace !== null
         ? inside && { ...inside, idem: requestKey(requestRef, JSON.stringify(inside)) }
@@ -685,19 +708,12 @@ export function useTaskPlan({
               cloud:
                 replacing === null ? cloud.input : { ...cloud.input, replaceSubmission: replacing },
             }
-          : worker !== null && {
-              ...validation.input,
-              ...(route.noCheck === true ? { check: null } : {}),
-              cwd,
-              worker,
+          : here && {
+              ...here,
               ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
-              ...(routed && route.local !== true
-                ? {
-                    where: "auto" as const,
-                    budget: autoSentBudget,
-                    ...(route.push === true ? { push: true } : {}),
-                  }
-                : {}),
+              // Engine may push and bill a cloud job: Start again after a lost answer is the same
+              // request, answered with the first task.
+              ...(automatic ? { idem: requestKey(requestRef, JSON.stringify(here)) } : {}),
             };
     if (!input) return { kind: "refused", reason: gt`LibraOS Engine could not start the task.` };
     // The prompt was in view for this Start: once per window, not again on the next task.

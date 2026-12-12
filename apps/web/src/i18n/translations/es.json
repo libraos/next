@@ -28404,5 +28404,10 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "Esta conexión no puede enviar informes desde este equipo."
+  "d47c5c65ae5ee25f": "Esta conexión no puede enviar informes desde este equipo.",
+  "37d5d69ca567bc98": ["La tarea ", ["taskId"], " está ofrecida en esta máquina."],
+  "1782853752c79619": "No se pudo leer el origin de este checkout. Reinténtalo o pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
+  "bf9b7c2b3bab61a4": "No se pudo contactar con LibraOS Engine. Reinténtalo o pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
+  "97d61919131947a6": "No se pudo leer el origin de este checkout para Cloud Workers. Reinténtalo o elige «Editar» y pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí.",
+  "8cc7a2ba66a63ed9": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers. Reinténtalo o elige «Editar» y pon «Ejecutar en» en «Esta máquina» para ejecutar esta tarea aquí."
 }

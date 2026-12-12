@@ -28208,5 +28208,10 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "Den här anslutningen kan inte skicka rapporter från den här datorn."
+  "d47c5c65ae5ee25f": "Den här anslutningen kan inte skicka rapporter från den här datorn.",
+  "37d5d69ca567bc98": ["Uppgift ", ["taskId"], " är erbjuden på den här datorn."],
+  "1782853752c79619": "Det gick inte att läsa den här utcheckningens origin. Försök igen, eller ställ ”Kör på” på ”Den här datorn” för att köra uppgiften här.",
+  "bf9b7c2b3bab61a4": "Det gick inte att nå LibraOS Engine. Försök igen, eller ställ ”Kör på” på ”Den här datorn” för att köra uppgiften här.",
+  "97d61919131947a6": "Det gick inte att läsa den här utcheckningens origin för Cloud Workers. Försök igen, eller välj ”Redigera” och ställ ”Kör på” på ”Den här datorn” för att köra uppgiften här.",
+  "8cc7a2ba66a63ed9": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers. Försök igen, eller välj ”Redigera” och ställ ”Kör på” på ”Den här datorn” för att köra uppgiften här."
 }

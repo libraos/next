@@ -28403,5 +28403,10 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "Esta conexão não pode enviar relatórios deste computador."
+  "d47c5c65ae5ee25f": "Esta conexão não pode enviar relatórios deste computador.",
+  "37d5d69ca567bc98": ["A tarefa ", ["taskId"], " está oferecida nesta máquina."],
+  "1782853752c79619": "Não foi possível ler o origin deste checkout. Tente novamente ou defina “Executar em” como “Esta máquina” para executar esta tarefa aqui.",
+  "bf9b7c2b3bab61a4": "Não foi possível acessar o LibraOS Engine. Tente novamente ou defina “Executar em” como “Esta máquina” para executar esta tarefa aqui.",
+  "97d61919131947a6": "Não foi possível ler o origin deste checkout para o Cloud Workers. Tente novamente ou escolha “Editar” e defina “Executar em” como “Esta máquina” para executar esta tarefa aqui.",
+  "8cc7a2ba66a63ed9": "Não foi possível acessar o LibraOS Engine para verificar o Cloud Workers. Tente novamente ou escolha “Editar” e defina “Executar em” como “Esta máquina” para executar esta tarefa aqui."
 }

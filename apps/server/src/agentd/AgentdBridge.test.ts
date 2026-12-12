@@ -4864,6 +4864,7 @@ describe("AgentdBridge cloud-first routing", () => {
       calls: Array<ReadonlyArray<string>>,
       answers: {
         readonly help?: string;
+        readonly newHelp?: string;
         readonly routed?: ProcessRunner.ProcessRunOutput;
       },
     ) =>
@@ -4873,6 +4874,8 @@ describe("AgentdBridge cloud-first routing", () => {
       if (line === "version") return Effect.succeed(output("agentd v0.1.30"));
       if (line === "handoff offer --help")
         return Effect.succeed(output(answers.help ?? ROUTING_HELP));
+      if (line === "new --help")
+        return Effect.succeed(output(answers.newHelp ?? "usage: agentd new [GOAL] [--idem KEY]"));
       if (line === "help cloud") return Effect.succeed(output("usage: agentd cloud balance"));
       if (input.args[0] === "new" && !input.args.includes("--no-start"))
         return Effect.succeed(answers.routed ?? output("{}"));
@@ -4943,6 +4946,42 @@ describe("AgentdBridge cloud-first routing", () => {
         message: refusal,
         providerRefusal: { tool: "codex", problem: "unbound" },
       });
+    }),
+  );
+
+  it.effect("sends Start's key so a retry after a lost answer makes no second task", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, {
+          routed: output(JSON.stringify({ handoff: "hof-555bbb", started: true, replayed: true })),
+        }),
+      );
+      const input = yield* decodeStartTask({ ...routedInput, idem: "next-a1" });
+      expect(yield* bridge.startTask(input)).toMatchObject({ id: "hof-555bbb", started: true });
+      expect(calls.find((args) => args[0] === "new" && args[1] !== "--help")?.slice(-2)).toEqual([
+        "--idem",
+        "next-a1",
+      ]);
+    }),
+  );
+
+  it.effect("leaves the key out for an Engine whose new doesn't take it", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, {
+          newHelp: "usage: agentd new [GOAL] [--where auto|local] [--push]",
+          routed: output(JSON.stringify({ handoff: "hof-555bbb", started: true })),
+        }),
+      );
+      const input = yield* decodeStartTask({ ...routedInput, idem: "next-a1" });
+      expect(yield* bridge.startTask(input)).toMatchObject({ id: "hof-555bbb" });
+      expect(calls.find((args) => args[0] === "new" && args[1] !== "--help")).not.toContain(
+        "--idem",
+      );
     }),
   );
 
@@ -5046,6 +5085,7 @@ describe("AgentdBridge cloud-first routing", () => {
   it.effect("continues an automatic cloud task on this machine from its checkout", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
+      let answer: object = { handoff: "hof-555fff", placement: "local", continues: "hof-555eee" };
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
         calls.push(input.args);
         const line = input.args.join(" ");
@@ -5054,17 +5094,22 @@ describe("AgentdBridge cloud-first routing", () => {
             output(JSON.stringify({ id: "hof-555eee", state: "done", origin: { dir: null } })),
           );
         if (line === "handoff continue hof-555eee --where local --session agentd-new --json")
-          return Effect.succeed(
-            output(
-              JSON.stringify({
-                handoff: "hof-555fff",
-                placement: "local",
-                continues: "hof-555eee",
-              }),
-            ),
-          );
+          return Effect.succeed(output(JSON.stringify(answer)));
         return Effect.die(`unexpected Engine call ${line}`);
       });
+      // A receipt naming only the new task is an offer, never a start the app can report.
+      expect(yield* bridge.continueTask({ id: "hof-555eee" })).toMatchObject({
+        id: "hof-555fff",
+        started: false,
+        note: expect.stringContaining("didn’t say its worker started"),
+        placement: "local",
+      });
+      answer = { handoff: "hof-555fff", state: "offered", existing: true, continues: "hof-555eee" };
+      expect(yield* bridge.continueTask({ id: "hof-555eee" })).toMatchObject({
+        started: false,
+        note: expect.stringContaining("already continues"),
+      });
+      answer = { handoff: "hof-555fff", placement: "local", started: true };
       expect(yield* bridge.continueTask({ id: "hof-555eee" })).toEqual({
         id: "hof-555fff",
         started: true,

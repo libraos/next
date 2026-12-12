@@ -28561,5 +28561,10 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "Cette connexion ne peut pas envoyer de rapports depuis cet ordinateur."
+  "d47c5c65ae5ee25f": "Cette connexion ne peut pas envoyer de rapports depuis cet ordinateur.",
+  "37d5d69ca567bc98": ["La tâche ", ["taskId"], " est proposée sur cette machine."],
+  "1782853752c79619": "Impossible de lire l’origin de ce checkout. Réessayez, ou réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "bf9b7c2b3bab61a4": "Impossible de joindre LibraOS Engine. Réessayez, ou réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "97d61919131947a6": "Impossible de lire l’origin de ce checkout pour Cloud Workers. Réessayez, ou choisissez « Modifier » et réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici.",
+  "8cc7a2ba66a63ed9": "Impossible de joindre LibraOS Engine pour vérifier Cloud Workers. Réessayez, ou choisissez « Modifier » et réglez « Exécuter sur » sur « Cette machine » pour exécuter cette tâche ici."
 }

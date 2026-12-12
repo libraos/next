@@ -249,6 +249,9 @@ function StartTaskDialog({
   const [offeredId, setOfferedId] = useState<string | null>(null);
   // An earlier submission's task agentd found: not followed as this draft's start.
   const [offeredEarlier, setOfferedEarlier] = useState(false);
+  // Engine placed an automatic task in Cloud Workers but didn't confirm it: followed, never
+  // retried here, as an explicit cloud offer is.
+  const [offeredRouted, setOfferedRouted] = useState(false);
   // The open task agentd named when it refused the dispatch: Release it or Start anyway.
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
   // The worker tool has no usable provider binding: bind it, then Start again.
@@ -290,6 +293,7 @@ function StartTaskDialog({
   // second job beside the one that may still run.
   const replaceSubmission =
     replace !== null && sameRepository(replace.repository, cloud.repository) ? replace.id : null;
+  const offeredCloud = offeredId !== null && (cloud.enabled || offeredRouted);
   const plan = useTaskPlan({
     threadRef,
     cwd,
@@ -357,7 +361,7 @@ function StartTaskDialog({
     starting || drafting || offeredId !== null || !plan.ready || githubRefusal.blocksStart;
   // A local task agentd saved but didn't dispatch: Retry dispatches it, never offering it again.
   const retryable =
-    offeredId !== null && blocking === null && !cloud.enabled && worker !== null && canRetry;
+    offeredId !== null && blocking === null && !offeredCloud && worker !== null && canRetry;
   const missing = disabled && !starting && !drafting && offeredId === null ? plan.missing : null;
   const githubId =
     cloud.githubProblem !== null || cloud.listReason !== null || githubRefusal.reason !== null
@@ -443,6 +447,7 @@ function StartTaskDialog({
         setReplace(null);
         setOfferedId(outcome.task.id);
         setOfferedEarlier(outcome.task.earlier === true);
+        setOfferedRouted(outcome.task.placement === "cloud");
         setBlocking(outcome.task.blocking ?? null);
         if (outcome.task.cloudGitHubRefusal !== undefined) {
           githubRefusal.report(outcome.task.cloudGitHubRefusal, true);
@@ -744,16 +749,16 @@ function StartTaskDialog({
           {(shownError !== null || githubRefusal.reason !== null) && (
             <OfferedCloudTask
               environmentId={environmentId}
-              taskId={offeredId !== null && cloud.enabled && !offeredEarlier ? offeredId : null}
+              taskId={offeredCloud && !offeredEarlier ? offeredId : null}
             >
               <div
                 role="alert"
                 className="space-y-1 rounded-lg border border-destructive/30 p-3 text-sm"
               >
                 {/* An earlier submission's task: its note says this draft wasn't sent. */}
-                {offeredId !== null && !(cloud.enabled && offeredEarlier) && (
+                {offeredId !== null && !(offeredCloud && offeredEarlier) && (
                   <p>
-                    {cloud.enabled
+                    {offeredCloud
                       ? gt`LibraOS Engine saved task ${{ taskId: offeredId }}, but it didn’t start in Cloud Workers. Check Background tasks for updates before trying again.`
                       : gt`Task ${{ taskId: offeredId }} was offered but did not start.`}
                   </p>

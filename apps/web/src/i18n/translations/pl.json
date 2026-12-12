@@ -30177,5 +30177,10 @@
       "v": "v"
     }
   ],
-  "d47c5c65ae5ee25f": "To połączenie nie może wysyłać raportów z tego komputera."
+  "d47c5c65ae5ee25f": "To połączenie nie może wysyłać raportów z tego komputera.",
+  "37d5d69ca567bc98": ["Task ", ["taskId"], " is offered on this machine."],
+  "1782853752c79619": "Couldn’t read this checkout’s origin. Retry, or set Run on to This machine to run this task here.",
+  "bf9b7c2b3bab61a4": "Couldn’t reach LibraOS Engine. Retry, or set Run on to This machine to run this task here.",
+  "97d61919131947a6": "Couldn’t read this checkout’s origin for Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here.",
+  "8cc7a2ba66a63ed9": "Couldn’t reach LibraOS Engine to check Cloud Workers. Retry, or choose Edit and set Run on to This machine to run this task here."
 }

@@ -330,7 +330,10 @@ export const agentdArgs = {
     "--cwd",
     input.cwd,
     ...(input.push === true ? ["--push"] : []),
+    // A retry with the key answers the first task: never a second worker, push or cloud job.
+    ...(input.idem === undefined ? [] : ["--idem", input.idem]),
   ],
+  newHelp: () => ["new", "--help"],
   // Engine finds the workspace's checkout of the repository and starts the task's worker there.
   newInWorkspace: (input: AgentdStartTaskInput & { readonly workspace: string }) => [
     "workspace",

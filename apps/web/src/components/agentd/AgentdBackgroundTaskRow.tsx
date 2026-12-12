@@ -362,10 +362,18 @@ function ContinueLocallyButton(props: {
       setError(formatEnvironmentQueryError(result.cause, resolve));
       return;
     }
-    toastManager.add({
-      type: "success",
-      title: gt`Started task ${{ taskId: result.value.id }} on this machine.`,
-    });
+    toastManager.add(
+      result.value.started
+        ? {
+            type: "success",
+            title: gt`Started task ${{ taskId: result.value.id }} on this machine.`,
+          }
+        : {
+            type: "info",
+            title: gt`Task ${{ taskId: result.value.id }} is offered on this machine.`,
+            ...(result.value.note === null ? {} : { description: result.value.note }),
+          },
+    );
   };
 
   return (

@@ -3704,6 +3704,39 @@ it("lets Engine place a task by default, needing no dollar budget, when the acco
   await expect.element(page.getByText("Runs on a Cloud Worker.")).toBeVisible();
 });
 
+it("repeats an automatic Start's key after a lost answer and follows a cloud offer Engine kept pending", async () => {
+  setupRouting();
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ notSetUp: false, message: "timed out" })),
+      ),
+    )
+    .mockResolvedValueOnce(
+      AsyncResult.success({ id: "hof-aabbcc", started: false, note: null, placement: "cloud" }),
+    );
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await start.click();
+  await expect.element(page.getByText("timed out")).toBeVisible();
+  await start.click();
+  const keys = state.start.mock.calls.map(([call]) => (call.input as { idem?: string }).idem);
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).toMatch(/^next-/);
+  expect(keys[1]).toBe(keys[0]);
+  // Engine owns the pending cloud offer: no local Retry it would refuse.
+  await expect
+    .element(
+      page.getByText(
+        "LibraOS Engine saved task hof-aabbcc, but it didn’t start in Cloud Workers. Check Background tasks for updates before trying again.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});
+
 it("says an automatic cloud task's cap from credits and what recent jobs on its worker's tool cost", async () => {
   setupRouting({ funding: "credits", availableNowPercent: null });
   state.defaults = { estimate: { ...estimate, low: 0.1, high: 0.2 }, check: null };
