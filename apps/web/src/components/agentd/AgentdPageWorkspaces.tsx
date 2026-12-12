@@ -168,7 +168,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
         )
       ) : data === null ? (
         <AgentdLoading />
-      ) : data.state === "failed" && needsAccount ? null : data.state === "failed" ? (
+      ) : data.state === "failed" && !needsAccount ? (
         <WorkspaceError error={data.error} />
       ) : (
         <div className="space-y-3 text-sm">
