@@ -164,6 +164,26 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdCustomizeConnectorRemove,
       scheduler,
     }),
+    connectorProbe: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-probe",
+      tag: WS_METHODS.agentdCustomizeConnectorProbe,
+      scheduler,
+    }),
+    connectorConnectStart: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-connect-start",
+      tag: WS_METHODS.agentdCustomizeConnectorConnectStart,
+      scheduler,
+    }),
+    connectorConnectComplete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-connect-complete",
+      tag: WS_METHODS.agentdCustomizeConnectorConnectComplete,
+      scheduler,
+    }),
+    connectorDisconnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-disconnect",
+      tag: WS_METHODS.agentdCustomizeConnectorDisconnect,
+      scheduler,
+    }),
     skillRead: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:skill-read",
       tag: WS_METHODS.agentdCustomizeSkillRead,

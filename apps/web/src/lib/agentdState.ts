@@ -262,6 +262,10 @@ export function useAgentdCustomizeCommands() {
     connectorSetEnabled: useAtomCommand(agentdEnvironment.connectorSetEnabled, quiet),
     connectorAdd: useAtomCommand(agentdEnvironment.connectorAdd, quiet),
     connectorRemove: useAtomCommand(agentdEnvironment.connectorRemove, quiet),
+    connectorProbe: useAtomCommand(agentdEnvironment.connectorProbe, quiet),
+    connectorConnectStart: useAtomCommand(agentdEnvironment.connectorConnectStart, quiet),
+    connectorConnectComplete: useAtomCommand(agentdEnvironment.connectorConnectComplete, quiet),
+    connectorDisconnect: useAtomCommand(agentdEnvironment.connectorDisconnect, quiet),
     skillSetEnabled: useAtomCommand(agentdEnvironment.skillSetEnabled, quiet),
   };
 }

@@ -1,3 +1,8 @@
+// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeCrypto from "node:crypto";
+import * as NodeHttp from "node:http";
+
+import * as NodeCryptoLayer from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -6,6 +11,7 @@ import {
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -13,6 +19,9 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as ServerConfig from "../config.ts";
+import * as McpClientOAuth from "../mcp/McpClientOAuth.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -48,6 +57,7 @@ const withService = <A, E>(
     readonly fs: FileSystem.FileSystem;
   }) => Effect.Effect<A, E>,
   gatewayMcp?: Layer.Layer<GatewayMcp.GatewayMcpService>,
+  app?: { readonly mcpGatewayEnabled: boolean },
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -83,6 +93,7 @@ const withService = <A, E>(
         [opencodeId]: { driver: "opencode", enabled: true },
         [piId]: { driver: "pi", enabled: true },
       },
+      ...(app === undefined ? {} : { mcpGatewayEnabled: app.mcpGatewayEnabled }),
     });
     const projects = Layer.mock(ProjectStore.ProjectStoreV2)({
       get: (id) =>
@@ -111,14 +122,28 @@ const withService = <A, E>(
     });
     // git: not a repository, so the project's own folder is Claude's key.
     const runner = Layer.succeed(ProcessRunner.ProcessRunner, { run: notFound });
+    // Upstream's MCP sign-in, its secrets in a temp state folder.
+    const oauth =
+      app === undefined
+        ? Layer.empty
+        : McpClientOAuth.layer.pipe(
+            Layer.provideMerge(ServerSecretStore.layer),
+            Layer.provideMerge(
+              ServerConfig.layerTest(process.cwd(), { prefix: "agentd-connectors-oauth-test-" }),
+            ),
+            Layer.provideMerge(NodeCryptoLayer.layer),
+          );
     const layer = AgentdConnectors.layer.pipe(
-      Layer.provide(Layer.mergeAll(settings, projects, plugins, runner, gatewayMcp ?? Layer.empty)),
+      Layer.provide(
+        Layer.mergeAll(settings, projects, plugins, runner, gatewayMcp ?? Layer.empty, oauth),
+      ),
     );
     // The default instances resolve their homes here too, never the real one.
     const inTempHome = Effect.provideService(HostProcess.HomeDirectory, dir);
-    const connectors = yield* AgentdConnectors.AgentdConnectorsService.pipe(
-      Effect.provide(layer),
-      inTempHome,
+    // Built in the test's scope: the sign-in's secret store lives as long as the test.
+    const connectors = Context.get(
+      yield* Layer.build(layer).pipe(inTempHome),
+      AgentdConnectors.AgentdConnectorsService,
     );
     return yield* use({ connectors, configFile, cwd, fs }).pipe(inTempHome);
   }).pipe(
@@ -155,7 +180,221 @@ const gatewayMcpMock = () => {
   return { layer, switched };
 };
 
+interface FakeOAuthMcp {
+  readonly url: string;
+  readonly tokens: Array<string>;
+  /** Approves at the authorization page and returns where the browser lands. */
+  readonly approve: (authorizationUrl: string) => string;
+}
+
+const base64Url = (bytes: Buffer) => bytes.toString("base64url");
+
+/**
+ * A remote MCP server that signs in with OAuth as the MCP authorization spec has it: a 401
+ * naming its resource metadata, RFC 9728 and RFC 8414 metadata, dynamic client registration,
+ * PKCE S256 and the resource parameter, which its token endpoint requires.
+ */
+const fakeOAuthMcp = Effect.acquireRelease(
+  Effect.promise(
+    () =>
+      new Promise<FakeOAuthMcp & { readonly close: () => void }>((resolve) => {
+        const challenges = new Map<string, { challenge: string; resource: string }>();
+        const tokens: Array<string> = [];
+        let base = "";
+        const server = NodeHttp.createServer((request, response) => {
+          let body = "";
+          request.on("data", (chunk) => (body += chunk));
+          request.on("end", () => {
+            const json = (status: number, value: unknown) => {
+              response.writeHead(status, { "content-type": "application/json" });
+              response.end(JSON.stringify(value));
+            };
+            const path = (request.url ?? "").split("?")[0] ?? "";
+            if (path === "/mcp") {
+              const bearer = request.headers.authorization?.replace(/^Bearer /, "");
+              if (bearer !== undefined && tokens.includes(bearer)) return json(200, {});
+              response.writeHead(401, {
+                "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"`,
+              });
+              return response.end();
+            }
+            if (path === "/.well-known/oauth-protected-resource/mcp") {
+              return json(200, { resource: `${base}/mcp`, authorization_servers: [base] });
+            }
+            if (path === "/.well-known/oauth-authorization-server") {
+              return json(200, {
+                issuer: base,
+                authorization_endpoint: `${base}/authorize`,
+                token_endpoint: `${base}/token`,
+                registration_endpoint: `${base}/register`,
+                code_challenge_methods_supported: ["S256"],
+                token_endpoint_auth_methods_supported: ["none"],
+              });
+            }
+            if (path === "/register" && request.method === "POST") {
+              return json(201, { client_id: "next-client" });
+            }
+            if (path === "/token" && request.method === "POST") {
+              const form = new URLSearchParams(body);
+              const code = form.get("code") ?? "";
+              const expected = challenges.get(code);
+              const verifier = form.get("code_verifier") ?? "";
+              const computed = base64Url(NodeCrypto.createHash("sha256").update(verifier).digest());
+              if (
+                expected === undefined ||
+                form.get("grant_type") !== "authorization_code" ||
+                form.get("client_id") !== "next-client" ||
+                form.get("resource") !== expected.resource ||
+                computed !== expected.challenge
+              ) {
+                return json(400, { error: "invalid_grant" });
+              }
+              challenges.delete(code);
+              const token = `token-${tokens.length + 1}`;
+              tokens.push(token);
+              return json(200, { access_token: token, token_type: "Bearer", expires_in: 3600 });
+            }
+            return json(404, {});
+          });
+        });
+        server.listen(0, "127.0.0.1", () => {
+          base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+          resolve({
+            url: `${base}/mcp`,
+            tokens,
+            approve: (authorizationUrl) => {
+              const page = new URL(authorizationUrl);
+              const params = page.searchParams;
+              if (
+                `${page.origin}${page.pathname}` !== `${base}/authorize` ||
+                params.get("code_challenge_method") !== "S256" ||
+                params.get("resource") !== `${base}/mcp`
+              ) {
+                throw new Error("unexpected authorization request");
+              }
+              const code = `code-${challenges.size + 1}`;
+              challenges.set(code, {
+                challenge: params.get("code_challenge") ?? "",
+                resource: params.get("resource") ?? "",
+              });
+              const landing = new URL(params.get("redirect_uri") ?? "");
+              landing.searchParams.set("code", code);
+              landing.searchParams.set("state", params.get("state") ?? "");
+              return landing.toString();
+            },
+            close: () => server.close(),
+          });
+        });
+      }),
+  ),
+  (server) => Effect.sync(server.close),
+);
+
 describe("AgentdConnectors", () => {
+  it.effect(
+    "adds an OAuth server by its URL alone, and Connect signs it in until it is connected",
+    () =>
+      Effect.gen(function* () {
+        const mcp = yield* fakeOAuthMcp;
+        yield* withService(
+          ({ connectors }) =>
+            Effect.gen(function* () {
+              expect(yield* connectors.probe({ url: mcp.url })).toEqual({ signIn: "oauth" });
+              const added = yield* connectors.add({
+                name: "casebook",
+                scope: "app",
+                server: { transport: "http", url: mcp.url, headers: {} },
+              });
+              expect(added.app?.connectors).toEqual([
+                {
+                  name: "casebook",
+                  transport: "http",
+                  url: mcp.url,
+                  envNames: [],
+                  headerNames: [],
+                  scope: "app",
+                  enabled: true,
+                  toggle: "none",
+                  removable: true,
+                  signIn: "needsSignIn",
+                },
+              ]);
+
+              const { authorizationUrl } = yield* connectors.connectStart({ name: "casebook" });
+              const landing = mcp.approve(authorizationUrl);
+              const connected = yield* connectors.connectComplete({
+                name: "casebook",
+                callbackUrl: landing,
+              });
+              expect(connected.app?.connectors[0]?.signIn).toBe("signedIn");
+              expect(mcp.tokens).toEqual(["token-1"]);
+              expect(JSON.stringify(connected)).not.toContain("token-1");
+
+              // Sign out is the way back, and Connect works again after it.
+              const signedOut = yield* connectors.disconnect({ name: "casebook" });
+              expect(signedOut.app?.connectors[0]?.signIn).toBe("needsSignIn");
+              const again = yield* connectors.connectStart({ name: "casebook" });
+              const reconnected = yield* connectors.connectComplete({
+                name: "casebook",
+                callbackUrl: mcp.approve(again.authorizationUrl),
+              });
+              expect(reconnected.app?.connectors[0]?.signIn).toBe("signedIn");
+
+              const removed = yield* connectors.remove({
+                instanceId: claudeId,
+                name: "casebook",
+                scope: "app",
+              });
+              expect(removed.app?.connectors).toEqual([]);
+            }),
+          undefined,
+          { mcpGatewayEnabled: true },
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("a server without OAuth keeps its headers, and Connect waits for the gateway", () =>
+    Effect.gen(function* () {
+      const mcp = yield* fakeOAuthMcp;
+      yield* withService(
+        ({ connectors }) =>
+          Effect.gen(function* () {
+            // Nothing listens on port 9 of this machine.
+            expect(yield* connectors.probe({ url: "http://127.0.0.1:9/mcp" })).toEqual({
+              signIn: "unreachable",
+            });
+            const withHeaders = yield* connectors.add({
+              name: "keyed",
+              scope: "app",
+              server: {
+                transport: "http",
+                url: "http://127.0.0.1:9/mcp",
+                headers: { Authorization: SECRET },
+              },
+            });
+            const keyed = withHeaders.app?.connectors.find((row) => row.name === "keyed");
+            expect(keyed).toMatchObject({ headerNames: ["Authorization"], signIn: "error" });
+            expect(JSON.stringify(withHeaders)).not.toContain(SECRET);
+
+            const added = yield* connectors.add({
+              name: "casebook",
+              scope: "app",
+              server: { transport: "http", url: mcp.url, headers: {} },
+            });
+            expect(added.app?.gatewayEnabled).toBe(false);
+            expect(added.app?.connectors.find((row) => row.name === "casebook")).toMatchObject({
+              signIn: "needsSignIn",
+              connectReason: expect.stringContaining("MCP gateway"),
+            });
+            const refused = yield* connectors.connectStart({ name: "casebook" }).pipe(Effect.flip);
+            expect(refused.reason).toBe("unsupported");
+          }),
+        undefined,
+        { mcpGatewayEnabled: false },
+      );
+    }).pipe(Effect.scoped),
+  );
+
   it.effect(
     "a connected gateway's server is a row of Claude, Codex and OpenCode with one switch",
     () => {
