@@ -486,6 +486,8 @@ import {
   AgentdWorkspaceCredentialInput,
   AgentdWorkspaceCredential,
   AgentdWorkspaces,
+  AgentdWorkspaceTask,
+  AgentdWorkspaceTaskInput,
   AgentdWorkspaceTasks,
   AgentdWorkspaceDefaults,
   AgentdWorkspaceGatewayKey,
@@ -576,9 +578,12 @@ import {
   LibraosPlanOverageResult,
 } from "./libraosGateway.ts";
 import {
+  RelayHostApproveInput,
   RelayHostError,
   RelayHostRevokeInput,
   RelayHostRevokeResult,
+  RelayHostSetOffInput,
+  RelayHostSetRequireApprovalInput,
   RelayHostStatus,
 } from "./relayHost.ts";
 import {
@@ -973,6 +978,7 @@ export const WS_METHODS = {
   agentdCloudEstimate: "agentd.cloudEstimate",
   agentdWorkspaces: "agentd.workspaces",
   agentdWorkspaceTasks: "agentd.workspaceTasks",
+  agentdWorkspaceTask: "agentd.workspaceTask",
   agentdWorkspaceDefaults: "agentd.workspaceDefaults",
   agentdWorkspaceGatewayKey: "agentd.workspaceGatewayKey",
   agentdWorkspaceAction: "agentd.workspaceAction",
@@ -1051,6 +1057,9 @@ export const WS_METHODS = {
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
   relayHostDisconnect: "relayHost.disconnect",
+  relayHostSetOff: "relayHost.setOff",
+  relayHostSetRequireApproval: "relayHost.setRequireApproval",
+  relayHostApprove: "relayHost.approve",
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -3122,6 +3131,13 @@ const WsAgentdWorkspaceTasksRpc = Rpc.make(WS_METHODS.agentdWorkspaceTasks, {
   error: AgentdRpcError,
 });
 
+// One workspace task's details; Engine reads inside only when its record is due, never waking it.
+const WsAgentdWorkspaceTaskRpc = Rpc.make(WS_METHODS.agentdWorkspaceTask, {
+  payload: AgentdWorkspaceTaskInput,
+  success: AgentdWorkspaceTask,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceDefaultsRpc = Rpc.make(WS_METHODS.agentdWorkspaceDefaults, {
   payload: Schema.Struct({}),
   success: AgentdWorkspaceDefaults,
@@ -3506,6 +3522,24 @@ const WsRelayHostRevokeDeviceRpc = Rpc.make(WS_METHODS.relayHostRevokeDevice, {
 
 const WsRelayHostDisconnectRpc = Rpc.make(WS_METHODS.relayHostDisconnect, {
   payload: Schema.Struct({}),
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostSetOffRpc = Rpc.make(WS_METHODS.relayHostSetOff, {
+  payload: RelayHostSetOffInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostSetRequireApprovalRpc = Rpc.make(WS_METHODS.relayHostSetRequireApproval, {
+  payload: RelayHostSetRequireApprovalInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostApproveRpc = Rpc.make(WS_METHODS.relayHostApprove, {
+  payload: RelayHostApproveInput,
   success: RelayHostStatus,
   error: RelayHostRpcError,
 });
@@ -3910,6 +3944,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudEstimateRpc,
   WsAgentdWorkspacesRpc,
   WsAgentdWorkspaceTasksRpc,
+  WsAgentdWorkspaceTaskRpc,
   WsAgentdWorkspaceDefaultsRpc,
   WsAgentdWorkspaceGatewayKeyRpc,
   WsAgentdWorkspaceActionRpc,
@@ -3987,6 +4022,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
   WsRelayHostDisconnectRpc,
+  WsRelayHostSetOffRpc,
+  WsRelayHostSetRequireApprovalRpc,
+  WsRelayHostApproveRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationV2GetNativeChildWorkRpc,

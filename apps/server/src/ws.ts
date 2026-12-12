@@ -318,6 +318,8 @@ import {
   workerGatewayRecordText,
   workerGatewayKeyFile,
 } from "./agentd/workerGatewaySetting.ts";
+import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import { setLibraosActivityPublishing } from "./agentd/relay/libraosRelay.ts";
 import { makeRelayHostRpc } from "./agentd/relay/relayHostRpc.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
@@ -2237,7 +2239,13 @@ export const layerWsRpc = (
       const hostedKnowledge = yield* HostedKnowledge.HostedKnowledgeService;
       const libraosGateway = yield* LibraosGateway.LibraosGateway;
       const customGateway = yield* CustomGateway.CustomGateway;
-      const relayHost = makeRelayHostRpc(config.stateDir);
+      const relaySecrets = yield* ServerSecretStore.ServerSecretStore;
+      const relayHost = makeRelayHostRpc(config.stateDir, {
+        setActivityPublishing: (on) =>
+          setLibraosActivityPublishing(on).pipe(
+            Effect.provideService(ServerSecretStore.ServerSecretStore, relaySecrets),
+          ),
+      });
       const secretPaths = yield* Path.Path;
       const workerGatewayFiles = yield* FileSystem.FileSystem;
       const workerGatewayRecordPath = secretPaths.join(
@@ -4850,6 +4858,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
         [WS_METHODS.agentdWorkspaces]: (_input) => agentd.workspaces(),
         [WS_METHODS.agentdWorkspaceTasks]: (_input) => agentd.workspaceTasks(),
+        [WS_METHODS.agentdWorkspaceTask]: (input) => agentd.workspaceTask(input),
         [WS_METHODS.agentdWorkspaceDefaults]: (_input) => agentd.workspaceDefaults(),
         [WS_METHODS.agentdWorkspaceAction]: (input) => agentd.workspaceAction(input),
         [WS_METHODS.agentdWorkspaceAgentAccess]: (input) => agentd.workspaceAgentAccess(input),
@@ -4859,7 +4868,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdWorkspaceCredential]: (input) => agentd.workspaceCredential(input),
         [WS_METHODS.agentdWorkspaceSession]: (input) =>
           workspaceSessions
-            .session(input)
+            .session(input, currentSession.subject === "desktop-bootstrap")
             .pipe(Effect.provideService(TerminalManager.TerminalManager, terminalManager)),
         [WS_METHODS.agentdWorkspacePorts]: (input) => workspaceSessions.ports(input),
         [WS_METHODS.agentdCloudReview]: (input) =>
@@ -4964,6 +4973,10 @@ export const layerWsRpc = (
         [WS_METHODS.relayHostStatus]: (_input) => relayHost.status(),
         [WS_METHODS.relayHostRevokeDevice]: (input) => relayHost.revokeDevice(input.deviceId),
         [WS_METHODS.relayHostDisconnect]: (_input) => relayHost.disconnect(),
+        [WS_METHODS.relayHostSetOff]: (input) => relayHost.setOff(input.off),
+        [WS_METHODS.relayHostSetRequireApproval]: (input) =>
+          relayHost.setRequireApproval(input.requireApproval),
+        [WS_METHODS.relayHostApprove]: (input) => relayHost.approve(input.deviceId),
         [WS_METHODS.libraosGatewayStatus]: (_input) => libraosGateway.status,
         [WS_METHODS.libraosGatewayConnect]: (input) => libraosGateway.connect(input.key),
         [WS_METHODS.libraosGatewayDisconnect]: (_input) => libraosGateway.disconnect,

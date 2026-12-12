@@ -1,6 +1,7 @@
 import {
   type AgentdCloudEstimateInput,
   type AgentdCloudReposInput,
+  type AgentdWorkspaceTaskInput,
   type AgentdTaskProgress,
   WS_METHODS,
 } from "@t3tools/contracts";
@@ -366,6 +367,16 @@ export function createAgentdEnvironmentAtoms<R, E>(
       execute: (_input: Record<string, never>) =>
         request(WS_METHODS.agentdWorkspaceTasks, {}).pipe(
           whenUnknownRequest(WS_METHODS.agentdWorkspaceTasks, []),
+        ),
+    }),
+    // One workspace task opened in Background tasks; Engine reads inside at most every 5 seconds
+    // while it is open, and never wakes a saved workspace. Null: a server older than the read.
+    workspaceTask: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:workspace-task",
+      staleTimeMs: 5_000,
+      execute: (input: AgentdWorkspaceTaskInput) =>
+        request(WS_METHODS.agentdWorkspaceTask, input).pipe(
+          whenUnknownRequest(WS_METHODS.agentdWorkspaceTask, null),
         ),
     }),
     // Engine caches this gateway read; it opens no connection to a workspace.

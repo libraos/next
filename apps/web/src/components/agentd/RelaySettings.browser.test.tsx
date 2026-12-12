@@ -20,7 +20,9 @@ const state = vi.hoisted(() => ({
   canRevoke: true,
   policy: undefined as ManagedPolicySummary | undefined,
   revoke: vi.fn(),
-  disconnect: vi.fn(),
+  approve: vi.fn(),
+  setOff: vi.fn(),
+  setRequireApproval: vi.fn(),
   confirm: vi.fn(),
   signInStart: vi.fn(),
   signInWait: vi.fn(),
@@ -37,10 +39,14 @@ vi.mock("../../lib/relayHostState", () => ({
   useRelayHostCommands: () => ({
     canRevoke: state.canRevoke,
     revokeDevice: state.revoke,
-    canDisconnect: state.canRevoke,
-    disconnect: state.disconnect,
+    canChange: state.canRevoke,
+    approve: state.approve,
+    setOff: state.setOff,
+    setRequireApproval: state.setRequireApproval,
   }),
 }));
+// The code is a credential made by the server; its own test covers it.
+vi.mock("./relay/PhonePairingCode", () => ({ PhonePairingCode: () => <p>code to scan</p> }));
 vi.mock("../../lib/libraosGatewayState", () => ({
   openLibraosSignInPage: () => {},
   useLibraosGatewayCommands: () => ({
@@ -65,21 +71,41 @@ import { RelaySettings } from "./RelaySettings";
 const environmentId = "env-1" as EnvironmentId;
 const PAIRED = "2026-01-01T10:00:00.000Z";
 
+const NONE: RelayHostStatus = { relay: null, devices: [], pending: [], requireApproval: false };
+
 const connected: RelayHostStatus = {
   relay: {
     relayUrl: "https://relay.example.com",
     hostId: "host-1",
     online: true,
     notAllowed: false,
+    removed: false,
     libraos: false,
+    off: false,
   },
   devices: [
-    { deviceId: "dev-1", label: "My phone", addedAt: PAIRED, lastConnectedAt: PAIRED },
-    { deviceId: "dev-2", label: "", addedAt: PAIRED, lastConnectedAt: null },
+    {
+      deviceId: "dev-1",
+      label: "My phone",
+      addedAt: PAIRED,
+      lastConnectedAt: PAIRED,
+      kind: "paired",
+    },
+    { deviceId: "dev-2", label: "", addedAt: PAIRED, lastConnectedAt: null, kind: "paired" },
   ],
+  pending: [],
+  requireApproval: false,
 };
 
-type Mocked = "revoke" | "disconnect" | "confirm" | "signInStart" | "signInWait" | "signInCancel";
+type Mocked =
+  | "revoke"
+  | "approve"
+  | "setOff"
+  | "setRequireApproval"
+  | "confirm"
+  | "signInStart"
+  | "signInWait"
+  | "signInCancel";
 
 function setup(overrides: Partial<Omit<typeof state, Mocked>> = {}) {
   Object.assign(state, {
@@ -91,7 +117,9 @@ function setup(overrides: Partial<Omit<typeof state, Mocked>> = {}) {
     ...overrides,
   });
   state.confirm.mockReset().mockResolvedValue(true);
-  state.disconnect.mockReset().mockResolvedValue(AsyncResult.success({ relay: null, devices: [] }));
+  for (const command of [state.approve, state.setOff, state.setRequireApproval]) {
+    command.mockReset().mockResolvedValue(AsyncResult.success(NONE));
+  }
   state.signInStart.mockReset().mockResolvedValue(
     AsyncResult.success({
       purpose: "relay",
@@ -125,14 +153,14 @@ it("shows the relay, its connection and each relay device with when it last conn
 });
 
 it("says how to turn the relay on when this computer has none", async () => {
-  setup({ status: { relay: null, devices: [] } });
+  setup({ status: NONE });
   await using _screen = await render(<RelaySettings />);
   await expect.element(page.getByText("Remote access is off")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Turn on remote access" })).toBeVisible();
   await expect
     .element(page.getByText("lnext relay connect <relay-url> --token <token>"))
     .toBeVisible();
-  await expect.element(page.getByText(/No devices are paired through the relay/)).toBeVisible();
+  await expect.element(page.getByText(/No devices reach this computer/)).toBeVisible();
 });
 
 it("revokes a device only after the person confirms", async () => {
@@ -182,7 +210,7 @@ it("offers no Revoke to a session that cannot change access, and nothing to one 
 });
 
 it("turns on remote access with a LibraOS sign-in for the relay", async () => {
-  setup({ status: { relay: null, devices: [] } });
+  setup({ status: NONE });
   let finish: (value: unknown) => void = () => {};
   state.signInWait.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   await using _screen = await render(<RelaySettings />);
@@ -197,7 +225,7 @@ it("turns on remote access with a LibraOS sign-in for the relay", async () => {
 });
 
 it("shows the plan message with Plans when the account's plan has no remote access", async () => {
-  setup({ status: { relay: null, devices: [] } });
+  setup({ status: NONE });
   state.signInWait.mockResolvedValue(
     AsyncResult.failure(
       Cause.fail(
@@ -214,20 +242,96 @@ it("shows the plan message with Plans when the account's plan has no remote acce
   await expect
     .element(page.getByRole("link", { name: "Open Plans" }))
     .toHaveAttribute("href", "https://console.libraos.com/plans");
+  // A sign-in that cannot succeed is not offered again.
+  await expect
+    .element(page.getByRole("button", { name: "Turn on remote access" }))
+    .not.toBeInTheDocument();
 });
 
-it("turns off LibraOS remote access after the person confirms, and shows a refused plan", async () => {
+it("turns LibraOS remote access off and on with a switch, and shows a refused plan", async () => {
   const libraos: RelayHostStatus = {
     ...connected,
     relay: { ...connected.relay!, online: false, notAllowed: true, libraos: true },
   };
   setup({ status: libraos });
+  {
+    await using _screen = await render(<RelaySettings />);
+    await expect.element(page.getByRole("link", { name: "Open Plans" })).toBeVisible();
+    await page.getByRole("switch", { name: "Remote access through LibraOS" }).click();
+    await vi.waitFor(() =>
+      expect(state.setOff).toHaveBeenCalledExactlyOnceWith({ environmentId, input: { off: true } }),
+    );
+  }
+  // Off: it says so, the code is for this network, and the switch turns it on without a sign-in.
+  setup({ status: { ...libraos, relay: { ...libraos.relay!, off: true, notAllowed: false } } });
   await using _screen = await render(<RelaySettings />);
-  await expect.element(page.getByText("Remote access through LibraOS")).toBeVisible();
-  await expect.element(page.getByRole("link", { name: "Open Plans" })).toBeVisible();
-  await page.getByRole("button", { name: "Turn off" }).click();
+  await expect.element(page.getByText("Off", { exact: true })).toBeVisible();
+  await page.getByRole("switch", { name: "Remote access through LibraOS" }).click();
   await vi.waitFor(() =>
-    expect(state.disconnect).toHaveBeenCalledExactlyOnceWith({ environmentId, input: {} }),
+    expect(state.setOff).toHaveBeenCalledExactlyOnceWith({ environmentId, input: { off: false } }),
+  );
+  expect(state.signInStart).not.toHaveBeenCalled();
+});
+
+it("says LibraOS no longer has this computer, and turns remote access on again", async () => {
+  setup({
+    status: {
+      ...connected,
+      relay: { ...connected.relay!, online: false, removed: true, libraos: true },
+    },
+  });
+  await using _screen = await render(<RelaySettings />);
+  await expect.element(page.getByText("Removed", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/LibraOS no longer has this computer/)).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Turn on remote access" })).toBeVisible();
+});
+
+it("lists account phones apart from paired ones, and lets a waiting phone in or not", async () => {
+  setup({
+    status: {
+      relay: { ...connected.relay!, libraos: true },
+      devices: [
+        {
+          deviceId: "acc-1",
+          label: "Jo's phone",
+          addedAt: PAIRED,
+          lastConnectedAt: PAIRED,
+          kind: "account",
+        },
+        connected.devices[0]!,
+      ],
+      pending: [{ deviceId: "wait-1", label: "Sam's phone", requestedAt: PAIRED }],
+      requireApproval: true,
+    },
+  });
+  await using _screen = await render(<RelaySettings />);
+  await expect.element(page.getByText(/Signed in to your LibraOS account · added/)).toBeVisible();
+  await expect.element(page.getByText(/^Paired /)).toBeVisible();
+  await expect.element(page.getByText("Waiting for your approval")).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Ask before a new phone connects" }))
+    .toBeChecked();
+
+  await page.getByRole("button", { name: "Approve Sam's phone" }).click();
+  await vi.waitFor(() =>
+    expect(state.approve).toHaveBeenCalledExactlyOnceWith({
+      environmentId,
+      input: { deviceId: "wait-1" },
+    }),
+  );
+  await page.getByRole("button", { name: "Decline Sam's phone" }).click();
+  await vi.waitFor(() =>
+    expect(state.revoke).toHaveBeenCalledExactlyOnceWith({
+      environmentId,
+      input: { deviceId: "wait-1" },
+    }),
+  );
+  await page.getByRole("switch", { name: "Ask before a new phone connects" }).click();
+  await vi.waitFor(() =>
+    expect(state.setRequireApproval).toHaveBeenCalledExactlyOnceWith({
+      environmentId,
+      input: { requireApproval: false },
+    }),
   );
 });
 
@@ -238,7 +342,7 @@ const REMOTE_CLIENTS_OFF: ManagedPolicySummary = {
 };
 
 it("offers no LibraOS sign-in when the managed policy keeps remote clients out", async () => {
-  setup({ status: { relay: null, devices: [] }, policy: REMOTE_CLIENTS_OFF });
+  setup({ status: NONE, policy: REMOTE_CLIENTS_OFF });
   await using _screen = await render(<RelaySettings />);
   await expect
     .element(page.getByText("Example Corp's policy does not allow connecting from other devices."))
@@ -249,7 +353,7 @@ it("offers no LibraOS sign-in when the managed policy keeps remote clients out",
   expect(state.signInStart).not.toHaveBeenCalled();
 });
 
-it("says the policy keeps a registered relay off, and still lets it be turned off", async () => {
+it("says the policy keeps a registered relay from connecting, and still lets it be turned off", async () => {
   setup({
     status: { ...connected, relay: { ...connected.relay!, online: false, libraos: true } },
     policy: REMOTE_CLIENTS_OFF,
@@ -259,7 +363,9 @@ it("says the policy keeps a registered relay off, and still lets it be turned of
     .element(page.getByText("Example Corp's policy does not allow connecting from other devices."))
     .toBeVisible();
   await expect.element(page.getByText("Not allowed")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Turn off" })).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Remote access through LibraOS" }))
+    .toBeEnabled();
 });
 
 it("offers the plans when the relay refuses this computer for its plans", async () => {
@@ -271,7 +377,9 @@ it("offers the plans when the relay refuses this computer for its plans", async 
         hostId: "host-1",
         online: false,
         notAllowed: true,
+        removed: false,
         libraos: false,
+        off: false,
       },
     },
   });

@@ -352,6 +352,12 @@ jobs:
           for key in linux-x64 linux-arm64 darwin-arm64; do
             test -s "t3-$VERSION-$key.tar.gz" || { echo "::error::missing t3-$VERSION-$key.tar.gz"; ls -l; exit 1; }
           done
+          # Copies without the version let libraos.com link to
+          # releases/latest/download/LibraOS-Next-<arch>.<ext>, which always gives the latest
+          # release. The updater manifests keep naming the versioned files.
+          for s in arm64.dmg x64.dmg x64.exe amd64.deb; do
+            cp "LibraOS-Next-$VERSION-$s" "LibraOS-Next-$s"
+          done
           sha256sum LibraOS-Next-* t3-* > SHA256SUMS
           # The installers were built with these lines: the published archives must be the same.
           grep ' t3-' SHA256SUMS | diff - cli-SHA256SUMS ||

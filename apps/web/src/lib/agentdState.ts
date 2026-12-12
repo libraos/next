@@ -356,7 +356,7 @@ export function useAgentdCloudRepos(query: string | null, target: EnvironmentId 
 }
 
 /** Engine's workspaces, this computer's and the account's others. */
-export function useAgentdWorkspaces(target: EnvironmentId) {
+export function useAgentdWorkspaces(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaces({ environmentId, input: {} }),
@@ -378,6 +378,18 @@ export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaceTasks({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
+/** One task in a workspace, while its row is open. */
+export function useAgentdWorkspaceTask(
+  target: EnvironmentId,
+  input: { readonly name: string; readonly id: string },
+) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workspaceTask({ environmentId, input }),
     useMessages(),
   );
 }

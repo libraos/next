@@ -20,6 +20,15 @@ export interface StoredRelayRoute {
   readonly pairingCode?: string;
 }
 
+/** The host's owner asked to approve new devices of the account, and has not approved this one. */
+export const RELAY_PENDING_APPROVAL_CODE = "pending_approval";
+
+const pendingApprovalResponse = () =>
+  new Response(JSON.stringify({ code: RELAY_PENDING_APPROVAL_CODE }), {
+    status: 403,
+    headers: { "content-type": "application/json" },
+  });
+
 export interface RelayRouterOptions {
   readonly load: (hostLabel: string) => Promise<StoredRelayRoute | null>;
   /** The host let this device's key in with its pairing code, so the code is spent. */
@@ -29,6 +38,7 @@ export interface RelayRouterOptions {
   /**
    * The relay or the host refused this device. "unauthorized" (revoked, or no keys): only pairing
    * again helps. "not-allowed": the person's plans lack remote access; an admin can turn it on.
+   * "device-limit": the computer has as many devices as the plan allows; removing one helps.
    */
   readonly onRefused?: (hostLabel: string, reason: RelayRefusal) => void;
   readonly connect: DeviceSocketFactory;
@@ -70,10 +80,15 @@ const requestUrl = (input: string | URL | Request): string =>
 const isRefused = (error: unknown) =>
   error instanceof RelayTunnelError && error.failure === "unauthorized";
 
-export type RelayRefusal = Extract<RelayTunnelFailure, "unauthorized" | "not-allowed">;
+export type RelayRefusal = Extract<
+  RelayTunnelFailure,
+  "unauthorized" | "not-allowed" | "device-limit"
+>;
 
 const refusalOf = (failure: RelayTunnelFailure | undefined): RelayRefusal | null =>
-  failure === "unauthorized" || failure === "not-allowed" ? failure : null;
+  failure === "unauthorized" || failure === "not-allowed" || failure === "device-limit"
+    ? failure
+    : null;
 
 export const createRelayRouter = (options: RelayRouterOptions): RelayRouter => {
   const tunnels = new Map<string, Promise<RelayTunnel>>();
@@ -133,7 +148,9 @@ export const createRelayRouter = (options: RelayRouterOptions): RelayRouter => {
         (error: unknown) =>
           isRefused(error)
             ? refusedResponse()
-            : Promise.reject(new TypeError("Network request failed")),
+            : error instanceof RelayTunnelError && error.failure === "pending-approval"
+              ? pendingApprovalResponse()
+              : Promise.reject(new TypeError("Network request failed")),
       );
     },
     webSocket: (fallback) => (url, protocols) => {

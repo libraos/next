@@ -426,6 +426,39 @@ describe("relay host", () => {
     );
   });
 
+  it("says the relay no longer knows this computer when it refuses the host token", async () => {
+    await writeRelayConfig(stateDir, {
+      relayUrl: relay.url,
+      token: "removed-token",
+      hostId: HOST_ID,
+    });
+    host = startRelayHost({
+      stateDir,
+      target: { host: "127.0.0.1", port: local.port },
+      backoff: { initialMs: 10, maxMs: 60_000 },
+      pollMs: 50,
+      now: () => EPOCH,
+    });
+    await vi.waitFor(async () =>
+      expect((await readRelayOverview(stateDir)).relay).toMatchObject({
+        online: false,
+        removed: true,
+        notAllowed: false,
+      }),
+    );
+
+    // Turned on again: a new sign-in writes a token the relay knows.
+    await writeRelayConfig(stateDir, { relayUrl: relay.url, token: HOST_TOKEN, hostId: HOST_ID });
+    await vi.waitFor(
+      async () =>
+        expect((await readRelayOverview(stateDir)).relay).toMatchObject({
+          online: true,
+          removed: false,
+        }),
+      { timeout: 5_000 },
+    );
+  });
+
   it("tries new relay settings at once after a refusal, and stops saying it was refused", async () => {
     await writeRelayConfig(stateDir, { relayUrl: relay.url, token: HOST_TOKEN, hostId: HOST_ID });
     await startHost({ refusedRetryMs: 60_000 });

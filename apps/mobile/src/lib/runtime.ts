@@ -4,6 +4,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 
+import { libraosConsoleOrigin } from "../features/agentd/account/consoleOrigin";
 import { relayAwareFetch, withRelayWebSockets } from "../features/agentd/relay/relayTransport";
 import * as Dpop from "../features/cloud/dpop";
 import * as ManagedRelayLayer from "../features/cloud/managedRelayLayer";
@@ -17,7 +18,8 @@ import { whenProtectedDataAvailable } from "./protectedData";
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
 function configuredRelayUrl(): string {
-  return resolveCloudPublicConfig().relay.url ?? "http://relay.invalid";
+  // Without upstream's hosted relay, the LibraOS Console answers the same protocol.
+  return resolveCloudPublicConfig().relay.url ?? libraosConsoleOrigin;
 }
 
 const layerHttpClient = layerRemoteHttpClient(relayAwareFetch);

@@ -256,6 +256,14 @@
       "types": "./src/relay/index.ts",
       "default": "./src/relay/index.ts"
     },
+    "./account": {
+      "types": "./src/account/index.ts",
+      "default": "./src/account/index.ts"
+    },
+    "./state/all-devices": {
+      "types": "./src/state/allDevices.ts",
+      "default": "./src/state/allDevices.ts"
+    },
     "./state/revisionedQuery": {
       "types": "./src/state/revisionedQuery.ts",
       "default": "./src/state/revisionedQuery.ts"
