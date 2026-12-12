@@ -12060,6 +12060,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "Model tej sesji jest rozliczany z Twojej subskrypcji, a to logowanie zostaje na tym komputerze. Cloud Worker używa wybranego tutaj dostępu do modelu.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Save the key on its own line in a text file, then choose that file.",
@@ -27298,15 +27299,6 @@
   "56a5cfb01be8cac0": "Kod do otwarcia tego wątku na telefonie",
   "e8a3c9f9d9c331a1": "Otwórz ten wątek w sieci",
   "9f613bed381eb092": "Najpierw zaloguj się do LibraOS. Zalogowanie włącza dostęp zdalny na tym komputerze.",
-  "9835510572164506": [
-    "Wpisz ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    ", aby go włączyć."
-  ],
   "c158b7c23071abaa": [
     "Ten komputer używa własnego przekaźnika. Aby zamiast tego używać LibraOS, odłącz go poleceniem",
     " ",
@@ -27318,6 +27310,15 @@
     "."
   ],
   "b3b4aad0f5c351ef": "Zeskanuj go telefonem, aby otworzyć ten wątek w aplikacji LibraOS. Telefon musi być zalogowany na to samo konto LibraOS lub połączony w Ustawienia → Telefon.",
+  "9835510572164506": [
+    "Wpisz ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    ", aby go włączyć."
+  ],
   "74f1d3921fdf22c1": "Zdalne sterowanie",
   "d3fb4dfed0cc9998": "Zamknij zdalne sterowanie",
   "b10c32722fb81062": ["Slajd ", ["number"]],

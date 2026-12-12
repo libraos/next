@@ -16,6 +16,8 @@ import {
   conversationTaskDraft,
   defaultCloudPlan,
   defaultModelAccess,
+  entryCloudRoute,
+  entryModelAccess,
   keyFileProblem,
   refusalLine,
   rememberKeyFiles,
@@ -401,6 +403,27 @@ it("defaults model access to LibraOS when signed in or the Gateway is connected"
   expect(defaultModelAccess(true, false)).toBe("libraos");
   expect(defaultModelAccess(false, true)).toBe("libraos");
   expect(defaultModelAccess(false, false)).toBe("byok");
+});
+
+it("follows the session's model entry as the cloud task's route", () => {
+  const route = (
+    route: "subscription" | "plan" | "metered" | "gatewayKey" | null,
+    throughLibraos = false,
+  ) => entryCloudRoute({ route, throughLibraos });
+  expect(route("plan", true)).toBe("libraos");
+  expect(route("metered", true)).toBe("libraos");
+  expect(route("gatewayKey", true)).toBe("libraos");
+  expect(route(null, true)).toBe("libraos");
+  expect(route("metered")).toBe("byok");
+  expect(route("subscription")).toBe("local");
+  expect(route(null)).toBeNull();
+
+  // The entry wins over the signed-in default; a subscription login never goes to the cloud.
+  expect(entryModelAccess("byok", true, true)).toBe("byok");
+  expect(entryModelAccess("libraos", false, false)).toBe("libraos");
+  expect(entryModelAccess("local", true, false)).toBe("libraos");
+  expect(entryModelAccess("local", false, false)).toBe("byok");
+  expect(entryModelAccess(null, false, true)).toBe("libraos");
 });
 
 it("names the first problem that stops a Start", () => {

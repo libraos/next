@@ -11199,6 +11199,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "Das Modell dieser Sitzung wird über dein Abonnement abgerechnet, und diese Anmeldung bleibt auf diesem Computer. Ein Cloud Worker nutzt den hier gewählten Modellzugang.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Speichern Sie den Schlüssel in einer eigenen Zeile in einer Textdatei und wählen Sie dann die Datei aus.",
@@ -25752,15 +25753,6 @@
   "56a5cfb01be8cac0": "Code, um diesen Thread auf einem Smartphone zu öffnen",
   "e8a3c9f9d9c331a1": "Diesen Thread im Web öffnen",
   "9f613bed381eb092": "Melde dich zuerst bei LibraOS an. Die Anmeldung schaltet den Fernzugriff für diesen Computer ein.",
-  "9835510572164506": [
-    "Gib ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    " ein, um ihn einzuschalten."
-  ],
   "c158b7c23071abaa": [
     "Dieser Computer nutzt sein eigenes Relay. Um stattdessen LibraOS zu nutzen, trenne es mit",
     " ",
@@ -25772,6 +25764,15 @@
     "."
   ],
   "b3b4aad0f5c351ef": "Scanne ihn mit deinem Smartphone, um diesen Thread in der LibraOS-App zu öffnen. Das Smartphone muss beim selben LibraOS-Konto angemeldet oder unter Einstellungen → Smartphone verbunden sein.",
+  "9835510572164506": [
+    "Gib ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " ein, um ihn einzuschalten."
+  ],
   "74f1d3921fdf22c1": "Fernsteuerung",
   "d3fb4dfed0cc9998": "Fernsteuerung schließen",
   "b10c32722fb81062": ["Folie ", ["number"]],

@@ -49,6 +49,12 @@ repository; press Enter or choose **Use** after typing another. Connected to a N
 before the repository list, a cloud task runs only on the checkout's repository until that server
 is updated.
 
+**Model access** starts on the model your session uses: a model on the LibraOS Gateway runs the
+cloud task on LibraOS, and a model on your own API key starts on **Your API key**. A Claude or
+ChatGPT subscription sign-in stays on your computer, so a session on one starts the cloud task on
+LibraOS, or on your API key when you aren't signed in to LibraOS, and says why. You can still
+choose another option before **Start**.
+
 ## Code changes you ask for in chat
 
 With **Settings → Workers → Run tasks on** set to **Cloud Workers first**, a request in a Code

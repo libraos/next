@@ -11196,6 +11196,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "Le modèle de cette session est facturé sur ton abonnement, et cette connexion reste sur cet ordinateur. Un Cloud Worker utilise l’accès au modèle choisi ici.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Enregistrez la clé seule sur une ligne dans un fichier texte, puis sélectionnez ce fichier.",
@@ -25817,15 +25818,6 @@
   "56a5cfb01be8cac0": "Code pour ouvrir ce fil sur un téléphone",
   "e8a3c9f9d9c331a1": "Ouvrir ce fil sur le web",
   "9f613bed381eb092": "Connectez-vous d’abord à LibraOS. La connexion active l’accès à distance pour cet ordinateur.",
-  "9835510572164506": [
-    "Tapez ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    " pour l’activer."
-  ],
   "c158b7c23071abaa": [
     "Cet ordinateur utilise son propre relais. Pour utiliser LibraOS à la place, déconnectez-le avec",
     " ",
@@ -25837,6 +25829,15 @@
     "."
   ],
   "b3b4aad0f5c351ef": "Scannez-le avec votre téléphone pour ouvrir ce fil dans l’app LibraOS. Le téléphone doit être connecté au même compte LibraOS, ou associé dans Paramètres → Téléphone.",
+  "9835510572164506": [
+    "Tapez ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " pour l’activer."
+  ],
   "74f1d3921fdf22c1": "Contrôle à distance",
   "d3fb4dfed0cc9998": "Fermer le contrôle à distance",
   "b10c32722fb81062": ["Diapositive ", ["number"]],

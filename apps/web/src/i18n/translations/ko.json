@@ -10493,6 +10493,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "이 세션의 모델은 내 구독으로 청구되며, 그 로그인은 이 컴퓨터에만 남습니다. Cloud Worker는 여기서 선택한 모델 액세스를 사용합니다.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "텍스트 파일의 한 줄에 키만 저장한 다음 해당 파일을 선택하세요.",
@@ -24421,15 +24422,6 @@
   "56a5cfb01be8cac0": "휴대폰에서 이 스레드를 여는 코드",
   "e8a3c9f9d9c331a1": "웹에서 이 스레드 열기",
   "9f613bed381eb092": "먼저 LibraOS에 로그인하세요. 로그인하면 이 컴퓨터의 원격 액세스가 켜집니다.",
-  "9835510572164506": [
-    "켜려면 ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    "을(를) 입력하세요."
-  ],
   "c158b7c23071abaa": [
     "이 컴퓨터는 자체 릴레이를 사용합니다. 대신 LibraOS를 사용하려면 다음 명령으로 연결을 끊으세요:",
     " ",
@@ -24441,6 +24433,15 @@
     "."
   ],
   "b3b4aad0f5c351ef": "휴대폰으로 스캔하면 LibraOS 앱에서 이 스레드가 열립니다. 휴대폰은 같은 LibraOS 계정에 로그인되어 있거나 설정 → 휴대폰에서 연결되어 있어야 합니다.",
+  "9835510572164506": [
+    "켜려면 ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    "을(를) 입력하세요."
+  ],
   "74f1d3921fdf22c1": "원격 제어",
   "d3fb4dfed0cc9998": "원격 제어 닫기",
   "b10c32722fb81062": ["슬라이드 ", ["number"]],
