@@ -11046,6 +11046,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "Den här sessionens modell debiteras ditt abonnemang, och den inloggningen stannar på den här datorn. En Cloud Worker använder modellåtkomsten som väljs här.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Spara nyckeln på en egen rad i en textfil och välj sedan filen.",
@@ -25509,15 +25510,6 @@
   "56a5cfb01be8cac0": "Kod för att öppna den här tråden på en telefon",
   "e8a3c9f9d9c331a1": "Öppna den här tråden på webben",
   "9f613bed381eb092": "Logga in på LibraOS först. Inloggningen slår på fjärråtkomst för den här datorn.",
-  "9835510572164506": [
-    "Skriv ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    " för att slå på den."
-  ],
   "c158b7c23071abaa": [
     "Den här datorn använder ett eget relä. Koppla från det med följande för att använda LibraOS i stället:",
     " ",
@@ -25529,6 +25521,15 @@
     "."
   ],
   "b3b4aad0f5c351ef": "Skanna den med telefonen för att öppna den här tråden i LibraOS-appen. Telefonen måste vara inloggad på samma LibraOS-konto eller ansluten i Inställningar → Telefon.",
+  "9835510572164506": [
+    "Skriv ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " för att slå på den."
+  ],
   "74f1d3921fdf22c1": "Fjärrstyrning",
   "d3fb4dfed0cc9998": "Stäng fjärrstyrning",
   "b10c32722fb81062": ["Bild ", ["number"]],

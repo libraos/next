@@ -11140,6 +11140,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "O modelo desta sessão é cobrado da sua assinatura, e esse login fica neste computador. Um Cloud Worker usa o acesso ao modelo escolhido aqui.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Salve a chave em uma linha separada de um arquivo de texto e selecione esse arquivo.",
@@ -25683,15 +25684,6 @@
   "56a5cfb01be8cac0": "Código para abrir esta thread em um celular",
   "e8a3c9f9d9c331a1": "Abrir esta thread na web",
   "9f613bed381eb092": "Entre no LibraOS primeiro. Entrar ativa o acesso remoto neste computador.",
-  "9835510572164506": [
-    "Digite ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    " para ativá-lo."
-  ],
   "c158b7c23071abaa": [
     "Este computador usa o próprio relay. Para usar o LibraOS, desconecte-o com",
     " ",
@@ -25703,6 +25695,15 @@
     "."
   ],
   "b3b4aad0f5c351ef": "Escaneie com o celular para abrir esta thread no app LibraOS. O celular precisa estar conectado à mesma conta LibraOS ou pareado em Configurações → Celular.",
+  "9835510572164506": [
+    "Digite ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " para ativá-lo."
+  ],
   "74f1d3921fdf22c1": "Controle remoto",
   "d3fb4dfed0cc9998": "Fechar controle remoto",
   "b10c32722fb81062": ["Slide ", ["number"]],

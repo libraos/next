@@ -10599,6 +10599,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "このセッションのモデルはあなたのサブスクリプションに請求され、そのサインインはこのコンピューターから出ません。Cloud Worker はここで選んだモデルアクセスを使います。",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "テキストファイルの1行にキーだけを保存してから、そのファイルを選択してください。",
@@ -24609,15 +24610,6 @@
   "56a5cfb01be8cac0": "このスレッドをスマートフォンで開くためのコード",
   "e8a3c9f9d9c331a1": "このスレッドを Web で開く",
   "9f613bed381eb092": "まず LibraOS にサインインしてください。サインインすると、このコンピューターのリモートアクセスがオンになります。",
-  "9835510572164506": [
-    "オンにするには ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "/remote-control"
-    },
-    " と入力してください。"
-  ],
   "c158b7c23071abaa": [
     "このコンピューターは独自のリレーを使っています。代わりに LibraOS を使うには、次のコマンドで切断してください:",
     " ",
@@ -24629,6 +24621,15 @@
     "。"
   ],
   "b3b4aad0f5c351ef": "スマートフォンでスキャンすると、LibraOS アプリでこのスレッドが開きます。スマートフォンは同じ LibraOS アカウントにサインインしているか、設定 → スマートフォンで接続されている必要があります。",
+  "9835510572164506": [
+    "オンにするには ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " と入力してください。"
+  ],
   "74f1d3921fdf22c1": "リモートコントロール",
   "d3fb4dfed0cc9998": "リモートコントロールを閉じる",
   "b10c32722fb81062": ["スライド ", ["number"]],

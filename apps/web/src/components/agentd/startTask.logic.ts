@@ -14,6 +14,7 @@ import {
   type MessageId,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
+import type { ProviderBillingRoute } from "@t3tools/client-runtime/providerSubProviders";
 import * as Schema from "effect/Schema";
 
 export const TASK_TEXT_LIMIT = 4000;
@@ -341,6 +342,34 @@ export function budgetDollarLimit(budget: string | null | undefined): number | n
 /** LibraOS when the person is signed in to it or the Gateway is connected; else their own key. */
 export function defaultModelAccess(signedIn: boolean, gatewayConnected: boolean) {
   return signedIn || gatewayConnected ? ("libraos" as const) : ("byok" as const);
+}
+
+/**
+ * What the session's model entry asks of a cloud task, the entry being its route: LibraOS for a
+ * LibraOS Gateway entry, the person's own key for a metered key, "local" for a subscription login,
+ * which stays on this device. Null when the entry says nothing a Cloud Worker can follow.
+ */
+export type EntryCloudRoute = "libraos" | "byok" | "local";
+
+export function entryCloudRoute(billing: {
+  readonly route: ProviderBillingRoute | null;
+  readonly throughLibraos: boolean;
+}): EntryCloudRoute | null {
+  if (billing.throughLibraos) return "libraos";
+  if (billing.route === "subscription") return "local";
+  if (billing.route === "metered") return "byok";
+  return null;
+}
+
+/** The session entry's route when a Cloud Worker can follow it; else the signed-in default. */
+export function entryModelAccess(
+  entry: EntryCloudRoute | null,
+  signedIn: boolean,
+  gatewayConnected: boolean,
+): AgentdCloudModelAccess {
+  return entry === "libraos" || entry === "byok"
+    ? entry
+    : defaultModelAccess(signedIn, gatewayConnected);
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   type AgentdTaskEstimate,
   type EnvironmentId,
   type ExecutionEnvironmentPlatformOs,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
@@ -28,7 +29,11 @@ import {
   useAgentdWorkspaces,
 } from "~/lib/agentdState";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { useEnvironment, usePrimaryEnvironmentId } from "~/state/environments";
+import {
+  useEnvironment,
+  useEnvironmentProviders,
+  usePrimaryEnvironmentId,
+} from "~/state/environments";
 import { CommandBlock } from "../CommandBlock";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -54,7 +59,8 @@ import {
   cloudJobTool,
   cloudPlanProblem,
   defaultCloudPlan,
-  defaultModelAccess,
+  entryCloudRoute,
+  entryModelAccess,
   goalAsksBeyondCloudReach,
   keyFileProblem,
   type KeyFileProblem,
@@ -64,6 +70,7 @@ import {
 import { useWorkerDefaults } from "./workerSettings";
 import { defaultTaskWhere, type TaskWhere } from "./cloudRouting.logic";
 import { useCloudRouting } from "./useCloudRouting";
+import { useModelBilling } from "./ModelBillingLine";
 
 const validBudget = Schema.is(AgentdCloudBudget);
 const validPath = Schema.is(AgentdCloudKeyFile);
@@ -87,6 +94,7 @@ export function useStartTaskCloud(
     estimate,
     gatewayConnected,
     runOn,
+    modelInstanceId = null,
     listRepositories = true,
     onRepositoryInput,
   }: {
@@ -94,6 +102,8 @@ export function useStartTaskCloud(
     readonly gatewayConnected: boolean;
     /** Where the person asked this task to run; else Settings → Workers chooses. */
     readonly runOn?: AgentdRunTasksOn | undefined;
+    /** The session's model entry, which a cloud task follows as its route where it can. */
+    readonly modelInstanceId?: ProviderInstanceId | null | undefined;
     /** Read the repositories to choose from; a form that offers only the origin skips it. */
     readonly listRepositories?: boolean;
     /** The person chose or started typing a repository. */
@@ -166,8 +176,13 @@ export function useStartTaskCloud(
     billing.data != null &&
     billing.data.problem !== "setup" &&
     (billing.data.balanceUsd !== null || billing.data.balanceText !== null);
+  const sessionProvider =
+    useEnvironmentProviders()
+      .get(environmentId)
+      ?.find((provider) => provider.instanceId === modelInstanceId) ?? null;
+  const sessionRoute = entryCloudRoute(useModelBilling(environmentId, sessionProvider));
   // Subscription is only ever the person's own choice, never the filled-in default.
-  const modelAccess = chosenAccess ?? defaultModelAccess(signedIn, gatewayConnected);
+  const modelAccess = chosenAccess ?? entryModelAccess(sessionRoute, signedIn, gatewayConnected);
   const subscription = billing.data?.subscription ?? null;
   const plan = chosenPlan ?? defaultCloudPlan(subscription);
   const planFile = plan === "codex" ? codexFile : claudeFile;
@@ -381,6 +396,7 @@ export function useStartTaskCloud(
     setRequested,
     modelAccess,
     setModelAccess,
+    sessionRoute,
     tool,
     dollars,
     setDollars,
@@ -944,6 +960,14 @@ export function StartTaskCloud({
               </SelectPopup>
             </Select>
           </div>
+          {cloud.sessionRoute === "local" && modelAccess !== "subscription" ? (
+            <p data-session-route="local" className="text-xs text-muted-foreground">
+              <T>
+                This session’s model bills your subscription, and that sign-in stays on this
+                computer. A Cloud Worker uses the model access chosen here.
+              </T>
+            </p>
+          ) : null}
           {modelAccess === "subscription" ? (
             <SubscriptionPlan cloud={cloud} disabled={disabled} />
           ) : modelAccess === "byok" ? (

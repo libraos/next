@@ -37,12 +37,13 @@ export function TaskDraftCard({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const { cwd } = useTaskDirectory(threadRef);
+  const { cwd, thread } = useTaskDirectory(threadRef);
   const defaults = useTaskDefaults(cwd, threadRef.environmentId, fields.size);
   const gatewayConnected = useLibraosGatewayConnected(threadRef.environmentId);
   const cloud = useStartTaskCloud(cwd, threadRef.environmentId, {
     estimate: defaults?.estimate ?? null,
     gatewayConnected,
+    modelInstanceId: thread?.modelSelection.instanceId,
     // The card runs on the checkout's origin; Edit opens the dialog with the repository list.
     listRepositories: false,
   });
