@@ -3893,6 +3893,47 @@ it("keeps a used-up allowance's task here and asks once per window", async () =>
     .not.toBeInTheDocument();
 });
 
+it("keeps the dialog open with the allowance prompt when Engine keeps a predicted cloud task here", async () => {
+  setupRouting();
+  {
+    await using _screen = await renderDialog();
+    await expect.element(page.getByText("Cloud Worker · plan allowance")).toBeVisible();
+    await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+    await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+    // Another task used the allowance after the preview.
+    state.start.mockResolvedValueOnce(
+      AsyncResult.success({
+        id: "hof-aabbcc",
+        started: true,
+        note: null,
+        placement: "local",
+        routeReason: "plan_limit_reached",
+      }),
+    );
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect.element(page.getByText("Started task hof-aabbcc on this machine.")).toBeVisible();
+    await expect
+      .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+      .toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Start", exact: true }))
+      .not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Close" }).first().click();
+  }
+  // Shown once in this window.
+  state.credits = {
+    ...CREDITS,
+    plan: { name: "Plus", overage: false },
+    route: { ...ROUTE, eligible: false, reason: "allowance_exhausted" } as LibraosCloudRoute,
+  };
+  openStartTaskDialog(threadRef);
+  await using _again = await renderDialog();
+  await expect.element(page.getByText("This machine · plan allowance used up")).toBeVisible();
+  await expect
+    .element(page.getByText("Your plan’s Cloud Workers allowance is used up."))
+    .not.toBeInTheDocument();
+});
+
 it("keeps a team member's task here at their own limit and says whom to ask, with nothing to buy", async () => {
   setupRouting();
   state.credits = {

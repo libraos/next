@@ -165,6 +165,11 @@ describe("predictPlacement", () => {
       "allowance_exhausted",
     ],
     [
+      "a used-up allowance Console names without its funding",
+      { route: { ...route, eligible: false, reason: "allowance_exhausted", funding: null } },
+      "allowance_exhausted",
+    ],
+    [
       "an allowance with nothing available now",
       { route: { ...route, availableNowPercent: 0 } },
       "allowance_exhausted",

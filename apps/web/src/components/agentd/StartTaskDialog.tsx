@@ -252,6 +252,8 @@ function StartTaskDialog({
   // Engine placed an automatic task in Cloud Workers but didn't confirm it: followed, never
   // retried here, as an explicit cloud offer is.
   const [offeredRouted, setOfferedRouted] = useState(false);
+  // Started here for money the preview didn't foresee: open for the allowance prompt.
+  const [startedId, setStartedId] = useState<string | null>(null);
   // The open task agentd named when it refused the dispatch: Release it or Start anyway.
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
   // The worker tool has no usable provider binding: bind it, then Start again.
@@ -358,7 +360,12 @@ function StartTaskDialog({
     (cloud.waiting && cloud.unreachable) ||
     (cloud.enabled && !cloud.budgetValid);
   const disabled =
-    starting || drafting || offeredId !== null || !plan.ready || githubRefusal.blocksStart;
+    starting ||
+    drafting ||
+    offeredId !== null ||
+    startedId !== null ||
+    !plan.ready ||
+    githubRefusal.blocksStart;
   // A local task agentd saved but didn't dispatch: Retry dispatches it, never offering it again.
   const retryable =
     offeredId !== null && blocking === null && !offeredCloud && worker !== null && canRetry;
@@ -462,8 +469,15 @@ function StartTaskDialog({
           title: gt`Started task ${{ taskId: outcome.task.id }}.`,
           ...startedPlacement(outcome.task, resolve),
         });
-        onClose();
+        if (outcome.allowance === true) setStartedId(outcome.task.id);
+        else onClose();
     }
+  }
+
+  // The prompt was seen in this window, started or not: once per window.
+  function close() {
+    if (plan.allowancePrompt !== null) plan.dismissAllowancePrompt();
+    onClose();
   }
 
   function submit(
@@ -536,7 +550,7 @@ function StartTaskDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !plan.startingRef.current) onClose();
+        if (!open && !plan.startingRef.current) close();
       }}
     >
       <DialogPopup showCloseButton={!starting && !retrying}>
@@ -587,6 +601,11 @@ function StartTaskDialog({
             </p>
           ) : null}
           {/* With the inputs open, the cloud section beside them has the install button. */}
+          {startedId !== null ? (
+            <p role="status" className="font-medium text-sm">
+              {gt`Started task ${{ taskId: startedId }} on this machine.`}
+            </p>
+          ) : null}
           <TaskPlanSummary
             plan={{ ...plan, needsGitHubApp: plan.needsGitHubApp && !showInputs }}
             onStart={(route) => submit(null, false, route)}
@@ -904,15 +923,15 @@ function StartTaskDialog({
               {missing}
             </p>
           ) : null}
-          <Button type="button" variant="outline" disabled={starting || retrying} onClick={onClose}>
-            {offeredId === null ? <T>Cancel</T> : <T>Close</T>}
+          <Button type="button" variant="outline" disabled={starting || retrying} onClick={close}>
+            {offeredId === null && startedId === null ? <T>Cancel</T> : <T>Close</T>}
           </Button>
           {retryable && (
             <Button type="button" disabled={retrying} onClick={() => void retry()}>
               {retrying ? <T>Starting…</T> : <T>Retry</T>}
             </Button>
           )}
-          {offeredId === null && (
+          {offeredId === null && startedId === null && (
             <Button
               type="button"
               disabled={disabled}

@@ -6,6 +6,8 @@
 - **Run on.** Where the dialog shows **Run on**, the unreachable and unread-origin messages say to set it to **This machine**, not to turn off **Run in the cloud** (still the older Engine's checkbox).
 - **Task rows.** A cloud row names Engine's own states in words (`needs_attention`: Not submitted, `refused`: Refused). A routed local row whose details request fails still shows This machine and Engine's reason from the list row.
 - **Chat panel.** The project's running tasks include a Cloud Worker's running job, which has no worker on this machine.
+- **Allowance reason.** A route Console marks ineligible keeps Console's own money reason when it names one without its funding, so a used-up allowance shows its overage link, not a credits prompt.
+- **A late allowance refusal.** When Engine keeps a task the preview placed in Cloud Workers here for money (another task used the allowance meanwhile), the dialog stays open on the started task with the allowance prompt. Closing the dialog with the prompt in view records the window, so it shows once per window.
 - **Budget hint.** A credit-funded automatic task's hint names the account's suggested budget, not a plan.
 
 ## Upstream files changed

@@ -143,7 +143,12 @@ function rememberUnavailableCheck(key: string, check: UnavailableCheck | null) {
 }
 
 export type TaskStartOutcome =
-  | { readonly kind: "started"; readonly task: AgentdStartTaskResult }
+  /** allowance: Engine kept it here for money the preview didn't foresee; its prompt shows now. */
+  | {
+      readonly kind: "started";
+      readonly task: AgentdStartTaskResult;
+      readonly allowance?: boolean;
+    }
   | { readonly kind: "offered"; readonly task: AgentdStartTaskResult }
   | {
       readonly kind: "failed";
@@ -314,12 +319,18 @@ export function useTaskPlan({
       : null;
   const promptKey = allowancePromptKey(window, new Date(nowMs));
   // A team member can't upgrade or buy: the team's admin does, so the prompt isn't theirs.
-  const allowancePrompt =
+  // Engine's own refusal at Start (another task took the allowance after the preview).
+  const [lateMoney, setLateMoney] = useState<string | null>(null);
+  const accountMember = route?.member === true;
+  const predictedPrompt =
     moneyReason !== null &&
-    route?.member !== true &&
+    !accountMember &&
     shouldShowAllowancePrompt(moneyReason, promptKey, promptShown)
       ? { reason: moneyReason, key: promptKey, until }
       : null;
+  const allowancePrompt =
+    predictedPrompt ??
+    (lateMoney === null ? null : { reason: lateMoney, key: promptKey, until: null });
   // What stops a team member's cloud task is the owner's to fix (their limit, or the team's pool):
   // they are told whom to ask, never to buy or upgrade.
   const memberKind =
@@ -717,7 +728,7 @@ export function useTaskPlan({
             };
     if (!input) return { kind: "refused", reason: gt`LibraOS Engine could not start the task.` };
     // The prompt was in view for this Start: once per window, not again on the next task.
-    if (allowancePrompt !== null) dismissAllowancePrompt();
+    if (predictedPrompt !== null) recordAllowanceWindow();
     const result = await startTask({ environmentId, input });
     // What Engine said of this check on this machine flags it beside the field until it runs.
     const checked = inWorkspace === null && !cloud.enabled && route.noCheck !== true;
@@ -762,6 +773,17 @@ export function useTaskPlan({
       });
     // A recorded task the cloud refused keeps the last paths that worked.
     if (cloud.enabled && cloud.input !== null && result.value.started) cloud.remember(cloud.input);
+    const late = result.value.placement === "local" ? result.value.routeReason : undefined;
+    if (
+      result.value.started &&
+      predictedPrompt === null &&
+      !accountMember &&
+      shouldShowAllowancePrompt(late, promptKey, promptShown)
+    ) {
+      setLateMoney(late ?? null);
+      recordAllowanceWindow();
+      return { kind: "started", task: result.value, allowance: true };
+    }
     if (result.value.started) return { kind: "started", task: result.value };
     // An earlier submission's task carries none of this Start's paths.
     if (cloud.enabled && cloud.input !== null && result.value.earlier !== true)
@@ -769,8 +791,13 @@ export function useTaskPlan({
     return { kind: "offered", task: result.value };
   }
 
-  function dismissAllowancePrompt() {
+  function recordAllowanceWindow() {
     void updateClientSettings({ agentdAllowancePromptWindow: promptKey });
+  }
+
+  function dismissAllowancePrompt() {
+    setLateMoney(null);
+    recordAllowanceWindow();
   }
 
   /** One Start at a time; null while one is running. trustClaudeFolder answers an untrusted one. */
