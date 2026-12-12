@@ -540,6 +540,10 @@ it("offers each subscription plan only when agentd can run it and has its creden
     "invalid",
   );
   expect(cloudPlanProblem({ ...unset, setupUnavailable: true }, "claude", false)).toBe("windows");
+  // A server that sets plans up does so on Windows too.
+  expect(
+    cloudPlanProblem({ ...unset, setupUnavailable: true, planSetup: true }, "claude", false),
+  ).toBe("not-set-up");
   // An agentd too old for ChatGPT refuses it even with a file chosen.
   const claudeOnly = { ...both, codex: plan({ supported: false, configured: false }) };
   expect(cloudPlanProblem(claudeOnly, "codex", true)).toBe("agentd");

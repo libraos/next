@@ -7,6 +7,7 @@ import {
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
   type AgentdCloudModelSource,
+  type AgentdCloudPlanSetupInput,
   type AgentdCloudPlanState,
   type AgentdCloudPlanUsage,
   type AgentdCloudSetup,
@@ -37,6 +38,7 @@ import { makeCloudEstimate } from "./agentdCloudEstimate.ts";
 import { makeCloudGitHub } from "./agentdCloudGitHub.ts";
 import { makeCloudRepos } from "./agentdCloudRepos.ts";
 import { agentdArgs, gaveNoAnswer } from "./agentdCommands.ts";
+import { CLAUDE_SETUP_TOKEN, type CloudPlanFiles } from "./cloudPlanFiles.ts";
 import {
   CLOUD_REASONS,
   cloudFailureReason,
@@ -391,8 +393,10 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   readonly keyProvider: (path: string) => Effect.Effect<"anthropic" | "openai" | null>;
   /** The desktop app chose agentd: its bundled one, or one on PATH that is newer. */
   readonly bundled: boolean;
+  readonly planFiles: CloudPlanFiles;
 }) {
-  const { binary, run, runProcess, isAbsolute, args, platform, keyProvider, bundled } = deps;
+  const { binary, run, runProcess, isAbsolute, args, platform, keyProvider, bundled, planFiles } =
+    deps;
   // A second Start for a project waits on agentd's answer to the first, in this server too.
   const inFlight = new Set<string>();
   const capabilities = yield* Cache.makeWith(
@@ -452,18 +456,25 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     command: string,
     features: CloudFeatures,
   ) {
+    // For a client from before planSetup, which offers no setup on Windows.
     const setupUnavailable = platform === "win32";
     const today = DateTime.formatIso(yield* DateTime.now).slice(0, 10);
+    // Only found while ChatGPT isn't set up: agentd checks what it holds when it is chosen.
+    const signIn = (codex: AgentdCloudPlanState) =>
+      codex.supported && !codex.configured ? planFiles.codexSignIn : Effect.succeed(null);
     if (features.codex) {
       const report = yield* run(agentdArgs.cloudSubscription(), { command }).pipe(
         Effect.map(subscriptionJson),
         Effect.orElseSucceed(() => null),
       );
       if (report?._tag === "Some") {
+        const codex = planState(true, report.value.providers.codex, today);
         return {
           claude: planState(true, report.value.providers.claude, today),
-          codex: planState(true, report.value.providers.codex, today),
+          codex,
           setupUnavailable,
+          planSetup: true,
+          codexSignIn: yield* signIn(codex),
         } satisfies AgentdCloudSubscription;
       }
     }
@@ -475,6 +486,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       ],
       { concurrency: 3 },
     );
+    const codex = planState(features.codex, { configured: codexFile !== null, valid: null }, today);
     return {
       // Older agentd dates any nonempty file without checking it holds a setup-token: an estimate.
       claude: planState(
@@ -482,8 +494,10 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
         { configured: claudeFile !== null, valid: null, expires_about: expires },
         today,
       ),
-      codex: planState(features.codex, { configured: codexFile !== null, valid: null }, today),
+      codex,
       setupUnavailable,
+      planSetup: true,
+      codexSignIn: yield* signIn(codex),
     } satisfies AgentdCloudSubscription;
   });
 
@@ -659,6 +673,52 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     return {
       balanceUsd: decimalAmount(balance?.available_usd ?? balance?.balance_usd),
     } satisfies AgentdCloudConfigured;
+  });
+
+  // A plan set up through agentd, which checks the file and refuses one it can't use, keeping the
+  // setting it had. Never a file the caller names: a pasted token, or Codex's own auth.json here.
+  const cloudPlanSetup = Effect.fn("AgentdCloud.planSetup")(function* (
+    input: AgentdCloudPlanSetupInput,
+  ) {
+    const token = input.plan === "claude" ? input.token.trim() : null;
+    if (token !== null && !CLAUDE_SETUP_TOKEN.test(token))
+      return yield* commandError(
+        "Paste the token claude setup-token printed, on one line. It starts with sk-ant-oat.",
+      );
+    const found = yield* cloudAgentd;
+    if (found === null || !found.features.subscription)
+      return yield* commandError(UPGRADE_SUBSCRIPTION);
+    if (input.plan === "codex" && !found.features.codex)
+      return yield* commandError(UPGRADE_CHATGPT);
+    const { command } = found;
+    // agentd never prints the token; its reasons are scrubbed of it all the same.
+    const scrub = (message: string) =>
+      token === null ? message : message.split(token).join("[redacted]");
+    const point = (file: string) =>
+      args(() => agentdArgs.setCloudPlanFile(input.plan, file)).pipe(
+        Effect.flatMap((argv) => run(argv, { command })),
+        Effect.mapError((error) =>
+          error._tag === "AgentdCommandError"
+            ? commandError(scrub(error.message), error.notSetUp)
+            : error,
+        ),
+      );
+    if (token === null) {
+      const file = yield* planFiles.codexSignIn;
+      if (file === null)
+        return yield* commandError(
+          "Codex has no sign-in saved in a file on this machine. Run codex login in a terminal, choosing Sign in with ChatGPT.",
+        );
+      yield* point(file);
+      return {};
+    }
+    const previous = yield* configured(command, "cloud.claude_token_file");
+    const file = yield* planFiles.writeClaudeToken(token);
+    // A file agentd refused holds a token nothing reads: removed, unless agentd still points at it.
+    yield* point(file).pipe(
+      Effect.tapError(() => (previous === file ? Effect.void : planFiles.removeClaudeToken)),
+    );
+    return {};
   });
 
   // The chosen plan's configured file, always named: with no flag agentd runs on whichever plan
@@ -1032,6 +1092,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
   return {
     cloudSetup,
     cloudConfigure,
+    cloudPlanSetup,
     startCloudTask,
     originProject,
     github,

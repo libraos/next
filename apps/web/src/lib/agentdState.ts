@@ -176,6 +176,7 @@ export function useAgentdCommands() {
     setTeamNode: useAtomCommand(agentdEnvironment.setTeamNode),
     cloudConfigure: useAtomCommand(agentdEnvironment.cloudConfigure),
     cloudKeyFileFix: useAtomCommand(agentdEnvironment.cloudKeyFileFix),
+    cloudPlanSetup: useAtomCommand(agentdEnvironment.cloudPlanSetup, { reportFailure: false }),
     repairServices: useAtomCommand(agentdEnvironment.repairServices),
     setWorkerGateway: useAtomCommand(agentdEnvironment.setWorkerGateway, { reportFailure: false }),
     lowerPermissionMode: useAtomCommand(agentdEnvironment.lowerPermissionMode, {

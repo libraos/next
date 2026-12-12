@@ -41,6 +41,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { ClaudeTokenPaste, CodexSignInUse } from "./CloudPlanSetup";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudGitHubAccess, useCloudGitHubAccess } from "./CloudGitHubAccess";
 import {
@@ -115,6 +116,7 @@ export function useStartTaskCloud(
   const canFixKeyFile = useAtomValue(
     agentdEnvironment.cloudKeyFileFix.permissionAtom(environmentId),
   );
+  const canSetUpPlan = useAtomValue(agentdEnvironment.cloudPlanSetup.permissionAtom(environmentId));
   // With routing the account decides (auto) unless the person picks a place; else Settings →
   // Workers' choice kept here, which the checkbox overrides per task.
   const routing = useCloudRouting(environmentId);
@@ -410,6 +412,7 @@ export function useStartTaskCloud(
     keyProblems,
     refreshKeyFiles,
     canFixKeyFile,
+    canSetUpPlan,
     remember,
     unreachable,
     checkoutUnknown,
@@ -1272,6 +1275,12 @@ function SubscriptionPlan({
   });
   const folded =
     state?.configured === true && planProblem === null && text === "" && !differentFile[field];
+  // A server from before plan setup takes no paste and finds no sign-in.
+  const settable = cloud.canSetUpPlan && subscription?.planSetup === true;
+  const signIn =
+    plan === "codex" && planProblem === "not-set-up" && settable
+      ? (subscription?.codexSignIn ?? null)
+      : null;
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
@@ -1315,6 +1324,18 @@ function SubscriptionPlan({
               can’t keep the sign-in file private there.
             </T>
           </p>
+        ) : signIn !== null ? (
+          <>
+            <p>
+              <T>Your ChatGPT plan isn’t set up for Cloud Workers.</T>
+            </p>
+            <CodexSignInUse
+              environmentId={cloud.environmentId}
+              file={signIn}
+              disabled={disabled}
+              onUsed={cloud.refresh}
+            />
+          </>
         ) : planProblem === "not-set-up" || planProblem === "invalid" ? (
           <>
             <p>
@@ -1333,22 +1354,30 @@ function SubscriptionPlan({
               )}
             </p>
             <CommandBlock command={PLAN_COMMANDS[plan]} />
-            <p className="text-muted-foreground">
-              {plan === "codex" ? (
-                <T>
-                  Then enter the absolute path of Codex’s auth.json on that machine below (in the
-                  .codex folder of its home folder, or in CODEX_HOME), or set it once with
-                  libraos-core config set cloud.codex_auth_file PATH. Run libraos-core config set in
-                  a terminal, then reopen this dialog.
-                </T>
-              ) : (
-                <T>
-                  Save the token alone in a private file (chmod 600), then enter its path below, or
-                  set it once with libraos-core config set cloud.claude_token_file PATH. Come back
-                  to this dialog when it’s saved.
-                </T>
-              )}
-            </p>
+            {plan === "claude" && settable ? (
+              <ClaudeTokenPaste
+                environmentId={cloud.environmentId}
+                disabled={disabled}
+                onSaved={cloud.refresh}
+              />
+            ) : (
+              <p className="text-muted-foreground">
+                {plan === "codex" ? (
+                  <T>
+                    Then enter the absolute path of Codex’s auth.json on that machine below (in the
+                    .codex folder of its home folder, or in CODEX_HOME), or set it once with
+                    libraos-core config set cloud.codex_auth_file PATH. Run libraos-core config set
+                    in a terminal, then reopen this dialog.
+                  </T>
+                ) : (
+                  <T>
+                    Save the token alone in a private file (chmod 600), then enter its path below,
+                    or set it once with libraos-core config set cloud.claude_token_file PATH. Come
+                    back to this dialog when it’s saved.
+                  </T>
+                )}
+              </p>
+            )}
           </>
         ) : state?.configured && file === "" ? (
           <p className="text-muted-foreground">

@@ -4874,6 +4874,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudReview]: (input) =>
           agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
+        [WS_METHODS.agentdCloudPlanSetup]: (input) => agentd.cloudPlanSetup(input),
         [WS_METHODS.agentdCloudKeyFile]: (input) => agentd.cloudKeyFile(input, false),
         [WS_METHODS.agentdCloudKeyFileFix]: (input) => agentd.cloudKeyFile(input, true),
         [WS_METHODS.agentdRepairServices]: (input) => agentd.repairServices(input),

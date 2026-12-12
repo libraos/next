@@ -451,6 +451,12 @@ export function createAgentdEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       staleTimeMs: 0,
     }),
+    // The caller refreshes its cloud setup read, which reports the plan as agentd now sees it.
+    cloudPlanSetup: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:cloud-plan-setup",
+      tag: WS_METHODS.agentdCloudPlanSetup,
+      scheduler,
+    }),
     cloudKeyFileFix: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:cloud-key-file-fix",
       tag: WS_METHODS.agentdCloudKeyFileFix,
