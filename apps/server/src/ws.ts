@@ -4926,6 +4926,13 @@ export const layerWsRpc = (
           agentdConnectors.setEnabled(input),
         [WS_METHODS.agentdCustomizeConnectorAdd]: (input) => agentdConnectors.add(input),
         [WS_METHODS.agentdCustomizeConnectorRemove]: (input) => agentdConnectors.remove(input),
+        [WS_METHODS.agentdCustomizeConnectorProbe]: (input) => agentdConnectors.probe(input),
+        [WS_METHODS.agentdCustomizeConnectorConnectStart]: (input) =>
+          agentdConnectors.connectStart(input),
+        [WS_METHODS.agentdCustomizeConnectorConnectComplete]: (input) =>
+          agentdConnectors.connectComplete(input),
+        [WS_METHODS.agentdCustomizeConnectorDisconnect]: (input) =>
+          agentdConnectors.disconnect(input),
         [WS_METHODS.agentdCustomizeSkillRead]: (input) => agentdCustomizeSkills.read(input),
         [WS_METHODS.agentdCustomizeSkillSetEnabled]: (input) =>
           agentdCustomizeSkills.setEnabled(input),

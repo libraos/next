@@ -543,6 +543,11 @@ import {
 } from "./agentdPlugins.ts";
 import {
   AgentdConnectorAddInput,
+  AgentdConnectorConnectCompleteInput,
+  AgentdConnectorConnectInput,
+  AgentdConnectorConnectStarted,
+  AgentdConnectorProbe,
+  AgentdConnectorProbeInput,
   AgentdConnectorRef,
   AgentdConnectors,
   AgentdConnectorSetEnabledInput,
@@ -1021,6 +1026,10 @@ export const WS_METHODS = {
   agentdCustomizeConnectorSetEnabled: "agentd.customizeConnectorSetEnabled",
   agentdCustomizeConnectorAdd: "agentd.customizeConnectorAdd",
   agentdCustomizeConnectorRemove: "agentd.customizeConnectorRemove",
+  agentdCustomizeConnectorProbe: "agentd.customizeConnectorProbe",
+  agentdCustomizeConnectorConnectStart: "agentd.customizeConnectorConnectStart",
+  agentdCustomizeConnectorConnectComplete: "agentd.customizeConnectorConnectComplete",
+  agentdCustomizeConnectorDisconnect: "agentd.customizeConnectorDisconnect",
   agentdCustomizeSkillRead: "agentd.customizeSkillRead",
   agentdCustomizeSkillSetEnabled: "agentd.customizeSkillSetEnabled",
   agentdPluginsAddSource: "agentd.pluginsAddSource",
@@ -3402,6 +3411,40 @@ const WsAgentdCustomizeConnectorRemoveRpc = Rpc.make(WS_METHODS.agentdCustomizeC
   error: AgentdCustomizeRpcError,
 });
 
+/** Whether a URL signs in with the service, before it is added. */
+const WsAgentdCustomizeConnectorProbeRpc = Rpc.make(WS_METHODS.agentdCustomizeConnectorProbe, {
+  payload: AgentdConnectorProbeInput,
+  success: AgentdConnectorProbe,
+  error: AgentdCustomizeRpcError,
+});
+
+const WsAgentdCustomizeConnectorConnectStartRpc = Rpc.make(
+  WS_METHODS.agentdCustomizeConnectorConnectStart,
+  {
+    payload: AgentdConnectorConnectInput,
+    success: AgentdConnectorConnectStarted,
+    error: AgentdCustomizeRpcError,
+  },
+);
+
+const WsAgentdCustomizeConnectorConnectCompleteRpc = Rpc.make(
+  WS_METHODS.agentdCustomizeConnectorConnectComplete,
+  {
+    payload: AgentdConnectorConnectCompleteInput,
+    success: AgentdConnectors,
+    error: AgentdCustomizeRpcError,
+  },
+);
+
+const WsAgentdCustomizeConnectorDisconnectRpc = Rpc.make(
+  WS_METHODS.agentdCustomizeConnectorDisconnect,
+  {
+    payload: AgentdConnectorConnectInput,
+    success: AgentdConnectors,
+    error: AgentdCustomizeRpcError,
+  },
+);
+
 const AgentdHostedKnowledgeRpcError = Schema.Union([
   AgentdHostedKnowledgeError,
   EnvironmentAuthorizationError,
@@ -3986,6 +4029,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCustomizeConnectorSetEnabledRpc,
   WsAgentdCustomizeConnectorAddRpc,
   WsAgentdCustomizeConnectorRemoveRpc,
+  WsAgentdCustomizeConnectorProbeRpc,
+  WsAgentdCustomizeConnectorConnectStartRpc,
+  WsAgentdCustomizeConnectorConnectCompleteRpc,
+  WsAgentdCustomizeConnectorDisconnectRpc,
   WsAgentdCustomizeSkillReadRpc,
   WsAgentdCustomizeSkillSetEnabledRpc,
   WsAgentdHostedKnowledgeStatusRpc,
