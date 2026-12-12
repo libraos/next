@@ -111,10 +111,10 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
         <AgentdLoading />
       </div>
     ) : (
-      <div className="grid gap-4 p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">
         <McpAppViewsSwitch environmentId={environmentId} />
         {data.app !== undefined && data.app.connectors.length > 0 ? (
-          <section className="grid gap-1">
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
             <h2 className="text-xs font-medium text-muted-foreground uppercase">
               <T>LibraOS Next · every agent</T>
             </h2>
@@ -128,7 +128,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
                 </T>
               )}
             </p>
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {data.app.connectors.map((connector) => (
                 <li key={`app:${connector.name}`}>
                   <ConnectorRow
@@ -153,7 +153,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
           </section>
         ) : null}
         {data.agents.map((agent) => (
-          <section key={agent.instanceId} className="grid gap-1">
+          <section key={agent.instanceId} className="grid grid-cols-[minmax(0,1fr)] gap-1">
             <h2 className="text-xs font-medium text-muted-foreground uppercase">
               {agentName(agent.instanceId)}
             </h2>
@@ -167,7 +167,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
                 <T>No connectors.</T>
               </p>
             ) : null}
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {agent.connectors.map((connector) => {
                 const current =
                   selected?.instanceId === agent.instanceId &&

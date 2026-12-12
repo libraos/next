@@ -4,6 +4,7 @@
 - `packages/contracts/src/clientRpcPermissions.ts` — the four new methods take maintain access, like adding a connector.
 - `apps/server/src/ws.ts` — route the four methods to `AgentdConnectorsService`.
 - `apps/server/src/observability/RpcInstrumentation.ts` — count them under `agentd`.
+- `apps/server/src/mcp/McpClientOAuth.ts` — register as "LibraOS Next": the service's consent page shows this name to the person.
 - `apps/web/src/i18n/translations/*.json` — the new Connectors strings in every locale, and "Needs sign-in", which they reuse.
 
 No second OAuth client: `AgentdConnectorsService` calls upstream's `McpClientOAuth` (RFC 9728/8414 discovery, dynamic client registration, PKCE, loopback redirect pasted back through `useMcpSignInDialog`). A connector added for "Every agent" is one of LibraOS Next's own servers (Settings → Tools), so its grant stays in the server's secret store and reaches agents only through Labs → MCP gateway; with the gateway off, Connect says so and each agent signs in when a thread first uses the server.
