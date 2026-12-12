@@ -83,7 +83,7 @@ export function LibraosAccountCard({
       );
       break;
     case "signedOut":
-      line = gt`Use models through LibraOS Gateway, pay as you go.`;
+      line = gt`One account for cloud workers that keep going while this computer is off, all your computers and your phone, and models with no agent to install.`;
       actions = (
         <Button
           size="sm"
@@ -96,7 +96,9 @@ export function LibraosAccountCard({
       );
       break;
     case "rejected":
-      line = gt`LibraOS Gateway rejected this key`;
+      // The refusal is the Gateway route's: the account stays signed in for workers and devices.
+      signedIn = libraosSignedInAs(gateway.data?.account ?? null, credits.data);
+      line = gt`LibraOS Gateway models are unavailable: the Gateway rejected this key. Cloud workers and your devices do not use it.`;
       warn = true;
       actions = (
         <Button

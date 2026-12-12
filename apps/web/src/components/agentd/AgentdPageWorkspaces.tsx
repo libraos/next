@@ -43,6 +43,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
+import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 import {
   AgentdWorkspaceAccess,
   DetailRow,
@@ -82,6 +83,9 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   const defaults = defaultsQuery.data?.state === "read" ? defaultsQuery.data : null;
   // Nothing here can open one; another gateway's key still can.
   const workspacesOff = defaults?.reason === "workspaces_unavailable";
+  // Another gateway's key opens workspaces too; only with no key at all is the account needed.
+  const needsAccount =
+    useLibraosSignedOut(environmentId) && (defaults === null || defaults.credential === "none");
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const projectRepository = useProjectRepository(environmentId);
@@ -145,11 +149,26 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
 
   return (
     <AgentdSection id="agentd-workspaces" title={<T>Workspaces</T>}>
+      {needsAccount ? (
+        <div className="mb-3">
+          <LibraosAccountNeeded
+            environmentId={environmentId}
+            reason={
+              <T>
+                A workspace is a machine in the cloud that keeps running while this computer is off.
+                LibraOS runs it for your account, or for a gateway key you add below.
+              </T>
+            }
+          />
+        </div>
+      ) : null}
       {list.error !== null ? (
-        <AgentdReadError error={list.error} />
+        needsAccount ? null : (
+          <AgentdReadError error={list.error} />
+        )
       ) : data === null ? (
         <AgentdLoading />
-      ) : data.state === "failed" ? (
+      ) : data.state === "failed" && !needsAccount ? (
         <WorkspaceError error={data.error} />
       ) : (
         <div className="space-y-3 text-sm">
@@ -159,7 +178,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             </p>
           ) : null}
           {workspaces.length === 0 ? (
-            workspacesOff ? null : (
+            workspacesOff || needsAccount ? null : (
               <p className="text-muted-foreground">
                 <T>
                   A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps

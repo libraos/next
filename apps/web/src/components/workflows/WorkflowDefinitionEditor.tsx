@@ -21,6 +21,7 @@ import { isMacPlatform } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { ScheduledRunsNote } from "../agentd/ScheduledRunsNote";
 import { DiffWorkerPoolProvider } from "../DiffWorkerPoolProvider";
 import { useEditableAfterHighlight } from "../files/useEditableAfterHighlight";
 import { Button } from "../ui/button";
@@ -550,6 +551,7 @@ export default function WorkflowDefinitionEditor({
               </form>
             )}
           </div>
+          <ScheduledRunsNote />
           {files.length === 0 ? (
             <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
               <T>

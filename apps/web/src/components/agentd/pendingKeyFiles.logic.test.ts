@@ -1,6 +1,10 @@
 import { EnvironmentId } from "@t3tools/contracts";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+// Only followCloudKeyFiles runs here. Their real graphs take a cold checkout past the test timeout.
+vi.mock("~/lib/agentdState", () => ({ useAgentdTasks: () => ({ data: null }) }));
+vi.mock("./rememberKeyFiles", () => ({ rememberCloudKeyFiles: () => {} }));
+
 afterEach(() => {
   vi.resetModules();
   vi.unstubAllGlobals();

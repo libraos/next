@@ -24,7 +24,9 @@ For a worker on your machine, the working directory must be a Git repository on 
 From `main` or `master`, the worker runs on a new branch in its own worktree and leaves your
 checkout alone.
 
-For LibraOS Cloud Workers, link your LibraOS account on the **LibraOS Engine** page. Choose
+For LibraOS Cloud Workers, link your LibraOS account on the **LibraOS Engine** page. Cloud
+Workers and cloud workspaces run on LibraOS, so they go on while this computer is off; signed
+out, each says it needs a LibraOS account and offers **Sign in to LibraOS**. Choose
 **Connect GitHub** and check that the code on the approval page matches the one in Next.
 Use a GitHub account with write access to the repositories where you want to run tasks.
 
