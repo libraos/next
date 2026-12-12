@@ -8,8 +8,9 @@ export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";
 /** This build has no default release source; updates need a configured mirror. */
 export const UPDATES_NOT_CONFIGURED_REASON = `Updates are not configured for this build. Set ${CLI_RELEASE_BASE_URL_ENV} to a release mirror to enable them.`;
 
-// Keep archive keys aligned with the Linux matrix, Windows ARM64 build, and cli_archive rows in release.yml,
-// and with the SSH runner's host check in packages/ssh/src/tunnel.ts.
+// Keep archive keys aligned with the SSH runner's host check in packages/ssh/src/tunnel.ts. The
+// release workflow builds the archives an SSH host can run (SSH_HOST_ARCHIVE_PLATFORM_KEYS) in
+// .github/workflows/cli-archives.yml; no workflow of ours builds the Windows ones.
 // Node single-executables do not support darwin-x64 and segfault at startup.
 const CLI_ARCHIVE_PLATFORM_KEYS = [
   "darwin-arm64",
@@ -36,6 +37,34 @@ export function cliArchiveTarCommand(
   if (platform !== "win32") return "tar";
   const systemRoot = env["SystemRoot"] ?? env["windir"] ?? "C:\\Windows";
   return `${systemRoot}\\System32\\tar.exe`;
+}
+
+/** The archives the SSH runner installs on a host by itself. */
+export const SSH_HOST_ARCHIVE_PLATFORM_KEYS = [
+  "darwin-arm64",
+  "linux-arm64",
+  "linux-x64",
+] as const satisfies ReadonlyArray<CliArchivePlatformKey>;
+export type SshHostArchivePlatformKey = (typeof SSH_HOST_ARCHIVE_PLATFORM_KEYS)[number];
+
+/** SHA-256 of each archive of one version, as lowercase hex: what a build pins. */
+export type CliArchiveChecksums = Partial<Record<SshHostArchivePlatformKey, string>>;
+
+/**
+ * The pins for `version` out of a release's SHA256SUMS text. Lines for other files and other
+ * versions are ignored, so a build given the wrong release's file pins nothing.
+ */
+export function cliArchiveChecksumsFor(
+  version: string,
+  checksumsText: string | null | undefined,
+): CliArchiveChecksums {
+  const all = parseChecksums(checksumsText ?? "");
+  const pins: CliArchiveChecksums = {};
+  for (const key of SSH_HOST_ARCHIVE_PLATFORM_KEYS) {
+    const sha256 = all.get(cliArchiveFileName(version, key));
+    if (sha256 !== undefined) pins[key] = sha256;
+  }
+  return pins;
 }
 
 export function cliArchiveFileName(version: string, platformKey: CliArchivePlatformKey): string {

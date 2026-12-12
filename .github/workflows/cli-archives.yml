@@ -1,0 +1,198 @@
+name: Server archives
+
+# The archives the app installs on an SSH host (#500): t3-<version>-<os>-<arch>.tar.gz for
+# linux-x64, linux-arm64 and darwin-arm64, each with the LibraOS Engine inside. release.yml calls
+# this before it builds the installers, so every installer carries the SHA-256 of the archives
+# of its own version. workflow_dispatch, and a pull request that changes how the archives are
+# built, are the dry run: the three archives and their checksum lines as workflow artifacts,
+# nothing published. A pull request gets no signing secrets, so its macOS archive is signed ad hoc.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/cli-archives.yml
+      - agentd/scripts/build-cli-archive.sh
+      - scripts/build-cli-archive.ts
+  workflow_call:
+    inputs:
+      version:
+        description: "The release version (apps/desktop/package.json)"
+        required: true
+        type: string
+      agentd_release:
+        description: "libraos/engine release to ship in the archives"
+        required: true
+        type: string
+    outputs:
+      sha256sums:
+        description: "SHA256SUMS lines of the three archives"
+        value: ${{ jobs.checksums.outputs.sha256sums }}
+  workflow_dispatch:
+    inputs:
+      agentd_release:
+        description: "libraos/engine release to ship, e.g. v0.1.13 (empty: the latest)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Archive ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux x64
+            # Pinned as the installer build is: a newer glibc would not load on older distros.
+            runner: ubuntu-24.04
+            arch: x64
+            rust_target: x86_64-unknown-linux-gnu
+          - label: Linux arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+            rust_target: aarch64-unknown-linux-gnu
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target "${{ matrix.rust_target }}"
+          rustup default 1.100.0
+      # The Linux archive ships libatomic.so.1 and points t3's RUNPATH at it.
+      - name: Install Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config patchelf
+      - name: Build the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENTD_RELEASE: ${{ inputs.agentd_release }}
+        run: bash agentd/scripts/build-cli-archive.sh linux "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-linux-${{ matrix.arch }}
+          path: release-cli/t3-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  # Its own job: only the macOS build gets the Apple secrets, and an environment cannot vary by
+  # matrix. A workflow_dispatch from a branch the environment does not allow stops here.
+  build-mac:
+    name: Archive macOS arm64
+    runs-on: macos-26
+    # Notarization waits on Apple, usually minutes but sometimes much longer.
+    timeout-minutes: 90
+    environment: ${{ github.event_name != 'pull_request' && 'macos-signing' || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --target aarch64-apple-darwin
+          rustup default 1.100.0
+      - name: Build, sign and notarize the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGENTD_RELEASE: ${{ inputs.agentd_release }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d "$RUNNER_TEMP/cli-signing.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          if [ -n "$CSC_LINK" ] && [ -n "$CSC_KEY_PASSWORD" ]; then
+            # codesign reads the Developer ID from a temporary keychain.
+            keychain="$work/signing.keychain-db"
+            keychain_password=$(openssl rand -hex 16)
+            echo "::add-mask::$keychain_password"
+            (umask 077 && printf '%s' "$CSC_LINK" | base64 --decode > "$work/signing.p12")
+            security create-keychain -p "$keychain_password" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "$keychain_password" "$keychain"
+            security import "$work/signing.p12" -k "$keychain" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+            security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+            identity=$(security find-identity -v -p codesigning "$keychain" |
+              sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1)
+            [ -n "$identity" ] || { echo "::error::no Developer ID Application identity in CSC_LINK"; exit 1; }
+            export T3CODE_CLI_MAC_SIGN_IDENTITY="$identity"
+            # The notarization tool takes the key as a file path.
+            export APPLE_API_KEY="$work/AuthKey_$APPLE_API_KEY_ID.p8"
+            (umask 077 && printf '%s' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY")
+          else
+            echo "No signing secrets here: the archive is signed ad hoc and not notarized."
+          fi
+          unset CSC_LINK CSC_KEY_PASSWORD APPLE_API_KEY_P8
+          bash agentd/scripts/build-cli-archive.sh mac arm64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-mac-arm64
+          path: release-cli/t3-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  checksums:
+    name: Archive checksums
+    needs: [build, build-mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha256sums: ${{ steps.sums.outputs.sha256sums }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: apps/desktop/package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cli-*
+          path: release-cli
+          merge-multiple: true
+      - name: Check the three archives are there and write their checksum lines
+        id: sums
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version=${INPUT_VERSION:-$(node -p 'require("./apps/desktop/package.json").version')}
+          cd release-cli
+          for key in linux-x64 linux-arm64 darwin-arm64; do
+            test -s "t3-$version-$key.tar.gz" || { echo "::error::missing t3-$version-$key.tar.gz"; ls -l; exit 1; }
+          done
+          test "$(ls | wc -l)" -eq 3 || { echo "::error::unexpected files"; ls -l; exit 1; }
+          sha256sum t3-* > ../cli-SHA256SUMS
+          # Three lines of 64 hex digits, two spaces and the archive's name: what the app parses.
+          for key in linux-x64 linux-arm64 darwin-arm64; do
+            grep -Eq "^[0-9a-f]{64}  t3-$version-$key\.tar\.gz\$" ../cli-SHA256SUMS ||
+              { echo "::error::no checksum line for $key"; cat ../cli-SHA256SUMS; exit 1; }
+          done
+          test "$(wc -l < ../cli-SHA256SUMS)" -eq 3
+          cat ../cli-SHA256SUMS
+          { echo "sha256sums<<SUMS_END"; cat ../cli-SHA256SUMS; echo SUMS_END; } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-checksums
+          path: cli-SHA256SUMS
+          if-no-files-found: error

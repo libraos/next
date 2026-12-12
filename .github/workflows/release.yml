@@ -72,10 +72,21 @@ jobs:
           gh release view "$release" -R libraos/engine --json tagName -q .tagName
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
+  # The server archives an SSH host installs (#500), built first: each installer below carries
+  # the SHA-256 of the archives of its own version, and where they are published.
+  cli-archives:
+    name: Server archives
+    needs: prepare
+    uses: ./.github/workflows/cli-archives.yml
+    secrets: inherit
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      agentd_release: ${{ needs.prepare.outputs.agentd_release }}
+
   # Windows is build-windows below.
   build:
     name: Build ${{ matrix.label }}
-    needs: prepare
+    needs: [prepare, cli-archives]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -117,6 +128,8 @@ jobs:
           AGENTD_BUILD_ON_HOST: "1"
           AGENTD_RELEASE: ${{ needs.prepare.outputs.agentd_release }}
           T3CODE_DESKTOP_VERBOSE: "1"
+          T3CODE_BUILD_RELEASE_BASE_URL: https://github.com/libraos/next/releases/download
+          T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS: ${{ needs.cli-archives.outputs.sha256sums }}
         run: bash agentd/scripts/build-desktop.sh "${{ matrix.platform }}" "${{ matrix.arch }}"
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -133,7 +146,7 @@ jobs:
   # Its own job for the same reason as build-windows: only the macOS builds get the Apple secrets.
   build-mac:
     name: Build ${{ matrix.label }}
-    needs: prepare
+    needs: [prepare, cli-archives]
     runs-on: ${{ matrix.runner }}
     # Notarization waits on Apple, usually minutes but sometimes much longer.
     timeout-minutes: 90
@@ -172,6 +185,8 @@ jobs:
           AGENTD_BUILD_ON_HOST: "1"
           AGENTD_RELEASE: ${{ needs.prepare.outputs.agentd_release }}
           T3CODE_DESKTOP_VERBOSE: "1"
+          T3CODE_BUILD_RELEASE_BASE_URL: https://github.com/libraos/next/releases/download
+          T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS: ${{ needs.cli-archives.outputs.sha256sums }}
           T3CODE_DESKTOP_SIGNED: "true"
           # electron-builder imports the base64 .p12 into a temporary keychain.
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -215,7 +230,7 @@ jobs:
   # (T3CODE_DESKTOP_SIGNED on macOS turns on certificate discovery).
   build-windows:
     name: Build Windows x64
-    needs: prepare
+    needs: [prepare, cli-archives]
     runs-on: windows-latest
     timeout-minutes: 60
     environment: agentd-signing
@@ -259,6 +274,8 @@ jobs:
           AGENTD_BUILD_ON_HOST: "1"
           AGENTD_RELEASE: ${{ needs.prepare.outputs.agentd_release }}
           T3CODE_DESKTOP_VERBOSE: "1"
+          T3CODE_BUILD_RELEASE_BASE_URL: https://github.com/libraos/next/releases/download
+          T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS: ${{ needs.cli-archives.outputs.sha256sums }}
           # Keeps win-unpacked, which is not copied to release/, for the signature check.
           T3CODE_DESKTOP_KEEP_STAGE: "1"
           T3CODE_DESKTOP_SIGNED: "true"
@@ -291,7 +308,7 @@ jobs:
 
   checksums:
     name: SHA256SUMS
-    needs: [prepare, build, build-mac, build-windows]
+    needs: [prepare, cli-archives, build, build-mac, build-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -305,6 +322,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cli-*
           path: dist
           merge-multiple: true
       # The updater reads one latest-mac.yml and picks the file for its arch.
@@ -327,19 +349,27 @@ jobs:
           for m in latest.yml latest-linux.yml latest-mac.yml; do
             grep -Eq "^version: '?$VERSION'?\$" "$m" || { echo "::error::$m is not $VERSION"; cat "$m"; exit 1; }
           done
+          for key in linux-x64 linux-arm64 darwin-arm64; do
+            test -s "t3-$VERSION-$key.tar.gz" || { echo "::error::missing t3-$VERSION-$key.tar.gz"; ls -l; exit 1; }
+          done
           # Copies without the version let libraos.com link to
           # releases/latest/download/LibraOS-Next-<arch>.<ext>, which always gives the latest
           # release. The updater manifests keep naming the versioned files.
           for s in arm64.dmg x64.dmg x64.exe amd64.deb; do
             cp "LibraOS-Next-$VERSION-$s" "LibraOS-Next-$s"
           done
-          sha256sum LibraOS-Next-* > SHA256SUMS
+          sha256sum LibraOS-Next-* t3-* > SHA256SUMS
+          # The installers were built with these lines: the published archives must be the same.
+          grep ' t3-' SHA256SUMS | diff - cli-SHA256SUMS ||
+            { echo "::error::the archives are not the ones the installers were built with"; exit 1; }
+          rm cli-SHA256SUMS
           cat SHA256SUMS latest-mac.yml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files
           path: |
             dist/LibraOS-Next-*
+            dist/t3-*.tar.gz
             dist/latest*.yml
             dist/SHA256SUMS
           if-no-files-found: error
@@ -378,4 +408,4 @@ jobs:
           sha256sum -c SHA256SUMS
           gh release create "$TAG" -R "$REPO" --draft --verify-tag \
             --title "LibraOS Next $VERSION" --notes-file ../notes.md \
-            LibraOS-Next-* latest*.yml SHA256SUMS
+            LibraOS-Next-* t3-*.tar.gz latest*.yml SHA256SUMS

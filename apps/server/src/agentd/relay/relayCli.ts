@@ -5,7 +5,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
-import { WebSocket } from "undici";
+import type * as Undici from "undici";
+
+import { loadUndici } from "../../outboundHttp.ts";
 
 import { baseDirFlag } from "../../cli/config.ts";
 import * as ServerConfig from "../../config.ts";
@@ -27,6 +29,10 @@ import {
   toBase64Url,
   writeRelayConfig,
 } from "./relayStore.ts";
+
+// undici stays outside the CLI bundle, and a single-executable loads it from disk only with require.
+const { WebSocket } = loadUndici();
+type WebSocket = Undici.WebSocket;
 
 const HELLO_TIMEOUT_MS = 10_000;
 const DEV_STATE_PLACEHOLDER_URL = new URL("http://localhost");

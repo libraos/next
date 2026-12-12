@@ -111,6 +111,7 @@ RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-to
       -e PATH="$node_dir:/w/node_modules/.bin:/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin" \
       -e AGENTD_BUILD_INSIDE=1 -e AGENTD_DIST_DIR=/agentd-dist -e AGENTD_UPDATE_REPOSITORY \
       -e npm_config_store_dir -e T3CODE_DESKTOP_VERBOSE -e T3CODE_DESKTOP_SKIP_BUILD \
+      -e T3CODE_BUILD_RELEASE_BASE_URL -e T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS \
       "$image" bash agentd/scripts/build-desktop.sh "$platform"
   fi
 fi

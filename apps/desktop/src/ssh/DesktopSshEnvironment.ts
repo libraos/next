@@ -4,7 +4,7 @@ import type {
   DesktopSshEnvironmentTarget,
   DesktopSshEnvironmentEnsureOptions,
 } from "@t3tools/contracts";
-import { CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
+import { cliArchiveChecksumsFor, CLI_RELEASE_BASE_URL_ENV } from "@t3tools/shared/cliRelease";
 import * as NetService from "@t3tools/shared/Net";
 import * as SshAuth from "@t3tools/ssh/auth";
 import { resolveSshTarget } from "@t3tools/ssh/command";
@@ -83,9 +83,32 @@ export interface DesktopSshEnvironmentLayerOptions {
   readonly resolveLauncherId?: Effect.Effect<string | null>;
 }
 
+declare const __T3CODE_BUILD_RELEASE_BASE_URL__: string | undefined;
+declare const __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__: string | undefined;
+
+/** What the build carries for installing its server on an SSH host. */
+export interface DesktopSshReleaseBuild {
+  /** Where this version's archives are published; empty when the build names no source. */
+  readonly releaseBaseUrl: string;
+  /** The release's SHA256SUMS lines for this version's archives. */
+  readonly cliArchiveSha256Sums: string;
+}
+
+const BUILD_SSH_RELEASE: DesktopSshReleaseBuild = {
+  releaseBaseUrl:
+    typeof __T3CODE_BUILD_RELEASE_BASE_URL__ === "undefined"
+      ? ""
+      : __T3CODE_BUILD_RELEASE_BASE_URL__,
+  cliArchiveSha256Sums:
+    typeof __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__ === "undefined"
+      ? ""
+      : __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__,
+};
+
 export const resolveDesktopSshCliRunner = (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   env: NodeJS.ProcessEnv,
+  build: DesktopSshReleaseBuild = BUILD_SSH_RELEASE,
 ): SshTunnel.RemoteT3RunnerOptions => {
   const devRemoteEntryPath = Option.getOrUndefined(environment.devRemoteT3ServerEntryPath);
   if (environment.isDevelopment && devRemoteEntryPath !== undefined) {
@@ -94,10 +117,14 @@ export const resolveDesktopSshCliRunner = (
       nodeEngineRange: serverPackageJson.engines.node,
     };
   }
-  const releaseBaseUrl = env[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined;
+  // The environment's source (a mirror) wins over the build's. The build's hashes hold for
+  // either: a mirror's archive must be the one this app was built with.
+  const releaseBaseUrl =
+    env[CLI_RELEASE_BASE_URL_ENV]?.trim() || build.releaseBaseUrl.trim() || undefined;
   return {
     archiveVersion: environment.appVersion,
     ...(releaseBaseUrl === undefined ? {} : { releaseBaseUrl }),
+    archiveSha256: cliArchiveChecksumsFor(environment.appVersion, build.cliArchiveSha256Sums),
   };
 };
 
