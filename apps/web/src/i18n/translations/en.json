@@ -25541,5 +25541,20 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "e120ad69f2c0b31d": "The sign-in didn't start.",
+  "3995d48c9cdd9cb4": "The sign-in didn't finish.",
+  "b88f69793bb36a15": "The connector was not signed out.",
+  "469fd09917588ff2": "Every agent",
+  "08fde67fb3cfc3dd": "Every agent (LibraOS Next signs in)",
+  "4bd8fbbe350da8dd": "LibraOS Next · every agent",
+  "4d8c3cc875044ec2": "LibraOS Next signs these in and passes them to every agent's threads.",
+  "d8cb3391c29dc5d8": "Turn on Labs → MCP gateway to connect these here; without it, each agent signs in when a thread first uses one.",
+  "0f517c7e4811b0ee": "One of LibraOS Next's own servers, also under Settings → Tools; every agent's threads get it. LibraOS Next keeps its sign-in and never writes it to an agent's configuration.",
+  "3fe8271dcd57a154": "It is added to LibraOS Next's own servers, which every agent gets. Values you type here are not shown again.",
+  "fea3690eb9d9e1a2": "Checking how it signs in…",
+  "d9f56613395f1182": "It signs in with the service, so no headers are needed. After you add it, use Connect to sign in.",
+  "c47807f9a7185c4f": "It signs in with the service, so no headers are needed. The agent asks you to sign in when a thread first uses it.",
+  "c87a9338c152b150": "Nothing answered at this address yet.",
+  "c6bfbff8461e8126": "It doesn't sign in with the service; add any headers it needs."
 }

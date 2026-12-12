@@ -102,7 +102,8 @@ export const AgentdConnectors = Schema.Struct({
 export type AgentdConnectors = typeof AgentdConnectors.Type;
 
 export const AgentdConnectorRef = Schema.Struct({
-  instanceId: ProviderInstanceId,
+  /** The agent whose row it is; not with scope app, which every agent gets. */
+  instanceId: Schema.optionalKey(ProviderInstanceId),
   name: Schema.String,
   scope: AgentdConnectorScope,
   projectId: Schema.optionalKey(ProjectId),

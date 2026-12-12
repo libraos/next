@@ -14,3 +14,16 @@ export function parseConnectorPairs(
   }
   return pairs;
 }
+
+const GENERIC_HOST_LABELS = new Set(["mcp", "www", "api", "app"]);
+
+/** A connector name from a server's address, such as `casebook` for `https://mcp.casebook.ai/mcp`. */
+export function connectorNameFromUrl(url: string): string {
+  if (!URL.canParse(url.trim())) return "";
+  const labels = new URL(url.trim()).hostname.split(".").filter((label) => label !== "");
+  const meaningful = labels.slice(0, -1).find((label) => !GENERIC_HOST_LABELS.has(label));
+  return (meaningful ?? labels[0] ?? "")
+    .replace(/[^A-Za-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
+}

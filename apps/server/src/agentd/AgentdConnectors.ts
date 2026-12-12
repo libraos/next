@@ -298,7 +298,8 @@ const make = Effect.gen(function* () {
     Effect.provideService(Path.Path, path),
   );
 
-  const instanceOf = Effect.fnUntraced(function* (id: ProviderInstanceId) {
+  const instanceOf = Effect.fnUntraced(function* (id: ProviderInstanceId | undefined) {
+    if (id === undefined) return yield* refuse("invalid", "Choose an agent.");
     const found = (yield* instances()).find((instance) => instance.id === id);
     if (found === undefined) return yield* refuse("notFound", "That agent isn’t set up here.");
     return found;
@@ -711,7 +712,6 @@ const make = Effect.gen(function* () {
       yield* addApp(input);
       return yield* relist(input);
     }
-    if (input.instanceId === undefined) return yield* refuse("invalid", "Choose an agent.");
     const instance = yield* instanceOf(input.instanceId);
     yield* unsupported(instance);
     const project = yield* projectOf(input.projectId);
