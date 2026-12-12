@@ -110,6 +110,7 @@ describe("lnext remote-control", () => {
         const after = yield* remoteControlStatus(stateDir);
         expect(after.status.relay).toMatchObject({ libraos: true, off: false });
         expect(formatStatus(after)).toContain("Remote access: on (through LibraOS)");
+        expect(formatStatus(after)).not.toContain("not signed in");
 
         expect(yield* remoteControlOff(stateDir)).toEqual({ kind: "turnedOff" });
         expect((yield* remoteControlStatus(stateDir)).status.relay?.off).toBe(true);

@@ -67,7 +67,12 @@ export const formatStatus = (input: {
   readonly account: { readonly email: string } | null;
 }) => {
   const { relay, devices } = input.status;
-  const account = input.account?.email ? input.account.email : "not signed in";
+  // A sign-in from `lnext remote-control on` registers the computer but keeps no account here.
+  const account = input.account?.email
+    ? input.account.email
+    : relay?.libraos && !relay.removed
+      ? "this computer is registered with LibraOS"
+      : "not signed in";
   if (relay === null) {
     return [
       "Remote access: off",
