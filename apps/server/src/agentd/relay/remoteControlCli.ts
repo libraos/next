@@ -34,7 +34,7 @@ export const formatSignInCode = (code: DeviceCode) => {
   ].join("\n");
 };
 
-export const formatOutcome = (outcome: RemoteControlOutcome) => {
+const formatOutcome = (outcome: RemoteControlOutcome) => {
   switch (outcome.kind) {
     case "alreadyOn":
       return "Remote access through LibraOS is already on.";

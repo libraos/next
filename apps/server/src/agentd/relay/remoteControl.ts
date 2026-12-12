@@ -64,7 +64,7 @@ const relayStatus = (stateDir: string) =>
   );
 
 /** The account a LibraOS sign-in on this computer kept; null when it has none. */
-export const readSignedInAccount = Effect.gen(function* () {
+const readSignedInAccount = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const raw = yield* secrets.get(ACCOUNT_SECRET_NAME).pipe(Effect.orElseSucceed(Option.none));
   return Option.isNone(raw) ? null : parseStoredAccount(new TextDecoder().decode(raw.value));
