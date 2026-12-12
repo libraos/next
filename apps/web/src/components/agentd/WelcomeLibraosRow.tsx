@@ -20,8 +20,9 @@ import { libraosBalance, libraosConnection, libraosReadyAgents } from "./libraos
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 /**
- * The welcome page's LibraOS row, shaped like an agent row: one more way to get models, not a
- * preferred agent. Sign in starts the browser sign-in at once; Manage leads to the Gateway screen.
+ * The welcome page's LibraOS row, shaped like an agent row: the account (cloud workers, every
+ * device, models with nothing to install), not a preferred agent. Sign in starts the browser
+ * sign-in at once; Manage leads to the Gateway screen.
  */
 export function WelcomeLibraosRow({
   environmentId,
@@ -71,7 +72,9 @@ export function WelcomeLibraosRow({
       break;
     case "signedOut":
       lines = (
-        <Line>{gt`No agent to install. Use models through LibraOS Gateway, pay as you go.`}</Line>
+        <Line>
+          {gt`One account for cloud workers that keep going while this computer is off, all your computers and your phone, and models with no agent to install.`}
+        </Line>
       );
       action = (
         <Button
@@ -87,7 +90,12 @@ export function WelcomeLibraosRow({
       );
       break;
     case "rejected":
-      lines = <Line tone="error">{gt`LibraOS Gateway rejected this key`}</Line>;
+      // Only the Gateway route refused the key: the account's workers and devices do not use it.
+      lines = (
+        <Line tone="warning">
+          {gt`LibraOS Gateway models are unavailable: the Gateway rejected this key.`}
+        </Line>
+      );
       action = link(gt({ context: "verb, connects the LibraOS Gateway again" })`Reconnect`);
       break;
     case "connected": {

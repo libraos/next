@@ -31,6 +31,9 @@ const fake = vi.hoisted(() => {
     listRefreshed: vi.fn(),
     // The GitHub repository of the project the page opened over.
     project: null as string | null,
+    /** The LibraOS status; null while unread, which never asks to sign in. */
+    libraos: null as { connected: boolean } | null,
+    signIn: vi.fn(),
   };
   return fake;
 });
@@ -64,6 +67,11 @@ vi.mock("~/lib/agentdState", async () => {
     }),
   };
 });
+vi.mock("~/lib/libraosGatewayState", () => ({
+  useLibraosGateway: () => ({ data: fake.libraos }),
+  useLibraosSignIn: () => ({ canChange: true, view: null, start: fake.signIn }),
+  openLibraosSignInPage: () => {},
+}));
 vi.mock("./taskPlan", () => ({ useTaskDirectory: () => ({ cwd: "/repo" }) }));
 // Stubbed whole: it and AgentdWorkspaceAccess import each other, and a partial mock of one in a
 // cycle hangs the run.
@@ -128,6 +136,7 @@ function setup(
   fake.defaults = defaults;
   fake.workspaces = workspaces;
   fake.project = project;
+  fake.libraos = null;
   fake.run.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { kind: "error", error: { code: "failed", message: "stand-in" } },
@@ -209,6 +218,31 @@ it("says the same when the gateway refuses an open for having no workspaces", as
   await expect
     .element(page.getByText("The connected Computing Gateway has workspaces turned off."))
     .toBeVisible();
+});
+
+it("signed out of LibraOS with no gateway key, says workspaces need the account and keeps the key field", async () => {
+  await using _screen = await setup({
+    ...READ,
+    credential: "none",
+    gateway: null,
+    canOpen: false,
+    reason: "no_credential",
+  });
+  fake.libraos = { connected: false };
+  fake.list([]);
+  await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
+  await expect.element(page.getByText(/keeps running while this computer is off/)).toBeVisible();
+  await page.getByRole("button", { name: "Sign in to LibraOS" }).click();
+  expect(fake.signIn).toHaveBeenCalledOnce();
+  await expect.element(page.getByLabelText("Gateway key", { exact: true })).toBeVisible();
+});
+
+it("asks for no LibraOS account when another gateway's key opens workspaces", async () => {
+  await using _screen = await setup({ ...READ, credential: "key_file" });
+  fake.libraos = { connected: false };
+  fake.list([]);
+  await expect.element(page.getByRole("button", { name: "Remove key" })).toBeVisible();
+  await expect.element(page.getByText("This needs a LibraOS account")).not.toBeInTheDocument();
 });
 
 it("saves a gateway key from the page and reads the defaults again", async () => {

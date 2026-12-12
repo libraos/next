@@ -18,6 +18,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ExternalLinkButton, isLibraosJobApi } from "./GitHubAppInstall";
 import { libraosConsoleUrl } from "./libraosConsole";
+import { LibraosAccountNeeded } from "./LibraosSignIn";
 
 const CONSOLE_URL = libraosConsoleUrl("/agentd");
 
@@ -62,7 +63,24 @@ function CloudWorkersSignIn({
     readonly error: string | null;
     readonly done: boolean;
   }>({ busy: false, waiting: null, error: null, done: false });
-  // A pasted model key, or none, is no account to make the key for.
+  if (gateway.data?.connected === false)
+    return (
+      <div className="space-y-2">
+        <LibraosAccountNeeded
+          environmentId={environmentId}
+          reason={
+            <T>
+              Cloud Workers run your tasks on LibraOS machines, so they go on while this computer is
+              off or busy.
+            </T>
+          }
+        />
+        <p className="text-muted-foreground">
+          <T>Or paste an account key you created yourself:</T>
+        </p>
+      </div>
+    );
+  // A pasted model key is no account to make the key for.
   if (!canChange || gateway.data?.account == null) return null;
   const desktop = typeof window !== "undefined" && Boolean(window.desktopBridge);
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>

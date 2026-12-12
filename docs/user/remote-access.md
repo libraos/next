@@ -49,7 +49,9 @@ Signing in to some other relay is not enough.
 Open **Settings → Phone** on the computer and scan the code with the LibraOS app
 on your phone. The code is ready when the page opens and is replaced every few
 minutes. With remote access on it works from any network; without it, the phone
-has to be on this computer's network.
+has to be on this computer's network. If no code can be made, the page says why,
+for example that too many were made in a short time, and **Show a new code**
+tries again.
 
 ### Remote access with LibraOS
 
@@ -90,6 +92,8 @@ When the computer is not signed in, `lnext remote-control` prints a code and a
 link: open the link in a browser on any device, check that the page shows the
 code, and approve. A running LibraOS Next server connects within a few seconds.
 Neither replaces a relay connected with `lnext relay connect`; they show it.
+Signed out, **Settings → Phone** still shows remote access, says it needs a
+LibraOS account and offers **Sign in to LibraOS**.
 
 ### See all your computers from another one
 

@@ -9798,6 +9798,7 @@
   "6cba79f204fdf554": "pro Monat",
   "0eadf4cab66aa627": "Zeitraum des Ausgabenlimits",
   "db1fac633a1824c8": "Workspaces",
+  "987347e0d5bca08c": "Ein Workspace ist eine Maschine in der Cloud, die weiterläuft, während dieser Computer aus ist. LibraOS betreibt ihn für dein Konto oder für einen Gateway-Schlüssel, den du unten hinzufügst.",
   "3e94ae32ede4b5ab": "Ein Workspace ist eine Maschine in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise bis zu seinem Ausgabenlimit abgerechnet.",
   "fb26194313d5f614": [
     "Workspace ",
@@ -10533,6 +10534,8 @@
   "9538b4c17e580bb3": "LibraOS Engine couldn’t set up Cloud Workers.",
   "1cdcb8450d2249b5": "Open Cloud Workers setup in LibraOS Console",
   "1b459a8c87861ade": "Create a key in LibraOS Console",
+  "408d9c897329e19c": "Cloud Workers führen deine Aufgaben auf LibraOS-Maschinen aus, damit sie weiterlaufen, während dieser Computer aus oder ausgelastet ist.",
+  "0d620df6c7f9b2ff": "Oder füge einen selbst erstellten Kontoschlüssel ein:",
   "86296e55bb27248c": [
     "Bestätige im Browser, um Cloud Workers zu aktivieren. Prüfe, dass die Seite",
     " ",
@@ -10552,7 +10555,6 @@
   "cb91c6e544cc9629": "Du bist bei LibraOS angemeldet. Bestätige einmal im Browser, und LibraOS Engine erhält den Cloud-Workers-Schlüssel dieses Geräts, ohne dass du etwas kopieren musst.",
   "6f2d012898b9c562": "Schlüssel ersetzen",
   "474a37b8cca3dd8f": "Cloud Workers aktivieren",
-  "0d620df6c7f9b2ff": "Oder füge einen selbst erstellten Kontoschlüssel ein:",
   "25911442769b118c": "LibraOS hat den Cloud-Workers-Schlüssel dieses Rechners abgelehnt, daher können Aufgaben nicht in der Cloud laufen. Ersetze ihn durch einen neuen Schlüssel.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "Um Cloud Workers hier einzurichten, aktualisiere LibraOS Next in dieser Umgebung und öffne diese Ansicht dann erneut.",
@@ -10793,8 +10795,8 @@
   "0263044572d9bf4e": "Umgebung der ursprünglichen Sitzung",
   "f1276edb3a3928b3": "Vom Agenten in der importierten Sitzung erzeugt. Diese Werte beschreiben jene Sitzung, nicht diese.",
   "b755b94fc0dfe47d": "Verbindung wird geprüft…",
-  "41cc531bd3d1652a": "Modelle über LibraOS Gateway nutzen, Bezahlung nach Verbrauch.",
-  "d4a37257a9604609": "LibraOS Gateway hat diesen Schlüssel abgelehnt",
+  "65a8417f9e91e3ab": "Ein Konto für Cloud Workers, die weiterarbeiten, während dieser Computer aus ist, für alle deine Computer und dein Smartphone, und für Modelle ohne Agent zum Installieren.",
+  "03aab5d990a5f6e9": "LibraOS-Gateway-Modelle sind nicht verfügbar: Das Gateway hat diesen Schlüssel abgelehnt. Cloud Workers und deine Geräte nutzen ihn nicht.",
   "9af077129d854e44": "Neu verbinden",
   "8986ec26c716fe1b": "Der Inhaber deines Teams kann dein Limit erhöhen.",
   "11e933db41d6cdc5": "Guthaben aufgebraucht. Kaufe Guthaben, um LibraOS Gateway zu nutzen.",
@@ -10970,6 +10972,21 @@
     "anzeigt. Noch kein Konto? Du kannst dort eines erstellen."
   ],
   "e876010ded029674": "Neuen Code anfordern",
+  "218870e7d74b2396": "Dafür ist ein LibraOS-Konto nötig",
+  "2421f61b67d3feb6": "Deine eigenen Agents funktionieren ohne Konto und behalten ihre eigene Anmeldung und Abrechnung.",
+  "d862f538268acb14": [
+    "Melde dich im Browser an und klicke auf Genehmigen. Prüfe, dass die Seite",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " anzeigt."
+  ],
   "5cce0b08ee1eca64": "LibraOS Engine hat die Einstellung nicht geändert.",
   "56e0967394d0cd93": "Lokale Worker gleichzeitig",
   "578dfb186cb79dd5": "Gib eine ganze Zahl von 1 bis 64 ein.",
@@ -11071,6 +11088,17 @@
   "c3634a39f8c033a6": "Widerrufen",
   "33fff294d72270a0": "Diese Verbindung kann das Relay dieses Computers und seine Geräte nicht sehen.",
   "b708627c1c887f47": "Relay-Einstellungen werden gelesen…",
+  "fcecc1cff9b7b8ad": "Mit dem Fernzugriff erreichen deine Smartphones und das Web diesen Computer von überall, Ende-zu-Ende-verschlüsselt, über dein LibraOS-Konto.",
+  "c40256467d7ac8c1": [
+    "Oder verbinde dein eigenes Relay mit",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    },
+    "."
+  ],
   "fe4ed45e9114dfdb": [
     "Melde dich bei LibraOS an, um von überall mit deinem Smartphone und im Web auf diesen Computer zuzugreifen, Ende-zu-Ende-verschlüsselt. Oder verbinde dein eigenes Relay mit",
     " ",
@@ -11111,6 +11139,17 @@
   "d511fe43a99fd62a": "Cloud Workers auf diesem Rechner nutzen ein anderes LibraOS-Konto, das auf „Dieser Rechner“ eingestellt ist, daher laufen Aufgaben, die du mit Hand to a worker übergibst, hier.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Cloud Workers brauchen eine eingerichtete LibraOS Engine und dein unten unter Cloud Workers verknüpftes LibraOS-Konto.",
+  "5d41bcb98996afa7": [
+    "Geplante und ausgelöste Läufe können fällig werden, während dieser Computer aus ist oder schläft. Sie starten nur, wenn er an ist; Arbeit, die du an",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    " ",
+    "übergibst, läuft über dein LibraOS-Konto und geht deshalb weiter, während der Computer aus ist."
+  ],
   "a3a757da09429992": "Hintergrundarbeit",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "Läuft",
@@ -11482,8 +11521,8 @@
   "73924a35ae7968c0": "Pull to local",
   "f2c165bdd54fdebe": "Check out the branch",
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
-  "da8e7ae57d96703e": "Kein Agent zu installieren. Modelle über LibraOS Gateway nutzen, Bezahlung nach Verbrauch.",
   "d2c60c72dce56502": "Anmelden",
+  "8afc2e0fe42f827e": "LibraOS-Gateway-Modelle sind nicht verfügbar: Das Gateway hat diesen Schlüssel abgelehnt.",
   "eb16dc2129e7f9e8": "Verwalten",
   "e1aac73355e4d669": [["agents"], " bereit, nichts zu installieren"],
   "cb40d61b9a423492": "Verbunden",
@@ -25697,7 +25736,6 @@
   "adaecc6c9109dcb7": "Dieses Gerät wurde von deinem LibraOS-Konto abgemeldet. Melde dich erneut an.",
   "821e6fcdec84ff7e": "LibraOS konnte die Anmeldung nicht abschließen. Versuche es erneut.",
   "10455d86a7958f3d": "Deine Computer",
-  "3fd82e0450fe756b": "Alle deine Computer hier sehen",
   "c487884e66d515e4": "Melde dich bei LibraOS an, und jeder Computer, auf dem du den Fernzugriff aktiviert hast, wird unten aufgelistet und kann geöffnet werden.",
   "d153cbe68eff0774": "Genehmige die Anmeldung in deinem Browser",
   "a08e827316d9bdf6": "Computer, auf denen du den Fernzugriff aktiviert hast, werden zu den Umgebungen unten hinzugefügt, sobald sie online sind.",
@@ -25731,13 +25769,18 @@
     },
     " anzeigt."
   ],
-  "315ab250d5079215": "Der Code konnte nicht erstellt werden.",
   "e5a2fdda73e74762": "Code zum Verbinden eines Smartphones mit diesem Computer",
+  "fc474b913de54e85": "In kurzer Zeit wurden zu viele Codes erstellt. Warte eine Minute und zeige dann einen neuen Code an.",
+  "bc545c3529389274": "Über diese Verbindung kann kein Smartphone zu diesem Computer hinzugefügt werden.",
+  "9cd1ca146ad1c56e": "Diese App hat die Verbindung zu diesem Computer verloren, daher wurde kein Code erstellt. Zeige einen neuen Code an, sobald sie wieder besteht.",
+  "da83ff654bbb2fea": "Der Code konnte nicht erstellt werden. Zeige einen neuen Code an, um es erneut zu versuchen.",
   "7b3f1cd747fdb801": "Über diese Verbindung kann kein Smartphone zu diesem Computer hinzugefügt werden.",
   "133a69bd076bbf44": "Neuen Code anzeigen",
   "ff6e112e63c844f5": "Code wird erstellt…",
-  "945c7e461bc0fddb": "Ein Smartphone kann diesen Computer noch nicht erreichen. Aktiviere unten den Fernzugriff oder aktiviere in Umgebungen den Netzwerkzugriff, um dich in diesem Netzwerk zu verbinden.",
+  "9e9fac3522c2ba3a": "LibraOS hat diesem Code diesmal keine Route aus anderen Netzwerken hinzugefügt. Zeige in einer Minute einen neuen Code an oder aktiviere in Umgebungen den Netzwerkzugriff, um dich in diesem Netzwerk zu verbinden.",
+  "7a6f428268fe42fd": "Ein Smartphone braucht den Fernzugriff oder dieses Netzwerk, um sich zu verbinden. Aktiviere unten den Fernzugriff oder aktiviere in Umgebungen den Netzwerkzugriff, um dich in diesem Netzwerk zu verbinden.",
   "a062542e0d598cfc": "Scanne diesen Code mit der LibraOS-App auf deinem Smartphone.",
+  "233e5675e15783e4": "Die Verbindung klappt, solange das Smartphone in diesem Netzwerk ist: LibraOS hat diesmal keine Route aus anderen Netzwerken hinzugefügt. Zeige in einer Minute einen neuen Code an, um sie hinzuzufügen.",
   "7e5f0cce7d168403": "Die Verbindung klappt, solange das Smartphone in diesem Netzwerk ist. Aktiviere unten den Fernzugriff, um diesen Computer von überall zu erreichen.",
   "bd7fa58ba3eea861": "Die Verbindung funktioniert von überall, Ende-zu-Ende-verschlüsselt, und nutzt dieses Netzwerk direkt, wenn das Smartphone darin ist. Der Code wird alle paar Minuten ersetzt.",
   "c896a540d8b29921": "Ein Smartphone",

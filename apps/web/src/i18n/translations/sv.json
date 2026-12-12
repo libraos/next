@@ -9652,6 +9652,7 @@
   "6cba79f204fdf554": "per månad",
   "0eadf4cab66aa627": "Period för utgiftsgränsen",
   "db1fac633a1824c8": "Arbetsytor",
+  "987347e0d5bca08c": "En workspace är en maskin i molnet som fortsätter att köras medan den här datorn är avstängd. LibraOS kör den för ditt konto, eller för en gateway-nyckel som du lägger till nedan.",
   "3e94ae32ede4b5ab": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till sin utgiftsgräns.",
   "fb26194313d5f614": [
     "Ta bort arbetsytan ",
@@ -10387,6 +10388,8 @@
   "9538b4c17e580bb3": "LibraOS Engine couldn’t set up Cloud Workers.",
   "1cdcb8450d2249b5": "Open Cloud Workers setup in LibraOS Console",
   "1b459a8c87861ade": "Create a key in LibraOS Console",
+  "408d9c897329e19c": "Cloud Workers kör dina uppgifter på LibraOS-maskiner, så de fortsätter medan den här datorn är avstängd eller upptagen.",
+  "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
   "86296e55bb27248c": [
     "Godkänn i webbläsaren för att slå på Cloud Workers. Kontrollera att sidan visar",
     " ",
@@ -10406,7 +10409,6 @@
   "cb91c6e544cc9629": "Du är inloggad på LibraOS. Godkänn en gång i webbläsaren så får LibraOS Engine den här enhetens Cloud Workers-nyckel, utan något att kopiera.",
   "6f2d012898b9c562": "Ersätt nyckel",
   "474a37b8cca3dd8f": "Slå på Cloud Workers",
-  "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
   "25911442769b118c": "LibraOS avvisade den här datorns Cloud Workers-nyckel, så uppgifter kan inte köras i molnet. Ersätt den med en ny nyckel.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "Om du vill konfigurera Cloud Workers här uppdaterar du LibraOS Next i den här miljön och öppnar sedan vyn igen.",
@@ -10647,8 +10649,8 @@
   "0263044572d9bf4e": "Ursprungliga sessionens miljö",
   "f1276edb3a3928b3": "Skapat av agenten i den importerade sessionen. Värdena beskriver den sessionen, inte den här.",
   "b755b94fc0dfe47d": "Kontrollerar anslutningen…",
-  "41cc531bd3d1652a": "Använd modeller via LibraOS Gateway och betala efter användning.",
-  "d4a37257a9604609": "LibraOS Gateway avvisade den här nyckeln",
+  "65a8417f9e91e3ab": "Ett konto för molnworkers som fortsätter medan den här datorn är avstängd, för alla dina datorer och din telefon, och för modeller utan någon agent att installera.",
+  "03aab5d990a5f6e9": "LibraOS Gateway-modeller är inte tillgängliga: Gateway avvisade den här nyckeln. Cloud Workers och dina enheter använder den inte.",
   "9af077129d854e44": "Anslut igen",
   "8986ec26c716fe1b": "Teamets ägare kan höja din gräns.",
   "11e933db41d6cdc5": "Krediterna är slut. Köp krediter för att använda LibraOS Gateway.",
@@ -10821,6 +10823,21 @@
     ". Inget konto än? Du kan skapa ett där."
   ],
   "e876010ded029674": "Hämta en ny kod",
+  "218870e7d74b2396": "Det här kräver ett LibraOS-konto",
+  "2421f61b67d3feb6": "Dina egna agenter fungerar utan det och behåller sin egen inloggning och fakturering.",
+  "d862f538268acb14": [
+    "Logga in i webbläsaren och klicka på Godkänn. Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5cce0b08ee1eca64": "LibraOS Engine ändrade inte inställningen.",
   "56e0967394d0cd93": "Lokala workers samtidigt",
   "578dfb186cb79dd5": "Ange ett heltal från 1 till 64.",
@@ -10918,6 +10935,17 @@
   "c3634a39f8c033a6": "Återkalla",
   "33fff294d72270a0": "Den här anslutningen kan inte se datorns relä eller dess enheter.",
   "b708627c1c887f47": "Läser reläinställningarna…",
+  "fcecc1cff9b7b8ad": "Med fjärråtkomst når dina telefoner och webben den här datorn var som helst, med end-to-end-kryptering, via ditt LibraOS-konto.",
+  "c40256467d7ac8c1": [
+    "Eller anslut ditt eget relä med",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    },
+    "."
+  ],
   "fe4ed45e9114dfdb": [
     "Logga in på LibraOS för att nå den här datorn från dina telefoner och webben var som helst, med end-to-end-kryptering. Eller anslut ditt eget relä med",
     " ",
@@ -10958,6 +10986,17 @@
   "d511fe43a99fd62a": "Cloud Workers på den här datorn använder ett annat LibraOS-konto, som är inställt på den här datorn, så uppgifter du lämnar över med Hand to a worker körs här.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Cloud Workers kräver att LibraOS Engine är inställt och att ditt LibraOS-konto är länkat under Cloud Workers nedan.",
+  "5d41bcb98996afa7": [
+    "Schemalagda och utlösta körningar kan infalla medan den här datorn är avstängd eller i viloläge. De startar bara medan den är på; arbete som lämnas till",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    " ",
+    "körs på ditt LibraOS-konto, så det fortsätter medan datorn är avstängd."
+  ],
   "a3a757da09429992": "Bakgrundsarbete",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "Körs",
@@ -11330,8 +11369,8 @@
   "73924a35ae7968c0": "Pull to local",
   "f2c165bdd54fdebe": "Check out the branch",
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
-  "da8e7ae57d96703e": "Ingen agent att installera. Använd modeller via LibraOS Gateway och betala efter användning.",
   "d2c60c72dce56502": "Logga in",
+  "8afc2e0fe42f827e": "LibraOS Gateway-modeller är inte tillgängliga: Gateway avvisade den här nyckeln.",
   "eb16dc2129e7f9e8": "Hantera",
   "e1aac73355e4d669": [["agents"], " klar, inget att installera"],
   "cb40d61b9a423492": "Ansluten",
@@ -25454,7 +25493,6 @@
   "adaecc6c9109dcb7": "Den här enheten loggades ut från ditt LibraOS-konto. Logga in igen.",
   "821e6fcdec84ff7e": "LibraOS kunde inte slutföra inloggningen. Försök igen.",
   "10455d86a7958f3d": "Dina datorer",
-  "3fd82e0450fe756b": "Se alla dina datorer här",
   "c487884e66d515e4": "Logga in på LibraOS så visas varje dator där du har aktiverat fjärråtkomst nedan, redo att öppnas.",
   "d153cbe68eff0774": "Godkänn inloggningen i webbläsaren",
   "a08e827316d9bdf6": "Datorer där du har aktiverat fjärråtkomst läggs till i miljöerna nedan när de är online.",
@@ -25488,13 +25526,18 @@
     },
     "."
   ],
-  "315ab250d5079215": "Koden kunde inte skapas.",
   "e5a2fdda73e74762": "Kod för att ansluta en telefon till den här datorn",
+  "fc474b913de54e85": "För många koder skapades på kort tid. Vänta en minut och visa sedan en ny kod.",
+  "bc545c3529389274": "Den här anslutningen kan inte lägga till en telefon på den här datorn.",
+  "9cd1ca146ad1c56e": "Appen tappade anslutningen till den här datorn, så ingen kod skapades. Visa en ny kod när anslutningen är tillbaka.",
+  "da83ff654bbb2fea": "Koden kunde inte skapas. Visa en ny kod för att försöka igen.",
   "7b3f1cd747fdb801": "Den här anslutningen kan inte lägga till en telefon på den här datorn.",
   "133a69bd076bbf44": "Visa en ny kod",
   "ff6e112e63c844f5": "Skapar en kod…",
-  "945c7e461bc0fddb": "En telefon kan inte nå den här datorn ännu. Aktivera fjärråtkomst nedan, eller aktivera Nätverksåtkomst i Miljöer för att ansluta i det här nätverket.",
+  "9e9fac3522c2ba3a": "LibraOS lade inte till vägen från andra nätverk i den här koden den här gången. Visa en ny kod om en minut, eller aktivera Nätverksåtkomst i Miljöer för att ansluta i det här nätverket.",
+  "7a6f428268fe42fd": "En telefon behöver fjärråtkomst eller det här nätverket för att ansluta. Aktivera fjärråtkomst nedan, eller aktivera Nätverksåtkomst i Miljöer för att ansluta i det här nätverket.",
   "a062542e0d598cfc": "Skanna den här koden med LibraOS-appen på din telefon.",
+  "233e5675e15783e4": "Den ansluter medan telefonen är i det här nätverket: LibraOS lade inte till vägen från andra nätverk den här gången. Visa en ny kod om en minut för att lägga till den.",
   "7e5f0cce7d168403": "Den ansluter medan telefonen är i det här nätverket. Aktivera fjärråtkomst nedan för att nå den här datorn var som helst.",
   "bd7fa58ba3eea861": "Den ansluter var som helst, end-to-end-krypterad, och använder det här nätverket direkt när telefonen är i det. Koden byts ut med några minuters mellanrum.",
   "c896a540d8b29921": "En telefon",

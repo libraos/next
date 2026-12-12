@@ -222,23 +222,24 @@ it("for a team member whose owner set no limit and whose team has no plan, says 
 it("signed out, is one line and Sign in starts the sign-in", async () => {
   setup(false, null);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
-  await expect
-    .element(screen.getByText("Use models through LibraOS Gateway, pay as you go."))
-    .toBeVisible();
+  await expect.element(screen.getByText(/^One account for cloud workers/)).toBeVisible();
+  await expect.element(screen.getByText(/pay as you go/)).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Sign in" }).click();
   expect(state.start).toHaveBeenCalledOnce();
   expect(screen.getByRole("button", { name: "Buy credits" }).all()).toHaveLength(0);
 });
 
-it("with a key the Gateway rejects, says so and offers Reconnect, not Buy credits", async () => {
+it("with a key the Gateway rejects, marks the Gateway route unavailable and offers Reconnect, not Buy credits", async () => {
   setup(true, balance(), plansBody, "Invalid API key");
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
-  await expect.element(screen.getByText("LibraOS Gateway rejected this key")).toBeVisible();
+  await expect
+    .element(screen.getByText(/^LibraOS Gateway models are unavailable: the Gateway rejected/))
+    .toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "Reconnect" }))
     .toHaveAttribute("href", "/settings/providers?setupEndpoint=gateway");
   expect(screen.getByRole("button", { name: "Buy credits" }).all()).toHaveLength(0);
-  expect(screen.getByText(/available/).all()).toHaveLength(0);
+  expect(screen.getByText(/\d available/).all()).toHaveLength(0);
 });
 
 it("at zero says the credits are used up, with Buy credits", async () => {
@@ -349,7 +350,7 @@ it("connected, gives no account-change guidance and no way to the connect screen
   }
 });
 
-it("signed out or with a rejected key, shows no account", async () => {
+it("signed out, shows no account; a rejected Gateway key keeps the account signed in", async () => {
   setup(false, null, null, null, signedIn);
   {
     await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
@@ -358,8 +359,9 @@ it("signed out or with a rejected key, shows no account", async () => {
   }
   setup(true, balance(), plansBody, "Invalid API key", signedIn);
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
-  await expect.element(screen.getByText("LibraOS Gateway rejected this key")).toBeVisible();
-  expect(screen.getByText(/Signed in as|@/).all()).toHaveLength(0);
+  await expect.element(screen.getByText(/Gateway models are unavailable/)).toBeVisible();
+  await expect.element(screen.getByText(/Signed in as/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Sign in" }).all()).toHaveLength(0);
 });
 
 const overageSwitch = () => page.getByRole("switch", { name: "Use credits after the plan limit" });

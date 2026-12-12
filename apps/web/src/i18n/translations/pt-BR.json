@@ -9740,6 +9740,7 @@
   "6cba79f204fdf554": "por mês",
   "0eadf4cab66aa627": "Período do limite de gastos",
   "db1fac633a1824c8": "Workspaces",
+  "987347e0d5bca08c": "Um workspace é uma máquina na nuvem que continua rodando enquanto este computador está desligado. O LibraOS o executa para sua conta, ou para uma chave de gateway que você adicionar abaixo.",
   "3e94ae32ede4b5ab": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua em execução quando este computador dorme e é cobrado por hora até o limite de gastos dele.",
   "fb26194313d5f614": [
     "Remover o workspace ",
@@ -10468,6 +10469,8 @@
   "9538b4c17e580bb3": "LibraOS Engine couldn’t set up Cloud Workers.",
   "1cdcb8450d2249b5": "Open Cloud Workers setup in LibraOS Console",
   "1b459a8c87861ade": "Create a key in LibraOS Console",
+  "408d9c897329e19c": "O Cloud Workers executa suas tarefas em máquinas do LibraOS, então elas continuam enquanto este computador está desligado ou ocupado.",
+  "0d620df6c7f9b2ff": "Ou cole uma chave de conta que você mesmo criou:",
   "86296e55bb27248c": [
     "Aprove no navegador para ativar o Cloud Workers. Confira se a página mostra",
     " ",
@@ -10487,7 +10490,6 @@
   "cb91c6e544cc9629": "Você está conectado ao LibraOS. Aprove uma vez no navegador e o LibraOS Engine recebe a chave do Cloud Workers deste dispositivo, sem nada para copiar.",
   "6f2d012898b9c562": "Substituir chave",
   "474a37b8cca3dd8f": "Ativar o Cloud Workers",
-  "0d620df6c7f9b2ff": "Ou cole uma chave de conta que você mesmo criou:",
   "25911442769b118c": "O LibraOS recusou a chave do Cloud Workers desta máquina, então as tarefas não podem rodar na nuvem. Substitua-a por uma chave nova.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "Para configurar o Cloud Workers aqui, atualize o LibraOS Next neste ambiente e depois abra esta tela novamente.",
@@ -10728,8 +10730,8 @@
   "0263044572d9bf4e": "Ambiente da sessão original",
   "f1276edb3a3928b3": "Gerado pelo agente na sessão importada. Estes valores descrevem aquela sessão, não esta.",
   "b755b94fc0dfe47d": "Verificando a conexão…",
-  "41cc531bd3d1652a": "Use modelos pelo LibraOS Gateway e pague pelo uso.",
-  "d4a37257a9604609": "O LibraOS Gateway recusou esta chave",
+  "65a8417f9e91e3ab": "Uma conta para workers na nuvem que continuam trabalhando enquanto este computador está desligado, para todos os seus computadores e seu celular, e para modelos sem nenhum agente para instalar.",
+  "03aab5d990a5f6e9": "Os modelos do LibraOS Gateway estão indisponíveis: o Gateway rejeitou esta chave. O Cloud Workers e seus dispositivos não a usam.",
   "9af077129d854e44": "Reconectar",
   "8986ec26c716fe1b": "O proprietário da sua equipe pode aumentar seu limite.",
   "11e933db41d6cdc5": "Créditos esgotados. Compre créditos para usar o LibraOS Gateway.",
@@ -10909,6 +10911,21 @@
     ". Ainda não tem conta? Você pode criar uma lá."
   ],
   "e876010ded029674": "Obter um novo código",
+  "218870e7d74b2396": "Isto precisa de uma conta LibraOS",
+  "2421f61b67d3feb6": "Seus próprios agentes funcionam sem ela e mantêm o próprio login e a própria cobrança.",
+  "d862f538268acb14": [
+    "Entre no navegador e clique em Aprovar. Confira se a página mostra",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5cce0b08ee1eca64": "O LibraOS Engine não alterou a configuração.",
   "56e0967394d0cd93": "Workers locais ao mesmo tempo",
   "578dfb186cb79dd5": "Digite um número inteiro de 1 a 64.",
@@ -11012,6 +11029,17 @@
   "c3634a39f8c033a6": "Revogar",
   "33fff294d72270a0": "Esta conexão não pode ver o relay deste computador nem os dispositivos dele.",
   "b708627c1c887f47": "Lendo as configurações do relay…",
+  "fcecc1cff9b7b8ad": "O acesso remoto permite que seus celulares e a web acessem este computador de qualquer lugar, com criptografia de ponta a ponta, por meio da sua conta LibraOS.",
+  "c40256467d7ac8c1": [
+    "Ou conecte seu próprio relay com",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    },
+    "."
+  ],
   "fe4ed45e9114dfdb": [
     "Entre no LibraOS para acessar este computador de seus celulares e da web em qualquer lugar, com criptografia de ponta a ponta. Ou conecte seu próprio relay com",
     " ",
@@ -11052,6 +11080,17 @@
   "d511fe43a99fd62a": "Os Cloud Workers desta máquina usam outra conta LibraOS, definida como Esta máquina, então as tarefas que você entrega com Hand to a worker rodam aqui.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Os Cloud Workers precisam do LibraOS Engine configurado e da sua conta LibraOS vinculada em Cloud Workers, abaixo.",
+  "5d41bcb98996afa7": [
+    "Execuções agendadas e acionadas podem chegar enquanto este computador está desligado ou em repouso. Elas só começam enquanto ele está ligado; o trabalho entregue ao",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    " ",
+    "roda na sua conta LibraOS, então continua enquanto o computador está desligado."
+  ],
   "a3a757da09429992": "Trabalho em segundo plano",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "Em execução",
@@ -11424,8 +11463,8 @@
   "73924a35ae7968c0": "Pull to local",
   "f2c165bdd54fdebe": "Check out the branch",
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
-  "da8e7ae57d96703e": "Nenhum agente para instalar. Use modelos pelo LibraOS Gateway e pague pelo uso.",
   "d2c60c72dce56502": "Entrar",
+  "8afc2e0fe42f827e": "Os modelos do LibraOS Gateway estão indisponíveis: o Gateway rejeitou esta chave.",
   "eb16dc2129e7f9e8": "Gerenciar",
   "e1aac73355e4d669": [["agents"], " pronto, nada para instalar"],
   "cb40d61b9a423492": "Conectado",
@@ -25628,7 +25667,6 @@
   "adaecc6c9109dcb7": "Este dispositivo foi desconectado da sua conta do LibraOS. Entre novamente.",
   "821e6fcdec84ff7e": "O LibraOS não conseguiu concluir o login. Tente novamente.",
   "10455d86a7958f3d": "Seus computadores",
-  "3fd82e0450fe756b": "Veja todos os seus computadores aqui",
   "c487884e66d515e4": "Entre no LibraOS e todo computador em que você ativou o acesso remoto aparece abaixo, pronto para abrir.",
   "d153cbe68eff0774": "Aprove o login no seu navegador",
   "a08e827316d9bdf6": "Os computadores em que você ativou o acesso remoto são adicionados aos ambientes abaixo quando estão online.",
@@ -25662,13 +25700,18 @@
     },
     "."
   ],
-  "315ab250d5079215": "Não foi possível gerar o código.",
   "e5a2fdda73e74762": "Código para conectar um celular a este computador",
+  "fc474b913de54e85": "Muitos códigos foram criados em pouco tempo. Aguarde um minuto e depois mostre um novo código.",
+  "bc545c3529389274": "Esta conexão não pode adicionar um celular a este computador.",
+  "9cd1ca146ad1c56e": "Este app perdeu a conexão com este computador, então nenhum código foi criado. Mostre um novo código quando ela voltar.",
+  "da83ff654bbb2fea": "Não foi possível criar o código. Mostre um novo código para tentar de novo.",
   "7b3f1cd747fdb801": "Esta conexão não pode adicionar um celular a este computador.",
   "133a69bd076bbf44": "Mostrar um novo código",
   "ff6e112e63c844f5": "Gerando o código…",
-  "945c7e461bc0fddb": "Um celular ainda não consegue acessar este computador. Ative o acesso remoto abaixo ou ative o Acesso à rede em Ambientes para conectar nesta rede.",
+  "9e9fac3522c2ba3a": "Desta vez o LibraOS não adicionou a este código a rota a partir de outras redes. Mostre um novo código em um minuto ou ative o Acesso à rede em Ambientes para conectar nesta rede.",
+  "7a6f428268fe42fd": "Um celular precisa do acesso remoto ou desta rede para se conectar. Ative o acesso remoto abaixo ou ative o Acesso à rede em Ambientes para conectar nesta rede.",
   "a062542e0d598cfc": "Escaneie este código com o app LibraOS no seu celular.",
+  "233e5675e15783e4": "Ele se conecta enquanto o celular está nesta rede: desta vez o LibraOS não adicionou a rota a partir de outras redes. Mostre um novo código em um minuto para adicioná-la.",
   "7e5f0cce7d168403": "Ele se conecta enquanto o celular está nesta rede. Ative o acesso remoto abaixo para acessar este computador de qualquer lugar.",
   "bd7fa58ba3eea861": "Ele se conecta de qualquer lugar, com criptografia de ponta a ponta, e usa esta rede diretamente quando o celular está nela. O código é trocado a cada poucos minutos.",
   "c896a540d8b29921": "Um celular",

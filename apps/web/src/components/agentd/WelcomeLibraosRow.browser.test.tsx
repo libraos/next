@@ -113,11 +113,13 @@ const mount = (
   );
 };
 
-it("signed out, offers models without an agent to install and Sign in starts the sign-in", async () => {
+it("signed out, describes the account and Sign in starts the sign-in", async () => {
   await using _screen = await mount({ connected: false, refusal: null });
   await expect
     .element(
-      page.getByText("No agent to install. Use models through LibraOS Gateway, pay as you go."),
+      page.getByText(
+        "One account for cloud workers that keep going while this computer is off, all your computers and your phone, and models with no agent to install.",
+      ),
     )
     .toBeVisible();
   await page.getByRole("button", { name: "Sign in: LibraOS" }).click();
@@ -146,9 +148,14 @@ it("is checking until the status is in, and offers Retry when it cannot be read"
   expect(state.refreshStatus).toHaveBeenCalledOnce();
 });
 
-it("does not call a key the Gateway rejects connected, and offers Reconnect, not credits", async () => {
+it("marks only the Gateway route unavailable for a rejected key, and offers Reconnect, not credits", async () => {
   await using _screen = await mount({ connected: true, refusal: "Invalid API key" }, balance(5));
-  await expect.element(page.getByText("LibraOS Gateway rejected this key")).toBeVisible();
+  await expect
+    .element(
+      page.getByText("LibraOS Gateway models are unavailable: the Gateway rejected this key."),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText(/rejected/)).not.toHaveClass(/text-destructive/);
   await expect.element(page.getByText(/Connected/)).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("link", { name: "Reconnect: LibraOS" }))

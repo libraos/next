@@ -10,6 +10,7 @@ import { useEnvironments } from "~/state/environments";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
+import { LibraosAccountNeeded } from "../LibraosSignIn";
 import { consoleAccountStateAtom } from "./consoleAccount";
 import {
   type AccountComputer,
@@ -69,22 +70,22 @@ export function AccountComputers() {
               : null;
     return (
       <SettingsSection id="libraos-account" title={gt`Your computers`}>
-        <SettingsRow
-          title={gt`See all your computers here`}
-          description={gt`Sign in to LibraOS and every computer where you turned on remote access is listed below, ready to open.`}
-          status={
-            (error ?? ended) === null ? undefined : (
-              <span role="alert" className="block wrap-anywhere text-destructive">
-                {error ?? ended}
-              </span>
-            )
-          }
-          control={
-            <Button type="button" size="xs" disabled={busy} onClick={() => void start()}>
-              <T>Sign in to LibraOS</T>
-            </Button>
-          }
-        />
+        <div className="space-y-2 px-3 py-3 sm:px-4">
+          <LibraosAccountNeeded
+            environmentId={null}
+            reason={gt`Sign in to LibraOS and every computer where you turned on remote access is listed below, ready to open.`}
+            action={
+              <Button type="button" size="xs" disabled={busy} onClick={() => void start()}>
+                <T>Sign in to LibraOS</T>
+              </Button>
+            }
+          />
+          {(error ?? ended) === null ? null : (
+            <p role="alert" className="wrap-anywhere text-destructive text-xs">
+              {error ?? ended}
+            </p>
+          )}
+        </div>
       </SettingsSection>
     );
   }

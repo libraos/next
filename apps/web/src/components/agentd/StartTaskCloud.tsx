@@ -50,6 +50,7 @@ import {
   useCloudRepos,
 } from "./CloudRepositoryPicker";
 import { GitHubAppNeeded, isLibraosJobApi } from "./GitHubAppInstall";
+import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 import { rememberCloudKeyFiles } from "./rememberKeyFiles";
 import {
   autoBudget,
@@ -448,6 +449,7 @@ function WhereChoice({
     account.supported &&
     account.unreachable !== true &&
     account.problem === "setup";
+  const signedOut = useLibraosSignedOut(cloud.environmentId);
   const workspaceLabel = (workspace: AgentdWorkspace) => {
     switch (workspace.state) {
       case "saved":
@@ -507,6 +509,17 @@ function WhereChoice({
           ))}
         </SelectPopup>
       </Select>
+      {offersCloud && cloudNotSetUp && signedOut ? (
+        <LibraosAccountNeeded
+          environmentId={cloud.environmentId}
+          reason={
+            <T>
+              Cloud Workers run your tasks on LibraOS machines, so they go on while this computer is
+              off or busy.
+            </T>
+          }
+        />
+      ) : null}
     </div>
   );
 }

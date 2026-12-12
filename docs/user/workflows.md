@@ -76,6 +76,8 @@ lnext workflow store set <key> '<json>'
 
 ## Triggers
 
+Triggered runs start on this computer's server, so they start only while it is on; one due while it is off or asleep waits or is skipped. Work a run hands to Cloud Workers runs on your LibraOS account and goes on while the computer is off.
+
 - **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline).
 - **Webhooks**: Run `lnext workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.
 - **Issues & PRs**: Triggers automatically on new issues or PRs via **Settings → Source control & issues** (polled ~every minute; only items opened after the workflow first loads).
