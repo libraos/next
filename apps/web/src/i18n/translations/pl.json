@@ -15099,6 +15099,7 @@
   "ee0fa654072fd5eb": "Wersja robocza odrzuciła ten załącznik (duplikat lub osiągnięto limit załączników).",
   "9b9e4718603d7ee4": "Zmień model odpowiedzi dla tego wątku",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Otwórz ten wątek na telefonie lub w sieci; dodaj off lub status",
   "7622fc5f36567f48": "Zadaj pytanie poboczne w nowym czacie bocznym",
   "fc03ea4f0b8998b7": "To samo co /side",
   "cdba0f49a3696806": "Rozpocznij nową sesję; wcześniejsze wiadomości pozostają widoczne",
@@ -27294,6 +27295,31 @@
   "5712e81d0c51a3c4": "Otwórz Plany",
   "386f58598ecc100f": "Ten komputer ma już tyle telefonów i przeglądarek, ile pozwala Twój plan LibraOS. Usuń jeden w Ustawienia → Telefon na tym komputerze albo wybierz w Plans plan z większym limitem.",
   "64b2bacf7df9fe6e": "Could not save the relay keys in this browser.",
+  "56a5cfb01be8cac0": "Kod do otwarcia tego wątku na telefonie",
+  "e8a3c9f9d9c331a1": "Otwórz ten wątek w sieci",
+  "9f613bed381eb092": "Najpierw zaloguj się do LibraOS. Zalogowanie włącza dostęp zdalny na tym komputerze.",
+  "9835510572164506": [
+    "Wpisz ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    ", aby go włączyć."
+  ],
+  "c158b7c23071abaa": [
+    "Ten komputer używa własnego przekaźnika. Aby zamiast tego używać LibraOS, odłącz go poleceniem",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Zeskanuj go telefonem, aby otworzyć ten wątek w aplikacji LibraOS. Telefon musi być zalogowany na to samo konto LibraOS lub połączony w Ustawienia → Telefon.",
+  "74f1d3921fdf22c1": "Zdalne sterowanie",
+  "d3fb4dfed0cc9998": "Zamknij zdalne sterowanie",
   "b10c32722fb81062": ["Slajd ", ["number"]],
   "d27c0abf15356201": "Ta przeglądarka nie potrafi rysować slajdów.",
   "687612b219717474": "Podgląd ograniczony do prezentacji od 1 do 500 slajdów.",

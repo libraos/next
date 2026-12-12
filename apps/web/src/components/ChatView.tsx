@@ -84,6 +84,7 @@ import {
   useComposerSendHeld,
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
+import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -1736,6 +1737,14 @@ export default function ChatView(props: ChatViewProps) {
   });
   // Updating a queued message saves `/usage-limits` as its text.
   const usageLimitsOffered = providerOffersUsageLimits && !queuedRunEdit.isEditing;
+  // A draft is not on the server yet, so no phone could open it.
+  const remoteControlAvailable =
+    isServerThread && activeThreadId !== null && !queuedRunEdit.isEditing;
+  const remoteControl = useRemoteControlBanner({
+    environmentId,
+    threadId: remoteControlAvailable ? activeThreadId : null,
+    threadKey: routeThreadKey,
+  });
   const {
     beginLocalDispatch,
     resetLocalDispatch,
@@ -3134,6 +3143,7 @@ export default function ChatView(props: ChatViewProps) {
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
     const usageLimitsItems = usageLimitsBanner === null ? [] : [usageLimitsBanner];
+    const remoteControlItems = remoteControl.banner === null ? [] : [remoteControl.banner];
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
@@ -3155,6 +3165,7 @@ export default function ChatView(props: ChatViewProps) {
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
+        ...remoteControlItems,
         ...projectCloneItems,
         ...freshSessionItems,
         ...heldSendItems,
@@ -3168,6 +3179,7 @@ export default function ChatView(props: ChatViewProps) {
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
+      ...remoteControlItems,
       ...projectCloneItems,
       ...freshSessionItems,
       ...heldSendItems,
@@ -3518,6 +3530,7 @@ export default function ChatView(props: ChatViewProps) {
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
+    onRemoteControlCommand: remoteControlAvailable ? remoteControl.open : null,
     openUsageLimits,
     clearUsageLimitsFor,
     needsLoadBalancing,
@@ -4395,6 +4408,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onToggleKeepFullHistory={toggleKeepFullHistoryStable}
                                 sideChatAvailable={sideChat.available}
                                 sideChatDisabledReason={sideChatDisabledReason}
+                                remoteControlAvailable={remoteControlAvailable}
                                 onFreshSession={
                                   freshSessionCommandAvailable ? armFreshSessionStable : undefined
                                 }

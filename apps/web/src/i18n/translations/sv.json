@@ -14004,6 +14004,7 @@
   "ee0fa654072fd5eb": "Utkastet avvisade den här bilagan (dubblett eller gränsen för bilagor nådd).",
   "9b9e4718603d7ee4": "Byt svarsmodell för den här tråden",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Öppna den här tråden på telefonen eller webben; lägg till off eller status",
   "7622fc5f36567f48": "Ställ en sidofråga i en ny sidochatt",
   "fc03ea4f0b8998b7": "Samma som /side",
   "cdba0f49a3696806": "Starta en ny session; tidigare meddelanden förblir synliga",
@@ -25505,6 +25506,31 @@
   "5712e81d0c51a3c4": "Öppna Planer",
   "386f58598ecc100f": "Den datorn har redan så många telefoner och webbläsare som din LibraOS-plan tillåter. Ta bort en under Inställningar → Telefon på den datorn, eller välj en plan med fler under Planer.",
   "64b2bacf7df9fe6e": "Det gick inte att spara reläets nycklar i den här webbläsaren.",
+  "56a5cfb01be8cac0": "Kod för att öppna den här tråden på en telefon",
+  "e8a3c9f9d9c331a1": "Öppna den här tråden på webben",
+  "9f613bed381eb092": "Logga in på LibraOS först. Inloggningen slår på fjärråtkomst för den här datorn.",
+  "9835510572164506": [
+    "Skriv ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " för att slå på den."
+  ],
+  "c158b7c23071abaa": [
+    "Den här datorn använder ett eget relä. Koppla från det med följande för att använda LibraOS i stället:",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Skanna den med telefonen för att öppna den här tråden i LibraOS-appen. Telefonen måste vara inloggad på samma LibraOS-konto eller ansluten i Inställningar → Telefon.",
+  "74f1d3921fdf22c1": "Fjärrstyrning",
+  "d3fb4dfed0cc9998": "Stäng fjärrstyrning",
   "b10c32722fb81062": ["Bild ", ["number"]],
   "d27c0abf15356201": "Den här webbläsaren kan inte rita bilder.",
   "687612b219717474": "Förhandsvisningen är begränsad till presentationer med 1 till 500 bilder.",

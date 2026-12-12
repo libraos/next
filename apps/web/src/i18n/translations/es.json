@@ -14073,6 +14073,7 @@
   "ee0fa654072fd5eb": "El borrador rechazó este adjunto (duplicado o límite de adjuntos alcanzado).",
   "9b9e4718603d7ee4": "Cambiar el modelo de respuesta de este hilo",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Abre este hilo en tu teléfono o en la web; añade off o status",
   "7622fc5f36567f48": "Hacer una pregunta aparte en un chat lateral nuevo",
   "fc03ea4f0b8998b7": "Igual que /side",
   "cdba0f49a3696806": "Iniciar una sesión nueva; los mensajes anteriores siguen visibles",
@@ -25667,6 +25668,31 @@
   "5712e81d0c51a3c4": "Abrir Planes",
   "386f58598ecc100f": "Ese ordenador ya tiene tantos teléfonos y navegadores como permite tu plan de LibraOS. Quita uno en Ajustes → Teléfono en ese ordenador o elige un plan con más en Planes.",
   "64b2bacf7df9fe6e": "No se pudieron guardar las claves del relay en este navegador.",
+  "56a5cfb01be8cac0": "Código para abrir este hilo en un teléfono",
+  "e8a3c9f9d9c331a1": "Abrir este hilo en la web",
+  "9f613bed381eb092": "Inicia sesión en LibraOS primero. Al iniciar sesión se activa el acceso remoto en este equipo.",
+  "9835510572164506": [
+    "Escribe ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " para activarlo."
+  ],
+  "c158b7c23071abaa": [
+    "Este equipo usa su propio relay. Para usar LibraOS, desconéctalo con",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Escanéalo con tu teléfono para abrir este hilo en la app de LibraOS. El teléfono debe haber iniciado sesión en la misma cuenta de LibraOS o estar conectado en Ajustes → Teléfono.",
+  "74f1d3921fdf22c1": "Control remoto",
+  "d3fb4dfed0cc9998": "Cerrar control remoto",
   "b10c32722fb81062": ["Diapositiva ", ["number"]],
   "d27c0abf15356201": "Este navegador no puede dibujar diapositivas.",
   "687612b219717474": "La vista previa se limita a presentaciones de 1 a 500 diapositivas.",

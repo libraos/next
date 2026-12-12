@@ -134,6 +134,9 @@ export function gatewayKeyName(hostname: string): string {
   return (host ? `LibraOS Next on ${host}` : "LibraOS Next").slice(0, 64).trim();
 }
 
+/** The secret a sign-in keeps its account in; `lnext remote-control status` reads it too. */
+export const ACCOUNT_SECRET_NAME = "libraos-gateway-account";
+
 export interface StoredAccount extends LibraosGatewayAccount {
   readonly keyId: string;
 }

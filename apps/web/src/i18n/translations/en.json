@@ -13883,6 +13883,7 @@
   "ee0fa654072fd5eb": "The draft rejected this attachment (duplicate or attachment limit reached).",
   "9b9e4718603d7ee4": "Switch response model for this thread",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Open this thread on your phone or the web; add off or status",
   "7622fc5f36567f48": "Ask a side question in a new side chat",
   "fc03ea4f0b8998b7": "Same as /side",
   "cdba0f49a3696806": "Start a fresh session; earlier messages stay visible",
@@ -25365,6 +25366,31 @@
   "5712e81d0c51a3c4": "Open Plans",
   "386f58598ecc100f": "That computer already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on that computer, or choose a plan with more on Plans.",
   "64b2bacf7df9fe6e": "Could not save the relay keys in this browser.",
+  "56a5cfb01be8cac0": "Code to open this thread on a phone",
+  "e8a3c9f9d9c331a1": "Open this thread on the web",
+  "9f613bed381eb092": "Sign in to LibraOS first. Signing in turns on remote access for this computer.",
+  "9835510572164506": [
+    "Type ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " to turn it on."
+  ],
+  "c158b7c23071abaa": [
+    "This computer uses its own relay. To use LibraOS instead, disconnect it with",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Scan it with your phone to open this thread in the LibraOS app. The phone needs to be signed in to the same LibraOS account, or connected in Settings → Phone.",
+  "74f1d3921fdf22c1": "Remote control",
+  "d3fb4dfed0cc9998": "Close remote control",
   "b10c32722fb81062": ["Slide ", ["number"]],
   "d27c0abf15356201": "This browser cannot draw slides.",
   "687612b219717474": "Preview limited to presentations with 1 to 500 slides.",
