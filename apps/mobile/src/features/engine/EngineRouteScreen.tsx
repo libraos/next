@@ -21,6 +21,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { deriveEngineScreen, type EngineScreenInput, type EngineTaskItem } from "./engineScreen";
+import { EngineWorkspaces } from "./EngineWorkspaces";
 import { deriveHostedKnowledge } from "./hostedKnowledge";
 
 const isAgentdError = Schema.is(AgentdError);
@@ -123,6 +124,7 @@ function EngineScreenView({ environmentId }: { readonly environmentId: Environme
                 </Text>
               )}
             </ListSection>
+            <EngineWorkspaces environmentId={environmentId} />
             <ListSection
               title={gt`Hosted knowledge base`}
               footer={gt`Turn it on or off in LibraOS Next on your computer.`}

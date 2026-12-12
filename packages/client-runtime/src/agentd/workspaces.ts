@@ -30,6 +30,11 @@ export function workspaceActions(
   return ["rm"];
 }
 
+/** A running workspace this computer opened: its terminal can be opened. */
+export function workspaceCanOpen(workspace: AgentdWorkspace): boolean {
+  return workspace.state === "running" && workspace.localKey;
+}
+
 /**
  * How often the page reads the list again. Engine answers from a cache at most 10 seconds old, so
  * a change made elsewhere (a CLI stop, the gateway saving at the limit) shows within about 20.

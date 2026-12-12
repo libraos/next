@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 type Query = { data: unknown; failure: unknown; refresh: () => void };
 
-const { Children, Section, queries } = vi.hoisted(() => {
+const { Children, Section, queries, allowed, readDenied } = vi.hoisted(() => {
   const Children = ({ children }: { children?: ReactNode }) => <>{children}</>;
   const Section = ({ title, children }: { title: string; children?: ReactNode }) => (
     <section>
@@ -20,12 +20,23 @@ const { Children, Section, queries } = vi.hoisted(() => {
       {children}
     </section>
   );
-  return { Children, Section, queries: new Map<string, Query>() };
+  return {
+    Children,
+    Section,
+    queries: new Map<string, Query>(),
+    allowed: new Set<string>(),
+    readDenied: { current: false },
+  };
 });
 
 vi.mock("react-native", () => ({ View: Children }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: () => false }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: (key: string) => allowed.has(key) }));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
+vi.mock("../../i18n/formattingLocale", () => ({ useFormattingLocale: () => "en-US" }));
+vi.mock("../../state/session", () => ({
+  useEnvironmentScopeDenied: () => readDenied.current,
+}));
 vi.mock("../../state/agentd", () => ({
   agentdEnvironment: {
     status: () => "status",
@@ -33,10 +44,14 @@ vi.mock("../../state/agentd", () => ({
     approvals: () => "approvals",
     hostedKnowledge: () => "hostedKnowledge",
     stopTask: { permissionAtom: () => "canOperate" },
+    workspaces: () => "workspaces",
+    workspaceAction: { permissionAtom: () => "canAct" },
+    workspaceSession: { permissionAtom: () => "canOpenTerminal" },
   },
 }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (key: string) => queries.get(key),
+  useEnvironmentQuery: (key: string | null) =>
+    key === null ? { data: null, failure: null, refresh: vi.fn() } : queries.get(key),
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({
@@ -46,9 +61,16 @@ vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("../../components/ui/Dialog", () => ({ confirm: vi.fn() }));
-vi.mock("../../components/ui/ListActionRow", () => ({ ListActionRow: () => null }));
+vi.mock("../../components/ui/ListActionRow", () => ({
+  ListActionRow: ({ label }: { label: string }) => <button>{label}</button>,
+}));
 vi.mock("../../components/ui/ListRowLayout", () => ({
-  ListRowLayout: ({ label }: { label: string }) => <span>{label}</span>,
+  ListRowLayout: ({ label, description }: { label: string; description?: string }) => (
+    <span>
+      {label}
+      {description === undefined ? null : <small>{description}</small>}
+    </span>
+  ),
 }));
 vi.mock("../../components/ui/ListSection", () => ({ ListSection: Section }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
@@ -79,6 +101,9 @@ function render() {
 describe("EngineRouteScreen", () => {
   beforeEach(() => {
     queries.clear();
+    allowed.clear();
+    readDenied.current = false;
+    queries.set("workspaces", answered({ state: "listed", workspaces: [] }));
     queries.set("tasks", answered([]));
     queries.set("approvals", answered([]));
     queries.set(
@@ -123,5 +148,65 @@ describe("EngineRouteScreen", () => {
     expect(html).toContain("On: 2 documents, 3 MB");
     expect(html).toContain("https://acme.libraos.ai");
     expect(html).not.toContain("Set up LibraOS Engine");
+  });
+
+  describe("Workspaces", () => {
+    const workspace = (name: string, state: string, localKey = true) => ({
+      name,
+      state,
+      repo: "acme/api",
+      problem: null,
+      spentToday: 4,
+      spentMonth: 30,
+      limitPerDay: 20,
+      limitPerMonth: null,
+      limitReached: null,
+      pricePerHour: 0.42,
+      currency: "USD",
+      localKey,
+    });
+
+    beforeEach(() => {
+      queries.set("status", answered(status(true)));
+    });
+
+    it("lists each workspace with Open, Save and Wake where they apply, and no Remove", () => {
+      allowed.add("canAct").add("canOpenTerminal");
+      queries.set(
+        "workspaces",
+        answered({
+          state: "listed",
+          workspaces: [
+            workspace("dev", "running"),
+            workspace("docs", "saved"),
+            workspace("ci", "running", false),
+          ],
+        }),
+      );
+      const html = render();
+      expect(html).toContain("Workspaces");
+      expect(html).toContain("Running · acme/api");
+      expect(html).toContain("$4.00 of the $20.00 daily limit");
+      expect(html.match(/<button>Open<\/button>/g)).toHaveLength(1);
+      expect(html.match(/<button>Save<\/button>/g)).toHaveLength(1);
+      expect(html.match(/<button>Wake<\/button>/g)).toHaveLength(1);
+      expect(html).not.toContain("Remove");
+      expect(html).toContain("Opened from another computer. Manage it from there.");
+    });
+
+    it.each([
+      ["the list is empty", { state: "listed", workspaces: [] }, "No workspaces."],
+      ["Engine has no workspaces", { state: "unsupported" }, "has no workspaces. Update it"],
+    ])("says so when %s", (_name, list, message) => {
+      queries.set("workspaces", answered(list));
+      expect(render()).toContain(message);
+    });
+
+    it("says when the list failed and when the connection may not read it", () => {
+      queries.set("workspaces", refused(new Error("socket closed")));
+      expect(render()).toContain("Couldn&#x27;t read workspaces from LibraOS Engine.");
+      readDenied.current = true;
+      expect(render()).toContain("This connection doesn’t have permission to see workspaces.");
+    });
   });
 });
