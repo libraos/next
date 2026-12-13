@@ -7,8 +7,9 @@ through `relayAwareFetch` in JS: uploads POST them, and everything native gets a
 downloaded through the relay. Direct, LAN and https addresses keep their native paths.
 
 Our code is `apps/mobile/src/features/agentd/relay/relayAssets.ts` (address check, upload,
-download, streamed reads) and `relayImageCache.ts` (image copies shared per image identity, cleared
-each launch because signed URLs change on every mint).
+download, streamed reads), `useRelayFileCopy.ts` (a local copy for native players) and
+`relayImageCache.ts` (image copies shared per image identity, cleared each launch because signed
+URLs change on every mint).
 
 The relay answers with a whole response, so a relay transfer holds the file in memory and reports
 upload progress only at the end. Video thumbnails are skipped over the relay rather than
@@ -30,9 +31,13 @@ downloading the whole video.
 - `apps/mobile/src/features/threads/ThreadMarkdownImage.tsx`: markdown images and SVG reads of relay addresses.
 - `apps/mobile/src/features/threads/ThreadFeed.tsx`: message images use `useAssetImageSource`.
 - `apps/mobile/src/features/threads/ComposerQueuedEdit.tsx`: queued edit thumbnails use `useAssetImageSource`.
-- `apps/mobile/src/features/threads/QuestionAnswerHistory.tsx`: answer images use `useAssetImageSource`.
+- `apps/mobile/src/features/threads/QuestionAnswerHistory.tsx`: answer images use `useAssetImageSource`, and a relay answer file is shared instead of opened in a browser.
 - `apps/mobile/src/features/threads/ThreadQueueControl.tsx`: queue thumbnails use `useAssetImageSource`.
 - `apps/mobile/src/features/threads/thread-work-log.tsx`: native app tool icons load a local copy of a relay icon.
 - `apps/mobile/src/components/ComposerContextAttachment.tsx`: context attachment images use `useAssetImageSource`.
 - `apps/mobile/src/features/files/WorkspaceFileImagePreview.tsx`: workspace image previews load a local copy of a relay image.
-- `apps/mobile/src/features/pull-requests/PullRequestMedia.tsx`: pull request image cards load a local copy of a relay image.
+- `apps/mobile/src/features/pull-requests/PullRequestMedia.tsx`: pull request image cards load a local copy of a relay image, and media type detection goes through the relay.
+- `apps/mobile/src/features/files/ZipArchiveView.tsx`: zip archives at a relay address download through the relay.
+- `apps/mobile/src/features/files/AudioFilePreview.tsx`: the audio player opens a local copy of a relay file.
+- `apps/mobile/src/features/threads/ThreadInlineFilePreview.tsx`: inline audio plays a local copy of a relay file.
+- `apps/mobile/src/features/files/ThreadFilesRouteScreen.tsx`: Open in browser is not offered for a relay address.

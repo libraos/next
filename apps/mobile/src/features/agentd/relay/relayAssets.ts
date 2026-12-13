@@ -54,12 +54,13 @@ export async function downloadThroughRelay(
 export async function fetchThroughRelayAsStream(
   url: string,
   init: { readonly signal: AbortSignal; readonly headers?: Record<string, string> },
-): Promise<Pick<Response, "ok" | "status" | "body">> {
+): Promise<Pick<Response, "ok" | "status" | "headers" | "body">> {
   const response = await relayFetch(url, init);
   const bytes = new Uint8Array(await response.arrayBuffer());
   return {
     ok: response.ok,
     status: response.status,
+    headers: response.headers,
     body: new ReadableStream<Uint8Array<ArrayBuffer>>({
       start(controller) {
         if (bytes.length > 0) controller.enqueue(bytes);

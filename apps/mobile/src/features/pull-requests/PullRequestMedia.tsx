@@ -23,6 +23,7 @@ import { VideoAttachmentTile } from "../../components/VideoAttachmentTile";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ThreadMarkdownImageView } from "../threads/ThreadMarkdownImage";
 import { useLocalImageUri } from "../../lib/assetImageSource";
+import { fetchThroughRelayAsStream, isRelayAssetUrl } from "../agentd/relay/relayAssets";
 import {
   FilePreviewModal,
   type FilePreviewSource,
@@ -33,7 +34,9 @@ export const PullRequestMediaVisibleContext = createContext(true);
 
 export const PullRequestMediaContext = createContext<PullRequestMediaLocation | null>(null);
 
-const pullRequestMediaKind = makePullRequestMediaKindAtom(fetch);
+const pullRequestMediaKind = makePullRequestMediaKindAtom((url, options) =>
+  isRelayAssetUrl(url) ? fetchThroughRelayAsStream(url, options) : fetch(url, options),
+);
 
 export function usePullRequestMediaUrl(url: string) {
   const context = useContext(PullRequestMediaContext);

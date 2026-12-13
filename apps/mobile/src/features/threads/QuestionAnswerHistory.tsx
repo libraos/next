@@ -6,6 +6,8 @@ import type {
 import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import { isRelayAssetUrl } from "../agentd/relay/relayAssets";
 import {
   getQuestionAnswerText,
   type userInputRequestQuestions,
@@ -31,7 +33,15 @@ function AnswerFile(props: {
       accessibilityLabel={props.attachment.name}
       disabled={!url}
       onPress={() => {
-        if (url) void tryOpenExternalUrl(url);
+        if (!url) return;
+        // A browser cannot reach a relay address, so the file is downloaded and shared instead.
+        if (isRelayAssetUrl(url)) {
+          void downloadAndShareAttachment({
+            url,
+            attachment: props.attachment,
+            signal: new AbortController().signal,
+          }).catch((error: unknown) => console.warn("[attachments] could not share", error));
+        } else void tryOpenExternalUrl(url);
       }}
       className="gap-1"
     >
