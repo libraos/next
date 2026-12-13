@@ -27,6 +27,7 @@ import {
   type LibraosGatewayCredits,
   type LibraosGatewayOwnerCredits,
   type ServerProvider,
+  type CustomGatewaySummary,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -107,6 +108,13 @@ const state = vi.hoisted(() => ({
   modelSelection: null as ModelSelection | null,
   // The session's model entries on the task's server: the source and sign-in each bills.
   providers: [] as Array<Pick<ServerProvider, "instanceId" | "auth">>,
+  // The session runs on a custom gateway's entry, and the gateways added on the task's server.
+  onGateway: false,
+  gateways: [] as Array<Pick<CustomGatewaySummary, "id" | "name" | "url" | "format">>,
+}));
+
+vi.mock("~/lib/customGatewayState", () => ({
+  useCustomGateways: () => ({ data: { gateways: state.gateways }, error: null }),
 }));
 
 vi.mock("~/hooks/useSettings", async (importOriginal) => {
@@ -281,7 +289,7 @@ vi.mock("~/state/environments", async (importOriginal) => ({
   }),
 }));
 vi.mock("~/state/entities", () => ({
-  useQuietThreadShell: () => (state.draft ? null : thread),
+  useQuietThreadShell: () => (state.draft ? null : state.onGateway ? gatewayThread : thread),
   useProject: (ref: unknown) => (ref ? { workspaceRoot: "/repo" } : null),
   useThreadProjection: () => null,
 }));
@@ -314,6 +322,10 @@ vi.mock("~/state/use-atom-command", () => ({
 }));
 
 const thread = makeThreadFixture({ worktreePath: "/repo/worktrees/export" });
+const gatewayThread = makeThreadFixture({
+  worktreePath: "/repo/worktrees/export",
+  providerInstanceId: ProviderInstanceId.make("gw-acme-codex"),
+});
 const threadRef = scopeThreadRef(thread.environmentId, thread.id);
 const parentRef = scopeThreadRef(thread.environmentId, ThreadId.make("parent-thread"));
 
@@ -361,6 +373,8 @@ function setup(
   state.workspaces = [];
   state.modelSelection = null;
   state.providers = [];
+  state.onGateway = false;
+  state.gateways = [];
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -1066,6 +1080,63 @@ it("keeps the session's subscription sign-in here and says why the cloud task us
     .element(page.getByRole("combobox", { name: "Model access" }))
     .toHaveTextContent("LibraOS");
   await expect.element(page.getByText(/that sign-in stays on this computer/)).toBeVisible();
+});
+
+it("sends a cloud task to the session's custom gateway with its key file", async () => {
+  setupSessionEntry({ status: "unknown" });
+  state.onGateway = true;
+  state.gateways = [
+    { id: "acme", name: "Acme proxy", url: "https://llm.acme.example/v1/", format: "openai" },
+  ];
+  state.keyFiles["/private/acme.key"] = { provider: null, readable: true, openToOthers: false };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-123abc", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  // Signed in to LibraOS, yet the session's gateway is the route.
+  await expect
+    .element(page.getByRole("combobox", { name: "Model access" }))
+    .toHaveTextContent("Your API key");
+  await expect.element(page.getByText(/runs on your gateway Acme proxy/)).toBeVisible();
+  await expect.element(page.getByLabelText("Anthropic key file path")).not.toBeInTheDocument();
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await expect.element(start).toBeDisabled();
+  await userEvent.fill(page.getByLabelText("Gateway key file path"), "/private/acme.key");
+  await start.click();
+  await expect.element(page.getByText("Started task hof-123abc.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: thread.environmentId,
+    input: {
+      cwd: "/repo/worktrees/export",
+      goal: "Fix export",
+      accept: [],
+      check: null,
+      cloud: {
+        budget: "60m,$5",
+        modelAccess: "byok",
+        modelEndpoint: "https://llm.acme.example/v1",
+        modelFormat: "openai",
+        modelKeyFile: "/private/acme.key",
+      },
+    },
+  });
+});
+
+it("says why a session's private gateway can't go to the cloud, and asks for key files", async () => {
+  setupSessionEntry({ status: "unknown" });
+  state.onGateway = true;
+  state.gateways = [
+    { id: "acme", name: "Home LiteLLM", url: "http://192.168.1.20:4000", format: "both" },
+  ];
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await page.getByRole("combobox", { name: "Model access" }).click();
+  await page.getByRole("option", { name: "Your API key" }).click();
+  await expect.element(page.getByText(/Home LiteLLM isn’t a public https address/)).toBeVisible();
+  await expect.element(page.getByLabelText("Anthropic key file path")).toBeVisible();
+  await expect.element(page.getByLabelText("Gateway key file path")).not.toBeInTheDocument();
 });
 
 it("warns that a cloud task cannot open an issue or a pull request, and offers this computer", async () => {

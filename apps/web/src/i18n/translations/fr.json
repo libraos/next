@@ -11274,6 +11274,31 @@
   "75a0a0ea5970711f": "Your subscription",
   "04f5022e4439ee37": "Le modèle de cette session est facturé sur ton abonnement, et cette connexion reste sur cet ordinateur. Un Cloud Worker utilise l’accès au modèle choisi ici.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
+  "417eef721616d2d0": [
+    "Cette session passe par votre passerelle ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), donc le Cloud Worker y envoie ses tours avec la clé du fichier ci-dessous. Rien n’est stocké dans le cloud."
+  ],
+  "0bc80ccb71286384": "Enregistrez la clé de la passerelle seule sur une ligne d’un fichier texte, puis choisissez ce fichier.",
+  "b7f58f091839394c": "Chemin du fichier de clé de la passerelle",
+  "b8042c6eb4c3df19": "Utiliser plutôt des fichiers de clé Anthropic ou OpenAI",
+  "680789372a8f13cc": "Le temps du worker est facturé en crédits LibraOS. Votre passerelle facture l’inférence séparément ; elle n’est pas couverte par ce plafond en dollars.",
+  "cce6fd6f6077a1b6": [
+    "La passerelle ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de cette session n’est pas une adresse https publique, donc un Cloud Worker ne peut pas l’atteindre. Choisissez des fichiers de clé ci-dessous, ou LibraOS."
+  ],
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Enregistrez la clé seule sur une ligne dans un fichier texte, puis sélectionnez ce fichier.",
   "07420cedda5d2275": "Anthropic key file path",

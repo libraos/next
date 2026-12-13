@@ -57,6 +57,13 @@ ChatGPT subscription sign-in stays on your computer, so a session on one starts 
 LibraOS, or on your API key when you aren't signed in to LibraOS, and says why. You can still
 choose another option before **Start**.
 
+A session on a gateway you added by URL sends the cloud task to that gateway: choose a file that
+holds the gateway's key, and the Cloud Worker sends its turns there. The key goes with that one
+task and isn't kept in the cloud. A gateway on your own network or without a public `https`
+address can't be reached from a Cloud Worker, so the form asks for provider key files instead.
+Sending a task to your own gateway needs a LibraOS Engine that supports it; an older one asks you to
+upgrade.
+
 ## Code changes you ask for in chat
 
 With **Settings → Workers → Run tasks on** set to **Cloud Workers first**, a request in a Code

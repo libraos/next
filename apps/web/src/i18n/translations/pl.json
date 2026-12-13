@@ -12138,6 +12138,31 @@
   "75a0a0ea5970711f": "Your subscription",
   "04f5022e4439ee37": "Model tej sesji jest rozliczany z Twojej subskrypcji, a to logowanie zostaje na tym komputerze. Cloud Worker używa wybranego tutaj dostępu do modelu.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
+  "417eef721616d2d0": [
+    "Ta sesja działa przez Twoją bramę ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), więc Cloud Worker wysyła tam swoje tury z kluczem z pliku poniżej. Nic nie jest przechowywane w chmurze."
+  ],
+  "0bc80ccb71286384": "Zapisz klucz bramy w osobnym wierszu pliku tekstowego, a potem wybierz ten plik.",
+  "b7f58f091839394c": "Ścieżka pliku klucza bramy",
+  "b8042c6eb4c3df19": "Użyj zamiast tego plików kluczy Anthropic lub OpenAI",
+  "680789372a8f13cc": "Czas workera jest rozliczany z kredytów LibraOS. Twoja brama rozlicza inferencję osobno; ten limit w dolarach jej nie obejmuje.",
+  "cce6fd6f6077a1b6": [
+    "Brama ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " tej sesji nie ma publicznego adresu https, więc Cloud Worker nie może się z nią połączyć. Wybierz poniżej pliki kluczy albo LibraOS."
+  ],
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Save the key on its own line in a text file, then choose that file.",
   "07420cedda5d2275": "Anthropic key file path",

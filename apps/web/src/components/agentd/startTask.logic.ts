@@ -1,4 +1,5 @@
 import {
+  AgentdCloudModelEndpoint,
   AgentdStartTaskInput,
   AgentdTaskSize,
   AgentdWorkerTool,
@@ -11,6 +12,8 @@ import {
   type AgentdCloudSubscription,
   type AgentdTaskEstimate,
   type ClientSettings,
+  customGatewayIdOfInstance,
+  type CustomGatewaySummary,
   type MessageId,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
@@ -361,6 +364,44 @@ export function entryCloudRoute(billing: {
   return null;
 }
 
+/**
+ * The custom gateway a session's entry runs on, which a byok cloud task carries as its endpoint.
+ * `reachable` is false for a URL a Cloud Worker can't be sent to (Engine takes public https only).
+ */
+export function entryGateway(
+  instanceId: string | null | undefined,
+  gateways: ReadonlyArray<Pick<CustomGatewaySummary, "id" | "name" | "url" | "format">>,
+) {
+  const id = instanceId == null ? null : customGatewayIdOfInstance(instanceId);
+  const gateway = id === null ? undefined : gateways.find((entry) => entry.id === id);
+  if (gateway === undefined) return null;
+  const url = gateway.url.trim().replace(/\/+$/, "");
+  return {
+    name: gateway.name,
+    url,
+    format: gateway.format,
+    reachable: isModelEndpoint(url) && !privateHost(url),
+  };
+}
+
+const isModelEndpoint = Schema.is(AgentdCloudModelEndpoint);
+
+function privateHost(url: string): boolean {
+  const host = new URL(url).hostname.replace(/^\[(.*)\]$/, "$1").toLowerCase();
+  return (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host === "::1" ||
+    /^(?:127|10|0)\./.test(host) ||
+    /^192\.168\./.test(host) ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(host) ||
+    /^169\.254\./.test(host) ||
+    /^f[cd][0-9a-f]{2}:/.test(host) ||
+    /^fe80:/.test(host)
+  );
+}
+
 /** The session entry's route when a Cloud Worker can follow it; else the signed-in default. */
 export function entryModelAccess(
   entry: EntryCloudRoute | null,
@@ -471,7 +512,7 @@ export type KeyFileProblem =
  * while the check is still running, "failed" when the host couldn't answer.
  */
 export function keyFileProblem(
-  field: "anthropic" | "openai",
+  field: "anthropic" | "openai" | "endpoint",
   check: AgentdCloudKeyFileCheck | null | "failed" | "not-permitted",
 ): KeyFileProblem | null {
   if (check === null) return "checking";
@@ -479,7 +520,9 @@ export function keyFileProblem(
   // This connection may not read host files: agentd checks the file on Start instead.
   if (check === "not-permitted") return "unchecked";
   if (!check.readable) return "unreadable";
-  if (check.provider !== null && check.provider !== field) return `${check.provider}-key`;
+  // An endpoint's key may be any provider's: the gateway decides what it accepts.
+  if (field !== "endpoint" && check.provider !== null && check.provider !== field)
+    return `${check.provider}-key`;
   return check.openToOthers ? "open-to-others" : null;
 }
 

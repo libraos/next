@@ -10677,6 +10677,31 @@
   "75a0a0ea5970711f": "Your subscription",
   "04f5022e4439ee37": "このセッションのモデルはあなたのサブスクリプションに請求され、そのサインインはこのコンピューターから出ません。Cloud Worker はここで選んだモデルアクセスを使います。",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
+  "417eef721616d2d0": [
+    "このセッションはあなたのゲートウェイ ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "（",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "）で動いているため、Cloud Worker は下のファイルのキーを使ってそこにターンを送ります。クラウドには何も保存されません。"
+  ],
+  "0bc80ccb71286384": "ゲートウェイのキーをテキストファイルの1行に単独で保存してから、そのファイルを選んでください。",
+  "b7f58f091839394c": "ゲートウェイのキーファイルのパス",
+  "b8042c6eb4c3df19": "代わりに Anthropic または OpenAI のキーファイルを使う",
+  "680789372a8f13cc": "ワーカー時間は LibraOS クレジットに課金されます。推論はゲートウェイが別途請求し、このドル上限には含まれません。",
+  "cce6fd6f6077a1b6": [
+    "このセッションのゲートウェイ ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " は公開された https アドレスではないため、Cloud Worker から到達できません。下でキーファイルを選ぶか、LibraOS を選んでください。"
+  ],
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "テキストファイルの1行にキーだけを保存してから、そのファイルを選択してください。",
   "07420cedda5d2275": "Anthropic key file path",

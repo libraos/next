@@ -11124,6 +11124,31 @@
   "75a0a0ea5970711f": "Your subscription",
   "04f5022e4439ee37": "Den här sessionens modell debiteras ditt abonnemang, och den inloggningen stannar på den här datorn. En Cloud Worker använder modellåtkomsten som väljs här.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
+  "417eef721616d2d0": [
+    "Den här sessionen går via din gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), så Cloud Worker skickar sina turer dit med nyckeln i filen nedan. Inget sparas i molnet."
+  ],
+  "0bc80ccb71286384": "Spara gatewayens nyckel på en egen rad i en textfil och välj sedan den filen.",
+  "b7f58f091839394c": "Sökväg till gatewayens nyckelfil",
+  "b8042c6eb4c3df19": "Använd nyckelfiler för Anthropic eller OpenAI i stället",
+  "680789372a8f13cc": "Arbetstiden debiteras LibraOS-krediter. Din gateway debiterar inferensen separat; den ingår inte i det här dollartaket.",
+  "cce6fd6f6077a1b6": [
+    "Sessionens gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " är ingen offentlig https-adress, så en Cloud Worker kan inte nå den. Välj nyckelfiler nedan, eller LibraOS."
+  ],
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Spara nyckeln på en egen rad i en textfil och välj sedan filen.",
   "07420cedda5d2275": "Anthropic key file path",

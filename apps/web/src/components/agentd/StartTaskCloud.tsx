@@ -13,6 +13,7 @@ import {
   type EnvironmentId,
   type ExecutionEnvironmentPlatformOs,
   type ProviderInstanceId,
+  customGatewayIdOfInstance,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
@@ -61,6 +62,7 @@ import {
   cloudPlanProblem,
   defaultCloudPlan,
   entryCloudRoute,
+  entryGateway,
   entryModelAccess,
   goalAsksBeyondCloudReach,
   keyFileProblem,
@@ -72,6 +74,7 @@ import { useWorkerDefaults } from "./workerSettings";
 import { defaultTaskWhere, type TaskWhere } from "./cloudRouting.logic";
 import { useCloudRouting } from "./useCloudRouting";
 import { useModelBilling } from "./ModelBillingLine";
+import { useCustomGateways } from "~/lib/customGatewayState";
 
 const validBudget = Schema.is(AgentdCloudBudget);
 const validPath = Schema.is(AgentdCloudKeyFile);
@@ -79,7 +82,7 @@ const isRepository = Schema.is(AgentdGitHubRepository);
 const isAuthorizationError = Schema.is(EnvironmentAuthorizationError);
 type CloudInput = AgentdCloudTaskInput["cloud"];
 type KeyPath = string | null;
-type KeyField = "anthropic" | "openai" | "claude" | "codex";
+type KeyField = "anthropic" | "openai" | "endpoint" | "claude" | "codex";
 
 /** The path a field holds: "" when empty, null when it isn't a path (or is the key itself). */
 function keyPath(value: string): KeyPath {
@@ -181,7 +184,18 @@ export function useStartTaskCloud(
     useEnvironmentProviders()
       .get(environmentId)
       ?.find((provider) => provider.instanceId === modelInstanceId) ?? null;
-  const sessionRoute = entryCloudRoute(useModelBilling(environmentId, sessionProvider));
+  const gateways = useCustomGateways(
+    modelInstanceId != null && customGatewayIdOfInstance(modelInstanceId) !== null
+      ? environmentId
+      : null,
+  ).data?.gateways;
+  const gateway = entryGateway(modelInstanceId, gateways ?? []);
+  const entryRoute = entryCloudRoute(useModelBilling(environmentId, sessionProvider));
+  // A custom gateway's entry goes to the cloud as the person's own endpoint, when it can reach it.
+  const sessionRoute = gateway?.reachable ? ("byok" as const) : entryRoute;
+  const [providerKeys, setProviderKeys] = useState(false);
+  const endpoint = gateway?.reachable && !providerKeys ? gateway : null;
+  const endpointKey = keyPath(keyText("endpoint"));
   // Subscription is only ever the person's own choice, never the filled-in default.
   const modelAccess = chosenAccess ?? entryModelAccess(sessionRoute, signedIn, gatewayConnected);
   const subscription = billing.data?.subscription ?? null;
@@ -205,6 +219,10 @@ export function useStartTaskCloud(
     environmentId,
   );
   const openaiCheck = useAgentdCloudKeyFile(byok && openaiKey ? openaiKey : null, environmentId);
+  const endpointCheck = useAgentdCloudKeyFile(
+    byok && endpoint !== null && endpointKey ? endpointKey : null,
+    environmentId,
+  );
   const verdict = (check: typeof anthropicCheck) =>
     check.data ??
     (check.error === null
@@ -216,16 +234,19 @@ export function useStartTaskCloud(
   const keyProblems = {
     anthropic: anthropicKey ? keyFileProblem("anthropic", verdict(anthropicCheck)) : null,
     openai: openaiKey ? keyFileProblem("openai", verdict(openaiCheck)) : null,
+    endpoint: endpointKey ? keyFileProblem("endpoint", verdict(endpointCheck)) : null,
   };
   const keysValid =
     modelAccess === "subscription"
       ? planFile !== null && planProblem === null
       : modelAccess !== "byok" ||
-        (anthropicKey !== null &&
-          openaiKey !== null &&
-          Boolean(anthropicKey || openaiKey) &&
-          passes(keyProblems.anthropic) &&
-          passes(keyProblems.openai));
+        (endpoint !== null
+          ? Boolean(endpointKey) && passes(keyProblems.endpoint)
+          : anthropicKey !== null &&
+            openaiKey !== null &&
+            Boolean(anthropicKey || openaiKey) &&
+            passes(keyProblems.anthropic) &&
+            passes(keyProblems.openai));
   // git didn't answer for the origin: as unknown as agentd not answering, never "no GitHub".
   const checkoutUnknown = availability.error === null && setup?.checkoutUnknown === true;
   const unreachable = availability.error !== null || setup?.unreachable === true || checkoutUnknown;
@@ -308,8 +329,18 @@ export function useStartTaskCloud(
       ? {
           budget,
           modelAccess,
-          ...(modelAccess === "byok" && anthropicKey ? { anthropicKeyFile: anthropicKey } : {}),
-          ...(modelAccess === "byok" && openaiKey ? { openaiKeyFile: openaiKey } : {}),
+          ...(modelAccess !== "byok"
+            ? {}
+            : endpoint !== null && endpointKey
+              ? {
+                  modelEndpoint: endpoint.url,
+                  modelFormat: endpoint.format,
+                  modelKeyFile: endpointKey,
+                }
+              : {
+                  ...(anthropicKey ? { anthropicKeyFile: anthropicKey } : {}),
+                  ...(openaiKey ? { openaiKeyFile: openaiKey } : {}),
+                }),
           ...(modelAccess === "subscription" ? { plan } : {}),
           // Typed or chosen, even as the origin, it is pinned: the server re-reads the origin. An
           // outdated server would drop it, so it gets none.
@@ -332,12 +363,13 @@ export function useStartTaskCloud(
   const refreshKeyFiles = () => {
     anthropicCheck.refresh();
     openaiCheck.refresh();
+    endpointCheck.refresh();
   };
   const tool = cloudJobTool({
     modelAccess,
     plan,
-    anthropicKey: Boolean(anthropicKey),
-    openaiKey: Boolean(openaiKey),
+    anthropicKey: endpoint !== null ? endpoint.format !== "openai" : Boolean(anthropicKey),
+    openaiKey: endpoint !== null ? endpoint.format !== "anthropic" : Boolean(openaiKey),
   });
   const remember = (submitted: CloudInput) => rememberCloudKeyFiles(environmentId, submitted);
   const setRepository = (next: string) => {
@@ -398,6 +430,9 @@ export function useStartTaskCloud(
     modelAccess,
     setModelAccess,
     sessionRoute,
+    gateway,
+    endpoint,
+    setProviderKeys,
     tool,
     dollars,
     setDollars,
@@ -1028,9 +1063,59 @@ function ByokKeyFiles({
       ? bridge.pickFiles
       : undefined;
   const home = KEY_FILE_HOME[environment?.serverConfig?.environment.platform.os ?? "unknown"];
+  const { gateway, endpoint } = cloud;
+
+  if (endpoint !== null)
+    return (
+      <>
+        <div id={id} className="space-y-1 text-xs text-muted-foreground" data-cloud-endpoint>
+          <p>
+            <T>
+              This session runs on your gateway <Var>{endpoint.name}</Var> (
+              <Var>{endpoint.url}</Var>), so the Cloud Worker sends its turns there with the key in
+              the file below. Nothing is stored in the cloud.
+            </T>
+          </p>
+          <p>
+            <T>Save the gateway’s key on its own line in a text file, then choose that file.</T>
+          </p>
+        </div>
+        <ByokKeyFile
+          field="endpoint"
+          label={<T>Gateway key file path</T>}
+          placeholder={home + "gateway.key"}
+          helpId={id}
+          disabled={disabled}
+          cloud={cloud}
+          pickFiles={pickFiles}
+        />
+        <Button
+          variant="link"
+          size="xs"
+          disabled={disabled}
+          onClick={() => cloud.setProviderKeys(true)}
+        >
+          <T>Use Anthropic or OpenAI key files instead</T>
+        </Button>
+        <p className="text-xs text-muted-foreground">
+          <T>
+            Worker time is billed to LibraOS credits. Your gateway bills inference separately; it
+            isn’t covered by this dollar cap.
+          </T>
+        </p>
+      </>
+    );
 
   return (
     <>
+      {gateway !== null && !gateway.reachable ? (
+        <p className="text-xs text-muted-foreground" data-cloud-endpoint="unreachable">
+          <T>
+            This session’s gateway <Var>{gateway.name}</Var> isn’t a public https address, so a
+            Cloud Worker can’t reach it. Choose key files below, or LibraOS.
+          </T>
+        </p>
+      ) : null}
       <div id={id} className="space-y-1 text-xs text-muted-foreground">
         <p>
           <T>
@@ -1079,7 +1164,7 @@ function ByokKeyFile({
   cloud,
   pickFiles,
 }: {
-  readonly field: "anthropic" | "openai";
+  readonly field: "anthropic" | "openai" | "endpoint";
   readonly label: ReactNode;
   readonly placeholder: string;
   readonly helpId: string;
@@ -1267,6 +1352,7 @@ function SubscriptionPlan({
   const [differentFile, setDifferentFile] = useState<Record<KeyField, boolean>>({
     anthropic: false,
     openai: false,
+    endpoint: false,
     claude: false,
     codex: false,
   });

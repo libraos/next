@@ -17,6 +17,7 @@ import {
   defaultCloudPlan,
   defaultModelAccess,
   entryCloudRoute,
+  entryGateway,
   entryModelAccess,
   keyFileProblem,
   refusalLine,
@@ -424,6 +425,34 @@ it("follows the session's model entry as the cloud task's route", () => {
   expect(entryModelAccess("local", true, false)).toBe("libraos");
   expect(entryModelAccess("local", false, false)).toBe("byok");
   expect(entryModelAccess(null, false, true)).toBe("libraos");
+});
+
+it("finds the custom gateway a session's entry runs on, and whether a Cloud Worker reaches it", () => {
+  const gateway = (url: string) => [{ id: "acme", name: "Acme", url, format: "openai" as const }];
+  expect(entryGateway("gw-acme-codex", gateway("https://llm.acme.example/v1/"))).toEqual({
+    name: "Acme",
+    url: "https://llm.acme.example/v1",
+    format: "openai",
+    reachable: true,
+  });
+  expect(entryGateway("codex", gateway("https://llm.acme.example"))).toBeNull();
+  expect(entryGateway("gw-other-codex", gateway("https://llm.acme.example"))).toBeNull();
+  expect(entryGateway(null, gateway("https://llm.acme.example"))).toBeNull();
+  for (const url of [
+    "http://llm.acme.example",
+    "https://localhost/v1",
+    "https://127.0.0.1",
+    "https://10.0.0.4/v1",
+    "https://192.168.1.20",
+    "https://172.20.0.1",
+    "https://[::1]/v1",
+    "https://llm.acme.example:8443/v1",
+  ])
+    expect(entryGateway("gw-acme-claude", gateway(url))?.reachable).toBe(false);
+  // An endpoint's key may be any provider's; the provider fields still refuse the other's key.
+  const file = { provider: "anthropic" as const, readable: true, openToOthers: false };
+  expect(keyFileProblem("endpoint", file)).toBeNull();
+  expect(keyFileProblem("openai", file)).toBe("anthropic-key");
 });
 
 it("names the first problem that stops a Start", () => {

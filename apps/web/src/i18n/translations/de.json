@@ -11277,6 +11277,31 @@
   "75a0a0ea5970711f": "Your subscription",
   "04f5022e4439ee37": "Das Modell dieser Sitzung wird über dein Abonnement abgerechnet, und diese Anmeldung bleibt auf diesem Computer. Ein Cloud Worker nutzt den hier gewählten Modellzugang.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
+  "417eef721616d2d0": [
+    "Diese Sitzung läuft über dein Gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), daher sendet der Cloud Worker seine Anfragen dorthin, mit dem Schlüssel aus der Datei unten. In der Cloud wird nichts gespeichert."
+  ],
+  "0bc80ccb71286384": "Speichere den Schlüssel des Gateways allein in einer Zeile einer Textdatei und wähle dann diese Datei.",
+  "b7f58f091839394c": "Pfad zur Gateway-Schlüsseldatei",
+  "b8042c6eb4c3df19": "Stattdessen Anthropic- oder OpenAI-Schlüsseldateien verwenden",
+  "680789372a8f13cc": "Die Worker-Zeit wird mit LibraOS-Guthaben abgerechnet. Dein Gateway rechnet die Inferenz separat ab; sie ist nicht durch diese Dollar-Obergrenze abgedeckt.",
+  "cce6fd6f6077a1b6": [
+    "Das Gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dieser Sitzung ist keine öffentliche https-Adresse, daher kann ein Cloud Worker es nicht erreichen. Wähle unten Schlüsseldateien oder LibraOS."
+  ],
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Speichern Sie den Schlüssel in einer eigenen Zeile in einer Textdatei und wählen Sie dann die Datei aus.",
   "07420cedda5d2275": "Anthropic key file path",

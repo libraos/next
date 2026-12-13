@@ -11218,6 +11218,31 @@
   "75a0a0ea5970711f": "Your subscription",
   "04f5022e4439ee37": "O modelo desta sessão é cobrado da sua assinatura, e esse login fica neste computador. Um Cloud Worker usa o acesso ao modelo escolhido aqui.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
+  "417eef721616d2d0": [
+    "Esta sessão usa o seu gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " (",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "), então o Cloud Worker envia os turnos para lá com a chave do arquivo abaixo. Nada fica guardado na nuvem."
+  ],
+  "0bc80ccb71286384": "Salve a chave do gateway sozinha em uma linha de um arquivo de texto e escolha esse arquivo.",
+  "b7f58f091839394c": "Caminho do arquivo de chave do gateway",
+  "b8042c6eb4c3df19": "Usar arquivos de chave da Anthropic ou da OpenAI",
+  "680789372a8f13cc": "O tempo do worker é cobrado dos créditos da LibraOS. Seu gateway cobra a inferência à parte; ela não entra neste limite em dólares.",
+  "cce6fd6f6077a1b6": [
+    "O gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " desta sessão não é um endereço https público, então um Cloud Worker não consegue alcançá-lo. Escolha arquivos de chave abaixo, ou LibraOS."
+  ],
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Salve a chave em uma linha separada de um arquivo de texto e selecione esse arquivo.",
   "07420cedda5d2275": "Anthropic key file path",

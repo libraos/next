@@ -899,7 +899,9 @@ export const AgentdCloudBudget = Schema.String.check(
 /** OWNER/REPO as GitHub names it. */
 /** A cloud task's own model endpoint: an https base URL, which Engine also requires on port 443. */
 export const AgentdCloudModelEndpoint = Schema.String.check(
-  Schema.isPattern(/^https:\/\/[^\s/?#@]{1,253}(?::443)?(?:\/[^\s?#]{0,1000})?$/),
+  Schema.isPattern(
+    /^https:\/\/(?:\[[\da-f:.]{2,45}\]|[^\s/?#@:[\]]{1,253})(?::443)?(?:\/[^\s?#]{0,1000})?$/i,
+  ),
 );
 export const AgentdCloudModelFormat = Schema.Literals(["openai", "anthropic", "both"]);
 export type AgentdCloudModelFormat = typeof AgentdCloudModelFormat.Type;
