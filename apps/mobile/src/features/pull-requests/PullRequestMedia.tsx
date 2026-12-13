@@ -22,6 +22,7 @@ import { MediaVideoPlayer } from "../../components/MediaVideoPlayer";
 import { VideoAttachmentTile } from "../../components/VideoAttachmentTile";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ThreadMarkdownImageView } from "../threads/ThreadMarkdownImage";
+import { useLocalImageUri } from "../../lib/assetImageSource";
 import {
   FilePreviewModal,
   type FilePreviewSource,
@@ -169,6 +170,7 @@ export function PullRequestImageAttachment(props: {
   readonly gallery: readonly FilePreviewItem[];
 }) {
   const media = usePullRequestMediaUrl(props.url);
+  const localUri = useLocalImageUri(media.uri, media.cacheKey ?? null);
   const gt = useGT();
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   return (
@@ -182,7 +184,13 @@ export function PullRequestImageAttachment(props: {
       >
         <View className="overflow-hidden rounded-2xl border border-border-subtle bg-grouped-card">
           <Image
-            source={media.uri ? { uri: media.uri, cacheKey: media.cacheKey } : null}
+            source={
+              localUri === null
+                ? null
+                : localUri === media.uri
+                  ? { uri: localUri, cacheKey: media.cacheKey }
+                  : { uri: localUri }
+            }
             style={{ width: 174, height: 112 }}
             contentFit="contain"
             cachePolicy="memory-disk"

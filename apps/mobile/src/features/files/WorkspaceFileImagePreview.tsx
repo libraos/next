@@ -10,6 +10,7 @@ import { PresentationSource } from "../../components/ui/NativePresentation";
 import { useMediaActions } from "../../state/mediaActions";
 import { type MediaActionsSource } from "../../lib/mediaActionsSource";
 import { MediaActionsMenu } from "../../components/MediaActionsMenu";
+import { useLocalImageUri } from "../../lib/assetImageSource";
 
 function ResolvedWorkspaceFileImagePreview(props: {
   readonly accessibilityLabel: string;
@@ -22,7 +23,8 @@ function ResolvedWorkspaceFileImagePreview(props: {
   const [preview, setPreview] = useState<FilePreviewSource | null>(null);
   const sourceIdentifier = useId();
   const mediaActions = useMediaActions(props.actionsSource);
-  const imageSource = { uri: props.uri, cache: "force-cache" as const };
+  const localUri = useLocalImageUri(props.uri, null);
+  const imageSource = { uri: localUri ?? undefined, cache: "force-cache" as const };
 
   return (
     <View className="relative flex-1 bg-subtle" style={{ marginTop: barOverlap }}>

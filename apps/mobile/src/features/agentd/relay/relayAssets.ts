@@ -38,7 +38,10 @@ export async function downloadThroughRelay(
     throw new Error(`The download failed (${response.status}).`);
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
-  if (signal.aborted) return;
+  if (signal.aborted) {
+    // Hermes has no DOMException; this matches the relay transport's own abort error.
+    throw Object.assign(new Error("The download was aborted."), { name: "AbortError" });
+  }
   if (file.exists) file.delete();
   file.create();
   await file.write(bytes);
