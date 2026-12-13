@@ -3202,6 +3202,104 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("runs a byok cloud task on the person's own endpoint, with one model key", () =>
+    Effect.gen(function* () {
+      const runs: Array<ProcessRunner.ProcessRunInput> = [];
+      let help =
+        "usage: agentd handoff offer [--cloud] [--model-access console|byok|subscription] [--anthropic-key-file F] [--openai-key-file F] [--model-endpoint URL --model-format openai|anthropic|both --model-key-file F]";
+      const ledger = cloudLedger();
+      let handoff = 0;
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        runs.push(input);
+        const recorded = ledger.answer(input.args);
+        if (recorded !== null) return Effect.succeed(recorded);
+        switch (input.args.slice(0, 2).join(" ")) {
+          case "version":
+            return Effect.succeed(
+              output(help.includes("model-endpoint") ? "agentd v0.2.40" : "agentd v0.2.39"),
+            );
+          case "help cloud":
+            return Effect.succeed(output("usage: agentd cloud sync | balance"));
+          case "remote get-url":
+            return Effect.succeed(output("git@github.com:acme/app.git"));
+          case "session join":
+            return Effect.succeed(output("{}"));
+          case "handoff offer": {
+            if (input.args.includes("--help")) return Effect.succeed(output(help));
+            const id = `hof-abc12${handoff++}`;
+            ledger.record(input.args, id, "queued");
+            return Effect.succeed(output(`{"handoff":"${id}","cloud":{"state":"queued"}}`));
+          }
+          default:
+            return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        }
+      });
+      const platform = yield* HostProcess.Platform;
+      const path = yield* Effect.provide(Path.Path, NodeServices.layer);
+      const cwd = platform === "win32" ? "C:\\work\\app" : "/work/app";
+      const keyFile = path.join(cwd, "private", "gateway.key");
+      const endpoint = {
+        modelEndpoint: "https://openrouter.ai/api/v1",
+        modelFormat: "openai",
+        modelKeyFile: keyFile,
+      } as const;
+      const task = (goal: string, cloud: Record<string, string>) =>
+        bridge.startTask({
+          cwd,
+          goal,
+          accept: [],
+          check: null,
+          cloud: { budget: "$3", modelAccess: "byok", ...cloud },
+        });
+      const offers = () =>
+        runs.filter(({ args }) => args.includes("--cloud") && !args.includes("--help"));
+      const credentialFlags = () =>
+        offers().map(({ args }) =>
+          args.filter(
+            (arg, i) =>
+              /^--(?:model-[a-z-]+|[a-z]+-key-file)$/.test(args[i - 1] ?? "") ||
+              /^--(?:model-[a-z-]+|[a-z]+-key-file)$/.test(arg),
+          ),
+        );
+
+      yield* task("On my own gateway", endpoint);
+      expect(credentialFlags()).toEqual([
+        [
+          "--model-access",
+          "byok",
+          "--model-endpoint",
+          "https://openrouter.ai/api/v1",
+          "--model-format",
+          "openai",
+          "--model-key-file",
+          keyFile,
+        ],
+      ]);
+      // Refused before anything is submitted: a half-given endpoint, plain http, two credentials.
+      const refused = [
+        task("No key file", { modelEndpoint: endpoint.modelEndpoint, modelFormat: "openai" }),
+        task("Plain http", { ...endpoint, modelEndpoint: "http://openrouter.ai/api/v1" }),
+        task("Relative key file", { ...endpoint, modelKeyFile: "gateway.key" }),
+      ];
+      for (const attempt of refused)
+        expect((yield* Effect.flip(attempt)).message).toBe(
+          "Enter your endpoint’s https URL, what it serves and the absolute path of its key file on the selected machine.",
+        );
+      expect(
+        (yield* Effect.flip(task("Two keys", { ...endpoint, openaiKeyFile: keyFile }))).message,
+      ).toBe(
+        "A cloud task takes one model key: your endpoint’s or your provider key files, not both.",
+      );
+      // An Engine without --model-endpoint would run the job on something else: refused here.
+      help =
+        "usage: agentd handoff offer [--cloud] [--model-access console|byok|subscription] [--anthropic-key-file F] [--openai-key-file F]";
+      expect((yield* Effect.flip(task("Older Engine", endpoint))).message).toBe(
+        "This version of LibraOS Engine can’t run Cloud Workers on your own endpoint. Run libraos-engine upgrade, then try again.",
+      );
+      expect(offers()).toHaveLength(1);
+    }),
+  );
+
   it.effect("installs the cloud account key from stdin only, to the Job API shown", () =>
     Effect.gen(function* () {
       const runs: Array<ProcessRunner.ProcessRunInput> = [];

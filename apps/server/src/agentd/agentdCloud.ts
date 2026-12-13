@@ -1,6 +1,7 @@
 import {
   AgentdCloudBudget,
   AgentdCloudKeyFile,
+  AgentdCloudModelEndpoint,
   AgentdCloudPlanWindowName,
   AgentdCommandError,
   isLibraosJobApi,
@@ -52,6 +53,7 @@ import {
 
 const isCloudTask = Schema.is(AgentdCloudBudget);
 const isKeyFile = Schema.is(AgentdCloudKeyFile);
+const isModelEndpoint = Schema.is(AgentdCloudModelEndpoint);
 const balanceJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const balanceDetails = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -137,6 +139,8 @@ const UPGRADE_SUBSCRIPTION =
   "This version of LibraOS Engine can’t run Cloud Workers on your own subscription. Run libraos-engine upgrade, then try again.";
 const UPGRADE_CHATGPT =
   "This version of LibraOS Engine can’t run Codex on your ChatGPT plan. Run libraos-engine upgrade, then try again.";
+const UPGRADE_ENDPOINT =
+  "This version of LibraOS Engine can’t run Cloud Workers on your own endpoint. Run libraos-engine upgrade, then try again.";
 export const UPGRADE_ROUTING =
   "This version of LibraOS Engine can’t choose where a task runs. Run libraos-engine upgrade, then try again.";
 const UPGRADE_SETUP =
@@ -154,6 +158,8 @@ interface CloudFeatures {
   readonly subscription: boolean;
   /** Codex on a ChatGPT plan. */
   readonly codex: boolean;
+  /** byok on the person's own endpoint (`--model-endpoint`, libraos/core#1966). */
+  readonly endpoint: boolean;
   /** Engine places a task itself (`--where`, with `--push`): cloud-first routing. */
   readonly where: boolean;
 }
@@ -409,6 +415,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           cloud: /(?:^|[\s[|])--cloud(?=[\s\]|=,]|$)/u.test(help),
           subscription: /--claude-token-file\b/.test(help),
           codex: /--codex-auth-file\b/.test(help),
+          endpoint: /--model-endpoint\b/.test(help),
           where: /(?:^|[\s[|])--where(?=[\s\]|=,]|$)/u.test(help) && /--push\b/.test(help),
         })),
       ),
@@ -720,7 +727,26 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       return yield* commandError(
         "Enter the absolute path of the credential file on the selected machine.",
       );
-    if (input.cloud.modelAccess === "byok") {
+    const { modelEndpoint, modelFormat, modelKeyFile } = input.cloud;
+    const onEndpoint =
+      input.cloud.modelAccess === "byok" &&
+      (modelEndpoint !== undefined || modelFormat !== undefined || modelKeyFile !== undefined);
+    if (onEndpoint) {
+      if (
+        modelEndpoint === undefined ||
+        !isModelEndpoint(modelEndpoint) ||
+        modelFormat === undefined ||
+        modelKeyFile === undefined ||
+        !(isKeyFile(modelKeyFile) && isAbsolute(modelKeyFile))
+      )
+        return yield* commandError(
+          "Enter your endpoint’s https URL, what it serves and the absolute path of its key file on the selected machine.",
+        );
+      if (input.cloud.anthropicKeyFile !== undefined || input.cloud.openaiKeyFile !== undefined)
+        return yield* commandError(
+          "A cloud task takes one model key: your endpoint’s or your provider key files, not both.",
+        );
+    } else if (input.cloud.modelAccess === "byok") {
       const files = [input.cloud.anthropicKeyFile, input.cloud.openaiKeyFile].filter(
         (file) => file !== undefined,
       );
@@ -755,6 +781,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       return yield* commandError("This version of LibraOS Engine does not support Cloud Workers.");
     const { command, features } = found;
     if (subscribed && !features.subscription) return yield* commandError(UPGRADE_SUBSCRIPTION);
+    if (onEndpoint && !features.endpoint) return yield* commandError(UPGRADE_ENDPOINT);
     if (subscribed && input.cloud.plan === "codex" && !features.codex)
       return yield* commandError(UPGRADE_CHATGPT);
     const resolved =

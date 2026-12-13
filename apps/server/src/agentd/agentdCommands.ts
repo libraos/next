@@ -485,6 +485,19 @@ export const agentdArgs = {
     ...(input.cloud.modelAccess === "byok" && input.cloud.openaiKeyFile !== undefined
       ? ["--openai-key-file", text("OpenAI key file", input.cloud.openaiKeyFile)]
       : []),
+    ...(input.cloud.modelAccess === "byok" &&
+    input.cloud.modelEndpoint !== undefined &&
+    input.cloud.modelFormat !== undefined &&
+    input.cloud.modelKeyFile !== undefined
+      ? [
+          "--model-endpoint",
+          text("model endpoint", input.cloud.modelEndpoint),
+          "--model-format",
+          input.cloud.modelFormat,
+          "--model-key-file",
+          text("model key file", input.cloud.modelKeyFile),
+        ]
+      : []),
     ...subscriptionFile(input.cloud),
     "--project",
     project,

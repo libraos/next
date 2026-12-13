@@ -897,6 +897,12 @@ export const AgentdCloudBudget = Schema.String.check(
   Schema.isPattern(/^(?:(?!0+m)[0-9]{1,4}m,)?\$(?!0+(?:\.0{1,2})?$)[0-9]{1,4}(?:\.[0-9]{1,2})?$/),
 );
 /** OWNER/REPO as GitHub names it. */
+/** A cloud task's own model endpoint: an https base URL, which Engine also requires on port 443. */
+export const AgentdCloudModelEndpoint = Schema.String.check(
+  Schema.isPattern(/^https:\/\/[^\s/?#@]{1,253}(?::443)?(?:\/[^\s?#]{0,1000})?$/),
+);
+export const AgentdCloudModelFormat = Schema.Literals(["openai", "anthropic", "both"]);
+export type AgentdCloudModelFormat = typeof AgentdCloudModelFormat.Type;
 export const AgentdGitHubRepository = Schema.String.check(
   Schema.isPattern(/^[a-z\d][a-z\d-]{0,38}\/(?!-|\.{1,2}$)[\w.-]{1,100}$/i),
 );
@@ -910,6 +916,10 @@ export const AgentdCloudTaskInput = Schema.Struct({
     modelAccess: AgentdCloudModelAccess,
     anthropicKeyFile: Schema.optionalKey(AgentdCloudKeyFile),
     openaiKeyFile: Schema.optionalKey(AgentdCloudKeyFile),
+    /** With byok, instead of the provider key files: the person's own endpoint and its key's file. */
+    modelEndpoint: Schema.optionalKey(AgentdCloudModelEndpoint),
+    modelFormat: Schema.optionalKey(AgentdCloudModelFormat),
+    modelKeyFile: Schema.optionalKey(AgentdCloudKeyFile),
     /** With subscription: the plan, and the file that overrides its configured one for this task. */
     plan: Schema.optionalKey(AgentdCloudPlan),
     claudeTokenFile: Schema.optionalKey(AgentdCloudKeyFile),
