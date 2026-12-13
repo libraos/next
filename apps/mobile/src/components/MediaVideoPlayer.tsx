@@ -83,7 +83,12 @@ function LoadedMediaVideo(props: {
     if (signal.aborted) return copy?.dispose();
     playback.pause();
     previousPlaybackRequested.current = false;
-    await player.replaceAsync({ uri: copy?.uri ?? uri, contentType: "progressive" });
+    await player
+      .replaceAsync({ uri: copy?.uri ?? uri, contentType: "progressive" })
+      .catch((error: unknown) => {
+        copy?.dispose();
+        throw error;
+      });
     relayCopy.current?.dispose();
     relayCopy.current = copy;
     if (!signal.aborted && props.playRequested) await playIfUninterrupted();
