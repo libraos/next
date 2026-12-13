@@ -179,7 +179,7 @@ import { Image as ExpoImage } from "expo-image";
 import { useResolveClassNames } from "uniwind";
 import { useReduceMotionEnabled } from "../../lib/appState";
 import { useFilePreviewGallery, FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
-import { assetImageSource } from "../../lib/assetImageSource";
+import { useAssetImageSource } from "../../lib/assetImageSource";
 import {
   filePreviewSourceIdentifier,
   remoteAttachmentImageSource,
@@ -753,12 +753,9 @@ function MessageAttachmentImage(props: {
   const refreshAssetUrl = useRefreshAssetUrl(props.environmentId, resource);
   const retriedImage = useRef(false);
   const { handoff } = props;
+  const assetSource = useAssetImageSource(props.environmentId, resource, uri);
   const source =
-    uri !== null
-      ? assetImageSource(props.environmentId, resource, uri)
-      : handoff !== undefined
-        ? { uri: handoff.uri }
-        : null;
+    assetSource !== null ? assetSource : handoff !== undefined ? { uri: handoff.uri } : null;
 
   if (source === null) {
     return (

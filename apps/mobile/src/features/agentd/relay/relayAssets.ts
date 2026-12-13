@@ -2,7 +2,7 @@ import { relayHostLabelOfUrl } from "@t3tools/relay-session/route";
 import type { File } from "expo-file-system";
 
 // Loaded on use so modules that only check addresses keep the relay runtime out of their graph.
-const relayFetch = async (...args: Parameters<typeof fetch>) =>
+export const relayFetch = async (...args: Parameters<typeof fetch>) =>
   (await import("./relayTransport")).relayAwareFetch(...args);
 
 /**
@@ -42,4 +42,26 @@ export async function downloadThroughRelay(
   if (file.exists) file.delete();
   file.create();
   await file.write(bytes);
+}
+
+/**
+ * Fetches a relay address for readers that stream the body. The relay answers with the whole
+ * body, and React Native's Response has no stream, so the bytes are wrapped in one.
+ */
+export async function fetchThroughRelayAsStream(
+  url: string,
+  init: { readonly signal: AbortSignal; readonly headers?: Record<string, string> },
+): Promise<Pick<Response, "ok" | "status" | "body">> {
+  const response = await relayFetch(url, init);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return {
+    ok: response.ok,
+    status: response.status,
+    body: new ReadableStream<Uint8Array<ArrayBuffer>>({
+      start(controller) {
+        if (bytes.length > 0) controller.enqueue(bytes);
+        controller.close();
+      },
+    }),
+  };
 }
