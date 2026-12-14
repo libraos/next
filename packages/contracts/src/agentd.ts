@@ -1184,6 +1184,8 @@ export const AgentdWorkspaceGatewayKeyInput = Schema.Union([
     url: Schema.String.check(Schema.isMaxLength(2048)),
     key: Schema.String.check(Schema.isMaxLength(4096)),
   }),
+  /** A gateway saved in Providers: the server reads its address and key, so neither is typed twice. */
+  Schema.Struct({ action: Schema.Literal("use"), gatewayId: CustomGatewayId }),
   Schema.Struct({ action: Schema.Literal("clear") }),
 ]);
 export type AgentdWorkspaceGatewayKeyInput = typeof AgentdWorkspaceGatewayKeyInput.Type;

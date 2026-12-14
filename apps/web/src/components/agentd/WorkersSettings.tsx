@@ -17,6 +17,7 @@ import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { AgentdStatusLines, useCloudWorkersLinked } from "./AgentdIndicator";
 import { AgentdPageCloud } from "./AgentdPageCloud";
+import { WorkspaceSourceSettings } from "./AgentdWorkspaceSource";
 import { useAgentdState } from "./WorkerReadiness";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { LocalWorkerLimitRow } from "./LocalWorkerLimitRow";
@@ -114,6 +115,9 @@ export function WorkersSettings() {
       ) : null}
       {status?.setUp === true && environmentId !== null ? (
         <WorkerProviderSettings environmentId={environmentId} />
+      ) : null}
+      {status?.setUp === true && environmentId !== null ? (
+        <WorkspaceSourceSettings environmentId={environmentId} />
       ) : null}
       <SettingsSection id="workers-cloud" title={gt`Cloud Workers`}>
         <SettingsRow

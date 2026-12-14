@@ -230,10 +230,6 @@ export function AgentdPage() {
               </AgentdSection>
               {activeEnvironmentId !== null ? (
                 <>
-                  <AgentdPageWorkspaces environmentId={activeEnvironmentId} />
-                  <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
-                    <AgentdCloudSummary environmentId={activeEnvironmentId} />
-                  </AgentdSection>
                   <AgentdSection id="agentd-needs-you" title={<T>Needs you</T>}>
                     <AgentdNeedsYou
                       environmentId={activeEnvironmentId}
@@ -243,6 +239,10 @@ export function AgentdPage() {
                   </AgentdSection>
                   <AgentdSection id="agentd-workers" title={<T>Workers</T>}>
                     <AgentdPageWorkers tasks={tasks} people={people} open={openTask} />
+                  </AgentdSection>
+                  <AgentdPageWorkspaces environmentId={activeEnvironmentId} />
+                  <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
+                    <AgentdCloudSummary environmentId={activeEnvironmentId} />
                   </AgentdSection>
                 </>
               ) : null}

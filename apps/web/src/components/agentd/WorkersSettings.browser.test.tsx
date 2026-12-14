@@ -38,6 +38,7 @@ vi.mock("./AgentdIndicator", () => ({
   useCloudWorkersLinked: () => state.linked,
 }));
 vi.mock("./WorkerPermissionMode", () => ({ WorkerPermissionModeRow: () => null }));
+vi.mock("./AgentdWorkspaceSource", () => ({ WorkspaceSourceSettings: () => null }));
 vi.mock("./WorkerGatewaySettings", () => ({ WorkerGatewaySettings: () => null }));
 vi.mock("./WorkerProviderSettings", () => ({ WorkerProviderSettings: () => null }));
 vi.mock("./LocalWorkerLimitRow", () => ({ LocalWorkerLimitRow: () => null }));

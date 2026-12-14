@@ -320,6 +320,7 @@ import {
   workerGatewayRecordText,
   workerGatewayKeyFile,
 } from "./agentd/workerGatewaySetting.ts";
+import { savedGatewayKeyInput } from "./agentd/agentdWorkspaces.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import { setLibraosActivityPublishing } from "./agentd/relay/libraosRelay.ts";
 import { makeRelayHostRpc } from "./agentd/relay/relayHostRpc.ts";
@@ -4869,7 +4870,17 @@ export const layerWsRpc = (
         [WS_METHODS.agentdWorkspaceAgentAccess]: (input) => agentd.workspaceAgentAccess(input),
         [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: (input) =>
           agentd.workspaceAgentAccessDisclosure(input),
-        [WS_METHODS.agentdWorkspaceGatewayKey]: (input) => agentd.workspaceGatewayKey(input),
+        [WS_METHODS.agentdWorkspaceGatewayKey]: Effect.fn("ws.agentd.workspaceGatewayKey")(
+          function* (input) {
+            const saved =
+              input.action === "use"
+                ? yield* customGateway
+                    .connection(input.gatewayId)
+                    .pipe(Effect.orElseSucceed(() => null))
+                : null;
+            return yield* agentd.workspaceGatewayKey(savedGatewayKeyInput(input, saved));
+          },
+        ),
         [WS_METHODS.agentdWorkspaceCredential]: (input) => agentd.workspaceCredential(input),
         [WS_METHODS.agentdWorkspaceSession]: (input) =>
           workspaceSessions

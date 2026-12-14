@@ -5823,6 +5823,11 @@
   "1fd7c0cb1d18a70e": "Den här länken pekar på en pull request som LibraOS Next inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "2a155246d7273fde": "Den här länken pekar på ett repo som LibraOS Next inte kan läsa.",
+  "674e03e553451b3d": [
+    "När du stoppar skickar ",
+    ["environment"],
+    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. LibraOS Next begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
+  ],
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
     ["environment"],
@@ -9561,9 +9566,9 @@
     },
     " on this environment."
   ],
-  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "Behöver dig",
   "db2fec7c6c08a6b4": "Workers",
+  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Kunde inte nå LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
   "1df964aa41b32b25": "Cloud Workers aren’t set up on this machine.",
@@ -9652,7 +9657,7 @@
   "6cba79f204fdf554": "per månad",
   "0eadf4cab66aa627": "Period för utgiftsgränsen",
   "db1fac633a1824c8": "Arbetsytor",
-  "987347e0d5bca08c": "En workspace är en maskin i molnet som fortsätter att köras medan den här datorn är avstängd. LibraOS kör den för ditt konto, eller för en gateway-nyckel som du lägger till nedan.",
+  "10b711843f7b186a": "En arbetsyta är en maskin i molnet som fortsätter att köras medan den här datorn är avstängd. LibraOS kör den för ditt konto.",
   "3e94ae32ede4b5ab": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till sin utgiftsgräns.",
   "fb26194313d5f614": [
     "Ta bort arbetsytan ",
@@ -9786,7 +9791,6 @@
   "698f9c9c26636045": "På den här datorn:",
   "88bbdd642b6fe51c": "Ett av dessa räcker, i arbetsytans terminal:",
   "9b2d66ed0dc76bd6": "I arbetsytans terminal:",
-  "3916d497fa9ed796": "Spara en gateway-nyckel ovan för att öppna en arbetsyta.",
   "d52442a6b1b7240e": "Godkänn först LibraOS Engines avtal: konfigurera LibraOS Engine på den här sidan.",
   "6c3f12e5d1616aea": "Det finns inget utrymme kvar i din budget för att köra en arbetsyta.",
   "f1d54b1ff3c1ab27": "LibraOS Engine säger att en arbetsyta inte kan öppnas nu.",
@@ -10085,21 +10089,17 @@
   "dab1607c14cbd7c4": "Inte angiven",
   "d817e1150bd781f2": "Inte inloggad",
   "382c2e1d8621b6ec": "Gick inte att avgöra",
+  "47bcd7728efb915e": "En annan gateway",
   "abfb37cf881bca1b": "LibraOS Engine svarade inte. Försök igen.",
-  "6a0c29761e993d6c": "Arbetsytor öppnas med en gateway-nyckel.",
-  "61aed87a892f5460": [
-    "Arbetsytor öppnas med en nyckel för ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "e1c17a24882c173f": "Ta bort dess nyckel så öppnas nya arbetsytor i LibraOS Cloud när du är inloggad. De som redan är öppna ligger kvar på den här gatewayen.",
   "0e8b39933f68ff59": "Ta bort nyckeln",
-  "feab34e19452f910": "En arbetsyta öppnas via en gateway. Ange gatewayens adress och en nyckel från den; nyckeln går till LibraOS Engine och sparas inte här.",
+  "196d2cb3cd5725e4": "En egen gateway öppnar och debiterar arbetsytorna i stället för LibraOS Cloud. LibraOS Engine använder den också för sin egen chatt och förbrukningsmätare.",
+  "355a6fe114d7ab99": "Gateway",
   "3fcb3801fcd41c6c": "Gateway-adress",
   "00f30d156d4a5c56": "Gateway-nyckel",
   "cfebf10d05a066bb": "Spara nyckeln",
+  "f2594a09a1e3b285": "Använd den här gatewayen",
+  "07080294a2b847f1": "Nyckeln går till LibraOS Engine och sparas inte här.",
   "9bb081a75b4a9d37": ["Portar i ", ["name"]],
   "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
   "6e7fc6e6f0914ae6": "Läser vad som lyssnar i arbetsytan…",
@@ -10116,6 +10116,38 @@
   ],
   "115c69de3202f664": "Öppna",
   "6c94321b218051fa": "Sluta vidarebefordra",
+  "327681699b706e04": "Arbetsytor",
+  "20be5ef9257e733e": "Var arbetsytor körs",
+  "422db7dd88580c37": "Inloggningen slutfördes inte på den här datorn",
+  "dcd56c7697c7244b": "Du är inloggad på LibraOS, men LibraOS Engine på den här datorn är inte kopplad till ditt konto än och kan därför inte öppna en arbetsyta.",
+  "78ca44174fa75034": "Använd din egen gateway i stället",
+  "b464b75778ae9fca": "Nya arbetsytor öppnas i LibraOS Cloud.",
+  "bd7e1c1303337119": "Nya arbetsytor öppnas på din egen gateway.",
+  "0894ffef5f7eee01": [
+    "Nya arbetsytor öppnas på din gateway på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "6088633f3e78061a": "Arbetsytor kan också öppnas på en egen gateway.",
+  "112ead4a2f786d2a": "Inget på den här datorn kan öppna en arbetsyta än.",
+  "759450ecc6f14eb8": "Ändra",
+  "ddbdb9e78b326745": "Ställ in det i Inställningar",
+  "c0bd4d18962c45cb": "LibraOS Cloud, debiteras ditt LibraOS-konto.",
+  "065606ccfdfe779a": "Din egen gateway, debiteras av den som driver den.",
+  "ea0e30feac12517d": [
+    "Din gateway på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", debiteras av den som driver den."
+  ],
+  "ccb394d24f9776f6": "Logga in på LibraOS eller använd en egen gateway.",
+  "85ca12ce5003cc4d": "LibraOS Cloud, när inloggningen har slutförts på den här datorn.",
+  "0bbc687eeff5c4b5": "Använd din egen gateway",
   "923433741e1c10a2": "Ansluten",
   "1a72bbbe42a2aaa1": "Kräver inloggning",
   "921e608e5fef7ef6": "Fel",
@@ -10398,6 +10430,19 @@
   "1b459a8c87861ade": "Create a key in LibraOS Console",
   "408d9c897329e19c": "Cloud Workers kör dina uppgifter på LibraOS-maskiner, så de fortsätter medan den här datorn är avstängd eller upptagen.",
   "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
+  "121cdacf297b0dc1": [
+    "Godkänn i webbläsaren för att slutföra inloggningen. Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "86296e55bb27248c": [
     "Godkänn i webbläsaren för att slå på Cloud Workers. Kontrollera att sidan visar",
     " ",
@@ -10413,8 +10458,10 @@
   ],
   "3d306f61a1b668b6": "Öppna LibraOS igen",
   "90d23b3eb970f6cd": "Fortsätt i webbläsaren",
+  "8e849b95947f42c4": "Godkänn en gång i webbläsaren så kopplas LibraOS Engine på den här datorn till ditt konto, utan något att kopiera.",
   "8d02bb5dfcb08999": "Du är inloggad på LibraOS. Godkänn en gång i webbläsaren så ersätter LibraOS Engine den här enhetens Cloud Workers-nyckel med en ny, utan något att kopiera.",
   "cb91c6e544cc9629": "Du är inloggad på LibraOS. Godkänn en gång i webbläsaren så får LibraOS Engine den här enhetens Cloud Workers-nyckel, utan något att kopiera.",
+  "e52585cdfcf317cf": "Slutför inloggningen",
   "6f2d012898b9c562": "Ersätt nyckel",
   "474a37b8cca3dd8f": "Slå på Cloud Workers",
   "25911442769b118c": "LibraOS avvisade den här datorns Cloud Workers-nyckel, så uppgifter kan inte köras i molnet. Ersätt den med en ny nyckel.",
@@ -10946,6 +10993,29 @@
   "cff83f587a9f214b": "Anpassa",
   "d2bbafbd1f0b3c3f": "Anpassa",
   "a7c7bf41d6b72f87": "Anpassa kräver läsåtkomst till den här miljön.",
+  "29b0c8b068a0766d": [
+    "Den här uppgiften skickar modellförfrågningar från ",
+    ["name"],
+    " via en leverantör, och ingen är kopplad på den här datorn."
+  ],
+  "93aeb4d8d1eeb8de": [
+    "Leverantören för ",
+    ["name"],
+    " är kopplad, men dess nyckel kan inte användas."
+  ],
+  "794cc05abae67d85": [
+    "En ägare kopplar den här eller i",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar → Workers"
+    },
+    ", och sedan kör ”Starta igen” samma uppgift."
+  ],
+  "a4041294c608e5de": "Granska begäran",
+  "97715699bf760b13": "Koppla leverantör",
+  "6a33b3b66c6e7b3a": "Starta igen",
   "37594e7aadec2c39": "Telefon",
   "65fd5ba6f3e8d643": "Anslut en telefon",
   "ffa8fb0b937b12d6": "Väntar på ditt godkännande",
@@ -11108,11 +11178,40 @@
   "173546e4cd0b9738": ["Arbetsyta ", ["name"], " (går inte att nå)"],
   "7649181bd2173f19": "Automatisk",
   "407be2da15d413bf": "Cloud Workers (inte konfigurerade på den här datorn)",
+  "91629bfab54233bf": "sessionens gateway",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
+  "872b47a2bd286c32": ["Din gateway (", ["name"], ")"],
+  "4e04f0940cd54b69": [
+    "Molnworkern använder ",
+    ["name"],
+    " med dess nyckel från den här datorn, som bara hålls i minnet för den här uppgiften. LibraOS debiterar workertiden; din gateway debiterar inferensen."
+  ],
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
+  "d8127b39b2f24103": [
+    ["name"],
+    " använder inte https, så en molnworker kan inte skicka sin nyckel dit. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
+  "7c7bb4c90c53b93c": [
+    ["name"],
+    " ligger inte på port 443, den enda port en molnworker når. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
+  "70f6638d567acf9a": [
+    "URL:en för ",
+    ["name"],
+    " innehåller ett användarnamn, lösenord eller en fråga, som en molnworker inte kan bära. Ta bort det under Leverantörer, eller välj annan modellåtkomst."
+  ],
+  "24c1b0306d94b50b": [
+    ["name"],
+    " ligger i ett privat nätverk, som en molnworker inte når. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
+  "71002ce801f9dfdb": [
+    ["name"],
+    " har ingen sparad nyckel. Lägg till nyckeln under Leverantörer, eller välj annan modellåtkomst."
+  ],
+  "53e1067bfac18e44": "Sessionens gateway finns inte längre under Leverantörer. Välj annan modellåtkomst.",
   "4b4d32d22bdfc4ce": [
     "Körs i arbetsytan ",
     {
@@ -11482,6 +11581,44 @@
   "f71e59801605bb1b": "Arbetaren väntar på ett svar, till exempel en behörighetsfråga.",
   "e008e8da0c735c97": "Svara i en terminal:",
   "f6eab6b691b252e3": "Svara i arbetarens egen session eller i LibraOS Engines inkorg.",
+  "6d516e52b7a27bf3": "LibraOS Engine ändrade inte leverantören.",
+  "ea2861cce5d3dce3": [
+    "En begäran vill skicka modellförfrågningar från ",
+    ["name"],
+    "-workers till ",
+    ["origin"],
+    "."
+  ],
+  "9db7d54551dc5bf2": [
+    ["requester"],
+    " vill skicka modellförfrågningar från ",
+    ["name"],
+    "-workers till ",
+    ["origin"],
+    "."
+  ],
+  "2bf97d5080fe537c": ["Leverantör för ", ["name"]],
+  "c89c35223b3c64d5": "Lämna tomt för att använda nyckelfilen som begäran anger",
+  "debf5b6c11232cad": "Klistra in gatewaynyckeln",
+  "4ea05fb126b60f22": ["Kopplad till ", ["origin"], ", men dess nyckel kan inte användas."],
+  "307da42d95cbae1a": ["Workers skickar modellförfrågningar till ", ["origin"], "."],
+  "4246882effe419ea": "Leverantörer för workers",
+  "741467515ad8ccf7": "Det gäller alla projekt och repositorier på den här datorn.",
+  "86ac580e00b79225": "Använd alltid den här leverantören",
+  "647dae9ca2451ec9": "Engine testar först slutpunkten med nyckeln. Sedan använder varje uppgift den utan att fråga.",
+  "639f42d252e593fc": "Fråga igen om slutpunkten ändras",
+  "20ad3b4bd06a6088": "Inget ändras. Alla andra slutpunkter väntar här på en ägares godkännande.",
+  "8f16ed6851a95bba": "Avböj den här begäran. Inget ändras, och nästa begäran frågar igen.",
+  "581fe54d5d61dbe4": "Återkalla åtkomst",
+  "3bba7e4f43d61869": "Workers går tillbaka till verktygets egen inloggning.",
+  "9f9df99211b7ef1d": "Slutpunkt",
+  "4fb1cb70618c4301": "Nyckel",
+  "1ef45e053fb91fd5": "Testar…",
+  "17661216eb33afb6": "Bara den som får hantera LibraOS Engine på den här datorn kan ändra leverantörer.",
+  "8b8f9beb8a077139": "Workers använder verktygets egen inloggning.",
+  "5a3b62863a23b1bf": "En begäran väntar på en ägare.",
+  "e39a57514be028e9": "Granska",
+  "8536c096408c9e01": "Ändra",
   "3613879d62ba2c8f": "Bakgrundsworkers: Redo",
   "81bec8a007245a51": ["LibraOS Engine-Skills saknas: ", ["skills"], ". Workers startar ändå."],
   "defa26e58105346d": "Bakgrundsworkers: Konfigurationen misslyckades",
@@ -11707,6 +11844,11 @@
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
   "7808f9519f95cfc8": "Set up your ChatGPT plan, or choose another model access.",
   "7e313bea22f2e699": "Set up your Claude plan, or choose another model access.",
+  "93b81f20fdc13a83": [
+    "En molnworker kan inte använda ",
+    ["name"],
+    ". Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
   "4384f2eb21265694": "Choose a worker. The default is set in LibraOS Engine.",
   "f201db6d6e34106a": "Git har inget namn eller ingen e-post på den här datorn, så en worker kan inte committa sitt arbete.",
   "a178df6ab434e9c6": "Det finns inte tillräckligt med LibraOS-krediter för Cloud Workers. Köp krediter, eller kör den här uppgiften på den här datorn.",
@@ -11721,6 +11863,7 @@
   "40aad53fa20ba2d0": ["time limit ", ["minutes"], " min"],
   "62eb48b060220f8e": "your ChatGPT plan",
   "9dc7d4462be0ac0b": "your Claude plan",
+  "2d9c6820fc3f5728": ["din gateway ", ["name"]],
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
@@ -12645,13 +12788,13 @@
   ],
   "247271111f0b1553": ["Logga in på ", ["server"]],
   "03266c0790a8be16": ["Inloggad på ", ["server"]],
+  "84dda7993d8cbc12": [["server"], " behöver en inloggning i LibraOS Next"],
   "40444c5493b45927": "Agenten behöver den här inloggningen för att använda servern. Du slutför den i webbläsaren.",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "2281dc87b05d4a4c": "Startar inloggningen…",
   "f91296e641fed934": "Öppna inloggningssidan",
   "2d951e0612bc14d6": "Kopiera länk",
   "880d3e6e7ff86899": "Adressen till sidan som webbläsaren öppnade",
-  "e52585cdfcf317cf": "Slutför inloggningen",
   "64e950d19d0040cd": "Diagrammet kunde inte renderas.",
   "d10c9348f818220f": "Diagramrenderaren kunde inte läsas in.",
   "a257fdaf5b8d5def": "Expandera diagram",
@@ -12890,9 +13033,9 @@
       }
     ]
   ],
+  "ce99757e34a5c625": "Prenumeration",
   "e1a304bf7c2b8eb1": "API-nyckel",
   "a4f71f9177c883e4": "Din inloggning",
-  "ce99757e34a5c625": "Prenumeration",
   "95fcf13ff18f4fd5": "Modellväljaren är inaktiverad",
   "3c51037d13118ac9": [
     "Öppna leverantörskonfigurationen för att installera ",
@@ -14541,6 +14684,23 @@
   "8b883c038d6b98a6": "Det gick inte att avvisa datorn",
   "d87189f4efe88d9a": "Försök igen om en stund.",
   "cd54512f1e4f9f95": "Datorer som väntar på att ansluta",
+  "02aee9d071c86251": [
+    "Rapporterat: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", LibraOS Next ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
   "e68641b96cc3941d": [
     "Sett från ",
     {
@@ -15789,7 +15949,6 @@
   "ae4eb2ca628bb63e": "En per rad eller avgränsade med kommatecken",
   "2324770ba91371ac": "Slutpunktens URL",
   "68344050bb5b3a8e": "Format",
-  "4fb1cb70618c4301": "Nyckel",
   "2e60ae63debbd25c": "Nyckel (valfritt)",
   "3c749b1cb746ce63": "Vilka agenter ska använda den här gatewayen?",
   "ef9e31c104663328": "Nyckeln stannar i den här miljön. Modellerna läses från slutpunktens modellista.",
@@ -19642,7 +19801,9 @@
   "ead3fcfb887f845b": "Lägg till rutt",
   "cc0b642bad761dcd": "Används",
   "9270e2da9105b813": "Inloggning nekad",
+  "87f54f72c0ab0aff": "Tas bort när du loggar ut från LibraOS eller byter konto.",
   "191fa21f1cfda1ef": "Värden nekade den här enhetens inloggning. Parkoppla adressen igen med Lägg till rutt.",
+  "03c6def8ac73659c": "Parkoppla adressen så att den fortsätter fungera utan reläet. Värden listar enheten under Delning och åtkomst.",
   "7fb949a3145125c8": "Parkopplar…",
   "621b9cb6cfa5b290": "Parkoppla direkt",
   "219bc3612d646a01": "Ta bort rutt",
@@ -20433,9 +20594,12 @@
   "d4a54e392cc7b9aa": [["server"], " lades till"],
   "f59c4eab59b5c8dd": "Lägg till en MCP-server",
   "d3262164682ff1f5": ["Redigera ", ["server"]],
+  "26dbf1762072b064": ["Lägg till ", ["server"], " i LibraOS Next"],
+  "8fb8c1a1f67bf9d7": "Hur LibraOS Next når den",
   "b9c4c7d3dfe7987e": "Klientregistrering",
   "e97d4e7821636f8b": "Sparat. Skriv för att ersätta det.",
   "29dd981bf838aad1": "Bara om klienten har en",
+  "b57e46a0ea9c61d3": ["LibraOS Next behåller inte de här inställningarna: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Rubriknamn",
   "1894118c5ac15892": "Variabelnamn",
   "3bcdb4aa83c99ebf": "Värde",
@@ -20443,6 +20607,7 @@
   "9d81377ebcc1ad8c": ["Värde för ", ["name"]],
   "305dbd9eab931373": "Ta bort rubrik",
   "a8f1086a51ee475d": "Ta bort variabel",
+  "bc839a9f54f1b372": "Alla agenter får den från LibraOS Next. Agentens egen konfiguration förblir som den är.",
   "c6441dec648218e1": "Alla agenter i den här miljön får den.",
   "6447d18e36447191": "Rubriker",
   "9cdd790f59a62a8e": "Miljövariabler",
@@ -20460,11 +20625,14 @@
   "8bc4b2121710b2ea": "Klientregistrering",
   "5f35cdb6701a255d": "Automatisk",
   "503855211a14e0ae": "Manuell",
+  "3e73acc22874dd75": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter LibraOS Next registrera en.",
+  "53494f481159e57f": "LibraOS Next registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
   "43c1f0f9ff920a00": "Klient-ID",
   "c684ff9c409fc8c0": "Klienthemlighet",
   "2645be659a9140fb": "Utfärdare, om det inte är serverns egen",
   "7cdd2d273988c65d": "Tokenslutpunkt, om den inte finns på utfärdarens adress",
   "27b44316eab62b46": "Lägg till server",
+  "2169e7edbfd3f7df": "LibraOS Next har redan en server med det här namnet.",
   "d5ae1220fef464ca": "Använd gemener, siffror, - och _, och börja med en bokstav.",
   "b8f689eb90bde889": "Ange kommandot som startar servern.",
   "5997d8db800cf069": "Ange serverns URL.",
@@ -21226,6 +21394,7 @@
   "a7ed9f047a895afc": "Hoppa över kodblock vid uppläsning",
   "c4bc14284dfb850e": "Förhandsvisning",
   "327315889483ee44": "Spelar upp ett kort exempel med den valda talleverantören.",
+  "3dbccec4272b083c": "Det här är LibraOS Next. Agentens svar är redo att läsas upp.",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
   "41713934f94f2521": [
@@ -21271,6 +21440,7 @@
   "172bd168010e1783": "Ingen talmodell matchar.",
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "add9fe899cdbb545": "Anslut till den här miljön för att byta namn på den.",
+  "87b6972718417c33": "Uppdatera LibraOS Next i den här miljön för att byta namn på den.",
   "d9b307729a2ddeaf": "Datornamn",
   "7a5b4572ef7aeae7": "Byt namn på miljö",
   "5316e9d9a5da0eb9": [["value"], " s"],
@@ -22098,7 +22268,6 @@
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Hur vi hanterar dina data. ", ["telemetryOff"]],
   "40afb9f1bf13dba7": "Meddelanden för beroenden, resurser och valfria verktyg som LibraOS Next använder.",
-  "e39a57514be028e9": "Granska",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Senaste",
@@ -23511,9 +23680,14 @@
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
   "ed16b7112186fcee": "Hittade i dina agenter",
   "ac0e43322ffe0fa7": "Visa servrar från",
+  "113a17da1efa16d3": "Redan i LibraOS Next.",
+  "7847f242f092011b": "Använder SSE, som LibraOS Next inte stöder.",
   "62f675cebd956a18": "Avstängd",
+  "97e1ed1711ae59a3": "Avstängd i inställningarna. LibraOS Next har kvar inloggningen.",
   "0462bb0803bc46c8": "Lokal",
+  "9ed6b11acd0ffbbd": "Körs på den här datorn. LibraOS Next har kvar inloggningen.",
   "4fb23f60717d69d3": "Okrypterad HTTP",
+  "e9eb08c71dd92b99": "Okrypterad HTTP till en annan dator; LibraOS Next skickar ingen inloggning dit. LibraOS Next har kvar inloggningen.",
   "eb18941d08cbd941": "Nåddes inte",
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
   "6e26e63dc5feafca": "Använder rubriker",
@@ -23521,6 +23695,7 @@
   "599789f783e8fee1": "Ingen inloggning",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
   "df44fd2648fe2216": "Körs på den här datorn; agenter startar den själva.",
+  "ee27b75337a60e61": "Okrypterad HTTP till en annan dator; LibraOS Next skickar ingen inloggning dit.",
   "87f474254f5564fe": "Avstängd i inställningarna.",
   "d7bf7c4fdd617190": "Kontrollerar dina MCP-servrar …",
   "0b5843cf39b250c2": "Kunde inte kontrollera dina MCP-servrar",
@@ -23537,6 +23712,9 @@
   "09699211838572a5": "Kräver inloggning",
   "4cfc9c05b5b568d7": "Andra servrar",
   "ce3e67b64d87bb9c": "Loggar ut …",
+  "a0675c985121336e": "Agenterna slutar få den från LibraOS Next, och LibraOS Next loggar ut från den.",
+  "101b3143560ef815": "Agenterna slutar få den från LibraOS Next.",
+  "cdcc6e097ad8c443": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till LibraOS Next utan att ändra deras filer.",
   "7d15dc75ec276b91": "Läser dina agenters konfigurationer …",
   "14f96c8b70800339": "Det gick inte att läsa dina agenters konfigurationer",
   "afa0931235ed3081": "Inga MCP-servrar hittades",
@@ -25758,142 +25936,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "29b0c8b068a0766d": [
-    "Den här uppgiften skickar modellförfrågningar från ",
-    ["name"],
-    " via en leverantör, och ingen är kopplad på den här datorn."
-  ],
-  "93aeb4d8d1eeb8de": [
-    "Leverantören för ",
-    ["name"],
-    " är kopplad, men dess nyckel kan inte användas."
-  ],
-  "794cc05abae67d85": [
-    "En ägare kopplar den här eller i",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Inställningar → Workers"
-    },
-    ", och sedan kör ”Starta igen” samma uppgift."
-  ],
-  "a4041294c608e5de": "Granska begäran",
-  "97715699bf760b13": "Koppla leverantör",
-  "6a33b3b66c6e7b3a": "Starta igen",
-  "6d516e52b7a27bf3": "LibraOS Engine ändrade inte leverantören.",
-  "ea2861cce5d3dce3": [
-    "En begäran vill skicka modellförfrågningar från ",
-    ["name"],
-    "-workers till ",
-    ["origin"],
-    "."
-  ],
-  "9db7d54551dc5bf2": [
-    ["requester"],
-    " vill skicka modellförfrågningar från ",
-    ["name"],
-    "-workers till ",
-    ["origin"],
-    "."
-  ],
-  "2bf97d5080fe537c": ["Leverantör för ", ["name"]],
-  "c89c35223b3c64d5": "Lämna tomt för att använda nyckelfilen som begäran anger",
-  "debf5b6c11232cad": "Klistra in gatewaynyckeln",
-  "4ea05fb126b60f22": ["Kopplad till ", ["origin"], ", men dess nyckel kan inte användas."],
-  "307da42d95cbae1a": ["Workers skickar modellförfrågningar till ", ["origin"], "."],
-  "4246882effe419ea": "Leverantörer för workers",
-  "741467515ad8ccf7": "Det gäller alla projekt och repositorier på den här datorn.",
-  "86ac580e00b79225": "Använd alltid den här leverantören",
-  "647dae9ca2451ec9": "Engine testar först slutpunkten med nyckeln. Sedan använder varje uppgift den utan att fråga.",
-  "639f42d252e593fc": "Fråga igen om slutpunkten ändras",
-  "20ad3b4bd06a6088": "Inget ändras. Alla andra slutpunkter väntar här på en ägares godkännande.",
-  "8f16ed6851a95bba": "Avböj den här begäran. Inget ändras, och nästa begäran frågar igen.",
-  "581fe54d5d61dbe4": "Återkalla åtkomst",
-  "3bba7e4f43d61869": "Workers går tillbaka till verktygets egen inloggning.",
-  "9f9df99211b7ef1d": "Slutpunkt",
-  "1ef45e053fb91fd5": "Testar…",
-  "17661216eb33afb6": "Bara den som får hantera LibraOS Engine på den här datorn kan ändra leverantörer.",
-  "8b8f9beb8a077139": "Workers använder verktygets egen inloggning.",
-  "5a3b62863a23b1bf": "En begäran väntar på en ägare.",
-  "8536c096408c9e01": "Ändra",
-  "674e03e553451b3d": [
-    "När du stoppar skickar ",
-    ["environment"],
-    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. LibraOS Next begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
-  ],
-  "84dda7993d8cbc12": [["server"], " behöver en inloggning i LibraOS Next"],
-  "02aee9d071c86251": [
-    "Rapporterat: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ", LibraOS Next ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "87f54f72c0ab0aff": "Tas bort när du loggar ut från LibraOS eller byter konto.",
-  "03c6def8ac73659c": "Parkoppla adressen så att den fortsätter fungera utan reläet. Värden listar enheten under Delning och åtkomst.",
-  "26dbf1762072b064": ["Lägg till ", ["server"], " i LibraOS Next"],
-  "8fb8c1a1f67bf9d7": "Hur LibraOS Next når den",
-  "b57e46a0ea9c61d3": ["LibraOS Next behåller inte de här inställningarna: ", ["settings"], "."],
-  "bc839a9f54f1b372": "Alla agenter får den från LibraOS Next. Agentens egen konfiguration förblir som den är.",
-  "3e73acc22874dd75": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter LibraOS Next registrera en.",
-  "53494f481159e57f": "LibraOS Next registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
-  "2169e7edbfd3f7df": "LibraOS Next har redan en server med det här namnet.",
-  "3dbccec4272b083c": "Det här är LibraOS Next. Agentens svar är redo att läsas upp.",
-  "87b6972718417c33": "Uppdatera LibraOS Next i den här miljön för att byta namn på den.",
-  "113a17da1efa16d3": "Redan i LibraOS Next.",
-  "7847f242f092011b": "Använder SSE, som LibraOS Next inte stöder.",
-  "97e1ed1711ae59a3": "Avstängd i inställningarna. LibraOS Next har kvar inloggningen.",
-  "9ed6b11acd0ffbbd": "Körs på den här datorn. LibraOS Next har kvar inloggningen.",
-  "e9eb08c71dd92b99": "Okrypterad HTTP till en annan dator; LibraOS Next skickar ingen inloggning dit. LibraOS Next har kvar inloggningen.",
-  "ee27b75337a60e61": "Okrypterad HTTP till en annan dator; LibraOS Next skickar ingen inloggning dit.",
-  "a0675c985121336e": "Agenterna slutar få den från LibraOS Next, och LibraOS Next loggar ut från den.",
-  "101b3143560ef815": "Agenterna slutar få den från LibraOS Next.",
-  "cdcc6e097ad8c443": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till LibraOS Next utan att ändra deras filer.",
-  "91629bfab54233bf": "sessionens gateway",
-  "872b47a2bd286c32": ["Din gateway (", ["name"], ")"],
-  "4e04f0940cd54b69": [
-    "Molnworkern använder ",
-    ["name"],
-    " med dess nyckel från den här datorn, som bara hålls i minnet för den här uppgiften. LibraOS debiterar workertiden; din gateway debiterar inferensen."
-  ],
-  "d8127b39b2f24103": [
-    ["name"],
-    " använder inte https, så en molnworker kan inte skicka sin nyckel dit. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
-  ],
-  "7c7bb4c90c53b93c": [
-    ["name"],
-    " ligger inte på port 443, den enda port en molnworker når. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
-  ],
-  "70f6638d567acf9a": [
-    "URL:en för ",
-    ["name"],
-    " innehåller ett användarnamn, lösenord eller en fråga, som en molnworker inte kan bära. Ta bort det under Leverantörer, eller välj annan modellåtkomst."
-  ],
-  "24c1b0306d94b50b": [
-    ["name"],
-    " ligger i ett privat nätverk, som en molnworker inte når. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
-  ],
-  "71002ce801f9dfdb": [
-    ["name"],
-    " har ingen sparad nyckel. Lägg till nyckeln under Leverantörer, eller välj annan modellåtkomst."
-  ],
-  "53e1067bfac18e44": "Sessionens gateway finns inte längre under Leverantörer. Välj annan modellåtkomst.",
-  "93b81f20fdc13a83": [
-    "En molnworker kan inte använda ",
-    ["name"],
-    ". Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
-  ],
-  "2d9c6820fc3f5728": ["din gateway ", ["name"]]
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

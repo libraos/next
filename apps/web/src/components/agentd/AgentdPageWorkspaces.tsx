@@ -52,7 +52,7 @@ import {
   WorkspacesOffText,
 } from "./AgentdWorkspaceAccess";
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
-import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
+import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
 import { useTaskDirectory } from "./taskPlan";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -86,6 +86,9 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   // Another gateway's key opens workspaces too; only with no key at all is the account needed.
   const needsAccount =
     useLibraosSignedOut(environmentId) && (defaults === null || defaults.credential === "none");
+  const { source, refreshAccount } = useWorkspaceSource(environmentId, defaults);
+  // Engine names nothing to open with: the form would only be a list of fields that can't be sent.
+  const noSource = defaults?.reason === "no_credential";
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const projectRepository = useProjectRepository(environmentId);
@@ -156,7 +159,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             reason={
               <T>
                 A workspace is a machine in the cloud that keeps running while this computer is off.
-                LibraOS runs it for your account, or for a gateway key you add below.
+                LibraOS runs it for your account.
               </T>
             }
           />
@@ -210,14 +213,17 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
           workspaces.some((workspace) => opened(workspace.name) !== null) ? null : (
             <WorkspaceOutcome outcome={outcome} />
           )}
-          {allowed && defaults !== null ? (
-            <AgentdWorkspaceGateway
+          {allowed && source !== null ? (
+            <WorkspaceSourceLine
               environmentId={environmentId}
-              defaults={defaults}
-              onChanged={defaultsQuery.refresh}
+              source={source}
+              onChanged={() => {
+                refreshAccount();
+                defaultsQuery.refresh();
+              }}
             />
           ) : null}
-          {allowed && !workspacesOff ? (
+          {allowed && !workspacesOff && !noSource ? (
             <OpenWorkspace
               taken={workspaces.map((workspace) => workspace.name)}
               opening={acting?.action === "open" ? acting.name : null}
@@ -638,23 +644,19 @@ function OpenWorkspace({
       </Button>
       {defaults === null ? null : (
         <p className="basis-full text-muted-foreground">
-          {defaults.pricePerHour === null ? (
-            <T>The gateway hasn’t named a price.</T>
-          ) : (
+          {defaults.pricePerHour === null ? null : (
             <T>
               <Var>{money(locale, defaults.currency, defaults.pricePerHour)}</Var> an hour while
               running
             </T>
           )}
+          {defaults.pricePerHour === null || defaults.availableUsd === null ? null : " · "}
           {defaults.availableUsd === null ? null : (
-            <>
-              {" · "}
-              <T>
-                <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
-              </T>
-            </>
+            <T>
+              <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
+            </T>
           )}
-          {". "}
+          {defaults.pricePerHour === null && defaults.availableUsd === null ? null : ". "}
           <T>At the limit the workspace is saved and its disk is kept.</T>
         </p>
       )}
@@ -808,9 +810,7 @@ function ToSetCommands({ entry }: { readonly entry: NonNullable<Opened["toSet"]>
 function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) {
   return (
     <p role="alert" className="basis-full text-destructive">
-      {reason === "no_credential" ? (
-        <T>Save a gateway key above to open a workspace.</T>
-      ) : reason === "eula_not_accepted" ? (
+      {reason === "eula_not_accepted" ? (
         <T>Accept LibraOS Engine’s agreement first: set up LibraOS Engine on this page.</T>
       ) : reason === "budget_exceeded" ? (
         <T>There’s no room left under your budget to run a workspace.</T>
