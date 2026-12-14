@@ -353,8 +353,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
-      <SidebarMachines />
-      <AgentdIndicator />
+      <SidebarMachines here={<AgentdIndicator />} />
       <SidebarAccountChip />
       <SidebarUtilityMenu />
     </SidebarFooter>

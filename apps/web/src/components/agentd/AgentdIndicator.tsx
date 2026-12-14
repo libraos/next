@@ -1,5 +1,9 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { AgentdStatus, EnvironmentId } from "@t3tools/contracts";
+import {
+  resolveEnvironmentMachineKind,
+  type AgentdStatus,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { Link, useParams } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
@@ -8,10 +12,11 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { useAgentdCloudAccount } from "~/lib/agentdState";
 import { cn } from "~/lib/utils";
 import { useProject, useQuietThreadShell } from "~/state/entities";
-import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { vcsEnvironment } from "~/state/vcs";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -177,11 +182,24 @@ export function useCloudWorkersLinked(environmentId: EnvironmentId | null): bool
   return account.supported && account.problem !== "setup";
 }
 
-/** The sidebar row: whether background workers can start, with the reason and fix one click away. */
+/**
+ * The sidebar row: the machine the open project runs on, by name, and whether background workers
+ * can start there, with the reason and fix one click away.
+ */
 export function AgentdIndicator() {
+  const gt = useGT();
   const { environmentId, cwd } = useAgentdIndicatorTarget();
   const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
   const { label, reason } = useWorkerReadinessText(readiness);
+  const { environments } = useEnvironments();
+  const environment = environments.find((entry) => entry.environmentId === environmentId);
+  const machine = environment?.label ?? gt`This computer`;
+  const shortState = {
+    unknown: null,
+    ready: gt`Ready`,
+    "setup-failed": gt`Setup failed`,
+    "setup-required": gt`Setup required`,
+  }[readiness.kind];
   const canSetUp = useCanSetUpAgentd(environmentId);
   if (environmentId === null) return null;
 
@@ -202,8 +220,15 @@ export function AgentdIndicator() {
           />
           <TooltipPopup side="top">{reason === null ? label : `${label}. ${reason}`}</TooltipPopup>
         </Tooltip>
+        <EnvironmentMachineIcon
+          kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
+          className="size-3.5 shrink-0 text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden"
+        />
         <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">
-          {label}
+          {machine}
+          {shortState === null ? null : (
+            <span className="text-sidebar-muted-foreground"> · {shortState}</span>
+          )}
         </span>
       </PopoverTrigger>
       <PopoverPopup side="top" align="start" padding="compact" width="sm">

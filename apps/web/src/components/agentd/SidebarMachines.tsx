@@ -55,10 +55,11 @@ function Row({
 }
 
 /**
- * The other places work runs, above this computer's own row: connected computers and cloud
- * workspaces, each with its state. Nothing is drawn while this computer is the only one.
+ * Where work runs: `here` (this computer's row, which says whether workers can start) first, then
+ * connected computers and cloud workspaces, each with its state. With no other machine, `here`
+ * stands alone, with no heading.
  */
-export function SidebarMachines() {
+export function SidebarMachines({ here }: { readonly here: ReactNode }) {
   const primary = usePrimaryEnvironmentId();
   const { environments } = useEnvironments();
   const others = machineRows(
@@ -82,7 +83,7 @@ export function SidebarMachines() {
     return () => window.clearInterval(timer);
   }, [polling, refresh]);
 
-  if (others.length === 0 && workspaces.length === 0) return null;
+  if (others.length === 0 && workspaces.length === 0) return here;
   const iconClass = "size-3.5 shrink-0 text-sidebar-muted-foreground";
   return (
     <nav aria-labelledby="sidebar-machines" className="group-data-[collapsible=icon]:hidden">
@@ -90,6 +91,7 @@ export function SidebarMachines() {
         <T>Machines</T>
       </h3>
       <ul>
+        <li>{here}</li>
         {others.map((row) => (
           <Row
             key={row.environmentId}
