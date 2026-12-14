@@ -47,7 +47,6 @@ import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads
 import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 import {
   AgentdWorkspaceAccess,
-  DetailRow,
   WorkspaceDetails,
   WorkspaceError,
   WorkspacesOffText,
@@ -358,11 +357,13 @@ function WorkspaceCard({
   const actions = workspaceActions(workspace);
   const [open, setOpen] = useState(false);
   const running = workspaceCanOpen(workspace);
+  // The row carries Save, Wake and Remove; the name opens what is left: access and credentials.
+  const expandable = running || (actions.length > 0 && workspace.agentAccess !== undefined);
   const button = (action: AgentdWorkspaceActionInput["action"]) => (
     <Button
       type="button"
       size="xs"
-      variant={action === "rm" ? "destructive-outline" : "outline"}
+      variant={action === "rm" ? "destructive" : "outline"}
       disabled={disabled}
       onClick={() => onAct(action)}
     >
@@ -379,14 +380,6 @@ function WorkspaceCard({
           onChanged={onChanged}
         />
       )}
-      {actions.includes("rm") ? (
-        <DetailRow
-          title={<T>Remove</T>}
-          note={<T>Deletes the machine and its disk, with any work not pushed.</T>}
-        >
-          {button("rm")}
-        </DetailRow>
-      ) : null}
     </>
   );
   return (
@@ -397,7 +390,7 @@ function WorkspaceCard({
             aria-hidden
             className={cn("size-2 shrink-0 rounded-full", STATE_DOT[workspace.state])}
           />
-          {actions.length === 0 ? (
+          {!expandable ? (
             <span className="font-medium">{workspace.name}</span>
           ) : (
             <button
@@ -420,6 +413,7 @@ function WorkspaceCard({
           </p>
           {actions.includes("wake") ? button("wake") : null}
           {actions.includes("stop") ? button("stop") : null}
+          {actions.includes("rm") ? button("rm") : null}
         </div>
       </div>
       <dl className="flex flex-wrap gap-x-8 gap-y-2">
@@ -500,7 +494,7 @@ function WorkspaceCard({
           open={open}
           details={details}
         />
-      ) : actions.length === 0 ? null : open ? (
+      ) : expandable && open ? (
         <WorkspaceDetails name={workspace.name}>{details}</WorkspaceDetails>
       ) : null}
     </li>

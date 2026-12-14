@@ -604,7 +604,7 @@ it("reads the list again on its own, so a change made elsewhere shows", async ()
   expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
 });
 
-it("keeps Wake on a saved workspace's card and Remove behind its name and the question", async () => {
+it("keeps Wake and Remove on a saved workspace's row, and Remove asks first", async () => {
   await using _screen = await setup(READ, [
     {
       name: "docs",
@@ -622,14 +622,11 @@ it("keeps Wake on a saved workspace's card and Remove behind its name and the qu
     },
   ]);
   await expect.element(page.getByRole("button", { name: "Wake", exact: true })).toBeVisible();
+  // Nothing is left to show behind the name, so it isn't a button.
   await expect
-    .element(page.getByRole("button", { name: "Remove", exact: true }))
+    .element(page.getByRole("button", { name: "docs", exact: true }))
     .not.toBeInTheDocument();
-  await page.getByRole("button", { name: "docs", exact: true }).click();
-  await page
-    .getByRole("region", { name: "Details of docs" })
-    .getByRole("button", { name: "Remove", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
   expect(sent()).toEqual([]);
   await expect.element(page.getByText("Remove the workspace docs?")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
@@ -706,9 +703,8 @@ it("turns AI sessions off without asking", async () => {
 
 it("shows no AI sessions row for an Engine that doesn't report the switch", async () => {
   await using _screen = await setup(READ, [SAVED]);
-  await page.getByRole("button", { name: "docs", exact: true }).click();
-  await expect.element(details().getByRole("button", { name: "Remove" })).toBeVisible();
-  await expect.element(details().getByText("Allow AI sessions")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect.element(page.getByText("Allow AI sessions")).not.toBeInTheDocument();
   await expect.element(page.getByText("Opened by an AI session.")).not.toBeInTheDocument();
 });
 

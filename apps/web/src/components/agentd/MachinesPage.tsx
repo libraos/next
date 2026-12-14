@@ -15,7 +15,7 @@ import { AgentdSection } from "./AgentdPageReads";
 import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
 import { workerReadiness } from "./agentdVisibility.logic";
 import { machineRows, type MachineRow } from "./machines.logic";
-import { useAgentdState, useWorkerReadinessText } from "./WorkerReadiness";
+import { useAgentdState } from "./WorkerReadiness";
 
 const DOT: Record<MachineRow["tone"], string> = {
   ok: "bg-success",
@@ -63,13 +63,19 @@ function Row({
   );
 }
 
-/** This computer's row says whether LibraOS Engine can start workers here, as the sidebar does. */
+/** This computer's row says whether LibraOS Engine can start workers here. */
 function EngineNote({ environmentId }: { readonly environmentId: MachineRow["environmentId"] }) {
   const { state, status } = useAgentdState(environmentId);
-  const { label } = useWorkerReadinessText(
-    workerReadiness({ engine: state, status, isRepo: undefined }),
-  );
-  return label;
+  switch (workerReadiness({ engine: state, status, isRepo: undefined }).kind) {
+    case "ready":
+      return <T>Ready</T>;
+    case "setup-required":
+      return <T>Needs setup</T>;
+    case "setup-failed":
+      return <T>Setup failed</T>;
+    case "unknown":
+      return <T>Connected</T>;
+  }
 }
 
 /**
