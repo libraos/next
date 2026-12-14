@@ -309,6 +309,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.libraosGatewayCredits]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayPlans]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayPlanResets]: AuthOrchestrationReadScope,
+  [WS_METHODS.libraosGatewayTeamUsage]: AuthOrchestrationReadScope,
   [WS_METHODS.customGatewayList]: AuthOrchestrationReadScope,
   // Which devices hold a relay key is read as the authorized clients are.
   [WS_METHODS.relayHostStatus]: AuthAccessReadScope,

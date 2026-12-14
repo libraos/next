@@ -85,6 +85,13 @@ const planResets = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   staleTimeMs: 60_000,
 });
 
+// Each person's use of the Team plan; only Settings → Team reads it, for the team's owner.
+const teamUsage = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:team-usage",
+  tag: WS_METHODS.libraosGatewayTeamUsage,
+  staleTimeMs: 60_000,
+});
+
 // One listener per read and environment however many views show it, and one read per few seconds
 // at most: moving between windows fires focus often.
 const FOCUS_REFRESH_FLOOR_MS = 5_000;
@@ -310,6 +317,29 @@ export function useLibraosPlanResets(target?: EnvironmentId | null) {
     connected && environmentId !== null ? planResets({ environmentId, input: {} }) : null,
     useMessages(),
   );
+  return { environmentId, connected, ...query };
+}
+
+/**
+ * Each person's use of the connected account's Team plan: null data while none is connected, for
+ * a team member's key, or from a Console without it. Read again when the window regains focus.
+ */
+export function useLibraosTeamUsage(target?: EnvironmentId | null) {
+  const gateway = useLibraosGateway(target);
+  const environmentId = gateway.environmentId;
+  const connected = gateway.data?.connected === true;
+  const registry = useContext(RegistryContext);
+  const query = useEnvironmentQuery(
+    connected && environmentId !== null ? teamUsage({ environmentId, input: {} }) : null,
+    useMessages(),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each person's use again when the window regains focus, as when the owner comes back from changing limits in Console
+  useEffect(() => {
+    if (!connected || environmentId === null) return;
+    return watchFocus(`team-usage:${environmentId}`, () =>
+      registry.refresh(teamUsage({ environmentId, input: {} })),
+    );
+  }, [connected, environmentId, registry]);
   return { environmentId, connected, ...query };
 }
 

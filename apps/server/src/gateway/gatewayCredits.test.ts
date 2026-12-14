@@ -7,6 +7,7 @@ import {
   readPlanOverageAnswer,
   readPlanResetUseAnswer,
   readPlanResetsAnswer,
+  readTeamUsageAnswer,
   readPlansAnswer,
 } from "./gatewayCredits.ts";
 
@@ -490,5 +491,59 @@ describe("Console usage limit resets", () => {
     expect(readPlanResetUseAnswer(500, null)).toEqual({
       refusal: "LibraOS could not use the reset (HTTP 500).",
     });
+  });
+});
+
+describe("Console team usage answer", () => {
+  it("reads each person's shares, the owner first, and leaves out a row it cannot read", () => {
+    expect(
+      readTeamUsageAnswer(200, {
+        resets_at: "2027-01-01T00:00:00Z",
+        members: [
+          { email: "owner@example.com", owner: true, used_percent: 5 },
+          {
+            email: "ann@example.com",
+            used_percent: 10,
+            reserved_percent: 2,
+            limit_percent: 20,
+            limit_used_percent: 60,
+            limit_default: true,
+          },
+          { email: "", used_percent: 1 },
+          { email: "bob@example.com" },
+        ],
+      }),
+    ).toEqual({
+      team: {
+        resetsAt: "2027-01-01T00:00:00Z",
+        members: [
+          {
+            email: "owner@example.com",
+            owner: true,
+            usedPercent: 5,
+            reservedPercent: null,
+            limitPercent: null,
+            limitUsedPercent: null,
+            limitDefault: false,
+          },
+          {
+            email: "ann@example.com",
+            owner: false,
+            usedPercent: 10,
+            reservedPercent: 2,
+            limitPercent: 20,
+            limitUsedPercent: 60,
+            limitDefault: true,
+          },
+        ],
+      },
+    });
+  });
+
+  it("shows nothing to a member's key or from a Console without it, and says a failure", () => {
+    const ownerOnly = { error: { type: "owner_only", message: "Only the team's owner can…" } };
+    expect(readTeamUsageAnswer(403, ownerOnly)).toEqual({ team: null });
+    expect(readTeamUsageAnswer(404, null)).toEqual({ team: null });
+    expect(readTeamUsageAnswer(500, null)).toHaveProperty("refusal");
   });
 });

@@ -20,6 +20,7 @@ import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
   | "/settings/account"
+  | "/settings/team"
   | "/settings/projects"
   | "/settings/general"
   | "/settings/diagnostics"
@@ -108,6 +109,7 @@ export interface SettingsSearchAvailability {
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/account": msg("Account"),
+  "/settings/team": msg("Team"),
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -159,7 +161,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
     heading: msg("Account"),
     headingHidden: true,
-    paths: ["/settings/account"],
+    paths: ["/settings/account", "/settings/team"],
   },
   {
     heading: msg("Preferences"),
@@ -1242,6 +1244,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "team-usage",
+    title: msg("Team use by member"),
+    to: "/settings/team",
+    searchTerms: [msg("team members usage use limit share allowance plan owner admin libraos")],
+  },
+  {
     id: "usage-providers",
     title: msg("Usage providers"),
     to: "/settings/providers",
@@ -1746,6 +1754,7 @@ const visibleSettingsSearchItems = (SETTINGS_SEARCH_ITEMS as readonly SettingsSe
 
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
   "/settings/account": null,
+  "/settings/team": null,
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,

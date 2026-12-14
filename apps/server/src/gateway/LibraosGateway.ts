@@ -12,6 +12,7 @@ import {
   type LibraosPlanOverageResult,
   type LibraosPlanResetUseResult,
   type LibraosPlanResets,
+  type LibraosTeamUsage,
   type LibraosGatewaySignIn,
   type LibraosGatewaySignInPurpose,
   type LibraosGatewayStatus,
@@ -65,6 +66,7 @@ import {
   readPlanOverageAnswer,
   readPlanResetUseAnswer,
   readPlanResetsAnswer,
+  readTeamUsageAnswer,
   readPlansAnswer,
 } from "./gatewayCredits.ts";
 import { askGatewayModels } from "./gatewayKeyModels.ts";
@@ -157,6 +159,8 @@ export class LibraosGateway extends Context.Service<
      * Console has no resets yet.
      */
     readonly planResets: Effect.Effect<LibraosPlanResets | null, LibraosGatewayError>;
+    /** Each person's use of the Team plan, for its owner's key; null for anyone else's. */
+    readonly teamUsage: Effect.Effect<LibraosTeamUsage | null, LibraosGatewayError>;
     /** Uses one reset (POST /v1/plan/resets/{id}/use); a refusal comes back as Console's code. */
     readonly usePlanReset: (
       id: string,
@@ -1098,6 +1102,19 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     return read.resets;
   }).pipe(Effect.withSpan("LibraosGateway.planResets"));
 
+  const teamUsage: LibraosGateway["Service"]["teamUsage"] = Effect.gen(function* () {
+    const key = yield* readKey;
+    if (Option.isNone(key)) return null;
+    const request = HttpClientRequest.get(`${consoleOrigin}/v1/plan/members`).pipe(
+      HttpClientRequest.acceptJson,
+    );
+    const answer = yield* cloudCall(request, key.value);
+    yield* recheckRefusedKey(answer.status);
+    const read = readTeamUsageAnswer(answer.status, answer.body);
+    if ("refusal" in read) return yield* fail(read.refusal);
+    return read.team;
+  }).pipe(Effect.withSpan("LibraosGateway.teamUsage"));
+
   const usePlanReset: LibraosGateway["Service"]["usePlanReset"] = Effect.fn(
     "LibraosGateway.usePlanReset",
   )(function* (id) {
@@ -1129,6 +1146,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     setCloudRoute,
     setPlanOverage,
     planResets,
+    teamUsage,
     usePlanReset,
   });
 });

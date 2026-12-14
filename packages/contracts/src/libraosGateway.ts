@@ -264,6 +264,32 @@ export const LibraosPlanUsage = Schema.Struct({
 });
 export type LibraosPlanUsage = typeof LibraosPlanUsage.Type;
 
+/**
+ * One person's use of a Team's monthly allowance, as Console tells the team's owner: shares only,
+ * never an amount. The limit fields are null for someone with no limit.
+ */
+export const LibraosTeamMemberUsage = Schema.Struct({
+  email: Schema.String,
+  owner: Schema.Boolean,
+  usedPercent: Schema.Finite,
+  /** What their running Cloud Worker jobs reserved and have not used; null with none. */
+  reservedPercent: Schema.NullOr(Schema.Finite),
+  limitPercent: Schema.NullOr(Schema.Finite),
+  /** How much of their limit is used or reserved. */
+  limitUsedPercent: Schema.NullOr(Schema.Finite),
+  /** The limit is the team's default for members, as they have none of their own. */
+  limitDefault: Schema.Boolean,
+});
+export type LibraosTeamMemberUsage = typeof LibraosTeamMemberUsage.Type;
+
+/** Each person's use of the Team plan, the owner first; empty without a Team plan. */
+export const LibraosTeamUsage = Schema.Struct({
+  /** When the plan month, and each person's use with it, resets (RFC 3339). */
+  resetsAt: Schema.NullOr(Schema.String),
+  members: Schema.Array(LibraosTeamMemberUsage),
+});
+export type LibraosTeamUsage = typeof LibraosTeamUsage.Type;
+
 /** The connected key's account balance, as Console reports it to the account's owner. */
 export const LibraosGatewayOwnerCredits = Schema.Struct({
   availableUsd: Schema.Finite,

@@ -18,3 +18,7 @@ Machines page (cloud workspaces listed apart from LibraOS Engine):
 - `apps/web/src/routes/_chat.settings.workspaces.tsx`, `routeTree.gen.ts`, `settingsSearch.ts`, `SettingsSidebarNav.tsx` — Settings → Workspaces, where the source of workspaces moved from Workers.
 
 The Usage page's LibraOS plan bars are read from Console's `GET /v1/credits` (its `plan.used_percent`, `windows` and `resets_at`, which the server used to drop), so they no longer wait on LibraOS Engine holding the account.
+
+- `packages/contracts/src/rpc.ts` — `libraosGateway.teamUsage`: each person's use of the Team plan, for its owner (Console `GET /v1/plan/members`).
+- `apps/server/src/ws.ts`, `apps/server/src/auth/RpcAuthorization.ts`, `apps/server/src/observability/RpcInstrumentation.ts` — route, scope and span group for `libraosGateway.teamUsage`.
+- `apps/web/src/components/settings/settingsSearch.ts`, `SettingsSidebarNav.tsx` — Settings → Team beside Account.

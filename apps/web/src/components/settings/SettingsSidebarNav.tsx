@@ -10,6 +10,7 @@ import {
 import {
   ArchiveIcon,
   CircleUserRoundIcon,
+  UsersRoundIcon,
   CloudIcon,
   FlaskConicalIcon,
   BotIcon,
@@ -102,6 +103,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
   "/settings/account": CircleUserRoundIcon,
+  "/settings/team": UsersRoundIcon,
   "/settings/general": Settings2Icon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,

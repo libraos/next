@@ -14,6 +14,8 @@ import {
   type LibraosPlanResetUseResult,
   type LibraosPlanResets,
   type LibraosPlanUsage,
+  type LibraosTeamMemberUsage,
+  type LibraosTeamUsage,
   LibraosPlanResetKind,
 } from "@t3tools/contracts";
 
@@ -371,6 +373,47 @@ export function readPlanResetsAnswer(status: number, body: unknown): PlanResetsA
   if (status >= 200 && status < 300) return { resets: parsePlanResets(body) };
   if (status === 404 || status === 501) return { resets: null };
   return { refusal: cloudRefusal(status, body, "read the usage limit resets") };
+}
+
+function parseTeamMember(value: unknown): LibraosTeamMemberUsage | null {
+  if (!isRecord(value) || typeof value.email !== "string" || value.email.trim() === "") return null;
+  const used = share(value.used_percent);
+  if (used === null) return null;
+  const reserved = share(value.reserved_percent);
+  const limit = share(value.limit_percent);
+  return {
+    email: value.email.trim(),
+    owner: value.owner === true,
+    usedPercent: used,
+    reservedPercent: reserved !== null && reserved > 0 ? reserved : null,
+    limitPercent: limit !== null && limit > 0 ? limit : null,
+    limitUsedPercent: limit !== null && limit > 0 ? share(value.limit_used_percent) : null,
+    limitDefault: value.limit_default === true,
+  };
+}
+
+export type TeamUsageAnswer =
+  | { readonly team: LibraosTeamUsage | null }
+  | { readonly refusal: string };
+
+/**
+ * GET /v1/plan/members: a Console from before it answers 404, and a team member's key 403
+ * owner_only, as the team's use is its owner's to see. Both show nothing.
+ */
+export function readTeamUsageAnswer(status: number, body: unknown): TeamUsageAnswer {
+  if (status >= 200 && status < 300) {
+    if (!isRecord(body)) return { team: null };
+    const members = Array.isArray(body.members) ? body.members : [];
+    return {
+      team: {
+        resetsAt: instant(body.resets_at),
+        members: members.flatMap((member) => parseTeamMember(member) ?? []),
+      },
+    };
+  }
+  if (status === 404 || status === 501) return { team: null };
+  if (status === 403 && refusalCode(body) === "owner_only") return { team: null };
+  return { refusal: cloudRefusal(status, body, "read your team's use") };
 }
 
 const RESET_REFUSALS: ReadonlyArray<LibraosPlanResetRefusal> = [

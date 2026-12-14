@@ -586,6 +586,7 @@ import {
   LibraosPlanResetUseInput,
   LibraosPlanResetUseResult,
   LibraosPlanResets,
+  LibraosTeamUsage,
 } from "./libraosGateway.ts";
 import {
   RelayHostApproveInput,
@@ -1071,6 +1072,7 @@ export const WS_METHODS = {
   libraosGatewaySetCloudRoute: "libraosGateway.setCloudRoute",
   libraosGatewaySetPlanOverage: "libraosGateway.setPlanOverage",
   libraosGatewayPlanResets: "libraosGateway.planResets",
+  libraosGatewayTeamUsage: "libraosGateway.teamUsage",
   libraosGatewayUsePlanReset: "libraosGateway.usePlanReset",
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
@@ -3730,6 +3732,14 @@ const WsLibraosGatewayPlanResetsRpc = Rpc.make(WS_METHODS.libraosGatewayPlanRese
   error: LibraosGatewayRpcError,
 });
 
+// Each person's use of the Team plan, for its owner. Null while no key is connected, for a team
+// member's key (the team's use is the owner's to see), or from a Console without it (404).
+const WsLibraosGatewayTeamUsageRpc = Rpc.make(WS_METHODS.libraosGatewayTeamUsage, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeamUsage),
+  error: LibraosGatewayRpcError,
+});
+
 // Restores the plan's 5-hour and/or weekly limit; only the plan's owner may use a reset.
 const WsLibraosGatewayUsePlanResetRpc = Rpc.make(WS_METHODS.libraosGatewayUsePlanReset, {
   payload: LibraosPlanResetUseInput,
@@ -4104,6 +4114,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLibraosGatewaySetCloudRouteRpc,
   WsLibraosGatewaySetPlanOverageRpc,
   WsLibraosGatewayPlanResetsRpc,
+  WsLibraosGatewayTeamUsageRpc,
   WsLibraosGatewayUsePlanResetRpc,
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
