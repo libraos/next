@@ -106,7 +106,9 @@ function MemberRow({ member }: { readonly member: LibraosTeamMemberUsage }) {
           ) : null}
         </span>
         <span className="shrink-0 tabular-nums text-foreground">
-          {gt`${{ used: share(member.usedPercent) }} used`}
+          {limited
+            ? gt`${{ taken: share(member.limitUsedPercent ?? 0) }} of their limit`
+            : gt`${{ used: share(member.usedPercent) }} of the allowance`}
         </span>
       </div>
       <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -124,8 +126,8 @@ function MemberRow({ member }: { readonly member: LibraosTeamMemberUsage }) {
         {!limited
           ? gt`No limit`
           : member.limitDefault
-            ? gt`${{ taken: share(member.limitUsedPercent ?? 0) }} of the team’s default limit of ${{ limit: share(member.limitPercent ?? 0) }}`
-            : gt`${{ taken: share(member.limitUsedPercent ?? 0) }} of a ${{ limit: share(member.limitPercent ?? 0) }} limit`}
+            ? gt`Team default limit of ${{ limit: share(member.limitPercent ?? 0) }} · ${{ used: share(member.usedPercent) }} of the allowance`
+            : gt`Limit of ${{ limit: share(member.limitPercent ?? 0) }} · ${{ used: share(member.usedPercent) }} of the allowance`}
         {member.reservedPercent === null
           ? null
           : ` · ${gt`${{ reserved: share(member.reservedPercent) }} reserved by running jobs`}`}

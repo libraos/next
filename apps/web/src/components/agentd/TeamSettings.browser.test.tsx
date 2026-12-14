@@ -59,9 +59,12 @@ it("shows the owner each person's use under their name, and a member only where 
   {
     await using _screen = await render(<TeamSettings />);
     const ann = page.getByRole("listitem").filter({ hasText: "ann@example.com" });
-    await expect.element(ann.getByText("10% used")).toBeVisible();
-    await expect.element(ann.getByText(/60% of a 20% limit · 2% reserved/)).toBeVisible();
+    await expect.element(ann.getByText("60% of their limit")).toBeVisible();
+    await expect
+      .element(ann.getByText(/Limit of 20% · 10% of the allowance · 2% reserved/))
+      .toBeVisible();
     const self = page.getByRole("listitem").filter({ hasText: "owner@example.com" });
+    await expect.element(self.getByText("5% of the allowance")).toBeVisible();
     await expect.element(self.getByText("No limit")).toBeVisible();
     await expect
       .element(page.getByRole("link", { name: "Change limits in Console" }))

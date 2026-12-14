@@ -11532,10 +11532,17 @@
   "a3fd17dd42a508b2": "Cambiar límites en Console",
   "db5a7962c082b478": ["El uso se restablece el ", ["date"], "."],
   "82e51b23022c7c0d": "Propietario",
-  "84268b33dd4d6be3": [["used"], " usado"],
+  "29bff05d4d3f39a5": [["taken"], " de su límite"],
+  "61a90156a89c6806": [["used"], " de la asignación"],
   "cc84de5aae856d4e": "Sin límite",
-  "3f69c5679770c5c4": [["taken"], " del límite predeterminado del equipo de ", ["limit"]],
-  "9e7bfa0272f1aebf": [["taken"], " de un límite de ", ["limit"]],
+  "07959019b61b4231": [
+    "Límite predeterminado del equipo: ",
+    ["limit"],
+    " · ",
+    ["used"],
+    " de la asignación"
+  ],
+  "2ac00be26670bca8": ["Límite: ", ["limit"], " · ", ["used"], " de la asignación"],
   "04d961935bbe099a": [["reserved"], " reservado por trabajos en curso"],
   "861d1beadcb26b25": "Tu equipo y el uso de cada persona se leen de tu cuenta de LibraOS.",
   "16dba3f9130ac924": [

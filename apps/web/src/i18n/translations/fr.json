@@ -11613,10 +11613,17 @@
   "a3fd17dd42a508b2": "Modifier les limites dans Console",
   "db5a7962c082b478": ["L’utilisation est réinitialisée le ", ["date"], "."],
   "82e51b23022c7c0d": "Propriétaire",
-  "84268b33dd4d6be3": [["used"], " utilisé"],
+  "29bff05d4d3f39a5": [["taken"], " de sa limite"],
+  "61a90156a89c6806": [["used"], " de l’allocation"],
   "cc84de5aae856d4e": "Aucune limite",
-  "3f69c5679770c5c4": [["taken"], " de la limite par défaut de l’équipe de ", ["limit"]],
-  "9e7bfa0272f1aebf": [["taken"], " d’une limite de ", ["limit"]],
+  "07959019b61b4231": [
+    "Limite par défaut de l’équipe : ",
+    ["limit"],
+    " · ",
+    ["used"],
+    " de l’allocation"
+  ],
+  "2ac00be26670bca8": ["Limite : ", ["limit"], " · ", ["used"], " de l’allocation"],
   "04d961935bbe099a": [["reserved"], " réservé par des tâches en cours"],
   "861d1beadcb26b25": "Votre équipe et l’utilisation de chaque personne sont lues depuis votre compte LibraOS.",
   "16dba3f9130ac924": [
