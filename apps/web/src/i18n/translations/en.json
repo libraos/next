@@ -9212,7 +9212,6 @@
   "516ba3b741c07f77": "Invalid terminal launch input",
   "49413c094f376c9d": "This environment could not report usage.",
   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
-  "78a1a02732fc74e8": "Sign out",
   "80419fbac4ab7747": "Note (optional)",
   "5297e51869c9021f": "Note for this answer",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10072,6 +10071,7 @@
   "e120ad69f2c0b31d": "The sign-in didn't start.",
   "3995d48c9cdd9cb4": "The sign-in didn't finish.",
   "b88f69793bb36a15": "The connector was not signed out.",
+  "78a1a02732fc74e8": "Sign out",
   "90f46dbf8782cfde": "Connect",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -10812,6 +10812,7 @@
   "04f6ea0a321c030c": "No resets right now. When you get one, it shows up here with its expiry date.",
   "a8e6c32e0a50da74": "Use reset",
   "1634284963571239": "History",
+  "ada930d52a5daba8": "You’re signed in to LibraOS, but LibraOS Engine here isn’t connected to your account yet, so your plan’s usage can’t be shown.",
   "07b4421cd6fa38fd": "See plans",
   "032cb661158a0f5b": [["price"], " per year"],
   "676f500099304d7e": [["price"], " per month"],

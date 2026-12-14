@@ -16,3 +16,4 @@ Machines page (cloud workspaces listed apart from LibraOS Engine):
 - `apps/web/src/components/settings/settingsSearch.ts`, `SettingsSidebarNav.tsx` — Account in the Settings navigation and search; LibraOS credits and plans are found there.
 - `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — the account card left Providers for Account; a line points to it.
 - `apps/web/src/routes/_chat.settings.workspaces.tsx`, `routeTree.gen.ts`, `settingsSearch.ts`, `SettingsSidebarNav.tsx` — Settings → Workspaces, where the source of workspaces moved from Workers.
+- `apps/web/src/components/usage/UsageLimits.tsx` — `LibraosPlanUsageUnfinished`: Finish sign-in where the LibraOS plan bars are missing because Engine holds no account.

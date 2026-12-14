@@ -42,6 +42,7 @@ import { Button } from "../ui/button";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { useLibraosLimitAccount } from "../agentd/useLibraosLimitAccount";
 import { LibraosCreditsUsageRow } from "../agentd/LibraosCredits";
+import { LibraosPlanUsageUnfinished } from "../agentd/LibraosPlanUsageUnfinished";
 import { LibraosPlansUsageSection } from "../agentd/LibraosPlans";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
@@ -426,6 +427,7 @@ export function UsageLimitsSection({
         extraAccounts={libraos ? [libraos] : []}
         now={now}
       />
+      <LibraosPlanUsageUnfinished />
       <LibraosCreditsUsageRow />
       <LibraosPlansUsageSection />
     </>

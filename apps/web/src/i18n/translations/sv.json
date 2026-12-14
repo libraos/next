@@ -9305,7 +9305,6 @@
   "516ba3b741c07f77": "Ogiltig indata för terminalstart",
   "49413c094f376c9d": "Den här miljön kunde inte rapportera användning.",
   "78a3c5c5e2ef4710": "Den här anslutningen kan inte ändra trådar eller projekt.",
-  "78a1a02732fc74e8": "Logga ut",
   "80419fbac4ab7747": "Anteckning (valfritt)",
   "5297e51869c9021f": "Anteckning till svaret",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10160,6 +10159,7 @@
   "e120ad69f2c0b31d": "Inloggningen startade inte.",
   "3995d48c9cdd9cb4": "Inloggningen slutfördes inte.",
   "b88f69793bb36a15": "Kopplingen loggades inte ut.",
+  "78a1a02732fc74e8": "Logga ut",
   "90f46dbf8782cfde": "Anslut",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -10902,6 +10902,7 @@
   "04f6ea0a321c030c": "Inga återställningar just nu. När du får en visas den här med sitt utgångsdatum.",
   "a8e6c32e0a50da74": "Använd återställning",
   "1634284963571239": "Historik",
+  "ada930d52a5daba8": "Du är inloggad på LibraOS, men LibraOS Engine på den här datorn är inte ansluten till ditt konto än, så planens användning kan inte visas.",
   "07b4421cd6fa38fd": "Visa planer",
   "032cb661158a0f5b": [["price"], " per år"],
   "676f500099304d7e": [["price"], " per månad"],

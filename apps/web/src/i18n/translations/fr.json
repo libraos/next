@@ -9439,7 +9439,6 @@
   "516ba3b741c07f77": "Paramètres de lancement du terminal non valides",
   "49413c094f376c9d": "Cet environnement n’a pas pu signaler son utilisation.",
   "78a3c5c5e2ef4710": "Cette connexion ne peut pas modifier les fils ni les projets.",
-  "78a1a02732fc74e8": "Se déconnecter",
   "80419fbac4ab7747": "Note (facultatif)",
   "5297e51869c9021f": "Note pour cette réponse",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10297,6 +10296,7 @@
   "e120ad69f2c0b31d": "La connexion n’a pas démarré.",
   "3995d48c9cdd9cb4": "La connexion n’a pas abouti.",
   "b88f69793bb36a15": "Le connecteur n’a pas été déconnecté.",
+  "78a1a02732fc74e8": "Se déconnecter",
   "90f46dbf8782cfde": "Se connecter",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11046,6 +11046,7 @@
   "04f6ea0a321c030c": "Aucune réinitialisation pour le moment. Quand vous en recevez une, elle apparaît ici avec sa date d’expiration.",
   "a8e6c32e0a50da74": "Utiliser la réinitialisation",
   "1634284963571239": "Historique",
+  "ada930d52a5daba8": "Vous êtes connecté à LibraOS, mais LibraOS Engine sur cet ordinateur n’est pas encore relié à votre compte ; l’utilisation de votre forfait ne peut donc pas être affichée.",
   "07b4421cd6fa38fd": "Voir les forfaits",
   "032cb661158a0f5b": [["price"], " par an"],
   "676f500099304d7e": [["price"], " par mois"],

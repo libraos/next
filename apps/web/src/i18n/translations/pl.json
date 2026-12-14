@@ -10306,7 +10306,6 @@
   "516ba3b741c07f77": "Nieprawidłowe dane wejściowe uruchomienia terminala",
   "49413c094f376c9d": "To środowisko nie mogło zgłosić użycia.",
   "78a3c5c5e2ef4710": "To połączenie nie może zmieniać wątków ani projektów.",
-  "78a1a02732fc74e8": "Wyloguj się",
   "80419fbac4ab7747": "Notatka (opcjonalnie)",
   "5297e51869c9021f": "Notatka do tej odpowiedzi",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -11163,6 +11162,7 @@
   "e120ad69f2c0b31d": "Logowanie się nie rozpoczęło.",
   "3995d48c9cdd9cb4": "Logowanie nie zostało zakończone.",
   "b88f69793bb36a15": "Nie wylogowano konektora.",
+  "78a1a02732fc74e8": "Wyloguj się",
   "90f46dbf8782cfde": "Połącz",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11908,6 +11908,7 @@
   "04f6ea0a321c030c": "Na razie brak resetów. Gdy go otrzymasz, pojawi się tutaj z datą wygaśnięcia.",
   "a8e6c32e0a50da74": "Użyj resetu",
   "1634284963571239": "Historia",
+  "ada930d52a5daba8": "Zalogowano do LibraOS, ale LibraOS Engine na tym komputerze nie jest jeszcze połączony z Twoim kontem, więc nie można pokazać wykorzystania planu.",
   "07b4421cd6fa38fd": "See plans",
   "032cb661158a0f5b": [["price"], " per year"],
   "676f500099304d7e": [["price"], " per month"],

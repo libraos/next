@@ -9367,7 +9367,6 @@
   "516ba3b741c07f77": "Datos de inicio de terminal no válidos",
   "49413c094f376c9d": "Este entorno no pudo informar del uso.",
   "78a3c5c5e2ef4710": "Esta conexión no puede cambiar hilos ni proyectos.",
-  "78a1a02732fc74e8": "Cerrar sesión",
   "80419fbac4ab7747": "Nota (opcional)",
   "5297e51869c9021f": "Nota para esta respuesta",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10222,6 +10221,7 @@
   "e120ad69f2c0b31d": "El inicio de sesión no empezó.",
   "3995d48c9cdd9cb4": "El inicio de sesión no terminó.",
   "b88f69793bb36a15": "No se cerró la sesión del conector.",
+  "78a1a02732fc74e8": "Cerrar sesión",
   "90f46dbf8782cfde": "Conectar",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -10961,6 +10961,7 @@
   "04f6ea0a321c030c": "No hay restablecimientos por ahora. Cuando recibas uno, aparecerá aquí con su fecha de vencimiento.",
   "a8e6c32e0a50da74": "Usar restablecimiento",
   "1634284963571239": "Historial",
+  "ada930d52a5daba8": "Has iniciado sesión en LibraOS, pero LibraOS Engine en este ordenador aún no está conectado a tu cuenta, así que no se puede mostrar el uso de tu plan.",
   "07b4421cd6fa38fd": "Ver planes",
   "032cb661158a0f5b": [["price"], " al año"],
   "676f500099304d7e": [["price"], " al mes"],

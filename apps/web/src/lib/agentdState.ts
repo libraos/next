@@ -333,6 +333,7 @@ export function useAgentdCloudBalance(target?: EnvironmentId | null, enabled = t
     data: query.data,
     dataUpdatedAt: query.dataUpdatedAt,
     isPending: query.isPending,
+    refresh: query.refresh,
   };
 }
 

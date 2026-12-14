@@ -9451,7 +9451,6 @@
   "516ba3b741c07f77": "Ungültige Eingabe zum Starten des Terminals",
   "49413c094f376c9d": "Diese Umgebung konnte keine Nutzung melden.",
   "78a3c5c5e2ef4710": "Diese Verbindung kann keine Threads oder Projekte ändern.",
-  "78a1a02732fc74e8": "Abmelden",
   "80419fbac4ab7747": "Notiz (optional)",
   "5297e51869c9021f": "Notiz zu dieser Antwort",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10305,6 +10304,7 @@
   "e120ad69f2c0b31d": "Die Anmeldung wurde nicht gestartet.",
   "3995d48c9cdd9cb4": "Die Anmeldung wurde nicht abgeschlossen.",
   "b88f69793bb36a15": "Der Connector wurde nicht abgemeldet.",
+  "78a1a02732fc74e8": "Abmelden",
   "90f46dbf8782cfde": "Verbinden",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11051,6 +11051,7 @@
   "04f6ea0a321c030c": "Gerade keine Zurücksetzungen. Sobald du eine bekommst, erscheint sie hier mit ihrem Ablaufdatum.",
   "a8e6c32e0a50da74": "Zurücksetzung verwenden",
   "1634284963571239": "Verlauf",
+  "ada930d52a5daba8": "Du bist bei LibraOS angemeldet, aber LibraOS Engine auf diesem Computer ist noch nicht mit deinem Konto verbunden. Deshalb kann die Nutzung deines Tarifs nicht angezeigt werden.",
   "07b4421cd6fa38fd": "Pläne ansehen",
   "032cb661158a0f5b": [["price"], " pro Jahr"],
   "676f500099304d7e": [["price"], " pro Monat"],
