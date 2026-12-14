@@ -11319,6 +11319,24 @@
     ": 未検証"
   ],
   "16062ac4bcd9ab9e": "メモ",
+  "38d60df864e8e610": [
+    "クラウドワークスペースは、このコンピューターの LibraOS Engine が開きます。先に",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "ワーカー"
+    },
+    "でセットアップしてください。"
+  ],
+  "40ec4e6cb9b4e22f": [
+    "ワークスペースを開く・保存する・削除するには",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "マシン"
+    },
+    "を使います。"
+  ],
   "5810051944742768": "このコマンドはプロジェクト内のファイルを実行します。承認は現在の内容に対して有効で、いずれかが変更されると再度承認を求めます:",
   "9c96c6d763302f90": "受信者がタスクを引き受けるのを待っています",
   "24a450628f465493": "リモートワーカーを待っています",
@@ -23409,6 +23427,7 @@
   "17705d2a5c2f4986": "更新 可用性 バージョン 認証状態 モデル バックグラウンド プローブ 秒 オフ refresh",
   "f1304a8413576c37": "スマートフォン モバイル スキャン コード qr 接続 リレー リモートアクセス デバイス 承認 取り消す ペアリング エンドツーエンド 暗号化 どこでも ネットワーク",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "ツール tools mcp サーバー 追加 編集 削除 サインイン サインアウト oauth ゲートウェイ コネクタ トークン 取り消し",
   "152ac21fae301582": "インポート 取り込み mcp サーバー claude codex grok cursor kiro antigravity 設定",
   "9218dce2812c9f0d": "許可 無効 有効 開く 操作 プレビュー ツール セッション プロジェクト 上書き preview",

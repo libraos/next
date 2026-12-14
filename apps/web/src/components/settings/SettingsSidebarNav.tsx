@@ -10,6 +10,7 @@ import {
 import {
   ArchiveIcon,
   CircleUserRoundIcon,
+  CloudIcon,
   FlaskConicalIcon,
   BotIcon,
   PlugIcon,
@@ -112,6 +113,7 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/snap-shot": SnapShotIcon,
   "/settings/providers": BotIcon,
   "/settings/workers": WorkflowIcon,
+  "/settings/workspaces": CloudIcon,
   "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/browser": GlobeIcon,

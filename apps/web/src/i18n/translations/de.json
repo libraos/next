@@ -11921,6 +11921,24 @@
     ": nicht bestätigt"
   ],
   "16062ac4bcd9ab9e": "Hinweis",
+  "38d60df864e8e610": [
+    "Ein Cloud-Workspace wird von LibraOS Engine auf diesem Computer geöffnet. Richte es zuerst unter ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Worker"
+    },
+    " ein."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Workspaces öffnest, sicherst und entfernst du unter ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maschinen"
+    },
+    "."
+  ],
   "5810051944742768": "Dieser Befehl führt Dateien aus dem Projekt aus. Die Genehmigung gilt für sie in ihrem jetzigen Stand, und jede Änderung an einer von ihnen fragt erneut nach:",
   "9c96c6d763302f90": "Wartet darauf, dass der Empfänger die Aufgabe übernimmt",
   "24a450628f465493": "Wartet auf einen Remote-Worker",
@@ -24463,6 +24481,7 @@
   "17705d2a5c2f4986": "aktualisieren verfügbarkeit versionen anmeldestatus modelle hintergrund prüfungen sekunden aus",
   "f1304a8413576c37": "smartphone handy scannen code qr verbinden relay fernzugriff geräte genehmigen widerrufen gekoppelt ende-zu-ende-verschlüsselt beliebiges netzwerk",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "werkzeuge tools mcp server hinzufügen bearbeiten entfernen anmelden abmelden oauth gateway connector token widerrufen",
   "152ac21fae301582": "importieren übernehmen mcp server claude codex grok cursor kiro antigravity konfiguration",
   "9218dce2812c9f0d": "erlauben deaktivieren aktivieren öffnen steuern vorschau tools sitzungen projekt überschreiben",

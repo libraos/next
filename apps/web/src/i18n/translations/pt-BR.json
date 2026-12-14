@@ -11867,6 +11867,24 @@
     ": não verificada"
   ],
   "16062ac4bcd9ab9e": "Nota",
+  "38d60df864e8e610": [
+    "Um workspace na nuvem é aberto pelo LibraOS Engine neste computador. Configure-o primeiro em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Abra, salve e remova workspaces em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Máquinas"
+    },
+    "."
+  ],
   "5810051944742768": "Este comando executa arquivos do projeto. A aprovação vale para eles como estão agora, e qualquer alteração em um deles pede aprovação de novo:",
   "9c96c6d763302f90": "Aguardando o destinatário assumir a tarefa",
   "24a450628f465493": "Aguardando um worker remoto",
@@ -24399,6 +24417,7 @@
   "17705d2a5c2f4986": "atualizar disponibilidade versões estado de autenticação modelos verificações em segundo plano segundos desativado",
   "f1304a8413576c37": "celular telefone mobile escanear código qr conectar relay acesso remoto dispositivos aprovar revogar pareado criptografia ponta-a-ponta qualquer rede",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "ferramentas tools mcp servidor adicionar editar remover entrar sair oauth gateway conector token revogar",
   "152ac21fae301582": "importar mcp servidores claude codex grok cursor kiro antigravity configuração",
   "9218dce2812c9f0d": "permitir desativar ativar abrir controlar ferramentas de pré-visualização sessões substituição por projeto",

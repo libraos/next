@@ -31,6 +31,7 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/providers"
   | "/settings/workers"
+  | "/settings/workspaces"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -117,6 +118,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
   "/settings/workers": msg("Workers"),
+  "/settings/workspaces": msg("Workspaces"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -177,6 +179,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/workers",
+      "/settings/workspaces",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -1291,6 +1294,16 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "workspaces",
+    title: msg("Workspaces"),
+    to: "/settings/workspaces",
+    searchTerms: [
+      msg(
+        "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
+      ),
+    ],
+  },
+  {
     id: "scheduled-tasks",
     title: msg("Scheduled tasks"),
     to: "/settings/scheduled-tasks",
@@ -1744,6 +1757,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/workers": null,
+  "/settings/workspaces": null,
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,

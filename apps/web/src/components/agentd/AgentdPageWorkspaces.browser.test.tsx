@@ -218,7 +218,7 @@ it("with nothing to open a workspace with, shows no form and points to Settings"
     .toBeVisible();
   await expect
     .element(settingsLink("Set it in Settings"))
-    .toHaveAttribute("href", "/settings/workers#workers-workspaces");
+    .toHaveAttribute("href", "/settings/workspaces");
   await expect
     .element(page.getByRole("button", { name: "Open workspace" }))
     .not.toBeInTheDocument();

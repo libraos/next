@@ -11764,6 +11764,24 @@
     ": inte verifierad"
   ],
   "16062ac4bcd9ab9e": "Obs",
+  "38d60df864e8e610": [
+    "En molnarbetsyta öppnas av LibraOS Engine på den här datorn. Konfigurera det först under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Öppna, spara och ta bort arbetsytor under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maskiner"
+    },
+    "."
+  ],
   "5810051944742768": "Det här kommandot kör filer från projektet. Godkännandet gäller dem som de är nu, och en ändring i någon av dem frågar igen:",
   "9c96c6d763302f90": "Väntar på att mottagaren tar uppgiften",
   "24a450628f465493": "Väntar på en fjärrarbetare",
@@ -24258,6 +24276,7 @@
   "17705d2a5c2f4986": "uppdatera tillgänglighet versioner autentiseringsstatus modeller bakgrundskontroller sekunder av",
   "f1304a8413576c37": "telefon mobil skanna kod qr anslut relä fjärråtkomst enheter godkänn återkalla parkopplad end-to-end-krypterad valfritt nätverk",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "verktyg tools mcp server lägg till redigera ta bort logga in logga ut oauth gateway koppling token återkalla",
   "152ac21fae301582": "importera mcp servrar claude codex grok cursor kiro antigravity konfiguration",
   "9218dce2812c9f0d": "tillåt inaktivera aktivera öppna styr förhandsvisning verktyg sessioner projekt åsidosätt",

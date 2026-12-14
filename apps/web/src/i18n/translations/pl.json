@@ -12784,6 +12784,24 @@
     ": niezweryfikowane"
   ],
   "16062ac4bcd9ab9e": "Uwaga",
+  "38d60df864e8e610": [
+    "Obszar roboczy w chmurze otwiera LibraOS Engine na tym komputerze. Najpierw skonfiguruj go w sekcji ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Obszary robocze otwierasz, zapisujesz i usuwasz w sekcji ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maszyny"
+    },
+    "."
+  ],
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
   "9c96c6d763302f90": "Waiting for the recipient to pick up this task",
   "24a450628f465493": "Waiting for a remote worker",
@@ -25880,6 +25898,7 @@
   "17705d2a5c2f4986": "odśwież dostępność wersje stan uwierzytelniania modele sondy w tle sekundy wyłączone",
   "f1304a8413576c37": "telefon mobilny skanuj kod qr połącz relay dostęp zdalny urządzenia zatwierdź unieważnij sparowane szyfrowanie end-to-end dowolna sieć",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "narzędzia tools mcp serwer dodaj edytuj usuń zaloguj wyloguj oauth brama konektor token unieważnij",
   "152ac21fae301582": "importuj mcp serwery claude codex grok cursor kiro antigravity konfiguracja",
   "9218dce2812c9f0d": "zezwól wyłącz włącz otwórz steruj podgląd narzędzia sesje nadpisanie projektu",

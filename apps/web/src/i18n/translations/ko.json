@@ -11205,6 +11205,24 @@
     ": 확인되지 않음"
   ],
   "16062ac4bcd9ab9e": "참고",
+  "38d60df864e8e610": [
+    "클라우드 워크스페이스는 이 컴퓨터의 LibraOS Engine이 엽니다. 먼저 ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "워커"
+    },
+    "에서 설정하세요."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "워크스페이스 열기, 저장, 삭제는 ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "머신"
+    },
+    "에서 합니다."
+  ],
   "5810051944742768": "이 명령은 프로젝트의 파일을 실행합니다. 승인은 지금 상태의 파일에 적용되며, 그중 하나라도 바뀌면 다시 승인을 요청합니다:",
   "9c96c6d763302f90": "수신자가 작업을 맡을 때까지 대기 중",
   "24a450628f465493": "원격 작업자를 기다리는 중",
@@ -23235,6 +23253,7 @@
   "17705d2a5c2f4986": "새로 고침 가용성 버전 인증 상태 모델 백그라운드 검사 초 끔",
   "f1304a8413576c37": "휴대폰 모바일 스캔 코드 qr 연결 릴레이 원격 액세스 기기 승인 취소 페어링 종단 간 암호화 모든 네트워크",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "도구 tools mcp 서버 추가 편집 삭제 로그인 로그아웃 oauth 게이트웨이 커넥터 토큰 해지",
   "152ac21fae301582": "가져오기 mcp 서버 claude codex grok cursor kiro antigravity 설정",
   "9218dce2812c9f0d": "허용 끄기 켜기 열기 조작 미리 보기 도구 세션 프로젝트 재정의",

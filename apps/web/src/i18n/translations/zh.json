@@ -10942,6 +10942,24 @@
     "：未验证"
   ],
   "16062ac4bcd9ab9e": "注意",
+  "38d60df864e8e610": [
+    "云端工作区由这台电脑上的 LibraOS Engine 打开。请先在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "下完成设置。"
+  ],
+  "40ec4e6cb9b4e22f": [
+    "在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "机器"
+    },
+    "下打开、保存和删除工作区。"
+  ],
   "5810051944742768": "此命令会运行项目中的文件。批准针对它们当前的内容，其中任何一个发生变化都会再次请求批准：",
   "9c96c6d763302f90": "正在等待接收者接手任务",
   "24a450628f465493": "正在等待远程工作器",
@@ -22830,6 +22848,7 @@
   "17705d2a5c2f4986": "刷新 可用性 版本 认证状态 模型 后台 探测 秒 关闭",
   "f1304a8413576c37": "手机 移动 扫描 二维码 qr 连接 中继 远程访问 设备 批准 撤销授权 配对 端到端加密 任意网络",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd 建议 worker 任务运行位置 云端 cloud workers 默认预算 budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "工具 tools mcp 服务器 添加 编辑 移除 登录 退出 oauth 网关 连接器 令牌 撤销",
   "152ac21fae301582": "导入 mcp 服务器 claude codex grok cursor kiro antigravity 配置",
   "9218dce2812c9f0d": "允许 禁用 启用 打开 操控 预览 工具 智能体会话 项目 覆盖",

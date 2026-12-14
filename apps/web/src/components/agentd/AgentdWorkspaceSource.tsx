@@ -37,7 +37,7 @@ export function useWorkspaceSource(environmentId: EnvironmentId, defaults: Defau
   return { source, refreshAccount: account.refresh };
 }
 
-const SETTINGS = { to: "/settings/workers", hash: "workers-workspaces" } as const;
+const SETTINGS = { to: "/settings/workspaces" } as const;
 
 /** Signed in, but Engine here was never given the account: one approval, with no key to handle. */
 function FinishSignIn({
@@ -120,7 +120,7 @@ export function WorkspaceSourceLine({
   );
 }
 
-/** Settings → Workers: where workspaces open, the account or a gateway of the person's own. */
+/** Settings → Workspaces: where workspaces open, the account or a gateway of the person's own. */
 export function WorkspaceSourceSettings({
   environmentId,
 }: {
@@ -166,9 +166,9 @@ export function WorkspaceSourceSettings({
       break;
   }
   return (
-    <SettingsSection id="workers-workspaces" title={gt`Workspaces`}>
+    <SettingsSection id="workspaces-source" title={gt`Workspaces`}>
       <SettingsRow
-        id="workers-workspaces-source"
+        id="workspaces-source-where"
         title={gt`Where workspaces run`}
         description={description}
         control={

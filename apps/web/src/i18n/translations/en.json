@@ -11678,6 +11678,27 @@
     ": not verified"
   ],
   "16062ac4bcd9ab9e": "Note",
+  "38d60df864e8e610": [
+    "A cloud workspace is opened by LibraOS Engine on this computer. Set it up under",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    " ",
+    "first."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Open, save and remove workspaces under",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Machines"
+    },
+    "."
+  ],
   "5810051944742768": "This command runs files from the project. Approval covers them as they are now, and a change to any of them asks again:",
   "9c96c6d763302f90": "Waiting for the recipient to pick up this task",
   "24a450628f465493": "Waiting for a remote worker",
@@ -24108,6 +24129,7 @@
   "17705d2a5c2f4986": "refresh availability versions auth state models background probes seconds off",
   "f1304a8413576c37": "phone mobile scan code qr connect relay remote access devices approve revoke paired end-to-end encrypted any network",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "tools mcp server add edit remove sign in sign out oauth gateway connector token revoke",
   "152ac21fae301582": "import mcp servers claude codex grok cursor kiro antigravity config",
   "9218dce2812c9f0d": "allow disable enable open drive preview tools sessions project override",
