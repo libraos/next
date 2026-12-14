@@ -12056,6 +12056,8 @@
     " usado, se restablece el ",
     ["date"]
   ],
+  "12d688acc4f1ab45": "Sesión de LibraOS cerrada",
+  "db904a276d83f6c0": "No se pudo cerrar la sesión de LibraOS",
   "6299380f954608f7": "No se pudo acceder a este entorno. Vuelve a intentarlo.",
   "697606d455431465": "Este enlace de inicio de sesión está incompleto",
   "f3232d0fa98c4014": "Cierra esta página y vuelve a iniciar sesión desde tu agente.",

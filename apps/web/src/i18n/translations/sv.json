@@ -11983,6 +11983,8 @@
     " använt, återställs ",
     ["date"]
   ],
+  "12d688acc4f1ab45": "Utloggad från LibraOS",
+  "db904a276d83f6c0": "Det gick inte att logga ut från LibraOS",
   "6299380f954608f7": "Kunde inte nå den här miljön. Försök igen.",
   "697606d455431465": "Den här inloggningslänken är ofullständig",
   "f3232d0fa98c4014": "Stäng den här sidan och starta inloggningen igen från din agent.",

@@ -218,32 +218,21 @@ it("collapsed, shows only the avatar, with the email in its tooltip", async () =
     .toBe("ada@example.com");
 });
 
-it("signs out from the menu: a sign-in's key is revoked in the browser, on the Gateway screen", async () => {
+it("signs out from the menu by removing the key here, with nothing to approve in a browser", async () => {
   await page.viewport(1280, 800);
   signIn({ email: "ada@example.com", workspace: "Ada's Lab" }, ownerCredits);
-  await using screen = await render(<Footer />);
-  await chip("LibraOS account: ada@example.com").click();
-  await page.getByRole("menuitem", { name: "Sign out" }).click();
-  await expect.poll(() => state.openPage.mock.calls).toEqual([["https://console.example/device"]]);
-  expect(state.signInStart.mock.calls[0]?.[0]).toMatchObject({ input: { purpose: "revoke" } });
-  expect(state.disconnect).not.toHaveBeenCalled();
-  expect(screen.router?.state.location.pathname).toBe("/settings/providers");
-  expect(screen.router?.state.location.search).toMatchObject({ setupEndpoint: "gateway" });
-});
-
-it("removes a pasted key here, and offers no Sign out to someone who can't change the account", async () => {
-  await page.viewport(1280, 800);
-  signIn(null, ownerCredits);
   {
     await using _screen = await render(<Footer />);
-    await chip("LibraOS account: LibraOS API key").click();
+    await chip("LibraOS account: ada@example.com").click();
     await page.getByRole("menuitem", { name: "Sign out" }).click();
     await expect.poll(() => state.disconnect.mock.calls.length).toBe(1);
     expect(state.signInStart).not.toHaveBeenCalled();
+    expect(state.openPage).not.toHaveBeenCalled();
   }
+  // Someone who can't change the account is offered no Sign out.
   state.canChange = false;
   await using _screen = await render(<Footer />);
-  await chip("LibraOS account: LibraOS API key").click();
+  await chip("LibraOS account: ada@example.com").click();
   await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
   expect(page.getByRole("menuitem", { name: "Sign out" }).all()).toHaveLength(0);
 });

@@ -12147,6 +12147,8 @@
     " utilisé, réinitialisée le ",
     ["date"]
   ],
+  "12d688acc4f1ab45": "Déconnecté de LibraOS",
+  "db904a276d83f6c0": "Impossible de se déconnecter de LibraOS",
   "6299380f954608f7": "Impossible de joindre cet environnement. Réessayez.",
   "697606d455431465": "Ce lien de connexion est incomplet",
   "f3232d0fa98c4014": "Fermez cette page et relancez la connexion depuis votre agent.",
