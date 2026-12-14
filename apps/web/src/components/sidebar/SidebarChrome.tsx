@@ -27,7 +27,6 @@ import { useIssuesSupported, usePullRequestsSupported } from "../../state/enviro
 import { AgentDWordmark } from "../T3Wordmark";
 import { AgentdIndicator } from "../agentd/AgentdIndicator";
 import { SidebarAccountChip } from "../agentd/SidebarAccountChip";
-import { SidebarMachines } from "../agentd/SidebarMachines";
 import { APP_BASE_NAME } from "../../branding";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -353,7 +352,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />
       </div>
-      <SidebarMachines here={<AgentdIndicator />} />
+      <AgentdIndicator />
       <SidebarAccountChip />
       <SidebarUtilityMenu />
     </SidebarFooter>
