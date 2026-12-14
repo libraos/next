@@ -69,6 +69,10 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   // Access picks its environment on the page itself.
   "/settings/access",
   "/settings/about",
+  // The LibraOS account and its team are one for the app, and workspaces are this computer's.
+  "/settings/account",
+  "/settings/team",
+  "/settings/workspaces",
 ]);
 
 interface SettingsScopeMenuProps {

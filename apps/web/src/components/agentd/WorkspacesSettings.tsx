@@ -13,12 +13,18 @@ import { useAgentdState } from "./WorkerReadiness";
 export function WorkspacesSettings() {
   const gt = useGT();
   const environmentId = usePrimaryEnvironmentId();
-  const { status } = useAgentdState(environmentId);
+  const { state, status } = useAgentdState(environmentId);
   return (
     <SettingsPageContainer>
       {status?.setUp === true && environmentId !== null ? (
         <WorkspaceSourceSettings environmentId={environmentId} />
-      ) : status === null ? null : (
+      ) : state === "unknown" ? (
+        <SettingsSection id="workspaces-source" title={gt`Workspaces`}>
+          <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4" role="status">
+            <T>Checking LibraOS Engine on this computer…</T>
+          </p>
+        </SettingsSection>
+      ) : (
         <SettingsSection id="workspaces-source" title={gt`Workspaces`}>
           <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4">
             <T>

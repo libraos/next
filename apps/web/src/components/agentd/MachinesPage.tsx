@@ -4,7 +4,7 @@ import { T, useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { useAgentdStatus, useAgentdWorkspaces } from "../../lib/agentdState";
+import { useAgentdWorkspaces } from "../../lib/agentdState";
 import { cn } from "../../lib/utils";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentScope } from "../../state/session";
@@ -96,9 +96,9 @@ export function MachinesPage() {
     })),
     primary,
   );
-  const status = useAgentdStatus(canRead ? primary : null);
+  const engine = useAgentdState(canRead ? primary : null);
   // Workspaces are opened by LibraOS Engine on this computer; without it there is no list to read.
-  const engineEnvironmentId = status.data?.setUp ? primary : null;
+  const engineEnvironmentId = engine.status?.setUp ? primary : null;
   const workspaces = useAgentdWorkspaces(engineEnvironmentId);
 
   return (
@@ -167,7 +167,13 @@ export function MachinesPage() {
           </AgentdSection>
           {engineEnvironmentId !== null ? (
             <AgentdPageWorkspaces environmentId={engineEnvironmentId} />
-          ) : status.data === null ? null : (
+          ) : engine.state === "unknown" ? (
+            <AgentdSection id="agentd-workspaces" title={<T>Cloud workspaces</T>}>
+              <p className="text-sm text-muted-foreground" role="status">
+                <T>Checking LibraOS Engine on this computer…</T>
+              </p>
+            </AgentdSection>
+          ) : (
             <AgentdSection id="agentd-workspaces" title={<T>Cloud workspaces</T>}>
               <p className="text-sm text-muted-foreground">
                 <T>

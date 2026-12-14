@@ -22,3 +22,4 @@ The Usage page's LibraOS plan bars are read from Console's `GET /v1/credits` (it
 - `packages/contracts/src/rpc.ts` — `libraosGateway.teamUsage`: each person's use of the Team plan, for its owner (Console `GET /v1/plan/members`).
 - `apps/server/src/ws.ts`, `apps/server/src/auth/RpcAuthorization.ts`, `apps/server/src/observability/RpcInstrumentation.ts` — route, scope and span group for `libraosGateway.teamUsage`.
 - `apps/web/src/components/settings/settingsSearch.ts`, `SettingsSidebarNav.tsx` — Settings → Team beside Account.
+- `apps/web/src/components/settings/SettingsScopeSentence.tsx` — Account, Team and Workspaces show no project and environment scope: they have none.
