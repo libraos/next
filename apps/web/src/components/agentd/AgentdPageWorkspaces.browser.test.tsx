@@ -839,3 +839,15 @@ it("says why when Engine won't give its text, and asks nothing", async () => {
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   expect(accessSent()).toEqual([]);
 });
+
+it("lists the workspaces first and asks for a new one's details only when one is wanted", async () => {
+  await using _screen = await setup(READ, [OPENED]);
+  await expect.element(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Open workspace" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "New cloud workspace" }).click();
+  await page.getByLabelText("New workspace").fill("second");
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([{ name: "second", action: "open", limit: { per: "day", usd: 20 } }]);
+});

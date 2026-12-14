@@ -6841,6 +6841,7 @@
   "cb786d50180baabf": "Abrir uso",
   "d1b1361885223900": "Comprar créditos de LibraOS",
   "377e304a1d7b8c31": "Ver planes de LibraOS",
+  "c39fc3e230b0f6bf": "Abrir Máquinas",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Abrir plugins",
   "43bf8f748f083289": "Enfocar la siguiente área de trabajo",
@@ -9630,6 +9631,15 @@
   ],
   "1b7c524fccf06537": "Te necesitan",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Los espacios de trabajo en la nube aparecen en ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Máquinas"
+    },
+    "."
+  ],
   "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "No se pudo contactar con LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -9718,9 +9728,10 @@
   "8a79f8db0d916279": "al día",
   "6cba79f204fdf554": "al mes",
   "0eadf4cab66aa627": "Periodo del límite de gasto",
-  "db1fac633a1824c8": "Espacios de trabajo",
+  "3a43ee90ccebf99b": "Espacios de trabajo en la nube",
   "10b711843f7b186a": "Un espacio de trabajo es una máquina en la nube que sigue funcionando mientras este ordenador está apagado. LibraOS lo ejecuta para tu cuenta.",
   "3e94ae32ede4b5ab": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por hora hasta su límite de gasto.",
+  "03bb5e80dc77b5e1": "Nuevo espacio de trabajo en la nube",
   "fb26194313d5f614": [
     "¿Quitar el espacio de trabajo ",
     {
@@ -9737,30 +9748,18 @@
   "f1d810e857f3b04c": "Reactivando",
   "8ad62b1a33cc9caf": "Guardado en el límite de gasto",
   "2687b6a69334c7a9": "No accesible",
-  "51ee6e92729a26b1": "Detiene la máquina y conserva su disco. Reactívala para continuar.",
   "ecd734297341325b": "Elimina la máquina y su disco, junto con el trabajo no enviado.",
+  "8e7f3f1c889afa13": "En ejecución",
   "545c1cc106c80e43": "La pasarela no ha indicado un precio.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " por hora en ejecución"
+    " por hora"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hoy"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " este mes"
-  ],
+  "db046871e24073f1": "Hoy",
+  "9f47b4e24a3e8dd0": "Este mes",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9812,6 +9811,13 @@
     ")"
   ],
   "86a341a094d78a82": "Abrir espacio de trabajo",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " por hora en ejecución"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -11036,6 +11042,32 @@
   ],
   "4e3c011efa63174f": ["Usar ", ["suggested"]],
   "079a0da47fea549a": "Cuántos workers pueden ejecutarse a la vez en esta máquina.",
+  "ca4c9a2f87404e30": "Máquinas",
+  "6f07262f55e55748": "Conectado",
+  "c5e19e2d69c5207f": "Conectando",
+  "35ef17b30c9eae16": "No se puede conectar",
+  "a738a0a21c0860f2": "Necesita una actualización",
+  "18b1d4d42b945b34": "Máquinas",
+  "bec5248765691978": "Ordenadores",
+  "752419dfcabfdebf": "Conexión",
+  "4fcae4348b6eda69": [
+    "Añade otro ordenador tuyo en ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Ajustes"
+    },
+    "."
+  ],
+  "3d2a48e380d9f167": [
+    "LibraOS Engine de este ordenador abre los espacios de trabajo en la nube. Primero ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "configura LibraOS Engine"
+    },
+    "."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " está desactivado, así que no se muestra su vista de app. En su lugar se muestra el resultado de texto de la herramienta."
@@ -19687,7 +19719,6 @@
   "314f73e9224b0f02": "Opcional. Se resuelve por separado en cada entorno.",
   "3c19380bfa6b6f38": "Probar conexión",
   "0b94a344e96fcd76": "Ya disponible localmente",
-  "6f07262f55e55748": "Conectado",
   "d0ff3301635f91ab": "Mostrar error",
   "22ae7f418a124cfb": "Guardar host",
   "95ba87d3f22e9cdd": "La lista de dispositivos puede estar incompleta",
@@ -20639,7 +20670,6 @@
   "b550d04490078bda": "Así los agentes de aquí podrán iniciar hilos en cada máquina que elijas, enviarles mensajes y esperarlos. Cada vínculo aparece en Clientes autorizados, en Compartir y acceso de esa máquina, donde se puede revocar.",
   "e1c2c3bd84d7bcd7": "Esta app no está conectada a ninguna de las máquinas que elegiste.",
   "c2553b323479499a": "Esta app no conoce otras máquinas. Añádelas primero en Entornos.",
-  "18b1d4d42b945b34": "Máquinas",
   "03860d65c4052ab5": "Comprobando qué máquinas ya están vinculadas…",
   "6ae265d3fb660da8": "No se pudieron cargar los entornos vinculados",
   "0b6c86f601844b68": "No hay entornos vinculados",

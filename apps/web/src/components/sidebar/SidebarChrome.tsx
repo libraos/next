@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  MonitorIcon,
   PuzzleIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -316,6 +317,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             onClick={() => {
               closeMobileSidebar();
               void navigate({ to: "/plugins" });
+            }}
+          />
+          <SidebarUtilityItem
+            icon={<MonitorIcon />}
+            label={gt`Machines`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/machines" });
             }}
           />
           <SidebarUtilityItem

@@ -2087,6 +2087,17 @@ function OpenCommandPaletteDialog(props: {
 
   actionItems.push({
     kind: "action",
+    value: "action:machines",
+    searchTerms: ["machines", "computers", "workspace", "cloud", "remote", "ssh"],
+    title: gt`Open Machines`,
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/machines" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
     value: "action:agentd",
     searchTerms: ["agentd", "status", "workers", "team", "nodes", "approvals", "inbox"],
     title: gt`Open LibraOS Engine`,

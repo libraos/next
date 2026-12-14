@@ -6834,6 +6834,7 @@
   "cb786d50180baabf": "Abrir uso",
   "d1b1361885223900": "Comprar créditos LibraOS",
   "377e304a1d7b8c31": "Ver planos do LibraOS",
+  "c39fc3e230b0f6bf": "Abrir Máquinas",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Abrir plugins",
   "43bf8f748f083289": "Focar a próxima área do workspace",
@@ -9656,6 +9657,15 @@
   ],
   "1b7c524fccf06537": "Precisam de você",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Os workspaces na nuvem ficam em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Máquinas"
+    },
+    "."
+  ],
   "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Não foi possível acessar o LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -9744,9 +9754,10 @@
   "8a79f8db0d916279": "por dia",
   "6cba79f204fdf554": "por mês",
   "0eadf4cab66aa627": "Período do limite de gastos",
-  "db1fac633a1824c8": "Workspaces",
+  "3a43ee90ccebf99b": "Workspaces na nuvem",
   "10b711843f7b186a": "Um workspace é uma máquina na nuvem que continua rodando enquanto este computador está desligado. O LibraOS o executa para sua conta.",
   "3e94ae32ede4b5ab": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua em execução quando este computador dorme e é cobrado por hora até o limite de gastos dele.",
+  "03bb5e80dc77b5e1": "Novo workspace na nuvem",
   "fb26194313d5f614": [
     "Remover o workspace ",
     {
@@ -9763,30 +9774,18 @@
   "f1d810e857f3b04c": "Reativando",
   "8ad62b1a33cc9caf": "Salvo no limite de gastos",
   "2687b6a69334c7a9": "Inacessível",
-  "51ee6e92729a26b1": "Para a máquina e mantém o disco. Reative-a para continuar.",
   "ecd734297341325b": "Exclui a máquina e o disco, com qualquer trabalho não enviado.",
+  "8e7f3f1c889afa13": "Em execução",
   "545c1cc106c80e43": "O gateway não informou um preço.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " por hora em execução"
+    " por hora"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " hoje"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " este mês"
-  ],
+  "db046871e24073f1": "Hoje",
+  "9f47b4e24a3e8dd0": "Este mês",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9838,6 +9837,13 @@
     ")"
   ],
   "86a341a094d78a82": "Abrir workspace",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " por hora em execução"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -11065,6 +11071,32 @@
   ],
   "4e3c011efa63174f": ["Usar ", ["suggested"]],
   "079a0da47fea549a": "Quantos workers podem rodar nesta máquina ao mesmo tempo.",
+  "ca4c9a2f87404e30": "Máquinas",
+  "6f07262f55e55748": "Conectado",
+  "c5e19e2d69c5207f": "Conectando",
+  "35ef17b30c9eae16": "Não foi possível conectar",
+  "a738a0a21c0860f2": "Precisa de atualização",
+  "18b1d4d42b945b34": "Máquinas",
+  "bec5248765691978": "Computadores",
+  "752419dfcabfdebf": "Conexão",
+  "4fcae4348b6eda69": [
+    "Adicione outro computador seu em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Configurações"
+    },
+    "."
+  ],
+  "3d2a48e380d9f167": [
+    "Um workspace na nuvem é aberto pelo LibraOS Engine neste computador. Primeiro ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "configure o LibraOS Engine"
+    },
+    "."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " está desativado, então a visualização do app não é exibida. O resultado em texto da ferramenta é exibido no lugar."
@@ -19724,7 +19756,6 @@
   "314f73e9224b0f02": "Opcional. Resolvido separadamente em cada ambiente.",
   "3c19380bfa6b6f38": "Testar conexão",
   "0b94a344e96fcd76": "Já disponível localmente",
-  "6f07262f55e55748": "Conectado",
   "d0ff3301635f91ab": "Mostrar erro",
   "22ae7f418a124cfb": "Salvar host",
   "95ba87d3f22e9cdd": "A lista de dispositivos pode estar incompleta",
@@ -20666,7 +20697,6 @@
   "b550d04490078bda": "Os agentes daqui poderão então iniciar threads em cada máquina escolhida, enviar mensagens e aguardá-las. Cada vínculo aparece em Clientes autorizados em Compartilhamento e acesso da respectiva máquina, onde pode ser revogado.",
   "e1c2c3bd84d7bcd7": "Este app não está conectado a nenhuma das máquinas que você escolheu.",
   "c2553b323479499a": "Este app não conhece outras máquinas. Adicione-as primeiro em Ambientes.",
-  "18b1d4d42b945b34": "Máquinas",
   "03860d65c4052ab5": "Verificando quais máquinas já estão vinculadas…",
   "6ae265d3fb660da8": "Não foi possível carregar os ambientes vinculados",
   "0b6c86f601844b68": "Nenhum ambiente vinculado",

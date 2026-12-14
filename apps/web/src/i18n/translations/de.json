@@ -6909,6 +6909,7 @@
   "cb786d50180baabf": "Nutzung öffnen",
   "d1b1361885223900": "LibraOS-Guthaben kaufen",
   "377e304a1d7b8c31": "LibraOS-Pläne ansehen",
+  "c39fc3e230b0f6bf": "Maschinen öffnen",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Plugins öffnen",
   "43bf8f748f083289": "Nächsten Arbeitsbereich fokussieren",
@@ -9714,6 +9715,15 @@
   ],
   "1b7c524fccf06537": "Braucht dich",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Cloud-Workspaces stehen unter ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maschinen"
+    },
+    "."
+  ],
   "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "LibraOS Engine war nicht erreichbar.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -9802,9 +9812,10 @@
   "8a79f8db0d916279": "pro Tag",
   "6cba79f204fdf554": "pro Monat",
   "0eadf4cab66aa627": "Zeitraum des Ausgabenlimits",
-  "db1fac633a1824c8": "Workspaces",
+  "3a43ee90ccebf99b": "Cloud-Workspaces",
   "10b711843f7b186a": "Ein Workspace ist eine Maschine in der Cloud, die weiterläuft, während dieser Computer aus ist. LibraOS betreibt ihn für dein Konto.",
   "3e94ae32ede4b5ab": "Ein Workspace ist eine Maschine in der Cloud mit LibraOS Engine darin. Er läuft weiter, wenn dieser Computer schläft, und wird stundenweise bis zu seinem Ausgabenlimit abgerechnet.",
+  "03bb5e80dc77b5e1": "Neuer Cloud-Workspace",
   "fb26194313d5f614": [
     "Workspace ",
     {
@@ -9821,30 +9832,18 @@
   "f1d810e857f3b04c": "Wacht auf",
   "8ad62b1a33cc9caf": "Beim Ausgabenlimit gespeichert",
   "2687b6a69334c7a9": "Nicht erreichbar",
-  "51ee6e92729a26b1": "Stoppt die Maschine und behält ihre Festplatte. Wecke sie auf, um weiterzumachen.",
   "ecd734297341325b": "Löscht die Maschine und ihre Festplatte samt nicht gepushter Arbeit.",
+  "8e7f3f1c889afa13": "Im Betrieb",
   "545c1cc106c80e43": "Das Gateway hat keinen Preis genannt.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " pro Stunde im Betrieb"
+    " pro Stunde"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " heute"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " diesen Monat"
-  ],
+  "db046871e24073f1": "Heute",
+  "9f47b4e24a3e8dd0": "Diesen Monat",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9895,6 +9894,13 @@
     ")"
   ],
   "86a341a094d78a82": "Workspace öffnen",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " pro Stunde im Betrieb"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -11126,6 +11132,32 @@
   ],
   "4e3c011efa63174f": [["suggested"], " verwenden"],
   "079a0da47fea549a": "Wie viele Worker auf diesem Rechner gleichzeitig laufen dürfen.",
+  "ca4c9a2f87404e30": "Maschinen",
+  "6f07262f55e55748": "Verbunden",
+  "c5e19e2d69c5207f": "Verbindung wird hergestellt",
+  "35ef17b30c9eae16": "Keine Verbindung",
+  "a738a0a21c0860f2": "Update erforderlich",
+  "18b1d4d42b945b34": "Rechner",
+  "bec5248765691978": "Computer",
+  "752419dfcabfdebf": "Verbindung",
+  "4fcae4348b6eda69": [
+    "Einen weiteren eigenen Computer fügst du in den ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Einstellungen"
+    },
+    " hinzu."
+  ],
+  "3d2a48e380d9f167": [
+    "Ein Cloud-Workspace wird von LibraOS Engine auf diesem Computer geöffnet. ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Richte LibraOS Engine ein"
+    },
+    " und versuche es dann erneut."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " ist ausgeschaltet, daher wird seine App-Ansicht nicht angezeigt. Stattdessen wird das Textergebnis des Tools angezeigt."
@@ -19772,7 +19804,6 @@
   "314f73e9224b0f02": "Optional. Wird in jeder Umgebung separat aufgelöst.",
   "3c19380bfa6b6f38": "Verbindung testen",
   "0b94a344e96fcd76": "Lokal bereits verfügbar",
-  "6f07262f55e55748": "Verbunden",
   "d0ff3301635f91ab": "Fehler anzeigen",
   "22ae7f418a124cfb": "Host speichern",
   "95ba87d3f22e9cdd": "Geräteliste ist möglicherweise unvollständig",
@@ -20727,7 +20758,6 @@
   "b550d04490078bda": "Agenten hier können dann auf jedem ausgewählten Rechner Threads starten, ihnen Nachrichten senden und auf sie warten. Jede Verknüpfung erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ des jeweiligen Rechners und kann dort widerrufen werden.",
   "e1c2c3bd84d7bcd7": "Diese App ist mit keinem der ausgewählten Rechner verbunden.",
   "c2553b323479499a": "Diese App kennt keine anderen Rechner. Füge sie zuerst unter „Umgebungen“ hinzu.",
-  "18b1d4d42b945b34": "Rechner",
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "6ae265d3fb660da8": "Verknüpfte Umgebungen konnten nicht geladen werden",
   "0b6c86f601844b68": "Keine verknüpften Umgebungen",

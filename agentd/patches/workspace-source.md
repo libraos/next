@@ -4,3 +4,11 @@
 - `apps/web/src/i18n/translations/*.json` — The copy of the Settings section and the Engine page's line.
 
 The gateway key form left the Engine page for Settings → Workers → Workspaces. Engine still picks the source (`workspace defaults --json`: a gateway key of the person's own when it holds one, else the account); the app shows which and offers the one step that is missing. An account that is signed in while Engine holds no account credential is offered Finish sign-in, the same browser approval Cloud Workers use, in place of a key field.
+
+Machines page (cloud workspaces listed apart from LibraOS Engine):
+
+- `apps/web/src/routes/_chat.machines.tsx` — new route for the Machines page.
+- `apps/web/src/routeTree.gen.ts` — generated entry for `/machines`.
+- `apps/web/src/components/sidebar/mainAppLocation.ts` — `/machines` opens as a modal page like `/agentd`.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — Machines entry in the sidebar menu.
+- `apps/web/src/components/CommandPalette.tsx` — Open Machines action.

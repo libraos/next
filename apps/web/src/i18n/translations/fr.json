@@ -6899,6 +6899,7 @@
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "d1b1361885223900": "Acheter des crédits LibraOS",
   "377e304a1d7b8c31": "Voir les forfaits LibraOS",
+  "c39fc3e230b0f6bf": "Ouvrir Machines",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Ouvrir les plugins",
   "43bf8f748f083289": "Activer la zone de travail suivante",
@@ -9702,6 +9703,15 @@
   ],
   "1b7c524fccf06537": "Vous attendent",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Les espaces de travail cloud figurent dans ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Machines"
+    },
+    "."
+  ],
   "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Impossible de joindre LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -9790,9 +9800,10 @@
   "8a79f8db0d916279": "par jour",
   "6cba79f204fdf554": "par mois",
   "0eadf4cab66aa627": "Période de la limite de dépenses",
-  "db1fac633a1824c8": "Espaces de travail",
+  "3a43ee90ccebf99b": "Espaces de travail cloud",
   "10b711843f7b186a": "Un espace de travail est une machine dans le cloud qui continue de tourner pendant que cet ordinateur est éteint. LibraOS l’exécute pour votre compte.",
   "3e94ae32ede4b5ab": "Un espace de travail est une machine dans le cloud avec LibraOS Engine à l’intérieur. Il continue de fonctionner quand cet ordinateur est en veille et il est facturé à l’heure jusqu’à sa limite de dépenses.",
+  "03bb5e80dc77b5e1": "Nouvel espace de travail cloud",
   "fb26194313d5f614": [
     "Supprimer l’espace de travail ",
     {
@@ -9809,30 +9820,18 @@
   "f1d810e857f3b04c": "Réveil",
   "8ad62b1a33cc9caf": "Enregistré à la limite de dépenses",
   "2687b6a69334c7a9": "Injoignable",
-  "51ee6e92729a26b1": "Arrête la machine et conserve son disque. Réveillez-la pour continuer.",
   "ecd734297341325b": "Supprime la machine et son disque, avec tout travail non poussé.",
+  "8e7f3f1c889afa13": "En fonctionnement",
   "545c1cc106c80e43": "La passerelle n’a indiqué aucun prix.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " par heure en fonctionnement"
+    " par heure"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aujourd’hui"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ce mois-ci"
-  ],
+  "db046871e24073f1": "Aujourd’hui",
+  "9f47b4e24a3e8dd0": "Ce mois-ci",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9884,6 +9883,13 @@
     ")"
   ],
   "86a341a094d78a82": "Ouvrir l’espace de travail",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " par heure en fonctionnement"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -11121,6 +11127,32 @@
   ],
   "4e3c011efa63174f": ["Utiliser ", ["suggested"]],
   "079a0da47fea549a": "Nombre de workers pouvant tourner en même temps sur cette machine.",
+  "ca4c9a2f87404e30": "Machines",
+  "6f07262f55e55748": "Connecté",
+  "c5e19e2d69c5207f": "Connexion en cours",
+  "35ef17b30c9eae16": "Connexion impossible",
+  "a738a0a21c0860f2": "Mise à jour requise",
+  "18b1d4d42b945b34": "Machines",
+  "bec5248765691978": "Ordinateurs",
+  "752419dfcabfdebf": "Connexion",
+  "4fcae4348b6eda69": [
+    "Ajoutez un autre de vos ordinateurs dans les ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Réglages"
+    },
+    "."
+  ],
+  "3d2a48e380d9f167": [
+    "Un espace de travail cloud est ouvert par LibraOS Engine sur cet ordinateur. Commencez par ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "configurer LibraOS Engine"
+    },
+    "."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " est désactivé, sa vue d'app n'est donc pas affichée. Le résultat texte de l'outil est affiché à la place."
@@ -19800,7 +19832,6 @@
   "314f73e9224b0f02": "Facultatif. Résolu séparément dans chaque environnement.",
   "3c19380bfa6b6f38": "Tester la connexion",
   "0b94a344e96fcd76": "Déjà disponible localement",
-  "6f07262f55e55748": "Connecté",
   "d0ff3301635f91ab": "Afficher l’erreur",
   "22ae7f418a124cfb": "Enregistrer l’hôte",
   "95ba87d3f22e9cdd": "La liste des appareils est peut-être incomplète",
@@ -20754,7 +20785,6 @@
   "b550d04490078bda": "Les agents d’ici pourront alors lancer des fils sur chaque machine choisie, leur envoyer des messages et les attendre. Chaque association apparaît sous Clients autorisés dans Partage et accès de la machine concernée, où elle peut être révoquée.",
   "e1c2c3bd84d7bcd7": "Cette app n’est connectée à aucune des machines choisies.",
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
-  "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
   "6ae265d3fb660da8": "Impossible de charger les environnements associés",
   "0b6c86f601844b68": "Aucun environnement associé",

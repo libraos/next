@@ -7558,6 +7558,7 @@
   "cb786d50180baabf": "Otwórz użycie",
   "d1b1361885223900": "Buy LibraOS credits",
   "377e304a1d7b8c31": "See LibraOS plans",
+  "c39fc3e230b0f6bf": "Otwórz Maszyny",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Open plugins",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
@@ -10569,6 +10570,15 @@
   ],
   "1b7c524fccf06537": "Potrzebuje Ciebie",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Obszary robocze w chmurze są na liście ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maszyny"
+    },
+    "."
+  ],
   "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Couldn’t reach LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -10657,9 +10667,10 @@
   "8a79f8db0d916279": "dziennie",
   "6cba79f204fdf554": "miesięcznie",
   "0eadf4cab66aa627": "Okres limitu wydatków",
-  "db1fac633a1824c8": "Przestrzenie robocze",
+  "3a43ee90ccebf99b": "Obszary robocze w chmurze",
   "10b711843f7b186a": "Przestrzeń robocza to maszyna w chmurze, która działa dalej, gdy ten komputer jest wyłączony. LibraOS uruchamia ją dla Twojego konta.",
   "3e94ae32ede4b5ab": "Przestrzeń robocza to maszyna w chmurze z LibraOS Engine w środku. Działa dalej, gdy ten komputer śpi, i jest rozliczana godzinowo do swojego limitu wydatków.",
+  "03bb5e80dc77b5e1": "Nowy obszar roboczy w chmurze",
   "fb26194313d5f614": [
     "Usunąć przestrzeń roboczą ",
     {
@@ -10676,30 +10687,18 @@
   "f1d810e857f3b04c": "Wybudzanie",
   "8ad62b1a33cc9caf": "Zapisana przy limicie wydatków",
   "2687b6a69334c7a9": "Niedostępna",
-  "51ee6e92729a26b1": "Zatrzymuje maszynę i zachowuje jej dysk. Wybudź ją, aby kontynuować.",
   "ecd734297341325b": "Usuwa maszynę i jej dysk wraz z niewypchniętą pracą.",
+  "8e7f3f1c889afa13": "Podczas działania",
   "545c1cc106c80e43": "Brama nie podała ceny.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " za godzinę pracy"
+    " za godzinę"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " dzisiaj"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " w tym miesiącu"
-  ],
+  "db046871e24073f1": "Dzisiaj",
+  "9f47b4e24a3e8dd0": "W tym miesiącu",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -10751,6 +10750,13 @@
     ")"
   ],
   "86a341a094d78a82": "Otwórz przestrzeń roboczą",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " za godzinę pracy"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -11983,6 +11989,32 @@
   ],
   "4e3c011efa63174f": ["Use ", ["suggested"]],
   "079a0da47fea549a": "How many workers may run on this machine at the same time.",
+  "ca4c9a2f87404e30": "Maszyny",
+  "6f07262f55e55748": "Połączono",
+  "c5e19e2d69c5207f": "Łączenie",
+  "35ef17b30c9eae16": "Nie można połączyć",
+  "a738a0a21c0860f2": "Wymaga aktualizacji",
+  "18b1d4d42b945b34": "Komputery",
+  "bec5248765691978": "Komputery",
+  "752419dfcabfdebf": "Połączenie",
+  "4fcae4348b6eda69": [
+    "Kolejny swój komputer dodasz w ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Ustawieniach"
+    },
+    "."
+  ],
+  "3d2a48e380d9f167": [
+    "Obszar roboczy w chmurze otwiera LibraOS Engine na tym komputerze. Najpierw ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "skonfiguruj LibraOS Engine"
+    },
+    "."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " is off, so its app view is not shown. The tool's text result is shown instead."
@@ -21072,7 +21104,6 @@
   "314f73e9224b0f02": "Opcjonalne. Rozwiązywane osobno na każdym środowisku.",
   "3c19380bfa6b6f38": "Przetestuj połączenie",
   "0b94a344e96fcd76": "Już dostępne lokalnie",
-  "6f07262f55e55748": "Połączono",
   "d0ff3301635f91ab": "Pokaż błąd",
   "22ae7f418a124cfb": "Zapisz host",
   "95ba87d3f22e9cdd": "Lista urządzeń może być niekompletna",
@@ -22063,7 +22094,6 @@
   "b550d04490078bda": "Agenci tutaj będą wtedy mogli uruchamiać wątki na każdym wybranym komputerze, wysyłać wiadomości i czekać na nie. Każdy pojawi się w sekcji Autoryzowani klienci w Udostępnianiu i dostępie tamtego komputera, gdzie można to unieważnić.",
   "e1c2c3bd84d7bcd7": "Ta aplikacja nie jest połączona z żadnym z wybranych komputerów.",
   "c2553b323479499a": "Ta aplikacja nie zna innych komputerów. Najpierw dodaj je w sekcji Środowiska.",
-  "18b1d4d42b945b34": "Komputery",
   "03860d65c4052ab5": "Sprawdzanie, które komputery są już powiązane…",
   "6ae265d3fb660da8": "Nie udało się wczytać powiązanych środowisk",
   "0b6c86f601844b68": "Brak powiązanych środowisk",

@@ -6767,6 +6767,7 @@
   "cb786d50180baabf": "Öppna användning",
   "d1b1361885223900": "Köp LibraOS-krediter",
   "377e304a1d7b8c31": "Visa LibraOS-planer",
+  "c39fc3e230b0f6bf": "Öppna Maskiner",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Öppna plugins",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
@@ -9568,6 +9569,15 @@
   ],
   "1b7c524fccf06537": "Behöver dig",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Molnarbetsytor visas under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maskiner"
+    },
+    "."
+  ],
   "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Kunde inte nå LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
@@ -9656,9 +9666,10 @@
   "8a79f8db0d916279": "per dag",
   "6cba79f204fdf554": "per månad",
   "0eadf4cab66aa627": "Period för utgiftsgränsen",
-  "db1fac633a1824c8": "Arbetsytor",
+  "3a43ee90ccebf99b": "Molnarbetsytor",
   "10b711843f7b186a": "En arbetsyta är en maskin i molnet som fortsätter att köras medan den här datorn är avstängd. LibraOS kör den för ditt konto.",
   "3e94ae32ede4b5ab": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till sin utgiftsgräns.",
+  "03bb5e80dc77b5e1": "Ny molnarbetsyta",
   "fb26194313d5f614": [
     "Ta bort arbetsytan ",
     {
@@ -9675,30 +9686,18 @@
   "f1d810e857f3b04c": "Väcks",
   "8ad62b1a33cc9caf": "Sparad vid utgiftsgränsen",
   "2687b6a69334c7a9": "Inte nåbar",
-  "51ee6e92729a26b1": "Stoppar maskinen och behåller dess disk. Väck den för att fortsätta.",
   "ecd734297341325b": "Tar bort maskinen och dess disk, med allt arbete som inte pushats.",
+  "8e7f3f1c889afa13": "Under körning",
   "545c1cc106c80e43": "Gatewayen har inte angett något pris.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " per timme när den körs"
+    " per timme"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " i dag"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " den här månaden"
-  ],
+  "db046871e24073f1": "Idag",
+  "9f47b4e24a3e8dd0": "Den här månaden",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9750,6 +9749,13 @@
     ")"
   ],
   "86a341a094d78a82": "Öppna arbetsyta",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " per timme när den körs"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -10971,6 +10977,32 @@
   ],
   "4e3c011efa63174f": ["Använd ", ["suggested"]],
   "079a0da47fea549a": "Hur många workers som får köras samtidigt på den här maskinen.",
+  "ca4c9a2f87404e30": "Maskiner",
+  "6f07262f55e55748": "Ansluten",
+  "c5e19e2d69c5207f": "Ansluter",
+  "35ef17b30c9eae16": "Kan inte ansluta",
+  "a738a0a21c0860f2": "Behöver uppdateras",
+  "18b1d4d42b945b34": "Datorer",
+  "bec5248765691978": "Datorer",
+  "752419dfcabfdebf": "Anslutning",
+  "4fcae4348b6eda69": [
+    "Lägg till en annan av dina datorer i ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar"
+    },
+    "."
+  ],
+  "3d2a48e380d9f167": [
+    "En molnarbetsyta öppnas av LibraOS Engine på den här datorn. ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Konfigurera LibraOS Engine"
+    },
+    " först."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " är avstängt, så dess appvy visas inte. Verktygets textresultat visas i stället."
@@ -19590,7 +19622,6 @@
   "314f73e9224b0f02": "Valfritt. Löses separat i varje miljö.",
   "3c19380bfa6b6f38": "Testa anslutning",
   "0b94a344e96fcd76": "Redan tillgänglig lokalt",
-  "6f07262f55e55748": "Ansluten",
   "d0ff3301635f91ab": "Visa fel",
   "22ae7f418a124cfb": "Spara värd",
   "95ba87d3f22e9cdd": "Enhetslistan kan vara ofullständig",
@@ -20531,7 +20562,6 @@
   "b550d04490078bda": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
   "e1c2c3bd84d7bcd7": "Den här appen är inte ansluten till någon av datorerna du valde.",
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
-  "18b1d4d42b945b34": "Datorer",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
   "0b6c86f601844b68": "Inga länkade miljöer",
