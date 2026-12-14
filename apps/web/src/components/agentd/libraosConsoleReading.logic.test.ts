@@ -60,4 +60,23 @@ describe("consoleLibraosReading", () => {
     expect(consoleLibraosReading(older, 99, engine)).toBe(engine);
     expect(consoleLibraosReading(null, 99, null)).toBeNull();
   });
+
+  it("shows a team member their own limit's use, never the team's", () => {
+    const member: LibraosGatewayCredits = {
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: {
+        name: "Team",
+        memberLimit: { limitPercent: 25, usedPercent: 81.5, resetsAt: "2027-01-01T00:00:00Z" },
+        usage: owner.plan!.usage!,
+      },
+    };
+    const reading = consoleLibraosReading(member, 99, engine);
+    expect(reading).toMatchObject({ balanceUsd: null, memberLimitPercent: 25 });
+    expect(libraosPlanAllowance(reading!.plan!)?.windows).toEqual([
+      { name: "month", usedPercent: 81.5, resetsAt: "2027-01-01T00:00:00Z" },
+    ]);
+    const unlimited = { ...member, plan: { name: "Team", memberLimit: null } };
+    expect(consoleLibraosReading(unlimited, 99, engine)).toBeNull();
+  });
 });

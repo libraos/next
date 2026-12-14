@@ -337,6 +337,11 @@ export interface LibraosReading {
   readonly plan: AgentdCloudPlanUsage | null;
   /** Console's reading names no worker minutes, so whether the allowance covers them is unknown. */
   readonly workerTimeUnknown?: boolean;
+  /**
+   * A team member's reading: the plan's month is their own limit's use, and this is that limit as
+   * a share of the team's monthly allowance. The team's own use is the owner's to see.
+   */
+  readonly memberLimitPercent?: number;
 }
 
 /** Not signed in clears the reading; a failed or unanswered read keeps the last good one. */
@@ -384,6 +389,8 @@ export interface LibraosAllowance {
   readonly reservedPercent: number | null;
   /** Null when the reading could not say whether Cloud Worker time draws on it. */
   readonly includesWorkerTime: boolean | null;
+  /** Set when the bars are a team member's own limit, not the plan's allowance. */
+  readonly memberLimitPercent?: number;
 }
 
 /** The plan allowance the Usage page shows, which the Gateway bills first; null without one. */
@@ -421,7 +428,15 @@ export function libraosLimitAccount(
   const window = reading.plan ? minutesWindow(reading.plan, copy) : null;
   const read = reading.plan ? libraosPlanAllowance(reading.plan) : null;
   const allowance =
-    read !== null && reading.workerTimeUnknown ? { ...read, includesWorkerTime: null } : read;
+    read === null
+      ? null
+      : {
+          ...read,
+          ...(reading.workerTimeUnknown ? { includesWorkerTime: null } : {}),
+          ...(reading.memberLimitPercent === undefined
+            ? {}
+            : { memberLimitPercent: reading.memberLimitPercent }),
+        };
   return {
     key: `${environment.environmentId}:libraos`,
     driver: LIBRAOS_DRIVER,

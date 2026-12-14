@@ -11004,6 +11004,8 @@
   "b3f11f03195b5d6b": "Wöchentlich",
   "9cdef6d684681d39": "Monatlich",
   "d28a2cd326c7f367": "Kontingent des Plans",
+  "26c8a42b1183e566": "Dein Limit",
+  "5af1bef37659b01b": [["limit"], " des monatlichen Kontingents deines Teams."],
   "99e9470e5a0ae808": "Gemeinsames Kontingent für Modellnutzung und Cloud-Worker-Laufzeit.",
   "ec32068351153c4c": "Für die Modellnutzung.",
   "bc3fe77f9122bf9f": [["percent"], " genutzt"],

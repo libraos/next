@@ -10765,6 +10765,8 @@
   "b3f11f03195b5d6b": "Weekly",
   "9cdef6d684681d39": "Monthly",
   "d28a2cd326c7f367": "Plan allowance",
+  "26c8a42b1183e566": "Your limit",
+  "5af1bef37659b01b": [["limit"], " of your team’s monthly allowance."],
   "99e9470e5a0ae808": "Shared by model use and Cloud Worker time.",
   "ec32068351153c4c": "For model use.",
   "bc3fe77f9122bf9f": [["percent"], " used"],

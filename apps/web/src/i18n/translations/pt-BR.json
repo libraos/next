@@ -10943,6 +10943,8 @@
   "b3f11f03195b5d6b": "Semanal",
   "9cdef6d684681d39": "Mensal",
   "d28a2cd326c7f367": "Cota do plano",
+  "26c8a42b1183e566": "Seu limite",
+  "5af1bef37659b01b": [["limit"], " da cota mensal da sua equipe."],
   "99e9470e5a0ae808": "Cota compartilhada entre o uso de modelos e o tempo de execução dos Cloud Workers.",
   "ec32068351153c4c": "Para uso de modelos.",
   "bc3fe77f9122bf9f": [["percent"], " usado"],
