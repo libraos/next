@@ -243,6 +243,27 @@ export const LibraosPlanOverageResult = Schema.Union([
 ]);
 export type LibraosPlanOverageResult = typeof LibraosPlanOverageResult.Type;
 
+/**
+ * A running plan's use as Console reports it with the balance: shares of the allowance, never an
+ * amount. A window is the 5-hour, weekly or monthly limit.
+ */
+export const LibraosPlanUsage = Schema.Struct({
+  /** The plan month's share used; null when Console named none. */
+  usedPercent: Schema.NullOr(Schema.Finite),
+  windows: Schema.Array(
+    Schema.Struct({
+      name: Schema.Literals(["5h", "7d", "month"]),
+      usedPercent: Schema.Finite,
+      /** The share open Cloud Worker jobs hold of the month; null with none. */
+      reservedPercent: Schema.NullOr(Schema.Finite),
+      resetsAt: Schema.NullOr(Schema.String),
+    }),
+  ),
+  /** When the plan month resets (RFC 3339). */
+  resetsAt: Schema.NullOr(Schema.String),
+});
+export type LibraosPlanUsage = typeof LibraosPlanUsage.Type;
+
 /** The connected key's account balance, as Console reports it to the account's owner. */
 export const LibraosGatewayOwnerCredits = Schema.Struct({
   availableUsd: Schema.Finite,
@@ -253,7 +274,14 @@ export const LibraosGatewayOwnerCredits = Schema.Struct({
   /** The amounts a checkout may buy; the only ones the app offers. */
   amountsUsd: Schema.Array(Schema.Finite),
   creditsUrl: Schema.String,
-  plan: Schema.NullOr(Schema.Struct({ name: Schema.String, overage: Schema.Boolean })),
+  plan: Schema.NullOr(
+    Schema.Struct({
+      name: Schema.String,
+      overage: Schema.Boolean,
+      /** Absent when Console sent no use (no running plan, or an older Console or server). */
+      usage: Schema.optionalKey(LibraosPlanUsage),
+    }),
+  ),
   /** Absent from an older server, null from a Console that does not route tasks yet. */
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
 });
@@ -284,6 +312,8 @@ export const LibraosGatewayMemberCredits = Schema.Struct({
       name: Schema.String,
       /** Null when the owner set no limit of the member's own. */
       memberLimit: Schema.NullOr(LibraosGatewayMemberLimit),
+      /** The team plan's use; absent when Console sent none. */
+      usage: Schema.optionalKey(LibraosPlanUsage),
     }),
   ),
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),

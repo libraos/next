@@ -16,43 +16,36 @@ import { gatewayHost, workspaceSource, type WorkspaceSource } from "./workspaceS
 
 type Defaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
 
-/** Whether the app is signed in to LibraOS while Engine on that environment holds no account. */
-export function useLibraosEngineLink(environmentId: EnvironmentId | null) {
+/** Where a new workspace would open, with the read that changes once Engine is given the account. */
+export function useWorkspaceSource(environmentId: EnvironmentId, defaults: Defaults | null) {
   const gateway = useLibraosGateway(environmentId).data;
   const account = useAgentdCloudAccount(environmentId);
   const setup = account.data;
-  return {
-    signedOut: gateway?.connected === false,
-    linked: setup == null || !setup.supported ? null : setup.problem !== "setup",
-    canLink:
-      gateway?.account != null &&
-      setup?.canConfigure === true &&
-      setup.keyRejected !== true &&
-      typeof setup.setupUrl === "string" &&
-      isLibraosJobApi(setup.setupUrl),
-    refresh: account.refresh,
-  };
-}
-
-/** Where a new workspace would open, with the read that changes once Engine is given the account. */
-export function useWorkspaceSource(environmentId: EnvironmentId, defaults: Defaults | null) {
-  const { refresh, ...link } = useLibraosEngineLink(environmentId);
-  const source = defaults === null ? null : workspaceSource(defaults, link);
-  return { source, refreshAccount: refresh };
+  const source =
+    defaults === null
+      ? null
+      : workspaceSource(defaults, {
+          signedOut: gateway?.connected === false,
+          linked: setup == null || !setup.supported ? null : setup.problem !== "setup",
+          canLink:
+            gateway?.account != null &&
+            setup?.canConfigure === true &&
+            setup.keyRejected !== true &&
+            typeof setup.setupUrl === "string" &&
+            isLibraosJobApi(setup.setupUrl),
+        });
+  return { source, refreshAccount: account.refresh };
 }
 
 const SETTINGS = { to: "/settings/workspaces" } as const;
 
 /** Signed in, but Engine here was never given the account: one approval, with no key to handle. */
-export function FinishSignIn({
+function FinishSignIn({
   environmentId,
   onFinished,
-  consequence,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onFinished: () => void;
-  /** What is missing until it finishes; a workspace by default. */
-  readonly consequence?: ReactNode;
 }) {
   return (
     <section className="space-y-2 rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs">
@@ -60,12 +53,10 @@ export function FinishSignIn({
         <T>Sign-in didn’t finish on this computer</T>
       </p>
       <p className="text-muted-foreground">
-        {consequence ?? (
-          <T>
-            You’re signed in to LibraOS, but LibraOS Engine here isn’t connected to your account
-            yet, so it can’t open a workspace.
-          </T>
-        )}
+        <T>
+          You’re signed in to LibraOS, but LibraOS Engine here isn’t connected to your account yet,
+          so it can’t open a workspace.
+        </T>
       </p>
       <CloudWorkersSignIn
         environmentId={environmentId}

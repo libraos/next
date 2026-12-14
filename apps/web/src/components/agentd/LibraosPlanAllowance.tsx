@@ -29,11 +29,13 @@ export function LibraosPlanAllowance({
         <h3 id={headingId} className="text-sm font-medium text-foreground">
           {gt`Plan allowance`}
         </h3>
-        <p className="text-xs text-muted-foreground">
-          {allowance.includesWorkerTime
-            ? gt`Shared by model use and Cloud Worker time.`
-            : gt`For model use.`}
-        </p>
+        {allowance.includesWorkerTime === null ? null : (
+          <p className="text-xs text-muted-foreground">
+            {allowance.includesWorkerTime
+              ? gt`Shared by model use and Cloud Worker time.`
+              : gt`For model use.`}
+          </p>
+        )}
       </div>
       {allowance.windows.length > 0 ? (
         <dl className="grid gap-4 md:grid-cols-3">

@@ -39,7 +39,17 @@ describe("Console credits answer", () => {
           enforced: true,
           amounts_usd: [25, 10, 10, -5],
           credits_url: `${ORIGIN}/credits`,
-          plan: { name: "Pro", overage: true, used_percent: 40 },
+          plan: {
+            name: "Pro",
+            overage: true,
+            used_percent: 40,
+            resets_at: "2027-01-01T00:00:00Z",
+            windows: [
+              { name: "5h", used_percent: 12, resets_at: null },
+              { name: "month", used_percent: 40, reserved_percent: 5, resets_at: "nonsense" },
+              { name: "year", used_percent: 1 },
+            ],
+          },
         },
         ORIGIN,
       ),
@@ -50,7 +60,18 @@ describe("Console credits answer", () => {
         enforced: true,
         amountsUsd: [10, 25],
         creditsUrl: `${ORIGIN}/credits`,
-        plan: { name: "Pro", overage: true },
+        plan: {
+          name: "Pro",
+          overage: true,
+          usage: {
+            usedPercent: 40,
+            windows: [
+              { name: "5h", usedPercent: 12, reservedPercent: null, resetsAt: null },
+              { name: "month", usedPercent: 40, reservedPercent: 5, resetsAt: null },
+            ],
+            resetsAt: "2027-01-01T00:00:00Z",
+          },
+        },
         route: null,
       },
     });
@@ -85,6 +106,18 @@ describe("Console credits answer", () => {
         plan: {
           name: "Team",
           memberLimit: { limitPercent: 25, usedPercent: 81.5, resetsAt: "2027-01-01T00:00:00Z" },
+          usage: {
+            usedPercent: 40,
+            windows: [
+              {
+                name: "month",
+                usedPercent: 40,
+                reservedPercent: null,
+                resetsAt: "2027-01-01T00:00:00Z",
+              },
+            ],
+            resetsAt: "2027-01-01T00:00:00Z",
+          },
         },
         route: {
           setting: "auto",
