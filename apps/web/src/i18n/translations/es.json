@@ -9367,6 +9367,7 @@
   "516ba3b741c07f77": "Datos de inicio de terminal no válidos",
   "49413c094f376c9d": "Este entorno no pudo informar del uso.",
   "78a3c5c5e2ef4710": "Esta conexión no puede cambiar hilos ni proyectos.",
+  "78a1a02732fc74e8": "Cerrar sesión",
   "80419fbac4ab7747": "Nota (opcional)",
   "5297e51869c9021f": "Nota para esta respuesta",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10221,7 +10222,6 @@
   "e120ad69f2c0b31d": "El inicio de sesión no empezó.",
   "3995d48c9cdd9cb4": "El inicio de sesión no terminó.",
   "b88f69793bb36a15": "No se cerró la sesión del conector.",
-  "78a1a02732fc74e8": "Cerrar sesión",
   "90f46dbf8782cfde": "Conectar",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11244,6 +11244,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -11255,7 +11256,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Cerrar sesión…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Esta tarea ya no está esperando a un agente.",
   "6a1ecd6616dcec3e": "Esta tarea se envió a una sesión concreta.",
   "e5c235470889bb93": "No hay una copia de trabajo local para esta tarea.",
@@ -21381,6 +21382,15 @@
     "Restablecer los ajustes del proveedor ",
     ["provider"],
     " al valor predeterminado"
+  ],
+  "7bc2fd9d05cc891b": [
+    "Tu cuenta de LibraOS, los créditos y el plan están en ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cuenta"
+    },
+    "."
   ],
   "88555d6f425d8725": "Ejecuta tus agentes con los modelos de una puerta de enlace en lugar de su propio inicio de sesión.",
   "1a0c999db1e9896a": "Añadir proveedor",

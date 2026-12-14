@@ -9393,6 +9393,7 @@
   "516ba3b741c07f77": "Entrada de inicialização do terminal inválida",
   "49413c094f376c9d": "Este ambiente não conseguiu informar o uso.",
   "78a3c5c5e2ef4710": "Esta conexão não pode alterar threads nem projetos.",
+  "78a1a02732fc74e8": "Sair",
   "80419fbac4ab7747": "Nota (opcional)",
   "5297e51869c9021f": "Nota para esta resposta",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10247,7 +10248,6 @@
   "e120ad69f2c0b31d": "O login não começou.",
   "3995d48c9cdd9cb4": "O login não foi concluído.",
   "b88f69793bb36a15": "O conector não foi desconectado.",
-  "78a1a02732fc74e8": "Sair",
   "90f46dbf8782cfde": "Conectar",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11273,6 +11273,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -11284,7 +11285,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Sair…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Esta tarefa não está mais aguardando um agente.",
   "6a1ecd6616dcec3e": "Esta tarefa foi enviada para uma sessão específica.",
   "e5c235470889bb93": "Não há uma cópia de trabalho local disponível para esta tarefa.",
@@ -21402,6 +21403,15 @@
   "dafdcff7a36c60ef": "Conta do Grok Build",
   "5c1087e4c251fd0e": "Usando CURSOR_API_KEY. Remova-a do ambiente deste provedor para entrar pelo navegador.",
   "8692642720160391": ["Redefinir as configurações do provedor ", ["provider"], " para o padrão"],
+  "7bc2fd9d05cc891b": [
+    "Sua conta LibraOS, créditos e plano ficam em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Conta"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Execute seus agentes com os modelos de um gateway em vez do login próprio deles.",
   "1a0c999db1e9896a": "Adicionar provedor",
   "5f4280344b1853ea": "Atualizar status do provedor",

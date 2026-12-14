@@ -9439,6 +9439,7 @@
   "516ba3b741c07f77": "Paramètres de lancement du terminal non valides",
   "49413c094f376c9d": "Cet environnement n’a pas pu signaler son utilisation.",
   "78a3c5c5e2ef4710": "Cette connexion ne peut pas modifier les fils ni les projets.",
+  "78a1a02732fc74e8": "Se déconnecter",
   "80419fbac4ab7747": "Note (facultatif)",
   "5297e51869c9021f": "Note pour cette réponse",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10296,7 +10297,6 @@
   "e120ad69f2c0b31d": "La connexion n’a pas démarré.",
   "3995d48c9cdd9cb4": "La connexion n’a pas abouti.",
   "b88f69793bb36a15": "Le connecteur n’a pas été déconnecté.",
-  "78a1a02732fc74e8": "Se déconnecter",
   "90f46dbf8782cfde": "Se connecter",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11325,6 +11325,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -11336,7 +11337,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Se déconnecter…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Cette tâche n’est plus en attente d’un agent.",
   "6a1ecd6616dcec3e": "Cette tâche a été envoyée à une session précise.",
   "e5c235470889bb93": "Aucune copie de travail locale n’est disponible pour cette tâche.",
@@ -21500,6 +21501,15 @@
     "Réinitialiser les paramètres du fournisseur ",
     ["provider"],
     " à la valeur par défaut"
+  ],
+  "7bc2fd9d05cc891b": [
+    "Votre compte LibraOS, vos crédits et votre forfait se trouvent dans ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compte"
+    },
+    "."
   ],
   "88555d6f425d8725": "Faites tourner vos agents sur les modèles d'une passerelle plutôt que sur leur propre connexion.",
   "1a0c999db1e9896a": "Ajouter un fournisseur",

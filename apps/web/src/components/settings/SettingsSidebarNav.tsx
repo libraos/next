@@ -1,4 +1,3 @@
-import { SettingsAccountRow } from "../agentd/SettingsAccountRow";
 import {
   lazy,
   Suspense,
@@ -10,6 +9,7 @@ import {
 } from "react";
 import {
   ArchiveIcon,
+  CircleUserRoundIcon,
   FlaskConicalIcon,
   BotIcon,
   PlugIcon,
@@ -100,6 +100,7 @@ const T3ConnectSidebarAvatar = lazy(() =>
 const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
+  "/settings/account": CircleUserRoundIcon,
   "/settings/general": Settings2Icon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
@@ -488,7 +489,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="max-md:hidden">
-        <SettingsAccountRow />
         <Suspense fallback={null}>
           <T3ConnectSidebarSignIn />
         </Suspense>

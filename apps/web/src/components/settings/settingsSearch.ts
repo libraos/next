@@ -19,6 +19,7 @@ import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
+  | "/settings/account"
   | "/settings/projects"
   | "/settings/general"
   | "/settings/diagnostics"
@@ -105,6 +106,7 @@ export interface SettingsSearchAvailability {
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+  "/settings/account": msg("Account"),
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -152,6 +154,11 @@ type SettingsNavGroup = {
 
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+  {
+    heading: msg("Account"),
+    headingHidden: true,
+    paths: ["/settings/account"],
+  },
   {
     heading: msg("Preferences"),
     headingHidden: true,
@@ -1218,7 +1225,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "libraos-credits",
     title: msg("LibraOS credits"),
-    to: "/settings/providers",
+    to: "/settings/account",
     searchTerms: [
       msg("credits balance buy top up billing payment checkout stripe gateway libraos account"),
     ],
@@ -1226,7 +1233,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "libraos-plans",
     title: msg("LibraOS plans"),
-    to: "/settings/providers",
+    to: "/settings/account",
     searchTerms: [
       msg("plans plan subscribe subscription monthly yearly billing stripe gateway libraos"),
     ],
@@ -1725,6 +1732,7 @@ const visibleSettingsSearchItems = (SETTINGS_SEARCH_ITEMS as readonly SettingsSe
 );
 
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
+  "/settings/account": null,
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,

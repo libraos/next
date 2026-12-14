@@ -10306,6 +10306,7 @@
   "516ba3b741c07f77": "Nieprawidłowe dane wejściowe uruchomienia terminala",
   "49413c094f376c9d": "To środowisko nie mogło zgłosić użycia.",
   "78a3c5c5e2ef4710": "To połączenie nie może zmieniać wątków ani projektów.",
+  "78a1a02732fc74e8": "Wyloguj się",
   "80419fbac4ab7747": "Notatka (opcjonalnie)",
   "5297e51869c9021f": "Notatka do tej odpowiedzi",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -11162,7 +11163,6 @@
   "e120ad69f2c0b31d": "Logowanie się nie rozpoczęło.",
   "3995d48c9cdd9cb4": "Logowanie nie zostało zakończone.",
   "b88f69793bb36a15": "Nie wylogowano konektora.",
-  "78a1a02732fc74e8": "Wyloguj się",
   "90f46dbf8782cfde": "Połącz",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -12191,6 +12191,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -12202,7 +12203,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Wyloguj się…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "This task is no longer waiting for an agent.",
   "6a1ecd6616dcec3e": "This task was sent to a specific session.",
   "e5c235470889bb93": "No local checkout is available for this task.",
@@ -22798,6 +22799,15 @@
   "dafdcff7a36c60ef": "Konto Grok Build",
   "5c1087e4c251fd0e": "Używa CURSOR_API_KEY. Usuń go ze środowiska tego dostawcy, aby użyć logowania przez przeglądarkę.",
   "8692642720160391": ["Przywróć domyślne ustawienia dostawcy ", ["provider"]],
+  "7bc2fd9d05cc891b": [
+    "Twoje konto LibraOS, środki i plan są w sekcji ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Konto"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Run your agents on a gateway's models instead of their own sign-in.",
   "1a0c999db1e9896a": "Dodaj dostawcę",
   "5f4280344b1853ea": "Odśwież status dostawcy",

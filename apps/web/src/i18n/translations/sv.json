@@ -9305,6 +9305,7 @@
   "516ba3b741c07f77": "Ogiltig indata för terminalstart",
   "49413c094f376c9d": "Den här miljön kunde inte rapportera användning.",
   "78a3c5c5e2ef4710": "Den här anslutningen kan inte ändra trådar eller projekt.",
+  "78a1a02732fc74e8": "Logga ut",
   "80419fbac4ab7747": "Anteckning (valfritt)",
   "5297e51869c9021f": "Anteckning till svaret",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10159,7 +10160,6 @@
   "e120ad69f2c0b31d": "Inloggningen startade inte.",
   "3995d48c9cdd9cb4": "Inloggningen slutfördes inte.",
   "b88f69793bb36a15": "Kopplingen loggades inte ut.",
-  "78a1a02732fc74e8": "Logga ut",
   "90f46dbf8782cfde": "Anslut",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11179,6 +11179,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -11190,7 +11191,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Logga ut…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Uppgiften väntar inte längre på en agent.",
   "6a1ecd6616dcec3e": "Uppgiften skickades till en specifik session.",
   "e5c235470889bb93": "Det finns ingen lokal arbetskopia för uppgiften.",
@@ -21260,6 +21261,15 @@
   "dafdcff7a36c60ef": "Grok Build-konto",
   "5c1087e4c251fd0e": "Använder CURSOR_API_KEY. Ta bort den från leverantörens miljö för att logga in via webbläsaren.",
   "8692642720160391": ["Återställ leverantörsinställningar för ", ["provider"], " till standard"],
+  "7bc2fd9d05cc891b": [
+    "Ditt LibraOS-konto, krediter och plan finns under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Konto"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Kör dina agenter på en gateways modeller i stället för deras egen inloggning.",
   "1a0c999db1e9896a": "Lägg till leverantör",
   "5f4280344b1853ea": "Uppdatera leverantörsstatus",

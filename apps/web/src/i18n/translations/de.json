@@ -9451,6 +9451,7 @@
   "516ba3b741c07f77": "Ungültige Eingabe zum Starten des Terminals",
   "49413c094f376c9d": "Diese Umgebung konnte keine Nutzung melden.",
   "78a3c5c5e2ef4710": "Diese Verbindung kann keine Threads oder Projekte ändern.",
+  "78a1a02732fc74e8": "Abmelden",
   "80419fbac4ab7747": "Notiz (optional)",
   "5297e51869c9021f": "Notiz zu dieser Antwort",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10304,7 +10305,6 @@
   "e120ad69f2c0b31d": "Die Anmeldung wurde nicht gestartet.",
   "3995d48c9cdd9cb4": "Die Anmeldung wurde nicht abgeschlossen.",
   "b88f69793bb36a15": "Der Connector wurde nicht abgemeldet.",
-  "78a1a02732fc74e8": "Abmelden",
   "90f46dbf8782cfde": "Verbinden",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11332,6 +11332,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -11343,7 +11344,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Abmelden…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Diese Aufgabe wartet nicht mehr auf einen Agenten.",
   "6a1ecd6616dcec3e": "Diese Aufgabe wurde an eine bestimmte Sitzung gesendet.",
   "e5c235470889bb93": "Für diese Aufgabe ist kein lokaler Projektordner verfügbar.",
@@ -21465,6 +21466,15 @@
   "dafdcff7a36c60ef": "Grok Build-Konto",
   "5c1087e4c251fd0e": "CURSOR_API_KEY wird verwendet. Entferne ihn aus der Umgebung dieses Anbieters, um die Browser-Anmeldung zu nutzen.",
   "8692642720160391": ["Anbietereinstellungen für ", ["provider"], " auf Standard zurücksetzen"],
+  "7bc2fd9d05cc891b": [
+    "Dein LibraOS-Konto, Guthaben und Tarif findest du unter ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Konto"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Lass deine Agenten mit den Modellen eines Gateways statt mit ihrer eigenen Anmeldung laufen.",
   "1a0c999db1e9896a": "Anbieter hinzufügen",
   "5f4280344b1853ea": "Anbieterstatus aktualisieren",

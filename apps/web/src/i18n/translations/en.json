@@ -9212,6 +9212,7 @@
   "516ba3b741c07f77": "Invalid terminal launch input",
   "49413c094f376c9d": "This environment could not report usage.",
   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
+  "78a1a02732fc74e8": "Sign out",
   "80419fbac4ab7747": "Note (optional)",
   "5297e51869c9021f": "Note for this answer",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -10071,7 +10072,6 @@
   "e120ad69f2c0b31d": "The sign-in didn't start.",
   "3995d48c9cdd9cb4": "The sign-in didn't finish.",
   "b88f69793bb36a15": "The connector was not signed out.",
-  "78a1a02732fc74e8": "Sign out",
   "90f46dbf8782cfde": "Connect",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -11094,6 +11094,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -11105,7 +11106,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "Sign out…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "This task is no longer waiting for an agent.",
   "6a1ecd6616dcec3e": "This task was sent to a specific session.",
   "e5c235470889bb93": "No local checkout is available for this task.",
@@ -21138,6 +21139,16 @@
   "dafdcff7a36c60ef": "Grok Build account",
   "5c1087e4c251fd0e": "Using CURSOR_API_KEY. Remove it from this provider's environment to use browser sign-in.",
   "8692642720160391": ["Reset ", ["provider"], " provider settings to default"],
+  "7bc2fd9d05cc891b": [
+    "Your LibraOS account, credits and plan are under",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Account"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Run your agents on a gateway's models instead of their own sign-in.",
   "1a0c999db1e9896a": "Add provider",
   "5f4280344b1853ea": "Refresh provider status",

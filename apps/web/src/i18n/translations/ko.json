@@ -8771,6 +8771,7 @@
   "516ba3b741c07f77": "잘못된 터미널 실행 입력",
   "49413c094f376c9d": "이 환경에서 사용량을 보고할 수 없습니다.",
   "78a3c5c5e2ef4710": "이 연결로는 스레드나 프로젝트를 변경할 수 없습니다.",
+  "78a1a02732fc74e8": "로그아웃",
   "80419fbac4ab7747": "메모(선택)",
   "5297e51869c9021f": "이 답변에 대한 메모",
   "b492fd18c9ddb087": "Answer in a terminal on this environment using one of the commands below.",
@@ -9624,7 +9625,6 @@
   "e120ad69f2c0b31d": "로그인을 시작하지 못했습니다.",
   "3995d48c9cdd9cb4": "로그인을 완료하지 못했습니다.",
   "b88f69793bb36a15": "커넥터에서 로그아웃하지 못했습니다.",
-  "78a1a02732fc74e8": "로그아웃",
   "90f46dbf8782cfde": "연결",
   "4b19bb5fa21c743e": [
     "Running ",
@@ -10619,6 +10619,7 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
   "24f3a93ea2355f59": "Member",
   "4501644623791441": "Owner",
   "bb8a90bdc277bbab": "Gateway key rejected",
@@ -10630,7 +10631,7 @@
   "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
-  "1d3935102f67b5c4": "로그아웃…",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "이 작업은 더 이상 에이전트를 기다리지 않습니다.",
   "6a1ecd6616dcec3e": "이 작업은 특정 세션으로 전송되었습니다.",
   "e5c235470889bb93": "이 작업에 사용할 로컬 체크아웃이 없습니다.",
@@ -20310,6 +20311,15 @@
   "dafdcff7a36c60ef": "Grok Build 계정",
   "5c1087e4c251fd0e": "CURSOR_API_KEY를 사용 중입니다. 브라우저 로그인을 사용하려면 이 제공자의 환경에서 제거하세요.",
   "8692642720160391": [["provider"], " 제공자 설정 기본값으로 재설정"],
+  "7bc2fd9d05cc891b": [
+    "LibraOS 계정, 크레딧, 요금제는 ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "계정"
+    },
+    "에 있습니다."
+  ],
   "88555d6f425d8725": "에이전트를 자체 로그인 대신 게이트웨이의 모델로 실행합니다.",
   "1a0c999db1e9896a": "제공자 추가",
   "5f4280344b1853ea": "제공자 상태 새로 고침",

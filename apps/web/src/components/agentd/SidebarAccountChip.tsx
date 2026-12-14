@@ -1,7 +1,7 @@
 import { libraosMemberCredits, libraosOwnerCredits } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
-import { KeyRoundIcon } from "lucide-react";
+import { KeyRoundIcon, LogInIcon } from "lucide-react";
 
 import {
   openLibraosSignInPage,
@@ -10,8 +10,9 @@ import {
   useLibraosPlans,
 } from "../../lib/libraosGatewayState";
 import { cn } from "../../lib/utils";
-import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { useSidebarMobile } from "../ui/sidebar";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   libraosConnection,
   libraosPlan,
@@ -19,34 +20,56 @@ import {
   libraosWorkspace,
 } from "./libraosAccount.logic";
 import { libraosConsoleUrl } from "./libraosConsole";
+import { useLibraosSignOut } from "./useLibraosSignOut";
 
 const rowClass =
-  "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset data-[popup-open]:bg-sidebar-row-hover";
+  "flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-sidebar-foreground outline-hidden ring-ring hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset data-[popup-open]:bg-sidebar-row-hover group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0";
 const avatarClass =
   "flex size-6 shrink-0 items-center justify-center rounded-full bg-sidebar-control-surface font-medium text-2xs text-sidebar-foreground uppercase";
-const textClass = "min-w-0 flex-1";
+const textClass = "min-w-0 flex-1 group-data-[collapsible=icon]:hidden";
 
 /**
- * The LibraOS account at the foot of the Settings page: who Next is signed in as and on which plan,
- * with the account card, Console's billing (owners only) and signing out in its menu. Signed out,
- * a Sign in button stands in its place.
+ * The sidebar footer's LibraOS account: who Next is signed in as and on which plan, from the reads
+ * the Settings card already makes. Its menu leads to that card, Console's billing (owners only) and
+ * Settings, and signs out.
  */
-export function SettingsAccountRow() {
+export function SidebarAccountChip() {
   const gt = useGT();
   const navigate = useNavigate();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
   const gateway = useLibraosGateway();
   const credits = useLibraosCredits();
   const plans = useLibraosPlans();
+  const { canSignOut, signOut } = useLibraosSignOut();
   if (gateway.environmentId === null) return null;
   const connection = libraosConnection(gateway);
-  const toAccount = () => void navigate({ to: "/settings/providers", hash: "libraos-credits" });
+  const go = (to: "/settings" | "/settings/account", hash?: string) => {
+    if (isMobile) setOpenMobile(false);
+    void navigate(hash === undefined ? { to } : { to, hash });
+  };
 
   if (connection.kind === "checking" || connection.kind === "failed") return null;
   if (connection.kind === "signedOut") {
+    const label = gt`Sign in to LibraOS`;
     return (
-      <Button size="sm" className="w-full" onClick={toAccount}>
-        <T>Sign in to LibraOS</T>
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={label}
+              className={rowClass}
+              onClick={() => go("/settings/account", "libraos-credits")}
+            />
+          }
+        >
+          <span aria-hidden className={avatarClass}>
+            <LogInIcon className="size-3.5" />
+          </span>
+          <span className={cn(textClass, "truncate")}>{label}</span>
+        </TooltipTrigger>
+        <TooltipPopup side="top">{label}</TooltipPopup>
+      </Tooltip>
     );
   }
 
@@ -99,9 +122,12 @@ export function SettingsAccountRow() {
           />
         }
       >
-        <span aria-hidden className={avatarClass}>
-          {initial ?? <KeyRoundIcon className="size-3.5" />}
-        </span>
+        <Tooltip>
+          <TooltipTrigger render={<span aria-hidden className={avatarClass} />}>
+            {initial ?? <KeyRoundIcon className="size-3.5" />}
+          </TooltipTrigger>
+          <TooltipPopup side="top">{title}</TooltipPopup>
+        </Tooltip>
         <span className={textClass}>
           <span className="block truncate font-medium">{title}</span>
           {subtitle === null ? null : (
@@ -130,7 +156,7 @@ export function SettingsAccountRow() {
           )}
         </div>
         <MenuSeparator />
-        <MenuItem onClick={toAccount}>
+        <MenuItem onClick={() => go("/settings/account", "libraos-credits")}>
           <T>Account & credits</T>
         </MenuItem>
         {ownsAccount ? (
@@ -142,17 +168,22 @@ export function SettingsAccountRow() {
             <T>Plans & billing</T>
           </MenuItem>
         ) : null}
-        {/* Signing out is finished where the key is: a sign-in's key is revoked in the browser. */}
-        <MenuItem
-          onClick={() =>
-            void navigate({
-              to: "/settings/providers",
-              search: (search) => ({ ...search, setupEndpoint: "gateway" as const }),
-            })
-          }
-        >
-          <T>Sign out…</T>
+        <MenuItem onClick={() => go("/settings")}>
+          <T>Settings</T>
         </MenuItem>
+        {canSignOut ? (
+          <>
+            <MenuSeparator />
+            <MenuItem
+              onClick={() => {
+                if (isMobile) setOpenMobile(false);
+                void signOut();
+              }}
+            >
+              <T>Sign out</T>
+            </MenuItem>
+          </>
+        ) : null}
       </MenuPopup>
     </Menu>
   );

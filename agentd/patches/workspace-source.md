@@ -12,5 +12,6 @@ Machines page (cloud workspaces listed apart from LibraOS Engine):
 - `apps/web/src/components/sidebar/mainAppLocation.ts` — `/machines` opens as a modal page like `/agentd`.
 - `apps/web/src/components/sidebar/SidebarChrome.tsx` — Machines entry in the sidebar menu, and the list of connected computers and cloud workspaces above the Engine row.
 - `apps/web/src/components/CommandPalette.tsx` — Open Machines action.
-- `apps/web/src/components/sidebar/SidebarChrome.tsx` — the account row left the sidebar footer.
-- `apps/web/src/components/settings/SettingsSidebarNav.tsx` — `SettingsAccountRow` at the foot of the Settings page: the account, and Sign out or Sign in.
+- `apps/web/src/routes/_chat.settings.account.tsx`, `apps/web/src/routeTree.gen.ts` — new Settings → Account route.
+- `apps/web/src/components/settings/settingsSearch.ts`, `SettingsSidebarNav.tsx` — Account in the Settings navigation and search; LibraOS credits and plans are found there.
+- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — the account card left Providers for Account; a line points to it.
