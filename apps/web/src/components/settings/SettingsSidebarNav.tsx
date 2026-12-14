@@ -1,3 +1,4 @@
+import { SettingsAccountRow } from "../agentd/SettingsAccountRow";
 import {
   lazy,
   Suspense,
@@ -487,6 +488,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="max-md:hidden">
+        <SettingsAccountRow />
         <Suspense fallback={null}>
           <T3ConnectSidebarSignIn />
         </Suspense>

@@ -11252,7 +11252,7 @@
   "35cf54c5ce93bf54": ["Paid by ", ["owner"]],
   "9a4d2985ebb4c03b": [["plan"], " · paid by ", ["owner"]],
   "94b8db48b59edc9e": "LibraOS API key",
-  "8a135e63b19b5636": "Settings",
+  "b43369896fedcf92": ["LibraOS account: ", ["account"]],
   "4508d3546b3e7c06": "Account & credits",
   "1014ead6bef3495e": "Plans & billing",
   "1d3935102f67b5c4": "Cerrar sesión…",

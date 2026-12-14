@@ -5,6 +5,7 @@ import {
   ChartNoAxesColumnIcon,
   MonitorIcon,
   PuzzleIcon,
+  SettingsIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -25,7 +26,6 @@ import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { AgentDWordmark } from "../T3Wordmark";
 import { AgentdIndicator } from "../agentd/AgentdIndicator";
-import { SidebarSettingsMenu } from "../agentd/SidebarSettingsMenu";
 import { SidebarMachines } from "../agentd/SidebarMachines";
 import { APP_BASE_NAME } from "../../branding";
 import {
@@ -255,6 +255,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     closeMobileSidebar();
     void navigate({ to: "/issues", search: readIssueListPreferences() });
   };
+  const handleSettingsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/settings" });
+  };
+
   const handleUsageClick = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -280,7 +285,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
-          <SidebarSettingsMenu />
+          <SidebarUtilityItem
+            icon={<SettingsIcon />}
+            label={gt`Settings`}
+            onClick={handleSettingsClick}
+          />
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}
