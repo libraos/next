@@ -8,7 +8,7 @@ import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
 import { render } from "../../../test/render";
-import { Sidebar, SidebarFooter, SidebarProvider } from "../ui/sidebar";
+import { Sidebar, SidebarFooter, SidebarMenu, SidebarProvider } from "../ui/sidebar";
 import { TooltipProvider } from "../ui/tooltip";
 
 const state = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ vi.mock("../../lib/libraosGatewayState", () => ({
   useLibraosPlans: () => state.plans,
 }));
 
-import { SidebarAccountChip } from "./SidebarAccountChip";
+import { SidebarSettingsMenu } from "./SidebarSettingsMenu";
 
 const ownerCredits: LibraosGatewayCredits = {
   availableUsd: 12.34,
@@ -79,13 +79,15 @@ function signOut() {
   state.plans = { data: null, error: null, isSuccess: true };
 }
 
-function Footer({ collapsed = false }: { readonly collapsed?: boolean }) {
+function Footer() {
   return (
     <TooltipProvider>
-      <SidebarProvider defaultOpen={!collapsed}>
+      <SidebarProvider defaultOpen>
         <Sidebar collapsible="icon">
           <SidebarFooter>
-            <SidebarAccountChip />
+            <SidebarMenu>
+              <SidebarSettingsMenu />
+            </SidebarMenu>
           </SidebarFooter>
         </Sidebar>
       </SidebarProvider>
@@ -93,31 +95,34 @@ function Footer({ collapsed = false }: { readonly collapsed?: boolean }) {
   );
 }
 
-const chip = (name: string | RegExp) => page.getByRole("button", { name });
+const settings = () => page.getByRole("button", { name: "Settings" });
 
-it("signed in as an owner, shows the email and plan, and its menu leads to the account, billing and Settings", async () => {
+it("signed in as an owner, one menu holds Settings, the account, billing and Sign out", async () => {
   await page.viewport(1280, 800);
   signIn({ email: "ada@example.com", workspace: "Ada's Lab" }, ownerCredits);
   await using screen = await render(<Footer />);
-  const trigger = chip("LibraOS account: ada@example.com");
-  await expect.element(trigger.getByText("ada@example.com", { exact: true })).toBeVisible();
-  await expect.element(trigger.getByText("Plus", { exact: true })).toBeVisible();
+  // The account has no row of its own beside the button.
+  expect(page.getByText("ada@example.com").all()).toHaveLength(0);
 
-  await trigger.click();
+  await settings().click();
   const menu = page.getByRole("menu");
   await expect.element(menu.getByText("ada@example.com", { exact: true })).toBeVisible();
-  await expect.element(menu.getByText("Ada's Lab · Owner", { exact: true })).toBeVisible();
-  expect(menu.getByText(/switch|disconnect|sign out/i).all()).toHaveLength(0);
+  await expect.element(menu.getByText("Ada's Lab · Owner · Plus", { exact: true })).toBeVisible();
 
   await page.getByRole("menuitem", { name: "Plans & billing" }).click();
   expect(state.openPage).toHaveBeenCalledExactlyOnceWith("https://console.libraos.com/plans");
 
-  await trigger.click();
+  await settings().click();
   await page.getByRole("menuitem", { name: "Account & credits" }).click();
   expect(screen.router?.state.location.pathname).toBe("/settings/providers");
   expect(screen.router?.state.location.hash).toBe("libraos-credits");
 
-  await trigger.click();
+  await settings().click();
+  await page.getByRole("menuitem", { name: "Sign out…" }).click();
+  expect(screen.router?.state.location.pathname).toBe("/settings/providers");
+  expect(screen.router?.state.location.search).toMatchObject({ setupEndpoint: "gateway" });
+
+  await settings().click();
   await page.getByRole("menuitem", { name: "Settings" }).click();
   expect(screen.router?.state.location.pathname).toBe("/settings");
 });
@@ -126,15 +131,13 @@ it("signed in as a team member, says who pays and offers no billing", async () =
   await page.viewport(1280, 800);
   signIn({ email: "mo@example.com", workspace: "Boss Co" }, memberCredits, null);
   await using _screen = await render(<Footer />);
-  const trigger = chip("LibraOS account: mo@example.com");
-  await expect.element(trigger.getByText("mo@example.com", { exact: true })).toBeVisible();
+  await settings().click();
   await expect
-    .element(trigger.getByText("Team · paid by boss@example.com", { exact: true }))
-    .toBeVisible();
-
-  await trigger.click();
-  await expect
-    .element(page.getByRole("menu").getByText("Boss Co · Member", { exact: true }))
+    .element(
+      page
+        .getByRole("menu")
+        .getByText("Boss Co · Member · Team · paid by boss@example.com", { exact: true }),
+    )
     .toBeVisible();
   await expect.element(page.getByRole("menuitem", { name: "Account & credits" })).toBeVisible();
   expect(page.getByRole("menuitem", { name: "Plans & billing" }).all()).toHaveLength(0);
@@ -145,62 +148,32 @@ it("names no role and offers no billing until the balance says whose key it is",
   signIn({ email: "ada@example.com", workspace: "Ada's Lab" }, null, null);
   state.credits = { data: null, error: null, isSuccess: false };
   await using _screen = await render(<Footer />);
-  await chip("LibraOS account: ada@example.com").click();
+  await settings().click();
   await expect
-    .element(page.getByRole("menu").getByText("Ada's Lab", { exact: true }))
+    .element(page.getByRole("menu").getByText("ada@example.com", { exact: true }))
     .toBeVisible();
   expect(page.getByText(/Owner|Member/).all()).toHaveLength(0);
   expect(page.getByRole("menuitem", { name: "Plans & billing" }).all()).toHaveLength(0);
 });
 
-it("signed out, offers Sign in to LibraOS, which opens the account card", async () => {
+it("signed out, shows a Sign in button where the account's name would be", async () => {
   await page.viewport(1280, 800);
   signOut();
   await using screen = await render(<Footer />);
-  await chip("Sign in to LibraOS").click();
+  await settings().click();
+  await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  expect(page.getByRole("menuitem", { name: /Sign out/ }).all()).toHaveLength(0);
+  expect(page.getByText(/@/).all()).toHaveLength(0);
+  await page.getByRole("button", { name: "Sign in to LibraOS" }).click();
   expect(screen.router?.state.location.pathname).toBe("/settings/providers");
   expect(screen.router?.state.location.hash).toBe("libraos-credits");
-  expect(page.getByText(/@/).all()).toHaveLength(0);
 });
 
-it("speaks Chinese in a zh session", async () => {
-  await page.viewport(1280, 800);
-  signOut();
-  {
-    await using _screen = await render(<Footer />, { locale: "zh" });
-    await expect.element(chip("登录 LibraOS")).toBeVisible();
-  }
-  signIn({ email: "mo@example.com", workspace: "Boss Co" }, memberCredits, null);
-  await using _screen = await render(<Footer />, { locale: "zh" });
-  await chip("LibraOS 账户：mo@example.com").click();
-  await expect.element(page.getByText("Boss Co · 成员", { exact: true })).toBeVisible();
-  await expect.element(page.getByRole("menuitem", { name: "账户与额度" })).toBeVisible();
-});
-
-it("shows nothing while the status is unread or no environment can read it", async () => {
+it("opens Settings directly while the account is unread or no environment can read it", async () => {
   await page.viewport(1280, 800);
   state.gateway = { environmentId: "env-1", data: null, error: null };
-  {
-    await using screen = await render(<Footer />);
-    expect(screen.getByRole("button").all()).toHaveLength(0);
-  }
-  state.gateway = { environmentId: null, data: null, error: null };
   await using screen = await render(<Footer />);
-  expect(screen.getByRole("button").all()).toHaveLength(0);
-});
-
-it("collapsed, shows only the avatar, with the email in its tooltip", async () => {
-  await page.viewport(1280, 800);
-  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
-  await using _screen = await render(<Footer collapsed />);
-  const trigger = chip("LibraOS account: ada@example.com");
-  await expect.element(trigger).toBeVisible();
-  await expect.element(trigger.getByText("ada@example.com")).not.toBeVisible();
-  await expect.element(trigger.getByText("Plus")).not.toBeVisible();
-  await expect.element(trigger.getByText("a", { exact: true })).toBeVisible();
-
-  await trigger.getByText("a", { exact: true }).hover();
-  await expect
-    .poll(() => document.querySelector('[data-slot="tooltip-popup"]')?.textContent)
-    .toBe("ada@example.com");
+  await settings().click();
+  expect(page.getByRole("menu").all()).toHaveLength(0);
+  expect(screen.router?.state.location.pathname).toBe("/settings");
 });

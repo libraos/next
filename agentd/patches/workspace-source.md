@@ -12,3 +12,4 @@ Machines page (cloud workspaces listed apart from LibraOS Engine):
 - `apps/web/src/components/sidebar/mainAppLocation.ts` — `/machines` opens as a modal page like `/agentd`.
 - `apps/web/src/components/sidebar/SidebarChrome.tsx` — Machines entry in the sidebar menu, and the list of connected computers and cloud workspaces above the Engine row.
 - `apps/web/src/components/CommandPalette.tsx` — Open Machines action.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — the Settings button is `SidebarSettingsMenu`, which also holds the LibraOS account; the separate account row is gone.
