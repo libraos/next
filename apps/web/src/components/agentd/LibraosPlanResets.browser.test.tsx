@@ -102,7 +102,7 @@ it("the plan's owner uses a reset in Settings, and the balance and resets are re
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  const router = getRouter(createMemoryHistory({ initialEntries: ["/settings/providers"] }));
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/settings/account"] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.
