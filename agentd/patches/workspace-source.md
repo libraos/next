@@ -10,5 +10,5 @@ Machines page (cloud workspaces listed apart from LibraOS Engine):
 - `apps/web/src/routes/_chat.machines.tsx` — new route for the Machines page.
 - `apps/web/src/routeTree.gen.ts` — generated entry for `/machines`.
 - `apps/web/src/components/sidebar/mainAppLocation.ts` — `/machines` opens as a modal page like `/agentd`.
-- `apps/web/src/components/sidebar/SidebarChrome.tsx` — Machines entry in the sidebar menu.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — Machines entry in the sidebar menu, and the list of connected computers and cloud workspaces above the Engine row.
 - `apps/web/src/components/CommandPalette.tsx` — Open Machines action.
