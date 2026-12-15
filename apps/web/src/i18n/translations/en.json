@@ -13370,6 +13370,16 @@
   "3cd02de4e4cc8443": "Add to favorites",
   "5c07d8f2e865bc06": "Unavailable",
   "d0caab10e0d663f5": ["Model ", ["label"]],
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " setup notice"],
+        "other": [["count"], " setup notices"]
+      }
+    ]
+  ],
   "fb5da2e7b41533ea": ["Set up ", ["provider"]],
   "b89a621d9a9fe022": "Open provider setup",
   "5fcbf9508d96001a": [["source"], " needs ", ["agent"], ", which is not installed."],
