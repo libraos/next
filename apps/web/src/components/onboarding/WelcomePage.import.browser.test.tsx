@@ -47,6 +47,8 @@ const state = vi.hoisted(() => ({
   closeTerminal: vi.fn(),
   libraosStart: vi.fn(),
   libraosView: null as unknown,
+  libraosGateway: { connected: false, refusal: null as string | null },
+  notificationMode: "off" as "off" | "notifications",
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
@@ -88,7 +90,7 @@ vi.mock(import("../../lib/libraosGatewayState"), async (original) => ({
   ...(await original()),
   useLibraosGateway: (() => ({
     environmentId: "primary",
-    data: { connected: false, refusal: null, signIn: null, models: [], account: null },
+    data: { ...state.libraosGateway, signIn: null, models: [], account: null },
     error: null,
     isPending: false,
     isSuccess: true,
@@ -105,6 +107,17 @@ vi.mock(import("../../lib/libraosGatewayState"), async (original) => ({
     finish: () => {},
   })) as never,
 }));
+vi.mock(import("../../hooks/useSettings"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useClientSettings: ((selector?: (settings: unknown) => unknown) =>
+      actual.useClientSettings((settings) => {
+        const merged = { ...settings, notificationMode: state.notificationMode };
+        return selector ? selector(merged) : merged;
+      })) as never,
+  };
+});
 vi.mock(import("../../state/entities"), async (original) => {
   const { useAtomValue } = await import("@effect/atom-react");
   return {
@@ -353,6 +366,8 @@ function setup() {
   const now = vi.spyOn(Date, "now").mockReturnValue(NOW);
   state.libraosStart.mockClear();
   state.libraosView = null;
+  state.libraosGateway = { connected: false, refusal: null };
+  state.notificationMode = "off";
   state.sessions.clear();
   for (const id of [primaryId]) {
     state.sessions.set(
@@ -810,6 +825,39 @@ it("lists the setup steps, only the agent required, and lets an optional step be
   await libraos.getByRole("button", { name: "Undo skip: Sign in to LibraOS" }).click();
   await expect
     .element(libraos.getByRole("button", { name: "Skip: Sign in to LibraOS" }))
+    .toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("keeps a step to do while its setup is not real: rejected key, blocked notifications, a pane only opened", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.libraosGateway = { connected: true, refusal: "key revoked" };
+  state.notificationMode = "notifications";
+  using _permission = vi.spyOn(Notification, "permission", "get").mockReturnValue("denied");
+  await using screen = await mountWelcome({ findProjects: false });
+  const steps = screen.getByRole("region", { name: "Setup steps" });
+  await expect.element(steps.getByText("1 of 5 done")).toBeVisible();
+
+  const libraos = steps.getByRole("listitem", { name: "Sign in to LibraOS" });
+  await expect.element(libraos.getByText(/rejected this computer's key/u)).toBeVisible();
+  await expect.element(libraos.getByRole("link", { name: "Sign in" })).toBeVisible();
+
+  const notifications = steps.getByRole("listitem", { name: "Allow notifications" });
+  await expect.element(notifications.getByText(/blocks them/u)).toBeVisible();
+  await expect.element(notifications.getByRole("button", { name: "Allow" })).toBeVisible();
+
+  const skills = steps.getByRole("listitem", { name: "Choose skills" });
+  const open = skills.getByRole("link", { name: "Open" });
+  open.element().addEventListener("click", (event) => event.preventDefault(), { once: true });
+  await open.click();
+  expect(skills.element().dataset.status).toBe("todo");
+  await skills.getByRole("button", { name: "Mark done: Choose skills" }).click();
+  await expect.element(skills.getByText("Done", { exact: true })).toBeVisible();
+  await expect.element(steps.getByText("2 of 5 done")).toBeVisible();
+  await skills.getByRole("button", { name: "Undo done: Choose skills" }).click();
+  await expect
+    .element(skills.getByRole("button", { name: "Mark done: Choose skills" }))
     .toBeVisible();
   localStorage.removeItem(setupStepChoicesKey(primaryId));
 });

@@ -1,50 +1,59 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import type { LibraosConnection } from "./libraosAccount.logic";
+
 const SETUP_STEP_IDS = ["agent", "libraos", "connectors", "skills", "notifications"] as const;
 export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
 
 /** Only an agent is needed to use the app; every other step adds something on top. */
 const REQUIRED_STEPS: ReadonlySet<SetupStepId> = new Set(["agent"]);
+/** Steps with no single "configured" state to read: only the user can say they are done. */
+const CONFIRMABLE_STEPS: ReadonlySet<SetupStepId> = new Set(["connectors", "skills"]);
 
 export type SetupStepStatus = "done" | "skipped" | "todo";
 
-/** What the user did with the checklist on one computer: kept so Skip and opened steps last. */
+/** What the user did with the checklist on one computer: kept so Skip and Mark done last. */
 export const SetupStepChoices = Schema.Struct({
   skipped: Schema.Array(Schema.Literals(SETUP_STEP_IDS)),
-  // Connectors and skills have no single "configured" state; opening them from here counts.
-  opened: Schema.Array(Schema.Literals(SETUP_STEP_IDS)),
+  confirmed: Schema.Array(Schema.Literals(SETUP_STEP_IDS)),
 });
 export type SetupStepChoices = typeof SetupStepChoices.Type;
 
-export const EMPTY_SETUP_STEP_CHOICES: SetupStepChoices = { skipped: [], opened: [] };
+export const EMPTY_SETUP_STEP_CHOICES: SetupStepChoices = { skipped: [], confirmed: [] };
 
 export const setupStepChoicesKey = (environmentId: EnvironmentId) =>
   `t3code:welcome-setup-steps:${environmentId}`;
 
+export type NotificationPermissionState = NotificationPermission | "unsupported";
+
 export interface SetupStepFacts {
   readonly agentReady: boolean;
-  readonly libraosConnected: boolean;
-  readonly notificationsOn: boolean;
+  readonly libraos: LibraosConnection["kind"];
+  readonly notificationsWanted: boolean;
+  readonly notificationPermission: NotificationPermissionState;
 }
 
 export interface SetupStep {
   readonly id: SetupStepId;
   readonly required: boolean;
+  /** Done because the user said so, which they can take back. */
+  readonly confirmable: boolean;
   readonly status: SetupStepStatus;
 }
 
 /**
  * The Welcome page's setup steps in order. A step that is done stays done even if it was skipped
- * earlier; a required step can never be skipped.
+ * earlier; a required step can never be skipped. A Gateway that refused the key, or notifications
+ * the system no longer allows, are not done: their step keeps its action to fix them.
  */
 export function resolveSetupSteps(facts: SetupStepFacts, choices: SetupStepChoices) {
   const doneByFact: Record<SetupStepId, boolean> = {
     agent: facts.agentReady,
-    libraos: facts.libraosConnected,
-    connectors: choices.opened.includes("connectors"),
-    skills: choices.opened.includes("skills"),
-    notifications: facts.notificationsOn,
+    libraos: facts.libraos === "connected",
+    connectors: choices.confirmed.includes("connectors"),
+    skills: choices.confirmed.includes("skills"),
+    notifications: facts.notificationsWanted && facts.notificationPermission === "granted",
   };
   const steps: SetupStep[] = SETUP_STEP_IDS.map((id) => {
     const required = REQUIRED_STEPS.has(id);
@@ -53,7 +62,7 @@ export function resolveSetupSteps(facts: SetupStepFacts, choices: SetupStepChoic
       : !required && choices.skipped.includes(id)
         ? "skipped"
         : "todo";
-    return { id, required, status };
+    return { id, required, confirmable: CONFIRMABLE_STEPS.has(id), status };
   });
   return {
     steps,
@@ -73,6 +82,13 @@ export function unskipSetupStep(choices: SetupStepChoices, id: SetupStepId): Set
     : choices;
 }
 
-export function openSetupStep(choices: SetupStepChoices, id: SetupStepId): SetupStepChoices {
-  return choices.opened.includes(id) ? choices : { ...choices, opened: [...choices.opened, id] };
+export function confirmSetupStep(choices: SetupStepChoices, id: SetupStepId): SetupStepChoices {
+  if (!CONFIRMABLE_STEPS.has(id) || choices.confirmed.includes(id)) return choices;
+  return { ...choices, confirmed: [...choices.confirmed, id] };
+}
+
+export function unconfirmSetupStep(choices: SetupStepChoices, id: SetupStepId): SetupStepChoices {
+  return choices.confirmed.includes(id)
+    ? { ...choices, confirmed: choices.confirmed.filter((confirmed) => confirmed !== id) }
+    : choices;
 }

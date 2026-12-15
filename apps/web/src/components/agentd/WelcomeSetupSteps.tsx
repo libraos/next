@@ -3,7 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon, CircleDashedIcon, CircleIcon } from "lucide-react";
 import { T, useGT } from "gt-react";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -12,15 +12,33 @@ import { hasDesktopNotifications } from "../../threadNotifications";
 import { Button } from "../ui/button";
 import { libraosConnection } from "./libraosAccount.logic";
 import {
+  confirmSetupStep,
   EMPTY_SETUP_STEP_CHOICES,
-  openSetupStep,
+  type NotificationPermissionState,
   resolveSetupSteps,
   SetupStepChoices,
   type SetupStepId,
   setupStepChoicesKey,
   skipSetupStep,
+  unconfirmSetupStep,
   unskipSetupStep,
 } from "./setupSteps.logic";
+
+const readNotificationPermission = (): NotificationPermissionState =>
+  typeof Notification === "undefined" || !window.isSecureContext
+    ? "unsupported"
+    : Notification.permission;
+
+// The permission can be revoked in browser or system settings while the page is open; there is no
+// change event everywhere, so it is read again when the window comes back.
+function subscribeWindowFocus(onChange: () => void) {
+  window.addEventListener("focus", onChange);
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    window.removeEventListener("focus", onChange);
+    document.removeEventListener("visibilitychange", onChange);
+  };
+}
 
 /**
  * The Welcome page's checklist: what each step enables, a button that does it here, and Skip for
@@ -45,11 +63,18 @@ export function WelcomeSetupSteps({
   const libraos = libraosConnection(useLibraosGateway(environmentId));
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const [notificationError, setNotificationError] = useState<string | null>(null);
+  const notificationPermission = useSyncExternalStore(
+    subscribeWindowFocus,
+    readNotificationPermission,
+    readNotificationPermission,
+  );
+  const notificationsWanted = hasDesktopNotifications(notificationMode);
   const { steps, doneCount } = resolveSetupSteps(
     {
       agentReady,
-      libraosConnected: libraos.kind === "connected" || libraos.kind === "rejected",
-      notificationsOn: hasDesktopNotifications(notificationMode),
+      libraos: libraos.kind,
+      notificationsWanted,
+      notificationPermission,
     },
     choices,
   );
@@ -88,7 +113,10 @@ export function WelcomeSetupSteps({
     },
     libraos: {
       title: gt`Sign in to LibraOS`,
-      description: gt`Optional. Cloud workers, your other computers and phone, and models with no agent to install.`,
+      description:
+        libraos.kind === "rejected"
+          ? gt`The LibraOS Gateway rejected this computer's key. Sign in again to use its models.`
+          : gt`Optional. Cloud workers, your other computers and phone, and models with no agent to install.`,
       action: (
         <Button
           size="xs"
@@ -106,7 +134,6 @@ export function WelcomeSetupSteps({
         <Button
           size="xs"
           variant="outline"
-          onClick={() => setChoices((current) => openSetupStep(current, "connectors"))}
           render={<Link to="/plugins" search={{ pane: "connectors" }} />}
         >
           <T context="verb, opens a page">Open</T>
@@ -120,7 +147,6 @@ export function WelcomeSetupSteps({
         <Button
           size="xs"
           variant="outline"
-          onClick={() => setChoices((current) => openSetupStep(current, "skills"))}
           render={<Link to="/plugins" search={{ pane: "skills" }} />}
         >
           <T context="verb, opens a page">Open</T>
@@ -131,7 +157,9 @@ export function WelcomeSetupSteps({
       title: gt`Allow notifications`,
       description:
         notificationError ??
-        gt`Optional. Your system tells you when a thread finishes or needs your approval.`,
+        (notificationsWanted && notificationPermission === "denied"
+          ? gt`Notifications are on in Settings, but your browser or system blocks them. Allow them there, then try again.`
+          : gt`Optional. Your system tells you when a thread finishes or needs your approval.`),
       action: (
         <Button size="xs" variant="outline" onClick={() => void turnOnNotifications()}>
           <T context="verb, grants notification permission">Allow</T>
@@ -175,9 +203,23 @@ export function WelcomeSetupSteps({
               </div>
               <span className="flex shrink-0 items-center gap-1.5">
                 {step.status === "done" ? (
-                  <span role="status" className="text-xs text-success-foreground">
-                    <T context="setup step status">Done</T>
-                  </span>
+                  <>
+                    <span role="status" className="text-xs text-success-foreground">
+                      <T context="setup step status">Done</T>
+                    </span>
+                    {step.confirmable ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        aria-label={gt`Undo done: ${{ step: title }}`}
+                        onClick={() =>
+                          setChoices((current) => unconfirmSetupStep(current, step.id))
+                        }
+                      >
+                        <T context="verb, marks a setup step as not done again">Undo</T>
+                      </Button>
+                    ) : null}
+                  </>
                 ) : step.status === "skipped" ? (
                   <>
                     <span className="text-xs text-muted-foreground">
@@ -195,6 +237,16 @@ export function WelcomeSetupSteps({
                 ) : (
                   <>
                     {action}
+                    {step.confirmable ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        aria-label={gt`Mark done: ${{ step: title }}`}
+                        onClick={() => setChoices((current) => confirmSetupStep(current, step.id))}
+                      >
+                        <T context="verb, marks a setup step as finished">Mark done</T>
+                      </Button>
+                    ) : null}
                     {step.required ? null : (
                       <Button
                         size="xs"

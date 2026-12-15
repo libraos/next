@@ -60,11 +60,14 @@ agent later in **Settings → Providers**.
 Below the agents, **Setup steps** shows what is done and what is left. Only
 an agent is required; the other steps are optional and each says what it adds:
 
-- **Sign in to LibraOS** opens the LibraOS Gateway screen.
+- **Sign in to LibraOS** opens the LibraOS Gateway screen. It stays open while
+  the Gateway rejects this computer's key, so you can sign in again.
 - **Connect tools** and **Choose skills** open **Customize** on Connectors or
-  Skills. Opening them from here marks the step done.
+  Skills. When you have set up what you need, select **Mark done**; **Undo**
+  takes it back.
 - **Allow notifications** asks your system for permission and turns on
-  **Thread notifications**.
+  **Thread notifications**. If your browser or system blocks notifications
+  later, the step shows as not done again.
 
 **Skip** sets an optional step aside, and **Undo** brings it back. The steps are
 kept for each computer, so open the Welcome page again from **Settings → About**
