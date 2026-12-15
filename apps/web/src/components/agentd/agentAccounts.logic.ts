@@ -27,6 +27,10 @@ export function agentAccounts(
               ? ("signInRequired" as const)
               : ("unknown" as const),
         email: status === "authenticated" ? (provider.auth.email ?? null) : null,
+        // As the provider's Account row decides it.
+        canSignOut:
+          status === "authenticated" &&
+          (provider.auth.canLogout ?? provider.setup?.canAuthenticate) === true,
       },
     ];
   });

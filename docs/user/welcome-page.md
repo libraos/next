@@ -78,8 +78,9 @@ is signed in, or that a pasted API key is connected.
 The account entry at the bottom left of the sidebar shows the same LibraOS
 account and has **Sign out**. Its **Agent accounts** list names each coding
 agent you sign in to yourself, such as Claude Code or Codex, with the account
-it uses or **Sign in** when it needs one. Choose an agent to sign in, change its
-account or sign out of it.
+it uses or **Sign in** when it needs one. Point at a signed-in agent for
+**Change account** or **Sign out**; the list stays there even when LibraOS
+cannot be reached.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:

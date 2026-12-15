@@ -50,10 +50,27 @@ describe("agentAccounts", () => {
         name: "claudeAgent",
         state: "signedIn",
         email: "ada@example.com",
+        canSignOut: true,
       },
-      { instanceId: "codex", name: "codex", state: "signInRequired", email: null },
-      { instanceId: "pi", name: "pi", state: "unknown", email: null },
+      {
+        instanceId: "codex",
+        name: "codex",
+        state: "signInRequired",
+        email: null,
+        canSignOut: false,
+      },
+      { instanceId: "pi", name: "pi", state: "unknown", email: null, canSignOut: false },
     ]);
+  });
+
+  it("offers sign-out only where the provider can sign out", () => {
+    expect(
+      agentAccounts(
+        [agent("codex", "codex", { auth: { status: "authenticated", canLogout: false } })],
+        undefined,
+        nameOf,
+      ).map((account) => account.canSignOut),
+    ).toEqual([false]);
   });
 
   it("leaves out Gateway agents and those that are off, missing or offer no in-app sign-in", () => {

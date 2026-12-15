@@ -34,6 +34,29 @@ const state = vi.hoisted(() => ({
   disconnect: vi.fn(),
   signInStart: vi.fn(),
   providersAtom: null as unknown,
+  logout: vi.fn(),
+  confirm: vi.fn(),
+  canManage: true,
+}));
+
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: (() => state.canManage) as never,
+}));
+vi.mock(import("../../state/use-atom-command"), async (original) => {
+  const { serverEnvironment } = await import("../../state/server");
+  const actual = await original();
+  return {
+    ...actual,
+    useAtomCommand: ((atom: unknown, options?: never) =>
+      atom === serverEnvironment.logoutProviderAuth
+        ? state.logout
+        : actual.useAtomCommand(atom as never, options)) as never,
+  };
+});
+vi.mock(import("../../localApi"), async (original) => ({
+  ...(await original()),
+  ensureLocalApi: () => ({ dialogs: { confirm: state.confirm } }) as never,
 }));
 
 vi.mock("../../lib/libraosGatewayState", () => ({
@@ -87,6 +110,9 @@ const agent = (
 });
 
 function setAgents(providers: ServerProvider[]) {
+  state.logout.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
+  state.confirm.mockReset().mockResolvedValue(true);
+  state.canManage = true;
   appAtomRegistry.set(
     state.providersAtom as Atom.Writable<ReadonlyArray<ServerProvider>>,
     providers,
@@ -290,7 +316,7 @@ it("signs out from the menu by removing the key here, with nothing to approve in
   expect(page.getByRole("menuitem", { name: "Sign out" }).all()).toHaveLength(0);
 });
 
-it("lists each agent's own account and leads to its sign-in, switch and sign-out", async () => {
+it("lists each agent's own account, signs out of it here and leads to sign-in and switching", async () => {
   await page.viewport(1280, 800);
   signIn({ email: "ada@example.com", workspace: "Ada's Lab" }, ownerCredits);
   setAgents([
@@ -307,16 +333,30 @@ it("lists each agent's own account and leads to its sign-in, switch and sign-out
   await using screen = await render(<Footer />);
   const trigger = chip("LibraOS account: ada@example.com");
   await trigger.click();
-  const menu = page.getByRole("menu");
+  const menu = page.getByRole("menu").first();
   await expect.element(menu.getByText("Agent accounts", { exact: true })).toBeVisible();
-  await expect
-    .element(page.getByRole("menuitem", { name: "Claude Code: signed in as ada@claude.example" }))
-    .toBeVisible();
+  const claude = page.getByRole("menuitem", {
+    name: "Claude Code: signed in as ada@claude.example",
+  });
+  await expect.element(claude).toBeVisible();
   await expect
     .element(page.getByRole("menuitem", { name: "Codex: sign-in required" }))
     .toBeVisible();
   expect(menu.getByText("Claude · LibraOS").all()).toHaveLength(0);
 
+  // The agent's Sign out, apart from LibraOS's, asks first and signs out through the provider.
+  await claude.click();
+  await expect.element(page.getByRole("menuitem", { name: "Change account" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).last().click();
+  await expect.poll(() => state.logout.mock.calls.length).toBe(1);
+  expect(state.confirm).toHaveBeenCalledOnce();
+  expect(state.logout).toHaveBeenCalledWith({
+    environmentId: "env-1",
+    input: { instanceId: "claudeAgent" },
+  });
+  expect(state.disconnect).not.toHaveBeenCalled();
+
+  await trigger.click();
   await page.getByRole("menuitem", { name: "Codex: sign-in required" }).click();
   expect(screen.router?.state.location.pathname).toBe("/settings/providers");
   expect(screen.router?.state.location.search).toMatchObject({
@@ -328,7 +368,44 @@ it("lists each agent's own account and leads to its sign-in, switch and sign-out
   await page
     .getByRole("menuitem", { name: "Claude Code: signed in as ada@claude.example" })
     .click();
+  await page.getByRole("menuitem", { name: "Change account" }).click();
   expect(screen.router?.state.location.search).toMatchObject({ instanceId: "claudeAgent" });
+});
+
+it("keeps an agent signed in when its sign-out is not confirmed or not allowed", async () => {
+  await page.viewport(1280, 800);
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  state.confirm.mockResolvedValue(false);
+  {
+    await using _screen = await render(<Footer />);
+    await chip("LibraOS account: ada@example.com").click();
+    await page.getByRole("menuitem", { name: "Codex: signed in" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Change account" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Sign out", exact: true }).last().click();
+    await expect.poll(() => state.confirm.mock.calls.length).toBe(1);
+    expect(state.logout).not.toHaveBeenCalled();
+  }
+  state.canManage = false;
+  state.canChange = false;
+  await using _screen = await render(<Footer />);
+  await chip("LibraOS account: ada@example.com").click();
+  await page.getByRole("menuitem", { name: "Codex: signed in" }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Change account" })).toBeVisible();
+  expect(page.getByRole("menuitem", { name: "Sign out" }).all()).toHaveLength(0);
+});
+
+it("keeps the agents' accounts reachable when the Gateway check fails", async () => {
+  await page.viewport(1280, 800);
+  signOut();
+  state.gateway = { environmentId: "env-1", data: null, error: "The environment request failed." };
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  await using _screen = await render(<Footer />);
+  await chip("Accounts").click();
+  await page.getByRole("menuitem", { name: "Codex: signed in" }).click();
+  await expect.element(page.getByRole("menuitem", { name: "Change account" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+  await expect.poll(() => state.logout.mock.calls.length).toBe(1);
 });
 
 it("signed out of LibraOS, still offers the agents' accounts beside LibraOS sign-in", async () => {

@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  AuthProvidersManageScope,
   libraosMemberCredits,
   libraosOwnerCredits,
   type EnvironmentId,
@@ -18,17 +19,24 @@ import {
   useLibraosPlans,
 } from "../../lib/libraosGatewayState";
 import { cn } from "../../lib/utils";
+import { ensureLocalApi } from "../../localApi";
+import { useEnvironment } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   Menu,
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
-  MenuItemDetail,
   MenuPopup,
   MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
   MenuTrigger,
 } from "../ui/menu";
+import { toastManager } from "../ui/toast";
 import { useSidebarMobile } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
@@ -50,8 +58,8 @@ const textClass = "min-w-0 flex-1 group-data-[collapsible=icon]:hidden";
 /**
  * The sidebar footer's LibraOS account: who Next is signed in as and on which plan, from the reads
  * the Settings card already makes. Its menu leads to that card, Console's billing (owners only) and
- * Settings, and signs out. It also lists the coding agents' own accounts, each leading to its
- * provider's sign-in, account switch and sign-out.
+ * Settings, and signs out. It also lists the coding agents' own accounts, whatever the Gateway
+ * says: each signs out here, or opens its provider's Account row to sign in or change account.
  */
 export function SidebarAccountChip() {
   const gt = useGT();
@@ -62,6 +70,9 @@ export function SidebarAccountChip() {
   const plans = useLibraosPlans();
   const { canSignOut, signOut } = useLibraosSignOut();
   const agents = useAgentAccounts(gateway.environmentId);
+  const canManageAgents = useEnvironmentScope(gateway.environmentId, AuthProvidersManageScope);
+  const environmentLabel = useEnvironment(gateway.environmentId)?.label ?? gt`this computer`;
+  const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
   if (gateway.environmentId === null) return null;
   const environmentId = gateway.environmentId;
   const connection = libraosConnection(gateway);
@@ -73,52 +84,104 @@ export function SidebarAccountChip() {
     if (isMobile) setOpenMobile(false);
     void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
   };
+  const signOutAgent = async (instanceId: ProviderInstanceId, name: string) => {
+    if (isMobile) setOpenMobile(false);
+    // The provider's Account row asks the same before it signs out.
+    const confirmed = await ensureLocalApi().dialogs.confirm(
+      gt`Sign out of ${{ provider: name }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
+    );
+    if (!confirmed) return;
+    const result = await logout({ environmentId, input: { instanceId } });
+    if (result._tag === "Success") {
+      toastManager.add({ type: "success", title: gt`Signed out of ${{ agent: name }}` });
+    }
+  };
+  const agentItems = agents.map((agent) => {
+    const label =
+      agent.state === "signedIn"
+        ? agent.email === null
+          ? gt`${{ agent: agent.name }}: signed in`
+          : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
+        : agent.state === "signInRequired"
+          ? gt`${{ agent: agent.name }}: sign-in required`
+          : agent.name;
+    const text = (
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">{agent.name}</span>
+        {agent.email === null ? null : (
+          <span className="block truncate text-muted-foreground text-xs">{agent.email}</span>
+        )}
+      </span>
+    );
+    if (agent.state !== "signedIn") {
+      return (
+        <MenuItem
+          key={agent.instanceId}
+          aria-label={label}
+          onClick={() => openAgent(agent.instanceId)}
+        >
+          {text}
+          {agent.state === "signInRequired" ? (
+            <span className="ms-auto shrink-0 ps-4 text-warning-foreground text-xs">
+              {gt`Sign in`}
+            </span>
+          ) : null}
+        </MenuItem>
+      );
+    }
+    return (
+      <MenuSub key={agent.instanceId}>
+        <MenuSubTrigger aria-label={label}>{text}</MenuSubTrigger>
+        <MenuSubPopup className="w-48">
+          <MenuItem onClick={() => openAgent(agent.instanceId)}>
+            <T>Change account</T>
+          </MenuItem>
+          {agent.canSignOut && canManageAgents ? (
+            <MenuItem onClick={() => void signOutAgent(agent.instanceId, agent.name)}>
+              <T>Sign out</T>
+            </MenuItem>
+          ) : null}
+        </MenuSubPopup>
+      </MenuSub>
+    );
+  });
+  const agentGroup = (
+    <MenuGroup>
+      <MenuGroupLabel>
+        <T>Agent accounts</T>
+      </MenuGroupLabel>
+      {agentItems}
+    </MenuGroup>
+  );
   const agentSection =
     agents.length === 0 ? null : (
       <>
         <MenuSeparator />
-        <MenuGroup>
-          <MenuGroupLabel>
-            <T>Agent accounts</T>
-          </MenuGroupLabel>
-          {agents.map((agent) => (
-            <MenuItem
-              key={agent.instanceId}
-              aria-label={
-                agent.state === "signedIn"
-                  ? agent.email === null
-                    ? gt`${{ agent: agent.name }}: signed in`
-                    : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
-                  : agent.state === "signInRequired"
-                    ? gt`${{ agent: agent.name }}: sign-in required`
-                    : agent.name
-              }
-              onClick={() => openAgent(agent.instanceId)}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{agent.name}</span>
-                {agent.email === null ? null : (
-                  <span className="block truncate text-muted-foreground text-xs">
-                    {agent.email}
-                  </span>
-                )}
-              </span>
-              {agent.state === "signInRequired" ? (
-                <span className="ms-auto shrink-0 ps-4 text-warning-foreground text-xs">
-                  {gt`Sign in`}
-                </span>
-              ) : agent.state === "signedIn" ? (
-                <MenuItemDetail>
-                  {gt({ context: "switch or sign out of an agent's account" })`Manage`}
-                </MenuItemDetail>
-              ) : null}
-            </MenuItem>
-          ))}
-        </MenuGroup>
+        {agentGroup}
       </>
     );
 
-  if (connection.kind === "checking" || connection.kind === "failed") return null;
+  if (connection.kind === "checking" || connection.kind === "failed") {
+    if (agents.length === 0) return null;
+    // The agents' own accounts do not depend on the Gateway, so they stay reachable.
+    return (
+      <Menu>
+        <MenuTrigger
+          render={<button type="button" aria-label={gt`Accounts`} className={rowClass} />}
+        >
+          <span aria-hidden className={avatarClass}>
+            <KeyRoundIcon className="size-3.5" />
+          </span>
+          <span className={cn(textClass, "truncate")}>
+            <T>Accounts</T>
+          </span>
+        </MenuTrigger>
+        <MenuPopup side="top" align="start" className="w-64">
+          {agentGroup}
+        </MenuPopup>
+      </Menu>
+    );
+  }
   if (connection.kind === "signedOut") {
     const label = gt`Sign in to LibraOS`;
     if (agentSection !== null) {
