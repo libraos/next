@@ -135,7 +135,7 @@
   "e5d6452f7cc33d19": "Salvar imagem",
   "206e7ded56e57bd0": "Salvo em Fotos",
   "5d9ec13a4496fad2": "Não foi possível salvar a imagem",
-  "3b4425712658dc07": "Permita que o T3 Code adicione fotos nos Ajustes.",
+  "9ccb9f0ce3d495c2": "Permita que o LibraOS Next adicione fotos nos Ajustes.",
   "2d73953823ca7484": [["position"], " de ", ["total"]],
   "222febaf80bd2401": "Desatualizado",
   "8f29268b15b0a3c9": "Falhou",
@@ -274,12 +274,12 @@
   "82bcca755b3375da": "O túnel de pré-visualização está desativado lá, então seus servidores locais só abrem no navegador transmitido.",
   "02149a5e94cf92b9": "Este dispositivo não consegue abrir páginas de localhost",
   "01e9eeba94f16e47": [["reason"], " Você ainda pode usar o navegador transmitido para esta aba."],
-  "dfeb121b3d5b58c6": ["Atualize o T3 Code em ", ["environment"]],
+  "bf2f4d759855109b": ["Atualizar o LibraOS Next em ", ["environment"]],
   "75468727bc97f171": ["Sem conexão com ", ["environment"]],
   "ef0966762e0bc8a2": ["Não é possível acessar ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "f7c3b225848fc261": [
     ["environment"],
-    " executa uma versão do T3 Code que não consegue abrir as páginas de localhost dele neste dispositivo. Atualize-o lá e tente novamente."
+    " executa uma versão do LibraOS Next que não consegue abrir suas páginas de localhost neste dispositivo. Atualize-o lá e tente novamente."
   ],
   "e0024a2eaf9b5531": [
     "As páginas do localhost de ",
@@ -336,13 +336,13 @@
       }
     ]
   ],
-  "dc169b011b0738a6": [
+  "7b9a03075114335f": [
     ["device"],
     " se conectou pelo ",
     ["product"],
-    ". Se não foi você, remova-o em Configurações → Acesso no T3 Code desse computador."
+    ". Se não foi você, remova-o em Configurações → Acesso no LibraOS Next desse computador."
   ],
-  "c8b9648b261cadc6": [
+  "554d14c4564e8b08": [
     [
       "count",
       "plural",
@@ -353,15 +353,15 @@
     ],
     " pelo ",
     ["product"],
-    ". Se não foi você, remova-os em Configurações → Acesso no T3 Code desse computador."
+    ". Se não foi você, remova-os em Configurações → Acesso no LibraOS Next desse computador."
   ],
-  "264a434905bff2fe": [
+  "d9314d7b010a3c63": [
     ["device"],
     " se conectou pelo ",
     ["product"],
-    ". Se não foi você, remova-o em Configurações → Acesso no T3 Code de cada computador."
+    ". Se não foi você, remova-o em Configurações → Acesso no LibraOS Next de cada computador."
   ],
-  "6d9f3fb9c7f97392": [
+  "c8894ac5c0cd8936": [
     [
       "count",
       "plural",
@@ -372,7 +372,7 @@
     ],
     " pelo ",
     ["product"],
-    ". Se não foi você, remova-os em Configurações → Acesso no T3 Code de cada computador."
+    ". Se não foi você, remova-os em Configurações → Acesso no LibraOS Next de cada computador."
   ],
   "1b724aa461039271": "Negar",
   "24cb27df6ff1c9fc": "Aprovar",
@@ -628,10 +628,10 @@
   "20de429f218cecde": [["name"], " está sobrecarregado"],
   "cc68f10e6c5a1150": "Os agentes ficam esperando enquanto o sistema libera memória, então podem parar de responder. Parar o maior agente ajuda os demais.",
   "86bfd4007360f1b2": "Os agentes falham quando o disco enche. Remova os worktrees de que você não precisa mais.",
-  "54088d2b7b56b87b": [
+  "e60126e5c503d670": [
     "Restam ",
     ["free"],
-    " onde o T3 Code guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
+    " onde o LibraOS Next guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
   ],
   "79c1175191d93fb9": "O trabalho espera por uma CPU livre a maior parte do tempo, então agentes e builds ficam lentos.",
   "a6932d527b6e3772": "O trabalho espera por leituras e gravações no disco a maior parte do tempo, então os agentes ficam lentos.",
@@ -1075,7 +1075,7 @@
   "06f372b474ad4cc7": "Ambiente offline",
   "d499607681259951": "Reconecte para carregar as issues.",
   "9d4dd7d1d3c2c1bf": "Issues indisponíveis",
-  "129754340233135d": "Atualize o servidor do T3 Code do ambiente para navegar pelas issues.",
+  "b9c752fc64e90490": "Atualize o servidor do LibraOS Next do ambiente para navegar pelas issues.",
   "a20baba0c6f9c47f": "Conectar um ambiente",
   "6302509a41c43566": "Adicione um ambiente em Configurações para navegar pelas issues dele.",
   "ee07a37a7d4fa36f": "Falha ao carregar a próxima página.",
@@ -1125,6 +1125,9 @@
   "bad8d825cfbc6c4c": "Automático",
   "782f53e41d8cb118": "Acesso total",
   "c64ab020a8d1c210": "Modelo",
+  "ce99757e34a5c625": "Assinatura",
+  "e1a304bf7c2b8eb1": "Chave de API",
+  "a4f71f9177c883e4": "Seu login",
   "aaefb2f83f151149": "Padrão",
   "0487e070e5500e83": "Legado",
   "7c8d8879807f87f4": "Mostrar menos",
@@ -1270,6 +1273,11 @@
     "Esta conexão não pode adicionar projetos agora. Os arquivos existentes continuam em ",
     ["path"],
     "."
+  ],
+  "7972b771c0723991": "Não é um repositório Git",
+  "22f94204f5874297": [
+    ["folder"],
+    " não está em um repositório Git. O projeto funciona, mas worktrees e checkpoints precisam do Git."
   ],
   "cb1112229fdd0e39": "Projeto adicionado",
   "cb1660ea32c16e1b": "Trabalhando…",
@@ -2615,7 +2623,7 @@
   "67b629d0f2dcabdb": "Quando eu pedir",
   "0c642bfe7530bfda": "Quando você pede, vê um breve relatório e o envia se aprovar.",
   "7649181bd2173f19": "Automático",
-  "1c3550ca6f3e631a": "Os agentes também relatam por conta própria os problemas que encontram no T3 Code.",
+  "f892186c565a989b": "Os agentes também relatam por conta própria os problemas que encontram no LibraOS Next.",
   "6274c9c302ffafc6": "Barra lateral",
   "305873990baf4738": "Agrupa as threads da barra lateral em pastas de projeto. As threads fixadas ficam no topo, e Adiadas e Concluídas ficam abaixo das pastas.",
   "ccc1e5c173b087a2": "Barra lateral sem graça (agrupar por projeto)",
@@ -3470,7 +3478,6 @@
   ],
   "5928d1f8829c3c4f": "Não foi possível carregar os modelos · Tentar novamente",
   "34cee2928e7ad757": "Carregando modelos de transcrição…",
-  "e1a304bf7c2b8eb1": "Chave de API",
   "4e4c434d64935a3a": "Valor",
   "428d92940f992eef": "API key entered · Tap to edit",
   "d4865d642a47cb99": "Replace saved API key",
@@ -3861,7 +3868,7 @@
   "6d49600afc9dede2": "Nenhuma mensagem aguardando nesta fila.",
   "509a461bc24d0107": "Anexos",
   "7ac271fd763812bc": "Mensagem na fila",
-  "202218c66cf95127": "Enviado pelo T3 Code",
+  "793da8aabe5e5028": "Enviado pelo LibraOS Next",
   "79dc8f0e03d92a29": "Editando",
   "a4a5a4c55a65e00d": ["Ações da mensagem da fila ", ["number"]],
   "30acc752519ca54c": "Enviar agora",
@@ -10459,10 +10466,10 @@
   "1fd7c0cb1d18a70e": "Este link aponta para um pull request que o LibraOS Next não consegue ler.",
   "7e2a2a42f64ae9aa": "Este link não tem prompt.",
   "2a155246d7273fde": "Este link aponta para um repositório que o LibraOS Next não consegue ler.",
-  "f6dd82054d2c8b75": [
+  "674e03e553451b3d": [
     "Depois que você parar, ",
     ["environment"],
-    " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O T3 solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."
+    " envia a gravação para o OpenRouter. O OpenRouter escolhe quem executa seu modelo. O LibraOS Next solicita retenção zero de dados; sua conta do OpenRouter pode permitir retenção por segurança."
   ],
   "3dddfb8a85fbfab9": [
     "Depois que você parar, ",
@@ -11370,11 +11377,6 @@
   "f85063dff043ecce": ["Endereço ", ["url"], ". Mostrar os controles do navegador"],
   "c2e9b932ea44799a": "Sair do picture-in-picture",
   "ae2afe28c1d8d481": "Picture-in-picture",
-  "bf2f4d759855109b": ["Atualizar o LibraOS Next em ", ["environment"]],
-  "f7c3b225848fc261": [
-    ["environment"],
-    " executa uma versão do LibraOS Next que não consegue abrir suas páginas de localhost neste dispositivo. Atualize-o lá e tente novamente."
-  ],
   "ca6caf15eddf0fb3": "O envio foi recusado.",
   "1e1462aa94650d01": "Não foi possível salvar o download",
   "e0dba26c06830eb7": "Escolher arquivos",
@@ -11450,44 +11452,6 @@
   "607d719bf7cd6933": ["Ativar ", ["environment"]],
   "a35685d9ad9de747": "Carregando ambientes na nuvem vinculados.",
   "91ca3ba7b2f9d6b6": "Nenhum outro ambiente na nuvem vinculado.",
-  "7b9a03075114335f": [
-    ["device"],
-    " se conectou pelo ",
-    ["product"],
-    ". Se não foi você, remova-o em Configurações → Acesso no LibraOS Next desse computador."
-  ],
-  "554d14c4564e8b08": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dispositivo se conectou"],
-        "other": [["count"], " dispositivos se conectaram"]
-      }
-    ],
-    " pelo ",
-    ["product"],
-    ". Se não foi você, remova-os em Configurações → Acesso no LibraOS Next desse computador."
-  ],
-  "d9314d7b010a3c63": [
-    ["device"],
-    " se conectou pelo ",
-    ["product"],
-    ". Se não foi você, remova-o em Configurações → Acesso no LibraOS Next de cada computador."
-  ],
-  "c8894ac5c0cd8936": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " dispositivo se conectou"],
-        "other": [["count"], " dispositivos se conectaram"]
-      }
-    ],
-    " pelo ",
-    ["product"],
-    ". Se não foi você, remova-os em Configurações → Acesso no LibraOS Next de cada computador."
-  ],
   "30da3cd3e5597bc9": "O que tentar",
   "561f8e3097bf9636": ["Recolher detalhes de ", ["environment"]],
   "e3bd74271920fc48": ["Expandir detalhes de ", ["environment"]],
@@ -11633,6 +11597,13 @@
   "9365343721e022da": "Parar",
   "862c3a3d7cf1649b": "Não foi possível parar a tarefa.",
   "8ce8de303ddd34bc": "Parada solicitada",
+  "562f55db46891945": "O LibraOS Engine não concluiu o comando.",
+  "209ad3228229dad1": ["Salvar o workspace ", ["name"], "?"],
+  "eb5bbfdba54d8c28": "Para a máquina e mantém o disco. Reative-a para continuar.",
+  "24a7d7303afa38dc": "Salvar",
+  "327681699b706e04": "Workspaces",
+  "2ec3f1febc3ad7c2": "Abrir",
+  "98b3a7167174f473": "Reativar",
   "d3287679a6193a80": "Em execução",
   "26ea1bc60a71e117": "Aguardando você",
   "88c006afe247d287": "Oferecidas",
@@ -11687,6 +11658,38 @@
     ". Adicione-o na página de chaves de API do Console."
   ],
   "984bfdca346a813b": ["O ", ["product"], " não conseguiu ler a base de conhecimento hospedada."],
+  "bd1faca9b555c13a": "Criando",
+  "ff379dff39a814c8": "Iniciando",
+  "71fabbfb4d5a6e3a": "Em execução",
+  "dcd02be791ebae4c": "Salvando",
+  "0f9e5f41e8cb1567": "Salvo",
+  "93f5d449d5604fd9": "Reativando",
+  "32d62c7332b4382d": "Salvo no limite de gastos",
+  "1144616c0a1c350c": "Inacessível",
+  "05e9d81e013c1199": [["spent"], " do limite diário de ", ["limit"]],
+  "05b150ee3e8a1c79": [["spent"], " do limite mensal de ", ["limit"]],
+  "7a2f71104813a0a1": [["spent"], " hoje"],
+  "7662e89318d70ee1": [["spent"], " este mês"],
+  "57ec20ed0215b814": "Aberto em outro computador. Gerencie-o de lá.",
+  "a31ea9b50bb1433b": "Ele pode ser aberto quando estiver em execução.",
+  "22caf3a42b763f3f": "Ele está sendo salvo, então não pode ser aberto.",
+  "48c26efccc5c842c": "Ele está salvo. Reative-o para abri-lo.",
+  "33d2c16b50deb89c": "O gateway o salvou no limite de gastos. Ele pode ser reativado quando o limite permitir.",
+  "5757502329833091": "O gateway não consegue alcançá-lo, então ele não pode ser aberto.",
+  "775c44f999d274b4": "O Computing Gateway conectado está com os workspaces desativados.",
+  "13ac0a085358ff92": "Esta conexão não tem permissão para ver workspaces.",
+  "15d81fa86343ff1d": ["Não foi possível ler os workspaces do ", ["product"], "."],
+  "dfa0fa0fc5f1ce21": [
+    "Este ",
+    ["product"],
+    " não tem workspaces. Atualize-o no seu computador com ",
+    ["command"],
+    "."
+  ],
+  "b53179f755af4587": "Nenhum workspace. Abra um no LibraOS Next no seu computador.",
+  "d29b34f603b84187": "Esta conexão não pode abrir, salvar nem reativar workspaces.",
+  "63fb3b1e51993017": "Esta conexão não pode salvar nem reativar workspaces.",
+  "1e871b3e6516bc9c": "Esta conexão não pode abrir o terminal de um workspace.",
   "053322d31afcd8d2": "Abrindo no visualizador de arquivos...",
   "cf8945adc42c2347": "Arquivo parcial",
   "9aaf46b24c3eeb6f": "Pré-visualização limitada ao primeiro 1 MB. Salve ou compartilhe o arquivo para lê-lo por completo.",
@@ -11773,11 +11776,6 @@
     }
   ],
   "da26d922c7e1895b": ["Forçar parada de ", ["name"]],
-  "e60126e5c503d670": [
-    "Restam ",
-    ["free"],
-    " onde o LibraOS Next guarda seus dados e worktrees. Os agentes falham quando ele enche. Remova os worktrees de que você não precisa mais."
-  ],
   "c4664e872a13bbbb": "Filtrar threads por ambiente",
   "52df2c66071357de": "Filtrar threads por projeto",
   "e0b74d6b4e32d3af": "Redefinir filtros de threads",
@@ -11835,7 +11833,6 @@
   "6fe4f3dc8564a2e4": "Carregando mais issues",
   "916ef61df1b2381a": "Tentar carregar mais issues novamente",
   "ceb3277ddbff1866": "Carregar mais issues",
-  "b9c752fc64e90490": "Atualize o servidor do LibraOS Next do ambiente para navegar pelas issues.",
   "c0a2d58ea50122a3": "O rastreador recusou.",
   "f101ed3586e8039c": "Fechar paleta de comandos",
   "fc080539514cc277": "Pesquisar comandos, projetos e threads",
@@ -12387,7 +12384,7 @@
   "7b7075fbefa09a51": ["Remover a rota ", ["route"]],
   "8b2c656056276495": "Encontrada automaticamente",
   "e5b172ccc7d67441": "Pareado diretamente",
-  "58e50732a57c3e94": "Removido quando você sai do T3 Connect ou troca de conta.",
+  "27247ca1d816a065": "Removido quando você sai do LibraOS ou troca de conta.",
   "3d4be11b053efa4a": ["Rota ", ["position"], " de ", ["count"]],
   "ebecc712208e02ad": [["address"], " · encontrada automaticamente"],
   "5a6ecd53c23f1ef1": [["address"], " · pareado diretamente"],
@@ -12458,7 +12455,7 @@
   "06159fe223ae0433": "Pular blocos de código",
   "95be9183d2878d55": "Parar prévia",
   "92d17671e6a4dff8": "Reproduzir prévia",
-  "184c28e16922152d": "Este é o T3 Code. A resposta do seu agente está pronta para ser lida em voz alta.",
+  "3dbccec4272b083c": "Este é o LibraOS Next. A resposta do seu agente está pronta para ser lida em voz alta.",
   "8ed56457c94b3078": "É executado no ambiente selecionado, então as respostas são lidas sem sair dele.",
   "635dac88b4f0e978": ["Cancelar o download de ", ["name"]],
   "f3df412f1662e110": [["percent"], "% baixado"],
@@ -12742,7 +12739,6 @@
   "2c1b72057929c0eb": ["Remover ", ["item"]],
   "77047002ac470dc7": "On a Mac, clone new worktrees from a checkout cached in the LibraOS Next home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "22a18840ed2b93cd": "Os agentes não enviam feedback para a equipe do LibraOS Next.",
-  "f892186c565a989b": "Os agentes também relatam por conta própria os problemas que encontram no LibraOS Next.",
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
@@ -13299,7 +13295,6 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendente",
   "c2cd1abeed1da46d": "Compactação do contexto",
-  "793da8aabe5e5028": "Enviado pelo LibraOS Next",
   "c37f986818531665": "Editar mensagem pendente",
   "de5331276861cb54": "Copiar mensagem",
   "afe99176d9110617": "Criar fork a partir desta resposta",
@@ -14202,7 +14197,6 @@
   ],
   "a8820c942835b549": "Remover desta thread",
   "91a95f78cd6ddb01": "O repositório continua rastreado pelo projeto",
-  "7972b771c0723991": "Não é um repositório Git",
   "807d91669205d59a": [["branch"], " · Limpo"],
   "208c7decf40ae86b": [
     ["branch"],

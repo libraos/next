@@ -183,6 +183,15 @@ export function gatewayOriginOf(value: string): string | null {
   return url.protocol === "https:" || (url.protocol === "http:" && loopback) ? url.origin : null;
 }
 
+/** A saved gateway as the key input Engine takes; one without a key, or gone, stays `use` and is refused. */
+export function savedGatewayKeyInput(
+  input: AgentdWorkspaceGatewayKeyInput,
+  saved: { readonly base: string; readonly key: string | null } | null,
+): AgentdWorkspaceGatewayKeyInput {
+  if (input.action !== "use" || saved === null || saved.key === null) return input;
+  return { action: "set", url: saved.base, key: saved.key };
+}
+
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
 function workspaceGatewayKeyOf(output: Output, secret: string): AgentdWorkspaceGatewayKey {
   const refusal = lines(output.stdout)
@@ -506,6 +515,8 @@ export const makeWorkspaces = ({
           yield* engine(["workspace", "credential", "clear", "--json"], "30 seconds"),
           "",
         );
+      // ws.ts turns a saved gateway into its address and key before it gets here.
+      if (input.action === "use") return refused("Providers has no key saved for that gateway.");
       const origin = gatewayOriginOf(input.url);
       if (origin === null) return refused("Enter the gateway’s address, starting with https://.");
       const secret = input.key.trim();

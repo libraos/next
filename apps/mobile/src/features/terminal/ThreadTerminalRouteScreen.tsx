@@ -94,6 +94,7 @@ import {
 import { createTerminalPasteSession } from "./terminalPaste";
 import { cacheTerminalGridSize, getCachedTerminalGridSize } from "./terminalUiState";
 import { getKeyboardShowEpoch, subscribeKeyboardShowing } from "./terminalKeyboardShowing";
+import { workspaceTerminalTarget } from "../engine/workspaceTerminal";
 
 function TerminalHeader(props: {
   readonly subtitle: string;
@@ -108,7 +109,8 @@ function TerminalHeader(props: {
   readonly onCloseTerminal: () => void;
   readonly onDecreaseFontSize: () => void;
   readonly onIncreaseFontSize: () => void;
-  readonly onOpenNewTerminal: () => void;
+  /** Absent for a workspace's SSH terminal: a new shell would run on this computer, not in it. */
+  readonly onOpenNewTerminal?: () => void;
   readonly onSelectTerminal: (terminalId: string) => void;
 }) {
   const gt = useGT();
@@ -203,16 +205,20 @@ function TerminalHeader(props: {
                     selected: session.terminalId === props.terminalId,
                     onPress: () => props.onSelectTerminal(session.terminalId),
                   })),
-                  {
-                    id: "terminal-new",
-                    disabled: !props.canOperateTerminal,
-                    title: gt`Open new terminal`,
-                    icon: "plus",
-                    subtitle: basename(props.workspaceRoot)
-                      ? gt`Start another shell in ${{ folder: basename(props.workspaceRoot) }}`
-                      : gt`Start another shell in this workspace`,
-                    onPress: props.onOpenNewTerminal,
-                  },
+                  ...(props.onOpenNewTerminal === undefined
+                    ? []
+                    : [
+                        {
+                          id: "terminal-new",
+                          disabled: !props.canOperateTerminal,
+                          title: gt`Open new terminal`,
+                          icon: "plus",
+                          subtitle: basename(props.workspaceRoot)
+                            ? gt`Start another shell in ${{ folder: basename(props.workspaceRoot) }}`
+                            : gt`Start another shell in this workspace`,
+                          onPress: props.onOpenNewTerminal,
+                        },
+                      ]),
                 ],
               },
             ]
@@ -297,9 +303,15 @@ type ThreadTerminalRouteScreenProps = StaticScreenProps<{
   readonly environmentId: string;
   readonly threadId: string;
   readonly terminalId?: string;
+  /** A LibraOS Engine workspace's SSH terminal, which belongs to no thread. */
+  readonly workspace?: string;
+  readonly cwd?: string;
 }>;
 
 type ThreadSelection = ReturnType<typeof useThreadSelection>;
+type TerminalSelection = Pick<ThreadSelection, "selectedEnvironmentConnection"> & {
+  readonly selectedThreadProject: { readonly title: string; readonly workspaceRoot: string } | null;
+};
 
 function useTerminalAccess(environmentId: EnvironmentId | null) {
   const session = useEnvironmentQuery(
@@ -323,8 +335,13 @@ function useTerminalAccess(environmentId: EnvironmentId | null) {
 export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps) {
   const connectionsReady = useConnectionsReady();
   const params = props.route.params;
-  const selection = useThreadSelection();
-  const { selectedThread } = selection;
+  const threadSelection = useThreadSelection();
+  const workspaceTerminal = workspaceTerminalTarget(params);
+  const selectedThread = threadSelection.selectedThread ?? workspaceTerminal?.thread ?? null;
+  const selection: TerminalSelection =
+    workspaceTerminal === null
+      ? threadSelection
+      : { ...threadSelection, selectedThreadProject: workspaceTerminal.project };
   const routeEnvironmentIdRaw = firstRouteParam(params.environmentId);
   const routeEnvironmentId = routeEnvironmentIdRaw
     ? EnvironmentId.make(routeEnvironmentIdRaw)
@@ -407,8 +424,11 @@ function readLiveTerminalSessions(
 function ThreadTerminal(props: {
   readonly params: ThreadTerminalRouteScreenProps["route"]["params"];
   readonly routeEnvironmentId: EnvironmentId | null;
-  readonly selection: ThreadSelection;
-  readonly thread: NonNullable<ThreadSelection["selectedThread"]>;
+  readonly selection: TerminalSelection;
+  readonly thread: Pick<
+    NonNullable<ThreadSelection["selectedThread"]>,
+    "environmentId" | "id" | "worktreePath"
+  >;
   readonly terminalId: string;
   readonly hasExplicitTerminalId: boolean;
   readonly access: ReturnType<typeof useTerminalAccess>;
@@ -908,7 +928,9 @@ function ThreadTerminal(props: {
         onCloseTerminal={handleCloseTerminal}
         onDecreaseFontSize={handleDecreaseFontSize}
         onIncreaseFontSize={handleIncreaseFontSize}
-        onOpenNewTerminal={handleOpenNewTerminal}
+        onOpenNewTerminal={
+          firstRouteParam(params.workspace) === null ? handleOpenNewTerminal : undefined
+        }
         onSelectTerminal={handleSelectTerminal}
       />
 

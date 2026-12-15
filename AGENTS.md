@@ -4,7 +4,7 @@ This repository is AgentD Next, a fork of T3 Code that keeps following upstream 
 
 - agentd is the authority. The app reads tasks, approvals and worker state from agentd and keeps no copy of its own as the truth.
 - No upstream name, icon or hosted service (app.t3.codes, T3 Connect, update feeds, stores) ships in our builds.
-- No model access in the app. A default agent is allowed; the other providers stay equal in features: what works for Claude Code must hold for Codex, opencode and Pi, or say why not.
+- Next is LibraOS's client, and the LibraOS Gateway is its default way to models. Features built on LibraOS services need a LibraOS account; plain agent sessions also run on the person's own subscription or key. The app never calls a model itself. A default agent is allowed; the other providers stay equal in features: what works for Claude Code must hold for Codex, opencode and Pi, or say why not.
 - Our code lives under `agentd/`, `apps/web/src/components/agentd/` and `apps/server/src/agentd/` where it can.
 - Each change to an upstream file is small and listed, one line per file with the reason, in `agentd/patches/<issue>-<slug>.md`.
 - How we merge upstream and resolve its conflicts: [agentd/UPSTREAM.md](agentd/UPSTREAM.md).

@@ -10,7 +10,7 @@ Turn on **Settings → Labs → Workflows** on the server that will run them (or
 
 ## Create a workflow
 
-Place `.ts` files in `~/.agentd-desktop/workflows/` (or the path in `T3CODE_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.
+Place `.ts` files in `~/.agentd-desktop/workflows/` (or the path in `LIBRAOS_NEXT_WORKFLOWS`). The server watches the folder and hot-reloads valid edits.
 
 - **With an agent (recommended)**: Copy the [workflow skill](../../skills/t3-workflows/SKILL.md) into your agent's skills folder (e.g. `~/.claude/skills/` or `~/.agents/skills/`) and describe what you want.
 - **Directly**: Edit files in `~/.agentd-desktop/workflows/` or use **Definitions** on the Workflows page (**Open workflows** in the command palette; saving/deleting in the app requires terminal access).
@@ -75,6 +75,8 @@ lnext workflow store set <key> '<json>'
 - Avoid nesting `within` on the same pool name (or a workflow's own concurrency pool), and avoid holding a lock across `invoke` if the child needs the same pool. Step names starting with `@pool:` are reserved.
 
 ## Triggers
+
+Triggered runs start on this computer's server, so they start only while it is on; one due while it is off or asleep waits or is skipped. Work a run hands to Cloud Workers runs on your LibraOS account and goes on while the computer is off.
 
 - **Schedules**: `every` runs on an interval; `daily` runs at a local time of day (skipped if missed by >10 minutes while offline).
 - **Webhooks**: Run `lnext workflow hooks` to get each hook's secret path (prepend your server URL). Deduplicates retries by delivery header (e.g. `X-GitHub-Delivery`), rejects bodies >1 MiB, and rate-limits to 60 runs/min (`429`). Blocked if managed policy disables webhooks.

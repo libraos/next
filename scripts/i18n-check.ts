@@ -5,6 +5,8 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 
+import { checkUpstreamNames } from "./agentd-upstream-names.ts";
+
 const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
 const root = NodePath.resolve(import.meta.dirname, "..");
 let failed = false;
@@ -20,6 +22,19 @@ for (const app of APPS) {
     failed = true;
     console.error(`${app}: catalogs are out of date\n${gt.stdout}${gt.stderr}`);
   }
+}
+
+const upstreamNames = checkUpstreamNames();
+for (const finding of upstreamNames) {
+  console.error(
+    `${finding.app} ${finding.locale}.json ${finding.key} names upstream: ${finding.message}`,
+  );
+}
+if (upstreamNames.length > 0) {
+  failed = true;
+  console.error(
+    "\nSay LibraOS Next instead, or add the key to agentd/upstream-names.allow.json with the reason it stays.",
+  );
 }
 
 if (failed) {

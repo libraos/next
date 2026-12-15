@@ -8,9 +8,11 @@ import { msg, useGT } from "gt-react-native";
 import * as Dialog from "./Dialog";
 import { useContext, useEffect, useEffectEvent, useState, type ComponentType } from "react";
 
+import { isRelayAssetUrl } from "../../features/agentd/relay/relayAssets";
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
 import {
   downloadAndShareAttachment,
+  downloadAttachmentForPreview,
   nativeViewerErrorMessage,
   shareLocalAttachment,
 } from "../../lib/attachmentDownload";
@@ -70,7 +72,7 @@ async function resolvePreviewUri(
   item: FilePreviewItem,
   signal: AbortSignal,
 ): Promise<ResolvedPreviewUri | null> {
-  if ("uri" in item) return { uri: item.uri };
+  if ("uri" in item) return relayPreviewCopy(item, item.uri, signal);
   if ("attachment" in item) {
     return loadLocalAttachmentPreview(item.attachment, signal).catch((error: unknown) => {
       throw new PreviewResolutionError({
@@ -96,7 +98,30 @@ async function resolvePreviewUri(
         fallbackMessage: remotePreviewFailureMessage(error),
       });
     });
-  return { uri: url + (item.srcFragment ?? "") };
+  return relayPreviewCopy(item, url + (item.srcFragment ?? ""), signal);
+}
+
+// Quick Look, ACTION_VIEW and the image viewer cannot resolve relay addresses, so they open a
+// copy downloaded through the relay.
+async function relayPreviewCopy(
+  item: FilePreviewItem,
+  uri: string,
+  signal: AbortSignal,
+): Promise<ResolvedPreviewUri | null> {
+  if (!isRelayAssetUrl(uri)) return { uri };
+  return downloadAttachmentForPreview({
+    url: uri,
+    attachment: {
+      name: filePreviewName(item),
+      mimeType: item.mimeType ?? "application/octet-stream",
+    },
+    signal,
+  }).catch((error: unknown) => {
+    throw new PreviewResolutionError({
+      cause: error,
+      fallbackMessage: m(msg("Check the connection and try again.")),
+    });
+  });
 }
 
 // Shares from the unresolved item so remote URLs refresh and draft files take their own lease.
@@ -128,7 +153,7 @@ function ResolvedFilePreview(
   const selectedIndex = items.findIndex((item) => filePreviewKey(item) === selectedKey);
   // Undefined while resolving, null once it cannot be.
   const [uris, setUris] = useState<readonly (string | null | undefined)[]>(() =>
-    items.map((item) => ("uri" in item ? item.uri : undefined)),
+    items.map((item) => ("uri" in item && !isRelayAssetUrl(item.uri) ? item.uri : undefined)),
   );
   const onResolutionError = useEffectEvent((error: PreviewResolutionError) => {
     if (props.onOpenError) props.onOpenError(error.cause);
@@ -143,7 +168,7 @@ function ResolvedFilePreview(
     const settle = (index: number, uri: string | null) =>
       setUris((current) => current.map((value, at) => (at === index ? uri : value)));
     items.forEach((item, index) => {
-      if ("uri" in item) return;
+      if ("uri" in item && !isRelayAssetUrl(item.uri)) return;
       void resolvePreviewUri(item, controller.signal).then(
         (resolved) => {
           if (controller.signal.aborted) return resolved?.dispose?.();

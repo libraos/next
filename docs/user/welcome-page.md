@@ -18,13 +18,18 @@ unreadable settings with defaults.
 
 ## Agents
 
-The first row is **LibraOS**: models through LibraOS Gateway, paid as you go,
-with no agent to install. **Sign in** opens LibraOS in your browser; sign in or
+The first row is **LibraOS**: one account for cloud workers that keep going
+while this computer is off, all your computers and your phone, and models with
+no agent to install. You do not need it for your own agents, which keep their
+own sign-in and billing. **Sign in** opens LibraOS in your browser; sign in or
 create an account there and click **Approve**. Until you do, the page shows only
 the code to check, **Open LibraOS again** and **Cancel**; a code that expired
 offers **Get a new code**. Once you are connected, the row names the Gateway's
 agents that are ready and your balance, and **Manage** opens the LibraOS Gateway
 screen. When the credits are used up, the row says so and offers **Buy credits**.
+If the Gateway rejects this computer's key, only the Gateway's models are
+unavailable: the row says so and offers **Reconnect**, and the rest of the
+account still works.
 
 Below it, the Welcome page checks Claude Code, Codex, and opencode on the selected
 computer. Open **More agents** to see other agents or browse the ACP Registry. You
@@ -125,12 +130,26 @@ credits have run out.** Buy credits, then press **Retry** to continue where the
 agent stopped. Pi cannot resume a turn, so with Pi send a message instead.
 Starting a cloud worker without enough credit offers **Buy credits** too.
 
+A Claude turn that stops for billing says which account ran out. Only **Your
+LibraOS credits have run out** is your LibraOS balance. If it says the LibraOS
+Gateway's model provider refused the request, your balance and your Claude plan
+are fine and signing in again will not help: try again later, or pick
+**Claude Code** to use your own Claude login. A refusal from your own Claude
+plan or Anthropic API key names that account instead.
+
 When your plan's limit is reached, the card says until when. Buying more
 credits does not help while **Use credits after the plan limit** is off: press
 **Use credits to keep going**, confirm, and the agent continues on your credits
 (or send a message, for an agent that cannot resume). With no credits left, buy
 some as well. Turn the setting off or on again on the LibraOS card in
 **Settings → Providers**. On a team, only the owner can change it.
+
+LibraOS sometimes gives a plan **usage limit resets**. They show on the LibraOS
+card under **Usage limit resets**, each with its expiry date. **Use reset**
+restores the plan's 5-hour limit, its weekly limit, or both, at once; the
+monthly allowance stays as it is, so a reset cannot help once the month is used
+up. Each reset works once, and **History** lists the ones used or expired. On a
+team, only the owner can use one; members see how many the team has.
 
 ### LibraOS plans
 
@@ -208,11 +227,11 @@ key it already holds for Cloud Workers; LibraOS Next never reads that key.
 
 While it is on, the row shows how many documents your workspace holds and their size. **Turn off**
 stops the uploads. The copy already uploaded stays in your workspace unless you also choose to
-delete it; to delete it later, run `libraos-core cloud disconnect --delete` in a terminal.
+delete it; to delete it later, run `libraos-engine cloud disconnect --delete` in a terminal.
 
 When it cannot be turned on, the row says why: LibraOS Engine is not set up, its End User
-Agreement is not accepted yet (run `libraos-core init` in a terminal), LibraOS Engine is too old
-(`libraos-core upgrade`), your key lacks the knowledge scope (change the key on Console's API keys
+Agreement is not accepted yet (run `libraos-engine init` in a terminal), LibraOS Engine is too old
+(`libraos-engine upgrade`), your key lacks the knowledge scope (change the key on Console's API keys
 page), or a local Runtime is configured, which LibraOS Engine searches instead. Turning it on or off
 needs maintain access to the environment. On a phone, the LibraOS Engine screen shows the same
 state, or why it is unavailable; turn it on or off on your computer, where the upload is previewed.

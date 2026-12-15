@@ -39,6 +39,7 @@ vi.mock("./AgentdIndicator", () => ({
 }));
 vi.mock("./WorkerPermissionMode", () => ({ WorkerPermissionModeRow: () => null }));
 vi.mock("./WorkerGatewaySettings", () => ({ WorkerGatewaySettings: () => null }));
+vi.mock("./WorkerProviderSettings", () => ({ WorkerProviderSettings: () => null }));
 vi.mock("./LocalWorkerLimitRow", () => ({ LocalWorkerLimitRow: () => null }));
 vi.mock("./RunTasksOnSetting", () => ({
   RunTasksOnSetting: () => null,

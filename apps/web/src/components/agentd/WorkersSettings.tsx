@@ -26,6 +26,7 @@ import {
   useCloudWorkersChecklistShown,
 } from "./RunTasksOnSetting";
 import { WorkerGatewaySettings } from "./WorkerGatewaySettings";
+import { WorkerProviderSettings } from "./WorkerProviderSettings";
 import { WorkerPermissionModeRow } from "./WorkerPermissionMode";
 import { parseDefaultBudget } from "./agentdVisibility.logic";
 import { budgetDollars } from "./startTask.logic";
@@ -110,6 +111,9 @@ export function WorkersSettings() {
       </SettingsSection>
       {status?.setUp === true && environmentId !== null ? (
         <WorkerGatewaySettings environmentId={environmentId} />
+      ) : null}
+      {status?.setUp === true && environmentId !== null ? (
+        <WorkerProviderSettings environmentId={environmentId} />
       ) : null}
       <SettingsSection id="workers-cloud" title={gt`Cloud Workers`}>
         <SettingsRow

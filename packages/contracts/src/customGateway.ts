@@ -52,6 +52,57 @@ export function customGatewayWorkerUrl(agent: CustomGatewayAgent, url: string): 
   return agent === "claude" ? origin : `${origin}/v1`;
 }
 
+/**
+ * Why a cloud task cannot run on a gateway: Engine sends it only to a public https endpoint on
+ * port 443 with nothing of a credential in its URL. Null when Engine can take it; a name that
+ * resolves to a private address is Engine's to find.
+ */
+export type CustomGatewayCloudProblem = "not-https" | "port" | "credentials" | "private";
+
+const PRIVATE_NAME = /(?:^|\.)(?:localhost|local|internal|lan|home\.arpa|intranet|corp)$/;
+
+function privateIpv4(host: string): boolean {
+  const parts = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(host);
+  if (parts === null) return false;
+  const [a, b] = [Number(parts[1]), Number(parts[2])];
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+function privateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.$/, "");
+  if (host.startsWith("[")) {
+    const ip = host.slice(1, -1);
+    return ip === "::" || ip === "::1" || /^f[cd]|^fe[89ab]|^::ffff:/.test(ip);
+  }
+  return privateIpv4(host) || PRIVATE_NAME.test(host) || !host.includes(".");
+}
+
+export function customGatewayCloudProblem(url: string): CustomGatewayCloudProblem | null {
+  const parsed = URL.parse(url.trim());
+  if (parsed === null || parsed.protocol !== "https:") return "not-https";
+  if (parsed.port !== "" && parsed.port !== "443") return "port";
+  if (
+    parsed.username !== "" ||
+    parsed.password !== "" ||
+    parsed.search !== "" ||
+    parsed.hash !== ""
+  )
+    return "credentials";
+  return privateHost(parsed.hostname) ? "private" : null;
+}
+
+/** Engine's `--model-endpoint` for a gateway: OpenAI's API under `/v1`, Anthropic's at the root. */
+export const customGatewayCloudEndpoint = (format: CustomGatewayFormat, url: string): string =>
+  customGatewayWorkerUrl(format === "anthropic" ? "claude" : "codex", url);
+
 /** What a gateway's model makes when it is not a chat model; agents cannot chat with it. */
 export const CustomGatewayMediaKind = Schema.Literals(["video", "image", "audio", "other"]);
 export type CustomGatewayMediaKind = typeof CustomGatewayMediaKind.Type;

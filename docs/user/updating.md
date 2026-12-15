@@ -45,10 +45,10 @@ With a mirror set, the desktop app checks the mirror instead.
 
 A server you run with `lnext` from the desktop app updates with the app. The
 `lnext update` command and the **Update server** action for remote servers
-need a release mirror: set `T3CODE_RELEASE_BASE_URL` on the server's machine to a
+need a release mirror: set `LIBRAOS_NEXT_RELEASE_BASE_URL` on the server's machine to a
 mirror laid out like a GitHub release's downloads, or use the managed policy's
 `updates.feedUrl`. Without one they report "Updates are not configured for this
-build" and make no network request. With `T3CODE_RELEASE_BASE_URL` set, the server also
+build" and make no network request. With `LIBRAOS_NEXT_RELEASE_BASE_URL` set, the server also
 looks up release information for the npm package `lnext`, through `npm` or, when npm is not
 installed, the public npm registry. For a server built from source, update it with
 `git pull` and a rebuild.
@@ -118,7 +118,7 @@ After a successful provider CLI update, LibraOS Next refreshes model discovery f
 every enabled instance of that provider using its own configuration. Connected
 clients receive the refreshed catalogs automatically. The model catalog is the
 one bundled with the release; a server downloads a newer one only when
-`T3CODE_MODEL_MANIFEST_URL` names it and provider update checks are on.
+`LIBRAOS_NEXT_MODEL_MANIFEST_URL` names it and provider update checks are on.
 
 Provider updates do not restart running chats. An existing session can keep
 using the previous CLI until it ends. If discovery fails, check the provider

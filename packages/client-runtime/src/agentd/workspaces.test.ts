@@ -1,7 +1,13 @@
 import type { AgentdWorkspace } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { dashShown, workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
+import {
+  dashShown,
+  workspaceActions,
+  workspaceBudget,
+  workspaceCanOpen,
+  workspacePollMs,
+} from "./workspaces.ts";
 
 const DEV: AgentdWorkspace = {
   name: "dev",
@@ -65,6 +71,23 @@ describe("workspaceActions", () => {
     for (const state of ["creating", "starting", "saving", "waking"] as const)
       expect(workspaceActions({ ...DEV, state })).toEqual([]);
     expect(workspaceActions({ ...DEV, localKey: false })).toEqual([]);
+  });
+});
+
+describe("workspaceCanOpen", () => {
+  it("opens only a running workspace this computer opened", () => {
+    expect(workspaceCanOpen(DEV)).toBe(true);
+    expect(workspaceCanOpen({ ...DEV, localKey: false })).toBe(false);
+    for (const state of [
+      "creating",
+      "starting",
+      "saving",
+      "saved",
+      "waking",
+      "saved_at_limit",
+      "unreachable",
+    ] as const)
+      expect(workspaceCanOpen({ ...DEV, state })).toBe(false);
   });
 });
 

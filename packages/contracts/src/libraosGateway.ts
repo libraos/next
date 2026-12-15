@@ -243,6 +243,53 @@ export const LibraosPlanOverageResult = Schema.Union([
 ]);
 export type LibraosPlanOverageResult = typeof LibraosPlanOverageResult.Type;
 
+/**
+ * A running plan's use as Console reports it with the balance: shares of the allowance, never an
+ * amount. A window is the 5-hour, weekly or monthly limit.
+ */
+export const LibraosPlanUsage = Schema.Struct({
+  /** The plan month's share used; null when Console named none. */
+  usedPercent: Schema.NullOr(Schema.Finite),
+  windows: Schema.Array(
+    Schema.Struct({
+      name: Schema.Literals(["5h", "7d", "month"]),
+      usedPercent: Schema.Finite,
+      /** The share open Cloud Worker jobs hold of the month; null with none. */
+      reservedPercent: Schema.NullOr(Schema.Finite),
+      resetsAt: Schema.NullOr(Schema.String),
+    }),
+  ),
+  /** When the plan month resets (RFC 3339). */
+  resetsAt: Schema.NullOr(Schema.String),
+});
+export type LibraosPlanUsage = typeof LibraosPlanUsage.Type;
+
+/**
+ * One person's use of a Team's monthly allowance, as Console tells the team's owner: shares only,
+ * never an amount. The limit fields are null for someone with no limit.
+ */
+export const LibraosTeamMemberUsage = Schema.Struct({
+  email: Schema.String,
+  owner: Schema.Boolean,
+  usedPercent: Schema.Finite,
+  /** What their running Cloud Worker jobs reserved and have not used; null with none. */
+  reservedPercent: Schema.NullOr(Schema.Finite),
+  limitPercent: Schema.NullOr(Schema.Finite),
+  /** How much of their limit is used or reserved. */
+  limitUsedPercent: Schema.NullOr(Schema.Finite),
+  /** The limit is the team's default for members, as they have none of their own. */
+  limitDefault: Schema.Boolean,
+});
+export type LibraosTeamMemberUsage = typeof LibraosTeamMemberUsage.Type;
+
+/** Each person's use of the Team plan, the owner first; empty without a Team plan. */
+export const LibraosTeamUsage = Schema.Struct({
+  /** When the plan month, and each person's use with it, resets (RFC 3339). */
+  resetsAt: Schema.NullOr(Schema.String),
+  members: Schema.Array(LibraosTeamMemberUsage),
+});
+export type LibraosTeamUsage = typeof LibraosTeamUsage.Type;
+
 /** The connected key's account balance, as Console reports it to the account's owner. */
 export const LibraosGatewayOwnerCredits = Schema.Struct({
   availableUsd: Schema.Finite,
@@ -253,7 +300,14 @@ export const LibraosGatewayOwnerCredits = Schema.Struct({
   /** The amounts a checkout may buy; the only ones the app offers. */
   amountsUsd: Schema.Array(Schema.Finite),
   creditsUrl: Schema.String,
-  plan: Schema.NullOr(Schema.Struct({ name: Schema.String, overage: Schema.Boolean })),
+  plan: Schema.NullOr(
+    Schema.Struct({
+      name: Schema.String,
+      overage: Schema.Boolean,
+      /** Absent when Console sent no use (no running plan, or an older Console or server). */
+      usage: Schema.optionalKey(LibraosPlanUsage),
+    }),
+  ),
   /** Absent from an older server, null from a Console that does not route tasks yet. */
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
 });
@@ -284,6 +338,8 @@ export const LibraosGatewayMemberCredits = Schema.Struct({
       name: Schema.String,
       /** Null when the owner set no limit of the member's own. */
       memberLimit: Schema.NullOr(LibraosGatewayMemberLimit),
+      /** The team plan's use; absent when Console sent none. */
+      usage: Schema.optionalKey(LibraosPlanUsage),
     }),
   ),
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
@@ -306,6 +362,62 @@ export const libraosOwnerCredits = (
 export const libraosMemberCredits = (
   credits: LibraosGatewayCredits | null | undefined,
 ): LibraosGatewayMemberCredits | null => (credits != null && "member" in credits ? credits : null);
+
+/** A usage limit reset restores the plan's 5-hour limit, its weekly limit, or both (`full`). */
+export const LibraosPlanResetKind = Schema.Literals(["full", "five_hour", "weekly"]);
+export type LibraosPlanResetKind = typeof LibraosPlanResetKind.Type;
+
+/** A reset an admin granted the plan's account, not used yet. */
+export const LibraosPlanReset = Schema.Struct({
+  id: Schema.String,
+  kind: LibraosPlanResetKind,
+  /** RFC 3339. */
+  expiresAt: Schema.String,
+});
+export type LibraosPlanReset = typeof LibraosPlanReset.Type;
+
+export const LibraosPlanResetPast = Schema.Struct({
+  id: Schema.String,
+  kind: LibraosPlanResetKind,
+  state: Schema.Literals(["used", "expired", "revoked"]),
+  /** When it was used, expired or was revoked (RFC 3339). */
+  at: Schema.String,
+});
+export type LibraosPlanResetPast = typeof LibraosPlanResetPast.Type;
+
+/** The account's usage limit resets (GET /v1/plan/resets); a team member's key reads the team's. */
+export const LibraosPlanResets = Schema.Struct({
+  /** Only the plan's owner may use one. */
+  canUse: Schema.Boolean,
+  available: Schema.Array(LibraosPlanReset),
+  history: Schema.Array(LibraosPlanResetPast),
+});
+export type LibraosPlanResets = typeof LibraosPlanResets.Type;
+
+export const LibraosPlanResetUseInput = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+});
+export type LibraosPlanResetUseInput = typeof LibraosPlanResetUseInput.Type;
+
+/** Why Console refused a reset; `unknown`: it knows no such grant (404). */
+export const LibraosPlanResetRefusal = Schema.Literals([
+  "used",
+  "expired",
+  "revoked",
+  "nothing_to_reset",
+  "month_used_up",
+  "owner_only",
+  "no_plan",
+  "unknown",
+]);
+export type LibraosPlanResetRefusal = typeof LibraosPlanResetRefusal.Type;
+
+export const LibraosPlanResetUseResult = Schema.Union([
+  /** The windows are restored; the balance read again shows them. */
+  Schema.Struct({ used: Schema.Literal(true) }),
+  Schema.Struct({ refused: LibraosPlanResetRefusal }),
+]);
+export type LibraosPlanResetUseResult = typeof LibraosPlanResetUseResult.Type;
 
 export const LibraosGatewayCheckoutInput = Schema.Struct({
   usd: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 100_000 })),

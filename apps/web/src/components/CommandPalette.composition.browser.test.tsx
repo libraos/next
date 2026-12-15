@@ -15,6 +15,8 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { filesystemEnvironment } from "../state/filesystem";
 import { projectEnvironment } from "../state/projects";
 import { sourceControlEnvironment } from "../state/sourceControl";
+import { vcsEnvironment } from "../state/vcs";
+import { toastManager } from "./ui/toast";
 
 const createdProject = {
   _tag: "Success",
@@ -40,6 +42,7 @@ const scopes = vi.hoisted(() => ({
       }) => Promise<{ _tag: "Success"; value: Partial<EnvironmentProject> }>
     >(),
   waitForProject: vi.fn<() => Promise<EnvironmentProject | undefined>>(),
+  readFolderStatus: vi.fn<() => Promise<{ _tag: "Success"; value: { isRepo: boolean } }>>(),
 }));
 const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = false) => {
   scopes.denied = deniedScope;
@@ -56,6 +59,9 @@ const setup = (deniedScope?: string, sourceControl?: unknown, isBrowsePending = 
   });
   scopes.isBrowsePending = isBrowsePending;
   scopes.waitForProject.mockReset().mockResolvedValue(undefined);
+  scopes.readFolderStatus
+    .mockReset()
+    .mockResolvedValue({ _tag: "Success", value: { isRepo: true } });
 };
 
 vi.mock("@effect/atom-react", async (original) => ({
@@ -106,7 +112,9 @@ vi.mock("../state/use-atom-command", () => ({
         ? scopes.addProject
         : command === projectEnvironment.moveThreadWorkspace
           ? scopes.moveWorkspace
-          : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
+          : command === vcsEnvironment.refreshLocalStatusForPicker
+            ? scopes.readFolderStatus
+            : async () => ({ _tag: "Success", value: { projectId: "project-cloned" } }),
 }));
 vi.mock("../state/use-atom-query-runner", () => ({
   // Doubles as the add-project folder scan, which finds nothing to track.
@@ -286,6 +294,51 @@ async function submitProjectAdd(source: string, input: string, draftId?: DraftId
   await page.getByRole("combobox").fill(input);
   await userEvent.keyboard("{Enter}");
 }
+
+it.each([
+  { picked: false, isRepo: false, warned: true },
+  { picked: true, isRepo: false, warned: true },
+  { picked: false, isRepo: true, warned: false },
+])(
+  "warns after adding a local folder only when it is not in a Git repository (%j)",
+  async (row) => {
+    setup();
+    scopes.readFolderStatus.mockResolvedValue({ _tag: "Success", value: { isRepo: row.isRepo } });
+    using toast = vi.spyOn(toastManager, "add");
+    using _bridge = stubGlobal(
+      "desktopBridge",
+      row.picked
+        ? { getWslState: async () => null, pickFolder: async () => "/workspace/plain" }
+        : undefined,
+    );
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    if (row.picked) {
+      await act(() => openCommandPalette({ open: "add-project" }));
+      await page.getByText("Local folder", { exact: true }).click();
+      await page.getByRole("button", { name: /^Open in / }).click();
+    } else {
+      await submitProjectAdd("Local folder", "/workspace/plain");
+    }
+    await vi.waitFor(() =>
+      expect(scopes.readFolderStatus).toHaveBeenCalledExactlyOnceWith({
+        environmentId: "local",
+        input: { cwd: "/workspace/plain", omitResult: false },
+      }),
+    );
+    // The palette's handler was attached first, so it has run once this settles.
+    await act(() => scopes.readFolderStatus.mock.results[0]?.value);
+    const warnings = toast.mock.calls.filter(
+      ([options]) => options.title === "Not a Git repository",
+    );
+    expect(warnings.map(([options]) => options.description)).toEqual(
+      row.warned
+        ? [
+            "/workspace/plain is not in a Git repository. The project works, but worktrees and checkpoints need Git.",
+          ]
+        : [],
+    );
+  },
+);
 
 const environmentId = EnvironmentId.make("local");
 

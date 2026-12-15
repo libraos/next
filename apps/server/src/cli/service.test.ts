@@ -116,6 +116,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       env: "T3CODE_HOST=::\n",
       expected: "T3CODE_HOST=::\n",
     },
+    {
+      label: "a host set under the new name",
+      installed: false,
+      env: "LIBRAOS_NEXT_HOST=::\n",
+      expected: "LIBRAOS_NEXT_HOST=::\n",
+    },
   ])("install keeps $label off the local network only when it is new", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -19,6 +19,8 @@ import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
+  | "/settings/account"
+  | "/settings/team"
   | "/settings/projects"
   | "/settings/general"
   | "/settings/diagnostics"
@@ -30,6 +32,7 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/providers"
   | "/settings/workers"
+  | "/settings/workspaces"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -105,6 +108,8 @@ export interface SettingsSearchAvailability {
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+  "/settings/account": msg("Account"),
+  "/settings/team": msg("Team"),
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -115,6 +120,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
   "/settings/workers": msg("Workers"),
+  "/settings/workspaces": msg("Workspaces"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -153,6 +159,11 @@ type SettingsNavGroup = {
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
+    heading: msg("Account"),
+    headingHidden: true,
+    paths: ["/settings/account", "/settings/team"],
+  },
+  {
     heading: msg("Preferences"),
     headingHidden: true,
     paths: [
@@ -170,6 +181,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/workers",
+      "/settings/workspaces",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -1218,7 +1230,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "libraos-credits",
     title: msg("LibraOS credits"),
-    to: "/settings/providers",
+    to: "/settings/account",
     searchTerms: [
       msg("credits balance buy top up billing payment checkout stripe gateway libraos account"),
     ],
@@ -1226,10 +1238,16 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "libraos-plans",
     title: msg("LibraOS plans"),
-    to: "/settings/providers",
+    to: "/settings/account",
     searchTerms: [
       msg("plans plan subscribe subscription monthly yearly billing stripe gateway libraos"),
     ],
+  },
+  {
+    id: "team-usage",
+    title: msg("Team use by member"),
+    to: "/settings/team",
+    searchTerms: [msg("team members usage use limit share allowance plan owner admin libraos")],
   },
   {
     id: "usage-providers",
@@ -1280,6 +1298,16 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [
       msg(
         "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+      ),
+    ],
+  },
+  {
+    id: "workspaces",
+    title: msg("Workspaces"),
+    to: "/settings/workspaces",
+    searchTerms: [
+      msg(
+        "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
       ),
     ],
   },
@@ -1725,6 +1753,8 @@ const visibleSettingsSearchItems = (SETTINGS_SEARCH_ITEMS as readonly SettingsSe
 );
 
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
+  "/settings/account": null,
+  "/settings/team": null,
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,
@@ -1736,6 +1766,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/workers": null,
+  "/settings/workspaces": null,
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,

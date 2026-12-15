@@ -5823,10 +5823,10 @@
   "1fd7c0cb1d18a70e": "Den här länken pekar på en pull request som LibraOS Next inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "2a155246d7273fde": "Den här länken pekar på ett repo som LibraOS Next inte kan läsa.",
-  "f6dd82054d2c8b75": [
+  "674e03e553451b3d": [
     "När du stoppar skickar ",
     ["environment"],
-    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. T3 begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
+    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. LibraOS Next begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
   ],
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
@@ -6767,6 +6767,7 @@
   "cb786d50180baabf": "Öppna användning",
   "d1b1361885223900": "Köp LibraOS-krediter",
   "377e304a1d7b8c31": "Visa LibraOS-planer",
+  "c39fc3e230b0f6bf": "Öppna Maskiner",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Öppna plugins",
   "43bf8f748f083289": "Fokusera nästa område i arbetsytan",
@@ -6782,6 +6783,11 @@
   "e4bcec8832791e02": "Det gick inte att öppna projektet",
   "2ec3448d40aa5a90": "Kan inte lägga till projekt",
   "5082405bb2a3d920": "Den här anslutningen kan inte lägga till projekt.",
+  "7972b771c0723991": "Inte ett Git-repo",
+  "22f94204f5874297": [
+    ["folder"],
+    " ligger inte i ett Git-repo. Projektet fungerar, men worktrees och kontrollpunkter kräver Git."
+  ],
   "fcd156036dc2d6e9": "Det gick inte att byta arbetsyta.",
   "a4c53bf5d0a7ed47": "Projektmappen uppdaterades",
   "89b07083f1587c13": "Trådens arbetsyta uppdaterades",
@@ -9449,6 +9455,10 @@
   "71a82bc25c6b1e9f": "not linked (optional): Cloud Workers and reporting need it",
   "13cb2097d7df7360": ["linked, Cloud Workers credit ", ["credit"]],
   "71a079977f263319": "linked",
+  "b33170f529f000d0": "This computer",
+  "5d91deb6e6c5cb88": "Redo",
+  "71ac34832dab1c5e": "Konfigurationen misslyckades",
+  "dffd08e29de91e54": "Konfiguration krävs",
   "893bb44a7b9c9094": "Uppdatera",
   "b29e1856c4aab31f": "Den här datorn",
   "e9530c0bbdc98bd2": "LibraOS account",
@@ -9456,8 +9466,8 @@
   "c3727a4e60abc199": "LibraOS Engine page",
   "19ccb9ca234d58ce": "Worker settings",
   "b145ba7ffc0d309b": "Det gick inte att slå på LibraOS Engines watchdog-timer. Försök reparera igen, eller kör systemctl --user enable --now agentd-watchdog.timer i en terminal.",
-  "336299000c315952": "Det gick inte att ersätta startprogrammet för LibraOS Engines bakgrundstjänster. Försök med Reparera igen, eller kör libraos-core install i en terminal.",
-  "ce2186e5d4af920d": "LibraOS Engines bakgrundstjänster kör en LibraOS Engine som saknas eller hör till gamla AgentD Desktop, och det gick inte att flytta dem till den här appens LibraOS Engine. Kör libraos-core install i en terminal.",
+  "311684032a3e1ae1": "Det gick inte att ersätta startprogrammet för LibraOS Engines bakgrundstjänster. Försök med Reparera igen, eller kör libraos-engine install i en terminal.",
+  "fba1b13e626fa52e": "LibraOS Engines bakgrundstjänster kör en LibraOS Engine som saknas eller hör till gamla AgentD Desktop, och det gick inte att flytta dem till den här appens LibraOS Engine. Kör libraos-engine install i en terminal.",
   "8b9fa521cecb4f8d": "Uses",
   "803dbf99343f4441": "Installed for the terminal",
   "7aa1b6411666df93": [
@@ -9474,7 +9484,7 @@
     },
     " is not on your PATH"
   ],
-  "554083053b890173": "To run libraos-core in a terminal, add this line to your shell profile:",
+  "18115050c1d0ec2e": "To run libraos-engine in a terminal, add this line to your shell profile:",
   "a28dff6e4d10f8e1": "Got it",
   "8a5c0a890d48bb3d": [
     "LibraOS Engines watchdog-tjänst kör ",
@@ -9501,33 +9511,33 @@
     ", som en äldre LibraOS Engine skrev. Windows kan blockera det (Smart App Control), så bakgrundsarbetare kan inte starta förrän det har ersatts. Reparera skriver det som den här appens LibraOS Engine har med sig."
   ],
   "65d1c3a386ae0b34": "LibraOS Engines watchdog-tjänst kör den här appens LibraOS Engine, men systemd har inte slagit på dess timer, så LibraOS Engine följer inte dina uppgifter medan appen är stängd. Reparera slår på den.",
-  "0f140b58c1bbefd9": "LibraOS Engines watchdog-tjänst kör den här appens LibraOS Engine, men systemd har inte slagit på dess timer, så LibraOS Engine följer inte dina uppgifter medan appen är stängd. Kör libraos-core install på den datorn och sedan systemctl --user daemon-reload och systemctl --user enable --now agentd-watchdog.timer i en terminal.",
-  "90dd0b6ef9d47da4": "LibraOS Engine kunde inte läsa hur en av dess bakgrundstjänster är registrerad, och libraos-core install skulle skriva om den också, så Reparera erbjuds inte. Försök igen senare, eller kör libraos-core install i en terminal med den LibraOS Engine du använder.",
-  "ddcbe003f43af198": "En systemd-drop-in anger programmet som tjänsten kör, och libraos-core install ändrar inte drop-ins, så Reparera erbjuds inte för den. Ta bort ExecStart-raderna från drop-in-filen i ~/.config/systemd/user och kör systemctl --user daemon-reload. Kör sedan, i en terminal med den LibraOS Engine du använder, libraos-core install för watchdog eller libraos-core dash install för instrumentpanelen.",
-  "9195bc6035a7d07e": "En av LibraOS Engines bakgrundstjänster kör ett LibraOS Engine som saknas eller hör till gamla AgentD Desktop, och en annan kör ditt eget LibraOS Engine. Appen lät båda vara: kör libraos-core install med det LibraOS Engine du använder. Det skriver om båda tjänsterna med de AGENTD_ROOT och AGENTD_DB som är satta där du kör det; om instrumentpanelen använder egna, kör sedan libraos-core dash install med dem.",
-  "818f6b0d2a690d99": "LibraOS Engines bakgrundstjänster kör en LibraOS Engine som saknas eller tillhör gamla AgentD Desktop. Appens LibraOS Engine försvinner när appen stängs, så de lämnades orörda: installera libraos-core för terminalen och kör sedan libraos-core install.",
-  "9741a6983e9b55d7": "LibraOS Engines bakgrundstjänster kör inte den här appens LibraOS Engine än: LibraOS Engine startar dem inte medan äldre LibraOS Engine-tjänster är på. Kör det här och sedan libraos-core install i en terminal.",
+  "c0c5d5a806fef304": "LibraOS Engines watchdog-tjänst kör den här appens LibraOS Engine, men systemd har inte slagit på dess timer, så LibraOS Engine följer inte dina uppgifter medan appen är stängd. Kör libraos-engine install på den datorn och sedan systemctl --user daemon-reload och systemctl --user enable --now agentd-watchdog.timer i en terminal.",
+  "637e9d7930e06b76": "LibraOS Engine kunde inte läsa hur en av dess bakgrundstjänster är registrerad, och libraos-engine install skulle skriva om den också, så Reparera erbjuds inte. Försök igen senare, eller kör libraos-engine install i en terminal med den LibraOS Engine du använder.",
+  "f167351521b8a3cf": "En systemd-drop-in anger programmet som tjänsten kör, och libraos-engine install ändrar inte drop-ins, så Reparera erbjuds inte för den. Ta bort ExecStart-raderna från drop-in-filen i ~/.config/systemd/user och kör systemctl --user daemon-reload. Kör sedan, i en terminal med den LibraOS Engine du använder, libraos-engine install för watchdog eller libraos-engine dash install för instrumentpanelen.",
+  "47951d629e812dc1": "En av LibraOS Engines bakgrundstjänster kör ett LibraOS Engine som saknas eller hör till gamla AgentD Desktop, och en annan kör ditt eget LibraOS Engine. Appen lät båda vara: kör libraos-engine install med det LibraOS Engine du använder. Det skriver om båda tjänsterna med de AGENTD_ROOT och AGENTD_DB som är satta där du kör det; om instrumentpanelen använder egna, kör sedan libraos-engine dash install med dem.",
+  "e4f4116e4b37ab49": "LibraOS Engines bakgrundstjänster kör en LibraOS Engine som saknas eller tillhör gamla AgentD Desktop. Appens LibraOS Engine försvinner när appen stängs, så de lämnades orörda: installera libraos-engine för terminalen och kör sedan libraos-engine install.",
+  "315134288a9694ed": "LibraOS Engines bakgrundstjänster kör inte den här appens LibraOS Engine än: LibraOS Engine startar dem inte medan äldre LibraOS Engine-tjänster är på. Kör det här och sedan libraos-engine install i en terminal.",
   "ef7c30f129576625": "Reparerar…",
   "afb4c74d1cc655a7": "Reparera…",
   "c0a8577f50d53061": "Reparera LibraOS Engines bakgrundstjänster?",
-  "88711b0dcf00eed1": [
-    "Detta kör libraos-core install från appens LibraOS Engine (",
+  "46d5dd2c5c9462bd": [
+    "Detta kör libraos-engine install från appens LibraOS Engine (",
     {
       "i": 1,
       "v": "v"
     },
-    "), och på Linux även libraos-core dash install. Instrumentpanelen och watchdog registreras om med appens LibraOS Engine och den rot appen använder; en AGENTD_ROOT eller AGENTD_DB som de har nu behålls inte."
+    "), och på Linux även libraos-engine dash install. Instrumentpanelen och watchdog registreras om med appens LibraOS Engine och den rot appen använder; en AGENTD_ROOT eller AGENTD_DB som de har nu behålls inte."
   ],
-  "ba24b14b9648fe21": [
-    "Detta kör libraos-core dash install från den här appens LibraOS Engine (",
+  "36faa5fa9cc3f2d8": [
+    "Detta kör libraos-engine dash install från den här appens LibraOS Engine (",
     {
       "i": 1,
       "v": "v"
     },
     "). Instrumentpanelen registreras om med den här appens LibraOS Engine och den rot som appen använder; en AGENTD_ROOT eller AGENTD_DB som den anger nu behålls inte."
   ],
-  "db3e7c50741604b4": [
-    "Detta kör libraos-core install från den här appens LibraOS Engine (",
+  "4cdb142e186e3fad": [
+    "Detta kör libraos-engine install från den här appens LibraOS Engine (",
     {
       "i": 1,
       "v": "v"
@@ -9561,9 +9571,18 @@
     },
     " on this environment."
   ],
-  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "Behöver dig",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Molnarbetsytor visas under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maskiner"
+    },
+    "."
+  ],
+  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Kunde inte nå LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
   "1df964aa41b32b25": "Cloud Workers aren’t set up on this machine.",
@@ -9622,12 +9641,12 @@
   "7fec02fafc537109": "Checks passed",
   "1c83f2488ecfb7e2": "Checks failed",
   "bb8ff647af64d83a": "LibraOS Engine is not set up",
-  "a52fc03de96f83d9": [
+  "290669943840b23f": [
     "Run ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on this environment."
   ],
@@ -9651,8 +9670,10 @@
   "8a79f8db0d916279": "per dag",
   "6cba79f204fdf554": "per månad",
   "0eadf4cab66aa627": "Period för utgiftsgränsen",
-  "db1fac633a1824c8": "Arbetsytor",
+  "3a43ee90ccebf99b": "Molnarbetsytor",
+  "10b711843f7b186a": "En arbetsyta är en maskin i molnet som fortsätter att köras medan den här datorn är avstängd. LibraOS kör den för ditt konto.",
   "3e94ae32ede4b5ab": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till sin utgiftsgräns.",
+  "03bb5e80dc77b5e1": "Ny molnarbetsyta",
   "fb26194313d5f614": [
     "Ta bort arbetsytan ",
     {
@@ -9669,30 +9690,17 @@
   "f1d810e857f3b04c": "Väcks",
   "8ad62b1a33cc9caf": "Sparad vid utgiftsgränsen",
   "2687b6a69334c7a9": "Inte nåbar",
-  "51ee6e92729a26b1": "Stoppar maskinen och behåller dess disk. Väck den för att fortsätta.",
-  "ecd734297341325b": "Tar bort maskinen och dess disk, med allt arbete som inte pushats.",
+  "8e7f3f1c889afa13": "Under körning",
   "545c1cc106c80e43": "Gatewayen har inte angett något pris.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " per timme när den körs"
+    " per timme"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " i dag"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " den här månaden"
-  ],
+  "db046871e24073f1": "Idag",
+  "9f47b4e24a3e8dd0": "Den här månaden",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9744,6 +9752,13 @@
     ")"
   ],
   "86a341a094d78a82": "Öppna arbetsyta",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " per timme när den körs"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -9785,7 +9800,6 @@
   "698f9c9c26636045": "På den här datorn:",
   "88bbdd642b6fe51c": "Ett av dessa räcker, i arbetsytans terminal:",
   "9b2d66ed0dc76bd6": "I arbetsytans terminal:",
-  "3916d497fa9ed796": "Spara en gateway-nyckel ovan för att öppna en arbetsyta.",
   "d52442a6b1b7240e": "Godkänn först LibraOS Engines avtal: konfigurera LibraOS Engine på den här sidan.",
   "6c3f12e5d1616aea": "Det finns inget utrymme kvar i din budget för att köra en arbetsyta.",
   "f1d54b1ff3c1ab27": "LibraOS Engine säger att en arbetsyta inte kan öppnas nu.",
@@ -9873,19 +9887,19 @@
   "3c520ccdd87cf160": "LibraOS Next har ingen GitHub-anslutning som kan läsa det. Logga in med GitHub eller kör gh auth login på datorn där LibraOS Next körs och försök sedan igen. Du kan också stänga detta och ange en skrivskyddad token.",
   "5f7eaad413f43eae": "Dess plugin erbjuds inte längre och dess token raderas. Plugin som redan installerats från den finns kvar tills du tar bort dem.",
   "b7261c4e2983280d": "Ta bort katalog",
-  "8b1127862906295a": "LibraOS Engine could not start libraos-core init.",
-  "1703120c3985e266": "libraos-core init asked a question this app does not answer, so it was stopped. Run libraos-core init in a terminal to answer it.",
-  "809043f2a9ff994a": "libraos-core init took longer than 10 minutes and was stopped.",
-  "52d1aa86dc5c051c": "libraos-core init could not be started.",
-  "e281a0ea74d560ba": [
-    "libraos-core init did not finish (exit code ",
+  "d0ddfa8d4f8d35f8": "LibraOS Engine could not start libraos-engine init.",
+  "9b296a4f671d1e76": "libraos-engine init asked a question this app does not answer, so it was stopped. Run libraos-engine init in a terminal to answer it.",
+  "ecce8bb9bf4cb0a2": "libraos-engine init took longer than 10 minutes and was stopped.",
+  "aa0c370e5c7af90e": "libraos-engine init could not be started.",
+  "d5cfd169d3847722": [
+    "libraos-engine init did not finish (exit code ",
     ["code"],
     "). What it said is above."
   ],
   "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
   "da538f16f19de0d3": "Läser in…",
-  "657f0e678aa19d93": "libraos-core init output",
-  "9d3c46e89fe78181": "Starting libraos-core init…",
+  "739f40e19180b396": "libraos-engine init output",
+  "2e61edb6f3ee5c88": "Starting libraos-engine init…",
   "e9331ab0d7f58665": "LibraOS Engine is set up",
   "037d1ca06ee913e4": "Link your LibraOS account",
   "fbfe0670ec81534a": "Checking your LibraOS account…",
@@ -9924,19 +9938,19 @@
     },
     "."
   ],
-  "586f4d597054038b": [
+  "a8d72835d7b80ce1": [
     "Accept records that you accept the LibraOS Engine End User Agreement and runs",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on this environment."
   ],
   "4612e959c2a469cd": "This connection cannot set up LibraOS Engine on this environment.",
   "79021da5292c39c3": "Setting up LibraOS Engine…",
-  "f5490c74c8cd89cd": "libraos-core init stopped",
+  "39c8a94a7990f5be": "libraos-engine init stopped",
   "21d0ab2cb7685f9c": "Inte nu",
   "8ea6026d5157e5e2": "Setting up…",
   "86ae486300890787": "Accept and set up",
@@ -10084,21 +10098,17 @@
   "dab1607c14cbd7c4": "Inte angiven",
   "d817e1150bd781f2": "Inte inloggad",
   "382c2e1d8621b6ec": "Gick inte att avgöra",
+  "47bcd7728efb915e": "En annan gateway",
   "abfb37cf881bca1b": "LibraOS Engine svarade inte. Försök igen.",
-  "6a0c29761e993d6c": "Arbetsytor öppnas med en gateway-nyckel.",
-  "61aed87a892f5460": [
-    "Arbetsytor öppnas med en nyckel för ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "e1c17a24882c173f": "Ta bort dess nyckel så öppnas nya arbetsytor i LibraOS Cloud när du är inloggad. De som redan är öppna ligger kvar på den här gatewayen.",
   "0e8b39933f68ff59": "Ta bort nyckeln",
-  "feab34e19452f910": "En arbetsyta öppnas via en gateway. Ange gatewayens adress och en nyckel från den; nyckeln går till LibraOS Engine och sparas inte här.",
+  "196d2cb3cd5725e4": "En egen gateway öppnar och debiterar arbetsytorna i stället för LibraOS Cloud. LibraOS Engine använder den också för sin egen chatt och förbrukningsmätare.",
+  "355a6fe114d7ab99": "Gateway",
   "3fcb3801fcd41c6c": "Gateway-adress",
   "00f30d156d4a5c56": "Gateway-nyckel",
   "cfebf10d05a066bb": "Spara nyckeln",
+  "f2594a09a1e3b285": "Använd den här gatewayen",
+  "07080294a2b847f1": "Nyckeln går till LibraOS Engine och sparas inte här.",
   "9bb081a75b4a9d37": ["Portar i ", ["name"]],
   "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
   "6e7fc6e6f0914ae6": "Läser vad som lyssnar i arbetsytan…",
@@ -10115,6 +10125,46 @@
   ],
   "115c69de3202f664": "Öppna",
   "6c94321b218051fa": "Sluta vidarebefordra",
+  "327681699b706e04": "Arbetsytor",
+  "20be5ef9257e733e": "Var arbetsytor körs",
+  "422db7dd88580c37": "Inloggningen slutfördes inte på den här datorn",
+  "dcd56c7697c7244b": "Du är inloggad på LibraOS, men LibraOS Engine på den här datorn är inte kopplad till ditt konto än och kan därför inte öppna en arbetsyta.",
+  "78ca44174fa75034": "Använd din egen gateway i stället",
+  "b464b75778ae9fca": "Nya arbetsytor öppnas i LibraOS Cloud.",
+  "bd7e1c1303337119": "Nya arbetsytor öppnas på din egen gateway.",
+  "0894ffef5f7eee01": [
+    "Nya arbetsytor öppnas på din gateway på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "6088633f3e78061a": "Arbetsytor kan också öppnas på en egen gateway.",
+  "112ead4a2f786d2a": "Inget på den här datorn kan öppna en arbetsyta än.",
+  "759450ecc6f14eb8": "Ändra",
+  "ddbdb9e78b326745": "Ställ in det i Inställningar",
+  "c0bd4d18962c45cb": "LibraOS Cloud, debiteras ditt LibraOS-konto.",
+  "065606ccfdfe779a": "Din egen gateway, debiteras av den som driver den.",
+  "ea0e30feac12517d": [
+    "Din gateway på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", debiteras av den som driver den."
+  ],
+  "ccb394d24f9776f6": "Logga in på LibraOS eller använd en egen gateway.",
+  "85ca12ce5003cc4d": "LibraOS Cloud, när inloggningen har slutförts på den här datorn.",
+  "0bbc687eeff5c4b5": "Använd din egen gateway",
+  "923433741e1c10a2": "Ansluten",
+  "1a72bbbe42a2aaa1": "Kräver inloggning",
+  "921e608e5fef7ef6": "Fel",
+  "e120ad69f2c0b31d": "Inloggningen startade inte.",
+  "3995d48c9cdd9cb4": "Inloggningen slutfördes inte.",
+  "b88f69793bb36a15": "Kopplingen loggades inte ut.",
+  "78a1a02732fc74e8": "Logga ut",
+  "90f46dbf8782cfde": "Anslut",
   "4b19bb5fa21c743e": [
     "Running ",
     {
@@ -10164,12 +10214,12 @@
     " ",
     "and make sure the binary is on the server's path."
   ],
-  "f4c7da7ec294a379": [
+  "56458133d40e6599": [
     "LibraOS Engine is installed but not set up. Run ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on the server to set it up."
   ],
@@ -10387,6 +10437,21 @@
   "9538b4c17e580bb3": "LibraOS Engine couldn’t set up Cloud Workers.",
   "1cdcb8450d2249b5": "Open Cloud Workers setup in LibraOS Console",
   "1b459a8c87861ade": "Create a key in LibraOS Console",
+  "408d9c897329e19c": "Cloud Workers kör dina uppgifter på LibraOS-maskiner, så de fortsätter medan den här datorn är avstängd eller upptagen.",
+  "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
+  "121cdacf297b0dc1": [
+    "Godkänn i webbläsaren för att slutföra inloggningen. Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "86296e55bb27248c": [
     "Godkänn i webbläsaren för att slå på Cloud Workers. Kontrollera att sidan visar",
     " ",
@@ -10402,11 +10467,12 @@
   ],
   "3d306f61a1b668b6": "Öppna LibraOS igen",
   "90d23b3eb970f6cd": "Fortsätt i webbläsaren",
+  "8e849b95947f42c4": "Godkänn en gång i webbläsaren så kopplas LibraOS Engine på den här datorn till ditt konto, utan något att kopiera.",
   "8d02bb5dfcb08999": "Du är inloggad på LibraOS. Godkänn en gång i webbläsaren så ersätter LibraOS Engine den här enhetens Cloud Workers-nyckel med en ny, utan något att kopiera.",
   "cb91c6e544cc9629": "Du är inloggad på LibraOS. Godkänn en gång i webbläsaren så får LibraOS Engine den här enhetens Cloud Workers-nyckel, utan något att kopiera.",
+  "e52585cdfcf317cf": "Slutför inloggningen",
   "6f2d012898b9c562": "Ersätt nyckel",
   "474a37b8cca3dd8f": "Slå på Cloud Workers",
-  "0d620df6c7f9b2ff": "Eller klistra in en kontonyckel som du har skapat själv:",
   "25911442769b118c": "LibraOS avvisade den här datorns Cloud Workers-nyckel, så uppgifter kan inte köras i molnet. Ersätt den med en ny nyckel.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "Om du vill konfigurera Cloud Workers här uppdaterar du LibraOS Next i den här miljön och öppnar sedan vyn igen.",
@@ -10438,6 +10504,7 @@
   "879dffde2a12d46c": "LibraOS Next-plugin",
   "1676cc32943cf301": "Hanterad",
   "851e440ae0652c0e": "Gateway",
+  "469fd09917588ff2": "Alla agenter",
   "d71159c60def6e45": "Stöds inte här.",
   "a23d55f8987868a3": "Anslutningen ändrades inte.",
   "91f972d5c01cefad": "Var",
@@ -10451,19 +10518,30 @@
   "5b8b193603aca91d": "Deklarerad i",
   "88ae3ea362770d6e": "Anslutningen togs inte bort.",
   "d08678b59043d2e1": "Anslutningen lades inte till.",
+  "08fde67fb3cfc3dd": "Alla agenter (LibraOS Next loggar in)",
   "9f6faf82c7b5f534": "Kommando (stdio)",
   "bcbef60c980f040a": "URL (HTTP)",
   "2480401a01e3ad76": "Anslutningar kräver underhållsåtkomst till den här miljön.",
+  "4bd8fbbe350da8dd": "LibraOS Next · alla agenter",
+  "4d8c3cc875044ec2": "LibraOS Next loggar in på dessa och skickar dem till alla agenters trådar.",
+  "d8cb3391c29dc5d8": "Slå på Labs → MCP-gateway för att ansluta dem här; utan den loggar varje agent in när en tråd använder en första gången.",
   "317312dc7e2028ce": "Inga anslutningar.",
   "02fa57512dc205c2": "Lägg till anslutning",
   "bc38d777da3c4b14": "Problem",
   "a56d6e150044ceee": "Den här anslutningen levereras med en LibraOS Next-plugin; slå på eller av pluginet under Plugins.",
+  "0f517c7e4811b0ee": "En av LibraOS Nexts egna servrar, även under Inställningar → Verktyg; alla agenters trådar får den. LibraOS Next behåller inloggningen och skriver den aldrig till en agents konfiguration.",
   "ca896019579d2c71": "Den här anslutningen levereras med en ansluten gateway. Nya trådar i Claude Code, Codex och OpenCode får den medan den är på. Utan valt projekt gäller reglaget alla projekt; välj ett projekt för att ändra det bara där. Ta bort gatewayen under Leverantörer för att ta bort den.",
+  "3fe8271dcd57a154": "Den läggs till bland LibraOS Nexts egna servrar, som alla agenter får. Värden du skriver här visas inte igen.",
   "ea0642e9e2b9f568": "Den skrivs till agentens egen konfiguration. Värden du skriver här visas inte igen.",
   "ac42f6d8e5aafaff": "Var",
   "e4c938ffecbcc0f9": "Transport",
   "4b38d6d240fa28ea": "Argument, ett per rad",
   "dc634d8a4725cea7": "URL",
+  "fea3690eb9d9e1a2": "Kontrollerar hur den loggar in …",
+  "d9f56613395f1182": "Den loggar in hos tjänsten, så inga rubriker behövs. När du har lagt till den använder du Anslut för att logga in.",
+  "c47807f9a7185c4f": "Den loggar in hos tjänsten, så inga rubriker behövs. Agenten ber dig logga in när en tråd använder den första gången.",
+  "c87a9338c152b150": "Inget har svarat på den här adressen än.",
+  "c6bfbff8461e8126": "Den loggar inte in hos tjänsten; lägg till de rubriker den behöver.",
   "1bfa43f93eb945b6": "Miljövariabler, NAME=value per rad",
   "8cf1f18433861d7c": "Rubriker, Name: value per rad",
   "6d4d78654215f9d2": "En rad saknar namn eller avgränsare.",
@@ -10531,21 +10609,21 @@
   "bc6ffbac780071eb": "Turn off",
   "3448ed5cded9c082": "Turned off. The uploaded copy was deleted.",
   "c93bada53b4e4264": "Turned off. The uploaded copy stays in your workspace.",
-  "a468a9c4fabd1cab": [
+  "689db035f7b43ad4": [
     "LibraOS Engine's End User Agreement is not accepted on this computer. Read and accept it by running ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " in a terminal."
   ],
-  "a033f97f83d0fead": [
+  "d9b2f4322996e3f5": [
     "This LibraOS Engine cannot turn it on. Update it with ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core upgrade"
+      "c": "libraos-engine upgrade"
     },
     "."
   ],
@@ -10616,17 +10694,17 @@
   "cc655fbaadd0a330": "Upload and turn on",
   "dca92e7785deff05": "Stäng av den värdbaserade kunskapsbasen",
   "cf5bcf8faf5129b8": "LibraOS Engine stops uploading, and search and ask use this computer's ledger again.",
-  "983bd4be2a54e4f2": [
-    "The copy already uploaded stays in your LibraOS workspace unless you delete it here. To delete it later, run ",
+  "fadeafe3bfaea65f": [
+    "Den redan uppladdade kopian finns kvar i din LibraOS-arbetsyta om du inte tar bort den här. Om du vill ta bort den senare kör du",
+    " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
-    " ",
-    "in a terminal."
+    " i en terminal."
   ],
-  "29281b0419041023": [
+  "ee8912b1cc506b77": [
     "The copy already uploaded stays at ",
     {
       "i": 1,
@@ -10636,7 +10714,7 @@
     {
       "t": "code",
       "i": 2,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
     " in a terminal."
   ],
@@ -10647,8 +10725,8 @@
   "0263044572d9bf4e": "Ursprungliga sessionens miljö",
   "f1276edb3a3928b3": "Skapat av agenten i den importerade sessionen. Värdena beskriver den sessionen, inte den här.",
   "b755b94fc0dfe47d": "Kontrollerar anslutningen…",
-  "41cc531bd3d1652a": "Använd modeller via LibraOS Gateway och betala efter användning.",
-  "d4a37257a9604609": "LibraOS Gateway avvisade den här nyckeln",
+  "65a8417f9e91e3ab": "Ett konto för molnworkers som fortsätter medan den här datorn är avstängd, för alla dina datorer och din telefon, och för modeller utan någon agent att installera.",
+  "03aab5d990a5f6e9": "LibraOS Gateway-modeller är inte tillgängliga: Gateway avvisade den här nyckeln. Cloud Workers och dina enheter använder den inte.",
   "9af077129d854e44": "Anslut igen",
   "8986ec26c716fe1b": "Teamets ägare kan höja din gräns.",
   "11e933db41d6cdc5": "Krediterna är slut. Köp krediter för att använda LibraOS Gateway.",
@@ -10781,11 +10859,55 @@
   "b3f11f03195b5d6b": "Vecka",
   "9cdef6d684681d39": "Månad",
   "d28a2cd326c7f367": "Planens kvot",
+  "26c8a42b1183e566": "Din gräns",
+  "5af1bef37659b01b": [["limit"], " av teamets månadskvot."],
   "99e9470e5a0ae808": "Kvoten delas mellan modellanvändning och körtid för Cloud Workers.",
   "ec32068351153c4c": "För modellanvändning.",
   "bc3fe77f9122bf9f": [["percent"], " använt"],
   "655e5ff47f47156c": ["Återställs ", ["resetsAt"]],
   "eecfd7811175f7c2": [["percent"], " reserverat för öppna jobb"],
+  "3dfcdb21c28e6d08": "Fullständig återställning",
+  "fb21d4ef6b645134": "5-timmarsåterställning",
+  "6d5ae4fb9161f0ca": "Veckoåterställning",
+  "0b1c41ae7b047572": "Det gick inte att läsa dina återställningar av användningsgränser.",
+  "f692c890f63355cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ditt team har ", ["count"], " återställning."],
+        "other": ["Ditt team har ", ["count"], " återställningar."]
+      }
+    ],
+    " Be teamets ägare att använda en."
+  ],
+  "9665db9756ab802e": ["Går ut ", ["date"]],
+  "3900a2e2d0ba9000": "Återställning använd. Din 5-timmars- och veckogräns är återställda.",
+  "fe4c727f265351ec": "Återställning använd. Din 5-timmarsgräns är återställd.",
+  "5a3b1deb668952a6": "Återställning använd. Din veckogräns är återställd.",
+  "85e97a7256b11291": "Använda en fullständig återställning?",
+  "27647f04a72cdcf8": "Använda en 5-timmarsåterställning?",
+  "5100ef301b1264d4": "Använda en veckoåterställning?",
+  "e93a5438813dcae6": "Din 5-timmars- och veckogräns börjar om nu. Din månadskvot ändras inte, och återställningen kan inte användas igen.",
+  "ad19bc92aa48a47f": "Din 5-timmarsgräns börjar om nu. Din månadskvot ändras inte, och återställningen kan inte användas igen.",
+  "350a2afe0963b726": "Din veckogräns börjar om nu. Din månadskvot ändras inte, och återställningen kan inte användas igen.",
+  "8f85a98d132776a2": "Använder återställning…",
+  "c666fd1eea1da4e3": ["Använd ", ["date"]],
+  "c5a37c34677a7f10": ["Gick ut ", ["date"]],
+  "b82b2c27a3331de3": ["Återkallad ", ["date"]],
+  "11d107bcd56fd9aa": "Den här återställningen har redan använts.",
+  "865f97dfd1f395e3": "Den här återställningen har gått ut.",
+  "77518df1897aa7c5": "Den här återställningen har återkallats.",
+  "48d9e63362fe1ccc": "Den här återställningen är inte längre tillgänglig.",
+  "168be1a6328350ec": "Det finns inget att återställa än: gränserna som den här återställningen gäller har inte använts sedan de senast började.",
+  "cb6e2dc846ebdebc": "Din månadskvot är slut; en återställning återställer bara 5-timmars- och veckogränsen.",
+  "47c6814a747c6d54": "Bara ditt teams ägare kan använda en återställning. Be ägaren att använda en.",
+  "086f4668e778379c": "Återställningar återställer en plans gränser, och det här kontot har ingen aktiv plan.",
+  "4b5e830eb7aeee9a": "Återställningar av användningsgränser",
+  "36e5337de90d96b5": "Använd en återställning för att återställa din 5-timmarsgräns, veckogräns eller båda",
+  "04f6ea0a321c030c": "Inga återställningar just nu. När du får en visas den här med sitt utgångsdatum.",
+  "a8e6c32e0a50da74": "Använd återställning",
+  "1634284963571239": "Historik",
   "07b4421cd6fa38fd": "Visa planer",
   "032cb661158a0f5b": [["price"], " per år"],
   "676f500099304d7e": [["price"], " per månad"],
@@ -10821,6 +10943,21 @@
     ". Inget konto än? Du kan skapa ett där."
   ],
   "e876010ded029674": "Hämta en ny kod",
+  "218870e7d74b2396": "Det här kräver ett LibraOS-konto",
+  "2421f61b67d3feb6": "Dina egna agenter fungerar utan det och behåller sin egen inloggning och fakturering.",
+  "d862f538268acb14": [
+    "Logga in i webbläsaren och klicka på Godkänn. Kontrollera att sidan visar",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5cce0b08ee1eca64": "LibraOS Engine ändrade inte inställningen.",
   "56e0967394d0cd93": "Lokala workers samtidigt",
   "578dfb186cb79dd5": "Ange ett heltal från 1 till 64.",
@@ -10845,6 +10982,33 @@
   ],
   "4e3c011efa63174f": ["Använd ", ["suggested"]],
   "079a0da47fea549a": "Hur många workers som får köras samtidigt på den här maskinen.",
+  "ca4c9a2f87404e30": "Maskiner",
+  "6f07262f55e55748": "Ansluten",
+  "c5e19e2d69c5207f": "Ansluter",
+  "35ef17b30c9eae16": "Kan inte ansluta",
+  "a738a0a21c0860f2": "Behöver uppdateras",
+  "18b1d4d42b945b34": "Datorer",
+  "bec5248765691978": "Datorer",
+  "752419dfcabfdebf": "Anslutning",
+  "4fcae4348b6eda69": [
+    "Lägg till en annan av dina datorer i ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar"
+    },
+    "."
+  ],
+  "bbbec520cb925f72": "Kontrollerar LibraOS Engine på den här datorn…",
+  "3d2a48e380d9f167": [
+    "En molnarbetsyta öppnas av LibraOS Engine på den här datorn. ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Konfigurera LibraOS Engine"
+    },
+    " först."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " är avstängt, så dess appvy visas inte. Verktygets textresultat visas i stället."
@@ -10867,6 +11031,29 @@
   "cff83f587a9f214b": "Anpassa",
   "d2bbafbd1f0b3c3f": "Anpassa",
   "a7c7bf41d6b72f87": "Anpassa kräver läsåtkomst till den här miljön.",
+  "29b0c8b068a0766d": [
+    "Den här uppgiften skickar modellförfrågningar från ",
+    ["name"],
+    " via en leverantör, och ingen är kopplad på den här datorn."
+  ],
+  "93aeb4d8d1eeb8de": [
+    "Leverantören för ",
+    ["name"],
+    " är kopplad, men dess nyckel kan inte användas."
+  ],
+  "794cc05abae67d85": [
+    "En ägare kopplar den här eller i",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Inställningar → Workers"
+    },
+    ", och sedan kör ”Starta igen” samma uppgift."
+  ],
+  "a4041294c608e5de": "Granska begäran",
+  "97715699bf760b13": "Koppla leverantör",
+  "6a33b3b66c6e7b3a": "Starta igen",
   "37594e7aadec2c39": "Telefon",
   "65fd5ba6f3e8d643": "Anslut en telefon",
   "ffa8fb0b937b12d6": "Väntar på ditt godkännande",
@@ -10883,7 +11070,6 @@
   "929b10f41a866276": "Reläet godtar inte längre den här datorns token. Anslut den igen med lnext relay connect.",
   "c7e362347013e0ac": "Fjärråtkomst är inte aktiverad för dig, så reläet nekade den här datorn. Be din administratör att aktivera den i någon av dina planer; servern försöker igen av sig själv.",
   "cf2d670baa7ff793": "Servern är inte ansluten till reläet just nu. Den försöker igen på egen hand medan den körs.",
-  "923433741e1c10a2": "Ansluten",
   "30744965b7824336": "Av",
   "fd22687cbd3524a3": "Inte tillåtet",
   "956adcc722552806": "Borttagen",
@@ -10918,6 +11104,17 @@
   "c3634a39f8c033a6": "Återkalla",
   "33fff294d72270a0": "Den här anslutningen kan inte se datorns relä eller dess enheter.",
   "b708627c1c887f47": "Läser reläinställningarna…",
+  "fcecc1cff9b7b8ad": "Med fjärråtkomst når dina telefoner och webben den här datorn var som helst, med end-to-end-kryptering, via ditt LibraOS-konto.",
+  "c40256467d7ac8c1": [
+    "Eller anslut ditt eget relä med",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    },
+    "."
+  ],
   "fe4ed45e9114dfdb": [
     "Logga in på LibraOS för att nå den här datorn från dina telefoner och webben var som helst, med end-to-end-kryptering. Eller anslut ditt eget relä med",
     " ",
@@ -10997,6 +11194,17 @@
   "d511fe43a99fd62a": "Cloud Workers på den här datorn använder ett annat LibraOS-konto, som är inställt på den här datorn, så uppgifter du lämnar över med Hand to a worker körs här.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Cloud Workers kräver att LibraOS Engine är inställt och att ditt LibraOS-konto är länkat under Cloud Workers nedan.",
+  "5d41bcb98996afa7": [
+    "Schemalagda och utlösta körningar kan infalla medan den här datorn är avstängd eller i viloläge. De startar bara medan den är på; arbete som lämnas till",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    " ",
+    "körs på ditt LibraOS-konto, så det fortsätter medan datorn är avstängd."
+  ],
   "a3a757da09429992": "Bakgrundsarbete",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "Körs",
@@ -11017,6 +11225,19 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
+  "24f3a93ea2355f59": "Member",
+  "4501644623791441": "Owner",
+  "bb8a90bdc277bbab": "Gateway key rejected",
+  "7cd1a63c099bd1fc": "Betalas av ditt team",
+  "a0fdfbf1aa1ca30c": [["plan"], " · paid by your team"],
+  "35cf54c5ce93bf54": ["Paid by ", ["owner"]],
+  "9a4d2985ebb4c03b": [["plan"], " · paid by ", ["owner"]],
+  "94b8db48b59edc9e": "LibraOS API key",
+  "b43369896fedcf92": ["LibraOS account: ", ["account"]],
+  "4508d3546b3e7c06": "Account & credits",
+  "1014ead6bef3495e": "Plans & billing",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Uppgiften väntar inte längre på en agent.",
   "6a1ecd6616dcec3e": "Uppgiften skickades till en specifik session.",
   "e5c235470889bb93": "Det finns ingen lokal arbetskopia för uppgiften.",
@@ -11034,8 +11255,15 @@
   "173546e4cd0b9738": ["Arbetsyta ", ["name"], " (går inte att nå)"],
   "7649181bd2173f19": "Automatisk",
   "407be2da15d413bf": "Cloud Workers (inte konfigurerade på den här datorn)",
+  "91629bfab54233bf": "sessionens gateway",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
+  "872b47a2bd286c32": ["Din gateway (", ["name"], ")"],
+  "4e04f0940cd54b69": [
+    "Molnworkern använder ",
+    ["name"],
+    " med dess nyckel från den här datorn, som bara hålls i minnet för den här uppgiften. LibraOS debiterar workertiden; din gateway debiterar inferensen."
+  ],
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
@@ -11047,6 +11275,28 @@
     },
     ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
   ],
+  "d8127b39b2f24103": [
+    ["name"],
+    " använder inte https, så en molnworker kan inte skicka sin nyckel dit. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
+  "7c7bb4c90c53b93c": [
+    ["name"],
+    " ligger inte på port 443, den enda port en molnworker når. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
+  "70f6638d567acf9a": [
+    "URL:en för ",
+    ["name"],
+    " innehåller ett användarnamn, lösenord eller en fråga, som en molnworker inte kan bära. Ta bort det under Leverantörer, eller välj annan modellåtkomst."
+  ],
+  "24c1b0306d94b50b": [
+    ["name"],
+    " ligger i ett privat nätverk, som en molnworker inte når. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
+  "71002ce801f9dfdb": [
+    ["name"],
+    " har ingen sparad nyckel. Lägg till nyckeln under Leverantörer, eller välj annan modellåtkomst."
+  ],
+  "53e1067bfac18e44": "Sessionens gateway finns inte längre under Leverantörer. Välj annan modellåtkomst.",
   "4b4d32d22bdfc4ce": [
     "Körs i arbetsytan ",
     {
@@ -11093,6 +11343,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "Den här sessionens modell debiteras ditt abonnemang, och den inloggningen stannar på den här datorn. En Cloud Worker använder modellåtkomsten som väljs här.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Spara nyckeln på en egen rad i en textfil och välj sedan filen.",
@@ -11130,15 +11381,15 @@
   "8de8789e201f95a9": "Den här anslutningen kan inte läsa filer på den här miljöns dator, så LibraOS Engine kontrollerar nyckelfilen när du startar.",
   "8590981f396d633b": "Kontrollerar nyckelfilen…",
   "0faf657712a9d10a": "Abonnemang",
-  "898a7f1458bc89be": "Needs a newer LibraOS Engine. Run libraos-core upgrade to use your ChatGPT plan.",
-  "5a4099c4aa86d0ee": "Needs a newer LibraOS Engine. Run libraos-core upgrade to use your Claude plan.",
+  "0dbadade61a0ef52": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your ChatGPT plan.",
+  "ef7c37be80fefd83": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your Claude plan.",
   "2f0f13a3d4ae6ec1": "Setting up a subscription from this app isn’t available on Windows yet: LibraOS Engine can’t keep the sign-in file private there.",
   "26d7ef6f29db2664": "LibraOS Engine can’t use your ChatGPT sign-in. Sign in again in a terminal:",
   "75191ad4c65ff49d": "Your ChatGPT plan isn’t set up for Cloud Workers. Sign in in a terminal:",
   "6f96d6861970cb51": "Your Claude token is missing, expired or not valid. Make a new one in a terminal:",
   "7921f79830f7d147": "Your Claude plan isn’t set up for Cloud Workers. Make a token in a terminal:",
-  "3d8d370fe93778f6": "Then enter the absolute path of Codex’s auth.json on that machine below (in the .codex folder of its home folder, or in CODEX_HOME), or set it once with libraos-core config set cloud.codex_auth_file PATH. Run libraos-core config set in a terminal, then reopen this dialog.",
-  "f5e9a5f279078deb": "Save the token alone in a private file (chmod 600), then enter its path below, or set it once with libraos-core config set cloud.claude_token_file PATH. Come back to this dialog when it’s saved.",
+  "65bcc2fc51e19cd0": "Then enter the absolute path of Codex’s auth.json on that machine below (in the .codex folder of its home folder, or in CODEX_HOME), or set it once with libraos-engine config set cloud.codex_auth_file PATH. Run libraos-engine config set in a terminal, then reopen this dialog.",
+  "2c3c593823112158": "Save the token alone in a private file (chmod 600), then enter its path below, or set it once with libraos-engine config set cloud.claude_token_file PATH. Come back to this dialog when it’s saved.",
   "4b742852be38a66d": "Using the ChatGPT sign-in LibraOS Engine has set up.",
   "2b045afc9619520f": "Using the Claude token LibraOS Engine has set up.",
   "5759f1c85e48e7e2": [
@@ -11259,6 +11510,30 @@
   "f4254947918e18a5": "Pusha och kör i molnet",
   "7177f08b49b1753e": "Det finns inte tillräckligt med LibraOS-krediter för Cloud Workers.",
   "1cd6128fbcb522f7": "Din plans kvot för Cloud Workers är slut.",
+  "bf1eaad21319e24e": "Team",
+  "840a921c1dfe7650": "Användning per medlem",
+  "a3fd17dd42a508b2": "Ändra gränser i Console",
+  "db5a7962c082b478": ["Användningen nollställs ", ["date"], "."],
+  "82e51b23022c7c0d": "Ägare",
+  "29bff05d4d3f39a5": [["taken"], " av sin gräns"],
+  "61a90156a89c6806": [["used"], " av kvoten"],
+  "cc84de5aae856d4e": "Ingen gräns",
+  "07959019b61b4231": ["Teamets standardgräns: ", ["limit"], " · ", ["used"], " av kvoten"],
+  "2ac00be26670bca8": ["Gräns: ", ["limit"], " · ", ["used"], " av kvoten"],
+  "04d961935bbe099a": [["reserved"], " reserverat av pågående jobb"],
+  "861d1beadcb26b25": "Ditt team och varje persons användning läses från ditt LibraOS-konto.",
+  "16dba3f9130ac924": [
+    "Bara teamets ägare ser varje persons användning. Din egen gräns finns under",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Användning"
+    },
+    "."
+  ],
+  "431ad9cad404644f": "Varje persons användning visas här när ditt konto har en Team-plan.",
+  "8d63795c74eeac88": "Andelar av teamets månadskvot.",
   "16bc5b7e3d63d39d": "Task handed to a worker",
   "c635dd9533e3316d": "Worker stopped",
   "11d1bcee559817f3": "Kontrollen misslyckades",
@@ -11376,8 +11651,8 @@
   "73924a35ae7968c0": "Pull to local",
   "f2c165bdd54fdebe": "Check out the branch",
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
-  "da8e7ae57d96703e": "Ingen agent att installera. Använd modeller via LibraOS Gateway och betala efter användning.",
   "d2c60c72dce56502": "Logga in",
+  "8afc2e0fe42f827e": "LibraOS Gateway-modeller är inte tillgängliga: Gateway avvisade den här nyckeln.",
   "eb16dc2129e7f9e8": "Hantera",
   "e1aac73355e4d669": [["agents"], " klar, inget att installera"],
   "cb40d61b9a423492": "Ansluten",
@@ -11403,7 +11678,7 @@
   "a1581f93bca5c4ec": "Workers körs i en egen worktree med nätverksåtkomst. De får inte pusha, slå samman eller öppna pull requests; hur det upprätthålls beror på workern. Budgetar och kontroller gäller fortfarande.",
   "4f5f81d330b35a98": "Hur mycket får bakgrundsarbetare göra utan att fråga?",
   "f42b518bc0c1e6bd": "Du kan ändra detta senare under Inställningar → Arbetare.",
-  "c32588273a53c967": "Vissa roller eller repon kör sina arbetare utan att fråga; ändra dem med libraos-core config set.",
+  "5bb4806d1f77802a": "Vissa roller eller repon kör sina arbetare utan att fråga; ändra dem med libraos-engine config set.",
   "155cd8aa821751b8": "LibraOS Engine låter arbetare köra utan att fråga bara när du ställer in det i en terminal. Kör:",
   "62abc74a37ca04bc": [
     "Arbetaren väntar: ",
@@ -11415,6 +11690,44 @@
   "f71e59801605bb1b": "Arbetaren väntar på ett svar, till exempel en behörighetsfråga.",
   "e008e8da0c735c97": "Svara i en terminal:",
   "f6eab6b691b252e3": "Svara i arbetarens egen session eller i LibraOS Engines inkorg.",
+  "6d516e52b7a27bf3": "LibraOS Engine ändrade inte leverantören.",
+  "ea2861cce5d3dce3": [
+    "En begäran vill skicka modellförfrågningar från ",
+    ["name"],
+    "-workers till ",
+    ["origin"],
+    "."
+  ],
+  "9db7d54551dc5bf2": [
+    ["requester"],
+    " vill skicka modellförfrågningar från ",
+    ["name"],
+    "-workers till ",
+    ["origin"],
+    "."
+  ],
+  "2bf97d5080fe537c": ["Leverantör för ", ["name"]],
+  "c89c35223b3c64d5": "Lämna tomt för att använda nyckelfilen som begäran anger",
+  "debf5b6c11232cad": "Klistra in gatewaynyckeln",
+  "4ea05fb126b60f22": ["Kopplad till ", ["origin"], ", men dess nyckel kan inte användas."],
+  "307da42d95cbae1a": ["Workers skickar modellförfrågningar till ", ["origin"], "."],
+  "4246882effe419ea": "Leverantörer för workers",
+  "741467515ad8ccf7": "Det gäller alla projekt och repositorier på den här datorn.",
+  "86ac580e00b79225": "Använd alltid den här leverantören",
+  "647dae9ca2451ec9": "Engine testar först slutpunkten med nyckeln. Sedan använder varje uppgift den utan att fråga.",
+  "639f42d252e593fc": "Fråga igen om slutpunkten ändras",
+  "20ad3b4bd06a6088": "Inget ändras. Alla andra slutpunkter väntar här på en ägares godkännande.",
+  "8f16ed6851a95bba": "Avböj den här begäran. Inget ändras, och nästa begäran frågar igen.",
+  "581fe54d5d61dbe4": "Återkalla åtkomst",
+  "3bba7e4f43d61869": "Workers går tillbaka till verktygets egen inloggning.",
+  "9f9df99211b7ef1d": "Slutpunkt",
+  "4fb1cb70618c4301": "Nyckel",
+  "1ef45e053fb91fd5": "Testar…",
+  "17661216eb33afb6": "Bara den som får hantera LibraOS Engine på den här datorn kan ändra leverantörer.",
+  "8b8f9beb8a077139": "Workers använder verktygets egen inloggning.",
+  "5a3b62863a23b1bf": "En begäran väntar på en ägare.",
+  "e39a57514be028e9": "Granska",
+  "8536c096408c9e01": "Ändra",
   "3613879d62ba2c8f": "Bakgrundsworkers: Redo",
   "81bec8a007245a51": ["LibraOS Engine-Skills saknas: ", ["skills"], ". Workers startar ändå."],
   "defa26e58105346d": "Bakgrundsworkers: Konfigurationen misslyckades",
@@ -11529,6 +11842,24 @@
     ": inte verifierad"
   ],
   "16062ac4bcd9ab9e": "Obs",
+  "38d60df864e8e610": [
+    "En molnarbetsyta öppnas av LibraOS Engine på den här datorn. Konfigurera det först under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Öppna, spara och ta bort arbetsytor under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Maskiner"
+    },
+    "."
+  ],
   "5810051944742768": "Det här kommandot kör filer från projektet. Godkännandet gäller dem som de är nu, och en ändring i någon av dem frågar igen:",
   "9c96c6d763302f90": "Väntar på att mottagaren tar uppgiften",
   "24a450628f465493": "Väntar på en fjärrarbetare",
@@ -11573,6 +11904,7 @@
   "68bb1e43ea73ba6f": "I kö i mindre än en minut",
   "2ef5bf3544952e7f": "Worker exited",
   "d3287679a6193a80": "Körs",
+  "c8dfae26a56b10fc": "Kontrollerar workern…",
   "9902f365a1b493d6": "Waiting for other tasks",
   "4dc43b20d105a2d7": "I kö",
   "095417b96097d28b": "On hold",
@@ -11645,6 +11977,11 @@
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
   "7808f9519f95cfc8": "Set up your ChatGPT plan, or choose another model access.",
   "7e313bea22f2e699": "Set up your Claude plan, or choose another model access.",
+  "93b81f20fdc13a83": [
+    "En molnworker kan inte använda ",
+    ["name"],
+    ". Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
+  ],
   "4384f2eb21265694": "Choose a worker. The default is set in LibraOS Engine.",
   "f201db6d6e34106a": "Git har inget namn eller ingen e-post på den här datorn, så en worker kan inte committa sitt arbete.",
   "a178df6ab434e9c6": "Det finns inte tillräckligt med LibraOS-krediter för Cloud Workers. Köp krediter, eller kör den här uppgiften på den här datorn.",
@@ -11659,6 +11996,7 @@
   "40aad53fa20ba2d0": ["time limit ", ["minutes"], " min"],
   "62eb48b060220f8e": "your ChatGPT plan",
   "9dc7d4462be0ac0b": "your Claude plan",
+  "2d9c6820fc3f5728": ["din gateway ", ["name"]],
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
@@ -11720,7 +12058,6 @@
   "4184b4a52ce4d67a": "Åtgärdar kontrollfel",
   "12c4d12bbe17daba": "Pushar",
   "dc75e09d4c1baa84": "Avslutar",
-  "7cd1a63c099bd1fc": "Betalas av ditt team",
   "48812360678da7a9": ["Betalas av ditt team (ägare: ", ["owner"], ")"],
   "c4ff9f68eb2cf5e7": ["Din gräns: ", ["limit"], " av månadens tilldelning, ", ["used"], " använt"],
   "1a49576e884d661d": [
@@ -11731,6 +12068,8 @@
     " använt, återställs ",
     ["date"]
   ],
+  "12d688acc4f1ab45": "Utloggad från LibraOS",
+  "db904a276d83f6c0": "Det gick inte att logga ut från LibraOS",
   "6299380f954608f7": "Kunde inte nå den här miljön. Försök igen.",
   "697606d455431465": "Den här inloggningslänken är ofullständig",
   "f3232d0fa98c4014": "Stäng den här sidan och starta inloggningen igen från din agent.",
@@ -12585,14 +12924,13 @@
   ],
   "247271111f0b1553": ["Logga in på ", ["server"]],
   "03266c0790a8be16": ["Inloggad på ", ["server"]],
-  "f52e87345a345e4a": [["server"], " behöver en inloggning i T3 Code"],
+  "84dda7993d8cbc12": [["server"], " behöver en inloggning i LibraOS Next"],
   "40444c5493b45927": "Agenten behöver den här inloggningen för att använda servern. Du slutför den i webbläsaren.",
   "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
   "2281dc87b05d4a4c": "Startar inloggningen…",
   "f91296e641fed934": "Öppna inloggningssidan",
   "2d951e0612bc14d6": "Kopiera länk",
   "880d3e6e7ff86899": "Adressen till sidan som webbläsaren öppnade",
-  "e52585cdfcf317cf": "Slutför inloggningen",
   "64e950d19d0040cd": "Diagrammet kunde inte renderas.",
   "d10c9348f818220f": "Diagramrenderaren kunde inte läsas in.",
   "a257fdaf5b8d5def": "Expandera diagram",
@@ -12831,6 +13169,9 @@
       }
     ]
   ],
+  "ce99757e34a5c625": "Prenumeration",
+  "e1a304bf7c2b8eb1": "API-nyckel",
+  "a4f71f9177c883e4": "Din inloggning",
   "95fcf13ff18f4fd5": "Modellväljaren är inaktiverad",
   "3c51037d13118ac9": [
     "Öppna leverantörskonfigurationen för att installera ",
@@ -13461,7 +13802,6 @@
   "075398ac562d74b0": "Koppla från agentsession",
   "dc702d4d869058ac": ["Det gick inte att lägga till ", ["name"]],
   "e1aa7836151aae97": ["Repo ", ["name"]],
-  "7972b771c0723991": "Inte ett Git-repo",
   "8731715f1dd2fde8": "Frånkopplat HEAD",
   "b4f7b1026cc9d789": "Läser in repon...",
   "649cf2b56d20bc6c": "Repon visas här när den här tråden ändrar dem.",
@@ -14058,6 +14398,7 @@
   "ee0fa654072fd5eb": "Utkastet avvisade den här bilagan (dubblett eller gränsen för bilagor nådd).",
   "9b9e4718603d7ee4": "Byt svarsmodell för den här tråden",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Öppna den här tråden på telefonen eller webben; lägg till off eller status",
   "7622fc5f36567f48": "Ställ en sidofråga i en ny sidochatt",
   "fc03ea4f0b8998b7": "Samma som /side",
   "cdba0f49a3696806": "Starta en ny session; tidigare meddelanden förblir synliga",
@@ -14479,7 +14820,7 @@
   "8b883c038d6b98a6": "Det gick inte att avvisa datorn",
   "d87189f4efe88d9a": "Försök igen om en stund.",
   "cd54512f1e4f9f95": "Datorer som väntar på att ansluta",
-  "d0f0ffdbc8828415": [
+  "02aee9d071c86251": [
     "Rapporterat: ",
     {
       "i": 1,
@@ -14490,7 +14831,7 @@
       "i": 2,
       "v": "v"
     },
-    ", T3 Code ",
+    ", LibraOS Next ",
     {
       "i": 3,
       "v": "v"
@@ -15726,7 +16067,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "90f46dbf8782cfde": "Anslut",
   "0decc23255be18b4": "Logga in med LibraOS i stället",
   "a27d30289b66b5f4": "OpenAI stöder Codex, opencode och Pi.",
   "3db4c2f683ab2fcb": "Anthropic stöder Claude Code och opencode.",
@@ -15745,7 +16085,6 @@
   "ae4eb2ca628bb63e": "En per rad eller avgränsade med kommatecken",
   "2324770ba91371ac": "Slutpunktens URL",
   "68344050bb5b3a8e": "Format",
-  "4fb1cb70618c4301": "Key",
   "2e60ae63debbd25c": "Nyckel (valfritt)",
   "3c749b1cb746ce63": "Vilka agenter ska använda den här gatewayen?",
   "ef9e31c104663328": "Nyckeln stannar i den här miljön. Modellerna läses från slutpunktens modellista.",
@@ -15907,7 +16246,6 @@
   ],
   "7f07dbeb56cf7789": ["Kunde inte kontrollera projekten igen. ", ["error"]],
   "3db84e4b31c6c2bb": "Klar",
-  "1a72bbbe42a2aaa1": "Needs sign-in",
   "2b2a670d42a82cb0": "Turned off",
   "cbd74fb932556cd7": "Granska kommandot och tryck sedan på Enter för att köra det.",
   "e0d076c5eb27f9e9": "Kunde inte öppna konfigurationsterminalen.",
@@ -18938,7 +19276,6 @@
   "73076e4b1abe7154": "OpenRouter-modell",
   "3dd684fce2f7fd48": "Sök transkriberingsmodeller",
   "d6a83a50104ff552": "Kunde inte spara ändringen. Kontrollera anslutningen och försök igen.",
-  "e1a304bf7c2b8eb1": "API-nyckel",
   "4c5ece9751576cc4": ["API-nyckel för ", ["company"]],
   "0dc44541671c825b": ["Referens till API-nyckel för ", ["company"]],
   "3bb51add3e84fb82": "Ange API-nyckel",
@@ -19389,7 +19726,6 @@
   "314f73e9224b0f02": "Valfritt. Löses separat i varje miljö.",
   "3c19380bfa6b6f38": "Testa anslutning",
   "0b94a344e96fcd76": "Redan tillgänglig lokalt",
-  "6f07262f55e55748": "Ansluten",
   "d0ff3301635f91ab": "Visa fel",
   "22ae7f418a124cfb": "Spara värd",
   "95ba87d3f22e9cdd": "Enhetslistan kan vara ofullständig",
@@ -19600,9 +19936,9 @@
   "ead3fcfb887f845b": "Lägg till rutt",
   "cc0b642bad761dcd": "Används",
   "9270e2da9105b813": "Inloggning nekad",
-  "cae9a2562d292fb2": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
+  "87f54f72c0ab0aff": "Tas bort när du loggar ut från LibraOS eller byter konto.",
   "191fa21f1cfda1ef": "Värden nekade den här enhetens inloggning. Parkoppla adressen igen med Lägg till rutt.",
-  "1ed563e1ec14a8ef": "Parkoppla adressen så att den fortsätter fungera utan T3 Connect. Värden listar enheten under Delning och åtkomst.",
+  "03c6def8ac73659c": "Parkoppla adressen så att den fortsätter fungera utan reläet. Värden listar enheten under Delning och åtkomst.",
   "7fb949a3145125c8": "Parkopplar…",
   "621b9cb6cfa5b290": "Parkoppla direkt",
   "219bc3612d646a01": "Ta bort rutt",
@@ -20330,7 +20666,6 @@
   "b550d04490078bda": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar på varje dator du väljer. Varje länk visas under Auktoriserade klienter i den datorns Delning och åtkomst, där den kan återkallas.",
   "e1c2c3bd84d7bcd7": "Den här appen är inte ansluten till någon av datorerna du valde.",
   "c2553b323479499a": "Den här appen känner inte till några andra datorer. Lägg först till dem under Miljöer.",
-  "18b1d4d42b945b34": "Datorer",
   "03860d65c4052ab5": "Kontrollerar vilka datorer som redan är länkade…",
   "6ae265d3fb660da8": "Kunde inte läsa in länkade miljöer",
   "0b6c86f601844b68": "Inga länkade miljöer",
@@ -20393,12 +20728,12 @@
   "d4a54e392cc7b9aa": [["server"], " lades till"],
   "f59c4eab59b5c8dd": "Lägg till en MCP-server",
   "d3262164682ff1f5": ["Redigera ", ["server"]],
-  "66436082d2f0231b": ["Lägg till ", ["server"], " i T3 Code"],
-  "8c7e8e15a62e2dea": "Hur T3 Code når den",
+  "26dbf1762072b064": ["Lägg till ", ["server"], " i LibraOS Next"],
+  "8fb8c1a1f67bf9d7": "Hur LibraOS Next når den",
   "b9c4c7d3dfe7987e": "Klientregistrering",
   "e97d4e7821636f8b": "Sparat. Skriv för att ersätta det.",
   "29dd981bf838aad1": "Bara om klienten har en",
-  "a09e9567c6f08d66": ["T3 Code behåller inte de här inställningarna: ", ["settings"], "."],
+  "b57e46a0ea9c61d3": ["LibraOS Next behåller inte de här inställningarna: ", ["settings"], "."],
   "be21b2f58d2e4c60": "Rubriknamn",
   "1894118c5ac15892": "Variabelnamn",
   "3bcdb4aa83c99ebf": "Värde",
@@ -20406,7 +20741,7 @@
   "9d81377ebcc1ad8c": ["Värde för ", ["name"]],
   "305dbd9eab931373": "Ta bort rubrik",
   "a8f1086a51ee475d": "Ta bort variabel",
-  "6c0859dc1af3b156": "Alla agenter får den från T3 Code. Agentens egen konfiguration förblir som den är.",
+  "bc839a9f54f1b372": "Alla agenter får den från LibraOS Next. Agentens egen konfiguration förblir som den är.",
   "c6441dec648218e1": "Alla agenter i den här miljön får den.",
   "6447d18e36447191": "Rubriker",
   "9cdd790f59a62a8e": "Miljövariabler",
@@ -20424,14 +20759,14 @@
   "8bc4b2121710b2ea": "Klientregistrering",
   "5f35cdb6701a255d": "Automatisk",
   "503855211a14e0ae": "Manuell",
-  "f119b08bc6441449": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter T3 Code registrera en.",
-  "86e96d05466345ab": "T3 Code registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
+  "3e73acc22874dd75": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter LibraOS Next registrera en.",
+  "53494f481159e57f": "LibraOS Next registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
   "43c1f0f9ff920a00": "Klient-ID",
   "c684ff9c409fc8c0": "Klienthemlighet",
   "2645be659a9140fb": "Utfärdare, om det inte är serverns egen",
   "7cdd2d273988c65d": "Tokenslutpunkt, om den inte finns på utfärdarens adress",
   "27b44316eab62b46": "Lägg till server",
-  "47ad995f980033f7": "T3 Code har redan en server med det här namnet.",
+  "2169e7edbfd3f7df": "LibraOS Next har redan en server med det här namnet.",
   "d5ae1220fef464ca": "Använd gemener, siffror, - och _, och börja med en bokstav.",
   "b8f689eb90bde889": "Ange kommandot som startar servern.",
   "5997d8db800cf069": "Ange serverns URL.",
@@ -20782,7 +21117,6 @@
   "366e370da9d8b04c": "Öppna webbläsare",
   "50c877d9fa8db3ec": "Kopiera inloggningslänk",
   "663df6ba60de573b": "Öppna dokumentation",
-  "78a1a02732fc74e8": "Logga ut",
   "cc3ba9e67fbfaf2b": [
     "Ange koden",
     " ",
@@ -21032,6 +21366,15 @@
   "dafdcff7a36c60ef": "Grok Build-konto",
   "5c1087e4c251fd0e": "Använder CURSOR_API_KEY. Ta bort den från leverantörens miljö för att logga in via webbläsaren.",
   "8692642720160391": ["Återställ leverantörsinställningar för ", ["provider"], " till standard"],
+  "7bc2fd9d05cc891b": [
+    "Ditt LibraOS-konto, krediter och plan finns under ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Konto"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Kör dina agenter på en gateways modeller i stället för deras egen inloggning.",
   "1a0c999db1e9896a": "Lägg till leverantör",
   "5f4280344b1853ea": "Uppdatera leverantörsstatus",
@@ -21194,7 +21537,7 @@
   "a7ed9f047a895afc": "Hoppa över kodblock vid uppläsning",
   "c4bc14284dfb850e": "Förhandsvisning",
   "327315889483ee44": "Spelar upp ett kort exempel med den valda talleverantören.",
-  "184c28e16922152d": "Det här är T3 Code. Agentens svar är redo att läsas upp.",
+  "3dbccec4272b083c": "Det här är LibraOS Next. Agentens svar är redo att läsas upp.",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
   "41713934f94f2521": [
@@ -21240,7 +21583,7 @@
   "172bd168010e1783": "Ingen talmodell matchar.",
   "15cf1e5f6faf65ee": "Ingen röst matchar.",
   "add9fe899cdbb545": "Anslut till den här miljön för att byta namn på den.",
-  "b628f596e7e9e45d": "Uppdatera T3 Code i den här miljön för att byta namn på den.",
+  "87b6972718417c33": "Uppdatera LibraOS Next i den här miljön för att byta namn på den.",
   "d9b307729a2ddeaf": "Datornamn",
   "7a5b4572ef7aeae7": "Byt namn på miljö",
   "5316e9d9a5da0eb9": [["value"], " s"],
@@ -22068,7 +22411,6 @@
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Hur vi hanterar dina data. ", ["telemetryOff"]],
   "40afb9f1bf13dba7": "Meddelanden för beroenden, resurser och valfria verktyg som LibraOS Next använder.",
-  "e39a57514be028e9": "Granska",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Senaste",
@@ -23242,7 +23584,6 @@
   "93bcc448d9f131d0": "Sidofältets kontroller",
   "5351d8c32e601f49": "Sidofältets markering",
   "4206a8260db40259": "Terminalens bakgrund",
-  "921e608e5fef7ef6": "Fel",
   "f9dacebb4b0c056b": [
     "”",
     ["label"],
@@ -23482,14 +23823,14 @@
   "68175de4e6df4d1d": ["Ta bort ", ["server"], "?"],
   "ed16b7112186fcee": "Hittade i dina agenter",
   "ac0e43322ffe0fa7": "Visa servrar från",
-  "79a8700babd53540": "Redan i T3 Code.",
-  "4d1ac47e59ac5c68": "Använder SSE, som T3 Code inte stöder.",
+  "113a17da1efa16d3": "Redan i LibraOS Next.",
+  "7847f242f092011b": "Använder SSE, som LibraOS Next inte stöder.",
   "62f675cebd956a18": "Avstängd",
-  "e2ee6e4a9f2bcaaa": "Avstängd i inställningarna. T3 Code har kvar inloggningen.",
+  "97e1ed1711ae59a3": "Avstängd i inställningarna. LibraOS Next har kvar inloggningen.",
   "0462bb0803bc46c8": "Lokal",
-  "cc1a9b02fe13c9a9": "Körs på den här datorn. T3 Code har kvar inloggningen.",
+  "9ed6b11acd0ffbbd": "Körs på den här datorn. LibraOS Next har kvar inloggningen.",
   "4fb23f60717d69d3": "Okrypterad HTTP",
-  "507dc2d8e54de112": "Okrypterad HTTP till en annan dator; T3 Code skickar ingen inloggning dit. T3 Code har kvar inloggningen.",
+  "e9eb08c71dd92b99": "Okrypterad HTTP till en annan dator; LibraOS Next skickar ingen inloggning dit. LibraOS Next har kvar inloggningen.",
   "eb18941d08cbd941": "Nåddes inte",
   "56f2dbd498ad43c7": "Kunde inte nå den för att kontrollera inloggning.",
   "6e26e63dc5feafca": "Använder rubriker",
@@ -23497,7 +23838,7 @@
   "599789f783e8fee1": "Ingen inloggning",
   "9eac33b5dfe37339": "Behöver ingen inloggning. Alla agenter får den.",
   "df44fd2648fe2216": "Körs på den här datorn; agenter startar den själva.",
-  "9707bea3eb79cb1a": "Okrypterad HTTP till en annan dator; T3 Code skickar ingen inloggning dit.",
+  "ee27b75337a60e61": "Okrypterad HTTP till en annan dator; LibraOS Next skickar ingen inloggning dit.",
   "87f474254f5564fe": "Avstängd i inställningarna.",
   "d7bf7c4fdd617190": "Kontrollerar dina MCP-servrar …",
   "0b5843cf39b250c2": "Kunde inte kontrollera dina MCP-servrar",
@@ -23514,9 +23855,9 @@
   "09699211838572a5": "Kräver inloggning",
   "4cfc9c05b5b568d7": "Andra servrar",
   "ce3e67b64d87bb9c": "Loggar ut …",
-  "b8754f7527d78d38": "Agenterna slutar få den från T3 Code, och T3 Code loggar ut från den.",
-  "e1c877654d08f0ac": "Agenterna slutar få den från T3 Code.",
-  "871c4d2ef9412bb1": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till T3 Code utan att ändra deras filer.",
+  "a0675c985121336e": "Agenterna slutar få den från LibraOS Next, och LibraOS Next loggar ut från den.",
+  "101b3143560ef815": "Agenterna slutar få den från LibraOS Next.",
+  "cdcc6e097ad8c443": "Servrar från dina agenters egna konfigurationer. När du lägger till en kopieras den till LibraOS Next utan att ändra deras filer.",
   "7d15dc75ec276b91": "Läser dina agenters konfigurationer …",
   "14f96c8b70800339": "Det gick inte att läsa dina agenters konfigurationer",
   "afa0931235ed3081": "Inga MCP-servrar hittades",
@@ -24014,6 +24355,8 @@
   "8dde373ffcbff54c": "LibraOS-krediter",
   "186f5c7f24e189a0": "krediter saldo köpa fylla på fakturering betalning checkout stripe gateway libraos konto credits",
   "06af3bfaa5798076": "planer plan prenumerera prenumeration månadsvis årsvis fakturering stripe gateway libraos plans subscribe",
+  "57eaa4c1c4ea8384": "Teamets användning per medlem",
+  "262d111eca0b7723": "team medlemmar användning gräns andel kvot plan ägare administratör libraos",
   "c7d523a8080278d1": "Användningsleverantörer",
   "5adabd515ad931c3": "användningskällor CLIProxyAPI CLI-proxy hubb kvot prenumeration gränser hanteringsnyckel lägg till ta bort",
   "9064800223f7e641": "Textgeneratorer",
@@ -24022,6 +24365,7 @@
   "17705d2a5c2f4986": "uppdatera tillgänglighet versioner autentiseringsstatus modeller bakgrundskontroller sekunder av",
   "f1304a8413576c37": "telefon mobil skanna kod qr anslut relä fjärråtkomst enheter godkänn återkalla parkopplad end-to-end-krypterad valfritt nätverk",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "verktyg tools mcp server lägg till redigera ta bort logga in logga ut oauth gateway koppling token återkalla",
   "152ac21fae301582": "importera mcp servrar claude codex grok cursor kiro antigravity konfiguration",
   "9218dce2812c9f0d": "tillåt inaktivera aktivera öppna styr förhandsvisning verktyg sessioner projekt åsidosätt",
@@ -24208,7 +24552,6 @@
   "47b0ec14afc8d78e": ", misslyckades",
   "d65c42826207b5ea": ", klar",
   "ed6d7d499e49f776": ", arbetar",
-  "b33170f529f000d0": "This computer",
   "1913c0dc2d3a909e": "Remote machine",
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
@@ -25506,7 +25849,6 @@
   "adaecc6c9109dcb7": "Den här enheten loggades ut från ditt LibraOS-konto. Logga in igen.",
   "821e6fcdec84ff7e": "LibraOS kunde inte slutföra inloggningen. Försök igen.",
   "10455d86a7958f3d": "Dina datorer",
-  "3fd82e0450fe756b": "Se alla dina datorer här",
   "c487884e66d515e4": "Logga in på LibraOS så visas varje dator där du har aktiverat fjärråtkomst nedan, redo att öppnas.",
   "d153cbe68eff0774": "Godkänn inloggningen i webbläsaren",
   "a08e827316d9bdf6": "Datorer där du har aktiverat fjärråtkomst läggs till i miljöerna nedan när de är online.",
@@ -25540,13 +25882,18 @@
     },
     "."
   ],
-  "315ab250d5079215": "Koden kunde inte skapas.",
   "e5a2fdda73e74762": "Kod för att ansluta en telefon till den här datorn",
+  "fc474b913de54e85": "För många koder skapades på kort tid. Vänta en minut och visa sedan en ny kod.",
+  "bc545c3529389274": "Den här anslutningen kan inte lägga till en telefon på den här datorn.",
+  "9cd1ca146ad1c56e": "Appen tappade anslutningen till den här datorn, så ingen kod skapades. Visa en ny kod när anslutningen är tillbaka.",
+  "da83ff654bbb2fea": "Koden kunde inte skapas. Visa en ny kod för att försöka igen.",
   "7b3f1cd747fdb801": "Den här anslutningen kan inte lägga till en telefon på den här datorn.",
   "133a69bd076bbf44": "Visa en ny kod",
   "ff6e112e63c844f5": "Skapar en kod…",
-  "945c7e461bc0fddb": "En telefon kan inte nå den här datorn ännu. Aktivera fjärråtkomst nedan, eller aktivera Nätverksåtkomst i Miljöer för att ansluta i det här nätverket.",
+  "9e9fac3522c2ba3a": "LibraOS lade inte till vägen från andra nätverk i den här koden den här gången. Visa en ny kod om en minut, eller aktivera Nätverksåtkomst i Miljöer för att ansluta i det här nätverket.",
+  "7a6f428268fe42fd": "En telefon behöver fjärråtkomst eller det här nätverket för att ansluta. Aktivera fjärråtkomst nedan, eller aktivera Nätverksåtkomst i Miljöer för att ansluta i det här nätverket.",
   "a062542e0d598cfc": "Skanna den här koden med LibraOS-appen på din telefon.",
+  "233e5675e15783e4": "Den ansluter medan telefonen är i det här nätverket: LibraOS lade inte till vägen från andra nätverk den här gången. Visa en ny kod om en minut för att lägga till den.",
   "7e5f0cce7d168403": "Den ansluter medan telefonen är i det här nätverket. Aktivera fjärråtkomst nedan för att nå den här datorn var som helst.",
   "bd7fa58ba3eea861": "Den ansluter var som helst, end-to-end-krypterad, och använder det här nätverket direkt när telefonen är i det. Koden byts ut med några minuters mellanrum.",
   "c896a540d8b29921": "En telefon",
@@ -25559,6 +25906,31 @@
   "5712e81d0c51a3c4": "Öppna Planer",
   "386f58598ecc100f": "Den datorn har redan så många telefoner och webbläsare som din LibraOS-plan tillåter. Ta bort en under Inställningar → Telefon på den datorn, eller välj en plan med fler under Planer.",
   "64b2bacf7df9fe6e": "Det gick inte att spara reläets nycklar i den här webbläsaren.",
+  "56a5cfb01be8cac0": "Kod för att öppna den här tråden på en telefon",
+  "e8a3c9f9d9c331a1": "Öppna den här tråden på webben",
+  "9f613bed381eb092": "Logga in på LibraOS först. Inloggningen slår på fjärråtkomst för den här datorn.",
+  "c158b7c23071abaa": [
+    "Den här datorn använder ett eget relä. Koppla från det med följande för att använda LibraOS i stället:",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Skanna den med telefonen för att öppna den här tråden i LibraOS-appen. Telefonen måste vara inloggad på samma LibraOS-konto eller ansluten i Inställningar → Telefon.",
+  "9835510572164506": [
+    "Skriv ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " för att slå på den."
+  ],
+  "74f1d3921fdf22c1": "Fjärrstyrning",
+  "d3fb4dfed0cc9998": "Stäng fjärrstyrning",
   "b10c32722fb81062": ["Bild ", ["number"]],
   "d27c0abf15356201": "Den här webbläsaren kan inte rita bilder.",
   "687612b219717474": "Förhandsvisningen är begränsad till presentationer med 1 till 500 bilder.",

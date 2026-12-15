@@ -34,6 +34,17 @@ Windows: the PATH refresh and winget wording are covered by tests with the platf
 
 Other git spawns (status, worktrees, checkpoints) go through the same process environment, which discovery refreshes on every run and the clone now refreshes on its own; they do not re-read the registry themselves. Windows: covered by a test with the platform set to `win32`, not run on a Windows machine.
 
+## Local folder that is not a Git repository (79-e)
+
+- `apps/web/src/components/CommandPalette.tsx` — after Local folder adds a new project (typed, browsed or picked natively; they share one path), a local status read of the folder (`refreshLocalStatusForPicker` with `omitResult: false`; its default omits `isRepo`) shows a warning toast when the folder is not in a Git repository. The project is still added.
+- `apps/web/src/components/CommandPalette.composition.browser.test.tsx` — cover the warning for a typed and a natively picked plain folder, and none for a repository.
+- `apps/mobile/src/features/projects/AddProjectScreen.tsx` — the Local folder screen does the same with an alert.
+- `apps/mobile/src/features/projects/AddProjectScreen.test.ts` — cover the alert and its absence.
+- `apps/mobile-nitro/src/features/projects/AddProjectScreens.tsx` — the Nitro Local folder screen does the same; it has no screen test harness, so it is covered only by the apps/mobile test of the same logic.
+- `apps/{web,mobile}/src/i18n/translations/*.json` — regenerated for the new warning text, translated in every locale; CI's `i18n:check` fails without it. The web regeneration also reorders keys main had left out of order.
+
+The check reads the existing status RPC, so it needs no contracts change and follows the server's own Git detection (the folder or any ancestor). A colocated jj repository has `.git` and does not warn; a jj repository without one warns, since worktrees and checkpoints need Git. Folders added from onboarding, `t3 <dir>` or a sidebar drop do not warn. Not checked in a real client (no browser panel or device in the session that wrote it). Windows: nothing here builds a path or spawns; not run on a Windows machine.
+
 ## Checkpoint refs (79-c)
 
 - `apps/server/src/checkpointing/CheckpointStore.ts` — owns the checkpoint ref prefix, now `refs/agentd-desktop/orchestration-v2/checkpoints/`. A folder that still holds `refs/t3/orchestration-v2/checkpoints/` refs (one `for-each-ref` per folder per process tells) reads a checkpoint under its old name when only that exists, and deletes both names; folders without old refs pay nothing.

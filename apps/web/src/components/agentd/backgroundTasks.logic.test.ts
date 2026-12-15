@@ -101,6 +101,19 @@ describe("background task states", () => {
       { ...claimed, state: "done" },
       [approval(claimed.id)],
     ],
+    [
+      "a suspect worker Engine is checking",
+      "running",
+      { ...claimed, workerState: "suspect", workerRunning: false },
+      [],
+    ],
+    [
+      "a suspect worker and its own approval",
+      "waiting",
+      { ...claimed, workerState: "suspect", workerRunning: false },
+      [approval(claimed.id)],
+    ],
+    ["a blocked worker", "waiting", { ...claimed, workerState: "blocked" }, []],
   ] as const)("lists a task with %s under %s", (_case, section, status, approvals) => {
     expect(agentdTaskSection(status, null, approvals)).toBe(section);
   });
@@ -190,6 +203,9 @@ describe("background task states", () => {
     ["claimed", "blocked", false, null, "Waiting for a person"],
     ["claimed", "waiting_answer", false, null, "Waiting for a person"],
     ["claimed", null, false, "budget_exceeded", "Waiting for a person"],
+    ["claimed", "suspect", false, null, "Checking the worker…"],
+    ["claimed", "suspect", true, null, "Running"],
+    ["claimed", "suspect", false, "budget_exceeded", "Waiting for a person"],
     ["claimed", "gone", false, null, "Worker exited"],
     ["claimed", "stopped", false, null, "Worker stopped"],
     ["offered", null, false, null, "Queued"],

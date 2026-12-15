@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  MonitorIcon,
   PuzzleIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
 import { AgentDWordmark } from "../T3Wordmark";
 import { AgentdIndicator } from "../agentd/AgentdIndicator";
+import { SidebarAccountChip } from "../agentd/SidebarAccountChip";
 import { APP_BASE_NAME } from "../../branding";
 import {
   resolveEnvironmentIdentificationPillLabel,
@@ -318,6 +320,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             }}
           />
           <SidebarUtilityItem
+            icon={<MonitorIcon />}
+            label={gt`Machines`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/machines" });
+            }}
+          />
+          <SidebarUtilityItem
             icon={<ActivityIcon />}
             label={gt`LibraOS Engine`}
             onClick={() => {
@@ -343,6 +353,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
         <SidebarUpdateArchitectureWarning />
       </div>
       <AgentdIndicator />
+      <SidebarAccountChip />
       <SidebarUtilityMenu />
     </SidebarFooter>
   );

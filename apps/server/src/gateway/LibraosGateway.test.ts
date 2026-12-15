@@ -105,6 +105,9 @@ function setup(
     readonly planCheckout?: { readonly status: number; readonly body: unknown };
     /** What Console answers PATCH /v1/account/settings; 404 when absent. */
     readonly accountSettings?: { readonly status: number; readonly body: unknown };
+    /** What Console answers GET /v1/plan/resets and POST /v1/plan/resets/{id}/use; 404 when absent. */
+    readonly planResets?: { readonly status: number; readonly body: unknown };
+    readonly planResetUse?: { readonly status: number; readonly body: unknown };
     /** What Console answers POST /v1/cloud-keys; 404, as a Console without the endpoint, when absent. */
     readonly cloudKey?: { readonly status: number; readonly body: unknown };
     /** What Console answers POST /v1/relay/hosts; 404 when absent. */
@@ -208,7 +211,11 @@ function setup(
               ? options.planCheckout
               : url.pathname === "/v1/account/settings" && method === "PATCH"
                 ? options.accountSettings
-                : undefined;
+                : url.pathname === "/v1/plan/resets" && method === "GET"
+                  ? options.planResets
+                  : url.pathname.startsWith("/v1/plan/resets/") && method === "POST"
+                    ? options.planResetUse
+                    : undefined;
     if (billing !== undefined) return Response.json(billing.body, { status: billing.status });
     return Response.json({ error: "not_found" }, { status: 404 });
   };
@@ -1135,7 +1142,7 @@ it.effect("turning Cloud Workers on installs the key, or says why not without sh
       const gateway = yield* LibraosGateway.LibraosGateway;
       const codes = unoffered.cloud.filter((r) => r.url === "/v1/device/code").length;
       const exit = yield* Effect.exit(gateway.signInStart("cloud"));
-      assert.include(failureText(exit), "Run libraos-core cloud setup in a terminal instead.");
+      assert.include(failureText(exit), "Run libraos-engine cloud setup in a terminal instead.");
       assert.notInclude(failureText(exit), "Update");
       assert.strictEqual(unoffered.cloud.filter((r) => r.url === "/v1/device/code").length, codes);
     }).pipe(Effect.provide(unoffered.layer));
@@ -1262,6 +1269,67 @@ it.effect("plan overage is sent to Console with the connected key, as Run tasks 
       const error = yield* Effect.flip(gateway.setPlanOverage(true));
       assert.include(error.message, "Only your team's owner");
     }).pipe(Effect.provide(member.layer));
+  }),
+);
+
+it.effect("usage limit resets are read and used with the connected key", () =>
+  Effect.gen(function* () {
+    const { cloud, layer } = setup({
+      planResets: {
+        status: 200,
+        body: {
+          can_use: true,
+          available: [{ id: "rg/1", kind: "full", expires_at: "2026-12-27T00:00:00Z" }],
+          history: [],
+        },
+      },
+      planResetUse: { status: 200, body: { windows: [] } },
+    });
+    yield* Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      assert.isNull(yield* gateway.planResets);
+      const before = yield* Effect.flip(gateway.usePlanReset("rg/1"));
+      assert.strictEqual(before.message, "Sign in to LibraOS to use a reset.");
+      yield* gateway.connect(GOOD_KEY);
+      assert.deepStrictEqual(yield* gateway.planResets, {
+        canUse: true,
+        available: [{ id: "rg/1", kind: "full", expiresAt: "2026-12-27T00:00:00Z" }],
+        history: [],
+      });
+      assert.deepStrictEqual(cloud.at(-1), {
+        method: "GET",
+        url: "/v1/plan/resets",
+        authorization: `Bearer ${GOOD_KEY}`,
+        body: "",
+      });
+      assert.deepStrictEqual(yield* gateway.usePlanReset("rg/1"), { used: true });
+      assert.deepStrictEqual(cloud.at(-1), {
+        method: "POST",
+        url: "/v1/plan/resets/rg%2F1/use",
+        authorization: `Bearer ${GOOD_KEY}`,
+        body: "",
+      });
+    }).pipe(Effect.provide(layer));
+
+    // An older Console without resets: the app shows none.
+    const older = setup();
+    yield* Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* gateway.connect(GOOD_KEY);
+      assert.isNull(yield* gateway.planResets);
+    }).pipe(Effect.provide(older.layer));
+
+    const refused = setup({
+      planResetUse: {
+        status: 409,
+        body: { error: { type: "month_used_up", message: "Your monthly allowance is used up." } },
+      },
+    });
+    yield* Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* gateway.connect(GOOD_KEY);
+      assert.deepStrictEqual(yield* gateway.usePlanReset("rg_1"), { refused: "month_used_up" });
+    }).pipe(Effect.provide(refused.layer));
   }),
 );
 

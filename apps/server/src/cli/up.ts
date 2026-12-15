@@ -9,6 +9,7 @@ import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
 
 import packageJson from "../../package.json" with { type: "json" };
+import { readCommandEnv } from "../agentd/commandEnvAliases.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BootService from "../cloud/bootService.ts";
 import * as CliState from "../cloud/CliState.ts";
@@ -47,9 +48,10 @@ interface Setup {
   /** The hosted relay revoked the link; `t3 connect` links again. */
   readonly connectRevoked: boolean;
   readonly lan: boolean;
-  /** An installed service with no T3CODE_LAN or T3CODE_HOST keeps the old default: on. */
+  /** An installed service with no LAN or HOST setting keeps the old default: on. */
   readonly lanFromOldDefault: boolean;
-  readonly host: string | undefined;
+  /** The service.env variable that sets the host, `LIBRAOS_NEXT_HOST` or `T3CODE_HOST`. */
+  readonly host: { readonly variable: string; readonly value: string } | undefined;
 }
 
 /**
@@ -69,10 +71,16 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* () {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* (yield* BootService.BootService).status;
   const { entries } = yield* CliService.readServiceEnv(baseDir);
+  const lanSetting = readCommandEnv(entries, "LAN");
+  const host = readCommandEnv(entries, "HOST");
   // Parsed as the server parses it.
   const lan = yield* Config.Boolean("T3CODE_LAN")
     .pipe(Config.option)
-    .parse(ConfigProvider.fromEnv({ env: entries }));
+    .parse(
+      ConfigProvider.fromEnv({
+        env: lanSetting === undefined ? {} : { T3CODE_LAN: lanSetting.value },
+      }),
+    );
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const connectRevoked =
     hasCloudPublicConfig && Option.isSome(yield* secrets.get(CLOUD_LINK_REVOKED));
@@ -91,8 +99,8 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* () {
     connect,
     connectRevoked,
     lan: Option.getOrElse(lan, () => servesThisHome),
-    lanFromOldDefault: Option.isNone(lan) && servesThisHome && entries.T3CODE_HOST === undefined,
-    host: entries.T3CODE_HOST,
+    lanFromOldDefault: Option.isNone(lan) && servesThisHome && host === undefined,
+    host,
   } satisfies Setup;
 });
 
@@ -121,7 +129,7 @@ export const planRoutes = (
   };
 };
 
-/** A running service reads T3CODE_LAN and its hosted relay link only when it starts. */
+/** A running service reads its LAN setting and its hosted relay link only when it starts. */
 const needsRestart = (before: Routes, after: Routes) =>
   after.lan !== before.lan || (after.connect && !before.connect);
 
@@ -182,7 +190,7 @@ const formatSetup = (setup: Setup, hints: Hints) => {
     [
       "Local network",
       setup.host !== undefined
-        ? `overridden · T3CODE_HOST=${setup.host}`
+        ? `overridden · ${setup.host.variable}=${setup.host.value}`
         : setup.lanFromOldDefault
           ? "on · kept from an older install"
           : setup.lan
@@ -342,7 +350,10 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     !routes.connect && (current.connect || before.connectRevoked)
       ? (yield* disconnectCloud({ clearAuthorization: false })).status === "failed"
       : false;
-  const previousLan = (yield* CliService.readServiceEnv(baseDir)).entries.T3CODE_LAN;
+  const previousLan = readCommandEnv(
+    (yield* CliService.readServiceEnv(baseDir)).entries,
+    "LAN",
+  )?.value;
   // Also with no service manager: the file records the choice that `t3 status` shows.
   yield* CliService.writeServiceEnv(baseDir, { T3CODE_LAN: String(routes.lan) });
   // When the service step fails, an installed service still runs with the old
@@ -367,7 +378,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     : Effect.void;
   if (before.host !== undefined) {
     yield* Console.warn(
-      `T3CODE_HOST=${before.host} in service.env overrides the network choice. Remove it to apply it.`,
+      `${before.host.variable}=${before.host.value} in service.env overrides the network choice. Remove it to apply it.`,
     );
   }
 
@@ -379,10 +390,10 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     ]);
     yield* Console.log(`${reason} Keep this command running:\n  ${command}`);
     // A host wins over --lan and --no-lan, as it does in service.env.
-    const shellHost = (yield* HostProcess.Environment).T3CODE_HOST;
+    const shellHost = readCommandEnv(yield* HostProcess.Environment, "HOST");
     if (shellHost !== undefined) {
       yield* Console.warn(
-        `T3CODE_HOST=${shellHost} in this shell overrides that choice. Unset it before you run the command.`,
+        `${shellHost.variable}=${shellHost.value} in this shell overrides that choice. Unset it before you run the command.`,
       );
     }
   });
@@ -568,7 +579,7 @@ const setupJson = (setup: Setup) =>
       lan: {
         enabled: setup.lan,
         inheritedDefault: setup.lanFromOldDefault,
-        hostOverride: setup.host ?? null,
+        hostOverride: setup.host?.value ?? null,
       },
     },
     null,

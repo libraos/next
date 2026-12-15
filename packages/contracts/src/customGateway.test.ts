@@ -5,6 +5,8 @@ import {
   CustomGatewaySaveInput,
   CustomGatewaySetting,
   customGatewayAgentsOf,
+  customGatewayCloudEndpoint,
+  customGatewayCloudProblem,
   customGatewayIdOfInstance,
   defaultGatewayName,
   isGatewayInstanceId,
@@ -19,6 +21,47 @@ describe("defaultGatewayName", () => {
     expect(defaultGatewayName(" https://gateway.meganova.ai/v1/ ")).toBe("gateway.meganova.ai");
     expect(defaultGatewayName("http://[::1]:8080/v1")).toBe("::1");
     expect(defaultGatewayName("not a url")).toBe("not a url");
+  });
+});
+
+describe("a gateway as a cloud task's endpoint", () => {
+  it("takes a public https URL on 443 and says why it refuses any other", () => {
+    expect(customGatewayCloudProblem("https://openrouter.ai/api/v1")).toBeNull();
+    expect(customGatewayCloudProblem(" https://gateway.example.com:443/v1/ ")).toBeNull();
+    expect(customGatewayCloudProblem("http://gateway.example.com/v1")).toBe("not-https");
+    expect(customGatewayCloudProblem("not a url")).toBe("not-https");
+    expect(customGatewayCloudProblem("https://40.49.6.2:18643/v1")).toBe("port");
+    expect(customGatewayCloudProblem("https://user:pw@gateway.example.com/v1")).toBe("credentials");
+    expect(customGatewayCloudProblem("https://gateway.example.com/v1?key=1")).toBe("credentials");
+    for (const url of [
+      "https://localhost/v1",
+      "https://127.0.0.1/v1",
+      "https://10.1.2.3/v1",
+      "https://172.20.0.1/v1",
+      "https://192.168.1.10/v1",
+      "https://100.100.1.1/v1",
+      "https://169.254.169.254/v1",
+      "https://[::1]/v1",
+      "https://[fd00::1]/v1",
+      "https://proxy.internal/v1",
+      "https://printer.local/v1",
+      "https://gateway/v1",
+    ]) {
+      expect(customGatewayCloudProblem(url)).toBe("private");
+    }
+    expect(customGatewayCloudProblem("https://172.32.0.1/v1")).toBeNull();
+  });
+
+  it("gives Engine OpenAI's base under /v1 and Anthropic's at the root", () => {
+    expect(customGatewayCloudEndpoint("openai", "https://openrouter.ai/api/v1/")).toBe(
+      "https://openrouter.ai/api/v1",
+    );
+    expect(customGatewayCloudEndpoint("both", "https://gateway.example.com")).toBe(
+      "https://gateway.example.com/v1",
+    );
+    expect(customGatewayCloudEndpoint("anthropic", "https://gateway.example.com/v1")).toBe(
+      "https://gateway.example.com",
+    );
   });
 });
 

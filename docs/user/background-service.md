@@ -22,7 +22,7 @@ Install the `lnext` CLI first ([Command line](./install.md#command-line)), then 
 
 ## Local network access
 
-New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `lnext up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`.
+New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `lnext up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. If `service.env` spells a setting `LIBRAOS_NEXT_LAN` or `LIBRAOS_NEXT_HOST`, that name wins and `lnext up` keeps it.
 
 ## Configure the service environment
 
@@ -33,7 +33,8 @@ T3CODE_PORT=3773
 T3CODE_HOST=127.0.0.1
 ```
 
-- `PATH`, `T3CODE_HOME`, `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
+- `PATH`, `T3CODE_HOME` (or `LIBRAOS_NEXT_HOME`), `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
+- Any `T3CODE_<NAME>` can be written `LIBRAOS_NEXT_<NAME>`; when both are set, `LIBRAOS_NEXT_<NAME>` wins.
 - Run `lnext service restart` after editing (and `chmod 600 ~/.agentd-desktop/service.env` if it holds secrets).
 
 ## Platform support

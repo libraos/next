@@ -27,6 +27,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { applyCommandEnvAliases, commandEnvName } from "../agentd/commandEnvAliases.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 
 type EnvironmentPatch = Record<string, string>;
@@ -100,6 +101,13 @@ export class DesktopShellEnvironment extends Context.Service<
   }
 >()("@t3tools/desktop/shell/DesktopShellEnvironment") {}
 
+// A profile may spell these `LIBRAOS_NEXT_<NAME>`, which wins as it does in the server.
+const PROFILE_SETTING_NAMES = [
+  "T3CODE_TELEMETRY_ENABLED",
+  "T3CODE_FEATURE_FLAGS",
+  "T3CODE_GITHUB_APP_CLIENT_ID",
+  "T3CODE_RELEASE_BASE_URL",
+] as const;
 const LOGIN_SHELL_ENV_NAMES = [
   "PATH",
   "ANDROID_HOME",
@@ -134,6 +142,7 @@ const LOGIN_SHELL_ENV_NAMES = [
   "AZURE_CONFIG_DIR",
   "GH_CONFIG_DIR",
   "GLAB_CONFIG_DIR",
+  ...PROFILE_SETTING_NAMES.map(commandEnvName),
 ] as const;
 const WINDOWS_PROFILE_ENV_NAMES = [
   "PATH",
@@ -141,6 +150,7 @@ const WINDOWS_PROFILE_ENV_NAMES = [
   "FNM_MULTISHELL_PATH",
   "T3CODE_TELEMETRY_ENABLED",
   "DO_NOT_TRACK",
+  commandEnvName("T3CODE_TELEMETRY_ENABLED"),
 ] as const;
 const LOCALE_ENV_NAMES = ["LANG", "LC_ALL", "LC_CTYPE"] as const;
 const ANDROID_SDK_ENV_NAMES = ["ANDROID_HOME", "ANDROID_SDK_ROOT"] as const;
@@ -492,6 +502,7 @@ const installWindowsEnvironment = Effect.fn("desktop.shellEnvironment.installWin
       ],
       { concurrency: 2 },
     );
+    applyCommandEnvAliases(profile, "win32");
     const mergedPath = mergePaths("win32", [
       trimNonEmpty(profile.PATH),
       trimNonEmpty(knownWindowsCliDirs(config.env).join(";")),
@@ -567,6 +578,8 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
         break;
       }
     }
+
+    applyCommandEnvAliases(shellEnvironment, config.platform);
 
     const launchctlPath =
       config.platform === "darwin" && !shellEnvironment.PATH

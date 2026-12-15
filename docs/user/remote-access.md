@@ -49,7 +49,9 @@ Signing in to some other relay is not enough.
 Open **Settings → Phone** on the computer and scan the code with the LibraOS app
 on your phone. The code is ready when the page opens and is replaced every few
 minutes. With remote access on it works from any network; without it, the phone
-has to be on this computer's network.
+has to be on this computer's network. If no code can be made, the page says why,
+for example that too many were made in a short time, and **Show a new code**
+tries again.
 
 ### Remote access with LibraOS
 
@@ -65,6 +67,33 @@ first time it connects, the computer shows a notice naming the phone, with
 **Settings → Phone**: a new phone then waits, the computer asks, and the phone
 gets in after you choose **Approve**. Phones you already let in are not asked
 again.
+
+### From a thread or a terminal
+
+Type `/remote-control` in a thread to reach it from your phone or the web. It
+turns remote access on, as the switch in **Settings → Phone** does, and shows
+whether the computer is connected, the LibraOS account, a code to scan and a
+link that open this thread on the phone, and a link to it on the web when the
+computer has an address other devices reach. If the computer is not signed in
+to LibraOS, it asks you to sign in first and goes on once you approve in your
+browser. `/remote-control off` turns remote access off, and `/remote-control
+status` only shows it.
+
+On a computer without the desktop app, or over SSH, run the same from a
+terminal:
+
+```bash
+lnext remote-control          # turn it on; same as `on`
+lnext remote-control off
+lnext remote-control status
+```
+
+When the computer is not signed in, `lnext remote-control` prints a code and a
+link: open the link in a browser on any device, check that the page shows the
+code, and approve. A running LibraOS Next server connects within a few seconds.
+Neither replaces a relay connected with `lnext relay connect`; they show it.
+Signed out, **Settings → Phone** still shows remote access, says it needs a
+LibraOS account and offers **Sign in to LibraOS**.
 
 ### See all your computers from another one
 
@@ -196,7 +225,7 @@ Browser tabs belong to the host environment so you and your agents share them fr
 - **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
 - **Disable preview tunnel**: Turn off **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding and **Open on this device** (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
-- **Local servers**: LibraOS Next lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
+- **Local servers**: LibraOS Next lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `LIBRAOS_NEXT_PORT_DISCOVERY=0`.
 
 ### Browser host setup
 
@@ -206,7 +235,7 @@ The first server browser tab downloads ~120 MB headless Chromium (shared with [H
 sudo lnext browser setup
 ```
 
-This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your host, set `T3CODE_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
+This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your host, set `LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
 
 ## Link another environment
 

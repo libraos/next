@@ -1,7 +1,7 @@
 {
   "f63aaf38addff379": "LibraOS Next konnte nicht gestartet werden",
   "b4978c6c81557ef8": "This LibraOS Next home is unavailable",
-  "64e0499bb84f2dbc": "Gib die Basis-URL eines laufenden T3 Code-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
+  "9604c019872ad1df": "Gib die Basis-URL eines laufenden LibraOS Next-Entwicklungsservers auf diesem Gerät, im LAN oder im Tailnet ein.",
   "be9c862bf6362cf6": "Gib den vollständigen Pfad zu einem Build-Ordner mit index.html ein.",
   "2fcf62b16083c240": "Die Frontend-Einstellung konnte nicht gespeichert werden",
   "e65bbe9fcd576a10": "OK",
@@ -198,7 +198,7 @@
   "212f81a832f97856": "Alle nach vorne bringen",
   "b6cdad5a66a21f36": "Hilfe",
   "cfbdf75fdb0c8102": "Eigenes Frontend",
-  "a2177e063575e325": "T3 Code lädt dieses Frontend beim Start. Über „Ansicht“ kannst du jederzeit zurückwechseln.",
+  "cea9780935d21fea": "LibraOS Next lädt dieses Frontend beim Start. Über „Ansicht“ kannst du jederzeit zurückwechseln.",
   "8186594f19285dea": "Entwicklungsserver-URL oder Build-Ordner",
   "d0e24bc088b596e9": "Durchsuchen…",
   "823f1de841139edb": "Verwende nur Code, dem du vertraust.",

@@ -6,14 +6,15 @@ See [Install LibraOS Next](./install.md#command-line) for installation.
 
 ## Running and connecting
 
-| Command                        | Description                                                                                                     |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `lnext [path]` / `lnext start` | Start a foreground server and open the web app (optionally in a project directory).                             |
-| `lnext serve`                  | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).    |
-| `lnext app [path]`             | Open a directory as a project/thread in the running desktop app.                                                |
-| `lnext up`                     | Interactive setup for remote access (LAN/direct access) plus background service (`--lan`, `--no-lan`, `--yes`). |
-| `lnext status`                 | Show how other devices can reach this host (`--json`).                                                          |
-| `lnext pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                   |
+| Command                        | Description                                                                                                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lnext [path]` / `lnext start` | Start a foreground server and open the web app (optionally in a project directory).                                                                                         |
+| `lnext serve`                  | Start the server without opening a browser (`--lan`, `--tailscale-serve`, `--host`, `--port`, `--base-dir`).                                                                |
+| `lnext app [path]`             | Open a directory as a project/thread in the running desktop app.                                                                                                            |
+| `lnext up`                     | Interactive setup for remote access (LAN/direct access) plus background service (`--lan`, `--no-lan`, `--yes`).                                                             |
+| `lnext status`                 | Show how other devices can reach this host (`--json`).                                                                                                                      |
+| `lnext pair`                   | Generate a one-time pairing URL / QR code (`--tailscale`, `--scope <scope>`).                                                                                               |
+| `lnext remote-control`         | Turn LibraOS remote access on (signing in with a browser code if needed), `off`, or show its `status`. See [Remote access](./remote-access.md#from-a-thread-or-a-terminal). |
 
 ## Background service and updates
 

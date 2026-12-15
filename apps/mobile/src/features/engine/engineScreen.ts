@@ -65,7 +65,6 @@ function sectionOf(row: AgentdTaskRow, approvals: readonly AgentdApproval[]): En
       row.a2aState === "input-required" ||
       row.a2aState === "failed" ||
       row.workerState === "blocked" ||
-      row.workerState === "suspect" ||
       row.workerState === "waiting_answer" ||
       row.workerState === "stopped" ||
       row.workerState === "gone" ||

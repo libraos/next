@@ -30,13 +30,15 @@ import {
   libraosSignedInAs,
   type LibraosSignedInAs,
 } from "./libraosAccount.logic";
+import { LibraosPlanResets } from "./LibraosPlanResets";
 import { LibraosPlansPanel } from "./LibraosPlans";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
 
 /**
- * Settings → Providers' LibraOS card: whose key it is, balance and plan, Buy credits and Plans, and
- * an owner's "Use credits after the plan limit" switch. A team member sees who pays and their own
- * limit; signed out, Sign in. Nothing it has not read is stated: a read still out or failed says so.
+ * Settings → Providers' LibraOS card: whose key it is, balance and plan, Buy credits and Plans, an
+ * owner's "Use credits after the plan limit" switch, and the plan's usage limit resets. A team
+ * member sees who pays, their own limit and the team's resets; signed out, Sign in. Nothing it has
+ * not read is stated: a read still out or failed says so.
  */
 export function LibraosAccountCard({
   environmentId,
@@ -83,7 +85,7 @@ export function LibraosAccountCard({
       );
       break;
     case "signedOut":
-      line = gt`Use models through LibraOS Gateway, pay as you go.`;
+      line = gt`One account for cloud workers that keep going while this computer is off, all your computers and your phone, and models with no agent to install.`;
       actions = (
         <Button
           size="sm"
@@ -96,7 +98,9 @@ export function LibraosAccountCard({
       );
       break;
     case "rejected":
-      line = gt`LibraOS Gateway rejected this key`;
+      // The refusal is the Gateway route's: the account stays signed in for workers and devices.
+      signedIn = libraosSignedInAs(gateway.data?.account ?? null, credits.data);
+      line = gt`LibraOS Gateway models are unavailable: the Gateway rejected this key. Cloud workers and your devices do not use it.`;
       warn = true;
       actions = (
         <Button
@@ -215,6 +219,12 @@ export function LibraosAccountCard({
       {overageOwner === null ? null : (
         <PlanOverageSwitch environmentId={environmentId} credits={overageOwner} />
       )}
+      {connection.kind === "connected" ? (
+        <LibraosPlanResets
+          environmentId={environmentId}
+          hasPlan={credits.data !== null && credits.data.plan !== null}
+        />
+      ) : null}
     </section>
   );
 }

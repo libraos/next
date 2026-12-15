@@ -4,6 +4,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
 import {
   type AgentdBlockingTask,
+  type AgentdProviderRefusal,
   AgentdCommandError,
   type AgentdRunTasksOn,
   type EnvironmentId,
@@ -42,6 +43,7 @@ import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
 import { GitIdentitySetup } from "./GitIdentitySetup";
 import { BlockedTaskStart } from "./BlockedTaskStart";
+import { ProviderRefusedStart, providerRefusalOf } from "./ProviderRefusedStart";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
@@ -245,6 +247,8 @@ function StartTaskDialog({
   const [offeredEarlier, setOfferedEarlier] = useState(false);
   // The open task agentd named when it refused the dispatch: Release it or Start anyway.
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
+  // The worker tool has no usable provider binding: bind it, then Start again.
+  const [providerRefusal, setProviderRefusal] = useState<AgentdProviderRefusal | null>(null);
   // An earlier cloud offer whose outcome is unknown: Start checks agentd before offering again.
   const [outcomeUnknown, setOutcomeUnknown] = useState(false);
   // The earlier submission agentd asked to replace, and the repository it was for.
@@ -273,6 +277,7 @@ function StartTaskDialog({
     estimate: defaults?.estimate ?? null,
     gatewayConnected,
     runOn: options.runOn,
+    modelInstanceId: thread?.modelSelection.instanceId,
     // A repository chosen or typed in the inputs keeps them open, its GitHub step with it.
     onRepositoryInput: () => setEditing(true),
   });
@@ -390,6 +395,13 @@ function StartTaskDialog({
   }
 
   function settle(outcome: TaskStartOutcome) {
+    setProviderRefusal(
+      outcome.kind === "offered"
+        ? (outcome.task.providerRefusal ?? null)
+        : outcome.kind === "failed"
+          ? providerRefusalOf(outcome.error)
+          : null,
+    );
     switch (outcome.kind) {
       case "refused":
         setStartError(outcome.reason);
@@ -732,6 +744,17 @@ function StartTaskDialog({
                     reason={githubRefusal.reason}
                     repository={githubRefusal.repository}
                     onConnected={cloud.refreshGitHub}
+                  />
+                ) : providerRefusal !== null && worker !== null ? (
+                  <ProviderRefusedStart
+                    environmentId={environmentId}
+                    taskId={offeredId}
+                    worker={worker}
+                    refusal={providerRefusal}
+                    onResult={(task) =>
+                      settle({ kind: task.started ? "started" : "offered", task })
+                    }
+                    onRetry={() => submit()}
                   />
                 ) : offeredId !== null && blocking !== null && worker !== null ? (
                   <BlockedTaskStart

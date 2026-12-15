@@ -174,12 +174,16 @@ it.each([
   },
 );
 
-it("names the built-in Claude Code apart from a gateway's agents on a shared model", async () => {
+it("names the source of a model that an agent's own sign-in and gateways share", async () => {
   const builtInClaude = ProviderInstanceId.make("claudeAgent");
   const entries = deriveProviderInstanceEntries([
-    provider("claudeAgent", "claudeAgent", { displayName: "Claude Code" }),
+    provider("claudeAgent", "claudeAgent", {
+      displayName: "Claude Code",
+      auth: { status: "authenticated", label: "Claude Max subscription" },
+    }),
     provider("gw-abc-claude", "claudeAgent", { displayName: "Claude Code · Work GW" }),
     provider("gw-abc-codex", "codex", { displayName: "Codex · Work GW" }),
+    provider("libraosOpencode", "opencode", { displayName: "OpenCode · LibraOS" }),
   ]);
   const models = [{ slug: "chat-small", name: "chat-small" }];
 
@@ -201,18 +205,27 @@ it("names the built-in Claude Code apart from a gateway's agents on a shared mod
   }
 
   await using screen = await render(<Picker />);
-  await expect
-    .element(screen.getByText("Claude Code (built-in) · chat-small", { exact: true }))
-    .toBeVisible();
+  await expect.element(screen.getByText("Claude Max · chat-small", { exact: true })).toBeVisible();
   await screen.getByRole("button", { name: "Choose model" }).click();
   await page.getByRole("option", { name: /chat-small/ }).hover();
   await vi.waitFor(() =>
-    expect(hoverChoices()).toEqual(["Claude Code", "Work GW · Claude Code", "Work GW · Codex"]),
+    expect(hoverChoices().slice(0, 3)).toEqual([
+      "Claude Code · Claude Max",
+      "Work GW · Claude Code",
+      "Work GW · Codex",
+    ]),
   );
-  await page.getByRole("button", { name: "Work GW · Claude Code", exact: true }).click();
-  await expect
-    .element(screen.getByText("Claude Code · Work GW · chat-small", { exact: true }))
-    .toBeVisible();
+  const libraosChoice = hoverChoices()[3]!;
+  // The choices run past the test viewport's edge, so they are clicked in the page.
+  const choose = (name: string) =>
+    (page.getByRole("button", { name, exact: true }).element() as HTMLElement).click();
+  choose("Work GW · Claude Code");
+  // The icon names the agent; the text names whose models these are.
+  await expect.element(screen.getByText("Work GW · chat-small", { exact: true })).toBeVisible();
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await page.getByRole("option", { name: /chat-small/ }).hover();
+  choose(libraosChoice);
+  await expect.element(screen.getByText("LibraOS · chat-small", { exact: true })).toBeVisible();
 });
 
 it("shows a gateway source whose agent is not installed as needing it, with an install action", async () => {

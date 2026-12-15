@@ -22,7 +22,7 @@ const executableFile = (name: string, platform: NodeJS.Platform): string =>
 export const agentdBinaryName = (platform: NodeJS.Platform): string =>
   executableFile("agentd", platform);
 
-/** The engine's own name, which plugins and the docs run; on Windows the app installs it too. */
+/** The engine's own name, which the app's hints, plugins and the docs run; the app installs it too. */
 export const engineBinaryName = (platform: NodeJS.Platform): string =>
   executableFile("libraos-engine", platform);
 

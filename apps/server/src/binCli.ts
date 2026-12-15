@@ -17,6 +17,7 @@ import { appCommand } from "./cli/app.ts";
 import { browserCommand } from "./cli/browser.ts";
 import { pairCommand } from "./cli/pair.ts";
 import { relayCommand } from "./agentd/relay/relayCli.ts";
+import { remoteControlCommand } from "./agentd/relay/remoteControlCli.ts";
 import { hasCloudPublicConfig } from "./cloud/publicConfig.ts";
 import { extendConnectionAttemptTimeout, keepOutboundFetchOnHttp1 } from "./outboundHttp.ts";
 import { trustSystemCertificates } from "./agentd/systemCertificates.ts";
@@ -76,7 +77,7 @@ const connectUnavailableCommand = Command.make("connect", {
 export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
   Command.make("lnext", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` and the earlier names `agentd-next` and `t3` run this same command.",
+      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` and the earlier names `agentd-next` and `t3` run this same command. Environment variables are named `LIBRAOS_NEXT_*`; the earlier `T3CODE_*` names still work.",
     ),
     Command.withHandler(runDefaultServerCommand),
     Command.withSubcommands([
@@ -93,6 +94,7 @@ export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
       appCommand,
       pairCommand,
       relayCommand,
+      remoteControlCommand,
       authCommand,
       environmentCommand,
       browserCommand,

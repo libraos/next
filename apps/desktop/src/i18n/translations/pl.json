@@ -1,7 +1,7 @@
 {
   "f63aaf38addff379": "Nie udało się uruchomić LibraOS Next",
   "b4978c6c81557ef8": "This LibraOS Next home is unavailable",
-  "64e0499bb84f2dbc": "Podaj główny adres URL działającego serwera deweloperskiego T3 Code na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
+  "9604c019872ad1df": "Podaj główny adres URL działającego serwera deweloperskiego LibraOS Next na tym urządzeniu, w sieci LAN lub w sieci Tailscale.",
   "be9c862bf6362cf6": "Podaj pełną ścieżkę do folderu kompilacji z plikiem index.html.",
   "2fcf62b16083c240": "Nie udało się zapisać wyboru interfejsu",
   "e65bbe9fcd576a10": "OK",
@@ -192,7 +192,7 @@
   "212f81a832f97856": "Umieść wszystkie na wierzchu",
   "b6cdad5a66a21f36": "Pomoc",
   "cfbdf75fdb0c8102": "Własny interfejs",
-  "a2177e063575e325": "T3 Code wczyta ten interfejs przy uruchomieniu. W każdej chwili możesz wrócić do wbudowanego interfejsu w menu Widok.",
+  "cea9780935d21fea": "LibraOS Next wczyta ten interfejs przy uruchomieniu. W każdej chwili możesz wrócić do wbudowanego interfejsu w menu Widok.",
   "8186594f19285dea": "Adres URL serwera deweloperskiego lub folder kompilacji",
   "d0e24bc088b596e9": "Przeglądaj…",
   "823f1de841139edb": "Używaj tylko zaufanego kodu.",

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 
 import {
+  composerModelSource,
   gatewayNameOfInstance,
   providerBillingRoute,
   providerSourceLabel,
@@ -256,5 +257,41 @@ describe("providerBillingRoute", () => {
     expect(
       route({ status: "authenticated", type: "bedrock", label: "Amazon Bedrock" }, "claudeAgent"),
     ).toBeNull();
+  });
+});
+
+describe("composerModelSource", () => {
+  const snapshot = (
+    instanceId: string,
+    driver: string,
+    auth: ServerProvider["auth"] = { status: "authenticated" },
+    displayName?: string,
+  ) => ({
+    instanceId: ProviderInstanceId.make(instanceId),
+    driver: ProviderDriverKind.make(driver),
+    auth,
+    displayName,
+  });
+  const claude = snapshot("claudeAgent", "claudeAgent", {
+    status: "authenticated",
+    label: "Claude Max subscription",
+  });
+  const libraosClaude = snapshot("libraosClaude", "claudeAgent");
+  const gatewayCodex = snapshot("gw-abc-codex", "codex", undefined, "Codex · Work GW");
+  const codexKey = snapshot("codex", "codex", { status: "authenticated", type: "apiKey" });
+  const all = [claude, libraosClaude, gatewayCodex, codexKey];
+
+  it("names the source, never the agent", () => {
+    expect(composerModelSource(libraosClaude, all)).toEqual({ kind: "libraos" });
+    expect(composerModelSource(gatewayCodex, all)).toEqual({ kind: "gateway", name: "Work GW" });
+    expect(composerModelSource(claude, all)).toEqual({ kind: "plan", name: "Claude Max" });
+    expect(composerModelSource(codexKey, all)).toEqual({ kind: "apiKey" });
+    expect(composerModelSource(snapshot("codex", "codex", { status: "unknown" }), all)).toEqual({
+      kind: "ownSignIn",
+    });
+  });
+
+  it("names nothing for an agent with one source", () => {
+    expect(composerModelSource(claude, [claude, gatewayCodex])).toBeNull();
   });
 });

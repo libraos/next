@@ -10,7 +10,13 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
-import { ChevronDownIcon } from "lucide-react";
+import {
+  workspaceActions,
+  workspaceBudget,
+  workspaceCanOpen,
+  workspacePollMs,
+} from "@t3tools/client-runtime/agentd/workspaces";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -21,6 +27,7 @@ import {
   useAgentdWorkspaces,
 } from "../../lib/agentdState";
 import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
+import { cn } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   AlertDialog,
@@ -37,17 +44,16 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
+import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 import {
   AgentdWorkspaceAccess,
-  DetailRow,
   WorkspaceDetails,
   WorkspaceError,
   WorkspacesOffText,
 } from "./AgentdWorkspaceAccess";
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
-import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
+import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
 import { useTaskDirectory } from "./taskPlan";
-import { workspaceActions, workspaceBudget, workspacePollMs } from "./workspaces.logic";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const isRepository = Schema.is(AgentdGitHubRepository);
@@ -77,12 +83,19 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   const defaults = defaultsQuery.data?.state === "read" ? defaultsQuery.data : null;
   // Nothing here can open one; another gateway's key still can.
   const workspacesOff = defaults?.reason === "workspaces_unavailable";
+  // Another gateway's key opens workspaces too; only with no key at all is the account needed.
+  const needsAccount =
+    useLibraosSignedOut(environmentId) && (defaults === null || defaults.credential === "none");
+  const { source, refreshAccount } = useWorkspaceSource(environmentId, defaults);
+  // Engine names nothing to open with: the form would only be a list of fields that can't be sent.
+  const noSource = defaults?.reason === "no_credential";
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const projectRepository = useProjectRepository(environmentId);
   const [acting, setActing] = useState<Acting | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const data = list.data;
   const workspaces = data?.state === "listed" ? data.workspaces : [];
   const pollMs = workspacePollMs(workspaces, acting !== null);
@@ -139,12 +152,27 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
       : null;
 
   return (
-    <AgentdSection id="agentd-workspaces" title={<T>Workspaces</T>}>
+    <AgentdSection id="agentd-workspaces" title={<T>Cloud workspaces</T>}>
+      {needsAccount ? (
+        <div className="mb-3">
+          <LibraosAccountNeeded
+            environmentId={environmentId}
+            reason={
+              <T>
+                A workspace is a machine in the cloud that keeps running while this computer is off.
+                LibraOS runs it for your account.
+              </T>
+            }
+          />
+        </div>
+      ) : null}
       {list.error !== null ? (
-        <AgentdReadError error={list.error} />
+        needsAccount ? null : (
+          <AgentdReadError error={list.error} />
+        )
       ) : data === null ? (
         <AgentdLoading />
-      ) : data.state === "failed" ? (
+      ) : data.state === "failed" && !needsAccount ? (
         <WorkspaceError error={data.error} />
       ) : (
         <div className="space-y-3 text-sm">
@@ -154,7 +182,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             </p>
           ) : null}
           {workspaces.length === 0 ? (
-            workspacesOff ? null : (
+            workspacesOff || needsAccount ? null : (
               <p className="text-muted-foreground">
                 <T>
                   A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps
@@ -186,23 +214,37 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
           workspaces.some((workspace) => opened(workspace.name) !== null) ? null : (
             <WorkspaceOutcome outcome={outcome} />
           )}
-          {allowed && defaults !== null ? (
-            <AgentdWorkspaceGateway
+          {allowed && source !== null ? (
+            <WorkspaceSourceLine
               environmentId={environmentId}
-              defaults={defaults}
-              onChanged={defaultsQuery.refresh}
+              source={source}
+              onChanged={() => {
+                refreshAccount();
+                defaultsQuery.refresh();
+              }}
             />
           ) : null}
-          {allowed && !workspacesOff ? (
+          {!allowed || workspacesOff || noSource ? null : workspaces.length === 0 ||
+            adding ||
+            acting?.action === "open" ? (
             <OpenWorkspace
               taken={workspaces.map((workspace) => workspace.name)}
               opening={acting?.action === "open" ? acting.name : null}
               disabled={acting !== null}
               defaults={defaults}
               repository={projectRepository}
-              onOpen={(name, options) => void act(name, "open", options)}
+              onOpen={(name, options) => {
+                setAdding(false);
+                void act(name, "open", options);
+              }}
+              onCancel={workspaces.length === 0 ? undefined : () => setAdding(false)}
             />
-          ) : null}
+          ) : (
+            <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)}>
+              <PlusIcon />
+              <T>New cloud workspace</T>
+            </Button>
+          )}
         </div>
       )}
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
@@ -267,6 +309,27 @@ function StateLabel({ state }: { readonly state: AgentdWorkspace["state"] }) {
   }
 }
 
+/** Green while it runs, amber while it changes or waits at its limit, red when it can't be reached. */
+const STATE_DOT: Record<AgentdWorkspace["state"], string> = {
+  creating: "bg-warning",
+  starting: "bg-warning",
+  running: "bg-success",
+  saving: "bg-warning",
+  saved: "bg-muted-foreground/50",
+  waking: "bg-warning",
+  saved_at_limit: "bg-warning",
+  unreachable: "bg-destructive",
+};
+
+function Stat({ label, children }: { readonly label: ReactNode; readonly children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
 function WorkspaceCard({
   environmentId,
   workspace,
@@ -293,19 +356,20 @@ function WorkspaceCard({
   const budget = workspaceBudget(workspace);
   const actions = workspaceActions(workspace);
   const [open, setOpen] = useState(false);
-  const running = workspace.state === "running" && workspace.localKey;
+  const running = workspaceCanOpen(workspace);
+  // The row carries Save, Wake and Remove; the name opens what is left: access and credentials.
+  const expandable = running || (actions.length > 0 && workspace.agentAccess !== undefined);
   const button = (action: AgentdWorkspaceActionInput["action"]) => (
     <Button
       type="button"
       size="xs"
-      variant={action === "rm" ? "destructive-outline" : "outline"}
+      variant={action === "rm" ? "destructive" : "outline"}
       disabled={disabled}
       onClick={() => onAct(action)}
     >
       <ActionLabel action={action} busy={acting === action} />
     </Button>
   );
-  // A machine left idle is saved by the gateway, so Save is a detail; Wake is how a saved one is used.
   const details = (
     <>
       {workspace.agentAccess === undefined ? null : (
@@ -316,29 +380,17 @@ function WorkspaceCard({
           onChanged={onChanged}
         />
       )}
-      {actions.includes("stop") ? (
-        <DetailRow
-          title={<T>Save</T>}
-          note={<T>Stops the machine and keeps its disk. Wake it to go on.</T>}
-        >
-          {button("stop")}
-        </DetailRow>
-      ) : null}
-      {actions.includes("rm") ? (
-        <DetailRow
-          title={<T>Remove</T>}
-          note={<T>Deletes the machine and its disk, with any work not pushed.</T>}
-        >
-          {button("rm")}
-        </DetailRow>
-      ) : null}
     </>
   );
   return (
     <li className="space-y-2 rounded-lg border border-border p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p>
-          {actions.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden
+            className={cn("size-2 shrink-0 rounded-full", STATE_DOT[workspace.state])}
+          />
+          {!expandable ? (
             <span className="font-medium">{workspace.name}</span>
           ) : (
             <button
@@ -352,38 +404,35 @@ function WorkspaceCard({
             </button>
           )}
           {workspace.repo === null ? null : (
-            <span className="text-muted-foreground"> · {workspace.repo}</span>
+            <span className="truncate text-muted-foreground">{workspace.repo}</span>
           )}
         </p>
-        <p role="status" className="text-muted-foreground">
-          <StateLabel state={workspace.state} />
-        </p>
+        <div className="flex items-center gap-2">
+          <p role="status" className="text-muted-foreground">
+            <StateLabel state={workspace.state} />
+          </p>
+          {actions.includes("wake") ? button("wake") : null}
+          {actions.includes("stop") ? button("stop") : null}
+          {actions.includes("rm") ? button("rm") : null}
+        </div>
       </div>
-      <p className="text-muted-foreground">
-        {workspace.pricePerHour === null ? (
-          <T>The gateway hasn’t named a price.</T>
-        ) : (
-          <T>
-            <Var>{cost(workspace.pricePerHour)}</Var> an hour while running
-          </T>
-        )}
-        {workspace.spentToday === null ? null : (
-          <>
-            {" · "}
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        <Stat label={<T>While running</T>}>
+          {workspace.pricePerHour === null ? (
+            <T>The gateway hasn’t named a price.</T>
+          ) : (
             <T>
-              <Var>{cost(workspace.spentToday)}</Var> today
+              <Var>{cost(workspace.pricePerHour)}</Var> an hour
             </T>
-          </>
+          )}
+        </Stat>
+        {workspace.spentToday === null ? null : (
+          <Stat label={<T>Today</T>}>{cost(workspace.spentToday)}</Stat>
         )}
         {workspace.spentMonth === null ? null : (
-          <>
-            {" · "}
-            <T>
-              <Var>{cost(workspace.spentMonth)}</Var> this month
-            </T>
-          </>
+          <Stat label={<T>This month</T>}>{cost(workspace.spentMonth)}</Stat>
         )}
-      </p>
+      </dl>
       {budget === null ? null : (
         <div className="space-y-1">
           <div
@@ -445,14 +494,9 @@ function WorkspaceCard({
           open={open}
           details={details}
         />
-      ) : actions.length === 0 ? null : (
-        <>
-          {actions.includes("wake") ? (
-            <div className="flex flex-wrap gap-2">{button("wake")}</div>
-          ) : null}
-          {open ? <WorkspaceDetails name={workspace.name}>{details}</WorkspaceDetails> : null}
-        </>
-      )}
+      ) : expandable && open ? (
+        <WorkspaceDetails name={workspace.name}>{details}</WorkspaceDetails>
+      ) : null}
     </li>
   );
 }
@@ -484,6 +528,7 @@ function OpenWorkspace({
   defaults,
   repository,
   onOpen,
+  onCancel,
 }: {
   readonly taken: ReadonlyArray<string>;
   readonly opening: string | null;
@@ -493,6 +538,8 @@ function OpenWorkspace({
   /** The current project's GitHub repository, offered until the person types another. */
   readonly repository: string | null;
   readonly onOpen: (name: string, options: OpenOptions) => void;
+  /** Set when the list already has a workspace: the form was asked for and can be put away. */
+  readonly onCancel?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -612,25 +659,26 @@ function OpenWorkspace({
       <Button type="submit" size="sm" disabled={!valid || disabled}>
         <T>Open workspace</T>
       </Button>
+      {onCancel === undefined ? null : (
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          <T>Cancel</T>
+        </Button>
+      )}
       {defaults === null ? null : (
         <p className="basis-full text-muted-foreground">
-          {defaults.pricePerHour === null ? (
-            <T>The gateway hasn’t named a price.</T>
-          ) : (
+          {defaults.pricePerHour === null ? null : (
             <T>
               <Var>{money(locale, defaults.currency, defaults.pricePerHour)}</Var> an hour while
               running
             </T>
           )}
+          {defaults.pricePerHour === null || defaults.availableUsd === null ? null : " · "}
           {defaults.availableUsd === null ? null : (
-            <>
-              {" · "}
-              <T>
-                <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
-              </T>
-            </>
+            <T>
+              <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
+            </T>
           )}
-          {". "}
+          {defaults.pricePerHour === null && defaults.availableUsd === null ? null : ". "}
           <T>At the limit the workspace is saved and its disk is kept.</T>
         </p>
       )}
@@ -784,9 +832,7 @@ function ToSetCommands({ entry }: { readonly entry: NonNullable<Opened["toSet"]>
 function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) {
   return (
     <p role="alert" className="basis-full text-destructive">
-      {reason === "no_credential" ? (
-        <T>Save a gateway key above to open a workspace.</T>
-      ) : reason === "eula_not_accepted" ? (
+      {reason === "eula_not_accepted" ? (
         <T>Accept LibraOS Engine’s agreement first: set up LibraOS Engine on this page.</T>
       ) : reason === "budget_exceeded" ? (
         <T>There’s no room left under your budget to run a workspace.</T>

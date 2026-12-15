@@ -9,6 +9,9 @@ import { render } from "../../../test/render";
 import { CloudWorkersChecklist } from "./CloudWorkersChecklist";
 
 const state = vi.hoisted(() => ({
+  signedIn: { connected: true, account: { email: "person@example.com", workspace: "Example" } },
+  gateway: null as unknown,
+  accountSignIn: vi.fn(),
   signInStart: vi.fn(),
   signInWait: vi.fn(),
   github: {
@@ -30,9 +33,8 @@ vi.mock("~/lib/agentdState", async () => {
   };
 });
 vi.mock("~/lib/libraosGatewayState", () => ({
-  useLibraosGateway: () => ({
-    data: { account: { email: "person@example.com", workspace: "Example" } },
-  }),
+  useLibraosGateway: () => ({ data: state.gateway ?? state.signedIn }),
+  useLibraosSignIn: () => ({ canChange: true, view: null, start: state.accountSignIn }),
   useLibraosGatewayCommands: () => ({
     canChange: true,
     signInStart: state.signInStart,
@@ -177,4 +179,30 @@ it("says why the GitHub step can't be checked instead of leaving it empty", asyn
       ),
     )
     .toBeVisible();
+});
+
+it("signed out of LibraOS, says Cloud Workers need the account and offers Sign in beside the key", async () => {
+  state.gateway = { connected: false, account: null };
+  state.accountSignIn.mockReset();
+  await using _screen = await render(
+    <CloudWorkersChecklist
+      environmentId={environmentId}
+      setup={{ ...FRESH, balanceUsd: null, problem: "setup" }}
+      onChanged={() => {}}
+    />,
+  );
+  await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
+  await expect
+    .element(page.getByText(/so they go on while this computer is off or busy/))
+    .toBeVisible();
+  await expect.element(page.getByText(/Your own agents work without one/)).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Turn on Cloud Workers" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Sign in to LibraOS" }).click();
+  expect(state.accountSignIn).toHaveBeenCalledOnce();
+  await expect
+    .element(page.getByText("Or paste an account key you created yourself:"))
+    .toBeVisible();
+  state.gateway = null;
 });

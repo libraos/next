@@ -354,6 +354,7 @@ export function useTaskPlan({
     creditProblem: cloud.setup?.problem === "credit",
     modelAccess: cloud.modelAccess,
     planProblem: cloud.planProblem,
+    gatewayProblem: cloud.gatewayProblem,
     signedIn: cloud.signedIn,
     gatewayConnected,
     worker,
@@ -444,6 +445,10 @@ export function useTaskPlan({
         return cloud.plan === "codex"
           ? gt`Set up your ChatGPT plan, or choose another model access.`
           : gt`Set up your Claude plan, or choose another model access.`;
+      case "gateway": {
+        const name = cloud.gatewayName ?? gt`this session’s gateway`;
+        return gt`A cloud worker can’t use ${{ name }}. Choose other model access, or run the task on this computer.`;
+      }
       case "worker":
         return gt`Choose a worker. The default is set in LibraOS Engine.`;
       case "not-repo":
@@ -514,7 +519,9 @@ export function useTaskPlan({
         ? cloud.plan === "codex"
           ? gt`your ChatGPT plan`
           : gt`your Claude plan`
-        : gt`your API key`
+        : cloud.choice === "gateway"
+          ? gt`your gateway ${{ name: cloud.gatewayName ?? "" }}`
+          : gt`your API key`
     : gatewayConnected && inWorkspace === null
       ? gt`LibraOS models`
       : null;

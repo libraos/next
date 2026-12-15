@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { readRelayRouteFromUrl } from "@t3tools/relay-session/route";
+import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -52,7 +53,9 @@ it("shows a code when it opens, with the relay route, and replaces it before it 
     .mockReset()
     .mockResolvedValueOnce(code("first", 30_500, relay))
     .mockResolvedValue(code("second", 300_000, relay));
-  await using _screen = await render(<PhonePairingCode environmentId={environmentId} />);
+  await using _screen = await render(
+    <PhonePairingCode environmentId={environmentId} relayOn={false} />,
+  );
   await expect
     .element(page.getByRole("img", { name: "Code to connect a phone to this computer" }))
     .toBeVisible();
@@ -70,7 +73,53 @@ it("shows a code when it opens, with the relay route, and replaces it before it 
 
 it("says what to turn on when a phone could reach this computer by no route", async () => {
   state.create.mockReset().mockResolvedValue(code("alone", 300_000));
-  await using _screen = await render(<PhonePairingCode environmentId={environmentId} />);
-  await expect.element(page.getByText(/A phone cannot reach this computer yet/)).toBeVisible();
+  await using _screen = await render(
+    <PhonePairingCode environmentId={environmentId} relayOn={false} />,
+  );
+  await expect
+    .element(page.getByText(/A phone needs remote access or this network to connect/))
+    .toBeVisible();
   await expect.element(page.getByRole("img")).not.toBeInTheDocument();
+});
+
+it("with remote access on, says LibraOS left the route out this time, not that the phone can't reach", async () => {
+  state.create.mockReset().mockResolvedValue(code("alone", 300_000));
+  await using _screen = await render(
+    <PhonePairingCode environmentId={environmentId} relayOn={true} />,
+  );
+  await expect
+    .element(page.getByText(/LibraOS did not add the route from other networks/))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(/cannot reach|Turn on remote access/))
+    .not.toBeInTheDocument();
+});
+
+it.each([
+  [
+    "rate-limited",
+    { _tag: "RemoteEnvironmentAuthUndeclaredStatusError", status: 429, requestUrl: "http://x" },
+    "Too many codes were made in a short time. Wait a minute, then show a new code.",
+  ],
+  [
+    "refused",
+    { _tag: "EnvironmentOperationForbiddenError", message: "forbidden" },
+    "This connection cannot add a phone to this computer.",
+  ],
+  [
+    "unanswered",
+    {
+      _tag: "RemoteEnvironmentAuthFetchError",
+      message: "Failed to fetch remote environment endpoint http://127.0.0.1:3773 (TypeError)",
+    },
+    "This app lost its connection to this computer, so no code was made. Show a new code once it is back.",
+  ],
+] as const)("says in plain words why no code was made when %s", async (_name, error, text) => {
+  state.create.mockReset().mockResolvedValue(AsyncResult.failure(Cause.fail(error)));
+  await using _screen = await render(
+    <PhonePairingCode environmentId={environmentId} relayOn={true} />,
+  );
+  await expect.element(page.getByRole("alert")).toHaveTextContent(text);
+  await expect.element(page.getByText(/127\.0\.0\.1|Failed to fetch|429/)).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Show a new code" })).toBeVisible();
 });

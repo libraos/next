@@ -17,6 +17,7 @@ import { TurnOnRemoteAccess } from "./relay/LibraosRemoteAccess";
 import { PhonePairingCode } from "./relay/PhonePairingCode";
 import { RelayPlanNotice } from "./relay/RelayPlanNotice";
 import { SeeLibraosPlansButton } from "./LibraosPlans";
+import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 
 /**
  * Settings → Phone: the code a phone scans, remote access, and the phones that reach this
@@ -32,6 +33,7 @@ export function RelaySettings() {
   const m = useMessages();
   // The server does not run the relay host under this policy, so it is not retrying either.
   const policyDenial = managedCapabilityDenial(useManagedPolicy(environmentId), "remoteClients", m);
+  const signedOut = useLibraosSignedOut(environmentId);
 
   if (environmentId === null) return null;
   if (!query.isPending && status === null && query.error === null) {
@@ -51,7 +53,11 @@ export function RelaySettings() {
     <SettingsPageContainer>
       <SettingsSection id="phone" title={gt`Connect a phone`}>
         <div className="px-3 py-4 sm:px-4">
-          <PhonePairingCode key={`${environmentId}:${relayOn}`} environmentId={environmentId} />
+          <PhonePairingCode
+            key={`${environmentId}:${relayOn}`}
+            environmentId={environmentId}
+            relayOn={relayOn}
+          />
         </div>
       </SettingsSection>
 
@@ -80,6 +86,24 @@ export function RelaySettings() {
           <p className="px-3 py-3 text-sm text-muted-foreground sm:px-4" aria-busy="true">
             <T>Reading the relay settings…</T>
           </p>
+        ) : status.relay === null && signedOut && policyDenial === undefined ? (
+          <div className="space-y-2 px-3 py-3 sm:px-4">
+            <LibraosAccountNeeded
+              environmentId={environmentId}
+              reason={
+                <T>
+                  Remote access lets your phones and the web reach this computer from anywhere,
+                  end-to-end encrypted, through your LibraOS account.
+                </T>
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              <T>
+                Or connect your own relay with{" "}
+                <code>lnext relay connect &lt;relay-url&gt; --token &lt;token&gt;</code>.
+              </T>
+            </p>
+          </div>
         ) : status.relay === null ? (
           <SettingsRow
             id="relay-off"

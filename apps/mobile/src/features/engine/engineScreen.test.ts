@@ -137,4 +137,19 @@ describe("deriveEngineScreen", () => {
       items: [{ id: "apr-1", title: "Merge the pull request?", detail: "Task hof-dddddd" }],
     });
   });
+
+  it("keeps a suspect worker Engine is still checking under Running, not Waiting on you", () => {
+    const screen = ready({
+      tasks: [
+        task("hof-ffffff", { workerState: "suspect", workerRunning: false }),
+        task("hof-111111", { workerState: "waiting_answer", workerRunning: false }),
+      ],
+    });
+    expect(
+      screen.sections.map((section) => [section.title, section.tasks.map((item) => item.id)]),
+    ).toEqual([
+      ["Running", ["hof-ffffff"]],
+      ["Waiting on you", ["hof-111111"]],
+    ]);
+  });
 });

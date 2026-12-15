@@ -27,6 +27,9 @@ const state = vi.hoisted(() => ({
   signInStart: vi.fn(),
   signInWait: vi.fn(),
   signInCancel: vi.fn(),
+  /** The LibraOS status; null while unread, which never asks to sign in. */
+  libraos: null as { connected: boolean } | null,
+  accountSignIn: vi.fn(),
 }));
 
 vi.mock("../../lib/relayHostState", () => ({
@@ -49,6 +52,8 @@ vi.mock("../../lib/relayHostState", () => ({
 vi.mock("./relay/PhonePairingCode", () => ({ PhonePairingCode: () => <p>code to scan</p> }));
 vi.mock("../../lib/libraosGatewayState", () => ({
   openLibraosSignInPage: () => {},
+  useLibraosGateway: () => ({ data: state.libraos }),
+  useLibraosSignIn: () => ({ canChange: true, view: null, start: state.accountSignIn }),
   useLibraosGatewayCommands: () => ({
     canChange: true,
     signInStart: state.signInStart,
@@ -105,7 +110,8 @@ type Mocked =
   | "confirm"
   | "signInStart"
   | "signInWait"
-  | "signInCancel";
+  | "signInCancel"
+  | "accountSignIn";
 
 function setup(overrides: Partial<Omit<typeof state, Mocked>> = {}) {
   Object.assign(state, {
@@ -114,8 +120,10 @@ function setup(overrides: Partial<Omit<typeof state, Mocked>> = {}) {
     isPending: false,
     canRevoke: true,
     policy: undefined,
+    libraos: null,
     ...overrides,
   });
+  state.accountSignIn.mockReset();
   state.confirm.mockReset().mockResolvedValue(true);
   for (const command of [state.approve, state.setOff, state.setRequireApproval]) {
     command.mockReset().mockResolvedValue(AsyncResult.success(NONE));
@@ -160,6 +168,25 @@ it("says how to turn the relay on when this computer has none", async () => {
   await expect
     .element(page.getByText("lnext relay connect <relay-url> --token <token>"))
     .toBeVisible();
+  await expect.element(page.getByText(/No devices reach this computer/)).toBeVisible();
+});
+
+it("signed out of LibraOS, keeps remote access visible with the account message and Sign in", async () => {
+  setup({ status: NONE, libraos: { connected: false } });
+  await using _screen = await render(<RelaySettings />);
+  await expect.element(page.getByText("code to scan")).toBeVisible();
+  await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
+  await expect
+    .element(page.getByText(/reach this computer from anywhere, end-to-end encrypted, through/))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("lnext relay connect <relay-url> --token <token>"))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Turn on remote access" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Sign in to LibraOS" }).click();
+  expect(state.accountSignIn).toHaveBeenCalledOnce();
   await expect.element(page.getByText(/No devices reach this computer/)).toBeVisible();
 });
 

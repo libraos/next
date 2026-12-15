@@ -91,7 +91,6 @@ import {
 import { ProviderUpdatesAction } from "../ProviderUpdatesAction";
 import { ConnectEndpointScreen } from "../onboarding/ConnectEndpointScreen";
 import { HostedKnowledgeRow } from "../agentd/HostedKnowledgeRow";
-import { LibraosAccountCard } from "../agentd/LibraosAccountCard";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { CustomGatewayList } from "../onboarding/CustomGatewayList";
 import { useGatewayEnvironment } from "../../lib/libraosGatewayState";
@@ -382,7 +381,7 @@ export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
   );
 }
 
-/** The LibraOS account, then the gateways added here with the one visible way to add another. */
+/** A pointer to the LibraOS account, then the gateways added here with the one visible way to add another. */
 function GatewaysSection({
   environmentId,
 }: {
@@ -391,7 +390,15 @@ function GatewaysSection({
   const gatewayEnvironment = useGatewayEnvironment(environmentId);
   return (
     <section className="space-y-3">
-      <LibraosAccountCard environmentId={gatewayEnvironment} />
+      <p className="text-sm text-muted-foreground">
+        <T>
+          Your LibraOS account, credits and plan are under{" "}
+          <Link className="underline" to="/settings/account">
+            Account
+          </Link>
+          .
+        </T>
+      </p>
       <HostedKnowledgeRow environmentId={gatewayEnvironment} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 space-y-0.5">

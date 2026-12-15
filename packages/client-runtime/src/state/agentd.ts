@@ -164,6 +164,26 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdCustomizeConnectorRemove,
       scheduler,
     }),
+    connectorProbe: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-probe",
+      tag: WS_METHODS.agentdCustomizeConnectorProbe,
+      scheduler,
+    }),
+    connectorConnectStart: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-connect-start",
+      tag: WS_METHODS.agentdCustomizeConnectorConnectStart,
+      scheduler,
+    }),
+    connectorConnectComplete: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-connect-complete",
+      tag: WS_METHODS.agentdCustomizeConnectorConnectComplete,
+      scheduler,
+    }),
+    connectorDisconnect: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:connector-disconnect",
+      tag: WS_METHODS.agentdCustomizeConnectorDisconnect,
+      scheduler,
+    }),
     skillRead: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:skill-read",
       tag: WS_METHODS.agentdCustomizeSkillRead,
@@ -501,6 +521,16 @@ export function createAgentdEnvironmentAtoms<R, E>(
     setWorkerGateway: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:set-worker-gateway",
       tag: WS_METHODS.agentdSetWorkerGateway,
+      scheduler,
+    }),
+    workerProviders: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:worker-providers",
+      tag: WS_METHODS.agentdWorkerProviders,
+      staleTimeMs: 30_000,
+    }),
+    workerProviderAction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:worker-provider-action",
+      tag: WS_METHODS.agentdWorkerProviderAction,
       scheduler,
     }),
     // The hosted knowledge base, as agentd's doctor reads it: on, off, or why not.

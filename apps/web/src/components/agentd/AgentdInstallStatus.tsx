@@ -78,7 +78,7 @@ export function AgentdInstallStatus({
             </T>
           </AlertTitle>
           <AlertDescription>
-            <T>To run libraos-core in a terminal, add this line to your shell profile:</T>
+            <T>To run libraos-engine in a terminal, add this line to your shell profile:</T>
             <code className="block whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 text-xs">
               {pathLine}
             </code>
@@ -182,8 +182,8 @@ function ServicesNotice({
             <T>
               LibraOS Engine’s watchdog service runs this app’s LibraOS Engine, but systemd hasn’t
               turned on its timer, so LibraOS Engine doesn’t follow your tasks while this app is
-              closed. On that machine, run libraos-core install, then systemctl --user daemon-reload
-              and systemctl --user enable --now agentd-watchdog.timer in a terminal.
+              closed. On that machine, run libraos-engine install, then systemctl --user
+              daemon-reload and systemctl --user enable --now agentd-watchdog.timer in a terminal.
             </T>
           )}
         </p>
@@ -192,19 +192,19 @@ function ServicesNotice({
         <p>
           <T>
             LibraOS Engine couldn’t read how one of its background services is registered, and
-            libraos-core install would rewrite it too, so Repair isn’t offered. Try again later, or
-            run libraos-core install in a terminal with the LibraOS Engine you use.
+            libraos-engine install would rewrite it too, so Repair isn’t offered. Try again later,
+            or run libraos-engine install in a terminal with the LibraOS Engine you use.
           </T>
         </p>
       ) : null}
       {problem.overridden !== undefined && problem.overridden.length > 0 ? (
         <p>
           <T>
-            A systemd drop-in sets the program this service runs, and libraos-core install doesn’t
+            A systemd drop-in sets the program this service runs, and libraos-engine install doesn’t
             change drop-ins, so Repair isn’t offered for it. Remove the ExecStart lines from the
             drop-in in ~/.config/systemd/user and run systemctl --user daemon-reload. Then, in a
-            terminal with the LibraOS Engine you use, run libraos-core install for the watchdog or
-            libraos-core dash install for the dashboard.
+            terminal with the LibraOS Engine you use, run libraos-engine install for the watchdog or
+            libraos-engine dash install for the dashboard.
           </T>
         </p>
       ) : null}
@@ -213,9 +213,9 @@ function ServicesNotice({
           <T>
             One of LibraOS Engine’s background services runs a LibraOS Engine that is missing or
             belongs to the old AgentD Desktop, and another runs your own LibraOS Engine. This app
-            left both alone: run libraos-core install with the LibraOS Engine you use. It rewrites
+            left both alone: run libraos-engine install with the LibraOS Engine you use. It rewrites
             both services with the AGENTD_ROOT and AGENTD_DB set where you run it; if the dashboard
-            uses its own, run libraos-core dash install with those afterwards.
+            uses its own, run libraos-engine dash install with those afterwards.
           </T>
         </p>
       ) : agentd === null ? (
@@ -223,7 +223,8 @@ function ServicesNotice({
           <T>
             LibraOS Engine’s background services run a LibraOS Engine that is missing or belongs to
             the old AgentD Desktop. This app’s LibraOS Engine is gone once the app closes, so they
-            were left alone: install libraos-core for the terminal, then run libraos-core install.
+            were left alone: install libraos-engine for the terminal, then run libraos-engine
+            install.
           </T>
         </p>
       ) : null}
@@ -233,7 +234,7 @@ function ServicesNotice({
             <T>
               LibraOS Engine’s background services aren’t running this app’s LibraOS Engine yet:
               LibraOS Engine won’t start them while older LibraOS Engine services are on. Run this,
-              then libraos-core install, in a terminal.
+              then libraos-engine install, in a terminal.
             </T>
           </p>
           <code className="block whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 text-xs text-foreground">
@@ -246,8 +247,8 @@ function ServicesNotice({
             (problem.services.length === 0 && problem.watchdogOff === true
               ? gt`Turning on LibraOS Engine’s watchdog timer failed. Try Repair again, or run systemctl --user enable --now agentd-watchdog.timer in a terminal.`
               : problem.services.length === 0 && problem.launcher !== undefined
-                ? gt`Replacing the launcher of LibraOS Engine’s background services failed. Try Repair again, or run libraos-core install in a terminal.`
-                : gt`LibraOS Engine’s background services run a LibraOS Engine that is missing or belongs to the old AgentD Desktop, and moving them to this app’s LibraOS Engine failed. Run libraos-core install in a terminal.`)}
+                ? gt`Replacing the launcher of LibraOS Engine’s background services failed. Try Repair again, or run libraos-engine install in a terminal.`
+                : gt`LibraOS Engine’s background services run a LibraOS Engine that is missing or belongs to the old AgentD Desktop, and moving them to this app’s LibraOS Engine failed. Run libraos-engine install in a terminal.`)}
         </p>
       ) : null}
       {agentd !== null && problem.moves.length > 0 && allowed ? (
@@ -269,21 +270,21 @@ function ServicesNotice({
             <AlertDialogDescription>
               {both ? (
                 <T>
-                  This runs libraos-core install from this app’s LibraOS Engine (
+                  This runs libraos-engine install from this app’s LibraOS Engine (
                   <Var>{installer}</Var>
-                  ), and on Linux libraos-core dash install too. It re-registers both the dashboard
-                  and the watchdog with this app’s LibraOS Engine and the root this app uses; an
-                  AGENTD_ROOT or AGENTD_DB they set now isn’t kept.
+                  ), and on Linux libraos-engine dash install too. It re-registers both the
+                  dashboard and the watchdog with this app’s LibraOS Engine and the root this app
+                  uses; an AGENTD_ROOT or AGENTD_DB they set now isn’t kept.
                 </T>
               ) : problem.moves[0] === "dash" ? (
                 <T>
-                  This runs libraos-core dash install from this app’s LibraOS Engine (
+                  This runs libraos-engine dash install from this app’s LibraOS Engine (
                   <Var>{agentd}</Var>). It re-registers the dashboard with this app’s LibraOS Engine
                   and the root this app uses; an AGENTD_ROOT or AGENTD_DB it sets now isn’t kept.
                 </T>
               ) : (
                 <T>
-                  This runs libraos-core install from this app’s LibraOS Engine (
+                  This runs libraos-engine install from this app’s LibraOS Engine (
                   <Var>{installer}</Var>
                   ). It re-registers the watchdog with this app’s LibraOS Engine and the root this
                   app uses; an AGENTD_ROOT or AGENTD_DB it sets now isn’t kept.

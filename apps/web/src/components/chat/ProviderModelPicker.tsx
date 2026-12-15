@@ -4,8 +4,8 @@ import {
   type EnvironmentId,
   type ProviderDriverKind,
   type ResolvedKeybindingsConfig,
-  customGatewayIdOfInstance,
 } from "@t3tools/contracts";
+import { composerModelSource } from "@t3tools/client-runtime/providerSubProviders";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
 import {
@@ -294,26 +294,25 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     .join(" · ");
 
   const composerSource = (() => {
-    if (
-      !props.isComposerOwned ||
-      (activeEntry?.driverKind !== "claudeAgent" && activeEntry?.driverKind !== "codex")
-    ) {
-      return null;
+    if (!props.isComposerOwned || activeEntry === null) return null;
+    const source = composerModelSource(
+      activeEntry.snapshot,
+      props.instanceEntries.map((entry) => entry.snapshot),
+    );
+    if (source === null) return null;
+    switch (source.kind) {
+      case "libraos":
+        return "LibraOS";
+      case "gateway":
+      case "plan":
+        return source.name;
+      case "subscription":
+        return gt`Subscription`;
+      case "apiKey":
+        return gt`API key`;
+      case "ownSignIn":
+        return gt`Your sign-in`;
     }
-    if (customGatewayIdOfInstance(activeEntry.instanceId) !== null) return activeEntry.displayName;
-    if (
-      !activeEntry.isDefault ||
-      !props.instanceEntries.some(
-        (entry) =>
-          entry.driverKind === activeEntry.driverKind &&
-          customGatewayIdOfInstance(entry.instanceId) !== null,
-      )
-    ) {
-      return null;
-    }
-    return activeEntry.driverKind === "claudeAgent"
-      ? gt`Claude Code (built-in)`
-      : activeEntry.displayName;
   })();
   const plainTriggerText = props.triggerLabel ?? multipleLabel;
   // A long gateway name gives way first, so the model name stays readable.

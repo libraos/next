@@ -23,7 +23,7 @@ import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { Button } from "../ui/button";
 import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
 import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
-import { dashShown } from "./workspaces.logic";
+import { dashShown } from "@t3tools/client-runtime/agentd/workspaces";
 
 type Terminal = Extract<AgentdWorkspaceSession, { kind: "terminal" }>;
 type DashShown = ReturnType<typeof dashShown>;

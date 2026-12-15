@@ -18,6 +18,7 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ExternalLinkButton, isLibraosJobApi } from "./GitHubAppInstall";
 import { libraosConsoleUrl } from "./libraosConsole";
+import { LibraosAccountNeeded } from "./LibraosSignIn";
 
 const CONSOLE_URL = libraosConsoleUrl("/agentd");
 
@@ -41,14 +42,17 @@ function ConsoleButton() {
  * For an account signed in to LibraOS: Console makes this device's key once the person approves in
  * the browser, and the server hands it to agentd. Nothing to copy, and no key in this client.
  */
-function CloudWorkersSignIn({
+export function CloudWorkersSignIn({
   environmentId,
   replacing,
+  finishing = false,
   onConfigured,
 }: {
   readonly environmentId: EnvironmentId;
   /** This machine's key was rejected: the new key replaces it. */
   readonly replacing: boolean;
+  /** Asked where the person only knows they signed in: said as finishing that, with no key named. */
+  readonly finishing?: boolean;
   readonly onConfigured: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -62,7 +66,24 @@ function CloudWorkersSignIn({
     readonly error: string | null;
     readonly done: boolean;
   }>({ busy: false, waiting: null, error: null, done: false });
-  // A pasted model key, or none, is no account to make the key for.
+  if (gateway.data?.connected === false)
+    return (
+      <div className="space-y-2">
+        <LibraosAccountNeeded
+          environmentId={environmentId}
+          reason={
+            <T>
+              Cloud Workers run your tasks on LibraOS machines, so they go on while this computer is
+              off or busy.
+            </T>
+          }
+        />
+        <p className="text-muted-foreground">
+          <T>Or paste an account key you created yourself:</T>
+        </p>
+      </div>
+    );
+  // A pasted model key is no account to make the key for.
   if (!canChange || gateway.data?.account == null) return null;
   const desktop = typeof window !== "undefined" && Boolean(window.desktopBridge);
   const failure = (result: Parameters<typeof squashAtomCommandFailure>[0]) =>
@@ -100,13 +121,23 @@ function CloudWorkersSignIn({
       ) : waiting !== null ? (
         <>
           <p role="status">
-            <T>
-              Approve in your browser to turn on Cloud Workers. Check that the page shows{" "}
-              <span className="font-mono font-semibold">
-                <Var>{waiting.userCode}</Var>
-              </span>
-              .
-            </T>
+            {finishing ? (
+              <T>
+                Approve in your browser to finish signing in. Check that the page shows{" "}
+                <span className="font-mono font-semibold">
+                  <Var>{waiting.userCode}</Var>
+                </span>
+                .
+              </T>
+            ) : (
+              <T>
+                Approve in your browser to turn on Cloud Workers. Check that the page shows{" "}
+                <span className="font-mono font-semibold">
+                  <Var>{waiting.userCode}</Var>
+                </span>
+                .
+              </T>
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -129,7 +160,12 @@ function CloudWorkersSignIn({
       ) : (
         <>
           <p>
-            {replacing ? (
+            {finishing ? (
+              <T>
+                Approve once in your browser and LibraOS Engine on this computer is connected to
+                your account, with nothing to copy.
+              </T>
+            ) : replacing ? (
               <T>
                 You’re signed in to LibraOS. Approve once in your browser and LibraOS Engine
                 replaces this device’s Cloud Workers key with a new one, with nothing to copy.
@@ -142,7 +178,13 @@ function CloudWorkersSignIn({
             )}
           </p>
           <Button type="button" size="xs" disabled={signIn.busy} onClick={() => void start()}>
-            {replacing ? <T>Replace key</T> : <T>Turn on Cloud Workers</T>}
+            {finishing ? (
+              <T>Finish sign-in</T>
+            ) : replacing ? (
+              <T>Replace key</T>
+            ) : (
+              <T>Turn on Cloud Workers</T>
+            )}
           </Button>
         </>
       )}
@@ -151,7 +193,7 @@ function CloudWorkersSignIn({
           {signIn.error}
         </p>
       )}
-      {signIn.done ? null : (
+      {signIn.done || finishing ? null : (
         <p className="text-muted-foreground">
           <T>Or paste an account key you created yourself:</T>
         </p>
@@ -233,7 +275,7 @@ function CloudWorkersSetupForm({
             this view:
           </T>
         </p>
-        <CommandBlock command="libraos-core upgrade" />
+        <CommandBlock command="libraos-engine upgrade" />
       </div>
     );
   }
@@ -260,7 +302,7 @@ function CloudWorkersSetupForm({
             instead:
           </T>
         </p>
-        <CommandBlock command="libraos-core cloud setup" />
+        <CommandBlock command="libraos-engine cloud setup" />
       </div>
     );
   }

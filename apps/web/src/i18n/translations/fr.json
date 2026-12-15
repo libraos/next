@@ -5897,10 +5897,10 @@
   "1fd7c0cb1d18a70e": "Ce lien désigne une pull request que LibraOS Next ne peut pas lire.",
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
   "2a155246d7273fde": "Ce lien désigne un dépôt que LibraOS Next ne peut pas lire.",
-  "f6dd82054d2c8b75": [
+  "674e03e553451b3d": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
-    " l’envoie à OpenRouter. OpenRouter choisit qui exécute votre modèle. T3 demande une conservation nulle des données ; votre compte OpenRouter peut autoriser une conservation à des fins de sécurité."
+    " l’envoie à OpenRouter. OpenRouter choisit qui exécute votre modèle. LibraOS Next demande une conservation nulle des données ; votre compte OpenRouter peut autoriser une conservation à des fins de sécurité."
   ],
   "3dddfb8a85fbfab9": [
     "Une fois l’enregistrement arrêté, ",
@@ -6899,6 +6899,7 @@
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "d1b1361885223900": "Acheter des crédits LibraOS",
   "377e304a1d7b8c31": "Voir les forfaits LibraOS",
+  "c39fc3e230b0f6bf": "Ouvrir Machines",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "Ouvrir les plugins",
   "43bf8f748f083289": "Activer la zone de travail suivante",
@@ -6914,6 +6915,11 @@
   "e4bcec8832791e02": "Échec de l’ouverture du projet",
   "2ec3448d40aa5a90": "Impossible d’ajouter le projet",
   "5082405bb2a3d920": "Cette connexion ne peut pas ajouter de projets.",
+  "7972b771c0723991": "Pas un dépôt Git",
+  "22f94204f5874297": [
+    ["folder"],
+    " n’est dans aucun dépôt Git. Le projet fonctionne, mais les worktrees et les checkpoints nécessitent Git."
+  ],
   "fcd156036dc2d6e9": "Impossible de changer l’espace de travail.",
   "a4c53bf5d0a7ed47": "Dossier du projet mis à jour",
   "89b07083f1587c13": "Espace de travail de la conversation mis à jour",
@@ -9583,6 +9589,10 @@
   "71a82bc25c6b1e9f": "not linked (optional): Cloud Workers and reporting need it",
   "13cb2097d7df7360": ["linked, Cloud Workers credit ", ["credit"]],
   "71a079977f263319": "linked",
+  "b33170f529f000d0": "This computer",
+  "5d91deb6e6c5cb88": "Prêt",
+  "71ac34832dab1c5e": "Échec de la configuration",
+  "dffd08e29de91e54": "Configuration requise",
   "893bb44a7b9c9094": "Actualiser",
   "b29e1856c4aab31f": "Cette machine",
   "e9530c0bbdc98bd2": "LibraOS account",
@@ -9590,8 +9600,8 @@
   "c3727a4e60abc199": "LibraOS Engine page",
   "19ccb9ca234d58ce": "Worker settings",
   "b145ba7ffc0d309b": "L’activation du minuteur du watchdog de LibraOS Engine a échoué. Réessayez Réparer, ou exécutez systemctl --user enable --now agentd-watchdog.timer dans un terminal.",
-  "336299000c315952": "Le remplacement du lanceur des services d’arrière-plan de LibraOS Engine a échoué. Réessayez Réparer, ou exécutez libraos-core install dans un terminal.",
-  "ce2186e5d4af920d": "Les services d’arrière-plan de LibraOS Engine utilisent un LibraOS Engine manquant ou appartenant à l’ancien AgentD Desktop, et leur passage au LibraOS Engine de cette app a échoué. Exécutez libraos-core install dans un terminal.",
+  "311684032a3e1ae1": "Le remplacement du lanceur des services d’arrière-plan de LibraOS Engine a échoué. Réessayez Réparer, ou exécutez libraos-engine install dans un terminal.",
+  "fba1b13e626fa52e": "Les services d’arrière-plan de LibraOS Engine utilisent un LibraOS Engine manquant ou appartenant à l’ancien AgentD Desktop, et leur passage au LibraOS Engine de cette app a échoué. Exécutez libraos-engine install dans un terminal.",
   "8b9fa521cecb4f8d": "Uses",
   "803dbf99343f4441": "Installed for the terminal",
   "7aa1b6411666df93": [
@@ -9608,7 +9618,7 @@
     },
     " is not on your PATH"
   ],
-  "554083053b890173": "To run libraos-core in a terminal, add this line to your shell profile:",
+  "18115050c1d0ec2e": "To run libraos-engine in a terminal, add this line to your shell profile:",
   "a28dff6e4d10f8e1": "Got it",
   "8a5c0a890d48bb3d": [
     "Le service watchdog de LibraOS Engine exécute ",
@@ -9635,33 +9645,33 @@
     ", écrit par une ancienne version de LibraOS Engine. Windows peut le bloquer (Smart App Control) : les workers d’arrière-plan ne peuvent pas démarrer tant qu’il n’est pas remplacé. Réparer écrit celui que fournit le LibraOS Engine de cette app."
   ],
   "65d1c3a386ae0b34": "Le service watchdog de LibraOS Engine exécute le LibraOS Engine de cette app, mais systemd n’a pas activé son minuteur : LibraOS Engine ne suit donc pas vos tâches tant que cette app est fermée. Réparer l’active.",
-  "0f140b58c1bbefd9": "Le service watchdog de LibraOS Engine exécute le LibraOS Engine de cette app, mais systemd n’a pas activé son minuteur, donc LibraOS Engine ne suit pas vos tâches tant que cette app est fermée. Sur cette machine, exécutez libraos-core install, puis systemctl --user daemon-reload et systemctl --user enable --now agentd-watchdog.timer dans un terminal.",
-  "90dd0b6ef9d47da4": "LibraOS Engine n’a pas pu lire comment l’un de ses services d’arrière-plan est enregistré, et libraos-core install le réécrirait aussi : Réparer n’est donc pas proposé. Réessaie plus tard, ou exécute libraos-core install dans un terminal avec le LibraOS Engine que tu utilises.",
-  "ddcbe003f43af198": "Un drop-in systemd définit le programme que lance ce service, et libraos-core install ne modifie pas les drop-ins : Réparer n’est donc pas proposé pour lui. Retirez les lignes ExecStart du drop-in dans ~/.config/systemd/user et lancez systemctl --user daemon-reload. Ensuite, dans un terminal avec le LibraOS Engine que vous utilisez, lancez libraos-core install pour le watchdog ou libraos-core dash install pour le tableau de bord.",
-  "9195bc6035a7d07e": "L’un des services d’arrière-plan de LibraOS Engine exécute un LibraOS Engine manquant ou appartenant à l’ancien AgentD Desktop, et un autre exécute votre propre LibraOS Engine. Cette app n’a touché à aucun des deux : exécutez libraos-core install avec le LibraOS Engine que vous utilisez. Il réécrit les deux services avec les AGENTD_ROOT et AGENTD_DB définis là où vous l’exécutez ; si le tableau de bord utilise les siens, exécutez ensuite libraos-core dash install avec ceux-ci.",
-  "818f6b0d2a690d99": "Les services d’arrière-plan de LibraOS Engine exécutent un LibraOS Engine absent ou appartenant à l’ancien AgentD Desktop. Le LibraOS Engine de cette app disparaît à sa fermeture, ils n’ont donc pas été modifiés : installez libraos-core pour le terminal, puis exécutez libraos-core install.",
-  "9741a6983e9b55d7": "Les services d’arrière-plan de LibraOS Engine n’exécutent pas encore le LibraOS Engine de cette app : LibraOS Engine ne les démarrera pas tant que d’anciens services LibraOS Engine sont actifs. Lancez ceci, puis libraos-core install, dans un terminal.",
+  "c0c5d5a806fef304": "Le service watchdog de LibraOS Engine exécute le LibraOS Engine de cette app, mais systemd n’a pas activé son minuteur, donc LibraOS Engine ne suit pas vos tâches tant que cette app est fermée. Sur cette machine, exécutez libraos-engine install, puis systemctl --user daemon-reload et systemctl --user enable --now agentd-watchdog.timer dans un terminal.",
+  "637e9d7930e06b76": "LibraOS Engine n’a pas pu lire comment l’un de ses services d’arrière-plan est enregistré, et libraos-engine install le réécrirait aussi : Réparer n’est donc pas proposé. Réessaie plus tard, ou exécute libraos-engine install dans un terminal avec le LibraOS Engine que tu utilises.",
+  "f167351521b8a3cf": "Un drop-in systemd définit le programme que lance ce service, et libraos-engine install ne modifie pas les drop-ins : Réparer n’est donc pas proposé pour lui. Retirez les lignes ExecStart du drop-in dans ~/.config/systemd/user et lancez systemctl --user daemon-reload. Ensuite, dans un terminal avec le LibraOS Engine que vous utilisez, lancez libraos-engine install pour le watchdog ou libraos-engine dash install pour le tableau de bord.",
+  "47951d629e812dc1": "L’un des services d’arrière-plan de LibraOS Engine exécute un LibraOS Engine manquant ou appartenant à l’ancien AgentD Desktop, et un autre exécute votre propre LibraOS Engine. Cette app n’a touché à aucun des deux : exécutez libraos-engine install avec le LibraOS Engine que vous utilisez. Il réécrit les deux services avec les AGENTD_ROOT et AGENTD_DB définis là où vous l’exécutez ; si le tableau de bord utilise les siens, exécutez ensuite libraos-engine dash install avec ceux-ci.",
+  "e4f4116e4b37ab49": "Les services d’arrière-plan de LibraOS Engine exécutent un LibraOS Engine absent ou appartenant à l’ancien AgentD Desktop. Le LibraOS Engine de cette app disparaît à sa fermeture, ils n’ont donc pas été modifiés : installez libraos-engine pour le terminal, puis exécutez libraos-engine install.",
+  "315134288a9694ed": "Les services d’arrière-plan de LibraOS Engine n’exécutent pas encore le LibraOS Engine de cette app : LibraOS Engine ne les démarrera pas tant que d’anciens services LibraOS Engine sont actifs. Lancez ceci, puis libraos-engine install, dans un terminal.",
   "ef7c30f129576625": "Réparation…",
   "afb4c74d1cc655a7": "Réparer…",
   "c0a8577f50d53061": "Réparer les services d’arrière-plan de LibraOS Engine ?",
-  "88711b0dcf00eed1": [
-    "Cela lance libraos-core install depuis le LibraOS Engine de cette app (",
+  "46d5dd2c5c9462bd": [
+    "Cela lance libraos-engine install depuis le LibraOS Engine de cette app (",
     {
       "i": 1,
       "v": "v"
     },
-    "), et sous Linux aussi libraos-core dash install. Le tableau de bord et le watchdog sont réenregistrés avec le LibraOS Engine de cette app et la racine qu’elle utilise ; un AGENTD_ROOT ou AGENTD_DB qu’ils définissent actuellement n’est pas conservé."
+    "), et sous Linux aussi libraos-engine dash install. Le tableau de bord et le watchdog sont réenregistrés avec le LibraOS Engine de cette app et la racine qu’elle utilise ; un AGENTD_ROOT ou AGENTD_DB qu’ils définissent actuellement n’est pas conservé."
   ],
-  "ba24b14b9648fe21": [
-    "Ceci exécute libraos-core dash install depuis le LibraOS Engine de cette app (",
+  "36faa5fa9cc3f2d8": [
+    "Ceci exécute libraos-engine dash install depuis le LibraOS Engine de cette app (",
     {
       "i": 1,
       "v": "v"
     },
     "). Le tableau de bord est réenregistré avec le LibraOS Engine de cette app et la racine qu’elle utilise ; un AGENTD_ROOT ou AGENTD_DB qu’il définit maintenant n’est pas conservé."
   ],
-  "db3e7c50741604b4": [
-    "Ceci exécute libraos-core install depuis le LibraOS Engine de cette app (",
+  "4cdb142e186e3fad": [
+    "Ceci exécute libraos-engine install depuis le LibraOS Engine de cette app (",
     {
       "i": 1,
       "v": "v"
@@ -9695,9 +9705,18 @@
     },
     " on this environment."
   ],
-  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "Vous attendent",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "Les espaces de travail cloud figurent dans ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Machines"
+    },
+    "."
+  ],
+  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "Impossible de joindre LibraOS Engine.",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
   "1df964aa41b32b25": "Cloud Workers aren’t set up on this machine.",
@@ -9756,12 +9775,12 @@
   "7fec02fafc537109": "Checks passed",
   "1c83f2488ecfb7e2": "Checks failed",
   "bb8ff647af64d83a": "LibraOS Engine is not set up",
-  "a52fc03de96f83d9": [
+  "290669943840b23f": [
     "Run ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on this environment."
   ],
@@ -9785,8 +9804,10 @@
   "8a79f8db0d916279": "par jour",
   "6cba79f204fdf554": "par mois",
   "0eadf4cab66aa627": "Période de la limite de dépenses",
-  "db1fac633a1824c8": "Espaces de travail",
+  "3a43ee90ccebf99b": "Espaces de travail cloud",
+  "10b711843f7b186a": "Un espace de travail est une machine dans le cloud qui continue de tourner pendant que cet ordinateur est éteint. LibraOS l’exécute pour votre compte.",
   "3e94ae32ede4b5ab": "Un espace de travail est une machine dans le cloud avec LibraOS Engine à l’intérieur. Il continue de fonctionner quand cet ordinateur est en veille et il est facturé à l’heure jusqu’à sa limite de dépenses.",
+  "03bb5e80dc77b5e1": "Nouvel espace de travail cloud",
   "fb26194313d5f614": [
     "Supprimer l’espace de travail ",
     {
@@ -9803,30 +9824,17 @@
   "f1d810e857f3b04c": "Réveil",
   "8ad62b1a33cc9caf": "Enregistré à la limite de dépenses",
   "2687b6a69334c7a9": "Injoignable",
-  "51ee6e92729a26b1": "Arrête la machine et conserve son disque. Réveillez-la pour continuer.",
-  "ecd734297341325b": "Supprime la machine et son disque, avec tout travail non poussé.",
+  "8e7f3f1c889afa13": "En fonctionnement",
   "545c1cc106c80e43": "La passerelle n’a indiqué aucun prix.",
-  "8b8dbdd733f56361": [
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
     },
-    " par heure en fonctionnement"
+    " par heure"
   ],
-  "8fb02b4bae250fd1": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aujourd’hui"
-  ],
-  "1c9b7cf49d5e1c9c": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ce mois-ci"
-  ],
+  "db046871e24073f1": "Aujourd’hui",
+  "9f47b4e24a3e8dd0": "Ce mois-ci",
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -9878,6 +9886,13 @@
     ")"
   ],
   "86a341a094d78a82": "Ouvrir l’espace de travail",
+  "8b8dbdd733f56361": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " par heure en fonctionnement"
+  ],
   "f298d6c20f9fd979": [
     {
       "i": 1,
@@ -9919,7 +9934,6 @@
   "698f9c9c26636045": "Sur cet ordinateur :",
   "88bbdd642b6fe51c": "Une seule de ces commandes suffit, dans le terminal de l’espace de travail :",
   "9b2d66ed0dc76bd6": "Dans le terminal de l’espace de travail :",
-  "3916d497fa9ed796": "Enregistrez une clé de passerelle ci-dessus pour ouvrir un espace de travail.",
   "d52442a6b1b7240e": "Acceptez d’abord l’accord de LibraOS Engine : configurez LibraOS Engine sur cette page.",
   "6c3f12e5d1616aea": "Il ne reste plus de marge dans votre budget pour faire fonctionner un espace de travail.",
   "f1d54b1ff3c1ab27": "LibraOS Engine indique qu’un espace de travail ne peut pas être ouvert pour le moment.",
@@ -10010,19 +10024,19 @@
   "3c520ccdd87cf160": "LibraOS Next n'a aucune connexion GitHub capable de le lire. Connectez-vous avec GitHub ou exécutez gh auth login sur l'ordinateur où tourne LibraOS Next, puis réessayez. Vous pouvez aussi fermer ceci et fournir un jeton en lecture seule.",
   "5f7eaad413f43eae": "Ses plugins ne sont plus proposés et son jeton est supprimé. Les plugins déjà installés depuis ce catalogue restent jusqu'à ce que vous les supprimiez.",
   "b7261c4e2983280d": "Supprimer le catalogue",
-  "8b1127862906295a": "LibraOS Engine could not start libraos-core init.",
-  "1703120c3985e266": "libraos-core init asked a question this app does not answer, so it was stopped. Run libraos-core init in a terminal to answer it.",
-  "809043f2a9ff994a": "libraos-core init took longer than 10 minutes and was stopped.",
-  "52d1aa86dc5c051c": "libraos-core init could not be started.",
-  "e281a0ea74d560ba": [
-    "libraos-core init did not finish (exit code ",
+  "d0ddfa8d4f8d35f8": "LibraOS Engine could not start libraos-engine init.",
+  "9b296a4f671d1e76": "libraos-engine init asked a question this app does not answer, so it was stopped. Run libraos-engine init in a terminal to answer it.",
+  "ecce8bb9bf4cb0a2": "libraos-engine init took longer than 10 minutes and was stopped.",
+  "aa0c370e5c7af90e": "libraos-engine init could not be started.",
+  "d5cfd169d3847722": [
+    "libraos-engine init did not finish (exit code ",
     ["code"],
     "). What it said is above."
   ],
   "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
   "da538f16f19de0d3": "Chargement…",
-  "657f0e678aa19d93": "libraos-core init output",
-  "9d3c46e89fe78181": "Starting libraos-core init…",
+  "739f40e19180b396": "libraos-engine init output",
+  "2e61edb6f3ee5c88": "Starting libraos-engine init…",
   "e9331ab0d7f58665": "LibraOS Engine is set up",
   "037d1ca06ee913e4": "Link your LibraOS account",
   "fbfe0670ec81534a": "Checking your LibraOS account…",
@@ -10061,19 +10075,19 @@
     },
     "."
   ],
-  "586f4d597054038b": [
+  "a8d72835d7b80ce1": [
     "Accept records that you accept the LibraOS Engine End User Agreement and runs",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on this environment."
   ],
   "4612e959c2a469cd": "This connection cannot set up LibraOS Engine on this environment.",
   "79021da5292c39c3": "Setting up LibraOS Engine…",
-  "f5490c74c8cd89cd": "libraos-core init stopped",
+  "39c8a94a7990f5be": "libraos-engine init stopped",
   "21d0ab2cb7685f9c": "Pas maintenant",
   "8ea6026d5157e5e2": "Setting up…",
   "86ae486300890787": "Accept and set up",
@@ -10221,21 +10235,17 @@
   "dab1607c14cbd7c4": "Non défini",
   "d817e1150bd781f2": "Non connecté",
   "382c2e1d8621b6ec": "Impossible à déterminer",
+  "47bcd7728efb915e": "Autre passerelle",
   "abfb37cf881bca1b": "LibraOS Engine n’a pas répondu. Réessayez.",
-  "6a0c29761e993d6c": "Les espaces de travail s’ouvrent avec une clé de passerelle.",
-  "61aed87a892f5460": [
-    "Les espaces de travail s’ouvrent avec une clé pour ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "e1c17a24882c173f": "Supprimez sa clé et les nouveaux espaces de travail s’ouvriront sur LibraOS Cloud lorsque vous êtes connecté. Ceux déjà ouverts restent sur cette passerelle.",
   "0e8b39933f68ff59": "Supprimer la clé",
-  "feab34e19452f910": "Un espace de travail s’ouvre via une passerelle. Saisissez l’adresse de la passerelle et une clé fournie par elle ; la clé est transmise à LibraOS Engine et n’est pas conservée ici.",
+  "196d2cb3cd5725e4": "Votre propre passerelle ouvre et facture les espaces de travail à la place de LibraOS Cloud. LibraOS Engine l’utilise aussi pour son propre chat et son compteur d’utilisation.",
+  "355a6fe114d7ab99": "Passerelle",
   "3fcb3801fcd41c6c": "Adresse de la passerelle",
   "00f30d156d4a5c56": "Clé de passerelle",
   "cfebf10d05a066bb": "Enregistrer la clé",
+  "f2594a09a1e3b285": "Utiliser cette passerelle",
+  "07080294a2b847f1": "La clé est transmise à LibraOS Engine et n’est pas conservée ici.",
   "9bb081a75b4a9d37": ["Ports dans ", ["name"]],
   "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
   "6e7fc6e6f0914ae6": "Lecture de ce qui écoute dans l’espace de travail…",
@@ -10252,6 +10262,46 @@
   ],
   "115c69de3202f664": "Ouvrir",
   "6c94321b218051fa": "Arrêter le transfert",
+  "327681699b706e04": "Espaces de travail",
+  "20be5ef9257e733e": "Où s’exécutent les espaces de travail",
+  "422db7dd88580c37": "La connexion ne s’est pas terminée sur cet ordinateur",
+  "dcd56c7697c7244b": "Vous êtes connecté à LibraOS, mais LibraOS Engine n’est pas encore relié à votre compte sur cet ordinateur et ne peut donc pas ouvrir d’espace de travail.",
+  "78ca44174fa75034": "Utiliser plutôt votre propre passerelle",
+  "b464b75778ae9fca": "Les nouveaux espaces de travail s’ouvrent sur LibraOS Cloud.",
+  "bd7e1c1303337119": "Les nouveaux espaces de travail s’ouvrent sur votre propre passerelle.",
+  "0894ffef5f7eee01": [
+    "Les nouveaux espaces de travail s’ouvrent sur votre passerelle à l’adresse ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "6088633f3e78061a": "Les espaces de travail peuvent aussi s’ouvrir sur votre propre passerelle.",
+  "112ead4a2f786d2a": "Rien sur cet ordinateur ne peut encore ouvrir d’espace de travail.",
+  "759450ecc6f14eb8": "Modifier",
+  "ddbdb9e78b326745": "Le définir dans les Paramètres",
+  "c0bd4d18962c45cb": "LibraOS Cloud, facturé sur votre compte LibraOS.",
+  "065606ccfdfe779a": "Votre propre passerelle, facturée par son exploitant.",
+  "ea0e30feac12517d": [
+    "Votre passerelle à l’adresse ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", facturée par son exploitant."
+  ],
+  "ccb394d24f9776f6": "Connectez-vous à LibraOS ou utilisez votre propre passerelle.",
+  "85ca12ce5003cc4d": "LibraOS Cloud, une fois la connexion terminée sur cet ordinateur.",
+  "0bbc687eeff5c4b5": "Utiliser votre propre passerelle",
+  "923433741e1c10a2": "Connecté",
+  "1a72bbbe42a2aaa1": "Connexion requise",
+  "921e608e5fef7ef6": "Erreur",
+  "e120ad69f2c0b31d": "La connexion n’a pas démarré.",
+  "3995d48c9cdd9cb4": "La connexion n’a pas abouti.",
+  "b88f69793bb36a15": "Le connecteur n’a pas été déconnecté.",
+  "78a1a02732fc74e8": "Se déconnecter",
+  "90f46dbf8782cfde": "Se connecter",
   "4b19bb5fa21c743e": [
     "Running ",
     {
@@ -10301,12 +10351,12 @@
     " ",
     "and make sure the binary is on the server's path."
   ],
-  "f4c7da7ec294a379": [
+  "56458133d40e6599": [
     "LibraOS Engine is installed but not set up. Run ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on the server to set it up."
   ],
@@ -10524,6 +10574,21 @@
   "9538b4c17e580bb3": "LibraOS Engine couldn’t set up Cloud Workers.",
   "1cdcb8450d2249b5": "Open Cloud Workers setup in LibraOS Console",
   "1b459a8c87861ade": "Create a key in LibraOS Console",
+  "408d9c897329e19c": "Cloud Workers exécute vos tâches sur des machines LibraOS : elles continuent pendant que cet ordinateur est éteint ou occupé.",
+  "0d620df6c7f9b2ff": "Ou collez une clé de compte que vous avez créée vous-même :",
+  "121cdacf297b0dc1": [
+    "Approuvez dans votre navigateur pour terminer la connexion. Vérifiez que la page affiche",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "86296e55bb27248c": [
     "Approuvez dans votre navigateur pour activer Cloud Workers. Vérifiez que la page affiche",
     " ",
@@ -10539,11 +10604,12 @@
   ],
   "3d306f61a1b668b6": "Rouvrir LibraOS",
   "90d23b3eb970f6cd": "Continuer dans le navigateur",
+  "8e849b95947f42c4": "Approuvez une fois dans votre navigateur et LibraOS Engine sur cet ordinateur sera relié à votre compte, sans rien à copier.",
   "8d02bb5dfcb08999": "Vous êtes connecté à LibraOS. Approuvez une fois dans votre navigateur et LibraOS Engine remplace la clé Cloud Workers de cet appareil par une nouvelle, sans rien à copier.",
   "cb91c6e544cc9629": "Vous êtes connecté à LibraOS. Approuvez une fois dans votre navigateur et LibraOS Engine reçoit la clé Cloud Workers de cet appareil, sans rien à copier.",
+  "e52585cdfcf317cf": "Terminer la connexion",
   "6f2d012898b9c562": "Remplacer la clé",
   "474a37b8cca3dd8f": "Activer Cloud Workers",
-  "0d620df6c7f9b2ff": "Ou collez une clé de compte que vous avez créée vous-même :",
   "25911442769b118c": "LibraOS a refusé la clé Cloud Workers de cette machine, les tâches ne peuvent donc pas s’exécuter dans le cloud. Remplacez-la par une nouvelle clé.",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "Pour configurer Cloud Workers ici, mettez à jour LibraOS Next dans cet environnement, puis rouvrez cette vue.",
@@ -10575,6 +10641,7 @@
   "879dffde2a12d46c": "Plugin LibraOS Next",
   "1676cc32943cf301": "Géré",
   "851e440ae0652c0e": "Gateway",
+  "469fd09917588ff2": "Tous les agents",
   "d71159c60def6e45": "Non pris en charge ici.",
   "a23d55f8987868a3": "Le connecteur n'a pas été modifié.",
   "91f972d5c01cefad": "Où",
@@ -10588,19 +10655,30 @@
   "5b8b193603aca91d": "Déclaré dans",
   "88ae3ea362770d6e": "Le connecteur n'a pas été supprimé.",
   "d08678b59043d2e1": "Le connecteur n'a pas été ajouté.",
+  "08fde67fb3cfc3dd": "Tous les agents (LibraOS Next se connecte)",
   "9f6faf82c7b5f534": "Commande (stdio)",
   "bcbef60c980f040a": "URL (HTTP)",
   "2480401a01e3ad76": "Les connecteurs nécessitent un accès de maintenance à cet environnement.",
+  "4bd8fbbe350da8dd": "LibraOS Next · tous les agents",
+  "4d8c3cc875044ec2": "LibraOS Next s’y connecte et les transmet aux fils de tous les agents.",
+  "d8cb3391c29dc5d8": "Activez Labs → Passerelle MCP pour les connecter ici ; sans elle, chaque agent se connecte lorsqu’un fil en utilise un pour la première fois.",
   "317312dc7e2028ce": "Aucun connecteur.",
   "02fa57512dc205c2": "Ajouter un connecteur",
   "bc38d777da3c4b14": "Problème",
   "a56d6e150044ceee": "Ce connecteur est fourni avec un plugin LibraOS Next ; activez ou désactivez le plugin dans Plugins.",
+  "0f517c7e4811b0ee": "Un des serveurs propres de LibraOS Next, aussi dans Réglages → Outils ; les fils de tous les agents le reçoivent. LibraOS Next garde la connexion et ne l’écrit jamais dans la configuration d’un agent.",
   "ca896019579d2c71": "Ce connecteur est fourni avec un gateway connecté. Les nouveaux fils Claude Code, Codex et OpenCode le reçoivent tant qu’il est activé. Sans projet choisi, l’interrupteur vaut pour tous les projets ; choisissez un projet pour le changer dans ce projet seulement. Pour le retirer, retirez le gateway dans Fournisseurs.",
+  "3fe8271dcd57a154": "Il est ajouté aux serveurs propres de LibraOS Next, que tous les agents reçoivent. Les valeurs saisies ici ne sont plus affichées.",
   "ea0642e9e2b9f568": "Il est écrit dans la configuration propre à l'agent. Les valeurs saisies ici ne sont plus affichées ensuite.",
   "ac42f6d8e5aafaff": "Où",
   "e4c938ffecbcc0f9": "Transport",
   "4b38d6d240fa28ea": "Arguments, un par ligne",
   "dc634d8a4725cea7": "URL",
+  "fea3690eb9d9e1a2": "Vérification du mode de connexion…",
+  "d9f56613395f1182": "La connexion se fait auprès du service, aucun en-tête n’est donc nécessaire. Après l’ajout, utilisez Connecter pour vous connecter.",
+  "c47807f9a7185c4f": "La connexion se fait auprès du service, aucun en-tête n’est donc nécessaire. L’agent vous demande de vous connecter lorsqu’un fil l’utilise pour la première fois.",
+  "c87a9338c152b150": "Rien n’a encore répondu à cette adresse.",
+  "c6bfbff8461e8126": "La connexion ne se fait pas auprès du service ; ajoutez les en-têtes nécessaires.",
   "1bfa43f93eb945b6": "Variables d'environnement, NAME=value par ligne",
   "8cf1f18433861d7c": "En-têtes, Name: value par ligne",
   "6d4d78654215f9d2": "Il manque le nom ou le séparateur sur une ligne.",
@@ -10668,21 +10746,21 @@
   "bc6ffbac780071eb": "Turn off",
   "3448ed5cded9c082": "Turned off. The uploaded copy was deleted.",
   "c93bada53b4e4264": "Turned off. The uploaded copy stays in your workspace.",
-  "a468a9c4fabd1cab": [
+  "689db035f7b43ad4": [
     "LibraOS Engine's End User Agreement is not accepted on this computer. Read and accept it by running ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " in a terminal."
   ],
-  "a033f97f83d0fead": [
+  "d9b2f4322996e3f5": [
     "This LibraOS Engine cannot turn it on. Update it with ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core upgrade"
+      "c": "libraos-engine upgrade"
     },
     "."
   ],
@@ -10753,17 +10831,17 @@
   "cc655fbaadd0a330": "Upload and turn on",
   "dca92e7785deff05": "Désactiver la base de connaissances hébergée",
   "cf5bcf8faf5129b8": "LibraOS Engine stops uploading, and search and ask use this computer's ledger again.",
-  "983bd4be2a54e4f2": [
-    "The copy already uploaded stays in your LibraOS workspace unless you delete it here. To delete it later, run ",
+  "fadeafe3bfaea65f": [
+    "La copie déjà envoyée reste dans votre espace de travail LibraOS, sauf si vous la supprimez ici. Pour la supprimer plus tard, exécutez",
+    " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
-    " ",
-    "in a terminal."
+    " dans un terminal."
   ],
-  "29281b0419041023": [
+  "ee8912b1cc506b77": [
     "The copy already uploaded stays at ",
     {
       "i": 1,
@@ -10773,7 +10851,7 @@
     {
       "t": "code",
       "i": 2,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
     " in a terminal."
   ],
@@ -10784,8 +10862,8 @@
   "0263044572d9bf4e": "Environnement de la session d’origine",
   "f1276edb3a3928b3": "Généré par l’agent dans la session importée. Ces valeurs décrivent cette session-là, pas celle-ci.",
   "b755b94fc0dfe47d": "Vérification de la connexion…",
-  "41cc531bd3d1652a": "Utilisez des modèles via LibraOS Gateway, avec paiement à l’usage.",
-  "d4a37257a9604609": "LibraOS Gateway a refusé cette clé",
+  "65a8417f9e91e3ab": "Un seul compte pour des workers cloud qui continuent pendant que cet ordinateur est éteint, pour tous vos ordinateurs et votre téléphone, et pour des modèles sans agent à installer.",
+  "03aab5d990a5f6e9": "Les modèles LibraOS Gateway ne sont pas disponibles : le Gateway a refusé cette clé. Cloud Workers et vos appareils ne l’utilisent pas.",
   "9af077129d854e44": "Reconnecter",
   "8986ec26c716fe1b": "Le propriétaire de votre équipe peut augmenter votre limite.",
   "11e933db41d6cdc5": "Crédits épuisés. Achetez des crédits pour utiliser LibraOS Gateway.",
@@ -10925,11 +11003,55 @@
   "b3f11f03195b5d6b": "Hebdomadaire",
   "9cdef6d684681d39": "Mensuel",
   "d28a2cd326c7f367": "Quota du forfait",
+  "26c8a42b1183e566": "Votre limite",
+  "5af1bef37659b01b": [["limit"], " de l’allocation mensuelle de votre équipe."],
   "99e9470e5a0ae808": "Quota partagé entre l’utilisation des modèles et le temps d’exécution des Cloud Workers.",
   "ec32068351153c4c": "Pour l’utilisation des modèles.",
   "bc3fe77f9122bf9f": [["percent"], " utilisé"],
   "655e5ff47f47156c": ["Réinitialisation ", ["resetsAt"]],
   "eecfd7811175f7c2": [["percent"], " réservé aux tâches ouvertes"],
+  "3dfcdb21c28e6d08": "Réinitialisation complète",
+  "fb21d4ef6b645134": "Réinitialisation sur 5 heures",
+  "6d5ae4fb9161f0ca": "Réinitialisation hebdomadaire",
+  "0b1c41ae7b047572": "Impossible de lire vos réinitialisations des limites d’utilisation.",
+  "f692c890f63355cd": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Votre équipe a ", ["count"], " réinitialisation."],
+        "other": ["Votre équipe a ", ["count"], " réinitialisations."]
+      }
+    ],
+    " Demandez au propriétaire de l’équipe d’en utiliser une."
+  ],
+  "9665db9756ab802e": ["Expire le ", ["date"]],
+  "3900a2e2d0ba9000": "Réinitialisation utilisée. Vos limites sur 5 heures et hebdomadaire sont rétablies.",
+  "fe4c727f265351ec": "Réinitialisation utilisée. Votre limite sur 5 heures est rétablie.",
+  "5a3b1deb668952a6": "Réinitialisation utilisée. Votre limite hebdomadaire est rétablie.",
+  "85e97a7256b11291": "Utiliser une réinitialisation complète ?",
+  "27647f04a72cdcf8": "Utiliser une réinitialisation sur 5 heures ?",
+  "5100ef301b1264d4": "Utiliser une réinitialisation hebdomadaire ?",
+  "e93a5438813dcae6": "Vos limites sur 5 heures et hebdomadaire repartent de zéro maintenant. Votre allocation mensuelle ne change pas, et la réinitialisation ne peut pas être réutilisée.",
+  "ad19bc92aa48a47f": "Votre limite sur 5 heures repart de zéro maintenant. Votre allocation mensuelle ne change pas, et la réinitialisation ne peut pas être réutilisée.",
+  "350a2afe0963b726": "Votre limite hebdomadaire repart de zéro maintenant. Votre allocation mensuelle ne change pas, et la réinitialisation ne peut pas être réutilisée.",
+  "8f85a98d132776a2": "Utilisation de la réinitialisation…",
+  "c666fd1eea1da4e3": ["Utilisée le ", ["date"]],
+  "c5a37c34677a7f10": ["Expirée le ", ["date"]],
+  "b82b2c27a3331de3": ["Révoquée le ", ["date"]],
+  "11d107bcd56fd9aa": "Cette réinitialisation a déjà été utilisée.",
+  "865f97dfd1f395e3": "Cette réinitialisation a expiré.",
+  "77518df1897aa7c5": "Cette réinitialisation a été révoquée.",
+  "48d9e63362fe1ccc": "Cette réinitialisation n’est plus disponible.",
+  "168be1a6328350ec": "Rien à rétablir pour l’instant : les limites couvertes par cette réinitialisation n’ont pas été utilisées depuis leur dernier début.",
+  "cb6e2dc846ebdebc": "Votre allocation mensuelle est épuisée ; une réinitialisation ne rétablit que les limites sur 5 heures et hebdomadaire.",
+  "47c6814a747c6d54": "Seul le propriétaire de votre équipe peut utiliser une réinitialisation. Demandez-lui d’en utiliser une.",
+  "086f4668e778379c": "Les réinitialisations rétablissent les limites d’un forfait, et ce compte n’a pas de forfait actif.",
+  "4b5e830eb7aeee9a": "Réinitialisations des limites d’utilisation",
+  "36e5337de90d96b5": "Utilisez une réinitialisation pour rétablir votre limite sur 5 heures, votre limite hebdomadaire, ou les deux",
+  "04f6ea0a321c030c": "Aucune réinitialisation pour le moment. Quand vous en recevez une, elle apparaît ici avec sa date d’expiration.",
+  "a8e6c32e0a50da74": "Utiliser la réinitialisation",
+  "1634284963571239": "Historique",
   "07b4421cd6fa38fd": "Voir les forfaits",
   "032cb661158a0f5b": [["price"], " par an"],
   "676f500099304d7e": [["price"], " par mois"],
@@ -10965,6 +11087,21 @@
     ". Pas encore de compte ? Vous pouvez en créer un sur cette page."
   ],
   "e876010ded029674": "Obtenir un nouveau code",
+  "218870e7d74b2396": "Ceci nécessite un compte LibraOS",
+  "2421f61b67d3feb6": "Vos propres agents fonctionnent sans compte et gardent leur propre connexion et leur propre facturation.",
+  "d862f538268acb14": [
+    "Connectez-vous dans votre navigateur et cliquez sur Approuver. Vérifiez que la page affiche",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "."
+  ],
   "5cce0b08ee1eca64": "LibraOS Engine n’a pas modifié le réglage.",
   "56e0967394d0cd93": "Workers locaux simultanés",
   "578dfb186cb79dd5": "Saisissez un nombre entier de 1 à 64.",
@@ -10995,6 +11132,33 @@
   ],
   "4e3c011efa63174f": ["Utiliser ", ["suggested"]],
   "079a0da47fea549a": "Nombre de workers pouvant tourner en même temps sur cette machine.",
+  "ca4c9a2f87404e30": "Machines",
+  "6f07262f55e55748": "Connecté",
+  "c5e19e2d69c5207f": "Connexion en cours",
+  "35ef17b30c9eae16": "Connexion impossible",
+  "a738a0a21c0860f2": "Mise à jour requise",
+  "18b1d4d42b945b34": "Machines",
+  "bec5248765691978": "Ordinateurs",
+  "752419dfcabfdebf": "Connexion",
+  "4fcae4348b6eda69": [
+    "Ajoutez un autre de vos ordinateurs dans les ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Réglages"
+    },
+    "."
+  ],
+  "bbbec520cb925f72": "Vérification de LibraOS Engine sur cet ordinateur…",
+  "3d2a48e380d9f167": [
+    "Un espace de travail cloud est ouvert par LibraOS Engine sur cet ordinateur. Commencez par ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "configurer LibraOS Engine"
+    },
+    "."
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " est désactivé, sa vue d'app n'est donc pas affichée. Le résultat texte de l'outil est affiché à la place."
@@ -11017,6 +11181,25 @@
   "cff83f587a9f214b": "Personnaliser",
   "d2bbafbd1f0b3c3f": "Personnaliser",
   "a7c7bf41d6b72f87": "Personnaliser nécessite un accès en lecture à cet environnement.",
+  "29b0c8b068a0766d": [
+    "Cette tâche envoie les requêtes de modèle de ",
+    ["name"],
+    " via un fournisseur, et aucun n’est lié sur cet ordinateur."
+  ],
+  "93aeb4d8d1eeb8de": ["Le fournisseur de ", ["name"], " est lié, mais sa clé est inutilisable."],
+  "794cc05abae67d85": [
+    "Un propriétaire le lie ici ou dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Paramètres → Workers"
+    },
+    ", puis « Relancer » exécute cette même tâche."
+  ],
+  "a4041294c608e5de": "Examiner la demande",
+  "97715699bf760b13": "Lier un fournisseur",
+  "6a33b3b66c6e7b3a": "Relancer",
   "37594e7aadec2c39": "Téléphone",
   "65fd5ba6f3e8d643": "Connecter un téléphone",
   "ffa8fb0b937b12d6": "En attente de votre approbation",
@@ -11033,7 +11216,6 @@
   "929b10f41a866276": "Le relais n'accepte plus le jeton de cet ordinateur. Reconnectez-le avec lnext relay connect.",
   "c7e362347013e0ac": "L’accès à distance n’est pas activé pour vous, le relais a donc refusé cet ordinateur. Demandez à votre administrateur de l’activer dans l’une de vos offres ; le serveur réessaie de lui-même.",
   "cf2d670baa7ff793": "Le serveur n’est pas connecté au relais pour le moment. Il réessaie de lui-même tant qu’il tourne.",
-  "923433741e1c10a2": "Connecté",
   "30744965b7824336": "Désactivé",
   "fd22687cbd3524a3": "Non autorisé",
   "956adcc722552806": "Retiré",
@@ -11068,6 +11250,17 @@
   "c3634a39f8c033a6": "Révoquer",
   "33fff294d72270a0": "Cette connexion ne peut pas voir le relais de cet ordinateur ni ses appareils.",
   "b708627c1c887f47": "Lecture des réglages du relais…",
+  "fcecc1cff9b7b8ad": "L’accès à distance permet à vos téléphones et au web d’atteindre cet ordinateur de n’importe où, avec un chiffrement de bout en bout, via votre compte LibraOS.",
+  "c40256467d7ac8c1": [
+    "Ou connectez votre propre relais avec",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    },
+    "."
+  ],
   "fe4ed45e9114dfdb": [
     "Connectez-vous à LibraOS pour accéder à cet ordinateur depuis vos téléphones et le web, où que vous soyez, avec un chiffrement de bout en bout. Ou connectez votre propre relais avec",
     " ",
@@ -11147,6 +11340,17 @@
   "d511fe43a99fd62a": "Les Cloud Workers de cette machine utilisent un autre compte LibraOS, réglé sur Cette machine : les tâches que vous confiez avec Hand to a worker s’exécutent donc ici.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Les Cloud Workers nécessitent LibraOS Engine configuré et votre compte LibraOS lié dans Cloud Workers, plus bas.",
+  "5d41bcb98996afa7": [
+    "Les exécutions planifiées et déclenchées peuvent arriver pendant que cet ordinateur est éteint ou en veille. Elles ne démarrent que lorsqu’il est allumé ; le travail confié à",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    " ",
+    "s’exécute sur votre compte LibraOS, il continue donc pendant que l’ordinateur est éteint."
+  ],
   "a3a757da09429992": "Travail en arrière-plan",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "En cours",
@@ -11167,6 +11371,19 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
+  "24f3a93ea2355f59": "Member",
+  "4501644623791441": "Owner",
+  "bb8a90bdc277bbab": "Gateway key rejected",
+  "7cd1a63c099bd1fc": "Payé par votre équipe",
+  "a0fdfbf1aa1ca30c": [["plan"], " · paid by your team"],
+  "35cf54c5ce93bf54": ["Paid by ", ["owner"]],
+  "9a4d2985ebb4c03b": [["plan"], " · paid by ", ["owner"]],
+  "94b8db48b59edc9e": "LibraOS API key",
+  "b43369896fedcf92": ["LibraOS account: ", ["account"]],
+  "4508d3546b3e7c06": "Account & credits",
+  "1014ead6bef3495e": "Plans & billing",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "Cette tâche n’est plus en attente d’un agent.",
   "6a1ecd6616dcec3e": "Cette tâche a été envoyée à une session précise.",
   "e5c235470889bb93": "Aucune copie de travail locale n’est disponible pour cette tâche.",
@@ -11184,8 +11401,15 @@
   "173546e4cd0b9738": ["Espace de travail ", ["name"], " (injoignable)"],
   "7649181bd2173f19": "Automatique",
   "407be2da15d413bf": "Cloud Workers (non configurés sur cet ordinateur)",
+  "91629bfab54233bf": "la passerelle de cette session",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
+  "872b47a2bd286c32": ["Votre passerelle (", ["name"], ")"],
+  "4e04f0940cd54b69": [
+    "Le worker cloud utilise ",
+    ["name"],
+    " avec sa clé venant de cet ordinateur, gardée en mémoire uniquement pour cette tâche. LibraOS facture le temps du worker ; votre passerelle facture l’inférence."
+  ],
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
@@ -11197,6 +11421,28 @@
     },
     ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
   ],
+  "d8127b39b2f24103": [
+    ["name"],
+    " n’utilise pas https, un worker cloud ne peut donc pas lui envoyer sa clé. Choisissez un autre accès aux modèles, ou exécutez la tâche sur cet ordinateur."
+  ],
+  "7c7bb4c90c53b93c": [
+    ["name"],
+    " n’est pas sur le port 443, le seul qu’un worker cloud peut joindre. Choisissez un autre accès aux modèles, ou exécutez la tâche sur cet ordinateur."
+  ],
+  "70f6638d567acf9a": [
+    "L’URL de ",
+    ["name"],
+    " contient un nom d’utilisateur, un mot de passe ou une requête, qu’un worker cloud ne peut pas transporter. Retirez-les dans Fournisseurs, ou choisissez un autre accès aux modèles."
+  ],
+  "24c1b0306d94b50b": [
+    ["name"],
+    " est sur un réseau privé, qu’un worker cloud ne peut pas joindre. Choisissez un autre accès aux modèles, ou exécutez la tâche sur cet ordinateur."
+  ],
+  "71002ce801f9dfdb": [
+    ["name"],
+    " n’a pas de clé enregistrée. Ajoutez sa clé dans Fournisseurs, ou choisissez un autre accès aux modèles."
+  ],
+  "53e1067bfac18e44": "La passerelle de cette session n’est plus dans Fournisseurs. Choisissez un autre accès aux modèles.",
   "4b4d32d22bdfc4ce": [
     "S’exécute dans l’espace de travail ",
     {
@@ -11243,6 +11489,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "Le modèle de cette session est facturé sur ton abonnement, et cette connexion reste sur cet ordinateur. Un Cloud Worker utilise l’accès au modèle choisi ici.",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "Enregistrez la clé seule sur une ligne dans un fichier texte, puis sélectionnez ce fichier.",
@@ -11280,15 +11527,15 @@
   "8de8789e201f95a9": "Cette connexion ne peut pas lire les fichiers sur la machine de cet environnement ; LibraOS Engine vérifie donc le fichier de clé au démarrage.",
   "8590981f396d633b": "Vérification de ce fichier de clé…",
   "0faf657712a9d10a": "Forfait",
-  "898a7f1458bc89be": "Needs a newer LibraOS Engine. Run libraos-core upgrade to use your ChatGPT plan.",
-  "5a4099c4aa86d0ee": "Needs a newer LibraOS Engine. Run libraos-core upgrade to use your Claude plan.",
+  "0dbadade61a0ef52": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your ChatGPT plan.",
+  "ef7c37be80fefd83": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your Claude plan.",
   "2f0f13a3d4ae6ec1": "Setting up a subscription from this app isn’t available on Windows yet: LibraOS Engine can’t keep the sign-in file private there.",
   "26d7ef6f29db2664": "LibraOS Engine can’t use your ChatGPT sign-in. Sign in again in a terminal:",
   "75191ad4c65ff49d": "Your ChatGPT plan isn’t set up for Cloud Workers. Sign in in a terminal:",
   "6f96d6861970cb51": "Your Claude token is missing, expired or not valid. Make a new one in a terminal:",
   "7921f79830f7d147": "Your Claude plan isn’t set up for Cloud Workers. Make a token in a terminal:",
-  "3d8d370fe93778f6": "Then enter the absolute path of Codex’s auth.json on that machine below (in the .codex folder of its home folder, or in CODEX_HOME), or set it once with libraos-core config set cloud.codex_auth_file PATH. Run libraos-core config set in a terminal, then reopen this dialog.",
-  "f5e9a5f279078deb": "Save the token alone in a private file (chmod 600), then enter its path below, or set it once with libraos-core config set cloud.claude_token_file PATH. Come back to this dialog when it’s saved.",
+  "65bcc2fc51e19cd0": "Then enter the absolute path of Codex’s auth.json on that machine below (in the .codex folder of its home folder, or in CODEX_HOME), or set it once with libraos-engine config set cloud.codex_auth_file PATH. Run libraos-engine config set in a terminal, then reopen this dialog.",
+  "2c3c593823112158": "Save the token alone in a private file (chmod 600), then enter its path below, or set it once with libraos-engine config set cloud.claude_token_file PATH. Come back to this dialog when it’s saved.",
   "4b742852be38a66d": "Using the ChatGPT sign-in LibraOS Engine has set up.",
   "2b045afc9619520f": "Using the Claude token LibraOS Engine has set up.",
   "5759f1c85e48e7e2": [
@@ -11409,6 +11656,36 @@
   "f4254947918e18a5": "Pousser et exécuter dans le cloud",
   "7177f08b49b1753e": "Il n’y a pas assez de crédits LibraOS pour les Cloud Workers.",
   "1cd6128fbcb522f7": "Le quota Cloud Workers de votre forfait est épuisé.",
+  "bf1eaad21319e24e": "Équipe",
+  "840a921c1dfe7650": "Utilisation par membre",
+  "a3fd17dd42a508b2": "Modifier les limites dans Console",
+  "db5a7962c082b478": ["L’utilisation est réinitialisée le ", ["date"], "."],
+  "82e51b23022c7c0d": "Propriétaire",
+  "29bff05d4d3f39a5": [["taken"], " de sa limite"],
+  "61a90156a89c6806": [["used"], " de l’allocation"],
+  "cc84de5aae856d4e": "Aucune limite",
+  "07959019b61b4231": [
+    "Limite par défaut de l’équipe : ",
+    ["limit"],
+    " · ",
+    ["used"],
+    " de l’allocation"
+  ],
+  "2ac00be26670bca8": ["Limite : ", ["limit"], " · ", ["used"], " de l’allocation"],
+  "04d961935bbe099a": [["reserved"], " réservé par des tâches en cours"],
+  "861d1beadcb26b25": "Votre équipe et l’utilisation de chaque personne sont lues depuis votre compte LibraOS.",
+  "16dba3f9130ac924": [
+    "Seul le propriétaire de votre équipe voit l’utilisation de chaque personne. Votre propre limite se trouve dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Utilisation"
+    },
+    "."
+  ],
+  "431ad9cad404644f": "L’utilisation de chaque personne s’affiche ici quand votre compte a un forfait Team.",
+  "8d63795c74eeac88": "Parts de l’allocation mensuelle de votre équipe.",
   "16bc5b7e3d63d39d": "Task handed to a worker",
   "c635dd9533e3316d": "Worker stopped",
   "11d1bcee559817f3": "Échec de la vérification",
@@ -11526,8 +11803,8 @@
   "73924a35ae7968c0": "Pull to local",
   "f2c165bdd54fdebe": "Check out the branch",
   "3389f948f6b748a9": [["action"], " : ", ["agent"]],
-  "da8e7ae57d96703e": "Aucun agent à installer. Utilisez des modèles via LibraOS Gateway, avec paiement à l’usage.",
   "d2c60c72dce56502": "Se connecter",
+  "8afc2e0fe42f827e": "Les modèles LibraOS Gateway ne sont pas disponibles : le Gateway a refusé cette clé.",
   "eb16dc2129e7f9e8": "Gérer",
   "e1aac73355e4d669": [["agents"], " prêt, rien à installer"],
   "cb40d61b9a423492": "Connecté",
@@ -11553,7 +11830,7 @@
   "a1581f93bca5c4ec": "Les workers s’exécutent dans leur propre worktree, avec accès au réseau. Ils ne doivent pas pousser, fusionner ou ouvrir de pull request ; l’application de ces restrictions dépend du worker. Les budgets et les vérifications restent en vigueur.",
   "4f5f81d330b35a98": "Que peuvent faire les workers en arrière-plan sans demander ?",
   "f42b518bc0c1e6bd": "Vous pourrez le changer plus tard dans Réglages → Workers.",
-  "c32588273a53c967": "Certains rôles ou dépôts exécutent leurs workers sans demander ; modifiez-les avec libraos-core config set.",
+  "5bb4806d1f77802a": "Certains rôles ou dépôts exécutent leurs workers sans demander ; modifiez-les avec libraos-engine config set.",
   "155cd8aa821751b8": "LibraOS Engine ne laisse les workers s’exécuter sans demander que si vous le réglez dans un terminal. Exécutez :",
   "62abc74a37ca04bc": [
     "Le worker attend : ",
@@ -11565,6 +11842,44 @@
   "f71e59801605bb1b": "Le worker attend une réponse, par exemple une demande d’autorisation.",
   "e008e8da0c735c97": "Répondez-y dans un terminal :",
   "f6eab6b691b252e3": "Répondez-y dans la session du worker ou dans la boîte de réception de LibraOS Engine.",
+  "6d516e52b7a27bf3": "LibraOS Engine n’a pas modifié le fournisseur.",
+  "ea2861cce5d3dce3": [
+    "Une demande propose d’envoyer les requêtes de modèle des workers ",
+    ["name"],
+    " à ",
+    ["origin"],
+    "."
+  ],
+  "9db7d54551dc5bf2": [
+    ["requester"],
+    " propose d’envoyer les requêtes de modèle des workers ",
+    ["name"],
+    " à ",
+    ["origin"],
+    "."
+  ],
+  "2bf97d5080fe537c": ["Fournisseur de ", ["name"]],
+  "c89c35223b3c64d5": "Laissez vide pour utiliser le fichier de clé indiqué dans la demande",
+  "debf5b6c11232cad": "Collez la clé de la passerelle",
+  "4ea05fb126b60f22": ["Lié à ", ["origin"], ", mais sa clé est inutilisable."],
+  "307da42d95cbae1a": ["Les workers envoient leurs requêtes de modèle à ", ["origin"], "."],
+  "4246882effe419ea": "Fournisseurs des workers",
+  "741467515ad8ccf7": "S’applique à tous les projets et dépôts de cet ordinateur.",
+  "86ac580e00b79225": "Toujours utiliser ce fournisseur",
+  "647dae9ca2451ec9": "Engine teste d’abord le point de terminaison avec la clé. Ensuite, chaque tâche l’utilise sans demander.",
+  "639f42d252e593fc": "Demander à nouveau si le point de terminaison change",
+  "20ad3b4bd06a6088": "Rien ne change. Tout autre point de terminaison attend ici l’approbation d’un propriétaire.",
+  "8f16ed6851a95bba": "Refuser cette demande. Rien ne change, et la prochaine demande posera à nouveau la question.",
+  "581fe54d5d61dbe4": "Révoquer l’accès",
+  "3bba7e4f43d61869": "Les workers reviennent à la connexion propre à l’outil.",
+  "9f9df99211b7ef1d": "Point de terminaison",
+  "4fb1cb70618c4301": "Clé",
+  "1ef45e053fb91fd5": "Test en cours…",
+  "17661216eb33afb6": "Seule une personne autorisée à gérer LibraOS Engine sur cet ordinateur peut modifier les fournisseurs.",
+  "8b8f9beb8a077139": "Les workers utilisent la connexion propre à cet outil.",
+  "5a3b62863a23b1bf": "Une demande attend un propriétaire.",
+  "e39a57514be028e9": "Consulter",
+  "8536c096408c9e01": "Modifier",
   "3613879d62ba2c8f": "Workers en arrière-plan : prêts",
   "81bec8a007245a51": [
     "Des Skills de LibraOS Engine manquent : ",
@@ -11687,6 +12002,24 @@
     " : non vérifiée"
   ],
   "16062ac4bcd9ab9e": "Remarque",
+  "38d60df864e8e610": [
+    "Un espace de travail cloud est ouvert par LibraOS Engine sur cet ordinateur. Configurez-le d’abord dans ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "."
+  ],
+  "40ec4e6cb9b4e22f": [
+    "Ouvrez, enregistrez et supprimez les espaces de travail dans ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Machines"
+    },
+    "."
+  ],
   "5810051944742768": "Cette commande exécute des fichiers du projet. L’approbation les couvre tels qu’ils sont maintenant, et toute modification de l’un d’eux la redemande :",
   "9c96c6d763302f90": "En attente de la prise en charge par le destinataire",
   "24a450628f465493": "En attente d’un worker distant",
@@ -11731,6 +12064,7 @@
   "68bb1e43ea73ba6f": "En file d’attente depuis moins d’une minute",
   "2ef5bf3544952e7f": "Worker exited",
   "d3287679a6193a80": "En cours",
+  "c8dfae26a56b10fc": "Vérification du worker…",
   "9902f365a1b493d6": "Waiting for other tasks",
   "4dc43b20d105a2d7": "En file d’attente",
   "095417b96097d28b": "On hold",
@@ -11803,6 +12137,11 @@
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
   "7808f9519f95cfc8": "Set up your ChatGPT plan, or choose another model access.",
   "7e313bea22f2e699": "Set up your Claude plan, or choose another model access.",
+  "93b81f20fdc13a83": [
+    "Un worker cloud ne peut pas utiliser ",
+    ["name"],
+    ". Choisissez un autre accès aux modèles, ou exécutez la tâche sur cet ordinateur."
+  ],
   "4384f2eb21265694": "Choose a worker. The default is set in LibraOS Engine.",
   "f201db6d6e34106a": "Git n’a ni nom ni e-mail sur cet ordinateur, donc un worker ne peut pas commiter son travail.",
   "a178df6ab434e9c6": "Il n’y a pas assez de crédits LibraOS pour les Cloud Workers. Achetez des crédits, ou exécutez cette tâche sur cette machine.",
@@ -11817,6 +12156,7 @@
   "40aad53fa20ba2d0": ["time limit ", ["minutes"], " min"],
   "62eb48b060220f8e": "your ChatGPT plan",
   "9dc7d4462be0ac0b": "your Claude plan",
+  "2d9c6820fc3f5728": ["votre passerelle ", ["name"]],
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
@@ -11882,7 +12222,6 @@
   "4184b4a52ce4d67a": "Correction des échecs de la vérification",
   "12c4d12bbe17daba": "Envoi en cours",
   "dc75e09d4c1baa84": "Finalisation",
-  "7cd1a63c099bd1fc": "Payé par votre équipe",
   "48812360678da7a9": ["Payé par votre équipe (propriétaire : ", ["owner"], ")"],
   "c4ff9f68eb2cf5e7": [
     "Votre limite : ",
@@ -11899,6 +12238,8 @@
     " utilisé, réinitialisée le ",
     ["date"]
   ],
+  "12d688acc4f1ab45": "Déconnecté de LibraOS",
+  "db904a276d83f6c0": "Impossible de se déconnecter de LibraOS",
   "6299380f954608f7": "Impossible de joindre cet environnement. Réessayez.",
   "697606d455431465": "Ce lien de connexion est incomplet",
   "f3232d0fa98c4014": "Fermez cette page et relancez la connexion depuis votre agent.",
@@ -12757,14 +13098,13 @@
   ],
   "247271111f0b1553": ["Se connecter à ", ["server"]],
   "03266c0790a8be16": ["Connecté à ", ["server"]],
-  "f52e87345a345e4a": [["server"], " nécessite une connexion dans T3 Code"],
+  "84dda7993d8cbc12": [["server"], " nécessite une connexion dans LibraOS Next"],
   "40444c5493b45927": "L'agent a besoin de cette connexion pour utiliser le serveur. Vous la terminerez dans votre navigateur.",
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "2281dc87b05d4a4c": "Démarrage de la connexion…",
   "f91296e641fed934": "Ouvrir la page de connexion",
   "2d951e0612bc14d6": "Copier le lien",
   "880d3e6e7ff86899": "Adresse de la page ouverte par votre navigateur",
-  "e52585cdfcf317cf": "Terminer la connexion",
   "64e950d19d0040cd": "Impossible d’afficher le diagramme.",
   "d10c9348f818220f": "Le moteur de rendu des diagrammes n’a pas pu se charger.",
   "a257fdaf5b8d5def": "Agrandir le diagramme",
@@ -13003,6 +13343,9 @@
       }
     ]
   ],
+  "ce99757e34a5c625": "Abonnement",
+  "e1a304bf7c2b8eb1": "Clé API",
+  "a4f71f9177c883e4": "Votre connexion",
   "95fcf13ff18f4fd5": "Le sélecteur de modèle est désactivé",
   "3c51037d13118ac9": [
     "Ouvrez la configuration du fournisseur pour installer ",
@@ -13635,7 +13978,6 @@
   "075398ac562d74b0": "Déconnecter la session de l’agent",
   "dc702d4d869058ac": ["Impossible d’ajouter ", ["name"]],
   "e1aa7836151aae97": ["Dépôt ", ["name"]],
-  "7972b771c0723991": "Pas un dépôt Git",
   "8731715f1dd2fde8": "HEAD détachée",
   "b4f7b1026cc9d789": "Chargement des dépôts...",
   "649cf2b56d20bc6c": "Les dépôts apparaissent ici dès que ce fil les modifie.",
@@ -14236,6 +14578,7 @@
   "ee0fa654072fd5eb": "Le brouillon a refusé cette pièce jointe (doublon ou limite de pièces jointes atteinte).",
   "9b9e4718603d7ee4": "Changer le modèle de réponse de ce fil",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "Ouvrir ce fil sur votre téléphone ou sur le web ; ajoutez off ou status",
   "7622fc5f36567f48": "Poser une question annexe dans une nouvelle discussion annexe",
   "fc03ea4f0b8998b7": "Identique à /side",
   "cdba0f49a3696806": "Démarrer une nouvelle session ; les messages précédents restent visibles",
@@ -14669,7 +15012,7 @@
   "8b883c038d6b98a6": "Impossible de refuser la machine",
   "d87189f4efe88d9a": "Réessayez dans un instant.",
   "cd54512f1e4f9f95": "Machines en attente d'ajout",
-  "d0f0ffdbc8828415": [
+  "02aee9d071c86251": [
     "Indiqué : ",
     {
       "i": 1,
@@ -14680,7 +15023,7 @@
       "i": 2,
       "v": "v"
     },
-    ", T3 Code ",
+    ", LibraOS Next ",
     {
       "i": 3,
       "v": "v"
@@ -15921,7 +16264,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "90f46dbf8782cfde": "Se connecter",
   "0decc23255be18b4": "Se connecter plutôt avec LibraOS",
   "a27d30289b66b5f4": "OpenAI prend en charge Codex, opencode et Pi.",
   "3db4c2f683ab2fcb": "Anthropic prend en charge Claude Code et opencode.",
@@ -15940,7 +16282,6 @@
   "ae4eb2ca628bb63e": "Un par ligne, ou séparés par des virgules",
   "2324770ba91371ac": "URL du point de terminaison",
   "68344050bb5b3a8e": "Format",
-  "4fb1cb70618c4301": "Key",
   "2e60ae63debbd25c": "Clé (facultatif)",
   "3c749b1cb746ce63": "Quels agents doivent utiliser cette passerelle ?",
   "ef9e31c104663328": "La clé reste dans cet environnement. Ses modèles sont lus depuis la liste de modèles du point de terminaison.",
@@ -16102,7 +16443,6 @@
   ],
   "7f07dbeb56cf7789": ["Impossible de vérifier à nouveau les projets. ", ["error"]],
   "3db84e4b31c6c2bb": "Prêt",
-  "1a72bbbe42a2aaa1": "Needs sign-in",
   "2b2a670d42a82cb0": "Turned off",
   "cbd74fb932556cd7": "Vérifiez la commande, puis appuyez sur Enter pour l’exécuter.",
   "e0d076c5eb27f9e9": "Impossible d’ouvrir le terminal de configuration.",
@@ -19152,7 +19492,6 @@
   "73076e4b1abe7154": "Modèle OpenRouter",
   "3dd684fce2f7fd48": "Rechercher des modèles de transcription",
   "d6a83a50104ff552": "Impossible d’enregistrer cette modification. Vérifiez votre connexion et réessayez.",
-  "e1a304bf7c2b8eb1": "Clé API",
   "4c5ece9751576cc4": ["Clé API ", ["company"]],
   "0dc44541671c825b": ["Référence de la clé API ", ["company"]],
   "3bb51add3e84fb82": "Saisissez la clé API",
@@ -19603,7 +19942,6 @@
   "314f73e9224b0f02": "Facultatif. Résolu séparément dans chaque environnement.",
   "3c19380bfa6b6f38": "Tester la connexion",
   "0b94a344e96fcd76": "Déjà disponible localement",
-  "6f07262f55e55748": "Connecté",
   "d0ff3301635f91ab": "Afficher l’erreur",
   "22ae7f418a124cfb": "Enregistrer l’hôte",
   "95ba87d3f22e9cdd": "La liste des appareils est peut-être incomplète",
@@ -19816,9 +20154,9 @@
   "ead3fcfb887f845b": "Ajouter une route",
   "cc0b642bad761dcd": "Utilisée",
   "9270e2da9105b813": "Connexion refusée",
-  "cae9a2562d292fb2": "Supprimé lorsque vous vous déconnectez de T3 Connect ou changez de compte.",
+  "87f54f72c0ab0aff": "Supprimé lorsque vous vous déconnectez de LibraOS ou changez de compte.",
   "191fa21f1cfda1ef": "L’hôte a refusé la connexion de cet appareil. Appairez à nouveau cette adresse avec Ajouter une route.",
-  "1ed563e1ec14a8ef": "Associez cette adresse pour qu’elle continue de fonctionner sans T3 Connect. L’hôte affiche cet appareil dans Partage et accès.",
+  "03c6def8ac73659c": "Associez cette adresse pour qu’elle continue de fonctionner sans le relais. L’hôte affiche cet appareil dans Partage et accès.",
   "7fb949a3145125c8": "Association…",
   "621b9cb6cfa5b290": "Associer directement",
   "219bc3612d646a01": "Supprimer la route",
@@ -20557,7 +20895,6 @@
   "b550d04490078bda": "Les agents d’ici pourront alors lancer des fils sur chaque machine choisie, leur envoyer des messages et les attendre. Chaque association apparaît sous Clients autorisés dans Partage et accès de la machine concernée, où elle peut être révoquée.",
   "e1c2c3bd84d7bcd7": "Cette app n’est connectée à aucune des machines choisies.",
   "c2553b323479499a": "Cette app ne connaît aucune autre machine. Ajoutez-les d’abord dans Environnements.",
-  "18b1d4d42b945b34": "Machines",
   "03860d65c4052ab5": "Vérification des machines déjà associées…",
   "6ae265d3fb660da8": "Impossible de charger les environnements associés",
   "0b6c86f601844b68": "Aucun environnement associé",
@@ -20626,12 +20963,12 @@
   "d4a54e392cc7b9aa": [["server"], " ajouté"],
   "f59c4eab59b5c8dd": "Ajouter un serveur MCP",
   "d3262164682ff1f5": ["Modifier ", ["server"]],
-  "66436082d2f0231b": ["Ajouter ", ["server"], " à T3 Code"],
-  "8c7e8e15a62e2dea": "Comment T3 Code le joint",
+  "26dbf1762072b064": ["Ajouter ", ["server"], " à LibraOS Next"],
+  "8fb8c1a1f67bf9d7": "Comment LibraOS Next le joint",
   "b9c4c7d3dfe7987e": "Enregistrement du client",
   "e97d4e7821636f8b": "Enregistré. Saisissez une valeur pour le remplacer.",
   "29dd981bf838aad1": "Seulement si le client en a un",
-  "a09e9567c6f08d66": ["T3 Code ne conserve pas ces réglages : ", ["settings"], "."],
+  "b57e46a0ea9c61d3": ["LibraOS Next ne conserve pas ces réglages : ", ["settings"], "."],
   "be21b2f58d2e4c60": "Nom de l’en-tête",
   "1894118c5ac15892": "Nom de la variable",
   "3bcdb4aa83c99ebf": "Valeur",
@@ -20639,7 +20976,7 @@
   "9d81377ebcc1ad8c": ["Valeur de ", ["name"]],
   "305dbd9eab931373": "Retirer l’en-tête",
   "a8f1086a51ee475d": "Retirer la variable",
-  "6c0859dc1af3b156": "Chaque agent le reçoit de T3 Code. La configuration propre de l’agent reste inchangée.",
+  "bc839a9f54f1b372": "Chaque agent le reçoit de LibraOS Next. La configuration propre de l’agent reste inchangée.",
   "c6441dec648218e1": "Chaque agent de cet environnement le reçoit.",
   "6447d18e36447191": "En-têtes",
   "9cdd790f59a62a8e": "Variables d’environnement",
@@ -20657,14 +20994,14 @@
   "8bc4b2121710b2ea": "Enregistrement du client",
   "5f35cdb6701a255d": "Automatique",
   "503855211a14e0ae": "Manuel",
-  "f119b08bc6441449": "Utilisez un client enregistré auprès du serveur, pour les serveurs comme ceux de Google qui ne laissent pas T3 Code en enregistrer un.",
-  "86e96d05466345ab": "T3 Code enregistre lui-même un client quand le serveur se connecte avec OAuth et le permet.",
+  "3e73acc22874dd75": "Utilisez un client enregistré auprès du serveur, pour les serveurs comme ceux de Google qui ne laissent pas LibraOS Next en enregistrer un.",
+  "53494f481159e57f": "LibraOS Next enregistre lui-même un client quand le serveur se connecte avec OAuth et le permet.",
   "43c1f0f9ff920a00": "ID client",
   "c684ff9c409fc8c0": "Secret client",
   "2645be659a9140fb": "Émetteur, s’il n’est pas celui du serveur",
   "7cdd2d273988c65d": "Point de terminaison des jetons, s’il n’est pas à l’adresse de l’émetteur",
   "27b44316eab62b46": "Ajouter un serveur",
-  "47ad995f980033f7": "T3 Code a déjà un serveur portant ce nom.",
+  "2169e7edbfd3f7df": "LibraOS Next a déjà un serveur portant ce nom.",
   "d5ae1220fef464ca": "Utilisez des lettres minuscules, des chiffres, - et _, en commençant par une lettre.",
   "b8f689eb90bde889": "Saisissez la commande qui démarre le serveur.",
   "5997d8db800cf069": "Saisissez l’URL du serveur.",
@@ -21015,7 +21352,6 @@
   "366e370da9d8b04c": "Ouvrir le navigateur",
   "50c877d9fa8db3ec": "Copier le lien de connexion",
   "663df6ba60de573b": "Ouvrir la documentation",
-  "78a1a02732fc74e8": "Se déconnecter",
   "cc3ba9e67fbfaf2b": [
     "Saisissez le code",
     " ",
@@ -21277,6 +21613,15 @@
     ["provider"],
     " à la valeur par défaut"
   ],
+  "7bc2fd9d05cc891b": [
+    "Votre compte LibraOS, vos crédits et votre forfait se trouvent dans ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Compte"
+    },
+    "."
+  ],
   "88555d6f425d8725": "Faites tourner vos agents sur les modèles d'une passerelle plutôt que sur leur propre connexion.",
   "1a0c999db1e9896a": "Ajouter un fournisseur",
   "5f4280344b1853ea": "Actualiser le statut du fournisseur",
@@ -21443,7 +21788,7 @@
   "a7ed9f047a895afc": "Ignorer les blocs de code pendant la lecture",
   "c4bc14284dfb850e": "Aperçu",
   "327315889483ee44": "Lit un court extrait avec le fournisseur vocal sélectionné.",
-  "184c28e16922152d": "Voici T3 Code. La réponse de votre agent est prête à être lue à voix haute.",
+  "3dbccec4272b083c": "Voici LibraOS Next. La réponse de votre agent est prête à être lue à voix haute.",
   "95be9183d2878d55": "Arrêter l’aperçu",
   "92d17671e6a4dff8": "Lire l’aperçu",
   "41713934f94f2521": [
@@ -21489,7 +21834,7 @@
   "172bd168010e1783": "Aucun modèle vocal ne correspond.",
   "15cf1e5f6faf65ee": "Aucune voix ne correspond.",
   "add9fe899cdbb545": "Connectez-vous à cet environnement pour le renommer.",
-  "b628f596e7e9e45d": "Mettez à jour T3 Code dans cet environnement pour le renommer.",
+  "87b6972718417c33": "Mettez à jour LibraOS Next dans cet environnement pour le renommer.",
   "d9b307729a2ddeaf": "Nom de la machine",
   "7a5b4572ef7aeae7": "Renommer l’environnement",
   "5316e9d9a5da0eb9": [["value"], " s"],
@@ -22324,7 +22669,6 @@
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Comment nous traitons vos données. ", ["telemetryOff"]],
   "40afb9f1bf13dba7": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par LibraOS Next.",
-  "e39a57514be028e9": "Consulter",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Dernière",
@@ -23501,7 +23845,6 @@
   "93bcc448d9f131d0": "Contrôles de la barre latérale",
   "5351d8c32e601f49": "Sélection de la barre latérale",
   "4206a8260db40259": "Arrière-plan du terminal",
-  "921e608e5fef7ef6": "Erreur",
   "f9dacebb4b0c056b": [
     "« ",
     ["label"],
@@ -23747,14 +24090,14 @@
   "68175de4e6df4d1d": ["Retirer ", ["server"], " ?"],
   "ed16b7112186fcee": "Trouvés dans vos agents",
   "ac0e43322ffe0fa7": "Afficher les serveurs de",
-  "79a8700babd53540": "Déjà dans T3 Code.",
-  "4d1ac47e59ac5c68": "Utilise SSE, qui n'est pas pris en charge par T3 Code.",
+  "113a17da1efa16d3": "Déjà dans LibraOS Next.",
+  "7847f242f092011b": "Utilise SSE, qui n'est pas pris en charge par LibraOS Next.",
   "62f675cebd956a18": "Désactivé",
-  "e2ee6e4a9f2bcaaa": "Désactivé dans les paramètres. T3 Code conserve sa connexion.",
+  "97e1ed1711ae59a3": "Désactivé dans les paramètres. LibraOS Next conserve sa connexion.",
   "0462bb0803bc46c8": "Local",
-  "cc1a9b02fe13c9a9": "S'exécute sur cette machine. T3 Code conserve sa connexion.",
+  "9ed6b11acd0ffbbd": "S'exécute sur cette machine. LibraOS Next conserve sa connexion.",
   "4fb23f60717d69d3": "HTTP simple",
-  "507dc2d8e54de112": "HTTP non chiffré vers une autre machine ; T3 Code n'y enverra pas de connexion. T3 Code conserve sa connexion.",
+  "e9eb08c71dd92b99": "HTTP non chiffré vers une autre machine ; LibraOS Next n'y enverra pas de connexion. LibraOS Next conserve sa connexion.",
   "eb18941d08cbd941": "Injoignable",
   "56f2dbd498ad43c7": "Impossible de le joindre pour vérifier s’il demande une connexion.",
   "6e26e63dc5feafca": "Utilise des en-têtes",
@@ -23762,7 +24105,7 @@
   "599789f783e8fee1": "Sans connexion",
   "9eac33b5dfe37339": "Aucune connexion requise. Chaque agent le reçoit.",
   "df44fd2648fe2216": "S'exécute sur cette machine ; les agents le lancent eux-mêmes.",
-  "9707bea3eb79cb1a": "HTTP non chiffré vers une autre machine ; T3 Code n'y enverra pas de connexion.",
+  "ee27b75337a60e61": "HTTP non chiffré vers une autre machine ; LibraOS Next n'y enverra pas de connexion.",
   "87f474254f5564fe": "Désactivé dans les paramètres.",
   "d7bf7c4fdd617190": "Vérification de vos serveurs MCP…",
   "0b5843cf39b250c2": "Impossible de vérifier vos serveurs MCP",
@@ -23779,9 +24122,9 @@
   "09699211838572a5": "Connexion requise",
   "4cfc9c05b5b568d7": "Autres serveurs",
   "ce3e67b64d87bb9c": "Déconnexion…",
-  "b8754f7527d78d38": "Les agents ne le reçoivent plus de T3 Code, et T3 Code s’y déconnecte.",
-  "e1c877654d08f0ac": "Les agents ne le reçoivent plus de T3 Code.",
-  "871c4d2ef9412bb1": "Serveurs issus des propres configurations de vos agents. En ajouter un le copie dans T3 Code sans modifier leurs fichiers.",
+  "a0675c985121336e": "Les agents ne le reçoivent plus de LibraOS Next, et LibraOS Next s’y déconnecte.",
+  "101b3143560ef815": "Les agents ne le reçoivent plus de LibraOS Next.",
+  "cdcc6e097ad8c443": "Serveurs issus des propres configurations de vos agents. En ajouter un le copie dans LibraOS Next sans modifier leurs fichiers.",
   "7d15dc75ec276b91": "Lecture des configurations de vos agents…",
   "14f96c8b70800339": "Impossible de lire les configurations de vos agents",
   "afa0931235ed3081": "Aucun serveur MCP trouvé",
@@ -24286,6 +24629,8 @@
   "8dde373ffcbff54c": "Crédits LibraOS",
   "186f5c7f24e189a0": "crédits solde acheter recharger facturation paiement checkout stripe gateway libraos compte credits",
   "06af3bfaa5798076": "forfaits forfait abonner abonnement mensuel annuel facturation stripe gateway libraos plans subscribe",
+  "57eaa4c1c4ea8384": "Utilisation de l’équipe par membre",
+  "262d111eca0b7723": "équipe membres utilisation limite part allocation forfait propriétaire administrateur libraos",
   "c7d523a8080278d1": "Fournisseurs d’utilisation",
   "5adabd515ad931c3": "sources d’utilisation CLIProxyAPI proxy CLI hub quota abonnement limites clé de gestion ajouter supprimer",
   "9064800223f7e641": "Générateurs de texte",
@@ -24294,6 +24639,7 @@
   "17705d2a5c2f4986": "actualiser disponibilité versions état d’authentification modèles sondes en arrière-plan secondes désactivé",
   "f1304a8413576c37": "téléphone mobile scanner code qr connecter relais accès à distance appareils approuver révoquer appairé chiffrement bout-en-bout tout réseau",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "outils tools mcp serveur ajouter modifier retirer connexion déconnexion oauth passerelle connecteur jeton révoquer",
   "152ac21fae301582": "importer mcp serveurs claude codex grok cursor kiro antigravity configuration",
   "9218dce2812c9f0d": "autoriser désactiver activer ouvrir piloter aperçu outils sessions remplacement par projet",
@@ -24479,7 +24825,6 @@
   "47b0ec14afc8d78e": ", en échec",
   "d65c42826207b5ea": ", terminé",
   "ed6d7d499e49f776": ", en cours",
-  "b33170f529f000d0": "This computer",
   "1913c0dc2d3a909e": "Remote machine",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
@@ -25814,7 +26159,6 @@
   "adaecc6c9109dcb7": "Cet appareil a été déconnecté de votre compte LibraOS. Connectez-vous à nouveau.",
   "821e6fcdec84ff7e": "LibraOS n’a pas pu terminer la connexion. Réessayez.",
   "10455d86a7958f3d": "Vos ordinateurs",
-  "3fd82e0450fe756b": "Retrouvez ici tous vos ordinateurs",
   "c487884e66d515e4": "Connectez-vous à LibraOS et chaque ordinateur sur lequel vous avez activé l’accès à distance apparaît ci-dessous, prêt à être ouvert.",
   "d153cbe68eff0774": "Approuvez la connexion dans votre navigateur",
   "a08e827316d9bdf6": "Les ordinateurs sur lesquels vous avez activé l’accès à distance sont ajoutés aux environnements ci-dessous lorsqu’ils sont en ligne.",
@@ -25848,13 +26192,18 @@
     },
     "."
   ],
-  "315ab250d5079215": "Le code n’a pas pu être créé.",
   "e5a2fdda73e74762": "Code pour connecter un téléphone à cet ordinateur",
+  "fc474b913de54e85": "Trop de codes ont été créés en peu de temps. Attendez une minute, puis affichez un nouveau code.",
+  "bc545c3529389274": "Cette connexion ne peut pas ajouter de téléphone à cet ordinateur.",
+  "9cd1ca146ad1c56e": "Cette app a perdu la connexion à cet ordinateur, aucun code n’a donc été créé. Affichez un nouveau code une fois la connexion revenue.",
+  "da83ff654bbb2fea": "Le code n’a pas pu être créé. Affichez un nouveau code pour réessayer.",
   "7b3f1cd747fdb801": "Cette connexion ne peut pas ajouter de téléphone à cet ordinateur.",
   "133a69bd076bbf44": "Afficher un nouveau code",
   "ff6e112e63c844f5": "Création du code…",
-  "945c7e461bc0fddb": "Un téléphone ne peut pas encore atteindre cet ordinateur. Activez l’accès à distance ci-dessous, ou activez Accès réseau dans Environnements pour vous connecter sur ce réseau.",
+  "9e9fac3522c2ba3a": "Cette fois, LibraOS n’a pas ajouté à ce code la route depuis d’autres réseaux. Affichez un nouveau code dans une minute, ou activez Accès réseau dans Environnements pour vous connecter sur ce réseau.",
+  "7a6f428268fe42fd": "Un téléphone a besoin de l’accès à distance ou de ce réseau pour se connecter. Activez l’accès à distance ci-dessous, ou activez Accès réseau dans Environnements pour vous connecter sur ce réseau.",
   "a062542e0d598cfc": "Scannez ce code avec l’app LibraOS sur votre téléphone.",
+  "233e5675e15783e4": "Il se connecte tant que le téléphone est sur ce réseau : cette fois, LibraOS n’a pas ajouté la route depuis d’autres réseaux. Affichez un nouveau code dans une minute pour l’ajouter.",
   "7e5f0cce7d168403": "Il se connecte tant que le téléphone est sur ce réseau. Activez l’accès à distance ci-dessous pour atteindre cet ordinateur de n’importe où.",
   "bd7fa58ba3eea861": "Il se connecte de n’importe où, avec un chiffrement de bout en bout, et utilise directement ce réseau quand le téléphone y est. Le code est remplacé toutes les quelques minutes.",
   "c896a540d8b29921": "Un téléphone",
@@ -25867,6 +26216,31 @@
   "5712e81d0c51a3c4": "Ouvrir Offres",
   "386f58598ecc100f": "Cet ordinateur a déjà autant de téléphones et de navigateurs que votre forfait LibraOS le permet. Retirez-en un dans Paramètres → Téléphone sur cet ordinateur, ou choisissez un forfait plus large dans Forfaits.",
   "64b2bacf7df9fe6e": "Impossible d'enregistrer les clés du relais dans ce navigateur.",
+  "56a5cfb01be8cac0": "Code pour ouvrir ce fil sur un téléphone",
+  "e8a3c9f9d9c331a1": "Ouvrir ce fil sur le web",
+  "9f613bed381eb092": "Connectez-vous d’abord à LibraOS. La connexion active l’accès à distance pour cet ordinateur.",
+  "c158b7c23071abaa": [
+    "Cet ordinateur utilise son propre relais. Pour utiliser LibraOS à la place, déconnectez-le avec",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "."
+  ],
+  "b3b4aad0f5c351ef": "Scannez-le avec votre téléphone pour ouvrir ce fil dans l’app LibraOS. Le téléphone doit être connecté au même compte LibraOS, ou associé dans Paramètres → Téléphone.",
+  "9835510572164506": [
+    "Tapez ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " pour l’activer."
+  ],
+  "74f1d3921fdf22c1": "Contrôle à distance",
+  "d3fb4dfed0cc9998": "Fermer le contrôle à distance",
   "b10c32722fb81062": ["Diapositive ", ["number"]],
   "d27c0abf15356201": "Ce navigateur ne peut pas afficher les diapositives.",
   "687612b219717474": "Aperçu limité aux présentations de 1 à 500 diapositives.",

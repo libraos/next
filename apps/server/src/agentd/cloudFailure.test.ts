@@ -206,6 +206,36 @@ describe("gateway model access unavailable", () => {
   });
 });
 
+describe("a gateway Engine refuses as a job's endpoint", () => {
+  it("says why before any job exists, naming only the origin", () => {
+    const privateHost =
+      "error: model endpoint https://gw.example.com is refused: its name resolves to an address where it is a private network address. A cloud job runs in a VM on the internet, which reaches only public endpoints";
+    expect(cloudReason(privateHost)).toBe(
+      "Cloud Workers can’t reach your gateway at https://gw.example.com: its name resolves to an address where it is a private network address. Run the task on this computer.",
+    );
+    expect(
+      cloudReason(
+        "model endpoint https://gw.example.com does not resolve to an address; check the URL",
+      ),
+    ).toBe(
+      "Your gateway at https://gw.example.com doesn’t resolve to an address, so Cloud Workers can’t reach it. Check its URL in Providers.",
+    );
+    const others = [
+      "model_endpoint must be on https's own port 443: a cloud job's network allows its model endpoint by host name, on 443 only",
+      "the model key file must hold the endpoint's key alone on one line, 8 to 4096 bytes",
+    ];
+    for (const message of others) expect(cloudReason(message)).toBe(CLOUD_REASONS.endpoint);
+    for (const message of [privateHost, ...others]) expect(refusedBeforeTask(message)).toBe(true);
+  });
+
+  it("leaves a running job's endpoint failure to its own reason", () => {
+    const failed =
+      "Your model endpoint (https://gw.example.com) rejected the key: authentication failed";
+    expect(cloudReason(failed)).toBe(CLOUD_REASONS.providerSignIn);
+    expect(refusedBeforeTask(failed)).toBe(false);
+  });
+});
+
 describe("openKeyFile", () => {
   it("names only a file others can read, which the app may make private", () => {
     expect(

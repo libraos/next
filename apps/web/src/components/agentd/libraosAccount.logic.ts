@@ -125,9 +125,14 @@ export function libraosSignedInAs(
   if (email === "") return null;
   const member = libraosMemberCredits(credits);
   if (member !== null) return { kind: "member", email, owner: libraosTeamOwner(member.admin) };
-  const workspace = account.workspace.trim();
-  const repeats = workspace.toLowerCase() === email.toLowerCase();
-  return { kind: "owner", email, workspace: workspace === "" || repeats ? null : workspace };
+  return { kind: "owner", email, workspace: libraosWorkspace(account) };
+}
+
+/** The sign-in's workspace name; null when there is none or it only repeats the email. */
+export function libraosWorkspace(account: LibraosGatewayAccount | null): string | null {
+  const workspace = account?.workspace.trim() ?? "";
+  if (workspace === "") return null;
+  return workspace.toLowerCase() === account?.email.trim().toLowerCase() ? null : workspace;
 }
 
 /** A team member's own limit on the team's plan is used up (what is reserved counts). */

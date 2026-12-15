@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 
 import {
   gatewayOriginOf,
+  savedGatewayKeyInput,
   makeWorkspaces,
   workspaceActionOf,
   workspaceAgentAccessDisclosureOf,
@@ -905,6 +906,19 @@ describe("gatewayOriginOf", () => {
     expect(gatewayOriginOf("http://127.0.0.1:8080/x")).toBe("http://127.0.0.1:8080");
     expect(gatewayOriginOf("https://user:pw@gateway.example.com")).toBeNull();
     expect(gatewayOriginOf("gateway.example.com")).toBeNull();
+  });
+});
+
+describe("savedGatewayKeyInput", () => {
+  it("sends a saved gateway's own address and key, and leaves one with no key to be refused", () => {
+    const use = { action: "use", gatewayId: "gw-1" } as const;
+    expect(savedGatewayKeyInput(use, { base: "https://gateway.example.com/v1", key: "k" })).toEqual(
+      { action: "set", url: "https://gateway.example.com/v1", key: "k" },
+    );
+    expect(savedGatewayKeyInput(use, { base: "https://gateway.example.com/v1", key: null })).toBe(
+      use,
+    );
+    expect(savedGatewayKeyInput(use, null)).toBe(use);
   });
 });
 

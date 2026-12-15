@@ -587,6 +587,27 @@ describe("DesktopShellEnvironment", () => {
     }),
   );
 
+  it.effect.each(["darwin", "win32"] as const)(
+    "reads a profile's LIBRAOS_NEXT_TELEMETRY_ENABLED over T3CODE_TELEMETRY_ENABLED on %s",
+    (platform) =>
+      Effect.gen(function* () {
+        const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
+
+        yield* runShellEnvironment({
+          env,
+          platform,
+          handler: () =>
+            envOutput({
+              PATH: "/usr/bin",
+              T3CODE_TELEMETRY_ENABLED: "true",
+              LIBRAOS_NEXT_TELEMETRY_ENABLED: "false",
+            }),
+        });
+
+        assert.equal(env.T3CODE_TELEMETRY_ENABLED, "false");
+      }),
+  );
+
   it.effect("falls back to a UTF-8 LC_CTYPE when no locale is available on macOS", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {

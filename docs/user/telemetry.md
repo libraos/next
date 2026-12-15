@@ -12,8 +12,8 @@ model downloads, and similar actions.
 
 ## Analytics you configure
 
-The server sends product usage events only when both `T3CODE_POSTHOG_KEY` and
-`T3CODE_POSTHOG_HOST` are set in its environment. It then sends them to that host;
+The server sends product usage events only when both `LIBRAOS_NEXT_POSTHOG_KEY` and
+`LIBRAOS_NEXT_POSTHOG_HOST` are set in its environment. It then sends them to that host;
 whoever runs the host receives them. Events include the provider, model, reasoning
 effort, permission mode, turn and request results, duration, release channel, and
 token counts when available, associated with hashed account or installation
@@ -21,17 +21,20 @@ identifiers. They do not include prompts, responses, file contents, authenticati
 tokens, conversation IDs, raw provider events, or child-agent output.
 
 To keep events off even when those variables are set, set
-`T3CODE_TELEMETRY_ENABLED=false` in the server's environment before starting it. An
+`LIBRAOS_NEXT_TELEMETRY_ENABLED=false` in the server's environment before starting it. An
 administrator can turn them off for the server and desktop app with a
 [managed policy](./managed-policy.md#other-capabilities).
 
 This setting covers product usage events only. Diagnostics you export to an
 OpenTelemetry receiver (below) are separate: remove the endpoints, or set
-`T3CODE_OTEL_SDK_DISABLED=true` and restart, to stop those.
+`LIBRAOS_NEXT_OTEL_SDK_DISABLED=true` and restart, to stop those.
 
-The desktop app reads `T3CODE_TELEMETRY_ENABLED` from your shell profile (for
+The desktop app reads `LIBRAOS_NEXT_TELEMETRY_ENABLED` from your shell profile (for
 example `~/.zshrc`) on macOS and Linux, so export it there and restart the app. On
 Windows, set it as a user environment variable.
+
+Each `LIBRAOS_NEXT_` variable on this page can also be written with the earlier
+`T3CODE_` prefix; when both are set, `LIBRAOS_NEXT_` wins.
 
 ## Hosted relay and mobile diagnostics
 
@@ -54,9 +57,9 @@ saved endpoints are checked when the section opens. Checks send authentication h
 the signal's currently running endpoint and do not follow redirects. To check a new endpoint
 that requires authentication, save it and restart the server first.
 
-`T3CODE_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` environment variables override the saved
+`LIBRAOS_NEXT_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` environment variables override the saved
 settings. An overridden signal shows **Set by environment** and names the variable that set it, and its
-**Test** checks the running endpoint instead of the field. For endpoints saved here or set with `T3CODE_OTLP_*_URL`, set `T3CODE_OTLP_HEADERS` for
-receivers that need authentication and `T3CODE_OTLP_PROTOCOL=http/protobuf` for receivers that do
+**Test** checks the running endpoint instead of the field. For endpoints saved here or set with `LIBRAOS_NEXT_OTLP_*_URL`, set `LIBRAOS_NEXT_OTLP_HEADERS` for
+receivers that need authentication and `LIBRAOS_NEXT_OTLP_PROTOCOL=http/protobuf` for receivers that do
 not accept JSON. An endpoint set with `OTEL_EXPORTER_OTLP_*` takes its headers and protocol from
 `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_EXPORTER_OTLP_PROTOCOL` instead.

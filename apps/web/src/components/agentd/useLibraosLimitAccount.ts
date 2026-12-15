@@ -12,7 +12,8 @@ import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useAgentdCloudBalance } from "../../lib/agentdState";
-import { useLibraosGateway } from "../../lib/libraosGatewayState";
+import { useLibraosCredits, useLibraosGateway } from "../../lib/libraosGatewayState";
+import { consoleLibraosReading } from "./libraosConsoleReading.logic";
 
 /** The last good LibraOS reading; `settled` is false while the first read is still out. */
 function useLibraosReading(target?: EnvironmentId | null, enabled = true) {
@@ -34,7 +35,12 @@ export function useLibraosLimitAccount(
   environmentLabel: (environmentId: EnvironmentId) => string | null,
 ): LimitAccount | null {
   const messages = useMessages();
-  const { environmentId, reading } = useLibraosReading();
+  const engine = useLibraosReading();
+  // The account is Console's: its own answer for the connected key needs no Engine. Engine's
+  // reading adds worker minutes where it has them, and stands in for a Console without the use.
+  const credits = useLibraosCredits();
+  const reading = consoleLibraosReading(credits.data, credits.dataUpdatedAt, engine.reading);
+  const environmentId = credits.environmentId ?? engine.environmentId;
   const label = environmentId === null ? null : environmentLabel(environmentId);
   if (environmentId === null || label === null) return null;
   return libraosLimitAccount(reading, { environmentId, label }, libraosCopy(messages));

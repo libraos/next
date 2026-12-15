@@ -1,0 +1,41 @@
+# 537: `--version` and help name LibraOS Next
+
+`lnext --version` (and every other name of the command) printed `t3 v<version>` from the fast path that skips Effect's CLI, while Effect's own `--version` already printed `lnext v<version>`. Both now print `lnext v<version>`. Help named `T3CODE_HOME`, `T3CODE_LAN` and `T3CODE_LOG_WS_EVENTS` as the flags' variables; it now names the `LIBRAOS_NEXT_` spellings, which the server already reads first (1038), and the root help says the `T3CODE_*` names still work.
+
+The SSH runner reuses a remote host's `t3` only when its version line matches exactly, so it accepts both `lnext v<version>` and the older `t3 v<version>`.
+
+## Files
+
+- `agentd/patches/537-cli-version-env-names.md` — this file.
+- `apps/server/src/binCli.test.ts` — `--version` prints `lnext v…` on the fast path and through Effect; help names `LIBRAOS_NEXT_HOME` and `LIBRAOS_NEXT_LAN`, no `T3CODE_` variable.
+- `apps/server/src/binCli.ts` — root help says variables are `LIBRAOS_NEXT_*` and the `T3CODE_*` names still work.
+- `apps/server/src/cli/config.ts` — `--base-dir`, `--lan` and `--log-websocket-events` name their `LIBRAOS_NEXT_` variables.
+- `apps/server/src/cliVersion.ts` — the fast `--version` prints `lnext`, as Effect's does.
+- `docs/user/diagnostics.md` — `LIBRAOS_NEXT_HOME` beside `--base-dir`.
+- `packages/ssh/src/tunnel.test.ts` — a host printing `lnext v…` or `t3 v…` is reused; another name is not.
+- `packages/ssh/src/tunnel.ts` — the runner accepts `lnext v<version>` as well as `t3 v<version>`.
+
+## Round 2: `service.env` and messages
+
+`service.env` passes every variable to the server, which copies `LIBRAOS_NEXT_<NAME>` over `T3CODE_<NAME>`, but the rest of the CLI read only the old names there. So `LIBRAOS_NEXT_HOME` slipped past the launcher's guard on the home, `lnext up` and `lnext status` ignored `LIBRAOS_NEXT_LAN` and `LIBRAOS_NEXT_HOST`, and a choice written as `T3CODE_LAN` lost to a `LIBRAOS_NEXT_LAN` already in the file. They now read the new name first and write to whichever spelling the file uses; messages name the variable that is set.
+
+- `apps/server/src/agentd/commandEnvAliases.ts` — `legacyEnvName`, `readCommandEnv` and `commandEnvEntries` for files the server has not started on.
+- `apps/server/src/cli/service.test.ts` — a new service keeps a `LIBRAOS_NEXT_HOST` and adds no `T3CODE_LAN`.
+- `apps/server/src/cli/service.ts` — reads and writes `service.env` settings under either name.
+- `apps/server/src/cli/up.test.ts` — `lnext up --lan` keeps the `LIBRAOS_NEXT_LAN` spelling; `lnext status` shows a `LIBRAOS_NEXT_HOST` override.
+- `apps/server/src/cli/up.ts` — reads `LIBRAOS_NEXT_LAN`/`HOST` first and names the variable that overrides the choice.
+- `apps/server/src/project/ManagedProjectFolders.ts` — names `LIBRAOS_NEXT_HOME`.
+- `apps/server/src/serviceLauncher.test.ts` — `LIBRAOS_NEXT_HOME` in `service.env` is ignored, as `T3CODE_HOME` is.
+- `apps/server/src/serviceLauncher.ts` — the managed-name guard covers the `LIBRAOS_NEXT_` spellings; its missing-home error names `LIBRAOS_NEXT_HOME`.
+- `docs/user/background-service.md` — the `LIBRAOS_NEXT_` names in `service.env`.
+
+## Round 3: desktop and user docs
+
+The server copied `LIBRAOS_NEXT_<NAME>` over `T3CODE_<NAME>` at startup, but the desktop shell did not: its own settings (port, OTLP endpoints, auto-update switch, release mirror) and the values it reads from the shell profile or Windows user environment (`T3CODE_TELEMETRY_ENABLED`, `T3CODE_FEATURE_FLAGS`, `T3CODE_GITHUB_APP_CLIENT_ID`, `T3CODE_RELEASE_BASE_URL`) went by the old names only. The desktop now applies the same alias to its own environment at startup and to what the profile probe returns. A provider instance's own environment is not aliased, so its readiness-timeout override reads both spellings. User docs name the `LIBRAOS_NEXT_` spellings.
+
+- `apps/desktop/src/main.ts` — applies the alias to the desktop's environment before any config read.
+- `apps/desktop/src/shell/DesktopShellEnvironment.ts` — probes the profile for the `LIBRAOS_NEXT_` spellings of the settings it carries and lets them win.
+- `apps/desktop/src/shell/DesktopShellEnvironment.test.ts` — a profile's `LIBRAOS_NEXT_TELEMETRY_ENABLED` wins over `T3CODE_TELEMETRY_ENABLED` on macOS and Windows.
+- `apps/desktop/src/agentd/commandEnvAliases.ts` — the desktop's copy of the server's alias rule (ours); it stays out of `packages/shared` because a change there re-runs nearly every test.
+- `packages/provider-core/src/server/snapshotProbe.ts`, `packages/provider-core/src/server/snapshotProbe.test.ts` — `LIBRAOS_NEXT_<PROVIDER>_PROBE_TIMEOUT_MS` before the `T3CODE_` name.
+- `docs/user/{install,outside-agents,portable-handoffs,providers-codex,remote-access,source-control,telemetry,terminal,updating,usage,workflows}.md` — the `LIBRAOS_NEXT_` names; install and telemetry say the `T3CODE_` names still work.

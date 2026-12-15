@@ -5543,10 +5543,10 @@
   "1fd7c0cb1d18a70e": "このリンクは LibraOS Next が読み取れないプルリクエストを指しています。",
   "7e2a2a42f64ae9aa": "このリンクにはプロンプトがありません。",
   "2a155246d7273fde": "このリンクは LibraOS Next が読み取れないリポジトリを指しています。",
-  "f6dd82054d2c8b75": [
+  "674e03e553451b3d": [
     "停止すると、",
     ["environment"],
-    " が録音を OpenRouter に送信します。モデルを実行する事業者は OpenRouter が選びます。T3 はデータを保持しないよう求めていますが、OpenRouter アカウントの設定によっては安全のための保持が許可されている場合があります。"
+    " が録音を OpenRouter に送信します。モデルを実行する事業者は OpenRouter が選びます。LibraOS Next はデータを保持しないよう求めていますが、OpenRouter アカウントの設定によっては安全のための保持が許可されている場合があります。"
   ],
   "3dddfb8a85fbfab9": [
     "停止すると、",
@@ -6478,6 +6478,7 @@
   "cb786d50180baabf": "使用量を開く",
   "d1b1361885223900": "LibraOS クレジットを購入",
   "377e304a1d7b8c31": "LibraOS のプランを見る",
+  "c39fc3e230b0f6bf": "マシンを開く",
   "b34c44fcef6dabf2": "Open LibraOS Engine",
   "4a3fd0c30b593bb5": "プラグインを開く",
   "43bf8f748f083289": "次のワークスペース領域にフォーカス",
@@ -6493,6 +6494,11 @@
   "e4bcec8832791e02": "プロジェクトを開けませんでした",
   "2ec3448d40aa5a90": "プロジェクトを追加できません",
   "5082405bb2a3d920": "この接続ではプロジェクトを追加できません。",
+  "7972b771c0723991": "Git リポジトリではありません",
+  "22f94204f5874297": [
+    ["folder"],
+    " は Git リポジトリ内にありません。プロジェクトは使えますが、ワークツリーとチェックポイントには Git が必要です。"
+  ],
   "fcd156036dc2d6e9": "作業場所を変更できませんでした。",
   "a4c53bf5d0a7ed47": "プロジェクトフォルダーを更新しました",
   "89b07083f1587c13": "スレッドの作業場所を更新しました",
@@ -9016,6 +9022,10 @@
   "71a82bc25c6b1e9f": "not linked (optional): Cloud Workers and reporting need it",
   "13cb2097d7df7360": ["linked, Cloud Workers credit ", ["credit"]],
   "71a079977f263319": "linked",
+  "b33170f529f000d0": "This computer",
+  "5d91deb6e6c5cb88": "準備完了",
+  "71ac34832dab1c5e": "セットアップ失敗",
+  "dffd08e29de91e54": "セットアップが必要",
   "893bb44a7b9c9094": "更新",
   "b29e1856c4aab31f": "このマシン",
   "e9530c0bbdc98bd2": "LibraOS account",
@@ -9023,8 +9033,8 @@
   "c3727a4e60abc199": "LibraOS Engine page",
   "19ccb9ca234d58ce": "Worker settings",
   "b145ba7ffc0d309b": "LibraOS Engine の watchdog タイマーを有効にできませんでした。もう一度修復するか、ターミナルで systemctl --user enable --now agentd-watchdog.timer を実行してください。",
-  "336299000c315952": "LibraOS Engine のバックグラウンドサービスのランチャーを置き換えられませんでした。もう一度「修復」を試すか、ターミナルで libraos-core install を実行してください。",
-  "ce2186e5d4af920d": "LibraOS Engine のバックグラウンドサービスは、見つからない LibraOS Engine か旧 AgentD Desktop の LibraOS Engine で動いており、このアプリの LibraOS Engine への切り替えに失敗しました。ターミナルで libraos-core install を実行してください。",
+  "311684032a3e1ae1": "LibraOS Engine のバックグラウンドサービスのランチャーを置き換えられませんでした。もう一度「修復」を試すか、ターミナルで libraos-engine install を実行してください。",
+  "fba1b13e626fa52e": "LibraOS Engine のバックグラウンドサービスは、見つからない LibraOS Engine か旧 AgentD Desktop の LibraOS Engine で動いており、このアプリの LibraOS Engine への切り替えに失敗しました。ターミナルで libraos-engine install を実行してください。",
   "8b9fa521cecb4f8d": "Uses",
   "803dbf99343f4441": "Installed for the terminal",
   "7aa1b6411666df93": [
@@ -9041,7 +9051,7 @@
     },
     " is not on your PATH"
   ],
-  "554083053b890173": "To run libraos-core in a terminal, add this line to your shell profile:",
+  "18115050c1d0ec2e": "To run libraos-engine in a terminal, add this line to your shell profile:",
   "a28dff6e4d10f8e1": "Got it",
   "8a5c0a890d48bb3d": [
     "LibraOS Engine の watchdog サービスは ",
@@ -9068,38 +9078,38 @@
     " から起動しますが、これは古い LibraOS Engine が書き込んだものです。Windows がブロックする場合があり（Smart App Control）、置き換えるまでバックグラウンドワーカーは起動できません。「修復」でこのアプリの LibraOS Engine が持つランチャーを書き込みます。"
   ],
   "65d1c3a386ae0b34": "LibraOS Engine の watchdog サービスはこのアプリの LibraOS Engine を実行していますが、systemd がそのタイマーを有効にしていないため、このアプリを閉じている間 LibraOS Engine はタスクを追跡しません。修復で有効にします。",
-  "0f140b58c1bbefd9": "LibraOS Engine のウォッチドッグサービスはこのアプリの LibraOS Engine を実行していますが、systemd がそのタイマーを有効にしていないため、このアプリを閉じている間 LibraOS Engine はタスクを追跡しません。そのマシンのターミナルで libraos-core install を実行し、続けて systemctl --user daemon-reload と systemctl --user enable --now agentd-watchdog.timer を実行してください。",
-  "90dd0b6ef9d47da4": "LibraOS Engine はバックグラウンドサービスの 1 つの登録内容を読み取れませんでした。libraos-core install はそれも書き換えるため、修復は提供されません。後でもう一度試すか、使用している LibraOS Engine でターミナルから libraos-core install を実行してください。",
-  "ddcbe003f43af198": "systemd のドロップインがこのサービスで実行するプログラムを設定しており、libraos-core install はドロップインを変更しないため、このサービスには修復を提供しません。~/.config/systemd/user のドロップインから ExecStart 行を削除し、systemctl --user daemon-reload を実行してください。その後、使用している LibraOS Engine のターミナルで、watchdog には libraos-core install、ダッシュボードには libraos-core dash install を実行してください。",
-  "9195bc6035a7d07e": "LibraOS Engine のバックグラウンドサービスの 1 つが、見つからないか旧 AgentD Desktop の LibraOS Engine を実行しており、もう 1 つはご自身の LibraOS Engine を実行しています。このアプリはどちらも変更していません。お使いの LibraOS Engine で libraos-core install を実行してください。実行した環境で設定されている AGENTD_ROOT と AGENTD_DB で両方のサービスが書き換えられます。ダッシュボードが独自の値を使う場合は、その後その値で libraos-core dash install を実行してください。",
-  "818f6b0d2a690d99": "LibraOS Engine のバックグラウンドサービスが、存在しない LibraOS Engine または旧 AgentD Desktop の LibraOS Engine を実行しています。このアプリの LibraOS Engine はアプリを閉じると消えるため、変更していません。ターミナル用に libraos-core をインストールしてから libraos-core install を実行してください。",
-  "9741a6983e9b55d7": "LibraOS Engine のバックグラウンドサービスはまだこのアプリの LibraOS Engine を実行していません。古い LibraOS Engine サービスが有効な間、LibraOS Engine はそれらを起動しません。ターミナルでこれを実行し、続けて libraos-core install を実行してください。",
+  "c0c5d5a806fef304": "LibraOS Engine のウォッチドッグサービスはこのアプリの LibraOS Engine を実行していますが、systemd がそのタイマーを有効にしていないため、このアプリを閉じている間 LibraOS Engine はタスクを追跡しません。そのマシンのターミナルで libraos-engine install を実行し、続けて systemctl --user daemon-reload と systemctl --user enable --now agentd-watchdog.timer を実行してください。",
+  "637e9d7930e06b76": "LibraOS Engine はバックグラウンドサービスの 1 つの登録内容を読み取れませんでした。libraos-engine install はそれも書き換えるため、修復は提供されません。後でもう一度試すか、使用している LibraOS Engine でターミナルから libraos-engine install を実行してください。",
+  "f167351521b8a3cf": "systemd のドロップインがこのサービスで実行するプログラムを設定しており、libraos-engine install はドロップインを変更しないため、このサービスには修復を提供しません。~/.config/systemd/user のドロップインから ExecStart 行を削除し、systemctl --user daemon-reload を実行してください。その後、使用している LibraOS Engine のターミナルで、watchdog には libraos-engine install、ダッシュボードには libraos-engine dash install を実行してください。",
+  "47951d629e812dc1": "LibraOS Engine のバックグラウンドサービスの 1 つが、見つからないか旧 AgentD Desktop の LibraOS Engine を実行しており、もう 1 つはご自身の LibraOS Engine を実行しています。このアプリはどちらも変更していません。お使いの LibraOS Engine で libraos-engine install を実行してください。実行した環境で設定されている AGENTD_ROOT と AGENTD_DB で両方のサービスが書き換えられます。ダッシュボードが独自の値を使う場合は、その後その値で libraos-engine dash install を実行してください。",
+  "e4f4116e4b37ab49": "LibraOS Engine のバックグラウンドサービスが、存在しない LibraOS Engine または旧 AgentD Desktop の LibraOS Engine を実行しています。このアプリの LibraOS Engine はアプリを閉じると消えるため、変更していません。ターミナル用に libraos-engine をインストールしてから libraos-engine install を実行してください。",
+  "315134288a9694ed": "LibraOS Engine のバックグラウンドサービスはまだこのアプリの LibraOS Engine を実行していません。古い LibraOS Engine サービスが有効な間、LibraOS Engine はそれらを起動しません。ターミナルでこれを実行し、続けて libraos-engine install を実行してください。",
   "ef7c30f129576625": "修復中…",
   "afb4c74d1cc655a7": "修復…",
   "c0a8577f50d53061": "LibraOS Engine のバックグラウンドサービスを修復しますか？",
-  "88711b0dcf00eed1": [
+  "46d5dd2c5c9462bd": [
     "このアプリの LibraOS Engine（",
     {
       "i": 1,
       "v": "v"
     },
-    "）から libraos-core install を実行し、Linux では libraos-core dash install も実行します。ダッシュボードと watchdog をこのアプリの LibraOS Engine とこのアプリが使うルートで再登録します。現在設定されている AGENTD_ROOT や AGENTD_DB は保持されません。"
+    "）から libraos-engine install を実行し、Linux では libraos-engine dash install も実行します。ダッシュボードと watchdog をこのアプリの LibraOS Engine とこのアプリが使うルートで再登録します。現在設定されている AGENTD_ROOT や AGENTD_DB は保持されません。"
   ],
-  "ba24b14b9648fe21": [
+  "36faa5fa9cc3f2d8": [
     "このアプリの LibraOS Engine（",
     {
       "i": 1,
       "v": "v"
     },
-    "）で libraos-core dash install を実行します。ダッシュボードを、このアプリの LibraOS Engine とこのアプリが使用するルートで再登録します。現在設定されている AGENTD_ROOT や AGENTD_DB は保持されません。"
+    "）で libraos-engine dash install を実行します。ダッシュボードを、このアプリの LibraOS Engine とこのアプリが使用するルートで再登録します。現在設定されている AGENTD_ROOT や AGENTD_DB は保持されません。"
   ],
-  "db3e7c50741604b4": [
+  "4cdb142e186e3fad": [
     "このアプリの LibraOS Engine（",
     {
       "i": 1,
       "v": "v"
     },
-    "）で libraos-core install を実行します。ウォッチドッグを、このアプリの LibraOS Engine とこのアプリが使用するルートで再登録します。現在設定されている AGENTD_ROOT や AGENTD_DB は保持されません。"
+    "）で libraos-engine install を実行します。ウォッチドッグを、このアプリの LibraOS Engine とこのアプリが使用するルートで再登録します。現在設定されている AGENTD_ROOT や AGENTD_DB は保持されません。"
   ],
   "97848e9a3bfa3bf6": "修復",
   "45a5e2ae8223c477": "LibraOS Engine",
@@ -9128,9 +9138,18 @@
     },
     " on this environment."
   ],
-  "8921053c4410665e": "Cloud Workers",
   "1b7c524fccf06537": "要対応",
   "db2fec7c6c08a6b4": "Workers",
+  "90c56c1a546e16ff": [
+    "クラウドワークスペースは",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "マシン"
+    },
+    "に一覧表示されます。"
+  ],
+  "8921053c4410665e": "Cloud Workers",
   "92678e9a617583b6": "LibraOS Engine に接続できませんでした。",
   "b60cef907e2250df": "This version of LibraOS Engine has no Cloud Workers.",
   "1df964aa41b32b25": "Cloud Workers aren’t set up on this machine.",
@@ -9189,12 +9208,12 @@
   "7fec02fafc537109": "Checks passed",
   "1c83f2488ecfb7e2": "Checks failed",
   "bb8ff647af64d83a": "LibraOS Engine is not set up",
-  "a52fc03de96f83d9": [
+  "290669943840b23f": [
     "Run ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on this environment."
   ],
@@ -9218,8 +9237,10 @@
   "8a79f8db0d916279": "1 日あたり",
   "6cba79f204fdf554": "1 か月あたり",
   "0eadf4cab66aa627": "支出上限の期間",
-  "db1fac633a1824c8": "ワークスペース",
+  "3a43ee90ccebf99b": "クラウドワークスペース",
+  "10b711843f7b186a": "ワークスペースは、このコンピューターがオフの間も動き続けるクラウド上のマシンです。LibraOS があなたのアカウントのために実行します。",
   "3e94ae32ede4b5ab": "ワークスペースは、LibraOS Engine が入ったクラウド上のマシンです。このコンピューターがスリープしても動き続け、支出上限まで時間単位で課金されます。",
+  "03bb5e80dc77b5e1": "新しいクラウドワークスペース",
   "fb26194313d5f614": [
     "ワークスペース ",
     {
@@ -9236,30 +9257,17 @@
   "f1d810e857f3b04c": "再開中",
   "8ad62b1a33cc9caf": "利用上限で保存済み",
   "2687b6a69334c7a9": "接続できません",
-  "51ee6e92729a26b1": "マシンを停止し、ディスクは保持します。続けるには再開してください。",
-  "ecd734297341325b": "マシンとディスクを削除します。プッシュしていない作業も失われます。",
+  "8e7f3f1c889afa13": "実行中",
   "545c1cc106c80e43": "ゲートウェイが価格を示していません。",
-  "8b8dbdd733f56361": [
-    "稼働中は1時間あたり ",
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
-    }
+    },
+    "/時間"
   ],
-  "8fb02b4bae250fd1": [
-    "本日 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "1c9b7cf49d5e1c9c": [
-    "今月 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "db046871e24073f1": "今日",
+  "9f47b4e24a3e8dd0": "今月",
   "2752e4a0331934d1": [
     "1日の上限 ",
     {
@@ -9312,6 +9320,13 @@
     "）"
   ],
   "86a341a094d78a82": "ワークスペースを開く",
+  "8b8dbdd733f56361": [
+    "稼働中は1時間あたり ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "f298d6c20f9fd979": [
     "利用可能 ",
     {
@@ -9353,7 +9368,6 @@
   "698f9c9c26636045": "このコンピューターで:",
   "88bbdd642b6fe51c": "ワークスペースのターミナルで、次のいずれか 1 つを実行:",
   "9b2d66ed0dc76bd6": "ワークスペースのターミナルで:",
-  "3916d497fa9ed796": "ワークスペースを開くには、上でゲートウェイキーを保存してください。",
   "d52442a6b1b7240e": "まず LibraOS Engine の契約に同意してください。このページで LibraOS Engine をセットアップします。",
   "6c3f12e5d1616aea": "予算に、ワークスペースを実行できる残りがありません。",
   "f1d54b1ff3c1ab27": "LibraOS Engine によると、今はワークスペースを開けません。",
@@ -9441,19 +9455,19 @@
   "3c520ccdd87cf160": "LibraOS Next には、これを読み取れる GitHub 接続がありません。GitHub でサインインするか、LibraOS Next が動いているコンピューターで gh auth login を実行してから、もう一度お試しください。これを閉じて読み取り専用トークンを指定することもできます。",
   "5f7eaad413f43eae": "このカタログのプラグインは提供されなくなり、トークンは削除されます。すでにインストール済みのプラグインは、削除するまで残ります。",
   "b7261c4e2983280d": "カタログを削除",
-  "8b1127862906295a": "LibraOS Engine could not start libraos-core init.",
-  "1703120c3985e266": "libraos-core init asked a question this app does not answer, so it was stopped. Run libraos-core init in a terminal to answer it.",
-  "809043f2a9ff994a": "libraos-core init took longer than 10 minutes and was stopped.",
-  "52d1aa86dc5c051c": "libraos-core init could not be started.",
-  "e281a0ea74d560ba": [
-    "libraos-core init did not finish (exit code ",
+  "d0ddfa8d4f8d35f8": "LibraOS Engine could not start libraos-engine init.",
+  "9b296a4f671d1e76": "libraos-engine init asked a question this app does not answer, so it was stopped. Run libraos-engine init in a terminal to answer it.",
+  "ecce8bb9bf4cb0a2": "libraos-engine init took longer than 10 minutes and was stopped.",
+  "aa0c370e5c7af90e": "libraos-engine init could not be started.",
+  "d5cfd169d3847722": [
+    "libraos-engine init did not finish (exit code ",
     ["code"],
     "). What it said is above."
   ],
   "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
   "da538f16f19de0d3": "読み込んでいます…",
-  "657f0e678aa19d93": "libraos-core init output",
-  "9d3c46e89fe78181": "Starting libraos-core init…",
+  "739f40e19180b396": "libraos-engine init output",
+  "2e61edb6f3ee5c88": "Starting libraos-engine init…",
   "e9331ab0d7f58665": "LibraOS Engine is set up",
   "037d1ca06ee913e4": "Link your LibraOS account",
   "fbfe0670ec81534a": "Checking your LibraOS account…",
@@ -9492,19 +9506,19 @@
     },
     "."
   ],
-  "586f4d597054038b": [
+  "a8d72835d7b80ce1": [
     "Accept records that you accept the LibraOS Engine End User Agreement and runs",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on this environment."
   ],
   "4612e959c2a469cd": "This connection cannot set up LibraOS Engine on this environment.",
   "79021da5292c39c3": "Setting up LibraOS Engine…",
-  "f5490c74c8cd89cd": "libraos-core init stopped",
+  "39c8a94a7990f5be": "libraos-engine init stopped",
   "21d0ab2cb7685f9c": "今はしない",
   "8ea6026d5157e5e2": "Setting up…",
   "86ae486300890787": "Accept and set up",
@@ -9651,21 +9665,17 @@
   "dab1607c14cbd7c4": "未設定",
   "d817e1150bd781f2": "未サインイン",
   "382c2e1d8621b6ec": "判定できません",
+  "47bcd7728efb915e": "別のゲートウェイ",
   "abfb37cf881bca1b": "LibraOS Engine が応答しませんでした。もう一度お試しください。",
-  "6a0c29761e993d6c": "ワークスペースはゲートウェイキーで開きます。",
-  "61aed87a892f5460": [
-    "ワークスペースは ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " のキーで開きます。"
-  ],
+  "e1c17a24882c173f": "キーを削除すると、サインイン中は新しいワークスペースが LibraOS Cloud で開きます。すでに開いているものはこのゲートウェイに残ります。",
   "0e8b39933f68ff59": "キーを削除",
-  "feab34e19452f910": "ワークスペースはゲートウェイを通じて開きます。ゲートウェイのアドレスとそのキーを入力してください。キーは LibraOS Engine に渡され、ここには保存されません。",
+  "196d2cb3cd5725e4": "自分のゲートウェイを使うと、LibraOS Cloud の代わりにそのゲートウェイがワークスペースを開き、課金します。LibraOS Engine 自身のチャットと使用量メーターもこのゲートウェイを使います。",
+  "355a6fe114d7ab99": "ゲートウェイ",
   "3fcb3801fcd41c6c": "ゲートウェイのアドレス",
   "00f30d156d4a5c56": "ゲートウェイキー",
   "cfebf10d05a066bb": "キーを保存",
+  "f2594a09a1e3b285": "このゲートウェイを使う",
+  "07080294a2b847f1": "キーは LibraOS Engine に渡され、ここには保存されません。",
   "9bb081a75b4a9d37": [["name"], " のポート"],
   "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
   "6e7fc6e6f0914ae6": "ワークスペース内で待ち受けているものを読み取っています…",
@@ -9682,6 +9692,45 @@
   ],
   "115c69de3202f664": "開く",
   "6c94321b218051fa": "転送を停止",
+  "327681699b706e04": "ワークスペース",
+  "20be5ef9257e733e": "ワークスペースの実行場所",
+  "422db7dd88580c37": "このコンピューターでサインインが完了していません",
+  "dcd56c7697c7244b": "LibraOS にサインインしていますが、このコンピューターの LibraOS Engine がまだアカウントに接続されていないため、ワークスペースを開けません。",
+  "78ca44174fa75034": "代わりに自分のゲートウェイを使う",
+  "b464b75778ae9fca": "新しいワークスペースは LibraOS Cloud で開きます。",
+  "bd7e1c1303337119": "新しいワークスペースは自分のゲートウェイで開きます。",
+  "0894ffef5f7eee01": [
+    "新しいワークスペースは ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " のゲートウェイで開きます。"
+  ],
+  "6088633f3e78061a": "ワークスペースは自分のゲートウェイでも開けます。",
+  "112ead4a2f786d2a": "このコンピューターには、まだワークスペースを開く手段がありません。",
+  "759450ecc6f14eb8": "変更",
+  "ddbdb9e78b326745": "設定で指定する",
+  "c0bd4d18962c45cb": "LibraOS Cloud。LibraOS アカウントに課金されます。",
+  "065606ccfdfe779a": "自分のゲートウェイ。課金はその運営者が行います。",
+  "ea0e30feac12517d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " のゲートウェイ。課金はその運営者が行います。"
+  ],
+  "ccb394d24f9776f6": "LibraOS にサインインするか、自分のゲートウェイを使ってください。",
+  "85ca12ce5003cc4d": "LibraOS Cloud(このコンピューターでサインインが完了した後)。",
+  "0bbc687eeff5c4b5": "自分のゲートウェイを使う",
+  "923433741e1c10a2": "接続済み",
+  "1a72bbbe42a2aaa1": "サインインが必要",
+  "921e608e5fef7ef6": "エラー",
+  "e120ad69f2c0b31d": "サインインを開始できませんでした。",
+  "3995d48c9cdd9cb4": "サインインを完了できませんでした。",
+  "b88f69793bb36a15": "コネクタからサインアウトできませんでした。",
+  "78a1a02732fc74e8": "サインアウト",
+  "90f46dbf8782cfde": "接続",
   "4b19bb5fa21c743e": [
     "Running ",
     {
@@ -9731,12 +9780,12 @@
     " ",
     "and make sure the binary is on the server's path."
   ],
-  "f4c7da7ec294a379": [
+  "56458133d40e6599": [
     "LibraOS Engine is installed but not set up. Run ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " on the server to set it up."
   ],
@@ -9944,6 +9993,21 @@
   "9538b4c17e580bb3": "LibraOS Engine couldn’t set up Cloud Workers.",
   "1cdcb8450d2249b5": "Open Cloud Workers setup in LibraOS Console",
   "1b459a8c87861ade": "Create a key in LibraOS Console",
+  "408d9c897329e19c": "Cloud Workers は LibraOS のマシンでタスクを実行するため、このコンピューターがオフや使用中でも処理が続きます。",
+  "0d620df6c7f9b2ff": "または、自分で作成したアカウントキーを貼り付けてください:",
+  "121cdacf297b0dc1": [
+    "ブラウザーで承認してサインインを完了してください。ページに次のコードが表示されていることを確認してください:",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "。"
+  ],
   "86296e55bb27248c": [
     "Cloud Workers を有効にするには、ブラウザで承認してください。ページに",
     " ",
@@ -9959,11 +10023,12 @@
   ],
   "3d306f61a1b668b6": "LibraOS をもう一度開く",
   "90d23b3eb970f6cd": "ブラウザで続行",
+  "8e849b95947f42c4": "ブラウザーで一度承認すると、このコンピューターの LibraOS Engine がアカウントに接続されます。コピーするものはありません。",
   "8d02bb5dfcb08999": "LibraOS にサインイン済みです。ブラウザで一度承認すると、LibraOS Engine がこのデバイスの Cloud Workers キーを新しいキーに置き換えます。コピーするものはありません。",
   "cb91c6e544cc9629": "LibraOS にサインイン済みです。ブラウザで一度承認すると、LibraOS Engine がこのデバイスの Cloud Workers キーを受け取ります。コピーするものはありません。",
+  "e52585cdfcf317cf": "サインインを完了",
   "6f2d012898b9c562": "キーを置き換える",
   "474a37b8cca3dd8f": "Cloud Workers を有効にする",
-  "0d620df6c7f9b2ff": "または、自分で作成したアカウントキーを貼り付けてください:",
   "25911442769b118c": "LibraOS がこのマシンの Cloud Workers キーを拒否したため、タスクをクラウドで実行できません。新しいキーに置き換えてください。",
   "4e9d356a897c8ccf": "To set up Cloud Workers here, LibraOS Engine needs an upgrade. Run this, then reopen this view:",
   "78b928c2e2ecd90e": "ここで Cloud Workers をセットアップするには、この環境の LibraOS Next を更新してから、この画面を開き直してください。",
@@ -9995,6 +10060,7 @@
   "879dffde2a12d46c": "LibraOS Next プラグイン",
   "1676cc32943cf301": "管理対象",
   "851e440ae0652c0e": "Gateway",
+  "469fd09917588ff2": "すべてのエージェント",
   "d71159c60def6e45": "ここではサポートされていません。",
   "a23d55f8987868a3": "コネクタは変更されませんでした。",
   "91f972d5c01cefad": "場所",
@@ -10008,19 +10074,30 @@
   "5b8b193603aca91d": "宣言場所",
   "88ae3ea362770d6e": "コネクタは削除されませんでした。",
   "d08678b59043d2e1": "コネクタは追加されませんでした。",
+  "08fde67fb3cfc3dd": "すべてのエージェント（LibraOS Next がサインイン）",
   "9f6faf82c7b5f534": "コマンド (stdio)",
   "bcbef60c980f040a": "URL (HTTP)",
   "2480401a01e3ad76": "コネクタにはこの環境へのメンテナンスアクセスが必要です。",
+  "4bd8fbbe350da8dd": "LibraOS Next · すべてのエージェント",
+  "4d8c3cc875044ec2": "LibraOS Next がこれらにサインインし、すべてのエージェントのスレッドに渡します。",
+  "d8cb3391c29dc5d8": "ここで接続するには Labs → MCP ゲートウェイをオンにしてください。オフの場合、スレッドが初めて使うときに各エージェントがサインインします。",
   "317312dc7e2028ce": "コネクタはありません。",
   "02fa57512dc205c2": "コネクタを追加",
   "bc38d777da3c4b14": "問題",
   "a56d6e150044ceee": "このコネクタには LibraOS Next プラグインが付属しています。プラグインのオン/オフは「プラグイン」で切り替えてください。",
+  "0f517c7e4811b0ee": "LibraOS Next 独自のサーバーの 1 つで、設定 → ツールにもあります。すべてのエージェントのスレッドが利用できます。LibraOS Next はサインイン情報を保持し、エージェントの設定には書き込みません。",
   "ca896019579d2c71": "このコネクタは接続済みの Gateway に付属しています。オンの間、新しい Claude Code、Codex、OpenCode のスレッドで使えます。プロジェクトを選ばない場合、切り替えはすべてのプロジェクトに適用されます。プロジェクトを選ぶと、そのプロジェクトだけで切り替えられます。削除するには「プロバイダー」で Gateway を削除してください。",
+  "3fe8271dcd57a154": "すべてのエージェントが利用する LibraOS Next 独自のサーバーに追加されます。ここで入力した値は再表示されません。",
   "ea0642e9e2b9f568": "エージェント自身の設定に書き込まれます。ここに入力した値は再表示されません。",
   "ac42f6d8e5aafaff": "場所",
   "e4c938ffecbcc0f9": "トランスポート",
   "4b38d6d240fa28ea": "引数(1 行に 1 つ)",
   "dc634d8a4725cea7": "URL",
+  "fea3690eb9d9e1a2": "サインイン方法を確認しています…",
+  "d9f56613395f1182": "サービスでサインインするため、ヘッダーは不要です。追加した後、「接続」でサインインしてください。",
+  "c47807f9a7185c4f": "サービスでサインインするため、ヘッダーは不要です。スレッドが初めて使うときに、エージェントがサインインを求めます。",
+  "c87a9338c152b150": "このアドレスからはまだ応答がありません。",
+  "c6bfbff8461e8126": "サービスでのサインインはありません。必要なヘッダーを追加してください。",
   "1bfa43f93eb945b6": "環境変数(1 行に NAME=value)",
   "8cf1f18433861d7c": "ヘッダー(1 行に Name: value)",
   "6d4d78654215f9d2": "名前または区切り文字がない行があります。",
@@ -10088,21 +10165,21 @@
   "bc6ffbac780071eb": "Turn off",
   "3448ed5cded9c082": "Turned off. The uploaded copy was deleted.",
   "c93bada53b4e4264": "Turned off. The uploaded copy stays in your workspace.",
-  "a468a9c4fabd1cab": [
+  "689db035f7b43ad4": [
     "LibraOS Engine's End User Agreement is not accepted on this computer. Read and accept it by running ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " in a terminal."
   ],
-  "a033f97f83d0fead": [
+  "d9b2f4322996e3f5": [
     "This LibraOS Engine cannot turn it on. Update it with ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core upgrade"
+      "c": "libraos-engine upgrade"
     },
     "."
   ],
@@ -10173,17 +10250,17 @@
   "cc655fbaadd0a330": "Upload and turn on",
   "dca92e7785deff05": "ホスト型ナレッジベースを無効にする",
   "cf5bcf8faf5129b8": "LibraOS Engine stops uploading, and search and ask use this computer's ledger again.",
-  "983bd4be2a54e4f2": [
-    "The copy already uploaded stays in your LibraOS workspace unless you delete it here. To delete it later, run ",
+  "fadeafe3bfaea65f": [
+    "アップロード済みのコピーは、ここで削除しない限り LibraOS ワークスペースに残ります。後で削除するには、ターミナルで",
+    " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
-    " ",
-    "in a terminal."
+    " を実行してください。"
   ],
-  "29281b0419041023": [
+  "ee8912b1cc506b77": [
     "The copy already uploaded stays at ",
     {
       "i": 1,
@@ -10193,7 +10270,7 @@
     {
       "t": "code",
       "i": 2,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
     " in a terminal."
   ],
@@ -10204,8 +10281,8 @@
   "0263044572d9bf4e": "元のセッションの環境",
   "f1276edb3a3928b3": "インポートしたセッションでエージェントが生成したものです。これらの値はそのセッションのもので、このセッションのものではありません。",
   "b755b94fc0dfe47d": "接続を確認しています…",
-  "41cc531bd3d1652a": "LibraOS Gateway 経由でモデルを使えます。料金は従量課金です。",
-  "d4a37257a9604609": "LibraOS Gateway がこのキーを拒否しました",
+  "65a8417f9e91e3ab": "このコンピューターがオフでも動き続けるクラウドワーカー、すべてのコンピューターとスマートフォン、インストール不要のエージェントで使えるモデルのための 1 つのアカウントです。",
+  "03aab5d990a5f6e9": "LibraOS Gateway のモデルは利用できません: Gateway がこのキーを拒否しました。Cloud Workers とあなたのデバイスはこのキーを使いません。",
   "9af077129d854e44": "再接続",
   "8986ec26c716fe1b": "チームのオーナーが上限を引き上げられます。",
   "11e933db41d6cdc5": "クレジットを使い切りました。LibraOS Gateway を使うにはクレジットを購入してください。",
@@ -10330,11 +10407,54 @@
   "b3f11f03195b5d6b": "週間",
   "9cdef6d684681d39": "月間",
   "d28a2cd326c7f367": "プランの利用枠",
+  "26c8a42b1183e566": "あなたの上限",
+  "5af1bef37659b01b": ["チームの月間利用枠の ", ["limit"], "。"],
   "99e9470e5a0ae808": "モデルの利用と Cloud Worker の実行時間で共有されます。",
   "ec32068351153c4c": "モデルの利用に使えます。",
   "bc3fe77f9122bf9f": [["percent"], " 使用済み"],
   "655e5ff47f47156c": [["resetsAt"], " にリセット"],
   "eecfd7811175f7c2": ["未完了のジョブが ", ["percent"], " を予約中"],
+  "3dfcdb21c28e6d08": "フルリセット",
+  "fb21d4ef6b645134": "5時間リセット",
+  "6d5ae4fb9161f0ca": "週間リセット",
+  "0b1c41ae7b047572": "使用上限のリセットを読み込めませんでした。",
+  "f692c890f63355cd": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["チームのリセットは ", ["count"], "件です。"]
+      }
+    ],
+    " チームのオーナーに使用を依頼してください。"
+  ],
+  "9665db9756ab802e": [["date"], " に期限切れ"],
+  "3900a2e2d0ba9000": "リセットを使用しました。5時間上限と週間上限が回復しました。",
+  "fe4c727f265351ec": "リセットを使用しました。5時間上限が回復しました。",
+  "5a3b1deb668952a6": "リセットを使用しました。週間上限が回復しました。",
+  "85e97a7256b11291": "フルリセットを使用しますか？",
+  "27647f04a72cdcf8": "5時間リセットを使用しますか？",
+  "5100ef301b1264d4": "週間リセットを使用しますか？",
+  "e93a5438813dcae6": "5時間上限と週間上限が今から新しく始まります。月間の利用枠は変わらず、このリセットは再使用できません。",
+  "ad19bc92aa48a47f": "5時間上限が今から新しく始まります。月間の利用枠は変わらず、このリセットは再使用できません。",
+  "350a2afe0963b726": "週間上限が今から新しく始まります。月間の利用枠は変わらず、このリセットは再使用できません。",
+  "8f85a98d132776a2": "リセットを使用中…",
+  "c666fd1eea1da4e3": [["date"], " に使用"],
+  "c5a37c34677a7f10": [["date"], " に期限切れ"],
+  "b82b2c27a3331de3": [["date"], " に取り消し"],
+  "11d107bcd56fd9aa": "このリセットはすでに使用されています。",
+  "865f97dfd1f395e3": "このリセットは期限切れです。",
+  "77518df1897aa7c5": "このリセットは取り消されました。",
+  "48d9e63362fe1ccc": "このリセットはもう利用できません。",
+  "168be1a6328350ec": "まだ回復するものはありません。このリセットの対象となる上限は、前回始まってから使用されていません。",
+  "cb6e2dc846ebdebc": "月間の利用枠を使い切りました。リセットで回復できるのは5時間上限と週間上限だけです。",
+  "47c6814a747c6d54": "リセットを使用できるのはチームのオーナーだけです。オーナーに依頼してください。",
+  "086f4668e778379c": "リセットはプランの上限を回復するもので、このアカウントには有効なプランがありません。",
+  "4b5e830eb7aeee9a": "使用上限のリセット",
+  "36e5337de90d96b5": "リセットを使うと、5時間上限、週間上限、またはその両方を回復できます",
+  "04f6ea0a321c030c": "現在リセットはありません。付与されると、有効期限とともにここに表示されます。",
+  "a8e6c32e0a50da74": "リセットを使用",
+  "1634284963571239": "履歴",
   "07b4421cd6fa38fd": "プランを見る",
   "032cb661158a0f5b": ["年額 ", ["price"]],
   "676f500099304d7e": ["月額 ", ["price"]],
@@ -10370,6 +10490,21 @@
     "。アカウントがない場合は、そこで作成できます。"
   ],
   "e876010ded029674": "新しいコードを取得",
+  "218870e7d74b2396": "LibraOS アカウントが必要です",
+  "2421f61b67d3feb6": "自分のエージェントはアカウントなしで動作し、それぞれのサインインと請求をそのまま使います。",
+  "d862f538268acb14": [
+    "ブラウザーでサインインして「承認」をクリックしてください。ページに",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " が表示されていることを確認してください。"
+  ],
   "5cce0b08ee1eca64": "LibraOS Engine は設定を変更しませんでした。",
   "56e0967394d0cd93": "同時に動くローカルワーカー",
   "578dfb186cb79dd5": "1〜64 の整数を入力してください。",
@@ -10400,6 +10535,33 @@
   ],
   "4e3c011efa63174f": [["suggested"], " にする"],
   "079a0da47fea549a": "このマシンで同時に実行できるワーカーの数です。",
+  "ca4c9a2f87404e30": "マシン",
+  "6f07262f55e55748": "接続済み",
+  "c5e19e2d69c5207f": "接続中",
+  "35ef17b30c9eae16": "接続できません",
+  "a738a0a21c0860f2": "更新が必要です",
+  "18b1d4d42b945b34": "マシン",
+  "bec5248765691978": "コンピューター",
+  "752419dfcabfdebf": "接続",
+  "4fcae4348b6eda69": [
+    "別のコンピューターは",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "設定"
+    },
+    "で追加できます。"
+  ],
+  "bbbec520cb925f72": "このコンピューターの LibraOS Engine を確認しています…",
+  "3d2a48e380d9f167": [
+    "クラウドワークスペースは、このコンピューターの LibraOS Engine が開きます。先に",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "LibraOS Engine をセットアップ"
+    },
+    "してください。"
+  ],
   "a58ee1fa7a56a224": [
     ["plugin"],
     " がオフのため、そのアプリビューは表示されません。代わりにツールのテキスト結果を表示します。"
@@ -10422,6 +10584,28 @@
   "cff83f587a9f214b": "カスタマイズ",
   "d2bbafbd1f0b3c3f": "カスタマイズ",
   "a7c7bf41d6b72f87": "カスタマイズにはこの環境への読み取りアクセスが必要です。",
+  "29b0c8b068a0766d": [
+    "このタスクは ",
+    ["name"],
+    " のモデルリクエストをプロバイダー経由で送信しますが、このコンピューターにはプロバイダーがバインドされていません。"
+  ],
+  "93aeb4d8d1eeb8de": [
+    ["name"],
+    " のプロバイダーはバインドされていますが、そのキーを使用できません。"
+  ],
+  "794cc05abae67d85": [
+    "オーナーがここ、または",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "設定 → Workers"
+    },
+    " でバインドすると、「もう一度開始」でこのタスクをそのまま実行できます。"
+  ],
+  "a4041294c608e5de": "リクエストを確認",
+  "97715699bf760b13": "プロバイダーをバインド",
+  "6a33b3b66c6e7b3a": "もう一度開始",
   "37594e7aadec2c39": "スマートフォン",
   "65fd5ba6f3e8d643": "スマートフォンを接続",
   "ffa8fb0b937b12d6": "あなたの承認待ち",
@@ -10438,7 +10622,6 @@
   "929b10f41a866276": "リレーはこのコンピューターのトークンを受け付けなくなりました。lnext relay connect でもう一度接続してください。",
   "c7e362347013e0ac": "リモートアクセスが有効になっていないため、リレーがこのコンピューターを拒否しました。管理者に、いずれかのプランで有効にするよう依頼してください。サーバーは自動的に再試行します。",
   "cf2d670baa7ff793": "サーバーは現在リレーに接続していません。実行中は自動で再試行します。",
-  "923433741e1c10a2": "接続済み",
   "30744965b7824336": "オフ",
   "fd22687cbd3524a3": "許可されていません",
   "956adcc722552806": "削除済み",
@@ -10471,6 +10654,17 @@
   "c3634a39f8c033a6": "取り消す",
   "33fff294d72270a0": "この接続では、このコンピューターのリレーとそのデバイスを表示できません。",
   "b708627c1c887f47": "リレーの設定を読み込んでいます…",
+  "fcecc1cff9b7b8ad": "リモートアクセスを使うと、スマートフォンやウェブから LibraOS アカウント経由で、どこからでもエンドツーエンド暗号化でこのコンピューターに接続できます。",
+  "c40256467d7ac8c1": [
+    "独自のリレーを接続するには、",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    },
+    " を使います。"
+  ],
   "fe4ed45e9114dfdb": [
     "LibraOS にサインインすると、スマートフォンやウェブからどこでもこのコンピューターに接続できます。通信はエンドツーエンドで暗号化されます。独自のリレーを接続するには、",
     " ",
@@ -10550,6 +10744,17 @@
   "d511fe43a99fd62a": "このマシンの Cloud Workers は別の LibraOS アカウントを使っており、そのアカウントはこのマシンに設定されているため、Hand to a worker に渡したタスクはここで実行されます。",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Cloud Workers を使うには、LibraOS Engine を設定し、下の Cloud Workers で LibraOS アカウントをリンクする必要があります。",
+  "5d41bcb98996afa7": [
+    "スケジュールやトリガーによる実行は、このコンピューターがオフやスリープの間に来ることがあります。実行が始まるのはオンの間だけです。",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    " ",
+    "に渡した作業は LibraOS アカウントで実行されるため、コンピューターがオフでも続きます。"
+  ],
   "a3a757da09429992": "バックグラウンドの作業",
   "8e47a67e3d028872": "Waiting for a LibraOS Engine worker",
   "8e7bdb314813b183": "実行中",
@@ -10570,6 +10775,19 @@
     }
   ],
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
+  "f06736f577b23af6": "Sign in to LibraOS",
+  "24f3a93ea2355f59": "Member",
+  "4501644623791441": "Owner",
+  "bb8a90bdc277bbab": "Gateway key rejected",
+  "7cd1a63c099bd1fc": "チームが支払い",
+  "a0fdfbf1aa1ca30c": [["plan"], " · paid by your team"],
+  "35cf54c5ce93bf54": ["Paid by ", ["owner"]],
+  "9a4d2985ebb4c03b": [["plan"], " · paid by ", ["owner"]],
+  "94b8db48b59edc9e": "LibraOS API key",
+  "b43369896fedcf92": ["LibraOS account: ", ["account"]],
+  "4508d3546b3e7c06": "Account & credits",
+  "1014ead6bef3495e": "Plans & billing",
+  "8a135e63b19b5636": "Settings",
   "68f0ec6d5142e501": "このタスクはエージェントの待機を終了しました。",
   "6a1ecd6616dcec3e": "このタスクは特定のセッションに送信されました。",
   "e5c235470889bb93": "このタスクに使用できるローカルの作業コピーがありません。",
@@ -10587,8 +10805,15 @@
   "173546e4cd0b9738": ["ワークスペース ", ["name"], "（接続できません）"],
   "7649181bd2173f19": "自動",
   "407be2da15d413bf": "Cloud Workers (このコンピューターでは未設定)",
+  "91629bfab54233bf": "このセッションのゲートウェイ",
   "5cb47ad633418531": "Your API key",
   "e530c19a5ac4c8c5": "Your subscription",
+  "872b47a2bd286c32": ["自分のゲートウェイ（", ["name"], "）"],
+  "4e04f0940cd54b69": [
+    "クラウドワーカーは、このコンピューターのキーで ",
+    ["name"],
+    " を使います。キーはこのタスクの間だけメモリに保持されます。ワーカー時間は LibraOS、推論はゲートウェイから請求されます。"
+  ],
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
@@ -10600,6 +10825,27 @@
     },
     ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
   ],
+  "d8127b39b2f24103": [
+    ["name"],
+    " は https を使っていないため、クラウドワーカーはキーを送れません。別のモデルアクセスを選ぶか、このコンピューターでタスクを実行してください。"
+  ],
+  "7c7bb4c90c53b93c": [
+    ["name"],
+    " はポート 443 ではありません。クラウドワーカーが接続できるのは 443 だけです。別のモデルアクセスを選ぶか、このコンピューターでタスクを実行してください。"
+  ],
+  "70f6638d567acf9a": [
+    ["name"],
+    " の URL にユーザー名、パスワード、またはクエリが含まれていて、クラウドワーカーは扱えません。プロバイダーで削除するか、別のモデルアクセスを選んでください。"
+  ],
+  "24c1b0306d94b50b": [
+    ["name"],
+    " はプライベートネットワーク上にあり、クラウドワーカーからは接続できません。別のモデルアクセスを選ぶか、このコンピューターでタスクを実行してください。"
+  ],
+  "71002ce801f9dfdb": [
+    ["name"],
+    " にはキーが保存されていません。プロバイダーでキーを追加するか、別のモデルアクセスを選んでください。"
+  ],
+  "53e1067bfac18e44": "このセッションのゲートウェイはプロバイダーにもうありません。別のモデルアクセスを選んでください。",
   "4b4d32d22bdfc4ce": [
     "ワークスペース ",
     {
@@ -10646,6 +10892,7 @@
   "168a996246dfcd04": "Model access",
   "30d3200a10b522ac": "Your subscription (needs LibraOS Engine v0.1.14 or later)",
   "75a0a0ea5970711f": "Your subscription",
+  "04f5022e4439ee37": "このセッションのモデルはあなたのサブスクリプションに請求され、そのサインインはこのコンピューターから出ません。Cloud Worker はここで選んだモデルアクセスを使います。",
   "2ae0b42ad8251297": "Worker time and inference are both billed to LibraOS credits.",
   "0d575788064a43d5": "Enter at least one absolute key file path on this environment’s machine. Do not paste the API key itself.",
   "83af98b27cd62acf": "テキストファイルの1行にキーだけを保存してから、そのファイルを選択してください。",
@@ -10683,15 +10930,15 @@
   "8de8789e201f95a9": "この接続ではこの環境のマシン上のファイルを読み取れないため、LibraOS Engine が開始時にキーファイルを確認します。",
   "8590981f396d633b": "このキーファイルを確認しています…",
   "0faf657712a9d10a": "プラン",
-  "898a7f1458bc89be": "Needs a newer LibraOS Engine. Run libraos-core upgrade to use your ChatGPT plan.",
-  "5a4099c4aa86d0ee": "Needs a newer LibraOS Engine. Run libraos-core upgrade to use your Claude plan.",
+  "0dbadade61a0ef52": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your ChatGPT plan.",
+  "ef7c37be80fefd83": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your Claude plan.",
   "2f0f13a3d4ae6ec1": "Setting up a subscription from this app isn’t available on Windows yet: LibraOS Engine can’t keep the sign-in file private there.",
   "26d7ef6f29db2664": "LibraOS Engine can’t use your ChatGPT sign-in. Sign in again in a terminal:",
   "75191ad4c65ff49d": "Your ChatGPT plan isn’t set up for Cloud Workers. Sign in in a terminal:",
   "6f96d6861970cb51": "Your Claude token is missing, expired or not valid. Make a new one in a terminal:",
   "7921f79830f7d147": "Your Claude plan isn’t set up for Cloud Workers. Make a token in a terminal:",
-  "3d8d370fe93778f6": "Then enter the absolute path of Codex’s auth.json on that machine below (in the .codex folder of its home folder, or in CODEX_HOME), or set it once with libraos-core config set cloud.codex_auth_file PATH. Run libraos-core config set in a terminal, then reopen this dialog.",
-  "f5e9a5f279078deb": "Save the token alone in a private file (chmod 600), then enter its path below, or set it once with libraos-core config set cloud.claude_token_file PATH. Come back to this dialog when it’s saved.",
+  "65bcc2fc51e19cd0": "Then enter the absolute path of Codex’s auth.json on that machine below (in the .codex folder of its home folder, or in CODEX_HOME), or set it once with libraos-engine config set cloud.codex_auth_file PATH. Run libraos-engine config set in a terminal, then reopen this dialog.",
+  "2c3c593823112158": "Save the token alone in a private file (chmod 600), then enter its path below, or set it once with libraos-engine config set cloud.claude_token_file PATH. Come back to this dialog when it’s saved.",
   "4b742852be38a66d": "Using the ChatGPT sign-in LibraOS Engine has set up.",
   "2b045afc9619520f": "Using the Claude token LibraOS Engine has set up.",
   "5759f1c85e48e7e2": [
@@ -10812,6 +11059,29 @@
   "f4254947918e18a5": "プッシュしてクラウドで実行",
   "7177f08b49b1753e": "Cloud Workers に使える LibraOS のクレジットが足りません。",
   "1cd6128fbcb522f7": "プランの Cloud Workers の利用枠を使い切りました。",
+  "bf1eaad21319e24e": "チーム",
+  "840a921c1dfe7650": "メンバー別の使用量",
+  "a3fd17dd42a508b2": "Console で上限を変更",
+  "db5a7962c082b478": ["使用量は ", ["date"], " にリセットされます。"],
+  "82e51b23022c7c0d": "オーナー",
+  "29bff05d4d3f39a5": ["自分の上限の ", ["taken"]],
+  "61a90156a89c6806": ["利用枠の ", ["used"]],
+  "cc84de5aae856d4e": "上限なし",
+  "07959019b61b4231": ["チーム既定の上限 ", ["limit"], " · 利用枠の ", ["used"]],
+  "2ac00be26670bca8": ["上限 ", ["limit"], " · 利用枠の ", ["used"]],
+  "04d961935bbe099a": ["実行中のジョブが ", ["reserved"], " を予約"],
+  "861d1beadcb26b25": "チームと各メンバーの使用量は LibraOS アカウントから読み込まれます。",
+  "16dba3f9130ac924": [
+    "各メンバーの使用量はチームのオーナーだけが見られます。自分の上限は",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "使用量"
+    },
+    "で確認できます。"
+  ],
+  "431ad9cad404644f": "アカウントで Team プランを利用すると、ここに各メンバーの使用量が表示されます。",
+  "8d63795c74eeac88": "チームの月間利用枠に対する割合です。",
   "16bc5b7e3d63d39d": "Task handed to a worker",
   "c635dd9533e3316d": "Worker stopped",
   "11d1bcee559817f3": "チェック失敗",
@@ -10928,8 +11198,8 @@
   "73924a35ae7968c0": "Pull to local",
   "f2c165bdd54fdebe": "Check out the branch",
   "3389f948f6b748a9": [["action"], ": ", ["agent"]],
-  "da8e7ae57d96703e": "インストールするエージェントはありません。LibraOS Gateway 経由でモデルを使え、料金は従量課金です。",
   "d2c60c72dce56502": "サインイン",
+  "8afc2e0fe42f827e": "LibraOS Gateway のモデルは利用できません: Gateway がこのキーを拒否しました。",
   "eb16dc2129e7f9e8": "管理",
   "e1aac73355e4d669": [["agents"], " を利用できます。インストールは不要です"],
   "cb40d61b9a423492": "接続済み",
@@ -10955,7 +11225,7 @@
   "a1581f93bca5c4ec": "ワーカーは専用の worktree でネットワークにアクセスして実行されます。プッシュ、マージ、プルリクエストの作成は禁止されており、その強制方法はワーカーによって異なります。予算とチェックは引き続き適用されます。",
   "4f5f81d330b35a98": "バックグラウンドワーカーに確認なしでどこまで許可しますか？",
   "f42b518bc0c1e6bd": "後で 設定 → ワーカー で変更できます。",
-  "c32588273a53c967": "一部のロールまたはリポジトリは確認なしでワーカーを実行します。libraos-core config set を使って変更してください。",
+  "5bb4806d1f77802a": "一部のロールまたはリポジトリは確認なしでワーカーを実行します。libraos-engine config set を使って変更してください。",
   "155cd8aa821751b8": "LibraOS Engine がワーカーを確認なしで実行させるのは、ターミナルで設定した場合だけです。次を実行してください:",
   "62abc74a37ca04bc": [
     "ワーカーが待機中: ",
@@ -10967,6 +11237,43 @@
   "f71e59801605bb1b": "ワーカーは権限の確認などの応答を待っています。",
   "e008e8da0c735c97": "ターミナルで応答してください:",
   "f6eab6b691b252e3": "ワーカー自身のセッション、または LibraOS Engine の受信箱で応答してください。",
+  "6d516e52b7a27bf3": "LibraOS Engine はプロバイダーを変更しませんでした。",
+  "ea2861cce5d3dce3": [
+    ["name"],
+    " のワーカーのモデルリクエストを ",
+    ["origin"],
+    " に送信するリクエストが届いています。"
+  ],
+  "9db7d54551dc5bf2": [
+    ["requester"],
+    " が ",
+    ["name"],
+    " のワーカーのモデルリクエストを ",
+    ["origin"],
+    " に送信するよう求めています。"
+  ],
+  "2bf97d5080fe537c": [["name"], " のプロバイダー"],
+  "c89c35223b3c64d5": "空欄にすると、リクエストで指定されたキーファイルを使用します",
+  "debf5b6c11232cad": "ゲートウェイのキーを貼り付け",
+  "4ea05fb126b60f22": [["origin"], " にバインドされていますが、そのキーを使用できません。"],
+  "307da42d95cbae1a": ["ワーカーはモデルリクエストを ", ["origin"], " に送信します。"],
+  "4246882effe419ea": "ワーカーのプロバイダー",
+  "741467515ad8ccf7": "このコンピューター上のすべてのプロジェクトとリポジトリに適用されます。",
+  "86ac580e00b79225": "常にこのプロバイダーを使用",
+  "647dae9ca2451ec9": "Engine はまずキーを使ってエンドポイントをテストします。その後は、すべてのタスクが確認なしで使用します。",
+  "639f42d252e593fc": "エンドポイントが変わったら再確認",
+  "20ad3b4bd06a6088": "何も変わりません。ほかのエンドポイントは、ここでオーナーの承認を待ちます。",
+  "8f16ed6851a95bba": "このリクエストを却下します。何も変わらず、次のリクエストで再度確認されます。",
+  "581fe54d5d61dbe4": "アクセスを取り消す",
+  "3bba7e4f43d61869": "ワーカーはツール自体のサインインに戻ります。",
+  "9f9df99211b7ef1d": "エンドポイント",
+  "4fb1cb70618c4301": "キー",
+  "1ef45e053fb91fd5": "テスト中…",
+  "17661216eb33afb6": "このコンピューターの LibraOS Engine を管理できるユーザーのみがプロバイダーを変更できます。",
+  "8b8f9beb8a077139": "ワーカーはこのツール自体のサインインを使用します。",
+  "5a3b62863a23b1bf": "リクエストがオーナーを待っています。",
+  "e39a57514be028e9": "レビュー",
+  "8536c096408c9e01": "変更",
   "3613879d62ba2c8f": "バックグラウンド Worker: 準備完了",
   "81bec8a007245a51": [
     "LibraOS Engine の Skills がありません: ",
@@ -11089,6 +11396,24 @@
     ": 未検証"
   ],
   "16062ac4bcd9ab9e": "メモ",
+  "38d60df864e8e610": [
+    "クラウドワークスペースは、このコンピューターの LibraOS Engine が開きます。先に",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "ワーカー"
+    },
+    "でセットアップしてください。"
+  ],
+  "40ec4e6cb9b4e22f": [
+    "ワークスペースを開く・保存する・削除するには",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "マシン"
+    },
+    "を使います。"
+  ],
   "5810051944742768": "このコマンドはプロジェクト内のファイルを実行します。承認は現在の内容に対して有効で、いずれかが変更されると再度承認を求めます:",
   "9c96c6d763302f90": "受信者がタスクを引き受けるのを待っています",
   "24a450628f465493": "リモートワーカーを待っています",
@@ -11103,6 +11428,7 @@
   "68bb1e43ea73ba6f": "待機開始から 1 分未満",
   "2ef5bf3544952e7f": "Worker exited",
   "d3287679a6193a80": "実行中",
+  "c8dfae26a56b10fc": "ワーカーを確認中…",
   "9902f365a1b493d6": "Waiting for other tasks",
   "4dc43b20d105a2d7": "待機中",
   "095417b96097d28b": "On hold",
@@ -11175,6 +11501,11 @@
   "14c474b6b9e6b6fd": "Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models.",
   "7808f9519f95cfc8": "Set up your ChatGPT plan, or choose another model access.",
   "7e313bea22f2e699": "Set up your Claude plan, or choose another model access.",
+  "93b81f20fdc13a83": [
+    "クラウドワーカーは ",
+    ["name"],
+    " を使えません。別のモデルアクセスを選ぶか、このコンピューターでタスクを実行してください。"
+  ],
   "4384f2eb21265694": "Choose a worker. The default is set in LibraOS Engine.",
   "f201db6d6e34106a": "このコンピューターの Git に名前またはメールが設定されていないため、ワーカーが作業をコミットできません。",
   "a178df6ab434e9c6": "Cloud Workers に使える LibraOS のクレジットが足りません。クレジットを購入するか、このタスクをこのマシンで実行してください。",
@@ -11189,6 +11520,7 @@
   "40aad53fa20ba2d0": ["time limit ", ["minutes"], " min"],
   "62eb48b060220f8e": "your ChatGPT plan",
   "9dc7d4462be0ac0b": "your Claude plan",
+  "2d9c6820fc3f5728": ["自分のゲートウェイ ", ["name"]],
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
@@ -11253,7 +11585,6 @@
   "4184b4a52ce4d67a": "チェックの失敗を修正中",
   "12c4d12bbe17daba": "プッシュ中",
   "dc75e09d4c1baa84": "仕上げ中",
-  "7cd1a63c099bd1fc": "チームが支払い",
   "48812360678da7a9": ["チームが支払い（オーナー: ", ["owner"], "）"],
   "c4ff9f68eb2cf5e7": ["あなたの上限: 月間枠の ", ["limit"], "、", ["used"], " 使用済み"],
   "1a49576e884d661d": [
@@ -11265,6 +11596,8 @@
     ["date"],
     " にリセット"
   ],
+  "12d688acc4f1ab45": "LibraOS からサインアウトしました",
+  "db904a276d83f6c0": "LibraOS からサインアウトできませんでした",
   "6299380f954608f7": "この環境に接続できませんでした。もう一度お試しください。",
   "697606d455431465": "このサインインリンクは不完全です",
   "f3232d0fa98c4014": "このページを閉じて、エージェントからもう一度サインインを開始してください。",
@@ -12102,14 +12435,13 @@
   ],
   "247271111f0b1553": [["server"], " にサインイン"],
   "03266c0790a8be16": [["server"], " にサインインしました"],
-  "f52e87345a345e4a": [["server"], " は T3 Code でのサインインが必要です"],
+  "84dda7993d8cbc12": [["server"], " は LibraOS Next でのサインインが必要です"],
   "40444c5493b45927": "エージェントがこのサーバーを使うにはサインインが必要です。ブラウザでサインインを完了してください。",
   "8aecbd38f1facf71": "ブラウザーでアクセスを許可してください。その後、読み込まれない場合があるページが開きます。そのページのアドレスをコピーして、ここに貼り付けてください。",
   "2281dc87b05d4a4c": "サインインを開始しています…",
   "f91296e641fed934": "サインインページを開く",
   "2d951e0612bc14d6": "リンクをコピー",
   "880d3e6e7ff86899": "ブラウザーが開いたページのアドレス",
-  "e52585cdfcf317cf": "サインインを完了",
   "64e950d19d0040cd": "図をレンダリングできませんでした。",
   "d10c9348f818220f": "図のレンダラーを読み込めませんでした。",
   "a257fdaf5b8d5def": "図を拡大",
@@ -12347,6 +12679,9 @@
       }
     ]
   ],
+  "ce99757e34a5c625": "サブスクリプション",
+  "e1a304bf7c2b8eb1": "API キー",
+  "a4f71f9177c883e4": "自分のサインイン",
   "95fcf13ff18f4fd5": "モデルの選択は無効になっています",
   "3c51037d13118ac9": [
     "この環境に ",
@@ -12967,7 +13302,6 @@
   "075398ac562d74b0": "エージェントのセッションを切断",
   "dc702d4d869058ac": [["name"], " を追加できませんでした"],
   "e1aa7836151aae97": ["リポジトリ ", ["name"]],
-  "7972b771c0723991": "Git リポジトリではありません",
   "8731715f1dd2fde8": "デタッチされた HEAD",
   "b4f7b1026cc9d789": "リポジトリを読み込んでいます...",
   "649cf2b56d20bc6c": "このスレッドがリポジトリを変更すると、ここに表示されます。",
@@ -13551,6 +13885,7 @@
   "ee0fa654072fd5eb": "下書きがこの添付ファイルを拒否しました (重複しているか、添付ファイルの上限に達しています)。",
   "9b9e4718603d7ee4": "このスレッドの応答モデルを切り替え",
   "82c484f44859dd99": "Start a background task, or draft one from this chat as a task card",
+  "dfac477cc8920c76": "このスレッドをスマートフォンまたは Web で開きます。off または status を付けられます",
   "7622fc5f36567f48": "新しいサイドチャットで別の質問をする",
   "fc03ea4f0b8998b7": "/side と同じ",
   "cdba0f49a3696806": "新しいセッションを開始します。以前のメッセージは表示されたままです",
@@ -13968,7 +14303,7 @@
   "8b883c038d6b98a6": "マシンを拒否できませんでした",
   "d87189f4efe88d9a": "しばらくしてからもう一度お試しください。",
   "cd54512f1e4f9f95": "参加を待っているマシン",
-  "d0f0ffdbc8828415": [
+  "02aee9d071c86251": [
     "申告: ",
     {
       "i": 1,
@@ -13979,7 +14314,7 @@
       "i": 2,
       "v": "v"
     },
-    "、T3 Code ",
+    "、LibraOS Next ",
     {
       "i": 3,
       "v": "v"
@@ -15197,7 +15532,6 @@
     },
     ". Use is billed pay as you go. The key stays on this environment."
   ],
-  "90f46dbf8782cfde": "接続",
   "0decc23255be18b4": "代わりに LibraOS でサインイン",
   "a27d30289b66b5f4": "OpenAI は Codex、opencode、Pi に対応しています。",
   "3db4c2f683ab2fcb": "Anthropic は Claude Code と opencode に対応しています。",
@@ -15212,7 +15546,6 @@
   "ae4eb2ca628bb63e": "1 行に 1 つ、またはカンマ区切り",
   "2324770ba91371ac": "エンドポイント URL",
   "68344050bb5b3a8e": "形式",
-  "4fb1cb70618c4301": "Key",
   "2e60ae63debbd25c": "キー（任意）",
   "3c749b1cb746ce63": "このゲートウェイを使うエージェントは？",
   "ef9e31c104663328": "キーはこの環境に保存されます。モデルはエンドポイントのモデル一覧から読み込まれます。",
@@ -15370,7 +15703,6 @@
   ],
   "7f07dbeb56cf7789": ["プロジェクトを再確認できませんでした。", ["error"]],
   "3db84e4b31c6c2bb": "準備完了",
-  "1a72bbbe42a2aaa1": "Needs sign-in",
   "2b2a670d42a82cb0": "Turned off",
   "cbd74fb932556cd7": "コマンドを確認してから、Enter を押して実行してください。",
   "e0d076c5eb27f9e9": "セットアップ用のターミナルを開けませんでした。",
@@ -18154,7 +18486,6 @@
   "73076e4b1abe7154": "OpenRouter のモデル",
   "3dd684fce2f7fd48": "文字起こしモデルを検索",
   "d6a83a50104ff552": "この変更を保存できませんでした。接続を確認して、もう一度お試しください。",
-  "e1a304bf7c2b8eb1": "API キー",
   "4c5ece9751576cc4": [["company"], " の API キー"],
   "0dc44541671c825b": [["company"], " の API キーの参照"],
   "3bb51add3e84fb82": "API キーを入力",
@@ -18592,7 +18923,6 @@
   "314f73e9224b0f02": "省略可能。環境ごとに個別に解決されます。",
   "3c19380bfa6b6f38": "接続をテスト",
   "0b94a344e96fcd76": "ローカルで利用可能",
-  "6f07262f55e55748": "接続済み",
   "d0ff3301635f91ab": "エラーを表示",
   "22ae7f418a124cfb": "ホストを保存",
   "95ba87d3f22e9cdd": "デバイス一覧が不完全な可能性があります",
@@ -18799,9 +19129,9 @@
   "ead3fcfb887f845b": "ルートを追加",
   "cc0b642bad761dcd": "使用中",
   "9270e2da9105b813": "サインインが拒否されました",
-  "cae9a2562d292fb2": "T3 Connect からサインアウトするか、アカウントを切り替えると削除されます。",
+  "87f54f72c0ab0aff": "LibraOS からサインアウトするか、アカウントを切り替えると削除されます。",
   "191fa21f1cfda1ef": "ホストがこのデバイスのサインインを拒否しました。「ルートを追加」でこのアドレスを再度ペアリングしてください。",
-  "1ed563e1ec14a8ef": "このアドレスをペアリングすると、T3 Connect がなくても使い続けられます。ホストでは「共有とアクセス」にこのデバイスが表示されます。",
+  "03c6def8ac73659c": "このアドレスをペアリングすると、リレーがなくても使い続けられます。ホストでは「共有とアクセス」にこのデバイスが表示されます。",
   "7fb949a3145125c8": "ペアリング中…",
   "621b9cb6cfa5b290": "直接ペアリング",
   "219bc3612d646a01": "ルートを削除",
@@ -19521,7 +19851,6 @@
   "b550d04490078bda": "これで、ここのエージェントが選択した各マシンでスレッドを起動し、メッセージを送り、完了を待てるようになります。各リンクはそのマシンの「共有とアクセス」の「承認済みクライアント」に表示され、そこで取り消せます。",
   "e1c2c3bd84d7bcd7": "このアプリは、選択したどのマシンにも接続していません。",
   "c2553b323479499a": "このアプリは他のマシンを認識していません。先に「環境」で追加してください。",
-  "18b1d4d42b945b34": "マシン",
   "03860d65c4052ab5": "リンク済みのマシンを確認しています…",
   "6ae265d3fb660da8": "リンクされた環境を読み込めませんでした",
   "0b6c86f601844b68": "リンクされた環境はありません",
@@ -19588,12 +19917,12 @@
   "d4a54e392cc7b9aa": [["server"], " を追加しました"],
   "f59c4eab59b5c8dd": "MCP サーバーを追加",
   "d3262164682ff1f5": [["server"], " を編集"],
-  "66436082d2f0231b": [["server"], " を T3 Code に追加"],
-  "8c7e8e15a62e2dea": "T3 Code の接続方法",
+  "26dbf1762072b064": [["server"], " を LibraOS Next に追加"],
+  "8fb8c1a1f67bf9d7": "LibraOS Next の接続方法",
   "b9c4c7d3dfe7987e": "クライアント登録",
   "e97d4e7821636f8b": "保存済み。入力すると置き換わります。",
   "29dd981bf838aad1": "クライアントにある場合のみ",
-  "a09e9567c6f08d66": ["T3 Code はこれらの設定を引き継ぎません: ", ["settings"], "。"],
+  "b57e46a0ea9c61d3": ["LibraOS Next はこれらの設定を引き継ぎません: ", ["settings"], "。"],
   "be21b2f58d2e4c60": "ヘッダー名",
   "1894118c5ac15892": "変数名",
   "3bcdb4aa83c99ebf": "値",
@@ -19601,7 +19930,7 @@
   "9d81377ebcc1ad8c": [["name"], " の値"],
   "305dbd9eab931373": "ヘッダーを削除",
   "a8f1086a51ee475d": "変数を削除",
-  "6c0859dc1af3b156": "すべてのエージェントが T3 Code から利用します。エージェント自身の設定は変わりません。",
+  "bc839a9f54f1b372": "すべてのエージェントが LibraOS Next から利用します。エージェント自身の設定は変わりません。",
   "c6441dec648218e1": "この環境のすべてのエージェントが利用します。",
   "6447d18e36447191": "ヘッダー",
   "9cdd790f59a62a8e": "環境変数",
@@ -19618,14 +19947,14 @@
   "8bc4b2121710b2ea": "クライアント登録",
   "5f35cdb6701a255d": "自動",
   "503855211a14e0ae": "手動",
-  "f119b08bc6441449": "Google など、T3 Code によるクライアント登録を許可しないサーバー向けに、サーバーで登録したクライアントを使います。",
-  "86e96d05466345ab": "サーバーが OAuth でサインインし、許可している場合、T3 Code が自動でクライアントを登録します。",
+  "3e73acc22874dd75": "Google など、LibraOS Next によるクライアント登録を許可しないサーバー向けに、サーバーで登録したクライアントを使います。",
+  "53494f481159e57f": "サーバーが OAuth でサインインし、許可している場合、LibraOS Next が自動でクライアントを登録します。",
   "43c1f0f9ff920a00": "クライアント ID",
   "c684ff9c409fc8c0": "クライアントシークレット",
   "2645be659a9140fb": "発行者（サーバー自身と異なる場合）",
   "7cdd2d273988c65d": "トークンエンドポイント（発行者のアドレスと異なる場合）",
   "27b44316eab62b46": "サーバーを追加",
-  "47ad995f980033f7": "T3 Code にはこの名前のサーバーがすでにあります。",
+  "2169e7edbfd3f7df": "LibraOS Next にはこの名前のサーバーがすでにあります。",
   "d5ae1220fef464ca": "小文字、数字、- と _ を使い、先頭は文字にしてください。",
   "b8f689eb90bde889": "サーバーを起動するコマンドを入力してください。",
   "5997d8db800cf069": "サーバーの URL を入力してください。",
@@ -19974,7 +20303,6 @@
   "366e370da9d8b04c": "ブラウザーを開く",
   "50c877d9fa8db3ec": "サインインリンクをコピー",
   "663df6ba60de573b": "ドキュメントを開く",
-  "78a1a02732fc74e8": "サインアウト",
   "cc3ba9e67fbfaf2b": [
     "ブラウザーでコード",
     " ",
@@ -20222,6 +20550,15 @@
   "dafdcff7a36c60ef": "Grok Build アカウント",
   "5c1087e4c251fd0e": "CURSOR_API_KEY を使用しています。ブラウザーでサインインするには、このプロバイダーの環境から削除してください。",
   "8692642720160391": [["provider"], " プロバイダーの設定をデフォルトにリセット"],
+  "7bc2fd9d05cc891b": [
+    "LibraOS アカウント、クレジット、プランは",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "アカウント"
+    },
+    "にあります。"
+  ],
   "88555d6f425d8725": "エージェントを各自のサインインではなく、ゲートウェイのモデルで実行します。",
   "1a0c999db1e9896a": "プロバイダーを追加",
   "5f4280344b1853ea": "プロバイダーのステータスを更新",
@@ -20382,7 +20719,7 @@
   "a7ed9f047a895afc": "読み上げ時にコードブロックをスキップ",
   "c4bc14284dfb850e": "プレビュー",
   "327315889483ee44": "選択した音声プロバイダーで短いサンプルを再生します。",
-  "184c28e16922152d": "T3 Code です。エージェントの応答を読み上げる準備ができました。",
+  "3dbccec4272b083c": "LibraOS Next です。エージェントの応答を読み上げる準備ができました。",
   "95be9183d2878d55": "プレビューを停止",
   "92d17671e6a4dff8": "プレビューを再生",
   "41713934f94f2521": [
@@ -20429,7 +20766,7 @@
   "172bd168010e1783": "一致する音声モデルはありません。",
   "15cf1e5f6faf65ee": "一致する音声はありません。",
   "add9fe899cdbb545": "名前を変更するには、この環境に接続してください。",
-  "b628f596e7e9e45d": "名前を変更するには、この環境の T3 Code を更新してください。",
+  "87b6972718417c33": "名前を変更するには、この環境の LibraOS Next を更新してください。",
   "d9b307729a2ddeaf": "マシン名",
   "7a5b4572ef7aeae7": "環境の名前を変更",
   "5316e9d9a5da0eb9": [["value"], "秒"],
@@ -21236,7 +21573,6 @@
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["データの取り扱いについて。", ["telemetryOff"]],
   "40afb9f1bf13dba7": "LibraOS Next が使用する依存関係、アセット、オプションのツールに関する通知。",
-  "e39a57514be028e9": "レビュー",
   "7c0512387c3a42ea": "安定版",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "最新",
@@ -22382,7 +22718,6 @@
   "93bcc448d9f131d0": "サイドバーのコントロール",
   "5351d8c32e601f49": "サイドバーの選択",
   "4206a8260db40259": "ターミナルの背景",
-  "921e608e5fef7ef6": "エラー",
   "f9dacebb4b0c056b": [
     "「",
     ["label"],
@@ -22627,14 +22962,14 @@
   "68175de4e6df4d1d": [["server"], " を削除しますか？"],
   "ed16b7112186fcee": "エージェントで見つかったサーバー",
   "ac0e43322ffe0fa7": "表示するサーバーの取得元",
-  "79a8700babd53540": "T3 Code に追加済みです。",
-  "4d1ac47e59ac5c68": "T3 Code で非対応の SSE を使っています。",
+  "113a17da1efa16d3": "LibraOS Next に追加済みです。",
+  "7847f242f092011b": "LibraOS Next で非対応の SSE を使っています。",
   "62f675cebd956a18": "オフ",
-  "e2ee6e4a9f2bcaaa": "設定でオフになっています。T3 Code はサインインを保持しています。",
+  "97e1ed1711ae59a3": "設定でオフになっています。LibraOS Next はサインインを保持しています。",
   "0462bb0803bc46c8": "ローカル",
-  "cc1a9b02fe13c9a9": "このマシンで動作します。T3 Code はサインインを保持しています。",
+  "9ed6b11acd0ffbbd": "このマシンで動作します。LibraOS Next はサインインを保持しています。",
   "4fb23f60717d69d3": "暗号化なし HTTP",
-  "507dc2d8e54de112": "別のマシンへの暗号化されていない HTTP のため、T3 Code はサインイン情報を送りません。T3 Code はサインインを保持しています。",
+  "e9eb08c71dd92b99": "別のマシンへの暗号化されていない HTTP のため、LibraOS Next はサインイン情報を送りません。LibraOS Next はサインインを保持しています。",
   "eb18941d08cbd941": "接続不可",
   "56f2dbd498ad43c7": "サインインの有無を確認するために接続できませんでした。",
   "6e26e63dc5feafca": "ヘッダー使用",
@@ -22642,7 +22977,7 @@
   "599789f783e8fee1": "サインイン不要",
   "9eac33b5dfe37339": "サインインは不要です。すべてのエージェントが利用できます。",
   "df44fd2648fe2216": "このマシンで動作し、エージェントが自分で起動します。",
-  "9707bea3eb79cb1a": "別のマシンへの暗号化されていない HTTP のため、T3 Code はサインイン情報を送りません。",
+  "ee27b75337a60e61": "別のマシンへの暗号化されていない HTTP のため、LibraOS Next はサインイン情報を送りません。",
   "87f474254f5564fe": "設定でオフになっています。",
   "d7bf7c4fdd617190": "MCP サーバーを確認しています…",
   "0b5843cf39b250c2": "MCP サーバーを確認できませんでした",
@@ -22659,9 +22994,9 @@
   "09699211838572a5": "サインインが必要",
   "4cfc9c05b5b568d7": "その他のサーバー",
   "ce3e67b64d87bb9c": "サインアウトしています…",
-  "b8754f7527d78d38": "エージェントは T3 Code から利用できなくなり、T3 Code はサインアウトします。",
-  "e1c877654d08f0ac": "エージェントは T3 Code から利用できなくなります。",
-  "871c4d2ef9412bb1": "各エージェントの設定ファイルにあるサーバーです。追加すると元のファイルを変えずに T3 Code へコピーします。",
+  "a0675c985121336e": "エージェントは LibraOS Next から利用できなくなり、LibraOS Next はサインアウトします。",
+  "101b3143560ef815": "エージェントは LibraOS Next から利用できなくなります。",
+  "cdcc6e097ad8c443": "各エージェントの設定ファイルにあるサーバーです。追加すると元のファイルを変えずに LibraOS Next へコピーします。",
   "7d15dc75ec276b91": "エージェントの設定を読み込んでいます…",
   "14f96c8b70800339": "エージェントの設定を読み込めませんでした",
   "afa0931235ed3081": "MCP サーバーが見つかりません",
@@ -23170,6 +23505,8 @@
   "8dde373ffcbff54c": "LibraOS クレジット",
   "186f5c7f24e189a0": "クレジット 残高 購入 チャージ 請求 支払い チェックアウト stripe gateway libraos アカウント credits balance buy",
   "06af3bfaa5798076": "プラン 申し込み サブスクリプション 月額 年額 請求 stripe gateway libraos plans subscribe",
+  "57eaa4c1c4ea8384": "チームのメンバー別使用量",
+  "262d111eca0b7723": "チーム メンバー 使用量 上限 割合 プラン オーナー 管理者 team members usage limit libraos",
   "c7d523a8080278d1": "使用量のプロバイダー",
   "5adabd515ad931c3": "使用量 ソース CLIProxyAPI CLI プロキシ ハブ クォータ サブスクリプション 上限 管理キー 追加 削除 usage sources",
   "9064800223f7e641": "テキスト生成",
@@ -23178,6 +23515,7 @@
   "17705d2a5c2f4986": "更新 可用性 バージョン 認証状態 モデル バックグラウンド プローブ 秒 オフ refresh",
   "f1304a8413576c37": "スマートフォン モバイル スキャン コード qr 接続 リレー リモートアクセス デバイス 承認 取り消す ペアリング エンドツーエンド 暗号化 どこでも ネットワーク",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd suggest workers run tasks on cloud workers default budget",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "ツール tools mcp サーバー 追加 編集 削除 サインイン サインアウト oauth ゲートウェイ コネクタ トークン 取り消し",
   "152ac21fae301582": "インポート 取り込み mcp サーバー claude codex grok cursor kiro antigravity 設定",
   "9218dce2812c9f0d": "許可 無効 有効 開く 操作 プレビュー ツール セッション プロジェクト 上書き preview",
@@ -23356,7 +23694,6 @@
   "47b0ec14afc8d78e": "、失敗",
   "d65c42826207b5ea": "、完了",
   "ed6d7d499e49f776": "、作業中",
-  "b33170f529f000d0": "This computer",
   "1913c0dc2d3a909e": "Remote machine",
   "e2d530b6975f1016": "プロバイダーの更新通知を閉じる",
   "3cef7762c22f5fb1": "プロバイダーのステータスが変わるまで非表示",
@@ -24607,7 +24944,6 @@
   "adaecc6c9109dcb7": "このデバイスは LibraOS アカウントからサインアウトされました。もう一度サインインしてください。",
   "821e6fcdec84ff7e": "LibraOS でサインインを完了できませんでした。もう一度お試しください。",
   "10455d86a7958f3d": "あなたのコンピューター",
-  "3fd82e0450fe756b": "すべてのコンピューターをここで確認",
   "c487884e66d515e4": "LibraOS にサインインすると、リモートアクセスをオンにしたすべてのコンピューターが下に表示され、すぐに開けます。",
   "d153cbe68eff0774": "ブラウザーでサインインを承認してください",
   "a08e827316d9bdf6": "リモートアクセスをオンにしたコンピューターは、オンラインになると下の環境に追加されます。",
@@ -24640,13 +24976,18 @@
     },
     "。"
   ],
-  "315ab250d5079215": "コードを作成できませんでした。",
   "e5a2fdda73e74762": "スマートフォンをこのコンピューターに接続するためのコード",
+  "fc474b913de54e85": "短時間に作成されたコードが多すぎます。1 分待ってから新しいコードを表示してください。",
+  "bc545c3529389274": "この接続ではスマートフォンをこのコンピューターに追加できません。",
+  "9cd1ca146ad1c56e": "このアプリはこのコンピューターとの接続が切れたため、コードは作成されませんでした。接続が戻ったら新しいコードを表示してください。",
+  "da83ff654bbb2fea": "コードを作成できませんでした。もう一度試すには新しいコードを表示してください。",
   "7b3f1cd747fdb801": "この接続ではスマートフォンをこのコンピューターに追加できません。",
   "133a69bd076bbf44": "新しいコードを表示",
   "ff6e112e63c844f5": "コードを作成しています…",
-  "945c7e461bc0fddb": "スマートフォンはまだこのコンピューターに接続できません。下でリモートアクセスをオンにするか、環境でネットワークアクセスをオンにして、このネットワークで接続してください。",
+  "9e9fac3522c2ba3a": "今回は LibraOS がこのコードに他のネットワークからの経路を追加しませんでした。1 分後に新しいコードを表示するか、環境でネットワークアクセスをオンにして、このネットワークで接続してください。",
+  "7a6f428268fe42fd": "スマートフォンが接続するには、リモートアクセスかこのネットワークが必要です。下でリモートアクセスをオンにするか、環境でネットワークアクセスをオンにして、このネットワークで接続してください。",
   "a062542e0d598cfc": "スマートフォンの LibraOS アプリでこのコードをスキャンしてください。",
+  "233e5675e15783e4": "スマートフォンがこのネットワーク上にある間は接続できます。今回は LibraOS が他のネットワークからの経路を追加しませんでした。追加するには 1 分後に新しいコードを表示してください。",
   "7e5f0cce7d168403": "スマートフォンがこのネットワーク上にある間は接続できます。どこからでもこのコンピューターに接続するには、下でリモートアクセスをオンにしてください。",
   "bd7fa58ba3eea861": "どこからでも、エンドツーエンドで暗号化されて接続できます。スマートフォンが同じネットワーク上にあるときは、そのネットワークを直接使います。コードは数分ごとに更新されます。",
   "c896a540d8b29921": "スマートフォン",
@@ -24659,6 +25000,31 @@
   "5712e81d0c51a3c4": "プランを開く",
   "386f58598ecc100f": "このコンピューターには、LibraOS プランで使えるスマートフォンとブラウザーがすでに上限まで登録されています。そのコンピューターの 設定 → スマートフォン で 1 台を削除するか、プラン でより多く使えるプランを選んでください。",
   "64b2bacf7df9fe6e": "このブラウザーにリレーの鍵を保存できませんでした。",
+  "56a5cfb01be8cac0": "このスレッドをスマートフォンで開くためのコード",
+  "e8a3c9f9d9c331a1": "このスレッドを Web で開く",
+  "9f613bed381eb092": "まず LibraOS にサインインしてください。サインインすると、このコンピューターのリモートアクセスがオンになります。",
+  "c158b7c23071abaa": [
+    "このコンピューターは独自のリレーを使っています。代わりに LibraOS を使うには、次のコマンドで切断してください:",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "。"
+  ],
+  "b3b4aad0f5c351ef": "スマートフォンでスキャンすると、LibraOS アプリでこのスレッドが開きます。スマートフォンは同じ LibraOS アカウントにサインインしているか、設定 → スマートフォンで接続されている必要があります。",
+  "9835510572164506": [
+    "オンにするには ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " と入力してください。"
+  ],
+  "74f1d3921fdf22c1": "リモートコントロール",
+  "d3fb4dfed0cc9998": "リモートコントロールを閉じる",
   "b10c32722fb81062": ["スライド ", ["number"]],
   "d27c0abf15356201": "このブラウザーではスライドを描画できません。",
   "687612b219717474": "プレビューは 1〜500 枚のスライドのプレゼンテーションに限られます。",
