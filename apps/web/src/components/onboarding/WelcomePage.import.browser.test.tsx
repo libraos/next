@@ -182,6 +182,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 }));
 
 import { welcomeImportSelectionKey } from "../../onboarding/welcomeState";
+import { setupStepChoicesKey } from "../agentd/setupSteps.logic";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { WelcomePage } from "./WelcomePage";
 
@@ -790,4 +791,25 @@ it("offers a new code once a sign-in code expired", async () => {
     .toHaveTextContent("The sign-in code expired before it was approved.");
   await screen.getByRole("button", { name: "Get a new code" }).click();
   expect(state.libraosStart).toHaveBeenCalledOnce();
+});
+
+it("lists the setup steps, only the agent required, and lets an optional step be skipped and brought back", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  await using screen = await mountWelcome({ findProjects: false });
+  const steps = screen.getByRole("region", { name: "Setup steps" });
+  await expect.element(steps.getByText("1 of 5 done")).toBeVisible();
+  const agent = steps.getByRole("listitem", { name: "Connect an agent" });
+  await expect.element(agent.getByText("Done", { exact: true })).toBeVisible();
+  expect(agent.getByRole("button", { name: "Skip: Connect an agent" }).all()).toHaveLength(0);
+
+  const libraos = steps.getByRole("listitem", { name: "Sign in to LibraOS" });
+  await expect.element(libraos.getByText(/^Optional\./u)).toBeVisible();
+  await libraos.getByRole("button", { name: "Skip: Sign in to LibraOS" }).click();
+  await expect.element(libraos.getByText("Skipped", { exact: true })).toBeVisible();
+  await libraos.getByRole("button", { name: "Undo skip: Sign in to LibraOS" }).click();
+  await expect
+    .element(libraos.getByRole("button", { name: "Skip: Sign in to LibraOS" }))
+    .toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
 });

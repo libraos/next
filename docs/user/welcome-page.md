@@ -55,6 +55,21 @@ terminal metadata while the terminal process can use them.
 If no agent is ready, **Skip for now** finishes setup without one; connect an
 agent later in **Settings → Providers**.
 
+## Setup steps
+
+Below the agents, **Setup steps** shows what is done and what is left. Only
+an agent is required; the other steps are optional and each says what it adds:
+
+- **Sign in to LibraOS** opens the LibraOS Gateway screen.
+- **Connect tools** and **Choose skills** open **Customize** on Connectors or
+  Skills. Opening them from here marks the step done.
+- **Allow notifications** asks your system for permission and turns on
+  **Thread notifications**.
+
+**Skip** sets an optional step aside, and **Undo** brings it back. The steps are
+kept for each computer, so open the Welcome page again from **Settings → About**
+to finish them later.
+
 ## API keys and gateways
 
 **Use an API key or custom gateway**, below the agents, lets you choose **LibraOS Gateway** and the agent to
