@@ -3,7 +3,7 @@ import {
   type EnvironmentId,
   type LibraosGatewayOwnerCredits,
 } from "@t3tools/contracts";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useId, useState, type ReactNode } from "react";
 
@@ -56,6 +56,7 @@ export function LibraosAccountCard({
   const signIn = useLibraosSignIn(environmentId);
   const member = useLibraosMemberLines(credits.data);
   const missingScope = useMissingUsageScopeLine();
+  const plansLinked = useLocation({ select: (location) => location.hash === "libraos-plans" });
   if (environmentId === null) return null;
   const creditsSetting = searchableSetting("libraos-credits");
   const plansSetting = searchableSetting("libraos-plans");
@@ -186,7 +187,7 @@ export function LibraosAccountCard({
             environmentId={environmentId}
             variant={balance.kind === "usedUp" ? "default" : "outline"}
           />
-          <Popover>
+          <Popover key={plansLinked ? "linked" : "plain"} defaultOpen={plansLinked}>
             <PopoverTrigger id={plansSetting.id} render={<Button size="sm" variant="outline" />}>
               <T>Plans</T>
             </PopoverTrigger>

@@ -166,6 +166,21 @@ export function providerBillingRoute(
   return null;
 }
 
+/**
+ * The subscription a source's turns are billed to, by its product name: "Claude Max" for a
+ * "Claude Max Subscription" sign-in, the label of a ChatGPT one. Null when the source bills no
+ * subscription or its sign-in names none.
+ */
+export function providerSubscriptionName(
+  provider: Pick<ServerProvider, "instanceId" | "auth">,
+): string | null {
+  // A subscription route never depends on the LibraOS sign-in.
+  if (providerBillingRoute(provider, { plan: null, keyFromSignIn: null }) !== "subscription") {
+    return null;
+  }
+  return provider.auth.label?.trim().replace(/\s*subscription$/i, "") || null;
+}
+
 /** Whose models a composer's selection uses; each client words it. Never the agent's name. */
 export type ComposerModelSource =
   | { readonly kind: "libraos" }
@@ -199,6 +214,6 @@ export function composerModelSource(
   const route = providerBillingRoute(provider, { plan: null, keyFromSignIn: null });
   if (route === "metered") return { kind: "apiKey" };
   if (route !== "subscription") return { kind: "ownSignIn" };
-  const name = provider.auth.label?.trim().replace(/\s*subscription$/i, "");
+  const name = providerSubscriptionName(provider);
   return name ? { kind: "plan", name } : { kind: "subscription" };
 }

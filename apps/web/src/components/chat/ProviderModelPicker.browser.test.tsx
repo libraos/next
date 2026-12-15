@@ -493,30 +493,36 @@ it("names the LibraOS Gateway on its Claude families and the built-in agent's si
       ),
     ).toEqual(["Anthropic · LibraOS Gateway", "OpenAI · LibraOS Gateway"]),
   );
+  // The badge names the sign-in, so the source beside it does not.
+  const opus = page.getByRole("option", { name: /Claude Opus 5\.5/ });
+  await expect.element(opus.getByText("Claude Pro", { exact: true })).toBeVisible();
   expect(
-    page
-      .getByRole("option", { name: /Claude Opus 5\.5/ })
-      .element()
-      .querySelector("[data-model-source]")
-      ?.getAttribute("data-model-source"),
-  ).toBe("Claude Code · Claude Pro");
+    opus.element().querySelector("[data-model-source]")?.getAttribute("data-model-source"),
+  ).toBe("Claude Code");
   // The narrow picker cuts the source off; pointing at it names it in full.
-  const source = page
-    .getByRole("option", { name: /Claude Opus 5\.5/ })
-    .element()
-    .querySelector<HTMLElement>("[data-model-source] .truncate");
+  const source = opus.element().querySelector<HTMLElement>("[data-model-source] .truncate");
   expect(source).not.toBeNull();
   await userEvent.hover(source!);
-  await vi.waitFor(() => expect(source?.title).toBe("Claude Code · Claude Pro"));
+  await vi.waitFor(() => expect(source?.title).toBe("Claude Code"));
   expect(source!.scrollWidth).toBeGreaterThan(source!.clientWidth);
 });
 
-it("shows whether a model uses a subscription or bills per token", async () => {
+it("shows which subscription a model uses, or that it bills per token", async () => {
   const entries = deriveProviderInstanceEntries([
     provider("claudeAgent", "claudeAgent", {
       displayName: "Claude Code",
       auth: { status: "authenticated", type: "team", label: "Claude Team Subscription" },
       models: [{ slug: "team-model", name: "Team model", isCustom: false, capabilities: {} }],
+    }),
+    provider("codex", "codex", {
+      displayName: "Codex",
+      auth: { status: "authenticated", type: "chatgpt", label: "ChatGPT" },
+      models: [{ slug: "chatgpt-model", name: "ChatGPT model", isCustom: false, capabilities: {} }],
+    }),
+    provider("codex_work", "codex", {
+      displayName: "Codex Work",
+      auth: { status: "authenticated", type: "chatgpt" },
+      models: [{ slug: "unnamed-model", name: "Unnamed model", isCustom: false, capabilities: {} }],
     }),
     provider("libraosCodex", "codex", {
       displayName: "Codex · LibraOS",
@@ -536,14 +542,32 @@ it("shows whether a model uses a subscription or bills per token", async () => {
     />,
   );
   await screen.getByRole("button", { name: "Choose model" }).click();
+  const folded = page.getByRole("option", { name: /: \d+ models?$/ });
+  while ((await folded.all()).length > 0) await folded.first().click();
   const team = page.getByRole("option", { name: /^Team model/ });
   const gateway = page.getByRole("option", { name: /^Gateway model/ });
-  const included = team.getByText("Included");
-  await expect.element(included).toBeVisible();
+  const teamBadge = team.getByText("Claude Team", { exact: true });
+  await expect.element(teamBadge).toBeVisible();
+  expect(
+    team.element().querySelector("[data-model-source]")?.getAttribute("data-model-source"),
+  ).toBe("Claude Code");
+  await expect
+    .element(
+      page.getByRole("option", { name: /^ChatGPT model/ }).getByText("ChatGPT", { exact: true }),
+    )
+    .toBeVisible();
+  // A sign-in that names no subscription still says what pays.
+  await expect
+    .element(
+      page
+        .getByRole("option", { name: /^Unnamed model/ })
+        .getByText("Subscription", { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(gateway.getByText("Metered")).toBeVisible();
-  await included.hover();
+  await teamBadge.hover();
   await expect.element(page.getByText(/billed to your subscription .*Claude Team/i)).toBeVisible();
-  await userEvent.unhover(included);
+  await userEvent.unhover(teamBadge);
   await gateway.getByText("Metered").hover();
   await expect
     .element(page.getByText(/billed per token .*charged from your LibraOS credits/i))
@@ -661,23 +685,34 @@ it("claims no LibraOS plan for a Gateway key that was pasted, not made by signin
   await vi.waitFor(() => expect(billingBadges()).toEqual({ "Gateway model": "gatewayKey" }));
 });
 
-// German is "Plan" too; it runs to prove the catalog keeps the badge short.
-it.each(["en", "de"])(
-  "keeps model names whole beside the plan badge at 420 px (%s)",
-  async (locale) => {
+// German is "Plan" too; it runs to prove the catalog keeps the badge short. A subscription's
+// badge is its product name, the same in every language.
+it.each([
+  { locale: "en", badge: "Plan", instanceId: "libraosClaude", auth: undefined },
+  { locale: "de", badge: "Plan", instanceId: "libraosClaude", auth: undefined },
+  {
+    locale: "en",
+    badge: "Claude Max",
+    instanceId: "claudeAgent",
+    auth: { status: "authenticated", type: "max", label: "Claude Max Subscription" } as const,
+  },
+])(
+  "keeps model names whole beside the $badge badge at 420 px ($locale)",
+  async ({ locale, badge, instanceId, auth }) => {
     using _plan = withLibraosPlan(true);
     await page.viewport(420, 800);
     const names = ["Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5"];
     const entries = deriveProviderInstanceEntries([
-      provider("libraosClaude", "claudeAgent", {
-        displayName: "Claude Code · LibraOS",
+      provider(instanceId, "claudeAgent", {
+        displayName: auth ? "Claude Code" : "Claude Code · LibraOS",
+        ...(auth ? { auth } : {}),
         models: names.map((name) => ({ slug: name, name, isCustom: false, capabilities: {} })),
       }),
     ]);
     await using screen = await render(
       <ProviderModelPicker
         environmentId={null}
-        activeInstanceId={ProviderInstanceId.make("libraosClaude")}
+        activeInstanceId={ProviderInstanceId.make(instanceId)}
         // The selected row also carries a check mark, so it has the least room.
         model="Claude Sonnet 5.5"
         lockedProvider={null}
@@ -691,12 +726,20 @@ it.each(["en", "de"])(
     await screen.getByRole("button", { name: "Choose model" }).click();
     for (const name of names) {
       const row = page.getByRole("option", { name: new RegExp(`^${name}`) });
-      await expect.element(row.getByText("Plan", { exact: true })).toBeVisible();
+      await expect.element(row.getByText(badge, { exact: true })).toBeVisible();
+      // The badge says its name; the row does not repeat it.
+      expect(row.element().textContent?.split(badge).length, name).toBe(2);
+      expect(row.element().textContent, name).not.toContain("Included");
       const nameText = [...row.element().querySelectorAll<HTMLElement>(".truncate")].find(
         (element) => element.firstChild?.textContent === name,
       );
       expect(nameText, name).toBeDefined();
-      expect(nameText!.scrollWidth, name).toBeLessThanOrEqual(nameText!.clientWidth);
+      // Whole pixels hide an ellipsis of a fraction of one, so the text is measured as laid out.
+      const text = document.createRange();
+      text.selectNodeContents(nameText!.firstChild!);
+      expect(text.getBoundingClientRect().width, name).toBeLessThanOrEqual(
+        nameText!.getBoundingClientRect().width,
+      );
     }
   },
 );
@@ -731,7 +774,7 @@ it("marks a Claude model served by a third-party relay", async () => {
   await screen.getByRole("button", { name: "claude-official", exact: true }).click();
   const relay = page.getByRole("option", { name: /claude-relay/ });
   await expect.element(relay).toBeVisible();
-  await expect.element(relay.getByText(/Included|Metered/)).not.toBeInTheDocument();
+  expect(relay.element().querySelector("[data-model-billing]")).toBeNull();
   const relayBadges = [...document.querySelectorAll<HTMLElement>("[data-model-relay]")].map(
     (badge) => [
       badge.dataset.modelRelay,

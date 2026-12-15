@@ -2,8 +2,8 @@
 
 Workspaces are a preview. A workspace is a machine in the cloud with LibraOS Engine inside it. It
 keeps running when this computer sleeps or is off, and it is billed by the hour up to a spending
-limit you set. You open one from **Machines**, in the sidebar menu or as **Open Machines** in the
-command palette. The **LibraOS Engine** page links there too.
+limit you set. You open one from **Machines**, in the account menu at the bottom of the sidebar,
+or as **Open Machines** in the command palette. The **LibraOS Engine** page links there too.
 
 Use a workspace when you want a machine that stays between tasks, with its own disk, credentials
 and terminal. A worker on your machine uses this computer, and a

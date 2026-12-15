@@ -90,9 +90,10 @@ If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
 
 Your own Claude Code stays apart from **Claude Code · LibraOS**, and the model
-picker names what it signs in with, such as **Claude Code · Claude Pro**. A
-LibraOS Gateway address and key in the environment LibraOS Next starts from are
-left out, so your Claude login is used. If it reads **Claude Code · Claude API
+picker names what it signs in with: a subscription in the model's badge, such
+as **Claude Pro**, anything else beside the agent's name. A LibraOS Gateway
+address and key in the environment LibraOS Next starts from are left out, so
+your Claude login is used. If it reads **Claude Code · Claude API
 Key**, a key of your own (`ANTHROPIC_API_KEY`) wins over your Claude login:
 remove it from your shell profile to use your subscription. **Claude Code ·
 LibraOS Gateway** means Claude Code's own settings or the agent's variables
@@ -100,7 +101,9 @@ send it to the Gateway.
 
 Each model row also says who pays for a turn:
 
-- **Included**: your own plan's quota (a Claude or ChatGPT subscription).
+- **Claude Max**, **ChatGPT** and the like: the quota of your own
+  subscription, by its name, or **Subscription** when the sign-in does not
+  name it.
 - **Plan**: the LibraOS Gateway while your account has a LibraOS plan.
   Turns use the plan's allowance first, then your credits if **Use credits
   after the plan limit** is on.

@@ -3446,21 +3446,28 @@ export const layerWsRpc = (
             ) {
               yield* libraosGateway.refreshModels;
             }
-            const customGatewayId =
-              input.instanceId === undefined ? null : customGatewayIdOfInstance(input.instanceId);
-            if (
-              input.refreshModels &&
-              customGatewayId !== null &&
-              currentSession.scopes.includes(AuthProvidersManageScope)
-            ) {
+            if (input.refreshModels && currentSession.scopes.includes(AuthProvidersManageScope)) {
+              const customGatewayIds =
+                input.instanceId === undefined
+                  ? yield* customGateway.list.pipe(
+                      Effect.map(({ gateways }) => gateways.map((gateway) => gateway.id)),
+                      Effect.catch((error) =>
+                        Effect.logWarning("Custom gateway: could not list gateways", {
+                          message: error.message,
+                        }).pipe(Effect.as([])),
+                      ),
+                    )
+                  : [customGatewayIdOfInstance(input.instanceId)].filter((id) => id !== null);
               // An unreadable list keeps the last one; the provider's status shows the rest.
-              yield* customGateway.refreshModels(customGatewayId).pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("Custom gateway: could not refresh its models", {
-                    message: error.message,
-                  }),
-                ),
-              );
+              for (const customGatewayId of customGatewayIds) {
+                yield* customGateway.refreshModels(customGatewayId).pipe(
+                  Effect.catch((error) =>
+                    Effect.logWarning("Custom gateway: could not refresh its models", {
+                      message: error.message,
+                    }),
+                  ),
+                );
+              }
             }
             if (input.refreshModels) {
               yield* providerRegistry.invalidateModelCaches({

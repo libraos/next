@@ -15,6 +15,7 @@ import {
   FlaskConicalIcon,
   BotIcon,
   PlugIcon,
+  PuzzleIcon,
   createLucideIcon,
   CalendarClockIcon,
   FileDiffIcon,
@@ -465,6 +466,21 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                               </SidebarMenuItem>
                             );
                           })}
+                          {group.paths.includes("/settings/tools") ? (
+                            <SidebarMenuItem>
+                              <SidebarMenuButton
+                                data-settings-section="/plugins"
+                                render={<Link to="/plugins" />}
+                              >
+                                <PuzzleIcon />
+                                <span
+                                  className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}
+                                >
+                                  {gt`Customize`}
+                                </span>
+                              </SidebarMenuButton>
+                            </SidebarMenuItem>
+                          ) : null}
                         </SidebarMenu>
                       </div>
                     </div>

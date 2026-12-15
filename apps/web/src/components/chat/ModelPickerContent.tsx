@@ -25,6 +25,7 @@ import {
   isLibraosGatewaySource,
   providerBillingRoute,
   providerSourceLabel,
+  providerSubscriptionName,
   subProviderSectionTitle,
 } from "@t3tools/client-runtime/providerSubProviders";
 import { useNavigate } from "@tanstack/react-router";
@@ -672,6 +673,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       providerBillingRoute(entry.snapshot, libraosSignIn),
     ]),
   );
+  const subscriptionNameByInstanceId = new Map(
+    instanceEntries.map((entry) => [entry.instanceId, providerSubscriptionName(entry.snapshot)]),
+  );
   const subProvidersByInstance = new Map(
     instanceEntries.flatMap((entry) =>
       entry.snapshot.subProviders?.length
@@ -716,6 +720,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               gatewayId !== null && agent && (readyAgents.get(gatewayId) ?? 0) > 1
                 ? `${source} · ${agent}`
                 : label,
+            // The row's badge names the subscription, so the source beside it does not repeat it;
+            // the list of a model's sources has no badges and keeps it.
+            besideBadge: subscriptionNameByInstanceId.get(entry.instanceId) ? source : undefined,
           },
         ];
       }),
@@ -1215,13 +1222,15 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     acpRegistryAgentId={model.acpRegistryAgentId}
                     acpRegistryIconUrl={model.acpRegistryIconUrl}
                     sourceLabel={
-                      isVariant || row.variants.length > 1
+                      sourceLabels.get(model.instanceId)?.besideBadge ??
+                      (isVariant || row.variants.length > 1
                         ? labelOf(model)
-                        : (sourceLabels.get(model.instanceId)?.source ?? model.instanceDisplayName)
+                        : (sourceLabels.get(model.instanceId)?.source ?? model.instanceDisplayName))
                     }
                     sourceColor={sourceColorOf(model)}
                     relayHost={relayHostByInstanceId.get(model.instanceId)}
                     billingRoute={billingRouteByInstanceId.get(model.instanceId)}
+                    subscriptionName={subscriptionNameByInstanceId.get(model.instanceId)}
                     billedThroughLibraos={gatewaySourceIds.has(model.instanceId)}
                     sources={
                       !isVariant && row.variants.length > 1

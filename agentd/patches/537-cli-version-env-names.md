@@ -39,3 +39,13 @@ The server copied `LIBRAOS_NEXT_<NAME>` over `T3CODE_<NAME>` at startup, but the
 - `apps/desktop/src/agentd/commandEnvAliases.ts` — the desktop's copy of the server's alias rule (ours); it stays out of `packages/shared` because a change there re-runs nearly every test.
 - `packages/provider-core/src/server/snapshotProbe.ts`, `packages/provider-core/src/server/snapshotProbe.test.ts` — `LIBRAOS_NEXT_<PROVIDER>_PROBE_TIMEOUT_MS` before the `T3CODE_` name.
 - `docs/user/{install,outside-agents,portable-handoffs,providers-codex,remote-access,source-control,telemetry,terminal,updating,usage,workflows}.md` — the `LIBRAOS_NEXT_` names; install and telemetry say the `T3CODE_` names still work.
+
+## Round 4: WSL home and the auto-update message
+
+The WSL probe passed on a distro profile's `T3CODE_HOME` but not its `LIBRAOS_NEXT_HOME`, so a home set under the new name was dropped and the server fell back to `~/.t3`. It now prints `LIBRAOS_NEXT_HOME` first, as the server reads it. The desktop's "updates are disabled" message names `LIBRAOS_NEXT_DISABLE_AUTO_UPDATE`, which the desktop has honoured since round 3.
+
+- `apps/desktop/src/wsl/DesktopWslEnvironment.ts` — the probe's home line reads `LIBRAOS_NEXT_HOME` before `T3CODE_HOME`.
+- `apps/desktop/src/wsl/DesktopWslEnvironment.test.ts` — a profile's `LIBRAOS_NEXT_HOME` wins; `T3CODE_HOME` alone still works.
+- `apps/desktop/src/updates/DesktopUpdates.ts` — the disabled message names `LIBRAOS_NEXT_DISABLE_AUTO_UPDATE` (or the old name).
+- `apps/desktop/src/updates/DesktopUpdates.test.ts` — the message names the new variable.
+- `docs/internals/08_product-analytics.md` — `LIBRAOS_NEXT_TELEMETRY_ENABLED` beside the old name.

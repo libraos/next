@@ -199,6 +199,15 @@ it("shows the balance and plan on one line, with Buy credits and Plans opening t
   expect(state.subscribe).toHaveBeenCalledExactlyOnceWith("pro");
 });
 
+it("a link to the plans opens their list", async () => {
+  setup(true, balance());
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(screen.getByRole("button", { name: "Plans" })).toBeVisible();
+  expect(page.getByRole("button", { name: "Subscribe to Pro" }).all()).toHaveLength(0);
+  await screen.router?.navigate({ to: ".", hash: "libraos-plans" });
+  await expect.element(page.getByRole("button", { name: "Subscribe to Pro" })).toBeVisible();
+});
+
 it("names the account's plan", async () => {
   setup(true, balance({ plan: { name: "Pro", overage: false } }));
   await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
