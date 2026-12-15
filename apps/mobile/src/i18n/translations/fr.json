@@ -10803,6 +10803,10 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], " : aucun compte signalé."],
+  "3ec170d86237fb63": [
+    ["agent"],
+    " : limites d’utilisation indisponibles. Cet agent ne les communique pas."
+  ],
   "b8b564f4038a8c82": [["days"], " j ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restants · expire dans ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restants"],

@@ -6030,6 +6030,7 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": No accounts reported."],
+  "3ec170d86237fb63": [["agent"], ": Usage limits unavailable. This agent does not report them."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " left · expires in ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " left"],

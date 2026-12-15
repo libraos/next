@@ -16,6 +16,7 @@ import {
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
+  collectUnavailableUsageNotes,
   cursorUsageWindowDetails,
 } from "@t3tools/shared/usageLimitsCopy";
 import { Atom } from "effect/reactivity";
@@ -349,12 +350,14 @@ export function UsageLimitsSection(props: {
   const quotaSources = collectHttpQuotaSources(selected);
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
+  const unavailable = collectUnavailableUsageNotes(selected, m);
   const empty =
     pools.length === 0 &&
     notices.length === 0 &&
     failedLabels.length === 0 &&
     externalLinks.length === 0 &&
-    quotaSources.length === 0;
+    quotaSources.length === 0 &&
+    unavailable.length === 0;
 
   return (
     <View layout={{ gap: 24 }}>
@@ -452,6 +455,15 @@ export function UsageLimitsSection(props: {
           <ManageUsage url={link.url} />
         </View>
       ))}
+      {unavailable.length > 0 ? (
+        <View layout={{ gap: 4 }}>
+          {unavailable.map((note) => (
+            <Text key={note} fontSize={14} color={theme.secondary} numberOfLines={0}>
+              {note}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {notices.length > 0 || failedLabels.length > 0 ? (
         <View
           layout={{
