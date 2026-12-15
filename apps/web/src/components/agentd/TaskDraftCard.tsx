@@ -20,7 +20,7 @@ import {
   useStartTaskGitHubRefusal,
 } from "./StartTaskCloud";
 import { OfferedCloudTask, openStartTaskDialog, replaceQuestion } from "./StartTaskDialog";
-import type { TaskFields } from "./startTask.logic";
+import { type TaskFields, unavailableCheckOf } from "./startTask.logic";
 import { startedPlacement } from "./taskStarted";
 import {
   TaskAcceptRepair,
@@ -29,6 +29,7 @@ import {
   type TaskStartRoute,
   useTaskDefaults,
   useTaskDirectory,
+  UnavailableCheckNotice,
   useTaskPlan,
 } from "./taskPlan";
 
@@ -123,6 +124,8 @@ export function TaskDraftCard({
         return;
       case "failed":
         setReplaceSubmission(outcome.replaceSubmission);
+        // The check's flag says it beside the check, the whole refusal in its details.
+        if (unavailableCheckOf(outcome.error) !== null) return;
         setResult(
           outcome.replaceSubmission !== null
             ? replaceQuestion(gt)
@@ -173,6 +176,15 @@ export function TaskDraftCard({
       ) : null}
       {githubRefusal.reason === null && startedId === null ? (
         <StartTaskGitHubAccess cloud={cloud} />
+      ) : null}
+      {plan.unavailableCheck !== null && startedId === null ? (
+        <UnavailableCheckNotice
+          check={plan.unavailableCheck}
+          starting={plan.starting}
+          canStartWithoutCheck={plan.readyWithoutCheck}
+          onEdit={() => openStartTaskDialog(threadRef, plan.editable)}
+          onStartWithoutCheck={() => void start(null, false, { noCheck: true })}
+        />
       ) : null}
       <ClaudeTrustDialog
         folder={untrusted?.folder ?? null}

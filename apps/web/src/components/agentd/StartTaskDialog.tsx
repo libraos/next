@@ -68,6 +68,7 @@ import {
   TASK_TEXT_LIMIT,
   TASK_WORKERS,
   type TaskFields,
+  unavailableCheckOf,
 } from "./startTask.logic";
 import {
   TaskPlanSummary,
@@ -76,6 +77,7 @@ import {
   useTaskDirectory,
   TaskAcceptRepair,
   type TaskStartRoute,
+  UnavailableCheckNotice,
   useTaskPlan,
 } from "./taskPlan";
 import { startedPlacement } from "./taskStarted";
@@ -330,6 +332,7 @@ function StartTaskDialog({
     editing ||
     goalReason !== null ||
     checkReason !== null ||
+    plan.unavailableCheck !== null ||
     budgetReason !== null ||
     acceptReason !== null ||
     issueReason !== null ||
@@ -420,6 +423,8 @@ function StartTaskDialog({
             : { id: outcome.replaceSubmission, repository: cloud.repository },
         );
         setPrivateFile(outcome.privateFile ?? null);
+        // The check's flag says it beside the check, the whole refusal in its details.
+        if (unavailableCheckOf(outcome.error) !== null) return;
         setStartError(
           outcome.replaceSubmission !== null
             ? replaceQuestion(gt)
@@ -454,7 +459,7 @@ function StartTaskDialog({
     trustClaudeFolder = false,
     route: TaskStartRoute = {},
   ) {
-    if (disabled) return;
+    if (route.noCheck === true ? !plan.readyWithoutCheck || drafting : disabled) return;
     setStartError(null);
     setReplace(null);
     githubRefusal.clear();
@@ -642,6 +647,15 @@ function StartTaskDialog({
                   value={filled.check}
                   onChange={(event) => updateField("check", event.target.value)}
                 />
+                {plan.unavailableCheck !== null && offeredId === null ? (
+                  <UnavailableCheckNotice
+                    check={plan.unavailableCheck}
+                    starting={starting}
+                    canStartWithoutCheck={plan.readyWithoutCheck && !drafting}
+                    onEdit={() => document.getElementById(checkProps.id)?.focus()}
+                    onStartWithoutCheck={() => submit(null, false, { noCheck: true })}
+                  />
+                ) : null}
               </TaskField>
               <StartTaskCloud
                 cloud={cloud}

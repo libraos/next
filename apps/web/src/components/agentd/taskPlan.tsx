@@ -10,6 +10,7 @@ import {
   libraosOwnerCredits,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { T, useGT, useLocale, useMessages } from "gt-react";
 import { useRef, useState } from "react";
@@ -31,6 +32,7 @@ import { formatUpcomingTimestamp } from "~/timestampFormat";
 import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
 import { useProject, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { Button } from "../ui/button";
@@ -44,6 +46,7 @@ import {
   autoBudget,
   budgetDollarCap,
   budgetMinutes,
+  checkProgram,
   localBudget,
   prepareTaskFields,
   repairTaskAccept,
@@ -55,6 +58,8 @@ import {
   taskMissingInputs,
   taskStartProblem,
   type TaskFields,
+  type UnavailableCheck,
+  unavailableCheckOf,
 } from "./startTask.logic";
 import { workerReadiness } from "./agentdVisibility.logic";
 import { useSettingsWorker, useWorkerDefaults } from "./workerSettings";
@@ -113,6 +118,23 @@ export function useTaskDefaults(
 export interface TaskStartRoute {
   readonly push?: true;
   readonly local?: true;
+  /** The person chose to run it without the check its local worker can't run. */
+  readonly noCheck?: true;
+}
+
+// Check programs Engine refused for a local worker, by environment and directory: the next draft
+// with the same check is flagged before Start, until a Start with it succeeds.
+const unavailableChecks = Atom.make<Readonly<Record<string, UnavailableCheck>>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("agentd:unavailable-checks"),
+);
+const unavailableKey = (environmentId: EnvironmentId, cwd: string, command: string) =>
+  JSON.stringify([environmentId, cwd, command]);
+function rememberUnavailableCheck(key: string, check: UnavailableCheck | null) {
+  const current = appAtomRegistry.get(unavailableChecks);
+  if (check === null && !(key in current)) return;
+  const { [key]: _dropped, ...rest } = current;
+  appAtomRegistry.set(unavailableChecks, check === null ? rest : { ...rest, [key]: check });
 }
 
 export type TaskStartOutcome =
@@ -570,15 +592,28 @@ export function useTaskPlan({
       ? null
       : gt`Runs on a new branch in its own worktree, from ${{ branch: defaultBranch }}.`;
 
-  const ready =
+  // Only this machine's Engine has said which programs its worker can't run; a workspace's or the
+  // cloud's runs elsewhere.
+  const checkHere = !cloud.enabled && !cloud.waiting && inWorkspace === null;
+  const program = checkHere ? checkProgram(validation.input.check) : "";
+  const checkKey =
+    program === "" || cwd === null ? null : unavailableKey(environmentId, cwd, program);
+  const knownUnavailable = useAtomValue(unavailableChecks);
+  const unavailableCheck = checkKey === null ? null : (knownUnavailable[checkKey] ?? null);
+
+  const readyBesideCheck =
     canStart &&
     problem === null &&
     !checking &&
     validation.goal === null &&
-    (validation.check === null || (cloud.enabled && validation.check === "required")) &&
     validation.accept === null &&
     !cloud.waiting &&
     (cloud.enabled ? cloud.input !== null : validation.budget === null && !validation.issue);
+  const ready =
+    readyBesideCheck &&
+    (validation.check === null || (cloud.enabled && validation.check === "required"));
+  // Start stays open beside the flag: Engine checks again, and a fixed PATH lets it start.
+  const readyWithoutCheck = readyBesideCheck && unavailableCheck !== null;
 
   async function run(
     replacing: string | null,
@@ -631,6 +666,7 @@ export function useTaskPlan({
             }
           : worker !== null && {
               ...validation.input,
+              ...(route.noCheck === true ? { check: null } : {}),
               cwd,
               worker,
               ...(trustClaudeFolder ? { trustClaudeFolder } : {}),
@@ -646,8 +682,19 @@ export function useTaskPlan({
     // The prompt was in view for this Start: once per window, not again on the next task.
     if (allowancePrompt !== null) dismissAllowancePrompt();
     const result = await startTask({ environmentId, input });
+    // What Engine said of this check on this machine flags it beside the field until it runs.
+    const checked = inWorkspace === null && !cloud.enabled && route.noCheck !== true;
+    const noted = (error: unknown) => {
+      const found = checked ? unavailableCheckOf(error) : null;
+      if (found !== null)
+        rememberUnavailableCheck(unavailableKey(environmentId, cwd, found.command), found);
+    };
+    if (checked && result._tag === "Success" && result.value.started && checkKey !== null)
+      rememberUnavailableCheck(checkKey, null);
+    if (result._tag === "Success" && !result.value.started) noted(result.value.note);
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
+      noted(failure);
       if (isCommandError(failure) && failure.cloudGitHubRefusal !== undefined)
         return { kind: "github-refused", reason: failure.cloudGitHubRefusal };
       if (isCommandError(failure) && failure.untrustedFolder !== undefined)
@@ -753,10 +800,65 @@ export function useTaskPlan({
     paidFromCredits: paidFromCredits(cloud.routing.credits),
     planOverage: libraosOwnerCredits(cloud.routing.credits)?.plan?.overage ?? null,
     ready,
+    /** The check's program this machine's worker can't run, as Engine said at an earlier Start. */
+    unavailableCheck,
+    readyWithoutCheck,
     starting,
     startingRef,
     start,
   };
+}
+
+/**
+ * Beside the check: its program isn't available to this machine's worker, with Engine's whole
+ * refusal (the PATH it searched) folded below, and a Start that runs without the check.
+ */
+export function UnavailableCheckNotice({
+  check,
+  id,
+  starting,
+  canStartWithoutCheck,
+  onEdit,
+  onStartWithoutCheck,
+}: {
+  readonly check: UnavailableCheck;
+  readonly id?: string;
+  readonly starting: boolean;
+  /** Everything but the check is ready, so a Start without it can go. */
+  readonly canStartWithoutCheck: boolean;
+  readonly onEdit: () => void;
+  readonly onStartWithoutCheck: () => void;
+}) {
+  const gt = useGT();
+  return (
+    <div id={id} role="alert" className="space-y-1.5 text-xs">
+      <p className="wrap-anywhere text-destructive-foreground">
+        {check.kind === "file"
+          ? gt`The check runs ${{ command: check.command }}, which isn’t an executable file. The check command must be available to the worker on this machine. Edit the check, or start without one.`
+          : gt`The check runs ${{ command: check.command }}, which the worker on this machine can’t find on its PATH. The check command must be available to the worker on this machine. Edit the check, or start without one.`}
+      </p>
+      <details className="text-muted-foreground">
+        <summary className="cursor-pointer">
+          <T>Full message from LibraOS Engine</T>
+        </summary>
+        <pre className="wrap-anywhere mt-1 whitespace-pre-wrap font-mono">{check.message}</pre>
+      </details>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant="outline" disabled={starting} onClick={onEdit}>
+          <T>Edit check</T>
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={starting || !canStartWithoutCheck}
+          onClick={onStartWithoutCheck}
+        >
+          <T>Start without a check</T>
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** The one-line summary of a Start, the estimate behind its budget, and what stops it. */

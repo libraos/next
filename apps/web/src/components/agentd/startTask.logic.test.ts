@@ -21,6 +21,8 @@ import {
   gatewayCloudProblem,
   keyFileProblem,
   refusalLine,
+  checkProgram,
+  unavailableCheckOf,
   rememberKeyFiles,
   modelAccessChoices,
   EMPTY_TASK_FIELDS,
@@ -545,6 +547,23 @@ it("reduces agentd's refusal to its first meaningful line", () => {
     refusalLine("Error:\n---\nError: worker codex is not installed\nhint: run agentd init"),
   ).toBe("worker codex is not installed");
   expect(refusalLine("agentd: error: no such handoff\r\nmore")).toBe("no such handoff");
+});
+
+it("reads the check program Engine refused for a local worker, and the one it would probe", () => {
+  const message =
+    'error: check command "cd app && vp run check:changed": "vp" is not a command on PATH, which the worker inherits (/usr/bin:/bin); add its directory there';
+  expect(unavailableCheckOf(new Error(message))).toEqual({
+    command: "vp",
+    kind: "on-path",
+    message,
+  });
+  expect(unavailableCheckOf('check command "./ci.sh": ./ci.sh is not executable')?.kind).toBe(
+    "file",
+  );
+  expect(unavailableCheckOf("dispatch refused: already has handoff hof-abc123")).toBeNull();
+  expect(checkProgram("cd app && vp run check:changed")).toBe("vp");
+  expect(checkProgram("CI=1 pnpm test")).toBe("pnpm");
+  expect(checkProgram("$HOME/bin/check")).toBe("");
 });
 
 it("offers each subscription plan only when agentd can run it and has its credential", () => {

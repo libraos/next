@@ -1822,6 +1822,59 @@ it("renders a drafted task as a card that starts it or opens the dialog with its
   });
 });
 
+it("flags a check its local worker can't run beside the check, and starts without it on request", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const path = "/usr/bin:/bin:/Users/me/.local/bin";
+  const refusal = `error: check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (${path}); add its directory there`;
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-123abc", started: true, note: null }));
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  const flag = card.getByRole("alert");
+  await expect
+    .element(flag.getByText(/The check runs vp, which the worker on this machine can’t find/))
+    .toBeVisible();
+  // The PATH stays in the details, not in the sentence.
+  await expect.element(flag.getByText(path, { exact: false })).not.toBeVisible();
+  await expect.element(card.getByText(refusal, { exact: true })).not.toBeVisible();
+
+  // Edit opens the dialog with the draft kept, the flag beside its check.
+  await card.getByRole("button", { name: "Edit check" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByLabelText("Check command")).toHaveValue("vp run check:changed");
+  await expect.element(dialog.getByLabelText("Goal")).toHaveValue("Fix export");
+  await expect.element(dialog.getByText(/The check runs vp/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await card.getByRole("button", { name: "Start without a check" }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledTimes(2);
+  expect(state.start.mock.calls[1]?.[0]?.input).toMatchObject({
+    goal: "Fix export",
+    accept: ["Keeps the row order"],
+    check: null,
+    worker: "opencode",
+  });
+});
+
 it("repairs a drafted task whose criteria agentd can't store whole, and sends it only on Start", async () => {
   setup("feature/export", false);
   state.defaults = { estimate, check: null };
