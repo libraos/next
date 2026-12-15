@@ -1,8 +1,14 @@
-import type {
-  LibraosGatewayAccount,
-  LibraosGatewayCredits,
-  LibraosGatewayPlans,
+import { RegistryContext } from "@effect/atom-react";
+import {
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type LibraosGatewayAccount,
+  type LibraosGatewayCredits,
+  type LibraosGatewayPlans,
+  type ServerProvider,
 } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -27,6 +33,7 @@ const state = vi.hoisted(() => ({
   canChange: true,
   disconnect: vi.fn(),
   signInStart: vi.fn(),
+  providersAtom: null as unknown,
 }));
 
 vi.mock("../../lib/libraosGatewayState", () => ({
@@ -41,7 +48,50 @@ vi.mock("../../lib/libraosGatewayState", () => ({
   }),
 }));
 
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  const providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
+  state.providersAtom = providers;
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providersValueAtom: () => providers,
+      configValueAtom: () => Atom.make(null),
+    },
+  } as typeof actual;
+});
+
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { SidebarAccountChip } from "./SidebarAccountChip";
+
+const agent = (
+  instanceId: string,
+  driver: string,
+  displayName: string,
+  auth: ServerProvider["auth"],
+): ServerProvider => ({
+  instanceId: ProviderInstanceId.make(instanceId),
+  driver: ProviderDriverKind.make(driver),
+  displayName,
+  enabled: true,
+  installed: true,
+  version: "1.0.0",
+  status: auth.status === "authenticated" ? "ready" : "error",
+  auth,
+  setup: { canAuthenticate: true, canInstall: true },
+  checkedAt: "2026-12-15T00:00:00.000Z",
+  models: [],
+  slashCommands: [],
+  skills: [],
+});
+
+function setAgents(providers: ServerProvider[]) {
+  appAtomRegistry.set(
+    state.providersAtom as Atom.Writable<ReadonlyArray<ServerProvider>>,
+    providers,
+  );
+}
 
 const ownerCredits: LibraosGatewayCredits = {
   availableUsd: 12.34,
@@ -77,6 +127,7 @@ function signIn(
   state.openPage.mockClear();
   state.canChange = true;
   state.disconnect.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
+  setAgents([]);
   state.signInStart.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { userCode: "ABCD-1234", verificationUriComplete: "https://console.example/device" },
@@ -91,19 +142,22 @@ function signOut() {
   };
   state.credits = { data: null, error: null, isSuccess: true };
   state.plans = { data: null, error: null, isSuccess: true };
+  setAgents([]);
 }
 
 function Footer({ collapsed = false }: { readonly collapsed?: boolean }) {
   return (
-    <TooltipProvider>
-      <SidebarProvider defaultOpen={!collapsed}>
-        <Sidebar collapsible="icon">
-          <SidebarFooter>
-            <SidebarAccountChip />
-          </SidebarFooter>
-        </Sidebar>
-      </SidebarProvider>
-    </TooltipProvider>
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <TooltipProvider>
+        <SidebarProvider defaultOpen={!collapsed}>
+          <Sidebar collapsible="icon">
+            <SidebarFooter>
+              <SidebarAccountChip />
+            </SidebarFooter>
+          </Sidebar>
+        </SidebarProvider>
+      </TooltipProvider>
+    </RegistryContext.Provider>
   );
 }
 
@@ -234,4 +288,56 @@ it("signs out from the menu by removing the key here, with nothing to approve in
   await chip("LibraOS account: ada@example.com").click();
   await expect.element(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
   expect(page.getByRole("menuitem", { name: "Sign out" }).all()).toHaveLength(0);
+});
+
+it("lists each agent's own account and leads to its sign-in, switch and sign-out", async () => {
+  await page.viewport(1280, 800);
+  signIn({ email: "ada@example.com", workspace: "Ada's Lab" }, ownerCredits);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada@claude.example",
+    }),
+    agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+    // Runs on the LibraOS account, which the chip itself shows.
+    agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude · LibraOS", {
+      status: "authenticated",
+    }),
+  ]);
+  await using screen = await render(<Footer />);
+  const trigger = chip("LibraOS account: ada@example.com");
+  await trigger.click();
+  const menu = page.getByRole("menu");
+  await expect.element(menu.getByText("Agent accounts", { exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Claude Code: signed in as ada@claude.example" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("menuitem", { name: "Codex: sign-in required" }))
+    .toBeVisible();
+  expect(menu.getByText("Claude · LibraOS").all()).toHaveLength(0);
+
+  await page.getByRole("menuitem", { name: "Codex: sign-in required" }).click();
+  expect(screen.router?.state.location.pathname).toBe("/settings/providers");
+  expect(screen.router?.state.location.search).toMatchObject({
+    environmentId: "env-1",
+    instanceId: "codex",
+  });
+
+  await trigger.click();
+  await page
+    .getByRole("menuitem", { name: "Claude Code: signed in as ada@claude.example" })
+    .click();
+  expect(screen.router?.state.location.search).toMatchObject({ instanceId: "claudeAgent" });
+});
+
+it("signed out of LibraOS, still offers the agents' accounts beside LibraOS sign-in", async () => {
+  await page.viewport(1280, 800);
+  signOut();
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  await using screen = await render(<Footer />);
+  await chip("Accounts").click();
+  await expect.element(page.getByRole("menuitem", { name: "Codex: signed in" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Sign in to LibraOS" }).click();
+  expect(screen.router?.state.location.pathname).toBe("/settings/account");
 });

@@ -1,4 +1,12 @@
-import { libraosMemberCredits, libraosOwnerCredits } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  libraosMemberCredits,
+  libraosOwnerCredits,
+  type EnvironmentId,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { KeyRoundIcon, LogInIcon } from "lucide-react";
@@ -10,7 +18,17 @@ import {
   useLibraosPlans,
 } from "../../lib/libraosGatewayState";
 import { cn } from "../../lib/utils";
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
+import { serverEnvironment } from "../../state/server";
+import {
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuItemDetail,
+  MenuPopup,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
 import { useSidebarMobile } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
@@ -19,6 +37,7 @@ import {
   libraosSignedInAs,
   libraosWorkspace,
 } from "./libraosAccount.logic";
+import { agentAccounts } from "./agentAccounts.logic";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { useLibraosSignOut } from "./useLibraosSignOut";
 
@@ -31,7 +50,8 @@ const textClass = "min-w-0 flex-1 group-data-[collapsible=icon]:hidden";
 /**
  * The sidebar footer's LibraOS account: who Next is signed in as and on which plan, from the reads
  * the Settings card already makes. Its menu leads to that card, Console's billing (owners only) and
- * Settings, and signs out.
+ * Settings, and signs out. It also lists the coding agents' own accounts, each leading to its
+ * provider's sign-in, account switch and sign-out.
  */
 export function SidebarAccountChip() {
   const gt = useGT();
@@ -41,16 +61,84 @@ export function SidebarAccountChip() {
   const credits = useLibraosCredits();
   const plans = useLibraosPlans();
   const { canSignOut, signOut } = useLibraosSignOut();
+  const agents = useAgentAccounts(gateway.environmentId);
   if (gateway.environmentId === null) return null;
+  const environmentId = gateway.environmentId;
   const connection = libraosConnection(gateway);
   const go = (to: "/settings" | "/settings/account", hash?: string) => {
     if (isMobile) setOpenMobile(false);
     void navigate(hash === undefined ? { to } : { to, hash });
   };
+  const openAgent = (instanceId: ProviderInstanceId) => {
+    if (isMobile) setOpenMobile(false);
+    void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
+  };
+  const agentSection =
+    agents.length === 0 ? null : (
+      <>
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuGroupLabel>
+            <T>Agent accounts</T>
+          </MenuGroupLabel>
+          {agents.map((agent) => (
+            <MenuItem
+              key={agent.instanceId}
+              aria-label={
+                agent.state === "signedIn"
+                  ? agent.email === null
+                    ? gt`${{ agent: agent.name }}: signed in`
+                    : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
+                  : agent.state === "signInRequired"
+                    ? gt`${{ agent: agent.name }}: sign-in required`
+                    : agent.name
+              }
+              onClick={() => openAgent(agent.instanceId)}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{agent.name}</span>
+                {agent.email === null ? null : (
+                  <span className="block truncate text-muted-foreground text-xs">
+                    {agent.email}
+                  </span>
+                )}
+              </span>
+              {agent.state === "signInRequired" ? (
+                <span className="ms-auto shrink-0 ps-4 text-warning-foreground text-xs">
+                  {gt`Sign in`}
+                </span>
+              ) : agent.state === "signedIn" ? (
+                <MenuItemDetail>
+                  {gt({ context: "switch or sign out of an agent's account" })`Manage`}
+                </MenuItemDetail>
+              ) : null}
+            </MenuItem>
+          ))}
+        </MenuGroup>
+      </>
+    );
 
   if (connection.kind === "checking" || connection.kind === "failed") return null;
   if (connection.kind === "signedOut") {
     const label = gt`Sign in to LibraOS`;
+    if (agentSection !== null) {
+      return (
+        <Menu>
+          <MenuTrigger
+            render={<button type="button" aria-label={gt`Accounts`} className={rowClass} />}
+          >
+            <span aria-hidden className={avatarClass}>
+              <LogInIcon className="size-3.5" />
+            </span>
+            <span className={cn(textClass, "truncate")}>{label}</span>
+          </MenuTrigger>
+          <MenuPopup side="top" align="start" className="w-64">
+            <MenuItem onClick={() => go("/settings/account", "libraos-credits")}>{label}</MenuItem>
+            {agentSection}
+          </MenuPopup>
+        </Menu>
+      );
+    }
     return (
       <Tooltip>
         <TooltipTrigger
@@ -159,6 +247,7 @@ export function SidebarAccountChip() {
         <MenuItem onClick={() => go("/settings")}>
           <T>Settings</T>
         </MenuItem>
+        {agentSection}
         {canSignOut ? (
           <>
             <MenuSeparator />
@@ -175,4 +264,16 @@ export function SidebarAccountChip() {
       </MenuPopup>
     </Menu>
   );
+}
+
+const NO_ENVIRONMENT = Atom.make(null);
+
+function useAgentAccounts(environmentId: EnvironmentId | null) {
+  const providers = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT : serverEnvironment.providersValueAtom(environmentId),
+  );
+  const settings = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT : serverEnvironment.configValueAtom(environmentId),
+  )?.settings;
+  return agentAccounts(providers, settings, resolveProviderInstanceDisplayName);
 }
