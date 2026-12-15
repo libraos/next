@@ -495,7 +495,12 @@ export function useTaskPlan({
   // A local dollar limit is promised only when agentd can hold it. An automatic task bound for the
   // cloud, now or once pushed, promises the budget Start sends, without the local default's dollars.
   const toCloud = autoCloud !== null || pushCost !== null;
-  const sentBudget = toCloud ? autoSentBudget : validation.input.budget;
+  // On an SSH host Start sends the minutes only, so the summary promises no dollar cap.
+  const sentBudget = toCloud
+    ? autoSentBudget
+    : onSshHost !== null
+      ? (sshTaskBudget(validation.input.budget) ?? "")
+      : validation.input.budget;
   const sentDollars = toCloud || validation.budget === null ? budgetDollarCap(sentBudget) : null;
   const sentMinutes = budgetMinutes(sentBudget);
   // Still asked for the cloud while its probe is unanswered: the cap is the cloud's, not the local one.
@@ -527,6 +532,7 @@ export function useTaskPlan({
       : null;
   const summary = [
     inWorkspace === null ? null : gt`Workspace ${{ name: inWorkspace }}`,
+    onSshHost === null ? null : gt`SSH host ${{ name: onSshHost.name }}`,
     cloud.enabled || cloud.waiting
       ? gt`Cloud Workers`
       : worker === null
@@ -555,16 +561,22 @@ export function useTaskPlan({
     cloudCost !== null || pushCost !== null || inWorkspace !== null
       ? null
       : capText === null
-        ? dollarBudgets === false
-          ? gt`No dollar limit: LibraOS Engine on this machine has no model prices.`
-          : gt`No dollar limit: the budget names only minutes.`
+        ? onSshHost !== null
+          ? gt`No dollar limit: a task on an SSH host counts minutes only.`
+          : dollarBudgets === false
+            ? gt`No dollar limit: LibraOS Engine on this machine has no model prices.`
+            : gt`No dollar limit: the budget names only minutes.`
         : estimate === null
           ? gt`Budget up to ${{ cap: capText }} (LibraOS Engine has no estimate for similar tasks yet).`
           : gt`Budget up to ${{ cap: capText }} (similar tasks cost ${{ low: money(estimate.low) }}–${{ high: money(estimate.high) }}).`;
 
   const defaultBranch = branch === "protected" ? (git.data?.refName ?? null) : null;
   const whereLine =
-    cloud.enabled || cloud.waiting || inWorkspace !== null || defaultBranch === null
+    cloud.enabled ||
+    cloud.waiting ||
+    inWorkspace !== null ||
+    onSshHost !== null ||
+    defaultBranch === null
       ? null
       : gt`Runs on a new branch in its own worktree, from ${{ branch: defaultBranch }}.`;
 

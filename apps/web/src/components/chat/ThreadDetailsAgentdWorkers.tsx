@@ -101,8 +101,9 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   // With routing the account's Run tasks on decides, as it does for the chat's own hand-offs.
   const runTasksOn =
     routing.mode === "routing" ? (routing.route?.setting === "auto" ? "cloud" : "local") : keptHere;
-  // A host Settings chose that Engine still lists: Hand to a worker starts tasks there.
-  const sshHost = useSshTargets(threadRef.environmentId).chosen;
+  // Settings' SSH host is Hand to a worker's alone: the chat's own hand-offs follow Run tasks on.
+  // Until the host is listed and allowed, Hand to a worker starts tasks on this machine.
+  const ssh = useSshTargets(threadRef.environmentId);
   const canStartTask = useCanStartTask(threadRef.environmentId);
   const activity = groupWorkerActivity(tasks ?? [], []);
   const running = [
@@ -149,15 +150,7 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
             <T>LibraOS Engine workers</T>
           </button>
           <span className="ms-1.5 font-normal">
-            {sshHost !== null ? (
-              <T>
-                SSH host <Var>{sshHost.name}</Var>
-              </T>
-            ) : runTasksOn === "cloud" ? (
-              <T>cloud</T>
-            ) : (
-              <T>this machine</T>
-            )}
+            {runTasksOn === "cloud" ? <T>cloud</T> : <T>this machine</T>}
           </span>
           {pendingCount > 0 ? (
             <span className="ms-1.5 font-normal text-warning">
@@ -213,6 +206,17 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
           <ThreadDetailsControl onClick={() => openStartTaskDialog(threadRef)}>
             <UserPlusIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
             <T>Hand to a worker</T>
+            {ssh.chosen !== null ? (
+              <span className="ms-1.5 text-muted-foreground">
+                <T>
+                  SSH host <Var>{ssh.chosen.name}</Var>
+                </T>
+              </span>
+            ) : ssh.wanted !== null && runTasksOn === "cloud" ? (
+              <span className="ms-1.5 text-muted-foreground">
+                <T>this machine</T>
+              </span>
+            ) : null}
           </ThreadDetailsControl>
         ) : null}
       </div>

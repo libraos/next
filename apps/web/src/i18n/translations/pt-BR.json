@@ -11233,22 +11233,23 @@
   "f6b0dbca5f75622f": "Cloud Workers primeiro (senão, esta máquina)",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
-  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
+  "0dc29d7b6b4ba6d0": ["Host SSH ", ["name"]],
   "e8083256fb86bfc1": "Quais modelos uma tarefa que a LibraOS envia a um Cloud Worker usa. Fica salvo nesta máquina.",
   "eb1399cdb533a279": [
-    "SSH host ",
+    "Host SSH ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "4cc03878b3f7bbd5": "Parar de usar",
   "b7c26a66cf11fbf6": [
-    "SSH host ",
+    "O host SSH ",
     {
       "i": 1,
       "v": "v"
     },
-    " is no longer in LibraOS Engine, so tasks run on this machine."
+    " não está mais no LibraOS Engine, então as tarefas são executadas nesta máquina."
   ],
   "33603915e891731a": [
     "O host SSH ",
@@ -11264,7 +11265,7 @@
     "), então as tarefas são executadas nesta máquina."
   ],
   "6c2a3a13b64f8432": [
-    "To run tasks on a computer of yours over SSH, add it with",
+    "Para executar tarefas em um computador seu por SSH, adicione-o com",
     " ",
     {
       "t": "code",
@@ -11361,14 +11362,6 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
-  "edff2ca22a9d5fa4": [
-    "Runs on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
-  ],
   "d8127b39b2f24103": [
     ["name"],
     " não usa https, então um worker na nuvem não pode enviar a chave para ele. Escolha outro acesso a modelos ou execute a tarefa neste computador."
@@ -11391,6 +11384,14 @@
     " não tem chave salva. Adicione a chave em Provedores ou escolha outro acesso a modelos."
   ],
   "53e1067bfac18e44": "O gateway desta sessão não está mais em Provedores. Escolha outro acesso a modelos.",
+  "edff2ca22a9d5fa4": [
+    "Executa em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". O LibraOS Engine envia o repositório para ele e traz os commits de volta para cá. O orçamento conta apenas minutos."
+  ],
   "4b4d32d22bdfc4ce": [
     "É executada no workspace ",
     {
@@ -12103,6 +12104,7 @@
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
+  "581f8bf74ba0c3d5": "Sem limite em dólares: uma tarefa em um host SSH conta apenas minutos.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -12124,7 +12126,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "Não foi possível acessar o LibraOS Engine para verificar o Cloud Workers.",
-  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
+  "a01c908022d5966a": "Uma tarefa em um host SSH precisa de um orçamento em minutos, como 60m.",
   "ffd5d229a33df2a3": "O arquivo no campo da chave da OpenAI contém uma chave da Anthropic, então nada foi enviado. Coloque cada arquivo de chave no campo do seu próprio provedor.",
   "a33fbb8baa2525a7": "O arquivo no campo da chave da Anthropic contém uma chave da OpenAI, então nada foi enviado. Coloque cada arquivo de chave no campo do seu próprio provedor.",
   "d07abf927fb38ca3": [

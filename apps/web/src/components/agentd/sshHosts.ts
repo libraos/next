@@ -1,9 +1,9 @@
 import { agentdSshHostOfTarget, type AgentdSshHost, type EnvironmentId } from "@t3tools/contracts";
 
-import { useClientSettings } from "~/hooks/useSettings";
+import { getClientSettings, updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { useAgentdSshHosts } from "~/lib/agentdState";
 
-/** The SSH hosts tasks may run on, and the one Settings → Workers chose on this machine. */
+/** The SSH hosts tasks may run on, and the one Settings → Workers chose for this environment. */
 export interface SshTargets {
   /** This Engine can run tasks on SSH hosts (it has `env`). */
   readonly supported: boolean;
@@ -44,8 +44,22 @@ export function sshTargets(
 
 export function useSshTargets(environmentId: EnvironmentId | null): SshTargets {
   const read = useAgentdSshHosts(environmentId).data ?? null;
-  const target = useClientSettings((settings) => settings.agentdRunTasksTarget);
+  const target = useClientSettings((settings) =>
+    environmentId === null ? null : (settings.agentdRunTasksTargets[environmentId] ?? null),
+  );
   return sshTargets(read, target);
+}
+
+/** Keeps `name` as the environment's SSH host, or with null leaves it to Run tasks on. */
+export function setSshTarget(environmentId: EnvironmentId, name: string | null): void {
+  const others = Object.fromEntries(
+    Object.entries(getClientSettings().agentdRunTasksTargets).filter(
+      ([id]) => id !== environmentId,
+    ),
+  );
+  void updateClientSettings({
+    agentdRunTasksTargets: name === null ? others : { ...others, [environmentId]: `ssh:${name}` },
+  });
 }
 
 /** `ssh:NAME`, the value a select and the start input carry. */

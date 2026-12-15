@@ -3848,7 +3848,7 @@ it("starts a task on the SSH host Settings chose, minutes only, never routed, an
   setupRouting();
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
-    agentdRunTasksTarget: "ssh:box",
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:box" },
     agentdDefaultBudget: "45m,$3",
   });
   state.ssh = {
@@ -3873,6 +3873,12 @@ it("starts a task on the SSH host Settings chose, minutes only, never routed, an
   await expect.element(page.getByText(/Runs on ann@box\.example\.com/)).toBeVisible();
   await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
   await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  // The summary names the host and the minutes Start sends, never the default's dollars.
+  await expect.element(page.getByText(/^SSH host box · .*time limit 45 min/)).toBeVisible();
+  await expect
+    .element(page.getByText("No dollar limit: a task on an SSH host counts minutes only."))
+    .toBeVisible();
+  await expect.element(page.getByText(/\$3\.00/)).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
   const sent = state.start.mock.lastCall?.[0]?.input;
@@ -3882,11 +3888,44 @@ it("starts a task on the SSH host Settings chose, minutes only, never routed, an
   expect(sent).not.toHaveProperty("workspace");
 });
 
+it("names the SSH host in a drafted task's card", async () => {
+  setup("feature/export", false);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:box" },
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
+    modelMissing: {},
+  };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={drafted} />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await expect
+    .element(card.getByText("SSH host box · opencode · time limit 60 min · check: pnpm test"))
+    .toBeVisible();
+});
+
 it("says before Start that an SSH task's worker has no model key, and starts nothing", async () => {
   setupRouting();
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
-    agentdRunTasksTarget: "ssh:box",
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:box" },
     agentdDefaultBudget: "45m",
   });
   state.ssh = {
@@ -3918,7 +3957,10 @@ it("says before Start that an SSH task's worker has no model key, and starts not
 
 it("runs a task here when the SSH host Settings chose is gone", async () => {
   setupRouting();
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdRunTasksTarget: "ssh:old" });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:old" },
+  });
   state.start.mockResolvedValue(
     AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
   );

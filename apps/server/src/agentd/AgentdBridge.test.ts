@@ -2203,7 +2203,6 @@ describe("AgentdBridge", () => {
           return Effect.succeed(output(JSON.stringify(details)));
         if (line.startsWith("handoff dispatch ")) return Effect.succeed(output("{}"));
         if (line.startsWith("handoff list ")) return Effect.succeed(output("[]"));
-        if (line.startsWith("new ")) return Effect.succeed(output('{"handoff":"hof-abc999"}'));
         return Effect.die(`unexpected agentd ${line}`);
       }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
 
@@ -2213,26 +2212,7 @@ describe("AgentdBridge", () => {
       expect(calls).toContain(`handoff dispatch ${gone.id} --tool claude`);
       expect(yield* bridge.task({ id: gone.id })).toMatchObject({ sshHost: "box" });
 
-      // Engine's record without it: the app's own start of the task says it is on the host.
-      const input = yield* decodeStartTask({
-        goal: "Fix export",
-        accept: [],
-        check: "pnpm test",
-        worker: "claude",
-        budget: "30m",
-        cwd: repo,
-        issue: null,
-        target: "ssh:box",
-      });
-      yield* bridge.startTask(input);
-      details = { ...gone, id: "hof-abc999", worker_env: null };
-      calls.length = 0;
-      expect(
-        yield* bridge.retryStart({ id: "hof-abc999", worker: "claude", action: "queued" }),
-      ).toMatchObject({ started: true });
-      expect(calls).toContain("handoff dispatch hof-abc999 --tool claude");
-
-      // Any other task here is still asked.
+      // A task Engine doesn't name an SSH host for is still asked.
       details = { ...gone, id: "hof-abc111", worker_env: null };
       expect(
         yield* Effect.flip(
@@ -2242,7 +2222,7 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("names the SSH host of a task Engine's list leaves out, from the app's own start", () =>
+  it.effect("names a task's SSH host from Engine's list only, never from the app's own start", () =>
     Effect.gen(function* () {
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
         const line = input.args.join(" ");
@@ -2279,7 +2259,7 @@ describe("AgentdBridge", () => {
         }),
       );
       const rows = Option.getOrThrow(yield* Stream.runHead(bridge.subscribeTasks));
-      expect(rows.map((row) => row.sshHost)).toEqual(["box", "lab", undefined]);
+      expect(rows.map((row) => row.sshHost)).toEqual([undefined, "lab", undefined]);
     }),
   );
 

@@ -33,7 +33,7 @@ const state = vi.hoisted(() => ({
       refused: string | null;
     }>;
     modelMissing: Record<string, string>;
-  },
+  } | null,
 }));
 
 vi.mock("~/lib/agentdState", async () => {
@@ -124,7 +124,8 @@ const BOX = {
 };
 
 function TargetSetting() {
-  return <p>target: {useClientSettings((settings) => settings.agentdRunTasksTarget) ?? "none"}</p>;
+  const target = useClientSettings((settings) => settings.agentdRunTasksTargets[environmentId]);
+  return <p>target: {target ?? "none"}</p>;
 }
 
 function LocalSetting() {
@@ -300,20 +301,83 @@ it("says when the chosen SSH host is gone and runs tasks on this machine", async
     ...DEFAULT_CLIENT_SETTINGS,
     agentdCloudChecklistDone: true,
     agentdRunTasksOn: "cloud",
-    agentdRunTasksTarget: "ssh:old",
+    agentdRunTasksTargets: { [environmentId]: "ssh:old" },
   });
   state.ssh = { supported: true, hosts: [BOX], modelMissing: {} };
   await using _screen = await render(
-    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+    <>
+      <RunTasksOnSetting environmentId={environmentId} linked={true} />
+      <TargetSetting />
+    </>,
   );
-  await expect
-    .element(page.getByRole("combobox", { name: "Run tasks on" }))
-    .toHaveTextContent("This machine");
+  const select = page.getByRole("combobox", { name: "Run tasks on" });
+  await expect.element(select).toHaveTextContent("This machine");
   await expect
     .element(
       page.getByText("SSH host old is no longer in LibraOS Engine, so tasks run on this machine."),
     )
     .toBeVisible();
+  await page.getByRole("button", { name: "Stop using it" }).click();
+  await expect.element(page.getByText("target: none")).toBeVisible();
+  await expect.element(select).toHaveTextContent("Cloud Workers");
+});
+
+it("shows This machine while a chosen host is refused or unread, and keeps hosts per environment", async () => {
+  setup({ ...CREDITS, route: null }, ACCOUNT);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdCloudChecklistDone: true,
+    agentdRunTasksOn: "cloud",
+    agentdRunTasksTargets: { [environmentId]: "ssh:box", other: "ssh:lab" },
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [{ ...BOX, refused: "not on the team's list" }],
+    modelMissing: {},
+  };
+  await using screen = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  const select = page.getByRole("combobox", { name: "Run tasks on" });
+  await expect.element(select).toHaveTextContent("This machine");
+  await expect.element(page.getByText(/SSH host box is not allowed/)).toBeVisible();
+  await screen.unmount();
+
+  state.ssh = null;
+  await using _unread = await render(
+    <RunTasksOnSetting environmentId={environmentId} linked={true} />,
+  );
+  await expect.element(select).toHaveTextContent("This machine");
+  await _unread.unmount();
+
+  // Each environment keeps its own Engine's host.
+  state.ssh = { supported: true, hosts: [BOX, { ...BOX, name: "lab" }], modelMissing: {} };
+  await using _other = await render(
+    <RunTasksOnSetting environmentId={EnvironmentId.make("other")} linked={true} />,
+  );
+  await expect.element(select).toHaveTextContent("SSH host lab");
+});
+
+it("keeps SSH hosts choosable while the team admin sets the account's choice", async () => {
+  setup({ ...CREDITS, route: { ...ROUTE, member: true } });
+  state.ssh = { supported: true, hosts: [BOX], modelMissing: {} };
+  await using _screen = await render(
+    <>
+      <RunTasksOnSetting environmentId={environmentId} linked={true} />
+      <TargetSetting />
+    </>,
+  );
+  await expect.element(page.getByText("Your team admin sets this.")).toBeVisible();
+  const select = page.getByRole("combobox", { name: "Run tasks on" });
+  await select.click();
+  await expect.element(page.getByRole("option", { name: "This machine" })).toBeDisabled();
+  await page.getByRole("option", { name: /SSH host box/ }).click();
+  await expect.element(page.getByText("target: ssh:box")).toBeVisible();
+  // The account's own choice clears the host without changing the account.
+  await select.click();
+  await page.getByRole("option", { name: /Cloud Workers first/ }).click();
+  await expect.element(page.getByText("target: none")).toBeVisible();
+  expect(state.setRoute).not.toHaveBeenCalled();
 });
 
 it("names the command to add an SSH host, and offers none with an older Engine", async () => {

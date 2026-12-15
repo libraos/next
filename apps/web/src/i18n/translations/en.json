@@ -11063,6 +11063,7 @@
       "v": "v"
     }
   ],
+  "4cc03878b3f7bbd5": "Stop using it",
   "b7c26a66cf11fbf6": [
     "SSH host ",
     {
@@ -11182,14 +11183,6 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
-  "edff2ca22a9d5fa4": [
-    "Runs on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
-  ],
   "d8127b39b2f24103": [
     ["name"],
     " doesn’t use https, so a cloud worker can’t send its key to it. Choose other model access, or run the task on this computer."
@@ -11211,6 +11204,14 @@
     " has no key saved. Add its key in Providers, or choose other model access."
   ],
   "53e1067bfac18e44": "This session’s gateway is no longer in Providers. Choose other model access.",
+  "edff2ca22a9d5fa4": [
+    "Runs on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
+  ],
   "4b4d32d22bdfc4ce": [
     "Runs in workspace ",
     {
@@ -11917,6 +11918,7 @@
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
+  "581f8bf74ba0c3d5": "No dollar limit: a task on an SSH host counts minutes only.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",

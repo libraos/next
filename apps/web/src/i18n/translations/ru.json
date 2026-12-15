@@ -12096,22 +12096,23 @@
   "f6b0dbca5f75622f": "Сначала Cloud Workers (иначе эта машина)",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
-  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
+  "0dc29d7b6b4ba6d0": ["SSH-хост ", ["name"]],
   "e8083256fb86bfc1": "Какие модели использует задача, которую LibraOS отправляет на Cloud Worker. Хранится на этой машине.",
   "eb1399cdb533a279": [
-    "SSH host ",
+    "SSH-хост ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "4cc03878b3f7bbd5": "Больше не использовать",
   "b7c26a66cf11fbf6": [
-    "SSH host ",
+    "SSH-хоста ",
     {
       "i": 1,
       "v": "v"
     },
-    " is no longer in LibraOS Engine, so tasks run on this machine."
+    " больше нет в LibraOS Engine, поэтому задачи выполняются на этом компьютере."
   ],
   "33603915e891731a": [
     "SSH-хост ",
@@ -12127,7 +12128,7 @@
     "), поэтому задачи выполняются на этом компьютере."
   ],
   "6c2a3a13b64f8432": [
-    "To run tasks on a computer of yours over SSH, add it with",
+    "Чтобы запускать задачи на своём компьютере по SSH, добавьте его командой",
     " ",
     {
       "t": "code",
@@ -12224,14 +12225,6 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
-  "edff2ca22a9d5fa4": [
-    "Runs on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
-  ],
   "d8127b39b2f24103": [
     ["name"],
     " не использует https, поэтому облачный worker не может отправить ему ключ. Выберите другой доступ к моделям или запустите задачу на этом компьютере."
@@ -12255,6 +12248,14 @@
     " не сохранён ключ. Добавьте его в разделе «Провайдеры» или выберите другой доступ к моделям."
   ],
   "53e1067bfac18e44": "Шлюза этой сессии больше нет в разделе «Провайдеры». Выберите другой доступ к моделям.",
+  "edff2ca22a9d5fa4": [
+    "Выполняется на ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine отправляет туда репозиторий и возвращает коммиты сюда. Бюджет считает только минуты."
+  ],
   "4b4d32d22bdfc4ce": [
     "Выполняется в рабочем пространстве ",
     {
@@ -12978,6 +12979,7 @@
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
+  "581f8bf74ba0c3d5": "Без лимита в долларах: задача на SSH-хосте считает только минуты.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -12999,7 +13001,7 @@
     "."
   ],
   "fd6da7c7ce51cb47": "Не удалось связаться с LibraOS Engine для проверки Cloud Workers.",
-  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
+  "a01c908022d5966a": "Задаче на SSH-хосте нужен бюджет в минутах, например 60m.",
   "ffd5d229a33df2a3": "В поле ключа OpenAI указан файл с ключом Anthropic, поэтому ничего не отправлено. Укажите каждый файл ключа в поле его собственного провайдера.",
   "a33fbb8baa2525a7": "В поле ключа Anthropic указан файл с ключом OpenAI, поэтому ничего не отправлено. Укажите каждый файл ключа в поле его собственного провайдера.",
   "d07abf927fb38ca3": [

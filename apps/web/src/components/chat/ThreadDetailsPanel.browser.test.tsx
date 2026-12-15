@@ -181,6 +181,7 @@ vi.mock(import("~/lib/agentdState"), async (importOriginal) => {
     agentdEnvironment: {
       ...actual.agentdEnvironment,
       stopTask: { ...actual.agentdEnvironment.stopTask, permissionAtom: () => permitted },
+      startTask: { ...actual.agentdEnvironment.startTask, permissionAtom: () => permitted },
       answerApproval: {
         ...actual.agentdEnvironment.answerApproval,
         permissionAtom: () => permitted,
@@ -764,13 +765,19 @@ it("names the SSH host a worker runs on, and the one Hand to a worker starts on"
       },
     ],
   };
-  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdRunTasksTarget: "ssh:box" });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [threadRef.environmentId]: "ssh:box" },
+  });
   await using _screen = await render(<Panel fixture={fixture} />);
 
   await expect.element(page.getByText("claude · SSH host box · Running")).toBeVisible();
   await expect.element(page.getByText("codex · Running")).toBeVisible();
+  // The heading says where the chat's own hand-offs go; the SSH host is Hand to a worker's alone.
   await expect
-    .element(page.getByRole("heading", { name: /LibraOS Engine workers SSH host box/ }))
+    .element(page.getByRole("heading", { name: /LibraOS Engine workers this machine/ }))
     .toBeVisible();
-  await expect.element(page.getByText("this machine", { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Hand to a worker SSH host box" }))
+    .toBeVisible();
 });

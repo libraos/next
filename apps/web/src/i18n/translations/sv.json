@@ -11139,22 +11139,23 @@
   "f6b0dbca5f75622f": "Cloud Workers först (annars den här datorn)",
   "4162feee1ec4f2fe": "Run tasks on",
   "7231b7f601762805": "Cloud Workers",
-  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
+  "0dc29d7b6b4ba6d0": ["SSH-värd ", ["name"]],
   "e8083256fb86bfc1": "Vilka modeller en uppgift som LibraOS skickar till en Cloud Worker använder. Sparas på den här datorn.",
   "eb1399cdb533a279": [
-    "SSH host ",
+    "SSH-värd ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "4cc03878b3f7bbd5": "Sluta använda den",
   "b7c26a66cf11fbf6": [
-    "SSH host ",
+    "SSH-värden ",
     {
       "i": 1,
       "v": "v"
     },
-    " is no longer in LibraOS Engine, so tasks run on this machine."
+    " finns inte längre i LibraOS Engine, så uppgifter körs på den här datorn."
   ],
   "33603915e891731a": [
     "SSH-värden ",
@@ -11170,14 +11171,14 @@
     "), så uppgifter körs på den här datorn."
   ],
   "6c2a3a13b64f8432": [
-    "To run tasks on a computer of yours over SSH, add it with",
+    "Lägg till en egen dator med",
     " ",
     {
       "t": "code",
       "i": 1,
       "c": "libraos-engine env add ssh NAME user@host"
     },
-    "."
+    " för att köra uppgifter på den över SSH."
   ],
   "aa4d927f6e0f1df0": "Var Hand to a worker startar en uppgift. Ditt LibraOS-konto sparar detta för alla dina datorer, och du kan ändra det för varje uppgift.",
   "ca21fb1712120910": "Utan en plan betalas Cloud Workers med dina LibraOS-krediter.",
@@ -11267,14 +11268,6 @@
   "9a6aca30c6a5e148": "Claude (Claude Code)",
   "897fafeb05c10f10": "ChatGPT (Codex)",
   "4d9e000b89c5e274": "ChatGPT (Codex): needs a newer LibraOS Engine",
-  "edff2ca22a9d5fa4": [
-    "Runs on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
-  ],
   "d8127b39b2f24103": [
     ["name"],
     " använder inte https, så en molnworker kan inte skicka sin nyckel dit. Välj annan modellåtkomst, eller kör uppgiften på den här datorn."
@@ -11297,6 +11290,14 @@
     " har ingen sparad nyckel. Lägg till nyckeln under Leverantörer, eller välj annan modellåtkomst."
   ],
   "53e1067bfac18e44": "Sessionens gateway finns inte längre under Leverantörer. Välj annan modellåtkomst.",
+  "edff2ca22a9d5fa4": [
+    "Körs på ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine skickar repot dit och hämtar tillbaka commits hit. Dess budget räknar bara minuter."
+  ],
   "4b4d32d22bdfc4ce": [
     "Körs i arbetsytan ",
     {
@@ -12000,6 +12001,7 @@
   "0c77d16224a4eecc": "your API key",
   "8dd91c2d17198e18": ["check: ", ["check"]],
   "bc67f00fee4e1d27": "no check",
+  "581f8bf74ba0c3d5": "Ingen dollargräns: en uppgift på en SSH-värd räknar bara minuter.",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -12017,7 +12019,7 @@
   ],
   "1b904cd1fc37fd3f": ["Körs på en ny gren i ett eget arbetsträd, utgående från ", ["branch"], "."],
   "fd6da7c7ce51cb47": "Det gick inte att nå LibraOS Engine för att kontrollera Cloud Workers.",
-  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
+  "a01c908022d5966a": "En uppgift på en SSH-värd behöver en budget i minuter, till exempel 60m.",
   "ffd5d229a33df2a3": "Filen i fältet för OpenAI-nyckeln innehåller en Anthropic-nyckel, så inget skickades. Lägg varje nyckelfil i sin egen leverantörs fält.",
   "a33fbb8baa2525a7": "Filen i fältet för Anthropic-nyckeln innehåller en OpenAI-nyckel, så inget skickades. Lägg varje nyckelfil i sin egen leverantörs fält.",
   "d07abf927fb38ca3": [

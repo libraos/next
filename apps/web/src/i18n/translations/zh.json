@@ -10339,22 +10339,23 @@
   "f6b0dbca5f75622f": "优先使用云端 Worker（否则在本机）",
   "4162feee1ec4f2fe": "任务运行位置",
   "7231b7f601762805": "云端 Worker",
-  "0dc29d7b6b4ba6d0": ["SSH host ", ["name"]],
+  "0dc29d7b6b4ba6d0": ["SSH 主机 ", ["name"]],
   "e8083256fb86bfc1": "LibraOS 发送给云端 Worker 的任务所用的模型。保存在本机。",
   "eb1399cdb533a279": [
-    "SSH host ",
+    "SSH 主机 ",
     {
       "i": 1,
       "v": "v"
     }
   ],
+  "4cc03878b3f7bbd5": "停止使用",
   "b7c26a66cf11fbf6": [
-    "SSH host ",
+    "SSH 主机 ",
     {
       "i": 1,
       "v": "v"
     },
-    " is no longer in LibraOS Engine, so tasks run on this machine."
+    " 已不在 LibraOS Engine 中，因此任务在本机运行。"
   ],
   "33603915e891731a": [
     "SSH 主机 ",
@@ -10370,14 +10371,13 @@
     "），因此任务在本机运行。"
   ],
   "6c2a3a13b64f8432": [
-    "To run tasks on a computer of yours over SSH, add it with",
+    "要通过 SSH 在你自己的电脑上运行任务，请用以下命令添加：",
     " ",
     {
       "t": "code",
       "i": 1,
       "c": "libraos-engine env add ssh NAME user@host"
-    },
-    "."
+    }
   ],
   "aa4d927f6e0f1df0": "交给 Worker 在哪里启动任务。你的 LibraOS 账户会为你所有的设备保存这一设置，你也可以为每个任务单独更改。",
   "ca21fb1712120910": "没有套餐时，云端 Worker 从你的 LibraOS 额度中付费。",
@@ -10467,14 +10467,6 @@
   "9a6aca30c6a5e148": "Claude（Claude Code）",
   "897fafeb05c10f10": "ChatGPT（Codex）",
   "4d9e000b89c5e274": "ChatGPT（Codex）：需要更新版本的 LibraOS Engine",
-  "edff2ca22a9d5fa4": [
-    "Runs on ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine sends it the repository and brings the commits back here. Its budget counts minutes only."
-  ],
   "d8127b39b2f24103": [
     ["name"],
     " 未使用 https，云端 worker 无法把密钥发送给它。请选择其他模型访问方式，或在这台电脑上运行任务。"
@@ -10496,6 +10488,14 @@
     " 没有保存密钥。请在智能体提供方中添加密钥，或选择其他模型访问方式。"
   ],
   "53e1067bfac18e44": "此会话的网关已不在智能体提供方中。请选择其他模型访问方式。",
+  "edff2ca22a9d5fa4": [
+    "在 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 上运行。LibraOS Engine 会把仓库发送过去，并把提交带回这里。其预算只计分钟数。"
+  ],
   "4b4d32d22bdfc4ce": [
     "在工作区 ",
     {
@@ -11143,12 +11143,13 @@
   "0c77d16224a4eecc": "你的 API key",
   "8dd91c2d17198e18": ["检查：", ["check"]],
   "bc67f00fee4e1d27": "无检查",
+  "581f8bf74ba0c3d5": "无美元上限：SSH 主机上的任务只计分钟数。",
   "c3d8479879fa77ef": "无美元上限：预算只指定了分钟数。",
   "c9b62d965aad3c9b": ["预算最多 ", ["cap"], "（LibraOS Engine 还没有同类任务的估算）。"],
   "25fc6d9ec1e73c53": ["预算最多 ", ["cap"], "（同类任务通常 ", ["low"], "–", ["high"], "）。"],
   "1b904cd1fc37fd3f": ["在独立工作树中的新分支上运行，基于 ", ["branch"], "。"],
   "fd6da7c7ce51cb47": "无法连接 LibraOS Engine 以检查 Cloud Workers。",
-  "a01c908022d5966a": "A task on an SSH host needs a budget in minutes, such as 60m.",
+  "a01c908022d5966a": "SSH 主机上的任务需要以分钟计的预算，例如 60m。",
   "ffd5d229a33df2a3": "OpenAI 密钥栏中的文件包含 Anthropic 密钥，因此没有提交任何内容。请将每个密钥文件放在其对应提供方的栏中。",
   "a33fbb8baa2525a7": "Anthropic 密钥栏中的文件包含 OpenAI 密钥，因此没有提交任何内容。请将每个密钥文件放在其对应提供方的栏中。",
   "d07abf927fb38ca3": [

@@ -681,10 +681,10 @@ export const ClientSettingsSchema = Schema.Struct({
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   agentdSuggestWorkers: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   agentdRunTasksOn: AgentdRunTasksOn.pipe(Schema.withDecodingDefault(Effect.succeed("local"))),
-  // An SSH host of this machine's Engine ("ssh:NAME") that Hand to a worker starts tasks on; null
-  // leaves it to Run tasks on. Kept here: the host is this Engine's entry, never the account's.
-  agentdRunTasksTarget: Schema.NullOr(AgentdRunTasksTarget).pipe(
-    Schema.withDecodingDefault(Effect.succeed(null)),
+  // Per environment id, an SSH host of its Engine ("ssh:NAME") that Hand to a worker starts tasks
+  // on; none leaves it to Run tasks on. Kept here: a host is one Engine's entry, never the account's.
+  agentdRunTasksTargets: Schema.Record(Schema.String, AgentdRunTasksTarget).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
   ),
   agentdDefaultBudget: AgentdDefaultBudget.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENTD_BUDGET)),
@@ -2637,7 +2637,7 @@ export const ClientSettingsPatch = Schema.Struct({
   mathRenderingEnabled: Schema.optionalKey(Schema.Boolean),
   agentdSuggestWorkers: Schema.optionalKey(Schema.Boolean),
   agentdRunTasksOn: Schema.optionalKey(AgentdRunTasksOn),
-  agentdRunTasksTarget: Schema.optionalKey(Schema.NullOr(AgentdRunTasksTarget)),
+  agentdRunTasksTargets: Schema.optionalKey(Schema.Record(Schema.String, AgentdRunTasksTarget)),
   agentdDefaultBudget: Schema.optionalKey(AgentdDefaultBudget),
   agentdFirstTaskShown: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   agentdCloudKeyFiles: Schema.optionalKey(Schema.Record(Schema.String, AgentdCloudKeyFiles)),

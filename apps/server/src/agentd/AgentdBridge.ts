@@ -87,7 +87,6 @@ import {
   type AgentdTaskOther,
   type AgentdTaskOthersInput,
   type OrchestrationV2CommandOutputFrame,
-  agentdSshHostOfTarget,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
@@ -692,20 +691,14 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     "30 seconds",
   );
 
-  // Tasks this app started on an SSH host, for an Engine whose `handoff list` doesn't name it.
-  const sshStarts = new Map<string, string>();
-  const taskRow = (json: AgentdHandoffListJsonRow) => {
-    const row = AgentdJson.agentdTaskRow(json);
-    const sent = sshStarts.get(row.id);
-    return row.sshHost !== undefined || sent === undefined ? row : { ...row, sshHost: sent };
-  };
-
   const readTasks = Effect.gen(function* () {
     const recent = yield* run(agentdArgs.list()).pipe(Effect.flatMap(decodeList));
-    if (recent.length < HANDOFF_PAGE_SIZE) return recent.map(taskRow);
+    if (recent.length < HANDOFF_PAGE_SIZE) return recent.map(AgentdJson.agentdTaskRow);
     const offered = yield* readOlderOffers;
     const recentIds = new Set(recent.map((row) => row.id));
-    return [...recent, ...offered.filter((row) => !recentIds.has(row.id))].map(taskRow);
+    return [...recent, ...offered.filter((row) => !recentIds.has(row.id))].map(
+      AgentdJson.agentdTaskRow,
+    );
   });
 
   const eula: AgentdBridge["Service"]["eula"] = run(agentdArgs.eula()).pipe(
@@ -1086,8 +1079,6 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     const id = created.handoff ?? created.id;
     if (id === undefined)
       return yield* commandError("LibraOS Engine did not name the task it made.");
-    const sshHost = agentdSshHostOfTarget(input.target);
-    if (sshHost !== null) sshStarts.set(id, sshHost);
     return yield* dispatch(id, input.worker, false);
   });
 
@@ -1164,8 +1155,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   ) {
     const show = yield* readShow(id);
     const task = AgentdJson.agentdTask(show, taskViewer);
-    // Its agent runs on the SSH host: this machine's Claude Code trust is not asked.
-    const sshHost = task.sshHost ?? sshStarts.get(id) ?? null;
+    // Its agent runs on the SSH host Engine names: this machine's Claude Code trust is not asked.
+    const sshHost = task.sshHost ?? null;
     if (!parked && (AgentdJson.heldOffer(show) || AgentdJson.failedStart(show))) {
       return {
         held: true,
