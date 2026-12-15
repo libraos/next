@@ -1,13 +1,12 @@
-import { T, useGT, Var } from "gt-react-native";
-import { Pressable } from "react-native";
+import { useGT } from "gt-react-native";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import { ComposerInlineControl } from "../../components/ComposerToolbar";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
-import { AppText as Text } from "../../components/ui/AppText";
-import { SymbolView } from "../../components/ui/AppSymbol";
 
 import { ConnectionStatusDot } from "../connection/ConnectionStatusDot";
 
+/** The new thread's one machine choice: a chip beside the composer naming where it will run. */
 export function DraftEnvironmentControl(props: {
   readonly label: string;
   readonly connectionState: EnvironmentConnectionPhase;
@@ -18,29 +17,25 @@ export function DraftEnvironmentControl(props: {
   const gt = useGT();
   const disconnected = props.connectionState !== "connected";
   return (
-    <Pressable
-      accessibilityRole="button"
+    <ComposerInlineControl
       accessibilityLabel={
         disconnected
           ? gt`Choose environment, ${{ label: props.label }}, Offline`
           : gt`Choose environment, ${{ label: props.label }}, Connected`
       }
+      chevronDirection="right"
       disabled={props.disabled}
+      renderIcon={(size) => (
+        <EnvironmentMachineSymbol
+          kind={props.machineKind}
+          size={size}
+          tintColorClassName="accent-icon-muted"
+        />
+      )}
+      label={props.label}
+      maxWidth="100%"
       onPress={props.onChooseEnvironment}
-      className="flex-row items-center gap-1.5 rounded-xl px-3 py-2 active:opacity-65"
-    >
-      <EnvironmentMachineSymbol
-        kind={props.machineKind}
-        size={13}
-        tintColorClassName="accent-icon-muted"
-      />
-      <Text className="shrink text-sm text-foreground-muted" numberOfLines={1}>
-        <T>
-          on <Var>{props.label}</Var>
-        </T>
-      </Text>
-      <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
-      {disconnected ? <ConnectionStatusDot state="error" pulse={false} size={6} /> : null}
-    </Pressable>
+      suffix={disconnected ? <ConnectionStatusDot state="error" pulse={false} size={6} /> : null}
+    />
   );
 }

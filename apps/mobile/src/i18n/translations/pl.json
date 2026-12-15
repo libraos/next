@@ -13954,13 +13954,6 @@
   "5b5b588ee3da3387": "Anuluj niestandardowe uśpienie",
   "0ced932c4cb4e668": ["Wybierz środowisko, ", ["label"], ", Offline"],
   "bfb9a8421ee70d25": ["Wybierz środowisko, ", ["label"], ", Połączono"],
-  "df5fdc7a4d8c2be3": [
-    "na ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "cd33167e7c49cac0": "To działanie wymaga zapisanego wątku.",
   "bd011a70a5d3a000": "Nie udało się wykonać pull",
   "d1be1efe7bc69a89": "Send this report to the LibraOS Next team?",
@@ -14116,10 +14109,12 @@
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
   "9c1ae7fa9c9b2d0d": "Wcześniejsze kroki nie są wyświetlane.",
   "19074843c7d134dc": "Brak transkrypcji.",
+  "a14b9ec1d397f9a2": "Połącz tę maszynę, aby rozpocząć na niej wątek",
   "3b4b7b3a42fdd919": ["Odepnij ", ["title"]],
   "d026e4c5624bd14c": ["Przypnij ", ["title"]],
   "49c9b8a07b7e7cf2": ["Ukryj szczegóły połączenia dla ", ["title"]],
   "c13537d20c3ff6a9": ["Pokaż szczegóły połączenia dla ", ["title"]],
+  "a1ebe663f55465b5": "Uruchom na",
   "dd4665158847ac53": "Wyczyść wyszukiwanie gałęzi",
   "7428cee66ea1309a": [
     "Następne ponowne połączenie o ",
@@ -14269,6 +14264,13 @@
   ],
   "3c7d6219554ab7dc": "Za dużo załączników.",
   "7a107d22578ec4fd": ["odwołanie do ", ["label"], " w ", ["source"]],
+  "df5fdc7a4d8c2be3": [
+    "na ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "6de8e51516a62beb": ["Zatrzymywanie workflow ", ["label"]],
   "008cfd4cecc13fd4": ["Zatrzymaj workflow ", ["label"]],
   "c601a451642efad7": ["Zatrzymywanie agenta ", ["label"]],

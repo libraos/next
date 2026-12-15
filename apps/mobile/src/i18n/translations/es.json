@@ -12925,13 +12925,6 @@
   "5b5b588ee3da3387": "Cancelar posposición personalizada",
   "0ced932c4cb4e668": ["Elegir entorno, ", ["label"], ", sin conexión"],
   "bfb9a8421ee70d25": ["Elegir entorno, ", ["label"], ", conectado"],
-  "df5fdc7a4d8c2be3": [
-    "en ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "cd33167e7c49cac0": "Esta acción necesita un hilo guardado.",
   "bd011a70a5d3a000": "No se pudo hacer pull",
   "d1be1efe7bc69a89": "¿Enviar este informe al equipo de LibraOS Next?",
@@ -13085,10 +13078,12 @@
   "292cccd1075abd6e": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
   "9c1ae7fa9c9b2d0d": "No se muestran los pasos anteriores.",
   "19074843c7d134dc": "Aún no hay transcripción.",
+  "a14b9ec1d397f9a2": "Conecta esta máquina para iniciar un hilo en ella",
   "3b4b7b3a42fdd919": ["Desfijar ", ["title"]],
   "d026e4c5624bd14c": ["Fijar ", ["title"]],
   "49c9b8a07b7e7cf2": ["Ocultar los detalles de conexión de ", ["title"]],
   "c13537d20c3ff6a9": ["Mostrar los detalles de conexión de ", ["title"]],
+  "a1ebe663f55465b5": "Ejecutar en",
   "dd4665158847ac53": "Borrar búsqueda de ramas",
   "7428cee66ea1309a": [
     "Próxima reconexión a las ",
@@ -13239,6 +13234,13 @@
   ],
   "3c7d6219554ab7dc": "Demasiados adjuntos.",
   "7a107d22578ec4fd": ["Referencia de ", ["label"], " en ", ["source"]],
+  "df5fdc7a4d8c2be3": [
+    "en ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "6de8e51516a62beb": ["Deteniendo el flujo de trabajo ", ["label"]],
   "008cfd4cecc13fd4": ["Detener el flujo de trabajo ", ["label"]],
   "c601a451642efad7": ["Deteniendo el agente ", ["label"]],

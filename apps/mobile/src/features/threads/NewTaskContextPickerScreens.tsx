@@ -62,6 +62,8 @@ function EnvironmentPickerRow(props: {
   pinned: boolean;
   selected: boolean;
   disabled: boolean;
+  /** Listed so its state shows, but a new thread cannot start there now. */
+  unavailable: boolean;
   isLast: boolean;
   onPress: () => void;
   onTogglePinned: () => void;
@@ -82,10 +84,16 @@ function EnvironmentPickerRow(props: {
         <Pressable
           accessibilityRole="radio"
           accessibilityLabel={`${props.title}, ${status}`}
-          accessibilityState={{ checked: props.selected }}
+          accessibilityState={{ checked: props.selected, disabled: props.disabled }}
+          {...(props.unavailable
+            ? { accessibilityHint: gt`Connect this machine to start a thread on it` }
+            : {})}
           disabled={props.disabled}
           onPress={props.onPress}
-          className="min-h-16 flex-1 flex-row items-center gap-3 px-4 py-3 active:bg-subtle"
+          className={cn(
+            "min-h-16 flex-1 flex-row items-center gap-3 px-4 py-3 active:bg-subtle",
+            props.unavailable && "opacity-55",
+          )}
         >
           <EnvironmentMachineSymbol
             kind={resolveEnvironmentMachineKind(presentation?.serverConfig ?? null)}
@@ -222,7 +230,11 @@ export function NewTaskEnvironmentPickerRouteScreen() {
           environmentId={environment.environmentId}
           pinned={environment.isPinned}
           isLast={index === environments.length - 1}
-          disabled={flow.switchingToEnvironmentId !== null}
+          unavailable={!environment.pickable}
+          disabled={
+            flow.switchingToEnvironmentId !== null ||
+            (!environment.pickable && flow.selectedEnvironmentId !== environment.environmentId)
+          }
           onPress={() => {
             void Haptics.selectionAsync();
             void flow.switchEnvironment(environment.environmentId).then((switched) => {
@@ -241,7 +253,7 @@ export function NewTaskEnvironmentPickerRouteScreen() {
   );
   return (
     <View className="flex-1 bg-sheet" collapsable={false}>
-      <AppBar title={gt`Environment`} hideBottomBorder onBack={() => navigation.goBack()} />
+      <AppBar title={gt`Run on`} hideBottomBorder onBack={() => navigation.goBack()} />
       <ScreenContent>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"

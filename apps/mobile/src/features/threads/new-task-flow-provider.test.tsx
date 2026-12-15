@@ -39,6 +39,8 @@ const mocks = vi.hoisted(() => ({
   prepareTriage: vi.fn(),
   repositoryChoices: vi.fn(),
   refreshRepositoryChoices: vi.fn(),
+  savedConnections: vi.fn(() => ({})),
+  connectedEnvironments: vi.fn(() => [] as ReadonlyArray<unknown>),
   appActive: new Set<() => void>(),
 }));
 vi.mock("../../state/atom-registry", () => ({
@@ -78,8 +80,8 @@ vi.mock("../../components/ui/Dialog", () => ({ alert: vi.fn() }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.openScratch }));
 vi.mock("../triage/usePrepareTriage", () => ({ usePrepareTriage: () => mocks.prepareTriage }));
 vi.mock("../../state/use-remote-environment-registry", () => ({
-  useSavedRemoteConnections: () => ({ savedConnectionsById: {} }),
-  useRemoteConnectionStatus: () => ({ connectedEnvironments: [] }),
+  useSavedRemoteConnections: () => ({ savedConnectionsById: mocks.savedConnections() }),
+  useRemoteConnectionStatus: () => ({ connectedEnvironments: mocks.connectedEnvironments() }),
   setPendingConnectionError: vi.fn(),
 }));
 vi.mock("../../state/use-model-option-memory", () => ({
@@ -147,6 +149,8 @@ function setup() {
   vi.useFakeTimers();
   vi.clearAllMocks();
   mocks.appActive.clear();
+  mocks.savedConnections.mockReturnValue({});
+  mocks.connectedEnvironments.mockReturnValue([]);
   mocks.repositoryChoices.mockReturnValue({
     choices: [],
     tracksGitRepositories: false,
@@ -482,5 +486,56 @@ it("saves the effort chosen in the picker over the previously remembered effort"
   expect(screen.snapshot(screen.current.draftKey).modelSelection).toEqual({
     ...selection,
     options,
+  });
+});
+
+it("lists an offline machine with its state but starts the thread only on a connected one", async () => {
+  using screen = setup();
+  const summary = (id: string, label: string, connectionState: string) => ({
+    environmentId: EnvironmentId.make(id),
+    environmentLabel: label,
+    isEnabled: true,
+    isPinned: false,
+    connectionState,
+  });
+  mocks.savedConnections.mockReturnValue({
+    one: { environmentLabel: "Studio" },
+    two: { environmentLabel: "Laptop" },
+    three: { environmentLabel: "Old box" },
+  });
+  mocks.connectedEnvironments.mockReturnValue([
+    summary("one", "Studio", "connected"),
+    summary("two", "Laptop", "connected"),
+    summary("three", "Old box", "offline"),
+  ]);
+  mocks.projects.mockReturnValue([...screen.projects, project("three", "b")]);
+  await screen.render(true, screen.projects[1]);
+  expect(
+    screen.current.environments.map(({ environmentLabel, connectionState, pickable }) => ({
+      environmentLabel,
+      connectionState,
+      pickable,
+    })),
+  ).toEqual([
+    { environmentLabel: "Studio", connectionState: "connected", pickable: true },
+    { environmentLabel: "Laptop", connectionState: "connected", pickable: true },
+    { environmentLabel: "Old box", connectionState: "offline", pickable: false },
+  ]);
+
+  let switched: boolean | undefined;
+  await act(async () => {
+    switched = await screen.current.switchEnvironment(EnvironmentId.make("three"));
+  });
+  expect(switched).toBe(false);
+  expect(screen.current.selectedEnvironmentId).toBe("one");
+
+  await act(async () => {
+    switched = await screen.current.switchEnvironment(EnvironmentId.make("two"));
+  });
+  expect(switched).toBe(true);
+  expect(screen.current.selectedProject).toEqual(screen.projects[2]);
+  expect(screen.snapshot(screen.current.draftKey).project).toEqual({
+    environmentId: "two",
+    projectId: "b",
   });
 });

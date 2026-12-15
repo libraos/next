@@ -12953,13 +12953,6 @@
   "5b5b588ee3da3387": "Benutzerdefiniertes Zurückstellen abbrechen",
   "0ced932c4cb4e668": ["Umgebung wählen, ", ["label"], ", Offline"],
   "bfb9a8421ee70d25": ["Umgebung wählen, ", ["label"], ", Verbunden"],
-  "df5fdc7a4d8c2be3": [
-    "auf ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "cd33167e7c49cac0": "Diese Aktion braucht einen gespeicherten Thread.",
   "bd011a70a5d3a000": "Pullen fehlgeschlagen",
   "d1be1efe7bc69a89": "Diesen Bericht an das LibraOS Next-Team senden?",
@@ -13115,10 +13108,12 @@
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
   "9c1ae7fa9c9b2d0d": "Frühere Schritte werden nicht angezeigt.",
   "19074843c7d134dc": "Noch kein Transkript.",
+  "a14b9ec1d397f9a2": "Diesen Rechner verbinden, um darauf einen Thread zu starten",
   "3b4b7b3a42fdd919": [["title"], " loslösen"],
   "d026e4c5624bd14c": [["title"], " anheften"],
   "49c9b8a07b7e7cf2": ["Verbindungsdetails für ", ["title"], " ausblenden"],
   "c13537d20c3ff6a9": ["Verbindungsdetails für ", ["title"], " anzeigen"],
+  "a1ebe663f55465b5": "Ausführen auf",
   "dd4665158847ac53": "Branch-Suche leeren",
   "7428cee66ea1309a": [
     "Nächster Verbindungsversuch um ",
@@ -13268,6 +13263,13 @@
   ],
   "3c7d6219554ab7dc": "Zu viele Anhänge.",
   "7a107d22578ec4fd": ["Referenz für ", ["label"], " in ", ["source"]],
+  "df5fdc7a4d8c2be3": [
+    "auf ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "6de8e51516a62beb": ["Workflow ", ["label"], " wird gestoppt"],
   "008cfd4cecc13fd4": ["Workflow ", ["label"], " stoppen"],
   "c601a451642efad7": ["Agent ", ["label"], " wird gestoppt"],

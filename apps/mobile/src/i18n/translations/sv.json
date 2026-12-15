@@ -12813,13 +12813,6 @@
   "5b5b588ee3da3387": "Avbryt anpassad snooze",
   "0ced932c4cb4e668": ["Välj miljö, ", ["label"], ", offline"],
   "bfb9a8421ee70d25": ["Välj miljö, ", ["label"], ", ansluten"],
-  "df5fdc7a4d8c2be3": [
-    "på ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "cd33167e7c49cac0": "Åtgärden kräver en sparad tråd.",
   "bd011a70a5d3a000": "Kunde inte pulla",
   "d1be1efe7bc69a89": "Skicka den här rapporten till LibraOS Next-teamet?",
@@ -12974,10 +12967,12 @@
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
   "9c1ae7fa9c9b2d0d": "Tidigare steg visas inte.",
   "19074843c7d134dc": "Ingen transkription än.",
+  "a14b9ec1d397f9a2": "Anslut den här datorn för att starta en tråd på den",
   "3b4b7b3a42fdd919": ["Lossa ", ["title"]],
   "d026e4c5624bd14c": ["Fäst ", ["title"]],
   "49c9b8a07b7e7cf2": ["Dölj anslutningsdetaljer för ", ["title"]],
   "c13537d20c3ff6a9": ["Visa anslutningsdetaljer för ", ["title"]],
+  "a1ebe663f55465b5": "Kör på",
   "dd4665158847ac53": "Rensa grensökningen",
   "7428cee66ea1309a": [
     "Nästa återanslutning kl. ",
@@ -13128,6 +13123,13 @@
   ],
   "3c7d6219554ab7dc": "För många bilagor.",
   "7a107d22578ec4fd": ["Referens för ", ["label"], " i ", ["source"]],
+  "df5fdc7a4d8c2be3": [
+    "på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "6de8e51516a62beb": ["Stoppar arbetsflödet ", ["label"]],
   "008cfd4cecc13fd4": ["Stoppa arbetsflödet ", ["label"]],
   "c601a451642efad7": ["Stoppar agenten ", ["label"]],

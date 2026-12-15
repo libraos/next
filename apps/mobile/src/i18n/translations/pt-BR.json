@@ -12904,13 +12904,6 @@
   "5b5b588ee3da3387": "Cancelar adiamento personalizado",
   "0ced932c4cb4e668": ["Escolher ambiente, ", ["label"], ", offline"],
   "bfb9a8421ee70d25": ["Escolher ambiente, ", ["label"], ", conectado"],
-  "df5fdc7a4d8c2be3": [
-    "em ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
   "cd33167e7c49cac0": "Esta ação precisa de uma thread salva.",
   "bd011a70a5d3a000": "Não foi possível fazer pull",
   "d1be1efe7bc69a89": "Enviar este relatório para a equipe do LibraOS Next?",
@@ -13065,10 +13058,12 @@
   "292cccd1075abd6e": "O provedor não tem registro de quais subagentes esta chamada iniciou.",
   "9c1ae7fa9c9b2d0d": "As etapas anteriores não são mostradas.",
   "19074843c7d134dc": "Nenhuma transcrição ainda.",
+  "a14b9ec1d397f9a2": "Conecte esta máquina para iniciar uma conversa nela",
   "3b4b7b3a42fdd919": ["Desafixar ", ["title"]],
   "d026e4c5624bd14c": ["Fixar ", ["title"]],
   "49c9b8a07b7e7cf2": ["Ocultar detalhes da conexão de ", ["title"]],
   "c13537d20c3ff6a9": ["Mostrar detalhes da conexão de ", ["title"]],
+  "a1ebe663f55465b5": "Executar em",
   "dd4665158847ac53": "Limpar pesquisa de branches",
   "7428cee66ea1309a": [
     "Próxima reconexão às ",
@@ -13219,6 +13214,13 @@
   ],
   "3c7d6219554ab7dc": "Anexos demais.",
   "7a107d22578ec4fd": ["Referência de ", ["label"], " em ", ["source"]],
+  "df5fdc7a4d8c2be3": [
+    "em ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "6de8e51516a62beb": ["Parando o workflow ", ["label"]],
   "008cfd4cecc13fd4": ["Parar o workflow ", ["label"]],
   "c601a451642efad7": ["Parando o agente ", ["label"]],

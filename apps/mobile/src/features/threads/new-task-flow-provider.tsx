@@ -77,7 +77,11 @@ import {
   useRemoteConnectionStatus,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
+import {
+  availableScratchWorkspaceRoot,
+  canCreateProjectInEnvironment,
+} from "@t3tools/client-runtime/operations/projects";
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -124,6 +128,15 @@ import {
 import { useConnectionsReady, useWorkspaceEnvironments } from "../../state/workspace";
 
 type WorkspaceMode = "local" | "worktree";
+
+export interface NewTaskRunTarget {
+  readonly environmentId: EnvironmentId;
+  readonly environmentLabel: string;
+  readonly isPinned: boolean;
+  readonly connectionState: EnvironmentConnectionPhase;
+  /** Offline machines are listed but cannot take a new thread. */
+  readonly pickable: boolean;
+}
 
 export function branchBadgeLabel(
   input: {
@@ -182,11 +195,8 @@ type NewTaskFlowContextValue = {
   readonly currentCheckoutBranchName: string | null;
   readonly runtimeMode: RuntimeMode;
   readonly expandedProvider: string | null;
-  readonly environments: ReadonlyArray<{
-    readonly environmentId: EnvironmentId;
-    readonly environmentLabel: string;
-    readonly isPinned: boolean;
-  }>;
+  /** The machines the run-on chip lists; one that is not `pickable` is shown with its state. */
+  readonly environments: ReadonlyArray<NewTaskRunTarget>;
   readonly selectedProject: EnvironmentProject | null;
   /** The machines the selected project's environment links to, whose threads it can read. */
   readonly linkedEnvironments: ReadonlyMap<EnvironmentId, string>;
@@ -650,6 +660,13 @@ export function NewTaskFlowProvider(
       setSwitchingToEnvironmentId(null);
       return true;
     }
+    if (
+      !environments.some(
+        (environment) => environment.environmentId === environmentId && environment.pickable,
+      )
+    ) {
+      return false;
+    }
     if (!isScratchDraft) {
       selectEnvironment(environmentId);
       return true;
@@ -868,14 +885,6 @@ export function NewTaskFlowProvider(
     };
   };
 
-  const scratchEnvironments = connectedEnvironments.filter(
-    (environment) =>
-      availableScratchWorkspaceRoot(
-        environment.connectionState,
-        serverConfigs.get(environment.environmentId),
-      ) !== null,
-  );
-
   const selectedRepositoryKey = selectedProject?.repositoryIdentity
     ? repositoryGroupingKeyOf(selectedProject.repositoryIdentity)
     : null;
@@ -883,23 +892,31 @@ export function NewTaskFlowProvider(
     ? workspaceFolderName(selectedProject.workspaceRoot)
     : null;
   const selectedProjectTitle = selectedProject?.title ?? null;
-  const environments = (() => {
+  const environments = ((): ReadonlyArray<NewTaskRunTarget> => {
     if (isScratchDraft) {
-      return scratchEnvironments.map((environment) => ({
-        environmentId: environment.environmentId,
-        environmentLabel: environment.environmentLabel,
-        isPinned: environment.isPinned,
-      }));
+      return connectedEnvironments.flatMap((environment) =>
+        environment.isEnabled
+          ? [
+              {
+                environmentId: environment.environmentId,
+                environmentLabel: environment.environmentLabel,
+                isPinned: environment.isPinned,
+                connectionState: environment.connectionState,
+                pickable:
+                  availableScratchWorkspaceRoot(
+                    environment.connectionState,
+                    serverConfigs.get(environment.environmentId),
+                  ) !== null,
+              },
+            ]
+          : [],
+      );
     }
-    const pinnedById = new Map(
-      connectedEnvironments.map((environment) => [environment.environmentId, environment.isPinned]),
+    const summaryById = new Map(
+      connectedEnvironments.map((environment) => [environment.environmentId, environment]),
     );
     const seen = new Set<EnvironmentId>();
-    const result: Array<{
-      readonly environmentId: EnvironmentId;
-      readonly environmentLabel: string;
-      readonly isPinned: boolean;
-    }> = [];
+    const result: Array<NewTaskRunTarget> = [];
     const hostsSelectedRepository = (project: EnvironmentProject) => {
       if (selectedRepositoryKey === null && selectedWorkspaceBasename === null) {
         return true;
@@ -928,10 +945,13 @@ export function NewTaskFlowProvider(
         continue;
       }
       seen.add(project.environmentId);
+      const connectionState = summaryById.get(project.environmentId)?.connectionState ?? "offline";
       result.push({
         environmentId: project.environmentId,
         environmentLabel: environment.environmentLabel,
-        isPinned: pinnedById.get(project.environmentId) === true,
+        isPinned: summaryById.get(project.environmentId)?.isPinned === true,
+        connectionState,
+        pickable: canCreateProjectInEnvironment(connectionState),
       });
     }
     return orderPinnedEnvironmentsFirst(result, (environment) => environment.isPinned);
