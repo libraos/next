@@ -85,7 +85,7 @@ function EnvironmentPickerRow(props: {
           accessibilityRole="radio"
           accessibilityLabel={`${props.title}, ${status}`}
           accessibilityState={{ checked: props.selected, disabled: props.disabled }}
-          {...(props.unavailable
+          {...(props.unavailable && connection?.phase !== "connected"
             ? { accessibilityHint: gt`Connect this machine to start a thread on it` }
             : {})}
           disabled={props.disabled}
