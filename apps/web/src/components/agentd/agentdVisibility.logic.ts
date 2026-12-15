@@ -57,8 +57,11 @@ export function connectFixFor(checkId: string): AgentdWorkerTool | null {
 // cloud job itself. Its worker tools, sign-ins, limits and worktrees serve only local workers.
 const ENGINE_CHECKS = new Set(["binary", "config", "ledger", "ledger-format"]);
 
-/** Where a task would run: a worker on this machine, Cloud Workers, or a workspace's own Engine. */
-export type TaskPlacementKind = "local" | "cloud" | "workspace";
+/**
+ * Where a task would run: a worker on this machine, Cloud Workers, a workspace's own Engine, or a
+ * worker this machine's Engine starts on a person's SSH host (from this checkout).
+ */
+export type TaskPlacementKind = "local" | "cloud" | "workspace" | "ssh";
 
 /** What a background worker needs before it starts, in the order they are checked. */
 export type WorkerPrerequisite = "engine" | "sign-in" | "repository";
@@ -89,8 +92,8 @@ export function workerReadiness(input: {
   /** The worker a task would run; the default worker when the person chose none. */
   readonly worker?: AgentdWorkerTool | null;
   /**
-   * Cloud Workers and a workspace run their own worker with their own model access, so this
-   * machine's worker tools (their sign-in and registration) do not apply. Local by default.
+   * Cloud Workers, a workspace and an SSH host run their own worker with their own model access,
+   * so this machine's worker tools (their sign-in and registration) do not apply. Local by default.
    */
   readonly placement?: TaskPlacementKind;
   /** Undefined with no project open; null while its git status is unknown. */

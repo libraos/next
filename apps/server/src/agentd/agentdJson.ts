@@ -11,6 +11,7 @@ import type {
   AgentdPerson,
   AgentdProgressEvent,
   AgentdRunsOn,
+  AgentdSshHost,
   AgentdStatus,
   AgentdTask,
   AgentdTaskChanges,
@@ -20,6 +21,8 @@ import type {
   AgentdWhoJson,
   AgentdWorkerTool,
 } from "@t3tools/contracts";
+
+import { AGENTD_SSH_HOST_NAME, agentdSshHostOfTarget } from "@t3tools/contracts";
 
 import { cloudJobNote } from "./agentdCloud.ts";
 import { cloudPullRequest } from "./agentdCloudReview.ts";
@@ -151,6 +154,12 @@ export function routeFields(json: {
   };
 }
 
+/** `sshHost` from Engine's `worker_env` (`ssh:NAME`); nothing for any other environment. */
+function sshHostField(env: string | null | undefined): { sshHost?: string } {
+  const name = agentdSshHostOfTarget(env);
+  return name === null ? {} : { sshHost: name };
+}
+
 export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
   const cloudState = nonEmpty(row.cloud_state);
   const node = row.claimer?.match(/^wrk-(.+)$/)?.[1];
@@ -167,6 +176,7 @@ export function agentdTaskRow(row: AgentdHandoffListJsonRow): AgentdTaskRow {
     ...(workerName === null || runsOn === "cloud" ? {} : { workerName }),
     ...(nonEmpty(row.worker_cwd) === null ? {} : { workerCwd: nonEmpty(row.worker_cwd) }),
     runsOn,
+    ...sshHostField(row.worker_env),
     project: nonEmpty(row.project),
     issue: nonEmpty(row.issue),
     started: null,
@@ -377,6 +387,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
       nonEmpty(show.start_tool) ??
       (show.state === "offered" ? nonEmpty(show.worker) : null),
     runsOn: runsOn(show),
+    ...sshHostField(show.worker_env),
     accept: show.accept ?? [],
     check: nonEmpty(show.check_cmd),
     verdict:
@@ -487,4 +498,67 @@ export function agentdHolders(who: typeof AgentdWhoJson.Type): AgentdHolder[] {
     path: nonEmpty(holder.path),
     since: nonEmpty(holder.since),
   }));
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * `env list --json`'s `model_access`: per agent CLI that would have no model key on an SSH host,
+ * Engine's fix. Empty for an Engine that doesn't say.
+ */
+export function agentdSshModelMissing(stdout: string): Record<string, string> {
+  let json: unknown;
+  try {
+    json = JSON.parse(stdout);
+  } catch {
+    return {};
+  }
+  const access = record(record(json)?.model_access);
+  if (access === null) return {};
+  const out: Record<string, string> = {};
+  for (const [tool, value] of Object.entries(access)) {
+    const entry = record(value);
+    if (entry === null || entry.ready !== false || !/^[a-z][a-z0-9-]{0,31}$/.test(tool)) continue;
+    out[tool] =
+      (typeof entry.fix === "string" ? nonEmpty(entry.fix) : null) ??
+      "LibraOS Engine has no model key to send to an SSH host";
+  }
+  return out;
+}
+
+/**
+ * `env list --json`: the SSH hosts, null when the answer has no list. An entry missing a field the
+ * app shows, or with a name Engine would refuse, is left out; fields the app doesn't use are ignored.
+ */
+export function agentdSshHosts(stdout: string): AgentdSshHost[] | null {
+  let json: unknown;
+  try {
+    json = JSON.parse(stdout);
+  } catch {
+    return null;
+  }
+  const list = record(json)?.environments;
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((entry): AgentdSshHost[] => {
+    const env = record(entry);
+    if (env === null || env.kind !== "ssh") return [];
+    const { name, user, host, port } = env;
+    const lastConnect = env.last_connect;
+    if (typeof name !== "string" || !AGENTD_SSH_HOST_NAME.test(name)) return [];
+    if (typeof user !== "string" || typeof host !== "string" || host === "") return [];
+    if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65_535) return [];
+    if (lastConnect !== undefined && lastConnect !== null && typeof lastConnect !== "string")
+      return [];
+    // `allowed` false: the team's SSH policy refuses it (Engine says why in `refused`).
+    const refused =
+      env.allowed === false
+        ? ((typeof env.refused === "string" ? nonEmpty(env.refused) : null) ??
+          "your team's SSH policy does not allow this host")
+        : null;
+    return [{ name, user, host, port, lastConnect: nonEmpty(lastConnect), refused }];
+  });
 }

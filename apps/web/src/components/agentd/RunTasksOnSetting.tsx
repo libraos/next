@@ -1,12 +1,26 @@
-import type { AgentdRunTasksOn, EnvironmentId, LibraosCloudRouteSetting } from "@t3tools/contracts";
+import {
+  agentdSshHostOfTarget,
+  type AgentdRunTasksOn,
+  type EnvironmentId,
+  type LibraosCloudRouteSetting,
+} from "@t3tools/contracts";
 import { T, Var, useGT } from "gt-react";
+import type { ReactNode } from "react";
 
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { useSetLibraosCloudRoute } from "~/lib/libraosGatewayState";
+import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingsRow } from "../settings/settingsLayout";
 import { paidFromCredits } from "./cloudRouting.logic";
 import { CloudModelSource, CloudWorkersChecklist } from "./CloudWorkersChecklist";
+import {
+  setSshTarget,
+  sshHostAddress,
+  sshTargetValue,
+  useSshTargets,
+  type SshTargets,
+} from "./sshHosts";
 import { adminLabel } from "./threadTaskCard.logic";
 import { useCloudRouting } from "./useCloudRouting";
 
@@ -23,13 +37,15 @@ export function RunTasksOnSetting({
 }) {
   const routing = useCloudRouting(environmentId);
   const checklistShown = useCloudWorkersChecklistShown(environmentId);
+  const ssh = useSshTargets(environmentId);
   if (routing.mode !== "routing" || routing.route === null)
-    return <LocalRunTasksOn linked={linked} />;
+    return <LocalRunTasksOn environmentId={environmentId} linked={linked} ssh={ssh} />;
   const setting = routing.route.setting ?? "local";
   return (
     <>
       <AccountRunTasksOn
         environmentId={environmentId}
+        ssh={ssh}
         setting={setting}
         otherAccount={routing.otherAccount}
         freeAccount={paidFromCredits(routing.credits)}
@@ -100,8 +116,99 @@ export function CloudModelSourceSetting({
   );
 }
 
+/** A choice in Run tasks on: an SSH host keeps its target here; anything else clears it. */
+function chooseSshTarget(
+  value: unknown,
+  ssh: SshTargets,
+  environmentId: EnvironmentId | null,
+): boolean {
+  if (typeof value !== "string" || environmentId === null) return false;
+  const name = agentdSshHostOfTarget(value);
+  if (name !== null) {
+    if (ssh.hosts.some((host) => host.name === name && host.refused === null))
+      setSshTarget(environmentId, name);
+    return true;
+  }
+  if (ssh.wanted !== null) setSshTarget(environmentId, null);
+  return false;
+}
+
+/** Until the chosen host is listed and allowed, tasks start on this machine, and the select says so. */
+function runOnValue(ssh: SshTargets, setting: string): string {
+  if (ssh.chosen !== null) return sshTargetValue(ssh.chosen);
+  return ssh.wanted !== null ? "local" : setting;
+}
+
+function SshHostItems({ ssh }: { readonly ssh: SshTargets }) {
+  return ssh.hosts.map((host) => (
+    <SelectItem key={host.name} value={sshTargetValue(host)} disabled={host.refused !== null}>
+      <span className="flex flex-col">
+        <T>
+          SSH host <Var>{host.name}</Var>
+        </T>
+        <span className="text-xs text-muted-foreground">
+          {host.refused === null ? sshHostAddress(host) : host.refused}
+        </span>
+      </span>
+    </SelectItem>
+  ));
+}
+
+/**
+ * Below Run tasks on: a host that is gone or refused, with a way to stop using it, or how to add
+ * one. Nothing for an older Engine.
+ */
+function SshHostNote({
+  ssh,
+  environmentId,
+}: {
+  readonly ssh: SshTargets;
+  readonly environmentId: EnvironmentId | null;
+}): ReactNode {
+  const clear =
+    environmentId === null ? null : (
+      <Button size="xs" variant="outline" onClick={() => setSshTarget(environmentId, null)}>
+        <T>Stop using it</T>
+      </Button>
+    );
+  if (ssh.missing !== null)
+    return (
+      <span role="status" className="flex flex-wrap items-center gap-2">
+        <span>
+          <T>
+            SSH host <Var>{ssh.missing}</Var> is no longer in LibraOS Engine, so tasks run on this
+            machine.
+          </T>
+        </span>
+        {clear}
+      </span>
+    );
+  if (ssh.refused !== null)
+    return (
+      <span role="status" className="flex flex-wrap items-center gap-2">
+        <span>
+          <T>
+            SSH host <Var>{ssh.refused.name}</Var> is not allowed (<Var>{ssh.refused.why}</Var>), so
+            tasks run on this machine.
+          </T>
+        </span>
+        {clear}
+      </span>
+    );
+  if (!ssh.supported || ssh.hosts.length > 0) return null;
+  return (
+    <span className="block">
+      <T>
+        To run tasks on a computer of yours over SSH, add it with{" "}
+        <code>libraos-engine env add ssh NAME user@host</code>.
+      </T>
+    </span>
+  );
+}
+
 function AccountRunTasksOn({
   environmentId,
+  ssh,
   setting,
   otherAccount,
   freeAccount,
@@ -109,6 +216,7 @@ function AccountRunTasksOn({
   onChanged,
 }: {
   readonly environmentId: EnvironmentId | null;
+  readonly ssh: SshTargets;
   /** The setting tasks follow: This machine when either account says so. */
   readonly setting: LibraosCloudRouteSetting;
   /** Engine's Cloud Workers account, when it says otherwise than the sign-in. */
@@ -121,12 +229,18 @@ function AccountRunTasksOn({
 }) {
   const gt = useGT();
   const change = useSetLibraosCloudRoute(environmentId);
-  const items: Record<LibraosCloudRouteSetting, string> = {
+  const items: Record<string, string> = {
     auto: freeAccount
       ? gt`Cloud Workers first, paid from credits (falls back to this machine)`
       : gt`Cloud Workers first (falls back to this machine)`,
     local: gt`This machine`,
+    ...sshItemLabels(ssh, gt),
   };
+  // A host chosen on this machine beats the account's setting here.
+  const value = runOnValue(ssh, setting);
+  // The account's choice is locked; the SSH host is this machine's own, so it stays choosable, and
+  // the account's current choice clears it.
+  const locked = !change.canChange || change.saving || admin !== null;
   return (
     <SettingsRow
       id="workers-run-on"
@@ -149,6 +263,7 @@ function AccountRunTasksOn({
               {change.error}
             </span>
           ) : null}
+          <SshHostNote ssh={ssh} environmentId={environmentId} />
         </span>
       }
       status={
@@ -172,20 +287,26 @@ function AccountRunTasksOn({
       }
       control={
         <Select
-          value={setting}
+          value={value}
           items={items}
-          disabled={!change.canChange || change.saving || admin !== null}
-          onValueChange={(value) => {
-            if ((value === "auto" || value === "local") && value !== setting)
-              void change.set(value).then(onChanged);
+          disabled={locked && ssh.hosts.length === 0 && ssh.wanted === null}
+          onValueChange={(next) => {
+            if (chooseSshTarget(next, ssh, environmentId)) return;
+            if ((next === "auto" || next === "local") && next !== setting && !locked)
+              void change.set(next).then(onChanged);
           }}
         >
           <SelectTrigger aria-label={gt`Run tasks on`}>
             <SelectValue />
           </SelectTrigger>
           <SelectPopup>
-            <SelectItem value="auto">{items.auto}</SelectItem>
-            <SelectItem value="local">{items.local}</SelectItem>
+            <SelectItem value="auto" disabled={locked && setting !== "auto"}>
+              {items.auto}
+            </SelectItem>
+            <SelectItem value="local" disabled={locked && setting !== "local"}>
+              {items.local}
+            </SelectItem>
+            <SshHostItems ssh={ssh} />
           </SelectPopup>
         </Select>
       }
@@ -193,34 +314,50 @@ function AccountRunTasksOn({
   );
 }
 
-function LocalRunTasksOn({ linked }: { readonly linked: boolean | null }) {
+function LocalRunTasksOn({
+  environmentId,
+  linked,
+  ssh,
+}: {
+  readonly environmentId: EnvironmentId | null;
+  readonly linked: boolean | null;
+  readonly ssh: SshTargets;
+}) {
   const gt = useGT();
   const runTasksOn = useClientSettings((settings) => settings.agentdRunTasksOn);
   const runOnItems: Record<AgentdRunTasksOn, string> = {
     local: gt`This machine`,
     cloud: gt`Cloud Workers`,
   };
+  const items: Record<string, string> = { ...runOnItems, ...sshItemLabels(ssh, gt) };
+  const value = runOnValue(ssh, runTasksOn);
   return (
     <SettingsRow
       id="workers-run-on"
       title={gt`Run tasks on`}
       description={
-        linked === true ? (
-          <T>Where Hand to a worker starts a task. You can change it for each task.</T>
-        ) : (
-          <T>
-            Cloud Workers need LibraOS Engine set up and your LibraOS account linked under Cloud
-            Workers below.
-          </T>
-        )
+        <span className="space-y-1">
+          <span className="block">
+            {linked === true ? (
+              <T>Where Hand to a worker starts a task. You can change it for each task.</T>
+            ) : (
+              <T>
+                Cloud Workers need LibraOS Engine set up and your LibraOS account linked under Cloud
+                Workers below.
+              </T>
+            )}
+          </span>
+          <SshHostNote ssh={ssh} environmentId={environmentId} />
+        </span>
       }
       control={
         <Select
-          value={runTasksOn}
-          items={runOnItems}
-          onValueChange={(value) => {
-            if (value === "local" || value === "cloud")
-              void updateClientSettings({ agentdRunTasksOn: value });
+          value={value}
+          items={items}
+          onValueChange={(next) => {
+            if (chooseSshTarget(next, ssh, environmentId)) return;
+            if (next === "local" || next === "cloud")
+              void updateClientSettings({ agentdRunTasksOn: next });
           }}
         >
           <SelectTrigger aria-label={gt`Run tasks on`}>
@@ -231,9 +368,17 @@ function LocalRunTasksOn({ linked }: { readonly linked: boolean | null }) {
             <SelectItem value="cloud" disabled={linked !== true}>
               {runOnItems.cloud}
             </SelectItem>
+            <SshHostItems ssh={ssh} />
           </SelectPopup>
         </Select>
       }
     />
+  );
+}
+
+/** The trigger's text for each host. */
+function sshItemLabels(ssh: SshTargets, gt: ReturnType<typeof useGT>): Record<string, string> {
+  return Object.fromEntries(
+    ssh.hosts.map((host) => [sshTargetValue(host), gt`SSH host ${{ name: host.name }}`]),
   );
 }

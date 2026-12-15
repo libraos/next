@@ -48,6 +48,18 @@ import { EMPTY_TASK_FIELDS, storedAcceptLength, TASK_ACCEPT_STORED_LIMIT } from 
 import { TaskDraftCard } from "./TaskDraftCard";
 
 const state = vi.hoisted(() => ({
+  ssh: {
+    supported: true,
+    hosts: [] as Array<{
+      name: string;
+      user: string;
+      host: string;
+      port: number;
+      lastConnect: string | null;
+      refused: string | null;
+    }>,
+    modelMissing: {} as Record<string, string>,
+  },
   start: vi.fn(),
   link: vi.fn(),
   retryStart: vi.fn(),
@@ -161,6 +173,7 @@ vi.mock("~/lib/agentdState", async () => {
       error: null,
     }),
     useAgentdTaskDefaults: () => ({ data: state.defaults }),
+    useAgentdSshHosts: () => ({ data: state.ssh }),
     useAgentdGitIdentity: (cwd: string | null) => {
       // A refresh reads the identity again, as the real query does.
       const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -338,6 +351,7 @@ function setup(
   state.githubWait.mockReset();
   state.others = [];
   state.defaults = { estimate: null, check: null };
+  state.ssh = { supported: true, hosts: [], modelMissing: {} };
   state.gateway = false;
   state.account = null;
   state.signInStart.mockReset();
@@ -3828,6 +3842,136 @@ it("keeps a drafted task's Run on this machine through Claude folder trust", asy
   expect(first).not.toHaveProperty("where");
   expect(trusted).toMatchObject({ worker: "claude", trustClaudeFolder: true });
   expect(trusted).not.toHaveProperty("where");
+});
+
+it("starts a task on the SSH host Settings chose, minutes only, never routed, and can run it here", async () => {
+  setupRouting();
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:box" },
+    agentdDefaultBudget: "45m,$3",
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
+    modelMissing: {},
+  };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await expect.element(page.getByLabelText("Run on")).toHaveTextContent("SSH host box");
+  await expect.element(page.getByText(/Runs on ann@box\.example\.com/)).toBeVisible();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  // The summary names the host and the minutes Start sends, never the default's dollars.
+  await expect.element(page.getByText(/^SSH host box · .*time limit 45 min/)).toBeVisible();
+  await expect
+    .element(page.getByText("No dollar limit: a task on an SSH host counts minutes only."))
+    .toBeVisible();
+  await expect.element(page.getByText(/\$3\.00/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
+  const sent = state.start.mock.lastCall?.[0]?.input;
+  expect(sent).toMatchObject({ target: "ssh:box", cwd: "/repo/worktrees/export" });
+  expect(sent.budget).toMatch(/^\d+m$/);
+  expect(sent).not.toHaveProperty("where");
+  expect(sent).not.toHaveProperty("workspace");
+});
+
+it("names the SSH host in a drafted task's card", async () => {
+  setup("feature/export", false);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:box" },
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
+    modelMissing: {},
+  };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={drafted} />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await expect
+    .element(card.getByText("SSH host box · opencode · time limit 60 min · check: pnpm test"))
+    .toBeVisible();
+});
+
+it("says before Start that an SSH task's worker has no model key, and starts nothing", async () => {
+  setupRouting();
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:box" },
+    agentdDefaultBudget: "45m",
+  });
+  state.ssh = {
+    supported: true,
+    hosts: [
+      {
+        name: "box",
+        user: "ann",
+        host: "box.example.com",
+        port: 22,
+        lastConnect: null,
+        refused: null,
+      },
+    ],
+    modelMissing: { claude: "set [dispatch] claude_base_url and claude_key_file" },
+  };
+  state.worker = "claude";
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await expect
+    .element(
+      page.getByText(/needs a model key LibraOS Engine can send: set \[dispatch\] claude_base_url/),
+    )
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+  expect(state.start).not.toHaveBeenCalled();
+});
+
+it("runs a task here when the SSH host Settings chose is gone", async () => {
+  setupRouting();
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    agentdRunTasksTargets: { [thread.environmentId]: "ssh:old" },
+  });
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-aabbcc", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
+  await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByText("Started task hof-aabbcc.")).toBeVisible();
+  const sent = state.start.mock.lastCall?.[0]?.input;
+  expect(sent).not.toHaveProperty("target");
+  expect(sent).not.toHaveProperty("where");
 });
 
 it("starts an automatic task bound for Cloud Workers past this machine's worker checks", async () => {

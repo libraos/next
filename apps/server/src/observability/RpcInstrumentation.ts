@@ -303,6 +303,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdAnswerApproval]: "agentd",
   [WS_METHODS.agentdInbox]: "agentd",
   [WS_METHODS.agentdPeople]: "agentd",
+  [WS_METHODS.agentdSshHosts]: "agentd",
   [WS_METHODS.agentdConnectAgent]: "agentd",
   [WS_METHODS.agentdJoinTeam]: "agentd",
   [WS_METHODS.agentdBackupCreate]: "agentd",
