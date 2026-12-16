@@ -7,7 +7,8 @@ a Connect your apps step; Continue to Connectors finishes setup and opens Custom
 Change your field, on either page, asks again; Settings → About → Welcome page reopens it. The
 field is kept in this device's local storage, like the Welcome page's project picks. A Set up link
 for an agent or a project import shortcut opens the coding page whatever field is saved, and
-leaves the saved field as it is.
+leaves the saved field as it is. A field picked on the page wins over those shortcuts, and any
+field but engineering clears saved project picks so they do not reopen the coding page.
 
 - `apps/web/src/components/onboarding/WelcomePage.tsx` — Ask for the field first, show the plain setup for every field but engineering, and add Change your field to the coding page.
 - `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — Pin existing cases to Engineer and cover the question, each route, changing the field, and the shortcuts over a saved field.

@@ -508,6 +508,22 @@ it("a project import shortcut opens the coding setup even when another field is 
   expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("sales"));
 });
 
+it("a field changed on the page wins over a saved project pick", async () => {
+  using _now = setup();
+  localStorage.setItem(
+    welcomeImportSelectionKey(primaryId),
+    JSON.stringify({ knownKeys: [], keys: [], optedOut: false }),
+  );
+  await using screen = await mountWelcome({ findProjects: false });
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  await click("Change your field");
+  await click("Legal");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
+  await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+  expect(pageText()).not.toContain("Claude Code");
+  expect(localStorage.getItem(welcomeImportSelectionKey(primaryId))).toBeNull();
+});
+
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
   using _now = setup();
   appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
