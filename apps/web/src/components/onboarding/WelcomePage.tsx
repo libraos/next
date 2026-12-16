@@ -72,10 +72,10 @@ import {
 } from "../../onboarding/welcomePage.logic";
 import {
   StoredWelcomeImportSelection,
-  WELCOME_SETUP_PATH_KEY,
+  WELCOME_ROLE_KEY,
   type WelcomeImportSelection,
   welcomeImportSelectionKey,
-  WelcomeSetupPath,
+  WelcomeRole,
 } from "../../onboarding/welcomeState";
 import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
@@ -111,7 +111,7 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { WelcomeLibraosRow } from "../agentd/WelcomeLibraosRow";
-import { WelcomeChatSetup, WelcomeSetupQuestion } from "../agentd/WelcomeSetupPath";
+import { WelcomeChatSetup, WelcomeRoleQuestion } from "../agentd/WelcomeSetupPath";
 import { ConnectEndpointScreen } from "./ConnectEndpointScreen";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -164,11 +164,17 @@ export function WelcomePage({
   const [scanRequested, setScanRequested] = useState(
     () => storedSelection !== null || reviewProjects,
   );
-  const [setupPath, setSetupPath] = useLocalStorage(WELCOME_SETUP_PATH_KEY, null, WelcomeSetupPath);
-  // An agent's Set up or a project import shortcut came for the coding setup, so it is not asked.
-  const path =
-    setupPath ??
-    (reviewProjects || setupInstanceId !== undefined || storedSelection !== null ? "code" : null);
+  const [role, setRole] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  // Asking again replaces the question with the coding setup only until a field is picked.
+  const [askingRole, setAskingRole] = useState(false);
+  // An agent's Set up or a project import shortcut asks for the coding setup whatever the field.
+  const codingShortcut =
+    reviewProjects || setupInstanceId !== undefined || storedSelection !== null;
+  const path = askingRole ? null : codingShortcut || role === "engineer" ? "code" : role;
+  const chooseRole = (next: NonNullable<WelcomeRole>) => {
+    setAskingRole(false);
+    setRole(next);
+  };
   const scans = useProjectScans(scanRequested ? [environmentId] : []);
   // The page keeps its own copy, so a failed write (a full quota) cannot undo a choice.
   const [importSelection, setImportSelectionState] = useState(storedSelection);
@@ -330,10 +336,11 @@ export function WelcomePage({
                       <T>Welcome to LibraOS Next</T>
                     </h1>
                     {path === null ? (
-                      <WelcomeSetupQuestion onChoose={setSetupPath} />
+                      <WelcomeRoleQuestion onChoose={chooseRole} />
                     ) : (
                       <WelcomeChatSetup
                         environmentId={environmentId}
+                        role={path}
                         gatewayLink={<Link to="." search={{ screen: "gateway" }} hash={true} />}
                         busy={chatFinishing}
                         onContinue={() => {
@@ -346,7 +353,7 @@ export function WelcomePage({
                           });
                         }}
                         onSkip={() => void finish()}
-                        onChangePath={() => setSetupPath("code")}
+                        onChangeRole={() => setAskingRole(true)}
                       />
                     )}
                     <TelemetryNotice environmentId={environmentId} />
@@ -402,9 +409,9 @@ export function WelcomePage({
                       <button
                         type="button"
                         className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                        onClick={() => setSetupPath("chat")}
+                        onClick={() => setAskingRole(true)}
                       >
-                        <T>I do not write code</T>
+                        <T>Change your field</T>
                       </button>
                     </div>
                     <div className="mt-7 flex justify-center">

@@ -197,7 +197,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ) => state[command]) as never,
 }));
 
-import { WELCOME_SETUP_PATH_KEY, welcomeImportSelectionKey } from "../../onboarding/welcomeState";
+import { WELCOME_ROLE_KEY, welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { WelcomePage } from "./WelcomePage";
 
@@ -404,23 +404,24 @@ function setup() {
     command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   }
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
-  // Most cases are about the coding setup; the setup question has its own cases.
-  localStorage.setItem(WELCOME_SETUP_PATH_KEY, JSON.stringify("code"));
+  // Most cases are about the coding setup; the field question has its own cases.
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("engineer"));
   state.libraosConnected = false;
   state.navigate.mockReset();
   return now;
 }
 
-it("asks whether you write code; No shows sign-in and connectors with no agent or terminal", async () => {
+it("asks for a field; Legal shows sign-in and connectors with no agent, project or terminal", async () => {
   using _now = setup();
-  localStorage.removeItem(WELCOME_SETUP_PATH_KEY);
+  localStorage.removeItem(WELCOME_ROLE_KEY);
   appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);
   await using screen = await mountWelcome({ findProjects: false });
-  await expect.element(screen.getByText("Do you write code in this app?")).toBeVisible();
+  await expect.element(screen.getByText("What is your field?")).toBeVisible();
   expect(pageText()).not.toContain("Claude Code");
+  expect(pageText()).not.toMatch(/write code/u);
 
-  await screen.getByRole("button", { name: /^No, I want to chat/u }).click();
-  expect(localStorage.getItem(WELCOME_SETUP_PATH_KEY)).toBe(JSON.stringify("chat"));
+  await click("Legal");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
   await expect.element(screen.getByText("Connect your apps")).toBeVisible();
   for (const developerOnly of ["Claude Code", "Codex", "Git", "terminal", "Find my projects"]) {
     expect(pageText()).not.toContain(developerOnly);
@@ -433,9 +434,23 @@ it("asks whether you write code; No shows sign-in and connectors with no agent o
   expect(state.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/plugins" }));
 });
 
-it("signed in to LibraOS on the chat path, Continue finishes setup and opens Connectors", async () => {
+it("Skip and Other get the plain LibraOS setup", async () => {
   using _now = setup();
-  localStorage.setItem(WELCOME_SETUP_PATH_KEY, JSON.stringify("chat"));
+  for (const choice of ["Skip", "Other"]) {
+    localStorage.removeItem(WELCOME_ROLE_KEY);
+    await using screen = await mountWelcome({ findProjects: false });
+    await click(choice);
+    expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(
+      JSON.stringify(choice === "Skip" ? "skipped" : "other"),
+    );
+    await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+    expect(pageText()).not.toContain("Claude Code");
+  }
+});
+
+it("signed in to LibraOS on the plain setup, Continue finishes setup and opens Connectors", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("finance"));
   state.libraosConnected = true;
   await using _screen = await mountWelcome({ findProjects: false });
   await click("Continue to Connectors");
@@ -446,19 +461,51 @@ it("signed in to LibraOS on the chat path, Continue finishes setup and opens Con
   expect(state.createProject).not.toHaveBeenCalled();
 });
 
-it("Yes keeps the coding setup, and either path can switch to the other", async () => {
+it("Engineer keeps the coding setup, and the field can be changed from either page", async () => {
   using _now = setup();
-  localStorage.removeItem(WELCOME_SETUP_PATH_KEY);
+  localStorage.removeItem(WELCOME_ROLE_KEY);
   await using screen = await mountWelcome({ findProjects: false });
-  await screen.getByRole("button", { name: /^Yes, I write code/u }).click();
-  expect(localStorage.getItem(WELCOME_SETUP_PATH_KEY)).toBe(JSON.stringify("code"));
+  await click("Engineer or developer");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("engineer"));
   await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
   expect(pageText()).toContain("Bring in your projects");
 
-  await click("I do not write code");
+  await click("Change your field");
+  await click("Operations");
   await expect.element(screen.getByText("Connect your apps")).toBeVisible();
-  await click("I write code: set up coding agents");
+  await click("Change your field");
+  await click("Engineer or developer");
   await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+});
+
+it("an agent's Set up opens the coding setup even when another field is saved, and keeps it", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("legal"));
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage
+        environmentId={primaryId}
+        onDone={state.onDone}
+        setupInstanceId={readyClaude.instanceId}
+      />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  expect(pageText()).not.toContain("Connect your apps");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
+});
+
+it("a project import shortcut opens the coding setup even when another field is saved", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("sales"));
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage environmentId={primaryId} onDone={state.onDone} reviewProjects />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  expect(pageText()).not.toContain("Connect your apps");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("sales"));
 });
 
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {

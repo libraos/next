@@ -1108,7 +1108,7 @@ const SETTINGS_SEARCH_ITEMS = [
     primaryEnvironmentOnly: true,
     searchTerms: [
       msg(
-        "onboarding setup first run getting started agents import projects write code connectors",
+        "onboarding setup first run getting started agents import projects field role connectors",
       ),
     ],
   },

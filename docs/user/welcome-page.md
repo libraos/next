@@ -16,20 +16,23 @@ If LibraOS Next cannot read your saved settings, it shows **Could not read setti
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
-## Do you write code in this app?
+## Your field
 
-The page first asks **Do you write code in this app?**
+The page first asks **What is your field?**: Legal, Finance and accounting,
+Sales and marketing, Operations, Engineer or developer, or Other. Your field
+only picks what setup recommends; it never limits what you can use later.
 
-- **No, I want to chat and use my apps** keeps setup to two steps with nothing
+- **Engineer or developer** shows the agents and projects described below.
+- Every other field, **Other** and **Skip** keep setup to two steps with nothing
   to install: sign in to LibraOS, which gives you models through the LibraOS
   Gateway, then **Continue to Connectors** to add the apps you use, such as a
   case or document system, and sign in to them in your browser. Coding agents,
   projects and terminals are not shown.
-- **Yes, I write code** shows the agents and projects described below.
 
-The answer is kept on this device. To change it, open the Welcome page again
-from **Settings → About** and choose **I do not write code** or **I write code:
-set up coding agents**.
+Your field is kept on this device. To change it, open the Welcome page again
+from **Settings → About** and choose **Change your field**. Setting up an agent
+from a chat, or importing projects from **Settings → Projects**, always opens
+the agents and projects setup.
 
 ## Agents
 

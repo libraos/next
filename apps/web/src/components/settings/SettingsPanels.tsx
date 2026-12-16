@@ -2611,7 +2611,7 @@ export function AboutSettingsPanel() {
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}
-            description={gt`See your agents and import projects, or switch between setup for coding and setup for chat only.`}
+            description={gt`See your agents and import projects, or change your field to get the setup that fits it.`}
             control={
               <Button size="sm" variant="outline" render={<Link to="/welcome" />}>
                 <T context="verb, opens a page">Open</T>

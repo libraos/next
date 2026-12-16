@@ -16,15 +16,24 @@ export type WelcomeImportSelection = typeof WelcomeImportSelection.Type;
 
 export const StoredWelcomeImportSelection = Schema.NullOr(WelcomeImportSelection);
 
-/**
- * The answer to "Do you write code in this app?": `code` keeps the agents and projects setup,
- * `chat` is the short path of a LibraOS sign-in and connectors with nothing to install. Null
- * until answered. Kept on this device, so it outlives the first run and can be changed.
- */
-export const WelcomeSetupPath = Schema.NullOr(Schema.Literals(["code", "chat"]));
-export type WelcomeSetupPath = typeof WelcomeSetupPath.Type;
+export const WELCOME_ROLES = [
+  "legal",
+  "finance",
+  "sales",
+  "operations",
+  "engineer",
+  "other",
+] as const;
 
-export const WELCOME_SETUP_PATH_KEY = "t3code:welcome-setup-path";
+/**
+ * The person's field, asked first on the Welcome page, or `skipped`. Null until answered. It only
+ * picks what setup recommends: `engineer` gets the coding agents and projects setup, every other
+ * answer the LibraOS sign-in and connectors, with nothing to install. Kept on this device.
+ */
+export const WelcomeRole = Schema.NullOr(Schema.Literals([...WELCOME_ROLES, "skipped"]));
+export type WelcomeRole = typeof WelcomeRole.Type;
+
+export const WELCOME_ROLE_KEY = "t3code:welcome-role";
 
 export const welcomeImportSelectionKey = (environmentId: EnvironmentId) =>
   `t3code:welcome-import-selection:${environmentId}`;

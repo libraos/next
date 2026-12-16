@@ -1,85 +1,84 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { CodeIcon, MessagesSquareIcon, PlugIcon } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
+import { PlugIcon } from "lucide-react";
+import type { ReactElement } from "react";
 
 import { useLibraosGatewayConnected } from "../../lib/libraosGatewayState";
+import { WELCOME_ROLES, type WelcomeRole } from "../../onboarding/welcomeState";
 import { Button } from "../ui/button";
 import { WelcomeLibraosRow } from "./WelcomeLibraosRow";
 
-/** The Welcome page's first question; the answer picks the setup that follows. */
-export function WelcomeSetupQuestion({
+type Role = (typeof WELCOME_ROLES)[number];
+
+function useRoleLabels(): Record<Role, string> {
+  const gt = useGT();
+  return {
+    legal: gt({ context: "a person's field of work" })`Legal`,
+    finance: gt`Finance and accounting`,
+    sales: gt`Sales and marketing`,
+    operations: gt({ context: "a person's field of work" })`Operations`,
+    engineer: gt`Engineer or developer`,
+    other: gt({ context: "a person's field of work" })`Other`,
+  };
+}
+
+/** The Welcome page's first question; the answer only picks what setup recommends. */
+export function WelcomeRoleQuestion({
   onChoose,
 }: {
-  readonly onChoose: (path: "code" | "chat") => void;
+  readonly onChoose: (role: NonNullable<WelcomeRole>) => void;
 }) {
+  const gt = useGT();
+  const labels = useRoleLabels();
   return (
-    <section className="space-y-2.5">
-      <h2 className="mb-4 text-center text-base font-medium text-foreground">
-        <T>Do you write code in this app?</T>
+    <section aria-label={gt`Your field`}>
+      <h2 className="text-center text-base font-medium text-foreground">
+        <T>What is your field?</T>
       </h2>
-      <Choice
-        icon={<MessagesSquareIcon className="size-5" />}
-        title={<T>No, I want to chat and use my apps</T>}
-        detail={
-          <T>Sign in, connect the apps you use, and chat. Nothing to install on this computer.</T>
-        }
-        onClick={() => onChoose("chat")}
-      />
-      <Choice
-        icon={<CodeIcon className="size-5" />}
-        title={<T>Yes, I write code</T>}
-        detail={<T>Set up coding agents and bring in your projects.</T>}
-        onClick={() => onChoose("code")}
-      />
+      <p className="mt-1 mb-4 text-center text-xs text-muted-foreground">
+        <T>Setup recommends what fits it. You can change it later.</T>
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {WELCOME_ROLES.map((role) => (
+          <button
+            key={role}
+            type="button"
+            className="rounded-lg border bg-card px-4 py-3 text-start text-sm font-medium text-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={() => onChoose(role)}
+          >
+            {labels[role]}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex justify-center">
+        <Button variant="ghost" size="sm" onClick={() => onChoose("skipped")}>
+          {gt({ context: "verb, skips choosing a field" })`Skip`}
+        </Button>
+      </div>
     </section>
   );
 }
 
-function Choice({
-  icon,
-  title,
-  detail,
-  onClick,
-}: {
-  readonly icon: ReactNode;
-  readonly title: ReactNode;
-  readonly detail: ReactNode;
-  readonly onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="flex w-full items-center gap-3 rounded-lg border bg-card px-4 py-3 text-start hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-      onClick={onClick}
-    >
-      <span className="shrink-0 text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-foreground">{title}</span>
-        <span className="block text-xs leading-relaxed text-muted-foreground">{detail}</span>
-      </span>
-    </button>
-  );
-}
-
 /**
- * Setup for someone who does not write code: a LibraOS sign-in gives the models through the
- * Gateway, so no coding agent, Git or terminal is asked for. Continue opens Connectors.
+ * Setup for every field but engineering: a LibraOS sign-in gives the models through the Gateway,
+ * so no coding agent, Git or terminal is asked for. Continue opens Connectors.
  */
 export function WelcomeChatSetup({
   environmentId,
+  role,
   gatewayLink,
   busy,
   onContinue,
   onSkip,
-  onChangePath,
+  onChangeRole,
 }: {
   readonly environmentId: EnvironmentId;
+  readonly role: Exclude<WelcomeRole, "engineer" | null>;
   readonly gatewayLink: ReactElement;
   readonly busy: boolean;
   readonly onContinue: () => void;
   readonly onSkip: () => void;
-  readonly onChangePath: () => void;
+  readonly onChangeRole: () => void;
 }) {
   const gt = useGT();
   const connected = useLibraosGatewayConnected(environmentId);
@@ -107,14 +106,14 @@ export function WelcomeChatSetup({
           {busy ? gt`Starting…` : gt`Continue to Connectors`}
         </Button>
       </div>
-      <div className="mt-2 flex flex-wrap justify-center gap-x-2">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2">
         {connected ? null : (
           <Button variant="ghost" size="sm" disabled={busy} onClick={onSkip}>
             <T>Skip for now</T>
           </Button>
         )}
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onChangePath}>
-          <T>I write code: set up coding agents</T>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={onChangeRole}>
+          {role === "skipped" ? gt`Choose your field` : gt`Change your field`}
         </Button>
       </div>
     </section>
