@@ -813,7 +813,7 @@ it("lists the setup steps, only the agent required, and lets an optional step be
   localStorage.removeItem(setupStepChoicesKey(primaryId));
   await using screen = await mountWelcome({ findProjects: false });
   const steps = screen.getByRole("region", { name: "Setup steps" });
-  await expect.element(steps.getByText("1 of 5 done")).toBeVisible();
+  await expect.element(steps.getByText("1 of 6 done")).toBeVisible();
   const agent = steps.getByRole("listitem", { name: "Connect an agent" });
   await expect.element(agent.getByText("Done", { exact: true })).toBeVisible();
   expect(agent.getByRole("button", { name: "Skip: Connect an agent" }).all()).toHaveLength(0);
@@ -837,7 +837,7 @@ it("keeps a step to do while its setup is not real: rejected key, blocked notifi
   using _permission = vi.spyOn(Notification, "permission", "get").mockReturnValue("denied");
   await using screen = await mountWelcome({ findProjects: false });
   const steps = screen.getByRole("region", { name: "Setup steps" });
-  await expect.element(steps.getByText("1 of 5 done")).toBeVisible();
+  await expect.element(steps.getByText("1 of 6 done")).toBeVisible();
 
   const libraos = steps.getByRole("listitem", { name: "Sign in to LibraOS" });
   await expect.element(libraos.getByText(/rejected this computer's key/u)).toBeVisible();
@@ -854,10 +854,52 @@ it("keeps a step to do while its setup is not real: rejected key, blocked notifi
   expect(skills.element().dataset.status).toBe("todo");
   await skills.getByRole("button", { name: "Mark done: Choose skills" }).click();
   await expect.element(skills.getByText("Done", { exact: true })).toBeVisible();
-  await expect.element(steps.getByText("2 of 5 done")).toBeVisible();
+  await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
   await skills.getByRole("button", { name: "Undo done: Choose skills" }).click();
   await expect
     .element(skills.getByRole("button", { name: "Mark done: Choose skills" }))
     .toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("reads a chosen default agent and a switched-on connector from this computer's settings", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    environment: { platform: { os: "darwin" } },
+    settings: {
+      providerInstances: {},
+      defaultModelSelection: { instanceId: "claudeAgent", model: "claude-sonnet-4-6" },
+      mcpServers: {
+        off: { enabled: false, transport: { type: "http", url: "https://off.example" } },
+      },
+    },
+  });
+  await using screen = await mountWelcome({ findProjects: false });
+  const steps = screen.getByRole("region", { name: "Setup steps" });
+  const defaultAgent = steps.getByRole("listitem", { name: "Choose a default agent" });
+  await expect.element(defaultAgent.getByText("Done", { exact: true })).toBeVisible();
+  const connectors = steps.getByRole("listitem", { name: "Connect tools" });
+  expect(connectors.element().dataset.status).toBe("todo");
+  await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
+
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    environment: { platform: { os: "darwin" } },
+    settings: {
+      providerInstances: {},
+      defaultModelSelection: null,
+      mcpServers: {
+        docs: { enabled: true, transport: { type: "http", url: "https://docs.example" } },
+      },
+    },
+  });
+  await expect.element(connectors.getByText("Done", { exact: true })).toBeVisible();
+  expect(connectors.getByRole("button", { name: "Undo done: Connect tools" }).all()).toHaveLength(
+    0,
+  );
+  await expect
+    .element(defaultAgent.getByRole("link", { name: "Choose" }))
+    .toHaveAttribute("href", "/settings/general#default-model");
+  await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
   localStorage.removeItem(setupStepChoicesKey(primaryId));
 });

@@ -12,6 +12,8 @@ import {
 
 const nothing: SetupStepFacts = {
   agentReady: false,
+  defaultAgentChosen: false,
+  connectorsConfigured: false,
   libraos: "signedOut",
   notificationsWanted: false,
   notificationPermission: "default",
@@ -33,13 +35,14 @@ describe("resolveSetupSteps", () => {
     expect(result.steps.filter((step) => step.required).map((step) => step.id)).toEqual(["agent"]);
     expect(statuses(result)).toEqual({
       agent: "done",
+      defaultAgent: "todo",
       libraos: "todo",
       connectors: "todo",
       skills: "todo",
       notifications: "done",
     });
     expect(result.doneCount).toBe(2);
-    expect(result.remainingCount).toBe(3);
+    expect(result.remainingCount).toBe(4);
   });
 
   it("skips optional steps, never the agent, and Undo brings them back", () => {
@@ -51,7 +54,7 @@ describe("resolveSetupSteps", () => {
       agent: "todo",
       libraos: "skipped",
     });
-    expect(resolveSetupSteps(nothing, choices).remainingCount).toBe(4);
+    expect(resolveSetupSteps(nothing, choices).remainingCount).toBe(5);
 
     choices = unskipSetupStep(choices, "libraos");
     expect(statuses(resolveSetupSteps(nothing, choices)).libraos).toBe("todo");
@@ -106,5 +109,27 @@ describe("resolveSetupSteps", () => {
     });
     choices = unconfirmSetupStep(choices, "skills");
     expect(statuses(resolveSetupSteps(nothing, choices)).skills).toBe("todo");
+  });
+
+  it("counts a default agent only once a default model is saved", () => {
+    expect(statuses(resolveSetupSteps(nothing, EMPTY_SETUP_STEP_CHOICES)).defaultAgent).toBe(
+      "todo",
+    );
+    const chosen = resolveSetupSteps(
+      { ...nothing, defaultAgentChosen: true },
+      EMPTY_SETUP_STEP_CHOICES,
+    );
+    expect(statuses(chosen).defaultAgent).toBe("done");
+    expect(chosen.steps.find((step) => step.id === "defaultAgent")?.required).toBe(false);
+    // Not something to tick by hand: the setting is the answer.
+    expect(confirmSetupStep(EMPTY_SETUP_STEP_CHOICES, "defaultAgent").confirmed).toEqual([]);
+  });
+
+  it("counts connectors done from a configured MCP server, with no Undo to offer", () => {
+    const step = resolveSetupSteps(
+      { ...nothing, connectorsConfigured: true },
+      EMPTY_SETUP_STEP_CHOICES,
+    ).steps.find((candidate) => candidate.id === "connectors");
+    expect(step).toMatchObject({ status: "done", confirmable: false });
   });
 });

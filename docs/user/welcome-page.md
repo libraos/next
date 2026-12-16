@@ -60,11 +60,15 @@ agent later in **Settings → Providers**.
 Below the agents, **Setup steps** shows what is done and what is left. Only
 an agent is required; the other steps are optional and each says what it adds:
 
+- **Choose a default agent** opens **Settings → General** at **Model**, the
+  agent and model new threads start with. Until you choose, the app picks one
+  that is ready.
 - **Sign in to LibraOS** opens the LibraOS Gateway screen. It stays open while
   the Gateway rejects this computer's key, so you can sign in again.
 - **Connect tools** and **Choose skills** open **Customize** on Connectors or
-  Skills. When you have set up what you need, select **Mark done**; **Undo**
-  takes it back.
+  Skills. **Connect tools** is done once a connector added for every agent is
+  switched on. For connectors an agent set up on its own, and for skills, select
+  **Mark done** when you have what you need; **Undo** takes it back.
 - **Allow notifications** asks your system for permission and turns on
   **Thread notifications**. If your browser or system blocks notifications
   later, the step shows as not done again.

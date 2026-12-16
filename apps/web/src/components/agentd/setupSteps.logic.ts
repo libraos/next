@@ -3,12 +3,22 @@ import * as Schema from "effect/Schema";
 
 import type { LibraosConnection } from "./libraosAccount.logic";
 
-const SETUP_STEP_IDS = ["agent", "libraos", "connectors", "skills", "notifications"] as const;
+const SETUP_STEP_IDS = [
+  "agent",
+  "defaultAgent",
+  "libraos",
+  "connectors",
+  "skills",
+  "notifications",
+] as const;
 export type SetupStepId = (typeof SETUP_STEP_IDS)[number];
 
 /** Only an agent is needed to use the app; every other step adds something on top. */
 const REQUIRED_STEPS: ReadonlySet<SetupStepId> = new Set(["agent"]);
-/** Steps with no single "configured" state to read: only the user can say they are done. */
+/**
+ * Steps whose state the app cannot fully read: the agents' own connectors and skills live outside
+ * its settings, so the user can say they are done.
+ */
 const CONFIRMABLE_STEPS: ReadonlySet<SetupStepId> = new Set(["connectors", "skills"]);
 
 export type SetupStepStatus = "done" | "skipped" | "todo";
@@ -29,6 +39,10 @@ export type NotificationPermissionState = NotificationPermission | "unsupported"
 
 export interface SetupStepFacts {
   readonly agentReady: boolean;
+  /** A default model for new threads is saved, rather than picked automatically. */
+  readonly defaultAgentChosen: boolean;
+  /** This computer gives every agent at least one MCP server that is switched on. */
+  readonly connectorsConfigured: boolean;
   readonly libraos: LibraosConnection["kind"];
   readonly notificationsWanted: boolean;
   readonly notificationPermission: NotificationPermissionState;
@@ -50,19 +64,23 @@ export interface SetupStep {
 export function resolveSetupSteps(facts: SetupStepFacts, choices: SetupStepChoices) {
   const doneByFact: Record<SetupStepId, boolean> = {
     agent: facts.agentReady,
+    defaultAgent: facts.defaultAgentChosen,
     libraos: facts.libraos === "connected",
-    connectors: choices.confirmed.includes("connectors"),
-    skills: choices.confirmed.includes("skills"),
+    connectors: facts.connectorsConfigured,
+    skills: false,
     notifications: facts.notificationsWanted && facts.notificationPermission === "granted",
   };
   const steps: SetupStep[] = SETUP_STEP_IDS.map((id) => {
     const required = REQUIRED_STEPS.has(id);
-    const status: SetupStepStatus = doneByFact[id]
-      ? "done"
-      : !required && choices.skipped.includes(id)
-        ? "skipped"
-        : "todo";
-    return { id, required, confirmable: CONFIRMABLE_STEPS.has(id), status };
+    // Undo is offered only where the user's word is what made the step done.
+    const confirmable = CONFIRMABLE_STEPS.has(id) && !doneByFact[id];
+    const status: SetupStepStatus =
+      doneByFact[id] || (confirmable && choices.confirmed.includes(id))
+        ? "done"
+        : !required && choices.skipped.includes(id)
+          ? "skipped"
+          : "todo";
+    return { id, required, confirmable, status };
   });
   return {
     steps,

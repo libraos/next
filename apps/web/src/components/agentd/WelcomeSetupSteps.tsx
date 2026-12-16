@@ -2,12 +2,14 @@ import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { CircleCheckIcon, CircleDashedIcon, CircleIcon } from "lucide-react";
+import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useLibraosGateway } from "../../lib/libraosGatewayState";
+import { serverEnvironment } from "../../state/server";
 import { hasDesktopNotifications } from "../../threadNotifications";
 import { Button } from "../ui/button";
 import { libraosConnection } from "./libraosAccount.logic";
@@ -61,6 +63,7 @@ export function WelcomeSetupSteps({
     SetupStepChoices,
   );
   const libraos = libraosConnection(useLibraosGateway(environmentId));
+  const serverSettings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const notificationPermission = useSyncExternalStore(
@@ -72,6 +75,10 @@ export function WelcomeSetupSteps({
   const { steps, doneCount } = resolveSetupSteps(
     {
       agentReady,
+      defaultAgentChosen: (serverSettings?.defaultModelSelection ?? null) !== null,
+      connectorsConfigured: Object.values(serverSettings?.mcpServers ?? {}).some(
+        (server) => server.enabled,
+      ),
       libraos: libraos.kind,
       notificationsWanted,
       notificationPermission,
@@ -111,6 +118,19 @@ export function WelcomeSetupSteps({
         </Button>
       ),
     },
+    defaultAgent: {
+      title: gt`Choose a default agent`,
+      description: gt`Optional. New threads start with this agent and model. Until you choose, the app picks one that is ready.`,
+      action: (
+        <Button
+          size="xs"
+          variant="outline"
+          render={<Link to="/settings/general" hash="default-model" />}
+        >
+          <T context="verb, opens the default model setting">Choose</T>
+        </Button>
+      ),
+    },
     libraos: {
       title: gt`Sign in to LibraOS`,
       description:
@@ -129,7 +149,7 @@ export function WelcomeSetupSteps({
     },
     connectors: {
       title: gt`Connect tools`,
-      description: gt`Optional. MCP servers give your agents access to services such as GitHub or your docs.`,
+      description: gt`Optional. MCP servers give your agents access to services such as GitHub or your docs. Done once one is added here; for connectors an agent set up itself, mark it done.`,
       action: (
         <Button
           size="xs"
