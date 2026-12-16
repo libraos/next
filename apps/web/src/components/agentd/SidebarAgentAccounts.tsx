@@ -1,0 +1,133 @@
+import { useAtomValue } from "@effect/atom-react";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { Atom } from "effect/reactivity";
+import { T, useGT } from "gt-react";
+
+import { ensureLocalApi } from "../../localApi";
+import { useEnvironment } from "../../state/environments";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+} from "../ui/menu";
+import { useSidebarMobile } from "../ui/sidebar";
+import { toastManager } from "../ui/toast";
+import { agentAccounts } from "./agentAccounts.logic";
+
+const NO_ENVIRONMENT = Atom.make(null);
+
+/**
+ * The account menu's Agent accounts: each coding agent's own sign-in, whatever the LibraOS Gateway
+ * says. A signed-in agent signs out here or opens its provider's Account row to change account; one
+ * that needs sign-in opens that row.
+ */
+export function SidebarAgentAccounts({
+  environmentId,
+}: {
+  readonly environmentId: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const providers = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT : serverEnvironment.providersValueAtom(environmentId),
+  );
+  const settings = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT : serverEnvironment.configValueAtom(environmentId),
+  )?.settings;
+  const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const environmentLabel = useEnvironment(environmentId)?.label ?? gt`this computer`;
+  const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
+  const agents = agentAccounts(providers, settings, resolveProviderInstanceDisplayName);
+  if (environmentId === null || agents.length === 0) return null;
+
+  const openAgent = (instanceId: ProviderInstanceId) => {
+    if (isMobile) setOpenMobile(false);
+    void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
+  };
+  const signOut = async (instanceId: ProviderInstanceId, name: string) => {
+    if (isMobile) setOpenMobile(false);
+    // The provider's Account row asks the same before it signs out.
+    const confirmed = await ensureLocalApi().dialogs.confirm(
+      gt`Sign out of ${{ provider: name }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
+    );
+    if (!confirmed) return;
+    const result = await logout({ environmentId, input: { instanceId } });
+    if (result._tag === "Success") {
+      toastManager.add({ type: "success", title: gt`Signed out of ${{ agent: name }}` });
+    }
+  };
+
+  return (
+    <>
+      <MenuSeparator />
+      <MenuGroup>
+        <MenuGroupLabel>
+          <T>Agent accounts</T>
+        </MenuGroupLabel>
+        {agents.map((agent) => {
+          const label =
+            agent.state === "signedIn"
+              ? agent.email === null
+                ? gt`${{ agent: agent.name }}: signed in`
+                : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
+              : agent.state === "signInRequired"
+                ? gt`${{ agent: agent.name }}: sign-in required`
+                : agent.name;
+          const text = (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{agent.name}</span>
+              {agent.email === null ? null : (
+                <span className="block truncate text-muted-foreground text-xs">{agent.email}</span>
+              )}
+            </span>
+          );
+          if (agent.state !== "signedIn") {
+            return (
+              <MenuItem
+                key={agent.instanceId}
+                aria-label={label}
+                onClick={() => openAgent(agent.instanceId)}
+              >
+                {text}
+                {agent.state === "signInRequired" ? (
+                  <span className="ms-auto shrink-0 ps-4 text-warning-foreground text-xs">
+                    {gt`Sign in`}
+                  </span>
+                ) : null}
+              </MenuItem>
+            );
+          }
+          return (
+            <MenuSub key={agent.instanceId}>
+              <MenuSubTrigger aria-label={label}>{text}</MenuSubTrigger>
+              <MenuSubPopup className="w-48">
+                <MenuItem onClick={() => openAgent(agent.instanceId)}>
+                  <T>Change account</T>
+                </MenuItem>
+                {agent.canSignOut && canManage ? (
+                  <MenuItem onClick={() => void signOut(agent.instanceId, agent.name)}>
+                    <T>Sign out</T>
+                  </MenuItem>
+                ) : null}
+              </MenuSubPopup>
+            </MenuSub>
+          );
+        })}
+      </MenuGroup>
+    </>
+  );
+}
