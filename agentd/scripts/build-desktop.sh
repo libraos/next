@@ -57,11 +57,9 @@ home_dir=$repo/release/.agentd-build-home
 
 # Our own version, not upstream's: apps/desktop/package.json carries it (agentd/UPSTREAM.md names the base).
 version=$(node -p 'require("./apps/desktop/package.json").version')
-case "$version" in
-  *[!0-9.]* | *.*.*.* | .* | *. | *..*) echo "bad version: $version (want x.y.z)" >&2; exit 2 ;;
-  *.*.*) ;;
-  *) echo "bad version: $version (want x.y.z)" >&2; exit 2 ;;
-esac
+if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]{8}\.[0-9]+)?$ ]]; then
+  echo "bad version: $version (want x.y.z or x.y.z-preview.<yyyymmdd>.<n>)" >&2; exit 2
+fi
 
 if [ "${AGENTD_BUILD_INSIDE:-}" != 1 ]; then
   if [ -z "${AGENTD_DIST_DIR:-}" ]; then

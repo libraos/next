@@ -38,11 +38,9 @@ repo=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel)
 cd "$repo"
 
 version=$(node -p 'require("./apps/desktop/package.json").version')
-case "$version" in
-  *[!0-9.]* | *.*.*.* | .* | *. | *..*) echo "bad version: $version (want x.y.z)" >&2; exit 2 ;;
-  *.*.*) ;;
-  *) echo "bad version: $version (want x.y.z)" >&2; exit 2 ;;
-esac
+if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]{8}\.[0-9]+)?$ ]]; then
+  echo "bad version: $version (want x.y.z or x.y.z-preview.<yyyymmdd>.<n>)" >&2; exit 2
+fi
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
