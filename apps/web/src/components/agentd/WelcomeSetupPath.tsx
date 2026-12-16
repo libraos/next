@@ -85,7 +85,7 @@ export function WelcomeChatSetup({
   return (
     <section aria-label={gt`Setup`}>
       <ol className="space-y-2.5">
-        <WelcomeLibraosRow environmentId={environmentId} gatewayLink={gatewayLink} />
+        <WelcomeLibraosRow environmentId={environmentId} gatewayLink={gatewayLink} chatOnly />
         <li className="flex min-h-16 items-center gap-3 rounded-lg border bg-card px-4 py-3">
           <PlugIcon className="size-6 shrink-0 text-muted-foreground" aria-hidden />
           <div className="min-w-0 flex-1">

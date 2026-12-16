@@ -17,7 +17,9 @@ leaves the saved field as it is.
 - `apps/web/src/i18n/translations/*.json` — New strings, translated.
 - `docs/user/welcome-page.md` — Describe the field question and the plain setup.
 
-New file, not upstream: `apps/web/src/components/agentd/WelcomeSetupPath.tsx`.
+New file, not upstream: `apps/web/src/components/agentd/WelcomeSetupPath.tsx`. On the plain setup
+the LibraOS row (ours, `WelcomeLibraosRow.tsx`) names only the bundled Pi once signed in, never
+"Claude Code · LibraOS", and drops the line about agents already in use.
 
 Still open for #594: per-field presets (recommended connectors such as Casebook for Legal, skills
 and templates) and the "Based on your role we picked these" list; a field setting in Settings
