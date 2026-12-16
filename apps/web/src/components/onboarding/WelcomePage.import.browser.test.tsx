@@ -903,3 +903,25 @@ it("reads a chosen default agent and a switched-on connector from this computer'
   await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
   localStorage.removeItem(setupStepChoicesKey(primaryId));
 });
+
+it("marks notifications done as soon as the permission request is granted, with the mode already on", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.notificationMode = "notifications";
+  let permission: NotificationPermission = "default";
+  using _permission = vi
+    .spyOn(Notification, "permission", "get")
+    .mockImplementation(() => permission);
+  using _request = vi.spyOn(Notification, "requestPermission").mockImplementation(async () => {
+    permission = "granted";
+    return permission;
+  });
+  await using screen = await mountWelcome({ findProjects: false });
+  const notifications = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Allow notifications" });
+  expect(notifications.element().dataset.status).toBe("todo");
+  await notifications.getByRole("button", { name: "Allow" }).click();
+  await expect.element(notifications.getByText("Done", { exact: true })).toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});

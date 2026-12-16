@@ -31,16 +31,24 @@ const readNotificationPermission = (): NotificationPermissionState =>
     ? "unsupported"
     : Notification.permission;
 
+const permissionListeners = new Set<() => void>();
+
 // The permission can be revoked in browser or system settings while the page is open; there is no
-// change event everywhere, so it is read again when the window comes back.
-function subscribeWindowFocus(onChange: () => void) {
+// change event everywhere, so it is read again when the window comes back or a request resolves.
+function subscribeNotificationPermission(onChange: () => void) {
+  permissionListeners.add(onChange);
   window.addEventListener("focus", onChange);
   document.addEventListener("visibilitychange", onChange);
   return () => {
+    permissionListeners.delete(onChange);
     window.removeEventListener("focus", onChange);
     document.removeEventListener("visibilitychange", onChange);
   };
 }
+
+const refreshNotificationPermission = () => {
+  for (const listener of permissionListeners) listener();
+};
 
 /**
  * The Welcome page's checklist: what each step enables, a button that does it here, and Skip for
@@ -67,7 +75,7 @@ export function WelcomeSetupSteps({
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const notificationPermission = useSyncExternalStore(
-    subscribeWindowFocus,
+    subscribeNotificationPermission,
     readNotificationPermission,
     readNotificationPermission,
   );
@@ -95,6 +103,7 @@ export function WelcomeSetupSteps({
       return;
     }
     const permission = await settlePromise(() => Notification.requestPermission());
+    refreshNotificationPermission();
     if (permission._tag === "Failure" || permission.value !== "granted") {
       setNotificationError(
         gt`Allow notifications in your browser or system settings, then try again.`,
