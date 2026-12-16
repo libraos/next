@@ -3868,6 +3868,50 @@ it.layer(
       ),
     );
 
+    it.effect("names the directory it reads when the sign-in was saved to the default one", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const homePath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-own-home-" });
+        const check = checkClaudeProviderStatus(
+          { ...defaultClaudeSettings, homePath },
+          claudeCapabilities({
+            tokenSource: "none",
+            apiKeySource: "none",
+            apiProvider: "firstParty",
+          }),
+          { ANTHROPIC_BASE_URL: "" },
+        );
+        const defaultAccountFile = path.join(yield* HostProcess.HomeDirectory, ".claude.json");
+
+        const signedOut = yield* check;
+        assert.strictEqual(signedOut.auth.status, "unauthenticated");
+        assert.notInclude(signedOut.message ?? "", "sign-in was found");
+
+        yield* fs.writeFileString(
+          defaultAccountFile,
+          JSON.stringify({ oauthAccount: { emailAddress: "someone@example.com" } }),
+        );
+        const signedInElsewhere = yield* check.pipe(
+          Effect.ensuring(fs.remove(defaultAccountFile).pipe(Effect.ignore)),
+        );
+        assert.strictEqual(signedInElsewhere.auth.status, "unauthenticated");
+        assert.include(
+          signedInElsewhere.message ?? "",
+          `A Claude Code sign-in was found at ${JSON.stringify(defaultAccountFile)}, but this provider reads ${JSON.stringify(path.resolve(homePath))}`,
+        );
+        assert.notInclude(signedInElsewhere.message ?? "", "someone@example.com");
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
+    );
+
     it.effect("lists only the models the Gateway allows for the key Claude sends itself", () =>
       Effect.gen(function* () {
         const asked: Array<{ readonly endpoint: string; readonly key: string | undefined }> = [];

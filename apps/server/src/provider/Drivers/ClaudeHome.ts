@@ -215,3 +215,33 @@ export const claudeSignedOutMessage = (input: {
       : "";
   return `Claude could not authenticate. Sign in to Claude Code in this provider's settings, or run \`claude auth login\` on this environment's machine${configuration}, then start a new thread. For API-key authentication, check this instance's configured credentials.`;
 };
+
+const decodeDefaultAccount = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Struct({ oauthAccount: Schema.optional(Schema.Unknown) })),
+);
+
+/**
+ * The account file of a sign-in Claude Code saved in its default location (`claude auth login`
+ * from a plain terminal), when this instance reads another config directory. Only the presence of
+ * `oauthAccount` is read; no credential is.
+ */
+export const findDefaultClaudeSignIn = Effect.fn("findDefaultClaudeSignIn")(function* (
+  configDir: string,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const accountFile = path.join(yield* HostProcess.HomeDirectory, ".claude.json");
+  if (path.resolve(configDir, ".claude.json") === path.resolve(accountFile)) return undefined;
+  const signedIn = yield* fileSystem.readFileString(accountFile).pipe(
+    Effect.flatMap(decodeDefaultAccount),
+    Effect.map((config) => typeof config.oauthAccount === "object" && config.oauthAccount !== null),
+    Effect.orElseSucceed(() => false),
+  );
+  return signedIn ? accountFile : undefined;
+});
+
+export const claudeSignedInElsewhereMessage = (input: {
+  readonly configDir: string;
+  readonly accountFile: string;
+}): string =>
+  ` A Claude Code sign-in was found at ${quotePath(input.accountFile)}, but this provider reads ${quotePath(input.configDir)}, so it does not use that sign-in. Sign in from this provider's settings to sign in there.`;
