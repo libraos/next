@@ -577,7 +577,9 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
     name: "Claude Code: signed in as ada@claude.example",
   });
   await expect.element(claude).toBeVisible();
+  await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
   await expect.element(item("Codex: sign-in required")).toBeVisible();
+  await expect.element(item("Codex: sign-in required")).toHaveTextContent("CodexSign in");
   expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);
 
   // The agent's Sign out, apart from LibraOS's, asks first and signs out through the provider.
@@ -614,6 +616,8 @@ it("keeps an agent signed in when its sign-out is not confirmed or not allowed",
   {
     await using _screen = await render(<Footer />);
     await button().click();
+    // With no email from the provider, the row still says it is signed in.
+    await expect.element(item("Codex: signed in")).toHaveTextContent("CodexSigned in");
     await item("Codex: signed in").click();
     await expect.element(item("Change account")).toBeVisible();
     await item("Sign out").last().click();
