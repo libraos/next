@@ -10962,6 +10962,7 @@
   "65a8417f9e91e3ab": "Ett konto för molnworkers som fortsätter medan den här datorn är avstängd, för alla dina datorer och din telefon, och för modeller utan någon agent att installera.",
   "03aab5d990a5f6e9": "LibraOS Gateway-modeller är inte tillgängliga: Gateway avvisade den här nyckeln. Cloud Workers och dina enheter använder den inte.",
   "9af077129d854e44": "Anslut igen",
+  "be620e458bdbe1fb": "Det här kontot använder inte LibraOS-modeller",
   "8986ec26c716fe1b": "Teamets ägare kan höja din gräns.",
   "11e933db41d6cdc5": "Krediterna är slut. Köp krediter för att använda LibraOS Gateway.",
   "1c528b5b00db717f": [["available"], " tillgängligt"],
@@ -11005,6 +11006,23 @@
       "v": "v"
     },
     "s team"
+  ],
+  "05b602abdcbb11ab": [
+    "Inloggad som",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " · Läsare i ",
+    {
+      "i": 3,
+      "v": "v"
+    }
   ],
   "4451f38934b62125": [
     "Inloggad som",
@@ -11495,7 +11513,6 @@
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
   "24f3a93ea2355f59": "Medlem",
   "4501644623791441": "Ägare",
-  "be620e458bdbe1fb": "Det här kontot använder inte LibraOS-modeller",
   "1552f7393b4b62ec": ["Inloggad på LibraOS som ", ["email"]],
   "94b8db48b59edc9e": "LibraOS API-nyckel",
   "97c5fb4fce420cda": "Inte inloggad",
@@ -11834,7 +11851,10 @@
   "a3fd17dd42a508b2": "Ändra gränser i Console",
   "db5a7962c082b478": ["Användningen nollställs ", ["date"], "."],
   "82e51b23022c7c0d": "Ägare",
+  "63298d1acb2ff845": ["Använt ", ["used"], " av teamets kvot"],
   "cc84de5aae856d4e": "Ingen gräns",
+  "465325e298bb07ab": ["Teamets standardgräns: ", ["limit"], " av kvoten (", ["taken"], " använt)"],
+  "447213151ef05025": ["Gräns: ", ["limit"], " av kvoten (", ["taken"], " använt)"],
   "04d961935bbe099a": [["reserved"], " reserverat av pågående jobb"],
   "861d1beadcb26b25": "Ditt team och varje persons användning läses från ditt LibraOS-konto.",
   "16dba3f9130ac924": [
@@ -11852,6 +11872,19 @@
   "c82df907479856a9": "Kräver åtgärd först",
   "1a9e2a909657b5d2": "Namn",
   "1249a77a4b024e42": "Utgifter",
+  "611d1f25d49f500a": [
+    [
+      "teams",
+      "plural",
+      {
+        "one": [["teams"], " team"],
+        "other": [["teams"], " team"]
+      }
+    ],
+    " · ",
+    ["spend"],
+    " draget från krediter den här månaden"
+  ],
   "6d57d44e56da252c": [
     [
       "count",
@@ -11867,6 +11900,7 @@
   "64164d8c68b01d8a": "Din roll",
   "35e926f7b7c1f2d3": "Platser",
   "7cbb077c92b90863": "Medlemmar",
+  "985c28f21504ff5c": "Draget från krediter",
   "67a3ce4fde4e03a4": "Den här veckan",
   "a7692c566897bab9": "Status",
   "23934a3fe1c10824": [["used"], "/", ["included"]],
@@ -11881,6 +11915,8 @@
       }
     ]
   ],
+  "98266d9fd4f88c51": [["team"], " · Din roll: ", ["role"]],
+  "79a5773774b28fd4": "Du kan se teamets användning. Bara ägaren kan göra ändringar.",
   "53ba1c122f10444e": "Ditt konto har inte Team-planen.",
   "18ce413b6be9adda": "Det här kontot blir teamet: du tar en plats och använder LibraOS-modeller med de personer du bjuder in.",
   "dcf9f8a013e1c63c": "Uppgradera till Team",
@@ -11939,6 +11975,9 @@
   "6e89d8e3d83595b4": "Personens nycklar slutar fungera här. Du kan bjuda in personen igen senare.",
   "795f6b613f378165": "Ta bort",
   "01d1a74f02dd5210": "Ange ett heltal från 1 till 100, eller lämna tomt för ingen gräns.",
+  "354c6799afe87d70": [["spend"], " på Cloud Workers den här månaden"],
+  "b76391e2a545dc95": ["Teamets standardgräns: ", ["limit"], " av kvoten"],
+  "c956517048e1d592": ["Gräns: ", ["limit"], " av kvoten"],
   "43db15d5c63e69c0": ["Ändra gränsen för ", ["email"]],
   "0fe0808c62af5ee5": "Ändra gräns",
   "9445b2df2ffcd342": "Gräns (% av kvoten)",
@@ -12067,6 +12106,17 @@
   "e1aac73355e4d669": [["agents"], " klar, inget att installera"],
   "cb40d61b9a423492": "Ansluten",
   "0c07e47ace20797b": "Agenter du redan använder behåller sin egen inloggning och fakturering.",
+  "35ec87449559ba42": "Konfiguration",
+  "b9a782624df37d42": "Fortsätt till kopplingar",
+  "f51b2d7ad4927559": "Skriver du kod i den här appen?",
+  "c3cf9b1d88b905b6": "Nej, jag vill chatta och använda mina appar",
+  "4a1d4ee659782e88": "Logga in, anslut apparna du använder och chatta. Inget att installera på den här datorn.",
+  "c06cb7a0c844fb51": "Ja, jag skriver kod",
+  "a3843618f35a9436": "Konfigurera kodagenter och ta in dina projekt.",
+  "747453aa6cb3ee16": "Anslut dina appar",
+  "6a03756e2e31ebb7": "Lägg sedan till en app, till exempel ditt ärende- eller dokumentsystem, under kopplingar och logga in i den i webbläsaren. Chattar kan sedan använda den.",
+  "63df00e96bb046c8": "Hoppa över nu",
+  "7f2f2e46dd95bbe7": "Jag skriver kod: konfigurera kodagenter",
   "2e749625d000abef": "Claude Code kontrollerar kommandoregler via sin behörighetskrok.",
   "8d9ae05aaa6a001b": "Codex stöder en sandlåda. Kommandoregler kan vara vägledande; inbyggda behörighetsförfrågningar kan inte besvaras.",
   "9e27fe723b501015": "opencode stöder nekanderegler. LibraOS Engine avvisar regler som kräver godkännande och kommandoregler som det inte kan upprätthålla.",
@@ -12346,6 +12396,26 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "krediter",
   "2813f630e041e436": "planens kvot",
+  "e80e6e52e91e9ae2": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Bjud in som Läsare",
+        "other": ["Bjud in ", ["count"], " som Läsare"]
+      }
+    ]
+  ],
+  "8326a91884727ec4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Bjud in som Medlem",
+        "other": ["Bjud in ", ["count"], " som Medlemmar"]
+      }
+    ]
+  ],
   "6b1d568c4146fa7c": "Molnarbetsytor…",
   "25e35141eeef1108": "Lägg till SSH-anslutning…",
   "05eab1e31706fa5e": "Din gräns på teamets plan är nådd. Be teamets ägare att höja den.",
@@ -16719,7 +16789,7 @@
   "e91952ce5869d80c": "nu",
   "2039f6f149ffccb4": "Välkommen till LibraOS Next",
   "65b3175f8275671d": "Använd en API-nyckel eller egen gateway",
-  "63df00e96bb046c8": "Hoppa över nu",
+  "da0f885a6a12b5ac": "Jag skriver inte kod",
   "0a73977813e55163": [
     "LibraOS Next sends no usage data unless an analytics endpoint is configured. See",
     " ",
@@ -21597,7 +21667,6 @@
   "502e1de56ce98af5": "Instansetikett",
   "9cd256a649ccf009": "Användningsåtkomst",
   "8b47a54db7cec7b7": ["Användningsåtkomst för ", ["provider"]],
-  "35ec87449559ba42": "Konfiguration",
   "7785b9c923092c58": "Körmiljö",
   "245c4473a9c5c88f": "Modeller",
   "e141c49816ed7a1f": "Åsidosatt för det här projektet",
@@ -22827,7 +22896,7 @@
     ["organization"],
     ". Vissa inställningar och funktioner följer dess policy."
   ],
-  "f21837892a7c1322": "Se dina agenter, importera projekt och konfigurera din telefon.",
+  "34297eb5ce8164bd": "Se dina agenter och ta in projekt, eller växla mellan konfiguration för kodning och konfiguration för bara chatt.",
   "4caaafb5bd6e5556": "Juridiskt",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Hur vi hanterar dina data. ", ["telemetryOff"]],
@@ -24753,7 +24822,7 @@
   "91b2507cf21becbe": "Mobilapp",
   "9fd00997254ee3c0": "telefon surfplatta iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Välkomstsida",
-  "52cc0414cbdbfbcf": "introduktion konfiguration första start kom igång agenter importera projekt",
+  "eacd04cf59a1c6c4": "introduktion konfiguration första start kom igång agenter importera projekt skriva kod kopplingar",
   "c3bdc69d53bbc007": "Integritetspolicy",
   "0c46d104588a93ed": "telemetri analys användningsdata spårning juridiskt avböj",
   "4a235d1b7925d25e": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
@@ -26500,64 +26569,5 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
-  "05b602abdcbb11ab": [
-    "Inloggad som",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " · Läsare i ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "63298d1acb2ff845": ["Använt ", ["used"], " av teamets kvot"],
-  "465325e298bb07ab": ["Teamets standardgräns: ", ["limit"], " av kvoten (", ["taken"], " använt)"],
-  "447213151ef05025": ["Gräns: ", ["limit"], " av kvoten (", ["taken"], " använt)"],
-  "611d1f25d49f500a": [
-    [
-      "teams",
-      "plural",
-      {
-        "one": [["teams"], " team"],
-        "other": [["teams"], " team"]
-      }
-    ],
-    " · ",
-    ["spend"],
-    " draget från krediter den här månaden"
-  ],
-  "985c28f21504ff5c": "Draget från krediter",
-  "98266d9fd4f88c51": [["team"], " · Din roll: ", ["role"]],
-  "79a5773774b28fd4": "Du kan se teamets användning. Bara ägaren kan göra ändringar.",
-  "354c6799afe87d70": [["spend"], " på Cloud Workers den här månaden"],
-  "b76391e2a545dc95": ["Teamets standardgräns: ", ["limit"], " av kvoten"],
-  "c956517048e1d592": ["Gräns: ", ["limit"], " av kvoten"],
-  "e80e6e52e91e9ae2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Bjud in som Läsare",
-        "other": ["Bjud in ", ["count"], " som Läsare"]
-      }
-    ]
-  ],
-  "8326a91884727ec4": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Bjud in som Medlem",
-        "other": ["Bjud in ", ["count"], " som Medlemmar"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
 }

@@ -72,8 +72,10 @@ import {
 } from "../../onboarding/welcomePage.logic";
 import {
   StoredWelcomeImportSelection,
+  WELCOME_SETUP_PATH_KEY,
   type WelcomeImportSelection,
   welcomeImportSelectionKey,
+  WelcomeSetupPath,
 } from "../../onboarding/welcomeState";
 import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
@@ -109,6 +111,7 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { WelcomeLibraosRow } from "../agentd/WelcomeLibraosRow";
+import { WelcomeChatSetup, WelcomeSetupQuestion } from "../agentd/WelcomeSetupPath";
 import { ConnectEndpointScreen } from "./ConnectEndpointScreen";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -135,6 +138,7 @@ export function WelcomePage({
   environmentId,
   onDone,
   reviewProjects = false,
+  setupInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
@@ -160,6 +164,11 @@ export function WelcomePage({
   const [scanRequested, setScanRequested] = useState(
     () => storedSelection !== null || reviewProjects,
   );
+  const [setupPath, setSetupPath] = useLocalStorage(WELCOME_SETUP_PATH_KEY, null, WelcomeSetupPath);
+  // An agent's Set up or a project import shortcut came for the coding setup, so it is not asked.
+  const path =
+    setupPath ??
+    (reviewProjects || setupInstanceId !== undefined || storedSelection !== null ? "code" : null);
   const scans = useProjectScans(scanRequested ? [environmentId] : []);
   // The page keeps its own copy, so a failed write (a full quota) cannot undo a choice.
   const [importSelection, setImportSelectionState] = useState(storedSelection);
@@ -168,6 +177,7 @@ export function WelcomePage({
     storeSelection(next);
   };
   const [isImporting, setIsImporting] = useState(false);
+  const [chatFinishing, setChatFinishing] = useState(false);
   // True from Start until the landing; leaving earlier would drop the import or the landing.
   const holdPageRef = useRef(false);
   useBlocker({
@@ -314,6 +324,33 @@ export function WelcomePage({
                   />
                 ) : screen === "team" ? (
                   <JoinTeamScreen />
+                ) : path !== "code" ? (
+                  <>
+                    <h1 className="mb-7 text-center text-3xl font-semibold tracking-tight text-foreground">
+                      <T>Welcome to LibraOS Next</T>
+                    </h1>
+                    {path === null ? (
+                      <WelcomeSetupQuestion onChoose={setSetupPath} />
+                    ) : (
+                      <WelcomeChatSetup
+                        environmentId={environmentId}
+                        gatewayLink={<Link to="." search={{ screen: "gateway" }} hash={true} />}
+                        busy={chatFinishing}
+                        onContinue={() => {
+                          setChatFinishing(true);
+                          void finish().then(async (finished) => {
+                            setChatFinishing(false);
+                            if (finished) {
+                              await navigate({ to: "/plugins", search: { pane: "connectors" } });
+                            }
+                          });
+                        }}
+                        onSkip={() => void finish()}
+                        onChangePath={() => setSetupPath("code")}
+                      />
+                    )}
+                    <TelemetryNotice environmentId={environmentId} />
+                  </>
                 ) : (
                   <>
                     <h1 className="mb-7 text-center text-3xl font-semibold tracking-tight text-foreground">
@@ -362,6 +399,13 @@ export function WelcomePage({
                       >
                         <T>Use an API key or custom gateway</T>
                       </Link>
+                      <button
+                        type="button"
+                        className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        onClick={() => setSetupPath("chat")}
+                      >
+                        <T>I do not write code</T>
+                      </button>
                     </div>
                     <div className="mt-7 flex justify-center">
                       <Button

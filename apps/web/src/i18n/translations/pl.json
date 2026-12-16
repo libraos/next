@@ -11997,6 +11997,7 @@
   "65a8417f9e91e3ab": "Jedno konto dla workerów w chmurze, które pracują dalej, gdy ten komputer jest wyłączony, dla wszystkich Twoich komputerów i telefonu oraz dla modeli bez agenta do instalowania.",
   "03aab5d990a5f6e9": "Modele LibraOS Gateway są niedostępne: Gateway odrzucił ten klucz. Cloud Workers i Twoje urządzenia z niego nie korzystają.",
   "9af077129d854e44": "Połącz ponownie",
+  "be620e458bdbe1fb": "To konto nie korzysta z modeli LibraOS",
   "8986ec26c716fe1b": "Właściciel twojego zespołu może podnieść twój limit.",
   "11e933db41d6cdc5": "Credits used up. Buy credits to use LibraOS Gateway.",
   "1c528b5b00db717f": ["Dostępne: ", ["available"]],
@@ -12035,6 +12036,23 @@
       }
     },
     " · członek zespołu ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "05b602abdcbb11ab": [
+    "Zalogowano jako",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " · Obserwator zespołu ",
     {
       "i": 3,
       "v": "v"
@@ -12533,7 +12551,6 @@
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
   "24f3a93ea2355f59": "Członek",
   "4501644623791441": "Właściciel",
-  "be620e458bdbe1fb": "To konto nie korzysta z modeli LibraOS",
   "1552f7393b4b62ec": ["Zalogowano do LibraOS jako ", ["email"]],
   "94b8db48b59edc9e": "Klucz API LibraOS",
   "97c5fb4fce420cda": "Niezalogowano",
@@ -12882,7 +12899,16 @@
   "a3fd17dd42a508b2": "Zmień limity w Console",
   "db5a7962c082b478": ["Wykorzystanie zeruje się ", ["date"], "."],
   "82e51b23022c7c0d": "Właściciel",
+  "63298d1acb2ff845": ["Wykorzystano ", ["used"], " przydziału zespołu"],
   "cc84de5aae856d4e": "Bez limitu",
+  "465325e298bb07ab": [
+    "Domyślny limit zespołu: ",
+    ["limit"],
+    " przydziału (wykorzystano ",
+    ["taken"],
+    ")"
+  ],
+  "447213151ef05025": ["Limit: ", ["limit"], " przydziału (wykorzystano ", ["taken"], ")"],
   "04d961935bbe099a": [["reserved"], " zarezerwowane przez trwające zadania"],
   "861d1beadcb26b25": "Twój zespół i wykorzystanie każdej osoby są odczytywane z Twojego konta LibraOS.",
   "16dba3f9130ac924": [
@@ -12900,6 +12926,21 @@
   "c82df907479856a9": "Najpierw wymagające uwagi",
   "1a9e2a909657b5d2": "Nazwa",
   "1249a77a4b024e42": "Wydatki",
+  "611d1f25d49f500a": [
+    [
+      "teams",
+      "plural",
+      {
+        "one": [["teams"], " zespół"],
+        "few": [["teams"], " zespoły"],
+        "many": [["teams"], " zespołów"],
+        "other": [["teams"], " zespołu"]
+      }
+    ],
+    " · ",
+    ["spend"],
+    " pobrane z kredytów w tym miesiącu"
+  ],
   "6d57d44e56da252c": [
     [
       "count",
@@ -12917,6 +12958,7 @@
   "64164d8c68b01d8a": "Twoja rola",
   "35e926f7b7c1f2d3": "Miejsca",
   "7cbb077c92b90863": "Członkowie",
+  "985c28f21504ff5c": "Pobrane z kredytów",
   "67a3ce4fde4e03a4": "W tym tygodniu",
   "a7692c566897bab9": "Status",
   "23934a3fe1c10824": [["used"], "/", ["included"]],
@@ -12933,6 +12975,8 @@
       }
     ]
   ],
+  "98266d9fd4f88c51": [["team"], " · Twoja rola: ", ["role"]],
+  "79a5773774b28fd4": "Widzisz wykorzystanie tego zespołu. Zmiany może wprowadzać tylko właściciel.",
   "53ba1c122f10444e": "Twoje konto nie ma planu Team.",
   "18ce413b6be9adda": "To konto staje się zespołem: zajmujesz miejsce i korzystasz z modeli LibraOS razem z zaproszonymi osobami.",
   "dcf9f8a013e1c63c": "Przejdź na Team",
@@ -12993,6 +13037,9 @@
   "6e89d8e3d83595b4": "Klucze tej osoby przestaną tu działać. Możesz ją później zaprosić ponownie.",
   "795f6b613f378165": "Usuń",
   "01d1a74f02dd5210": "Wpisz liczbę całkowitą od 1 do 100 albo zostaw pole puste, aby nie ustawiać limitu.",
+  "354c6799afe87d70": [["spend"], " na Cloud Workers w tym miesiącu"],
+  "b76391e2a545dc95": ["Domyślny limit zespołu: ", ["limit"], " przydziału"],
+  "c956517048e1d592": ["Limit: ", ["limit"], " przydziału"],
   "43db15d5c63e69c0": ["Zmień limit dla ", ["email"]],
   "0fe0808c62af5ee5": "Zmień limit",
   "9445b2df2ffcd342": "Limit (% przydziału)",
@@ -13125,6 +13172,17 @@
   "e1aac73355e4d669": [["agents"], " ready, nothing to install"],
   "cb40d61b9a423492": "Połączono",
   "0c07e47ace20797b": "Agents you already use keep their own sign-in and billing.",
+  "35ec87449559ba42": "Konfiguracja",
+  "b9a782624df37d42": "Przejdź do konektorów",
+  "f51b2d7ad4927559": "Czy piszesz kod w tej aplikacji?",
+  "c3cf9b1d88b905b6": "Nie, chcę czatować i korzystać ze swoich aplikacji",
+  "4a1d4ee659782e88": "Zaloguj się, połącz aplikacje, z których korzystasz, i czatuj. Nic nie trzeba instalować na tym komputerze.",
+  "c06cb7a0c844fb51": "Tak, piszę kod",
+  "a3843618f35a9436": "Skonfiguruj agentów kodujących i dodaj swoje projekty.",
+  "747453aa6cb3ee16": "Połącz swoje aplikacje",
+  "6a03756e2e31ebb7": "Następnie dodaj w konektorach aplikację, na przykład system spraw lub dokumentów, i zaloguj się do niej w przeglądarce. Czaty będą mogły z niej korzystać.",
+  "63df00e96bb046c8": "Pomiń na razie",
+  "7f2f2e46dd95bbe7": "Piszę kod: skonfiguruj agentów kodujących",
   "2e749625d000abef": "Claude Code sprawdza reguły poleceń za pomocą swojego hooka uprawnień.",
   "8d9ae05aaa6a001b": "Codex obsługuje piaskownicę. Reguły poleceń mogą być jedynie wskazówkami; nie można odpowiadać na natywne prośby o uprawnienia.",
   "9e27fe723b501015": "opencode obsługuje reguły odmowy. LibraOS Engine odrzuca reguły wymagające pytania o zgodę i reguły poleceń, których nie potrafi egzekwować.",
@@ -13404,6 +13462,26 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "credits",
   "2813f630e041e436": "plan allowance",
+  "e80e6e52e91e9ae2": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Zaproś jako Obserwatora",
+        "other": ["Zaproś jako Obserwatorów (", ["count"], ")"]
+      }
+    ]
+  ],
+  "8326a91884727ec4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Zaproś jako Członka",
+        "other": ["Zaproś jako Członków (", ["count"], ")"]
+      }
+    ]
+  ],
   "6b1d568c4146fa7c": "Obszary robocze w chmurze…",
   "25e35141eeef1108": "Dodaj połączenie SSH…",
   "05eab1e31706fa5e": "Osiągnięto twój limit w planie zespołu. Poproś właściciela zespołu o jego podniesienie.",
@@ -17950,7 +18028,7 @@
   "e91952ce5869d80c": "teraz",
   "2039f6f149ffccb4": "Witamy w LibraOS Next",
   "65b3175f8275671d": "Use an API key or custom gateway",
-  "63df00e96bb046c8": "Pomiń na razie",
+  "da0f885a6a12b5ac": "Nie piszę kodu",
   "0a73977813e55163": [
     "LibraOS Next sends no usage data unless an analytics endpoint is configured. See",
     " ",
@@ -23170,7 +23248,6 @@
   "502e1de56ce98af5": "Etykieta instancji",
   "9cd256a649ccf009": "Dostęp do użycia",
   "8b47a54db7cec7b7": ["Dostęp do użycia dla ", ["provider"]],
-  "35ec87449559ba42": "Konfiguracja",
   "7785b9c923092c58": "Runtime",
   "245c4473a9c5c88f": "Modele",
   "e141c49816ed7a1f": "Nadpisane dla tego projektu",
@@ -24430,7 +24507,7 @@
     ["organization"],
     ". Niektóre ustawienia i funkcje podlegają jej zasadom."
   ],
-  "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
+  "34297eb5ce8164bd": "Zobacz swoich agentów i dodaj projekty albo przełącz się między konfiguracją do kodowania a konfiguracją tylko do czatu.",
   "4caaafb5bd6e5556": "Informacje prawne",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
@@ -26413,7 +26490,7 @@
   "91b2507cf21becbe": "Aplikacja mobilna",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Strona powitalna",
-  "52cc0414cbdbfbcf": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty",
+  "eacd04cf59a1c6c4": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty pisanie kodu konektory",
   "c3bdc69d53bbc007": "Polityka prywatności",
   "0c46d104588a93ed": "telemetria analityka dane użycia śledzenie kwestie prawne rezygnacja",
   "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
@@ -28339,72 +28416,5 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "05b602abdcbb11ab": [
-    "Zalogowano jako",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " · Obserwator zespołu ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "63298d1acb2ff845": ["Wykorzystano ", ["used"], " przydziału zespołu"],
-  "465325e298bb07ab": [
-    "Domyślny limit zespołu: ",
-    ["limit"],
-    " przydziału (wykorzystano ",
-    ["taken"],
-    ")"
-  ],
-  "447213151ef05025": ["Limit: ", ["limit"], " przydziału (wykorzystano ", ["taken"], ")"],
-  "611d1f25d49f500a": [
-    [
-      "teams",
-      "plural",
-      {
-        "one": [["teams"], " zespół"],
-        "few": [["teams"], " zespoły"],
-        "many": [["teams"], " zespołów"],
-        "other": [["teams"], " zespołu"]
-      }
-    ],
-    " · ",
-    ["spend"],
-    " pobrane z kredytów w tym miesiącu"
-  ],
-  "985c28f21504ff5c": "Pobrane z kredytów",
-  "98266d9fd4f88c51": [["team"], " · Twoja rola: ", ["role"]],
-  "79a5773774b28fd4": "Widzisz wykorzystanie tego zespołu. Zmiany może wprowadzać tylko właściciel.",
-  "354c6799afe87d70": [["spend"], " na Cloud Workers w tym miesiącu"],
-  "b76391e2a545dc95": ["Domyślny limit zespołu: ", ["limit"], " przydziału"],
-  "c956517048e1d592": ["Limit: ", ["limit"], " przydziału"],
-  "e80e6e52e91e9ae2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Zaproś jako Obserwatora",
-        "other": ["Zaproś jako Obserwatorów (", ["count"], ")"]
-      }
-    ]
-  ],
-  "8326a91884727ec4": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Zaproś jako Członka",
-        "other": ["Zaproś jako Członków (", ["count"], ")"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
 }

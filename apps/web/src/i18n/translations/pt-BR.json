@@ -11045,6 +11045,7 @@
   "65a8417f9e91e3ab": "Uma conta para workers na nuvem que continuam trabalhando enquanto este computador está desligado, para todos os seus computadores e seu celular, e para modelos sem nenhum agente para instalar.",
   "03aab5d990a5f6e9": "Os modelos do LibraOS Gateway estão indisponíveis: o Gateway rejeitou esta chave. O Cloud Workers e seus dispositivos não a usam.",
   "9af077129d854e44": "Reconectar",
+  "be620e458bdbe1fb": "Esta conta não usa os modelos da LibraOS",
   "8986ec26c716fe1b": "O proprietário da sua equipe pode aumentar seu limite.",
   "11e933db41d6cdc5": "Créditos esgotados. Compre créditos para usar o LibraOS Gateway.",
   "1c528b5b00db717f": [["available"], " disponíveis"],
@@ -11083,6 +11084,23 @@
       }
     },
     " · membro da equipe de ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "05b602abdcbb11ab": [
+    "Conectado como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " · Observador de ",
     {
       "i": 3,
       "v": "v"
@@ -11591,7 +11609,6 @@
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
   "24f3a93ea2355f59": "Membro",
   "4501644623791441": "Proprietário",
-  "be620e458bdbe1fb": "Esta conta não usa os modelos da LibraOS",
   "1552f7393b4b62ec": ["Conectado ao LibraOS como ", ["email"]],
   "94b8db48b59edc9e": "Chave de API do LibraOS",
   "97c5fb4fce420cda": "Não conectado",
@@ -11930,7 +11947,10 @@
   "a3fd17dd42a508b2": "Alterar limites no Console",
   "db5a7962c082b478": ["O uso é redefinido em ", ["date"], "."],
   "82e51b23022c7c0d": "Proprietário",
+  "63298d1acb2ff845": ["Usou ", ["used"], " da cota da equipe"],
   "cc84de5aae856d4e": "Sem limite",
+  "465325e298bb07ab": ["Limite padrão da equipe: ", ["limit"], " da cota (", ["taken"], " usado)"],
+  "447213151ef05025": ["Limite: ", ["limit"], " da cota (", ["taken"], " usado)"],
   "04d961935bbe099a": [["reserved"], " reservado por tarefas em execução"],
   "861d1beadcb26b25": "Sua equipe e o uso de cada pessoa são lidos da sua conta LibraOS.",
   "16dba3f9130ac924": [
@@ -11948,6 +11968,19 @@
   "c82df907479856a9": "Precisa de atenção primeiro",
   "1a9e2a909657b5d2": "Nome",
   "1249a77a4b024e42": "Gasto",
+  "611d1f25d49f500a": [
+    [
+      "teams",
+      "plural",
+      {
+        "one": [["teams"], " equipe"],
+        "other": [["teams"], " equipes"]
+      }
+    ],
+    " · ",
+    ["spend"],
+    " cobrados dos créditos este mês"
+  ],
   "6d57d44e56da252c": [
     [
       "count",
@@ -11963,6 +11996,7 @@
   "64164d8c68b01d8a": "Sua função",
   "35e926f7b7c1f2d3": "Vagas",
   "7cbb077c92b90863": "Membros",
+  "985c28f21504ff5c": "Cobrado dos créditos",
   "67a3ce4fde4e03a4": "Esta semana",
   "a7692c566897bab9": "Status",
   "23934a3fe1c10824": [["used"], "/", ["included"]],
@@ -11977,6 +12011,8 @@
       }
     ]
   ],
+  "98266d9fd4f88c51": [["team"], " · Sua função: ", ["role"]],
+  "79a5773774b28fd4": "Você pode ver o uso desta equipe. Só o proprietário pode fazer alterações.",
   "53ba1c122f10444e": "Sua conta não está no plano Team.",
   "18ce413b6be9adda": "Esta conta passa a ser a equipe: você ocupa uma vaga e usa os modelos da LibraOS com as pessoas que convidar.",
   "dcf9f8a013e1c63c": "Fazer upgrade para Team",
@@ -12035,6 +12071,9 @@
   "6e89d8e3d83595b4": "As chaves dessa pessoa param de funcionar aqui. Você pode convidá-la de novo mais tarde.",
   "795f6b613f378165": "Remover",
   "01d1a74f02dd5210": "Digite um número inteiro de 1 a 100, ou deixe vazio para não ter limite.",
+  "354c6799afe87d70": [["spend"], " em Cloud Workers este mês"],
+  "b76391e2a545dc95": ["Limite padrão da equipe: ", ["limit"], " da cota"],
+  "c956517048e1d592": ["Limite: ", ["limit"], " da cota"],
   "43db15d5c63e69c0": ["Alterar o limite de ", ["email"]],
   "0fe0808c62af5ee5": "Alterar limite",
   "9445b2df2ffcd342": "Limite (% da cota)",
@@ -12163,6 +12202,17 @@
   "e1aac73355e4d669": [["agents"], " pronto, nada para instalar"],
   "cb40d61b9a423492": "Conectado",
   "0c07e47ace20797b": "Os agentes que você já usa mantêm o próprio login e a própria cobrança.",
+  "35ec87449559ba42": "Configuração",
+  "b9a782624df37d42": "Continuar para Conectores",
+  "f51b2d7ad4927559": "Você escreve código neste app?",
+  "c3cf9b1d88b905b6": "Não, quero conversar e usar meus apps",
+  "4a1d4ee659782e88": "Entre, conecte os apps que você usa e converse. Nada para instalar neste computador.",
+  "c06cb7a0c844fb51": "Sim, escrevo código",
+  "a3843618f35a9436": "Configure agentes de código e traga seus projetos.",
+  "747453aa6cb3ee16": "Conecte seus apps",
+  "6a03756e2e31ebb7": "Em seguida, adicione um app, como seu sistema de processos ou documentos, em Conectores e entre nele pelo navegador. Os chats poderão usá-lo.",
+  "63df00e96bb046c8": "Pular por enquanto",
+  "7f2f2e46dd95bbe7": "Escrevo código: configurar agentes de código",
   "2e749625d000abef": "O Claude Code verifica as regras de comandos por meio do seu hook de permissões.",
   "8d9ae05aaa6a001b": "O Codex oferece sandbox. As regras de comandos podem ser apenas orientações; não é possível responder a solicitações nativas de permissão.",
   "9e27fe723b501015": "O opencode oferece regras de negação. O LibraOS Engine recusa regras que exigem perguntar e regras de comandos que não consegue aplicar.",
@@ -12451,6 +12501,26 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "créditos",
   "2813f630e041e436": "cota do plano",
+  "e80e6e52e91e9ae2": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Convidar como Observador",
+        "other": ["Convidar ", ["count"], " como Observadores"]
+      }
+    ]
+  ],
+  "8326a91884727ec4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Convidar como Membro",
+        "other": ["Convidar ", ["count"], " como Membros"]
+      }
+    ]
+  ],
   "6b1d568c4146fa7c": "Workspaces na nuvem…",
   "25e35141eeef1108": "Adicionar conexão SSH…",
   "05eab1e31706fa5e": "Seu limite no plano da sua equipe foi atingido. Peça ao proprietário da sua equipe para aumentá-lo.",
@@ -16839,7 +16909,7 @@
   "e91952ce5869d80c": "agora",
   "2039f6f149ffccb4": "Boas-vindas ao LibraOS Next",
   "65b3175f8275671d": "Usar uma chave de API ou um gateway próprio",
-  "63df00e96bb046c8": "Pular por enquanto",
+  "da0f885a6a12b5ac": "Não escrevo código",
   "0a73977813e55163": [
     "LibraOS Next sends no usage data unless an analytics endpoint is configured. See",
     " ",
@@ -21741,7 +21811,6 @@
   "502e1de56ce98af5": "Rótulo da instância",
   "9cd256a649ccf009": "Acesso ao uso",
   "8b47a54db7cec7b7": ["Acesso ao uso de ", ["provider"]],
-  "35ec87449559ba42": "Configuração",
   "7785b9c923092c58": "Runtime",
   "245c4473a9c5c88f": "Modelos",
   "e141c49816ed7a1f": "Substituído neste projeto",
@@ -22972,7 +23041,7 @@
     ["organization"],
     ". Algumas configurações e recursos seguem a política dela."
   ],
-  "f21837892a7c1322": "Veja seus agentes, importe projetos e configure seu celular.",
+  "34297eb5ce8164bd": "Veja seus agentes e importe projetos, ou alterne entre a configuração para programar e a só para chat.",
   "4caaafb5bd6e5556": "Jurídico",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Como tratamos seus dados. ", ["telemetryOff"]],
@@ -24896,7 +24965,7 @@
   "91b2507cf21becbe": "App móvel",
   "9fd00997254ee3c0": "celular tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Página de boas-vindas",
-  "52cc0414cbdbfbcf": "integração configuração primeira execução primeiros passos agentes importar projetos",
+  "eacd04cf59a1c6c4": "integração configuração primeira execução primeiros passos agentes importar projetos escrever código conectores",
   "c3bdc69d53bbc007": "Política de privacidade",
   "0c46d104588a93ed": "telemetria analytics dados de uso rastreamento legal desativar",
   "4a235d1b7925d25e": "OTel OTLP telemetria exportar endpoints logs traces métricas Grafana",
@@ -26677,64 +26746,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "05b602abdcbb11ab": [
-    "Conectado como",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " · Observador de ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "63298d1acb2ff845": ["Usou ", ["used"], " da cota da equipe"],
-  "465325e298bb07ab": ["Limite padrão da equipe: ", ["limit"], " da cota (", ["taken"], " usado)"],
-  "447213151ef05025": ["Limite: ", ["limit"], " da cota (", ["taken"], " usado)"],
-  "611d1f25d49f500a": [
-    [
-      "teams",
-      "plural",
-      {
-        "one": [["teams"], " equipe"],
-        "other": [["teams"], " equipes"]
-      }
-    ],
-    " · ",
-    ["spend"],
-    " cobrados dos créditos este mês"
-  ],
-  "985c28f21504ff5c": "Cobrado dos créditos",
-  "98266d9fd4f88c51": [["team"], " · Sua função: ", ["role"]],
-  "79a5773774b28fd4": "Você pode ver o uso desta equipe. Só o proprietário pode fazer alterações.",
-  "354c6799afe87d70": [["spend"], " em Cloud Workers este mês"],
-  "b76391e2a545dc95": ["Limite padrão da equipe: ", ["limit"], " da cota"],
-  "c956517048e1d592": ["Limite: ", ["limit"], " da cota"],
-  "e80e6e52e91e9ae2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Convidar como Observador",
-        "other": ["Convidar ", ["count"], " como Observadores"]
-      }
-    ]
-  ],
-  "8326a91884727ec4": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Convidar como Membro",
-        "other": ["Convidar ", ["count"], " como Membros"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

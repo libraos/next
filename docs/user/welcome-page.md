@@ -16,6 +16,21 @@ If LibraOS Next cannot read your saved settings, it shows **Could not read setti
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
+## Do you write code in this app?
+
+The page first asks **Do you write code in this app?**
+
+- **No, I want to chat and use my apps** keeps setup to two steps with nothing
+  to install: sign in to LibraOS, which gives you models through the LibraOS
+  Gateway, then **Continue to Connectors** to add the apps you use, such as a
+  case or document system, and sign in to them in your browser. Coding agents,
+  projects and terminals are not shown.
+- **Yes, I write code** shows the agents and projects described below.
+
+The answer is kept on this device. To change it, open the Welcome page again
+from **Settings → About** and choose **I do not write code** or **I write code:
+set up coding agents**.
+
 ## Agents
 
 The first row is **LibraOS**: one account for cloud workers that keep going

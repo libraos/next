@@ -11018,6 +11018,7 @@
   "65a8417f9e91e3ab": "Una cuenta para workers en la nube que siguen trabajando mientras este ordenador está apagado, para todos tus ordenadores y tu teléfono, y para modelos sin ningún agente que instalar.",
   "03aab5d990a5f6e9": "Los modelos de LibraOS Gateway no están disponibles: el Gateway rechazó esta clave. Cloud Workers y tus dispositivos no la usan.",
   "9af077129d854e44": "Reconectar",
+  "be620e458bdbe1fb": "Esta cuenta no usa los modelos de LibraOS",
   "8986ec26c716fe1b": "El propietario de tu equipo puede aumentar tu límite.",
   "11e933db41d6cdc5": "Créditos agotados. Compra créditos para usar LibraOS Gateway.",
   "1c528b5b00db717f": [["available"], " disponibles"],
@@ -11056,6 +11057,23 @@
       }
     },
     " · miembro del equipo de ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "05b602abdcbb11ab": [
+    "Sesión iniciada como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " · Observador de ",
     {
       "i": 3,
       "v": "v"
@@ -11560,7 +11578,6 @@
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
   "24f3a93ea2355f59": "Miembro",
   "4501644623791441": "Propietario",
-  "be620e458bdbe1fb": "Esta cuenta no usa los modelos de LibraOS",
   "1552f7393b4b62ec": ["Sesión iniciada en LibraOS como ", ["email"]],
   "94b8db48b59edc9e": "Clave de API de LibraOS",
   "97c5fb4fce420cda": "Sin sesión iniciada",
@@ -11899,7 +11916,16 @@
   "a3fd17dd42a508b2": "Cambiar límites en Console",
   "db5a7962c082b478": ["El uso se restablece el ", ["date"], "."],
   "82e51b23022c7c0d": "Propietario",
+  "63298d1acb2ff845": ["Usado: ", ["used"], " de la asignación del equipo"],
   "cc84de5aae856d4e": "Sin límite",
+  "465325e298bb07ab": [
+    "Límite predeterminado del equipo: ",
+    ["limit"],
+    " de la asignación (",
+    ["taken"],
+    " usado)"
+  ],
+  "447213151ef05025": ["Límite: ", ["limit"], " de la asignación (", ["taken"], " usado)"],
   "04d961935bbe099a": [["reserved"], " reservado por trabajos en curso"],
   "861d1beadcb26b25": "Tu equipo y el uso de cada persona se leen de tu cuenta de LibraOS.",
   "16dba3f9130ac924": [
@@ -11917,6 +11943,19 @@
   "c82df907479856a9": "Primero los que requieren atención",
   "1a9e2a909657b5d2": "Nombre",
   "1249a77a4b024e42": "Gasto",
+  "611d1f25d49f500a": [
+    [
+      "teams",
+      "plural",
+      {
+        "one": [["teams"], " equipo"],
+        "other": [["teams"], " equipos"]
+      }
+    ],
+    " · ",
+    ["spend"],
+    " cargados a créditos este mes"
+  ],
   "6d57d44e56da252c": [
     [
       "count",
@@ -11932,6 +11971,7 @@
   "64164d8c68b01d8a": "Tu rol",
   "35e926f7b7c1f2d3": "Puestos",
   "7cbb077c92b90863": "Miembros",
+  "985c28f21504ff5c": "Cargado a créditos",
   "67a3ce4fde4e03a4": "Esta semana",
   "a7692c566897bab9": "Estado",
   "23934a3fe1c10824": [["used"], "/", ["included"]],
@@ -11946,6 +11986,8 @@
       }
     ]
   ],
+  "98266d9fd4f88c51": [["team"], " · Tu rol: ", ["role"]],
+  "79a5773774b28fd4": "Puedes ver el uso de este equipo. Solo su propietario puede hacer cambios.",
   "53ba1c122f10444e": "Tu cuenta no tiene el plan Team.",
   "18ce413b6be9adda": "Esta cuenta se convierte en el equipo: ocupas un puesto y usas los modelos de LibraOS con las personas que invites.",
   "dcf9f8a013e1c63c": "Pasar a Team",
@@ -12004,6 +12046,9 @@
   "6e89d8e3d83595b4": "Sus claves dejarán de funcionar aquí. Puedes volver a invitar a esta persona más adelante.",
   "795f6b613f378165": "Quitar",
   "01d1a74f02dd5210": "Escribe un número entero del 1 al 100, o déjalo vacío para no poner límite.",
+  "354c6799afe87d70": [["spend"], " en Cloud Workers este mes"],
+  "b76391e2a545dc95": ["Límite predeterminado del equipo: ", ["limit"], " de la asignación"],
+  "c956517048e1d592": ["Límite: ", ["limit"], " de la asignación"],
   "43db15d5c63e69c0": ["Cambiar el límite de ", ["email"]],
   "0fe0808c62af5ee5": "Cambiar límite",
   "9445b2df2ffcd342": "Límite (% de la cuota)",
@@ -12132,6 +12177,17 @@
   "e1aac73355e4d669": [["agents"], " listo, nada que instalar"],
   "cb40d61b9a423492": "Conectado",
   "0c07e47ace20797b": "Los agentes que ya usas mantienen su propio inicio de sesión y facturación.",
+  "35ec87449559ba42": "Configuración",
+  "b9a782624df37d42": "Continuar a Conectores",
+  "f51b2d7ad4927559": "¿Escribes código en esta app?",
+  "c3cf9b1d88b905b6": "No, quiero chatear y usar mis apps",
+  "4a1d4ee659782e88": "Inicia sesión, conecta las apps que usas y chatea. No hay que instalar nada en este equipo.",
+  "c06cb7a0c844fb51": "Sí, escribo código",
+  "a3843618f35a9436": "Configura agentes de código y trae tus proyectos.",
+  "747453aa6cb3ee16": "Conecta tus apps",
+  "6a03756e2e31ebb7": "A continuación, añade una app, como tu sistema de expedientes o documentos, desde Conectores e inicia sesión en ella en el navegador. Los chats podrán usarla.",
+  "63df00e96bb046c8": "Omitir por ahora",
+  "7f2f2e46dd95bbe7": "Escribo código: configurar agentes de código",
   "2e749625d000abef": "Claude Code comprueba las reglas de comandos mediante su hook de permisos.",
   "8d9ae05aaa6a001b": "Codex admite un entorno aislado. Las reglas de comandos pueden ser orientativas; no se pueden responder solicitudes de permisos nativas.",
   "9e27fe723b501015": "opencode admite reglas de denegación. LibraOS Engine rechaza las reglas que exigen preguntar y las reglas de comandos que no puede aplicar.",
@@ -12415,6 +12471,26 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "créditos",
   "2813f630e041e436": "cuota del plan",
+  "e80e6e52e91e9ae2": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Invitar como Observador",
+        "other": ["Invitar a ", ["count"], " como Observadores"]
+      }
+    ]
+  ],
+  "8326a91884727ec4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Invitar como Miembro",
+        "other": ["Invitar a ", ["count"], " como Miembros"]
+      }
+    ]
+  ],
   "6b1d568c4146fa7c": "Espacios de trabajo en la nube…",
   "25e35141eeef1108": "Añadir conexión SSH…",
   "05eab1e31706fa5e": "Has alcanzado tu límite en el plan de tu equipo. Pide al propietario de tu equipo que lo aumente.",
@@ -16805,7 +16881,7 @@
   "e91952ce5869d80c": "ahora",
   "2039f6f149ffccb4": "Te damos la bienvenida a LibraOS Next",
   "65b3175f8275671d": "Usar una clave de API o un gateway propio",
-  "63df00e96bb046c8": "Omitir por ahora",
+  "da0f885a6a12b5ac": "No escribo código",
   "0a73977813e55163": [
     "LibraOS Next sends no usage data unless an analytics endpoint is configured. See",
     " ",
@@ -21711,7 +21787,6 @@
   "502e1de56ce98af5": "Etiqueta de la instancia",
   "9cd256a649ccf009": "Acceso al uso",
   "8b47a54db7cec7b7": ["Acceso al uso de ", ["provider"]],
-  "35ec87449559ba42": "Configuración",
   "7785b9c923092c58": "Entorno de ejecución",
   "245c4473a9c5c88f": "Modelos",
   "e141c49816ed7a1f": "Anulado para este proyecto",
@@ -22954,7 +23029,7 @@
     ["organization"],
     ". Algunos ajustes y funciones siguen su política."
   ],
-  "f21837892a7c1322": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
+  "34297eb5ce8164bd": "Mira tus agentes e importa proyectos, o cambia entre la configuración para programar y la de solo chat.",
   "4caaafb5bd6e5556": "Legal",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Cómo tratamos tus datos. ", ["telemetryOff"]],
@@ -24866,7 +24941,7 @@
   "91b2507cf21becbe": "App móvil",
   "9fd00997254ee3c0": "teléfono tableta iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Página de bienvenida",
-  "52cc0414cbdbfbcf": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos",
+  "eacd04cf59a1c6c4": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos escribir código conectores",
   "c3bdc69d53bbc007": "Política de privacidad",
   "0c46d104588a93ed": "telemetría analítica datos de uso seguimiento legal desactivar",
   "4a235d1b7925d25e": "OTel OTLP telemetría exportar endpoints registros trazas métricas Grafana",
@@ -26669,70 +26744,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "05b602abdcbb11ab": [
-    "Sesión iniciada como",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " · Observador de ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "63298d1acb2ff845": ["Usado: ", ["used"], " de la asignación del equipo"],
-  "465325e298bb07ab": [
-    "Límite predeterminado del equipo: ",
-    ["limit"],
-    " de la asignación (",
-    ["taken"],
-    " usado)"
-  ],
-  "447213151ef05025": ["Límite: ", ["limit"], " de la asignación (", ["taken"], " usado)"],
-  "611d1f25d49f500a": [
-    [
-      "teams",
-      "plural",
-      {
-        "one": [["teams"], " equipo"],
-        "other": [["teams"], " equipos"]
-      }
-    ],
-    " · ",
-    ["spend"],
-    " cargados a créditos este mes"
-  ],
-  "985c28f21504ff5c": "Cargado a créditos",
-  "98266d9fd4f88c51": [["team"], " · Tu rol: ", ["role"]],
-  "79a5773774b28fd4": "Puedes ver el uso de este equipo. Solo su propietario puede hacer cambios.",
-  "354c6799afe87d70": [["spend"], " en Cloud Workers este mes"],
-  "b76391e2a545dc95": ["Límite predeterminado del equipo: ", ["limit"], " de la asignación"],
-  "c956517048e1d592": ["Límite: ", ["limit"], " de la asignación"],
-  "e80e6e52e91e9ae2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Invitar como Observador",
-        "other": ["Invitar a ", ["count"], " como Observadores"]
-      }
-    ]
-  ],
-  "8326a91884727ec4": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Invitar como Miembro",
-        "other": ["Invitar a ", ["count"], " como Miembros"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }

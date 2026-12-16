@@ -47,6 +47,8 @@ const state = vi.hoisted(() => ({
   closeTerminal: vi.fn(),
   libraosStart: vi.fn(),
   libraosView: null as unknown,
+  libraosConnected: false,
+  navigate: vi.fn(),
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
@@ -104,7 +106,21 @@ vi.mock(import("../../lib/libraosGatewayState"), async (original) => ({
     cancel: () => {},
     finish: () => {},
   })) as never,
+  useLibraosGatewayConnected: (() => state.libraosConnected) as never,
 }));
+vi.mock(import("@tanstack/react-router"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useNavigate: (() => {
+      const navigate = actual.useNavigate();
+      return (options: Parameters<typeof navigate>[0]) => {
+        state.navigate(options);
+        return navigate(options);
+      };
+    }) as never,
+  };
+});
 vi.mock(import("../../state/entities"), async (original) => {
   const { useAtomValue } = await import("@effect/atom-react");
   return {
@@ -181,7 +197,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ) => state[command]) as never,
 }));
 
-import { welcomeImportSelectionKey } from "../../onboarding/welcomeState";
+import { WELCOME_SETUP_PATH_KEY, welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { WelcomePage } from "./WelcomePage";
 
@@ -388,8 +404,62 @@ function setup() {
     command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   }
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
+  // Most cases are about the coding setup; the setup question has its own cases.
+  localStorage.setItem(WELCOME_SETUP_PATH_KEY, JSON.stringify("code"));
+  state.libraosConnected = false;
+  state.navigate.mockReset();
   return now;
 }
+
+it("asks whether you write code; No shows sign-in and connectors with no agent or terminal", async () => {
+  using _now = setup();
+  localStorage.removeItem(WELCOME_SETUP_PATH_KEY);
+  appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);
+  await using screen = await mountWelcome({ findProjects: false });
+  await expect.element(screen.getByText("Do you write code in this app?")).toBeVisible();
+  expect(pageText()).not.toContain("Claude Code");
+
+  await screen.getByRole("button", { name: /^No, I want to chat/u }).click();
+  expect(localStorage.getItem(WELCOME_SETUP_PATH_KEY)).toBe(JSON.stringify("chat"));
+  await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+  for (const developerOnly of ["Claude Code", "Codex", "Git", "terminal", "Find my projects"]) {
+    expect(pageText()).not.toContain(developerOnly);
+  }
+  // Without a LibraOS sign-in there are no models yet, so only Skip moves on.
+  expect(button("Continue to Connectors").disabled).toBe(true);
+  await click("Skip for now");
+  expect(state.completeOnboarding).toHaveBeenCalledOnce();
+  expect(state.onDone).toHaveBeenCalledOnce();
+  expect(state.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/plugins" }));
+});
+
+it("signed in to LibraOS on the chat path, Continue finishes setup and opens Connectors", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_SETUP_PATH_KEY, JSON.stringify("chat"));
+  state.libraosConnected = true;
+  await using _screen = await mountWelcome({ findProjects: false });
+  await click("Continue to Connectors");
+  await vi.waitFor(() =>
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/plugins", search: { pane: "connectors" } }),
+  );
+  expect(state.completeOnboarding).toHaveBeenCalledOnce();
+  expect(state.createProject).not.toHaveBeenCalled();
+});
+
+it("Yes keeps the coding setup, and either path can switch to the other", async () => {
+  using _now = setup();
+  localStorage.removeItem(WELCOME_SETUP_PATH_KEY);
+  await using screen = await mountWelcome({ findProjects: false });
+  await screen.getByRole("button", { name: /^Yes, I write code/u }).click();
+  expect(localStorage.getItem(WELCOME_SETUP_PATH_KEY)).toBe(JSON.stringify("code"));
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  expect(pageText()).toContain("Bring in your projects");
+
+  await click("I do not write code");
+  await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+  await click("I write code: set up coding agents");
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+});
 
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
   using _now = setup();
