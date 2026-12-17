@@ -12380,7 +12380,7 @@
   "14d7b0b6aec92340": "Conectar ferramentas",
   "80bfc2bbfe73137c": "Opcional. Servidores MCP dão aos seus agentes acesso a serviços como o GitHub ou seus documentos. Concluído assim que um for adicionado aqui; para conectores que um agente configurou sozinho, marque como concluído.",
   "d5f6d83bb5dd082f": "Escolher skills",
-  "4a534ba864589a71": "Opcional. Skills ensinam tarefas repetíveis aos agentes; veja quais cada agente usa.",
+  "c7ad8207644e1866": "Opcional. Skills ensinam tarefas repetíveis aos agentes. Fica concluído quando um agente tem uma skill que você adicionou; para skills que ele não consegue listar, marque como concluído.",
   "62a827437ac8f8f7": "Permitir notificações",
   "c653ecffc33812e9": "As notificações estão ativadas nas Configurações, mas o navegador ou o sistema as bloqueia. Permita-as lá e tente de novo.",
   "7e3fef979bd9d377": "Opcional. O sistema avisa quando uma conversa termina ou precisa da sua aprovação.",

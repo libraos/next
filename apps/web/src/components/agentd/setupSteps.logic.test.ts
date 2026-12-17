@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   confirmSetupStep,
   EMPTY_SETUP_STEP_CHOICES,
+  hasAddedSkill,
   resolveSetupSteps,
   type SetupStepFacts,
   skipSetupStep,
@@ -14,6 +15,7 @@ const nothing: SetupStepFacts = {
   agentReady: false,
   defaultAgentChosen: false,
   connectorsConfigured: false,
+  skillsInstalled: false,
   libraos: "signedOut",
   notificationsWanted: false,
   notificationPermission: "default",
@@ -130,6 +132,25 @@ describe("resolveSetupSteps", () => {
       { ...nothing, connectorsConfigured: true },
       EMPTY_SETUP_STEP_CHOICES,
     ).steps.find((candidate) => candidate.id === "connectors");
+    expect(step).toMatchObject({ status: "done", confirmable: false });
+  });
+
+  it("counts skills done once an agent has one someone added, not only the ones it ships", () => {
+    const skill = (scope: string | undefined, enabled = true) =>
+      scope === undefined ? { enabled } : { enabled, scope };
+    expect(hasAddedSkill([])).toBe(false);
+    expect(hasAddedSkill([{ enabled: true, skills: [skill("system"), skill("admin")] }])).toBe(
+      false,
+    );
+    expect(hasAddedSkill([{ enabled: true, skills: [skill("user", false)] }])).toBe(false);
+    expect(hasAddedSkill([{ enabled: false, skills: [skill("user")] }])).toBe(false);
+    expect(hasAddedSkill([{ enabled: true, skills: [skill("repo")] }])).toBe(true);
+    expect(hasAddedSkill([{ enabled: true, skills: [skill(undefined)] }])).toBe(true);
+
+    const step = resolveSetupSteps(
+      { ...nothing, skillsInstalled: true },
+      EMPTY_SETUP_STEP_CHOICES,
+    ).steps.find((candidate) => candidate.id === "skills");
     expect(step).toMatchObject({ status: "done", confirmable: false });
   });
 });

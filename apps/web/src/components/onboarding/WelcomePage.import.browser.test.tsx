@@ -904,6 +904,32 @@ it("reads a chosen default agent and a switched-on connector from this computer'
   localStorage.removeItem(setupStepChoicesKey(primaryId));
 });
 
+it("reads skills from the agents: a skill someone added is done, the ones an agent ships are not", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  const providers = state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>;
+  const skill = (name: string, scope: string) => ({
+    name,
+    path: `/skills/${name}/SKILL.md`,
+    scope,
+    enabled: true,
+  });
+  appAtomRegistry.set(providers, [{ ...readyClaude, skills: [skill("imagegen", "system")] }]);
+  await using screen = await mountWelcome({ findProjects: false });
+  const skills = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Choose skills" });
+  await expect
+    .element(skills.getByRole("button", { name: "Mark done: Choose skills" }))
+    .toBeVisible();
+  expect(skills.element().dataset.status).toBe("todo");
+
+  appAtomRegistry.set(providers, [{ ...readyClaude, skills: [skill("release", "user")] }]);
+  await expect.element(skills.getByText("Done", { exact: true })).toBeVisible();
+  expect(skills.getByRole("button", { name: "Undo done: Choose skills" }).all()).toHaveLength(0);
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
 it("marks notifications done as soon as the permission request is granted, with the mode already on", async () => {
   using _now = setup();
   localStorage.removeItem(setupStepChoicesKey(primaryId));

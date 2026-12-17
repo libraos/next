@@ -12433,7 +12433,7 @@
   "14d7b0b6aec92340": "Connecter des outils",
   "80bfc2bbfe73137c": "Facultatif. Les serveurs MCP donnent à vos agents l’accès à des services comme GitHub ou vos documents. Terminé dès qu’un serveur est ajouté ici ; pour les connecteurs qu’un agent a configurés lui-même, marquez-le comme terminé.",
   "d5f6d83bb5dd082f": "Choisir des skills",
-  "4a534ba864589a71": "Facultatif. Les skills apprennent aux agents des tâches répétables ; vérifiez celles que chaque agent utilise.",
+  "c7ad8207644e1866": "Facultatif. Les skills apprennent aux agents des tâches répétables. Terminé dès qu'un agent a un skill que vous avez ajouté ; pour les skills qu'il ne peut pas lister, marquez-le comme terminé.",
   "62a827437ac8f8f7": "Autoriser les notifications",
   "c653ecffc33812e9": "Les notifications sont activées dans les réglages, mais votre navigateur ou système les bloque. Autorisez-les, puis réessayez.",
   "7e3fef979bd9d377": "Facultatif. Votre système vous prévient quand un fil se termine ou attend votre approbation.",

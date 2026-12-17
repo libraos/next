@@ -16,6 +16,7 @@ import { libraosConnection } from "./libraosAccount.logic";
 import {
   confirmSetupStep,
   EMPTY_SETUP_STEP_CHOICES,
+  hasAddedSkill,
   type NotificationPermissionState,
   resolveSetupSteps,
   SetupStepChoices,
@@ -72,6 +73,7 @@ export function WelcomeSetupSteps({
   );
   const libraos = libraosConnection(useLibraosGateway(environmentId));
   const serverSettings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const notificationPermission = useSyncExternalStore(
@@ -87,6 +89,7 @@ export function WelcomeSetupSteps({
       connectorsConfigured: Object.values(serverSettings?.mcpServers ?? {}).some(
         (server) => server.enabled,
       ),
+      skillsInstalled: hasAddedSkill(providers ?? []),
       libraos: libraos.kind,
       notificationsWanted,
       notificationPermission,
@@ -171,7 +174,7 @@ export function WelcomeSetupSteps({
     },
     skills: {
       title: gt`Choose skills`,
-      description: gt`Optional. Skills teach agents repeatable tasks; review which ones each agent uses.`,
+      description: gt`Optional. Skills teach agents repeatable tasks. Done once an agent has a skill you added; for skills it cannot list, mark it done.`,
       action: (
         <Button
           size="xs"

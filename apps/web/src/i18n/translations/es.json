@@ -12352,7 +12352,7 @@
   "14d7b0b6aec92340": "Conectar herramientas",
   "80bfc2bbfe73137c": "Opcional. Los servidores MCP dan a tus agentes acceso a servicios como GitHub o tus documentos. Se completa al añadir uno aquí; para conectores que un agente configuró por su cuenta, márcalo como hecho.",
   "d5f6d83bb5dd082f": "Elegir skills",
-  "4a534ba864589a71": "Opcional. Las skills enseñan tareas repetibles a los agentes; revisa cuáles usa cada uno.",
+  "c7ad8207644e1866": "Opcional. Los skills enseñan a los agentes tareas repetibles. Se completa cuando un agente tiene un skill que añadiste; para los skills que no puede listar, márcalo como hecho.",
   "62a827437ac8f8f7": "Permitir notificaciones",
   "c653ecffc33812e9": "Las notificaciones están activadas en Ajustes, pero tu navegador o sistema las bloquea. Permítelas allí y vuelve a intentarlo.",
   "7e3fef979bd9d377": "Opcional. El sistema te avisa cuando un hilo termina o necesita tu aprobación.",

@@ -13348,7 +13348,7 @@
   "14d7b0b6aec92340": "Połącz narzędzia",
   "80bfc2bbfe73137c": "Opcjonalne. Serwery MCP dają agentom dostęp do usług takich jak GitHub czy Twoje dokumenty. Gotowe, gdy dodasz tu choć jeden; dla konektorów, które agent skonfigurował sam, oznacz krok jako gotowy.",
   "d5f6d83bb5dd082f": "Wybierz skille",
-  "4a534ba864589a71": "Opcjonalne. Skille uczą agentów powtarzalnych zadań; sprawdź, których używa każdy agent.",
+  "c7ad8207644e1866": "Opcjonalne. Skille uczą agentów powtarzalnych zadań. Gotowe, gdy agent ma dodany przez Ciebie skill; dla skilli, których nie potrafi wypisać, oznacz jako gotowe.",
   "62a827437ac8f8f7": "Zezwól na powiadomienia",
   "c653ecffc33812e9": "Powiadomienia są włączone w ustawieniach, ale przeglądarka lub system je blokuje. Zezwól na nie tam i spróbuj ponownie.",
   "7e3fef979bd9d377": "Opcjonalne. System powiadomi cię, gdy wątek się zakończy lub będzie czekał na twoją zgodę.",

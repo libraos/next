@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ServerProvider, ServerProviderSkill } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import type { LibraosConnection } from "./libraosAccount.logic";
@@ -43,6 +43,8 @@ export interface SetupStepFacts {
   readonly defaultAgentChosen: boolean;
   /** This computer gives every agent at least one MCP server that is switched on. */
   readonly connectorsConfigured: boolean;
+  /** An agent reports a skill someone added, not only the ones it ships with. */
+  readonly skillsInstalled: boolean;
   readonly libraos: LibraosConnection["kind"];
   readonly notificationsWanted: boolean;
   readonly notificationPermission: NotificationPermissionState;
@@ -67,7 +69,7 @@ export function resolveSetupSteps(facts: SetupStepFacts, choices: SetupStepChoic
     defaultAgent: facts.defaultAgentChosen,
     libraos: facts.libraos === "connected",
     connectors: facts.connectorsConfigured,
-    skills: false,
+    skills: facts.skillsInstalled,
     notifications: facts.notificationsWanted && facts.notificationPermission === "granted",
   };
   const steps: SetupStep[] = SETUP_STEP_IDS.map((id) => {
@@ -87,6 +89,26 @@ export function resolveSetupSteps(facts: SetupStepFacts, choices: SetupStepChoic
     doneCount: steps.filter((step) => step.status === "done").length,
     remainingCount: steps.filter((step) => step.status === "todo").length,
   };
+}
+
+/** Codex lists the skills it ships (system) and an administrator's (admin); neither was chosen here. */
+const BUILT_IN_SKILL_SCOPES: ReadonlySet<string> = new Set(["system", "admin"]);
+
+export function hasAddedSkill(
+  providers: ReadonlyArray<
+    Pick<ServerProvider, "enabled"> & {
+      readonly skills: ReadonlyArray<Pick<ServerProviderSkill, "enabled" | "scope">>;
+    }
+  >,
+) {
+  return providers.some(
+    (provider) =>
+      provider.enabled &&
+      provider.skills.some(
+        (skill) =>
+          skill.enabled && (skill.scope === undefined || !BUILT_IN_SKILL_SCOPES.has(skill.scope)),
+      ),
+  );
 }
 
 export function skipSetupStep(choices: SetupStepChoices, id: SetupStepId): SetupStepChoices {

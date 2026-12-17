@@ -12281,7 +12281,7 @@
   "14d7b0b6aec92340": "Anslut verktyg",
   "80bfc2bbfe73137c": "Valfritt. MCP-servrar ger dina agenter åtkomst till tjänster som GitHub eller dina dokument. Klart när en har lagts till här; för kopplingar som en agent har satt upp själv, markera steget som klart.",
   "d5f6d83bb5dd082f": "Välj skills",
-  "4a534ba864589a71": "Valfritt. Skills lär agenter återkommande uppgifter; se vilka varje agent använder.",
+  "c7ad8207644e1866": "Valfritt. Skills lär agenter återkommande uppgifter. Klart när en agent har en skill som du har lagt till; för skills som den inte kan lista, markera som klart.",
   "62a827437ac8f8f7": "Tillåt aviseringar",
   "c653ecffc33812e9": "Aviseringar är på i Inställningar, men din webbläsare eller ditt system blockerar dem. Tillåt dem där och försök igen.",
   "7e3fef979bd9d377": "Valfritt. Systemet meddelar dig när en tråd är klar eller behöver ditt godkännande.",

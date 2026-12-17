@@ -12211,7 +12211,7 @@
   "14d7b0b6aec92340": "Connect tools",
   "80bfc2bbfe73137c": "Optional. MCP servers give your agents access to services such as GitHub or your docs. Done once one is added here; for connectors an agent set up itself, mark it done.",
   "d5f6d83bb5dd082f": "Choose skills",
-  "4a534ba864589a71": "Optional. Skills teach agents repeatable tasks; review which ones each agent uses.",
+  "c7ad8207644e1866": "Optional. Skills teach agents repeatable tasks. Done once an agent has a skill you added; for skills it cannot list, mark it done.",
   "62a827437ac8f8f7": "Allow notifications",
   "c653ecffc33812e9": "Notifications are on in Settings, but your browser or system blocks them. Allow them there, then try again.",
   "7e3fef979bd9d377": "Optional. Your system tells you when a thread finishes or needs your approval.",
