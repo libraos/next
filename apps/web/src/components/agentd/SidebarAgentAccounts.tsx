@@ -63,21 +63,28 @@ export function SidebarAgentAccounts({
     void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
   };
   const signOut = async (instanceId: ProviderInstanceId, name: string) => {
-    // The provider's Account row asks the same before it signs out.
-    const confirmed = await ensureLocalApi().dialogs.confirm(
-      gt`Sign out of ${{ provider: name }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
-    );
-    if (!confirmed) return;
-    const result = await logout({ environmentId, input: { instanceId } });
-    if (result._tag === "Success") {
-      toastManager.add({ type: "success", title: gt`Signed out of ${{ agent: name }}` });
-    } else if (!isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
+    const failed = (error: unknown) =>
       toastManager.add({
         type: "error",
         title: gt`Could not sign out of ${{ agent: name }}`,
         description: error instanceof Error ? error.message : undefined,
       });
+    let confirmed: boolean;
+    try {
+      // The provider's Account row asks the same before it signs out.
+      confirmed = await ensureLocalApi().dialogs.confirm(
+        gt`Sign out of ${{ provider: name }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
+      );
+    } catch (error) {
+      failed(error);
+      return;
+    }
+    if (!confirmed) return;
+    const result = await logout({ environmentId, input: { instanceId } });
+    if (result._tag === "Success") {
+      toastManager.add({ type: "success", title: gt`Signed out of ${{ agent: name }}` });
+    } else if (!isAtomCommandInterrupted(result)) {
+      failed(squashAtomCommandFailure(result));
     }
   };
 

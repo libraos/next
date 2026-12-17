@@ -664,6 +664,28 @@ it("says so when a confirmed agent sign-out fails", async () => {
   );
 });
 
+it("says so and stays signed in when the sign-out question cannot be asked", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  state.confirm.mockRejectedValue(new Error("The dialog is unavailable"));
+  using toast = vi.spyOn(toastManager, "add");
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await item("Codex: signed in").click();
+  await expect.element(item("Change account")).toBeVisible();
+  await item("Sign out").last().click();
+  await expect.poll(() => toast.mock.calls.length).toBe(1);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "error",
+      title: "Could not sign out of Codex",
+      description: "The dialog is unavailable",
+    }),
+  );
+  expect(state.logout).not.toHaveBeenCalled();
+});
+
 it("keeps the agents' accounts reachable when the Gateway check fails", async () => {
   await reset();
   state.gatewayError = "The environment request failed.";
