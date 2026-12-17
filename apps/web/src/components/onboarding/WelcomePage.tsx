@@ -169,9 +169,9 @@ export function WelcomePage({
   const [askingRole, setAskingRole] = useState(false);
   // A field picked on this page wins over the shortcuts below for the rest of the visit.
   const [roleChosen, setRoleChosen] = useState(false);
-  // An agent's Set up or a project import shortcut asks for the coding setup whatever the field.
-  const codingShortcut =
-    !roleChosen && (reviewProjects || setupInstanceId !== undefined || storedSelection !== null);
+  // An agent's Set up or a project import shortcut asks for the coding setup whatever the field;
+  // saved project picks alone do not, so they survive a field change untouched.
+  const codingShortcut = !roleChosen && (reviewProjects || setupInstanceId !== undefined);
   const path = askingRole ? null : codingShortcut || role === "engineer" ? "code" : role;
   const scans = useProjectScans(scanRequested ? [environmentId] : []);
   // The page keeps its own copy, so a failed write (a full quota) cannot undo a choice.
@@ -184,8 +184,6 @@ export function WelcomePage({
     setAskingRole(false);
     setRoleChosen(true);
     setRole(next);
-    // A saved project pick would otherwise reopen the coding setup on the next visit.
-    if (next !== "engineer") setImportSelection(null);
   };
   const [isImporting, setIsImporting] = useState(false);
   const [chatFinishing, setChatFinishing] = useState(false);

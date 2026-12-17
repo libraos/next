@@ -508,12 +508,10 @@ it("a project import shortcut opens the coding setup even when another field is 
   expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("sales"));
 });
 
-it("a field changed on the page wins over a saved project pick", async () => {
+it("a field changed on the page wins over a saved project pick, which is kept", async () => {
   using _now = setup();
-  localStorage.setItem(
-    welcomeImportSelectionKey(primaryId),
-    JSON.stringify({ knownKeys: [], keys: [], optedOut: false }),
-  );
+  const saved = JSON.stringify({ knownKeys: ["a"], keys: [], optedOut: true });
+  localStorage.setItem(welcomeImportSelectionKey(primaryId), saved);
   await using screen = await mountWelcome({ findProjects: false });
   await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
   await click("Change your field");
@@ -521,7 +519,7 @@ it("a field changed on the page wins over a saved project pick", async () => {
   expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
   await expect.element(screen.getByText("Connect your apps")).toBeVisible();
   expect(pageText()).not.toContain("Claude Code");
-  expect(localStorage.getItem(welcomeImportSelectionKey(primaryId))).toBeNull();
+  expect(localStorage.getItem(welcomeImportSelectionKey(primaryId))).toBe(saved);
 });
 
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
