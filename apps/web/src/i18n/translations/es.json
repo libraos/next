@@ -11595,6 +11595,7 @@
     "? Se detienen los hilos en curso que comparten este inicio de sesión. Se conserva el historial de los hilos."
   ],
   "e8d5ab0cb586b20f": ["Sesión cerrada en ", ["agent"]],
+  "e6c3f17234a4c71f": ["No se pudo cerrar sesión en ", ["agent"]],
   "3f2bff6eb2837483": [["agent"], ": sesión iniciada"],
   "b7aadc15ee9f21b7": [["agent"], ": sesión iniciada como ", ["email"]],
   "6e1af28fa01dce45": [["agent"], ": hay que iniciar sesión"],

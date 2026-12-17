@@ -11676,6 +11676,7 @@
     " ? Cela arrête les fils en cours qui partagent cette connexion. L’historique des fils est conservé."
   ],
   "e8d5ab0cb586b20f": ["Déconnecté de ", ["agent"]],
+  "e6c3f17234a4c71f": ["Impossible de se déconnecter de ", ["agent"]],
   "3f2bff6eb2837483": [["agent"], " : connecté"],
   "b7aadc15ee9f21b7": [["agent"], " : connecté en tant que ", ["email"]],
   "6e1af28fa01dce45": [["agent"], " : connexion requise"],

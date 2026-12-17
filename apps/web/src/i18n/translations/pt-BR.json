@@ -11626,6 +11626,7 @@
     "? Isso interrompe as threads em execução que compartilham este login. O histórico das threads é mantido."
   ],
   "e8d5ab0cb586b20f": ["Você saiu de ", ["agent"]],
+  "e6c3f17234a4c71f": ["Não foi possível sair de ", ["agent"]],
   "3f2bff6eb2837483": [["agent"], ": conectado"],
   "b7aadc15ee9f21b7": [["agent"], ": conectado como ", ["email"]],
   "6e1af28fa01dce45": [["agent"], ": é preciso entrar"],

@@ -8,7 +8,8 @@ import {
   type LibraosGatewayPlans,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -134,6 +135,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "../ui/sidebar";
+import { toastManager } from "../ui/toast";
 import { TooltipProvider } from "../ui/tooltip";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { SidebarAccountMenu } from "./SidebarAccountMenu";
@@ -631,6 +633,27 @@ it("keeps an agent signed in when its sign-out is not confirmed or not allowed",
   await item("Codex: signed in").click();
   await expect.element(item("Change account")).toBeVisible();
   expect(item("Sign out").all()).toHaveLength(0);
+});
+
+it("says so when a confirmed agent sign-out fails", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  state.logout.mockResolvedValue(AsyncResult.failure(Cause.fail(new Error("Codex is busy"))));
+  using toast = vi.spyOn(toastManager, "add");
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await item("Codex: signed in").click();
+  await expect.element(item("Change account")).toBeVisible();
+  await item("Sign out").last().click();
+  await expect.poll(() => toast.mock.calls.length).toBe(1);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "error",
+      title: "Could not sign out of Codex",
+      description: "Codex is busy",
+    }),
+  );
 });
 
 it("keeps the agents' accounts reachable when the Gateway check fails", async () => {

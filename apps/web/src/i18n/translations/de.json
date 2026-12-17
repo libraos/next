@@ -11683,6 +11683,7 @@
     " abmelden? Dadurch werden laufende Threads mit dieser Anmeldung beendet. Der Thread-Verlauf bleibt erhalten."
   ],
   "e8d5ab0cb586b20f": ["Von ", ["agent"], " abgemeldet"],
+  "e6c3f17234a4c71f": ["Abmelden von ", ["agent"], " fehlgeschlagen"],
   "3f2bff6eb2837483": [["agent"], ": angemeldet"],
   "b7aadc15ee9f21b7": [["agent"], ": angemeldet als ", ["email"]],
   "6e1af28fa01dce45": [["agent"], ": Anmeldung erforderlich"],

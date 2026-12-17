@@ -12570,6 +12570,7 @@
     "? Spowoduje to zatrzymanie działających wątków, które współdzielą to logowanie. Historia wątków zostanie zachowana."
   ],
   "e8d5ab0cb586b20f": ["Wylogowano z ", ["agent"]],
+  "e6c3f17234a4c71f": ["Nie udało się wylogować z ", ["agent"]],
   "3f2bff6eb2837483": [["agent"], ": zalogowano"],
   "b7aadc15ee9f21b7": [["agent"], ": zalogowano jako ", ["email"]],
   "6e1af28fa01dce45": [["agent"], ": wymagane logowanie"],

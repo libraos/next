@@ -11530,6 +11530,7 @@
     "? Det stoppar pågående trådar som delar den här inloggningen. Trådhistoriken behålls."
   ],
   "e8d5ab0cb586b20f": ["Utloggad från ", ["agent"]],
+  "e6c3f17234a4c71f": ["Det gick inte att logga ut från ", ["agent"]],
   "3f2bff6eb2837483": [["agent"], ": inloggad"],
   "b7aadc15ee9f21b7": [["agent"], ": inloggad som ", ["email"]],
   "6e1af28fa01dce45": [["agent"], ": inloggning krävs"],

@@ -1,6 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
   AuthProvidersManageScope,
   type EnvironmentId,
   type ProviderInstanceId,
@@ -68,6 +72,13 @@ export function SidebarAgentAccounts({
     const result = await logout({ environmentId, input: { instanceId } });
     if (result._tag === "Success") {
       toastManager.add({ type: "success", title: gt`Signed out of ${{ agent: name }}` });
+    } else if (!isAtomCommandInterrupted(result)) {
+      const error = squashAtomCommandFailure(result);
+      toastManager.add({
+        type: "error",
+        title: gt`Could not sign out of ${{ agent: name }}`,
+        description: error instanceof Error ? error.message : undefined,
+      });
     }
   };
 
