@@ -10,9 +10,12 @@ import {
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import { AtomRegistry } from "effect/reactivity";
 import { useMessages } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { usePrimaryEnvironment } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
@@ -404,6 +407,18 @@ export function useAgentdSchedules(target?: EnvironmentId | null) {
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.schedules({ environmentId, input: {} }),
     useMessages(),
+  );
+}
+
+/** Engine's schedules read again now, not from the cache; null when they don't arrive in time. */
+export function readAgentdSchedulesNow(environmentId: EnvironmentId) {
+  const atom = agentdEnvironment.schedules({ environmentId, input: {} });
+  appAtomRegistry.refresh(atom);
+  return Effect.runPromise(
+    AtomRegistry.getResult(appAtomRegistry, atom, { suspendOnWaiting: true }).pipe(
+      Effect.timeout("10 seconds"),
+      Effect.orElseSucceed(() => null),
+    ),
   );
 }
 

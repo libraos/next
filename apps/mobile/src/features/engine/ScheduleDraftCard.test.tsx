@@ -6,9 +6,11 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const { Children, list, presses, sent, answer, drafts, dialogConfirm } = vi.hoisted(() => ({
+const { Children, list, engine, presses, sent, answer, drafts, dialogConfirm } = vi.hoisted(() => ({
   Children: ({ children }: { children?: ReactNode }) => <>{children}</>,
   list: { current: { data: null as unknown, failure: null, refresh: vi.fn() } },
+  // What Engine lists when read again; null keeps what the card was rendered with.
+  engine: { current: null as unknown },
   presses: new Map<string, () => void>(),
   sent: [] as Array<unknown>,
   answer: { current: { kind: "done", nextDue: null } as unknown },
@@ -23,9 +25,17 @@ vi.mock("../../state/agentd", () => ({
   agentdEnvironment: { schedules: () => "schedules", scheduleAction: { permissionAtom: () => 1 } },
 }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => list.current }));
-vi.mock("../../state/atom-registry", () => ({
-  appAtomRegistry: { get: () => AsyncResult.success(list.current.data) },
-}));
+vi.mock("../../state/atom-registry", async () => {
+  const { AtomRegistry } = await import("effect/reactivity");
+  return {
+    appAtomRegistry: Object.assign(AtomRegistry.make(), {
+      refresh: () => {
+        if (engine.current !== null) list.current = engine.current as typeof list.current;
+      },
+      get: () => AsyncResult.success(list.current.data),
+    }),
+  };
+});
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => async (value: unknown) => {
     sent.push(value);
@@ -96,6 +106,7 @@ describe("ScheduleDraftCard on the phone", () => {
     dialogConfirm.mockClear();
     answer.current = { kind: "done", nextDue: null };
     list.current = listed();
+    engine.current = null;
   });
 
   it("shows Engine's own draft whole, with its next three times and its three actions", () => {
@@ -175,6 +186,15 @@ describe("ScheduleDraftCard on the phone", () => {
     list.current = listed({ enabled: true });
     dialogConfirm.mock.calls[0]?.[0].onConfirm();
     await Promise.resolve();
+    expect(sent).toEqual([]);
+  });
+
+  it("reads Engine again before discarding: one turned on elsewhere is kept", async () => {
+    render();
+    presses.get("Discard")?.();
+    // The phone's cached list still says off; Engine's says on, under the same digest.
+    engine.current = listed({ enabled: true });
+    await dialogConfirm.mock.calls[0]?.[0].onConfirm();
     expect(sent).toEqual([]);
   });
 
