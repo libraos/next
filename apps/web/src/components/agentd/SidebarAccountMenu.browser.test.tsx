@@ -452,6 +452,12 @@ it("works from the keyboard alone", async () => {
 it("in a narrow window, opens from the sidebar sheet and closes it on the way to a page", async () => {
   await reset();
   await page.viewport(390, 844);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada@claude.example",
+    }),
+  ]);
   signIn(
     { email: "ada@example.com", workspace: "A workspace with a very long name indeed" },
     ownerCredits,
@@ -466,6 +472,8 @@ it("in a narrow window, opens from the sidebar sheet and closes it on the way to
   await expect.element(heading()).toHaveTextContent("ada@example.com");
   const popup = (heading().element() as HTMLElement).closest('[role="menu"]')!;
   expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+  // Agent accounts stay in Settings on a phone, as in the mobile apps.
+  expect(page.getByText("Agent accounts", { exact: true }).all()).toHaveLength(0);
   await item("Settings").click();
   expect(screen.router?.state.location.pathname).toBe("/settings/account");
   // The sheet stays mounted while closed, so its window shortcuts keep working.

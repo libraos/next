@@ -45,7 +45,7 @@ export function SidebarAgentAccounts({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { isMobile, setOpenMobile } = useSidebarMobile();
+  const { isMobile } = useSidebarMobile();
   const providers = useAtomValue(
     environmentId === null ? NO_ENVIRONMENT : serverEnvironment.providersValueAtom(environmentId),
   );
@@ -56,14 +56,13 @@ export function SidebarAgentAccounts({
   const environmentLabel = useEnvironment(environmentId)?.label ?? gt`this computer`;
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
   const agents = agentAccounts(providers, settings, resolveProviderInstanceDisplayName);
-  if (environmentId === null || agents.length === 0) return null;
+  // Phones manage agent accounts in Settings, as the mobile apps do (next#564).
+  if (isMobile || environmentId === null || agents.length === 0) return null;
 
   const openAgent = (instanceId: ProviderInstanceId) => {
-    if (isMobile) setOpenMobile(false);
     void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
   };
   const signOut = async (instanceId: ProviderInstanceId, name: string) => {
-    if (isMobile) setOpenMobile(false);
     // The provider's Account row asks the same before it signs out.
     const confirmed = await ensureLocalApi().dialogs.confirm(
       gt`Sign out of ${{ provider: name }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
