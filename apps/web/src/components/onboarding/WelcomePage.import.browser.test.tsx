@@ -930,6 +930,32 @@ it("reads skills from the agents: a skill someone added is done, the ones an age
   localStorage.removeItem(setupStepChoicesKey(primaryId));
 });
 
+it("drops a refused request's message once notifications are allowed in settings and the window comes back", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.notificationMode = "notifications";
+  let permission: NotificationPermission = "denied";
+  using _permission = vi
+    .spyOn(Notification, "permission", "get")
+    .mockImplementation(() => permission);
+  using _request = vi.spyOn(Notification, "requestPermission").mockResolvedValue("denied");
+  await using screen = await mountWelcome({ findProjects: false });
+  const notifications = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Allow notifications" });
+  await notifications.getByRole("button", { name: "Allow" }).click();
+  await expect.element(notifications.getByText(/then try again/u)).toBeVisible();
+
+  permission = "granted";
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect.element(notifications.getByText("Done", { exact: true })).toBeVisible();
+  expect(notifications.getByText(/try again/u).all()).toHaveLength(0);
+  await expect.element(notifications.getByText(/^Optional\./u)).toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
 it("marks notifications done as soon as the permission request is granted, with the mode already on", async () => {
   using _now = setup();
   localStorage.removeItem(setupStepChoicesKey(primaryId));

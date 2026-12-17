@@ -188,7 +188,8 @@ export function WelcomeSetupSteps({
     notifications: {
       title: gt`Allow notifications`,
       description:
-        notificationError ??
+        // A request that failed earlier is moot once the permission was granted in settings.
+        (notificationPermission === "granted" ? null : notificationError) ??
         (notificationsWanted && notificationPermission === "denied"
           ? gt`Notifications are on in Settings, but your browser or system blocks them. Allow them there, then try again.`
           : gt`Optional. Your system tells you when a thread finishes or needs your approval.`),
