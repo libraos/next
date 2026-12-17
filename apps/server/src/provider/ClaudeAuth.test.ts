@@ -3,7 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { type ProviderAuthState, ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { gitForWindowsBash, SpawnExecutableResolution } from "@t3tools/shared/shell";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -11,8 +12,6 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-
-import { vi } from "vite-plus/test";
 
 import { BundledGit } from "../agentd/BundledGit.ts";
 import {
@@ -22,22 +21,8 @@ import {
   makeClaudeAuth,
 } from "./ClaudeAuth.ts";
 
-// The real Git for Windows layout lookup, with win32 separators mapped onto this POSIX host.
-vi.mock("@t3tools/shared/shell", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@t3tools/shared/shell")>();
-  const NodeFS = await import("node:fs");
-  const posix = (filePath: string) => filePath.replaceAll("\\", "/");
-  const gitForWindowsBash: typeof actual.gitForWindowsBash = (git, isFile) => {
-    const bash = actual.gitForWindowsBash(
-      git,
-      isFile ??
-        ((filePath) =>
-          NodeFS.statSync(posix(filePath), { throwIfNoEntry: false })?.isFile() ?? false),
-    );
-    return bash === undefined ? undefined : posix(bash);
-  };
-  return { ...actual, gitForWindowsBash };
-});
+// The path a Git for Windows install gives, spelled for this POSIX host. Running it shows if it exists.
+const locateGitBash = (git: string) => gitForWindowsBash(git, () => true)?.replaceAll("\\", "/");
 
 const testLayer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const owner = "session-1";
@@ -66,6 +51,7 @@ case "$1 $2" in
   printf '%s' "$CLAUDE_CODE_GIT_BASH_PATH" > "$dir/git-bash"
   echo "Opening browser to sign in…"
   ${options.skipBrowser ? ":" : `if [ -n "$BROWSER" ] && [ "$BROWSER" != true ]; then "$BROWSER" ${options.browserFlags ?? ""} '${options.openedUrl ?? OPENED_URL}'; fi`}
+  if [ -e "$dir/release" ]; then read -r go < "$dir/release"; fi
   echo "If the browser didn't open, visit:"
   printf '%s\\n' '${options.printedLine ?? PRINTED_URL}'
   printf 'Paste code here if prompted > '
@@ -106,6 +92,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     readonly browserFlags?: string;
     readonly printedLine?: string;
     readonly windows?: SimulatedWindows;
+    readonly callbackStalled?: Effect.Effect<void>;
   } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -131,6 +118,8 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     onChanged: Effect.sync(() => {
       changes++;
     }),
+    locateGitBash,
+    ...(options.callbackStalled ? { callbackStalled: options.callbackStalled } : {}),
   }).pipe(Effect.provideService(HostProcess.HomeDirectory, dir), (effect) =>
     windows === undefined
       ? effect
@@ -153,7 +142,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
       state.phase === "succeeded" || state.phase === "failed" || state.phase === "cancelled",
   );
   const waiting = waitFor((state) => state.phase === "waiting");
-  return { fs, dir, controller, waiting, finished, changes: () => changes };
+  return { fs, dir, controller, waitFor, waiting, finished, changes: () => changes };
 });
 
 // The fixtures are /bin/sh scripts.
@@ -189,6 +178,34 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
       yield* fs.writeFileString(`${dir}/callback`, "done\n");
       assert.strictEqual((yield* finished).phase, "succeeded");
       assert.strictEqual((yield* fs.readFileString(`${dir}/method`)).trim(), "--claudeai");
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  it.live("warns about a stalled localhost callback, then takes a code once a link prints", () =>
+    Effect.gen(function* () {
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const stall = yield* Deferred.make<void>();
+      const { fs, dir, controller, waiting, waitFor, finished } = yield* makeHarness({
+        callbackStalled: Deferred.await(stall),
+      });
+      // The CLI prints its code link only once this FIFO is written.
+      yield* spawner.exitCode(ChildProcess.make("mkfifo", [`${dir}/release`]));
+      yield* controller.start(owner, Effect.void, undefined, undefined, "server");
+      const opened = yield* waiting;
+      assert.deepInclude(opened.interaction, { url: OPENED_URL, acceptsCallback: false });
+      assert.notInclude(opened.message ?? "", "firewall");
+
+      yield* Deferred.succeed(stall, undefined);
+      const warned = yield* waitFor((state) => state.message?.includes("firewall") ?? false);
+      assert.deepInclude(warned.interaction, { url: OPENED_URL, acceptsCallback: false });
+
+      yield* fs.writeFileString(`${dir}/release`, "print\n");
+      const fallback = yield* waitFor((state) => state.interaction?.id === `${opened.flowId}:code`);
+      assert.deepInclude(fallback.interaction, { url: PRINTED_URL, acceptsCallback: true });
+      assert.include(fallback.message, "paste the code");
+      yield* controller.complete(owner, { flowId: opened.flowId!, callbackUrl: "good-code" });
+      assert.strictEqual((yield* finished).phase, "succeeded");
+      assert.strictEqual(yield* fs.readFileString(`${dir}/received`), "good-code");
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

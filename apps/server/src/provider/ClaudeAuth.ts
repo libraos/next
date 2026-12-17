@@ -58,6 +58,10 @@ const OPENED_URL_FALLBACK_GRACE = "1 second";
 const BASH_CHECK_TIMEOUT = "10 seconds";
 const NO_GIT_BASH =
   "Claude Code on Windows needs Git for Windows, and no working Git Bash was found on this computer. Install Git for Windows from https://git-scm.com/downloads/win with the default options, then start sign-in again.";
+const CALLBACK_STALL_TIMEOUT = "90 seconds";
+const CALLBACK_STALLED =
+  "The browser has not finished signing in. A firewall, proxy or antivirus may be blocking it.";
+const PASTE_CODE = "Open the link again, sign in, then paste the code that claude.ai shows.";
 const MAX_URL_LENGTH = 16_384;
 const MAX_CODE_LENGTH = 4_096;
 const SIGN_IN_HOSTS = /(?:^|\.)(?:claude\.ai|claude\.com|anthropic\.com)$/u;
@@ -120,6 +124,10 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   readonly environment: NodeJS.ProcessEnv;
   /** Re-probes the provider after its sign-in changed. */
   readonly onChanged: Effect.Effect<void>;
+  /** Ends when a same-machine sign-in has waited long enough for the localhost callback. */
+  readonly callbackStalled?: Effect.Effect<void>;
+  /** The bash of the Git for Windows install a git.exe belongs to. */
+  readonly locateGitBash?: (gitExecutable: string) => string | undefined;
 }) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fileSystem = yield* FileSystem.FileSystem;
@@ -128,6 +136,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   const home = yield* HostProcess.HomeDirectory;
   const resolveExecutable = yield* SpawnExecutableResolution;
   const bundledGit = yield* BundledGit;
+  const locateGitBash = options.locateGitBash ?? gitForWindowsBash;
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({
       instanceId: options.instanceId,
@@ -222,7 +231,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       const git = yield* Effect.promise(async () =>
         resolveExecutable("git", "win32", { ...options.environment, PATH: entry, Path: entry }),
       );
-      const bash = git === undefined ? undefined : gitForWindowsBash(git);
+      const bash = git === undefined ? undefined : locateGitBash(git);
       if (bash === undefined || tried.has(bash.toLowerCase())) continue;
       tried.add(bash.toLowerCase());
       if (yield* runs(bash)) return { bash };
@@ -384,41 +393,63 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     );
     const acceptsCodeCallback = !fromOpenedBrowser || !claudeSignInUsesLoopbackCallback(url);
     let submitted = false;
-    yield* context.setInteraction(
-      {
-        type: "browser",
-        id: context.flowId,
-        url,
-        requiresConsent: false,
-        // A localhost redirect completes automatically; claude.ai's code page shows a code to paste back.
-        acceptsCallback: acceptsCodeCallback,
-        callbackKind: "code",
-      },
-      undefined,
-      acceptsCodeCallback
-        ? // Untraced, and never logged: the argument is the one-time code.
-          Effect.fnUntraced(function* (pasted: string) {
-            const code = pasted.trim();
-            if (submitted) {
-              return yield* failure(
-                "complete",
-                "A code was already sent. Start sign-in again to retry.",
-              );
-            }
-            if (code.length === 0 || code.length > MAX_CODE_LENGTH || /\s/u.test(code)) {
-              return yield* failure(
-                "complete",
-                "Paste the code that claude.ai shows, then try again.",
-              );
-            }
-            submitted = true;
-            yield* Queue.offer(stdin, `${code}\n`);
-            yield* context.verifying;
-          })
-        : undefined,
-    );
+    // Untraced, and never logged: the argument is the one-time code.
+    const submitCode = Effect.fnUntraced(function* (pasted: string) {
+      const code = pasted.trim();
+      if (submitted) {
+        return yield* failure("complete", "A code was already sent. Start sign-in again to retry.");
+      }
+      if (code.length === 0 || code.length > MAX_CODE_LENGTH || /\s/u.test(code)) {
+        return yield* failure("complete", "Paste the code that claude.ai shows, then try again.");
+      }
+      submitted = true;
+      yield* Queue.offer(stdin, `${code}\n`);
+      yield* context.verifying;
+    });
+    const showLink = (link: {
+      readonly id: string;
+      readonly url: string;
+      readonly acceptsCode: boolean;
+      readonly message?: string;
+    }) =>
+      context.setInteraction(
+        {
+          type: "browser",
+          id: link.id,
+          url: link.url,
+          requiresConsent: false,
+          // A localhost redirect completes automatically; claude.ai's code page shows a code to paste back.
+          acceptsCallback: link.acceptsCode,
+          callbackKind: "code",
+        },
+        undefined,
+        link.acceptsCode ? submitCode : undefined,
+        link.message,
+      );
+    yield* showLink({ id: context.flowId, url, acceptsCode: acceptsCodeCallback });
+    // A firewall, proxy or antivirus can stop the browser reaching the CLI's localhost listener.
+    // The CLI still takes a code from its printed link, so offer that page and a code field.
+    const stalled = acceptsCodeCallback
+      ? undefined
+      : yield* Effect.gen(function* () {
+          yield* options.callbackStalled ?? Effect.sleep(CALLBACK_STALL_TIMEOUT);
+          // The warning does not wait for the printed link, which may never come.
+          yield* showLink({
+            id: context.flowId,
+            url,
+            acceptsCode: false,
+            message: CALLBACK_STALLED,
+          });
+          yield* showLink({
+            id: `${context.flowId}:code`,
+            url: yield* Deferred.await(printedUrl),
+            acceptsCode: true,
+            message: `${CALLBACK_STALLED} ${PASTE_CODE}`,
+          });
+        }).pipe(Effect.forkScoped);
 
     const exitCode = yield* Fiber.join(exited);
+    if (stalled) yield* Fiber.interrupt(stalled);
     yield* context.verifying;
     // The CLI may have changed the sign-in even when a check below fails.
     yield* reportChange;
