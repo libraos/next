@@ -1,8 +1,15 @@
-import type {
-  LibraosGatewayAccount,
-  LibraosGatewayCredits,
-  LibraosGatewayPlans,
+import { RegistryContext } from "@effect/atom-react";
+import {
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type LibraosGatewayAccount,
+  type LibraosGatewayCredits,
+  type LibraosGatewayPlans,
+  type ServerProvider,
 } from "@t3tools/contracts";
+import * as Cause from "effect/Cause";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -38,6 +45,11 @@ const state = vi.hoisted(() => {
     openPage: vi.fn((_url: string) => {}),
     disconnect: vi.fn(),
     signInStart: vi.fn(),
+    gatewayError: null as string | null,
+    providersAtom: null as unknown,
+    logout: vi.fn(),
+    confirm: vi.fn(),
+    canManageProviders: true,
   };
 });
 
@@ -45,7 +57,7 @@ vi.mock("../../lib/libraosGatewayState", async () => {
   const { useSyncExternalStore } = await import("react");
   const useLibraosGateway = () => {
     const gateway = useSyncExternalStore(state.store.subscribe, () => state.store.gateway);
-    return { ...gateway, error: null };
+    return { ...gateway, error: state.gatewayError };
   };
   return {
     openLibraosSignInPage: state.openPage,
@@ -81,6 +93,39 @@ vi.mock("../../lib/libraosTeamsState", () => ({
 vi.mock("../../state/environments", () => ({
   usePullRequestsSupported: () => state.pullRequestsSupported,
   useIssuesSupported: () => state.issuesSupported,
+  useEnvironment: () => ({ label: "Studio Mac" }),
+}));
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  const providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
+  state.providersAtom = providers;
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providersValueAtom: () => providers,
+      configValueAtom: () => Atom.make(null),
+    },
+  } as typeof actual;
+});
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: (() => state.canManageProviders) as never,
+}));
+vi.mock(import("../../state/use-atom-command"), async (original) => {
+  const { serverEnvironment } = await import("../../state/server");
+  const actual = await original();
+  return {
+    ...actual,
+    useAtomCommand: ((atom: unknown, options?: never) =>
+      atom === serverEnvironment.logoutProviderAuth
+        ? state.logout
+        : actual.useAtomCommand(atom as never, options)) as never,
+  };
+});
+vi.mock(import("../../localApi"), async (original) => ({
+  ...(await original()),
+  ensureLocalApi: () => ({ dialogs: { confirm: state.confirm } }) as never,
 }));
 
 import {
@@ -90,8 +135,37 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "../ui/sidebar";
+import { toastManager } from "../ui/toast";
 import { TooltipProvider } from "../ui/tooltip";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { SidebarAccountMenu } from "./SidebarAccountMenu";
+
+const agent = (
+  instanceId: string,
+  driver: string,
+  displayName: string,
+  auth: ServerProvider["auth"],
+): ServerProvider => ({
+  instanceId: ProviderInstanceId.make(instanceId),
+  driver: ProviderDriverKind.make(driver),
+  displayName,
+  enabled: true,
+  installed: true,
+  version: "1.0.0",
+  status: auth.status === "authenticated" ? "ready" : "error",
+  auth,
+  setup: { canAuthenticate: true, canInstall: true },
+  checkedAt: "2026-12-15T00:00:00.000Z",
+  models: [],
+  slashCommands: [],
+  skills: [],
+});
+
+const setAgents = (providers: ServerProvider[]) =>
+  appAtomRegistry.set(
+    state.providersAtom as Atom.Writable<ReadonlyArray<ServerProvider>>,
+    providers,
+  );
 
 const ownerCredits: LibraosGatewayCredits = {
   availableUsd: 12.34,
@@ -139,22 +213,29 @@ async function reset() {
   state.openPage.mockClear();
   state.disconnect.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
   state.signInStart.mockReset().mockResolvedValue(undefined);
+  state.gatewayError = null;
+  state.canManageProviders = true;
+  state.logout.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
+  state.confirm.mockReset().mockResolvedValue(true);
+  setAgents([]);
 }
 
 function Footer() {
   return (
-    <TooltipProvider>
-      <SidebarProvider>
-        <SidebarTrigger />
-        <Sidebar collapsible="offcanvas">
-          <SidebarFooter>
-            <SidebarMenu className="flex-row items-center">
-              <SidebarAccountMenu />
-            </SidebarMenu>
-          </SidebarFooter>
-        </Sidebar>
-      </SidebarProvider>
-    </TooltipProvider>
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <TooltipProvider>
+        <SidebarProvider>
+          <SidebarTrigger />
+          <Sidebar collapsible="offcanvas">
+            <SidebarFooter>
+              <SidebarMenu className="flex-row items-center">
+                <SidebarAccountMenu />
+              </SidebarMenu>
+            </SidebarFooter>
+          </Sidebar>
+        </SidebarProvider>
+      </TooltipProvider>
+    </RegistryContext.Provider>
   );
 }
 
@@ -475,4 +556,115 @@ it("never says who pays for a member's models (core#2010)", async () => {
   await expect.element(menu.getByText("Your team")).toBeVisible();
   expect(menu.getByText(/billed to|paid by|pays/i).all()).toHaveLength(0);
   expect(menu.getByText("This account doesn't use LibraOS models").all()).toHaveLength(0);
+});
+
+it("lists each agent's own account, signs out of it here and leads to sign-in and switching", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "Ada's Lab" }, ownerCredits);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada@claude.example",
+    }),
+    agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+    // Runs on the LibraOS account, which the menu already names.
+    agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude · LibraOS", {
+      status: "authenticated",
+    }),
+  ]);
+  await using screen = await render(<Footer />);
+  await button().click();
+  await expect.element(page.getByText("Agent accounts", { exact: true })).toBeVisible();
+  const claude = page.getByRole("menuitem", {
+    name: "Claude Code: signed in as ada@claude.example",
+  });
+  await expect.element(claude).toBeVisible();
+  await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
+  await expect.element(item("Codex: sign-in required")).toBeVisible();
+  await expect.element(item("Codex: sign-in required")).toHaveTextContent("CodexSign in");
+  expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);
+
+  // The agent's Sign out, apart from LibraOS's, asks first and signs out through the provider.
+  await claude.click();
+  await expect.element(item("Change account")).toBeVisible();
+  await item("Sign out").last().click();
+  await expect.poll(() => state.logout.mock.calls.length).toBe(1);
+  expect(state.confirm).toHaveBeenCalledWith(expect.stringContaining("Claude Code on Studio Mac"));
+  expect(state.logout).toHaveBeenCalledWith({
+    environmentId: "env-1",
+    input: { instanceId: "claudeAgent" },
+  });
+  expect(state.disconnect).not.toHaveBeenCalled();
+
+  await button().click();
+  await item("Codex: sign-in required").click();
+  expect(screen.router?.state.location.pathname).toBe("/settings/providers");
+  expect(screen.router?.state.location.search).toMatchObject({
+    environmentId: "env-1",
+    instanceId: "codex",
+  });
+
+  await button().click();
+  await claude.click();
+  await item("Change account").click();
+  expect(screen.router?.state.location.search).toMatchObject({ instanceId: "claudeAgent" });
+});
+
+it("keeps an agent signed in when its sign-out is not confirmed or not allowed", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  state.confirm.mockResolvedValue(false);
+  {
+    await using _screen = await render(<Footer />);
+    await button().click();
+    // With no email from the provider, the row still says it is signed in.
+    await expect.element(item("Codex: signed in")).toHaveTextContent("CodexSigned in");
+    await item("Codex: signed in").click();
+    await expect.element(item("Change account")).toBeVisible();
+    await item("Sign out").last().click();
+    await expect.poll(() => state.confirm.mock.calls.length).toBe(1);
+    expect(state.logout).not.toHaveBeenCalled();
+  }
+  state.canManageProviders = false;
+  state.canChange = false;
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await item("Codex: signed in").click();
+  await expect.element(item("Change account")).toBeVisible();
+  expect(item("Sign out").all()).toHaveLength(0);
+});
+
+it("says so when a confirmed agent sign-out fails", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  state.logout.mockResolvedValue(AsyncResult.failure(Cause.fail(new Error("Codex is busy"))));
+  using toast = vi.spyOn(toastManager, "add");
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await item("Codex: signed in").click();
+  await expect.element(item("Change account")).toBeVisible();
+  await item("Sign out").last().click();
+  await expect.poll(() => toast.mock.calls.length).toBe(1);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: "error",
+      title: "Could not sign out of Codex",
+      description: "Codex is busy",
+    }),
+  );
+});
+
+it("keeps the agents' accounts reachable when the Gateway check fails", async () => {
+  await reset();
+  state.gatewayError = "The environment request failed.";
+  state.store.set("env-1", null);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await item("Codex: signed in").click();
+  await expect.element(item("Change account")).toBeVisible();
+  await item("Sign out").click();
+  await expect.poll(() => state.logout.mock.calls.length).toBe(1);
 });

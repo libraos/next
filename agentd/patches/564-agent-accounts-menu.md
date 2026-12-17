@@ -1,0 +1,16 @@
+# 564 — Agent accounts in the sidebar account menu
+
+Signing out of, or switching, a coding agent's own account was only reachable from each provider's page in Settings → Providers. The sidebar footer's account menu (`SidebarAccountMenu`, ours) now lists **Agent accounts**: every on, installed agent that offers in-app sign-in, outside the LibraOS Gateway's agents, with the account it is signed in as or **Sign in** when it needs one. A signed-in agent opens a submenu with **Change account** (its provider page's Account row) and **Sign out**, which asks the same question as that row and calls the same `logoutProviderAuth` command. The list does not depend on the LibraOS Gateway: it shows signed in, signed out, and while the Gateway is unread or its check failed.
+
+The list is the same for every provider driver: it reads `ServerProvider.auth` and `setup.canAuthenticate`, so Claude Code, Codex, opencode, Pi and any other agent that advertises in-app sign-in appear alike.
+
+Ours (no upstream counterpart):
+
+- `apps/web/src/components/agentd/agentAccounts.logic.ts` (+ test) — Which agents to list and their sign-in state.
+- `apps/web/src/components/agentd/SidebarAgentAccounts.tsx` — The Agent accounts group.
+- `apps/web/src/components/agentd/SidebarAccountMenu.tsx` (+ browser test) — Holds that group after Machines.
+
+Upstream files changed:
+
+- `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale.
+- `docs/user/welcome-page.md` — Where to sign out of or switch an agent's account.
