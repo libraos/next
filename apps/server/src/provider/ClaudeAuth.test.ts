@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { type ProviderAuthState, ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -11,6 +12,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { BundledGit } from "../agentd/BundledGit.ts";
 import {
   claudeSignInUrl,
   claudeSignInUsesLoopbackCallback,
@@ -65,6 +67,13 @@ case "$1 $2" in
 esac
 `;
 
+// Windows simulated on a POSIX host: no git on PATH, and bash named by CLAUDE_CODE_GIT_BASH_PATH.
+interface SimulatedWindows {
+  readonly gitBashPath?: (dir: string) => string;
+  /** Stands in for the shipped Git unpacking. */
+  readonly bundledGitSettles?: (dir: string) => Effect.Effect<void>;
+}
+
 const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
   options: {
     readonly statusSaysSignedOut?: boolean;
@@ -72,6 +81,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     readonly skipBrowser?: boolean;
     readonly browserFlags?: string;
     readonly printedLine?: string;
+    readonly windows?: SimulatedWindows;
   } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -84,15 +94,30 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     { mode: 0o755 },
   );
   let changes = 0;
+  const windows = options.windows;
   const controller = yield* makeClaudeAuth({
     instanceId: ProviderInstanceId.make("claudeAgent"),
     credentialKey: `claude:home:${dir}`,
     binaryPath,
-    environment: { PATH: "/usr/bin:/bin", HOME: dir },
+    environment: {
+      PATH: "/usr/bin:/bin",
+      HOME: dir,
+      ...(windows?.gitBashPath ? { CLAUDE_CODE_GIT_BASH_PATH: windows.gitBashPath(dir) } : {}),
+    },
     onChanged: Effect.sync(() => {
       changes++;
     }),
-  }).pipe(Effect.provideService(HostProcess.HomeDirectory, dir));
+  }).pipe(Effect.provideService(HostProcess.HomeDirectory, dir), (effect) =>
+    windows === undefined
+      ? effect
+      : effect.pipe(
+          Effect.provideService(HostProcess.Platform, "win32"),
+          Effect.provideService(SpawnExecutableResolution, async () => undefined),
+          Effect.provideService(BundledGit, {
+            settled: windows.bundledGitSettles?.(dir) ?? Effect.void,
+          }),
+        ),
+  );
   const waitFor = (predicate: (state: ProviderAuthState) => boolean) =>
     controller
       .subscribe(owner)
@@ -196,6 +221,58 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
       const done = yield* finished;
       assert.strictEqual(done.phase, "failed");
       assert.include(done.message, "did not report a signed-in account");
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  const fakeBash = (exitCode: number) => `#!/bin/sh\nexit ${exitCode}\n`;
+  const startAndFinish = Effect.fn("ClaudeAuth.test.startAndFinish")(function* (
+    harness: Effect.Success<ReturnType<typeof makeHarness>>,
+  ) {
+    yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
+    return yield* harness.finished;
+  });
+
+  it.live("on Windows without Git, explains the prerequisite and never starts the CLI", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({ windows: {} });
+      const done = yield* startAndFinish(harness);
+      assert.strictEqual(done.phase, "failed");
+      assert.include(done.message, "needs Git for Windows");
+      assert.isFalse(yield* harness.fs.exists(`${harness.dir}/method`));
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  // A file named bash.exe passed the old check; only running it shows it is no bash.
+  it.live.each([
+    ["a file that cannot run", "", 0o644],
+    ["a bash that fails", fakeBash(1), 0o755],
+  ] as const)("on Windows, rejects a CLAUDE_CODE_GIT_BASH_PATH that is %s", ([, content, mode]) =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        windows: { gitBashPath: (dir) => `${dir}/bash.exe` },
+      });
+      yield* harness.fs.writeFileString(`${harness.dir}/bash.exe`, content, { mode });
+      const done = yield* startAndFinish(harness);
+      assert.strictEqual(done.phase, "failed");
+      assert.include(done.message, "CLAUDE_CODE_GIT_BASH_PATH");
+      assert.isFalse(yield* harness.fs.exists(`${harness.dir}/method`));
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  it.live("on Windows, sign-in waits for the Git the app ships and then starts", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const harness = yield* makeHarness({
+        windows: {
+          gitBashPath: (dir) => `${dir}/bash.exe`,
+          bundledGitSettles: (dir) =>
+            fs.writeFileString(`${dir}/bash.exe`, fakeBash(0), { mode: 0o755 }).pipe(Effect.orDie),
+        },
+      });
+      yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
+      const prompt = yield* harness.waiting;
+      assert.strictEqual((yield* fs.readFileString(`${harness.dir}/method`)).trim(), "--claudeai");
+      yield* harness.controller.cancel(owner, prompt.flowId!);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

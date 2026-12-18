@@ -7,7 +7,11 @@ import type { ProviderAuthController } from "@t3tools/provider-core/server/auth"
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
 import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveSpawnCommand } from "@t3tools/shared/shell";
+import {
+  gitForWindowsBash,
+  resolveSpawnCommand,
+  SpawnExecutableResolution,
+} from "@t3tools/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -20,6 +24,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+
+import { BundledGit } from "../agentd/BundledGit.ts";
 
 /**
  * Sign-in runs the unmodified `claude auth login` and only passes the one-time code from claude.ai
@@ -49,6 +55,9 @@ const CLAUDE_AUTH_METHODS: ReadonlyArray<ProviderAuthMethod> = [
 
 const STATUS_TIMEOUT = "30 seconds";
 const OPENED_URL_FALLBACK_GRACE = "1 second";
+const BASH_CHECK_TIMEOUT = "10 seconds";
+const NO_GIT_BASH =
+  "Claude Code on Windows needs Git for Windows, and no working Git Bash was found on this computer. Install Git for Windows from https://git-scm.com/downloads/win with the default options, then start sign-in again.";
 const MAX_URL_LENGTH = 16_384;
 const MAX_CODE_LENGTH = 4_096;
 const SIGN_IN_HOSTS = /(?:^|\.)(?:claude\.ai|claude\.com|anthropic\.com)$/u;
@@ -117,6 +126,8 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
+  const resolveExecutable = yield* SpawnExecutableResolution;
+  const bundledGit = yield* BundledGit;
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({
       instanceId: options.instanceId,
@@ -169,10 +180,48 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     Effect.orElseSucceed(() => false),
   );
 
+  // Claude Code on Windows runs through Git for Windows' bash. Without a working one,
+  // `claude auth login` writes its config and then hangs with no way to finish.
+  const missingGitBash = Effect.fnUntraced(function* () {
+    // The Git the Windows app ships is already on PATH while it unpacks.
+    yield* bundledGit.settled;
+    const configured = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
+    const git = configured
+      ? undefined
+      : yield* Effect.promise(async () => resolveExecutable("git", "win32", options.environment));
+    const bash = configured || (git === undefined ? undefined : gitForWindowsBash(git));
+    if (bash === undefined) return NO_GIT_BASH;
+    // A name check passes git.exe renamed, an empty file or a broken install; running it does not.
+    const works = yield* spawner
+      .exitCode(
+        ChildProcess.make(bash, ["-c", "exit 0"], {
+          env: options.environment,
+          extendEnv: false,
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
+          forceKillAfter: "1 second",
+        }),
+      )
+      .pipe(
+        Effect.timeoutOption(BASH_CHECK_TIMEOUT),
+        Effect.map((exit) => Option.exists(exit, (code) => Number(code) === 0)),
+        Effect.orElseSucceed(() => false),
+      );
+    if (works) return undefined;
+    return configured
+      ? `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`
+      : NO_GIT_BASH;
+  });
+
   const authenticate = Effect.fn("ClaudeAuth.authenticate")(function* (
     methodId: string,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
   ) {
+    if (platform === "win32") {
+      const missing = yield* missingGitBash();
+      if (missing !== undefined) return yield* failure("start", missing);
+    }
     // "server": the client's browser runs on this machine, so the CLI's localhost callback works.
     // Anything else gets claude.ai's code page, and the client pastes the code back.
     const sameMachine = context.callbackMode === "server";
