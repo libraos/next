@@ -36,7 +36,7 @@ const NO_ENVIRONMENT = Atom.make(null);
 /**
  * The account menu's Agent accounts: each coding agent's own sign-in, whatever the LibraOS Gateway
  * says. A signed-in agent signs out here or opens its provider's Account row to change account; one
- * that needs sign-in opens that row.
+ * that needs sign-in opens that row. Without the right to manage providers the rows only show status.
  */
 export function SidebarAgentAccounts({
   environmentId,
@@ -113,6 +113,18 @@ export function SidebarAgentAccounts({
               )}
             </span>
           );
+          if (!canManage) {
+            return (
+              <MenuItem key={agent.instanceId} aria-label={label} disabled>
+                {text}
+                {agent.state === "signInRequired" ? (
+                  <span className="ms-auto shrink-0 ps-4 text-muted-foreground text-xs">
+                    {gt`Needs sign-in`}
+                  </span>
+                ) : null}
+              </MenuItem>
+            );
+          }
           if (agent.state !== "signedIn") {
             return (
               <MenuItem
@@ -136,7 +148,7 @@ export function SidebarAgentAccounts({
                 <MenuItem onClick={() => openAgent(agent.instanceId)}>
                   <T>Change account</T>
                 </MenuItem>
-                {agent.canSignOut && canManage ? (
+                {agent.canSignOut ? (
                   <MenuItem onClick={() => void signOut(agent.instanceId, agent.name)}>
                     <T>Sign out</T>
                   </MenuItem>

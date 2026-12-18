@@ -597,19 +597,6 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
   await expect.element(item("Codex: sign-in required")).toHaveTextContent("CodexSign in");
   expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);
 
-  // The agent's Sign out, apart from LibraOS's, asks first and signs out through the provider.
-  await claude.click();
-  await expect.element(item("Change account")).toBeVisible();
-  await item("Sign out").last().click();
-  await expect.poll(() => state.logout.mock.calls.length).toBe(1);
-  expect(state.confirm).toHaveBeenCalledWith(expect.stringContaining("Claude Code on Studio Mac"));
-  expect(state.logout).toHaveBeenCalledWith({
-    environmentId: "env-1",
-    input: { instanceId: "claudeAgent" },
-  });
-  expect(state.disconnect).not.toHaveBeenCalled();
-
-  await button().click();
   await item("Codex: sign-in required").click();
   expect(screen.router?.state.location.pathname).toBe("/settings/providers");
   expect(screen.router?.state.location.search).toMatchObject({
@@ -621,6 +608,56 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
   await claude.click();
   await item("Change account").click();
   expect(screen.router?.state.location.search).toMatchObject({ instanceId: "claudeAgent" });
+
+  // The agent's Sign out, apart from LibraOS's, asks first and signs out through the provider.
+  await button().click();
+  await claude.click();
+  await expect.element(item("Change account")).toBeVisible();
+  await item("Sign out").last().click();
+  await expect.poll(() => state.logout.mock.calls.length).toBe(1);
+  expect(state.confirm).toHaveBeenCalledWith(expect.stringContaining("Claude Code on Studio Mac"));
+  expect(state.logout).toHaveBeenCalledWith({
+    environmentId: "env-1",
+    input: { instanceId: "claudeAgent" },
+  });
+  expect(state.disconnect).not.toHaveBeenCalled();
+
+  // Once the provider reports the sign-out, the reopened menu offers Sign in, not the old address.
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", { status: "unauthenticated" }),
+    agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+  ]);
+  await button().click();
+  await expect
+    .element(item("Claude Code: sign-in required"))
+    .toHaveTextContent("Claude CodeSign in");
+  expect(page.getByText("ada.lovelace.analytical.engine@claude.example").all()).toHaveLength(0);
+});
+
+it("shows each agent's account but no actions to someone who can't manage providers", async () => {
+  await reset();
+  state.canManageProviders = false;
+  state.canChange = false;
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada@claude.example",
+    }),
+    agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+  ]);
+  await using screen = await render(<Footer />);
+  await button().click();
+  const claude = item("Claude Code: signed in as ada@claude.example");
+  await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
+  await expect.element(claude).toHaveAttribute("aria-disabled", "true");
+  const codex = item("Codex: sign-in required");
+  await expect.element(codex).toHaveTextContent("CodexNeeds sign-in");
+  await expect.element(codex).toHaveAttribute("aria-disabled", "true");
+  expect(item("Change account").all()).toHaveLength(0);
+  expect(page.getByText("Sign in", { exact: true }).all()).toHaveLength(0);
+  expect(item("Sign out").all()).toHaveLength(0);
+  expect(screen.router?.state.location.pathname).not.toBe("/settings/providers");
 });
 
 it("keeps an agent signed in when its sign-out is not confirmed or not allowed", async () => {
@@ -639,8 +676,9 @@ it("keeps an agent signed in when its sign-out is not confirmed or not allowed",
     await expect.poll(() => state.confirm.mock.calls.length).toBe(1);
     expect(state.logout).not.toHaveBeenCalled();
   }
-  state.canManageProviders = false;
   state.canChange = false;
+  // The provider can't sign out from the app: Change account stays, Sign out goes.
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated", canLogout: false })]);
   await using _screen = await render(<Footer />);
   await button().click();
   await item("Codex: signed in").click();
