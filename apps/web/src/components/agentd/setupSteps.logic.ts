@@ -1,4 +1,10 @@
-import type { EnvironmentId, ServerProvider, ServerProviderSkill } from "@t3tools/contracts";
+import type {
+  AgentdConnector,
+  AgentdConnectorScope,
+  EnvironmentId,
+  ServerProvider,
+  ServerProviderSkill,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import type { LibraosConnection } from "./libraosAccount.logic";
@@ -41,7 +47,7 @@ export interface SetupStepFacts {
   readonly agentReady: boolean;
   /** A default model for new threads is saved, rather than picked automatically. */
   readonly defaultAgentChosen: boolean;
-  /** This computer gives every agent at least one MCP server that is switched on. */
+  /** A switched-on MCP server, for every agent or in an agent's own configuration. */
   readonly connectorsConfigured: boolean;
   /** An agent reports a skill someone added, not only the ones it ships with. */
   readonly skillsInstalled: boolean;
@@ -108,6 +114,29 @@ export function hasAddedSkill(
         (skill) =>
           skill.enabled && (skill.scope === undefined || !BUILT_IN_SKILL_SCOPES.has(skill.scope)),
       ),
+  );
+}
+
+/** A gateway's servers come with signing in to it, and managed ones from an administrator. */
+const GIVEN_CONNECTOR_SCOPES: ReadonlySet<AgentdConnectorScope> = new Set(["gateway", "managed"]);
+
+/** An agent's own configuration has a switched-on connector someone added, as Connectors lists it. */
+export function hasAddedConnector(
+  connectors: {
+    readonly agents: ReadonlyArray<{
+      readonly connectors: ReadonlyArray<Pick<AgentdConnector, "enabled" | "scope" | "problem">>;
+    }>;
+  } | null,
+) {
+  return (
+    connectors?.agents.some((agent) =>
+      agent.connectors.some(
+        (connector) =>
+          connector.enabled &&
+          connector.problem === undefined &&
+          !GIVEN_CONNECTOR_SCOPES.has(connector.scope),
+      ),
+    ) ?? false
   );
 }
 

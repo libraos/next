@@ -12350,7 +12350,7 @@
   "5e3a2c6e89eb7fcf": "El LibraOS Gateway rechazó la clave de este equipo. Vuelve a iniciar sesión para usar sus modelos.",
   "d7d41cf9426c1c21": "Opcional. Workers en la nube, tus otros equipos y tu teléfono, y modelos sin agente que instalar.",
   "14d7b0b6aec92340": "Conectar herramientas",
-  "80bfc2bbfe73137c": "Opcional. Los servidores MCP dan a tus agentes acceso a servicios como GitHub o tus documentos. Se completa al añadir uno aquí; para conectores que un agente configuró por su cuenta, márcalo como hecho.",
+  "37ada80cd3bc82cd": "Opcional. Los servidores MCP dan a tus agentes acceso a servicios como GitHub o tus documentos. Se completa cuando uno está activado, aquí o en la configuración propia de un agente; para un agente que no puede listarlos, márcalo como hecho.",
   "d5f6d83bb5dd082f": "Elegir skills",
   "c7ad8207644e1866": "Opcional. Los skills enseñan a los agentes tareas repetibles. Se completa cuando un agente tiene un skill que añadiste; para los skills que no puede listar, márcalo como hecho.",
   "62a827437ac8f8f7": "Permitir notificaciones",

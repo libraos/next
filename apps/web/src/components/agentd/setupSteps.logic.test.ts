@@ -1,8 +1,10 @@
+import type { AgentdConnectorScope } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   confirmSetupStep,
   EMPTY_SETUP_STEP_CHOICES,
+  hasAddedConnector,
   hasAddedSkill,
   resolveSetupSteps,
   type SetupStepFacts,
@@ -133,6 +135,20 @@ describe("resolveSetupSteps", () => {
       EMPTY_SETUP_STEP_CHOICES,
     ).steps.find((candidate) => candidate.id === "connectors");
     expect(step).toMatchObject({ status: "done", confirmable: false });
+  });
+
+  it("counts a connector in an agent's own settings, not a gateway's, a managed or a broken one", () => {
+    const connector = (scope: AgentdConnectorScope, enabled = true, problem?: string) =>
+      problem === undefined ? { scope, enabled } : { scope, enabled, problem };
+    const of = (...connectors: ReturnType<typeof connector>[]) => ({ agents: [{ connectors }] });
+    expect(hasAddedConnector(null)).toBe(false);
+    expect(hasAddedConnector({ agents: [] })).toBe(false);
+    expect(hasAddedConnector(of(connector("gateway"), connector("managed")))).toBe(false);
+    expect(hasAddedConnector(of(connector("user", false)))).toBe(false);
+    expect(hasAddedConnector(of(connector("user", true, "cannot read")))).toBe(false);
+    expect(hasAddedConnector(of(connector("user")))).toBe(true);
+    expect(hasAddedConnector(of(connector("project")))).toBe(true);
+    expect(hasAddedConnector(of(connector("plugin")))).toBe(true);
   });
 
   it("counts skills done once an agent has one someone added, not only the ones it ships", () => {

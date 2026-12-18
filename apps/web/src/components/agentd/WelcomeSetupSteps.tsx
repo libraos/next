@@ -8,6 +8,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { agentdEnvironment, useAgentdConnectors } from "../../lib/agentdState";
 import { useLibraosGateway } from "../../lib/libraosGatewayState";
 import { serverEnvironment } from "../../state/server";
 import { hasDesktopNotifications } from "../../threadNotifications";
@@ -16,6 +17,7 @@ import { libraosConnection } from "./libraosAccount.logic";
 import {
   confirmSetupStep,
   EMPTY_SETUP_STEP_CHOICES,
+  hasAddedConnector,
   hasAddedSkill,
   type NotificationPermissionState,
   resolveSetupSteps,
@@ -74,6 +76,11 @@ export function WelcomeSetupSteps({
   const libraos = libraosConnection(useLibraosGateway(environmentId));
   const serverSettings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  // The Connectors pane's own read, and its access rule: listing needs maintain access.
+  const canListConnectors = useAtomValue(
+    agentdEnvironment.connectorAdd.permissionAtom(environmentId),
+  );
+  const agentConnectors = useAgentdConnectors(canListConnectors ? environmentId : null, null);
   const notificationMode = useClientSettings((settings) => settings.notificationMode);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const notificationPermission = useSyncExternalStore(
@@ -86,9 +93,9 @@ export function WelcomeSetupSteps({
     {
       agentReady,
       defaultAgentChosen: (serverSettings?.defaultModelSelection ?? null) !== null,
-      connectorsConfigured: Object.values(serverSettings?.mcpServers ?? {}).some(
-        (server) => server.enabled,
-      ),
+      connectorsConfigured:
+        Object.values(serverSettings?.mcpServers ?? {}).some((server) => server.enabled) ||
+        hasAddedConnector(agentConnectors.data),
       skillsInstalled: hasAddedSkill(providers ?? []),
       libraos: libraos.kind,
       notificationsWanted,
@@ -161,7 +168,7 @@ export function WelcomeSetupSteps({
     },
     connectors: {
       title: gt`Connect tools`,
-      description: gt`Optional. MCP servers give your agents access to services such as GitHub or your docs. Done once one is added here; for connectors an agent set up itself, mark it done.`,
+      description: gt`Optional. MCP servers give your agents access to services such as GitHub or your docs. Done once one is switched on, here or in an agent's own settings; for an agent that cannot list them, mark it done.`,
       action: (
         <Button
           size="xs"

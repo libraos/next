@@ -12209,7 +12209,7 @@
   "5e3a2c6e89eb7fcf": "The LibraOS Gateway rejected this computer's key. Sign in again to use its models.",
   "d7d41cf9426c1c21": "Optional. Cloud workers, your other computers and phone, and models with no agent to install.",
   "14d7b0b6aec92340": "Connect tools",
-  "80bfc2bbfe73137c": "Optional. MCP servers give your agents access to services such as GitHub or your docs. Done once one is added here; for connectors an agent set up itself, mark it done.",
+  "37ada80cd3bc82cd": "Optional. MCP servers give your agents access to services such as GitHub or your docs. Done once one is switched on, here or in an agent's own settings; for an agent that cannot list them, mark it done.",
   "d5f6d83bb5dd082f": "Choose skills",
   "c7ad8207644e1866": "Optional. Skills teach agents repeatable tasks. Done once an agent has a skill you added; for skills it cannot list, mark it done.",
   "62a827437ac8f8f7": "Allow notifications",

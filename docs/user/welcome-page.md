@@ -66,11 +66,12 @@ an agent is required; the other steps are optional and each says what it adds:
 - **Sign in to LibraOS** opens the LibraOS Gateway screen. It stays open while
   the Gateway rejects this computer's key, so you can sign in again.
 - **Connect tools** and **Choose skills** open **Customize** on Connectors or
-  Skills. **Connect tools** is done once a connector added for every agent is
-  switched on, and **Choose skills** once an agent has a skill you or your
-  project added (the skills an agent ships with do not count). For connectors an
-  agent set up on its own, and skills it cannot list, select **Mark done** when
-  you have what you need; **Undo** takes it back.
+  Skills. **Connect tools** is done once a connector you or your project added
+  is switched on, for every agent or in an agent's own settings (a gateway's
+  tools do not count), and **Choose skills** once an agent has a skill you or
+  your project added (the skills an agent ships with do not count). For an agent
+  that cannot list its connectors or skills, select **Mark done** when you have
+  what you need; **Undo** takes it back.
 - **Allow notifications** asks your system for permission and turns on
   **Thread notifications**. If your browser or system blocks notifications
   later, the step shows as not done again.

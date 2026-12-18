@@ -49,6 +49,7 @@ const state = vi.hoisted(() => ({
   libraosView: null as unknown,
   libraosGateway: { connected: false, refusal: null as string | null },
   notificationMode: "off" as "off" | "notifications",
+  agentConnectors: null as unknown,
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
@@ -107,6 +108,20 @@ vi.mock(import("../../lib/libraosGatewayState"), async (original) => ({
     finish: () => {},
   })) as never,
 }));
+vi.mock(import("../../lib/agentdState"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    agentdEnvironment: {
+      ...actual.agentdEnvironment,
+      connectorAdd: {
+        ...actual.agentdEnvironment.connectorAdd,
+        permissionAtom: (() => Atom.make(true)) as never,
+      },
+    },
+    useAgentdConnectors: (() => ({ data: state.agentConnectors })) as never,
+  };
+});
 vi.mock(import("../../hooks/useSettings"), async (original) => {
   const actual = await original();
   return {
@@ -368,6 +383,7 @@ function setup() {
   state.libraosView = null;
   state.libraosGateway = { connected: false, refusal: null };
   state.notificationMode = "off";
+  state.agentConnectors = null;
   state.sessions.clear();
   for (const id of [primaryId]) {
     state.sessions.set(
@@ -901,6 +917,79 @@ it("reads a chosen default agent and a switched-on connector from this computer'
     .element(defaultAgent.getByRole("link", { name: "Choose" }))
     .toHaveAttribute("href", "/settings/general#default-model");
   await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("reads connectors from the agents' own settings, not a gateway's or an administrator's", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  const connector = (name: string, scope: string, enabled = true) => ({
+    name,
+    transport: "http",
+    url: `https://${name}.example`,
+    envNames: [],
+    headerNames: [],
+    scope,
+    enabled,
+    toggle: "user",
+    removable: scope === "user",
+  });
+  state.agentConnectors = {
+    agents: [
+      {
+        instanceId: "claudeAgent",
+        supported: true,
+        connectors: [
+          connector("libraos", "gateway"),
+          connector("policy", "managed"),
+          connector("github", "user", false),
+        ],
+      },
+    ],
+  };
+  await using screen = await mountWelcome({ findProjects: false });
+  const connectors = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Connect tools" });
+  await expect
+    .element(connectors.getByRole("button", { name: "Mark done: Connect tools" }))
+    .toBeVisible();
+  expect(connectors.element().dataset.status).toBe("todo");
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("counts a connector switched on in an agent's own settings as done, with no Undo", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.agentConnectors = {
+    agents: [
+      {
+        instanceId: "claudeAgent",
+        supported: true,
+        connectors: [
+          {
+            name: "github",
+            transport: "stdio",
+            command: "github-mcp",
+            envNames: [],
+            headerNames: [],
+            scope: "user",
+            enabled: true,
+            toggle: "user",
+            removable: true,
+          },
+        ],
+      },
+    ],
+  };
+  await using screen = await mountWelcome({ findProjects: false });
+  const connectors = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Connect tools" });
+  await expect.element(connectors.getByText("Done", { exact: true })).toBeVisible();
+  expect(connectors.getByRole("button", { name: "Undo done: Connect tools" }).all()).toHaveLength(
+    0,
+  );
   localStorage.removeItem(setupStepChoicesKey(primaryId));
 });
 

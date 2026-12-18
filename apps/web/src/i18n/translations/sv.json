@@ -12279,7 +12279,7 @@
   "5e3a2c6e89eb7fcf": "LibraOS Gateway avvisade den här datorns nyckel. Logga in igen för att använda dess modeller.",
   "d7d41cf9426c1c21": "Valfritt. Molnworkers, dina andra datorer och din telefon, och modeller utan agent att installera.",
   "14d7b0b6aec92340": "Anslut verktyg",
-  "80bfc2bbfe73137c": "Valfritt. MCP-servrar ger dina agenter åtkomst till tjänster som GitHub eller dina dokument. Klart när en har lagts till här; för kopplingar som en agent har satt upp själv, markera steget som klart.",
+  "37ada80cd3bc82cd": "Valfritt. MCP-servrar ger dina agenter åtkomst till tjänster som GitHub eller dina dokument. Klart när en är påslagen, här eller i en agents egna inställningar; för en agent som inte kan lista dem, markera steget som klart.",
   "d5f6d83bb5dd082f": "Välj skills",
   "c7ad8207644e1866": "Valfritt. Skills lär agenter återkommande uppgifter. Klart när en agent har en skill som du har lagt till; för skills som den inte kan lista, markera som klart.",
   "62a827437ac8f8f7": "Tillåt aviseringar",

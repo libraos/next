@@ -13346,7 +13346,7 @@
   "5e3a2c6e89eb7fcf": "LibraOS Gateway odrzucił klucz tego komputera. Zaloguj się ponownie, aby korzystać z jego modeli.",
   "d7d41cf9426c1c21": "Opcjonalne. Workery w chmurze, inne komputery i telefon oraz modele bez agenta do instalacji.",
   "14d7b0b6aec92340": "Połącz narzędzia",
-  "80bfc2bbfe73137c": "Opcjonalne. Serwery MCP dają agentom dostęp do usług takich jak GitHub czy Twoje dokumenty. Gotowe, gdy dodasz tu choć jeden; dla konektorów, które agent skonfigurował sam, oznacz krok jako gotowy.",
+  "37ada80cd3bc82cd": "Opcjonalne. Serwery MCP dają agentom dostęp do usług takich jak GitHub czy Twoje dokumenty. Gotowe, gdy choć jeden jest włączony, tutaj lub we własnych ustawieniach agenta; dla agenta, który nie potrafi ich wypisać, oznacz krok jako gotowy.",
   "d5f6d83bb5dd082f": "Wybierz skille",
   "c7ad8207644e1866": "Opcjonalne. Skille uczą agentów powtarzalnych zadań. Gotowe, gdy agent ma dodany przez Ciebie skill; dla skilli, których nie potrafi wypisać, oznacz jako gotowe.",
   "62a827437ac8f8f7": "Zezwól na powiadomienia",
