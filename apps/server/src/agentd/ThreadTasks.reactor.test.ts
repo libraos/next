@@ -506,7 +506,11 @@ it.effect("links when Engine names the thread's folder with other letter case", 
 const commandItem = (
   key: string,
   input: string,
-  fields: { status: "completed" | "failed" | "interrupted"; output?: string; exitCode?: number },
+  fields: {
+    status: "completed" | "failed" | "interrupted" | "running";
+    output?: string;
+    exitCode?: number;
+  },
 ) =>
   Effect.gen(function* () {
     const { runs } = yield* records;
@@ -547,14 +551,15 @@ const outcomeNotices = Effect.map(records, ({ turnItems }) =>
   ),
 );
 
-// libraos/next#615: the submission command was killed after the turn ended, with no receipt.
-it.effect("says a hand-off whose answer the turn lost is unknown, after reading Engine", () => {
+// libraos/next#615: the turn ended first, then the background submission was killed with no receipt.
+it.effect("says a hand-off whose answer was lost after the turn ended is not known yet", () => {
   const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
   const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: {} };
   return Effect.gen(function* () {
     const { dir } = yield* checkout;
     yield* startThread(threadId, dir);
     const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
     yield* tasks.handle(
       yield* commandItem("first", OFFER_COMMAND, {
         status: "failed",
@@ -562,57 +567,115 @@ it.effect("says a hand-off whose answer the turn lost is unknown, after reading 
         output: "error: session expired; join again",
       }),
     );
+    yield* tasks.handle(yield* commandItem("second", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const atEnd = yield* outcomeNotices;
+    assert.equal(atEnd.length, 2);
+    assert.include(atEnd[0]!, "refused the hand-off: error: session expired");
+    assert.include(atEnd[1]!, "not known yet");
+    assert.include(atEnd[1]!, "rather than ask again");
+
     yield* tasks.handle(
       yield* commandItem("second", OFFER_COMMAND, { status: "completed", output: "[killed]" }),
     );
-    yield* tasks.handle(yield* turn(threadId, "completed"));
-    const notices = yield* outcomeNotices;
-    assert.equal(notices.length, 1);
-    assert.include(notices[0]!, "whether it made a task is unknown");
-    assert.include(notices[0]!, "Engine had no task from it");
+    yield* tasks.check;
+    assert.equal((yield* outcomeNotices).length, 2, "a later kill adds nothing new");
+    assert.deepEqual(yield* cardsOf(threadId), []);
   }).pipe(Effect.provide(layerFor(listed, engineRecord)));
 });
 
-it.effect("gives Engine's reason when it refused the turn's last hand-off", () => {
+it.effect("shows the task card when the receipt arrives after the turn ended", () => {
   const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
   return Effect.gen(function* () {
     const { dir } = yield* checkout;
     yield* startThread(threadId, dir);
     const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* commandItem("first", OFFER_COMMAND, { status: "interrupted" }));
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.equal((yield* outcomeNotices).length, 1);
+
+    // A shell offer: Engine names it a `cli` session, so only its own receipt ties it to the thread.
     yield* tasks.handle(
       yield* commandItem("first", OFFER_COMMAND, {
         status: "completed",
-        exitCode: 2,
-        output: "error: cloud budget exceeds the account's cap",
+        exitCode: 0,
+        output: `offered ${TASK} (cloud, cap $20)`,
+      }),
+    );
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id),
+      [TASK],
+    );
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("finds a lost hand-off's task in Engine by its goal and shows its card", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* commandItem("first", OFFER_COMMAND, { status: "completed", output: "[killed]" }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    yield* tasks.check;
+    assert.deepEqual(yield* cardsOf(threadId), [], "Engine has no task yet");
+
+    // Another task from the same folder in the same minutes is not taken for it.
+    engineRecord.rows.push(
+      engineRow("hof-0000000009", dir, { from: "cli-1", goal: "Something else" }),
+    );
+    yield* tasks.check;
+    assert.deepEqual(yield* cardsOf(threadId), []);
+
+    engineRecord.rows.push(engineRow(TASK, dir, { from: "cli-1", goal: "Continue the job" }));
+    yield* tasks.check;
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id),
+      [TASK],
+    );
+  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("keeps a transport failure unknown rather than call it Engine's refusal", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* commandItem("first", OFFER_COMMAND, {
+        status: "completed",
+        exitCode: 1,
+        output: "error: read tcp: connection reset by peer",
       }),
     );
     yield* tasks.handle(yield* turn(threadId, "completed"));
     const notices = yield* outcomeNotices;
     assert.equal(notices.length, 1);
-    assert.include(
-      notices[0]!,
-      "refused the hand-off: error: cloud budget exceeds the account's cap",
-    );
+    assert.notInclude(notices[0]!, "refused");
   }).pipe(Effect.provide(layerFor(listed)));
 });
 
-it.effect("warns of a task Engine made during the turn before the person asks again", () => {
-  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
-  const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
+it.effect("reports a later lost hand-off although an earlier one in the turn made its task", () => {
+  const listed = { current: [row("claimed")] as ReadonlyArray<AgentdTaskRow> };
   return Effect.gen(function* () {
     const { dir } = yield* checkout;
-    // Offered from the shell, so the session is not the thread's tool's and no card is linked.
-    engineRecord.rows.push(engineRow(TASK, dir, { from: "cli-1", origin: { tool: "cli", dir } }));
     yield* startThread(threadId, dir);
     const tasks = yield* ThreadTasks.ThreadTasks;
-    yield* tasks.handle(
-      yield* commandItem("first", OFFER_COMMAND, { status: "interrupted", output: "" }),
-    );
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(yield* offered);
+    yield* tasks.handle(yield* commandItem("second", OFFER_COMMAND, { status: "interrupted" }));
     yield* tasks.handle(yield* turn(threadId, "completed"));
     const notices = yield* outcomeNotices;
     assert.equal(notices.length, 1);
-    assert.include(notices[0]!, "check Background tasks before asking again");
-  }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+    assert.include(notices[0]!, "not known yet");
+  }).pipe(Effect.provide(layerFor(listed)));
 });
 
 it.effect("adds no outcome note when the turn's hand-off came back with its task", () => {

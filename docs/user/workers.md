@@ -101,10 +101,11 @@ credits** or **Trust this repository** and **Retry**. A task on your machine sho
 up to two minutes while its worker starts. If Claude Code refuses the folder, **Trust this
 repository** trusts the repository itself, even when a folder above it is already trusted, then starts
 the task again. When two sessions work in the same folder at once, a handed-off task can miss its
-card; it still shows with your background tasks. If the hand-off fails or its answer is lost, for
-example when the agent's turn times out, the session says so once the turn ends: it gives LibraOS
-Engine's reason for a refusal, and for a lost answer whether Engine has a task from it, so check your
-background tasks before asking again rather than start the work twice. On a team, your team admin raises the allowance and
+card; it still shows with your background tasks. If LibraOS Engine refuses a hand-off, the session
+gives its reason once the turn ends. If the hand-off's answer is lost, for example when the agent's
+turn times out, the session says the outcome isn't known yet and keeps checking LibraOS Engine for
+that task, showing its card if it turns up; until then, check your background tasks before asking
+again rather than start the work twice. On a team, your team admin raises the allowance and
 sets **Run tasks on**. If the app says your sign-in can't change **Run tasks on**, sign out of
 LibraOS and sign in again, or change it in Console under **Workers**. If it says your LibraOS key
 can't read usage, the key lacks the budget scope: tasks stay on this machine until you sign in again

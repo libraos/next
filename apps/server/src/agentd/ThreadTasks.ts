@@ -39,13 +39,13 @@ import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
 import { ThreadTaskWakes } from "./threadTaskWakes.ts";
 import {
-  type EngineRecordCheck,
   type OfferAttempt,
   offerAttempt,
-  offerOutcomeMessage,
-  type OfferOutcome,
+  offerGoal,
   OUTCOME_TITLE,
-  turnOfferOutcome,
+  refusedMessage,
+  unknownMessage,
+  unresolvedMessage,
 } from "./offerOutcome.ts";
 import { failedPaths, patchChanges, workStart } from "./uploadedResult.ts";
 import { writeResult } from "./writeResult.ts";
@@ -101,6 +101,10 @@ const KEEP_SEEN_RUN_MS = 60 * 60 * 1000;
 // Engine pushes its note of an end within seconds; a wake this long after the thread's turn is not it.
 const ABSORB_WAKE_MS = 5 * 60 * 1000;
 const ABSORB_READ_TIMEOUT = Duration.seconds(10);
+// How long a hand-off whose answer was lost is looked for in Engine's list before the thread is told
+// it is still not there.
+const WATCH_LOST_OFFER_MS = 30 * 60 * 1000;
+const MAX_ATTEMPTS = 200;
 
 interface SeenRun {
   readonly threadId: ThreadId;
@@ -324,104 +328,21 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => false),
         );
 
-  // Each running turn's hand-off attempts by item, as its items arrive; read once the turn ends.
-  const attempts = new Map<RunId, Map<string, { ordinal: number; attempt: OfferAttempt }>>();
-
-  const noteAttempt = (event: OrchestrationV2DomainEvent) => {
-    if (event.type !== "turn-item.updated" || event.payload.runId === null) return;
-    const attempt = offerAttempt(event.payload);
-    if (attempt === undefined) return;
-    const runId = event.payload.runId;
-    let items = attempts.get(runId);
-    if (items === undefined) {
-      if (attempts.size >= MAX_SEEN_RUNS) attempts.delete(attempts.keys().next().value!);
-      attempts.set(runId, (items = new Map()));
-    }
-    items.set(event.payload.id, { ordinal: event.payload.ordinal, attempt });
-  };
-
-  const turnOutcome = (seen: SeenRun) => {
-    const items = attempts.get(seen.runId);
-    attempts.delete(seen.runId);
-    return turnOfferOutcome(
-      [...(items?.values() ?? [])]
-        .toSorted((a, b) => a.ordinal - b.ordinal)
-        .map(({ attempt }) => attempt),
-    );
-  };
-
-  // A hand-off whose answer the turn lost (a timeout, a killed command) or that Engine refused is
-  // said in the thread once Engine's record is read, so a retry cannot start a second paid run unseen.
-  const noteOutcome = (seen: SeenRun, outcome: OfferOutcome, check: EngineRecordCheck) =>
-    engine.noteRunSystemNotice({
-      threadId: seen.threadId,
-      runId: seen.runId,
-      signal: "agentd-offer-outcome",
-      title: OUTCOME_TITLE,
-      message: offerOutcomeMessage(outcome, check),
-    });
-
-  // Engine's tasks from the thread's folder touched during the turn, with when `show` says each was made.
-  const recordInTurn = Effect.fn("ThreadTasks.recordInTurn")(function* (
-    dir: string,
-    from: number,
-    to: number,
-  ) {
-    const listed = yield* bridge.recentHandoffs;
-    const inFolder = yield* Effect.filter(
-      listed.filter((row) => (epochMillis(row.updated) ?? to) >= from),
-      (row) => {
-        const origin = row.origin?.dir ?? row.worker_cwd;
-        return origin == null ? Effect.succeed(false) : sameDirectory(origin, dir);
-      },
-    );
-    return yield* Effect.forEach(inFolder, (row) =>
-      bridge.task({ id: row.id }).pipe(
-        Effect.map((task) => ({ row, created: epochMillis(task.created) })),
-        Effect.orElseSucceed(() => ({ row, created: null })),
-      ),
-    );
-  });
-
   const linkCreated = Effect.fn("ThreadTasks.linkCreated")(function* (seen: SeenRun) {
     const place = yield* turnPlace(seen);
-    if (place === undefined || place.subagent || seen.end === null) return;
-    const outcome = turnOutcome(seen);
+    if (place?.tool === undefined || place.subagent || seen.end === null) return;
     const { dir, tool } = place;
-    if (tool === undefined && outcome === undefined) return;
     const from = seen.start - TURN_SLACK_MS;
     const to = seen.end + TURN_SLACK_MS;
-    // Without an attempt to report, a failed read is the caller's, as before.
-    const read =
-      outcome === undefined
-        ? yield* recordInTurn(dir, from, to)
-        : yield* recordInTurn(dir, from, to).pipe(Effect.orElseSucceed(() => undefined));
-    if (read !== undefined && tool !== undefined) yield* linkFound(seen, tool, dir, read, from, to);
-    if (outcome === undefined) return;
-    if (read === undefined) return yield* noteOutcome(seen, outcome, "unread");
-    // Any task made in this folder during the turn may be the lost one, whoever offered it.
-    const made = read.filter(
-      ({ created }) => created === null || (created >= from && created <= to),
-    );
-    const shown = made.some(({ row }) =>
-      links.some((entry) => entry.id === row.id && entry.threadId === seen.threadId),
-    );
-    if (!shown) yield* noteOutcome(seen, outcome, made.length === 0 ? "none" : "unlinked");
-  });
-
-  const linkFound = Effect.fn("ThreadTasks.linkFound")(function* (
-    seen: SeenRun,
-    tool: string,
-    dir: string,
-    read: ReadonlyArray<{
-      readonly row: AgentdHandoffListJsonRow;
-      readonly created: number | null;
-    }>,
-    from: number,
-    to: number,
-  ) {
     const linked = new Set(links.map((entry) => entry.id));
-    const here = read.filter(({ row }) => !linked.has(row.id) && offeredByTool(row, tool));
+    const rows = (yield* bridge.recentHandoffs).filter(
+      (row) =>
+        !linked.has(row.id) && offeredByTool(row, tool) && (epochMillis(row.updated) ?? to) >= from,
+    );
+    const here = yield* Effect.filter(rows, (row) => {
+      const origin = row.origin?.dir ?? row.worker_cwd;
+      return origin == null ? Effect.succeed(false) : sameDirectory(origin, dir);
+    });
     if (here.length === 0) return;
     // With two threads at work in one folder, Engine's record cannot tell whose offer it was.
     for (const other of seenRuns.values()) {
@@ -431,7 +352,9 @@ const make = Effect.gen(function* () {
       if (otherPlace === undefined || otherPlace.subagent) continue;
       if (yield* sameDirectory(otherPlace.dir, dir)) return;
     }
-    for (const { row, created } of here) {
+    for (const row of here) {
+      const task = Option.getOrNull(yield* bridge.task({ id: row.id }).pipe(Effect.option));
+      const created = epochMillis(task?.created);
       if (created === null || created < from || created > to) continue;
       if (yield* record({ threadId: seen.threadId, id: row.id }, "agent"))
         yield* noteCard(seen.threadId, seen.runId, row.id);
@@ -441,10 +364,133 @@ const make = Effect.gen(function* () {
   const linkTurnOffers = Effect.fn("ThreadTasks.linkTurnOffers")(function* (
     event: OrchestrationV2DomainEvent,
   ) {
-    noteAttempt(event);
     if (event.type !== "run.created" && event.type !== "run.updated") return;
     const ended = noteRun(event.payload, DateTime.toEpochMillis(yield* DateTime.now));
-    if (ended !== undefined) yield* linkCreated(ended);
+    if (ended === undefined) return;
+    yield* linkCreated(ended);
+    yield* settleAttempts(ended.runId);
+  });
+
+  // Each hand-off attempt a turn made, by its item, until its outcome is shown: an attempt's own
+  // receipt, refusal or lost answer, read again when its item changes after the turn ended.
+  interface Attempt {
+    readonly threadId: ThreadId;
+    readonly runId: RunId;
+    readonly itemId: string;
+    readonly goal: string | undefined;
+    readonly attempt: OfferAttempt;
+    /** When the turn started, the earliest a task from this attempt can have been made. */
+    readonly since: number;
+    readonly unknownSince: number | null;
+  }
+  const attempts = new Map<string, Attempt>();
+  const runEnded = (runId: RunId) => {
+    const seen = seenRuns.get(runId);
+    return seen !== undefined && seen.end !== null;
+  };
+
+  const noteOutcome = (entry: Attempt, kind: string, message: string) =>
+    engine.noteRunSystemNotice({
+      threadId: entry.threadId,
+      runId: entry.runId,
+      signal: `agentd-offer-outcome:${entry.itemId}:${kind}`,
+      title: OUTCOME_TITLE,
+      message,
+    });
+
+  const linkAttempt = Effect.fn("ThreadTasks.linkAttempt")(function* (
+    entry: Attempt,
+    id: string,
+    card: boolean,
+  ) {
+    attempts.delete(entry.itemId);
+    if ((yield* record({ threadId: entry.threadId, id }, "agent")) && !card)
+      yield* noteCard(entry.threadId, entry.runId, id);
+  });
+
+  const settleAttempt = Effect.fn("ThreadTasks.settleAttempt")(function* (entry: Attempt) {
+    const { attempt } = entry;
+    // A card or notice goes on a settled turn; a running one keeps its attempts until it ends.
+    if (!runEnded(entry.runId)) return;
+    if (attempt.kind === "accepted") return yield* linkAttempt(entry, attempt.id, attempt.card);
+    if (attempt.kind === "refused") {
+      attempts.delete(entry.itemId);
+      return yield* noteOutcome(entry, "refused", refusedMessage(attempt.reason));
+    }
+    if (entry.unknownSince !== null) return;
+    yield* noteOutcome(entry, "unknown", unknownMessage(entry.goal !== undefined));
+    // With no goal to match, Engine's list cannot name this attempt's task; a later answer still can.
+    if (entry.goal === undefined && attempt.settled) return void attempts.delete(entry.itemId);
+    attempts.set(entry.itemId, {
+      ...entry,
+      unknownSince: DateTime.toEpochMillis(yield* DateTime.now),
+    });
+  });
+
+  const settleAttempts = (runId: RunId) =>
+    Effect.forEach(
+      [...attempts.values()].filter((entry) => entry.runId === runId),
+      settleAttempt,
+      { discard: true },
+    );
+
+  const noteAttempt = Effect.fn("ThreadTasks.noteAttempt")(function* (
+    event: OrchestrationV2DomainEvent,
+  ) {
+    if (event.type !== "turn-item.updated" || event.payload.runId === null) return;
+    const item = event.payload;
+    const attempt = offerAttempt(item);
+    if (attempt === undefined || item.runId === null) return;
+    const before = attempts.get(item.id);
+    if (before === undefined && attempts.size >= MAX_ATTEMPTS)
+      attempts.delete(attempts.keys().next().value!);
+    const entry: Attempt = {
+      threadId: event.threadId,
+      runId: item.runId,
+      itemId: item.id,
+      goal:
+        item.type === "command_execution" || item.type === "dynamic_tool"
+          ? offerGoal(item)
+          : undefined,
+      attempt,
+      since:
+        before?.since ??
+        seenRuns.get(item.runId)?.start ??
+        DateTime.toEpochMillis(item.startedAt ?? event.occurredAt),
+      unknownSince: before?.unknownSince ?? null,
+    };
+    attempts.set(item.id, entry);
+    yield* settleAttempt(entry);
+  });
+
+  // A lost answer is matched to its task by the goal it asked for, never by folder or time alone.
+  const watchLost = Effect.fn("ThreadTasks.watchLost")(function* () {
+    const lost = [...attempts.values()].filter((entry) => entry.unknownSince !== null);
+    if (lost.length === 0) return;
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const rows = yield* bridge.recentHandoffs.pipe(Effect.orElseSucceed(() => undefined));
+    for (const entry of lost) {
+      const match =
+        entry.goal === undefined || rows === undefined
+          ? undefined
+          : rows.find(
+              (row) =>
+                row.goal?.trim() === entry.goal &&
+                (epochMillis(row.updated) ?? now) >= entry.since - TURN_SLACK_MS &&
+                !links.some((link) => link.id === row.id && link.threadId !== entry.threadId),
+            );
+      if (match !== undefined) {
+        const task = Option.getOrNull(yield* bridge.task({ id: match.id }).pipe(Effect.option));
+        const created = epochMillis(task?.created);
+        if (created === null || created >= entry.since - TURN_SLACK_MS) {
+          yield* linkAttempt(entry, match.id, false);
+          continue;
+        }
+      }
+      if (now - entry.unknownSince! < WATCH_LOST_OFFER_MS) continue;
+      attempts.delete(entry.itemId);
+      yield* noteOutcome(entry, "unresolved", unresolvedMessage);
+    }
   });
 
   const continueThread = Effect.fn("ThreadTasks.continueThread")(function* (
@@ -581,6 +627,7 @@ const make = Effect.gen(function* () {
   // One pass at a time: the poll and a wake's read never report one end twice.
   const checking = yield* Semaphore.make(1);
   const check: ThreadTasks["Service"]["check"] = Effect.gen(function* () {
+    yield* watchLost();
     if (!hasOpen()) return;
     const listed = yield* bridge.subscribeTasks.pipe(Stream.take(1), Stream.runHead);
     yield* settle(Option.getOrElse(listed, () => []));
@@ -932,6 +979,7 @@ const make = Effect.gen(function* () {
 
   const handle: ThreadTasks["Service"]["handle"] = (event) =>
     linkOffered(event).pipe(
+      Effect.andThen(noteAttempt(event)),
       Effect.catchCause((cause) => Effect.logWarning("thread task link failed", { cause })),
       // Engine is not set up everywhere; a failed read is no news then.
       Effect.andThen(
