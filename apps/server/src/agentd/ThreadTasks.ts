@@ -41,7 +41,6 @@ import { ThreadTaskWakes } from "./threadTaskWakes.ts";
 import {
   type OfferAttempt,
   offerAttempt,
-  offerGoal,
   OUTCOME_TITLE,
   refusedMessage,
   unknownMessage,
@@ -104,7 +103,6 @@ const ABSORB_READ_TIMEOUT = Duration.seconds(10);
 // How long a hand-off whose answer was lost is looked for in Engine's list before the thread is told
 // it is still not there.
 const WATCH_LOST_OFFER_MS = 30 * 60 * 1000;
-const MAX_ATTEMPTS = 200;
 
 interface SeenRun {
   readonly threadId: ThreadId;
@@ -377,10 +375,7 @@ const make = Effect.gen(function* () {
     readonly threadId: ThreadId;
     readonly runId: RunId;
     readonly itemId: string;
-    readonly goal: string | undefined;
     readonly attempt: OfferAttempt;
-    /** When the turn started, the earliest a task from this attempt can have been made. */
-    readonly since: number;
     readonly unknownSince: number | null;
   }
   const attempts = new Map<string, Attempt>();
@@ -418,9 +413,7 @@ const make = Effect.gen(function* () {
       return yield* noteOutcome(entry, "refused", refusedMessage(attempt.reason));
     }
     if (entry.unknownSince !== null) return;
-    yield* noteOutcome(entry, "unknown", unknownMessage(entry.goal !== undefined));
-    // With no goal to match, Engine's list cannot name this attempt's task; a later answer still can.
-    if (entry.goal === undefined && attempt.settled) return void attempts.delete(entry.itemId);
+    yield* noteOutcome(entry, "unknown", unknownMessage);
     attempts.set(entry.itemId, {
       ...entry,
       unknownSince: DateTime.toEpochMillis(yield* DateTime.now),
@@ -441,52 +434,27 @@ const make = Effect.gen(function* () {
     const item = event.payload;
     const attempt = offerAttempt(item);
     if (attempt === undefined || item.runId === null) return;
+    // Kept until settled, never evicted: an attempt leaves only with its outcome shown, and a lost
+    // one waits at most WATCH_LOST_OFFER_MS, which bounds the map.
     const before = attempts.get(item.id);
-    if (before === undefined && attempts.size >= MAX_ATTEMPTS)
-      attempts.delete(attempts.keys().next().value!);
     const entry: Attempt = {
       threadId: event.threadId,
       runId: item.runId,
       itemId: item.id,
-      goal:
-        item.type === "command_execution" || item.type === "dynamic_tool"
-          ? offerGoal(item)
-          : undefined,
       attempt,
-      since:
-        before?.since ??
-        seenRuns.get(item.runId)?.start ??
-        DateTime.toEpochMillis(item.startedAt ?? event.occurredAt),
       unknownSince: before?.unknownSince ?? null,
     };
     attempts.set(item.id, entry);
     yield* settleAttempt(entry);
   });
 
-  // A lost answer is matched to its task by the goal it asked for, never by folder or time alone.
+  // A lost answer is never matched by goal, folder or time: only the call's own late answer names
+  // its task. Past the watch, the thread hears that none came.
   const watchLost = Effect.fn("ThreadTasks.watchLost")(function* () {
     const lost = [...attempts.values()].filter((entry) => entry.unknownSince !== null);
     if (lost.length === 0) return;
     const now = DateTime.toEpochMillis(yield* DateTime.now);
-    const rows = yield* bridge.recentHandoffs.pipe(Effect.orElseSucceed(() => undefined));
     for (const entry of lost) {
-      const match =
-        entry.goal === undefined || rows === undefined
-          ? undefined
-          : rows.find(
-              (row) =>
-                row.goal?.trim() === entry.goal &&
-                (epochMillis(row.updated) ?? now) >= entry.since - TURN_SLACK_MS &&
-                !links.some((link) => link.id === row.id && link.threadId !== entry.threadId),
-            );
-      if (match !== undefined) {
-        const task = Option.getOrNull(yield* bridge.task({ id: match.id }).pipe(Effect.option));
-        const created = epochMillis(task?.created);
-        if (created === null || created >= entry.since - TURN_SLACK_MS) {
-          yield* linkAttempt(entry, match.id, false);
-          continue;
-        }
-      }
       if (now - entry.unknownSince! < WATCH_LOST_OFFER_MS) continue;
       attempts.delete(entry.itemId);
       yield* noteOutcome(entry, "unresolved", unresolvedMessage);

@@ -22,6 +22,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
@@ -570,9 +571,9 @@ it.effect("says a hand-off whose answer was lost after the turn ended is not kno
     yield* tasks.handle(yield* commandItem("second", OFFER_COMMAND, { status: "interrupted" }));
     yield* tasks.handle(yield* turn(threadId, "completed"));
     const atEnd = yield* outcomeNotices;
+    // A CLI's `error:` line is not proof Engine refused: both stay unknown.
     assert.equal(atEnd.length, 2);
-    assert.include(atEnd[0]!, "refused the hand-off: error: session expired");
-    assert.include(atEnd[1]!, "not known yet");
+    assert.include(atEnd[0]!, "not known yet");
     assert.include(atEnd[1]!, "rather than ask again");
 
     yield* tasks.handle(
@@ -580,6 +581,11 @@ it.effect("says a hand-off whose answer was lost after the turn ended is not kno
     );
     yield* tasks.check;
     assert.equal((yield* outcomeNotices).length, 2, "a later kill adds nothing new");
+    yield* TestClock.adjust("31 minutes");
+    yield* tasks.check;
+    const after = yield* outcomeNotices;
+    assert.equal(after.length, 4, "each lost attempt hears that no answer came");
+    assert.include(after[3]!, "No answer arrived");
     assert.deepEqual(yield* cardsOf(threadId), []);
   }).pipe(Effect.provide(layerFor(listed, engineRecord)));
 });
@@ -600,7 +606,7 @@ it.effect("shows the task card when the receipt arrives after the turn ended", (
       yield* commandItem("first", OFFER_COMMAND, {
         status: "completed",
         exitCode: 0,
-        output: `offered ${TASK} (cloud, cap $20)`,
+        output: `network ok, signal 0\n${JSON.stringify(offerAnswer)}`,
       }),
     );
     assert.deepEqual(
@@ -610,7 +616,7 @@ it.effect("shows the task card when the receipt arrives after the turn ended", (
   }).pipe(Effect.provide(layerFor(listed)));
 });
 
-it.effect("finds a lost hand-off's task in Engine by its goal and shows its card", () => {
+it.effect("never takes another task with the same goal for a lost hand-off", () => {
   const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
   const engineRecord = { rows: [] as AgentdHandoffListJsonRow[], created: { [TASK]: IN_TURN } };
   return Effect.gen(function* () {
@@ -618,27 +624,44 @@ it.effect("finds a lost hand-off's task in Engine by its goal and shows its card
     yield* startThread(threadId, dir);
     const tasks = yield* ThreadTasks.ThreadTasks;
     yield* tasks.handle(yield* turn(threadId, "running"));
-    yield* tasks.handle(
-      yield* commandItem("first", OFFER_COMMAND, { status: "completed", output: "[killed]" }),
-    );
+    yield* tasks.handle(yield* commandItem("first", OFFER_COMMAND, { status: "interrupted" }));
     yield* tasks.handle(yield* turn(threadId, "completed"));
-    yield* tasks.check;
-    assert.deepEqual(yield* cardsOf(threadId), [], "Engine has no task yet");
-
-    // Another task from the same folder in the same minutes is not taken for it.
-    engineRecord.rows.push(
-      engineRow("hof-0000000009", dir, { from: "cli-1", goal: "Something else" }),
-    );
-    yield* tasks.check;
-    assert.deepEqual(yield* cardsOf(threadId), []);
-
+    // Another offer with the same goal, which Engine accepted, is not this one's.
     engineRecord.rows.push(engineRow(TASK, dir, { from: "cli-1", goal: "Continue the job" }));
     yield* tasks.check;
-    assert.deepEqual(
-      (yield* cardsOf(threadId)).map((card) => card.id),
-      [TASK],
-    );
+    assert.deepEqual(yield* cardsOf(threadId), []);
   }).pipe(Effect.provide(layerFor(listed, engineRecord)));
+});
+
+it.effect("takes only Engine's own answer as a receipt", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    // A continuation logs the earlier task's id and the word network, then fails with no answer.
+    yield* tasks.handle(
+      yield* commandItem("first", `${OFFER_COMMAND} --parent hof-0000000001`, {
+        status: "completed",
+        exitCode: 1,
+        output: "continuing hof-0000000001 over the network\nerror: context canceled",
+      }),
+    );
+    // A search for the command is no hand-off.
+    yield* tasks.handle(
+      yield* commandItem("second", `grep "look for agentd handoff offer" history.log`, {
+        status: "completed",
+        exitCode: 0,
+        output: "",
+      }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1);
+    assert.include(notices[0]!, "not known yet");
+    assert.deepEqual(yield* cardsOf(threadId), []);
+  }).pipe(Effect.provide(layerFor(listed)));
 });
 
 it.effect("keeps a transport failure unknown rather than call it Engine's refusal", () => {
@@ -687,5 +710,25 @@ it.effect("adds no outcome note when the turn's hand-off came back with its task
     yield* tasks.handle(yield* offered);
     yield* tasks.handle(yield* turn(threadId, "completed"));
     assert.deepEqual(yield* outcomeNotices, []);
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("gives Engine's reason when its offer tool answered with an error", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* toolItem("mcp__agentd__handoff_offer", {
+        isError: true,
+        content: [{ type: "text", text: "budget exceeds the account's cap" }],
+      }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1);
+    assert.include(notices[0]!, "refused the hand-off: budget exceeds the account's cap");
   }).pipe(Effect.provide(layerFor(listed)));
 });
