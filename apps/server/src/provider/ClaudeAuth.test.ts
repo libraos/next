@@ -12,6 +12,8 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { vi } from "vite-plus/test";
+
 import { BundledGit } from "../agentd/BundledGit.ts";
 import {
   claudeSignInUrl,
@@ -19,6 +21,23 @@ import {
   extractClaudeSignInUrl,
   makeClaudeAuth,
 } from "./ClaudeAuth.ts";
+
+// The real Git for Windows layout lookup, with win32 separators mapped onto this POSIX host.
+vi.mock("@t3tools/shared/shell", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@t3tools/shared/shell")>();
+  const NodeFS = await import("node:fs");
+  const posix = (filePath: string) => filePath.replaceAll("\\", "/");
+  const gitForWindowsBash: typeof actual.gitForWindowsBash = (git, isFile) => {
+    const bash = actual.gitForWindowsBash(
+      git,
+      isFile ??
+        ((filePath) =>
+          NodeFS.statSync(posix(filePath), { throwIfNoEntry: false })?.isFile() ?? false),
+    );
+    return bash === undefined ? undefined : posix(bash);
+  };
+  return { ...actual, gitForWindowsBash };
+});
 
 const testLayer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const owner = "session-1";
@@ -67,9 +86,11 @@ case "$1 $2" in
 esac
 `;
 
-// Windows simulated on a POSIX host: no git on PATH, and bash named by CLAUDE_CODE_GIT_BASH_PATH.
+// Windows simulated on a POSIX host: bash named by CLAUDE_CODE_GIT_BASH_PATH, or found beside git.exe.
 interface SimulatedWindows {
   readonly gitBashPath?: (dir: string) => string;
+  /** git.exe on PATH, looked up when sign-in starts; none when it returns undefined. */
+  readonly gitOnPath?: (dir: string) => string | undefined;
   /** Stands in for the shipped Git unpacking. */
   readonly bundledGitSettles?: (dir: string) => Effect.Effect<void>;
 }
@@ -112,7 +133,9 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
       ? effect
       : effect.pipe(
           Effect.provideService(HostProcess.Platform, "win32"),
-          Effect.provideService(SpawnExecutableResolution, async () => undefined),
+          Effect.provideService(SpawnExecutableResolution, async (command) =>
+            command === "git" ? windows.gitOnPath?.(dir) : undefined,
+          ),
           Effect.provideService(BundledGit, {
             settled: windows.bundledGitSettles?.(dir) ?? Effect.void,
           }),
@@ -273,6 +296,47 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
       const prompt = yield* harness.waiting;
       assert.strictEqual((yield* fs.readFileString(`${harness.dir}/method`)).trim(), "--claudeai");
       yield* harness.controller.cancel(owner, prompt.flowId!);
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  // No override: bash is found beside the shipped git.exe once it has unpacked, and must run.
+  it.live.each([
+    ["starts once that bash runs", 0],
+    ["stops when that bash fails", 1],
+  ] as const)("on Windows, Git Bash beside git.exe on PATH: sign-in %s", ([, bashExit]) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      let unpacked = false;
+      const harness = yield* makeHarness({
+        windows: {
+          gitOnPath: (dir) => (unpacked ? `${dir}/Git/cmd/git.exe` : undefined),
+          bundledGitSettles: (dir) =>
+            Effect.gen(function* () {
+              yield* fs.makeDirectory(`${dir}/Git/cmd`, { recursive: true });
+              yield* fs.makeDirectory(`${dir}/Git/bin`, { recursive: true });
+              yield* fs.writeFileString(`${dir}/Git/cmd/git.exe`, "", { mode: 0o755 });
+              yield* fs.writeFileString(`${dir}/Git/bin/bash.exe`, fakeBash(bashExit), {
+                mode: 0o755,
+              });
+              unpacked = true;
+            }).pipe(Effect.orDie),
+        },
+      });
+      yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
+      if (bashExit === 0) {
+        const prompt = yield* Effect.raceFirst(harness.waiting, harness.finished);
+        assert.strictEqual(prompt.phase, "waiting", prompt.message ?? undefined);
+        assert.strictEqual(
+          (yield* fs.readFileString(`${harness.dir}/method`)).trim(),
+          "--claudeai",
+        );
+        yield* harness.controller.cancel(owner, prompt.flowId!);
+      } else {
+        const done = yield* harness.finished;
+        assert.strictEqual(done.phase, "failed");
+        assert.include(done.message, "needs Git for Windows");
+        assert.isFalse(yield* fs.exists(`${harness.dir}/method`));
+      }
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

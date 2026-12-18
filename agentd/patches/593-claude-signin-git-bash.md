@@ -3,6 +3,6 @@
 Claude Code on Windows runs through Git for Windows' bash; without one, `claude auth login` writes its config and then hangs. Since #603 the Windows app ships PortableGit for machines without Git (the fix #592 settled on), so the check waits for that Git to finish unpacking before it looks.
 
 - `apps/server/src/provider/ClaudeAuth.ts`: on Windows, before starting `claude auth login`, wait for the shipped Git, find bash (`CLAUDE_CODE_GIT_BASH_PATH`, else next to `git.exe` on `PATH`) and run `bash -c "exit 0"` with a 10s limit. A missing or failing bash stops sign-in with a plain install step; nothing is left running.
-- `apps/server/src/provider/ClaudeAuth.test.ts`: Windows simulated on POSIX: no Git, an override that cannot run or exits non-zero, and a bash that appears only once the shipped Git settles.
+- `apps/server/src/provider/ClaudeAuth.test.ts`: Windows simulated on POSIX: no Git, an override that cannot run or exits non-zero, a bash that appears only once the shipped Git settles, and bash found beside a `git.exe` on `PATH` (Git for Windows' layout) that must run before sign-in starts.
 
 Not verified on a real Windows machine: the tests simulate win32, and the bash is a shell script.
