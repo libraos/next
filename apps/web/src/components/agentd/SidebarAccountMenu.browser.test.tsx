@@ -645,9 +645,13 @@ it("shows each agent's account but no actions to someone who can't manage provid
       email: "ada@claude.example",
     }),
     agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+    agent("opencode", "opencode", "OpenCode", { status: "unknown" }),
   ]);
   await using screen = await render(<Footer />);
   await button().click();
+  const opencode = item("OpenCode: sign-in status unknown");
+  await expect.element(opencode).toHaveTextContent("OpenCodeSign-in status unknown");
+  await expect.element(opencode).toHaveAttribute("aria-disabled", "true");
   const claude = item("Claude Code: signed in as ada@claude.example");
   await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
   await expect.element(claude).toHaveAttribute("aria-disabled", "true");

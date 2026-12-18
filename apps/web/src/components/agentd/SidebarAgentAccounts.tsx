@@ -103,8 +103,14 @@ export function SidebarAgentAccounts({
                 : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
               : agent.state === "signInRequired"
                 ? gt`${{ agent: agent.name }}: sign-in required`
-                : agent.name;
-          const detail = agent.email ?? (agent.state === "signedIn" ? gt`Signed in` : null);
+                : gt`${{ agent: agent.name }}: sign-in status unknown`;
+          const detail =
+            agent.email ??
+            (agent.state === "signedIn"
+              ? gt`Signed in`
+              : agent.state === "unknown"
+                ? gt`Sign-in status unknown`
+                : null);
           const text = (
             <span className="min-w-0 flex-1">
               <span className="block truncate">{agent.name}</span>
