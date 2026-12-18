@@ -572,7 +572,7 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
   setAgents([
     agent("claudeAgent", "claudeAgent", "Claude Code", {
       status: "authenticated",
-      email: "ada@claude.example",
+      email: "ada.lovelace.analytical.engine@claude.example",
     }),
     agent("codex", "codex", "Codex", { status: "unauthenticated" }),
     // Runs on the LibraOS account, which the menu already names.
@@ -584,10 +584,15 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
   await button().click();
   await expect.element(page.getByText("Agent accounts", { exact: true })).toBeVisible();
   const claude = page.getByRole("menuitem", {
-    name: "Claude Code: signed in as ada@claude.example",
+    name: "Claude Code: signed in as ada.lovelace.analytical.engine@claude.example",
   });
   await expect.element(claude).toBeVisible();
-  await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
+  await expect
+    .element(claude)
+    .toHaveTextContent("Claude Codeada.lovelace.analytical.engine@claude.example");
+  // A long address wraps instead of being cut at the menu's width.
+  const address = claude.getByText("ada.lovelace.analytical.engine@claude.example").element();
+  expect(address.scrollWidth).toBeLessThanOrEqual(address.clientWidth);
   await expect.element(item("Codex: sign-in required")).toBeVisible();
   await expect.element(item("Codex: sign-in required")).toHaveTextContent("CodexSign in");
   expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);

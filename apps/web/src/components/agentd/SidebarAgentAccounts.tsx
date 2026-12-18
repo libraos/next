@@ -109,7 +109,7 @@ export function SidebarAgentAccounts({
             <span className="min-w-0 flex-1">
               <span className="block truncate">{agent.name}</span>
               {detail === null ? null : (
-                <span className="block truncate text-muted-foreground text-xs">{detail}</span>
+                <span className="block wrap-anywhere text-muted-foreground text-xs">{detail}</span>
               )}
             </span>
           );
