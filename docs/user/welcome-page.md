@@ -80,7 +80,9 @@ account and has **Sign out**. Its **Agent accounts** list names each coding
 agent you sign in to yourself, such as Claude Code or Codex, with the account
 it uses or **Sign in** when it needs one. Point at a signed-in agent for
 **Change account** or **Sign out**; the list stays there even when LibraOS
-cannot be reached. In a phone-sized window, manage agent accounts in
+cannot be reached. **Sign in**, **Change account** and **Sign out** need the
+permission to manage providers on that environment; without it you still see
+each agent's sign-in status, or that it is unknown, but no actions. In a phone-sized window, manage agent accounts in
 **Settings → Providers** instead.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
