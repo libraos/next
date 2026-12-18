@@ -38,6 +38,15 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import * as BeforeSendGate from "./beforeSendGate.ts";
 import { ThreadTaskWakes } from "./threadTaskWakes.ts";
+import {
+  type EngineRecordCheck,
+  type OfferAttempt,
+  offerAttempt,
+  offerOutcomeMessage,
+  type OfferOutcome,
+  OUTCOME_TITLE,
+  turnOfferOutcome,
+} from "./offerOutcome.ts";
 import { failedPaths, patchChanges, workStart } from "./uploadedResult.ts";
 import { writeResult } from "./writeResult.ts";
 
@@ -315,21 +324,104 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => false),
         );
 
+  // Each running turn's hand-off attempts by item, as its items arrive; read once the turn ends.
+  const attempts = new Map<RunId, Map<string, { ordinal: number; attempt: OfferAttempt }>>();
+
+  const noteAttempt = (event: OrchestrationV2DomainEvent) => {
+    if (event.type !== "turn-item.updated" || event.payload.runId === null) return;
+    const attempt = offerAttempt(event.payload);
+    if (attempt === undefined) return;
+    const runId = event.payload.runId;
+    let items = attempts.get(runId);
+    if (items === undefined) {
+      if (attempts.size >= MAX_SEEN_RUNS) attempts.delete(attempts.keys().next().value!);
+      attempts.set(runId, (items = new Map()));
+    }
+    items.set(event.payload.id, { ordinal: event.payload.ordinal, attempt });
+  };
+
+  const turnOutcome = (seen: SeenRun) => {
+    const items = attempts.get(seen.runId);
+    attempts.delete(seen.runId);
+    return turnOfferOutcome(
+      [...(items?.values() ?? [])]
+        .toSorted((a, b) => a.ordinal - b.ordinal)
+        .map(({ attempt }) => attempt),
+    );
+  };
+
+  // A hand-off whose answer the turn lost (a timeout, a killed command) or that Engine refused is
+  // said in the thread once Engine's record is read, so a retry cannot start a second paid run unseen.
+  const noteOutcome = (seen: SeenRun, outcome: OfferOutcome, check: EngineRecordCheck) =>
+    engine.noteRunSystemNotice({
+      threadId: seen.threadId,
+      runId: seen.runId,
+      signal: "agentd-offer-outcome",
+      title: OUTCOME_TITLE,
+      message: offerOutcomeMessage(outcome, check),
+    });
+
+  // Engine's tasks from the thread's folder touched during the turn, with when `show` says each was made.
+  const recordInTurn = Effect.fn("ThreadTasks.recordInTurn")(function* (
+    dir: string,
+    from: number,
+    to: number,
+  ) {
+    const listed = yield* bridge.recentHandoffs;
+    const inFolder = yield* Effect.filter(
+      listed.filter((row) => (epochMillis(row.updated) ?? to) >= from),
+      (row) => {
+        const origin = row.origin?.dir ?? row.worker_cwd;
+        return origin == null ? Effect.succeed(false) : sameDirectory(origin, dir);
+      },
+    );
+    return yield* Effect.forEach(inFolder, (row) =>
+      bridge.task({ id: row.id }).pipe(
+        Effect.map((task) => ({ row, created: epochMillis(task.created) })),
+        Effect.orElseSucceed(() => ({ row, created: null })),
+      ),
+    );
+  });
+
   const linkCreated = Effect.fn("ThreadTasks.linkCreated")(function* (seen: SeenRun) {
     const place = yield* turnPlace(seen);
-    if (place?.tool === undefined || place.subagent || seen.end === null) return;
+    if (place === undefined || place.subagent || seen.end === null) return;
+    const outcome = turnOutcome(seen);
     const { dir, tool } = place;
+    if (tool === undefined && outcome === undefined) return;
     const from = seen.start - TURN_SLACK_MS;
     const to = seen.end + TURN_SLACK_MS;
-    const linked = new Set(links.map((entry) => entry.id));
-    const rows = (yield* bridge.recentHandoffs).filter(
-      (row) =>
-        !linked.has(row.id) && offeredByTool(row, tool) && (epochMillis(row.updated) ?? to) >= from,
+    // Without an attempt to report, a failed read is the caller's, as before.
+    const read =
+      outcome === undefined
+        ? yield* recordInTurn(dir, from, to)
+        : yield* recordInTurn(dir, from, to).pipe(Effect.orElseSucceed(() => undefined));
+    if (read !== undefined && tool !== undefined) yield* linkFound(seen, tool, dir, read, from, to);
+    if (outcome === undefined) return;
+    if (read === undefined) return yield* noteOutcome(seen, outcome, "unread");
+    // Any task made in this folder during the turn may be the lost one, whoever offered it.
+    const made = read.filter(
+      ({ created }) => created === null || (created >= from && created <= to),
     );
-    const here = yield* Effect.filter(rows, (row) => {
-      const origin = row.origin?.dir ?? row.worker_cwd;
-      return origin == null ? Effect.succeed(false) : sameDirectory(origin, dir);
-    });
+    const shown = made.some(({ row }) =>
+      links.some((entry) => entry.id === row.id && entry.threadId === seen.threadId),
+    );
+    if (!shown) yield* noteOutcome(seen, outcome, made.length === 0 ? "none" : "unlinked");
+  });
+
+  const linkFound = Effect.fn("ThreadTasks.linkFound")(function* (
+    seen: SeenRun,
+    tool: string,
+    dir: string,
+    read: ReadonlyArray<{
+      readonly row: AgentdHandoffListJsonRow;
+      readonly created: number | null;
+    }>,
+    from: number,
+    to: number,
+  ) {
+    const linked = new Set(links.map((entry) => entry.id));
+    const here = read.filter(({ row }) => !linked.has(row.id) && offeredByTool(row, tool));
     if (here.length === 0) return;
     // With two threads at work in one folder, Engine's record cannot tell whose offer it was.
     for (const other of seenRuns.values()) {
@@ -339,9 +431,7 @@ const make = Effect.gen(function* () {
       if (otherPlace === undefined || otherPlace.subagent) continue;
       if (yield* sameDirectory(otherPlace.dir, dir)) return;
     }
-    for (const row of here) {
-      const task = Option.getOrNull(yield* bridge.task({ id: row.id }).pipe(Effect.option));
-      const created = epochMillis(task?.created);
+    for (const { row, created } of here) {
       if (created === null || created < from || created > to) continue;
       if (yield* record({ threadId: seen.threadId, id: row.id }, "agent"))
         yield* noteCard(seen.threadId, seen.runId, row.id);
@@ -351,6 +441,7 @@ const make = Effect.gen(function* () {
   const linkTurnOffers = Effect.fn("ThreadTasks.linkTurnOffers")(function* (
     event: OrchestrationV2DomainEvent,
   ) {
+    noteAttempt(event);
     if (event.type !== "run.created" && event.type !== "run.updated") return;
     const ended = noteRun(event.payload, DateTime.toEpochMillis(yield* DateTime.now));
     if (ended !== undefined) yield* linkCreated(ended);
