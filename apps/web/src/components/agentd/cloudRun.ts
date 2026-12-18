@@ -15,6 +15,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   type AgentdWorkspaceActionInput,
   EnvironmentId,
+  isLibraosGatewayInstanceId,
+  type ModelSelection,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
@@ -32,7 +34,7 @@ import { agentdEnvironment } from "../../lib/agentdState";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { newProjectId } from "../../lib/utils";
 import { readProjects, waitForProject } from "../../state/entities";
-import { readEnvironment } from "../../state/environments";
+import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { environmentPresentations } from "../../state/presentation";
 import { projectEnvironment } from "../../state/projects";
@@ -174,12 +176,17 @@ function failure(result: Parameters<typeof squashAtomCommandFailure>[0]) {
   );
 }
 
+const hasGatewayAgents = (environmentId: EnvironmentId) =>
+  (readEnvironmentProviders(environmentId) ?? []).some((provider) =>
+    isLibraosGatewayInstanceId(provider.instanceId),
+  );
+
 const ENVIRONMENT_WAIT_MS = 90_000;
 const HELD_WAIT_MS = 30_000;
 const PROJECT_WAIT_MS = 30_000;
 
 /** Resolves once the machine is connected and its projects are loaded, false when it never is. */
-function waitForEnvironment(
+export function waitForEnvironment(
   environmentId: EnvironmentId,
   timeoutMs = ENVIRONMENT_WAIT_MS,
 ): Promise<boolean> {
@@ -410,12 +417,19 @@ async function workspaceOf(engine: EnvironmentId, input: AgentdWorkspaceActionIn
   return answer;
 }
 
+/** Engine's wake; the server then starts the machine inside again. Throws with the gateway's reason. */
+export async function wakeCloudWorkspace(engine: EnvironmentId, name: string) {
+  return (await workspaceOf(engine, { name, action: "wake" })).workspace;
+}
+
 /** The steps, through LibraOS Engine on `engine` (the primary environment) and this app. */
 function cloudRunDeps(
   engine: EnvironmentId,
   source: EnvironmentProject,
   limits: CloudLimits,
   branch: string | null,
+  /** The model sent with is the LibraOS Gateway's, so the workspace needs its agents. */
+  needsGateway: boolean,
 ): Omit<CloudRunDeps, "start"> {
   const repo = githubRepositoryOf(remoteUrlOf(source));
   return {
@@ -450,7 +464,7 @@ function cloudRunDeps(
           answer.checkout === undefined ? null : { error: answer.checkout.error?.message ?? null },
       };
     },
-    wakeWorkspace: async (name) => (await workspaceOf(engine, { name, action: "wake" })).workspace,
+    wakeWorkspace: (name) => wakeCloudWorkspace(engine, name),
     connectMachine: async (name, onApprove) => {
       const commands = workspaceConnectCommands(engine, name);
       const status = await commands.machine("status");
@@ -459,8 +473,13 @@ function cloudRunDeps(
           ? status.environmentId
           : null;
       // Already a machine here: use it once it answers, else connect again (no new sign-in).
+      // One without the LibraOS Gateway agents a Gateway model needs, as an older app connected
+      // it, connects again too, which gives its server a Gateway key (core#2069).
       if (held !== null && readEnvironment(EnvironmentId.make(held)) !== null) {
-        if (await waitForEnvironment(EnvironmentId.make(held), HELD_WAIT_MS))
+        if (
+          (await waitForEnvironment(EnvironmentId.make(held), HELD_WAIT_MS)) &&
+          (!needsGateway || hasGatewayAgents(EnvironmentId.make(held)))
+        )
           return EnvironmentId.make(held);
       }
       const answer = await connectWorkspaceMachine({
@@ -495,8 +514,11 @@ export async function startRunOn(input: {
   readonly draftId: DraftId;
   readonly engine: EnvironmentId | null;
   readonly source: EnvironmentProject;
+  /** The model the composer showed when the person sent; null when it showed none. */
+  readonly selection?: ModelSelection | null;
 }) {
   const { draftId, engine, source } = input;
+  const selection = input.selection?.instanceId && input.selection.model ? input.selection : null;
   const target = useRunOnStore.getState().targets[draftId];
   if (!target) return;
   dropPendingSend(draftId);
@@ -523,6 +545,7 @@ export async function startRunOn(input: {
           source,
           account ?? DEFAULT_CLOUD_LIMITS,
           useComposerDraftStore.getState().getDraftSession(draftId)?.branch ?? null,
+          selection !== null && isLibraosGatewayInstanceId(selection.instanceId),
         ),
         start: (projectRef, workspace) => {
           if (target.kind === "cloud" && workspace !== null)
@@ -539,8 +562,11 @@ export async function startRunOn(input: {
             environmentSelection: "manual",
             loadBalancedEnvironmentId: null,
           });
-          // A model the person picked stays; else the machine's own default applies.
-          seedDraftModelSelection(draftId, projectRef);
+          // The model the person sent with goes along, missing there or not (core#2069); with
+          // none, the machine's own default applies.
+          if (selection !== null)
+            drafts.setModelSelection(draftId, selection, { explicit: true, replaceOptions: true });
+          else seedDraftModelSelection(draftId, projectRef);
           // Watched again from here: moving the draft above is no edit of the person's.
           pending.finishWatching = edited ? () => "edited" : watchComposerSendEdits(draftId);
           pending.projectRef = projectRef;

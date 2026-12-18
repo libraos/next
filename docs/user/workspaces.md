@@ -107,6 +107,15 @@ until you send again.
 The first connection asks you to approve the workspace's sign-in in your browser, which opens by
 itself.
 
+The thread runs with the model you chose in the message box. Connecting gives the workspace its own
+LibraOS key, so LibraOS models work there with no step of yours. The key is named "LibraOS Next in
+workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
+revoke it. **Disconnect** revokes it too; if LibraOS refuses, the workspace's row names the key
+for you to revoke there. If the workspace (or any machine you move a new thread to) doesn't have
+the model you chose, the message box says what is missing, with **Retry**, and sends nothing. It
+never switches to another model by itself, so choose another one there if you want to go on without
+waiting.
+
 The first time you pick **Cloud**, Next shows what the workspace costs an hour while it runs, that
 models are billed separately, and the daily and monthly limits ($2 and $20 unless you change
 them). A thread with no repository starts in the workspace's home folder.
@@ -152,8 +161,8 @@ says so and links to My computers in LibraOS, where you can remove one.
 A workspace whose home was copied from another computer (this one included) gets a new identity of
 its own when you connect it, so the other computer and the phones paired with it keep working.
 
-**Disconnect** removes the workspace from your account's machines, signs it out, and stops LibraOS
-Next inside. Its disk and work stay. It shows on a saved workspace too, so you can remove one you
+**Disconnect** removes the workspace from your account's machines, revokes the LibraOS key it was
+given, signs it out, and stops LibraOS Next inside. Its disk and work stay. It shows on a saved workspace too, so you can remove one you
 can't wake. The button says **Disconnecting…** until LibraOS confirms the removal; the app keeps
 asking, even after it restarts, and then removes the workspace from this app's machines. If it can
 no longer ask, it says so: remove the workspace on My computers in LibraOS, then choose **Connect
@@ -180,7 +189,11 @@ setting itself.
   saves a workspace that is left idle for 30 minutes, and one that reaches its spending limit.
   While an agent's turn runs in one of the workspace's threads, the workspace is in use, even with
   this computer closed, so it isn't saved midway. A turn waiting for your answer to an approval or
-  a question doesn't count. Your next message to a saved workspace wakes it.
+  a question doesn't count. In the LibraOS Next app, a thread whose workspace is saved says
+  **Saved while idle** instead of reconnecting. Send a message, or choose **Wake** (or **Retry
+  now**): your message waits as queued and goes out once the workspace is back. If the wake is
+  refused, for example at the spending limit, the line says why and your message stays in the box.
+  The phone app doesn't wake a workspace yet: wake it from the computer first.
 - **Wake**, on a saved workspace's row, starts it again, and a workspace connected as a machine
   becomes reachable again.
 - **Remove**, on the row, asks first. "Its machine and disk are deleted, with any work not pushed.

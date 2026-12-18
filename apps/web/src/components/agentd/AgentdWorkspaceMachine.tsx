@@ -65,6 +65,13 @@ export function AgentdWorkspaceMachine({
   const [userCode, setUserCode] = useState<string | null>(null);
 
   const stuckMessage = gt`LibraOS didn’t confirm that workspace ${{ name }} was removed, and this computer can no longer ask. Remove it on My computers in LibraOS.`;
+  /** The workspace's Gateway key LibraOS didn't revoke: only the person can, in Console. */
+  const keyLeftError = (key: string, stuck: boolean): AgentdWorkspaceError => ({
+    code: stuck ? "revoke_stuck" : "gateway_key_left",
+    message: stuck
+      ? gt`LibraOS didn’t confirm that workspace ${{ name }} was removed, and this computer can no longer ask. Remove it on My computers in LibraOS, and revoke the key “${{ key }}” on the API keys page in LibraOS Console.`
+      : gt`LibraOS didn’t revoke the key “${{ key }}” that workspace ${{ name }} was given, so it still works. Revoke it on the API keys page in LibraOS Console.`,
+  });
 
   // The saved environment a Disconnect still waiting for LibraOS removes once it confirms.
   const pendingRemoval = useRef<ReturnType<typeof workspaceRoute>>(null);
@@ -80,15 +87,17 @@ export function AgentdWorkspaceMachine({
     savedRoute.current = workspaceRoute(status.environmentId, status.relayHostId);
     if (status.disconnecting === "retrying") {
       pendingRemoval.current = workspaceRoute(status.environmentId, status.relayHostId);
+      if (status.gatewayKeyLeft !== undefined) onError(keyLeftError(status.gatewayKeyLeft, false));
       return setDisconnecting(true);
     }
     // Confirmed (or only My computers can now): the saved environment goes only then.
     const pending = pendingRemoval.current;
     pendingRemoval.current = null;
     setDisconnecting(false);
-    if (status.disconnecting === "stuck")
-      return onError({ code: "revoke_stuck", message: stuckMessage });
-    if (pending !== null) await removeRoute(pending);
+    const stuck = status.disconnecting === "stuck";
+    if (status.gatewayKeyLeft !== undefined) onError(keyLeftError(status.gatewayKeyLeft, stuck));
+    else if (stuck) onError({ code: "revoke_stuck", message: stuckMessage });
+    if (pending !== null && !stuck) await removeRoute(pending);
   }
   const read = useRef<string | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the server's registration on mount and after an attempted Remove.
@@ -154,6 +163,11 @@ export function AgentdWorkspaceMachine({
       if (route !== null) await removeRoute(route);
     }
     setBusy(null);
+    if (
+      (answer?.kind === "disconnecting" || answer?.kind === "disconnected") &&
+      answer.gatewayKeyLeft !== undefined
+    )
+      onError(keyLeftError(answer.gatewayKeyLeft, false));
     if (answer?.kind === "disconnecting") {
       pendingRemoval.current = workspaceRoute(answer.environmentId, answer.relayHostId);
       return setDisconnecting(true);

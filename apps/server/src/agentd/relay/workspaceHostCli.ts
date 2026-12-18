@@ -24,6 +24,7 @@ import {
 } from "../../cloud/environmentKeys.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import { insideGateway, keepHandedGatewayKey } from "../../gateway/handedGatewayKey.ts";
 import { forgetLibraosRelay } from "./libraosRelay.ts";
 import {
   adoptWorkspaceHost,
@@ -33,8 +34,9 @@ import {
 } from "./workspaceHost.ts";
 
 // `lnext relay workspace …`: what the computer that runs LibraOS Engine has run inside a cloud
-// workspace, through `workspace exec`, to make the workspace's server its own relay host. Each
-// prints one JSON line. The host token reaches `adopt` on stdin only.
+// workspace, through `workspace exec`, to make the workspace's server its own relay host and give
+// it LibraOS models. Each prints one JSON line. The host token reaches `adopt`, and the Gateway key
+// `gateway`, on stdin only.
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const printJson = (value: unknown) => Console.log(encodeJson(value));
@@ -75,7 +77,7 @@ const identityCommand = Command.make("identity", authLocationFlags).pipe(
           environmentId: yield* identity.getEnvironmentId,
           environmentKey: keys.publicKey,
         });
-        yield* printJson(answer);
+        yield* printJson({ ...answer, gateway: yield* insideGateway(stateDir) });
       }),
     ),
   ),
@@ -119,6 +121,25 @@ const adoptCommand = Command.make("adopt", authLocationFlags).pipe(
           Effect.mapError(userError),
         );
         yield* printJson({ adopted: true, hostId: adopted.hostId });
+      }),
+    ),
+  ),
+);
+
+const gatewayCommand = Command.make("gateway", authLocationFlags).pipe(
+  Command.withDescription(
+    "Keep the LibraOS Gateway key given as JSON on stdin ({key}), unless one of the person's is connected.",
+  ),
+  Command.withHandler((flags) =>
+    run(flags, (stateDir) =>
+      Effect.gen(function* () {
+        const raw = yield* Stdio.Stdio.pipe(
+          Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+        );
+        const gateway = yield* keepHandedGatewayKey({ stateDir, raw }).pipe(
+          Effect.mapError(userError),
+        );
+        yield* printJson({ gateway });
       }),
     ),
   ),
@@ -171,6 +192,7 @@ export const workspaceHostCommand = Command.make("workspace").pipe(
     identityCommand,
     renewCommand,
     adoptCommand,
+    gatewayCommand,
     pairCommand,
     forgetCommand,
   ]),

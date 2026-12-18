@@ -1,0 +1,216 @@
+import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { AgentdWorkspaceState, EnvironmentId } from "@t3tools/contracts";
+import { msg } from "gt-react";
+import { useEffect } from "react";
+import { create } from "zustand";
+
+import { environmentCatalog } from "~/connection/catalog";
+import { m } from "~/i18n/messages";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import {
+  type ComposerThreadTarget,
+  composerDraftHasUserContent,
+  composerTargetKey,
+  useComposerDraftStore,
+} from "../../composerDraftStore";
+import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
+import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
+import { watchComposerSendEdits } from "../chat/preparingComposerImages";
+import { waitForEnvironment, wakeCloudWorkspace } from "./cloudRun";
+
+/** A thread's machine that is one of this computer's Cloud workspaces, as the gateway last said. */
+export interface CloudMachine {
+  /** The environment beside LibraOS Engine, which wakes it. */
+  readonly engine: EnvironmentId;
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly state: AgentdWorkspaceState;
+}
+
+// Saved, or on its way to or from it: the machine inside is stopped, and only a wake brings it back.
+const SAVED: ReadonlySet<AgentdWorkspaceState> = new Set([
+  "saving",
+  "saved",
+  "saved_at_limit",
+  "waking",
+]);
+// The gateway's state may still change on its own: read again while the machine is offline.
+const SETTLED: ReadonlySet<AgentdWorkspaceState> = new Set(["saved", "saved_at_limit"]);
+const RECHECK_MS = 15_000;
+
+export const isSavedMachine = (machine: CloudMachine | null): machine is CloudMachine =>
+  machine !== null && SAVED.has(machine.state);
+
+/**
+ * The Cloud workspace `environmentId` is the machine of, read from Engine only while it is given:
+ * a thread asks only once its machine is offline. Null for SSH, local and any other machine.
+ */
+export function useCloudMachine(environmentId: EnvironmentId | null): CloudMachine | null {
+  const primary = usePrimaryEnvironmentId();
+  const engine = environmentId !== null && environmentId !== primary ? primary : null;
+  const listed = useAgentdWorkspaces(engine);
+  const workspace =
+    listed.data?.state === "listed"
+      ? listed.data.workspaces.find((each) => each.environmentId === environmentId)
+      : undefined;
+  const machine =
+    engine === null || environmentId === null || workspace === undefined
+      ? null
+      : { engine, environmentId, name: workspace.name, state: workspace.state };
+  const recheck = machine !== null && !SETTLED.has(machine.state);
+  const { refresh } = listed;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads Engine's list again while an offline workspace's state can still change at the gateway
+  useEffect(() => {
+    if (!recheck) return;
+    const timer = window.setInterval(refresh, RECHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [recheck, refresh]);
+  return machine;
+}
+
+interface CloudWakeState {
+  /** By machine: a wake under way (`error` null), or why the last one failed. */
+  readonly wakes: Readonly<Record<string, { readonly error: string | null }>>;
+  /** By composer target: a Send waiting for its machine to wake; `back` once it has. */
+  readonly queued: Readonly<
+    Record<string, { readonly environmentId: EnvironmentId; readonly back: boolean }>
+  >;
+}
+
+export const useCloudWakeStore = create<CloudWakeState>(() => ({ wakes: {}, queued: {} }));
+
+function setKeyed<K extends keyof CloudWakeState>(
+  key: K,
+  id: string,
+  value: CloudWakeState[K][string] | null,
+) {
+  useCloudWakeStore.setState((state) => {
+    const { [id]: _previous, ...rest } = state[key];
+    return { [key]: value === null ? rest : { ...rest, [id]: value } } as Partial<CloudWakeState>;
+  });
+}
+
+/** Saved, waking, or a wake of it here: its own banner shows in place of "reconnecting". */
+export function replacesUnavailableBanner(
+  machine: CloudMachine | null,
+  wake: CloudWakeState["wakes"][string] | undefined,
+): machine is CloudMachine {
+  return machine !== null && (SAVED.has(machine.state) || wake !== undefined);
+}
+
+export function useReplacesUnavailableBanner(machine: CloudMachine | null): boolean {
+  const wake = useCloudWakeStore((state) =>
+    machine === null ? undefined : state.wakes[machine.environmentId],
+  );
+  return replacesUnavailableBanner(machine, wake);
+}
+
+export const clearWakeError = (environmentId: EnvironmentId) =>
+  setKeyed("wakes", environmentId, null);
+
+/** Reconnects at once rather than at the connection's next retry; a disconnected one is turned on. */
+async function reconnect(environmentId: EnvironmentId) {
+  await (readEnvironment(environmentId)?.entry.enabled === false
+    ? runAtomCommand(
+        appAtomRegistry,
+        environmentCatalog.setEnabled,
+        { environmentId, enabled: true },
+        { reportFailure: false },
+      )
+    : runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, environmentId, {
+        reportFailure: false,
+      }));
+}
+
+const wakes = new Map<EnvironmentId, Promise<string | null>>();
+
+/**
+ * Wakes the workspace with Run on → Cloud's own wake, then waits for its machine to answer again.
+ * Resolves null once it does, else with the reason, which the gateway gives for a refused wake.
+ */
+export function wakeCloudMachine(machine: CloudMachine): Promise<string | null> {
+  const { engine, environmentId, name } = machine;
+  const under = wakes.get(environmentId);
+  if (under !== undefined) return under;
+  setKeyed("wakes", environmentId, { error: null });
+  const run = (async () => {
+    try {
+      await wakeCloudWorkspace(engine, name);
+      await reconnect(environmentId);
+      if (!(await waitForEnvironment(environmentId)))
+        throw new Error(
+          m(
+            msg`Your cloud workspace woke, but ${{ machine: readEnvironment(environmentId)?.label ?? name }} didn’t answer. Wake it again, or connect it again from Machines.`,
+          ),
+        );
+      setKeyed("wakes", environmentId, null);
+      return null;
+    } catch (cause) {
+      const error = cause instanceof Error ? cause.message : m(msg("An error occurred."));
+      setKeyed("wakes", environmentId, { error });
+      return error;
+    } finally {
+      wakes.delete(environmentId);
+      // The list read while it was offline says saved; the next offline spell reads it again.
+      appAtomRegistry.refresh(agentdEnvironment.workspaces({ environmentId: engine, input: {} }));
+    }
+  })();
+  wakes.set(environmentId, run);
+  return run;
+}
+
+/**
+ * Retry now on a Cloud workspace's machine: woken when the gateway has it saved, asked again, as
+ * the list read when the machine went offline can predate the save.
+ */
+export async function wakeIfSaved(machine: CloudMachine): Promise<void> {
+  const listed = await executeAtomQuery(
+    appAtomRegistry,
+    agentdEnvironment.workspaces({ environmentId: machine.engine, input: {} }),
+    { reportFailure: false, refresh: true },
+  );
+  const state =
+    listed._tag === "Success" && listed.value.state === "listed"
+      ? listed.value.workspaces.find((each) => each.name === machine.name)?.state
+      : undefined;
+  if (state !== undefined && SAVED.has(state)) await wakeCloudMachine(machine);
+}
+
+// A queued Send goes out only as the person left it: an edit meanwhile keeps it for another Send.
+const watching = new Map<string, () => "ready" | "edited" | "attachments-cancelled">();
+
+/**
+ * Send in a thread whose workspace is saved: the draft stays in the composer, shown as queued,
+ * while the workspace wakes. A failed wake leaves it there, with the reason on the banner.
+ * False when there is nothing to send.
+ */
+export function queueSendOnWake(target: ComposerThreadTarget, machine: CloudMachine): boolean {
+  const draft = useComposerDraftStore.getState().getComposerDraft(target);
+  if (!composerDraftHasUserContent(draft)) return false;
+  const key = composerTargetKey(target);
+  dropQueuedSend(key);
+  const finishWatching = watchComposerSendEdits(target);
+  watching.set(key, finishWatching);
+  setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
+  void wakeCloudMachine(machine).then((error) => {
+    if (watching.get(key) !== finishWatching) return;
+    if (error === null)
+      setKeyed("queued", key, { environmentId: machine.environmentId, back: true });
+    else dropQueuedSend(key);
+  });
+  return true;
+}
+
+export function dropQueuedSend(key: string) {
+  watching.get(key)?.();
+  watching.delete(key);
+  setKeyed("queued", key, null);
+}
+
+/** The machine is back and the composer can send: true when the draft is as it was at Send. */
+export function finishQueuedSend(key: string): boolean {
+  const finishWatching = watching.get(key);
+  watching.delete(key);
+  setKeyed("queued", key, null);
+  return finishWatching?.() === "ready";
+}

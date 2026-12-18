@@ -7562,6 +7562,7 @@
   "730483f0d07d3c11": "Kompozytor jest zajęty; spróbuj ponownie, gdy będzie gotowy.",
   "271a3606de81e9f3": "Wiadomości z aplikacji wymagają uruchomionego wątku.",
   "94dd8557c6472b2a": "Nie udało się wysłać wiadomości aplikacji.",
+  "6526628c1a28d2a6": "Wersja robocza zmieniła się podczas przygotowywania tej wiadomości. Przejrzyj ją i wyślij ponownie.",
   "a3bf0c85c10be78d": "Czaty boczne nie mogą uruchamiać czatów bocznych.",
   "809d0e3585ae77f9": "Wątki subagentów nie mogą uruchamiać czatów bocznych.",
   "2bf8fbd744403f7e": "Czaty boczne nie są jeszcze gotowe. Spróbuj ponownie za chwilę.",
@@ -11144,6 +11145,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Przestrzeń robocza ", ["name"]],
   "8ba8f98cd6ef40b9": ["Szczegóły ", ["name"]],
+  "4ee1cceb9fb99425": "Otwórz API keys",
   "a3fdd12da050f707": "Otwórz My computers",
   "871625f40ba78a3d": "Zamknij panel",
   "ec4f4829528daad0": "Zamknij terminal",
@@ -11301,6 +11303,20 @@
     "LibraOS nie potwierdził usunięcia workspace’u ",
     ["name"],
     ", a ten komputer nie może już o to zapytać. Usuń go w My computers w LibraOS."
+  ],
+  "e8a6a33b13794157": [
+    "LibraOS nie potwierdził usunięcia workspace’u ",
+    ["name"],
+    ", a ten komputer nie może już o to zapytać. Usuń go w My computers w LibraOS i unieważnij klucz „",
+    ["key"],
+    "” na stronie API keys w LibraOS Console."
+  ],
+  "e08d2dacf63fa6a4": [
+    "LibraOS nie unieważnił klucza „",
+    ["key"],
+    "”, który dostał workspace ",
+    ["name"],
+    ", więc nadal działa. Unieważnij go na stronie API keys w LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "Serwer w obszarze roboczym ",
@@ -13592,12 +13608,18 @@
     " wasn’t checked out. Commit or stash them, then retry."
   ],
   "4307a08e2c63d5fc": ["Branch ", ["branch"], " couldn’t be checked out there: ", ["reason"]],
+  "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "3f7b6120d6dcbc76": [
+    "Obszar roboczy w chmurze się obudził, ale ",
+    ["machine"],
+    " nie odpowiada. Obudź go ponownie lub połącz go ponownie w sekcji Maszyny."
+  ],
   "cbec718baa50ee24": [
     [
       "count",
@@ -13775,6 +13797,22 @@
   "94c83d48eec2526e": "Płatność nieudana",
   "a945a6b908426a80": "Osiągnięto limit",
   "e1bcdbdf8a2b48ae": "Nadwyżka włączona",
+  "a2ba193e74ee5e1b": "tej maszynie",
+  "c879ae46294a7c76": "wybrany model",
+  "26957a438aefdd24": ["Modeli LibraOS nie ma jeszcze na ", ["machine"]],
+  "b7c7a16518210dbc": [["provider"], " nie ma na ", ["machine"]],
+  "b8f9d64eba18e520": [
+    "Ten wątek zostaje przy ",
+    ["model"],
+    " i nie przełączy się na innego dostawcę. Obszar roboczy w chmurze dostaje modele LibraOS przy połączeniu, więc spróbuj ponownie za chwilę. Na innej maszynie połącz LibraOS w jej Ustawieniach albo wybierz inny model."
+  ],
+  "50b8db2de8f3c663": [
+    "Ten wątek zostaje przy ",
+    ["model"],
+    " i nie przełączy się na innego dostawcę. Dodaj ",
+    ["provider"],
+    " w Ustawieniach tej maszyny i spróbuj ponownie albo wybierz inny model."
+  ],
   "5e616378a03aae32": "Ten klucz LibraOS nie może odczytać użycia. Wyloguj się i zaloguj ponownie albo połącz klucz z zakresem budget.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
@@ -13785,6 +13823,14 @@
   "70ff05093fcbb0aa": "Waiting for you to approve the workspace’s sign-in…",
   "d51ccf7b343ea52b": "Getting the project ready there…",
   "d709f5b9ca38b7d9": "Wysyłanie…",
+  "0a839ec20c1432b9": "Budzenie…",
+  "99f5ea777019f38e": "Twoja wiadomość czeka w kolejce i zostanie wysłana, gdy obszar roboczy wróci.",
+  "cfe2de7c7895b250": "Twoje pliki są zachowane.",
+  "4eaba0efde358cf3": "Nie udało się obudzić obszaru roboczego w chmurze",
+  "3e2ada040b4a2890": "Zapisano po osiągnięciu limitu wydatków",
+  "d146dd35471a9cf6": "Zapisano z powodu bezczynności",
+  "7aa41efecac55c1a": "Twoje pliki są zachowane. Wyślij wiadomość lub kliknij Obudź, aby kontynuować.",
+  "5c3e33c17a1c7cf2": "Obudź",
   "6299380f954608f7": "Nie udało się dotrzeć do tego środowiska. Spróbuj ponownie.",
   "697606d455431465": "Ten link logowania jest niekompletny",
   "f3232d0fa98c4014": "Zamknij tę stronę i rozpocznij logowanie ponownie ze swojego agenta.",
@@ -14009,6 +14055,7 @@
   "ed9c6eb7c5321dcf": "Załącz ponownie przerwany plik albo usuń go",
   "9c1fd8d1616cfe23": "Załącz ponownie przerwane pliki albo usuń je",
   "2221248c726b52db": "Wybierz co najmniej jeden model.",
+  "0ee33e9d3f5c7974": "Ta maszyna nie ma dostawcy wybranego modelu. Spróbuj ponownie albo wybierz inny model.",
   "971b21465081ce11": "Wysyłanie, gdy gotowe",
   "80391d61ed9e0839": "Wznów wątek",
   "c15fea239e040477": "Otwórz kompozytor, aby skompaktować i wysłać",
@@ -16226,7 +16273,6 @@
   "bae08e8a0a01c39a": "Wyślij wiadomość przed przesłaniem opinii.",
   "7d90f8c7db46c3e9": "Najpierw wybierz projekt",
   "b9d6cc05ed639b3c": "Ta wersja robocza nie wskazuje już dostępnego projektu.",
-  "6526628c1a28d2a6": "Wersja robocza zmieniła się podczas przygotowywania tej wiadomości. Przejrzyj ją i wyślij ponownie.",
   "513b28420718a6d7": "Wybierz gałąź bazową przed wysłaniem w trybie nowego worktree.",
   "6a9c2e98a1163321": "Ponów albo usuń nieudane przesyłania przed wysłaniem.",
   "95954cda3130bded": "Wyślij odpowiedź na zatwierdzenie bez załączników ani dodanego kontekstu.",
@@ -18496,7 +18542,6 @@
   ],
   "4b20f4873b1cf837": "Żaden z Twoich komputerów nie może teraz rozpocząć wątku bez projektu.",
   "62ce785929d09ef4": "Ten komputer nie może klonować z linku. Zaktualizuj na nim LibraOS Next lub sklonuj repozytorium z palety poleceń.",
-  "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
   "59be9c259fa76f57": ["Klonowanie ", ["repository"]],
   "1fe57bd1a1dcff23": "Otwórz ten link ponownie po zakończeniu klonowania.",
   "83ab911c96bdbe78": "Otwieranie linku...",
@@ -27022,7 +27067,6 @@
   "fcd14f3717170dae": "Odepnij",
   "8e800a9dfe7f9487": "Dokończ",
   "dd46b84dfd8849bd": "Cofnij dokończenie",
-  "5c3e33c17a1c7cf2": "Obudź",
   "f8fec76a8dea38d4": "Niewysłany szkic",
   "b0b811c800c8af57": "Odepnij wątek",
   "4851fe12e61ec84b": "Ukryj powiadomienie o obudzeniu",

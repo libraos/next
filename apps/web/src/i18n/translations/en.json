@@ -6677,6 +6677,7 @@
   "730483f0d07d3c11": "The composer is busy; try again once it is ready.",
   "271a3606de81e9f3": "Messages from apps need a started thread.",
   "94dd8557c6472b2a": "Could not send the app's message.",
+  "6526628c1a28d2a6": "Draft changed while preparing this message. Review it and send again.",
   "a3bf0c85c10be78d": "Side chats cannot start side chats.",
   "809d0e3585ae77f9": "Subagent threads cannot start side chats.",
   "2bf8fbd744403f7e": "Side chats are not ready yet. Try again in a moment.",
@@ -10024,6 +10025,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Details of ", ["name"]],
+  "4ee1cceb9fb99425": "Open API keys",
   "a3fdd12da050f707": "Open My computers",
   "871625f40ba78a3d": "Close dash",
   "ec4f4829528daad0": "Close terminal",
@@ -10182,6 +10184,20 @@
     "LibraOS didn’t confirm that workspace ",
     ["name"],
     " was removed, and this computer can no longer ask. Remove it on My computers in LibraOS."
+  ],
+  "e8a6a33b13794157": [
+    "LibraOS didn’t confirm that workspace ",
+    ["name"],
+    " was removed, and this computer can no longer ask. Remove it on My computers in LibraOS, and revoke the key “",
+    ["key"],
+    "” on the API keys page in LibraOS Console."
+  ],
+  "e08d2dacf63fa6a4": [
+    "LibraOS didn’t revoke the key “",
+    ["key"],
+    "” that workspace ",
+    ["name"],
+    " was given, so it still works. Revoke it on the API keys page in LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "The server in workspace ",
@@ -12458,12 +12474,18 @@
     " wasn’t checked out. Commit or stash them, then retry."
   ],
   "4307a08e2c63d5fc": ["Branch ", ["branch"], " couldn’t be checked out there: ", ["reason"]],
+  "d15324f768b3e25e": "The clone started, but its project did not appear.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "3f7b6120d6dcbc76": [
+    "Your cloud workspace woke, but ",
+    ["machine"],
+    " didn’t answer. Wake it again, or connect it again from Machines."
+  ],
   "cbec718baa50ee24": [
     [
       "count",
@@ -12633,6 +12655,22 @@
   "94c83d48eec2526e": "Payment failed",
   "a945a6b908426a80": "Limit reached",
   "e1bcdbdf8a2b48ae": "Overage on",
+  "a2ba193e74ee5e1b": "this machine",
+  "c879ae46294a7c76": "the chosen model",
+  "26957a438aefdd24": ["LibraOS models aren’t on ", ["machine"], " yet"],
+  "b7c7a16518210dbc": [["provider"], " isn’t on ", ["machine"]],
+  "b8f9d64eba18e520": [
+    "This thread keeps ",
+    ["model"],
+    " and won’t switch to another provider. A cloud workspace gets LibraOS models as it connects, so retry in a moment. On another machine, connect LibraOS in its Settings, or choose another model."
+  ],
+  "50b8db2de8f3c663": [
+    "This thread keeps ",
+    ["model"],
+    " and won’t switch to another provider. Add ",
+    ["provider"],
+    " in that machine’s Settings and retry, or choose another model."
+  ],
   "5e616378a03aae32": "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
@@ -12643,6 +12681,14 @@
   "70ff05093fcbb0aa": "Waiting for you to approve the workspace’s sign-in…",
   "d51ccf7b343ea52b": "Getting the project ready there…",
   "d709f5b9ca38b7d9": "Sending…",
+  "0a839ec20c1432b9": "Waking…",
+  "99f5ea777019f38e": "Your message is queued and sends once your workspace is back.",
+  "cfe2de7c7895b250": "Your files are kept.",
+  "4eaba0efde358cf3": "Couldn’t wake your cloud workspace",
+  "3e2ada040b4a2890": "Saved at its spending limit",
+  "d146dd35471a9cf6": "Saved while idle",
+  "7aa41efecac55c1a": "Your files are kept. Send a message or Wake to continue.",
+  "5c3e33c17a1c7cf2": "Wake",
   "6299380f954608f7": "Could not reach this environment. Try again.",
   "697606d455431465": "This sign-in link is incomplete",
   "f3232d0fa98c4014": "Close this page and start the sign-in again from your agent.",
@@ -12865,6 +12911,7 @@
   "ed9c6eb7c5321dcf": "Attach the interrupted file again or remove it",
   "9c1fd8d1616cfe23": "Attach the interrupted files again or remove them",
   "2221248c726b52db": "Select at least one model.",
+  "0ee33e9d3f5c7974": "This machine doesn’t have the chosen model’s provider. Retry, or choose another model.",
   "971b21465081ce11": "Sending when ready",
   "80391d61ed9e0839": "Resume thread",
   "c15fea239e040477": "Open composer to compact and send",
@@ -14976,7 +15023,6 @@
   "bae08e8a0a01c39a": "Send a message before you submit feedback.",
   "7d90f8c7db46c3e9": "Choose a project first",
   "b9d6cc05ed639b3c": "This draft no longer points to an available project.",
-  "6526628c1a28d2a6": "Draft changed while preparing this message. Review it and send again.",
   "513b28420718a6d7": "Select a base branch before sending in New worktree mode.",
   "6a9c2e98a1163321": "Retry or remove failed uploads before sending.",
   "95954cda3130bded": "Send approval feedback without attachments or added context.",
@@ -17117,7 +17163,6 @@
   ],
   "4b20f4873b1cf837": "None of your machines can start a thread without a project right now.",
   "62ce785929d09ef4": "This machine cannot clone from a link. Update LibraOS Next on it, or clone the repository from the command palette.",
-  "d15324f768b3e25e": "The clone started, but its project did not appear.",
   "59be9c259fa76f57": ["Cloning ", ["repository"]],
   "1fe57bd1a1dcff23": "Open this link again when the clone finishes.",
   "83ab911c96bdbe78": "Opening the link...",
@@ -25142,7 +25187,6 @@
   "fcd14f3717170dae": "Unpin",
   "8e800a9dfe7f9487": "Settle",
   "dd46b84dfd8849bd": "Un-settle",
-  "5c3e33c17a1c7cf2": "Wake",
   "f8fec76a8dea38d4": "Unsent draft",
   "b0b811c800c8af57": "Unpin thread",
   "4851fe12e61ec84b": "Dismiss Woke notification",

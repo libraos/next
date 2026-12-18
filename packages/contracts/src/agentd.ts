@@ -1089,6 +1089,8 @@ export const AgentdWorkspace = Schema.Struct({
   /** Whether the person's own AI sessions may drive it; absent from an Engine without the switch. */
   agentAccess: Schema.optionalKey(Schema.Boolean),
   openedBy: Schema.optionalKey(Schema.Literals(["person", "agent"])),
+  /** The machine this computer connected it as, while it keeps that connection's registration. */
+  environmentId: Schema.optionalKey(Schema.String),
 });
 export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 
@@ -1133,6 +1135,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "sign_in_needed",
   /** The workspace's sign-in ran out before LibraOS confirmed its removal: My computers can. */
   "revoke_stuck",
+  /** LibraOS didn't revoke the Gateway key a workspace was given: Console's API keys page can. */
+  "gateway_key_left",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -1473,6 +1477,8 @@ export const AgentdWorkspaceMachine = Schema.Union([
   /**
    * `environmentId` while this computer holds the workspace's relay registration, else null.
    * `disconnecting`: a Disconnect still trying (`retrying`), or one only My computers can finish.
+   * `gatewayKeyLeft`, here and on a Disconnect's answers: the name of the Gateway key the workspace
+   * was given that LibraOS didn't revoke, which the person revokes on Console's API keys page.
    */
   Schema.Struct({
     kind: Schema.Literal("status"),
@@ -1480,6 +1486,7 @@ export const AgentdWorkspaceMachine = Schema.Union([
     environmentId: Schema.NullOr(Schema.String),
     relayHostId: Schema.optionalKey(Schema.String),
     disconnecting: Schema.optionalKey(Schema.Literals(["retrying", "stuck"])),
+    gatewayKeyLeft: Schema.optionalKey(Schema.String),
   }),
   /** Stopped inside; LibraOS hasn't confirmed the host's removal yet, and this computer retries. */
   Schema.Struct({
@@ -1487,6 +1494,7 @@ export const AgentdWorkspaceMachine = Schema.Union([
     name: AgentdWorkspaceName,
     environmentId: Schema.String,
     relayHostId: Schema.optionalKey(Schema.String),
+    gatewayKeyLeft: Schema.optionalKey(Schema.String),
   }),
   /** The confirmed workspace relay route the client may remove. */
   Schema.Struct({
@@ -1494,6 +1502,7 @@ export const AgentdWorkspaceMachine = Schema.Union([
     name: AgentdWorkspaceName,
     environmentId: Schema.NullOr(Schema.String),
     relayHostId: Schema.optionalKey(Schema.String),
+    gatewayKeyLeft: Schema.optionalKey(Schema.String),
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({

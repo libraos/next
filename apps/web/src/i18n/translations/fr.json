@@ -6876,6 +6876,7 @@
   "730483f0d07d3c11": "La zone de saisie est occupée ; réessayez quand elle sera prête.",
   "271a3606de81e9f3": "Les messages des apps nécessitent un fil démarré.",
   "94dd8557c6472b2a": "Impossible d’envoyer le message de l’app.",
+  "6526628c1a28d2a6": "Le brouillon a changé pendant la préparation de ce message. Relisez-le et renvoyez-le.",
   "a3bf0c85c10be78d": "Les discussions annexes ne peuvent pas lancer de discussions annexes.",
   "809d0e3585ae77f9": "Les fils de sous-agents ne peuvent pas lancer de discussions annexes.",
   "2bf8fbd744403f7e": "Les discussions annexes ne sont pas encore prêtes. Réessayez dans un instant.",
@@ -10249,6 +10250,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Espace de travail ", ["name"]],
   "8ba8f98cd6ef40b9": ["Détails de ", ["name"]],
+  "4ee1cceb9fb99425": "Ouvrir API keys",
   "a3fdd12da050f707": "Ouvrir My computers",
   "871625f40ba78a3d": "Fermer le tableau de bord",
   "ec4f4829528daad0": "Fermer le terminal",
@@ -10406,6 +10408,20 @@
     "LibraOS n’a pas confirmé que le workspace ",
     ["name"],
     " a été retiré, et cet ordinateur ne peut plus le demander. Retirez-le dans My computers sur LibraOS."
+  ],
+  "e8a6a33b13794157": [
+    "LibraOS n’a pas confirmé que le workspace ",
+    ["name"],
+    " a été retiré, et cet ordinateur ne peut plus le demander. Retirez-le dans My computers sur LibraOS et révoquez la clé « ",
+    ["key"],
+    " » sur la page API keys de LibraOS Console."
+  ],
+  "e08d2dacf63fa6a4": [
+    "LibraOS n’a pas révoqué la clé « ",
+    ["key"],
+    " » donnée au workspace ",
+    ["name"],
+    ", elle fonctionne donc toujours. Révoquez-la sur la page API keys de LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "Le serveur de l’espace de travail ",
@@ -12686,12 +12702,18 @@
     " wasn’t checked out. Commit or stash them, then retry."
   ],
   "4307a08e2c63d5fc": ["Branch ", ["branch"], " couldn’t be checked out there: ", ["reason"]],
+  "d15324f768b3e25e": "Le clonage a démarré, mais son projet n’est pas apparu.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "3f7b6120d6dcbc76": [
+    "Votre espace de travail cloud s’est réveillé, mais ",
+    ["machine"],
+    " n’a pas répondu. Réveillez-le à nouveau ou reconnectez-le depuis Machines."
+  ],
   "cbec718baa50ee24": [
     [
       "count",
@@ -12871,6 +12893,22 @@
   "94c83d48eec2526e": "Échec du paiement",
   "a945a6b908426a80": "Limite atteinte",
   "e1bcdbdf8a2b48ae": "Dépassement activé",
+  "a2ba193e74ee5e1b": "cette machine",
+  "c879ae46294a7c76": "le modèle choisi",
+  "26957a438aefdd24": ["Les modèles LibraOS ne sont pas encore sur ", ["machine"]],
+  "b7c7a16518210dbc": [["provider"], " n’est pas sur ", ["machine"]],
+  "b8f9d64eba18e520": [
+    "Ce fil garde ",
+    ["model"],
+    " et ne passera pas à un autre fournisseur. Un espace de travail cloud reçoit les modèles LibraOS en se connectant : réessayez dans un instant. Sur une autre machine, connectez LibraOS dans ses Réglages, ou choisissez un autre modèle."
+  ],
+  "50b8db2de8f3c663": [
+    "Ce fil garde ",
+    ["model"],
+    " et ne passera pas à un autre fournisseur. Ajoutez ",
+    ["provider"],
+    " dans les Réglages de cette machine et réessayez, ou choisissez un autre modèle."
+  ],
   "5e616378a03aae32": "Cette clé LibraOS ne peut pas lire l’utilisation. Déconnectez-vous puis reconnectez-vous, ou connectez une clé qui a la portée budget.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
@@ -12881,6 +12919,14 @@
   "70ff05093fcbb0aa": "Waiting for you to approve the workspace’s sign-in…",
   "d51ccf7b343ea52b": "Getting the project ready there…",
   "d709f5b9ca38b7d9": "Envoi…",
+  "0a839ec20c1432b9": "Réveil en cours…",
+  "99f5ea777019f38e": "Votre message est en file d’attente et sera envoyé dès que votre espace de travail sera de retour.",
+  "cfe2de7c7895b250": "Vos fichiers sont conservés.",
+  "4eaba0efde358cf3": "Impossible de réveiller votre espace de travail cloud",
+  "3e2ada040b4a2890": "Enregistré à sa limite de dépenses",
+  "d146dd35471a9cf6": "Enregistré après inactivité",
+  "7aa41efecac55c1a": "Vos fichiers sont conservés. Envoyez un message ou cliquez sur Réveiller pour continuer.",
+  "5c3e33c17a1c7cf2": "Réveiller",
   "6299380f954608f7": "Impossible de joindre cet environnement. Réessayez.",
   "697606d455431465": "Ce lien de connexion est incomplet",
   "f3232d0fa98c4014": "Fermez cette page et relancez la connexion depuis votre agent.",
@@ -13103,6 +13149,7 @@
   "ed9c6eb7c5321dcf": "Joignez à nouveau le fichier interrompu ou retirez-le",
   "9c1fd8d1616cfe23": "Joignez à nouveau les fichiers interrompus ou retirez-les",
   "2221248c726b52db": "Sélectionnez au moins un modèle.",
+  "0ee33e9d3f5c7974": "Cette machine n’a pas le fournisseur du modèle choisi. Réessayez, ou choisissez un autre modèle.",
   "971b21465081ce11": "Envoi dès que prêt",
   "80391d61ed9e0839": "Reprendre le fil",
   "c15fea239e040477": "Ouvrir la zone de saisie pour compacter et envoyer",
@@ -15260,7 +15307,6 @@
   "bae08e8a0a01c39a": "Envoyez un message avant de soumettre des commentaires.",
   "7d90f8c7db46c3e9": "Choisissez d’abord un projet",
   "b9d6cc05ed639b3c": "Ce brouillon ne renvoie plus à un projet disponible.",
-  "6526628c1a28d2a6": "Le brouillon a changé pendant la préparation de ce message. Relisez-le et renvoyez-le.",
   "513b28420718a6d7": "Sélectionnez une branche de base avant d’envoyer en mode Nouveau worktree.",
   "6a9c2e98a1163321": "Relancez ou retirez les envois en échec avant d’envoyer.",
   "95954cda3130bded": "Envoyez votre réponse à l’approbation sans pièces jointes ni contexte ajouté.",
@@ -17440,7 +17486,6 @@
   ],
   "4b20f4873b1cf837": "Aucune de vos machines ne peut démarrer de fil sans projet pour le moment.",
   "62ce785929d09ef4": "Cette machine ne peut pas cloner depuis un lien. Mettez-y LibraOS Next à jour, ou clonez le dépôt depuis la palette de commandes.",
-  "d15324f768b3e25e": "Le clonage a démarré, mais son projet n’est pas apparu.",
   "59be9c259fa76f57": ["Clonage de ", ["repository"]],
   "1fe57bd1a1dcff23": "Ouvrez à nouveau ce lien une fois le clonage terminé.",
   "83ab911c96bdbe78": "Ouverture du lien...",
@@ -25553,7 +25598,6 @@
   "fcd14f3717170dae": "Désépingler",
   "8e800a9dfe7f9487": "Clore",
   "dd46b84dfd8849bd": "Rouvrir",
-  "5c3e33c17a1c7cf2": "Réveiller",
   "f8fec76a8dea38d4": "Brouillon non envoyé",
   "b0b811c800c8af57": "Désépingler le fil",
   "4851fe12e61ec84b": "Ignorer la notification Réveillé",

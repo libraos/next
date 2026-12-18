@@ -50,6 +50,7 @@ import {
   gatewayProviderInstances,
 } from "./gatewaySetup.ts";
 import * as GatewayKeyRestart from "./gatewayKeyRestart.ts";
+import { insideGateway, keepHandedGatewayKey } from "./handedGatewayKey.ts";
 import * as LibraosGateway from "./LibraosGateway.ts";
 
 // Another family's model keeps its Gateway id, sits under its family and has no agent options.
@@ -1231,6 +1232,48 @@ it.effect("the pending models marker survives closing and reopening the Gateway 
     }
   }).pipe(Effect.provide(layer));
 });
+
+it.effect(
+  "a key a workspace's server is handed gets its agents as the server starts; the person's own key is never replaced",
+  () => {
+    const { layer, secrets } = setup({ holdStartup: true });
+    const keyNow = () => new TextDecoder().decode(secrets.get("libraos-gateway-key"));
+    return Effect.gen(function* () {
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const hand = (key: string) =>
+        keepHandedGatewayKey({ stateDir, raw: `${JSON.stringify({ key })}\n` });
+      assert.strictEqual(yield* insideGateway(stateDir), "none");
+      assert.strictEqual(yield* hand(GOOD_KEY), "stored");
+      assert.strictEqual(yield* insideGateway(stateDir), "handed");
+
+      // The server's start: its first refresh adds the Gateway agents with the handed key.
+      const gateway = yield* LibraosGateway.make();
+      const settings = yield* ServerSettingsService;
+      yield* gateway.refreshModels;
+      const instances = (yield* settings.getSettings).providerInstances;
+      for (const id of GATEWAY_INSTANCES) assert.property(instances, id);
+      assert.isTrue((yield* gateway.status).connected);
+
+      // The next connect's key replaces a handed one.
+      assert.strictEqual(yield* hand(SIGNED_IN_KEY), "stored");
+      assert.strictEqual(keyNow(), SIGNED_IN_KEY);
+
+      // A key the person connects in the workspace is theirs, and stays.
+      yield* gateway.connect(OWN_KEY);
+      assert.strictEqual(yield* insideGateway(stateDir), "own");
+      assert.strictEqual(yield* hand(GOOD_KEY), "kept");
+      assert.strictEqual(keyNow(), OWN_KEY);
+
+      // Disconnecting it here leaves no key, so the next connect hands one in again.
+      yield* gateway.disconnect;
+      assert.strictEqual(yield* insideGateway(stateDir), "none");
+
+      // Something that isn't a key is refused without being quoted.
+      const refused = yield* Effect.flip(hand("not-a-key-but-a-secret"));
+      assert.notInclude(refused.message, "not-a-key-but-a-secret");
+    }).pipe(Effect.provide(layer));
+  },
+);
 
 it.effect("a pasted key the Gateway does not answer is not kept", () => {
   const { gatewayState, secrets, layer } = setup();

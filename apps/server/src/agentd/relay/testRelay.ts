@@ -24,6 +24,8 @@ export const TEST_SIGN_IN_TOKEN = "device-sign-in-token";
 /** The refresh token the sign-in answers with, which the Console trades for a new access token. */
 export const TEST_REFRESH_TOKEN = "device-refresh-token";
 export const TEST_USER_CODE = "BCDF-GHJK";
+/** The first Gateway key a workspace's sign-in makes here; later ones add a suffix. */
+export const TEST_WORKSPACE_GATEWAY_KEY = "lk_test-workspace-gateway-key";
 export const TEST_ACCOUNT_EMAIL = "person@example.test";
 export const TEST_ACCOUNT_TENANT_ID = "tenant-test";
 
@@ -161,6 +163,19 @@ export const startTestRelay = async () => {
   let environmentsAnswer: Record<string, unknown> | undefined;
   // The person's plans don't include remote access: every socket closes with 4405.
   let notAllowed = false;
+  // Gateway keys made with a device sign-in, as POST /v1/gateway-keys does; null, as a Console
+  // that makes none for it, leaves the route unanswered.
+  type GatewayKey = {
+    id: string;
+    key: string;
+    name: string;
+    deviceName: string;
+    session: string;
+    revoked: boolean;
+  };
+  let gatewayKeys: Array<GatewayKey> | null = null;
+  // The status the next key deletions answer instead of revoking, as a Console that refuses them.
+  const keyDeleteAnswers: Array<number> = [];
   let nextId = 0;
   const id = () => `id${String((nextId += 1))}`;
   // The Console answers each registration a new host id and token, as when a computer registers
@@ -380,6 +395,35 @@ export const startTestRelay = async () => {
         JSON.stringify({ host_id: made.id, host_token: made.token, name: "computer" }),
       );
     }
+    if (gatewayKeys !== null && request.url?.startsWith("/v1/gateway-keys")) {
+      const signIn = signInOf(request);
+      if (signIn === undefined) return json(response, 401, { error: "unauthorized" });
+      if (request.method === "POST" && request.url === "/v1/gateway-keys") {
+        const spec = JSON.parse(await body(request)) as { name: string; device_name: string };
+        const n = gatewayKeys.length === 0 ? "" : `-${String(gatewayKeys.length + 1)}`;
+        const made: GatewayKey = {
+          id: `gk${String(gatewayKeys.length + 1)}`,
+          key: `${TEST_WORKSPACE_GATEWAY_KEY}${n}`,
+          name: spec.name,
+          deviceName: spec.device_name,
+          session: signIn.session,
+          revoked: false,
+        };
+        gatewayKeys.push(made);
+        return json(response, 201, { id: made.id, key: made.key, name: made.name });
+      }
+      const match = /^\/v1\/gateway-keys\/([^/]+)$/.exec(request.url);
+      const found = gatewayKeys.find(
+        (each) => each.id === decodeURIComponent(match?.[1] ?? "") && !each.revoked,
+      );
+      if (request.method === "DELETE" && match !== null) {
+        const refused = keyDeleteAnswers.shift();
+        if (refused !== undefined) return json(response, refused, { error: "refused" });
+        if (found === undefined) return json(response, 404, { error: "not_found" });
+        found.revoked = true;
+        return response.writeHead(204).end();
+      }
+    }
     const host = activeHost(bearer(request));
     if (host === undefined) return response.writeHead(401).end();
     if (request.method === "POST" && request.url === "/relay/v1/devices") {
@@ -467,6 +511,13 @@ export const startTestRelay = async () => {
     /** Whether the workspace's host is revoked (or none was registered), and sign-outs done. */
     hostRevoked: () => workspaceHost()?.revoked !== false,
     signOuts: () => signOuts,
+    /** Makes POST /v1/gateway-keys answer a key for a signed-in device, as Console does. */
+    makeGatewayKeys: () => void (gatewayKeys ??= []),
+    /** Each Gateway key made, with the request that named it, and whether it was revoked. */
+    gatewayKeys: () => [...(gatewayKeys ?? [])],
+    /** The next key deletions answer these statuses, one each, and revoke nothing. */
+    refuseGatewayKeyDeletes: (...statuses: ReadonlyArray<number>) =>
+      void keyDeleteAnswers.push(...statuses),
     rotateRefreshTokens: (on: boolean) => void (refreshRotates = on),
     refreshTrades: () => refreshTrades,
     /** The account's active computers. */

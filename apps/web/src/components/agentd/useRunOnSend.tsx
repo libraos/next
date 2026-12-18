@@ -1,7 +1,8 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { ModelSelection } from "@t3tools/contracts";
 import { CircleAlertIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import type { DraftId } from "../../composerDraftStore";
 import { usePrimaryEnvironmentId } from "../../state/environments";
@@ -24,7 +25,11 @@ export function useRunOnSend(input: {
   readonly ready: boolean;
   readonly send: () => void;
   readonly changed: () => void;
-}): { readonly intercept: () => boolean; readonly bannerItem: ComposerBannerStackItem | null } {
+}): {
+  /** Takes the Send when a target must get ready first; `selection` is the model it sends with. */
+  readonly intercept: (selection: ModelSelection | null) => boolean;
+  readonly bannerItem: ComposerBannerStackItem | null;
+} {
   const { draftId, project, ready, send, changed } = input;
   const gt = useGT();
   const engine = usePrimaryEnvironmentId();
@@ -40,13 +45,17 @@ export function useRunOnSend(input: {
     else changed();
   }, [changed, draftId, ready, send, sending]);
 
+  // The model of the Send that started the steps; Retry runs them again with it.
+  const selectionRef = useRef<ModelSelection | null>(null);
   const start = () => {
-    if (draftId !== null && project !== null) void startRunOn({ draftId, engine, source: project });
+    if (draftId !== null && project !== null)
+      void startRunOn({ draftId, engine, source: project, selection: selectionRef.current });
   };
-  const intercept = () => {
+  const intercept = (selection: ModelSelection | null) => {
     if (draftId === null || project === null) return false;
     if (progress !== undefined && progress.error === undefined) return true;
     if (pending === undefined) return false;
+    selectionRef.current = selection;
     start();
     return true;
   };

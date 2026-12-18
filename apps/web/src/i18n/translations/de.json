@@ -6886,6 +6886,7 @@
   "730483f0d07d3c11": "Das Eingabefeld ist beschäftigt; versuche es erneut, sobald es bereit ist.",
   "271a3606de81e9f3": "Nachrichten von Apps brauchen einen gestarteten Thread.",
   "94dd8557c6472b2a": "Die Nachricht der App konnte nicht gesendet werden.",
+  "6526628c1a28d2a6": "Der Entwurf hat sich während der Vorbereitung dieser Nachricht geändert. Prüfe ihn und sende erneut.",
   "a3bf0c85c10be78d": "Nebenchats können keine Nebenchats starten.",
   "809d0e3585ae77f9": "Subagenten-Threads können keine Nebenchats starten.",
   "2bf8fbd744403f7e": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
@@ -10255,6 +10256,7 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Details zu ", ["name"]],
+  "4ee1cceb9fb99425": "API keys öffnen",
   "a3fdd12da050f707": "My computers öffnen",
   "871625f40ba78a3d": "Dashboard schließen",
   "ec4f4829528daad0": "Terminal schließen",
@@ -10412,6 +10414,20 @@
     "LibraOS hat nicht bestätigt, dass Workspace ",
     ["name"],
     " entfernt wurde, und dieser Computer kann nicht mehr nachfragen. Entferne ihn unter My computers in LibraOS."
+  ],
+  "e8a6a33b13794157": [
+    "LibraOS hat nicht bestätigt, dass Workspace ",
+    ["name"],
+    " entfernt wurde, und dieser Computer kann nicht mehr nachfragen. Entferne ihn unter My computers in LibraOS und widerrufe den Schlüssel „",
+    ["key"],
+    "“ auf der Seite API keys in LibraOS Console."
+  ],
+  "e08d2dacf63fa6a4": [
+    "LibraOS hat den Schlüssel „",
+    ["key"],
+    "“, den Workspace ",
+    ["name"],
+    " bekommen hat, nicht widerrufen, er funktioniert also weiter. Widerrufe ihn auf der Seite API keys in LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "Der Server im Workspace ",
@@ -12690,12 +12706,18 @@
     " wasn’t checked out. Commit or stash them, then retry."
   ],
   "4307a08e2c63d5fc": ["Branch ", ["branch"], " couldn’t be checked out there: ", ["reason"]],
+  "d15324f768b3e25e": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "3f7b6120d6dcbc76": [
+    "Dein Cloud-Workspace ist aufgewacht, aber ",
+    ["machine"],
+    " hat nicht geantwortet. Wecke ihn erneut auf oder verbinde ihn unter Maschinen neu."
+  ],
   "cbec718baa50ee24": [
     [
       "count",
@@ -12876,6 +12898,22 @@
   "94c83d48eec2526e": "Zahlung fehlgeschlagen",
   "a945a6b908426a80": "Limit erreicht",
   "e1bcdbdf8a2b48ae": "Mehrverbrauch aktiv",
+  "a2ba193e74ee5e1b": "diesem Rechner",
+  "c879ae46294a7c76": "das gewählte Modell",
+  "26957a438aefdd24": ["LibraOS-Modelle sind noch nicht auf ", ["machine"]],
+  "b7c7a16518210dbc": [["provider"], " ist nicht auf ", ["machine"]],
+  "b8f9d64eba18e520": [
+    "Dieser Thread bleibt bei ",
+    ["model"],
+    " und wechselt zu keinem anderen Anbieter. Ein Cloud-Workspace bekommt LibraOS-Modelle beim Verbinden, versuche es also gleich noch einmal. Verbinde auf einem anderen Rechner LibraOS in dessen Einstellungen oder wähle ein anderes Modell."
+  ],
+  "50b8db2de8f3c663": [
+    "Dieser Thread bleibt bei ",
+    ["model"],
+    " und wechselt zu keinem anderen Anbieter. Füge ",
+    ["provider"],
+    " in den Einstellungen dieses Rechners hinzu und versuche es erneut, oder wähle ein anderes Modell."
+  ],
   "5e616378a03aae32": "Dieser LibraOS-Schlüssel kann die Nutzung nicht lesen. Melde dich ab und wieder an oder verbinde einen Schlüssel mit dem Bereich budget.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
@@ -12886,6 +12924,14 @@
   "70ff05093fcbb0aa": "Waiting for you to approve the workspace’s sign-in…",
   "d51ccf7b343ea52b": "Getting the project ready there…",
   "d709f5b9ca38b7d9": "Wird gesendet…",
+  "0a839ec20c1432b9": "Wird aufgeweckt…",
+  "99f5ea777019f38e": "Deine Nachricht ist in der Warteschlange und wird gesendet, sobald dein Workspace wieder da ist.",
+  "cfe2de7c7895b250": "Deine Dateien bleiben erhalten.",
+  "4eaba0efde358cf3": "Dein Cloud-Workspace konnte nicht aufgeweckt werden",
+  "3e2ada040b4a2890": "Bei seinem Ausgabenlimit gesichert",
+  "d146dd35471a9cf6": "Im Leerlauf gesichert",
+  "7aa41efecac55c1a": "Deine Dateien bleiben erhalten. Sende eine Nachricht oder tippe auf Aufwecken, um weiterzumachen.",
+  "5c3e33c17a1c7cf2": "Aufwecken",
   "6299380f954608f7": "Diese Umgebung ist nicht erreichbar. Versuche es erneut.",
   "697606d455431465": "Dieser Anmeldelink ist unvollständig",
   "f3232d0fa98c4014": "Schließe diese Seite und starte die Anmeldung erneut über deinen Agenten.",
@@ -13108,6 +13154,7 @@
   "ed9c6eb7c5321dcf": "Hänge die unterbrochene Datei erneut an oder entferne sie",
   "9c1fd8d1616cfe23": "Hänge die unterbrochenen Dateien erneut an oder entferne sie",
   "2221248c726b52db": "Wähle mindestens ein Modell.",
+  "0ee33e9d3f5c7974": "Dieser Rechner hat den Anbieter des gewählten Modells nicht. Versuche es erneut oder wähle ein anderes Modell.",
   "971b21465081ce11": "Wird gesendet, sobald bereit",
   "80391d61ed9e0839": "Thread fortsetzen",
   "c15fea239e040477": "Eingabefeld öffnen, um zu komprimieren und zu senden",
@@ -15290,7 +15337,6 @@
   "bae08e8a0a01c39a": "Sende eine Nachricht, bevor du Feedback gibst.",
   "7d90f8c7db46c3e9": "Wähle zuerst ein Projekt",
   "b9d6cc05ed639b3c": "Dieser Entwurf verweist nicht mehr auf ein verfügbares Projekt.",
-  "6526628c1a28d2a6": "Der Entwurf hat sich während der Vorbereitung dieser Nachricht geändert. Prüfe ihn und sende erneut.",
   "513b28420718a6d7": "Wähle einen Basis-Branch, bevor du im Modus „Neuer Worktree“ sendest.",
   "6a9c2e98a1163321": "Wiederhole oder entferne fehlgeschlagene Uploads vor dem Senden.",
   "95954cda3130bded": "Sende Feedback zur Genehmigung ohne Anhänge oder zusätzlichen Kontext.",
@@ -17481,7 +17527,6 @@
   ],
   "4b20f4873b1cf837": "Keiner deiner Rechner kann gerade einen Thread ohne Projekt starten.",
   "62ce785929d09ef4": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere LibraOS Next darauf oder klone das Repository über die Befehlspalette.",
-  "d15324f768b3e25e": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
   "59be9c259fa76f57": [["repository"], " wird geklont"],
   "1fe57bd1a1dcff23": "Öffne diesen Link erneut, wenn das Klonen abgeschlossen ist.",
   "83ab911c96bdbe78": "Link wird geöffnet...",
@@ -25498,7 +25543,6 @@
   "fcd14f3717170dae": "Loslösen",
   "8e800a9dfe7f9487": "Erledigen",
   "dd46b84dfd8849bd": "Erledigt aufheben",
-  "5c3e33c17a1c7cf2": "Aufwecken",
   "f8fec76a8dea38d4": "Nicht gesendeter Entwurf",
   "b0b811c800c8af57": "Thread loslösen",
   "4851fe12e61ec84b": "Aufgeweckt-Hinweis schließen",

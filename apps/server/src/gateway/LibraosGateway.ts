@@ -87,6 +87,7 @@ import {
   type UsageRefusal,
 } from "./gatewayCredits.ts";
 import { askGatewayModels } from "./gatewayKeyModels.ts";
+import { gatewayAgentsPendingFile, handedGatewayKeyFile } from "./handedGatewayKey.ts";
 import {
   GATEWAY_INSTANCE_IDS,
   GATEWAY_KEY_SECRET,
@@ -324,8 +325,9 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       : FiberHandle.run(mcpProbe, gatewayMcp.value.probe(libraosGatewayMcpTarget(key)));
   // agentd reads the key from this file, which only it and the app read.
   const keyFile = path.join(stateDir, "agentd", GATEWAY_KEY_SECRET);
-  // Present while a signed-in key waits for the Gateway to name its models, across restarts too.
-  const agentsPendingFile = path.join(stateDir, "agentd", "libraos-gateway-agents-pending");
+  const agentsPendingFile = gatewayAgentsPendingFile(path, stateDir);
+  // A key connected here, or removed, is the person's choice over one a workspace was handed.
+  const handedFile = handedGatewayKeyFile(path, stateDir);
   const piDir = piGatewayAgentDir(path, stateDir, GATEWAY_INSTANCE_IDS.pi);
   const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
@@ -698,6 +700,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .remove(keyFile, { force: true })
       .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));
     yield* fs.remove(agentsPendingFile, { force: true }).pipe(Effect.ignore);
+    yield* fs.remove(handedFile, { force: true }).pipe(Effect.ignore);
     yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
       Effect.catch(storageFailure("remove the Pi agent's directory")),
     );
@@ -743,6 +746,9 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           Effect.map((previous) => Option.isSome(previous) && previous.value !== key),
           Effect.orElseSucceed(() => true),
         );
+        yield* fs
+          .remove(handedFile, { force: true })
+          .pipe(Effect.catch(storageFailure("forget the handed LibraOS Gateway key")));
         yield* secrets
           .set(GATEWAY_KEY_SECRET, textEncoder.encode(key))
           .pipe(Effect.catch(storageFailure("store the LibraOS Gateway key")));

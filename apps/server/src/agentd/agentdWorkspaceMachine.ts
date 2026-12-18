@@ -107,6 +107,23 @@ export function adoptCommand(
   };
 }
 
+/**
+ * Hands the inside server a LibraOS Gateway key made for it, as `adoptCommand` hands the grant:
+ * on stdin only. Its last line is `{"gateway":"stored"|"kept"}`.
+ */
+export function gatewayKeyCommand(name: string, handed: { key: string }) {
+  return {
+    args: exec(name, ["sh", "-s"]),
+    stdin: `set -eu\n${insideCli(name, "gateway")} <<'LIBRAOS_KEY'\n${JSON.stringify(handed)}\nLIBRAOS_KEY\n`,
+  };
+}
+
+/** What the inside server did with the key: `stored`, `kept` (the person's own stays), or null. */
+export function gatewayKeptOf(output: Output): "stored" | "kept" | null {
+  const gateway = output.code === 0 ? lastJson(output.stdout)?.gateway : undefined;
+  return gateway === "stored" || gateway === "kept" ? gateway : null;
+}
+
 /** A one-time pairing code and a link that carries the relay route; its last line is that JSON. */
 export function pairingCommand(name: string) {
   return { args: exec(name, loginShell("")), stdin: `set -eu\n${insideCli(name, "pair")}\n` };
@@ -162,12 +179,14 @@ export interface InsideIdentity {
   /** The relay host it is, when it is one. */
   readonly hostId: string | null;
   readonly relayUrl: string | null;
+  /** Its LibraOS Gateway key: none, one handed in, or the person's own; null from an older server. */
+  readonly gateway: "none" | "handed" | "own" | null;
 }
 
 export function identityOf(output: Output): InsideIdentity | null {
   const read = output.code === 0 ? lastJson(output.stdout) : null;
   if (read === null) return null;
-  const { environmentId, environmentKey, hostKey, relay, hostId, relayUrl } = read;
+  const { environmentId, environmentKey, hostKey, relay, hostId, relayUrl, gateway } = read;
   return typeof environmentId === "string" &&
     environmentId !== "" &&
     typeof environmentKey === "string" &&
@@ -181,6 +200,7 @@ export function identityOf(output: Output): InsideIdentity | null {
         relay: relay === true,
         hostId: typeof hostId === "string" && hostId !== "" ? hostId : null,
         relayUrl: typeof relayUrl === "string" && URL.canParse(relayUrl) ? relayUrl : null,
+        gateway: gateway === "none" || gateway === "handed" || gateway === "own" ? gateway : null,
       }
     : null;
 }

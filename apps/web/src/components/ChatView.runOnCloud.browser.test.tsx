@@ -1,6 +1,7 @@
 import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import {
+  ConnectionTransientError,
   BearerConnectionCredential,
   BearerConnectionProfile,
   BearerConnectionRegistration,
@@ -17,6 +18,7 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   ProjectId,
   type ProjectMutation,
+  ProviderInstanceId,
   type ServerConfig,
   ThreadId,
   WS_METHODS,
@@ -41,10 +43,14 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
 import {
+  CLAUDE_PROVIDER,
+  CODEX_PROVIDER,
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
+  dispatchedCommands,
   installFakeEnvironment,
+  threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
@@ -55,6 +61,20 @@ import {
   startRunOn,
   useRunOnStore,
 } from "./agentd/cloudRun";
+import { useCloudWakeStore } from "./agentd/cloudWake";
+
+// Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
+const machines = vi.hoisted(() => ({
+  offline: new Set<string>(),
+  drop: new Map<string, () => void>(),
+  // Set once this file's imports are in: the mock below runs while they load.
+  unavailable: (): ConnectionTransientError => {
+    throw new Error("not set yet");
+  },
+}));
+
+// Provider instances a machine leaves out of its config, by environment id.
+const hiddenProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
 
 // The socket is the only fake layer. Each connection is the machine it was added as, all served
 // by the same fake socket.
@@ -64,38 +84,49 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
     import("../../test/fakeEnvironment"),
     import("effect/Layer"),
   ]);
+  const unavailable = () => machines.unavailable();
   const driver: FakeDriver = {
     ...fakeDriver,
     connect: (entry) =>
-      fakeDriver.connect(entry).pipe(
-        Effect.map((lease) => {
-          const { environmentId, label } = entry.target;
-          const own = (config: ServerConfig) => ({
-            ...config,
-            environment: { ...config.environment, environmentId, label },
-          });
-          const subscribeServerConfig = () =>
-            Stream.map(lease.session.subscribeServerConfig(), (event) =>
-              event.type === "snapshot" ? { ...event, config: own(event.config) } : event,
-            );
-          const client = new Proxy(lease.session.client, {
-            get: (original, key) =>
-              key === WS_METHODS.subscribeServerConfig
-                ? subscribeServerConfig
-                : Reflect.get(original, key),
-          });
-          return {
-            ...lease,
-            prepared: { ...lease.prepared, environmentId, label },
-            session: {
-              ...lease.session,
-              client,
-              initialConfig: Effect.map(lease.session.initialConfig, own),
-              subscribeServerConfig,
-            },
-          };
-        }),
-      ),
+      machines.offline.has(entry.target.environmentId)
+        ? Effect.fail(unavailable())
+        : fakeDriver.connect(entry).pipe(
+            Effect.map((lease) => {
+              const { environmentId, label } = entry.target;
+              const dropped = Promise.withResolvers<void>();
+              machines.drop.set(environmentId, dropped.resolve);
+              const own = (config: ServerConfig) => ({
+                ...config,
+                environment: { ...config.environment, environmentId, label },
+                providers: config.providers.filter(
+                  (provider) => !hiddenProviders.get(environmentId)?.includes(provider.instanceId),
+                ),
+              });
+              const subscribeServerConfig = () =>
+                Stream.map(lease.session.subscribeServerConfig(), (event) =>
+                  event.type === "snapshot" ? { ...event, config: own(event.config) } : event,
+                );
+              const client = new Proxy(lease.session.client, {
+                get: (original, key) =>
+                  key === WS_METHODS.subscribeServerConfig
+                    ? subscribeServerConfig
+                    : Reflect.get(original, key),
+              });
+              return {
+                ...lease,
+                prepared: { ...lease.prepared, environmentId, label },
+                session: {
+                  ...lease.session,
+                  client,
+                  initialConfig: Effect.map(lease.session.initialConfig, own),
+                  subscribeServerConfig,
+                  closed: Effect.promise(() => dropped.promise).pipe(
+                    Effect.andThen(Effect.fail(unavailable())),
+                  ),
+                },
+              };
+            }),
+          ),
   };
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, driver) };
 });
@@ -104,6 +135,9 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
   ...(await original()),
   trackRpcRequestSent: () => {},
 }));
+
+machines.unavailable = () =>
+  new ConnectionTransientError({ reason: "remote-unavailable", detail: "Workspace saved" });
 
 // The one fake machine is also the cloud workspace: Cloud's thread starts in its home folder.
 const HOME = ProjectId.make("project-home");
@@ -152,12 +186,14 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
       ),
     ),
   );
+  const machineActions: string[] = [];
   stack.use(
-    answerRpc(WS_METHODS.agentdWorkspaceMachine, () =>
-      Effect.promise(() => connected).pipe(
+    answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) => {
+      machineActions.push(input.action);
+      return Effect.promise(() => connected).pipe(
         Effect.as({ kind: "status", name: workspace.name, environmentId: machine }),
-      ),
-    ),
+      );
+    }),
   );
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
@@ -183,7 +219,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     useRunOnStore.setState({ targets: {}, progress: {}, resend: null, confirming: null });
     localStorage.removeItem("libraos:run-on-cloud:v1");
   });
-  return { control, launches, [Symbol.dispose]: () => stack.dispose() };
+  return { control, launches, machineActions, [Symbol.dispose]: () => stack.dispose() };
 }
 
 function newDraft(name: string, projectId = PROJECT_ID, branch: string | null = null) {
@@ -448,6 +484,37 @@ const widgetIdentity = {
 } as const;
 const widget = { id: WIDGET, title: "widget", repositoryIdentity: widgetIdentity };
 
+/** Adds a machine served by the same fake socket, and waits for it to connect. */
+async function addMachine(environmentId: EnvironmentId, label: string) {
+  const base = { environmentId, label, connectionId: "in-memory-test" };
+  const registered = await runAtomCommand(
+    appAtomRegistry,
+    environmentCatalog.register,
+    new BearerConnectionRegistration({
+      target: new BearerConnectionTarget(base),
+      profile: new BearerConnectionProfile({
+        ...base,
+        httpBaseUrl: window.location.origin,
+        wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
+      }),
+      credential: new BearerConnectionCredential({ token: "fake-test-only" }),
+    }),
+    { reportFailure: false },
+  );
+  expect(registered._tag).toBe("Success");
+  await vi.waitFor(() =>
+    expect(readEnvironment(environmentId)?.connection.phase).toBe("connected"),
+  );
+  return {
+    [Symbol.asyncDispose]: async () => {
+      machines.offline.delete(environmentId);
+      await runAtomCommand(appAtomRegistry, environmentCatalog.remove, environmentId, {
+        reportFailure: false,
+      });
+    },
+  };
+}
+
 /**
  * Adds the workspace as a machine. It answers a project's creation at once, while the project
  * reaches this app through the live updates, which the server batches: unless it is to come
@@ -515,28 +582,7 @@ async function freshCloudMachine(projectFirst: boolean) {
       return Effect.succeed({ refName: input.refName.replace(/^origin\//, "") });
     }),
   );
-  const base = { environmentId: CLOUD, label: "Cloud", connectionId: "in-memory-test" };
-  const registered = await runAtomCommand(
-    appAtomRegistry,
-    environmentCatalog.register,
-    new BearerConnectionRegistration({
-      target: new BearerConnectionTarget(base),
-      profile: new BearerConnectionProfile({
-        ...base,
-        httpBaseUrl: window.location.origin,
-        wsBaseUrl: window.location.origin.replace(/^http/, "ws"),
-      }),
-      credential: new BearerConnectionCredential({ token: "fake-test-only" }),
-    }),
-    { reportFailure: false },
-  );
-  expect(registered._tag).toBe("Success");
-  stack.defer(async () => {
-    await runAtomCommand(appAtomRegistry, environmentCatalog.remove, CLOUD, {
-      reportFailure: false,
-    });
-  });
-  await vi.waitFor(() => expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected"));
+  stack.use(await addMachine(CLOUD, "Cloud"));
   const machine = stack.move();
   return {
     created: created.promise,
@@ -600,3 +646,257 @@ it.each([
     expect(page.getByText("Choose a project first").elements()).toHaveLength(0);
   },
 );
+
+it("keeps the model sent with when the workspace lacks its provider, says so, and sends nothing else", async () => {
+  using _environment = installFakeEnvironment([], {
+    extraProjects: [{ id: HOME, title: "home" }],
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  // As a workspace without the LibraOS Gateway agents (core#2069): Claude is on this machine only.
+  hiddenProviders.set(CLOUD, ["claudeAgent"]);
+  using _hidden = { [Symbol.dispose]: () => hiddenProviders.delete(CLOUD) };
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  const draftId = newDraft("run-on-missing-provider");
+  useComposerDraftStore
+    .getState()
+    .setModelSelection(
+      draftId,
+      { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus-4-6" },
+      { explicit: true },
+    );
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+
+  await pickCloud(draftId);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+
+  await expect.element(page.getByText("Claude isn’t on Cloud")).toBeVisible();
+  await expect
+    .element(page.getByText(/This thread keeps Claude Opus 4\.6 and won’t switch/))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Retry" })).toBeVisible();
+  // The draft is on the workspace with the model it was sent with, and nothing went out.
+  expect(useComposerDraftStore.getState().getDraftSession(draftId)?.environmentId).toBe(CLOUD);
+  expect(
+    useComposerDraftStore.getState().getComposerDraft(draftId)?.modelSelectionByProvider[
+      ProviderInstanceId.make("claudeAgent")
+    ]?.model,
+  ).toBe("claude-opus-4-6");
+  expect(cloud.launches).toHaveLength(0);
+  // The composer shows the chosen model, never the workspace's own provider in its place.
+  const picker = () =>
+    document.querySelector("[data-chat-provider-model-picker]")?.getAttribute("aria-label") ?? "";
+  await vi.waitFor(() => expect(picker()).toContain("claude-opus-4-6"));
+  expect(picker()).not.toContain("GPT");
+  await userEvent.keyboard("{Enter}");
+  expect(cloud.launches).toHaveLength(0);
+});
+
+it("connects a held workspace again when the LibraOS model sent with needs agents it lacks", async () => {
+  using _environment = installFakeEnvironment([], { extraProjects: [{ id: HOME, title: "home" }] });
+  using cloud = cloudWorkspace(Promise.resolve());
+  const draftId = newDraft("run-on-held-without-gateway");
+  await using _app = await mount(draftId);
+  await pickCloud(draftId);
+  await type("First message");
+
+  // A Codex model: the workspace, already this machine, is used as it is.
+  await act(() =>
+    startRunOn({
+      draftId,
+      engine: ENVIRONMENT_ID,
+      source: readProject(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))!,
+      selection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
+    }),
+  );
+  expect(cloud.machineActions).toEqual(["status"]);
+
+  // A LibraOS model: the workspace has no Gateway agents, so Connect gives it its key.
+  await act(() => setRunOnTarget(draftId, { kind: "cloud", account: ACCOUNT }));
+  await act(() =>
+    startRunOn({
+      draftId,
+      engine: ENVIRONMENT_ID,
+      source: readProject(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))!,
+      selection: { instanceId: ProviderInstanceId.make("libraosClaude"), model: "fable" },
+    }),
+  );
+  expect(cloud.machineActions.slice(1)).toEqual(["status", "connect"]);
+});
+
+// A thread on a Cloud workspace the gateway saved while idle: the machine inside stopped.
+const SAVED_THREAD = threadWithHistory("thread-on-cloud", 1);
+
+/**
+ * Engine's list with workspace `cloud` as the gateway has it, connected here as `machine` (null:
+ * not connected here, as for any machine that isn't a workspace). Each wake waits for `woken`.
+ */
+function savedCloudWorkspace(machine: EnvironmentId | null) {
+  const control = {
+    state: "saved" as AgentdWorkspace["state"],
+    wakes: [] as AgentdWorkspaceActionInput[],
+    woken: Promise.withResolvers<{ readonly refused: string } | null>(),
+  };
+  const workspace = (): AgentdWorkspace => ({
+    name: "cloud",
+    state: control.state,
+    localKey: true,
+    pricePerHour: 0.15,
+    limitPerDay: 2,
+    limitPerMonth: 20,
+    currency: "USD",
+    repo: null,
+    problem: null,
+    limitReached: null,
+    spentToday: 0,
+    spentMonth: 0,
+    ...(machine === null ? {} : { environmentId: machine }),
+  });
+  const stack = new DisposableStack();
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaces, () =>
+      Effect.sync(() => ({ state: "listed", workspaces: [workspace()] })),
+    ),
+  );
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) => {
+      control.wakes.push(input);
+      return Effect.promise(() => control.woken.promise).pipe(
+        Effect.map((answer) => {
+          if (answer !== null)
+            return { kind: "error", error: { code: "limit_reached", message: answer.refused } };
+          // As the server does after a wake: the machine inside starts again.
+          control.state = "running";
+          machines.offline.delete(CLOUD);
+          return { kind: "workspace", workspace: workspace() };
+        }),
+      );
+    }),
+  );
+  stack.defer(() => useCloudWakeStore.setState({ wakes: {}, queued: {} }));
+  return { control, [Symbol.dispose]: () => stack.dispose() };
+}
+
+/** The thread on its machine, which then goes offline as the gateway saves the workspace. */
+async function mountSavedThread(label = "Cloud") {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  await using stack = new AsyncDisposableStack();
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${CLOUD}/${SAVED_THREAD.id}`] }),
+  );
+  await router.load();
+  stack.use(await render(<AppRoot router={router} />, { router: false }));
+  stack.use(await addMachine(CLOUD, label));
+  await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
+  machines.offline.add(CLOUD);
+  machines.drop.get(CLOUD)?.();
+  await vi.waitFor(() => expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected"));
+  // The list as this test's gateway has it, not as an earlier test's left it.
+  await act(() =>
+    appAtomRegistry.refresh(
+      agentdEnvironment.workspaces({ environmentId: ENVIRONMENT_ID, input: {} }),
+    ),
+  );
+  return stack.move();
+}
+
+const sentTexts = () => JSON.stringify(dispatchedCommands());
+
+it("shows a saved workspace's thread as saved, and Wake brings its machine back", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  await using _app = await mountSavedThread();
+
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+  await expect
+    .element(page.getByText("Your files are kept. Send a message or Wake to continue."))
+    .toBeVisible();
+  expect(page.getByText("Cloud is reconnecting").elements()).toHaveLength(0);
+
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  await expect.element(page.getByText("Waking…")).toBeVisible();
+  expect(cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]);
+
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+  expect(page.getByText("Waking…").elements()).toHaveLength(0);
+  expect(page.getByText("Saved while idle").elements()).toHaveLength(0);
+});
+
+it("Retry now wakes a Cloud workspace the gateway saved since the list was read", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  cloud.control.state = "running";
+  await using _app = await mountSavedThread();
+
+  await expect.element(page.getByText("Cloud is reconnecting")).toBeVisible();
+  cloud.control.state = "saved";
+  await page.getByRole("button", { name: "Retry now", exact: true }).click();
+  await vi.waitFor(() => expect(cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]));
+  await expect.element(page.getByText("Waking…")).toBeVisible();
+
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+});
+
+it("Send wakes a saved workspace, shows the message queued, and sends it once it is back", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  await using _app = await mountSavedThread();
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+
+  await type("Pick up where we left off");
+  await page.getByRole("button", { name: "Submit message", exact: true }).click();
+  await expect
+    .element(page.getByText("Your message is queued and sends once your workspace is back."))
+    .toBeVisible();
+  expect(cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]);
+  expect(sentTexts()).not.toContain("Pick up where we left off");
+
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() => expect(sentTexts()).toContain("Pick up where we left off"));
+  await vi.waitFor(() => expect(composerText()).toBe(""));
+  expect(page.getByText("Waking…").elements()).toHaveLength(0);
+});
+
+it("a refused wake shows the gateway's reason and keeps the message in the composer", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(CLOUD);
+  await using _app = await mountSavedThread();
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+
+  await type("Run the tests");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Waking…")).toBeVisible();
+  cloud.control.woken.resolve({ refused: "Today's spending limit of $2.00 is reached." });
+
+  await expect.element(page.getByText("Couldn’t wake your cloud workspace")).toBeVisible();
+  await expect.element(page.getByText("Today's spending limit of $2.00 is reached.")).toBeVisible();
+  expect(composerText()).toBe("Run the tests");
+  expect(sentTexts()).not.toContain("Run the tests");
+  expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected");
+});
+
+it("another offline machine, such as an SSH host, keeps the reconnecting banner and never wakes", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(null);
+  await using _app = await mountSavedThread("Build box");
+
+  await expect.element(page.getByText("Build box is reconnecting")).toBeVisible();
+  expect(page.getByText("Saved while idle").elements()).toHaveLength(0);
+  await page.getByRole("button", { name: "Retry now", exact: true }).click();
+
+  await type("Hello");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText("Not connected: message not sent")).toBeVisible();
+  expect(cloud.control.wakes).toEqual([]);
+  expect(sentTexts()).not.toContain("Hello");
+});
