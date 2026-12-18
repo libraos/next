@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
@@ -1065,4 +1066,26 @@ it("marks notifications done as soon as the permission request is granted, with 
   await notifications.getByRole("button", { name: "Allow" }).click();
   await expect.element(notifications.getByText("Done", { exact: true })).toBeVisible();
   localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("keeps every step's explanation readable on a phone-width screen, its buttons below it", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(360, 800);
+  try {
+    await using screen = await mountWelcome({ findProjects: false });
+    const steps = screen.getByRole("region", { name: "Setup steps" });
+    const connectors = steps.getByRole("listitem", { name: "Connect tools" });
+    await expect.element(connectors.getByRole("link", { name: "Open" })).toBeVisible();
+    const explanation = connectors.getByText(/^Optional\. MCP servers/u).element();
+    expect(explanation.getBoundingClientRect().width).toBeGreaterThan(200);
+    const open = connectors.getByRole("link", { name: "Open" }).element();
+    expect(open.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      explanation.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+    localStorage.removeItem(setupStepChoicesKey(primaryId));
+  }
 });

@@ -237,69 +237,74 @@ export function WelcomeSetupSteps({
                   <CircleIcon className="size-4 text-muted-foreground" aria-hidden="true" />
                 )}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">{title}</p>
-                <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+              {/* On a narrow screen the buttons wrap below the text instead of squeezing it. */}
+              <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-1.5">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="text-sm font-medium">{title}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+                </div>
+                <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {step.status === "done" ? (
+                    <>
+                      <span role="status" className="text-xs text-success-foreground">
+                        <T context="setup step status">Done</T>
+                      </span>
+                      {step.confirmable ? (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          aria-label={gt`Undo done: ${{ step: title }}`}
+                          onClick={() =>
+                            setChoices((current) => unconfirmSetupStep(current, step.id))
+                          }
+                        >
+                          <T context="verb, marks a setup step as not done again">Undo</T>
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : step.status === "skipped" ? (
+                    <>
+                      <span className="text-xs text-muted-foreground">
+                        <T context="setup step status">Skipped</T>
+                      </span>
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        aria-label={gt`Undo skip: ${{ step: title }}`}
+                        onClick={() => setChoices((current) => unskipSetupStep(current, step.id))}
+                      >
+                        <T context="verb, brings a skipped setup step back">Undo</T>
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {action}
+                      {step.confirmable ? (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          aria-label={gt`Mark done: ${{ step: title }}`}
+                          onClick={() =>
+                            setChoices((current) => confirmSetupStep(current, step.id))
+                          }
+                        >
+                          <T context="verb, marks a setup step as finished">Mark done</T>
+                        </Button>
+                      ) : null}
+                      {step.required ? null : (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          aria-label={gt`Skip: ${{ step: title }}`}
+                          onClick={() => setChoices((current) => skipSetupStep(current, step.id))}
+                        >
+                          <T context="verb, skips an optional setup step">Skip</T>
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </span>
               </div>
-              <span className="flex shrink-0 items-center gap-1.5">
-                {step.status === "done" ? (
-                  <>
-                    <span role="status" className="text-xs text-success-foreground">
-                      <T context="setup step status">Done</T>
-                    </span>
-                    {step.confirmable ? (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        aria-label={gt`Undo done: ${{ step: title }}`}
-                        onClick={() =>
-                          setChoices((current) => unconfirmSetupStep(current, step.id))
-                        }
-                      >
-                        <T context="verb, marks a setup step as not done again">Undo</T>
-                      </Button>
-                    ) : null}
-                  </>
-                ) : step.status === "skipped" ? (
-                  <>
-                    <span className="text-xs text-muted-foreground">
-                      <T context="setup step status">Skipped</T>
-                    </span>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      aria-label={gt`Undo skip: ${{ step: title }}`}
-                      onClick={() => setChoices((current) => unskipSetupStep(current, step.id))}
-                    >
-                      <T context="verb, brings a skipped setup step back">Undo</T>
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    {action}
-                    {step.confirmable ? (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        aria-label={gt`Mark done: ${{ step: title }}`}
-                        onClick={() => setChoices((current) => confirmSetupStep(current, step.id))}
-                      >
-                        <T context="verb, marks a setup step as finished">Mark done</T>
-                      </Button>
-                    ) : null}
-                    {step.required ? null : (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        aria-label={gt`Skip: ${{ step: title }}`}
-                        onClick={() => setChoices((current) => skipSetupStep(current, step.id))}
-                      >
-                        <T context="verb, skips an optional setup step">Skip</T>
-                      </Button>
-                    )}
-                  </>
-                )}
-              </span>
             </li>
           );
         })}
