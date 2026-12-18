@@ -145,7 +145,12 @@ it("shows Engine's own draft answer whole, and Enable sends its key and digest",
   const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
   const days = (fromEngine.next ?? []).map((at) => day.format(new Date(at)));
   expect(days).toHaveLength(3);
-  for (const shown of days) expect(next.replace(/\s/g, " ")).toContain(shown);
+  const shown = next
+    .replace(/\s/g, " ")
+    .replace(/^Next: */, "")
+    .split(" · ");
+  expect(shown).toHaveLength(days.length);
+  shown.forEach((time, index) => expect(time).toContain(days[index]));
   await expect
     .element(screen.getByText("Runs only while this computer is on", { exact: false }))
     .toBeVisible();

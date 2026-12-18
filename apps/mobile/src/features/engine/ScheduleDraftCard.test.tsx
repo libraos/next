@@ -110,15 +110,23 @@ describe("ScheduleDraftCard on the phone", () => {
   });
 
   it("shows Engine's own draft whole, with its next three times and its three actions", () => {
-    const html = render();
+    // The card shows each time in the viewer's zone; Tokyo is 9 hours ahead of Engine's UTC.
+    const previousZone = process.env.TZ;
+    process.env.TZ = "Asia/Tokyo";
+    let html: string;
+    try {
+      html = render();
+    } finally {
+      if (previousZone === undefined) delete process.env.TZ;
+      else process.env.TZ = previousZone;
+    }
     expect(html).toContain("Update the dependencies and open a pull request");
     expect(html).toContain("claude · check: go test ./...");
     expect(html).toContain("Every weekday at 9:00");
     expect(html).toContain("Europe/Berlin");
-    // The card shows each time in the viewer's zone, so the expected days are worked out the same way.
-    const day = (at: string) =>
-      new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(at));
-    for (const at of ENGINE_SCHEDULE_DRAFT.next_due) expect(html).toContain(day(at));
+    expect(html.replace(/\s/g, " ")).toContain(
+      "Next: Thu, Dec 17, 5:00 PM · Fri, Dec 18, 5:00 PM · Mon, Dec 21, 5:00 PM<",
+    );
     expect(html).toContain("Runs only while this computer is on");
     expect(html).toContain("Each run: up to 30m · Spending cap: $5");
     expect(html).toContain("rev: rev-56d5203a1f");
