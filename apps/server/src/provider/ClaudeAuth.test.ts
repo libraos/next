@@ -89,8 +89,10 @@ esac
 // Windows simulated on a POSIX host: bash named by CLAUDE_CODE_GIT_BASH_PATH, or found beside git.exe.
 interface SimulatedWindows {
   readonly gitBashPath?: (dir: string) => string;
-  /** git.exe on PATH, looked up when sign-in starts; none when it returns undefined. */
-  readonly gitOnPath?: (dir: string) => string | undefined;
+  /** The Windows PATH, `;`-separated. */
+  readonly path?: (dir: string) => string;
+  /** The git.exe a lookup over `pathValue` finds; none when it returns undefined. */
+  readonly gitOnPath?: (dir: string, pathValue: string) => string | undefined;
   /** Stands in for the shipped Git unpacking. */
   readonly bundledGitSettles?: (dir: string) => Effect.Effect<void>;
 }
@@ -121,7 +123,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     credentialKey: `claude:home:${dir}`,
     binaryPath,
     environment: {
-      PATH: "/usr/bin:/bin",
+      PATH: windows?.path?.(dir) ?? "/usr/bin:/bin",
       HOME: dir,
       ...(windows?.gitBashPath ? { CLAUDE_CODE_GIT_BASH_PATH: windows.gitBashPath(dir) } : {}),
     },
@@ -133,8 +135,8 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
       ? effect
       : effect.pipe(
           Effect.provideService(HostProcess.Platform, "win32"),
-          Effect.provideService(SpawnExecutableResolution, async (command) =>
-            command === "git" ? windows.gitOnPath?.(dir) : undefined,
+          Effect.provideService(SpawnExecutableResolution, async (command, _platform, env) =>
+            command === "git" ? windows.gitOnPath?.(dir, env.PATH ?? "") : undefined,
           ),
           Effect.provideService(BundledGit, {
             settled: windows.bundledGitSettles?.(dir) ?? Effect.void,
@@ -337,6 +339,32 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
         assert.include(done.message, "needs Git for Windows");
         assert.isFalse(yield* fs.exists(`${harness.dir}/method`));
       }
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  // A shim with no bash beside it, then a Git whose bash fails, then a working install.
+  it.live("on Windows, looks past git on PATH that has no working Git Bash", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const harness = yield* makeHarness({
+        windows: {
+          path: (dir) => `${dir}/scoop/shims;${dir}/Broken/cmd;${dir}/Git/cmd`,
+          gitOnPath: (_dir, pathValue) =>
+            pathValue.includes(";") ? `${pathValue.split(";")[0]}/git.exe` : `${pathValue}/git.exe`,
+          bundledGitSettles: (dir) =>
+            Effect.gen(function* () {
+              for (const root of ["Broken", "Git"]) {
+                yield* fs.makeDirectory(`${dir}/${root}/bin`, { recursive: true });
+              }
+              yield* fs.writeFileString(`${dir}/Broken/bin/bash.exe`, fakeBash(1), { mode: 0o755 });
+              yield* fs.writeFileString(`${dir}/Git/bin/bash.exe`, fakeBash(0), { mode: 0o755 });
+            }).pipe(Effect.orDie),
+        },
+      });
+      yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
+      const prompt = yield* Effect.raceFirst(harness.waiting, harness.finished);
+      assert.strictEqual(prompt.phase, "waiting", prompt.message ?? undefined);
+      yield* harness.controller.cancel(owner, prompt.flowId!);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

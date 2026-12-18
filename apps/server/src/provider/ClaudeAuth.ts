@@ -185,33 +185,44 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   const missingGitBash = Effect.fnUntraced(function* () {
     // The Git the Windows app ships is already on PATH while it unpacks.
     yield* bundledGit.settled;
-    const configured = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
-    const git = configured
-      ? undefined
-      : yield* Effect.promise(async () => resolveExecutable("git", "win32", options.environment));
-    const bash = configured || (git === undefined ? undefined : gitForWindowsBash(git));
-    if (bash === undefined) return NO_GIT_BASH;
     // A name check passes git.exe renamed, an empty file or a broken install; running it does not.
-    const works = yield* spawner
-      .exitCode(
-        ChildProcess.make(bash, ["-c", "exit 0"], {
-          env: options.environment,
-          extendEnv: false,
-          stdin: "ignore",
-          stdout: "ignore",
-          stderr: "ignore",
-          forceKillAfter: "1 second",
-        }),
-      )
-      .pipe(
-        Effect.timeoutOption(BASH_CHECK_TIMEOUT),
-        Effect.map((exit) => Option.exists(exit, (code) => Number(code) === 0)),
-        Effect.orElseSucceed(() => false),
+    const runs = (bash: string) =>
+      spawner
+        .exitCode(
+          ChildProcess.make(bash, ["-c", "exit 0"], {
+            env: options.environment,
+            extendEnv: false,
+            stdin: "ignore",
+            stdout: "ignore",
+            stderr: "ignore",
+            forceKillAfter: "1 second",
+          }),
+        )
+        .pipe(
+          Effect.timeoutOption(BASH_CHECK_TIMEOUT),
+          Effect.map((exit) => Option.exists(exit, (code) => Number(code) === 0)),
+          Effect.orElseSucceed(() => false),
+        );
+    const configured = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
+    if (configured) {
+      if (yield* runs(configured)) return undefined;
+      return `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`;
+    }
+    // Every git on PATH, in order: a shim (Scoop, a wrapper) can come before a real install.
+    const pathValue =
+      options.environment.PATH ?? options.environment.Path ?? options.environment.path ?? "";
+    const tried = new Set<string>();
+    for (const entry of pathValue.split(";")) {
+      if (entry.trim() === "") continue;
+      const git = yield* Effect.promise(async () =>
+        resolveExecutable("git", "win32", { ...options.environment, PATH: entry, Path: entry }),
       );
-    if (works) return undefined;
-    return configured
-      ? `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`
-      : NO_GIT_BASH;
+      const bash = git === undefined ? undefined : gitForWindowsBash(git);
+      if (bash === undefined || tried.has(bash.toLowerCase())) continue;
+      tried.add(bash.toLowerCase());
+      if (yield* runs(bash)) return undefined;
+    }
+    return NO_GIT_BASH;
   });
 
   const authenticate = Effect.fn("ClaudeAuth.authenticate")(function* (
