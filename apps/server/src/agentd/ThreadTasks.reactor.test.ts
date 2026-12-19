@@ -773,3 +773,122 @@ it.effect("takes loading the offer tool through tools_more for no hand-off", () 
     assert.deepEqual(yield* outcomeNotices, []);
   }).pipe(Effect.provide(layerFor(listed)));
 });
+
+it.effect("links a receipt that arrives after the ended run left the cache", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const run = (yield* records).runs[0]!;
+    // The run ended while this service never saw it end, as after the cache dropped it.
+    yield* orchestrator.dispatch({
+      type: "run.interrupt",
+      commandId: CommandId.make("interrupt:late-receipt"),
+      threadId,
+      runId: run.id,
+    });
+    yield* tasks.handle(
+      yield* commandItem("first", OFFER_COMMAND, {
+        status: "completed",
+        exitCode: 0,
+        output: JSON.stringify(offerAnswer),
+      }),
+    );
+    assert.deepEqual(
+      (yield* cardsOf(threadId)).map((card) => card.id),
+      [TASK],
+    );
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("takes a quoted agentd path for the offer command", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* commandItem(
+        "first",
+        `"/opt/my tools/agentd" handoff offer --goal 'Continue the job'`,
+        {
+          status: "interrupted",
+        },
+      ),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1);
+    assert.include(notices[0]!, "not known yet");
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("gives Engine's reason when its shell or tools_more offer was refused", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* commandItem("first", `${OFFER_COMMAND} --json`, {
+        status: "completed",
+        exitCode: 1,
+        output: JSON.stringify({
+          error: { code: "project_required", message: "name the job's repository with --project" },
+        }),
+      }),
+    );
+    yield* tasks.handle(
+      yield* toolItem(
+        "mcp__agentd__tools_more",
+        { isError: true, content: [{ type: "text", text: "budget exceeds the account's cap" }] },
+        { call: "handoff_offer", arguments: { goal: "Continue the job" } },
+      ),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 2);
+    assert.include(notices[0]!, "refused the hand-off: name the job's repository with --project");
+    assert.include(notices[1]!, "refused the hand-off: budget exceeds the account's cap");
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect(
+  "links each task of a command that ran two offers, and says when one has no answer",
+  () => {
+    const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+    const SECOND = "hof-c357b80b84";
+    return Effect.gen(function* () {
+      const { dir } = yield* checkout;
+      yield* startThread(threadId, dir);
+      const tasks = yield* ThreadTasks.ThreadTasks;
+      yield* tasks.handle(yield* turn(threadId, "running"));
+      yield* tasks.handle(
+        yield* commandItem("first", `${OFFER_COMMAND} && ${OFFER_COMMAND}`, {
+          status: "completed",
+          exitCode: 0,
+          output: `${JSON.stringify(offerAnswer)}\n${JSON.stringify({ ...offerAnswer, handoff: SECOND })}`,
+        }),
+      );
+      yield* tasks.handle(
+        yield* commandItem("second", `${OFFER_COMMAND}; ${OFFER_COMMAND}`, {
+          status: "completed",
+          exitCode: 1,
+          output: JSON.stringify({ ...offerAnswer, handoff: "hof-c357b80b85" }),
+        }),
+      );
+      yield* tasks.handle(yield* turn(threadId, "completed"));
+      assert.deepEqual(
+        (yield* cardsOf(threadId)).map((card) => card.id).toSorted(),
+        [TASK, SECOND, "hof-c357b80b85"].toSorted(),
+      );
+      const notices = yield* outcomeNotices;
+      assert.equal(notices.length, 1, "the second command's other offer has no answer");
+      assert.include(notices[0]!, "not known yet");
+    }).pipe(Effect.provide(layerFor(listed)));
+  },
+);

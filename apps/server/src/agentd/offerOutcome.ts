@@ -12,15 +12,23 @@ import * as Predicate from "effect/Predicate";
 
 export type OfferAttempt =
   /** Engine's offer answer names the task; `card` when the item itself already shows it. */
-  | { readonly kind: "accepted"; readonly id: string; readonly card: boolean }
-  /** Engine's MCP server answered the offer call with an error. */
+  | {
+      readonly kind: "accepted";
+      readonly ids: ReadonlyArray<string>;
+      readonly card: boolean;
+      /** A command that ran more offers than it has answers for: the rest are not known yet. */
+      readonly missing: number;
+    }
+  /** Engine answered the offer with a refusal of its own. */
   | { readonly kind: "refused"; readonly reason: string }
   /** Still running, or ended with no receipt and no refusal from Engine. */
   | { readonly kind: "pending"; readonly settled: boolean };
 
 // The command itself, at a command's start, not a search for its text: quoted words are dropped first.
-const CLI_OFFER = /(?:^|[;&|(]|&&|\|\|)\s*(?:\S*\/)?agentd(?:\s+--?[\w-]+)*\s+handoff\s+offer\b/m;
+const CLI_OFFER = /(?:^|[;&|(]|&&|\|\|)\s*(?:\S*\/)?agentd(?:\s+--?[\w-]+)*\s+handoff\s+offer\b/gm;
 const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
+// A quoted word that is the agentd executable itself, such as "/path with spaces/agentd".
+const QUOTED_AGENTD = /^['"](?:.*\/)?agentd['"]$/;
 const MAX_REASON = 300;
 const SETTLED = new Set(["completed", "failed"]);
 const CODE_MODE_TOOLS = new Set(["exec", "execute"]);
@@ -52,11 +60,22 @@ export function refusalReason(text: string): string {
 
 type CallItem = Extract<OrchestrationV2TurnItem, { type: "command_execution" | "dynamic_tool" }>;
 
+/** How many offers a shell command runs; quoted words count only when they are agentd itself. */
+const cliOffers = (input: string) =>
+  input.replaceAll(QUOTED, (word) => (QUOTED_AGENTD.test(word) ? "agentd" : "''")).match(CLI_OFFER)
+    ?.length ?? 0;
+
+const isOfferToolCall = (item: Extract<CallItem, { type: "dynamic_tool" }>) =>
+  isAgentdHandoffOfferTool(item.toolName) ||
+  (Predicate.isObject(item.input) &&
+    typeof item.input.call === "string" &&
+    isAgentdHandoffOfferTool(item.input.call));
+
 const inputText = (item: Extract<CallItem, { type: "dynamic_tool" }>) =>
   typeof item.input === "string" ? item.input : JSON.stringify(item.input ?? null);
 
 const isOfferCall = (item: OrchestrationV2TurnItem): item is CallItem => {
-  if (item.type === "command_execution") return CLI_OFFER.test(item.input.replaceAll(QUOTED, "''"));
+  if (item.type === "command_execution") return cliOffers(item.input) > 0;
   if (item.type !== "dynamic_tool") return false;
   if (isAgentdHandoffOfferTool(item.toolName)) return true;
   if (!isAgentdOfferWrapperTool(item.toolName)) return false;
@@ -70,18 +89,36 @@ const isOfferCall = (item: OrchestrationV2TurnItem): item is CallItem => {
 const TRANSPORT_FAILURE =
   /\bMCP error\b|time[sd]?[\s-]?out|timeout|connection|ECONN|socket|aborted|cancel+ed|interrupted|not connected|disconnected/i;
 
-// Engine's answer to an offer, JSON on a line of its own: a bare task id in a log is no receipt.
-function offerAnswerIn(output: string): string | undefined {
-  for (const line of output.split(/\r?\n/)) {
+const jsonLines = (output: string) =>
+  output.split(/\r?\n/).flatMap((line) => {
     const text = line.trim();
-    if (!text.startsWith("{")) continue;
+    if (!text.startsWith("{")) return [];
     try {
       const data: unknown = JSON.parse(text);
-      if (Predicate.isObject(data) && isAgentdOfferAnswer(data))
-        return (data.handoff as string).trim();
+      return Predicate.isObject(data) ? [data] : [];
     } catch {
-      continue;
+      return [];
     }
+  });
+
+// Engine's answers to offers, JSON on lines of their own: a bare task id in a log is no receipt.
+const offerAnswersIn = (output: string) => [
+  ...new Set(
+    jsonLines(output).flatMap((data) =>
+      isAgentdOfferAnswer(data) ? [(data.handoff as string).trim()] : [],
+    ),
+  ),
+];
+
+// Engine's own refusal with --json: `{"error":{"code":"…","message":"…"}}`; an `error:` text line
+// can be the client's, so it is not one.
+function engineRefusalIn(output: string): string | undefined {
+  for (const data of jsonLines(output)) {
+    const error = data.error;
+    if (!Predicate.isObject(error) || typeof error.code !== "string") continue;
+    const message = typeof error.message === "string" ? error.message : error.code;
+    const reason = refusalReason(message);
+    if (reason !== "" && !TRANSPORT_FAILURE.test(message)) return reason;
   }
   return undefined;
 }
@@ -95,11 +132,11 @@ export function offerAttempt(item: OrchestrationV2TurnItem): OfferAttempt | unde
   const settled = SETTLED.has(item.status);
   if (item.type === "dynamic_tool") {
     const offer = agentdHandoffFromToolItem(item);
-    if (offer !== undefined) return { kind: "accepted", id: offer.id, card: true };
-    // The offer tool's own error result is Engine's MCP server answering, not a lost call.
+    if (offer !== undefined) return { kind: "accepted", ids: [offer.id], card: true, missing: 0 };
+    // The offer tool's own error result, also through tools_more, is Engine's MCP server answering.
     if (
       settled &&
-      isAgentdHandoffOfferTool(item.toolName) &&
+      isOfferToolCall(item) &&
       Predicate.isObject(item.output) &&
       (item.output.isError === true || item.output.is_error === true)
     ) {
@@ -109,8 +146,16 @@ export function offerAttempt(item: OrchestrationV2TurnItem): OfferAttempt | unde
     }
     return { kind: "pending", settled };
   }
-  const id = offerAnswerIn(item.output ?? "");
-  return id === undefined ? { kind: "pending", settled } : { kind: "accepted", id, card: false };
+  const output = item.output ?? "";
+  const ids = offerAnswersIn(output);
+  if (ids.length > 0) {
+    const missing = settled ? Math.max(0, cliOffers(item.input) - ids.length) : 0;
+    return { kind: "accepted", ids, card: false, missing };
+  }
+  const refusal = settled ? engineRefusalIn(output) : undefined;
+  return refusal === undefined
+    ? { kind: "pending", settled }
+    : { kind: "refused", reason: refusal };
 }
 
 export const OUTCOME_TITLE = "Task hand-off";

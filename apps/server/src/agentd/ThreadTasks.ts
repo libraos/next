@@ -379,10 +379,14 @@ const make = Effect.gen(function* () {
     readonly unknownSince: number | null;
   }
   const attempts = new Map<string, Attempt>();
-  const runEnded = (runId: RunId) => {
+  // The cache forgets runs that ended long ago; a receipt that late reads the stored run instead.
+  const runEnded = Effect.fn("ThreadTasks.runEnded")(function* (threadId: ThreadId, runId: RunId) {
     const seen = seenRuns.get(runId);
-    return seen !== undefined && seen.end !== null;
-  };
+    if (seen !== undefined) return seen.end !== null;
+    const { runs } = yield* projections.getThreadRecords(threadId, ["runs"], { runIds: [runId] });
+    const run = runs.find((candidate) => candidate.id === runId);
+    return run !== undefined && ENDED_RUN.has(run.status);
+  });
 
   const noteOutcome = (entry: Attempt, kind: string, message: string) =>
     engine.noteRunSystemNotice({
@@ -395,19 +399,21 @@ const make = Effect.gen(function* () {
 
   const linkAttempt = Effect.fn("ThreadTasks.linkAttempt")(function* (
     entry: Attempt,
-    id: string,
-    card: boolean,
+    attempt: Extract<OfferAttempt, { kind: "accepted" }>,
   ) {
     attempts.delete(entry.itemId);
-    if ((yield* record({ threadId: entry.threadId, id }, "agent")) && !card)
-      yield* noteCard(entry.threadId, entry.runId, id);
+    for (const id of attempt.ids)
+      if ((yield* record({ threadId: entry.threadId, id }, "agent")) && !attempt.card)
+        yield* noteCard(entry.threadId, entry.runId, id);
+    // One command, several offers: the ones without an answer are not known yet, never dropped.
+    if (attempt.missing > 0) yield* noteOutcome(entry, "unknown", unknownMessage);
   });
 
   const settleAttempt = Effect.fn("ThreadTasks.settleAttempt")(function* (entry: Attempt) {
     const { attempt } = entry;
     // A card or notice goes on a settled turn; a running one keeps its attempts until it ends.
-    if (!runEnded(entry.runId)) return;
-    if (attempt.kind === "accepted") return yield* linkAttempt(entry, attempt.id, attempt.card);
+    if (!(yield* runEnded(entry.threadId, entry.runId))) return;
+    if (attempt.kind === "accepted") return yield* linkAttempt(entry, attempt);
     if (attempt.kind === "refused") {
       attempts.delete(entry.itemId);
       return yield* noteOutcome(entry, "refused", refusedMessage(attempt.reason));
