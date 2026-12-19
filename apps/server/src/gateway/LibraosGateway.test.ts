@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   libraosOwnerCredits,
   type ManagedPolicyDocument,
+  ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
@@ -1154,6 +1155,7 @@ it.effect("a key connected before the Gateway had Pi gets the Pi agent at start,
 });
 
 it.effect("a key connected before Antigravity · LibraOS gets it at start, once", () => {
+  const ownId = ProviderInstanceId.make("antigravity");
   const ownAntigravity = {
     driver: "antigravity" as never,
     displayName: "Antigravity",
@@ -1168,7 +1170,7 @@ it.effect("a key connected before Antigravity · LibraOS gets it at start, once"
             .filter(({ instanceId }) => instanceId !== GATEWAY_INSTANCE_IDS.antigravity)
             .map(({ instanceId, instance }) => [instanceId, instance]),
         ),
-        antigravity: ownAntigravity,
+        [ownId]: ownAntigravity,
       },
     },
     holdStartup: true,
@@ -1184,7 +1186,7 @@ it.effect("a key connected before Antigravity · LibraOS gets it at start, once"
       apiKey: GOOD_KEY,
     });
     // The person's own Antigravity keeps its Google sign-in.
-    assert.deepStrictEqual(instances.antigravity?.config, ownAntigravity.config);
+    assert.deepStrictEqual(instances[ownId]?.config, ownAntigravity.config);
     assert.notInclude(logs.join("\n"), GOOD_KEY);
 
     // Removed afterwards, it stays removed through later starts.
