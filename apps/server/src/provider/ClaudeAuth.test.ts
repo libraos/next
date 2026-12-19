@@ -63,6 +63,7 @@ case "$1 $2" in
 "auth login")
   echo "$3" > "$dir/method"
   echo $$ > "$dir/pid"
+  printf '%s' "$CLAUDE_CODE_GIT_BASH_PATH" > "$dir/git-bash"
   echo "Opening browser to sign in…"
   ${options.skipBrowser ? ":" : `if [ -n "$BROWSER" ] && [ "$BROWSER" != true ]; then "$BROWSER" ${options.browserFlags ?? ""} '${options.openedUrl ?? OPENED_URL}'; fi`}
   echo "If the browser didn't open, visit:"
@@ -364,6 +365,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
       yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
       const prompt = yield* Effect.raceFirst(harness.waiting, harness.finished);
       assert.strictEqual(prompt.phase, "waiting", prompt.message ?? undefined);
+      // The CLI gets the bash that ran, not one it would find past the shim on its own.
+      assert.strictEqual(
+        yield* fs.readFileString(`${harness.dir}/git-bash`),
+        `${harness.dir}/Git/bin/bash.exe`,
+      );
       yield* harness.controller.cancel(owner, prompt.flowId!);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );

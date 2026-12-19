@@ -182,7 +182,10 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
 
   // Claude Code on Windows runs through Git for Windows' bash. Without a working one,
   // `claude auth login` writes its config and then hangs with no way to finish.
-  const missingGitBash = Effect.fnUntraced(function* () {
+  // The bash that ran, which login gets as CLAUDE_CODE_GIT_BASH_PATH, or why there is none.
+  const findGitBash = Effect.fnUntraced(function* (): Effect.fn.Return<
+    { readonly bash: string } | { readonly missing: string }
+  > {
     // The Git the Windows app ships is already on PATH while it unpacks.
     yield* bundledGit.settled;
     // A name check passes git.exe renamed, an empty file or a broken install; running it does not.
@@ -205,8 +208,10 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         );
     const configured = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
     if (configured) {
-      if (yield* runs(configured)) return undefined;
-      return `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`;
+      if (yield* runs(configured)) return { bash: configured };
+      return {
+        missing: `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`,
+      };
     }
     // Every git on PATH, in order: a shim (Scoop, a wrapper) can come before a real install.
     const pathValue =
@@ -220,18 +225,18 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
       const bash = git === undefined ? undefined : gitForWindowsBash(git);
       if (bash === undefined || tried.has(bash.toLowerCase())) continue;
       tried.add(bash.toLowerCase());
-      if (yield* runs(bash)) return undefined;
+      if (yield* runs(bash)) return { bash };
     }
-    return NO_GIT_BASH;
+    return { missing: NO_GIT_BASH };
   });
 
   const authenticate = Effect.fn("ClaudeAuth.authenticate")(function* (
     methodId: string,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
   ) {
-    if (platform === "win32") {
-      const missing = yield* missingGitBash();
-      if (missing !== undefined) return yield* failure("start", missing);
+    const gitBash = platform === "win32" ? yield* findGitBash() : undefined;
+    if (gitBash !== undefined && "missing" in gitBash) {
+      return yield* failure("start", gitBash.missing);
     }
     // "server": the client's browser runs on this machine, so the CLI's localhost callback works.
     // Anything else gets claude.ai's code page, and the client pastes the code back.
@@ -248,7 +253,11 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         ),
       );
     const capturedPath = path.join(directory, "url");
-    const env: NodeJS.ProcessEnv = { ...options.environment };
+    const env: NodeJS.ProcessEnv = {
+      ...options.environment,
+      // Left to itself the CLI can pick the git shim or broken install the check passed over.
+      ...(gitBash === undefined ? {} : { CLAUDE_CODE_GIT_BASH_PATH: gitBash.bash }),
+    };
     const openedUrl = yield* Deferred.make<string>();
     const readCaptured = fileSystem.readFileString(capturedPath).pipe(
       Effect.map((text) =>
