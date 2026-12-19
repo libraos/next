@@ -2,12 +2,22 @@
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 
+import { it as effectIt } from "@effect/vitest";
 import { computeDpopJwkThumbprint, verifyDpopProof } from "@t3tools/shared/dpop";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { afterEach, assert, describe, it } from "vite-plus/test";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { newProofKey, proofPublicJwk, signDpopProof } from "./deviceProofKey.ts";
-import { isRelayedRoute, listenRelay, makeRelayHandler, relaySend } from "./libraosModelRelay.ts";
-import { RelayTokens } from "./relayRoute.ts";
+import {
+  isRelayedRoute,
+  layer,
+  listenRelay,
+  makeRelayHandler,
+  relaySend,
+} from "./libraosModelRelay.ts";
+import { liveRelay, RelayTokens } from "./relayRoute.ts";
 
 const KEY = "lk_next_model_key_0123456789";
 /** The relay signs its proofs at this time in these tests. */
@@ -66,13 +76,17 @@ async function upstream(
 
 async function relayTo(
   origin: string,
-  options: { readonly key?: string | null; readonly proof?: boolean } = {},
+  options: {
+    readonly key?: string | null;
+    readonly proof?: boolean;
+    readonly env?: NodeJS.ProcessEnv;
+  } = {},
 ) {
   const tokens = new RelayTokens();
   const relay = await listenRelay(
     makeRelayHandler(tokens, {
       origin: () => origin,
-      send: relaySend(),
+      send: relaySend(options.env ?? {}),
       key: async () => (options.key === undefined ? KEY : options.key),
       proof: async (input) =>
         options.proof === false
@@ -291,4 +305,69 @@ describe("the LibraOS model relay", () => {
     const { relay } = await relayTo("http://127.0.0.1:9");
     assert.match(relay.origin, /^http:\/\/127\.0\.0\.1:\d+$/);
   });
+
+  it("sends through a proxy written host:port as plain HTTP to it", async () => {
+    const gateway = await upstream();
+    const proxy = await upstream();
+    const address = proxy.origin.replace("http://", "");
+    const { relay, tokens } = await relayTo(gateway.origin, {
+      env: { http_proxy: address, HTTPS_PROXY: address },
+    });
+    const answer = await fetch(`${relay.origin}/v1/messages`, {
+      method: "POST",
+      headers: { "x-api-key": tokens.mint().token },
+      body: "{}",
+    });
+    assert.strictEqual(answer.status, 200);
+    assert.strictEqual(proxy.seen[0]?.url, `${gateway.origin}/v1/messages`);
+    assert.strictEqual(proxy.seen[0]?.headers["x-api-key"], KEY);
+    assert.strictEqual(gateway.seen.length, 0);
+  });
+});
+
+describe("the relay layer", () => {
+  const noSecrets = Layer.succeed(
+    ServerSecretStore.ServerSecretStore,
+    ServerSecretStore.ServerSecretStore.of({
+      get: () => Effect.succeedNone,
+      set: () => Effect.void,
+      create: () => Effect.void,
+      getOrCreateRandom: () => Effect.succeed(new Uint8Array()),
+      remove: () => Effect.void,
+    }),
+  );
+  const startWithHttpsProxy = (value: string) =>
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(
+        Effect.sync(() => {
+          const before = process.env.https_proxy;
+          process.env.https_proxy = value;
+          return before;
+        }),
+        (before) =>
+          Effect.sync(() => {
+            if (before === undefined) delete process.env.https_proxy;
+            else process.env.https_proxy = before;
+          }),
+      );
+      return yield* Effect.exit(Layer.build(layer.pipe(Layer.provide(noSecrets))));
+    });
+
+  effectIt.effect("starts the relay behind a proxy written host:port", () =>
+    Effect.gen(function* () {
+      const started = yield* startWithHttpsProxy("127.0.0.1:3128");
+      assert.strictEqual(started._tag, "Success");
+      assert.isNotNull(liveRelay());
+    }).pipe(Effect.scoped),
+  );
+
+  effectIt.effect(
+    "leaves the server starting and the agents as before on a proxy that is no URL",
+    () =>
+      Effect.gen(function* () {
+        const started = yield* startWithHttpsProxy("not a proxy");
+        assert.strictEqual(started._tag, "Success");
+        assert.isNull(liveRelay());
+      }).pipe(Effect.scoped),
+  );
 });

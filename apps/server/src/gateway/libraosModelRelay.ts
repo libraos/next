@@ -180,13 +180,27 @@ export const listenRelay = (handler: NodeHttp.RequestListener) =>
     },
   );
 
+/** A proxy written `host:port` is plain HTTP to it, as curl and the agents read it. */
+const proxyUri = (value: string | undefined) => {
+  const proxy = value?.trim() ?? "";
+  return proxy === "" || /^[a-z][a-z\d+.-]*:\/\//i.test(proxy) ? proxy : `http://${proxy}`;
+};
+
 /**
  * Sends as the agents did on their own: HTTP/1.1, through HTTPS_PROXY / NO_PROXY when they name
- * one, since Claude Code, Codex and the rest honor them.
+ * one, since Claude Code, Codex and the rest honor them. Throws on a proxy that is not a URL.
  */
-export const relaySend = (): RelayUpstream["send"] => {
+export const relaySend = (env: NodeJS.ProcessEnv = process.env): RelayUpstream["send"] => {
   const undici = loadUndici();
-  const dispatcher = makeHttp1Dispatcher(undici, {}, {});
+  const dispatcher = makeHttp1Dispatcher(
+    undici,
+    {},
+    {
+      httpProxy: proxyUri(env.http_proxy ?? env.HTTP_PROXY),
+      httpsProxy: proxyUri(env.https_proxy ?? env.HTTPS_PROXY),
+      noProxy: env.no_proxy ?? env.NO_PROXY ?? "",
+    },
+  );
   return (url, options) => undici.request(url, { ...options, dispatcher });
 };
 
@@ -206,19 +220,19 @@ export const layer = Layer.effectDiscard(
           Effect.orElseSucceed(() => null),
         ),
       );
-    const handler = makeRelayHandler(tokens, {
-      origin: libraosGatewayOrigin,
-      send: relaySend(),
-      key,
-      proof: (input) => withSecrets(modelCallProof(input).pipe(Effect.orElseSucceed(() => null))),
-    });
     const server = yield* Effect.acquireRelease(
-      Effect.promise(() =>
-        listenRelay(handler).then(
-          (started) => Option.some(started),
-          () => Option.none(),
+      // A malformed proxy setting stops the relay here, never the server.
+      Effect.tryPromise(() =>
+        listenRelay(
+          makeRelayHandler(tokens, {
+            origin: libraosGatewayOrigin,
+            send: relaySend(),
+            key,
+            proof: (input) =>
+              withSecrets(modelCallProof(input).pipe(Effect.orElseSucceed(() => null))),
+          }),
         ),
-      ),
+      ).pipe(Effect.option),
       (started) => (Option.isSome(started) ? Effect.promise(started.value.close) : Effect.void),
     );
     if (Option.isNone(server)) {
