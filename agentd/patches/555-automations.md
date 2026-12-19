@@ -16,6 +16,7 @@
 - `apps/web/src/components/settings/settingsSearch.ts`, `apps/web/src/components/settings/SettingsSidebarNav.tsx`, `apps/web/src/routeTree.gen.ts`: the Settings → Automations page, its search entry and icon.
 - `apps/web/src/components/CommandPalette.tsx`: an "Open Automations" action, found by "run now" too.
 - `apps/{web,mobile}/src/i18n/translations/*.json`: the new copy.
+- `packages/client-runtime/src/state/runtime.ts`, `runtime.test.ts`: `rereadQuery`, a query's answer fetched now, which Discard checks before `remove` on web and phone (#612).
 - `apps/mobile/vite.config.ts`: run `EngineRouteScreen.test.tsx` in the jsdom project, so a test can read the notice an action leaves on screen (#612).
 - `pnpm-workspace.yaml`: let `@astrojs/mdx` take `markdown-satteri` 0.4. A resolve without the lockfile, as check:changed runs for a changed `package.json`, picks mdx 8.2, which asks for 0.5. The lockfile still holds 8.1.6.
 

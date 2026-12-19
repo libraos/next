@@ -5,13 +5,13 @@ import {
   cronSkippedMonthsNote,
   dueTimeInWords,
 } from "@t3tools/client-runtime/agentd/automations";
+import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   agentdScheduleDraftMatches,
   type AgentdScheduleDraft,
 } from "@t3tools/shared/agentdScheduleDraft";
 import * as Effect from "effect/Effect";
-import { AtomRegistry } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -28,15 +28,8 @@ import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-
 import { useScheduleAction } from "./useScheduleAction";
 
 /** Engine's list read again now, or null when it can't be read in time. */
-const readSchedulesAgain = (atom: ReturnType<typeof agentdEnvironment.schedules>) => {
-  appAtomRegistry.refresh(atom);
-  return Effect.runPromise(
-    AtomRegistry.getResult(appAtomRegistry, atom, { suspendOnWaiting: true }).pipe(
-      Effect.timeout("10 seconds"),
-      Effect.orElseSucceed(() => null),
-    ),
-  );
-};
+const readSchedulesAgain = (atom: ReturnType<typeof agentdEnvironment.schedules>) =>
+  Effect.runPromise(rereadQuery(appAtomRegistry, atom));
 
 /**
  * The automation a thread's agent drafted with Engine's `schedule_draft`, on the phone. Engine keeps
