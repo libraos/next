@@ -20,7 +20,7 @@ import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 // with a Next key. Like the sign-in it sits beside, the private key never leaves this server.
 
 export const PROOF_KEY_SECRET_NAME = "libraos-device-proof-key";
-export const PROOF_KEY_ROUTE = "/v1/device/proof-key";
+const PROOF_KEY_ROUTE = "/v1/device/proof-key";
 const BIND_TIMEOUT = Duration.seconds(20);
 
 const ProofKey = Schema.Struct({
@@ -107,16 +107,18 @@ export const forgetProofKey = Effect.fn("DeviceProofKey.forget")(function* () {
 
 export type ProofKeyBinding = ProofKey["binding"] | "unanswered";
 
+const proofKeyUrl = (consoleUrl: string) => `${consoleUrl.replace(/\/+$/, "")}${PROOF_KEY_ROUTE}`;
+
 /**
- * Binds this sign-in's proof key to its device session (`accessToken`), making one first when
- * `fresh` (a new sign-in) or none is kept. Console keeps the first key bound, and binding it again
- * is a yes; `taken` means another was bound first, which only signing in again replaces. Never
- * fails: `unanswered` leaves the key to bind at the next start.
+ * The binding's first half, on the server that keeps the key: the kept key's binding when it is
+ * settled, else a proof for Console's binding route, made by the key (a new one when `fresh` or
+ * none is kept). `unanswered` when the key could not be kept.
  */
-export const bindProofKey = Effect.fn("DeviceProofKey.bind")(function* (input: {
+export const bindingProof = Effect.fn("DeviceProofKey.bindingProof")(function* (input: {
   readonly consoleUrl: string;
-  readonly accessToken: string;
   readonly fresh: boolean;
+  /** A proof even for a settled key, as for a sign-in that may be another than it was bound to. */
+  readonly again?: boolean;
 }) {
   const kept = input.fresh ? null : yield* readProofKey();
   const key = kept ?? newProofKey();
@@ -125,37 +127,76 @@ export const bindProofKey = Effect.fn("DeviceProofKey.bind")(function* (input: {
       Effect.as(true),
       Effect.orElseSucceed(() => false),
     );
-    if (!stored) return "unanswered" as const;
+    if (!stored) return { binding: "unanswered" } as const;
   }
-  if (key.binding !== "new") return key.binding;
-  const url = `${input.consoleUrl.replace(/\/+$/, "")}${PROOF_KEY_ROUTE}`;
+  if (key.binding !== "new" && input.again !== true) return { binding: key.binding } as const;
   const proof = signDpopProof({
     key,
     method: "POST",
-    url,
+    url: proofKeyUrl(input.consoleUrl),
     nowMillis: yield* Clock.currentTimeMillis,
   });
+  return { binding: "new", proof } as const;
+});
+
+/**
+ * The second half, wherever the sign-in's token is: Console's answer to the proof. The first key
+ * bound wins, and binding it again is a yes; its only conflict is `proof_key_bound`.
+ */
+export const sendBindingProof = Effect.fn("DeviceProofKey.sendBindingProof")(function* (input: {
+  readonly consoleUrl: string;
+  readonly accessToken: string;
+  readonly proof: string;
+}) {
   const http = yield* HttpClient.HttpClient;
   const status = yield* http
     .execute(
-      HttpClientRequest.post(url).pipe(
+      HttpClientRequest.post(proofKeyUrl(input.consoleUrl)).pipe(
         HttpClientRequest.acceptJson,
         HttpClientRequest.bearerToken(input.accessToken),
-        HttpClientRequest.setHeader("DPoP", proof),
+        HttpClientRequest.setHeader("DPoP", input.proof),
       ),
     )
     .pipe(
       // The bearer must not follow a redirect elsewhere.
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-      // Its only conflict is proof_key_bound.
       Effect.map((response) => response.status),
       Effect.timeout(BIND_TIMEOUT),
       Effect.orElseSucceed(() => 0),
     );
-  const binding = status >= 200 && status < 300 ? "bound" : status === 409 ? "taken" : null;
-  if (binding === null) return "unanswered" as const;
-  yield* writeProofKey({ ...key, binding }).pipe(Effect.ignore);
+  return status >= 200 && status < 300
+    ? ("bound" as const)
+    : status === 409
+      ? ("taken" as const)
+      : ("unanswered" as const);
+});
+
+/** Keeps Console's answer beside the key; an unanswered binding is asked again later. */
+export const recordBinding = Effect.fn("DeviceProofKey.recordBinding")(function* (
+  binding: ProofKeyBinding,
+) {
+  if (binding !== "bound" && binding !== "taken") return;
+  const kept = yield* readProofKey();
+  if (kept !== null && kept.binding !== binding) {
+    yield* writeProofKey({ ...kept, binding }).pipe(Effect.ignore);
+  }
+});
+
+/**
+ * Binds this sign-in's proof key to its device session (`accessToken`), making one first when
+ * `fresh` (a new sign-in) or none is kept. `taken` means another was bound first, which only
+ * signing in again replaces. Never fails: `unanswered` leaves the key to bind at the next start.
+ */
+export const bindProofKey = Effect.fn("DeviceProofKey.bind")(function* (input: {
+  readonly consoleUrl: string;
+  readonly accessToken: string;
+  readonly fresh: boolean;
+}) {
+  const first = yield* bindingProof(input);
+  if (!("proof" in first)) return first.binding;
+  const binding = yield* sendBindingProof({ ...input, proof: first.proof });
+  yield* recordBinding(binding);
   return binding;
 });
 

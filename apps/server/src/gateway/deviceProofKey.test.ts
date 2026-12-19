@@ -7,6 +7,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import {
+  bindingProof,
   bindProofKey,
   modelCallProof,
   newProofKey,
@@ -14,6 +15,7 @@ import {
   proofKeyRefused,
   proofPublicJwk,
   readProofKey,
+  recordBinding,
   signDpopProof,
 } from "./deviceProofKey.ts";
 
@@ -196,6 +198,26 @@ describe("bindProofKey", () => {
         );
         assert.isFalse(yield* run(proofKeyRefused));
       }),
+  );
+
+  it.effect("a Cloud workspace's server makes a proof for each sign-in that hands it a key", () =>
+    Effect.gen(function* () {
+      const { sent, run } = harness([200]);
+      yield* run(bindProofKey({ consoleUrl: CONSOLE, accessToken: SESSION_TOKEN, fresh: true }));
+      const kept = yield* run(readProofKey());
+      // Settled: no proof, unless the sign-in may be another than the one it was bound to.
+      assert.deepStrictEqual(yield* run(bindingProof({ consoleUrl: CONSOLE, fresh: false })), {
+        binding: "bound",
+      });
+      const again = yield* run(bindingProof({ consoleUrl: CONSOLE, fresh: false, again: true }));
+      assert.isTrue("proof" in again);
+      const proof = "proof" in again ? again.proof : "";
+      assert.deepStrictEqual(decodeSegment(proof.split(".")[0]).jwk, proofPublicJwk(kept!));
+      // The computer holding the workspace's sign-in sends it; the answer is kept inside.
+      yield* run(recordBinding("taken"));
+      assert.isTrue(yield* run(proofKeyRefused));
+      assert.strictEqual(sent.length, 1);
+    }),
   );
 
   it.effect("the private key stays in the secret store, never in what is sent", () =>

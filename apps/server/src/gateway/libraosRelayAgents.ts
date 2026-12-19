@@ -34,7 +34,7 @@ export interface RelayRoute {
  * The instance's variables and settings with the key swapped for the token and the Gateway's
  * address for the relay's; unchanged when it does not send the connected key.
  */
-export function relayedInstance<Config>(
+function relayedInstance<Config>(
   input: { readonly environment: ResolvedProviderInstanceEnvironment; readonly config: Config },
   route: RelayRoute,
 ): { readonly environment: ResolvedProviderInstanceEnvironment; readonly config: Config } {

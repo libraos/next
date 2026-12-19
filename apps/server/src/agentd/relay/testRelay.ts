@@ -9,6 +9,7 @@ import { RELAY_SUBPROTOCOL, relayTokenProtocol } from "@t3tools/relay-session/ro
 import { SecureSession } from "@t3tools/relay-session/session";
 import type * as Undici from "undici";
 
+import { verifyDpopProof } from "@t3tools/shared/dpop";
 import { loadUndici } from "../../outboundHttp.ts";
 import { WebSocketServer, type WebSocket as WsSocket } from "ws";
 
@@ -196,6 +197,8 @@ export const startTestRelay = async () => {
     revoked: boolean;
   };
   let gatewayKeys: Array<GatewayKey> | null = null;
+  // Device proof keys bound to a sign-in (cloud#917): the first one wins.
+  const proofKeys: Array<{ readonly session: string; readonly thumbprint: string }> = [];
   // The status the next key deletions answer instead of revoking, as a Console that refuses them.
   const keyDeleteAnswers: Array<number> = [];
   // By key id: the status every deletion of that key answers instead of revoking it.
@@ -466,6 +469,29 @@ export const startTestRelay = async () => {
         JSON.stringify({ host_id: made.id, host_token: made.token, name: "computer" }),
       );
     }
+    if (
+      gatewayKeys !== null &&
+      request.method === "POST" &&
+      request.url === "/v1/device/proof-key"
+    ) {
+      const signIn = signInOf(request);
+      if (signIn === undefined) return json(response, 401, { error: "unauthorized" });
+      const proof = verifyDpopProof({
+        proof: request.headers.dpop as string | undefined,
+        method: "POST",
+        url: `http://127.0.0.1:${String((server.address() as NodeNet.AddressInfo).port)}/v1/device/proof-key`,
+        // The fake checks the key, method, URL and signature, not the clock.
+        nowEpochSeconds: 0,
+        maxAgeSeconds: Number.MAX_SAFE_INTEGER,
+      });
+      if (!proof.ok) return json(response, 400, { error: "invalid_dpop" });
+      const bound = proofKeys.find((each) => each.session === signIn.session);
+      if (bound !== undefined && bound.thumbprint !== proof.thumbprint)
+        return json(response, 409, { error: "proof_key_bound" });
+      if (bound === undefined)
+        proofKeys.push({ session: signIn.session, thumbprint: proof.thumbprint });
+      return json(response, 200, { bound: true });
+    }
     if (gatewayKeys !== null && request.url?.startsWith("/v1/gateway-keys")) {
       const signIn = signInOf(request);
       if (signIn === undefined) return json(response, 401, { error: "unauthorized" });
@@ -589,6 +615,8 @@ export const startTestRelay = async () => {
     makeGatewayKeys: () => void (gatewayKeys ??= []),
     /** Each Gateway key made, with the request that named it, and whether it was revoked. */
     gatewayKeys: () => [...(gatewayKeys ?? [])],
+    /** Each sign-in's bound device proof key, by its RFC 7638 thumbprint. */
+    proofKeys: () => [...proofKeys],
     /** The next key deletions answer these statuses, one each, and revoke nothing. */
     refuseGatewayKeyDeletes: (...statuses: ReadonlyArray<number>) =>
       void keyDeleteAnswers.push(...statuses),
