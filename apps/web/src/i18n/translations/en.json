@@ -9668,6 +9668,7 @@
   "8a79f8db0d916279": "a day",
   "6cba79f204fdf554": "a month",
   "0eadf4cab66aa627": "Spending limit period",
+  "4ee1cceb9fb99425": "Open API keys",
   "3a43ee90ccebf99b": "Cloud workspaces",
   "10b711843f7b186a": "A workspace is a machine in the cloud that keeps running while this computer is off. LibraOS runs it for your account.",
   "3e94ae32ede4b5ab": "A workspace is a machine in the cloud with LibraOS Engine inside it. It keeps running when this computer sleeps, and it’s billed by the hour up to its spending limit.",
@@ -9804,14 +9805,6 @@
   "d52442a6b1b7240e": "Accept LibraOS Engine’s agreement first: set up LibraOS Engine on this page.",
   "6c3f12e5d1616aea": "There’s no room left under your budget to run a workspace.",
   "f1d54b1ff3c1ab27": "LibraOS Engine says a workspace can’t be opened now.",
-  "c855d10e2547086a": [
-    "Removed ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The gateway confirmed it holds nothing more of it."
-  ],
   "5715e209d9b5b718": [
     "Removed ",
     {
@@ -9819,6 +9812,22 @@
       "v": "v"
     },
     " from this computer, but the gateway didn’t confirm. It may still be running and billed: check your LibraOS account."
+  ],
+  "513e39e9f2646f8d": [
+    "Removed ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c855d10e2547086a": [
+    "Removed ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". The gateway confirmed it holds nothing more of it."
   ],
   "53bebceb0f55e804": [
     "Checking ",
@@ -10025,7 +10034,6 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Details of ", ["name"]],
-  "4ee1cceb9fb99425": "Open API keys",
   "a3fdd12da050f707": "Open My computers",
   "871625f40ba78a3d": "Close dash",
   "ec4f4829528daad0": "Close terminal",
@@ -10088,6 +10096,22 @@
   "f0b1e0b1a8bcb0e6": "LibraOS Engine asks you to read this before you allow it:",
   "f3f106894260ac32": "Your own AI sessions on this computer can then check on it, start and follow tasks, run commands inside it that can read the keys you put there, forward its ports, and save or wake it; removing it, its spending limit and its credentials stay yours.",
   "8edfbcfa6415dec8": "Allow",
+  "e08d2dacf63fa6a4": [
+    "LibraOS didn’t revoke the key “",
+    ["key"],
+    "” that workspace ",
+    ["name"],
+    " was given, so it still works. Revoke it on the API keys page in LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "LibraOS didn’t revoke the key “",
+    ["key"],
+    "” (",
+    ["hint"],
+    "…) that workspace ",
+    ["name"],
+    " was given, so it still works. Revoke it on the API keys page in LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "An earlier connection of workspace ",
     {
@@ -10128,6 +10152,15 @@
   ],
   "9ec433045537acfc": "Check again",
   "187070fd9940163c": "It’s removed",
+  "6a138815fdc8494f": [
+    "It’s on the LibraOS account ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "It’s revoked",
   "4ecbe85f7c82f1e3": "Check",
   "cf7c73410315c8c6": "Clear",
   "8f5e3aa9a5952dd7": "These stay inside the workspace through save and wake until you clear them. Nothing is shown back once saved.",
@@ -10191,13 +10224,6 @@
     " was removed, and this computer can no longer ask. Remove it on My computers in LibraOS, and revoke the key “",
     ["key"],
     "” on the API keys page in LibraOS Console."
-  ],
-  "e08d2dacf63fa6a4": [
-    "LibraOS didn’t revoke the key “",
-    ["key"],
-    "” that workspace ",
-    ["name"],
-    " was given, so it still works. Revoke it on the API keys page in LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "The server in workspace ",

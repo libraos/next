@@ -9760,6 +9760,7 @@
   "8a79f8db0d916279": "per dag",
   "6cba79f204fdf554": "per månad",
   "0eadf4cab66aa627": "Period för utgiftsgränsen",
+  "4ee1cceb9fb99425": "Öppna API keys",
   "3a43ee90ccebf99b": "Molnarbetsytor",
   "10b711843f7b186a": "En arbetsyta är en maskin i molnet som fortsätter att köras medan den här datorn är avstängd. LibraOS kör den för ditt konto.",
   "3e94ae32ede4b5ab": "En arbetsyta är en maskin i molnet med LibraOS Engine i. Den fortsätter köra när den här datorn sover och debiteras per timme upp till sin utgiftsgräns.",
@@ -9894,19 +9895,26 @@
   "d52442a6b1b7240e": "Godkänn först LibraOS Engines avtal: konfigurera LibraOS Engine på den här sidan.",
   "6c3f12e5d1616aea": "Det finns inget utrymme kvar i din budget för att köra en arbetsyta.",
   "f1d54b1ff3c1ab27": "LibraOS Engine säger att en arbetsyta inte kan öppnas nu.",
-  "c855d10e2547086a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " togs bort. Gatewayen bekräftade att den inte har något kvar av den."
-  ],
   "5715e209d9b5b718": [
     {
       "i": 1,
       "v": "v"
     },
     " togs bort från den här datorn, men gatewayen bekräftade det inte. Den kan fortfarande köra och debiteras: kontrollera ditt LibraOS-konto."
+  ],
+  "513e39e9f2646f8d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " togs bort."
+  ],
+  "c855d10e2547086a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " togs bort. Gatewayen bekräftade att den inte har något kvar av den."
   ],
   "53bebceb0f55e804": [
     "Checkar ut ",
@@ -10113,7 +10121,6 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Arbetsyta ", ["name"]],
   "8ba8f98cd6ef40b9": ["Detaljer för ", ["name"]],
-  "4ee1cceb9fb99425": "Öppna API keys",
   "a3fdd12da050f707": "Öppna My computers",
   "871625f40ba78a3d": "Stäng instrumentpanelen",
   "ec4f4829528daad0": "Stäng terminalen",
@@ -10176,6 +10183,22 @@
   "f0b1e0b1a8bcb0e6": "LibraOS Engine ber dig läsa det här innan du tillåter det:",
   "f3f106894260ac32": "Dina egna AI-sessioner på den här datorn kan då kontrollera den, starta och följa uppgifter, köra kommandon inuti den som kan läsa nycklarna du lagt där, vidarebefordra dess portar och spara eller väcka den; att ta bort den, dess utgiftsgräns och dess inloggningsuppgifter förblir dina.",
   "8edfbcfa6415dec8": "Tillåt",
+  "e08d2dacf63fa6a4": [
+    "LibraOS återkallade inte nyckeln ”",
+    ["key"],
+    "” som workspace ",
+    ["name"],
+    " fick, så den fungerar fortfarande. Återkalla den på sidan API keys i LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "LibraOS återkallade inte nyckeln ”",
+    ["key"],
+    "” (",
+    ["hint"],
+    "…) som workspace ",
+    ["name"],
+    " fick, så den fungerar fortfarande. Återkalla den på sidan API keys i LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "En tidigare anslutning för arbetsytan ",
     {
@@ -10215,6 +10238,15 @@
   ],
   "9ec433045537acfc": "Kontrollera igen",
   "187070fd9940163c": "Den är borttagen",
+  "6a138815fdc8494f": [
+    "Den finns på LibraOS-kontot ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "Den är återkallad",
   "4ecbe85f7c82f1e3": "Kontrollera",
   "cf7c73410315c8c6": "Rensa",
   "8f5e3aa9a5952dd7": "De stannar i arbetsytan när den sparas och väcks, tills du rensar dem. När de väl är sparade visas de aldrig igen.",
@@ -10278,13 +10310,6 @@
     " togs bort, och den här datorn kan inte längre fråga. Ta bort den under My computers i LibraOS och återkalla nyckeln ”",
     ["key"],
     "” på sidan API keys i LibraOS Console."
-  ],
-  "e08d2dacf63fa6a4": [
-    "LibraOS återkallade inte nyckeln ”",
-    ["key"],
-    "” som workspace ",
-    ["name"],
-    " fick, så den fungerar fortfarande. Återkalla den på sidan API keys i LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "Servern i arbetsytan ",

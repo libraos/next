@@ -9822,6 +9822,7 @@
   "8a79f8db0d916279": "al día",
   "6cba79f204fdf554": "al mes",
   "0eadf4cab66aa627": "Periodo del límite de gasto",
+  "4ee1cceb9fb99425": "Abrir API keys",
   "3a43ee90ccebf99b": "Espacios de trabajo en la nube",
   "10b711843f7b186a": "Un espacio de trabajo es una máquina en la nube que sigue funcionando mientras este ordenador está apagado. LibraOS lo ejecuta para tu cuenta.",
   "3e94ae32ede4b5ab": "Un espacio de trabajo es una máquina en la nube con LibraOS Engine dentro. Sigue funcionando cuando este equipo se suspende y se factura por hora hasta su límite de gasto.",
@@ -9956,19 +9957,26 @@
   "d52442a6b1b7240e": "Acepta primero el acuerdo de LibraOS Engine: configura LibraOS Engine en esta página.",
   "6c3f12e5d1616aea": "No queda margen en tu presupuesto para ejecutar un espacio de trabajo.",
   "f1d54b1ff3c1ab27": "LibraOS Engine indica que ahora no se puede abrir un espacio de trabajo.",
-  "c855d10e2547086a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " quitado. La pasarela confirmó que ya no conserva nada de él."
-  ],
   "5715e209d9b5b718": [
     {
       "i": 1,
       "v": "v"
     },
     " se quitó de este equipo, pero la pasarela no lo confirmó. Puede seguir ejecutándose y facturándose: revisa tu cuenta de LibraOS."
+  ],
+  "513e39e9f2646f8d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quitado."
+  ],
+  "c855d10e2547086a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " quitado. La pasarela confirmó que ya no conserva nada de él."
   ],
   "53bebceb0f55e804": [
     "Extrayendo ",
@@ -10175,7 +10183,6 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Espacio de trabajo ", ["name"]],
   "8ba8f98cd6ef40b9": ["Detalles de ", ["name"]],
-  "4ee1cceb9fb99425": "Abrir API keys",
   "a3fdd12da050f707": "Abrir My computers",
   "871625f40ba78a3d": "Cerrar panel",
   "ec4f4829528daad0": "Cerrar terminal",
@@ -10238,6 +10245,22 @@
   "f0b1e0b1a8bcb0e6": "LibraOS Engine te pide que leas esto antes de permitirlo:",
   "f3f106894260ac32": "Tus propias sesiones de IA en este equipo podrán consultarlo, iniciar y seguir tareas, ejecutar comandos dentro que pueden leer las claves que pusiste ahí, reenviar sus puertos y guardarlo o reactivarlo; eliminarlo, su límite de gasto y sus credenciales siguen siendo cosa tuya.",
   "8edfbcfa6415dec8": "Permitir",
+  "e08d2dacf63fa6a4": [
+    "LibraOS no revocó la clave “",
+    ["key"],
+    "” que recibió el workspace ",
+    ["name"],
+    ", así que sigue funcionando. Revócala en la página API keys de LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "LibraOS no revocó la clave “",
+    ["key"],
+    "” (",
+    ["hint"],
+    "…) que recibió el workspace ",
+    ["name"],
+    ", así que sigue funcionando. Revócala en la página API keys de LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "Es posible que una conexión anterior del espacio de trabajo ",
     {
@@ -10277,6 +10300,15 @@
   ],
   "9ec433045537acfc": "Volver a comprobar",
   "187070fd9940163c": "Ya está eliminado",
+  "6a138815fdc8494f": [
+    "Está en la cuenta de LibraOS ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "Ya está revocada",
   "4ecbe85f7c82f1e3": "Comprobar",
   "cf7c73410315c8c6": "Quitar",
   "8f5e3aa9a5952dd7": "Se quedan dentro del espacio de trabajo al guardarlo y reactivarlo, hasta que las quites. Una vez guardadas, no se vuelven a mostrar.",
@@ -10340,13 +10372,6 @@
     " se quitó, y este equipo ya no puede preguntar. Quítalo en My computers en LibraOS y revoca la clave “",
     ["key"],
     "” en la página API keys de LibraOS Console."
-  ],
-  "e08d2dacf63fa6a4": [
-    "LibraOS no revocó la clave “",
-    ["key"],
-    "” que recibió el workspace ",
-    ["name"],
-    ", así que sigue funcionando. Revócala en la página API keys de LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "El servidor del espacio de trabajo ",

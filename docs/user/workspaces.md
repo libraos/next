@@ -119,8 +119,9 @@ connected with an older Next, or whose key was revoked) gets one when Next reach
 always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending
 gets it its key first, then sends with the model you chose. The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
-revoke it. **Disconnect** revokes it too; if LibraOS refuses, the workspace's row names the key
-for you to revoke there. If the workspace (or any machine you move a new thread to) doesn't have
+revoke it. **Disconnect** and **Remove** revoke it too. If LibraOS refuses, the app names the key,
+with the first characters the API keys page shows beside it, for you to revoke there, and keeps
+naming it, even after it restarts, until you choose **It’s revoked**. If the workspace (or any machine you move a new thread to) doesn't have
 the model you chose, the message box says what is missing, with **Retry**, and sends nothing. It
 never switches to another model by itself, so choose another one there if you want to go on without
 waiting. A Claude or ChatGPT subscription signs in on each machine, so the model picker says when

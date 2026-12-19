@@ -9848,6 +9848,7 @@
   "8a79f8db0d916279": "por dia",
   "6cba79f204fdf554": "por mês",
   "0eadf4cab66aa627": "Período do limite de gastos",
+  "4ee1cceb9fb99425": "Abrir API keys",
   "3a43ee90ccebf99b": "Workspaces na nuvem",
   "10b711843f7b186a": "Um workspace é uma máquina na nuvem que continua rodando enquanto este computador está desligado. O LibraOS o executa para sua conta.",
   "3e94ae32ede4b5ab": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua em execução quando este computador dorme e é cobrado por hora até o limite de gastos dele.",
@@ -9982,19 +9983,26 @@
   "d52442a6b1b7240e": "Aceite primeiro o contrato do LibraOS Engine: configure o LibraOS Engine nesta página.",
   "6c3f12e5d1616aea": "Não há mais espaço no seu orçamento para executar um workspace.",
   "f1d54b1ff3c1ab27": "O LibraOS Engine informa que não é possível abrir um workspace agora.",
-  "c855d10e2547086a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " removido. O gateway confirmou que não guarda mais nada dele."
-  ],
   "5715e209d9b5b718": [
     {
       "i": 1,
       "v": "v"
     },
     " foi removido deste computador, mas o gateway não confirmou. Ele pode ainda estar rodando e sendo cobrado: verifique sua conta LibraOS."
+  ],
+  "513e39e9f2646f8d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " removido."
+  ],
+  "c855d10e2547086a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " removido. O gateway confirmou que não guarda mais nada dele."
   ],
   "53bebceb0f55e804": [
     "Fazendo checkout de ",
@@ -10203,7 +10211,6 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Workspace ", ["name"]],
   "8ba8f98cd6ef40b9": ["Detalhes de ", ["name"]],
-  "4ee1cceb9fb99425": "Abrir API keys",
   "a3fdd12da050f707": "Abrir My computers",
   "871625f40ba78a3d": "Fechar painel",
   "ec4f4829528daad0": "Fechar terminal",
@@ -10266,6 +10273,22 @@
   "f0b1e0b1a8bcb0e6": "O LibraOS Engine pede que você leia isto antes de permitir:",
   "f3f106894260ac32": "Suas próprias sessões de IA neste computador poderão consultá-lo, iniciar e acompanhar tarefas, executar comandos dentro dele que podem ler as chaves que você colocou lá, encaminhar as portas dele e salvá-lo ou reativá-lo; removê-lo, o limite de gastos e as credenciais continuam sendo só seus.",
   "8edfbcfa6415dec8": "Permitir",
+  "e08d2dacf63fa6a4": [
+    "O LibraOS não revogou a chave “",
+    ["key"],
+    "” que o workspace ",
+    ["name"],
+    " recebeu, então ela ainda funciona. Revogue-a na página API keys do LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "O LibraOS não revogou a chave “",
+    ["key"],
+    "” (",
+    ["hint"],
+    "…) que o workspace ",
+    ["name"],
+    " recebeu, então ela ainda funciona. Revogue-a na página API keys do LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "Uma conexão anterior do workspace ",
     {
@@ -10305,6 +10328,15 @@
   ],
   "9ec433045537acfc": "Verificar novamente",
   "187070fd9940163c": "Já foi removido",
+  "6a138815fdc8494f": [
+    "Ela está na conta do LibraOS ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "Já foi revogada",
   "4ecbe85f7c82f1e3": "Verificar",
   "cf7c73410315c8c6": "Limpar",
   "8f5e3aa9a5952dd7": "Elas ficam dentro do workspace ao salvar e reativar, até você limpá-las. Depois de salvas, nunca são mostradas de novo.",
@@ -10368,13 +10400,6 @@
     " foi removido, e este computador não pode mais perguntar. Remova-o em My computers no LibraOS e revogue a chave “",
     ["key"],
     "” na página API keys do LibraOS Console."
-  ],
-  "e08d2dacf63fa6a4": [
-    "O LibraOS não revogou a chave “",
-    ["key"],
-    "” que o workspace ",
-    ["name"],
-    " recebeu, então ela ainda funciona. Revogue-a na página API keys do LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "O servidor do espaço de trabalho ",

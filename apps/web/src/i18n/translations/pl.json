@@ -10790,6 +10790,7 @@
   "8a79f8db0d916279": "dziennie",
   "6cba79f204fdf554": "miesięcznie",
   "0eadf4cab66aa627": "Okres limitu wydatków",
+  "4ee1cceb9fb99425": "Otwórz API keys",
   "3a43ee90ccebf99b": "Obszary robocze w chmurze",
   "10b711843f7b186a": "Przestrzeń robocza to maszyna w chmurze, która działa dalej, gdy ten komputer jest wyłączony. LibraOS uruchamia ją dla Twojego konta.",
   "3e94ae32ede4b5ab": "Przestrzeń robocza to maszyna w chmurze z LibraOS Engine w środku. Działa dalej, gdy ten komputer śpi, i jest rozliczana godzinowo do swojego limitu wydatków.",
@@ -10924,14 +10925,6 @@
   "d52442a6b1b7240e": "Najpierw zaakceptuj umowę LibraOS Engine: skonfiguruj LibraOS Engine na tej stronie.",
   "6c3f12e5d1616aea": "W Twoim budżecie nie ma już miejsca na uruchomienie przestrzeni roboczej.",
   "f1d54b1ff3c1ab27": "LibraOS Engine informuje, że teraz nie można otworzyć przestrzeni roboczej.",
-  "c855d10e2547086a": [
-    "Usunięto ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Brama potwierdziła, że nie przechowuje już niczego z niej."
-  ],
   "5715e209d9b5b718": [
     "Usunięto ",
     {
@@ -10939,6 +10932,22 @@
       "v": "v"
     },
     " z tego komputera, ale brama tego nie potwierdziła. Może nadal działać i być rozliczana: sprawdź swoje konto LibraOS."
+  ],
+  "513e39e9f2646f8d": [
+    "Usunięto ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "c855d10e2547086a": [
+    "Usunięto ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Brama potwierdziła, że nie przechowuje już niczego z niej."
   ],
   "53bebceb0f55e804": [
     "Pobieranie ",
@@ -11145,7 +11154,6 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Przestrzeń robocza ", ["name"]],
   "8ba8f98cd6ef40b9": ["Szczegóły ", ["name"]],
-  "4ee1cceb9fb99425": "Otwórz API keys",
   "a3fdd12da050f707": "Otwórz My computers",
   "871625f40ba78a3d": "Zamknij panel",
   "ec4f4829528daad0": "Zamknij terminal",
@@ -11208,6 +11216,22 @@
   "f0b1e0b1a8bcb0e6": "LibraOS Engine prosi o przeczytanie tego przed zezwoleniem:",
   "f3f106894260ac32": "Twoje własne sesje AI na tym komputerze będą mogły sprawdzać jej stan, uruchamiać i śledzić zadania, wykonywać w niej polecenia, które mogą odczytać umieszczone tam klucze, przekierowywać jej porty oraz zapisywać ją lub wybudzać; usunięcie, limit wydatków i dane uwierzytelniające pozostają w twoich rękach.",
   "8edfbcfa6415dec8": "Zezwól",
+  "e08d2dacf63fa6a4": [
+    "LibraOS nie unieważnił klucza „",
+    ["key"],
+    "”, który dostał workspace ",
+    ["name"],
+    ", więc nadal działa. Unieważnij go na stronie API keys w LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "LibraOS nie unieważnił klucza „",
+    ["key"],
+    "” (",
+    ["hint"],
+    "…), który dostał workspace ",
+    ["name"],
+    ", więc nadal działa. Unieważnij go na stronie API keys w LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "Wcześniejsze połączenie obszaru roboczego ",
     {
@@ -11247,6 +11271,15 @@
   ],
   "9ec433045537acfc": "Sprawdź ponownie",
   "187070fd9940163c": "Usunięto",
+  "6a138815fdc8494f": [
+    "Jest na koncie LibraOS ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "Unieważniono",
   "4ecbe85f7c82f1e3": "Sprawdź",
   "cf7c73410315c8c6": "Wyczyść",
   "8f5e3aa9a5952dd7": "Zostają w przestrzeni roboczej przy zapisaniu i wybudzeniu, dopóki ich nie wyczyścisz. Po zapisaniu nie są już nigdy pokazywane.",
@@ -11310,13 +11343,6 @@
     ", a ten komputer nie może już o to zapytać. Usuń go w My computers w LibraOS i unieważnij klucz „",
     ["key"],
     "” na stronie API keys w LibraOS Console."
-  ],
-  "e08d2dacf63fa6a4": [
-    "LibraOS nie unieważnił klucza „",
-    ["key"],
-    "”, który dostał workspace ",
-    ["name"],
-    ", więc nadal działa. Unieważnij go na stronie API keys w LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "Serwer w obszarze roboczym ",
