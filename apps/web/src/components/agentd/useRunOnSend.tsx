@@ -2,7 +2,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
 import { CircleAlertIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import type { DraftId } from "../../composerDraftStore";
@@ -14,7 +14,7 @@ import {
   type CloudRunProgress,
   finishRunOn,
   type RunOnEnd,
-  type SentTo,
+  type RunOnSent,
   startRunOn,
   useRunOnStore,
 } from "./cloudRun";
@@ -60,26 +60,22 @@ export function useRunOnSend(input: {
     else changed(end);
   }, [changed, draftId, ready, selections, send, sending, sendsTo]);
 
-  // The model and models of the Send that started the steps; Retry runs them again with them.
-  const sentRef = useRef<{ selection: ModelSelection | null; sentTo: SentTo } | null>(null);
-  const start = () => {
+  // Retry runs the steps again for the Send they failed for, which the store keeps with the
+  // failure: this view's own state is gone once the person opens another thread (core#2082).
+  const start = (sent: RunOnSent) => {
     if (draftId !== null && project !== null)
-      void startRunOn({ draftId, engine, source: project, ...sentRef.current });
+      void startRunOn({ draftId, engine, source: project, sent });
   };
   const intercept = (selection: ModelSelection | null) => {
     if (draftId === null || project === null) return false;
     if (progress !== undefined && progress.error === undefined) return true;
     if (pending === undefined) return false;
-    sentRef.current = {
-      selection,
-      sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() },
-    };
-    start();
+    start({ selection, sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() } });
     return true;
   };
 
   if (draftId === null || progress === undefined) return { intercept, bannerItem: null };
-  const failed = progress.error !== undefined;
+  const failed = progress.error;
   return {
     intercept,
     bannerItem: {
@@ -92,7 +88,7 @@ export function useRunOnSend(input: {
       ),
       title: <span aria-live="polite">{stepTitle(progress, pending?.kind === "cloud", gt)}</span>,
       ...(failed
-        ? { description: progress.error }
+        ? { description: failed.message }
         : progress.userCode
           ? {
               description: (
@@ -113,7 +109,7 @@ export function useRunOnSend(input: {
                 size="xs"
                 variant="outline"
                 onPointerDown={(event) => event.preventDefault()}
-                onClick={start}
+                onClick={() => start(failed.sent)}
               >
                 <T>Retry</T>
               </Button>

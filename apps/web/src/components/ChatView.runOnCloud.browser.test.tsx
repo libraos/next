@@ -367,6 +367,7 @@ it("drops a Cloud send when Run on changes before the workspace is ready", async
     draftId,
     engine: ENVIRONMENT_ID,
     source: readProject(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))!,
+    sent: { selection: null, sentTo: { choice: null, models: [] } },
   });
   await connecting(draftId);
   // What picking this machine in Run on does; the person then goes on typing for it.
@@ -797,7 +798,7 @@ it("uses a held workspace as it is, whatever model is sent with: the Send gets i
         draftId,
         engine: ENVIRONMENT_ID,
         source: readProject(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))!,
-        selection,
+        sent: { selection, sentTo: { choice: null, models: [selection] } },
       }),
     );
   }
@@ -1100,7 +1101,7 @@ async function newThreadOnSavedWorkspace({
   const other = EnvironmentId.make(`environment-build-box-${id}`);
   await using stack = new AsyncDisposableStack();
   stack.use(
-    installFakeEnvironment([], {
+    installFakeEnvironment([SAVED_THREAD], {
       extraProjects: [widget],
       acceptCommands: true,
       providers: [CODEX_PROVIDER, LIBRAOS_CLAUDE],
@@ -1228,6 +1229,7 @@ async function newThreadOnSavedWorkspace({
     giveKey: () => giveKey.resolve(),
     opened,
     draftOn,
+    router,
     [Symbol.asyncDispose]: () => app.disposeAsync(),
   };
 }
@@ -1426,6 +1428,30 @@ it.each([
   { when: "a second model added while it wakes", sentWith: GPT, added: FABLE },
   { when: "its provider ready", sentWith: GPT },
   { when: "its provider ready, and its host answering last", sentWith: GPT, grantLast: true },
+  // Retry after the wake failed and the person opened something else meanwhile (core#2082).
+  {
+    when: "its provider back but not ready, on Retry after leaving the failed draft",
+    sentWith: GPT,
+    unavailable: true,
+    retried: true,
+  },
+  {
+    when: "its provider back but not ready, the other way round, on Retry after leaving the failed draft",
+    sentWith: FABLE,
+    unavailable: true,
+    retried: true,
+  },
+  {
+    when: "a second model added while Retry wakes it, after leaving the failed draft",
+    sentWith: GPT,
+    added: FABLE,
+    retried: true,
+  },
+  {
+    when: "its provider ready, on Retry after leaving the failed draft",
+    sentWith: GPT,
+    retried: true,
+  },
 ] as const)(
   "Run on → Cloud on a saved workspace sends only to the models it was sent to, once its host allows it: $when",
   async (input) => {
@@ -1466,6 +1492,25 @@ it.each([
       expect(app.cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]),
     );
     expect(useCloudWakeStore.getState().queued).toEqual({});
+    if ("retried" in input) {
+      // The wake fails; the person opens another thread, comes back to the draft and retries.
+      app.cloud.control.woken.resolve({ refused: "Daily limit reached" });
+      await expect.element(page.getByText("Daily limit reached")).toBeVisible();
+      app.cloud.control.woken = Promise.withResolvers();
+      await act(() =>
+        app.router.navigate({
+          to: "/$environmentId/$threadId",
+          params: { environmentId: app.other, threadId: SAVED_THREAD.id },
+        }),
+      );
+      await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
+      await act(() =>
+        app.router.navigate({ to: "/draft/$draftId", params: { draftId: app.opened } }),
+      );
+      await vi.waitFor(() => expect(composerText()).toBe(text));
+      await page.getByRole("button", { name: "Retry", exact: true }).click();
+      await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(2));
+    }
 
     if (added !== null) {
       await userEvent.click(picker());

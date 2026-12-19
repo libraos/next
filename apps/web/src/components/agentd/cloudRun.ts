@@ -101,7 +101,8 @@ function writeCloudAccount(account: string, update: { limits?: CloudLimits; work
 export interface CloudRunProgress {
   readonly step: CloudRunStep | "send";
   readonly userCode?: string;
-  readonly error?: string;
+  /** Why a step failed, kept with the Send the steps ran for: Retry runs them again for it. */
+  readonly error?: { readonly message: string; readonly sent: RunOnSent };
 }
 
 interface RunOnState {
@@ -140,6 +141,15 @@ export const modelsKey = (models: ReadonlyArray<ModelSelection>) =>
 export interface SentTo {
   readonly choice: ReadonlyArray<ModelSelection> | null;
   readonly models: ReadonlyArray<ModelSelection>;
+}
+
+/**
+ * The Send that started the steps: the model the composer showed (null when none, and the
+ * machine's own default applies there), and what it went to.
+ */
+export interface RunOnSent {
+  readonly selection: ModelSelection | null;
+  readonly sentTo: SentTo;
 }
 
 /** How a Send that waited for its target ends; `unavailable-there` is on a machine, not Cloud. */
@@ -522,21 +532,18 @@ export async function startRunOn(input: {
   readonly draftId: DraftId;
   readonly engine: EnvironmentId | null;
   readonly source: EnvironmentProject;
-  /** The model the composer showed when the person sent; null when it showed none. */
-  readonly selection?: ModelSelection | null;
-  readonly sentTo?: SentTo;
+  readonly sent: RunOnSent;
 }) {
-  const { draftId, engine, source } = input;
-  const selection = input.selection?.instanceId && input.selection.model ? input.selection : null;
+  const { draftId, engine, source, sent } = input;
+  const selection = sent.selection?.instanceId && sent.selection.model ? sent.selection : null;
   const target = useRunOnStore.getState().targets[draftId];
   if (!target) return;
   dropPendingSend(draftId);
-  const sentTo = input.sentTo ?? null;
   const pending: PendingSend = {
     finishWatching: watchComposerSendEdits(draftId),
     projectRef: null,
     // With no model at Send, the machine's own default applies there (`start` below).
-    sentTo: selection === null && sentTo?.choice == null ? null : sentTo,
+    sentTo: selection === null && sent.sentTo.choice === null ? null : sent.sentTo,
     cloud: target.kind === "cloud",
   };
   pendingSends.set(draftId, pending);
@@ -598,7 +605,10 @@ export async function startRunOn(input: {
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
     setKeyed("progress", draftId, {
       step,
-      error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
+      error: {
+        message: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
+        sent,
+      },
     });
   }
 }
