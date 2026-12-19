@@ -19,6 +19,8 @@ import {
   type LibraosGatewayStatus,
   type LibraosNewTeam,
   type LibraosTeam,
+  type ProviderInstanceConfig,
+  type ProviderInstanceConfigMap,
   type LibraosTeamAccounts,
   type LibraosTeamBillingOnlyResult,
   type LibraosTeamInviteByLinkResult,
@@ -257,6 +259,59 @@ interface PendingSignIn {
   readonly done: Deferred.Deferred<LibraosGatewayStatus, LibraosGatewayError>;
   readonly fiber: Fiber.Fiber<unknown, unknown>;
 }
+
+/** The connection a sign-in replaces, as it was, so a failed one can put it back. */
+interface KeptConnection {
+  readonly key: string;
+  readonly account: Option.Option<Uint8Array>;
+  readonly enterprise: boolean;
+  readonly keyFile: boolean;
+  readonly handed: boolean;
+  readonly pending: boolean;
+  /** The Gateway agents' settings. */
+  readonly instances: ReadonlyMap<string, ProviderInstanceConfig>;
+  /** What the Pi agent's directory held of the files a connect writes; null without the directory. */
+  readonly piFiles: ReadonlyArray<readonly [name: string, text: string | null]> | null;
+  readonly models: ReadonlyArray<LibraosGatewayModel> | null;
+  readonly modelsUnavailable: string | null;
+  readonly refusal: string | null;
+  readonly notice: string | null;
+}
+
+// What writePiGatewayAgentDir writes; Pi keeps its sessions beside them.
+const PI_FILES = ["models.json", "settings.json"] as const;
+const GATEWAY_IDS: ReadonlySet<string> = new Set(Object.values(GATEWAY_INSTANCE_IDS));
+
+/**
+ * `instances` with the Gateway agents as `kept` had them. Settings read a stored secret back
+ * marked redacted, which a write takes as "keep what is stored now": unmarked, it is written.
+ */
+const withKeptGatewayInstances = (
+  instances: ProviderInstanceConfigMap,
+  keptById: ReadonlyMap<string, ProviderInstanceConfig>,
+): ProviderInstanceConfigMap => {
+  const written = (instance: ProviderInstanceConfig): ProviderInstanceConfig =>
+    instance.environment === undefined
+      ? instance
+      : {
+          ...instance,
+          environment: instance.environment.map((variable) => {
+            if (variable.valueRedacted !== true || variable.value === "") return variable;
+            const { valueRedacted: _omit, ...value } = variable;
+            return value;
+          }),
+        };
+  const next: Record<string, ProviderInstanceConfig> = {};
+  for (const [id, instance] of Object.entries(instances)) {
+    const before = keptById.get(id);
+    if (!GATEWAY_IDS.has(id)) next[id] = instance;
+    else if (before !== undefined) next[id] = written(before);
+  }
+  for (const [id, instance] of keptById) {
+    if (!Object.hasOwn(next, id)) next[id] = written(instance);
+  }
+  return next;
+};
 
 class KeyFileError extends Schema.TaggedError<KeyFileError>()("KeyFileError", {
   detail: Schema.String,
@@ -842,9 +897,122 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     return yield* status;
   });
 
+  // Read before a sign-in replaces the connected key, so a failed one restores it; removing it
+  // would sign the person out and delete Pi's directory, its sessions with it.
+  const keepConnection = Effect.fn("LibraosGateway.keepConnection")(
+    function* (key: string) {
+      const readIfThere = (file: string) =>
+        fs
+          .exists(file)
+          .pipe(
+            Effect.flatMap((there) => (there ? fs.readFileString(file) : Effect.succeed(null))),
+          );
+      const piFiles = (yield* fs.exists(piDir))
+        ? yield* Effect.forEach(PI_FILES, (name) =>
+            readIfThere(path.join(piDir, name)).pipe(Effect.map((text) => [name, text] as const)),
+          )
+        : null;
+      const instances = (yield* settings.getSettings).providerInstances;
+      const kept: KeptConnection = {
+        key,
+        account: yield* secrets.get(ACCOUNT_SECRET_NAME),
+        enterprise: yield* Ref.get(enterprise),
+        keyFile: yield* fs.exists(keyFile),
+        handed: yield* fs.exists(handedFile),
+        pending: yield* fs.exists(agentsPendingFile),
+        instances: new Map(Object.entries(instances).filter(([id]) => GATEWAY_IDS.has(id))),
+        piFiles,
+        models: yield* Ref.get(models),
+        modelsUnavailable: yield* Ref.get(modelsUnavailable),
+        refusal: yield* Ref.get(refusal),
+        notice: yield* Ref.get(notice),
+      };
+      return kept;
+    },
+    Effect.catch(storageFailure("read the connection a new sign-in would replace")),
+  );
+
+  // Each step on its own, so one that fails still leaves the others restored.
+  const restoreConnection = Effect.fn("LibraosGateway.restoreConnection")(function* (
+    kept: KeptConnection,
+  ) {
+    const step = <A, E>(what: string, effect: Effect.Effect<A, E>) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning(`LibraOS Gateway: could not restore ${what}`, { cause }),
+        ),
+      );
+    yield* FiberHandle.clear(modelRetry);
+    yield* FiberHandle.clear(mcpProbe);
+    yield* step(
+      "the LibraOS Gateway agents",
+      settings.updateProviderInstances((instances) =>
+        withKeptGatewayInstances(instances, kept.instances),
+      ),
+    );
+    if (kept.piFiles === null) {
+      yield* step(
+        "the Pi agent's directory",
+        Effect.gen(function* () {
+          for (const name of PI_FILES) {
+            yield* fs.remove(path.join(piDir, name), { force: true });
+            yield* fs.remove(path.join(piDir, `${name}.tmp`), { force: true });
+          }
+          if ((yield* fs.readDirectory(piDir)).length === 0) {
+            yield* fs.remove(piDir, { recursive: true });
+          }
+        }),
+      );
+    } else {
+      for (const [name, text] of kept.piFiles) {
+        const file = path.join(piDir, name);
+        yield* step(
+          `the Pi agent's ${name}`,
+          text === null
+            ? fs.remove(file, { force: true })
+            : fs
+                .writeFileString(`${file}.tmp`, text, { mode: 0o600 })
+                .pipe(Effect.andThen(fs.rename(`${file}.tmp`, file))),
+        );
+      }
+    }
+    const marker = (file: string, there: boolean) =>
+      there
+        ? fs
+            .makeDirectory(path.dirname(file), { recursive: true })
+            .pipe(Effect.andThen(fs.writeFileString(file, "")))
+        : fs.remove(file, { force: true });
+    yield* step("the agents' pending state", marker(agentsPendingFile, kept.pending));
+    yield* step("the handed key's marker", marker(handedFile, kept.handed));
+    yield* kept.keyFile
+      ? step("LibraOS Engine's key file", writeKeyFile(kept.key))
+      : step("LibraOS Engine's key file", fs.remove(keyFile, { force: true }));
+    yield* step(
+      "the LibraOS account",
+      Option.isSome(kept.account)
+        ? secrets.set(ACCOUNT_SECRET_NAME, kept.account.value)
+        : secrets.remove(ACCOUNT_SECRET_NAME),
+    );
+    yield* step(
+      "the LibraOS Gateway key",
+      secrets.set(GATEWAY_KEY_SECRET, textEncoder.encode(kept.key)),
+    );
+    const revision = yield* Ref.updateAndGet(keyRevision, (n) => n + 1);
+    yield* PubSub.publish(keyChanges, undefined);
+    yield* keepEnterprise(kept.enterprise);
+    yield* Ref.set(models, kept.models);
+    yield* Ref.set(modelsUnavailable, kept.modelsUnavailable);
+    yield* Ref.set(refusal, kept.refusal);
+    yield* Ref.set(notice, kept.notice);
+    if (kept.pending) yield* retryFillIn(revision);
+    else yield* probeMcp(kept.key);
+  });
+
   const connectKey = Effect.fn("LibraosGateway.connectKey")(function* (
     raw: string,
     account: StoredAccount | null,
+    /** A key connected here stays, as it was, if connecting this one fails. */
+    keepPrevious = false,
   ) {
     const parsed = readGatewayKey(raw);
     if ("problem" in parsed) return yield* fail(parsed.problem);
@@ -862,11 +1030,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         if ((yield* Ref.get(keyRevision)) !== before) {
           return yield* fail("The connected key changed during validation. Try again.");
         }
+        const previous = yield* readKey.pipe(Effect.orElseSucceed(() => null));
         // Unreadable counts as replaced: a rebuild costs a restart, a missed one a 401 per turn.
-        const replaced = yield* readKey.pipe(
-          Effect.map((previous) => Option.isSome(previous) && previous.value !== key),
-          Effect.orElseSucceed(() => true),
-        );
+        const replaced = previous === null || (Option.isSome(previous) && previous.value !== key);
+        const kept =
+          keepPrevious && previous !== null && Option.isSome(previous) && replaced
+            ? yield* keepConnection(previous.value)
+            : null;
         yield* fs
           .remove(handedFile, { force: true })
           .pipe(Effect.catch(storageFailure("forget the handed LibraOS Gateway key")));
@@ -917,7 +1087,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           }
         }).pipe(
           Effect.tapError(() =>
-            account === null ? Effect.void : removeLocal(null).pipe(Effect.ignore),
+            kept !== null
+              ? restoreConnection(kept)
+              : account === null
+                ? Effect.void
+                : removeLocal(null).pipe(Effect.ignore),
           ),
         );
         return revision;
@@ -1313,7 +1487,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   });
 
   // With the token: make a key and connect it, revoking it again if connecting fails, so a failed
-  // sign-in leaves nothing behind here or in LibraOS.
+  // sign-in leaves nothing behind here or in LibraOS, and a key connected before stays as it was.
   const connectWithToken = Effect.fn("LibraosGateway.connectWithToken")(function* (
     signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>,
   ) {
@@ -1329,7 +1503,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
     const created = parseGatewayKey(answer.body);
     if (created === null) return yield* fail("LibraOS answered with an unreadable Gateway key.");
-    yield* connectKey(created.key, { keyId: created.id, ...account }).pipe(
+    yield* connectKey(created.key, { keyId: created.id, ...account }, true).pipe(
       Effect.tapError(() => revokeInCloud(token, created.id).pipe(Effect.ignore)),
     );
     yield* keepSignIn(signedIn);

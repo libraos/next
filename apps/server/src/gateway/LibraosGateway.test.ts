@@ -42,7 +42,8 @@ import { mergeClaudeProcessEnvironment } from "../provider/Drivers/ClaudeHome.ts
 import { relayEndpoint } from "../agentd/relay/relayApi.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ProviderInstanceRegistryMutator } from "../provider/ProviderInstanceRegistryMutator.ts";
-import { ServerSettingsService } from "../serverSettings.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { layer as serverSettingsLayer, ServerSettingsService } from "../serverSettings.ts";
 import {
   CLAUDE_SETTING_SOURCES,
   claudeLaunchEndpointKey,
@@ -60,7 +61,11 @@ import {
   gatewayProviderInstances,
 } from "./gatewaySetup.ts";
 import * as GatewayKeyRestart from "./gatewayKeyRestart.ts";
-import { insideGateway, keepHandedGatewayKey } from "./handedGatewayKey.ts";
+import {
+  gatewayAgentsPendingFile,
+  insideGateway,
+  keepHandedGatewayKey,
+} from "./handedGatewayKey.ts";
 import * as LibraosGateway from "./LibraosGateway.ts";
 
 // Another family's model keeps its Gateway id, sits under its family and has no agent options.
@@ -183,6 +188,8 @@ function setup(
     readonly teams?: (path: string, method: string, body: string) => Response | undefined;
     /** What Console answers POST /v1/device/proof-key in turn; 404 when absent. */
     readonly proofKey?: ConsoleScript;
+    /** The server's own settings, kept in a file with their secrets apart, never ready. */
+    readonly realSettings?: boolean;
   } = {},
 ) {
   const consoleOrigin = options.consoleOrigin ?? "https://console.libraos.com";
@@ -356,6 +363,7 @@ function setup(
               ),
     );
   };
+  const config = ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" });
   const layer = Layer.effect(LibraosGateway.LibraosGateway, LibraosGateway.make()).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -404,28 +412,35 @@ function setup(
         Layer.succeed(CommandAvailability, (command: string) =>
           Effect.succeed(options.found?.includes(command) ?? false),
         ),
-        options.holdStartup || options.onUpsert
-          ? Layer.effect(
-              ServerSettingsService,
-              Effect.map(Effect.service(ServerSettingsService), (service) =>
-                ServerSettingsService.of({
-                  ...service,
-                  ...(options.holdStartup ? { ready: Effect.never } : {}),
-                  updateProviderInstance: (mutation, patch) =>
-                    service
-                      .updateProviderInstance(mutation, patch)
-                      .pipe(
-                        Effect.tap(() =>
-                          mutation.operation === "upsert" && options.onUpsert
-                            ? options.onUpsert(mutation.instanceId)
-                            : Effect.void,
+        options.realSettings
+          ? serverSettingsLayer.pipe(
+              Layer.provide(Layer.succeed(ServerSecretStore.ServerSecretStore, secretStore)),
+              Layer.provide(ManagedPolicy.layerTest(options.policy)),
+              Layer.provide(SqlitePersistence.layerMemory),
+              Layer.provide(config),
+            )
+          : options.holdStartup || options.onUpsert
+            ? Layer.effect(
+                ServerSettingsService,
+                Effect.map(Effect.service(ServerSettingsService), (service) =>
+                  ServerSettingsService.of({
+                    ...service,
+                    ...(options.holdStartup ? { ready: Effect.never } : {}),
+                    updateProviderInstance: (mutation, patch) =>
+                      service
+                        .updateProviderInstance(mutation, patch)
+                        .pipe(
+                          Effect.tap(() =>
+                            mutation.operation === "upsert" && options.onUpsert
+                              ? options.onUpsert(mutation.instanceId)
+                              : Effect.void,
+                          ),
                         ),
-                      ),
-                }),
-              ),
-            ).pipe(Layer.provide(ServerSettingsService.layerTest(options.settings)))
-          : ServerSettingsService.layerTest(options.settings),
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" }),
+                  }),
+                ),
+              ).pipe(Layer.provide(ServerSettingsService.layerTest(options.settings)))
+            : ServerSettingsService.layerTest(options.settings),
+        config,
         ManagedPolicy.layerTest(options.policy),
         // Makes the environment key a registration names; the server and the CLI provide it too.
         NodeCrypto.layer,
@@ -1692,6 +1707,97 @@ it.effect(
         JSON.parse(new TextDecoder().decode(secrets.get("libraos-device-proof-key"))).binding,
         "bound",
       );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "signing in again that fails to save keeps the earlier sign-in, its agents and Pi's sessions",
+  () => {
+    const { secrets, cloud, layer } = setup({
+      realSettings: true,
+      plans: { status: 200, body: onEnterprise },
+      proofKey: [{ status: 200, body: { bound: true } }],
+    });
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const settings = yield* ServerSettingsService;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const piDir = path.join(stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
+      const busyError = (file: string, method: string) =>
+        Effect.fail(
+          PlatformError.systemError({
+            _tag: "Busy",
+            module: "FileSystem",
+            method,
+            pathOrDescriptor: file,
+          }),
+        );
+      // The one file that is busy while signing in again, once.
+      let busy: string | null = null;
+      const gateway = yield* LibraosGateway.make().pipe(
+        Effect.provideService(
+          FileSystem.FileSystem,
+          FileSystem.FileSystem.of({
+            ...fs,
+            writeFileString: (file, text, options) => {
+              if (file !== busy) return fs.writeFileString(file, text, options);
+              busy = null;
+              return busyError(file, "writeFileString");
+            },
+            remove: (file, options) => {
+              if (file !== busy) return fs.remove(file, options);
+              busy = null;
+              return busyError(file, "remove");
+            },
+          }),
+        ),
+      );
+      yield* gateway.connect(GOOD_KEY);
+      keepStableSignIn(secrets, GOOD_KEY, true);
+      const claude = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.claude]!;
+      yield* settings.updateProviderInstance({
+        operation: "upsert",
+        instanceId: GATEWAY_INSTANCE_IDS.claude,
+        instance: { ...claude, enabled: false },
+      });
+      const session = path.join(piDir, "sessions", "--work--", "prior.jsonl");
+      yield* fs.makeDirectory(path.dirname(session), { recursive: true });
+      yield* fs.writeFileString(session, '{"type":"session","cwd":"/work"}\n');
+      const piModels = yield* fs.readFileString(path.join(piDir, "models.json"));
+      const before = (yield* settings.getSettings).providerInstances;
+      assert.isTrue((yield* gateway.status).signInAgain);
+
+      // Before the agents are rewritten (Pi's models.json), and after (their pending marker).
+      const failures = [
+        { file: path.join(piDir, "models.json.tmp"), message: "Pi agent's model list" },
+        { file: gatewayAgentsPendingFile(path, stateDir), message: "pending state" },
+      ];
+      for (const [round, failure] of failures.entries()) {
+        busy = failure.file;
+        yield* gateway.signInStart("connect");
+        const wait = yield* Effect.forkChild(gateway.signInWait);
+        yield* TestClock.adjust("5 seconds");
+        assert.include(failureText(yield* Effect.exit(Fiber.join(wait))), failure.message);
+        assert.isNull(busy);
+
+        const after = yield* gateway.status;
+        assert.isTrue(after.connected);
+        assert.isTrue(after.signInAgain);
+        assert.deepStrictEqual(after.account, { email: "jo@example.com", workspace: "Acme" });
+        assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), GOOD_KEY);
+        assert.isTrue(yield* fs.exists(session));
+        assert.strictEqual(yield* fs.readFileString(path.join(piDir, "models.json")), piModels);
+        // The agents as they were: the person's changes, and the stored key each one sends.
+        assert.deepStrictEqual((yield* settings.getSettings).providerInstances, before);
+        // The new key goes again in LibraOS; nothing is bound for a sign-in that did not stand.
+        assert.strictEqual(
+          cloud.filter((r) => r.method === "DELETE" && r.url === "/v1/gateway-keys/key_1").length,
+          round + 1,
+        );
+        assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 0);
+      }
     }).pipe(Effect.provide(layer));
   },
 );
