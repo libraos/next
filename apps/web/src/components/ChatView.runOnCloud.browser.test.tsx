@@ -271,7 +271,10 @@ async function mount(draftId: DraftId) {
   // AppRoot brings its own router.
   stack.use(await render(<AppRoot router={router} />, { router: false }));
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
-  await vi.waitFor(() => expect(readProject(scopeProjectRef(ENVIRONMENT_ID, HOME))).toBeTruthy());
+  // On a loaded host the projects arrive seconds after the composer, past waitFor's default.
+  await vi.waitFor(() => expect(readProject(scopeProjectRef(ENVIRONMENT_ID, HOME))).toBeTruthy(), {
+    timeout: 10_000,
+  });
   return stack.move();
 }
 
