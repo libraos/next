@@ -25,7 +25,7 @@ const MAX_ERROR_PAYLOAD_BYTES = 16_384;
 // Google's shape (LibraOS Gateway's) reads "Error 0, …, Status: ,". A message stops at the next
 // error, so the match stays linear.
 const API_ERROR =
-  /Error (\d{3}|0), Message: ((?:(?!, Status: |Error (?:\d{3}|0), Message: ).)+), Status: ([A-Z_]*|\d{3}[^,\n]*)/s;
+  /Error (\d{3}|0), Message: ((?:(?!, Status: |Error (?:\d{3}|0), Message: ).)+), Status: (\d{3}[^,\n]*|[A-Z_]*)/s;
 // Antigravity 1.5 with a Google account writes "STATUS (code NNN): message".
 const STATUS_ERROR = /(?<![A-Z_])([A-Z_]+) \(code (\d{3})\): (\P{Cc}+)/u;
 // Newer Antigravity builds attach the HTTP JSON body (pretty-printed or compact) to the error step.

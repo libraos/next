@@ -279,6 +279,7 @@ describe("watchAntigravityPromptOutcome", () => {
         {
           class: "provider_error",
           message: "Bad Gateway: Failed to connect to backend API",
+          code: "502 Bad Gateway",
           retryable: true,
         },
       );
