@@ -164,12 +164,13 @@ it.effect("names Codex LibraOS Next only when its launch sends it to LibraOS Gat
     const probe = yield* makeCodexSkillsProbe().pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
     );
+    // The host's own override stays for other routes but never renames a Gateway launch.
     const launch = (launchArgs: string | undefined) =>
       probe({
         binaryPath: "codex",
         homePath: `/home-${helpers.length}`,
         cwd: "/w",
-        environment: {},
+        environment: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Host Codex" },
         ...(launchArgs === undefined ? {} : { launchArgs }),
       });
     const gateway = (base: string) =>
@@ -184,7 +185,7 @@ it.effect("names Codex LibraOS Next only when its launch sends it to LibraOS Gat
     ] as const) {
       yield* launch(launchArgs);
       const helper = helpers.at(-1)!;
-      assert.strictEqual(helper.originator, name, launchArgs);
+      assert.strictEqual(helper.originator, name === "T3 Code" ? "Host Codex" : name, launchArgs);
       assert.strictEqual(helper.clientName, name, launchArgs);
     }
   }).pipe(Effect.provideService(HostProcess.Platform, "linux"), Effect.scoped),

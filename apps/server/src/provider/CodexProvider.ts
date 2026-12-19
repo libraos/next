@@ -668,14 +668,19 @@ const codexClientName = (launchArgs: string | undefined): string =>
     ? LIBRAOS_CODEX_CLIENT_NAME
     : CODEX_CLIENT_NAME;
 
-/** Set originator at spawn; the pre-initialize refresh otherwise overwrites shared cache with plain-CLI models. */
+/**
+ * Set originator at spawn; the pre-initialize refresh otherwise overwrites shared cache with
+ * plain-CLI models. An inherited override wins elsewhere, never over LibraOS Gateway's own name.
+ */
 export const codexAppServerEnvironment = (
   environment: NodeJS.ProcessEnv | undefined,
   launchArgs?: string,
-): NodeJS.ProcessEnv => ({
-  CODEX_INTERNAL_ORIGINATOR_OVERRIDE: codexClientName(launchArgs),
-  ...environment,
-});
+): NodeJS.ProcessEnv => {
+  const name = codexClientName(launchArgs);
+  return name === LIBRAOS_CODEX_CLIENT_NAME
+    ? { ...environment, CODEX_INTERNAL_ORIGINATOR_OVERRIDE: name }
+    : { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: name, ...environment };
+};
 
 export function buildCodexInitializeParams(launchArgs?: string): CodexSchema.V1InitializeParams {
   const name = codexClientName(launchArgs);
