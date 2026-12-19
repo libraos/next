@@ -210,7 +210,8 @@ setting itself.
   now**): your message waits as queued and goes out once the workspace is back. If the wake is
   refused, for example at the spending limit, the line says why and your message stays in the box.
   If you move a new thread to another machine in **Run on** or change its models meanwhile, the
-  message stays in the box and goes nowhere until you send it again.
+  message stays in the box and goes nowhere until you send it again. The same holds if the model
+  you chose isn't ready on the workspace when it is back: it never goes to another model instead.
   The phone app doesn't wake a workspace yet: wake it from the computer first.
 - **Wake**, on a saved workspace's row, starts it again, and a workspace connected as a machine
   becomes reachable again.

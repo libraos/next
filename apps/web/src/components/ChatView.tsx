@@ -3154,11 +3154,20 @@ export default function ChatView(props: ChatViewProps) {
     noteThreadSend(activeThreadRef, isWorking);
     void onSend();
   };
-  const draftChangedWhilePreparing = () =>
+  const draftChangedWhilePreparing = (end: "edited" | "unavailable" = "edited") =>
     setThreadError(
       activeThread?.id ?? null,
-      gt`Draft changed while preparing this message. Review it and send again.`,
+      end === "unavailable"
+        ? gt`The model you chose isn’t available on your cloud workspace right now, so your message wasn’t sent. Choose a model and send again.`
+        : gt`Draft changed while preparing this message. Review it and send again.`,
     );
+  // agentd: a queued Send goes only to the models it was sent to, never a fallback (core#2082).
+  const composerSendsTo = () => {
+    const context = composerRef.current?.getSendContext();
+    return context === undefined
+      ? []
+      : (context.multipleModelSelections ?? [context.selectedModelSelection]);
+  };
   const gatewayOnSend = useGatewayOnSend({
     environmentId: providerEnvironmentId ?? null,
     label:
@@ -3169,6 +3178,7 @@ export default function ChatView(props: ChatViewProps) {
     selectedInstanceId: activeProviderInstanceId,
     draftTarget: composerDraftTarget,
     selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
     ready: machineSendReady,
     send: sendNow,
     changed: draftChangedWhilePreparing,
@@ -3189,6 +3199,7 @@ export default function ChatView(props: ChatViewProps) {
     machine: cloudMachine,
     draftTarget: composerDraftTarget,
     selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
     ready: machineSendReady,
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,

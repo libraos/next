@@ -36,7 +36,13 @@ import {
   withGatewayInstances,
 } from "./cloudGateway.logic";
 import { cloudMachinesAtom } from "./cloudMachines";
-import { type ModelSelections, reconnect, watchQueuedSend } from "./cloudWake";
+import {
+  type ModelSelections,
+  type QueuedSendEnd,
+  reconnect,
+  type SendsTo,
+  watchQueuedSend,
+} from "./cloudWake";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
 /** A Cloud workspace's machine here, and the environment beside LibraOS Engine that keeps it. */
@@ -203,7 +209,7 @@ export function useCloudGatewaySettings<S extends Pick<ServerSettings, "provider
 }
 
 /** By composer target: the check of a Send waiting for its machine's LibraOS models. */
-const watching = new Map<string, () => boolean>();
+const watching = new Map<string, () => QueuedSendEnd>();
 
 function dropQueuedSend(key: string) {
   watching.get(key)?.();
@@ -212,27 +218,28 @@ function dropQueuedSend(key: string) {
 }
 
 /**
- * The models are there and the composer can send: true when the draft is as it was at Send and
- * still on the machine and project it was sent on.
+ * The models are there and the composer can send: ready when the draft is as it was at Send, still
+ * on the machine and project it was sent on, and goes to the models it was sent to.
  */
-function finishQueuedSend(key: string): boolean {
+function finishQueuedSend(key: string): QueuedSendEnd {
   const finishWatching = watching.get(key);
   watching.delete(key);
   setKeyed("queued", key, null);
-  return finishWatching?.() === true;
+  return finishWatching?.() ?? "edited";
 }
 
 /** Send with a LibraOS model the workspace lacks: the draft stays, queued, while it gets them. */
 function queueSendForGateway(
   target: ComposerThreadTarget,
   selections: ModelSelections,
+  sendsTo: SendsTo,
   machine: GatewayMachine,
 ): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchQueuedSend(target, selections, () => dropQueuedSend(key));
+  const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, ready: false });
   void provisionGateway(machine).then((error) => {
@@ -247,8 +254,7 @@ function queueSendForGateway(
 /**
  * A composer on a Cloud workspace with one of this computer's LibraOS models chosen that the
  * workspace lacks: Send gets the workspace its key, then goes out with that model, never another.
- * `selectedInstanceId` is the composer's model's provider now; `selections`, its multiple-model
- * choice; `ready`, that it can send.
+ * `selectedInstanceId` is the composer's model's provider now; `ready`, that it can send.
  */
 export function useGatewayOnSend(input: {
   readonly environmentId: EnvironmentId | null;
@@ -257,14 +263,15 @@ export function useGatewayOnSend(input: {
   readonly selectedInstanceId: string | null;
   readonly draftTarget: ComposerThreadTarget;
   readonly selections: ModelSelections;
+  readonly sendsTo: SendsTo;
   readonly ready: boolean;
   readonly send: () => void;
-  readonly changed: () => void;
+  readonly changed: (end: Exclude<QueuedSendEnd, "ready">) => void;
 }): {
   readonly intercept: (selection: ModelSelection | null) => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
-  const { borrowed, draftTarget, selections, ready, send, changed } = input;
+  const { borrowed, draftTarget, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
   const navigate = useNavigate();
   const machine = useGatewayMachine(input.environmentId);
@@ -279,14 +286,15 @@ export function useGatewayOnSend(input: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the queued draft once its machine lists the LibraOS models and the composer can send
   useEffect(() => {
     if (!back || !ready || pending) return;
-    if (finishQueuedSend(key)) send();
-    else changed();
+    const end = finishQueuedSend(key);
+    if (end === "ready") send();
+    else changed(end);
   }, [back, changed, key, pending, ready, send]);
 
   const intercept = (selection: ModelSelection | null) => {
     if (queued !== undefined) return true;
     if (machine === null || selection === null || !borrowed.has(selection.instanceId)) return false;
-    return queueSendForGateway(draftTarget, selections, machine);
+    return queueSendForGateway(draftTarget, selections, sendsTo, machine);
   };
   if (machine === null || (queued === undefined && !pending) || provision === undefined)
     return { intercept, bannerItem: null };

@@ -188,17 +188,33 @@ const placeOf = (target: ComposerThreadTarget) => {
 /** The composer's multiple-model choice, kept apart from its draft (`draftFanoutSelectionsAtom`). */
 export type ModelSelections = Atom.Atom<ReadonlyArray<ModelSelection> | null>;
 
+/** The models a Send goes to now, as the composer resolves them against its machine's providers. */
+export type SendsTo = () => ReadonlyArray<ModelSelection>;
+
+const modelsOf = (sendsTo: SendsTo) =>
+  sendsTo()
+    .map((each) => `${each.instanceId}\n${each.model}`)
+    .join("\n\n");
+
 /**
- * Watches a Send queued while its machine gets ready (a wake, its LibraOS models). Its check is true
- * when the draft, and the models it goes to, are as at Send and a new thread is where it was sent.
- * Moving the new thread calls `moved` at once: only a new Send goes there, as in Run on (core#2082).
+ * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; or its machine
+ * came back without one of its models ready, and the composer now resolves another one.
+ */
+export type QueuedSendEnd = "ready" | "edited" | "unavailable";
+
+/**
+ * Watches a Send queued while its machine gets ready (a wake, its LibraOS models): ready only when
+ * the draft, its models (`sendsTo`, which falls back when a provider comes back unavailable) and a
+ * new thread's place are as at Send. A move calls `moved` at once, as in Run on (core#2082).
  */
 export function watchQueuedSend(
   target: ComposerThreadTarget,
   selections: ModelSelections,
+  sendsTo: SendsTo,
   moved: () => void,
-): () => boolean {
+): () => QueuedSendEnd {
   const place = placeOf(target);
+  const models = modelsOf(sendsTo);
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
   let rechosen = false;
@@ -214,12 +230,13 @@ export function watchQueuedSend(
   return () => {
     stopWatchingPlace();
     stopWatchingChoice();
-    return finishEdits() === "ready" && !rechosen && placeOf(target) === place;
+    if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
+    return modelsOf(sendsTo) === models ? "ready" : "unavailable";
   };
 }
 
 /** By composer target: the check of a Send waiting for its machine to wake. */
-const watching = new Map<string, () => boolean>();
+const watching = new Map<string, () => QueuedSendEnd>();
 
 /**
  * Send in a thread whose workspace is saved: the draft stays in the composer, shown as queued,
@@ -229,13 +246,14 @@ const watching = new Map<string, () => boolean>();
 export function queueSendOnWake(
   target: ComposerThreadTarget,
   selections: ModelSelections,
+  sendsTo: SendsTo,
   machine: CloudMachine,
 ): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchQueuedSend(target, selections, () => dropQueuedSend(key));
+  const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
   void wakeCloudMachine(machine).then((error) => {
@@ -254,12 +272,12 @@ export function dropQueuedSend(key: string) {
 }
 
 /**
- * The machine is back and the composer can send: true when the draft is as it was at Send and
- * still on the machine and project it was sent on.
+ * The machine is back and the composer can send: ready when the draft is as it was at Send, still
+ * on the machine and project it was sent on, and goes to the models it was sent to.
  */
-export function finishQueuedSend(key: string): boolean {
+export function finishQueuedSend(key: string): QueuedSendEnd {
   const finishWatching = watching.get(key);
   watching.delete(key);
   setKeyed("queued", key, null);
-  return finishWatching?.() === true;
+  return finishWatching?.() ?? "edited";
 }

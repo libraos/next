@@ -44,6 +44,7 @@ import { agentdEnvironment } from "~/lib/agentdState";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
+import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope, readEnvironmentScopeDenied } from "~/state/session";
 import {
   CLAUDE_PROVIDER,
@@ -81,8 +82,13 @@ const machines = vi.hoisted(() => ({
 // Provider instances a machine leaves out of its config, by environment id.
 const hiddenProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
 
+// Provider instances a machine lists as unavailable, as while it loads them on startup.
+const unavailableProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
+
 // Each new thread's first message by the machine it went to: the fake socket serves them all alike.
-const launchedOn = vi.hoisted(() => [] as Array<{ machine: string; text: string }>);
+const launchedOn = vi.hoisted(
+  () => [] as Array<{ machine: string; text: string; instance: string; model: string }>,
+);
 
 // The socket is the only fake layer. Each connection is the machine it was added as, all served
 // by the same fake socket.
@@ -125,9 +131,23 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
                     ),
                   ),
                 },
-                providers: config.providers.filter(
-                  (provider) => !hiddenProviders.get(environmentId)?.includes(provider.instanceId),
-                ),
+                providers: config.providers
+                  .filter(
+                    (provider) =>
+                      !hiddenProviders.get(environmentId)?.includes(provider.instanceId),
+                  )
+                  .map((provider) =>
+                    unavailableProviders.get(environmentId)?.includes(provider.instanceId)
+                      ? {
+                          ...provider,
+                          enabled: false,
+                          availability: "unavailable" as const,
+                          status: "error" as const,
+                          models: [],
+                          unavailableReason: "Loading",
+                        }
+                      : provider,
+                  ),
               });
               const subscribeServerConfig = () =>
                 Stream.map(lease.session.subscribeServerConfig(), (event) =>
@@ -139,12 +159,20 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
                     ? subscribeServerConfig
                     : key === ORCHESTRATION_V2_WS_METHODS.launchThread
                       ? (
-                          input: { readonly initialMessage: { readonly text: string } },
+                          input: {
+                            readonly initialMessage: { readonly text: string };
+                            readonly modelSelection: {
+                              readonly instanceId: string;
+                              readonly model: string;
+                            };
+                          },
                           ...rest: ReadonlyArray<unknown>
                         ) => {
                           launchedOn.push({
                             machine: environmentId,
                             text: input.initialMessage.text,
+                            instance: input.modelSelection.instanceId,
+                            model: input.modelSelection.model,
                           });
                           return Reflect.apply(Reflect.get(original, key), original, [
                             input,
@@ -1039,6 +1067,10 @@ it("a saved workspace whose machine said this connection cannot change threads k
   expect(sentTexts()).not.toContain("Change something");
 });
 
+// The models a new thread on a saved workspace is sent with: GPT-5.5, or Fable 5.2 with `models`.
+const GPT = { instance: "codex", model: "gpt-5.5" } as const;
+const FABLE = { instance: "libraosClaude", model: "claude-fable-5-2" } as const;
+
 // A LibraOS agent on this computer and the build box; the workspace gets it with its key.
 const LIBRAOS_CLAUDE = {
   ...CLAUDE_PROVIDER,
@@ -1079,6 +1111,7 @@ async function newThreadOnSavedWorkspace({
   stack.defer(() => {
     giveKey.resolve();
     hiddenProviders.delete(saved);
+    unavailableProviders.delete(saved);
     forgetCloudMachine("cloud");
     useCloudGatewayStore.setState({ provisions: {}, queued: {} });
   });
@@ -1264,7 +1297,13 @@ it.each([
 
     await send.click();
     await vi.waitFor(() =>
-      expect(launchedOn).toEqual([{ machine: app.other, text: "Only for the saved workspace" }]),
+      expect(launchedOn).toEqual([
+        {
+          machine: app.other,
+          text: "Only for the saved workspace",
+          ...(id === "models" ? FABLE : GPT),
+        },
+      ]),
     );
   },
 );
@@ -1308,11 +1347,55 @@ it.each([
     // A new Send goes to both, now that the person sent it to both.
     await page.getByRole("button", { name: "Submit message", exact: true }).click();
     await vi.waitFor(() =>
-      expect(launchedOn).toEqual([
-        { machine: app.saved, text },
-        { machine: app.saved, text },
-      ]),
+      expect(launchedOn).toEqual(
+        (models ? [FABLE, GPT] : [GPT, FABLE]).map((sent) => ({
+          machine: app.saved,
+          text,
+          ...sent,
+        })),
+      ),
     );
+  },
+);
+
+it.each([
+  { when: "while it wakes", id: "waking", models: false },
+  { when: "while it gets its LibraOS models", id: "models", models: true },
+] as const)(
+  "a queued Send goes only to the model it was sent with: its provider back but not ready $when keeps the message for a new Send",
+  async ({ id, models }) => {
+    await using app = await newThreadOnSavedWorkspace({ id: `unavailable-${id}`, models });
+    const sentWith = models ? FABLE : GPT;
+    const text = "Only for the model I chose";
+    await type(text);
+    await sendAndQueue(app, id);
+
+    // The workspace lists the provider but not ready yet, as a server does while it loads it.
+    unavailableProviders.set(app.saved, [sentWith.instance]);
+    await workspaceReady(app);
+    const notSent = page.getByText(
+      "The model you chose isn’t available on your cloud workspace right now, so your message wasn’t sent. Choose a model and send again.",
+    );
+    await vi.waitFor(() =>
+      expect(notSent.elements().length > 0 || launchedOn.length > 0).toBe(true),
+    );
+    expect(launchedOn).toEqual([]);
+    await expect.element(notSent).toBeVisible();
+    expect(composerText()).toBe(text);
+
+    // Once it is ready, a new Send goes with the model chosen.
+    unavailableProviders.delete(app.saved);
+    machines.drop.get(app.saved)?.();
+    await vi.waitFor(() =>
+      expect(
+        appAtomRegistry
+          .get(serverEnvironment.providersValueAtom(app.saved))
+          ?.find((provider) => provider.instanceId === sentWith.instance)?.availability,
+      ).not.toBe("unavailable"),
+    );
+    await vi.waitFor(() => expect(readEnvironment(app.saved)?.connection.phase).toBe("connected"));
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() => expect(launchedOn).toEqual([{ machine: app.saved, text, ...sentWith }]));
   },
 );
 
