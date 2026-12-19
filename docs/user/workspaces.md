@@ -114,7 +114,9 @@ LibraOS key, so LibraOS models work there with no step of yours. A workspace tha
 connected with an older Next, or whose key was revoked) gets one when Next reaches it again: on
 **Wake**, or when it comes back after the connection dropped. On a Cloud workspace the model picker
 always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending
-gets it its key first, then sends with the model you chose. The key is named "LibraOS Next in
+gets it its key first, then sends with the model you chose. If you move a new thread to another
+machine in **Run on** meanwhile, the message stays in the box until you send it again.
+The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
 revoke it. **Disconnect** revokes it too; if LibraOS refuses, the workspace's row names the key
 for you to revoke there. If the workspace (or any machine you move a new thread to) doesn't have

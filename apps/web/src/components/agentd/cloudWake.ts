@@ -183,9 +183,27 @@ const placeOf = (target: ComposerThreadTarget) => {
   return session === null ? "" : `${session.environmentId}\n${session.projectId}`;
 };
 
-// A queued Send goes out only as the person left it and where they sent it: an edit meanwhile
-// keeps it for another Send, and moving the new thread to another machine or project drops it,
-// as Run on does (core#2082). True when it may go out.
+/**
+ * Watches a Send queued while its machine gets ready (a wake, its LibraOS models), from Send on.
+ * The check it returns is true when the Send may go out: the draft is as the person left it, and a
+ * new thread is still on the machine and project it was sent on. Moving the new thread calls
+ * `moved` at once: only a new Send goes to the new place, as in Run on (core#2082).
+ */
+export function watchQueuedSend(target: ComposerThreadTarget, moved: () => void): () => boolean {
+  const place = placeOf(target);
+  const finishEdits = watchComposerSendEdits(target);
+  const stopWatchingPlace = useComposerDraftStore.subscribe(() => {
+    if (placeOf(target) === place) return;
+    stopWatchingPlace();
+    moved();
+  });
+  return () => {
+    stopWatchingPlace();
+    return finishEdits() === "ready" && placeOf(target) === place;
+  };
+}
+
+/** By composer target: the check of a Send waiting for its machine to wake. */
 const watching = new Map<string, () => boolean>();
 
 /**
@@ -198,16 +216,7 @@ export function queueSendOnWake(target: ComposerThreadTarget, machine: CloudMach
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const place = placeOf(target);
-  const finishEdits = watchComposerSendEdits(target);
-  const stopWatchingPlace = useComposerDraftStore.subscribe(() => {
-    if (watching.get(key) === finishWatching && placeOf(target) !== place) dropQueuedSend(key);
-  });
-  const finishWatching = () => {
-    stopWatchingPlace();
-    const unedited = finishEdits() === "ready";
-    return unedited && placeOf(target) === place;
-  };
+  const finishWatching = watchQueuedSend(target, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
   void wakeCloudMachine(machine).then((error) => {

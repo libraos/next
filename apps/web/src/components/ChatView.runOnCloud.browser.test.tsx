@@ -65,7 +65,7 @@ import {
   useRunOnStore,
 } from "./agentd/cloudRun";
 import { useCloudGatewayStore } from "./agentd/cloudGateway";
-import { forgetCloudMachine } from "./agentd/cloudMachines";
+import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
 import { useCloudWakeStore } from "./agentd/cloudWake";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
@@ -1030,21 +1030,64 @@ it("a saved workspace whose machine said this connection cannot change threads k
   expect(sentTexts()).not.toContain("Change something");
 });
 
+// A LibraOS agent on this computer and the build box; the workspace gets it with its key.
+const LIBRAOS_CLAUDE = {
+  ...CLAUDE_PROVIDER,
+  instanceId: "libraosClaude",
+  displayName: "Claude · LibraOS",
+  models: [{ slug: "claude-fable-5-2", name: "Fable 5.2", isCustom: false, capabilities: null }],
+};
+
 it.each([
   { when: "while it wakes", id: "waking" },
   { when: "once it is back, before its host has answered", id: "back" },
+  { when: "while it gets its LibraOS models", id: "models" },
 ] as const)(
   "a new thread's queued Send stays with its saved workspace: Run on → another machine $when drops it, and only a new Send goes there",
   async ({ id }) => {
     // Machines no earlier test used: as after a restart, the workspace's hasn't answered yet.
     const saved = EnvironmentId.make(`environment-cloud-left-${id}`);
     const other = EnvironmentId.make(`environment-build-box-${id}`);
+    const models = id === "models";
     using _environment = installFakeEnvironment([], {
       extraProjects: [widget],
       acceptCommands: true,
+      ...(models
+        ? {
+            providers: [CODEX_PROVIDER, LIBRAOS_CLAUDE],
+            settings: {
+              providerInstances: { libraosClaude: { driver: "claudeAgent", enabled: true } },
+            },
+          }
+        : {}),
     });
     using cloud = savedCloudWorkspace(saved);
     using sessions = hostSessions();
+    // The workspace lacks the LibraOS agent until Engine gives it its key, once `giveKey`
+    // resolves: its server then starts again with the agent.
+    const giveKey = Promise.withResolvers<void>();
+    if (models) hiddenProviders.set(saved, ["libraosClaude"]);
+    using _keyless = {
+      [Symbol.dispose]: () => {
+        giveKey.resolve();
+        hiddenProviders.delete(saved);
+        forgetCloudMachine("cloud");
+        useCloudGatewayStore.setState({ provisions: {}, queued: {} });
+      },
+    };
+    using _gateway = models
+      ? answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) =>
+          input.action === "gateway"
+            ? Effect.promise(() => giveKey.promise).pipe(
+                Effect.map(() => {
+                  hiddenProviders.delete(saved);
+                  machines.drop.get(saved)?.();
+                  return { kind: "gateway", name: "cloud", gateway: "given" };
+                }),
+              )
+            : Effect.succeed({ kind: "status", name: "cloud", environmentId: saved }),
+        )
+      : null;
     using _launches = answerRpc(ORCHESTRATION_V2_WS_METHODS.launchThread, () => Effect.never);
     launchedOn.length = 0;
     __setClientSettingsForTests({
@@ -1076,17 +1119,21 @@ it.each([
     if (draftId === null) throw new Error("No draft opened");
     const draftOn = () => useComposerDraftStore.getState().getDraftSession(draftId!)?.environmentId;
     expect(draftOn()).toBe(saved);
+    machines.offline.add(saved);
+    machines.drop.get(saved)?.();
+    await vi.waitFor(() => expect(readEnvironment(saved)?.connection.phase).not.toBe("connected"));
+    // Engine says it is the workspace's machine, which lacks the LibraOS agent (core#2078).
+    if (models) markCloudMachine(saved, "cloud");
     // A model the person picked: the same on both machines, so the move alone is no edit.
     useComposerDraftStore
       .getState()
       .setModelSelection(
         draftId,
-        { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
+        models
+          ? { instanceId: ProviderInstanceId.make("libraosClaude"), model: "claude-fable-5-2" }
+          : { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.5" },
         { explicit: true },
       );
-    machines.offline.add(saved);
-    machines.drop.get(saved)?.();
-    await vi.waitFor(() => expect(readEnvironment(saved)?.connection.phase).not.toBe("connected"));
     await act(() =>
       appAtomRegistry.refresh(
         agentdEnvironment.workspaces({ environmentId: ENVIRONMENT_ID, input: {} }),
@@ -1099,7 +1146,7 @@ it.each([
     await expect
       .element(page.getByText("Your message is queued and sends once your workspace is back."))
       .toBeVisible();
-    if (id === "back") {
+    if (id !== "waking") {
       cloud.control.woken.resolve(null);
       await vi.waitFor(() =>
         expect(Object.values(useCloudWakeStore.getState().queued)).toEqual([
@@ -1107,19 +1154,38 @@ it.each([
         ]),
       );
     }
+    if (models) {
+      // Back and allowed: the Send now waits for the workspace's LibraOS model.
+      sessions.serve();
+      await expect
+        .element(
+          page.getByText(
+            "Your message is queued and sends with the model you chose once they are there.",
+          ),
+        )
+        .toBeVisible();
+      expect(useCloudWakeStore.getState().queued).toEqual({});
+      expect(Object.values(useCloudGatewayStore.getState().queued)).toEqual([
+        { environmentId: saved, ready: false },
+      ]);
+    }
 
     await page.getByRole("button", { name: "Run on", exact: true }).click();
     await page.getByRole("menuitem", { name: /^Other machines/ }).click();
     await page.getByRole("menuitemradio", { name: /Build box/ }).click();
     await vi.waitFor(() => expect(draftOn()).toBe(other));
     expect(useCloudWakeStore.getState().queued).toEqual({});
+    expect(useCloudGatewayStore.getState().queued).toEqual({});
 
-    // The workspace comes back and its host answers: nothing goes anywhere without a new Send.
+    // The workspace comes back, its host answers and it gets its LibraOS key: nothing goes
+    // anywhere without a new Send.
     cloud.control.woken.resolve(null);
     sessions.serve();
+    giveKey.resolve();
     await vi.waitFor(() => {
       expect(readEnvironmentScope(saved, AuthOrchestrationOperateScope)).toBe(true);
       expect(useCloudWakeStore.getState().wakes).toEqual({});
+      expect(useCloudGatewayStore.getState().provisions).toEqual({});
     });
     const send = page.getByRole("button", { name: "Submit message", exact: true });
     await expect.element(send).toBeEnabled();

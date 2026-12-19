@@ -27,7 +27,6 @@ import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
-import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import {
@@ -37,7 +36,7 @@ import {
   withGatewayInstances,
 } from "./cloudGateway.logic";
 import { cloudMachinesAtom } from "./cloudMachines";
-import { reconnect } from "./cloudWake";
+import { reconnect, watchQueuedSend } from "./cloudWake";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
 /** A Cloud workspace's machine here, and the environment beside LibraOS Engine that keeps it. */
@@ -203,7 +202,8 @@ export function useCloudGatewaySettings<S extends Pick<ServerSettings, "provider
   return machine === null || here === undefined ? settings : withGatewayInstances(settings, here);
 }
 
-const watching = new Map<string, () => "ready" | "edited" | "attachments-cancelled">();
+/** By composer target: the check of a Send waiting for its machine's LibraOS models. */
+const watching = new Map<string, () => boolean>();
 
 function dropQueuedSend(key: string) {
   watching.get(key)?.();
@@ -211,12 +211,15 @@ function dropQueuedSend(key: string) {
   setKeyed("queued", key, null);
 }
 
-/** The models are there and the composer can send: true when the draft is as it was at Send. */
+/**
+ * The models are there and the composer can send: true when the draft is as it was at Send and
+ * still on the machine and project it was sent on.
+ */
 function finishQueuedSend(key: string): boolean {
   const finishWatching = watching.get(key);
   watching.delete(key);
   setKeyed("queued", key, null);
-  return finishWatching?.() === "ready";
+  return finishWatching?.() === true;
 }
 
 /** Send with a LibraOS model the workspace lacks: the draft stays, queued, while it gets them. */
@@ -225,7 +228,7 @@ function queueSendForGateway(target: ComposerThreadTarget, machine: GatewayMachi
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchComposerSendEdits(target);
+  const finishWatching = watchQueuedSend(target, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, ready: false });
   void provisionGateway(machine).then((error) => {
