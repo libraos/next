@@ -31,7 +31,10 @@ import {
   ProviderTurnAnalytics,
   type ProviderTurnAnalyticsContext,
 } from "../telemetry/ProviderUsageAnalytics.ts";
-import { withAgentNotAllowedFailure } from "../agentd/agentNotAllowedFailure.ts";
+import {
+  withAgentNotAllowedFailure,
+  withAgentNotAllowedSession,
+} from "../agentd/agentNotAllowedFailure.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
@@ -533,7 +536,7 @@ export const layer: Layer.Layer<
               return [
                 yield* makeDomainEvent(input, {
                   type: "provider-session.updated",
-                  payload: input.event.providerSession,
+                  payload: withAgentNotAllowedSession(input.event.providerSession),
                 }),
               ];
             case "provider_thread.updated": {

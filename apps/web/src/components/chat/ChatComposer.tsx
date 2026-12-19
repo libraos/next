@@ -249,6 +249,7 @@ import {
 import { CollapsedComposerStopAction, ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ComposerFooterPrimaryActions } from "./ComposerFooterControls";
 import { BeforeSendControls } from "../agentd/BeforeSendControls";
+import { useEnterpriseDraftModelBlock } from "../agentd/useEnterpriseDraftModelBlock";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
 import { resolveComposerMenuActiveItemId } from "./composerMenuHighlight";
 import { buildPullRequestReferenceContext } from "../pullRequest/pullRequestDetail.logic";
@@ -1157,11 +1158,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? undefined
       : clampManagedRuntimeMode(managedPolicy, compatibleRuntimeMode, compatibleRuntimeModes);
 
-  const providerSendBlockReason = getAntigravitySendBlockReason(
+  const enterpriseDraftModelBlock = useEnterpriseDraftModelBlock(
+    environmentId,
     selectedProviderEntry?.snapshot,
     selectedModel,
-    m,
+    threadHasStarted(activeThread),
   );
+  const providerSendBlockReason =
+    getAntigravitySendBlockReason(selectedProviderEntry?.snapshot, selectedModel, m) ??
+    enterpriseDraftModelBlock;
   const sendDisabledReason =
     externalSendDisabledReason ??
     (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??

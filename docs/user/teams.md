@@ -34,4 +34,4 @@ An owner can turn on **Generate invite links** under the seats in Settings → T
 
 ## Who can open a team
 
-Only Team plan users can open a new team: you need to be using your own account, and it must be on Team with its payments up to date. For anyone else, New team doesn't appear in the account menu or in Settings → Teams. Switch to your own account, or upgrade it to Team, first. Teams you already manage keep working whatever your own plan is.
+Only Team and Enterprise plan users can open a new team: you need to be using your own account, and it must be on Team or Enterprise with its payments up to date. For anyone else, New team doesn't appear in the account menu or in Settings → Teams. Switch to your own account, or upgrade it to Team, first. Teams you already manage keep working whatever your own plan is.

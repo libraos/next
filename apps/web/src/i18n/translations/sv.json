@@ -12717,6 +12717,7 @@
   "4184b4a52ce4d67a": "Åtgärdar kontrollfel",
   "12c4d12bbe17daba": "Pushar",
   "dc75e09d4c1baa84": "Avslutar",
+  "ec6399b7a884696a": "På Enterprise-planen körs den här modellen bara i sin matchande agent. Välj den där, eller välj en annan modell.",
   "c4ff9f68eb2cf5e7": ["Din gräns: ", ["limit"], " av månadens tilldelning, ", ["used"], " använt"],
   "1a49576e884d661d": [
     "Din gräns: ",

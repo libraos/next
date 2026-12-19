@@ -10965,11 +10965,18 @@
   "06e3ce911dc8cc02": "Modelo desactivado para este proyecto",
   "daa3a3fe99993cdb": "Vuelve a activarlo desde la web o el escritorio, o elige otro modelo.",
   "95893f3af79e8bf9": ["Modelo de ", ["provider"], " no disponible"],
-  "6695d29034c6fe27": "Tu clave de LibraOS Gateway ya no permite este modelo. Elige otro modelo.",
   "26192bf14d0bf04d": [
     "Configura ",
     ["provider"],
     " en la web o el escritorio, o elige otro modelo."
+  ],
+  "6695d29034c6fe27": "Tu clave de LibraOS Gateway ya no permite este modelo. Elige otro modelo.",
+  "03eee480631582b4": [
+    "En el plan Enterprise, este modelo se ejecuta en ",
+    ["agent"],
+    ". Inicia un hilo nuevo en ",
+    ["agent"],
+    "."
   ],
   "76dd7a460d949bda": "El servidor no devolvió un PDF. Comprueba la conexión y vuelve a intentarlo.",
   "aba2fe3ecdb4e1ed": [

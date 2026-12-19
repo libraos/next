@@ -12649,6 +12649,7 @@
   "4184b4a52ce4d67a": "Fixing check failures",
   "12c4d12bbe17daba": "Pushing",
   "dc75e09d4c1baa84": "Finishing",
+  "ec6399b7a884696a": "On the Enterprise plan, this model runs only in its matching agent. Choose it there, or choose another model.",
   "c4ff9f68eb2cf5e7": ["Your limit: ", ["limit"], " of the monthly allowance, ", ["used"], " used"],
   "1a49576e884d661d": [
     "Your limit: ",

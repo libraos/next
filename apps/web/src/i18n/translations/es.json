@@ -12796,6 +12796,7 @@
   "4184b4a52ce4d67a": "Corrigiendo los fallos de la comprobación",
   "12c4d12bbe17daba": "Enviando",
   "dc75e09d4c1baa84": "Terminando",
+  "ec6399b7a884696a": "En el plan Enterprise, este modelo solo funciona en su agente correspondiente. Elígelo allí o elige otro modelo.",
   "c4ff9f68eb2cf5e7": ["Tu límite: ", ["limit"], " de la asignación mensual, ", ["used"], " usado"],
   "1a49576e884d661d": [
     "Tu límite: ",

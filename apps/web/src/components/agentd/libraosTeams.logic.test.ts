@@ -118,12 +118,15 @@ describe("canOpenTeam", () => {
     expect(canOpenTeam(null, { canOpenTeam: true })).toBe(true);
   });
 
-  it("without it, is the person's own account in use, on Team and paid up", () => {
+  it("without it, is the person's own account in use, on Team or Enterprise and paid up", () => {
     for (const summary of [{}, null, undefined]) {
       expect(canOpenTeam(ownTeam, summary)).toBe(true);
       expect(canOpenTeam({ ...ownTeam, plan: "team (annual)" }, summary)).toBe(true);
+      expect(canOpenTeam({ ...ownTeam, plan: "Enterprise" }, summary)).toBe(true);
       expect(canOpenTeam({ ...ownTeam, plan: "Plus" }, summary)).toBe(false);
-      expect(canOpenTeam({ ...ownTeam, plan: "Enterprise" }, summary)).toBe(false);
+      expect(
+        canOpenTeam({ ...ownTeam, plan: "Enterprise", status: "payment_failed" }, summary),
+      ).toBe(false);
       expect(canOpenTeam({ ...ownTeam, plan: "" }, summary)).toBe(false);
       expect(canOpenTeam({ ...ownTeam, status: "payment_failed" }, summary)).toBe(false);
       expect(canOpenTeam(account("owner", "managed"), summary)).toBe(false);

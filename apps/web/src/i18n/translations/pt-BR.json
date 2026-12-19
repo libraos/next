@@ -12829,6 +12829,7 @@
   "4184b4a52ce4d67a": "Corrigindo falhas da verificação",
   "12c4d12bbe17daba": "Enviando",
   "dc75e09d4c1baa84": "Finalizando",
+  "ec6399b7a884696a": "No plano Enterprise, este modelo só funciona no agente correspondente. Escolha-o lá ou escolha outro modelo.",
   "c4ff9f68eb2cf5e7": ["Seu limite: ", ["limit"], " da cota mensal, ", ["used"], " usado"],
   "1a49576e884d661d": [
     "Seu limite: ",

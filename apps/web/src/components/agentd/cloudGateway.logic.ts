@@ -1,4 +1,8 @@
-import { isLibraosGatewayInstanceId, type ServerProvider } from "@t3tools/contracts";
+import {
+  isLibraosGatewayInstanceId,
+  libraosEnterpriseRefuses,
+  type ServerProvider,
+} from "@t3tools/contracts";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -85,3 +89,20 @@ export const runsAThread = (threads: ReadonlyArray<{ readonly status: string }>)
   threads.some((thread) =>
     ["preparing", "queued", "starting", "running", "waiting"].includes(thread.status),
   );
+
+/**
+ * A new draft's model the Gateway refuses from its LibraOS agent on Enterprise, such as a project
+ * default saved before the plan changed: the agent no longer lists it, so the first send needs
+ * another choice. A started thread sends, and the refusal says what to do.
+ */
+export const enterpriseRefusesDraftModel = (input: {
+  readonly enterprise: boolean | undefined;
+  readonly threadStarted: boolean;
+  readonly provider: Pick<ServerProvider, "instanceId" | "models"> | undefined;
+  readonly model: string;
+}): boolean =>
+  input.enterprise === true &&
+  !input.threadStarted &&
+  input.provider !== undefined &&
+  libraosEnterpriseRefuses(input.provider.instanceId, input.model) &&
+  !input.provider.models.some((model) => model.slug === input.model);

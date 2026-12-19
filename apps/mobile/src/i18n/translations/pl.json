@@ -11783,11 +11783,18 @@
   "06e3ce911dc8cc02": "Model wyłączony dla tego projektu",
   "daa3a3fe99993cdb": "Włącz go ponownie z poziomu webu albo desktopa, albo wybierz inny model.",
   "95893f3af79e8bf9": ["Model ", ["provider"], " niedostępny"],
-  "6695d29034c6fe27": "Your LibraOS Gateway key no longer allows this model. Choose another model.",
   "26192bf14d0bf04d": [
     "Skonfiguruj ",
     ["provider"],
     " na webie albo desktopie, albo wybierz inny model."
+  ],
+  "6695d29034c6fe27": "Your LibraOS Gateway key no longer allows this model. Choose another model.",
+  "03eee480631582b4": [
+    "W planie Enterprise ten model działa w ",
+    ["agent"],
+    ". Zacznij nowy wątek w ",
+    ["agent"],
+    "."
   ],
   "76dd7a460d949bda": "Serwer nie zwrócił pliku PDF. Sprawdź połączenie i spróbuj ponownie.",
   "aba2fe3ecdb4e1ed": [

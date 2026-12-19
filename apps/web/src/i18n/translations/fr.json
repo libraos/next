@@ -12881,6 +12881,7 @@
   "4184b4a52ce4d67a": "Correction des échecs de la vérification",
   "12c4d12bbe17daba": "Envoi en cours",
   "dc75e09d4c1baa84": "Finalisation",
+  "ec6399b7a884696a": "Avec l’offre Enterprise, ce modèle ne fonctionne que dans l’agent correspondant. Choisissez-le là-bas, ou choisissez un autre modèle.",
   "c4ff9f68eb2cf5e7": [
     "Votre limite : ",
     ["limit"],

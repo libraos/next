@@ -12885,6 +12885,7 @@
   "4184b4a52ce4d67a": "Prüffehler werden behoben",
   "12c4d12bbe17daba": "Wird gepusht",
   "dc75e09d4c1baa84": "Wird abgeschlossen",
+  "ec6399b7a884696a": "Im Enterprise-Tarif läuft dieses Modell nur in seinem passenden Agenten. Wähle es dort oder wähle ein anderes Modell.",
   "c4ff9f68eb2cf5e7": [
     "Dein Limit: ",
     ["limit"],

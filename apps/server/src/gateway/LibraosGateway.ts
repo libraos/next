@@ -100,6 +100,8 @@ import {
   libraosPiModels,
   opencodeOwnGatewayKey,
   readGatewayKey,
+  savedLibraosPiModels,
+  withEnterpriseSavedModels,
   withGatewayModels,
   withShortGatewayNames,
 } from "./gatewaySetup.ts";
@@ -343,6 +345,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const enterprise = yield* Ref.make(
     yield* fs.exists(enterpriseFile).pipe(Effect.orElseSucceed(() => false)),
   );
+  // False after the file failed to follow `enterprise`, so the next answer writes it again.
+  const enterpriseKept = yield* Ref.make(true);
   const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
@@ -411,20 +415,26 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const keepEnterprise = Effect.fn("LibraosGateway.keepEnterprise")(function* (
     next: boolean | null,
   ) {
-    if (next === null || next === (yield* Ref.get(enterprise))) return false;
+    if (next === null) return false;
+    const changed = next !== (yield* Ref.get(enterprise));
+    if (!changed && (yield* Ref.get(enterpriseKept))) return false;
     yield* Ref.set(enterprise, next);
-    yield* (
+    const kept = yield* (
       next
         ? fs
             .makeDirectory(path.dirname(enterpriseFile), { recursive: true })
             .pipe(Effect.andThen(fs.writeFileString(enterpriseFile, "")))
         : fs.remove(enterpriseFile, { force: true })
     ).pipe(
+      Effect.as(true),
       Effect.catch((cause) =>
-        Effect.logWarning("LibraOS Gateway: could not keep the account's plan", { cause }),
+        Effect.logWarning("LibraOS Gateway: could not keep the account's plan", { cause }).pipe(
+          Effect.as(false),
+        ),
       ),
     );
-    return true;
+    yield* Ref.set(enterpriseKept, kept);
+    return changed;
   });
 
   const cloudForm = (route: string, params: Record<string, string>) =>
@@ -869,12 +879,17 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const connect: LibraosGateway["Service"]["connect"] = (raw) =>
     connectKey(raw, null).pipe(Effect.withSpan("LibraosGateway.connect"));
 
+  /**
+   * `planRevision`: the key revision for which the caller just kept a changed plan; the refresh
+   * takes it as changed and does not ask Console again, whose second answer could fail.
+   */
   const refreshConnectedModels = Effect.fn("LibraosGateway.refreshConnectedModels")(
-    function* (retryRevision: number | undefined) {
+    function* (retryRevision: number | undefined, planRevision?: number) {
       const current = yield* lock.withPermits(1)(
         Effect.gen(function* () {
           const revision = yield* Ref.get(keyRevision);
           if (retryRevision !== undefined && retryRevision !== revision) return null;
+          if (planRevision !== undefined && planRevision !== revision) return null;
           const key = yield* readKey;
           if (Option.isNone(key)) return null;
           const waiting = yield* fs.exists(agentsPendingFile);
@@ -885,9 +900,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       if (current === null) return;
       const { key, revision, waiting } = current;
       // The Gateway can stall. Only snapshot and apply under the key lock.
-      const [answer, plan] = yield* Effect.all([askKeyModels(key), askEnterprise(key)], {
-        concurrency: 2,
-      });
+      const [answer, plan] = yield* Effect.all(
+        [askKeyModels(key), planRevision === undefined ? askEnterprise(key) : Effect.succeed(null)],
+        { concurrency: 2 },
+      );
       const list = answer.kind === "models" ? answer.models : answer.kind === "refused" ? [] : null;
       const ownKey = waiting
         ? undefined
@@ -899,7 +915,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       return yield* lock.withPermits(1)(
         Effect.gen(function* () {
           if ((yield* Ref.get(keyRevision)) !== revision) return;
-          const planChanged = yield* keepEnterprise(plan);
+          const planChanged = (yield* keepEnterprise(plan)) || planRevision !== undefined;
           const split = yield* Ref.get(enterprise);
           if (waiting && answer.kind === "unavailable") {
             yield* Ref.set(modelsUnavailable, answer.message);
@@ -917,6 +933,15 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             }
             // A plan that changed while the Gateway did not answer splits the list it gave last.
             const known = list ?? (planChanged ? yield* Ref.get(models) : null);
+            // After a start it gave none to split: the saved lists lose what Enterprise moves.
+            if (known === null && planChanged && split) {
+              yield* settings.updateProviderInstances((instances) =>
+                withEnterpriseSavedModels(instances, key),
+              );
+              const pi = savedLibraosPiModels((yield* settings.getSettings).providerInstances);
+              if (pi !== null)
+                yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, pi));
+            }
             const snapshot = yield* settings.getSettings;
             if (
               known !== null &&
@@ -928,11 +953,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             }
             const update = (instances: typeof snapshot.providerInstances) => {
               const activeOwnKey = opencodeOwnGatewayKey(instances, key);
+              // Console's plans were read for the connected key's account, not for opencode's own key.
               return withGatewayModels(
                 instances,
                 known,
                 activeOwnKey === undefined ? known : activeOwnKey === ownKey ? ownList : null,
                 split,
+                activeOwnKey === undefined && split,
               );
             };
             if (update(snapshot.providerInstances) !== snapshot.providerInstances) {
@@ -949,8 +976,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     ),
   );
 
-  const refreshModels: LibraosGateway["Service"]["refreshModels"] = Effect.gen(function* () {
-    const revision = yield* refreshConnectedModels(undefined);
+  const refreshWith = Effect.fn("LibraosGateway.refreshWith")(function* (planRevision?: number) {
+    const revision = yield* refreshConnectedModels(undefined, planRevision);
     if (revision !== undefined) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
@@ -960,7 +987,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         }),
       );
     }
-  }).pipe(Effect.withSpan("LibraosGateway.refreshModels"));
+  });
+
+  const refreshModels: LibraosGateway["Service"]["refreshModels"] = refreshWith().pipe(
+    Effect.withSpan("LibraosGateway.refreshModels"),
+  );
 
   // After a refresh, which leaves the key's models; an unreachable Gateway leaves it for the next start.
   const backfillPi: LibraosGateway["Service"]["backfillPi"] = lock
@@ -1407,6 +1438,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   );
 
   const plans: LibraosGateway["Service"]["plans"] = Effect.gen(function* () {
+    // Before the key: an answer for a key replaced meanwhile is not kept for the new one.
+    const revision = yield* Ref.get(keyRevision);
     const key = yield* readKey;
     if (Option.isNone(key)) return null;
     const request = HttpClientRequest.get(`${consoleOrigin}/v1/plans`).pipe(
@@ -1416,8 +1449,15 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const read = readPlansAnswer(answer.status, answer.body, consoleOrigin);
     yield* recheckRefusedKey(answer.status, read);
     if ("refusal" in read) return yield* usageFailure(read);
-    // A plan changed in Console reaches the agents' lists without waiting for the next start.
-    if (read.enterprise !== (yield* Ref.get(enterprise))) yield* refreshModels;
+    // A plan changed in Console reaches the balance at once and the agents' lists without waiting
+    // for the next start.
+    const changed = yield* lock.withPermits(1)(
+      Effect.gen(function* () {
+        if ((yield* Ref.get(keyRevision)) !== revision) return false;
+        return yield* keepEnterprise(read.enterprise);
+      }),
+    );
+    if (changed) yield* refreshWith(revision);
     return withEnterprisePlans(read.plans, read.enterprise);
   }).pipe(Effect.withSpan("LibraosGateway.plans"));
 

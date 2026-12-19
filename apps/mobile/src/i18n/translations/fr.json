@@ -11022,11 +11022,18 @@
   "06e3ce911dc8cc02": "Modèle désactivé pour ce projet",
   "daa3a3fe99993cdb": "Réactivez-le depuis le web ou le bureau, ou choisissez un autre modèle.",
   "95893f3af79e8bf9": ["Modèle ", ["provider"], " indisponible"],
-  "6695d29034c6fe27": "Votre clé LibraOS Gateway n’autorise plus ce modèle. Choisissez un autre modèle.",
   "26192bf14d0bf04d": [
     "Configurez ",
     ["provider"],
     " sur le web ou le bureau, ou choisissez un autre modèle."
+  ],
+  "6695d29034c6fe27": "Votre clé LibraOS Gateway n’autorise plus ce modèle. Choisissez un autre modèle.",
+  "03eee480631582b4": [
+    "Avec le forfait Enterprise, ce modèle s’exécute dans ",
+    ["agent"],
+    ". Démarrez un nouveau fil dans ",
+    ["agent"],
+    "."
   ],
   "76dd7a460d949bda": "Le serveur n’a pas renvoyé de PDF. Vérifiez la connexion et réessayez.",
   "aba2fe3ecdb4e1ed": [
