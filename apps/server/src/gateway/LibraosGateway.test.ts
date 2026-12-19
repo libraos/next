@@ -1520,6 +1520,36 @@ it.effect("a sign-in the Gateway does not answer stands, and its agents come whe
   }),
 );
 
+it.effect("a policy that leaves out Antigravity keeps the sign-in and the other agents", () => {
+  const { secrets, layer } = setup({
+    holdStartup: true,
+    policy: {
+      schemaVersion: 1,
+      organization: "Example Corp",
+      limits: { providers: { allowedDrivers: ["claudeAgent", "codex", "opencode", "pi"] } },
+    },
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const connected = yield* gateway.connect(GOOD_KEY);
+    assert.isTrue(connected.connected);
+    const instances = (yield* settings.getSettings).providerInstances;
+    for (const id of GATEWAY_INSTANCES.filter((id) => id !== GATEWAY_INSTANCE_IDS.antigravity)) {
+      assert.property(instances, id);
+    }
+    assert.notProperty(instances, GATEWAY_INSTANCE_IDS.antigravity);
+
+    // Nor does a later start add it.
+    yield* gateway.backfillAntigravity;
+    assert.notProperty(
+      (yield* settings.getSettings).providerInstances,
+      GATEWAY_INSTANCE_IDS.antigravity,
+    );
+    assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), GOOD_KEY);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("a refresh adds the agents of a sign-in the Gateway did not answer", () => {
   const { gatewayState, layer } = setup();
   gatewayState.now = "down";
@@ -1570,6 +1600,12 @@ it.effect("signing in with models unknown retires the running Claude instance's 
     assert.deepStrictEqual(
       (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.claude],
       claude,
+    );
+    // Antigravity holds the key itself, so it takes the new one without waiting for the models.
+    assert.propertyVal(
+      (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.antigravity]?.config,
+      "apiKey",
+      SIGNED_IN_KEY,
     );
     assert.strictEqual(yield* gateway.keyRevision, 2);
 
