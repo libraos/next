@@ -23,6 +23,7 @@ const CLI_OFFER = /(?:^|[;&|(]|&&|\|\|)\s*(?:\S*\/)?agentd(?:\s+--?[\w-]+)*\s+ha
 const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
 const MAX_REASON = 300;
 const SETTLED = new Set(["completed", "failed"]);
+const CODE_MODE_TOOLS = new Set(["exec", "execute"]);
 
 function outputText(value: unknown, depth = 0): string {
   if (depth > 4) return "";
@@ -59,9 +60,15 @@ const isOfferCall = (item: OrchestrationV2TurnItem): item is CallItem => {
   if (item.type !== "dynamic_tool") return false;
   if (isAgentdHandoffOfferTool(item.toolName)) return true;
   if (!isAgentdOfferWrapperTool(item.toolName)) return false;
-  const input = inputText(item);
-  return input.includes("handoff_offer");
+  // `tools_more` offers only through its `call`; `names: ["handoff_offer"]` just loads the tool.
+  if (Predicate.isObject(item.input) && !CODE_MODE_TOOLS.has(item.toolName?.trim() ?? ""))
+    return typeof item.input.call === "string" && isAgentdHandoffOfferTool(item.input.call);
+  return inputText(item).includes("handoff_offer");
 };
+
+// A harness's own failure of the call (a timeout, a dropped connection) is not Engine's answer.
+const TRANSPORT_FAILURE =
+  /\bMCP error\b|time[sd]?[\s-]?out|timeout|connection|ECONN|socket|aborted|cancel+ed|interrupted|not connected|disconnected/i;
 
 // Engine's answer to an offer, JSON on a line of its own: a bare task id in a log is no receipt.
 function offerAnswerIn(output: string): string | undefined {
@@ -96,8 +103,9 @@ export function offerAttempt(item: OrchestrationV2TurnItem): OfferAttempt | unde
       Predicate.isObject(item.output) &&
       (item.output.isError === true || item.output.is_error === true)
     ) {
-      const reason = refusalReason(outputText(item.output));
-      if (reason !== "") return { kind: "refused", reason };
+      const text = outputText(item.output);
+      const reason = refusalReason(text);
+      if (reason !== "" && !TRANSPORT_FAILURE.test(text)) return { kind: "refused", reason };
     }
     return { kind: "pending", settled };
   }
@@ -111,7 +119,7 @@ export const refusedMessage = (reason: string) => `LibraOS Engine refused the ha
 
 /** A lost answer: the thread waits for the call's own late answer and never invites a retry. */
 export const unknownMessage =
-  "The hand-off to LibraOS Engine ended before its answer arrived, so whether it made a task is not known yet. If its answer still arrives, its task shows here; until then, look in Background tasks rather than ask again, so the work does not run twice.";
+  "The hand-off to LibraOS Engine ended before its answer arrived, so whether it made a task is not known yet. If its answer still arrives, its task shows here. Don't ask again yet: a task may already be running, and a second request could run the work twice.";
 
 export const unresolvedMessage =
-  "No answer arrived for the earlier hand-off whose answer was lost. Look in Background tasks before asking again, so the work does not run twice.";
+  "No answer arrived for the earlier hand-off whose answer was lost, so it may still have made a task. A task missing from Background tasks does not mean it failed: ask LibraOS Engine for its tasks in this folder before asking again, so the work does not run twice.";

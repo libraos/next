@@ -413,11 +413,11 @@ const make = Effect.gen(function* () {
       return yield* noteOutcome(entry, "refused", refusedMessage(attempt.reason));
     }
     if (entry.unknownSince !== null) return;
-    yield* noteOutcome(entry, "unknown", unknownMessage);
     attempts.set(entry.itemId, {
       ...entry,
       unknownSince: DateTime.toEpochMillis(yield* DateTime.now),
     });
+    yield* noteOutcome(entry, "unknown", unknownMessage);
   });
 
   const settleAttempts = (runId: RunId) =>
@@ -456,6 +456,8 @@ const make = Effect.gen(function* () {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
     for (const entry of lost) {
       if (now - entry.unknownSince! < WATCH_LOST_OFFER_MS) continue;
+      // A receipt handled while an earlier notice was written has settled this attempt already.
+      if (attempts.get(entry.itemId) !== entry) continue;
       attempts.delete(entry.itemId);
       yield* noteOutcome(entry, "unresolved", unresolvedMessage);
     }

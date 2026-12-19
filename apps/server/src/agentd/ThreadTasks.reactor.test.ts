@@ -574,7 +574,7 @@ it.effect("says a hand-off whose answer was lost after the turn ended is not kno
     // A CLI's `error:` line is not proof Engine refused: both stay unknown.
     assert.equal(atEnd.length, 2);
     assert.include(atEnd[0]!, "not known yet");
-    assert.include(atEnd[1]!, "rather than ask again");
+    assert.include(atEnd[1]!, "Don't ask again yet");
 
     yield* tasks.handle(
       yield* commandItem("second", OFFER_COMMAND, { status: "completed", output: "[killed]" }),
@@ -730,5 +730,46 @@ it.effect("gives Engine's reason when its offer tool answered with an error", ()
     const notices = yield* outcomeNotices;
     assert.equal(notices.length, 1);
     assert.include(notices[0]!, "refused the hand-off: budget exceeds the account's cap");
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("keeps an offer tool's timeout error unknown rather than call it a refusal", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* toolItem("mcp__agentd__handoff_offer", {
+        isError: true,
+        content: [{ type: "text", text: "MCP error -32001: Request timed out" }],
+      }),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    const notices = yield* outcomeNotices;
+    assert.equal(notices.length, 1);
+    assert.include(notices[0]!, "not known yet");
+  }).pipe(Effect.provide(layerFor(listed)));
+});
+
+it.effect("takes loading the offer tool through tools_more for no hand-off", () => {
+  const listed = { current: [] as ReadonlyArray<AgentdTaskRow> };
+  return Effect.gen(function* () {
+    const { dir } = yield* checkout;
+    yield* startThread(threadId, dir);
+    const tasks = yield* ThreadTasks.ThreadTasks;
+    yield* tasks.handle(yield* turn(threadId, "running"));
+    yield* tasks.handle(
+      yield* toolItem(
+        "mcp__agentd__tools_more",
+        { content: [{ type: "text", text: "{}" }] },
+        {
+          names: ["handoff_offer", "handoff_show"],
+        },
+      ),
+    );
+    yield* tasks.handle(yield* turn(threadId, "completed"));
+    assert.deepEqual(yield* outcomeNotices, []);
   }).pipe(Effect.provide(layerFor(listed)));
 });
