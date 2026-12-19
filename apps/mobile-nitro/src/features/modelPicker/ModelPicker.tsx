@@ -1,5 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
+import { composerModelSource } from "@t3tools/client-runtime/providerSubProviders";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 import {
@@ -176,7 +177,11 @@ function descriptor(descriptors: ReadonlyArray<ProviderOptionDescriptor>, id: st
 /** What the composer chip shows: the model's short name and its reasoning effort. */
 export function useModelSummary(ref: ThreadRef) {
   const m = useMessages();
-  const { current, selection } = useThreadPicks(ref);
+  const { config, current, selection } = useThreadPicks(ref);
+  const provider = config?.providers.find(
+    (candidate) => candidate.instanceId === selection?.instanceId,
+  );
+  const source = provider && config ? composerModelSource(provider, config.providers) : null;
   const effort = descriptor(optionDescriptors(current, selection), "effort");
   const effortValue = getProviderOptionCurrentValue(effort, selection);
   const effortLabel =
@@ -186,6 +191,19 @@ export function useModelSummary(ref: ThreadRef) {
   return {
     driver: current?.driver ?? null,
     label: current?.shortName ?? selection?.model ?? m(msg("Model")),
+    /** Whose models these are, named before the model; null when the agent has one source. */
+    sourceLabel:
+      source === null
+        ? null
+        : source.kind === "libraos"
+          ? "LibraOS"
+          : source.kind === "gateway" || source.kind === "plan"
+            ? source.name
+            : source.kind === "subscription"
+              ? m(msg("Subscription"))
+              : source.kind === "apiKey"
+                ? m(msg("API key"))
+                : m(msg("Your sign-in")),
     effortLabel,
   };
 }

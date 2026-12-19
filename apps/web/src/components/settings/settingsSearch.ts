@@ -19,6 +19,8 @@ import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
+  | "/settings/account"
+  | "/settings/team"
   | "/settings/projects"
   | "/settings/general"
   | "/settings/diagnostics"
@@ -30,6 +32,8 @@ export type SettingsPath =
   | "/settings/snap-shot"
   | "/settings/providers"
   | "/settings/workers"
+  | "/settings/automations"
+  | "/settings/workspaces"
   | "/settings/tools"
   | "/settings/threads"
   | "/settings/browser"
@@ -66,8 +70,6 @@ export interface SettingsSearchItem {
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
   readonly secretProvidersOnly?: boolean;
-  /** Shown only where the Labs MCP gateway is on. */
-  readonly mcpGatewayOnly?: boolean;
   readonly cloudOnly?: boolean;
   readonly environmentOnly?: boolean;
   readonly providerSettingsOnly?: boolean;
@@ -101,10 +103,11 @@ export interface SettingsSearchAvailability {
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
-  readonly hasMcpGatewayEnvironment?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+  "/settings/account": msg("Account"),
+  "/settings/team": msg("Teams"),
   "/settings/diagnostics": msg("Diagnostics"),
   "/settings/projects": msg("Projects"),
   "/settings/general": msg("General"),
@@ -115,6 +118,8 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/snap-shot": msg("SnapShots"),
   "/settings/providers": msg("Providers"),
   "/settings/workers": msg("Workers"),
+  "/settings/automations": msg("Automations"),
+  "/settings/workspaces": msg("Workspaces"),
   "/settings/threads": msg("Threads"),
   "/settings/browser": msg("Browser"),
   "/settings/devices": msg("Devices"),
@@ -125,7 +130,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
     : msg("Source control"),
   "/settings/worktrees": msg("Worktrees"),
   "/settings/connections": msg("Environments"),
-  "/settings/relay": msg("Relay"),
+  "/settings/relay": msg("Phone"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
   "/settings/maintenance": msg("Maintenance"),
@@ -153,6 +158,11 @@ type SettingsNavGroup = {
 /** Sidebar order. A group with a hidden heading is set apart on screen by space alone. */
 const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   {
+    heading: msg("Account"),
+    headingHidden: true,
+    paths: ["/settings/account", "/settings/team"],
+  },
+  {
     heading: msg("Preferences"),
     headingHidden: true,
     paths: [
@@ -170,6 +180,8 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
     paths: [
       "/settings/providers",
       "/settings/workers",
+      "/settings/automations",
+      "/settings/workspaces",
       "/settings/tools",
       "/settings/threads",
       "/settings/browser",
@@ -197,32 +209,14 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   },
 ];
 
-/**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools only when some environment has the Labs MCP gateway on.
- */
-export function settingsNavGroups(
-  hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
-) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
+const NAV_GROUPS_WITHOUT_SECRETS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
+  ...group,
+  paths: group.paths.filter((path) => path !== "/settings/secrets"),
+}));
+
+export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
+  return hasSecretProvidersEnvironment ? ALL_SETTINGS_NAV_GROUPS : NAV_GROUPS_WITHOUT_SECRETS;
 }
-
-const navGroupsWithout = (hidden: ReadonlySet<string>) =>
-  ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-    ...group,
-    paths: group.paths.filter((path) => !hidden.has(path)),
-  }));
-
-/** Built once per combination, so the sidebar gets a stable list. */
-const NAV_GROUPS_BY_AVAILABILITY: Readonly<Record<string, ReturnType<typeof navGroupsWithout>>> = {
-  "11": navGroupsWithout(new Set()),
-  "10": navGroupsWithout(new Set(["/settings/tools"])),
-  "01": navGroupsWithout(new Set(["/settings/secrets"])),
-  "00": navGroupsWithout(new Set(["/settings/secrets", "/settings/tools"])),
-};
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
   return `keybinding-${command}` as const;
@@ -1218,7 +1212,7 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "libraos-credits",
     title: msg("LibraOS credits"),
-    to: "/settings/providers",
+    to: "/settings/account",
     searchTerms: [
       msg("credits balance buy top up billing payment checkout stripe gateway libraos account"),
     ],
@@ -1226,9 +1220,19 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "libraos-plans",
     title: msg("LibraOS plans"),
-    to: "/settings/providers",
+    to: "/settings/account",
     searchTerms: [
       msg("plans plan subscribe subscription monthly yearly billing stripe gateway libraos"),
+    ],
+  },
+  {
+    id: "team-usage",
+    title: msg("Team use by member"),
+    to: "/settings/team",
+    searchTerms: [
+      msg(
+        "team teams members usage use limit share allowance plan owner admin viewer invite seat switch all teams libraos",
+      ),
     ],
   },
   {
@@ -1265,10 +1269,12 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "relay",
-    title: msg("Relay"),
+    title: msg("Phone"),
     to: "/settings/relay",
     searchTerms: [
-      msg("relay remote access phone devices revoke paired end-to-end encrypted any network"),
+      msg(
+        "phone mobile scan code qr connect relay remote access devices approve revoke paired end-to-end encrypted any network",
+      ),
     ],
   },
   {
@@ -1282,6 +1288,24 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "automations",
+    title: msg("Automations"),
+    to: "/settings/automations",
+    searchTerms: [
+      msg("automations schedules recurring cron every day run now enable disable libraos engine"),
+    ],
+  },
+  {
+    id: "workspaces",
+    title: msg("Workspaces"),
+    to: "/settings/workspaces",
+    searchTerms: [
+      msg(
+        "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
+      ),
+    ],
+  },
+  {
     id: "scheduled-tasks",
     title: msg("Scheduled tasks"),
     to: "/settings/scheduled-tasks",
@@ -1291,7 +1315,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("MCP servers"),
     to: "/settings/tools",
     scope: "environment",
-    mcpGatewayOnly: true,
+    environmentOnly: true,
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
       msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
@@ -1723,6 +1747,8 @@ const visibleSettingsSearchItems = (SETTINGS_SEARCH_ITEMS as readonly SettingsSe
 );
 
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
+  "/settings/account": null,
+  "/settings/team": null,
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
   "/settings/general": null,
@@ -1734,6 +1760,8 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/keybindings": null,
   "/settings/providers": null,
   "/settings/workers": null,
+  "/settings/automations": null,
+  "/settings/workspaces": null,
   "/settings/threads": null,
   "/settings/browser": null,
   "/settings/devices": null,
@@ -1886,8 +1914,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
-      (!item.mcpGatewayOnly || availability.hasMcpGatewayEnvironment === true),
+      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
   );
 }
 

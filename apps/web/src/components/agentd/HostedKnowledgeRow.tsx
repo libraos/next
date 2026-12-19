@@ -81,13 +81,13 @@ function Reason({
       return (
         <T>
           LibraOS Engine&apos;s End User Agreement is not accepted on this computer. Read and accept
-          it by running <code>libraos-core init</code> in a terminal.
+          it by running <code>libraos-engine init</code> in a terminal.
         </T>
       );
     case "engineTooOld":
       return (
         <T>
-          This LibraOS Engine cannot turn it on. Update it with <code>libraos-core upgrade</code>.
+          This LibraOS Engine cannot turn it on. Update it with <code>libraos-engine upgrade</code>.
         </T>
       );
     case "runtimeConfigured":
@@ -370,13 +370,13 @@ function TurnOffDialog({
               {url === undefined ? (
                 <T>
                   The copy already uploaded stays in your LibraOS workspace unless you delete it
-                  here. To delete it later, run <code>libraos-core cloud disconnect --delete</code>{" "}
-                  in a terminal.
+                  here. To delete it later, run{" "}
+                  <code>libraos-engine cloud disconnect --delete</code> in a terminal.
                 </T>
               ) : (
                 <T>
                   The copy already uploaded stays at <Var>{url}</Var> unless you delete it here. To
-                  delete it later, run <code>libraos-core cloud disconnect --delete</code> in a
+                  delete it later, run <code>libraos-engine cloud disconnect --delete</code> in a
                   terminal.
                 </T>
               )}

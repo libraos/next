@@ -28,17 +28,26 @@ export interface HandoffRuleInput {
   readonly routing: boolean;
   /** The setting in the route block Engine reads with its own Cloud Workers key. */
   readonly engineSetting: LibraosCloudRouteSetting | null | undefined;
-  /** The LibraOS sign-in's setting; unknown when Next isn't signed in. */
-  readonly signedInSetting: LibraosCloudRouteSetting | null | undefined;
+  /**
+   * The LibraOS sign-in's setting; unknown when Next isn't signed in or the read failed.
+   * missing_scope: the signed-in key may not read it, so its setting cannot be known.
+   */
+  readonly signedInSetting: SignedInSetting | null | undefined;
   /** The thread's checkout has a GitHub origin. */
   readonly githubOrigin: boolean;
 }
 
-/** Cloud only when both accounts allow it and the checkout is on GitHub: This machine from either wins. */
+export type SignedInSetting = LibraosCloudRouteSetting | "missing_scope";
+
+/**
+ * Cloud only when both accounts allow it and the checkout is on GitHub: This machine from either
+ * wins, and so does a signed-in key that may not read its setting.
+ */
 export function handoffRuleMode(input: HandoffRuleInput): "cloud" | "local" {
   return input.routing &&
     input.engineSetting === "auto" &&
     input.signedInSetting !== "local" &&
+    input.signedInSetting !== "missing_scope" &&
     input.githubOrigin
     ? "cloud"
     : "local";
@@ -46,7 +55,7 @@ export function handoffRuleMode(input: HandoffRuleInput): "cloud" | "local" {
 
 export function handoffRuleInput(
   setup: Pick<AgentdCloudSetup, "routing" | "routeSetting" | "project" | "checkoutUnknown"> | null,
-  signedInSetting: LibraosCloudRouteSetting | null | undefined,
+  signedInSetting: SignedInSetting | null | undefined,
 ): HandoffRuleInput {
   return {
     routing: setup?.routing === true,
@@ -76,8 +85,11 @@ const make = Effect.gen(function* () {
     string,
     { readonly at: number; readonly setup: AgentdCloudSetup | null }
   >();
-  let signedIn: { readonly at: number; readonly setting: LibraosCloudRouteSetting | null } | null =
-    null;
+  let signedIn: {
+    readonly at: number;
+    readonly revision: number;
+    readonly setting: SignedInSetting | null;
+  } | null = null;
   // The last mode each thread was told, so a switch back to This machine is said once.
   const told = new Map<ThreadId, "cloud" | "local">();
 
@@ -96,26 +108,34 @@ const make = Effect.gen(function* () {
   const signedInSetting = Effect.fn("CloudHandoffRule.signedInSetting")(function* () {
     if (Option.isNone(gateway)) return null;
     const now = yield* Clock.currentTimeMillis;
-    if (signedIn !== null && now - signedIn.at < ACCOUNT_TTL_MS) return signedIn.setting;
-    const setting = yield* gateway.value.credits.pipe(
+    // A key connected, replaced or signed out since is read at once; the same key waits the TTL.
+    const revision = yield* gateway.value.keyRevision;
+    if (signedIn !== null && signedIn.revision === revision && now - signedIn.at < ACCOUNT_TTL_MS)
+      return signedIn.setting;
+    const setting: SignedInSetting | null = yield* gateway.value.credits.pipe(
       Effect.timeout(READ_TIMEOUT),
       Effect.map((credits) => credits?.route?.setting ?? null),
-      Effect.orElseSucceed(() => null),
+      Effect.catch((error) =>
+        Effect.succeed(
+          "reason" in error && error.reason === "missing_scope" ? ("missing_scope" as const) : null,
+        ),
+      ),
     );
-    signedIn = { at: now, setting };
+    signedIn = { at: now, revision, setting };
     return setting;
   });
 
   const forTurn: CloudHandoffRule["Service"]["forTurn"] = Effect.fn("CloudHandoffRule.forTurn")(
     function* ({ threadId, cwd }) {
-      const mode =
-        cwd === null
-          ? "local"
-          : handoffRuleMode(handoffRuleInput(yield* account(cwd), yield* signedInSetting()));
+      const setup = cwd === null ? null : yield* account(cwd);
+      const setting = cwd === null ? null : yield* signedInSetting();
+      const mode = handoffRuleMode(handoffRuleInput(setup, setting));
       const before = told.get(threadId);
       told.set(threadId, mode);
-      if (mode === "local" || cwd === null)
-        return before === "cloud" ? runTasksOnInstructions({ mode: "local-again" }) : undefined;
+      // A resumed provider thread can remember a cloud instruction from before Next restarted.
+      if (setting === "missing_scope" || (before === "cloud" && mode === "local"))
+        return runTasksOnInstructions({ mode: "local-again" });
+      if (mode === "local" || cwd === null) return undefined;
       const budget = yield* settings.getSettings.pipe(
         Effect.map((value) => value.agentdDefaultBudget),
         Effect.orElseSucceed(() => undefined),

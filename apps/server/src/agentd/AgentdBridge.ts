@@ -16,6 +16,7 @@ import {
   AgentdUserListJson,
   AgentdWhoJson,
   type AgentdWorkerGateway,
+  type AgentdWorkerProviders,
   AgentdWorkerTool,
   type AgentdAnswerApprovalInput,
   type AgentdApproval,
@@ -41,7 +42,12 @@ import {
   type AgentdWorkspaceAgentAccessInput,
   type AgentdWorkspaceCredential,
   type AgentdWorkspaceCredentialInput,
+  type AgentdScheduleActionInput,
+  type AgentdScheduleActionResult,
+  type AgentdSchedules,
   type AgentdWorkspaces,
+  type AgentdWorkspaceTask,
+  type AgentdWorkspaceTaskInput,
   type AgentdWorkspaceTasks,
   type AgentdWorkspaceDefaults,
   type AgentdWorkspaceGatewayKey,
@@ -102,9 +108,11 @@ import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeAgentdCloud, UPGRADE_ROUTING } from "./agentdCloud.ts";
 import { makeWorkspaceCredentials } from "./agentdWorkspaceCredentials.ts";
+import { makeSchedules } from "./agentdSchedules.ts";
 import { makeWorkspaces } from "./agentdWorkspaces.ts";
 import { makeCloudReview } from "./agentdCloudReview.ts";
 import {
+  type AgentdCloudEndpoint,
   AgentdArgumentError,
   agentdArgs,
   agentdTicket,
@@ -117,6 +125,7 @@ import * as LocalSelfcheck from "./localSelfcheck.ts";
 import type { LocalSelfcheckView } from "./localSelfcheck.ts";
 import { AGENTD_BACKUP_FILE, agentdBackupFileName } from "./agentdBackup.ts";
 import { blockingRefusal } from "./blockedStart.ts";
+import { providerRefusalOf, workerProvidersOf } from "./workerProviders.ts";
 import { findEngine } from "./enginePath.ts";
 import type { WorkerGatewayChoice } from "./workerGatewaySetting.ts";
 import {
@@ -172,8 +181,10 @@ export class AgentdBridge extends Context.Service<
     readonly setCloudModelSource: (
       input: AgentdCloudModelSourceInput,
     ) => Effect.Effect<{}, AgentdError>;
+    /** With a cloud task on a custom gateway, the gateway the server read for it. */
     readonly startTask: (
       input: AgentdStartTaskInput | AgentdCloudTaskInput,
+      gatewayEndpoint?: AgentdCloudEndpoint | null,
     ) => Effect.Effect<AgentdStartTaskResult, AgentdError>;
     readonly retryStart: (
       input: AgentdRetryStartInput,
@@ -204,6 +215,9 @@ export class AgentdBridge extends Context.Service<
     ) => Effect.Effect<AgentdCloudRepos, AgentdError>;
     readonly workspaces: () => Effect.Effect<AgentdWorkspaces, AgentdError>;
     readonly workspaceTasks: () => Effect.Effect<ReadonlyArray<AgentdWorkspaceTasks>, AgentdError>;
+    readonly workspaceTask: (
+      input: AgentdWorkspaceTaskInput,
+    ) => Effect.Effect<AgentdWorkspaceTask, AgentdError>;
     readonly workspaceDefaults: () => Effect.Effect<AgentdWorkspaceDefaults, AgentdError>;
     /** `workspace credential set` / `clear`; the key goes to Engine on stdin. */
     readonly workspaceGatewayKey: (
@@ -226,6 +240,12 @@ export class AgentdBridge extends Context.Service<
     readonly workspaceCredential: (
       input: AgentdWorkspaceCredentialInput,
     ) => Effect.Effect<AgentdWorkspaceCredential, AgentdError>;
+    /** `schedule list`: file and Engine-kept schedules, and whether Engine has `schedule add`. */
+    readonly schedules: () => Effect.Effect<AgentdSchedules, AgentdError>;
+    /** `schedule enable|disable|run|remove NAME`, on a person's click only. */
+    readonly scheduleAction: (
+      input: AgentdScheduleActionInput,
+    ) => Effect.Effect<AgentdScheduleActionResult, AgentdError>;
     /** `agentd cloud estimate`; null for any miss, an older Engine's included. */
     readonly cloudEstimate: (
       input: AgentdCloudEstimateInput,
@@ -297,6 +317,8 @@ export class AgentdBridge extends Context.Service<
       dir: string,
     ) => Effect.Effect<Omit<AgentdBackupCreated, "relativeUrl" | "expiresAt">, AgentdError>;
     readonly workerGateway: Effect.Effect<Omit<AgentdWorkerGateway, "chosen">, AgentdError>;
+    /** `provider status --json`, endpoints as origins; unsupported on an Engine without it. */
+    readonly workerProviders: Effect.Effect<AgentdWorkerProviders, AgentdError>;
     /** Null goes back to the tool's own login and default model. */
     readonly setWorkerGateway: (
       tool: AgentdWorkerTool,
@@ -534,6 +556,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const workspaces = makeWorkspaces({ binary, runProcess: runner.run });
+  const schedules = makeSchedules({ binary, runProcess: runner.run });
   const workspaceCredentials = makeWorkspaceCredentials({ binary, runProcess: runner.run });
 
   const readShow = (id: string) =>
@@ -626,7 +649,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     if (serviceDeps === null || problem === null) return { ok: true };
     if (problem.moves.length === 0)
       return yield* commandError(
-        "Repair isn’t available for these services. Run libraos-core install in a terminal.",
+        "Repair isn’t available for these services. Run libraos-engine install in a terminal.",
       );
     const confirmed = new Set(input.moves);
     if (problem.moves.length !== confirmed.size || problem.moves.some((n) => !confirmed.has(n)))
@@ -974,8 +997,25 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       Effect.map((rows) => rows.find((row) => row.id === id) ?? null),
     );
 
+  // An offer Engine refused before any task exists (a role naming provider gateway, or an automatic
+  // task whose local dispatch Engine refused and cancelled): Start again offers the draft anew.
+  const withProviderRefusal = (error: AgentdError): AgentdError => {
+    if (error._tag !== "AgentdCommandError") return error;
+    const providerRefusal = providerRefusalOf(error.message);
+    return providerRefusal === null
+      ? error
+      : new AgentdCommandError({
+          message: error.message,
+          notSetUp: error.notSetUp,
+          providerRefusal,
+        });
+  };
+
   // agentd names the open task holding the directory in prose; the app shows it as a choice.
   const refused = Effect.fn("AgentdBridge.refusedDispatch")(function* (id: string, note: string) {
+    // No provider binding for the worker tool: an owner binds it, then Start again dispatches.
+    const providerRefusal = providerRefusalOf(note);
+    if (providerRefusal !== null) return { id, started: false, note, providerRefusal };
     const refusal = blockingRefusal(note);
     if (refusal === null) return { id, started: false, note };
     // The goal and a fresher running state, when agentd's list still has the task.
@@ -1004,8 +1044,9 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
 
   const startTask = Effect.fn("AgentdBridge.startTask")(function* (
     input: AgentdStartTaskInput | AgentdCloudTaskInput,
+    gatewayEndpoint: AgentdCloudEndpoint | null = null,
   ) {
-    if (input.cloud !== undefined) return yield* cloud.startCloudTask(input);
+    if (input.cloud !== undefined) return yield* cloud.startCloudTask(input, gatewayEndpoint);
     yield* decodeStartTask(input).pipe(
       Effect.mapError(() => commandError("Unsupported or invalid worker task options.")),
     );
@@ -1026,6 +1067,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   // `new --no-start`, then the app's own dispatch, whose refusal Release or Start anyway answers.
   const startLocal = Effect.fn("AgentdBridge.startLocal")(function* (input: AgentdStartTaskInput) {
     const created = yield* run(yield* args(() => agentdArgs.new(input))).pipe(
+      Effect.mapError(withProviderRefusal),
       Effect.flatMap(
         decodeJson(
           Schema.Struct({
@@ -1056,7 +1098,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       // task holds is asked again as today's local start, where Release and Start anyway answer it.
       if (error._tag === "AgentdCommandError" && blockingRefusal(error.message) !== null)
         return yield* startLocal(input);
-      return yield* error;
+      return yield* withProviderRefusal(error);
     }
     const created = yield* decodeJson(RoutedNewJson)(routed.success);
     const id = created.handoff ?? created.id;
@@ -1472,6 +1514,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     cloudEstimate: cloud.estimate,
     workspaces: workspaces.list,
     workspaceTasks: workspaces.tasks,
+    workspaceTask: workspaces.task,
     workspaceDefaults: Effect.fn("AgentdBridge.workspaceDefaults")(function* () {
       const [defaults, here] = yield* Effect.all(
         [workspaces.defaults(), workspaceCredentials.here()],
@@ -1483,8 +1526,11 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceAction: Effect.fn("AgentdBridge.workspaceAction")(function* (
       input: AgentdWorkspaceActionInput,
     ) {
-      const result = yield* workspaces.act(input);
-      if (input.action !== "open") return result;
+      const { action } = input;
+      if (action === "checkout")
+        return yield* workspaceCredentials.checkout(input.name, input.repo ?? "");
+      const result = yield* workspaces.act({ ...input, action });
+      if (action !== "open") return result;
       return yield* workspaceCredentials.fillAfterOpen(result, input.copyGithub === true);
     }),
     workspaceAgentAccess: workspaces.agentAccess,
@@ -1492,6 +1538,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     workspaceListening: workspaces.ports,
     workspaceGatewayKey: workspaces.gatewayKey,
     workspaceCredential: workspaceCredentials.credential,
+    schedules: schedules.list,
+    scheduleAction: schedules.act,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
     cloudKeyFile,
@@ -1588,6 +1636,15 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         models: { claude, codex, opencode, pi },
       };
     }).pipe(Effect.withSpan("AgentdBridge.workerGateway")),
+    // An Engine before `provider status` refuses the command: nothing to show, not a failure.
+    workerProviders: run(agentdArgs.providerStatus()).pipe(
+      Effect.map(workerProvidersOf),
+      Effect.catchTags({
+        AgentdCommandError: () =>
+          Effect.succeed<AgentdWorkerProviders>({ supported: false, tools: [] }),
+      }),
+      Effect.withSpan("AgentdBridge.workerProviders"),
+    ),
     setWorkerGateway: Effect.fn("AgentdBridge.setWorkerGateway")(function* (tool, choice) {
       const gateway = yield* args(() =>
         agentdArgs.setWorkerGateway(tool, choice?.url ?? "", choice?.keyFile ?? null),

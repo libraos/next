@@ -18,6 +18,7 @@ import { CloudModelSourceSetting, RunTasksOnSetting } from "./RunTasksOnSetting"
 const state = vi.hoisted(() => ({
   account: null as AgentdCloudSetup | null,
   credits: null as LibraosGatewayCredits | null,
+  missingScope: false,
   setRoute: vi.fn(),
   routeError: null as string | null,
   setModelSource: vi.fn(),
@@ -41,7 +42,12 @@ vi.mock("~/lib/agentdState", async () => {
   };
 });
 vi.mock("~/lib/libraosGatewayState", () => ({
-  useLibraosCredits: () => ({ environmentId: null, connected: true, data: state.credits }),
+  useLibraosCredits: () => ({
+    environmentId: null,
+    connected: true,
+    data: state.credits,
+    missingScope: state.missingScope,
+  }),
   useSetLibraosCloudRoute: () => ({
     canChange: true,
     set: state.setRoute,
@@ -94,6 +100,7 @@ function setup(credits: LibraosGatewayCredits | null = CREDITS, account = ACCOUN
   __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdCloudChecklistDone: true });
   state.account = account;
   state.credits = credits;
+  state.missingScope = false;
   state.routeError = null;
   state.setRoute.mockReset().mockResolvedValue(undefined);
   state.refreshAccount.mockReset();
@@ -208,6 +215,22 @@ it("keeps the setting on this client with an older Engine or no route block", as
     await expect.element(page.getByText("local: cloud")).toBeVisible();
     expect(state.setRoute).not.toHaveBeenCalled();
   }
+});
+
+it("shows the local default for a key without the budget scope and keeps the saved preference", async () => {
+  setup(null);
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, agentdRunTasksOn: "cloud" });
+  state.missingScope = true;
+  await using _screen = await render(
+    <>
+      <RunTasksOnSetting environmentId={environmentId} linked={true} />
+      <LocalSetting />
+    </>,
+  );
+  await expect.element(page.getByText("This machine", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/This LibraOS key can't read usage/)).toBeVisible();
+  await expect.element(page.getByText("local: cloud")).toBeVisible();
+  expect(page.getByRole("combobox", { name: "Run tasks on" }).all()).toHaveLength(0);
 });
 
 it("offers Retry in the setup steps while LibraOS Engine hasn't said whether it can set up", async () => {

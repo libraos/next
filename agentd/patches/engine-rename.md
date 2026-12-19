@@ -17,11 +17,11 @@ The engine LibraOS Next bundles and talks to (agentd) is now called LibraOS Engi
 
 ## Kept, and why
 
-- The `libraos-core` command and its `agentd` alias, in command examples and copyable commands: the binary is not renamed.
+- The `libraos-core` command in command examples and copyable commands; `248-engine-command-names.md` later switched them to `libraos-engine`.
 - `AGENTD_*` environment variables (no `LIBRAOS_CORE_*` variable appears in this app's code), paths, `agentd-watchdog.timer` and other unit names, `mcp__agentd__*` tool names, storage keys and atom labels: renaming them would break existing installs.
 - Repository URLs: they already point at `github.com/libraos/engine`.
 - The search terms `libraos core` and `agentd`, so someone searching an old name still finds the Workers page.
-- Outside this patch's scope: `.github/workflows/release.yml` release notes, `scripts/build-desktop-artifact.ts` build logs, `agentd/design/next-agentd-names.md`, `agentd/UPSTREAM.md` and `agentd/scripts/build-desktop.sh` still say LibraOS Core. Earlier patch notes (`1038-*.md`) record the earlier rename and stay as they are.
+- Outside this patch's scope: `.github/workflows/release.yml` release notes, `scripts/build-desktop-artifact.ts` build logs and `agentd/scripts/build-desktop.sh`; `agentd/design/next-agentd-names.md` and `agentd/UPSTREAM.md` were renamed in `248-engine-command-names.md`. Earlier patch notes (`1038-*.md`) record the earlier rename and stay as they are.
 - The agreement itself comes from the engine and is not edited here. `AgreementMarkdown.test.tsx` only shapes a sample after it; its sample sentence says LibraOS Engine.
 
 ## Files

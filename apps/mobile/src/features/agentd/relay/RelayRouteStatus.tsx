@@ -37,6 +37,13 @@ export function RelayRouteStatus(props: {
       </Text>
     );
   }
+  if (refusal === "device-limit") {
+    return (
+      <Text className="text-xs text-danger-foreground">
+        {gt`${{ host: props.hostLabel }} already has as many phones and browsers as your LibraOS plan allows. Remove one in Settings → Phone on ${{ host: props.hostLabel }}, or choose a plan with more.`}
+      </Text>
+    );
+  }
   if (refusal === "unauthorized") {
     return (
       <Text className="text-xs text-danger-foreground">

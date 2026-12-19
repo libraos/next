@@ -7,6 +7,7 @@ import {
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
+import type { RelayRoute } from "@t3tools/relay-session/route";
 
 import type { ConnectionAttemptError } from "../connection/model.ts";
 
@@ -59,6 +60,12 @@ export class RelayRouteKeys extends Context.Service<
       pairingUrl: string,
       pairingCode: string,
     ) => Effect.Effect<Option.Option<string>, ConnectionAttemptError>;
+    /**
+     * Saves the route of a host the signed-in account vouches for, with no pairing code: the host
+     * admits the account's devices itself. The key already saved for the same host and device
+     * token is kept, so a key the host's owner approved stays approved. Returns the relay address.
+     */
+    readonly saveAccountRoute: (route: RelayRoute) => Effect.Effect<string, ConnectionAttemptError>;
     /** Deletes the keys behind a relay address. */
     readonly remove: (httpBaseUrl: string) => Effect.Effect<void>;
   }

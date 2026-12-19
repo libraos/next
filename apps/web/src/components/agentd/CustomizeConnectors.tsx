@@ -35,9 +35,10 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import { AgentdLoading, AgentdReadError } from "./AgentdPageReads";
+import { AppConnectorSignIn, ConnectorSignInBadge } from "./AppConnectors";
 import { CustomizeListDetail, CustomizeProjectPicker } from "./CustomizeLayout";
 import { HostedKnowledgeRow } from "./HostedKnowledgeRow";
-import { parseConnectorPairs } from "./customizeConnectorForm";
+import { connectorNameFromUrl, parseConnectorPairs } from "./customizeConnectorForm";
 import { McpAppViewsSwitch } from "./McpAppViews";
 
 type CommandResult =
@@ -45,7 +46,8 @@ type CommandResult =
   | { readonly _tag: "Failure"; readonly cause: Cause.Cause<unknown> };
 
 interface Selected {
-  readonly instanceId: ProviderInstanceId;
+  /** Null for LibraOS Next's own servers, which every agent gets. */
+  readonly instanceId: ProviderInstanceId | null;
   readonly scope: AgentdConnectorScope;
   readonly name: string;
 }
@@ -60,6 +62,7 @@ function useScopeLabels(): Record<AgentdConnectorScope, string> {
     agentdPlugin: gt`LibraOS Next plugin`,
     managed: gt`Managed`,
     gateway: gt`Gateway`,
+    app: gt`Every agent`,
   };
 }
 
@@ -73,8 +76,11 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
   const connectors = useAgentdConnectors(canChange ? environmentId : null, projectId);
   const providers = useEnvironmentProviders().get(environmentId) ?? [];
   const scopes = useScopeLabels();
-  const agentName = (instanceId: ProviderInstanceId) =>
-    providers.find((provider) => provider.instanceId === instanceId)?.displayName ?? instanceId;
+  const agentName = (instanceId: ProviderInstanceId | null) =>
+    instanceId === null
+      ? gt`Every agent`
+      : (providers.find((provider) => provider.instanceId === instanceId)?.displayName ??
+        instanceId);
 
   if (!canChange) {
     return (
@@ -84,14 +90,16 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
     );
   }
   const data = connectors.data;
+  const rowsOf = (instanceId: ProviderInstanceId | null) =>
+    instanceId === null
+      ? data?.app?.connectors
+      : data?.agents.find((agent) => agent.instanceId === instanceId)?.connectors;
   const chosen =
     selected === null
       ? null
-      : (data?.agents
-          .find((agent) => agent.instanceId === selected.instanceId)
-          ?.connectors.find(
-            (connector) => connector.name === selected.name && connector.scope === selected.scope,
-          ) ?? null);
+      : (rowsOf(selected.instanceId)?.find(
+          (connector) => connector.name === selected.name && connector.scope === selected.scope,
+        ) ?? null);
 
   const list =
     connectors.error !== null ? (
@@ -103,10 +111,43 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
         <AgentdLoading />
       </div>
     ) : (
-      <div className="grid gap-4 p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 p-4">
         <McpAppViewsSwitch environmentId={environmentId} />
+        {data.app !== undefined && data.app.connectors.length > 0 ? (
+          <section className="grid grid-cols-[minmax(0,1fr)] gap-1">
+            <h2 className="text-xs font-medium text-muted-foreground uppercase">
+              <T>LibraOS Next · every agent</T>
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              <T>Sign in to each service once for all supported agents.</T>{" "}
+              <T>Your sign-in stays on the computer running LibraOS Next.</T>
+            </p>
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+              {data.app.connectors.map((connector) => (
+                <li key={`app:${connector.name}`}>
+                  <ConnectorRow
+                    connector={connector}
+                    scopeLabel={scopes[connector.scope]}
+                    current={selected?.instanceId === null && selected.name === connector.name}
+                    environmentId={environmentId}
+                    instanceId={null}
+                    projectId={projectId}
+                    onOpen={() =>
+                      setSelected({
+                        instanceId: null,
+                        scope: connector.scope,
+                        name: connector.name,
+                      })
+                    }
+                    onChanged={connectors.refresh}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {data.agents.map((agent) => (
-          <section key={agent.instanceId} className="grid gap-1">
+          <section key={agent.instanceId} className="grid grid-cols-[minmax(0,1fr)] gap-1">
             <h2 className="text-xs font-medium text-muted-foreground uppercase">
               {agentName(agent.instanceId)}
             </h2>
@@ -120,7 +161,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
                 <T>No connectors.</T>
               </p>
             ) : null}
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {agent.connectors.map((connector) => {
                 const current =
                   selected?.instanceId === agent.instanceId &&
@@ -171,7 +212,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
               size="xs"
               variant="outline"
               className="ms-auto"
-              disabled={data === null || !data.agents.some((agent) => agent.supported)}
+              disabled={data === null}
               onClick={() => setAdding(true)}
             >
               <T>Add connector</T>
@@ -214,6 +255,7 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
               local:
                 providers.find((p) => p.instanceId === agent.instanceId)?.driver === "claudeAgent",
             }))}
+          appAvailable={data.app !== undefined}
           onClose={() => setAdding(false)}
           onAdded={connectors.refresh}
         />
@@ -236,7 +278,7 @@ function ConnectorRow({
   readonly scopeLabel: string;
   readonly current: boolean;
   readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
+  readonly instanceId: ProviderInstanceId | null;
   readonly projectId: ProjectId | null;
   readonly onOpen: () => void;
   readonly onChanged: () => void;
@@ -261,40 +303,62 @@ function ConnectorRow({
         >
           {connector.gateway ?? connector.name}
         </button>
-        <Badge variant="outline">{scopeLabel}</Badge>
+        {connector.scope !== "app" ? (
+          <Badge variant="outline">{scopeLabel}</Badge>
+        ) : !connector.enabled ? (
+          <Badge variant="outline">{gt({ context: "MCP server status" })`Turned off`}</Badge>
+        ) : null}
         {connector.problem !== undefined ? (
           <Badge variant="warning">
             <T>Problem</T>
           </Badge>
         ) : null}
-        <Switch
-          checked={connector.enabled}
-          disabled={!switchable || busy}
-          aria-label={gt`Turn ${{ name: connector.gateway ?? connector.name }} on`}
-          onCheckedChange={async (checked) => {
-            setBusy(true);
-            setFailure(null);
-            const result: CommandResult = await commands.connectorSetEnabled({
-              environmentId,
-              input: {
-                instanceId,
-                name: connector.name,
-                scope: connector.scope,
-                enabled: Boolean(checked),
-                ...(projectId === null ? {} : { projectId }),
-              },
-            });
-            setBusy(false);
-            if (result._tag === "Failure") {
-              const error = squashAtomCommandFailure(result);
-              setFailure(
-                error instanceof Error ? error.message : gt`The connector was not changed.`,
-              );
-            }
-            onChanged();
-          }}
-        />
+        {connector.signIn !== undefined ? <ConnectorSignInBadge signIn={connector.signIn} /> : null}
+        {connector.scope === "app" ? (
+          <AppConnectorSignIn
+            connector={connector}
+            environmentId={environmentId}
+            onChanged={onChanged}
+          />
+        ) : null}
+        {connector.scope !== "app" ? (
+          <Switch
+            checked={connector.enabled}
+            disabled={!switchable || busy}
+            aria-label={gt`Turn ${{ name: connector.gateway ?? connector.name }} on`}
+            onCheckedChange={async (checked) => {
+              setBusy(true);
+              setFailure(null);
+              const result: CommandResult = await commands.connectorSetEnabled({
+                environmentId,
+                input: {
+                  ...(instanceId === null ? {} : { instanceId }),
+                  name: connector.name,
+                  scope: connector.scope,
+                  enabled: Boolean(checked),
+                  ...(projectId === null ? {} : { projectId }),
+                },
+              });
+              setBusy(false);
+              if (result._tag === "Failure") {
+                const error = squashAtomCommandFailure(result);
+                setFailure(
+                  error instanceof Error ? error.message : gt`The connector was not changed.`,
+                );
+              }
+              onChanged();
+            }}
+          />
+        ) : null}
       </div>
+      {connector.connectReason !== undefined && connector.signIn === "needsSignIn" ? (
+        <p className="text-xs text-muted-foreground">{connector.connectReason}</p>
+      ) : null}
+      {connector.reach === "libraosNext" ? (
+        <p className="text-xs text-muted-foreground">
+          <T>Muse Code and Pi can’t use this connector yet.</T>
+        </p>
+      ) : null}
       {failure !== null ? <p className="text-xs text-destructive-foreground">{failure}</p> : null}
     </div>
   );
@@ -313,7 +377,7 @@ function ConnectorDetail({
   readonly agent: string;
   readonly scopeLabel: string;
   readonly environmentId: EnvironmentId;
-  readonly instanceId: ProviderInstanceId;
+  readonly instanceId: ProviderInstanceId | null;
   readonly projectId: ProjectId | null;
   readonly onRemoved: () => void;
 }) {
@@ -361,6 +425,11 @@ function ConnectorDetail({
           </T>
         </p>
       ) : null}
+      {connector.scope === "app" ? (
+        <p className="text-xs text-muted-foreground">
+          <T>You can also manage this connector in Settings → Tools.</T>
+        </p>
+      ) : null}
       {connector.scope === "gateway" ? (
         <p className="text-xs text-muted-foreground">
           <T>
@@ -384,7 +453,7 @@ function ConnectorDetail({
               const result: CommandResult = await commands.connectorRemove({
                 environmentId,
                 input: {
-                  instanceId,
+                  ...(instanceId === null ? {} : { instanceId }),
                   name: connector.name,
                   scope: connector.scope,
                   ...(projectId === null ? {} : { projectId }),
@@ -410,10 +479,19 @@ function ConnectorDetail({
   );
 }
 
+type ProbeState = {
+  readonly url: string;
+  readonly signIn: "checking" | "oauth" | "none" | "unreachable";
+} | null;
+
+/** The target LibraOS Next's own servers use in the agent picker. */
+const EVERY_AGENT = "every-agent";
+
 function AddConnectorDialog({
   environmentId,
   projectId,
   agents,
+  appAvailable,
   onClose,
   onAdded,
 }: {
@@ -424,32 +502,51 @@ function AddConnectorDialog({
     readonly name: string;
     readonly local: boolean;
   }>;
+  readonly appAvailable: boolean;
   readonly onClose: () => void;
   readonly onAdded: () => void;
 }) {
   const gt = useGT();
   const commands = useAgentdCustomizeCommands();
-  const [instanceId, setInstanceId] = useState(agents[0]?.instanceId ?? null);
+  const [target, setTarget] = useState<string | null>(
+    agents[0]?.instanceId ?? (appAvailable ? EVERY_AGENT : null),
+  );
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"user" | "local">("user");
-  const [transport, setTransport] = useState<"stdio" | "http">("stdio");
+  const [transport, setTransport] = useState<"stdio" | "http">("http");
   const [command, setCommand] = useState("");
   const [args, setArgs] = useState("");
   const [url, setUrl] = useState("");
   const [pairs, setPairs] = useState("");
+  const [probe, setProbe] = useState<ProbeState>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const agent = agents.find((candidate) => candidate.instanceId === instanceId);
+  const everyAgent = target === EVERY_AGENT;
+  const agent = agents.find((candidate) => candidate.instanceId === target);
   const localAllowed = agent?.local === true && projectId !== null;
-  const parsed = parseConnectorPairs(pairs, transport === "stdio" ? "=" : ":");
+  // A server that signs in with the service takes no headers: its sign-in is the credential.
+  const signsIn = transport === "http" && probe?.url === url.trim() && probe.signIn === "oauth";
+  const parsed = signsIn ? {} : parseConnectorPairs(pairs, transport === "stdio" ? "=" : ":");
+  const connectorName =
+    name.trim() !== "" ? name.trim() : transport === "http" ? connectorNameFromUrl(url) : "";
   const ready =
-    instanceId !== null &&
-    name.trim() !== "" &&
+    target !== null &&
+    connectorName !== "" &&
     parsed !== null &&
     (transport === "stdio" ? command.trim() !== "" : url.trim() !== "");
 
+  async function check(address: string) {
+    if (!/^https?:\/\/\S+$/i.test(address)) return;
+    setProbe({ url: address, signIn: "checking" });
+    const result = await commands.connectorProbe({ environmentId, input: { url: address } });
+    const signIn = result._tag === "Success" ? result.value.signIn : "unreachable";
+    setProbe((current) => (current?.url === address ? { url: address, signIn } : current));
+    // Signed in by LibraOS Next, every agent gets it and Connect works from this page.
+    if (signIn === "oauth" && appAvailable) setTarget(EVERY_AGENT);
+  }
+
   async function submit() {
-    if (!ready || instanceId === null || parsed === null) return;
+    if (!ready || target === null || parsed === null) return;
     const server: AgentdConnectorServer =
       transport === "stdio"
         ? {
@@ -466,13 +563,20 @@ function AddConnectorDialog({
     setFailure(null);
     const result: CommandResult = await commands.connectorAdd({
       environmentId,
-      input: {
-        instanceId,
-        name: name.trim(),
-        scope: localAllowed ? scope : "user",
-        ...(projectId === null ? {} : { projectId }),
-        server,
-      },
+      input: everyAgent
+        ? {
+            name: connectorName,
+            scope: "app",
+            ...(projectId === null ? {} : { projectId }),
+            server,
+          }
+        : {
+            instanceId: target as ProviderInstanceId,
+            name: connectorName,
+            scope: localAllowed ? scope : "user",
+            ...(projectId === null ? {} : { projectId }),
+            server,
+          },
     });
     setBusy(false);
     if (result._tag === "Failure") {
@@ -484,6 +588,7 @@ function AddConnectorDialog({
     onClose();
   }
 
+  const targetLabel = everyAgent ? gt`Every agent` : agent?.name;
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogPopup showCloseButton={!busy}>
@@ -492,10 +597,17 @@ function AddConnectorDialog({
             <T>Add connector</T>
           </DialogTitle>
           <DialogDescription>
-            <T>
-              It is written to the agent's own configuration. Values you type here are not shown
-              again.
-            </T>
+            {everyAgent ? (
+              <T>
+                This connector is saved in LibraOS Next for all supported agents. Values you type
+                here are hidden after saving.
+              </T>
+            ) : (
+              <T>
+                It is written to the agent's own configuration. Values you type here are not shown
+                again.
+              </T>
+            )}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -505,13 +617,16 @@ function AddConnectorDialog({
                 <T>Agent</T>
               </Label>
               <Select
-                value={instanceId ?? ""}
-                onValueChange={(next) => next !== null && setInstanceId(next as ProviderInstanceId)}
+                value={target ?? ""}
+                onValueChange={(next) => next !== null && setTarget(next)}
               >
                 <SelectTrigger aria-label={gt`Agent`} size="sm">
-                  <SelectValue>{agent?.name}</SelectValue>
+                  <SelectValue>{targetLabel}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
+                  {appAvailable ? (
+                    <SelectItem value={EVERY_AGENT}>{gt`Every agent`}</SelectItem>
+                  ) : null}
                   {agents.map((candidate) => (
                     <SelectItem key={candidate.instanceId} value={candidate.instanceId}>
                       {candidate.name}
@@ -520,17 +635,7 @@ function AddConnectorDialog({
                 </SelectPopup>
               </Select>
             </div>
-            <div className="grid gap-1">
-              <Label htmlFor="connector-name">
-                <T>Name</T>
-              </Label>
-              <Input
-                id="connector-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            {localAllowed ? (
+            {localAllowed && !everyAgent ? (
               <div className="grid gap-1">
                 <Label>
                   <T>Where</T>
@@ -565,8 +670,8 @@ function AddConnectorDialog({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
-                  <SelectItem value="stdio">{gt`Command (stdio)`}</SelectItem>
                   <SelectItem value="http">{gt`URL (HTTP)`}</SelectItem>
+                  <SelectItem value="stdio">{gt`Command (stdio)`}</SelectItem>
                 </SelectPopup>
               </Select>
             </div>
@@ -601,31 +706,67 @@ function AddConnectorDialog({
                 <Input
                   id="connector-url"
                   value={url}
+                  placeholder="https://"
                   onChange={(event) => setUrl(event.target.value)}
+                  onBlur={() => void check(url.trim())}
                 />
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {probe?.url !== url.trim() ? null : probe.signIn === "checking" ? (
+                    <T>Checking how it signs in…</T>
+                  ) : probe.signIn === "oauth" ? (
+                    everyAgent ? (
+                      <T>
+                        It signs in with the service, so no headers are needed. After you add it,
+                        use Connect to sign in.
+                      </T>
+                    ) : (
+                      <T>
+                        It signs in with the service, so no headers are needed. The agent asks you
+                        to sign in when a thread first uses it.
+                      </T>
+                    )
+                  ) : probe.signIn === "unreachable" ? (
+                    <T>Nothing answered at this address yet.</T>
+                  ) : (
+                    <T>It doesn't sign in with the service; add any headers it needs.</T>
+                  )}
+                </p>
               </div>
             )}
             <div className="grid gap-1">
-              <Label htmlFor="connector-pairs">
-                {transport === "stdio" ? (
-                  <T>Environment variables, NAME=value per line</T>
-                ) : (
-                  <T>Headers, Name: value per line</T>
-                )}
+              <Label htmlFor="connector-name">
+                <T>Name</T>
               </Label>
-              <Textarea
-                id="connector-pairs"
-                value={pairs}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(event) => setPairs(event.target.value)}
+              <Input
+                id="connector-name"
+                value={name}
+                placeholder={transport === "http" ? connectorNameFromUrl(url) : undefined}
+                onChange={(event) => setName(event.target.value)}
               />
-              {parsed === null ? (
-                <p className="text-xs text-destructive-foreground">
-                  <T>A line is missing its name or separator.</T>
-                </p>
-              ) : null}
             </div>
+            {signsIn ? null : (
+              <div className="grid gap-1">
+                <Label htmlFor="connector-pairs">
+                  {transport === "stdio" ? (
+                    <T>Environment variables, NAME=value per line</T>
+                  ) : (
+                    <T>Headers, Name: value per line</T>
+                  )}
+                </Label>
+                <Textarea
+                  id="connector-pairs"
+                  value={pairs}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setPairs(event.target.value)}
+                />
+                {parsed === null ? (
+                  <p className="text-xs text-destructive-foreground">
+                    <T>A line is missing its name or separator.</T>
+                  </p>
+                ) : null}
+              </div>
+            )}
             {failure !== null ? (
               <p className="text-xs text-destructive-foreground">{failure}</p>
             ) : null}

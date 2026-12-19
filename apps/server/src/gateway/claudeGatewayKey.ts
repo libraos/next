@@ -2,7 +2,7 @@ import {
   resolveSettings,
   type Settings as ClaudeSdkSettings,
 } from "@anthropic-ai/claude-agent-sdk";
-import { LIBRAOS_GATEWAY_ORIGIN } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Effect from "effect/Effect";
@@ -39,7 +39,7 @@ export function claudeAtLibraosGateway(
   environment: ClaudeKeyVariables,
 ): boolean {
   const baseUrl = settingsEnv.ANTHROPIC_BASE_URL ?? environment.ANTHROPIC_BASE_URL;
-  return URL.parse(baseUrl?.trim() ?? "")?.origin === LIBRAOS_GATEWAY_ORIGIN;
+  return URL.parse(baseUrl?.trim() ?? "")?.origin === libraosGatewayOrigin();
 }
 
 /**
@@ -270,3 +270,20 @@ export const withClaudeLaunchKey = Effect.fn("withClaudeLaunchKey")(function* (
     managedEnv,
   );
 });
+
+/**
+ * The key a launch withClaudeLaunchKey shaped sends its endpoint, so the picker asks the Gateway
+ * with the key chat sends. None on a route its settings leave unread: the launch sends the Gateway
+ * no key of this app's there.
+ */
+export function claudeLaunchEndpointKey(
+  keySettings: ClaudeKeySettings | undefined,
+  launch: ClaudeLaunchKey,
+): string | undefined {
+  if (keySettings === undefined) return undefined;
+  return claudeEndpointKey(
+    { ...keySettings.settingsEnv, ...launch.settingsEnv },
+    launch.environment,
+    undefined,
+  );
+}

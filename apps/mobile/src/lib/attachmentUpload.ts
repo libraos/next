@@ -17,6 +17,7 @@ import {
   AuthOrchestrationOperateScope,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
 } from "@t3tools/contracts";
+import type { File as ExpoFile } from "expo-file-system";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
@@ -34,6 +35,7 @@ import {
 } from "./composerImages";
 import { imageMimeType } from "@t3tools/shared/image";
 import { uuidv4 } from "./uuid";
+import { isRelayAssetUrl, uploadBytesThroughRelay } from "../features/agentd/relay/relayAssets";
 import {
   attachmentUploadError,
   type AttachmentUploadError,
@@ -208,6 +210,68 @@ async function composerImageAttachmentDataUrl(
 
 const UPLOAD_STALL_CHECK_MS = 10_000;
 
+async function uploadNatively(
+  file: ExpoFile,
+  url: string,
+  contentType: string,
+  signal: AbortSignal,
+  onProgress?: (progress: number) => void,
+  onTransportFailure?: () => void,
+): Promise<{ readonly status: number }> {
+  const { UploadType } = await import("expo-file-system");
+  // Native uploads to an origin that stopped accepting connections can hang without rejecting.
+  let stallTimer: ReturnType<typeof setTimeout> | undefined;
+  const armStallCheck = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      onTransportFailure?.();
+      armStallCheck();
+    }, UPLOAD_STALL_CHECK_MS);
+  };
+  armStallCheck();
+  try {
+    return await file.upload(url, {
+      httpMethod: "POST",
+      uploadType: UploadType.BINARY_CONTENT,
+      headers: { "Content-Type": contentType },
+      signal,
+      // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
+      onProgress: ({ bytesSent, totalBytes }) => {
+        armStallCheck();
+        const total = Number(totalBytes);
+        if (total > 0) onProgress?.(Number(bytesSent) / total);
+      },
+    });
+  } catch (cause) {
+    if (!signal.aborted && file.exists) {
+      onTransportFailure?.();
+    }
+    throw cause;
+  } finally {
+    clearTimeout(stallTimer);
+  }
+}
+
+// Native networking cannot resolve relay addresses, so the bytes go through the relay in JS.
+async function uploadThroughRelay(
+  file: ExpoFile,
+  url: string,
+  contentType: string,
+  signal: AbortSignal,
+  onProgress?: (progress: number) => void,
+  onTransportFailure?: () => void,
+): Promise<{ readonly status: number }> {
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const result = await uploadBytesThroughRelay({ url, bytes, contentType, signal });
+    onProgress?.(1);
+    return result;
+  } catch (cause) {
+    if (!signal.aborted) onTransportFailure?.();
+    throw cause;
+  }
+}
+
 async function uploadFileBytes(
   environmentId: EnvironmentId,
   attachment: DraftComposerAttachment,
@@ -216,7 +280,7 @@ async function uploadFileBytes(
   onProgress?: (progress: number) => void,
   onTransportFailure?: () => void,
 ): Promise<void> {
-  const { File, Paths, UploadType } = await import("expo-file-system");
+  const { File, Paths } = await import("expo-file-system");
   if (signal.aborted) throw new Error("Upload cancelled.");
   if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
     throw new Error(m(msg("This connection cannot upload attachments.")));
@@ -237,38 +301,10 @@ async function uploadFileBytes(
         encoding: "base64",
       });
     }
-    // Native uploads to an origin that stopped accepting connections can hang without rejecting.
-    let stallTimer: ReturnType<typeof setTimeout> | undefined;
-    const armStallCheck = () => {
-      clearTimeout(stallTimer);
-      stallTimer = setTimeout(() => {
-        onTransportFailure?.();
-        armStallCheck();
-      }, UPLOAD_STALL_CHECK_MS);
-    };
-    armStallCheck();
-    let result: Awaited<ReturnType<typeof file.upload>>;
-    try {
-      result = await file.upload(url, {
-        httpMethod: "POST",
-        uploadType: UploadType.BINARY_CONTENT,
-        headers: { "Content-Type": composerAttachmentWireMimeType(attachment) },
-        signal,
-        // Native events carry Int64 counts, which expo-modules-jsi delivers as BigInt despite the `number` type.
-        onProgress: ({ bytesSent, totalBytes }) => {
-          armStallCheck();
-          const total = Number(totalBytes);
-          if (total > 0) onProgress?.(Number(bytesSent) / total);
-        },
-      });
-    } catch (cause) {
-      if (!signal.aborted && file.exists) {
-        onTransportFailure?.();
-      }
-      throw cause;
-    } finally {
-      clearTimeout(stallTimer);
-    }
+    const contentType = composerAttachmentWireMimeType(attachment);
+    const result = isRelayAssetUrl(url)
+      ? await uploadThroughRelay(file, url, contentType, signal, onProgress, onTransportFailure)
+      : await uploadNatively(file, url, contentType, signal, onProgress, onTransportFailure);
     if (result.status < 200 || result.status >= 300) {
       throw new Error(
         m(

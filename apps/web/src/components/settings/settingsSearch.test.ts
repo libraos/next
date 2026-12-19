@@ -82,24 +82,21 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
-    for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
-      const searchPaths = searchSettings(
-        "mcp",
-        filterAvailableSettingsSearchItems({
-          hasCloudPublicConfig: false,
-          hasEnvironment: true,
-          hasProviderSettingsEnvironment: true,
-          canManageLocalBackend: false,
-          isWslSettingsRowVisible: false,
-          hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
-        }),
-      ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
-    }
+  it("shows Tools in navigation and finds server sign-in through settings search", () => {
+    const navPaths = settingsNavGroups(false).flatMap((group) => group.paths);
+    const searchPaths = searchSettings(
+      "mcp",
+      filterAvailableSettingsSearchItems({
+        hasCloudPublicConfig: false,
+        hasEnvironment: true,
+        hasProviderSettingsEnvironment: true,
+        canManageLocalBackend: false,
+        isWslSettingsRowVisible: false,
+        hasThreadAutoSettlement: false,
+      }),
+    ).map((item) => item.to);
+    expect(navPaths).toContain("/settings/tools");
+    expect(searchPaths).toContain("/settings/tools");
   });
 
   it("finds the LibraOS Gateway's plans and credits", () => {
@@ -110,7 +107,7 @@ describe("searchSettings", () => {
   });
 
   it("keeps disabled product areas out of navigation and search", () => {
-    const paths = settingsNavGroups(true, true).flatMap((group) => group.paths);
+    const paths = settingsNavGroups(true).flatMap((group) => group.paths);
     expect(paths).not.toContain("/settings/scheduled-tasks");
     expect(paths).toContain("/settings/workers");
     expect(paths).toContain("/settings/access");
@@ -202,7 +199,6 @@ describe("searchSettings", () => {
       hasAgentFeedbackEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
-      hasMcpGatewayEnvironment: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems

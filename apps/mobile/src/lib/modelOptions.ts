@@ -16,7 +16,7 @@ import type {
 import {
   isEndpointDecidedModel,
   isLibraosGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   isManagedDriverAllowed,
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
@@ -25,6 +25,7 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
 } from "@t3tools/shared/model";
+import { readableModelName } from "@t3tools/client-runtime/agentd/model-names";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { providerSourceLabel } from "@t3tools/client-runtime/providerSubProviders";
@@ -224,7 +225,7 @@ function isDroppedGatewayModel(
   return (
     provider !== undefined &&
     (isLibraosGatewayInstanceId(selection.instanceId) ||
-      provider.auth.endpoint === LIBRAOS_GATEWAY_ORIGIN ||
+      provider.auth.endpoint === libraosGatewayOrigin() ||
       isEndpointDecidedModel(provider.auth, selection.model)) &&
     !provider.models.some((model) => model.slug === selection.model)
   );
@@ -537,7 +538,7 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug: model.slug,
-        label: model.name,
+        label: readableModelName(model.name),
         ...(shortName ? { shortName } : {}),
         subtitle: model.subProvider ?? "",
         providerKey: provider.instanceId,
@@ -607,7 +608,7 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug,
-        label: model?.name ?? fallbackModelSelection.model,
+        label: readableModelName(model?.name ?? fallbackModelSelection.model),
         ...(shortName ? { shortName } : {}),
         subtitle: model?.subProvider ?? "",
         providerKey: fallbackModelSelection.instanceId,

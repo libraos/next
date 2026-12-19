@@ -22,7 +22,9 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { bootstrapRemoteBearerSession } from "@t3tools/client-runtime/authorization";
 import { fetchRemoteEnvironmentDescriptor } from "@t3tools/client-runtime/environment";
+import { consoleCloudSession } from "@t3tools/client-runtime/account";
 import { managedRelayAccountChanges, managedRelaySessionAtom } from "@t3tools/client-runtime/relay";
+import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 import { EnvironmentRpcRequestObserver } from "@t3tools/client-runtime/rpc";
 import { clearIssueCommentDraftsEnvironment } from "@t3tools/client-runtime/state/issues";
 import {
@@ -78,6 +80,7 @@ function currentNetworkStatus(): "unknown" | "offline" | "online" {
   return navigator.onLine ? "online" : "offline";
 }
 
+import { consoleAccount, consoleAccountChanges } from "../components/agentd/account/consoleAccount";
 const layerConnectivity = Connectivity.layer({
   status: Effect.sync(currentNetworkStatus),
   changes: Stream.callback((queue) =>
@@ -169,6 +172,7 @@ const layerWakeups = Wakeups.layer({
       managedRelayAccountChanges(appAtomRegistry).pipe(
         Stream.map(() => "credentials-changed" as const),
       ),
+      consoleAccountChanges.pipe(Stream.map(() => "credentials-changed" as const)),
       networkPathChanges,
     ],
     { concurrency: "unbounded" },
@@ -405,59 +409,88 @@ const analyticsDevice = {
   ),
 };
 
+const RELAY_DEVICE_ID_KEY = "libraos:relay-device-id";
+
+// Console keeps one relay device per browser profile and sign-in, and refuses to connect without an id.
+const relayDeviceId = Effect.sync(
+  Option.liftThrowable(() => {
+    const existing = window.localStorage.getItem(RELAY_DEVICE_ID_KEY);
+    if (existing) return existing;
+    const created = randomUUID();
+    window.localStorage.setItem(RELAY_DEVICE_ID_KEY, created);
+    return created;
+  }),
+);
+
 const layerCapabilities = Layer.effectContext(
-  Effect.sync(() => {
-    const presentation = ClientCapabilities.ClientPresentation.of({
-      metadata: currentClientMetadata(),
-    });
-    const cloudSession = ClientCapabilities.CloudSession.of({
-      identity: Effect.sync(() =>
-        Option.fromNullishOr(appAtomRegistry.get(managedRelaySessionAtom)),
-      ),
-      clerkToken: Effect.gen(function* () {
-        const session = appAtomRegistry.get(managedRelaySessionAtom);
-        if (session === null) {
-          return yield* new ConnectionBlockedError({
-            reason: "authentication",
-            detail: m(msg("Sign in to the hosted relay to connect this environment.")),
-          });
-        }
-        const token = yield* session.readClerkToken().pipe(
-          Effect.mapError(
-            (error) =>
-              new ConnectionTransientError({
-                reason: "network",
-                detail: error.message,
-              }),
-          ),
-        );
-        if (token === null) {
-          return yield* new ConnectionBlockedError({
-            reason: "authentication",
-            detail: m(msg("The hosted relay session is unavailable.")),
-          });
-        }
-        return token;
-      }),
-    });
-    const identity = ClientCapabilities.RelayDeviceIdentity.of({
-      deviceId: Effect.succeedNone,
-    });
-    const primaryAuth = ClientCapabilities.PrimaryEnvironmentAuth.of({
-      bearerToken: Effect.tryPromise({
-        try: readDesktopPrimaryBearerToken,
-        catch: (cause) =>
-          new ConnectionTransientError({
-            reason: "remote-unavailable",
-            detail: m(
-              msg`Could not load the desktop primary credential: ${{ cause: String(cause) }}`,
+  Effect.map(
+    Effect.promise(() => consoleAccount),
+    (account) => {
+      const presentation = ClientCapabilities.ClientPresentation.of({
+        metadata: currentClientMetadata(),
+      });
+      const cloudSession = ClientCapabilities.CloudSession.of({
+        identity: Effect.sync(() =>
+          Option.fromNullishOr(appAtomRegistry.get(managedRelaySessionAtom)),
+        ),
+        clerkToken: Effect.gen(function* () {
+          const session = appAtomRegistry.get(managedRelaySessionAtom);
+          if (session === null) {
+            return yield* new ConnectionBlockedError({
+              reason: "authentication",
+              detail: m(msg("Sign in to the hosted relay to connect this environment.")),
+            });
+          }
+          const token = yield* session.readClerkToken().pipe(
+            Effect.mapError(
+              (error) =>
+                new ConnectionTransientError({
+                  reason: "network",
+                  detail: error.message,
+                }),
             ),
-          }),
-      }).pipe(Effect.map(Option.fromNullishOr)),
-    });
-    const ssh = ClientCapabilities.SshEnvironmentGateway.of({
-      provision: Effect.fn("web.connectionPlatform.ssh.provision")(
-        function* (target, expectedEnvironmentId) {
+          );
+          if (token === null) {
+            return yield* new ConnectionBlockedError({
+              reason: "authentication",
+              detail: m(msg("The hosted relay session is unavailable.")),
+            });
+          }
+          return token;
+        }),
+      });
+      const identity = ClientCapabilities.RelayDeviceIdentity.of({ deviceId: relayDeviceId });
+      const primaryAuth = ClientCapabilities.PrimaryEnvironmentAuth.of({
+        bearerToken: Effect.tryPromise({
+          try: readDesktopPrimaryBearerToken,
+          catch: (cause) =>
+            new ConnectionTransientError({
+              reason: "remote-unavailable",
+              detail: m(
+                msg`Could not load the desktop primary credential: ${{ cause: String(cause) }}`,
+              ),
+            }),
+        }).pipe(Effect.map(Option.fromNullishOr)),
+      });
+      const ssh = ClientCapabilities.SshEnvironmentGateway.of({
+        provision: Effect.fn("web.connectionPlatform.ssh.provision")(
+          function* (target, expectedEnvironmentId) {
+            const bridge = window.desktopBridge;
+            if (bridge === undefined) {
+              return yield* new ConnectionBlockedError({
+                reason: "unsupported",
+                detail: m(msg("SSH environments are only available in the desktop app.")),
+              });
+            }
+            return yield* provisionDesktopSshEnvironment(
+              bridge,
+              target,
+              expectedEnvironmentId,
+              true,
+            );
+          },
+        ),
+        prepare: Effect.fn("web.connectionPlatform.ssh.prepare")(function* (input) {
           const bridge = window.desktopBridge;
           if (bridge === undefined) {
             return yield* new ConnectionBlockedError({
@@ -465,46 +498,42 @@ const layerCapabilities = Layer.effectContext(
               detail: m(msg("SSH environments are only available in the desktop app.")),
             });
           }
-          return yield* provisionDesktopSshEnvironment(bridge, target, expectedEnvironmentId, true);
-        },
-      ),
-      prepare: Effect.fn("web.connectionPlatform.ssh.prepare")(function* (input) {
-        const bridge = window.desktopBridge;
-        if (bridge === undefined) {
-          return yield* new ConnectionBlockedError({
-            reason: "unsupported",
-            detail: m(msg("SSH environments are only available in the desktop app.")),
+          return yield* prepareDesktopSshEnvironment(bridge, input);
+        }),
+        disconnect: Effect.fn("web.connectionPlatform.ssh.disconnect")(function* (target) {
+          const bridge = window.desktopBridge;
+          if (bridge === undefined) {
+            return;
+          }
+          pendingSshSetups.delete(sshSetupKey(target, false));
+          pendingSshSetups.delete(sshSetupKey(target, true));
+          yield* Effect.tryPromise({
+            try: () => bridge.disconnectSshEnvironment(target),
+            catch: (cause) =>
+              new ConnectionTransientError({
+                reason: "remote-unavailable",
+                detail: m(
+                  msg`Could not disconnect the SSH environment: ${{ cause: String(cause) }}`,
+                ),
+              }),
           });
-        }
-        return yield* prepareDesktopSshEnvironment(bridge, input);
-      }),
-      disconnect: Effect.fn("web.connectionPlatform.ssh.disconnect")(function* (target) {
-        const bridge = window.desktopBridge;
-        if (bridge === undefined) {
-          return;
-        }
-        pendingSshSetups.delete(sshSetupKey(target, false));
-        pendingSshSetups.delete(sshSetupKey(target, true));
-        yield* Effect.tryPromise({
-          try: () => bridge.disconnectSshEnvironment(target),
-          catch: (cause) =>
-            new ConnectionTransientError({
-              reason: "remote-unavailable",
-              detail: m(msg`Could not disconnect the SSH environment: ${{ cause: String(cause) }}`),
-            }),
-        });
-      }),
-    });
+        }),
+      });
 
-    return Context.make(ClientCapabilities.CloudSession, cloudSession).pipe(
-      Context.add(ClientCapabilities.AnalyticsDevice, analyticsDevice),
-      Context.add(ClientCapabilities.PrimaryEnvironmentAuth, primaryAuth),
-      Context.add(ClientCapabilities.RelayDeviceIdentity, identity),
-      Context.add(ClientCapabilities.RelayRouteKeys, browserRelayRouteKeys),
-      Context.add(ClientCapabilities.ClientPresentation, presentation),
-      Context.add(ClientCapabilities.SshEnvironmentGateway, ssh),
-    );
-  }),
+      return Context.make(
+        ClientCapabilities.CloudSession,
+        // Without the hosted relay, the account is the person's LibraOS one.
+        HOSTED_RELAY_ENABLED ? cloudSession : consoleCloudSession(account),
+      ).pipe(
+        Context.add(ClientCapabilities.AnalyticsDevice, analyticsDevice),
+        Context.add(ClientCapabilities.PrimaryEnvironmentAuth, primaryAuth),
+        Context.add(ClientCapabilities.RelayDeviceIdentity, identity),
+        Context.add(ClientCapabilities.RelayRouteKeys, browserRelayRouteKeys),
+        Context.add(ClientCapabilities.ClientPresentation, presentation),
+        Context.add(ClientCapabilities.SshEnvironmentGateway, ssh),
+      );
+    },
+  ),
 );
 
 const loadPrimaryConnectionRegistration = Effect.fn(

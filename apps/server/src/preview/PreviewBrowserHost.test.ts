@@ -100,3 +100,9 @@ describe("diagnoseLaunchFailure", () => {
     }),
   );
 });
+
+it("the root sandbox message names LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX (#537)", () => {
+  const message = new PreviewBrowserHost.PreviewBrowserRootError().message;
+  expect(message).toContain("`LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0 lnext serve`");
+  expect(message).not.toContain("T3CODE_");
+});

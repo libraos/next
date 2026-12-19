@@ -1,3 +1,4 @@
+import type { EnvironmentId } from "@t3tools/contracts";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 import * as Deferred from "effect/Deferred";
@@ -8,17 +9,19 @@ import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { RelayConnectionRegistration } from "./catalog.ts";
 import { orchestrationProtocolCompatibilityError } from "./compatibility.ts";
-import { RelayConnectionTarget } from "./model.ts";
+import { type ConnectionAttemptError, RelayConnectionTarget } from "./model.ts";
 
 import * as ConnectionResolver from "./resolver.ts";
 import * as ConnectionDriver from "./driver.ts";
 import * as EnvironmentRegistry from "./registry.ts";
 import * as ConnectionOnboarding from "./onboarding.ts";
 import { connectionRoutes, hasRelayRoute, isRelayLearnedRoute } from "./routes.ts";
+import type { ConnectionPersistenceError } from "../platform/persistence.ts";
 import * as PlatformConnectionSource from "../platform/source.ts";
 import * as RelayEnvironmentDiscovery from "../relay/discovery.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
+import { pairAccountEnvironment } from "../account/accountConnections.ts";
 
 export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscoveredCompatibility")(
   function* () {
@@ -79,12 +82,20 @@ export const watchDiscoveredCompatibility = Effect.fn("connection.watchDiscovere
  * listing still in memory does not undo the sign-out cleanup.
  */
 export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscoveredEnvironments")(
-  function* () {
+  function* (options?: {
+    /** Pairs an online computer instead of saving a T3 Connect route (see `pairAccountEnvironment`). */
+    readonly pair?: (input: {
+      readonly environmentId: EnvironmentId;
+      readonly adopt: number;
+    }) => Effect.Effect<unknown, ConnectionAttemptError | ConnectionPersistenceError>;
+  }) {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
     // Unset until a listing starts here: what discovery already holds may predate a sign-out.
     let listingGeneration: number | undefined;
     let asked = false;
+    // One pairing attempt per computer and listing; the next listing tries a refused one again.
+    const attempted = new Set<string>();
     const scope = yield* Effect.scope;
     yield* SubscriptionRef.changes(discovery.state).pipe(
       // Stamped ahead of the buffer, so a listing that waits behind a slow save keeps the
@@ -99,6 +110,7 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
           } else if (!current.listed && current.refreshing) {
             // Only a refresh that starts. A reset or an offline update is not a new listing.
             listingGeneration = yield* registry.relayGeneration;
+            attempted.clear();
           }
           return { current, generation: listingGeneration };
         }),
@@ -119,6 +131,20 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
               (descriptor !== undefined &&
                 orchestrationProtocolCompatibilityError(descriptor) !== null)
             ) {
+              continue;
+            }
+            if (options?.pair !== undefined) {
+              // A sleeping computer is paired once a later listing finds it online.
+              if (availability !== "online" || attempted.has(environmentId)) continue;
+              attempted.add(environmentId);
+              yield* options.pair({ environmentId, adopt: generation }).pipe(
+                Effect.catch((error) =>
+                  Effect.logWarning("Could not open a computer the account lists.", {
+                    environmentId,
+                    error,
+                  }),
+                ),
+              );
               continue;
             }
             yield* registry
@@ -147,9 +173,20 @@ export const adoptDiscoveredEnvironments = Effect.fn("connection.adoptDiscovered
 export const startDiscoveredEnvironmentAdoption = (enabled: boolean = HOSTED_RELAY_ENABLED) =>
   enabled ? adoptDiscoveredEnvironments() : Effect.void;
 
+/** With a LibraOS Console configured, the signed-in account's computers are paired through it. */
+const adoptAccountEnvironments = Effect.fn("connection.adoptAccountEnvironments")(function* () {
+  const context =
+    yield* Effect.context<Effect.Services<ReturnType<typeof pairAccountEnvironment>>>();
+  return yield* adoptDiscoveredEnvironments({
+    pair: (input) => pairAccountEnvironment(input).pipe(Effect.provide(context)),
+  });
+});
+
 export type ConnectionLayerOptions = RpcSession.RpcSessionOptions &
   RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorizationOptions & {
     readonly routeOrder?: ConnectionDriver.RouteOrder;
+    /** A LibraOS Console is configured: adopt the signed-in account's computers through it. */
+    readonly accountPairing?: boolean;
   };
 
 export function layerWithOptions(options: ConnectionLayerOptions) {
@@ -192,7 +229,11 @@ export function layerWithOptions(options: ConnectionLayerOptions) {
       );
       yield* Deferred.await(platformApplied).pipe(
         Effect.timeoutOption("10 seconds"),
-        Effect.andThen(startDiscoveredEnvironmentAdoption()),
+        Effect.andThen(
+          options.accountPairing === true
+            ? adoptAccountEnvironments()
+            : startDiscoveredEnvironmentAdoption(),
+        ),
         Effect.forkScoped,
       );
     }).pipe(Effect.withSpan("clientRuntime.connection.application.start")),

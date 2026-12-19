@@ -213,6 +213,8 @@ import {
   McpServerIcons,
   McpGatewaySignInCompleteInput,
   McpGatewaySignInStartResult,
+  McpSignInProgress,
+  McpSignInWatchInput,
   ProviderUploadFeedbackError,
   ProviderUploadFeedbackInput,
   ProviderUploadFeedbackResult,
@@ -464,6 +466,8 @@ import {
   AgentdEula,
   AgentdWorkerGateway,
   AgentdWorkerGatewayInput,
+  AgentdWorkerProviders,
+  AgentdWorkerProviderInput,
   AgentdSetMaxWorkersInput,
   AgentdSetupState,
   AgentdSetupStartInput,
@@ -482,10 +486,14 @@ import {
   AgentdWorkspaceSession,
   AgentdWorkspacePorts,
   AgentdWorkspacePortsInput,
+  AgentdWorkspaceMachine,
+  AgentdWorkspaceMachineInput,
   AgentdWorkspaceSessionInput,
   AgentdWorkspaceCredentialInput,
   AgentdWorkspaceCredential,
   AgentdWorkspaces,
+  AgentdWorkspaceTask,
+  AgentdWorkspaceTaskInput,
   AgentdWorkspaceTasks,
   AgentdWorkspaceDefaults,
   AgentdWorkspaceGatewayKey,
@@ -541,6 +549,11 @@ import {
 } from "./agentdPlugins.ts";
 import {
   AgentdConnectorAddInput,
+  AgentdConnectorConnectCompleteInput,
+  AgentdConnectorConnectInput,
+  AgentdConnectorConnectStarted,
+  AgentdConnectorProbe,
+  AgentdConnectorProbeInput,
   AgentdConnectorRef,
   AgentdConnectors,
   AgentdConnectorSetEnabledInput,
@@ -561,6 +574,11 @@ import {
   AgentdHostedKnowledgeStatus,
 } from "./agentdHostedKnowledge.ts";
 import {
+  AgentdScheduleActionInput,
+  AgentdScheduleActionResult,
+  AgentdSchedules,
+} from "./agentdSchedules.ts";
+import {
   LibraosGatewayCheckout,
   LibraosGatewayCheckoutInput,
   LibraosCloudRouteInput,
@@ -574,11 +592,36 @@ import {
   LibraosGatewayStatus,
   LibraosPlanOverageInput,
   LibraosPlanOverageResult,
+  LibraosPlanResetUseInput,
+  LibraosPlanResetUseResult,
+  LibraosPlanResets,
+  LibraosTeamUsage,
 } from "./libraosGateway.ts";
 import {
+  LibraosNewTeam,
+  LibraosNewTeamInput,
+  LibraosTeam,
+  LibraosTeamAccounts,
+  LibraosTeamBillingOnlyInput,
+  LibraosTeamBillingOnlyResult,
+  LibraosTeamIdInput,
+  LibraosTeamInviteByLinkInput,
+  LibraosTeamInviteByLinkResult,
+  LibraosTeamInviteInput,
+  LibraosTeamInviteResult,
+  LibraosTeamMemberLimitInput,
+  LibraosTeamMemberLimitResult,
+  LibraosTeamsSummary,
+  LibraosTeamSwitchInput,
+  LibraosTeamSwitchResult,
+} from "./libraosTeams.ts";
+import {
+  RelayHostApproveInput,
   RelayHostError,
   RelayHostRevokeInput,
   RelayHostRevokeResult,
+  RelayHostSetOffInput,
+  RelayHostSetRequireApprovalInput,
   RelayHostStatus,
 } from "./relayHost.ts";
 import {
@@ -715,6 +758,7 @@ export const WS_METHODS = {
   mcpGatewaySignInStart: "mcpGateway.signIn.start",
   mcpGatewaySignInComplete: "mcpGateway.signIn.complete",
   mcpGatewaySignOut: "mcpGateway.signOut",
+  mcpSignInWatch: "mcpGateway.signIn.watch",
   providerMcpSignInComplete: "provider.mcpSignIn.complete",
   providerAuthStart: "provider.auth.start",
   providerConsumeResetCredit: "provider.consumeResetCredit",
@@ -973,6 +1017,7 @@ export const WS_METHODS = {
   agentdCloudEstimate: "agentd.cloudEstimate",
   agentdWorkspaces: "agentd.workspaces",
   agentdWorkspaceTasks: "agentd.workspaceTasks",
+  agentdWorkspaceTask: "agentd.workspaceTask",
   agentdWorkspaceDefaults: "agentd.workspaceDefaults",
   agentdWorkspaceGatewayKey: "agentd.workspaceGatewayKey",
   agentdWorkspaceAction: "agentd.workspaceAction",
@@ -980,7 +1025,10 @@ export const WS_METHODS = {
   agentdWorkspaceAgentAccessDisclosure: "agentd.workspaceAgentAccessDisclosure",
   agentdWorkspaceSession: "agentd.workspaceSession",
   agentdWorkspacePorts: "agentd.workspacePorts",
+  agentdWorkspaceMachine: "agentd.workspaceMachine",
   agentdWorkspaceCredential: "agentd.workspaceCredential",
+  agentdSchedules: "agentd.schedules",
+  agentdScheduleAction: "agentd.scheduleAction",
   agentdCloudReview: "agentd.cloudReview",
   agentdCloudConfigure: "agentd.cloudConfigure",
   agentdCloudKeyFile: "agentd.cloudKeyFile",
@@ -996,6 +1044,8 @@ export const WS_METHODS = {
   agentdEula: "agentd.eula",
   agentdWorkerGateway: "agentd.workerGateway",
   agentdSetWorkerGateway: "agentd.setWorkerGateway",
+  agentdWorkerProviders: "agentd.workerProviders",
+  agentdWorkerProviderAction: "agentd.workerProviderAction",
   agentdSetupStart: "agentd.setupStart",
   agentdSubscribeSetup: "agentd.subscribeSetup",
   agentdPermissionMode: "agentd.permissionMode",
@@ -1015,6 +1065,10 @@ export const WS_METHODS = {
   agentdCustomizeConnectorSetEnabled: "agentd.customizeConnectorSetEnabled",
   agentdCustomizeConnectorAdd: "agentd.customizeConnectorAdd",
   agentdCustomizeConnectorRemove: "agentd.customizeConnectorRemove",
+  agentdCustomizeConnectorProbe: "agentd.customizeConnectorProbe",
+  agentdCustomizeConnectorConnectStart: "agentd.customizeConnectorConnectStart",
+  agentdCustomizeConnectorConnectComplete: "agentd.customizeConnectorConnectComplete",
+  agentdCustomizeConnectorDisconnect: "agentd.customizeConnectorDisconnect",
   agentdCustomizeSkillRead: "agentd.customizeSkillRead",
   agentdCustomizeSkillSetEnabled: "agentd.customizeSkillSetEnabled",
   agentdPluginsAddSource: "agentd.pluginsAddSource",
@@ -1048,9 +1102,26 @@ export const WS_METHODS = {
   libraosGatewayPlanCheckout: "libraosGateway.planCheckout",
   libraosGatewaySetCloudRoute: "libraosGateway.setCloudRoute",
   libraosGatewaySetPlanOverage: "libraosGateway.setPlanOverage",
+  libraosGatewayPlanResets: "libraosGateway.planResets",
+  libraosGatewayTeamUsage: "libraosGateway.teamUsage",
+  libraosGatewayUsePlanReset: "libraosGateway.usePlanReset",
+  libraosGatewayTeamAccounts: "libraosGateway.teamAccounts",
+  libraosGatewayTeamsSummary: "libraosGateway.teamsSummary",
+  libraosGatewayTeam: "libraosGateway.team",
+  libraosGatewayTeamInvite: "libraosGateway.teamInvite",
+  libraosGatewayTeamRevokeInvite: "libraosGateway.teamRevokeInvite",
+  libraosGatewayTeamRemoveMember: "libraosGateway.teamRemoveMember",
+  libraosGatewayTeamSetMemberLimit: "libraosGateway.teamSetMemberLimit",
+  libraosGatewayTeamSetBillingOnly: "libraosGateway.teamSetBillingOnly",
+  libraosGatewayTeamSetInviteByLink: "libraosGateway.teamSetInviteByLink",
+  libraosGatewaySwitchTeam: "libraosGateway.switchTeam",
+  libraosGatewayNewTeam: "libraosGateway.newTeam",
   relayHostStatus: "relayHost.status",
   relayHostRevokeDevice: "relayHost.revokeDevice",
   relayHostDisconnect: "relayHost.disconnect",
+  relayHostSetOff: "relayHost.setOff",
+  relayHostSetRequireApproval: "relayHost.setRequireApproval",
+  relayHostApprove: "relayHost.approve",
 } as const;
 
 const WsServerUpsertKeybindingRpc = Rpc.make(WS_METHODS.serverUpsertKeybinding, {
@@ -2263,6 +2334,13 @@ const WsMcpGatewaySignOutRpc = Rpc.make(WS_METHODS.mcpGatewaySignOut, {
   error: Schema.Union([ProviderMcpSignInError, EnvironmentAuthorizationError]),
 });
 
+const WsMcpSignInWatchRpc = Rpc.make(WS_METHODS.mcpSignInWatch, {
+  payload: McpSignInWatchInput,
+  success: McpSignInProgress,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribeVcsBranchRpc = Rpc.make(WS_METHODS.subscribeVcsBranch, {
   payload: VcsStatusInput,
   success: VcsBranchStatus,
@@ -3122,6 +3200,13 @@ const WsAgentdWorkspaceTasksRpc = Rpc.make(WS_METHODS.agentdWorkspaceTasks, {
   error: AgentdRpcError,
 });
 
+// One workspace task's details; Engine reads inside only when its record is due, never waking it.
+const WsAgentdWorkspaceTaskRpc = Rpc.make(WS_METHODS.agentdWorkspaceTask, {
+  payload: AgentdWorkspaceTaskInput,
+  success: AgentdWorkspaceTask,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceDefaultsRpc = Rpc.make(WS_METHODS.agentdWorkspaceDefaults, {
   payload: Schema.Struct({}),
   success: AgentdWorkspaceDefaults,
@@ -3167,9 +3252,28 @@ const WsAgentdWorkspacePortsRpc = Rpc.make(WS_METHODS.agentdWorkspacePorts, {
   error: AgentdRpcError,
 });
 
+const WsAgentdWorkspaceMachineRpc = Rpc.make(WS_METHODS.agentdWorkspaceMachine, {
+  payload: AgentdWorkspaceMachineInput,
+  success: AgentdWorkspaceMachine,
+  error: AgentdRpcError,
+});
+
 const WsAgentdWorkspaceCredentialRpc = Rpc.make(WS_METHODS.agentdWorkspaceCredential, {
   payload: AgentdWorkspaceCredentialInput,
   success: AgentdWorkspaceCredential,
+  error: AgentdRpcError,
+});
+
+// Engine's schedules, file and Engine-kept, as `schedule list` gives them each time.
+const WsAgentdSchedulesRpc = Rpc.make(WS_METHODS.agentdSchedules, {
+  payload: Schema.Struct({}),
+  success: AgentdSchedules,
+  error: AgentdRpcError,
+});
+
+const WsAgentdScheduleActionRpc = Rpc.make(WS_METHODS.agentdScheduleAction, {
+  payload: AgentdScheduleActionInput,
+  success: AgentdScheduleActionResult,
   error: AgentdRpcError,
 });
 
@@ -3261,6 +3365,18 @@ const WsAgentdWorkerGatewayRpc = Rpc.make(WS_METHODS.agentdWorkerGateway, {
 const WsAgentdSetWorkerGatewayRpc = Rpc.make(WS_METHODS.agentdSetWorkerGateway, {
   payload: AgentdWorkerGatewayInput,
   success: AgentdWorkerGateway,
+  error: AgentdRpcError,
+});
+
+const WsAgentdWorkerProvidersRpc = Rpc.make(WS_METHODS.agentdWorkerProviders, {
+  payload: Schema.Struct({}),
+  success: AgentdWorkerProviders,
+  error: AgentdRpcError,
+});
+
+const WsAgentdWorkerProviderActionRpc = Rpc.make(WS_METHODS.agentdWorkerProviderAction, {
+  payload: AgentdWorkerProviderInput,
+  success: AgentdWorkerProviders,
   error: AgentdRpcError,
 });
 
@@ -3386,6 +3502,40 @@ const WsAgentdCustomizeConnectorRemoveRpc = Rpc.make(WS_METHODS.agentdCustomizeC
   error: AgentdCustomizeRpcError,
 });
 
+/** Whether a URL signs in with the service, before it is added. */
+const WsAgentdCustomizeConnectorProbeRpc = Rpc.make(WS_METHODS.agentdCustomizeConnectorProbe, {
+  payload: AgentdConnectorProbeInput,
+  success: AgentdConnectorProbe,
+  error: AgentdCustomizeRpcError,
+});
+
+const WsAgentdCustomizeConnectorConnectStartRpc = Rpc.make(
+  WS_METHODS.agentdCustomizeConnectorConnectStart,
+  {
+    payload: AgentdConnectorConnectInput,
+    success: AgentdConnectorConnectStarted,
+    error: AgentdCustomizeRpcError,
+  },
+);
+
+const WsAgentdCustomizeConnectorConnectCompleteRpc = Rpc.make(
+  WS_METHODS.agentdCustomizeConnectorConnectComplete,
+  {
+    payload: AgentdConnectorConnectCompleteInput,
+    success: AgentdConnectors,
+    error: AgentdCustomizeRpcError,
+  },
+);
+
+const WsAgentdCustomizeConnectorDisconnectRpc = Rpc.make(
+  WS_METHODS.agentdCustomizeConnectorDisconnect,
+  {
+    payload: AgentdConnectorConnectInput,
+    success: AgentdConnectors,
+    error: AgentdCustomizeRpcError,
+  },
+);
+
 const AgentdHostedKnowledgeRpcError = Schema.Union([
   AgentdHostedKnowledgeError,
   EnvironmentAuthorizationError,
@@ -3510,6 +3660,24 @@ const WsRelayHostDisconnectRpc = Rpc.make(WS_METHODS.relayHostDisconnect, {
   error: RelayHostRpcError,
 });
 
+const WsRelayHostSetOffRpc = Rpc.make(WS_METHODS.relayHostSetOff, {
+  payload: RelayHostSetOffInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostSetRequireApprovalRpc = Rpc.make(WS_METHODS.relayHostSetRequireApproval, {
+  payload: RelayHostSetRequireApprovalInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
+const WsRelayHostApproveRpc = Rpc.make(WS_METHODS.relayHostApprove, {
+  payload: RelayHostApproveInput,
+  success: RelayHostStatus,
+  error: RelayHostRpcError,
+});
+
 const WsLibraosGatewayStatusRpc = Rpc.make(WS_METHODS.libraosGatewayStatus, {
   payload: Schema.Struct({}),
   success: LibraosGatewayStatus,
@@ -3622,6 +3790,107 @@ const WsLibraosGatewaySetCloudRouteRpc = Rpc.make(WS_METHODS.libraosGatewaySetCl
 const WsLibraosGatewaySetPlanOverageRpc = Rpc.make(WS_METHODS.libraosGatewaySetPlanOverage, {
   payload: LibraosPlanOverageInput,
   success: LibraosPlanOverageResult,
+  error: LibraosGatewayRpcError,
+});
+
+// Null while no key is connected or Console has no resets yet (an older Console answers 404).
+const WsLibraosGatewayPlanResetsRpc = Rpc.make(WS_METHODS.libraosGatewayPlanResets, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosPlanResets),
+  error: LibraosGatewayRpcError,
+});
+
+// Each person's use of the Team plan, for its owner. Null while no key is connected, for a team
+// member's key (the team's use is the owner's to see), or from a Console without it (404).
+const WsLibraosGatewayTeamUsageRpc = Rpc.make(WS_METHODS.libraosGatewayTeamUsage, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeamUsage),
+  error: LibraosGatewayRpcError,
+});
+
+// Restores the plan's 5-hour and/or weekly limit; only the plan's owner may use a reset.
+const WsLibraosGatewayUsePlanResetRpc = Rpc.make(WS_METHODS.libraosGatewayUsePlanReset, {
+  payload: LibraosPlanResetUseInput,
+  success: LibraosPlanResetUseResult,
+  error: LibraosGatewayRpcError,
+});
+
+// The person's accounts and Teams (libraos/cloud#864). Null while no key is connected, or from a
+// Console without them (404/405), which leaves the app as it was.
+const WsLibraosGatewayTeamAccountsRpc = Rpc.make(WS_METHODS.libraosGatewayTeamAccounts, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeamAccounts),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamsSummaryRpc = Rpc.make(WS_METHODS.libraosGatewayTeamsSummary, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeamsSummary),
+  error: LibraosGatewayRpcError,
+});
+
+// The connected key's account as its owner or a Viewer sees it; null for a Member (owner_only).
+const WsLibraosGatewayTeamRpc = Rpc.make(WS_METHODS.libraosGatewayTeam, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(LibraosTeam),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamInviteRpc = Rpc.make(WS_METHODS.libraosGatewayTeamInvite, {
+  payload: LibraosTeamInviteInput,
+  success: LibraosTeamInviteResult,
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamRevokeInviteRpc = Rpc.make(WS_METHODS.libraosGatewayTeamRevokeInvite, {
+  payload: LibraosTeamIdInput,
+  success: Schema.Struct({}),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamRemoveMemberRpc = Rpc.make(WS_METHODS.libraosGatewayTeamRemoveMember, {
+  payload: LibraosTeamIdInput,
+  success: Schema.Struct({}),
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayTeamSetMemberLimitRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetMemberLimit,
+  {
+    payload: LibraosTeamMemberLimitInput,
+    success: LibraosTeamMemberLimitResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
+const WsLibraosGatewayTeamSetBillingOnlyRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetBillingOnly,
+  {
+    payload: LibraosTeamBillingOnlyInput,
+    success: LibraosTeamBillingOnlyResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
+const WsLibraosGatewayTeamSetInviteByLinkRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetInviteByLink,
+  {
+    payload: LibraosTeamInviteByLinkInput,
+    success: LibraosTeamInviteByLinkResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
+// Replaces the connected key with one for the chosen account; Console revokes the old one.
+const WsLibraosGatewaySwitchTeamRpc = Rpc.make(WS_METHODS.libraosGatewaySwitchTeam, {
+  payload: LibraosTeamSwitchInput,
+  success: LibraosTeamSwitchResult,
+  error: LibraosGatewayRpcError,
+});
+
+const WsLibraosGatewayNewTeamRpc = Rpc.make(WS_METHODS.libraosGatewayNewTeam, {
+  payload: LibraosNewTeamInput,
+  success: LibraosNewTeam,
   error: LibraosGatewayRpcError,
 });
 
@@ -3828,6 +4097,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsMcpGatewaySignInStartRpc,
   WsMcpGatewaySignInCompleteRpc,
   WsMcpGatewaySignOutRpc,
+  WsMcpSignInWatchRpc,
   WsSubscribeVcsStatusRpc,
   WsSubscribeVcsBranchRpc,
   WsVcsRefreshBranchRpc,
@@ -3910,6 +4180,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCloudEstimateRpc,
   WsAgentdWorkspacesRpc,
   WsAgentdWorkspaceTasksRpc,
+  WsAgentdWorkspaceTaskRpc,
   WsAgentdWorkspaceDefaultsRpc,
   WsAgentdWorkspaceGatewayKeyRpc,
   WsAgentdWorkspaceActionRpc,
@@ -3917,7 +4188,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdWorkspaceAgentAccessDisclosureRpc,
   WsAgentdWorkspaceSessionRpc,
   WsAgentdWorkspacePortsRpc,
+  WsAgentdWorkspaceMachineRpc,
   WsAgentdWorkspaceCredentialRpc,
+  WsAgentdSchedulesRpc,
+  WsAgentdScheduleActionRpc,
   WsAgentdCloudReviewRpc,
   WsAgentdCloudConfigureRpc,
   WsAgentdCloudKeyFileRpc,
@@ -3933,6 +4207,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdEulaRpc,
   WsAgentdWorkerGatewayRpc,
   WsAgentdSetWorkerGatewayRpc,
+  WsAgentdWorkerProvidersRpc,
+  WsAgentdWorkerProviderActionRpc,
   WsAgentdSetupStartRpc,
   WsAgentdPermissionModeRpc,
   WsAgentdLowerPermissionModeRpc,
@@ -3951,6 +4227,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdCustomizeConnectorSetEnabledRpc,
   WsAgentdCustomizeConnectorAddRpc,
   WsAgentdCustomizeConnectorRemoveRpc,
+  WsAgentdCustomizeConnectorProbeRpc,
+  WsAgentdCustomizeConnectorConnectStartRpc,
+  WsAgentdCustomizeConnectorConnectCompleteRpc,
+  WsAgentdCustomizeConnectorDisconnectRpc,
   WsAgentdCustomizeSkillReadRpc,
   WsAgentdCustomizeSkillSetEnabledRpc,
   WsAgentdHostedKnowledgeStatusRpc,
@@ -3984,9 +4264,26 @@ export const WsRpcGroup = RpcGroup.make(
   WsLibraosGatewayPlanCheckoutRpc,
   WsLibraosGatewaySetCloudRouteRpc,
   WsLibraosGatewaySetPlanOverageRpc,
+  WsLibraosGatewayPlanResetsRpc,
+  WsLibraosGatewayTeamUsageRpc,
+  WsLibraosGatewayUsePlanResetRpc,
+  WsLibraosGatewayTeamAccountsRpc,
+  WsLibraosGatewayTeamsSummaryRpc,
+  WsLibraosGatewayTeamRpc,
+  WsLibraosGatewayTeamInviteRpc,
+  WsLibraosGatewayTeamRevokeInviteRpc,
+  WsLibraosGatewayTeamRemoveMemberRpc,
+  WsLibraosGatewayTeamSetMemberLimitRpc,
+  WsLibraosGatewayTeamSetBillingOnlyRpc,
+  WsLibraosGatewayTeamSetInviteByLinkRpc,
+  WsLibraosGatewaySwitchTeamRpc,
+  WsLibraosGatewayNewTeamRpc,
   WsRelayHostStatusRpc,
   WsRelayHostRevokeDeviceRpc,
   WsRelayHostDisconnectRpc,
+  WsRelayHostSetOffRpc,
+  WsRelayHostSetRequireApprovalRpc,
+  WsRelayHostApproveRpc,
   WsOrchestrationV2DispatchCommandRpc,
   WsOrchestrationV2GetWorkflowScriptRpc,
   WsOrchestrationV2GetNativeChildWorkRpc,

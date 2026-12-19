@@ -556,10 +556,22 @@ export function resolveComposerProviderSelection(input: {
   candidateInstanceIds: ReadonlyArray<ProviderInstanceId | null | undefined>;
   lockedProvider: ProviderDriverKind | null;
   lockedInstanceId: ProviderInstanceId | null | undefined;
+  /** The first candidate was chosen in the composer, so no other provider stands in for it. */
+  chosen?: boolean;
 }) {
   const requestedInstanceId = input.candidateInstanceIds.find(
     (candidate) => candidate != null && candidate !== NO_PROVIDER_MODEL_SELECTION.instanceId,
   );
+  // A model chosen for a new thread whose instance this machine lacks, as after its draft moved
+  // to another machine, stays chosen: another provider would run a model nobody chose (core#2069).
+  const missingInstanceId =
+    input.chosen === true &&
+    requestedInstanceId != null &&
+    input.lockedProvider === null &&
+    input.entries.length > 0 &&
+    !input.entries.some((entry) => entry.instanceId === requestedInstanceId)
+      ? requestedInstanceId
+      : undefined;
   const requestedDriverKind =
     input.lockedProvider ??
     input.entries.find((entry) => entry.instanceId === requestedInstanceId)?.driverKind ??
@@ -581,18 +593,20 @@ export function resolveComposerProviderSelection(input: {
       (!requiresExactInstance || entry.instanceId === input.lockedInstanceId),
   );
   const selectedProviderEntry =
-    input.candidateInstanceIds
-      .map((candidate) =>
-        compatibleEntries.find(
-          (entry) => entry.instanceId === candidate && entry.enabled && entry.isAvailable,
-        ),
-      )
-      .find((entry) => entry !== undefined) ??
-    resolveSelectableProviderInstanceEntry(
-      compatibleEntries.filter((entry) => entry.driverKind === requestedDriverKind),
-      undefined,
-    ) ??
-    resolveSelectableProviderInstanceEntry(compatibleEntries, undefined);
+    missingInstanceId !== undefined
+      ? undefined
+      : (input.candidateInstanceIds
+          .map((candidate) =>
+            compatibleEntries.find(
+              (entry) => entry.instanceId === candidate && entry.enabled && entry.isAvailable,
+            ),
+          )
+          .find((entry) => entry !== undefined) ??
+        resolveSelectableProviderInstanceEntry(
+          compatibleEntries.filter((entry) => entry.driverKind === requestedDriverKind),
+          undefined,
+        ) ??
+        resolveSelectableProviderInstanceEntry(compatibleEntries, undefined));
   const unavailableProviderInstanceId = selectedProviderEntry
     ? undefined
     : input.lockedProvider
@@ -604,6 +618,7 @@ export function resolveComposerProviderSelection(input: {
     requestedDriverKind,
     lockedContinuationGroupKey,
     unavailableProviderInstanceId,
+    missingInstanceId,
   };
 }
 

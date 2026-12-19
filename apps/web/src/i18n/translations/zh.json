@@ -234,12 +234,21 @@
   "961568ec31c542e9": [["first"], " 和 ", ["second"]],
   "ece098da718ddc46": [["first"], " 和 ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], "、", ["rest"]],
+  "a56e3e20dab4c59a": "授权后，复制浏览器打开的页面地址。该地址以 http://127.0.0.1 开头。请将它粘贴在下方。",
+  "55da00df0dbbf59c": "授权后打开的地址",
+  "64693157191fd75c": "请先在登录页面授权，然后粘贴跳转后的地址。该地址以 http://127.0.0.1 开头。",
+  "69659a3fa46c14fe": "正在等待你在浏览器中授权…",
+  "c0c61fa8c91af55f": "正在完成登录…",
+  "83539dbd653bb165": "关闭此窗口后，本次登录尝试仍会继续。",
+  "8a12d2f274fdde93": "登录请求已被拒绝。",
+  "dfa1215519decf8a": "登录已超时。",
+  "9ba66f2a14778651": "登录失败。",
   "6853c0a9f8970396": "会自行将任务委派给子代理，因此费用更高",
   "ecc6d3027eee509d": "普通",
   "4d4fa2e9cff279f9": [["label"], " 开启"],
   "c3ebf54d06929c29": [["label"], " 关闭"],
   "b6bcd5a674924f68": "PR",
-  "b1b6544a2908aef6": "问题",
+  "b1b6544a2908aef6": "Issue",
   "883cb1fd1467ce6f": "用量",
   "a4656c0da1840e7b": [
     "使用 ",
@@ -2344,6 +2353,71 @@
   "96e261ec462ae465": "已完成",
   "8ba17ef39c0af4ea": "提前结束",
   "714fc58594f960e9": [["seconds"], " 秒"],
+  "cf640d931f079bd3": "登录 LibraOS 以访问你的电脑。",
+  "24dfca6468943dba": "无法连接到 LibraOS。请检查网络连接后重试。",
+  "f80d16ee5937d0cd": "LibraOS 无法发起登录。请稍后重试。",
+  "4985b4457f392613": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "每分钟",
+        "other": ["每 ", ["count"], " 分钟"]
+      }
+    ]
+  ],
+  "c76706455dc25d78": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": ["每小时整点过 ", ["minute"], " 分钟"],
+        "other": ["每 ", ["count"], " 小时，整点过 ", ["minute"], " 分钟"]
+      }
+    ]
+  ],
+  "183402731118d359": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": [["months"], "每分钟"],
+        "other": [["months"], "每 ", ["count"], " 分钟"]
+      }
+    ]
+  ],
+  "394fc5c3738ac30d": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": [["months"], "每小时整点过 ", ["minute"], " 分钟"],
+        "other": [["months"], "每 ", ["count"], " 小时，整点过 ", ["minute"], " 分钟"]
+      }
+    ]
+  ],
+  "49c1ce369aafedd3": ["按计划 ", ["cron"]],
+  "ecf4b14b120e526d": [["months"], "每天 ", ["time"]],
+  "9cdb84133fe30f83": [["months"], "每周一至周五 ", ["time"]],
+  "c3cc84b177f54d48": [["months"], "每周", ["days"], " ", ["time"]],
+  "d2d6520c5ad182c0": [["months"], "每月 ", ["day"], " 日 ", ["time"]],
+  "eb08ecdb00b8a2eb": ["每天 ", ["time"]],
+  "43930b29acfca6f4": ["每周一至周五 ", ["time"]],
+  "86d9a1a2f5d2a841": ["每周", ["days"], " ", ["time"]],
+  "a902cb225bf9509a": ["每月 ", ["day"], " 日 ", ["time"]],
+  "2fd85db867bb9ef3": ["没有第 ", ["day"], " 天的月份会被跳过。"],
+  "9c2b4531b541e1d6": "未知",
+  "b33170f529f000d0": "这台电脑",
+  "4a0d961c6042952b": "仅在这台电脑开机时运行",
+  "fb613b2de704aefe": "云端",
+  "70efb03945625a66": "在这台电脑开机时启动",
+  "b4d8a71b4cf5c5e4": "这台电脑关机时也会运行",
+  "11fb7979a1dd7046": "开",
+  "81ff05863c824ea5": "关",
+  "53426ea02fd3edbd": "运行中",
+  "d9a52cb58892d43e": "已暂停：已达到支出上限",
+  "8cd90ec5aa2727a5": "已暂停：需要重新启用",
+  "ae29f5ce57135414": "已暂停：无法连接 Cloud Workers",
   "b153ba11b13829e6": [
     "请在 ",
     ["host"],
@@ -2542,6 +2616,9 @@
   "aa5043e330d20d6b": [["host"], " 上的 LibraOS Next 太忙，未能响应。"],
   "8abbb805af80b2a5": "配对信息无效。",
   "f0d1a3ad1f6a872f": ["该地址指向另一台机器 ", ["host"], "。请将其添加为独立环境。"],
+  "01afc4954e940197": "这台电脑没有为此账号打开会话。",
+  "e0e73f5be0057889": "此应用无法通过中继访问电脑。",
+  "f05cae8680fbc113": "正在等待该电脑上的批准。",
   "4abcac97d113f0b1": "Only an address the hosted relay found can be paired directly.",
   "3706b4712aa54731": "请先连接到此环境，再进行直接配对。",
   "db8a3027ac96f1c3": "Connect to this environment through the hosted relay before pairing directly.",
@@ -3036,16 +3113,16 @@
   "bc5b3e98befaf0e5": ["环境 ", ["environmentId"], " 已离线。"],
   "a73d2c3ed489108b": ["环境 ", ["environmentId"], " 已被阻止。"],
   "c1600e511e771dce": ["环境 ", ["environmentId"], " 未连接。"],
-  "90164b8a5bf68c9f": [
-    "无法确认服务器已在 t3@",
+  "fe4e9f42fe2b589a": [
+    "无法确认服务器已在 LibraOS Next ",
     ["version"],
     " 上恢复。请重新连接以查看更新结果。"
   ],
-  "0c081aa150cccda2": ["t3@", ["version"], " 更新在服务器接受重启前结束。"],
+  "5b4529e93367a817": ["LibraOS Next ", ["version"], " 更新在服务器接受重启前结束。"],
   "a21dc78925a16ea3": "桌面应用已恢复，但未安装准备好的更新。",
-  "a39fc2719a7760d6": ["t3@", ["version"], " 更新已提交。"],
-  "94a4108f41bb9fa7": ["t3@", ["version"], " 更新已回滚。"],
-  "b0e78051d0f50f7d": ["t3@", ["version"], " 更新失败。"],
+  "5dcb7d15751ad236": ["LibraOS Next ", ["version"], " 更新已提交。"],
+  "1b0155a2cc7e039a": ["LibraOS Next ", ["version"], " 更新已回滚。"],
+  "5214e4349dda1442": ["LibraOS Next ", ["version"], " 更新失败。"],
   "271334d88b8554f9": "服务器更新失败。",
   "65a0c52354e19a48": [
     "此 ",
@@ -5300,10 +5377,10 @@
   "1fd7c0cb1d18a70e": "此链接指向 LibraOS Next 无法读取的 pull request。",
   "7e2a2a42f64ae9aa": "此链接不包含提示词。",
   "2a155246d7273fde": "此链接指向 LibraOS Next 无法读取的仓库。",
-  "f6dd82054d2c8b75": [
+  "674e03e553451b3d": [
     "停止录音后，",
     ["environment"],
-    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。T3 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
+    " 会将录音发送至 OpenRouter。OpenRouter 决定由谁运行模型。LibraOS Next 会请求不保留数据；你的 OpenRouter 账户可能允许出于安全目的保留数据。"
   ],
   "3dddfb8a85fbfab9": [
     "停止后，",
@@ -6104,6 +6181,7 @@
   "730483f0d07d3c11": "输入框正忙，请在就绪后重试。",
   "271a3606de81e9f3": "来自应用的消息需要已开始的会话。",
   "94dd8557c6472b2a": "无法发送应用的消息。",
+  "6526628c1a28d2a6": "准备消息期间草稿已更改，请检查后重新发送。",
   "a3bf0c85c10be78d": "侧聊中不能再开始侧聊。",
   "809d0e3585ae77f9": "子智能体会话不能开始侧聊。",
   "2bf8fbd744403f7e": "侧聊尚未就绪，请稍后重试。",
@@ -6197,7 +6275,9 @@
   "cb786d50180baabf": "打开用量",
   "d1b1361885223900": "购买 LibraOS 额度",
   "377e304a1d7b8c31": "查看 LibraOS 套餐",
+  "c39fc3e230b0f6bf": "打开机器",
   "b34c44fcef6dabf2": "打开 LibraOS Engine",
+  "1a8fa207fb23d4a4": "打开自动化",
   "4a3fd0c30b593bb5": "打开插件",
   "43bf8f748f083289": "聚焦下一个工作区区域",
   "b67bb846c01caafa": "聚焦上一个工作区区域",
@@ -6212,6 +6292,8 @@
   "e4bcec8832791e02": "打开项目失败",
   "2ec3448d40aa5a90": "无法添加项目",
   "5082405bb2a3d920": "此连接无法添加项目。",
+  "7972b771c0723991": "不是 Git 仓库",
+  "22f94204f5874297": [["folder"], " 不在 Git 仓库中。项目可以使用，但工作树和检查点需要 Git。"],
   "fcd156036dc2d6e9": "无法更改工作区。",
   "a4c53bf5d0a7ed47": "已更新项目文件夹",
   "89b07083f1587c13": "已更新对话工作区",
@@ -7274,7 +7356,7 @@
   "ec8df24926ead85a": [["serverLabel"], " 更新失败"],
   "29a18fcd5f9d57b0": [["serverLabel"], " 已更新"],
   "4b827101f8a6eebf": ["桌面应用已重新启动，版本为 ", ["version"], "。"],
-  "a3bb3a0a88263cca": ["已重新连接到 t3@", ["version"], "。"],
+  "2059cdd50370a9ee": ["已重新连接到 LibraOS Next ", ["version"], "。"],
   "90d7f42565532a9d": "复制更新命令时剪贴板 API 不可用。",
   "a44c52a5872e5f6a": "无法将更新命令复制到剪贴板。",
   "d301890d58e8e79d": "复制重新启动命令时剪贴板 API 不可用。",
@@ -8419,6 +8501,19 @@
   "9c29ef19c4e54e24": "无法读取图片数据。",
   "8569960e816d2e9b": "读取图片失败。",
   "f89ede21e095c553": "无法连接到此环境。",
+  "6396761b504d2203": "你是这个团队的查看者。只有团队所有者可以做更改。",
+  "2620240ab702696a": "只有团队所有者可以这样做。",
+  "9bc0b639c5799f82": "你已不在那个团队中。请从列表里另选一个。",
+  "066becc27aa16a63": "没有空余席位。请先移除一位成员，或以查看者身份邀请对方。",
+  "049f285c8bf413d2": "这个团队由你管理，所以你在这里不占席位，也不使用 LibraOS 模型。",
+  "4a92b752b149ae30": "你已经管理着一个同名的团队。",
+  "528abc1410adc3f6": "已有三个新团队在等待付款。请先完成其中一个的付款。",
+  "a14171a5a2a28e8a": "请输入团队名称。",
+  "c723ada83f92c636": "请输入要邀请的人的邮箱地址。",
+  "a608294c0057fe67": "一次最多邀请 50 人。",
+  "0c80d875ad025c5c": "查看者不使用模型，所以没有限额。",
+  "551aab0da461810b": ["无法切换到 ", ["team"]],
+  "9138a5ba32cb685d": ["现在使用 ", ["team"]],
   "c60e1bdea6022614": "此提交不在该会话的工作区中",
   "a480b18658a30b68": "打开链接",
   "012159ac7b90ba7c": "无法打开 pull request 链接",
@@ -8688,14 +8783,18 @@
   "7ecfd641e85ffecf": "正在加载任务详情…",
   "60e98e01fb533d14": "未安装 LibraOS Engine",
   "ab266bba1e8164d1": "未设置",
-  "b14fcebfc7b3665c": ["检查未通过：", ["check"]],
   "b2e25c78fb2cd6bf": "LibraOS Engine 没有响应",
+  "b14fcebfc7b3665c": ["检查未通过：", ["check"]],
+  "8aaef3382767969b": ["已设置；", ["check"], " 检查失败，但默认 worker 不需要它"],
   "bb16de8243cfb6cb": ["已设置，默认 worker 为 ", ["worker"]],
   "4fcff4b5c3b2ca2b": "已设置",
   "0079eaf1a2f50730": "正在检查…",
   "71a82bc25c6b1e9f": "未关联（可选）：Cloud Workers 和报告需要它",
   "13cb2097d7df7360": ["已关联，Cloud Workers 余额 ", ["credit"]],
   "71a079977f263319": "已关联",
+  "5d91deb6e6c5cb88": "就绪",
+  "71ac34832dab1c5e": "设置失败",
+  "dffd08e29de91e54": "需要设置",
   "893bb44a7b9c9094": "刷新",
   "b29e1856c4aab31f": "本机",
   "e9530c0bbdc98bd2": "LibraOS 账户",
@@ -8703,8 +8802,8 @@
   "c3727a4e60abc199": "LibraOS Engine 页面",
   "19ccb9ca234d58ce": "Worker 设置",
   "b145ba7ffc0d309b": "无法开启 LibraOS Engine 的 watchdog 定时器。请再次尝试修复，或在终端中运行 systemctl --user enable --now agentd-watchdog.timer。",
-  "336299000c315952": "替换 LibraOS Engine 后台服务的启动器失败。请再次尝试“修复”，或在终端中运行 libraos-core install。",
-  "ce2186e5d4af920d": "LibraOS Engine 的后台服务运行的是已缺失或属于旧版 AgentD Desktop 的 LibraOS Engine，且未能改用此应用的 LibraOS Engine。请在终端中运行 libraos-core install。",
+  "311684032a3e1ae1": "替换 LibraOS Engine 后台服务的启动器失败。请再次尝试“修复”，或在终端中运行 libraos-engine install。",
+  "fba1b13e626fa52e": "LibraOS Engine 的后台服务运行的是已缺失或属于旧版 AgentD Desktop 的 LibraOS Engine，且未能改用此应用的 LibraOS Engine。请在终端中运行 libraos-engine install。",
   "8b9fa521cecb4f8d": "使用",
   "803dbf99343f4441": "已为终端安装",
   "7aa1b6411666df93": [
@@ -8721,7 +8820,7 @@
     },
     " 不在你的 PATH 中"
   ],
-  "554083053b890173": "要在终端里运行 libraos-core，请把这一行加到你的 shell 配置文件：",
+  "18115050c1d0ec2e": "要在终端里运行 libraos-engine，请把这一行加到你的 shell 配置文件：",
   "a28dff6e4d10f8e1": "知道了",
   "8a5c0a890d48bb3d": [
     "LibraOS Engine 的 watchdog 服务运行的是 ",
@@ -8748,38 +8847,38 @@
     " 启动，它由旧版 LibraOS Engine 写入。Windows 可能会阻止它（Smart App Control），因此在替换之前后台 worker 无法启动。“修复”会写入此应用的 LibraOS Engine 自带的启动器。"
   ],
   "65d1c3a386ae0b34": "LibraOS Engine 的 watchdog 服务运行的是此应用的 LibraOS Engine，但 systemd 尚未开启它的定时器，因此此应用关闭时 LibraOS Engine 不会跟进你的任务。修复会将其开启。",
-  "0f140b58c1bbefd9": "LibraOS Engine 的 watchdog 服务运行的是此应用的 LibraOS Engine，但 systemd 尚未开启它的定时器，因此此应用关闭时 LibraOS Engine 不会跟进你的任务。请在那台机器的终端中运行 libraos-core install，然后运行 systemctl --user daemon-reload 和 systemctl --user enable --now agentd-watchdog.timer。",
-  "90dd0b6ef9d47da4": "LibraOS Engine 无法读取其某个后台服务的注册信息，而 libraos-core install 也会重写它，因此不提供修复。请稍后重试，或在终端中用你使用的 LibraOS Engine 运行 libraos-core install。",
-  "ddcbe003f43af198": "systemd drop-in 设置了此服务运行的程序，而 libraos-core install 不会修改 drop-in，因此不为它提供修复。请从 ~/.config/systemd/user 中的 drop-in 删除 ExecStart 行，并运行 systemctl --user daemon-reload。然后在使用你的 LibraOS Engine 的终端中，为 watchdog 运行 libraos-core install，为仪表板运行 libraos-core dash install。",
-  "9195bc6035a7d07e": "LibraOS Engine 的一个后台服务运行的 LibraOS Engine 已缺失或属于旧版 AgentD Desktop，另一个运行的是你自己的 LibraOS Engine。此应用未改动两者：请用你使用的 LibraOS Engine 运行 libraos-core install。它会用运行处设置的 AGENTD_ROOT 和 AGENTD_DB 重写两个服务；如果仪表板使用自己的设置，之后请用这些设置运行 libraos-core dash install。",
-  "818f6b0d2a690d99": "LibraOS Engine 的后台服务运行的 LibraOS Engine 已不存在或属于旧版 AgentD Desktop。此应用的 LibraOS Engine 会在应用关闭后消失，因此未做更改：请为终端安装 libraos-core，然后运行 libraos-core install。",
-  "9741a6983e9b55d7": "LibraOS Engine 的后台服务尚未运行此应用的 LibraOS Engine：在旧的 LibraOS Engine 服务开启期间，LibraOS Engine 不会启动它们。请在终端中运行此命令，然后运行 libraos-core install。",
+  "c0c5d5a806fef304": "LibraOS Engine 的 watchdog 服务运行的是此应用的 LibraOS Engine，但 systemd 尚未开启它的定时器，因此此应用关闭时 LibraOS Engine 不会跟进你的任务。请在那台机器的终端中运行 libraos-engine install，然后运行 systemctl --user daemon-reload 和 systemctl --user enable --now agentd-watchdog.timer。",
+  "637e9d7930e06b76": "LibraOS Engine 无法读取其某个后台服务的注册信息，而 libraos-engine install 也会重写它，因此不提供修复。请稍后重试，或在终端中用你使用的 LibraOS Engine 运行 libraos-engine install。",
+  "f167351521b8a3cf": "systemd drop-in 设置了此服务运行的程序，而 libraos-engine install 不会修改 drop-in，因此不为它提供修复。请从 ~/.config/systemd/user 中的 drop-in 删除 ExecStart 行，并运行 systemctl --user daemon-reload。然后在使用你的 LibraOS Engine 的终端中，为 watchdog 运行 libraos-engine install，为仪表板运行 libraos-engine dash install。",
+  "47951d629e812dc1": "LibraOS Engine 的一个后台服务运行的 LibraOS Engine 已缺失或属于旧版 AgentD Desktop，另一个运行的是你自己的 LibraOS Engine。此应用未改动两者：请用你使用的 LibraOS Engine 运行 libraos-engine install。它会用运行处设置的 AGENTD_ROOT 和 AGENTD_DB 重写两个服务；如果仪表板使用自己的设置，之后请用这些设置运行 libraos-engine dash install。",
+  "e4f4116e4b37ab49": "LibraOS Engine 的后台服务运行的 LibraOS Engine 已不存在或属于旧版 AgentD Desktop。此应用的 LibraOS Engine 会在应用关闭后消失，因此未做更改：请为终端安装 libraos-engine，然后运行 libraos-engine install。",
+  "315134288a9694ed": "LibraOS Engine 的后台服务尚未运行此应用的 LibraOS Engine：在旧的 LibraOS Engine 服务开启期间，LibraOS Engine 不会启动它们。请在终端中运行此命令，然后运行 libraos-engine install。",
   "ef7c30f129576625": "正在修复…",
   "afb4c74d1cc655a7": "修复…",
   "c0a8577f50d53061": "修复 LibraOS Engine 的后台服务？",
-  "88711b0dcf00eed1": [
+  "46d5dd2c5c9462bd": [
     "这会用此应用的 LibraOS Engine（",
     {
       "i": 1,
       "v": "v"
     },
-    "）运行 libraos-core install，在 Linux 上还会运行 libraos-core dash install。它会用此应用的 LibraOS Engine 和此应用使用的根目录重新注册仪表板和 watchdog；它们当前设置的 AGENTD_ROOT 或 AGENTD_DB 不会保留。"
+    "）运行 libraos-engine install，在 Linux 上还会运行 libraos-engine dash install。它会用此应用的 LibraOS Engine 和此应用使用的根目录重新注册仪表板和 watchdog；它们当前设置的 AGENTD_ROOT 或 AGENTD_DB 不会保留。"
   ],
-  "ba24b14b9648fe21": [
+  "36faa5fa9cc3f2d8": [
     "这会从此应用的 LibraOS Engine（",
     {
       "i": 1,
       "v": "v"
     },
-    "）运行 libraos-core dash install。它会用此应用的 LibraOS Engine 和此应用使用的根目录重新注册仪表盘；它当前设置的 AGENTD_ROOT 或 AGENTD_DB 不会保留。"
+    "）运行 libraos-engine dash install。它会用此应用的 LibraOS Engine 和此应用使用的根目录重新注册仪表盘；它当前设置的 AGENTD_ROOT 或 AGENTD_DB 不会保留。"
   ],
-  "db3e7c50741604b4": [
+  "4cdb142e186e3fad": [
     "这会从此应用的 LibraOS Engine（",
     {
       "i": 1,
       "v": "v"
     },
-    "）运行 libraos-core install。它会用此应用的 LibraOS Engine 和此应用使用的根目录重新注册 watchdog；它当前设置的 AGENTD_ROOT 或 AGENTD_DB 不会保留。"
+    "）运行 libraos-engine install。它会用此应用的 LibraOS Engine 和此应用使用的根目录重新注册 watchdog；它当前设置的 AGENTD_ROOT 或 AGENTD_DB 不会保留。"
   ],
   "97848e9a3bfa3bf6": "修复",
   "45a5e2ae8223c477": "LibraOS Engine",
@@ -8808,9 +8907,18 @@
     },
     " 中。"
   ],
-  "8921053c4410665e": "云端 Worker",
   "1b7c524fccf06537": "需要你处理",
   "db2fec7c6c08a6b4": "Worker",
+  "90c56c1a546e16ff": [
+    "云端工作区列在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "机器"
+    },
+    "下。"
+  ],
+  "8921053c4410665e": "云端 Worker",
   "92678e9a617583b6": "无法连接 LibraOS Engine。",
   "b60cef907e2250df": "这个版本的 LibraOS Engine 没有 Cloud Workers。",
   "1df964aa41b32b25": "这台机器上还没有设置 Cloud Workers。",
@@ -8869,12 +8977,12 @@
   "7fec02fafc537109": "检查通过",
   "1c83f2488ecfb7e2": "检查未通过",
   "bb8ff647af64d83a": "LibraOS Engine 尚未设置",
-  "a52fc03de96f83d9": [
+  "290669943840b23f": [
     "请在此环境中运行 ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     "。"
   ],
@@ -8898,8 +9006,10 @@
   "8a79f8db0d916279": "每天",
   "6cba79f204fdf554": "每月",
   "0eadf4cab66aa627": "支出上限周期",
-  "db1fac633a1824c8": "工作区",
+  "3a43ee90ccebf99b": "云端工作区",
+  "10b711843f7b186a": "工作区是云端的一台机器，在这台电脑关机时也会继续运行。LibraOS 会为你的账号运行它。",
   "3e94ae32ede4b5ab": "工作区是云端的一台机器，里面装有 LibraOS Engine。这台电脑休眠时它仍会继续运行，并按小时计费，直到达到它的支出上限。",
+  "03bb5e80dc77b5e1": "新建云端工作区",
   "fb26194313d5f614": [
     "删除工作区 ",
     {
@@ -8916,30 +9026,17 @@
   "f1d810e857f3b04c": "正在唤醒",
   "8ad62b1a33cc9caf": "在支出上限时已保存",
   "2687b6a69334c7a9": "无法连接",
-  "51ee6e92729a26b1": "停止机器并保留磁盘。唤醒后可继续使用。",
-  "ecd734297341325b": "删除机器及其磁盘，未推送的工作也会一并删除。",
+  "8e7f3f1c889afa13": "运行时",
   "545c1cc106c80e43": "网关没有给出价格。",
-  "8b8dbdd733f56361": [
-    "运行时每小时 ",
+  "6300b7d545587bd9": [
     {
       "i": 1,
       "v": "v"
-    }
+    },
+    "/小时"
   ],
-  "8fb02b4bae250fd1": [
-    "今天 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "1c9b7cf49d5e1c9c": [
-    "本月 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
+  "db046871e24073f1": "今天",
+  "9f47b4e24a3e8dd0": "本月",
   "2752e4a0331934d1": [
     "占每日上限 ",
     {
@@ -8965,11 +9062,12 @@
     }
   ],
   "eb0deb33c2dc0e9e": "达到支出上限时，网关将其保存。磁盘已保留；待上限允许时再唤醒它，或在 Engine 的 config.toml 中提高上限。",
-  "d217e65c31711c46": "已从另一台电脑打开。请在那里管理。",
+  "aaca5335bf8077d4": "已从另一台电脑或另一个 LibraOS Engine 打开。请在那里管理。",
   "ab56f6ac9fed7b11": "由 AI 会话打开。",
   "76e1e3b9349e773e": "保存",
   "4d82b54adad6e8b5": "正在唤醒…",
   "765971c9e3d64be8": "唤醒",
+  "1f77d00d79f9e9b1": "正在检出…",
   "235f25266f14adb6": "正在删除…",
   "9af647509bb61e63": "删除",
   "165b1e80e7911320": "正在打开…",
@@ -8983,6 +9081,7 @@
     "。启动机器及其中的 LibraOS Engine 需要几分钟。"
   ],
   "1d6db8abc0d689cc": "新建工作区",
+  "7135838a9ae97fa4": "要检出的仓库（可选）",
   "6d2f7233f0345005": [
     "支出上限（",
     {
@@ -8992,6 +9091,13 @@
     "）"
   ],
   "86a341a094d78a82": "打开工作区",
+  "8b8dbdd733f56361": [
+    "运行时每小时 ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "f298d6c20f9fd979": [
     "可用 ",
     {
@@ -9022,6 +9128,7 @@
     "）带入这个工作区"
   ],
   "39a3f5cc1e7e5f51": "在你从工作区内移除它或移除工作区之前，它的令牌可供其中的任务使用。",
+  "8f0b9c1efb7163ba": "请以 OWNER/REPO 格式输入仓库，或留空。",
   "7f0099ebf8d828f8": "请使用小写字母、数字和连字符，并以字母或数字开头。",
   "82af73a10cdfa071": "已使用这台电脑的 Git 身份。",
   "804c40ce98ffcb30": "已带入 GitHub 登录。",
@@ -9032,7 +9139,6 @@
   "698f9c9c26636045": "在这台电脑上：",
   "88bbdd642b6fe51c": "在工作区的终端中运行以下任意一条：",
   "9b2d66ed0dc76bd6": "在工作区的终端中：",
-  "3916d497fa9ed796": "请先在上方保存网关密钥，才能打开工作区。",
   "d52442a6b1b7240e": "请先接受 LibraOS Engine 的协议：在此页面设置 LibraOS Engine。",
   "6c3f12e5d1616aea": "你的预算中已没有运行工作区的余量。",
   "f1d54b1ff3c1ab27": "LibraOS Engine 表示现在无法打开工作区。",
@@ -9052,6 +9158,58 @@
     },
     "，但网关未确认。它可能仍在运行并计费：请检查你的 LibraOS 账户。"
   ],
+  "53bebceb0f55e804": [
+    "正在将 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 检出到 ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "…"
+  ],
+  "2ab9c8ba978b5875": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 已检出到 ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "。"
+  ],
+  "985b6148683a2e32": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 尚未检出到 ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "：工作区内未登录 GitHub。在“凭据”中设置 GitHub 后会立即自动检出。如果你在终端中用 gh auth login 登录，请选择“检出”。"
+  ],
+  "221f3e47244b9200": "检出",
+  "d949ed6cb56b5a0f": [
+    "无法将 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 检出到 ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "。"
+  ],
+  "bf7f42266fcd808b": "或者在工作区的终端中运行以下命令：",
   "9709e617524e1931": ["环境变量：", ["names"]],
   "48bd180a89e8984d": ["在设置以下项之前不会提供给智能体：", ["names"]],
   "e90a538c9d3133c3": "已保存；输入以替换",
@@ -9090,15 +9248,15 @@
   "3c520ccdd87cf160": "LibraOS Next 没有可以读取它的 GitHub 连接。请使用 GitHub 登录，或在运行 LibraOS Next 的电脑上运行 gh auth login，然后重试。你也可以关闭此窗口并提供一个只读令牌。",
   "5f7eaad413f43eae": "其插件将不再提供，令牌也会被删除。已从中安装的插件会保留，直到你将其移除。",
   "b7261c4e2983280d": "移除目录",
-  "8b1127862906295a": "LibraOS Engine 无法启动 libraos-core init。",
-  "1703120c3985e266": "libraos-core init 提出了一个本应用不回答的问题，所以已停止。请在终端里运行 libraos-core init 来回答它。",
-  "809043f2a9ff994a": "libraos-core init 运行超过 10 分钟，已停止。",
-  "52d1aa86dc5c051c": "libraos-core init 无法启动。",
-  "e281a0ea74d560ba": ["libraos-core init 没有完成（退出码 ", ["code"], "）。它的输出见上方。"],
+  "d0ddfa8d4f8d35f8": "LibraOS Engine 无法启动 libraos-engine init。",
+  "9b296a4f671d1e76": "libraos-engine init 提出了一个本应用不回答的问题，所以已停止。请在终端里运行 libraos-engine init 来回答它。",
+  "ecce8bb9bf4cb0a2": "libraos-engine init 运行超过 10 分钟，已停止。",
+  "aa0c370e5c7af90e": "libraos-engine init 无法启动。",
+  "d5cfd169d3847722": ["libraos-engine init 没有完成（退出码 ", ["code"], "）。它的输出见上方。"],
   "d69f55f53b811fd0": "LibraOS Engine 最终用户协议",
   "da538f16f19de0d3": "加载中…",
-  "657f0e678aa19d93": "libraos-core init 输出",
-  "9d3c46e89fe78181": "正在启动 libraos-core init…",
+  "739f40e19180b396": "libraos-engine init 输出",
+  "2e61edb6f3ee5c88": "正在启动 libraos-engine init…",
   "e9331ab0d7f58665": "LibraOS Engine 已设置好",
   "037d1ca06ee913e4": "关联你的 LibraOS 账户",
   "fbfe0670ec81534a": "正在检查你的 LibraOS 账户…",
@@ -9135,19 +9293,19 @@
     },
     " 查看。"
   ],
-  "586f4d597054038b": [
+  "a8d72835d7b80ce1": [
     "点击“接受”即表示你接受 LibraOS Engine 最终用户协议，并在此环境上运行",
     " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     "。"
   ],
   "4612e959c2a469cd": "这个连接无法在此环境上设置 LibraOS Engine。",
   "79021da5292c39c3": "正在设置 LibraOS Engine…",
-  "f5490c74c8cd89cd": "libraos-core init 已停止",
+  "39c8a94a7990f5be": "libraos-engine init 已停止",
   "21d0ab2cb7685f9c": "暂不",
   "8ea6026d5157e5e2": "设置中…",
   "86ae486300890787": "接受并设置",
@@ -9193,6 +9351,9 @@
   "50d55d89adc66bde": "不再建议",
   "01fbd3f68be13cc1": ["工作区 ", ["name"]],
   "8ba8f98cd6ef40b9": [["name"], " 的详情"],
+  "4ee1cceb9fb99425": "打开 API keys",
+  "a3fdd12da050f707": "打开 My computers",
+  "871625f40ba78a3d": "关闭仪表板",
   "ec4f4829528daad0": "关闭终端",
   "403a00a83147e8e3": "正在启动终端…",
   "b0e84e35de44a0c3": "终端",
@@ -9200,7 +9361,7 @@
   "8dbd1af8b465b39a": "端口",
   "dd2ab1b866d1c1a3": "仪表板",
   "d7d8e0b8bf27fd76": "工作区自己的任务看板，在浏览器中打开。",
-  "871625f40ba78a3d": "关闭仪表板",
+  "e2ef877f0b413e2c": "工作区自己的任务看板，位于运行此 LibraOS Next 服务器的电脑上。",
   "1df00de05b51b3cb": "正在打开仪表板…",
   "e32354223110eee5": "打开仪表板",
   "9a9a0b180431832f": "凭据",
@@ -9209,6 +9370,8 @@
   "85dce58cc95211df": "显示",
   "9807a16f5d609c2c": "仪表板已在浏览器中打开。在这里关闭之前它会一直运行。",
   "48b13cebee0c5676": "SSH 会话已结束。",
+  "eceb38abac0d2a40": "仪表板运行在运行此 LibraOS Next 服务器的电脑上，因此没有在这里打开。在这里关闭之前它会一直运行。",
+  "10b7fa77d976bfa6": "它在那台电脑上的地址：",
   "ef411c0d89c9eed1": "已连接的 Computing Gateway 关闭了工作区。",
   "76c5223fcdcbed25": "工作区只能从人的会话中管理，不能从智能体的会话中管理。",
   "4c4d6961131cdca2": "此工作区不允许 AI 会话。请先在其详情中打开“允许 AI 会话”。",
@@ -9251,6 +9414,45 @@
   "f0b1e0b1a8bcb0e6": "LibraOS Engine 请你在允许之前阅读以下内容：",
   "f3f106894260ac32": "你在这台电脑上的 AI 会话随后可以查看它的状态、启动和跟踪任务、在其中运行可读取你放在那里的密钥的命令、转发它的端口，以及保存或唤醒它；删除它、它的支出上限和凭据仍只由你掌控。",
   "8edfbcfa6415dec8": "允许",
+  "0d7affe57a8e1541": [
+    "工作区 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 之前的连接可能仍有远程访问权限。"
+  ],
+  "bdc20cd64bfe6230": [
+    "请在 My computers 中移除“Workspace ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”。"
+  ],
+  "78b9cd57ec35256e": [
+    "请以 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 登录 LibraOS，然后在 My computers 中移除“Workspace ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "”。"
+  ],
+  "a6537bdc2656ce5a": [
+    "请用该连接当时使用的账号登录 LibraOS，然后在 My computers 中移除“Workspace ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "”。"
+  ],
+  "9ec433045537acfc": "重新检查",
+  "187070fd9940163c": "已移除",
   "4ecbe85f7c82f1e3": "检查",
   "cf7c73410315c8c6": "清除",
   "8f5e3aa9a5952dd7": "这些内容会在保存和唤醒后仍留在工作区中，直到你清除它们。保存后不会再显示。",
@@ -9292,21 +9494,65 @@
   "dab1607c14cbd7c4": "未设置",
   "d817e1150bd781f2": "未登录",
   "382c2e1d8621b6ec": "无法判断",
+  "47bcd7728efb915e": "其他网关",
   "abfb37cf881bca1b": "LibraOS Engine 没有响应。请重试。",
-  "6a0c29761e993d6c": "工作区使用网关密钥打开。",
-  "61aed87a892f5460": [
-    "工作区使用 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " 的密钥打开。"
-  ],
+  "e1c17a24882c173f": "移除它的密钥后，只要你已登录，新的工作区就会在 LibraOS Cloud 上打开。已经打开的工作区仍留在这个网关上。",
   "0e8b39933f68ff59": "移除密钥",
-  "feab34e19452f910": "工作区通过网关打开。请输入网关地址和它提供的密钥；密钥会交给 LibraOS Engine，不会保存在这里。",
+  "196d2cb3cd5725e4": "使用自己的网关时，由它代替 LibraOS Cloud 打开工作区并计费。LibraOS Engine 自己的聊天和用量统计也会使用它。",
+  "355a6fe114d7ab99": "网关",
   "3fcb3801fcd41c6c": "网关地址",
   "00f30d156d4a5c56": "网关密钥",
   "cfebf10d05a066bb": "保存密钥",
+  "f2594a09a1e3b285": "使用这个网关",
+  "07080294a2b847f1": "密钥会交给 LibraOS Engine，不会保存在这里。",
+  "cd635a3e8ec0d421": [
+    "LibraOS 未确认工作区 ",
+    ["name"],
+    " 已移除，且此电脑已无法再查询。请在 LibraOS 的 My computers 中移除它。"
+  ],
+  "e8a6a33b13794157": [
+    "LibraOS 未确认工作区 ",
+    ["name"],
+    " 已移除，且此电脑已无法再查询。请在 LibraOS 的 My computers 中移除它，并在 LibraOS Console 的 API keys 页面撤销密钥“",
+    ["key"],
+    "”。"
+  ],
+  "e08d2dacf63fa6a4": [
+    "LibraOS 未撤销工作区 ",
+    ["name"],
+    " 获得的密钥“",
+    ["key"],
+    "”，因此它仍然有效。请在 LibraOS Console 的 API keys 页面撤销它。"
+  ],
+  "4a05e9d44ba38a27": [
+    "工作区 ",
+    ["name"],
+    " 中的服务器已启动，但此应用无法添加它（",
+    ["reason"],
+    "）。请重新连接。"
+  ],
+  "4c5bfb953db25c7b": ["工作区 ", ["name"], " 已连接"],
+  "f96a8e578d003309": "登录了 LibraOS 的手机和其他电脑也可以打开它，即使这台电脑已合上。",
+  "2148967f8c3630ae": "LibraOS 尚未确认移除。此电脑会继续查询，重启后也是如此。",
+  "b7519ab2d5fc3661": [
+    "请在浏览器中批准该工作区的登录。确认页面显示",
+    "",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "。"
+  ],
+  "43b6273a36bbbd78": "正在重新连接…",
+  "c404674ac931b4cd": "正在连接…",
+  "a0340a56f677bfff": "正在断开连接…",
+  "f2694c0153bde638": "重新连接",
+  "d356add77d113720": "断开连接",
+  "85365e2abb26c3a0": "作为机器连接",
   "9bb081a75b4a9d37": [["name"], " 中的端口"],
   "e72d3557c3f68772": "LibraOS Engine didn’t finish the command.",
   "6e7fc6e6f0914ae6": "正在读取工作区内监听的端口…",
@@ -9323,6 +9569,109 @@
   ],
   "115c69de3202f664": "打开",
   "6c94321b218051fa": "停止转发",
+  "327681699b706e04": "工作区",
+  "20be5ef9257e733e": "工作区在哪里运行",
+  "422db7dd88580c37": "这台电脑上的登录没有完成",
+  "dcd56c7697c7244b": "你已登录 LibraOS，但这台电脑上的 LibraOS Engine 还没有连接到你的账号，所以无法打开工作区。",
+  "78ca44174fa75034": "改用自己的网关",
+  "b464b75778ae9fca": "新的工作区在 LibraOS Cloud 上打开。",
+  "bd7e1c1303337119": "新的工作区在你自己的网关上打开。",
+  "0894ffef5f7eee01": [
+    "新的工作区在你的网关 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " 上打开。"
+  ],
+  "6088633f3e78061a": "工作区也可以在你自己的网关上打开。",
+  "112ead4a2f786d2a": "这台电脑上还没有可以打开工作区的方式。",
+  "759450ecc6f14eb8": "更改",
+  "ddbdb9e78b326745": "在设置中指定",
+  "c0bd4d18962c45cb": "LibraOS Cloud，从你的 LibraOS 账号扣费。",
+  "065606ccfdfe779a": "你自己的网关，由它的运营方计费。",
+  "ea0e30feac12517d": [
+    "你的网关 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "，由它的运营方计费。"
+  ],
+  "ccb394d24f9776f6": "登录 LibraOS，或使用自己的网关。",
+  "85ca12ce5003cc4d": "LibraOS Cloud，待这台电脑上的登录完成后可用。",
+  "0bbc687eeff5c4b5": "使用自己的网关",
+  "923433741e1c10a2": "已连接",
+  "1a72bbbe42a2aaa1": "需要登录",
+  "921e608e5fef7ef6": "错误",
+  "e120ad69f2c0b31d": "登录未能开始。",
+  "3995d48c9cdd9cb4": "登录未能完成。",
+  "b88f69793bb36a15": "连接器未能退出登录。",
+  "78a1a02732fc74e8": "退出登录",
+  "90f46dbf8782cfde": "连接",
+  "dc6ec0aa3573761c": "LibraOS Engine 没有说明它保存的是此自动化的哪个版本。",
+  "c8db2d6780f2d851": "LibraOS Engine 没有完成该操作。",
+  "2058c9070cf85d5b": "此自动化在你阅读后已更改，因此未执行任何操作。以下是它现在的样子。",
+  "85e95b3c2484d9ba": "下次：",
+  "43c5fbd02c6f330a": "收起",
+  "7b56780d0f1aba76": "显示完整目标",
+  "89b0ae11d790b024": "在终端中开启：",
+  "b6a0bc34287b7355": "此自动化的部分内容无法在这里显示，因此无法在这里启用。请更新 LibraOS Next 和 LibraOS Engine。",
+  "ad55501e4ca61918": "在聊天中设置自动化需要更新版本的 LibraOS Engine。请更新 LibraOS Engine，然后再试一次。",
+  "78807d2cfb173b59": "自动化",
+  "149340cad6356255": [
+    "LibraOS Engine 尚未在此处设置。请在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置 → Worker"
+    },
+    "中设置。"
+  ],
+  "bcee1e8118d8699d": "此 LibraOS Next 服务器暂时无法列出自动化。请更新它。",
+  "82aa8c373d833050": "自动化需要更新版本的 LibraOS Engine。请更新 LibraOS Engine。",
+  "6a307950b443d786": "还没有自动化。可以在聊天中让智能体设置一个，例如“每周一至周五 9 点检查未合并的拉取请求”。",
+  "729b7b895ec94313": "由 LibraOS Engine 按计划启动的任务。智能体会在聊天中起草，只有你可以开启。",
+  "e559de8bfac45634": "只有能在此运行任务的人才能开启或关闭自动化。",
+  "4c8b302794a21450": "上次运行：",
+  "00e78e9bfdca0955": "打开其任务",
+  "5ec9123a56c8be78": [
+    "来自 ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " 中的 ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": ".agentd/tasks.toml"
+    },
+    "：请在该文件中修改或删除。"
+  ],
+  "cc20b1ffcf83c360": [
+    "来自 ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": ".agentd/tasks.toml"
+    },
+    "：请在该文件中修改或删除。"
+  ],
+  "aa482c7725ea10a9": "正在停用…",
+  "ab5a2a5731282a75": "停用",
+  "d82173b642e9bcbe": "正在启用…",
+  "df0b13d74a5eae90": "启用",
+  "c247d9b9f596d99a": "此自动化的部分内容无法在此显示，请在终端中开启它。",
+  "3fe420ed9b5bdb75": "立即运行",
+  "6960d15c0a52016d": "删除此自动化？",
+  "8d01ed931a4c5812": "正在删除…",
+  "aba29e77e52bca46": "删除",
+  "8b62073e0fd551a9": "已启动。其运行记录稍后会显示在这里。",
   "4b19bb5fa21c743e": [
     "运行中 ",
     {
@@ -9372,12 +9721,12 @@
     " ",
     "操作，并确保该二进制文件位于服务器的路径中。"
   ],
-  "f4c7da7ec294a379": [
+  "56458133d40e6599": [
     "LibraOS Engine 已安装但尚未设置。请在服务器上运行 ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " 进行设置。"
   ],
@@ -9489,6 +9838,37 @@
   "d7f5f1d85b52e771": "没有匹配的仓库。输入 OWNER/REPO 以使用未列出的仓库。",
   "0710072fc281dfe0": "此检出",
   "41a6050b8761132d": "你的 GitHub 账号可推送的仓库中，没有一个安装了 LibraOS GitHub App。",
+  "5d95e2d4702b082e": "Run threads in the cloud",
+  "b72b4855e6011ed8": "Threads you start on Cloud run in your own cloud workspace, which your phone and other computers can open too.",
+  "636578810532047c": "LibraOS hasn’t said what the workspace costs while it runs yet.",
+  "78fd7e3c50ae5e42": [
+    "The workspace costs ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " an hour while it runs."
+  ],
+  "c6948a2922c16cde": "Models are billed separately.",
+  "fb3f6d469ba5a982": "When it sits idle, the workspace is saved. A saved workspace costs nothing.",
+  "479800462c852707": [
+    "Limit a day (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "026248e1c71a0197": [
+    "Limit a month (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "03bec96ab63af96c": "At a limit the workspace is saved and its disk is kept.",
+  "72dcb4f559c637c5": "Use Cloud",
   "58b8e6c620d793de": ["达到 US$", ["cap"], " 时停止"],
   "0e7882a6f6020000": [
     "通常 US$",
@@ -9575,6 +9955,21 @@
   "9538b4c17e580bb3": "LibraOS Engine 无法设置 Cloud Workers。",
   "1cdcb8450d2249b5": "在 LibraOS Console 中打开 Cloud Workers 设置",
   "1b459a8c87861ade": "在 LibraOS Console 中创建 key",
+  "408d9c897329e19c": "Cloud Workers 在 LibraOS 的机器上运行你的任务，因此在这台电脑关机或忙碌时任务也会继续。",
+  "0d620df6c7f9b2ff": "或者粘贴你自己创建的账户密钥：",
+  "121cdacf297b0dc1": [
+    "请在浏览器中批准以完成登录。确认页面显示的是",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "。"
+  ],
   "86296e55bb27248c": [
     "请在浏览器中批准以开启 Cloud Workers。请确认页面显示",
     " ",
@@ -9590,11 +9985,12 @@
   ],
   "3d306f61a1b668b6": "再次打开 LibraOS",
   "90d23b3eb970f6cd": "在浏览器中继续",
+  "8e849b95947f42c4": "在浏览器中批准一次，这台电脑上的 LibraOS Engine 就会连接到你的账号，无需复制任何内容。",
   "8d02bb5dfcb08999": "你已登录 LibraOS。在浏览器中批准一次，LibraOS Engine 就会用新密钥替换此设备的 Cloud Workers 密钥，无需复制任何内容。",
   "cb91c6e544cc9629": "你已登录 LibraOS。在浏览器中批准一次，LibraOS Engine 就会获得此设备的 Cloud Workers 密钥，无需复制任何内容。",
+  "e52585cdfcf317cf": "完成登录",
   "6f2d012898b9c562": "替换密钥",
   "474a37b8cca3dd8f": "开启 Cloud Workers",
-  "0d620df6c7f9b2ff": "或者粘贴你自己创建的账户密钥：",
   "25911442769b118c": "LibraOS 拒绝了此机器的 Cloud Workers 密钥，因此任务无法在云端运行。请用新密钥替换它。",
   "4e9d356a897c8ccf": "要在这里设置 Cloud Workers，需要先升级 LibraOS Engine。运行下面的命令，然后重新打开此页面：",
   "78b928c2e2ecd90e": "要在这里设置 Cloud Workers，请更新此环境中的 LibraOS Next，然后重新打开此页面。",
@@ -9626,7 +10022,9 @@
   "879dffde2a12d46c": "LibraOS Next 插件",
   "1676cc32943cf301": "托管",
   "851e440ae0652c0e": "Gateway",
+  "469fd09917588ff2": "所有智能体",
   "d71159c60def6e45": "此处不支持。",
+  "62f675cebd956a18": "已关闭",
   "a23d55f8987868a3": "连接器未更改。",
   "91f972d5c01cefad": "位置",
   "eadbfb61f144eb30": "传输方式",
@@ -9642,16 +10040,27 @@
   "9f6faf82c7b5f534": "命令 (stdio)",
   "bcbef60c980f040a": "URL (HTTP)",
   "2480401a01e3ad76": "连接器需要对此环境的维护访问权限。",
+  "4bd8fbbe350da8dd": "LibraOS Next · 所有智能体",
+  "a6ddec63d4a3ab3d": "每项服务只需登录一次，所有受支持的智能体即可使用。",
+  "47086084317afcf6": "你的登录信息会保存在运行 LibraOS Next 的电脑上。",
   "317312dc7e2028ce": "没有连接器。",
   "02fa57512dc205c2": "添加连接器",
   "bc38d777da3c4b14": "问题",
+  "2ac6679739283325": "Muse Code 和 Pi 暂时无法使用此连接器。",
   "a56d6e150044ceee": "此连接器附带一个 LibraOS Next 插件;请在“插件”下开启或关闭该插件。",
+  "a978119c9c16cd96": "你也可以在「设置 → 工具」中管理此连接器。",
   "ca896019579d2c71": "此连接器随已连接的 Gateway 提供。开启时，新的 Claude Code、Codex 和 OpenCode 线程都会获得它。未选择项目时，开关对所有项目生效；选择一个项目则只对该项目生效。要移除它，请在“智能体提供方”下移除该 Gateway。",
+  "2add2dae43adac4d": "此连接器保存在 LibraOS Next 中，供所有受支持的智能体使用。你在此处输入的值会在保存后隐藏。",
   "ea0642e9e2b9f568": "它会写入智能体自身的配置。你在此输入的值不会再次显示。",
   "ac42f6d8e5aafaff": "位置",
   "e4c938ffecbcc0f9": "传输方式",
   "4b38d6d240fa28ea": "参数,每行一个",
   "dc634d8a4725cea7": "URL",
+  "fea3690eb9d9e1a2": "正在检查登录方式…",
+  "d9f56613395f1182": "它通过服务本身登录，因此无需请求头。添加后，使用“连接”进行登录。",
+  "c47807f9a7185c4f": "它通过服务本身登录，因此无需请求头。线程首次使用时，智能体会请你登录。",
+  "c87a9338c152b150": "此地址尚无响应。",
+  "c6bfbff8461e8126": "它不通过服务登录；请添加所需的请求头。",
   "1bfa43f93eb945b6": "环境变量,每行 NAME=value",
   "8cf1f18433861d7c": "请求头,每行 Name: value",
   "6d4d78654215f9d2": "有一行缺少名称或分隔符。",
@@ -9683,7 +10092,7 @@
   "cb3fa917a810eef7": "Set up LibraOS Engine on this computer to use it.",
   "da5c9221b98d2b3b": "A local Runtime is configured, so LibraOS Engine searches it and uploads nothing to LibraOS.",
   "81aa01c8c4f8b662": "LibraOS Engine could not do this.",
-  "77c0f975e83753fb": "issue",
+  "77c0f975e83753fb": "Issue",
   "f56fde5739d3e305": "Test runs",
   "7241cd6288ad3170": "Handoffs: goal, state, decisions, open items and paths",
   "81cd15aaeda27d31": "Session summaries, with their working folder",
@@ -9719,21 +10128,21 @@
   "bc6ffbac780071eb": "Turn off",
   "3448ed5cded9c082": "Turned off. The uploaded copy was deleted.",
   "c93bada53b4e4264": "Turned off. The uploaded copy stays in your workspace.",
-  "a468a9c4fabd1cab": [
+  "689db035f7b43ad4": [
     "LibraOS Engine's End User Agreement is not accepted on this computer. Read and accept it by running ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core init"
+      "c": "libraos-engine init"
     },
     " in a terminal."
   ],
-  "a033f97f83d0fead": [
+  "d9b2f4322996e3f5": [
     "This LibraOS Engine cannot turn it on. Update it with ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core upgrade"
+      "c": "libraos-engine upgrade"
     },
     "."
   ],
@@ -9804,17 +10213,17 @@
   "cc655fbaadd0a330": "Upload and turn on",
   "dca92e7785deff05": "关闭托管知识库",
   "cf5bcf8faf5129b8": "LibraOS Engine stops uploading, and search and ask use this computer's ledger again.",
-  "983bd4be2a54e4f2": [
-    "The copy already uploaded stays in your LibraOS workspace unless you delete it here. To delete it later, run ",
+  "fadeafe3bfaea65f": [
+    "已上传的副本会保留在你的 LibraOS 工作区中，除非你在这里删除它。如需稍后删除，请在终端中运行",
+    " ",
     {
       "t": "code",
       "i": 1,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
-    " ",
-    "in a terminal."
+    "。"
   ],
-  "29281b0419041023": [
+  "ee8912b1cc506b77": [
     "The copy already uploaded stays at ",
     {
       "i": 1,
@@ -9824,7 +10233,7 @@
     {
       "t": "code",
       "i": 2,
-      "c": "libraos-core cloud disconnect --delete"
+      "c": "libraos-engine cloud disconnect --delete"
     },
     " in a terminal."
   ],
@@ -9835,9 +10244,10 @@
   "0263044572d9bf4e": "原始会话环境",
   "f1276edb3a3928b3": "由代理在导入的会话中生成。这些值描述的是那个会话，而不是当前会话。",
   "b755b94fc0dfe47d": "正在检查连接…",
-  "41cc531bd3d1652a": "通过 LibraOS Gateway 使用模型，按用量付费。",
-  "d4a37257a9604609": "LibraOS Gateway 拒绝了此密钥",
+  "65a8417f9e91e3ab": "一个账号即可使用在这台电脑关机时继续工作的云端 worker、你的所有电脑和手机，以及无需安装智能体的模型。",
+  "03aab5d990a5f6e9": "LibraOS Gateway 模型不可用：Gateway 拒绝了此密钥。Cloud Workers 和你的设备不使用它。",
   "9af077129d854e44": "重新连接",
+  "be620e458bdbe1fb": "这个账户不使用 LibraOS 模型",
   "8986ec26c716fe1b": "团队所有者可以提高你的限额。",
   "11e933db41d6cdc5": "额度已用完。购买额度后即可使用 LibraOS Gateway。",
   "1c528b5b00db717f": ["可用 ", ["available"]],
@@ -9848,7 +10258,7 @@
   "43ea282faec0047d": "无套餐",
   "d9a1338e32a0ee7c": "正在读取套餐…",
   "d5b34be1e5030278": "套餐暂时无法读取",
-  "212450db5ed91c10": "通过 API key 连接",
+  "212450db5ed91c10": "已通过 API 密钥连接",
   "0a74d2b60fcb697e": "打开 LibraOS Console",
   "5e06a7900d90677f": "套餐",
   "649a904f532be2fa": [
@@ -9879,6 +10289,23 @@
       "v": "v"
     },
     " 的团队成员"
+  ],
+  "05b602abdcbb11ab": [
+    "已登录：",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " · ",
+    {
+      "i": 3,
+      "v": "v"
+    },
+    " 的查看者"
   ],
   "4451f38934b62125": [
     "已登录：",
@@ -9956,15 +10383,84 @@
   "d9f373868c764b8e": "用 credits 继续",
   "0cafef55050964d6": "已开启“套餐用完后用 credits 继续”。",
   "473195d42e07b99c": "发送一条消息即可继续。",
+  "559d69cc19209495": "切换团队",
+  "b4825e9326721ed8": "你是这个团队的查看者，所以这里无法使用 LibraOS 模型。请使用你自己的 Claude 或 ChatGPT 订阅，或者切换到你有席位的团队。",
+  "c64a9342ea0f20f1": "这个账户仅用于付费，所以这里无法使用 LibraOS 模型。请使用你自己的 Claude 或 ChatGPT 订阅，或者切换到你有席位的团队。",
+  "943e3b60bcbe9496": [
+    "你是",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "的查看者，所以这里无法使用 LibraOS 模型。请使用你自己的 Claude 或 ChatGPT 订阅，或者切换到你有席位的团队。"
+  ],
+  "e7e18860e1057c5a": [
+    {
+      "t": "strong",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " 仅用于付费，所以这里无法使用 LibraOS 模型。请使用你自己的 Claude 或 ChatGPT 订阅，或者切换到你有席位的团队。"
+  ],
   "d0dc9743595c7b5d": "5 小时",
   "b3f11f03195b5d6b": "每周",
   "9cdef6d684681d39": "每月",
   "d28a2cd326c7f367": "套餐额度",
+  "26c8a42b1183e566": "你的额度",
+  "5af1bef37659b01b": ["占团队每月额度的 ", ["limit"], "。"],
   "99e9470e5a0ae808": "模型用量和 Cloud Worker 运行时间共用此额度。",
   "ec32068351153c4c": "此额度用于模型使用。",
   "bc3fe77f9122bf9f": ["已使用 ", ["percent"]],
   "655e5ff47f47156c": [["resetsAt"], " 重置"],
   "eecfd7811175f7c2": ["未结束的任务已预留 ", ["percent"]],
+  "3dfcdb21c28e6d08": "完整重置",
+  "fb21d4ef6b645134": "5 小时重置",
+  "6d5ae4fb9161f0ca": "每周重置",
+  "0b1c41ae7b047572": "无法读取你的用量限额重置。",
+  "f692c890f63355cd": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["你的团队有 ", ["count"], " 次重置。"]
+      }
+    ],
+    " 请团队所有者使用一次。"
+  ],
+  "9665db9756ab802e": [["date"], " 到期"],
+  "3900a2e2d0ba9000": "已使用重置。你的 5 小时和每周限额已恢复。",
+  "fe4c727f265351ec": "已使用重置。你的 5 小时限额已恢复。",
+  "5a3b1deb668952a6": "已使用重置。你的每周限额已恢复。",
+  "85e97a7256b11291": "使用完整重置？",
+  "27647f04a72cdcf8": "使用 5 小时重置？",
+  "5100ef301b1264d4": "使用每周重置？",
+  "e93a5438813dcae6": "你的 5 小时和每周限额现在重新开始。每月额度不变，且该重置不能再次使用。",
+  "ad19bc92aa48a47f": "你的 5 小时限额现在重新开始。每月额度不变，且该重置不能再次使用。",
+  "350a2afe0963b726": "你的每周限额现在重新开始。每月额度不变，且该重置不能再次使用。",
+  "8f85a98d132776a2": "正在使用重置…",
+  "c666fd1eea1da4e3": [["date"], " 已使用"],
+  "c5a37c34677a7f10": [["date"], " 已到期"],
+  "b82b2c27a3331de3": [["date"], " 已撤销"],
+  "11d107bcd56fd9aa": "此重置已被使用。",
+  "865f97dfd1f395e3": "此重置已到期。",
+  "77518df1897aa7c5": "此重置已被撤销。",
+  "48d9e63362fe1ccc": "此重置已不可用。",
+  "168be1a6328350ec": "暂无可恢复的内容：此重置涵盖的限额自上次开始以来尚未使用。",
+  "cb6e2dc846ebdebc": "你的每月额度已用完；重置只会恢复 5 小时和每周限额。",
+  "47c6814a747c6d54": "只有团队所有者可以使用重置。请让所有者使用一次。",
+  "086f4668e778379c": "重置用于恢复套餐的限额，而此账户没有有效的套餐。",
+  "4b5e830eb7aeee9a": "用量限额重置",
+  "36e5337de90d96b5": "使用重置来恢复你的 5 小时限额、每周限额或两者",
+  "04f6ea0a321c030c": "目前没有重置。获得后，它会和到期日期一起显示在这里。",
+  "a8e6c32e0a50da74": "使用重置",
+  "1634284963571239": "历史记录",
   "07b4421cd6fa38fd": "查看套餐",
   "032cb661158a0f5b": ["每年 ", ["price"]],
   "676f500099304d7e": ["每月 ", ["price"]],
@@ -10000,6 +10496,21 @@
     "。还没有账号？可以在那里创建。"
   ],
   "e876010ded029674": "获取新验证码",
+  "218870e7d74b2396": "这需要 LibraOS 账号",
+  "2421f61b67d3feb6": "你自己的智能体无需账号即可使用，并保留各自的登录和计费方式。",
+  "d862f538268acb14": [
+    "在浏览器中登录并点击“批准”。请确认页面显示",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "。"
+  ],
   "5cce0b08ee1eca64": "LibraOS Engine 没有更改该设置。",
   "56e0967394d0cd93": "同时运行的本地 Worker",
   "578dfb186cb79dd5": "请输入 1 到 64 之间的整数。",
@@ -10024,34 +10535,119 @@
   ],
   "4e3c011efa63174f": ["使用 ", ["suggested"]],
   "079a0da47fea549a": "本机上可同时运行的 Worker 数量。",
+  "c369e673dccb5779": ["工作区 ", ["workspace"]],
+  "855baaae6d164bfa": ["工作区 ", ["workspace"], " · ", ["hostname"]],
+  "ca4c9a2f87404e30": "机器",
+  "6f07262f55e55748": "已连接",
+  "c5e19e2d69c5207f": "正在连接",
+  "35ef17b30c9eae16": "无法连接",
+  "a738a0a21c0860f2": "需要更新",
+  "18b1d4d42b945b34": "机器",
+  "bec5248765691978": "电脑",
+  "752419dfcabfdebf": "连接",
+  "4fcae4348b6eda69": [
+    "在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置"
+    },
+    "中添加你的另一台电脑。"
+  ],
+  "bbbec520cb925f72": "正在检查这台电脑上的 LibraOS Engine…",
+  "3d2a48e380d9f167": [
+    "云端工作区由这台电脑上的 LibraOS Engine 打开。请先",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置 LibraOS Engine"
+    },
+    "。"
+  ],
   "a58ee1fa7a56a224": [["plugin"], " 已关闭，因此不显示其应用视图，改为显示工具的文本结果。"],
   "e3bdef5c7a5dda39": ["来自 ", ["plugin"], " 的应用视图（", ["source"], "）"],
   "3e73d03e230312de": "显示工具返回的应用视图",
   "4823ccd183e30468": "此环境已关闭应用视图，改为显示工具的文本结果。",
   "6d58c7f4aea5a260": "显示工具返回的应用视图",
   "8882619fb20e29df": "连接器的工具可以返回一个视图（例如邮件预览），在聊天中以隔离的框架显示。关闭后只显示工具的文本结果。",
+  "8c7fb3fc6c822ae6": ["计入 ", ["plan"], " 订阅"],
+  "0e76dd406bc4aab5": "计入你的订阅",
+  "ab3a4171b4eb6f7c": "使用你的 LibraOS 套餐额度",
+  "f2be1336e004d645": "由拥有此密钥的 LibraOS 账号付费",
+  "f365e43eb1b70cef": "按 token 从 LibraOS 额度扣费",
+  "91935319f42cde9e": ["按 token 计费（", ["source"], "）"],
+  "b953534dcdccaab9": "按 token 计费（API 密钥）",
+  "c4a7ebb60325ded0": "Team 套餐，按月付费；你本人不占席位。",
+  "538b71f385f18d25": ["Team：", ["price"], "/月；你本人不占席位。"],
+  "e27f53105f0f1e2b": ["Team：", ["price"], "/月，含 ", ["seats"], " 个席位；你本人不占席位。"],
+  "e17118147ce41b88": [["team"], " 已就绪。请从账户菜单切换过去。"],
+  "784afc0037d4539b": "新建团队",
+  "e91df08a519616c2": "每个团队都有自己的席位、成员、密钥和账单。由你管理并付费。",
+  "6b449402abc79d0c": "团队名称",
+  "667bcdce8cf041d4": [
+    "请在浏览器中完成 ",
+    ["team"],
+    " 的付款。付款完成后，LibraOS Next 会切换到这个团队并打开邀请。"
+  ],
+  "aeb043ee7b482ec0": "前往付款",
   "60b330d6c0b5f65c": "插件",
   "aca65c58e0097e90": "连接器",
   "3625049ca3119da9": "技能",
   "cff83f587a9f214b": "自定义",
   "d2bbafbd1f0b3c3f": "自定义",
   "a7c7bf41d6b72f87": "自定义需要对此环境的读取访问权限。",
-  "6b268e06ed44479c": "中继",
+  "29b0c8b068a0766d": [
+    "此任务通过提供方发送 ",
+    ["name"],
+    " 的模型请求，但这台电脑上没有绑定任何提供方。"
+  ],
+  "93aeb4d8d1eeb8de": [["name"], " 的提供方已绑定，但其密钥无法使用。"],
+  "794cc05abae67d85": [
+    "所有者可在此处或",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置 → Workers"
+    },
+    " 中绑定，然后点“重新开始”即可再次运行同一任务。"
+  ],
+  "a4041294c608e5de": "查看请求",
+  "97715699bf760b13": "绑定提供方",
+  "6a33b3b66c6e7b3a": "重新开始",
+  "37594e7aadec2c39": "手机",
+  "65fd5ba6f3e8d643": "连接手机",
+  "ffa8fb0b937b12d6": "等待你的批准",
+  "dc3efd230fd7c520": "远程访问",
   "993b0c7f131b6441": ["无法读取中继设置：", ["error"]],
   "678d8446bc60eaa9": "远程访问已关闭",
   "c863f2fdc4d1079f": "通过 LibraOS 远程访问",
+  "6b268e06ed44479c": "中继",
   "8723826ee729de6d": "中继尚未告知这台电脑它的主机 ID。",
   "d13e82c4ec63aa69": ["主机 ID ", ["hostId"]],
   "4b600395ccdec9fc": "连接",
-  "05e0e3b3a6d61378": "服务器已连接到中继，已配对的设备可以访问它。",
+  "b82c87edfcf0bc7e": "服务器已连接到中继，你的设备可以访问它。",
+  "51bad2cf29164505": "这台电脑的远程访问已关闭。手机只能在当前网络中访问它，重新登录后也会保持关闭。",
+  "929b10f41a866276": "中继不再接受这台电脑的令牌。请用 lnext relay connect 重新连接。",
   "c7e362347013e0ac": "你的账户没有开启远程访问，所以中继拒绝了这台电脑。请让管理员在你的某个套餐里开启；服务器会自动重试。",
   "cf2d670baa7ff793": "服务器目前未连接到中继。运行期间它会自动重试。",
-  "923433741e1c10a2": "已连接",
+  "30744965b7824336": "关闭",
   "fd22687cbd3524a3": "未开启",
-  "a40a2a5306f9a00c": "中继设备",
+  "956adcc722552806": "已移除",
+  "0fe381ad327adac9": "新手机连接前先询问",
+  "b3cc68f5a2e6c723": "登录你的 LibraOS 账户的手机会等待，直到你在这台电脑上批准。已经允许的手机不会再次询问。",
+  "dd52aea15db9ef48": "设备",
   "43ea6809256b50db": "未命名设备",
+  "3cfb2cd31bc1bba4": ["已登录 LibraOS 账户 · 请求于 ", ["time"]],
+  "d9634919b07d7391": ["拒绝 ", ["name"]],
+  "5111fe5a488bbaf6": ["批准 ", ["name"]],
   "d5b874ec2d5f3570": "配对后尚未连接",
   "02bd7fbe438241b8": ["上次连接 ", ["time"]],
+  "13df392b1ea98597": [
+    "撤销授权 ",
+    ["name"],
+    "？\n这台电脑会删除该设备的密钥并关闭其连接。只要该设备仍登录你的 LibraOS 账户，就可以再次请求；开启\"新手机连接前先询问\"即可届时再决定。"
+  ],
   "3b4467fc4db2adcb": [
     "要撤销 ",
     ["name"],
@@ -10059,23 +10655,35 @@
   ],
   "d164b886259407da": "设备未被撤销。",
   "3b68401ff939845f": ["它的密钥已在这里删除，因此无法进入，但中继没有移除它：", ["error"]],
+  "23e2eae91d59cc54": ["已登录 LibraOS 账户 · 添加于 ", ["time"]],
   "960b268a2d7a2bfa": ["配对于 ", ["time"]],
   "4e1e8de4fae40bc8": ["撤销 ", ["name"]],
   "0f789aa53e979191": "正在撤销授权…",
   "c3634a39f8c033a6": "撤销授权",
   "33fff294d72270a0": "此连接无法查看这台电脑的中继及其设备。",
   "b708627c1c887f47": "正在读取中继设置…",
-  "cade82967e85087a": [
-    "登录 LibraOS 后，可随时随地通过网页和已配对的手机访问这台电脑，端到端加密。也可以用以下命令连接你自己的中继：",
+  "fcecc1cff9b7b8ad": "开启远程访问后，你的手机和网页可以通过你的 LibraOS 账号从任何地方访问这台电脑，并采用端到端加密。",
+  "c40256467d7ac8c1": [
+    "也可以用以下命令连接你自己的中继：",
     " ",
     {
       "t": "code",
       "i": 1,
       "c": "lnext relay connect <relay-url> --token <token>"
-    },
-    ""
+    }
   ],
-  "f3bd00a00b2bd87b": "没有通过中继配对的设备。在中继开启时创建的配对链接会配对打开它的手机。",
+  "fe4ed45e9114dfdb": [
+    "登录 LibraOS，即可在任何地方通过手机和网页访问这台电脑，并采用端到端加密。也可以用以下命令连接你自己的中继：",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay connect <relay-url> --token <token>"
+    }
+  ],
+  "6801932257cc77ed": "LibraOS 中已没有这台电脑：它已从你的账户中移除，或账户已退出登录或被删除。重新打开远程访问即可再次登录。",
+  "7d88d9ec90bf27f4": "目前还没有设备通过远程访问连接这台电脑。远程访问开启时扫描上方二维码的手机会显示在这里。",
+  "a5d211c810f56b07": "拒绝",
   "ae9940b445a16ce2": "剩余工作",
   "733d7868da104e3b": "智能体表示还有剩余工作",
   "2de9a58927866c76": "交给 Worker，或在此对话中继续。确认之前不会启动任何任务。",
@@ -10083,9 +10691,11 @@
   "9bef49e4dda4870b": "在云端运行",
   "25d7a2ef0703a41a": "留在对话中",
   "5771ed9dc77641e2": "高亮的值在此处已还原显示。智能体只看到了占位符。",
+  "9d05421baf6e6d4b": "本地",
+  "8de09bc242a2fdb1": "其他机器",
+  "4162feee1ec4f2fe": "任务运行位置",
   "aaa480f4e04acaa4": "优先使用云端 Worker，用额度付费（否则在本机）",
   "f6b0dbca5f75622f": "优先使用云端 Worker（否则在本机）",
-  "4162feee1ec4f2fe": "任务运行位置",
   "7231b7f601762805": "云端 Worker",
   "e8083256fb86bfc1": "LibraOS 发送给云端 Worker 的任务所用的模型。保存在本机。",
   "aa4d927f6e0f1df0": "交给 Worker 在哪里启动任务。你的 LibraOS 账户会为你所有的设备保存这一设置，你也可以为每个任务单独更改。",
@@ -10103,6 +10713,97 @@
   "d511fe43a99fd62a": "本机上的云端 Worker 使用另一个 LibraOS 账户，该账户设为本机，因此你交给 Worker 的任务在这里运行。",
   "7af00a32ca27332c": "“交给 worker”启动任务的位置。每个任务都可以单独更改。",
   "d9913a13e0133224": "Cloud Workers 需要先设置 LibraOS Engine，并在下方的 Cloud Workers 中关联你的 LibraOS 账户。",
+  "81593443aa16858e": ["修改自动化 ", ["name"], "："],
+  "354a9c921dbc833b": ["要放弃 ", ["name"], " 吗？"],
+  "14d21bff5addf5b7": "自动化草稿",
+  "8dd91c2d17198e18": ["检查：", ["check"]],
+  "bc67f00fee4e1d27": "无检查",
+  "6dd352add5f748bc": ["每次运行：最多 ", ["budget"]],
+  "2fb0b3569a27c200": ["支出上限：", ["cap"]],
+  "767abfb2fb162594": "已放弃，它不会运行。",
+  "c9061f25eb8e6178": [
+    "无法读取 LibraOS Engine，因此无法在这里开启或放弃此草稿：",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a1b6ba51763fdc": "此 LibraOS Next 服务器暂时无法启用自动化。请更新它。",
+  "4d4a96e568c27fc8": "此草稿已不在 LibraOS Engine 中。",
+  "c1d7c21d57556df4": [
+    "此草稿之后已更改，较新的草稿已开启。可在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置 → 自动化"
+    },
+    "中找到。"
+  ],
+  "e80810daa30af812": [
+    "此草稿之后已更改。请在此聊天或",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置 → 自动化"
+    },
+    "中启用较新的草稿。"
+  ],
+  "2872fcc2d2abb8ae": "这张卡片与 LibraOS Engine 保存的自动化不一致，因此无法在此开启或放弃。请在“自动化”中查看它的内容。",
+  "e443b8f61709de26": [
+    "已开启。它会按计划运行，可在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "设置 → 自动化"
+    },
+    "中找到。"
+  ],
+  "585daee784b251da": "云端自动化暂不可用。请让智能体改为在这台电脑上运行此自动化。",
+  "3487ba236dc29fdb": "此草稿有部分内容过长，无法在此显示，因此不能从此卡片启用。请让智能体给出更短的版本。",
+  "b8136a8f322ecd6c": "LibraOS Engine 没有说明它保存的是此草稿的哪个版本，因此无法从此卡片启用。请更新 LibraOS Engine。",
+  "df4647a07cd613da": "在聊天中编辑",
+  "7fd417b1e69528f2": "正在放弃…",
+  "d35ba2a8a07ec36e": "放弃",
+  "60e09e9e4b38a57e": "LibraOS Engine 会删除此草稿。如需再次使用，请让智能体重新起草。",
+  "f19438c3b169020f": "只有能运行此对话的人才能启用它。",
+  "2d4595e24e4002a1": "自动化草稿",
+  "8ccb3cb7da73a12c": [
+    "计划运行和触发运行可能在这台电脑关机或睡眠时到期。由这台电脑启动的运行会等到它开机；交给",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Cloud Workers"
+    },
+    "的工作在你的 LibraOS 账户上运行，因此电脑关机时也会继续。"
+  ],
+  "496f58997d087ac5": [
+    "使用云端时钟的云端",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "自动化"
+    },
+    "在这台电脑关机时也会运行；其他的在电脑开机时启动，然后在云端运行。"
+  ],
+  "fd66c4020645576e": [
+    "云端",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "自动化"
+    },
+    "在这台电脑关机时也会运行。"
+  ],
+  "a5ba4bde708c6a4b": [
+    "云端",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "自动化"
+    },
+    "在这台电脑开机时启动，然后在云端运行。"
+  ],
   "a3a757da09429992": "后台任务",
   "8e47a67e3d028872": "正在等待 LibraOS Engine worker",
   "8e7bdb314813b183": "运行中",
@@ -10123,6 +10824,32 @@
     }
   ],
   "7c6c8fba08df7b9a": "运行中。命令结束后，agent 会读取它的输出。",
+  "24f3a93ea2355f59": "成员",
+  "4501644623791441": "所有者",
+  "1552f7393b4b62ec": ["已用 ", ["email"], " 登录 LibraOS"],
+  "94b8db48b59edc9e": "LibraOS API 密钥",
+  "97c5fb4fce420cda": "未登录",
+  "0e0a4acbaea2bf6f": "未登录 LibraOS",
+  "d935733bb682f4af": "账户",
+  "7f9b334675814ad0": "正在确认 LibraOS 账户…",
+  "7ac1bc58444cee02": "这里读取不到 LibraOS 账户",
+  "b43369896fedcf92": ["LibraOS 账户：", ["account"]],
+  "0889087562ceb5e8": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个团队"]
+      }
+    ]
+  ],
+  "bb8a90bdc277bbab": "Gateway 拒绝了此密钥",
+  "f06736f577b23af6": "登录 LibraOS",
+  "8a135e63b19b5636": "设置",
+  "bee2b3222e72ffed": "搜索团队",
+  "71b3a7ff2b8d84b5": "没有这个名称的团队",
+  "30fc3525878ffa68": "全部团队",
+  "f08f61b0b2b0f0ec": "邀请成员",
   "68f0ec6d5142e501": "此任务已不再等待代理。",
   "6a1ecd6616dcec3e": "此任务已发给特定会话。",
   "e5c235470889bb93": "此任务没有可用的本地工作副本。",
@@ -10139,11 +10866,40 @@
   "128fd4abd4587ffb": ["工作区 ", ["name"], "（因达到支出上限已保存）"],
   "173546e4cd0b9738": ["工作区 ", ["name"], "（无法连接）"],
   "7649181bd2173f19": "自动",
+  "407be2da15d413bf": "云端 Worker（未在此电脑上设置）",
+  "91629bfab54233bf": "此会话的网关",
   "5cb47ad633418531": "你的 API key",
   "e530c19a5ac4c8c5": "你的订阅",
+  "872b47a2bd286c32": ["你的网关（", ["name"], "）"],
+  "4e04f0940cd54b69": [
+    "云端 worker 使用 ",
+    ["name"],
+    " 和这台电脑上的密钥，密钥只在这个任务期间保存在内存中。Worker 时间由 LibraOS 计费，推理由你的网关计费。"
+  ],
   "9a6aca30c6a5e148": "Claude（Claude Code）",
   "897fafeb05c10f10": "ChatGPT（Codex）",
   "4d9e000b89c5e274": "ChatGPT（Codex）：需要更新版本的 LibraOS Engine",
+  "d8127b39b2f24103": [
+    ["name"],
+    " 未使用 https，云端 worker 无法把密钥发送给它。请选择其他模型访问方式，或在这台电脑上运行任务。"
+  ],
+  "7c7bb4c90c53b93c": [
+    ["name"],
+    " 不在 443 端口上，云端 worker 只能访问 443 端口。请选择其他模型访问方式，或在这台电脑上运行任务。"
+  ],
+  "70f6638d567acf9a": [
+    ["name"],
+    " 的 URL 包含用户名、密码或查询参数，云端 worker 无法携带。请在智能体提供方中删除，或选择其他模型访问方式。"
+  ],
+  "24c1b0306d94b50b": [
+    ["name"],
+    " 位于私有网络中，云端 worker 无法访问。请选择其他模型访问方式，或在这台电脑上运行任务。"
+  ],
+  "71002ce801f9dfdb": [
+    ["name"],
+    " 没有保存密钥。请在智能体提供方中添加密钥，或选择其他模型访问方式。"
+  ],
+  "53e1067bfac18e44": "此会话的网关已不在智能体提供方中。请选择其他模型访问方式。",
   "4b4d32d22bdfc4ce": [
     "在工作区 ",
     {
@@ -10190,6 +10946,7 @@
   "168a996246dfcd04": "模型访问",
   "30d3200a10b522ac": "你的订阅（需要 LibraOS Engine v0.1.14 或更高版本）",
   "75a0a0ea5970711f": "你的订阅",
+  "04f5022e4439ee37": "此会话的模型计入你的订阅，该登录只留在这台电脑上。Cloud Worker 使用此处选择的模型访问方式。",
   "2ae0b42ad8251297": "Worker 时间和推理都计入 LibraOS 额度。",
   "0d575788064a43d5": "请至少填写一个此环境所在机器上的 key 文件绝对路径。不要粘贴 API key 本身。",
   "83af98b27cd62acf": "将密钥单独保存到文本文件的一行中，然后选择该文件。",
@@ -10214,7 +10971,6 @@
     "，然后重试。"
   ],
   "5e8c89ed36b770b3": "修复权限",
-  "9ec433045537acfc": "重新检查",
   "8d77625135481223": [
     "无法在此环境的机器上读取 ",
     {
@@ -10227,15 +10983,15 @@
   "8de8789e201f95a9": "此连接无法读取此环境所在机器上的文件，因此 LibraOS Engine 会在启动时检查密钥文件。",
   "8590981f396d633b": "正在检查此密钥文件…",
   "0faf657712a9d10a": "套餐",
-  "898a7f1458bc89be": "需要更新版本的 LibraOS Engine。运行 libraos-core upgrade 后即可使用你的 ChatGPT 套餐。",
-  "5a4099c4aa86d0ee": "需要更新版本的 LibraOS Engine。运行 libraos-core upgrade 后即可使用你的 Claude 套餐。",
+  "0dbadade61a0ef52": "需要更新版本的 LibraOS Engine。运行 libraos-engine upgrade 后即可使用你的 ChatGPT 套餐。",
+  "ef7c37be80fefd83": "需要更新版本的 LibraOS Engine。运行 libraos-engine upgrade 后即可使用你的 Claude 套餐。",
   "2f0f13a3d4ae6ec1": "在 Windows 上暂时无法从本应用设置订阅：LibraOS Engine 在那里无法确保登录文件是私有的。",
   "26d7ef6f29db2664": "LibraOS Engine 无法使用你的 ChatGPT 登录。请在终端里重新登录：",
   "75191ad4c65ff49d": "你的 ChatGPT 套餐还没有为 Cloud Workers 设置。请在终端里登录：",
   "6f96d6861970cb51": "你的 Claude token 缺失、已过期或无效。请在终端里生成一个新的：",
   "7921f79830f7d147": "你的 Claude 套餐还没有为 Cloud Workers 设置。请在终端里生成 token：",
-  "3d8d370fe93778f6": "然后在下方输入该机器上 Codex 的 auth.json 的绝对路径（位于其主目录的 .codex 文件夹中，或在 CODEX_HOME 中），或者用 libraos-core config set cloud.codex_auth_file PATH 设置一次。在终端中运行 libraos-core config set，然后重新打开此对话框。",
-  "f5e9a5f279078deb": "把 token 单独保存到一个私有文件中（chmod 600），然后在下面填写它的路径，或者用 libraos-core config set cloud.claude_token_file PATH 设置一次。保存好后回到此对话框。",
+  "65bcc2fc51e19cd0": "然后在下方输入该机器上 Codex 的 auth.json 的绝对路径（位于其主目录的 .codex 文件夹中，或在 CODEX_HOME 中），或者用 libraos-engine config set cloud.codex_auth_file PATH 设置一次。在终端中运行 libraos-engine config set，然后重新打开此对话框。",
+  "2c3c593823112158": "把 token 单独保存到一个私有文件中（chmod 600），然后在下面填写它的路径，或者用 libraos-engine config set cloud.claude_token_file PATH 设置一次。保存好后回到此对话框。",
   "4b742852be38a66d": "正在使用 LibraOS Engine 已设置的 ChatGPT 登录。",
   "2b045afc9619520f": "正在使用 LibraOS Engine 已设置的 Claude token。",
   "5759f1c85e48e7e2": [
@@ -10352,6 +11108,179 @@
   "f4254947918e18a5": "推送并在云端运行",
   "7177f08b49b1753e": "LibraOS 额度不足以使用云端 Worker。",
   "1cd6128fbcb522f7": "你套餐的云端 Worker 额度已用完。",
+  "15efe5d3b37e1ae4": ["使用模型。占一个席位（共 ", ["included"], " 个，剩 ", ["left"], " 个）。"],
+  "5269237f36e951e2": "使用模型。占一个席位。",
+  "b10822a3ec768364": "可查看用量和账单，不能做任何更改。免费，不占席位。",
+  "debcf2c8c7600371": "查看者不占席位，账单不变。",
+  "f27a1cc8725068c4": [
+    [
+      "extra",
+      "plural",
+      {
+        "other": ["增加 ", ["extra"], " 个额外席位"]
+      }
+    ],
+    "：每月 +",
+    ["price"],
+    "。"
+  ],
+  "9ba044547f121c16": ["每月 +", ["price"], "。"],
+  "f58bcb3777297f62": "使用套餐内的席位，账单不变。",
+  "deb036f2ec6777ee": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["已邀请 ", ["count"], " 人加入 ", ["team"]]
+      }
+    ]
+  ],
+  "a0d102aaea527449": "查看者",
+  "d0b1fad7763a3326": "完成",
+  "4204f940bba67ecc": [["team"], " 的邀请链接"],
+  "59fb144719504357": "LibraOS 没有发送任何邮件。请复制每个链接，自行发给对应的受邀者。",
+  "03ffc0ed034787d3": ["邀请成员加入 ", ["team"]],
+  "ec1527fff91d08fe": "每位受邀者都会生成一个链接。每个链接只能使用一次，7 天内有效。",
+  "35fe138ef795b4b4": "每个地址都会收到一封加入邮件。",
+  "3e9ac22d45bf0c15": "邮箱地址",
+  "47e5fe22287f87d7": "ann@example.com, bob@example.com",
+  "4717cce402336ccb": ["不是有效的邮箱地址：", ["addresses"]],
+  "ba8341d11497781a": "角色",
+  "18e3154ca66feae1": "席位已满，这个团队也无法再增加席位。请以查看者身份邀请，或先移除一位成员。",
+  "494c9c25cb23dabd": ["邀请并付费（每月 +", ["price"], "）"],
+  "6f183c0e9a2ed5c7": "每个链接只显示一次，拿到链接的任何人都能以受邀者的身份加入。请只分享给受邀者本人。",
+  "d0d0809c8e5e7590": "生成邀请链接",
+  "0b789ed74619ca76": "邀请时会生成一个链接供你分享，而不是发送邮件。",
+  "ca0144a127682446": "全部复制",
+  "326206464d91db5a": ["复制 ", ["email"], " 的链接"],
+  "dc14ed35808b1153": "复制",
+  "b0060e1cfbf2b769": "没有收到该地址的链接。重新邀请该地址即可获取。",
+  "394a951013b2c44a": "团队",
+  "bf1eaad21319e24e": "团队",
+  "840a921c1dfe7650": "按成员的用量",
+  "a3fd17dd42a508b2": "在 Console 中更改额度",
+  "db5a7962c082b478": ["用量于 ", ["date"], " 重置。"],
+  "82e51b23022c7c0d": "所有者",
+  "63298d1acb2ff845": ["已用团队额度的 ", ["used"]],
+  "cc84de5aae856d4e": "无额度上限",
+  "465325e298bb07ab": ["团队默认限额：团队额度的 ", ["limit"], "（已用 ", ["taken"], "）"],
+  "447213151ef05025": ["限额：团队额度的 ", ["limit"], "（已用 ", ["taken"], "）"],
+  "04d961935bbe099a": ["运行中的任务预留了 ", ["reserved"]],
+  "861d1beadcb26b25": "你的团队和每个人的用量来自你的 LibraOS 账户。",
+  "16dba3f9130ac924": [
+    "只有团队所有者能看到每个人的用量。你自己的额度在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Usage"
+    },
+    "页面。"
+  ],
+  "431ad9cad404644f": "你的账户使用 Team 套餐时，这里会显示每个人的用量。",
+  "8d63795c74eeac88": "占团队每月额度的比例。",
+  "c82df907479856a9": "需处理的优先",
+  "1a9e2a909657b5d2": "名称",
+  "1249a77a4b024e42": "花费",
+  "611d1f25d49f500a": [
+    [
+      "teams",
+      "plural",
+      {
+        "other": [["teams"], " 个团队"]
+      }
+    ],
+    " · 本月从余额扣除 ",
+    ["spend"]
+  ],
+  "6d57d44e56da252c": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], " 个需处理"]
+      }
+    ]
+  ],
+  "a293ff0ba084bd4a": "团队排序",
+  "e50e210788ca12d7": "团队",
+  "64164d8c68b01d8a": "你的角色",
+  "35e926f7b7c1f2d3": "席位",
+  "7cbb077c92b90863": "成员",
+  "985c28f21504ff5c": "从余额扣除",
+  "67a3ce4fde4e03a4": "本周",
+  "a7692c566897bab9": "状态",
+  "23934a3fe1c10824": [["used"], "/", ["included"]],
+  "8d0a8c60feba0896": [
+    "+ ",
+    [
+      "viewers",
+      "plural",
+      {
+        "other": [["viewers"], " 位查看者"]
+      }
+    ]
+  ],
+  "98266d9fd4f88c51": [["team"], " · 你的角色：", ["role"]],
+  "79a5773774b28fd4": "你可以查看这个团队的用量。只有它的所有者可以做更改。",
+  "53ba1c122f10444e": "你的账户未使用 Team 套餐。",
+  "18ce413b6be9adda": "此账户将成为团队：你占用一个席位，并与你邀请的人一起使用 LibraOS 模型。",
+  "dcf9f8a013e1c63c": "升级到 Team",
+  "b0daa4b8af8cdc38": [
+    [
+      "used",
+      "plural",
+      {
+        "other": ["已用 ", ["used"], " 个席位"]
+      }
+    ]
+  ],
+  "daba0609348f4209": ["已用 ", ["used"], "/", ["included"], " 个席位"],
+  "b273db56c27b9840": [["extra"], " 个额外席位，每个每月 ", ["price"]],
+  "c4ca759d324de709": ["你已把席位让给 ", ["team"]],
+  "2e4decca8730ba45": ["你在 ", ["team"], " 重新占用了一个席位"],
+  "5e9a1febddb1692b": [["team"], " 由你管理，所以你在这里不占席位，也不使用 LibraOS 模型。"],
+  "8b339ee6155f6bb9": "你占用 1 个席位。自己不用 LibraOS 模型？可以把席位让给团队。",
+  "5ec74fa76f876398": [
+    "你占用 ",
+    ["included"],
+    " 个席位中的 1 个。自己不用 LibraOS 模型？可以把席位让给团队。"
+  ],
+  "3b14cc73e3f8d3d7": "让出我的席位",
+  "875c6425d5ecaa47": ["你在 ", ["team"], " 不占席位，也不在这里使用 LibraOS 模型。"],
+  "d52d66057ae52219": "重新占用席位",
+  "3e930a019668f125": "你的席位",
+  "f95ff815c8b509c2": "把你的席位让给团队？",
+  "caaf8559ebabacb0": "重新占用席位？",
+  "5c6571db4d3bf4a5": [
+    "你将不再通过 ",
+    ["team"],
+    " 使用 LibraOS 模型，你的席位会空出来给别人（目前已用 ",
+    ["used"],
+    " 个席位）。你仍然管理这个团队和它的账单，以后也可以重新占用席位。"
+  ],
+  "d73e46e7102bdbf1": "套餐内的席位都已用完，占用席位会在账单上增加一个额外席位。",
+  "e6056c5494ad0144": [
+    "套餐内的席位都已用完，占用席位会增加一个额外席位：每月 ",
+    ["price"],
+    "，从今天起按比例计费。"
+  ],
+  "c3f6d952631d6204": "占用并增加席位",
+  "9322350663ff1535": "人员",
+  "b7b1b0268a31a133": ["已邀请为", ["role"]],
+  "08dcffc5d9165649": "通过链接邀请，未发送邮件。链接丢失时，重新邀请该地址即可获得新链接，旧链接随即失效。",
+  "0012a3a43cbe09b7": "链接",
+  "9e33b34ac6ebf0aa": ["要把 ", ["email"], " 移出团队吗？"],
+  "6e89d8e3d83595b4": "对方的密钥会在这里失效。之后可以再次邀请。",
+  "795f6b613f378165": "移除",
+  "01d1a74f02dd5210": "请输入 1 到 100 之间的整数，留空表示不设限额。",
+  "354c6799afe87d70": ["本月 Cloud Workers ", ["spend"]],
+  "b76391e2a545dc95": ["团队默认限额：团队额度的 ", ["limit"]],
+  "c956517048e1d592": ["限额：团队额度的 ", ["limit"]],
+  "43db15d5c63e69c0": ["更改 ", ["email"], " 的限额"],
+  "0fe0808c62af5ee5": "更改限额",
+  "9445b2df2ffcd342": "限额（占额度的百分比）",
+  "4445ce5db5aee1a7": [["email"], " 的限额（百分比）"],
+  "5e2d27935fd7b5e9": "无",
   "16bc5b7e3d63d39d": "已交给 worker 的任务",
   "c635dd9533e3316d": "Worker 已停止",
   "11d1bcee559817f3": "检查失败",
@@ -10455,8 +11384,8 @@
   "73924a35ae7968c0": "拉取到本地",
   "f2c165bdd54fdebe": "检出该分支",
   "3389f948f6b748a9": [["action"], "：", ["agent"]],
-  "da8e7ae57d96703e": "无需安装代理。通过 LibraOS Gateway 使用模型，按用量付费。",
   "d2c60c72dce56502": "登录",
+  "8afc2e0fe42f827e": "LibraOS Gateway 模型不可用：Gateway 拒绝了此密钥。",
   "eb16dc2129e7f9e8": "管理",
   "e1aac73355e4d669": [["agents"], " 已就绪，无需安装"],
   "cb40d61b9a423492": "已连接",
@@ -10482,7 +11411,7 @@
   "a1581f93bca5c4ec": "工作代理在自己的 worktree 中运行，可访问网络。它们不得推送、合并或创建拉取请求；具体的强制执行方式取决于工作代理。预算和检查仍然有效。",
   "4f5f81d330b35a98": "后台 worker 无需询问可以做多少事？",
   "f42b518bc0c1e6bd": "你之后可以在 设置 → Workers 中更改。",
-  "c32588273a53c967": "部分角色或仓库的 worker 无需询问即运行；请用 libraos-core config set 更改。",
+  "5bb4806d1f77802a": "部分角色或仓库的 worker 无需询问即运行；请用 libraos-engine config set 更改。",
   "155cd8aa821751b8": "只有在终端中设置时，LibraOS Engine 才允许 worker 无需询问即运行。请运行：",
   "62abc74a37ca04bc": [
     "worker 正在等待：",
@@ -10494,6 +11423,44 @@
   "f71e59801605bb1b": "worker 正在等待回答，例如权限提示。",
   "e008e8da0c735c97": "请在终端中回答：",
   "f6eab6b691b252e3": "请在 worker 自己的会话或 LibraOS Engine 收件箱中回答。",
+  "6d516e52b7a27bf3": "LibraOS Engine 未更改提供方。",
+  "ea2861cce5d3dce3": [
+    "有一个请求要求将 ",
+    ["name"],
+    " worker 的模型请求发送到 ",
+    ["origin"],
+    "。"
+  ],
+  "9db7d54551dc5bf2": [
+    ["requester"],
+    " 请求将 ",
+    ["name"],
+    " worker 的模型请求发送到 ",
+    ["origin"],
+    "。"
+  ],
+  "2bf97d5080fe537c": [["name"], " 提供方"],
+  "c89c35223b3c64d5": "留空则使用请求中指定的密钥文件",
+  "debf5b6c11232cad": "粘贴网关密钥",
+  "4ea05fb126b60f22": ["已绑定到 ", ["origin"], "，但其密钥无法使用。"],
+  "307da42d95cbae1a": ["Worker 将模型请求发送到 ", ["origin"], "。"],
+  "4246882effe419ea": "Worker 提供方",
+  "741467515ad8ccf7": "这会应用于这台电脑上的所有项目和仓库。",
+  "86ac580e00b79225": "始终使用此提供方",
+  "647dae9ca2451ec9": "Engine 会先用该密钥测试端点。之后所有任务都会直接使用，不再询问。",
+  "639f42d252e593fc": "端点变化时再次询问",
+  "20ad3b4bd06a6088": "不做任何更改。其他任何端点都需在此等待所有者批准。",
+  "8f16ed6851a95bba": "拒绝此请求。不做任何更改，下次请求时会再次询问。",
+  "581fe54d5d61dbe4": "撤销访问权限",
+  "3bba7e4f43d61869": "Worker 改回使用该工具自己的登录。",
+  "9f9df99211b7ef1d": "端点",
+  "4fb1cb70618c4301": "密钥",
+  "1ef45e053fb91fd5": "正在测试…",
+  "17661216eb33afb6": "只有能管理这台电脑上 LibraOS Engine 的人才能更改提供方。",
+  "8b8f9beb8a077139": "Worker 使用该工具自己的登录。",
+  "5a3b62863a23b1bf": "有一个请求正在等待所有者处理。",
+  "e39a57514be028e9": "查看",
+  "8536c096408c9e01": "更改",
   "3613879d62ba2c8f": "后台 Worker：就绪",
   "81bec8a007245a51": ["缺少 LibraOS Engine Skills：", ["skills"], "。Worker 仍可启动。"],
   "defa26e58105346d": "后台 Worker：设置失败",
@@ -10543,6 +11510,7 @@
   "5c5ca496f3dc7701": "在 LibraOS Engine 无法估算任务时使用。此机器上的 LibraOS Engine 没有模型价格，因此这里的任务只使用分钟数；美元金额用于 Cloud Workers。",
   "dc1a56ecbf21637a": "在 LibraOS Engine 无法估算任务时使用。",
   "45364730b756553d": "分钟",
+  "c4ed0a68ee621b46": ["约 ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "工作区 ",
     {
@@ -10552,6 +11520,76 @@
     " 中"
   ],
   "9db1f4bd56357a35": "工作区已保存或无法连接。以下是它最后报告的任务。",
+  "b72402de5c66a906": "正在读取任务…",
+  "a072898b9409a3f7": "请更新此环境的 LibraOS Next 服务器以查看此任务的详情。",
+  "669a58a04af69d10": "工作区尚未报告此任务的详情。",
+  "fdc9594a73c00292": "工作区已保存或无法连接。以下是它最后报告的内容。",
+  "d3e8bb7d23e4f51a": "状态",
+  "da8810df563702e9": "无检查",
+  "58e9866cf46ffecc": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    "尚未运行"
+  ],
+  "f1c5782d4cd101b8": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "：通过"
+  ],
+  "4612a72bebb1d1b2": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "：失败"
+  ],
+  "c44c2e71db4ccc9c": [
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "：未验证"
+  ],
+  "16062ac4bcd9ab9e": "注意",
+  "38d60df864e8e610": [
+    "云端工作区由这台电脑上的 LibraOS Engine 打开。请先在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Workers"
+    },
+    "下完成设置。"
+  ],
+  "40ec4e6cb9b4e22f": [
+    "在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "机器"
+    },
+    "下打开、保存和删除工作区。"
+  ],
   "5810051944742768": "此命令会运行项目中的文件。批准针对它们当前的内容，其中任何一个发生变化都会再次请求批准：",
   "9c96c6d763302f90": "正在等待接收者接手任务",
   "24a450628f465493": "正在等待远程工作器",
@@ -10566,6 +11604,7 @@
   "68bb1e43ea73ba6f": "排队不足一分钟",
   "2ef5bf3544952e7f": "Worker 已退出",
   "d3287679a6193a80": "运行中",
+  "c8dfae26a56b10fc": "正在检查 Worker…",
   "9902f365a1b493d6": "等待其他任务",
   "4dc43b20d105a2d7": "排队中",
   "095417b96097d28b": "已搁置",
@@ -10576,6 +11615,25 @@
   "07e49d096a18edd6": "结果不可用",
   "a43ce9b855a093c0": "需要改进",
   "c58a61e49d99399e": "未验证：没有运行检查",
+  "7fd9e35ccc47e108": ["LibraOS 没有给 ", ["machine"], " 发放模型密钥。请重试，或选择其他模型。"],
+  "904a4b510284c8d3": [
+    ["machine"],
+    " 上的 LibraOS Next 太旧，无法接收 LibraOS 密钥。请在“机器”中重新连接以更新它。"
+  ],
+  "a1fb2382a20d36cd": [["machine"], " 已有 LibraOS 密钥，但其 LibraOS 模型尚未出现。请稍后重试。"],
+  "c9ba260cee73a6f8": ["正在 ", ["machine"], " 上准备 LibraOS 模型…"],
+  "3504d060eb23356d": "你的消息已排队，准备就绪后会以你选择的模型发送。",
+  "157366c2383f6609": "你的云端工作区会获得自己的 LibraOS 密钥，断开连接时会被撤销。",
+  "f0d735689baa980b": ["无法在 ", ["machine"], " 上准备 LibraOS 模型"],
+  "f106a16003188a9d": [
+    ["provider"],
+    " 尚未在你的云端工作区 ",
+    ["machine"],
+    " 上登录。订阅需要在每台机器上分别登录，请在那里也登录，或选择一个 LibraOS 模型。"
+  ],
+  "d8e90bdc36644028": ["在 ", ["machine"], " 上登录"],
+  "cf90ee426e291357": "打开机器",
+  "dc2a6d999d0f1c18": "Cloud",
   "d6fdebed98611422": "云端 Worker 尚未设置",
   "965b03380415b554": "无法检查你的 LibraOS 账户",
   "6044d1ef168c17da": "任务运行位置设为本机",
@@ -10597,6 +11655,60 @@
   "6a384b5e5f26662d": "云端 Worker",
   "ec952eab19260d6e": "额度",
   "2813f630e041e436": "套餐额度",
+  "48777e8009838922": [
+    ["folder"],
+    " has uncommitted changes there, so branch ",
+    ["branch"],
+    " wasn’t checked out. Commit or stash them, then retry."
+  ],
+  "4307a08e2c63d5fc": ["Branch ", ["branch"], " couldn’t be checked out there: ", ["reason"]],
+  "d15324f768b3e25e": "克隆已开始，但对应的项目没有出现。",
+  "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
+  "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
+  "3654deb98c8922f1": "Connecting was interrupted.",
+  "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "3f7b6120d6dcbc76": [
+    "你的云端工作区已唤醒，但 ",
+    ["machine"],
+    " 没有响应。请再次唤醒，或在机器中重新连接。"
+  ],
+  "cbec718baa50ee24": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "生成邀请链接",
+        "other": ["生成 ", ["count"], " 个邀请链接"]
+      }
+    ]
+  ],
+  "e80e6e52e91e9ae2": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "以查看者身份邀请",
+        "other": ["以查看者身份邀请 ", ["count"], " 人"]
+      }
+    ]
+  ],
+  "8326a91884727ec4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "以成员身份邀请",
+        "other": ["以成员身份邀请 ", ["count"], " 人"]
+      }
+    ]
+  ],
+  "62e8625206223cb0": "This project has no Git remote to clone there",
+  "305cbba21d3aac90": "Still loading",
+  "be7fc7ca331b40fa": "This app can’t add projects there",
+  "6b1d568c4146fa7c": "云端工作区…",
+  "25e35141eeef1108": "添加 SSH 连接…",
   "05eab1e31706fa5e": "你在团队方案中的限额已用完。请团队所有者提高限额。",
   "715ff3c4bc17e7b2": ["你在团队方案中的限额已用完。请团队所有者 ", ["owner"], " 提高限额。"],
   "9e708baa875a28c9": "团队的 Cloud Workers 额度已用完。请询问团队所有者团队是否需要更多。",
@@ -10615,6 +11727,11 @@
   "f4c5893465a8583d": "工作目录",
   "7dba5f3531924961": "Git 仓库",
   "927800d0b18fbbb4": "Git 姓名和邮箱",
+  "302a847e2140145d": "LibraOS Engine 的应答",
+  "37502ad92e71a3a4": ["修复 LibraOS Engine 的“", ["detail"], "”"],
+  "0b561b69b06803eb": "通过的 LibraOS Engine 检查",
+  "603747f4d94ae7ea": [["worker"], " 登录"],
+  "ada1e79ee48f5419": "LibraOS Engine 设置",
   "b4469d4ea464e04c": ["仍需：", ["items"]],
   "1b79458818026bd9": "无法为 Cloud Workers 读取此检出的 origin。请重试，或选择“编辑”并关闭“在云端运行”，以在此处运行此任务。",
   "0119bdbc7273f43f": "无法连接 LibraOS Engine 以检查 Cloud Workers。请重试，或选择“编辑”并关闭“在云端运行”，以在此处运行此任务。",
@@ -10623,6 +11740,11 @@
   "14c474b6b9e6b6fd": "登录 LibraOS 或连接 LibraOS Gateway 后才能使用 LibraOS 模型。",
   "7808f9519f95cfc8": "请设置你的 ChatGPT 套餐，或选择其他模型访问方式。",
   "7e313bea22f2e699": "请设置你的 Claude 套餐，或选择其他模型访问方式。",
+  "93b81f20fdc13a83": [
+    "云端 worker 无法使用 ",
+    ["name"],
+    "。请选择其他模型访问方式，或在这台电脑上运行任务。"
+  ],
   "4384f2eb21265694": "请选择 Worker。默认值在 LibraOS Engine 中设置。",
   "f201db6d6e34106a": "这台电脑上的 Git 没有设置姓名或邮箱，因此 worker 无法提交工作。",
   "a178df6ab434e9c6": "LibraOS 额度不足以使用云端 Worker。请购买额度，或在本机运行此任务。",
@@ -10637,9 +11759,8 @@
   "40aad53fa20ba2d0": ["时间上限 ", ["minutes"], " 分钟"],
   "62eb48b060220f8e": "你的 ChatGPT 套餐",
   "9dc7d4462be0ac0b": "你的 Claude 套餐",
+  "2d9c6820fc3f5728": ["你的网关 ", ["name"]],
   "0c77d16224a4eecc": "你的 API key",
-  "8dd91c2d17198e18": ["检查：", ["check"]],
-  "bc67f00fee4e1d27": "无检查",
   "c3d8479879fa77ef": "无美元上限：预算只指定了分钟数。",
   "c9b62d965aad3c9b": ["预算最多 ", ["cap"], "（LibraOS Engine 还没有同类任务的估算）。"],
   "25fc6d9ec1e73c53": ["预算最多 ", ["cap"], "（同类任务通常 ", ["low"], "–", ["high"], "）。"],
@@ -10685,8 +11806,6 @@
   "4184b4a52ce4d67a": "正在修复检查失败",
   "12c4d12bbe17daba": "正在推送",
   "dc75e09d4c1baa84": "正在收尾",
-  "7cd1a63c099bd1fc": "由团队付费",
-  "48812360678da7a9": ["由团队付费（所有者：", ["owner"], "）"],
   "c4ff9f68eb2cf5e7": ["你的限额：每月额度的 ", ["limit"], "，已用 ", ["used"]],
   "1a49576e884d661d": [
     "你的限额：每月额度的 ",
@@ -10697,6 +11816,51 @@
     ["date"],
     " 重置"
   ],
+  "12d688acc4f1ab45": "已退出 LibraOS",
+  "db904a276d83f6c0": "无法退出 LibraOS",
+  "e444c07b6eb7b9a4": "所有者（仅付费）",
+  "1f398fa1e728a9eb": "你的账户",
+  "13e59ad9a6b58ba6": "你管理的团队",
+  "a1e5f727f99c550a": "你所在的团队",
+  "55a2a21f268f928c": "你查看的团队",
+  "356159c7bb552e94": "正常",
+  "94c83d48eec2526e": "付款失败",
+  "a945a6b908426a80": "已达上限",
+  "e1bcdbdf8a2b48ae": "超额已开启",
+  "a2ba193e74ee5e1b": "这台机器",
+  "c879ae46294a7c76": "所选模型",
+  "26957a438aefdd24": [["machine"], " 上还没有 LibraOS 模型"],
+  "b7c7a16518210dbc": [["machine"], " 上没有 ", ["provider"]],
+  "b8f9d64eba18e520": [
+    "此会话保留 ",
+    ["model"],
+    "，不会切换到其他提供方。云工作区在连接时会获得 LibraOS 模型，请稍后重试。在其他机器上，请在其设置中连接 LibraOS，或选择其他模型。"
+  ],
+  "50b8db2de8f3c663": [
+    "此会话保留 ",
+    ["model"],
+    "，不会切换到其他提供方。请在那台机器的设置中添加 ",
+    ["provider"],
+    " 后重试，或选择其他模型。"
+  ],
+  "5e616378a03aae32": "此 LibraOS 密钥无法读取用量。请退出并重新登录，或连接一个具有 budget 范围的密钥。",
+  "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
+  "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "fbe485d1377b7658": "Starting your cloud workspace…",
+  "3af34625500d885e": "Opening a cloud workspace for you…",
+  "c22a47a304e78099": "Waking your cloud workspace…",
+  "001d7b345dcb71fb": "Connecting your cloud workspace…",
+  "70ff05093fcbb0aa": "Waiting for you to approve the workspace’s sign-in…",
+  "d51ccf7b343ea52b": "Getting the project ready there…",
+  "d709f5b9ca38b7d9": "正在发送…",
+  "0a839ec20c1432b9": "正在唤醒…",
+  "99f5ea777019f38e": "你的消息已排队，工作区恢复后即会发送。",
+  "cfe2de7c7895b250": "你的文件已保留。",
+  "4eaba0efde358cf3": "无法唤醒你的云端工作区",
+  "3e2ada040b4a2890": "因达到支出上限而保存",
+  "d146dd35471a9cf6": "因空闲而保存",
+  "7aa41efecac55c1a": "你的文件已保留。发送消息或点击唤醒即可继续。",
+  "5c3e33c17a1c7cf2": "唤醒",
   "6299380f954608f7": "无法访问此环境。请重试。",
   "697606d455431465": "此登录链接不完整",
   "f3232d0fa98c4014": "请关闭此页面，然后从你的智能体重新发起登录。",
@@ -10915,6 +12079,7 @@
   "ed9c6eb7c5321dcf": "请重新添加中断的文件，或将其移除",
   "9c1fd8d1616cfe23": "请重新添加中断的文件，或将它们移除",
   "2221248c726b52db": "请至少选择一个模型。",
+  "0ee33e9d3f5c7974": "这台机器没有所选模型的提供方。请重试，或选择其他模型。",
   "971b21465081ce11": "就绪后发送",
   "80391d61ed9e0839": "继续会话",
   "c15fea239e040477": "打开输入框以压缩并发送",
@@ -11119,8 +12284,14 @@
   "0ed645b93e33d0b7": "快速",
   "12cf096dc7f93d43": "标准",
   "bb399ba03b0d9286": "让代理拆分任务、并行运行子代理并验证结果。会消耗数倍的 token。",
+  "926e99fc6437dc2a": "正常速度。以平常的速度消耗订阅额度。默认选项。",
+  "aec69dabecbcbb8e": "正常速度。以平常的速度消耗 LibraOS 套餐额度。默认选项。",
   "6f373c547173540c": "正常速度和价格。默认选项。",
+  "ea176959ede34c04": "正常速度。默认选项。",
+  "957eed2d7175155c": "同一模型，输出更快。更快消耗你的订阅额度。",
+  "d371a422188bac53": "同一模型，输出更快。更快消耗你的 LibraOS 套餐额度。",
   "86e837cbca5b10c0": "同一模型，输出更快，每个 token 的价格更高。",
+  "5860f42abb976bf4": "同一模型，输出更快。费用高于标准模式。",
   "1ed68d1bf9db2d7a": "没有可选的推理强度",
   "c4a614427d045f96": "取消",
   "b4707ca271ed6492": "拒绝",
@@ -11391,7 +12562,6 @@
   "27c5912abdd81aef": "使用此关联",
   "2e0d5a4cbdfc4afd": "关联",
   "a752a4c8a0a665c4": "机器",
-  "a5d211c810f56b07": "拒绝",
   "481373fbd4042755": "只有在这里拥有访问管理权限的连接才能处理此请求。",
   "474774458cbb272c": "地址",
   "89a68ae66d9266dc": "此应用没有其他机器可访问的本机地址。请输入其 https 或 Tailscale 地址。",
@@ -11515,14 +12685,15 @@
   ],
   "247271111f0b1553": ["登录 ", ["server"]],
   "03266c0790a8be16": ["已登录 ", ["server"]],
-  "f52e87345a345e4a": [["server"], " 需要在 T3 Code 中登录"],
-  "40444c5493b45927": "代理需要此登录才能使用该服务器。你将在浏览器中完成登录。",
-  "8aecbd38f1facf71": "请在浏览器中批准访问。之后浏览器会打开一个可能无法加载的页面：复制该页面的地址并粘贴到这里。",
+  "84dda7993d8cbc12": [["server"], " 需要在 LibraOS Next 中登录"],
+  "4b43cc6b4684d0ff": "代理需要这次登录才能使用服务器。",
+  "46537f0d9f731ba8": "无法打开登录页面。",
+  "cfc20dd29b9e57eb": "请在浏览器中授权。登录完成后，此窗口会自动关闭。",
+  "e13e61b4513ec51b": "请在浏览器中授权，然后回到这里完成登录。",
   "2281dc87b05d4a4c": "正在开始登录…",
   "f91296e641fed934": "打开登录页面",
   "2d951e0612bc14d6": "复制链接",
-  "880d3e6e7ff86899": "浏览器打开的页面地址",
-  "e52585cdfcf317cf": "完成登录",
+  "d5791fbe7c6d7f34": "授权后页面没有打开？",
   "64e950d19d0040cd": "无法渲染图表。",
   "d10c9348f818220f": "图表渲染器加载失败。",
   "a257fdaf5b8d5def": "放大图表",
@@ -11594,9 +12765,22 @@
     " token"
   ],
   "5e304d3afa0b58f1": "被引导打断",
-  "dbdf26fb80490877": "已包含",
-  "74dfc120a3a6fccf": "按量计费",
+  "6041ac763069132b": "订阅",
   "5c5653a79618441c": ["计入你的订阅（", ["source"], "）：使用订阅额度，不按 token 收费。"],
+  "cff6b1f74c452cd9": "套餐",
+  "97217c5043cdef17": [
+    "由你的 LibraOS 套餐覆盖（",
+    ["source"],
+    "）：先使用套餐额度，再使用 LibraOS 额度。"
+  ],
+  "d08654a857516cce": "Gateway",
+  "c74aed58ac1495bf": [
+    "由拥有此密钥的 LibraOS 账号付费（",
+    ["source"],
+    "），可能不是你当前登录的账号。"
+  ],
+  "74dfc120a3a6fccf": "按量计费",
+  "3a8a046c7efac934": ["按 token 计费（", ["source"], "）：每轮从你的 LibraOS 额度中扣费。"],
   "c912bd73cf2a47ce": ["按 token 计费（", ["source"], "）：每轮按其使用的 token 收费。"],
   "a060187e70ab99ff": "新模型",
   "9c02cb24883723b8": "新",
@@ -11632,6 +12816,7 @@
       }
     ]
   ],
+  "1cf2fe05dd6e520f": "不可用",
   "e3ecd4056dc33c07": [["source"], " · 需要 ", ["agent"]],
   "a6979d1580d6e58e": "正在搜索项目模型…",
   "1c0ea80db888744e": "未找到模型",
@@ -11730,6 +12915,9 @@
       }
     ]
   ],
+  "ce99757e34a5c625": "订阅",
+  "e1a304bf7c2b8eb1": "API 密钥",
+  "a4f71f9177c883e4": "自己的登录",
   "95fcf13ff18f4fd5": "模型选择器已停用",
   "3c51037d13118ac9": ["打开提供方设置，在此环境中安装 ", ["provider"], "。"],
   "6a49813d2ae570a1": "打开提供方设置，使用 Google 登录。",
@@ -11917,7 +13105,6 @@
   "8dc01c69f37e07bb": "恢复分支",
   "b2ca78e944d7f42b": "无法更新自动化",
   "31e1de387cb2bfdf": "无法运行自动化",
-  "78807d2cfb173b59": "自动化",
   "3077560fdab78024": "管理定时任务",
   "381a989d1c911bf6": ["编辑 ", ["title"]],
   "c45431083208136c": ["立即运行 ", ["title"]],
@@ -11933,7 +13120,6 @@
   "768f1e16f55ea307": "已暂停",
   "ac242b57dbfa5259": "管理定时任务",
   "d93c0db04f4c8e46": "编辑自动化",
-  "3fe420ed9b5bdb75": "立即运行",
   "8fb82cd39825c13e": [
     "无法加载自动化：",
     {
@@ -11988,7 +13174,6 @@
   "0e88ab9f5175886c": ["已将 ", ["item"], " 放到 ", ["target"], "。"],
   "01c4c228140e4c4d": ["移动", ["name"]],
   "3ed9c97f8d57c3ee": "会话详情",
-  "43c5fbd02c6f330a": "收起",
   "28d123ab4d64cf98": [
     "再显示 ",
     {
@@ -12320,7 +13505,6 @@
   "075398ac562d74b0": "断开智能体会话",
   "dc702d4d869058ac": ["无法添加 ", ["name"]],
   "e1aa7836151aae97": ["仓库 ", ["name"]],
-  "7972b771c0723991": "不是 Git 仓库",
   "8731715f1dd2fde8": "游离 HEAD",
   "b4f7b1026cc9d789": "正在加载仓库...",
   "649cf2b56d20bc6c": "此会话更改仓库后，仓库会显示在这里。",
@@ -12590,7 +13774,6 @@
   "f10b3c4292c41962": "立即唤醒",
   "ed41217140d59b44": "重置后再处理",
   "114274f13a0c0d40": "此上下文已不可用。",
-  "d709f5b9ca38b7d9": "正在发送…",
   "2209c5cc5fccb393": ["视频附件，", ["label"], "，", ["size"]],
   "a9a8ae7460482f89": ["文件附件，", ["label"], "，", ["size"]],
   "1856db128592c098": ["浏览器元素，", ["label"]],
@@ -12883,6 +14066,7 @@
   "ee0fa654072fd5eb": "草稿拒绝了这个附件（重复或已达到附件上限）。",
   "9b9e4718603d7ee4": "切换这个会话使用的回复模型",
   "82c484f44859dd99": "启动后台任务，或从此对话起草一张任务卡片",
+  "dfac477cc8920c76": "在手机或网页上打开此会话；可加 off 或 status",
   "7622fc5f36567f48": "在新的侧聊中问一个旁支问题",
   "fc03ea4f0b8998b7": "与 /side 相同",
   "cdba0f49a3696806": "以全新的上下文重新开始，之前的消息仍会显示",
@@ -12925,7 +14109,6 @@
   "bae08e8a0a01c39a": "提交反馈前请先发送一条消息。",
   "7d90f8c7db46c3e9": "请先选择项目",
   "b9d6cc05ed639b3c": "这个草稿关联的项目已不可用。",
-  "6526628c1a28d2a6": "准备消息期间草稿已更改，请检查后重新发送。",
   "513b28420718a6d7": "在“新工作树”模式下发送前，请先选择基准分支。",
   "6a9c2e98a1163321": "发送前请重试或移除上传失败的附件。",
   "95954cda3130bded": "发送审批反馈时请不要带附件或额外上下文。",
@@ -13284,7 +14467,7 @@
   "8b883c038d6b98a6": "无法拒绝机器",
   "d87189f4efe88d9a": "请稍后重试。",
   "cd54512f1e4f9f95": "等待加入的机器",
-  "d0f0ffdbc8828415": [
+  "02aee9d071c86251": [
     "自报：",
     {
       "i": 1,
@@ -13295,7 +14478,7 @@
       "i": 2,
       "v": "v"
     },
-    "，T3 Code ",
+    "，LibraOS Next ",
     {
       "i": 3,
       "v": "v"
@@ -13451,7 +14634,6 @@
   "e6f93efffccbd441": "请检查主机连接和网络访问，然后重试。你的设备设置已保存。",
   "c2f635b894a95b7a": "第 1 步，共 2 步：打开设备",
   "6da5b0ba7637ae19": "第 2 步，共 2 步：连接画面",
-  "dd52aea15db9ef48": "设备",
   "5416332145a621cd": "正在打开设备…",
   "aaab386121a03a5d": "正在启动设备…",
   "cce1a74db19ce7ce": "正在安装设备支持…",
@@ -14259,7 +15441,7 @@
   "952ef13679903db1": "没有匹配项。",
   "50d0eefcbc70f840": "这些筛选条件下没有 issue。",
   "c9cae7bac5f42342": "加载更多",
-  "54f59582f641cbaf": "issue",
+  "54f59582f641cbaf": "Issue",
   "5e187b57c02408b8": "分配给我的 issue",
   "d10b9053652c352a": "应用",
   "e97ae06dbdd1bb66": "访问权限",
@@ -14439,6 +15621,14 @@
       "v": "v"
     }
   ],
+  "89e174a0234ffab0": [
+    "LibraOS Gateway 没有响应，因此其代理尚未添加。一旦它响应，代理就会出现在这里和模型选择器中，无需再次登录。它的回复：",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e8762a005463ae3": [
     "已登录为 ",
     {
@@ -14472,7 +15662,6 @@
   "e3f86f5ae50a590d": "在聊天中，从模型选择器里选择标有 LibraOS 的 agent。LibraOS Engine 的 worker 也会使用 Gateway，因此任务可以设置美元预算。",
   "f43ad248f240cca1": "LibraOS Engine 已设置为使用 Gateway。",
   "371706fe6a158246": "LibraOS Engine 没有接受这个 key。它的提示：",
-  "d356add77d113720": "断开连接",
   "1a4cf344e8734873": "在浏览器中登录或创建 LibraOS 账号，app 随后会为此环境创建一个 key。按用量付费。",
   "557f0b0d046d2ca9": "使用 LibraOS 登录",
   "8eaf3aa64d26241f": "改用 API key",
@@ -14487,7 +15676,6 @@
     },
     " 创建 key。按用量付费。key 只保存在此环境中。"
   ],
-  "90f46dbf8782cfde": "连接",
   "0decc23255be18b4": "改用 LibraOS 登录",
   "a27d30289b66b5f4": "OpenAI 支持 Codex、opencode 和 Pi。",
   "3db4c2f683ab2fcb": "Anthropic 支持 Claude Code 和 opencode。",
@@ -14502,7 +15690,6 @@
   "ae4eb2ca628bb63e": "每行一个，或用逗号分隔",
   "2324770ba91371ac": "端点 URL",
   "68344050bb5b3a8e": "格式",
-  "4fb1cb70618c4301": "密钥",
   "2e60ae63debbd25c": "密钥（可选）",
   "3c749b1cb746ce63": "哪些智能体使用这个网关？",
   "ef9e31c104663328": "密钥保留在此环境中。模型从端点的模型列表读取。",
@@ -14651,7 +15838,6 @@
   ],
   "7f07dbeb56cf7789": ["无法再次检查项目。", ["error"]],
   "3db84e4b31c6c2bb": "就绪",
-  "1a72bbbe42a2aaa1": "需要登录",
   "2b2a670d42a82cb0": "已关闭",
   "cbd74fb932556cd7": "检查命令后按 Enter 运行。",
   "e0d076c5eb27f9e9": "无法打开设置终端。",
@@ -14986,7 +16172,6 @@
   ],
   "4b20f4873b1cf837": "你的机器目前都无法在没有项目的情况下启动会话。",
   "62ce785929d09ef4": "这台机器无法从链接克隆。请更新其上的 LibraOS Next，或从命令面板克隆仓库。",
-  "d15324f768b3e25e": "克隆已开始，但对应的项目没有出现。",
   "59be9c259fa76f57": ["正在克隆 ", ["repository"]],
   "1fe57bd1a1dcff23": "克隆完成后，请再次打开此链接。",
   "83ab911c96bdbe78": "正在打开链接…",
@@ -16638,7 +17823,7 @@
   "15a560968264b0ed": "打开",
   "a4e0e1e0bad3dcd8": "没有已关联的 PR",
   "973b668999e33451": "智能体从本会话打开的 pull request 会显示在这里。你也可以通过 URL 或编号自行关联。",
-  "24303a7d08e18647": "issue",
+  "24303a7d08e18647": "Issue",
   "c90f05b0ffda7189": [
     "同步于",
     " ",
@@ -16955,7 +18140,6 @@
   "670bbbd596a4be8f": ["只写请求头 JSON，例如 ", ["example"]],
   "357990deea2bcf58": "智能体提供方",
   "615119bd425385a3": "配置不含凭据的路由信息。请求头只能写入，无法读取。",
-  "ab5a2a5731282a75": "停用",
   "6a2ffa44596f88ca": "个人",
   "ec1861cb511607a6": "添加 ChatGPT 账户",
   "2586a4f199e1b2ab": "每个账户都有独立的 Codex 实例和登录信息。请在登录页面选择另一个账户。",
@@ -17510,7 +18694,6 @@
   "73076e4b1abe7154": "OpenRouter 模型",
   "3dd684fce2f7fd48": "搜索转写模型",
   "d6a83a50104ff552": "无法保存此更改，请检查连接后重试。",
-  "e1a304bf7c2b8eb1": "API 密钥",
   "4c5ece9751576cc4": [["company"], " API 密钥"],
   "0dc44541671c825b": [["company"], " API 密钥引用"],
   "3bb51add3e84fb82": "输入 API 密钥",
@@ -17945,7 +19128,6 @@
   "314f73e9224b0f02": "可选。每个环境分别解析。",
   "3c19380bfa6b6f38": "测试连接",
   "0b94a344e96fcd76": "本机已可用",
-  "6f07262f55e55748": "已连接",
   "d0ff3301635f91ab": "显示错误",
   "22ae7f418a124cfb": "保存主机",
   "95ba87d3f22e9cdd": "设备列表可能不完整",
@@ -18142,9 +19324,9 @@
   "ead3fcfb887f845b": "添加线路",
   "cc0b642bad761dcd": "正在使用",
   "9270e2da9105b813": "登录被拒绝",
-  "cae9a2562d292fb2": "退出 T3 Connect 或切换账号时会被移除。",
+  "87f54f72c0ab0aff": "退出 LibraOS 或切换账号时会被移除。",
   "191fa21f1cfda1ef": "主机拒绝了此设备的登录。请通过“添加线路”重新配对此地址。",
-  "1ed563e1ec14a8ef": "配对此地址后，即使没有 T3 Connect 也能继续使用。主机会在“共享与访问”中列出此设备。",
+  "03c6def8ac73659c": "配对此地址后，即使没有中继 也能继续使用。主机会在“共享与访问”中列出此设备。",
   "7fb949a3145125c8": "正在配对…",
   "621b9cb6cfa5b290": "直接配对",
   "219bc3612d646a01": "移除线路",
@@ -18696,7 +19878,6 @@
   "d3866ead082d14e5": "添加快捷键",
   "d4345c90894a3220": "打开 keybindings.json",
   "e56a8d51219efaa0": "没有匹配的快捷键。",
-  "30744965b7824336": "关闭",
   "67b629d0f2dcabdb": "当我要求时",
   "22a18840ed2b93cd": "智能体不会向 LibraOS Next 团队发送反馈。",
   "84efc6101245da23": "当你要求时，智能体会向你展示一份关于 LibraOS Next 的简短报告，经你批准后发送给 LibraOS Next 团队。",
@@ -18720,7 +19901,7 @@
   "bb45f1f3e73b1a88": "各不相同",
   "1fdf38562bbcf86e": "Claude 或 Codex 完成一轮回复后，在空输入框中预测下一条消息。按 Tab 使用它。每次预测都会在你的套餐上产生一次额外的缓存请求。需要 Codex 0.165+。Claude 会话在重启后更新。",
   "ab8c13ed56c1c28b": "建议下一条提示词",
-  "360d7553e5a58a2d": "Agents reach HTTP MCP servers through LibraOS Next, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
+  "9c70a6a7b7b8c22c": "你可以让 LibraOS Next 从智能体对话中处理所有符合条件的 HTTP MCP 服务器的登录。关闭此选项后，你自行连接的服务器仍可使用。",
   "889c35cc22f62748": "MCP 网关",
   "a9a30551ce8c448f": "Simlock 设备主机",
   "77047002ac470dc7": "在 Mac 上，从缓存在 LibraOS Next 主文件夹中的检出内容克隆新工作树，而不是写入每个文件。无法克隆时会使用 Git 的常规检出。关闭后会删除该缓存。",
@@ -18839,7 +20020,6 @@
   "b550d04490078bda": "这里的智能体随后就能在你选择的每台机器上启动会话、发送消息并等待结果。每个连接将显示在对应机器“共享与访问”的“已授权客户端”中，可在那里撤销。",
   "e1c2c3bd84d7bcd7": "此应用未连接到你选择的任何机器。",
   "c2553b323479499a": "此应用不知道其他机器。请先在“环境”中添加。",
-  "18b1d4d42b945b34": "机器",
   "03860d65c4052ab5": "正在检查哪些机器已关联…",
   "6ae265d3fb660da8": "无法加载已关联的环境",
   "0b6c86f601844b68": "没有已关联的环境",
@@ -18902,12 +20082,12 @@
   "d4a54e392cc7b9aa": ["已添加 ", ["server"]],
   "f59c4eab59b5c8dd": "添加 MCP 服务器",
   "d3262164682ff1f5": ["编辑 ", ["server"]],
-  "66436082d2f0231b": ["将 ", ["server"], " 添加到 T3 Code"],
-  "8c7e8e15a62e2dea": "T3 Code 的连接方式",
+  "26dbf1762072b064": ["将 ", ["server"], " 添加到 LibraOS Next"],
+  "8fb8c1a1f67bf9d7": "LibraOS Next 的连接方式",
   "b9c4c7d3dfe7987e": "客户端注册",
   "e97d4e7821636f8b": "已保存。输入新值即可替换。",
   "29dd981bf838aad1": "仅当客户端有密钥时",
-  "a09e9567c6f08d66": ["T3 Code 不会保留这些设置：", ["settings"], "。"],
+  "b57e46a0ea9c61d3": ["LibraOS Next 不会保留这些设置：", ["settings"], "。"],
   "be21b2f58d2e4c60": "标头名称",
   "1894118c5ac15892": "变量名称",
   "3bcdb4aa83c99ebf": "值",
@@ -18915,7 +20095,7 @@
   "9d81377ebcc1ad8c": [["name"], " 的值"],
   "305dbd9eab931373": "移除标头",
   "a8f1086a51ee475d": "移除变量",
-  "6c0859dc1af3b156": "每个智能体都从 T3 Code 获取它。智能体自己的配置保持不变。",
+  "bc839a9f54f1b372": "每个智能体都从 LibraOS Next 获取它。智能体自己的配置保持不变。",
   "c6441dec648218e1": "此环境中的每个智能体都会获取它。",
   "6447d18e36447191": "标头",
   "9cdd790f59a62a8e": "环境变量",
@@ -18933,14 +20113,14 @@
   "8bc4b2121710b2ea": "客户端注册",
   "5f35cdb6701a255d": "自动",
   "503855211a14e0ae": "手动",
-  "f119b08bc6441449": "对于 Google 等不允许 T3 Code 注册客户端的服务器，请使用你在服务器上注册的客户端。",
-  "86e96d05466345ab": "当服务器使用 OAuth 登录并允许时，T3 Code 会自行注册客户端。",
+  "3e73acc22874dd75": "对于 Google 等不允许 LibraOS Next 注册客户端的服务器，请使用你在服务器上注册的客户端。",
+  "53494f481159e57f": "当服务器使用 OAuth 登录并允许时，LibraOS Next 会自行注册客户端。",
   "43c1f0f9ff920a00": "客户端 ID",
   "c684ff9c409fc8c0": "客户端密钥",
   "2645be659a9140fb": "签发方（如非服务器本身）",
   "7cdd2d273988c65d": "令牌端点（如不在签发方地址上）",
   "27b44316eab62b46": "添加服务器",
-  "47ad995f980033f7": "T3 Code 已有同名服务器。",
+  "2169e7edbfd3f7df": "LibraOS Next 已有同名服务器。",
   "d5ae1220fef464ca": "请使用小写字母、数字、- 和 _，并以字母开头。",
   "b8f689eb90bde889": "请输入启动服务器的命令。",
   "5997d8db800cf069": "请输入服务器的 URL。",
@@ -19286,7 +20466,6 @@
   "366e370da9d8b04c": "打开浏览器",
   "50c877d9fa8db3ec": "复制登录链接",
   "663df6ba60de573b": "打开文档",
-  "78a1a02732fc74e8": "退出登录",
   "cc3ba9e67fbfaf2b": [
     "在浏览器中输入代码",
     " ",
@@ -19530,6 +20709,15 @@
   "dafdcff7a36c60ef": "Grok Build 账户",
   "5c1087e4c251fd0e": "正在使用 CURSOR_API_KEY。若要用浏览器登录，请从此提供方的环境中移除该变量。",
   "8692642720160391": ["重置 ", ["provider"], " 提供方设置为默认值"],
+  "7bc2fd9d05cc891b": [
+    "你的 LibraOS 账户、额度和套餐在",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "账户"
+    },
+    "下。"
+  ],
   "88555d6f425d8725": "让智能体使用网关的模型，而不是它们自己的登录账号。",
   "1a0c999db1e9896a": "添加提供方",
   "5f4280344b1853ea": "刷新提供方状态",
@@ -19682,7 +20870,7 @@
   "a7ed9f047a895afc": "朗读时跳过代码块",
   "c4bc14284dfb850e": "试听",
   "327315889483ee44": "使用所选语音提供商播放一段简短示例。",
-  "184c28e16922152d": "这里是 T3 Code。你的代理回复已可以朗读。",
+  "3dbccec4272b083c": "这里是 LibraOS Next。你的代理回复已可以朗读。",
   "95be9183d2878d55": "停止试听",
   "92d17671e6a4dff8": "播放试听",
   "41713934f94f2521": [
@@ -19730,7 +20918,7 @@
   "172bd168010e1783": "没有匹配的语音模型。",
   "15cf1e5f6faf65ee": "没有匹配的声音。",
   "add9fe899cdbb545": "连接到此环境后才能重命名它。",
-  "b628f596e7e9e45d": "在此环境中更新 T3 Code 后才能重命名它。",
+  "87b6972718417c33": "在此环境中更新 LibraOS Next 后才能重命名它。",
   "d9b307729a2ddeaf": "机器名称",
   "7a5b4572ef7aeae7": "重命名环境",
   "5316e9d9a5da0eb9": [["value"], " 秒"],
@@ -20521,7 +21709,6 @@
   "10a7763852ff7d44": "我们如何处理你的数据。除非配置了分析端点，否则不发送使用数据。",
   "839480a750be0623": ["我们如何处理你的数据。", ["telemetryOff"]],
   "40afb9f1bf13dba7": "LibraOS Next 使用的依赖项、素材和可选工具的声明。",
-  "e39a57514be028e9": "查看",
   "7c0512387c3a42ea": "稳定版",
   "3476687eaa175b32": "Nightly 版",
   "0dde92a0e2d0258a": "最新版",
@@ -21672,7 +22859,6 @@
   "93bcc448d9f131d0": "侧边栏控件",
   "5351d8c32e601f49": "侧边栏选中项",
   "4206a8260db40259": "终端背景",
-  "921e608e5fef7ef6": "错误",
   "f9dacebb4b0c056b": ["“", ["label"], "”没有浅色调色板。创建同名主题即可添加。"],
   "e2963dc9e5aa5b5d": ["“", ["label"], "”没有深色调色板。创建同名主题即可添加。"],
   "e34c0cf9c4be0faf": ["“", ["label"], "”已有浅色调色板。"],
@@ -21883,14 +23069,13 @@
   "68175de4e6df4d1d": ["移除 ", ["server"], "？"],
   "ed16b7112186fcee": "在你的智能体中找到",
   "ac0e43322ffe0fa7": "显示来自以下来源的服务器",
-  "79a8700babd53540": "已在 T3 Code 中。",
-  "4d1ac47e59ac5c68": "使用 SSE，T3 Code 暂不支持。",
-  "62f675cebd956a18": "已关闭",
-  "e2ee6e4a9f2bcaaa": "已在设置中关闭。T3 Code 仍保留其登录信息。",
+  "113a17da1efa16d3": "已在 LibraOS Next 中。",
+  "7847f242f092011b": "使用 SSE，LibraOS Next 暂不支持。",
+  "97e1ed1711ae59a3": "已在设置中关闭。LibraOS Next 仍保留其登录信息。",
   "0462bb0803bc46c8": "本地",
-  "cc1a9b02fe13c9a9": "在本机运行。T3 Code 仍保留其登录信息。",
+  "9ed6b11acd0ffbbd": "在本机运行。LibraOS Next 仍保留其登录信息。",
   "4fb23f60717d69d3": "明文 HTTP",
-  "507dc2d8e54de112": "通往其他机器的未加密 HTTP，T3 Code 不会向其发送登录信息。T3 Code 仍保留其登录信息。",
+  "e9eb08c71dd92b99": "通往其他机器的未加密 HTTP，LibraOS Next 不会向其发送登录信息。LibraOS Next 仍保留其登录信息。",
   "eb18941d08cbd941": "无法连接",
   "56f2dbd498ad43c7": "无法连接到它以检查是否需要登录。",
   "6e26e63dc5feafca": "使用标头",
@@ -21898,7 +23083,7 @@
   "599789f783e8fee1": "无需登录",
   "9eac33b5dfe37339": "无需登录。每个代理都会获取它。",
   "df44fd2648fe2216": "在本机运行，由代理自行启动。",
-  "9707bea3eb79cb1a": "通往其他机器的未加密 HTTP，T3 Code 不会向其发送登录信息。",
+  "ee27b75337a60e61": "通往其他机器的未加密 HTTP，LibraOS Next 不会向其发送登录信息。",
   "87f474254f5564fe": "已在设置中关闭。",
   "d7bf7c4fdd617190": "正在检查你的 MCP 服务器…",
   "0b5843cf39b250c2": "无法检查你的 MCP 服务器",
@@ -21907,17 +23092,13 @@
   "dd2e77252c30ab9d": "此环境尚未配置 MCP 服务器。",
   "d2186474e9a34805": "服务器",
   "e0f1789c4964d62c": "地址或命令",
-  "27e7ad8e58037a82": "MCP 网关已关闭，因此无法在此登录。",
-  "19eb5d33bba23381": "MCP 网关已关闭，因此代理不会使用这些登录信息。",
-  "412211be51fc42c1": "MCP 网关已关闭。在实验功能中开启后即可在此使用登录信息。",
-  "96a93da2b0cbb58c": "打开实验功能",
   "1513719fec2eab1c": "已登录",
   "09699211838572a5": "需要登录",
   "4cfc9c05b5b568d7": "其他服务器",
   "ce3e67b64d87bb9c": "正在退出登录…",
-  "b8754f7527d78d38": "智能体不再从 T3 Code 获取它，T3 Code 也会退出登录。",
-  "e1c877654d08f0ac": "智能体不再从 T3 Code 获取它。",
-  "871c4d2ef9412bb1": "来自代理自身配置的服务器。添加后会复制到 T3 Code，不会修改原文件。",
+  "a0675c985121336e": "智能体不再从 LibraOS Next 获取它，LibraOS Next 也会退出登录。",
+  "101b3143560ef815": "智能体不再从 LibraOS Next 获取它。",
+  "cdcc6e097ad8c443": "来自代理自身配置的服务器。添加后会复制到 LibraOS Next，不会修改原文件。",
   "7d15dc75ec276b91": "正在读取智能体的配置…",
   "14f96c8b70800339": "无法读取智能体的配置",
   "afa0931235ed3081": "未找到 MCP 服务器",
@@ -22403,14 +23584,18 @@
   "8dde373ffcbff54c": "LibraOS 额度",
   "186f5c7f24e189a0": "额度 余额 购买 充值 账单 付款 结账 stripe gateway libraos 账户 credits balance buy",
   "06af3bfaa5798076": "套餐 计划 订阅 包月 包年 账单 stripe gateway libraos plans subscribe",
+  "57eaa4c1c4ea8384": "团队按成员的用量",
+  "0cf64e82d08cf13f": "团队 成员 用量 使用 限额 份额 额度 套餐 所有者 管理员 查看者 邀请 席位 切换 全部团队 team teams libraos",
   "c7d523a8080278d1": "用量数据提供方",
   "5adabd515ad931c3": "用量来源 CLIProxyAPI CLI 代理 hub 配额 订阅 限制 管理 密钥 添加 移除",
   "9064800223f7e641": "文本生成器",
   "4789486105d5b4aa": "模型 api api 密钥 openai openrouter anthropic ollama lm studio 自定义 端点 base url 会话标题 提交信息",
   "ba742ef27be1950e": "健康检查间隔",
   "17705d2a5c2f4986": "刷新 可用性 版本 认证状态 模型 后台 探测 秒 关闭",
-  "e48b13085df3c554": "中继 远程访问 手机 设备 撤销 已配对 端到端加密 任何网络",
+  "f1304a8413576c37": "手机 移动 扫描 二维码 qr 连接 中继 远程访问 设备 批准 撤销授权 配对 端到端加密 任意网络",
   "fd3d6b4efdaf2992": "libraos engine libraos core agentd 建议 worker 任务运行位置 云端 cloud workers 默认预算 budget",
+  "e95d9f27f59751fa": "自动化 计划 定时 重复 cron 每天 立即运行 启用 停用 automations schedules recurring cron every day run now enable disable libraos engine",
+  "ad8b026267b92455": "cloud workspace machine remote where workspaces run libraos cloud own gateway computing gateway key address",
   "d0a704131bf21945": "工具 tools mcp 服务器 添加 编辑 移除 登录 退出 oauth 网关 连接器 令牌 撤销",
   "152ac21fae301582": "导入 mcp 服务器 claude codex grok cursor kiro antigravity 配置",
   "9218dce2812c9f0d": "允许 禁用 启用 打开 操控 预览 工具 智能体会话 项目 覆盖",
@@ -22565,7 +23750,6 @@
   "47b0ec14afc8d78e": "，失败",
   "d65c42826207b5ea": "，已完成",
   "ed6d7d499e49f776": "，运行中",
-  "b33170f529f000d0": "这台电脑",
   "1913c0dc2d3a909e": "远程机器",
   "e2d530b6975f1016": "忽略提供方更新提示",
   "3cef7762c22f5fb1": "忽略直到提供方状态变化",
@@ -22655,7 +23839,6 @@
   "fcd14f3717170dae": "取消置顶",
   "8e800a9dfe7f9487": "搞定",
   "dd46b84dfd8849bd": "恢复会话",
-  "5c3e33c17a1c7cf2": "唤醒",
   "f8fec76a8dea38d4": "未发送的草稿",
   "b0b811c800c8af57": "取消置顶会话",
   "4851fe12e61ec84b": "忽略已唤醒通知",
@@ -23773,10 +24956,31 @@
   "819c3ca502415a0b": "本地环境已停用。",
   "79183ccad52902e4": "终端输入",
   "44d5235a44eca3e1": "终端回滚缓冲",
-  "26700971afd12738": "关闭远程访问？\n已配对的设备将无法再从其他网络访问这台电脑。它们仍保持配对，以便你再次开启时使用。",
-  "4c839683ab1c7125": "远程访问未关闭。",
-  "007d4b865c68a6d9": "正在关闭…",
-  "688280f8a1e75025": "关闭",
+  "75b0ece088f1f687": "无法连接到 LibraOS。",
+  "e4fdc684e04b5b53": "登录码已过期。请重新开始。",
+  "174b19f6aab1b13f": "登录未获批准。",
+  "adaecc6c9109dcb7": "此设备已从你的 LibraOS 账号退出登录。请重新登录。",
+  "821e6fcdec84ff7e": "LibraOS 无法完成登录。请重试。",
+  "10455d86a7958f3d": "你的电脑",
+  "c487884e66d515e4": "登录 LibraOS 后，所有已开启远程访问的电脑都会列在下方，可直接打开。",
+  "d153cbe68eff0774": "请在浏览器中批准登录",
+  "a08e827316d9bdf6": "已开启远程访问的电脑在线时，会添加到下方的环境中。",
+  "334faade19f3036f": "正在等待批准。请在该电脑上打开设置，进入手机，然后批准此设备。",
+  "56ede0b47469eb0a": "离线。请在该电脑上打开 LibraOS Next。",
+  "e574c18a59dfdad6": "LibraOS 无法检查这台电脑。",
+  "7a59c63b6016ae68": [
+    "请确认页面显示",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    "。"
+  ],
   "282567ad6d3ca736": "开启远程访问",
   "a2f98942541276f3": [
     "在浏览器中批准即可开启远程访问。请确认页面上显示",
@@ -23791,9 +24995,57 @@
     },
     "。"
   ],
+  "e5a2fdda73e74762": "用于将手机连接到这台电脑的二维码",
+  "fc474b913de54e85": "短时间内生成的代码过多。请等待一分钟，然后显示新代码。",
+  "bc545c3529389274": "此连接无法将手机添加到这台电脑。",
+  "9cd1ca146ad1c56e": "此应用与这台电脑的连接已断开，因此未生成代码。连接恢复后请显示新代码。",
+  "da83ff654bbb2fea": "无法生成代码。请显示新代码重试。",
+  "7b3f1cd747fdb801": "此连接无法将手机添加到这台电脑。",
+  "133a69bd076bbf44": "显示新二维码",
+  "ff6e112e63c844f5": "正在生成二维码…",
+  "9e9fac3522c2ba3a": "LibraOS 这次没有为此代码添加来自其他网络的路由。请在一分钟后显示新代码，或在环境中开启网络访问，以便在当前网络中连接。",
+  "7a6f428268fe42fd": "手机需要远程访问或当前网络才能连接。请在下方开启远程访问，或在环境中开启网络访问，以便在当前网络中连接。",
+  "a062542e0d598cfc": "用手机上的 LibraOS 应用扫描此二维码。",
+  "233e5675e15783e4": "手机在当前网络中时即可连接：LibraOS 这次没有添加来自其他网络的路由。请在一分钟后显示新代码以添加它。",
+  "7e5f0cce7d168403": "手机在当前网络中时即可连接。在下方开启远程访问，即可从任何地方访问这台电脑。",
+  "bd7fa58ba3eea861": "可从任何地方连接，并采用端到端加密；手机在当前网络中时会直接使用该网络。二维码每隔几分钟更换一次。",
+  "c896a540d8b29921": "一部手机",
+  "ec0a9a6501a0639b": [["name"], " 已连接到这台电脑"],
+  "72a4ea3b4f576694": "它已登录你的 LibraOS 账户。",
+  "c46269bfea125ad6": "打开手机设置",
+  "5618fd0784c51aac": [["name"], " 想要连接到这台电脑"],
+  "53859bd2172be08b": "它已登录你的 LibraOS 账户，正在等待你的批准。",
   "4253a73232769b8e": "你的 LibraOS 套餐不包含远程访问。请在“套餐”中选择包含它的套餐。",
   "5712e81d0c51a3c4": "打开“套餐”",
+  "386f58598ecc100f": "那台电脑上的手机和浏览器已达到你的 LibraOS 套餐允许的数量。请在那台电脑的 设置 → 手机 中移除一个，或在“套餐”中选择允许更多的套餐。",
+  "01c5a5eb6582153f": "你的 LibraOS 方案中的电脑已全部占用，因此未开启远程访问。请在 My computers 中移除一台，然后重新开启。",
+  "832094f0b22246f1": "你的 LibraOS 账号中另一台电脑使用了这台电脑的 ID，因此未开启远程访问。请在 My computers 中将其移除，然后重新开启。",
   "64b2bacf7df9fe6e": "无法在此浏览器中保存中继密钥。",
+  "56a5cfb01be8cac0": "在手机上打开此会话的二维码",
+  "e8a3c9f9d9c331a1": "在网页上打开此会话",
+  "9f613bed381eb092": "请先登录 LibraOS。登录后会为这台电脑开启远程访问。",
+  "c158b7c23071abaa": [
+    "这台电脑使用自己的中继。如要改用 LibraOS，请用以下命令断开：",
+    "",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "lnext relay disconnect"
+    },
+    "。"
+  ],
+  "b3b4aad0f5c351ef": "用手机扫描即可在 LibraOS 应用中打开此会话。手机需登录同一个 LibraOS 账号，或已在 设置 → 手机 中连接。",
+  "9835510572164506": [
+    "输入 ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "/remote-control"
+    },
+    " 即可开启。"
+  ],
+  "74f1d3921fdf22c1": "远程控制",
+  "d3fb4dfed0cc9998": "关闭远程控制",
   "b10c32722fb81062": ["幻灯片 ", ["number"]],
   "d27c0abf15356201": "此浏览器无法绘制幻灯片。",
   "687612b219717474": "预览仅支持 1 至 500 张幻灯片的演示文稿。",

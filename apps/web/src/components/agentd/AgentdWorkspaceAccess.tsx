@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   ThreadId,
+  type AgentdWorkspaceCredentialItem,
   type AgentdWorkspaceError,
   type AgentdWorkspaceSession,
   type AgentdWorkspaceSessionInput,
@@ -20,16 +21,40 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { Button } from "../ui/button";
-import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
+import { AgentdWorkspaceCredentials, type CredentialChange } from "./AgentdWorkspaceCredentials";
+import { AgentdWorkspaceMachine } from "./AgentdWorkspaceMachine";
 import { AgentdWorkspacePorts } from "./AgentdWorkspacePorts";
+import { libraosConsoleUrl } from "./libraosConsole";
+import { ExternalLink } from "./LibraosCredits";
+import { dashShown } from "@t3tools/client-runtime/agentd/workspaces";
 
 type Terminal = Extract<AgentdWorkspaceSession, { kind: "terminal" }>;
+type DashShown = ReturnType<typeof dashShown>;
+type SessionKind = AgentdWorkspaceSessionInput["kind"];
+
+// The server holds one terminal and one dash per workspace, and a newer open replaces an older
+// one: so only the latest open from this page, by any card, may close it.
+const latestOpen = new Map<string, object>();
+const openKey = (environmentId: EnvironmentId, name: string, kind: SessionKind) =>
+  JSON.stringify([environmentId, name, kind]);
+
+/** True, forgetting it, when `opened` is still the latest open: its session is then to close. */
+function takeLatest(
+  environmentId: EnvironmentId,
+  name: string,
+  kind: SessionKind,
+  opened: object | null,
+) {
+  const key = openKey(environmentId, name, kind);
+  if (opened === null || latestOpen.get(key) !== opened) return false;
+  latestOpen.delete(key);
+  return true;
+}
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
 
-/** The dash listens on the loopback address of the computer running Engine. */
-// A forwarded port listens there too, so Ports follows the same rule.
-function dashOpensHere() {
+/** A forwarded port listens on the loopback address of the computer running Engine. */
+function portsOpenHere() {
   return Boolean(window.desktopBridge) || LOOPBACK.has(window.location.hostname);
 }
 
@@ -37,18 +62,25 @@ function dashOpensHere() {
 export function AgentdWorkspaceAccess({
   environmentId,
   name,
+  onCredentialUpdated,
   children,
   open = false,
   details,
+  removing,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
+  readonly onCredentialUpdated?: (
+    item: AgentdWorkspaceCredentialItem,
+    action: CredentialChange,
+  ) => void;
   /** The card's other actions, kept in the same row. */
   readonly children?: ReactNode;
   /** The workspace's name was pressed: show what is set up once, then `details`. */
   readonly open?: boolean;
   /** The card's own detail rows, after this component's. */
   readonly details?: ReactNode;
+  readonly removing?: boolean;
 }) {
   const gt = useGT();
   const allowed = useAtomValue(agentdEnvironment.workspaceSession.permissionAtom(environmentId));
@@ -62,11 +94,18 @@ export function AgentdWorkspaceAccess({
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [ended, setEnded] = useState(false);
   const [dash, setDash] = useState<"opening" | "open" | null>(null);
+  const [shown, setShown] = useState<DashShown | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<AgentdWorkspaceError | null>(null);
-  const live = useRef({ terminal: false, dash: false });
+  // Each kind's open this card holds; `generation` moves when the card leaves its workspace, so an
+  // answer that comes later ends what it started, unseen.
+  const live = useRef<{ terminal: object | null; dash: object | null; generation: number }>({
+    terminal: null,
+    dash: null,
+    generation: 0,
+  });
 
-  async function session(kind: AgentdWorkspaceSessionInput["kind"], open: boolean) {
+  async function session(kind: SessionKind, open: boolean) {
     const result = await run({ environmentId, input: { name, kind, open } });
     return result._tag === "Success"
       ? result.value
@@ -77,13 +116,33 @@ export function AgentdWorkspaceAccess({
   }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- leaving the page ends the server's SSH terminal and dash process for this workspace.
-  useEffect(
-    () => () => {
-      for (const kind of ["terminal", "dash"] as const)
-        if (live.current[kind]) void run({ environmentId, input: { name, kind, open: false } });
-    },
-    [run, environmentId, name],
-  );
+  useEffect(() => {
+    const held = live.current;
+    return () => {
+      held.generation += 1;
+      for (const kind of ["terminal", "dash"] as const) {
+        if (takeLatest(environmentId, name, kind, held[kind]))
+          void run({ environmentId, input: { name, kind, open: false } });
+        held[kind] = null;
+      }
+    };
+  }, [run, environmentId, name]);
+
+  function end(kind: SessionKind, opened: object | null) {
+    if (takeLatest(environmentId, name, kind, opened))
+      void run({ environmentId, input: { name, kind, open: false } });
+  }
+
+  /** Opens `kind`; null when the card left its workspace before the answer, which ends it. */
+  async function start(kind: SessionKind) {
+    const generation = live.current.generation;
+    const opened = {};
+    latestOpen.set(openKey(environmentId, name, kind), opened);
+    const result = await session(kind, true);
+    if (live.current.generation === generation) return { result, opened };
+    if (result.kind === kind) end(kind, opened);
+    return null;
+  }
 
   if (!allowed)
     return (
@@ -92,21 +151,27 @@ export function AgentdWorkspaceAccess({
         {open && details ? <WorkspaceDetails name={name}>{details}</WorkspaceDetails> : null}
       </div>
     );
-  const dashHere = environmentId === primary && dashOpensHere();
+  const portsHere = environmentId === primary && portsOpenHere();
+  // Only this computer's desktop app is given the dash's link; dashShown decides on the answer.
+  const dashInBrowser = Boolean(window.desktopBridge) && environmentId === primary;
+  // The server gives the inside server's pairing code to this computer's desktop app alone.
+  const machineHere = dashInBrowser;
 
   async function toggleTerminal() {
     setError(null);
     if (terminal !== null) {
       setTerminal(null);
-      live.current.terminal = false;
-      await session("terminal", false);
+      end("terminal", live.current.terminal);
+      live.current.terminal = null;
       return;
     }
     setStarting(true);
-    const result = await session("terminal", true);
+    const started = await start("terminal");
     setStarting(false);
+    if (started === null) return;
+    const { result, opened } = started;
     if (result.kind === "terminal") {
-      live.current.terminal = true;
+      live.current.terminal = opened;
       setEnded(false);
       setTerminal(result);
     } else if (result.kind === "error") setError(result.error);
@@ -116,32 +181,42 @@ export function AgentdWorkspaceAccess({
     setError(null);
     if (dash === "open") {
       setDash(null);
-      live.current.dash = false;
-      await session("dash", false);
+      setShown(null);
+      end("dash", live.current.dash);
+      live.current.dash = null;
       return;
     }
-    // A browser blocks a tab opened after an await, so the web opens it during the click.
-    const tab = window.desktopBridge ? null : window.open("about:blank", "_blank");
     setDash("opening");
-    const result = await session("dash", true);
+    const started = await start("dash");
+    if (started === null) {
+      setDash(null);
+      return;
+    }
+    const { result, opened } = started;
     if (result.kind !== "dash") {
-      tab?.close();
       setDash(null);
       if (result.kind === "error") setError(result.error);
       return;
     }
-    live.current.dash = true;
+    live.current.dash = opened;
     setDash("open");
+    const next = dashShown(result, {
+      desktop: Boolean(window.desktopBridge),
+      primary: environmentId === primary,
+    });
+    setShown(next);
     // The link signs in once, so it is opened once and never reloaded.
-    if (tab === null) {
+    if (next.kind === "browser")
       void readLocalApi()
-        ?.shell.openExternal(result.signInUrl)
+        ?.shell.openExternal(next.signInUrl)
         .catch(() => undefined);
-    } else {
-      tab.opener = null;
-      tab.location.replace(result.signInUrl);
-    }
   }
+
+  const closeDash = (
+    <Button type="button" size="xs" variant="outline" onClick={() => void toggleDash()}>
+      <T>Close dash</T>
+    </Button>
+  );
 
   return (
     <div className="space-y-2">
@@ -161,7 +236,7 @@ export function AgentdWorkspaceAccess({
             <T>Terminal</T>
           )}
         </Button>
-        {dashHere ? (
+        {portsHere ? (
           <Button
             type="button"
             size="xs"
@@ -175,32 +250,47 @@ export function AgentdWorkspaceAccess({
             {ports ? <T>Hide ports</T> : <T>Ports</T>}
           </Button>
         ) : null}
+        {machineHere ? (
+          <AgentdWorkspaceMachine
+            environmentId={environmentId}
+            name={name}
+            onError={setError}
+            removing={removing ?? false}
+          />
+        ) : null}
         {children}
       </div>
       {open ? (
         <WorkspaceDetails name={name}>
-          {dashHere ? (
-            <DetailRow
-              title={<T>Dash</T>}
-              note={<T>The workspace’s own task board, opened in your browser.</T>}
+          <DetailRow
+            title={<T>Dash</T>}
+            note={
+              dashInBrowser ? (
+                <T>The workspace’s own task board, opened in your browser.</T>
+              ) : (
+                <T>
+                  The workspace’s own task board, on the computer that runs this LibraOS Next
+                  server.
+                </T>
+              )
+            }
+          >
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={dash === "opening"}
+              onClick={() => void toggleDash()}
             >
-              <Button
-                type="button"
-                size="xs"
-                variant="outline"
-                disabled={dash === "opening"}
-                onClick={() => void toggleDash()}
-              >
-                {dash === "open" ? (
-                  <T>Close dash</T>
-                ) : dash === "opening" ? (
-                  <T>Opening dash…</T>
-                ) : (
-                  <T>Open dash</T>
-                )}
-              </Button>
-            </DetailRow>
-          ) : null}
+              {dash === "open" ? (
+                <T>Close dash</T>
+              ) : dash === "opening" ? (
+                <T>Opening dash…</T>
+              ) : (
+                <T>Open dash</T>
+              )}
+            </Button>
+          </DetailRow>
           {credentialsAllowed ? (
             <DetailRow
               title={<T>Credentials</T>}
@@ -218,7 +308,11 @@ export function AgentdWorkspaceAccess({
             </DetailRow>
           ) : null}
           {credentials ? (
-            <AgentdWorkspaceCredentials environmentId={environmentId} name={name} />
+            <AgentdWorkspaceCredentials
+              environmentId={environmentId}
+              name={name}
+              onUpdated={onCredentialUpdated}
+            />
           ) : null}
           {details}
         </WorkspaceDetails>
@@ -226,15 +320,13 @@ export function AgentdWorkspaceAccess({
       {ports ? (
         <AgentdWorkspacePorts environmentId={environmentId} name={name} onError={setError} />
       ) : null}
-      {dash === "open" ? (
+      {dash === "open" && shown?.kind === "browser" ? (
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           <T>The dash opened in your browser. It runs until you close it here.</T>
-          {open ? null : (
-            <Button type="button" size="xs" variant="outline" onClick={() => void toggleDash()}>
-              <T>Close dash</T>
-            </Button>
-          )}
+          {open ? null : closeDash}
         </p>
+      ) : dash === "open" && shown?.kind === "elsewhere" ? (
+        <DashElsewhere address={shown.address}>{open ? null : closeDash}</DashElsewhere>
       ) : null}
       {error === null ? null : <WorkspaceError error={error} />}
       {terminal === null ? null : (
@@ -250,6 +342,34 @@ export function AgentdWorkspaceAccess({
           <T>The SSH session ended.</T>
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** The dash listens on the loopback address of the computer running the server, not the viewer's. */
+function DashElsewhere({
+  address,
+  children,
+}: {
+  readonly address: string | null;
+  /** Close dash, while the details are shut. */
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div role="status" className="space-y-1 text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-2">
+        <T>
+          The dash runs on the computer that runs this LibraOS Next server, so it didn’t open here.
+          It runs until you close it here.
+        </T>
+        {children}
+      </p>
+      {address === null ? null : (
+        <p>
+          <T>Its address on that computer:</T>{" "}
+          <code className="wrap-anywhere rounded-md bg-muted px-1 text-foreground">{address}</code>
+        </p>
+      )}
     </div>
   );
 }
@@ -331,6 +451,33 @@ export function DetailRow({
   );
 }
 
+/** Disconnect for a saved workspace that is still a relay host, on this computer's desktop app. */
+export function AgentdSavedWorkspaceMachine({
+  environmentId,
+  name,
+  removing,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly removing?: boolean;
+}) {
+  const primary = usePrimaryEnvironmentId();
+  const [error, setError] = useState<AgentdWorkspaceError | null>(null);
+  if (!window.desktopBridge || environmentId !== primary) return null;
+  return (
+    <div className="space-y-2">
+      <AgentdWorkspaceMachine
+        environmentId={environmentId}
+        name={name}
+        onError={setError}
+        disconnectOnly
+        removing={removing ?? false}
+      />
+      {error === null ? null : <WorkspaceError error={error} />}
+    </div>
+  );
+}
+
 export function WorkspaceError({ error }: { readonly error: AgentdWorkspaceError }) {
   return (
     <p role="alert" className="whitespace-pre-wrap break-words text-destructive">
@@ -376,7 +523,34 @@ function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): React
       );
     case "not_workspace_person":
       return <T>Only the person who opened this workspace can change that.</T>;
+    case "too_many_computers":
+    case "revoke_stuck":
+      return <WithComputersLink message={error.message} />;
+    case "gateway_key_left":
+      return <WithApiKeysLink message={error.message} />;
     default:
       return error.message;
   }
+}
+
+/** LibraOS Console's page for revoking a key, after the reason it is needed. */
+function WithApiKeysLink({ message }: { readonly message: string }) {
+  const gt = useGT();
+  return (
+    <>
+      {message}{" "}
+      <ExternalLink href={libraosConsoleUrl("/api-keys")}>{gt`Open API keys`}</ExternalLink>
+    </>
+  );
+}
+
+/** LibraOS's own page for removing a computer, after the reason it is needed. */
+function WithComputersLink({ message }: { readonly message: string }) {
+  const gt = useGT();
+  return (
+    <>
+      {message}{" "}
+      <ExternalLink href={libraosConsoleUrl("/computers")}>{gt`Open My computers`}</ExternalLink>
+    </>
+  );
 }

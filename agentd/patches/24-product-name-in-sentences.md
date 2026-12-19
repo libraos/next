@@ -15,12 +15,28 @@ User-facing `T3 Code` text in the shipped clients and packages uses `LibraOS Nex
   glossary terms "T3 home" and "T3's", and legacy serialized `t3_*` tool names. The tools agents get are called "AgentD tools" in every sentence (#171).
 - Test data that only looks like the name (thread titles, speech hints, `T3 Code Mobile`, which `apps/mobile` sends).
 
+## The catalog check (#528)
+
+`vp run i18n:check` (CI's i18n step and `vp run check:changed`) also runs `scripts/agentd-upstream-names.ts`:
+it fails when a message in any web, mobile or desktop catalog, English or translated, says `T3` as a word or
+"t3 code", "t3 connect" or "t3 chat" in prose. The lowercase `t3` command, `t3@version` and `t3.json` pass. Each
+message kept on purpose is listed by catalog key, with its reason, in `agentd/upstream-names.allow.json`; a
+reworded message gets a new key and is judged again. What it lists today:
+
+- T3 Chat linking for more relay tunnels and the settings search words for the hidden relay settings: hidden by the
+  product profile.
+- Translations that still say T3 Connect where the English already says "hosted relay": to be translated again.
+- `apps/mobile-nitro` copy about the T3 team and T3 account: that client does not ship (see `agentd/UPSTREAM.md`).
+
+Two T3 Connect sentences a person can reach in our builds now name our relay: a route paired over the relay
+"is removed when you sign out of LibraOS or switch accounts", and pairing directly "keeps working without the
+relay". Source strings outside catalogs (literal names, server messages) are not checked by this script.
+
 ## Separate decisions, not made here
 
 - The `t3` command, `T3CODE_*` variables, `t3code.*` storage keys and telemetry attributes, the `t3code://` and
   `t3-thread://` link schemes, the `t3-code` theme id and the `hermes mcp login t3code` server name are unchanged.
 - `T3_PROJECT_FILE_SCHEMA_URL` (`https://t3.codes/schema/t3.json`) is an id written into users' t3.json files.
-- The rebase committer email `noreply@t3.codes`.
 
 ## Windows
 
@@ -271,7 +287,7 @@ The current per-file lines for the 2026-12-02 sync are in [the sync record](sync
 - `packages/source-control-forgejo/src/server/ForgejoPullRequestProvider.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/source-control-gitcafe/src/server/GitCafePullRequestProvider.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/source-control-github/src/server/GitHubAppSignIn.ts`: product name in sentences (messages, errors, labels or comments).
-- `packages/source-control-github/src/server/githubStackRebase.ts`: rebase committer name is AgentD Desktop (email `noreply@t3.codes` kept, see below).
+- `packages/source-control-github/src/server/githubStackRebase.ts`: rebase committer name is AgentD Desktop (the email is ours since [884](884-remaining-t3-names.md)).
 - `packages/source-control-github/src/shared/definition.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/ssh/src/auth.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/ssh/src/tunnel.ts`: remote launch script messages say AgentD Desktop server.
@@ -279,3 +295,14 @@ The current per-file lines for the 2026-12-02 sync are in [the sync record](sync
 
 - `apps/{web,desktop,mobile}/src/i18n/translations/*.json`: regenerated with `vp run i18n:generate`; every new `zh` key has Chinese text (old translations reused with the new name, the rest translated by hand).
 - Left as "T3": legacy profile names (migration), the upstream GitHub app name, `T3 Connect` (upstream's relay service), and the `t3` CLI command in messages.
+
+### #528
+
+- `apps/web/src/components/chat/McpSignInCard.tsx`, `settings/McpServerDialog.tsx`, `settings/ToolsSettingsPanel.tsx`, `settings/ReadAloudSettingsSection.tsx`, `settings/RenameEnvironmentDialog.tsx`, `cloud/HostRequests.tsx`: product name in sentences.
+- `apps/web/src/components/settings/EnvironmentRoutesList.tsx`, `apps/mobile/src/features/settings/EnvironmentRoutesSection.tsx`: the paired-route sentences name LibraOS and the relay instead of T3 Connect.
+- `apps/mobile/src/features/settings/ReadAloudSection.tsx`, `features/cloud/HostRequestsSection.tsx`: product name in sentences.
+- `apps/mobile-nitro/src/features/{browser/LocalPreviewScreen,connection/ConnectDeviceApprovalCoordinator,home/HostPressurePill,issues/IssuesScreen,settings/LabsScreen,thread/QueueSheet,thread/Timeline}.tsx`, `ui/uikit.ts`: product name in sentences that land in apps/mobile's catalogs.
+- `apps/desktop/src/window/DesktopFrontendPages.ts`, `src/app/DesktopCustomFrontend.ts`: product name in sentences.
+- `packages/shared/src/speechCopy.ts`: "LibraOS Next requests zero data retention".
+- `apps/server/src/mcp/{McpSignInNotices,McpGatewayHttp,McpClientOAuth}.ts`, `provider/VendorCliInstallation.ts`, `speech/http.ts`, `packages/source-control-github/src/server/GitHubCredentials.ts`: product name in server messages a person or agent reads.
+- `scripts/i18n-check.ts`: also runs the upstream-name check (`scripts/agentd-upstream-names.ts`, allowlist `agentd/upstream-names.allow.json`).

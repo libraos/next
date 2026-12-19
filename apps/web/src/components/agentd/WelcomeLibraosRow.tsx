@@ -18,10 +18,12 @@ import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { libraosBalance, libraosConnection, libraosReadyAgents } from "./libraosAccount.logic";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
+import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 
 /**
- * The welcome page's LibraOS row, shaped like an agent row: one more way to get models, not a
- * preferred agent. Sign in starts the browser sign-in at once; Manage leads to the Gateway screen.
+ * The welcome page's LibraOS row, shaped like an agent row: the account (cloud workers, every
+ * device, models with nothing to install), not a preferred agent. Sign in starts the browser
+ * sign-in at once; Manage leads to the Gateway screen.
  */
 export function WelcomeLibraosRow({
   environmentId,
@@ -42,6 +44,7 @@ export function WelcomeLibraosRow({
   const connection = libraosConnection(gateway);
   const balance = libraosBalance(credits, credits.data?.plan != null);
   const member = useLibraosMemberLines(credits.data);
+  const missingScope = useMissingUsageScopeLine();
   const link = (action: string) => (
     <Button
       className="shrink-0"
@@ -71,7 +74,9 @@ export function WelcomeLibraosRow({
       break;
     case "signedOut":
       lines = (
-        <Line>{gt`No agent to install. Use models through LibraOS Gateway, pay as you go.`}</Line>
+        <Line>
+          {gt`One account for cloud workers that keep going while this computer is off, all your computers and your phone, and models with no agent to install.`}
+        </Line>
       );
       action = (
         <Button
@@ -87,7 +92,12 @@ export function WelcomeLibraosRow({
       );
       break;
     case "rejected":
-      lines = <Line tone="error">{gt`LibraOS Gateway rejected this key`}</Line>;
+      // Only the Gateway route refused the key: the account's workers and devices do not use it.
+      lines = (
+        <Line tone="warning">
+          {gt`LibraOS Gateway models are unavailable: the Gateway rejected this key.`}
+        </Line>
+      );
       action = link(gt({ context: "verb, connects the LibraOS Gateway again" })`Reconnect`);
       break;
     case "connected": {
@@ -96,13 +106,12 @@ export function WelcomeLibraosRow({
         ready.gateway.length === 0
           ? null
           : gt`${{ agents: new Intl.ListFormat(locale, { type: "conjunction" }).format(ready.gateway) }} ready, nothing to install`;
+      const memberLine = member === null ? null : (member.limit ?? member.plan);
       const money =
         member !== null ? (
-          <Line tone={member.reached ? "warning" : "muted"}>
-            {member.reached && member.limit !== null
-              ? `${member.paidBy} · ${member.limit}`
-              : member.paidBy}
-          </Line>
+          memberLine === null ? null : (
+            <Line tone={member.reached ? "warning" : "muted"}>{memberLine}</Line>
+          )
         ) : balance.kind === "usedUp" ? (
           <Line tone="warning">{gt`Credits used up. Buy credits to use LibraOS Gateway.`}</Line>
         ) : balance.kind === "low" || balance.kind === "ok" ? (
@@ -112,7 +121,9 @@ export function WelcomeLibraosRow({
         ) : balance.kind === "reading" ? (
           <Line>{gt`Reading balance…`}</Line>
         ) : balance.kind === "failed" ? (
-          <Line>{gt`Balance unavailable`}</Line>
+          <Line tone={credits.missingScope ? "warning" : "muted"}>
+            {credits.missingScope ? missingScope : gt`Balance unavailable`}
+          </Line>
         ) : null;
       lines = (
         <>

@@ -29,7 +29,14 @@ const connectConfig: DesktopBridge["connectConfig"] =
   clerkPublishableKey && clerkJwtTemplate && relayUrl
     ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }
     : null;
+// Where a host downloads this version's server archive, and the SHA-256 of each archive (the
+// release's SHA256SUMS lines for them). Empty outside a release build: SSH hosts then need
+// T3CODE_RELEASE_BASE_URL and are checked against that source's own checksum file.
+const releaseBaseUrl = repoEnv.T3CODE_BUILD_RELEASE_BASE_URL?.trim() ?? "";
+const cliArchiveSha256Sums = repoEnv.T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS?.trim() ?? "";
 const publicConfigDefine = {
+  __T3CODE_BUILD_RELEASE_BASE_URL__: JSON.stringify(releaseBaseUrl),
+  __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__: JSON.stringify(cliArchiveSha256Sums),
   __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(clerkPublishableKey ?? ""),
   __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),
 };

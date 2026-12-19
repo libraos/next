@@ -2,11 +2,12 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderOptionSelection,
+  type ServerProvider,
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { useState } from "react";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -18,6 +19,25 @@ import {
   describeComposerEffort,
 } from "./ComposerModelEffort";
 import type { TraitsSelectionInput } from "./TraitsPicker";
+
+const libraosSignIn = vi.hoisted(() => ({
+  current: { plan: false as boolean | null, keyFromSignIn: true as boolean | null },
+}));
+// agentd reads the LibraOS sign-in; each test says whether its account has a plan allowance and
+// whether the Gateway agents' key was made by signing in.
+vi.mock("../agentd/useLibraosLimitAccount", () => ({
+  useLibraosLimitAccount: () => null,
+  useLibraosSignInFacts: () => libraosSignIn.current,
+}));
+/** The LibraOS account has, or lacks, a plan allowance until the test ends. */
+function withLibraosPlan(plan: boolean | null, keyFromSignIn: boolean | null = true): Disposable {
+  libraosSignIn.current = { plan, keyFromSignIn };
+  return {
+    [Symbol.dispose]() {
+      libraosSignIn.current = { plan: false, keyFromSignIn: true };
+    },
+  };
+}
 
 // Shaped like Devin over ACP: its session mode comes first, and its reasoning id is its own.
 const models: ReadonlyArray<ServerProviderModel> = [
@@ -129,34 +149,44 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
 });
 
-it("explains Standard, Fast and Ultracode where they are picked", async () => {
-  const model: ServerProviderModel = {
-    slug: "claude-opus-5-5",
-    name: "Claude Opus 5.5",
-    isCustom: false,
-    capabilities: createModelCapabilities({
-      optionDescriptors: [
-        { id: "fastMode", label: "Fast Mode", type: "boolean" },
-        { id: "ultracode", label: "Ultracode", type: "boolean" },
-      ],
-    }),
-  };
-  await using screen = await render(
+const speedModel: ServerProviderModel = {
+  slug: "claude-opus-5-5",
+  name: "Claude Opus 5.5",
+  isCustom: false,
+  capabilities: createModelCapabilities({
+    optionDescriptors: [
+      { id: "fastMode", label: "Fast Mode", type: "boolean" },
+      { id: "ultracode", label: "Ultracode", type: "boolean" },
+    ],
+  }),
+};
+
+function renderSpeedFooter(provider: Pick<ServerProvider, "instanceId" | "auth">) {
+  return render(
     <ComposerPickerFooter
       traits={{
         provider: ProviderDriverKind.make("claudeAgent"),
-        instanceId: ProviderInstanceId.make("claudeAgent"),
-        models: [model],
-        model: model.slug,
+        instanceId: provider.instanceId,
+        models: [speedModel],
+        model: speedModel.slug,
         modelOptions: [],
         onModelOptionsChange: () => {},
       }}
+      environmentId={null}
+      provider={provider}
       runtimeMode="full-access"
       runtimeModeOptions={[]}
       onRuntimeModeChange={() => {}}
     />,
     { router: false }, // no routes involved
   );
+}
+
+it("explains Standard, Fast and Ultracode where they are picked", async () => {
+  await using screen = await renderSpeedFooter({
+    instanceId: ProviderInstanceId.make("claudeAgent"),
+    auth: { status: "authenticated", type: "apiKey", label: "Claude API Key" },
+  });
   const standard = screen.getByRole("radio", { name: "Standard" });
   const fast = screen.getByRole("radio", { name: "Fast" });
   const ultracode = screen.getByRole("button", { name: "Ultracode" });
@@ -174,4 +204,74 @@ it("explains Standard, Fast and Ultracode where they are picked", async () => {
   await expect.element(standardDescription).not.toBeInTheDocument();
   await ultracode.hover();
   await expect.element(page.getByText(/Uses many times the tokens/)).toBeVisible();
+});
+
+it.each([
+  {
+    route: "a subscription",
+    instanceId: "claudeAgent",
+    auth: { status: "authenticated", type: "team", label: "Claude Team Subscription" },
+    plan: false,
+    fast: /faster output\. Uses your subscription's quota faster/,
+    line: "Billed to Claude Team subscription",
+  },
+  {
+    route: "a LibraOS plan",
+    instanceId: "libraosClaude",
+    auth: { status: "authenticated" },
+    plan: true,
+    fast: /faster output\. Uses your LibraOS plan allowance faster/,
+    line: "Uses your LibraOS plan allowance",
+  },
+  {
+    route: "LibraOS credits",
+    instanceId: "libraosClaude",
+    auth: { status: "authenticated" },
+    plan: false,
+    fast: /faster output, at a higher price per token/,
+    line: "Billed per token from LibraOS credits",
+  },
+  {
+    route: "an API key",
+    instanceId: "claudeAgent",
+    auth: { status: "authenticated", type: "apiKey", label: "Claude API Key" },
+    plan: false,
+    fast: /faster output, at a higher price per token/,
+    line: "Billed per token (Claude API Key)",
+  },
+  {
+    route: "a relay nobody can tell about",
+    instanceId: "claudeAgent",
+    auth: { status: "authenticated", endpoint: "https://relay.example.com" },
+    plan: true,
+    fast: /faster output\. Costs more than Standard/,
+    line: null,
+  },
+  {
+    route: "a custom gateway at the LibraOS Gateway, while the sign-in has a plan",
+    instanceId: "gw-acme-claude",
+    auth: { status: "authenticated", type: "customEndpoint", endpoint: "https://api.libraos.com" },
+    plan: true,
+    fast: /faster output\. Costs more than Standard/,
+    line: "Billed to the LibraOS account that owns this key",
+  },
+  {
+    route: "a pasted Gateway key, while the sign-in has a plan",
+    instanceId: "libraosClaude",
+    auth: { status: "authenticated" },
+    plan: true,
+    fromSignIn: false,
+    fast: /faster output\. Costs more than Standard/,
+    line: "Billed to the LibraOS account that owns this key",
+  },
+] as const)("says what Fast costs and who pays on $route", async (billing) => {
+  using _plan = withLibraosPlan(billing.plan, "fromSignIn" in billing ? billing.fromSignIn : true);
+  await using screen = await renderSpeedFooter({
+    instanceId: ProviderInstanceId.make(billing.instanceId),
+    auth: billing.auth,
+  });
+  const line = document.querySelector("[data-model-billing-line]");
+  expect(line?.textContent ?? null).toBe(billing.line);
+  await screen.getByRole("radio", { name: "Fast" }).hover();
+  await expect.element(page.getByText(billing.fast)).toBeVisible();
 });

@@ -17,4 +17,4 @@ Once per platform:
 
 - [ ] A fresh install, before and after pairing, makes no request except to the paired host (watch it with a proxy or the host's firewall log).
 - [ ] The first screen asks to pair with your computer and says how.
-- [ ] Settings → Notifications says notifications arrive while LibraOS Next is open.
+- [ ] Signed out, Settings → Notifications says signing in to LibraOS brings notifications while the app is closed; signed in, it points to the account page's switch, and with the phone locked a finished or waiting agent arrives as a notification.

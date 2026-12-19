@@ -83,6 +83,7 @@ import {
 import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { EngineRouteScreen } from "./features/engine/EngineRouteScreen";
+import { EngineTaskRouteScreen } from "./features/engine/EngineTaskScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
@@ -117,6 +118,8 @@ import {
   SettingsSourceControlProviderRouteScreen,
 } from "./features/settings/SettingsSourceControlDetailRouteScreens";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
+import { SettingsAccountRouteScreen } from "./features/agentd/account/AccountRouteScreen";
+import { SettingsDeleteAccountRouteScreen } from "./features/agentd/account/DeleteAccountRouteScreen";
 import { SettingsFollowUpRouteScreen } from "./features/settings/SettingsFollowUpRouteScreen";
 import { SettingsLanguageRouteScreen } from "./features/settings/SettingsLanguageRouteScreen";
 import {
@@ -179,6 +182,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
   SettingsEngine: "LibraOS Engine",
+  SettingsEngineTask: msg("Task"),
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
   SettingsSourceControlProvider: msg({
@@ -205,6 +209,8 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsKeyboard: msg("Keyboard"),
   SettingsVoice: msg("Voice"),
   SettingsFollowUp: msg({ context: "noun, settings page title" })`Chat`,
+  SettingsAccount: msg("LibraOS account"),
+  SettingsDeleteAccount: msg("Delete account"),
   SettingsScheduledTasks: msg("Scheduled tasks"),
   SettingsScheduledTaskNew: msg("New scheduled task"),
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
@@ -265,6 +271,11 @@ const SETTINGS_SCREENS = {
   SettingsEngine: createNativeStackScreen({
     screen: EngineRouteScreen,
     linking: "settings/engine/:environmentId",
+    options: settingsPage(),
+  }),
+  SettingsEngineTask: createNativeStackScreen({
+    screen: EngineTaskRouteScreen,
+    linking: "settings/engine/:environmentId/task/:id",
     options: settingsPage(),
   }),
   // Old links to New threads and Agent behavior open Threads, which absorbed them.
@@ -388,6 +399,15 @@ const SETTINGS_SCREENS = {
   SettingsFollowUp: createNativeStackScreen({
     screen: SettingsFollowUpRouteScreen,
     linking: "settings/follow-ups",
+    options: settingsPage(),
+  }),
+  SettingsAccount: createNativeStackScreen({
+    screen: SettingsAccountRouteScreen,
+    linking: "settings/account",
+    options: settingsPage(),
+  }),
+  SettingsDeleteAccount: createNativeStackScreen({
+    screen: SettingsDeleteAccountRouteScreen,
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({

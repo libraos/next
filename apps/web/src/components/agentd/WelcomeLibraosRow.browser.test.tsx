@@ -113,11 +113,13 @@ const mount = (
   );
 };
 
-it("signed out, offers models without an agent to install and Sign in starts the sign-in", async () => {
+it("signed out, describes the account and Sign in starts the sign-in", async () => {
   await using _screen = await mount({ connected: false, refusal: null });
   await expect
     .element(
-      page.getByText("No agent to install. Use models through LibraOS Gateway, pay as you go."),
+      page.getByText(
+        "One account for cloud workers that keep going while this computer is off, all your computers and your phone, and models with no agent to install.",
+      ),
     )
     .toBeVisible();
   await page.getByRole("button", { name: "Sign in: LibraOS" }).click();
@@ -146,9 +148,14 @@ it("is checking until the status is in, and offers Retry when it cannot be read"
   expect(state.refreshStatus).toHaveBeenCalledOnce();
 });
 
-it("does not call a key the Gateway rejects connected, and offers Reconnect, not credits", async () => {
+it("marks only the Gateway route unavailable for a rejected key, and offers Reconnect, not credits", async () => {
   await using _screen = await mount({ connected: true, refusal: "Invalid API key" }, balance(5));
-  await expect.element(page.getByText("LibraOS Gateway rejected this key")).toBeVisible();
+  await expect
+    .element(
+      page.getByText("LibraOS Gateway models are unavailable: the Gateway rejected this key."),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText(/rejected/)).not.toHaveClass(/text-destructive/);
   await expect.element(page.getByText(/Connected/)).not.toBeInTheDocument();
   await expect
     .element(page.getByRole("link", { name: "Reconnect: LibraOS" }))
@@ -184,4 +191,29 @@ it("at zero says the credits are used up, with Buy credits for the owner", async
 it("connected with no balance from Console, says only that it is connected", async () => {
   await using _screen = await mount({ connected: true, refusal: null }, null);
   await expect.element(page.getByText("Connected", { exact: true })).toBeVisible();
+});
+
+it("for a team member shows their limit, else the plan, never who pays", async () => {
+  const member = (memberLimit: { limitPercent: number; usedPercent: number } | null) =>
+    ({
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: {
+        name: "Team",
+        memberLimit: memberLimit === null ? null : { ...memberLimit, resetsAt: null },
+      },
+    }) satisfies LibraosGatewayCredits;
+  {
+    await using screen = await mount({ connected: true, refusal: null }, member(null));
+    await expect.element(page.getByText("Plan: Team", { exact: true })).toBeVisible();
+    expect(screen.container.textContent).not.toMatch(/paid by|owner@example\.com/i);
+  }
+  await using screen = await mount(
+    { connected: true, refusal: null },
+    member({ limitPercent: 25, usedPercent: 40 }),
+  );
+  await expect
+    .element(page.getByText("Your limit: 25% of the monthly allowance, 40% used", { exact: true }))
+    .toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/paid by|Plan: Team/i);
 });

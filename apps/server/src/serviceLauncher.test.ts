@@ -400,6 +400,8 @@ setInterval(() => {}, 1_000);
             "t3_boot_service_unit=bad",
             "T3_SERVICE_LAUNCHER_CONTEXT=bad",
             "t3_service_launcher_context=bad",
+            "LIBRAOS_NEXT_HOME=/bad",
+            "libraos_next_home=/bad",
           ].join("\n"),
         );
         assert.deepEqual(yield* Effect.promise(() => readServiceEnvironment(root, inherited)), {

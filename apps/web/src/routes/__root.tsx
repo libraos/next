@@ -19,7 +19,9 @@ import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost, UseInAnotherAppDialogHost } from "../components/LazyRootDialogs";
 import { AgentdSetupDialogHost } from "../components/agentd/AgentdSetupDialog";
+import { AgentdWorkspaceRoutesCleanup } from "../components/agentd/AgentdWorkspaceRoutesCleanup";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
+import { CloudRunConfirmHost } from "../components/agentd/CloudRunConfirm";
 import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
 import { ThreadGroupDialogHost } from "../components/ThreadGroupDialog";
 import { ThreadPopoutHost } from "../components/ThreadPopoutHost";
@@ -38,6 +40,8 @@ import { DesktopWebLinkCoordinator } from "../components/desktop/DesktopWebLinkC
 import { RunningThreadKeepAlive } from "../components/desktop/RunningThreadKeepAlive";
 import { ReopenClosedViewShortcut } from "../components/ReopenClosedViewShortcut";
 import { ProjectCloneToastCoordinator } from "../components/ProjectCloneToastCoordinator";
+import { AccountSessionCoordinator } from "../components/agentd/account/AccountSessionCoordinator";
+import { RelayArrivalsCoordinator } from "../components/agentd/relay/RelayArrivalsCoordinator";
 import { ConnectDeviceApprovalCoordinator } from "../components/ConnectDeviceApprovalCoordinator";
 import { hasCloudPublicConfig } from "../cloud/publicConfig";
 import { ChatGptWelcomeCoordinator } from "../components/settings/ChatGptWelcomeCoordinator";
@@ -218,9 +222,13 @@ function RootRouteBranch() {
       <ThreadWorkspaceDialogHost />
       <ProjectCloneToastCoordinator />
       {hasCloudPublicConfig() ? <ConnectDeviceApprovalCoordinator /> : null}
+      {primaryEnvironmentAuthenticated ? <RelayArrivalsCoordinator /> : null}
+      <AccountSessionCoordinator />
       <AddProjectToMachineDialogHost />
+      <CloudRunConfirmHost />
       <UseInAnotherAppDialogHost />
       {primaryEnvironmentAuthenticated ? <AgentdSetupDialogHost /> : null}
+      {primaryEnvironmentAuthenticated ? <AgentdWorkspaceRoutesCleanup /> : null}
       {import.meta.env.DEV && primaryEnvironmentAuthenticated ? <DevReplayHost /> : null}
     </>
   );

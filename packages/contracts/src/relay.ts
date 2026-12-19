@@ -71,6 +71,8 @@ export const RelayDeviceRegistrationRequest = Schema.Struct({
   pushToken: Schema.optional(TrimmedNonEmptyString),
   pushToStartToken: Schema.optional(TrimmedNonEmptyString),
   preferences: RelayAgentAwarenessPreferences,
+  /** Notifications say only that an agent needs the person or finished, without names. */
+  hideContent: Schema.optional(Schema.Boolean),
 }).check(
   Schema.makeFilter((device) =>
     device.platform === "ios"
@@ -884,11 +886,25 @@ export const RelayEnvironmentUnlinkParams = Schema.Struct({
 });
 export type RelayEnvironmentUnlinkParams = typeof RelayEnvironmentUnlinkParams.Type;
 
+/**
+ * A LibraOS Console connect answer's route through its end-to-end encrypted relay, the same one a
+ * scanned pairing link carries; the client pairs through it instead of the managed endpoint.
+ */
+export const RelayEnvironmentRelayRoute = Schema.Struct({
+  relayUrl: TrimmedNonEmptyString,
+  hostId: TrimmedNonEmptyString,
+  hostKey: TrimmedNonEmptyString,
+  deviceToken: TrimmedNonEmptyString,
+  libraos: Schema.optional(Schema.Boolean),
+});
+export type RelayEnvironmentRelayRoute = typeof RelayEnvironmentRelayRoute.Type;
+
 export const RelayEnvironmentConnectResponse = Schema.Struct({
   environmentId: EnvironmentId,
   endpoint: RelayManagedEndpoint,
   credential: TrimmedNonEmptyString,
   expiresAt: TrimmedNonEmptyString,
+  relayRoute: Schema.optional(RelayEnvironmentRelayRoute),
 });
 export type RelayEnvironmentConnectResponse = typeof RelayEnvironmentConnectResponse.Type;
 

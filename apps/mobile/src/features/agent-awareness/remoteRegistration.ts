@@ -30,6 +30,7 @@ import { runtime } from "../../lib/runtime";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { MobilePreferencesStore, type Preferences } from "../../persistence/mobile-preferences";
+import { libraosConsoleOrigin } from "../agentd/account/consoleOrigin";
 import * as MobileStorage from "../../persistence/mobile-storage";
 import {
   clearAgentAwarenessRegistrationRecord,
@@ -173,12 +174,7 @@ function mergeAgentAwarenessRegistrationPreferences(
 }
 
 function readRelayConfig(): { readonly url: string } | null {
-  const relayUrl = resolveCloudPublicConfig().relay.url;
-  if (!relayUrl) {
-    return null;
-  }
-
-  return { url: relayUrl };
+  return { url: resolveCloudPublicConfig().relay.url || libraosConsoleOrigin };
 }
 
 function canRegisterRemoteLiveActivities(): boolean {
@@ -200,6 +196,7 @@ export function setAgentAwarenessRelayTokenProvider(
   provider: (() => Promise<string | null>) | null,
   identity?: string,
 ): void {
+  const wasSignedIn = relayTokenProvider !== null;
   const isExistingIdentity =
     provider !== null &&
     !shouldRegisterAgentAwarenessDeviceForProvider(relayTokenProviderIdentity, identity);
@@ -230,7 +227,10 @@ export function setAgentAwarenessRelayTokenProvider(
       activeLiveActivityRegistrationRetry = null;
     }
     // Signed-out activities would be orphaned because the relay can no longer update or end them.
-    endLocalLiveActivities("live activity cleanup after cloud sign-out failed");
+    // Only a sign-out has any: listing them is a synchronous ActivityKit call on the JS thread,
+    // and at launch, where every signed-out start lands here, one liveactivitiesd never answers
+    // keeps the app from rendering at all.
+    if (wasSignedIn) endLocalLiveActivities("live activity cleanup after cloud sign-out failed");
     publishWidget({ kind: "signed-out" });
     setRegistrationStatus("unknown");
     void clearAgentAwarenessRegistrationRecord().catch((error: unknown) => {
@@ -385,6 +385,7 @@ function registrationSignature(body: RelayDeviceRegistrationRequest): string {
     body.preferences.notifyOnInput,
     body.preferences.notifyOnCompletion,
     body.preferences.notifyOnFailure,
+    body.hideContent === true,
   ].join("|");
 }
 

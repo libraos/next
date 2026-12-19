@@ -1,5 +1,6 @@
-import type { ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
+import type { ModelSelection, ProviderDriverKind, ServerProvider } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
+import { composerModelSource } from "@t3tools/client-runtime/providerSubProviders";
 import {
   buildTraitsTriggerDisplay,
   getPromptControlledTraits,
@@ -14,6 +15,9 @@ export function ComposerModelControl(props: {
   readonly modelOption: ModelOption | null;
   readonly selection: ModelSelection | null;
   readonly provider: ProviderDriverKind | undefined;
+  /** The selection's provider among all of them: names whose models these are. */
+  readonly providerSnapshot?: ServerProvider | null | undefined;
+  readonly providers?: ReadonlyArray<ServerProvider> | undefined;
   readonly reportedSelection?: ModelSelection | null | undefined;
   readonly prompt: string;
   readonly surfaceColor: string;
@@ -52,12 +56,30 @@ export function ComposerModelControl(props: {
       })
     : null;
   const shortLabel = props.modelOption?.shortName ?? label;
+  const source =
+    props.providerSnapshot && props.providers
+      ? composerModelSource(props.providerSnapshot, props.providers)
+      : null;
+  const sourceName =
+    source === null
+      ? null
+      : source.kind === "libraos"
+        ? "LibraOS"
+        : source.kind === "gateway" || source.kind === "plan"
+          ? source.name
+          : source.kind === "subscription"
+            ? gt`Subscription`
+            : source.kind === "apiKey"
+              ? gt`API key`
+              : gt`Your sign-in`;
+  // The source takes the name's place: with several sources it tells more than the account.
+  const nameLabel = sourceName ?? providerNameLabel;
   return (
     <ComposerInlineControl
       accessibilityLabel={[
         gt`Model and reasoning settings`,
         label,
-        badge?.showBadge ? badge.displayName : null,
+        sourceName ?? (badge?.showBadge ? badge.displayName : null),
         summary,
       ]
         .filter(Boolean)
@@ -84,12 +106,12 @@ export function ComposerModelControl(props: {
           />
         )
       }
-      label={providerNameLabel ?? shortLabel}
-      labelEllipsizeMode={providerNameLabel ? "middle" : undefined}
+      label={nameLabel ?? shortLabel}
+      labelEllipsizeMode={nameLabel ? "middle" : undefined}
       iconOnly={props.iconOnly}
-      suffixWidth={providerNameLabel ? 96 : undefined}
+      suffixWidth={nameLabel ? 96 : undefined}
       suffix={
-        providerNameLabel ? (
+        nameLabel ? (
           <Text
             className={
               props.size === "large"

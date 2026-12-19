@@ -13,7 +13,7 @@ import * as Option from "effect/Option";
 import { mintRelayDeviceToken } from "./relayApi.ts";
 import {
   loadOrCreateHostKey,
-  readRelayConfig,
+  readActiveRelayConfig,
   recordPairingCode,
   toBase64Url,
 } from "./relayStore.ts";
@@ -43,7 +43,7 @@ export interface RelayPairingRoute {
  */
 const mintRelayPairingRoute = async (input: RelayPairingInput): Promise<RelayPairingRoute> => {
   try {
-    const config = await readRelayConfig(input.stateDir);
+    const config = await readActiveRelayConfig(input.stateDir);
     if (config === null) return {};
     if (config.hostId === null) {
       return {

@@ -3,13 +3,18 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   type AgentdWorkspaceDefaults,
+  type AgentdWorkspaceMachine,
 } from "@t3tools/contracts";
-import { expect, it, vi } from "vite-plus/test";
+import { relayBaseUrl } from "@t3tools/relay-session/route";
+import type { ReactNode } from "react";
+import { expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { fakeTimers, render, stubGlobal } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+
+type Leftovers = Extract<AgentdWorkspaceMachine, { kind: "cleanup" }>["workspaces"];
 
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -23,11 +28,29 @@ const fake = vi.hoisted(() => {
       for (const listener of listeners) listener();
     },
     run: vi.fn(),
+    machineRun: vi.fn(),
     keyRun: vi.fn(),
     accessRun: vi.fn(),
     disclosureRun: vi.fn(),
     refreshed: vi.fn(),
     listRefreshed: vi.fn(),
+    // The GitHub repository of the project the page opened over.
+    project: null as string | null,
+    /** The LibraOS status; null while unread, which never asks to sign in. */
+    libraos: null as { connected: boolean; account?: { email: string } | null } | null,
+    signIn: vi.fn(),
+    /** Engine's cloud account read; `problem: "setup"` is an Engine never given the account. */
+    cloud: null as {
+      supported: boolean;
+      problem: string | null;
+      canConfigure?: boolean;
+      setupUrl?: string | null;
+    } | null,
+    signInStart: vi.fn(),
+    readComputers: vi.fn(),
+    /** The workspace relay registration the server reports for a card's status read. */
+    registered: null as string | null,
+    leftovers: [] as Leftovers,
   };
   return fake;
 });
@@ -43,6 +66,7 @@ vi.mock("~/lib/agentdState", async () => {
   return {
     agentdEnvironment: {
       workspaceAction: { permissionAtom: () => allowed },
+      workspaceMachine: { machine: true, permissionAtom: () => allowed },
       workspaceGatewayKey: { key: true },
       workspaceAgentAccess: { access: true, permissionAtom: () => allowed },
       workspaceAgentAccessDisclosure: { disclosure: true },
@@ -56,20 +80,99 @@ vi.mock("~/lib/agentdState", async () => {
       refresh: fake.listRefreshed,
     }),
     useAgentdWorkspaceDefaults: () => ({ data: fake.defaults, refresh: fake.refreshed }),
+    useAgentdCloudAccount: () => ({ data: fake.cloud, refresh: fake.refreshed }),
+    useAgentdCloudSetup: (cwd: string | null) => ({
+      data: cwd === null ? null : { project: fake.project },
+    }),
+  };
+});
+vi.mock("~/lib/libraosGatewayState", () => ({
+  useLibraosGateway: () => ({ data: fake.libraos }),
+  useLibraosSignIn: () => ({ canChange: true, view: null, start: fake.signIn }),
+  useLibraosGatewayCommands: () => ({
+    canChange: true,
+    signInStart: fake.signInStart,
+    signInWait: () => new Promise(() => {}),
+    signInCancel: vi.fn(),
+  }),
+  openLibraosSignInPage: () => {},
+}));
+vi.mock("./taskPlan", () => ({ useModalReturnDirectory: () => "/repo" }));
+vi.mock("~/state/environments", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/environments")>()),
+  usePrimaryEnvironmentId: () => here,
+}));
+vi.mock("./account/consoleAccount", async (importOriginal) => {
+  const { Atom } = await import("effect/reactivity");
+  const account = {
+    _tag: "SignedIn",
+    accountId: "tenant-a:ana@example.com",
+    email: "Ana@Example.com",
+    workspace: "",
+  };
+  return {
+    ...(await importOriginal<typeof import("./account/consoleAccount")>()),
+    consoleAccountStateAtom: Atom.make(account),
+  };
+});
+vi.mock("./account/consoleAccountCommands", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./account/consoleAccountCommands")>()),
+  readWorkspaceAccountComputers: { readComputers: true },
+}));
+// Stubbed whole: it and AgentdWorkspaceAccess import each other, and a partial mock of one in a
+// cycle hangs the run.
+vi.mock("./AgentdWorkspaceCredentials", () => ({ AgentdWorkspaceCredentials: () => null }));
+// A running card's Terminal, dash and Credentials, down to the update its credentials report.
+vi.mock("./AgentdWorkspaceAccess", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./AgentdWorkspaceAccess")>();
+  return {
+    ...real,
+    AgentdWorkspaceAccess: (props: {
+      name: string;
+      open?: boolean;
+      details?: ReactNode;
+      onCredentialUpdated?: (
+        item: "git-identity" | "github-token" | "model-key",
+        action: "set" | "copy" | "clear",
+      ) => void;
+    }) =>
+      props.open ? (
+        <real.WorkspaceDetails name={props.name}>
+          <button type="button" onClick={() => props.onCredentialUpdated?.("git-identity", "set")}>
+            Set {props.name} git identity
+          </button>
+          <button type="button" onClick={() => props.onCredentialUpdated?.("github-token", "set")}>
+            Set {props.name} GitHub
+          </button>
+          <button
+            type="button"
+            onClick={() => props.onCredentialUpdated?.("github-token", "clear")}
+          >
+            Clear {props.name} GitHub
+          </button>
+          {props.details}
+        </real.WorkspaceDetails>
+      ) : null,
   };
 });
 vi.mock("~/state/use-atom-command", () => ({
-  useAtomCommand: (command: { key?: boolean; access?: boolean; disclosure?: boolean }) =>
-    command.key
-      ? fake.keyRun
-      : command.access
-        ? fake.accessRun
-        : command.disclosure
-          ? fake.disclosureRun
-          : fake.run,
+  useAtomCommand: (command: {
+    key?: boolean;
+    access?: boolean;
+    disclosure?: boolean;
+    machine?: boolean;
+    readComputers?: boolean;
+  }) => {
+    if (command.readComputers) return fake.readComputers;
+    if (command.key) return fake.keyRun;
+    if (command.access) return fake.accessRun;
+    if (command.disclosure) return fake.disclosureRun;
+    return command.machine ? fake.machineRun : fake.run;
+  },
 }));
 
 import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
+import { libraosConsoleOrigin } from "./libraosConsole";
 
 const here = EnvironmentId.make("env-here");
 const READ: Extract<AgentdWorkspaceDefaults, { state: "read" }> = {
@@ -86,9 +189,21 @@ const READ: Extract<AgentdWorkspaceDefaults, { state: "read" }> = {
   reason: null,
 };
 
-function setup(defaults: AgentdWorkspaceDefaults, workspaces: AgentdWorkspace[] = []) {
+function setup(
+  defaults: AgentdWorkspaceDefaults,
+  workspaces: AgentdWorkspace[] = [],
+  project: string | null = null,
+  leftovers: Leftovers = [],
+) {
   fake.defaults = defaults;
   fake.workspaces = workspaces;
+  fake.project = project;
+  fake.libraos = null;
+  fake.cloud = null;
+  fake.signInStart.mockReset().mockResolvedValue({
+    _tag: "Success",
+    value: { userCode: "ABCD-1234", verificationUriComplete: "https://console.example/device" },
+  });
   fake.run.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { kind: "error", error: { code: "failed", message: "stand-in" } },
@@ -101,6 +216,21 @@ function setup(defaults: AgentdWorkspaceDefaults, workspaces: AgentdWorkspace[] 
     .mockReset()
     .mockResolvedValue({ _tag: "Success", value: { kind: "unsupported" } });
   fake.listRefreshed.mockReset();
+  fake.readComputers.mockReset().mockResolvedValue({ _tag: "Failure" });
+  fake.leftovers = leftovers;
+  fake.machineRun
+    .mockReset()
+    .mockImplementation(
+      async ({ input }: { input: { action: string; name?: string; done?: string[] } }) => {
+        if (input.action === "status")
+          return {
+            _tag: "Success",
+            value: { kind: "status", name: input.name, environmentId: fake.registered },
+          };
+        fake.leftovers = fake.leftovers.filter((each) => !input.done?.includes(each.key));
+        return { _tag: "Success", value: { kind: "cleanup", workspaces: fake.leftovers } };
+      },
+    );
   return render(
     <AppAtomRegistryProvider>
       <AgentdPageWorkspaces environmentId={here} />
@@ -121,7 +251,12 @@ it("shows the price and the room left, and opens with the default spending limit
 
 it("sends the limit the person typed, and won't open without one", async () => {
   await using _screen = await setup({ ...READ, limitPerDay: null, pricePerHour: null });
-  await expect.element(page.getByText(/The gateway hasn’t named a price\./)).toBeVisible();
+  // No price to state: the line says what is known and never ends a sentence twice.
+  await expect
+    .element(
+      page.getByText("$12.50 available. At the limit the workspace is saved and its disk is kept."),
+    )
+    .toBeVisible();
   const open = page.getByRole("button", { name: "Open workspace" });
   await expect.element(open).toBeDisabled();
   await page.getByLabelText("Spending limit (USD)").fill("7.5");
@@ -129,17 +264,50 @@ it("sends the limit the person typed, and won't open without one", async () => {
   expect(sent()).toEqual([{ name: "dev", action: "open", limit: { per: "day", usd: 7.5 } }]);
 });
 
-it("says why a workspace can't be opened and keeps Open off", async () => {
-  await using _screen = await setup({
-    ...READ,
-    credential: "none",
-    canOpen: false,
-    reason: "no_credential",
-  });
+const NO_SOURCE: AgentdWorkspaceDefaults = {
+  ...READ,
+  credential: "none",
+  gateway: null,
+  canOpen: false,
+  reason: "no_credential",
+};
+const settingsLink = (name: string) => page.getByRole("link", { name });
+
+it("with nothing to open a workspace with, shows no form and points to Settings", async () => {
+  await using _screen = await setup(NO_SOURCE);
   await expect
-    .element(page.getByText("Save a gateway key above to open a workspace."))
+    .element(page.getByText(/Nothing on this computer can open a workspace yet\./))
     .toBeVisible();
-  await expect.element(page.getByRole("button", { name: "Open workspace" })).toBeDisabled();
+  await expect
+    .element(settingsLink("Set it in Settings"))
+    .toHaveAttribute("href", "/settings/workspaces");
+  await expect
+    .element(page.getByRole("button", { name: "Open workspace" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByLabelText("Gateway key", { exact: true })).not.toBeInTheDocument();
+});
+
+it("signed in but Engine was never given the account, finishes the sign-in with no key to type", async () => {
+  await using _screen = await setup(NO_SOURCE);
+  fake.libraos = { connected: true, account: { email: "ana@example.com" } };
+  fake.cloud = {
+    supported: true,
+    problem: "setup",
+    canConfigure: true,
+    setupUrl: "https://cloud-api.libraos.com",
+  };
+  fake.list([]);
+  await expect.element(page.getByText("Sign-in didn’t finish on this computer")).toBeVisible();
+  await expect.element(page.getByLabelText("Gateway key", { exact: true })).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Open workspace" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Finish sign-in" }).click();
+  expect(fake.signInStart).toHaveBeenCalledWith({
+    environmentId: here,
+    input: { purpose: "cloud" },
+  });
+  await expect.element(page.getByText(/finish signing in.*ABCD-1234/)).toBeVisible();
 });
 
 it("says the gateway has workspaces turned off, with no form to open one", async () => {
@@ -156,8 +324,8 @@ it("says the gateway has workspaces turned off, with no form to open one", async
   await expect
     .element(page.getByRole("button", { name: "Open workspace" }))
     .not.toBeInTheDocument();
-  // Another gateway may offer them: its key can still be changed.
-  await expect.element(page.getByRole("button", { name: "Remove key" })).toBeVisible();
+  // Another gateway may offer them: Settings changes it.
+  await expect.element(settingsLink("Change")).toBeVisible();
 });
 
 it("says the same when the gateway refuses an open for having no workspaces", async () => {
@@ -172,46 +340,28 @@ it("says the same when the gateway refuses an open for having no workspaces", as
     .toBeVisible();
 });
 
-it("saves a gateway key from the page and reads the defaults again", async () => {
-  await using _screen = await setup({
-    ...READ,
-    credential: "none",
-    gateway: null,
-    canOpen: false,
-    reason: "no_credential",
-  });
-  const save = page.getByRole("button", { name: "Save key" });
-  await expect.element(save).toBeDisabled();
-  await page.getByLabelText("Gateway address").fill("https://gateway.example.com");
-  await page.getByLabelText("Gateway key", { exact: true }).fill("cg-example-key");
-  await save.click();
-  expect(fake.keyRun.mock.calls.map(([{ input }]) => input)).toEqual([
-    { action: "set", url: "https://gateway.example.com", key: "cg-example-key" },
-  ]);
-  await expect.element(page.getByLabelText("Gateway key", { exact: true })).toHaveValue("");
-  expect(fake.refreshed).toHaveBeenCalledTimes(1);
-});
-
-it("shows Engine's reason when the key isn't saved", async () => {
-  await using _screen = await setup({ ...READ, credential: "none", gateway: null });
-  fake.keyRun.mockResolvedValue({
-    _tag: "Success",
-    value: { kind: "error", error: { code: "failed", message: "The gateway refused the key." } },
-  });
-  await page.getByLabelText("Gateway address").fill("https://gateway.example.com");
-  await page.getByLabelText("Gateway key", { exact: true }).fill("cg-example-key");
-  await page.getByRole("button", { name: "Save key" }).click();
-  await expect.element(page.getByText("The gateway refused the key.")).toBeVisible();
-  expect(fake.refreshed).not.toHaveBeenCalled();
-});
-
-it("names the gateway a saved key is for and removes the key", async () => {
-  await using _screen = await setup({ ...READ, credential: "key_file" });
+it("signed out of LibraOS with no gateway key, says workspaces need the account and names the other way", async () => {
+  await using _screen = await setup(NO_SOURCE);
+  fake.libraos = { connected: false };
+  fake.list([]);
+  await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
+  await expect.element(page.getByText(/keeps running while this computer is off/)).toBeVisible();
+  await page.getByRole("button", { name: "Sign in to LibraOS" }).click();
+  expect(fake.signIn).toHaveBeenCalledOnce();
   await expect
-    .element(page.getByText("Workspaces open with a key for https://gateway.example.com."))
+    .element(page.getByText(/Workspaces can also open on a gateway of your own\./))
     .toBeVisible();
-  await page.getByRole("button", { name: "Remove key" }).click();
-  expect(fake.keyRun.mock.calls.map(([{ input }]) => input)).toEqual([{ action: "clear" }]);
+  await expect.element(page.getByLabelText("Gateway key", { exact: true })).not.toBeInTheDocument();
+});
+
+it("asks for no LibraOS account when another gateway's key opens workspaces", async () => {
+  await using _screen = await setup({ ...READ, credential: "key_file" });
+  fake.libraos = { connected: false };
+  fake.list([]);
+  await expect
+    .element(page.getByText(/New workspaces open on your gateway at gateway\.example\.com\./))
+    .toBeVisible();
+  await expect.element(page.getByText("This needs a LibraOS account")).not.toBeInTheDocument();
 });
 
 it("asks for a name only with an Engine that can't say its defaults", async () => {
@@ -317,7 +467,229 @@ it("shows nothing more after an open with nothing left to set", async () => {
   await expect.element(card.getByText("Still to set inside")).not.toBeInTheDocument();
 });
 
-it("keeps Wake on a saved workspace's card and Remove behind its name and the question", async () => {
+it("checks out the project's repository, or the one typed, in the old-Engine form too", async () => {
+  await using _screen = await setup({ state: "unsupported" }, [], "example/app");
+  const repo = page.getByLabelText("Repository to check out (optional)");
+  await expect.element(repo).toHaveValue("example/app");
+  const open = page.getByRole("button", { name: "Open workspace" });
+  await open.click();
+  await repo.fill("not a repository");
+  await expect
+    .element(page.getByText("Enter the repository as OWNER/REPO, or leave it empty."))
+    .toBeVisible();
+  await expect.element(open).toBeDisabled();
+  await repo.fill("example/other");
+  await page.getByLabelText("New workspace").fill("second");
+  await open.click();
+  expect(sent()).toEqual([
+    { name: "dev", action: "open", repo: "example/app" },
+    { name: "second", action: "open", repo: "example/other" },
+  ]);
+});
+
+it("sends the repository beside the spending limit and the GitHub tick, and none when left empty", async () => {
+  await using _screen = await setup({ ...READ, here: HERE }, [], "example/app");
+  await bring().click();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await page.getByLabelText("Repository to check out (optional)").fill("");
+  await page.getByLabelText("New workspace").fill("second");
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([
+    {
+      name: "dev",
+      action: "open",
+      limit: { per: "day", usd: 20 },
+      repo: "example/app",
+      copyGithub: true,
+    },
+    { name: "second", action: "open", limit: { per: "day", usd: 20 }, copyGithub: true },
+  ]);
+});
+
+const OPENED: AgentdWorkspace = {
+  name: "dev",
+  state: "running",
+  repo: "example/app",
+  problem: null,
+  spentToday: 0,
+  spentMonth: 0,
+  limitPerDay: 20,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: 0.1,
+  currency: "USD",
+  localKey: true,
+};
+
+/** An entry of open's or wake's `to_set`, as the server passes it on. */
+const toSet = (item: "github" | "model_sign_in", reason = `${item} is still to set.`) => ({
+  item,
+  reason,
+  oneOf: true,
+  commands: [],
+});
+
+it("checks the repository out once GitHub is set under Credentials, with nothing to type", async () => {
+  await using _screen = await setup(READ, [], "example/app");
+  fake.run.mockResolvedValueOnce({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [toSet("github"), toSet("model_sign_in")],
+    },
+  });
+  fake.listRefreshed.mockImplementation(() => fake.list([OPENED]));
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/example\/app isn’t checked out in dev yet/)).toBeVisible();
+  await expect.element(page.getByText(/gh repo clone/)).not.toBeInTheDocument();
+
+  fake.run.mockResolvedValueOnce({
+    _tag: "Success",
+    value: { kind: "checked_out", name: "dev", repo: "example/app" },
+  });
+  await page.getByRole("button", { name: "dev", exact: true }).click();
+  await page.getByRole("button", { name: "Set dev GitHub" }).click();
+  await expect.element(page.getByText("example/app is checked out in dev.")).toBeVisible();
+  expect(sent().at(-1)).toEqual({ name: "dev", action: "checkout", repo: "example/app" });
+  await expect.element(page.getByText("github is still to set.")).not.toBeInTheDocument();
+  await expect.element(page.getByText("model_sign_in is still to set.")).toBeVisible();
+});
+
+it("says the ticked GitHub sign-in's checkout is done, with no step left", async () => {
+  await using _screen = await setup({ ...READ, here: HERE }, [], "example/app");
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [],
+      filled: [{ item: "github-token", error: null }],
+      checkout: { error: null },
+    },
+  });
+  await bring().click();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText("example/app is checked out in dev.")).toBeVisible();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+});
+
+it("says why a checkout failed, and tries again on a click", async () => {
+  await using _screen = await setup({ ...READ, here: HERE }, [], "example/app");
+  fake.run.mockResolvedValueOnce({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [],
+      filled: [{ item: "github-token", error: null }],
+      checkout: { error: { code: "failed", message: "Could not resolve to a Repository" } },
+    },
+  });
+  await bring().click();
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText("Could not resolve to a Repository")).toBeVisible();
+  await expect.element(page.getByText(/gh repo clone example\/app/)).toBeVisible();
+
+  fake.run.mockResolvedValueOnce({
+    _tag: "Success",
+    value: { kind: "checked_out", name: "dev", repo: "example/app" },
+  });
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(page.getByText("example/app is checked out in dev.")).toBeVisible();
+  await expect.element(page.getByText("Could not resolve to a Repository")).not.toBeInTheDocument();
+});
+
+it("says nothing more after an open that checked the repository out", async () => {
+  await using _screen = await setup(READ, [], "example/app");
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "workspace", workspace: OPENED, toSet: [toSet("model_sign_in")] },
+  });
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  await expect.element(page.getByText(/Opening dev/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("model_sign_in is still to set.")).toBeVisible();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+});
+
+it("asks only for GitHub's sign-in after a Wake, whose kept disk may hold the checkout", async () => {
+  await using _screen = await setup(READ, [{ ...OPENED, state: "saved" }]);
+  // Engine names GitHub still to set, but says nothing of a checkout the disk kept.
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "workspace",
+      workspace: OPENED,
+      toSet: [toSet("github", "gh inside has no GitHub sign-in."), toSet("model_sign_in")],
+    },
+  });
+  fake.listRefreshed.mockImplementation(() => fake.list([OPENED]));
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  expect(sent()).toEqual([{ name: "dev", action: "wake" }]);
+  const signIn = page.getByText("gh inside has no GitHub sign-in.");
+  await expect.element(signIn).toBeVisible();
+  await expect.element(page.getByText(/isn’t checked out/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/gh repo clone/)).not.toBeInTheDocument();
+
+  // Another credential leaves it; setting GitHub inside answers it.
+  await page.getByRole("button", { name: "dev", exact: true }).click();
+  await page.getByRole("button", { name: "Set dev git identity" }).click();
+  await expect.element(signIn).toBeVisible();
+  await page.getByRole("button", { name: "Set dev GitHub" }).click();
+  await expect.element(signIn).not.toBeInTheDocument();
+  await expect.element(page.getByText("model_sign_in is still to set.")).toBeVisible();
+});
+
+it("checks nothing out when GitHub is cleared, or for a workspace with no repository", async () => {
+  await using _screen = await setup(READ, [OPENED, { ...OPENED, name: "plain", repo: null }]);
+  await page.getByRole("button", { name: "dev", exact: true }).click();
+  await page.getByRole("button", { name: "Clear dev GitHub" }).click();
+  await page.getByRole("button", { name: "plain", exact: true }).click();
+  await page.getByRole("button", { name: "Set plain GitHub" }).click();
+  expect(sent()).toEqual([]);
+});
+
+const ELSEWHERE: AgentdWorkspace = {
+  name: "ui1",
+  state: "running",
+  repo: null,
+  problem: "opened from another computer or Engine root; its SSH key is not here",
+  spentToday: null,
+  spentMonth: null,
+  limitPerDay: null,
+  limitPerMonth: null,
+  limitReached: null,
+  pricePerHour: null,
+  currency: "USD",
+  localKey: false,
+};
+
+it("says once, in its own words, that a workspace was opened elsewhere", async () => {
+  await using _screen = await setup(READ, [
+    ELSEWHERE,
+    { ...ELSEWHERE, name: "here", state: "saved", localKey: true, problem: "Disk full." },
+  ]);
+  await expect
+    .element(
+      page.getByText(
+        "Opened from another computer or another LibraOS Engine. Manage it from there.",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(page.getByText(/its SSH key is not here/)).not.toBeInTheDocument();
+  // A workspace of this computer still shows Engine's problem.
+  await expect.element(page.getByText("Disk full.")).toBeVisible();
+});
+
+it("reads the list again on its own, so a change made elsewhere shows", async () => {
+  using _timers = fakeTimers();
+  await using _screen = await setup(READ, [ELSEWHERE]);
+  expect(fake.listRefreshed).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(fake.listRefreshed).toHaveBeenCalledTimes(1);
+});
+
+it("keeps Wake and Remove on a saved workspace's row, and Remove asks first", async () => {
   await using _screen = await setup(READ, [
     {
       name: "docs",
@@ -335,14 +707,11 @@ it("keeps Wake on a saved workspace's card and Remove behind its name and the qu
     },
   ]);
   await expect.element(page.getByRole("button", { name: "Wake", exact: true })).toBeVisible();
+  // Nothing is left to show behind the name, so it isn't a button.
   await expect
-    .element(page.getByRole("button", { name: "Remove", exact: true }))
+    .element(page.getByRole("button", { name: "docs", exact: true }))
     .not.toBeInTheDocument();
-  await page.getByRole("button", { name: "docs", exact: true }).click();
-  await page
-    .getByRole("region", { name: "Details of docs" })
-    .getByRole("button", { name: "Remove", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
   expect(sent()).toEqual([]);
   await expect.element(page.getByText("Remove the workspace docs?")).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
@@ -363,6 +732,136 @@ const SAVED: AgentdWorkspace = {
   currency: "USD",
   localKey: true,
 };
+
+it("offers Disconnect only on the local workspace when an elsewhere workspace shares its name", async () => {
+  using _desktop = stubGlobal("desktopBridge", {
+    getClientPlatform: () => "linux",
+    getLocalEnvironmentEnabled: async () => false,
+    getLocalEnvironmentBootstraps: async () => [],
+  });
+  fake.registered = "env-workspace";
+  onTestFinished(() => void (fake.registered = null));
+  await using screen = await setup(READ, [SAVED, { ...SAVED, localKey: false }]);
+  const local = screen.getByRole("listitem").first();
+  const elsewhere = screen.getByRole("listitem").last();
+  await expect.element(local.getByRole("button", { name: "Disconnect" })).toBeVisible();
+  await expect.element(elsewhere.getByText(/Opened from another computer/)).toBeVisible();
+  await expect
+    .element(elsewhere.getByRole("button", { name: "Disconnect" }))
+    .not.toBeInTheDocument();
+  expect(fake.machineRun.mock.calls.filter(([call]) => call.input.action === "status")).toEqual([
+    [{ environmentId: here, input: { name: SAVED.name, action: "status" } }],
+  ]);
+});
+
+const LEFTOVER = {
+  key: "docs.0b0c",
+  name: "docs",
+  environmentId: "env-docs",
+  relayHostId: "host-docs",
+  account: { id: "tenant-a:ana@example.com", consoleUrl: libraosConsoleOrigin },
+};
+
+const cleanupCalls = () =>
+  fake.machineRun.mock.calls
+    .map(([call]) => call.input)
+    .filter((input: { action: string }) => input.action === "cleanup");
+
+it("names a workspace whose earlier remote access needs My computers, until the person says it is removed", async () => {
+  await using screen = await setup(READ, [], null, [LEFTOVER]);
+  const notice = screen.getByRole("alert").filter({ hasText: /connection of workspace docs/ });
+  await expect.element(notice).toBeVisible();
+  await expect.element(notice.getByRole("link", { name: "Open My computers" })).toBeVisible();
+  fake.readComputers.mockClear();
+  await notice.getByRole("button", { name: "Check again" }).click();
+  await expect.poll(() => fake.readComputers.mock.calls.length).toBe(1);
+  await notice.getByRole("button", { name: "It’s removed" }).click();
+  await expect.element(notice).not.toBeInTheDocument();
+  expect(cleanupCalls().at(-1)).toEqual({ action: "cleanup", done: [LEFTOVER.key] });
+});
+
+it("names the account to sign in to for an earlier connection of another account", async () => {
+  const { account: _account, ...unknown } = { ...LEFTOVER, key: "old.33", name: "old" };
+  await using screen = await setup(READ, [], null, [
+    { ...LEFTOVER, account: { ...LEFTOVER.account, id: "tenant-b:bo@example.com" } },
+    unknown,
+  ]);
+  await expect
+    .element(screen.getByText(/Sign in to LibraOS as bo@example.com, then remove “Workspace docs”/))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText(/with the account it used, then remove “Workspace old”/))
+    .toBeVisible();
+});
+
+it("finds a late manual cleanup warning with Machines still open after Remove", async () => {
+  using _timers = fakeTimers();
+  await using screen = await setup(READ, [SAVED]);
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: { kind: "removed", name: SAVED.name, gatewayConfirmed: true, remains: [] },
+  });
+  await screen.getByRole("button", { name: "Remove", exact: true }).click();
+  await screen
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  await expect.poll(sent).toEqual([{ name: SAVED.name, action: "rm" }]);
+  fake.machineRun.mockClear();
+  fake.list([]);
+  await expect.poll(cleanupCalls).toEqual([{ action: "cleanup" }]);
+  const notice = screen.getByText(/connection of workspace docs/);
+  await expect.element(notice).not.toBeInTheDocument();
+  fake.leftovers = [LEFTOVER];
+  await vi.advanceTimersByTimeAsync(60_000);
+  await expect.element(notice).toBeVisible();
+});
+
+it("drops the notice on a fresh account list only for the missing host on that Console and tenant", async () => {
+  using _timers = fakeTimers();
+  await using screen = await setup(READ, [], null, [
+    LEFTOVER,
+    {
+      ...LEFTOVER,
+      key: "dev.1a2b",
+      name: "dev",
+      environmentId: "env-dev",
+      relayHostId: "host-dev",
+    },
+    {
+      ...LEFTOVER,
+      key: "other.11",
+      name: "other-tenant",
+      environmentId: "env-other",
+      account: { ...LEFTOVER.account, id: "tenant-b:ana@example.com" },
+    },
+    {
+      ...LEFTOVER,
+      key: "other.22",
+      name: "other-console",
+      environmentId: "env-other",
+      account: { ...LEFTOVER.account, consoleUrl: "https://other.example.com" },
+    },
+  ]);
+  await expect.element(screen.getByText(/connection of workspace docs/)).toBeVisible();
+  expect(cleanupCalls()).not.toContainEqual({ action: "cleanup", done: [LEFTOVER.key] });
+  fake.readComputers.mockResolvedValue({
+    _tag: "Success",
+    value: [
+      { environmentId: "env-dev", endpoint: { httpBaseUrl: relayBaseUrl({ hostId: "host-dev" }) } },
+      {
+        environmentId: "env-docs",
+        endpoint: { httpBaseUrl: relayBaseUrl({ hostId: "replacement" }) },
+      },
+    ],
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  await expect.element(screen.getByText(/connection of workspace docs/)).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/connection of workspace dev/)).toBeVisible();
+  await expect.element(screen.getByText(/connection of workspace other-tenant/)).toBeVisible();
+  await expect.element(screen.getByText(/connection of workspace other-console/)).toBeVisible();
+  expect(cleanupCalls()).toContainEqual({ action: "cleanup", done: [LEFTOVER.key] });
+});
 
 const accessSent = () => fake.accessRun.mock.calls.map(([{ input }]) => input);
 const answer = (value: unknown) => fake.accessRun.mockResolvedValue({ _tag: "Success", value });
@@ -419,9 +918,8 @@ it("turns AI sessions off without asking", async () => {
 
 it("shows no AI sessions row for an Engine that doesn't report the switch", async () => {
   await using _screen = await setup(READ, [SAVED]);
-  await page.getByRole("button", { name: "docs", exact: true }).click();
-  await expect.element(details().getByRole("button", { name: "Remove" })).toBeVisible();
-  await expect.element(details().getByText("Allow AI sessions")).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect.element(page.getByText("Allow AI sessions")).not.toBeInTheDocument();
   await expect.element(page.getByText("Opened by an AI session.")).not.toBeInTheDocument();
 });
 
@@ -551,4 +1049,16 @@ it("says why when Engine won't give its text, and asks nothing", async () => {
     .toBeVisible();
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   expect(accessSent()).toEqual([]);
+});
+
+it("lists the workspaces first and asks for a new one's details only when one is wanted", async () => {
+  await using _screen = await setup(READ, [OPENED]);
+  await expect.element(page.getByRole("status").filter({ hasText: "Running" })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Open workspace" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "New cloud workspace" }).click();
+  await page.getByLabelText("New workspace").fill("second");
+  await page.getByRole("button", { name: "Open workspace" }).click();
+  expect(sent()).toEqual([{ name: "second", action: "open", limit: { per: "day", usd: 20 } }]);
 });

@@ -14,6 +14,7 @@ import {
   type LibraosGatewayCheckout,
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
+  type LibraosPlanResetRefusal,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Atom from "effect/reactivity/Atom";
@@ -27,7 +28,9 @@ import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
 import { serverEnvironment } from "../state/server";
 import { useAtomCommand } from "../state/use-atom-command";
+import { agentdEnvironment } from "./agentdState";
 import {
+  gatewayUsageQuery,
   isLibraosGatewayUsable,
   libraosGatewayAgentsChecked,
   type LibraosSignInAttempt,
@@ -76,6 +79,41 @@ const plans = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   staleTimeMs: 60_000,
 });
 
+// The account's usage limit resets; only the LibraOS card reads them, and a use reads them again.
+const planResets = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:plan-resets",
+  tag: WS_METHODS.libraosGatewayPlanResets,
+  staleTimeMs: 60_000,
+});
+
+// Each person's use of the Team plan; only Settings → Team reads it, for the team's owner.
+const teamUsage = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:team-usage",
+  tag: WS_METHODS.libraosGatewayTeamUsage,
+  staleTimeMs: 60_000,
+});
+
+// The person's accounts and Teams (libraos/cloud#864): the switcher and All teams read them, and a
+// switch or a change to the Team reads them again.
+const teamAccounts = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:team-accounts",
+  tag: WS_METHODS.libraosGatewayTeamAccounts,
+  staleTimeMs: 60_000,
+});
+const teamsSummary = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:teams-summary",
+  tag: WS_METHODS.libraosGatewayTeamsSummary,
+  staleTimeMs: 60_000,
+});
+const team = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:team",
+  tag: WS_METHODS.libraosGatewayTeam,
+  staleTimeMs: 60_000,
+});
+
+/** @public for libraosTeamsState, which reads the team atoms. */
+export const libraosTeamQueries = { teamAccounts, teamsSummary, team };
+
 // One listener per read and environment however many views show it, and one read per few seconds
 // at most: moving between windows fires focus often.
 const FOCUS_REFRESH_FLOOR_MS = 5_000;
@@ -113,6 +151,41 @@ const refreshStatus = (
     registry.refresh(status({ environmentId: target.environmentId, input: {} }));
     registry.refresh(credits({ environmentId: target.environmentId, input: {} }));
     registry.refresh(plans({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(planResets({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamUsage({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamAccounts({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamsSummary({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(team({ environmentId: target.environmentId, input: {} }));
+  });
+
+// A change to the Team's people, invites or seats moves its view, All teams and the balance.
+const refreshTeam = (
+  target: { readonly environmentId: EnvironmentId },
+  registry: { readonly refresh: <A>(atom: Atom.Atom<A>) => void },
+) =>
+  Effect.sync(() => {
+    registry.refresh(team({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamsSummary({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamAccounts({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(teamUsage({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(credits({ environmentId: target.environmentId, input: {} }));
+  });
+
+// A reset moves the plan's windows, which the balance carries, and the grant into History.
+const refreshAfterReset = (
+  target: { readonly environmentId: EnvironmentId },
+  registry: { readonly refresh: <A>(atom: Atom.Atom<A>) => void },
+) =>
+  Effect.sync(() => {
+    registry.refresh(credits({ environmentId: target.environmentId, input: {} }));
+    registry.refresh(planResets({ environmentId: target.environmentId, input: {} }));
+    // The Usage page's windows are LibraOS Engine's reading of the account, kept for a minute.
+    registry.refresh(
+      agentdEnvironment.cloudBalance({
+        environmentId: target.environmentId,
+        input: { cwd: null, includeBalance: true },
+      }),
+    );
   });
 
 const libraosGatewayEnvironment = {
@@ -168,6 +241,74 @@ const libraosGatewayEnvironment = {
     scheduler,
     onSettled: refreshStatus,
   }),
+  // Read again after a refusal too: a grant used or expired meanwhile moves into History.
+  applyPlanReset: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:use-plan-reset",
+    tag: WS_METHODS.libraosGatewayUsePlanReset,
+    scheduler,
+    onSettled: refreshAfterReset,
+  }),
+  // A switch connects another key: everything the old one read is read again.
+  switchTeam: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:switch-team",
+    tag: WS_METHODS.libraosGatewaySwitchTeam,
+    scheduler,
+    onSettled: refreshStatus,
+  }),
+  // A dry run only prices the invite; one sent moves the Team.
+  teamInvite: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-invite",
+    tag: WS_METHODS.libraosGatewayTeamInvite,
+    onSettled: (target, registry) =>
+      target.input.dryRun ? Effect.void : refreshTeam(target, registry),
+  }),
+  teamRevokeInvite: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-revoke-invite",
+    tag: WS_METHODS.libraosGatewayTeamRevokeInvite,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  teamRemoveMember: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-remove-member",
+    tag: WS_METHODS.libraosGatewayTeamRemoveMember,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  teamSetMemberLimit: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-set-member-limit",
+    tag: WS_METHODS.libraosGatewayTeamSetMemberLimit,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  // The owner's seat decides whether this key may use models: the status is read again too.
+  teamSetBillingOnly: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-set-billing-only",
+    tag: WS_METHODS.libraosGatewayTeamSetBillingOnly,
+    scheduler,
+    onSettled: refreshStatus,
+  }),
+  teamSetInviteByLink: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:team-set-invite-by-link",
+    tag: WS_METHODS.libraosGatewayTeamSetInviteByLink,
+    scheduler,
+    onSettled: refreshTeam,
+  }),
+  newTeam: createEnvironmentRpcCommand(connectionAtomRuntime, {
+    label: "environment-data:libraos-gateway:new-team",
+    tag: WS_METHODS.libraosGatewayNewTeam,
+  }),
+};
+
+/** @public for libraosTeamsState, which runs the team commands. */
+export const libraosTeamCommands = {
+  switchTeam: libraosGatewayEnvironment.switchTeam,
+  teamInvite: libraosGatewayEnvironment.teamInvite,
+  teamRevokeInvite: libraosGatewayEnvironment.teamRevokeInvite,
+  teamRemoveMember: libraosGatewayEnvironment.teamRemoveMember,
+  teamSetMemberLimit: libraosGatewayEnvironment.teamSetMemberLimit,
+  teamSetBillingOnly: libraosGatewayEnvironment.teamSetBillingOnly,
+  teamSetInviteByLink: libraosGatewayEnvironment.teamSetInviteByLink,
+  newTeam: libraosGatewayEnvironment.newTeam,
 };
 
 /** The environment gateways are set up on: `target`, else the primary one; null if unreadable. */
@@ -180,11 +321,14 @@ export function useGatewayEnvironment(
   return canRead ? environmentId : null;
 }
 
-/** The environment the Gateway is set up on (the primary one unless named) and its status. */
-export function useLibraosGateway(target?: EnvironmentId | null) {
+/**
+ * The environment the Gateway is set up on (the primary one unless named) and its status, read
+ * only while `enabled`.
+ */
+export function useLibraosGateway(target?: EnvironmentId | null, enabled = true) {
   const environmentId = useGatewayEnvironment(target);
   const query = useEnvironmentQuery(
-    environmentId === null ? null : liveStatus(environmentId),
+    environmentId === null || !enabled ? null : liveStatus(environmentId),
     useMessages(),
   );
   return { environmentId, ...query };
@@ -217,7 +361,8 @@ export function useLibraosGatewayCommands(environmentId: EnvironmentId | null) {
 
 /**
  * The connected key's balance (null data while none is connected, or Console has no balance to
- * give), read again when the window regains focus; never on a timer.
+ * give), read again when the window regains focus; never on a timer. `missingScope`: the key may
+ * not read usage at all.
  */
 export function useLibraosCredits(target?: EnvironmentId | null) {
   const gateway = useLibraosGateway(target);
@@ -235,7 +380,12 @@ export function useLibraosCredits(target?: EnvironmentId | null) {
       registry.refresh(credits({ environmentId, input: {} })),
     );
   }, [connected, environmentId, registry]);
-  return { environmentId, connected, ...query };
+  return {
+    environmentId,
+    connected,
+    isConnectionPending: gateway.isPending,
+    ...gatewayUsageQuery(query),
+  };
 }
 
 /**
@@ -258,7 +408,81 @@ export function useLibraosPlans(target?: EnvironmentId | null) {
       registry.refresh(plans({ environmentId, input: {} })),
     );
   }, [connected, environmentId, registry]);
-  return { environmentId, connected, ...query };
+  return { environmentId, connected, ...gatewayUsageQuery(query) };
+}
+
+/**
+ * The connected key's account's usage limit resets: null data while none is connected, or from a
+ * Console without resets (404), which shows nothing.
+ */
+export function useLibraosPlanResets(target?: EnvironmentId | null) {
+  const gateway = useLibraosGateway(target);
+  const environmentId = gateway.environmentId;
+  const connected = gateway.data?.connected === true;
+  const query = useEnvironmentQuery(
+    connected && environmentId !== null ? planResets({ environmentId, input: {} }) : null,
+    useMessages(),
+  );
+  return { environmentId, connected, ...gatewayUsageQuery(query) };
+}
+
+/**
+ * Each person's use of the connected account's Team plan: null data while none is connected, for
+ * a team member's key, or from a Console without it. Read again when the window regains focus.
+ */
+export function useLibraosTeamUsage(target?: EnvironmentId | null) {
+  const gateway = useLibraosGateway(target);
+  const environmentId = gateway.environmentId;
+  const connected = gateway.data?.connected === true;
+  const registry = useContext(RegistryContext);
+  const query = useEnvironmentQuery(
+    connected && environmentId !== null ? teamUsage({ environmentId, input: {} }) : null,
+    useMessages(),
+  );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads each person's use again when the window regains focus, as when the owner comes back from changing limits in Console
+  useEffect(() => {
+    if (!connected || environmentId === null) return;
+    return watchFocus(`team-usage:${environmentId}`, () =>
+      registry.refresh(teamUsage({ environmentId, input: {} })),
+    );
+  }, [connected, environmentId, registry]);
+  return { environmentId, connected, ...gatewayUsageQuery(query) };
+}
+
+/**
+ * Uses one of the account's resets. `apply` resolves to `used`, Console's refusal code, `failed`
+ * with `error` holding what went wrong, or null while a use is under way.
+ */
+export function useApplyLibraosPlanReset(environmentId: EnvironmentId | null) {
+  const gt = useGT();
+  const m = useMessages();
+  const canApply = useAtomValue(
+    libraosGatewayEnvironment.applyPlanReset.permissionAtom(environmentId ?? null),
+  );
+  const applyPlanReset = useAtomCommand(libraosGatewayEnvironment.applyPlanReset, {
+    reportFailure: false,
+  });
+  const [state, setState] = useState<{
+    readonly applying: string | null;
+    readonly error: string | null;
+  }>({ applying: null, error: null });
+  const apply = async (id: string): Promise<"used" | LibraosPlanResetRefusal | "failed" | null> => {
+    if (environmentId === null || state.applying !== null) return null;
+    setState({ applying: id, error: null });
+    const result = await applyPlanReset({ environmentId, input: { id } });
+    if (result._tag === "Failure") {
+      setState({
+        applying: null,
+        error:
+          thrownErrorMessage(squashAtomCommandFailure(result), m) ||
+          gt`Could not reach this environment.`,
+      });
+      return "failed";
+    }
+    setState({ applying: null, error: null });
+    return "used" in result.value ? "used" : result.value.refused;
+  };
+  return { canApply, apply, ...state };
 }
 
 // The sign-in a click started outlives the row or card that started it: the page shows the waiting

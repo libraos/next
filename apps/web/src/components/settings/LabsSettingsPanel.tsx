@@ -370,7 +370,7 @@ function McpGatewayRow() {
       serverScoped
       {...searchableSetting("mcp-gateway-beta")}
       settingKeys={["mcpGatewayEnabled"]}
-      description={gt`Agents reach HTTP MCP servers through LibraOS Next, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.`}
+      description={gt`Optionally let LibraOS Next handle sign-in from agent threads for all eligible HTTP MCP servers. Servers you connect yourself also work when this is off.`}
       control={
         <ScopedSwitch
           settingKeys={["mcpGatewayEnabled"]}

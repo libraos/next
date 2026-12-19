@@ -47,12 +47,14 @@ export function McpSignInCard({
   const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
   const input = { threadId, providerThreadId, server };
   const { begin, dialog } = useMcpSignInDialog({
+    environmentId,
     server,
+    threadId,
     start: async () => {
       const result = await start({ environmentId, input });
       return result._tag === "Failure"
         ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
-        : { ok: true, value: result.value.authorizationUrl };
+        : { ok: true, value: result.value };
     },
     complete: async (callbackUrl) => {
       const result = await complete({ environmentId, input: { ...input, callbackUrl } });
@@ -73,7 +75,7 @@ export function McpSignInCard({
             <span className="truncate">
               {signedIn
                 ? gt`Signed in to ${{ server }}`
-                : gt`${{ server }} needs a sign-in in T3 Code`}
+                : gt`${{ server }} needs a sign-in in LibraOS Next`}
             </span>
             {signedIn ? (
               <CheckIcon aria-hidden className="size-3.5 shrink-0 text-success-foreground" />
@@ -108,7 +110,7 @@ export function McpSignInCard({
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
-        <T>The agent needs this sign-in to use the server. You'll finish it in your browser.</T>
+        <T>The agent needs this sign-in to use the server.</T>
       </p>
       {dialog}
     </div>

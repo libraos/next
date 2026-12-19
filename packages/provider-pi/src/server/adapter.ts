@@ -106,6 +106,16 @@ const PI_UNSOLICITED_ACTIVITY_ERROR =
 const SETTLE_PROBE_MAX_ATTEMPTS = 3;
 const SETTLE_PROBE_RETRY_DELAY = Duration.millis(100);
 
+/** Pi opens a missing or empty session path as a new empty session under that name, so a resume refuses it. */
+export class PiSessionFileMissingError extends Schema.TaggedError<PiSessionFileMissingError>()(
+  "PiSessionFileMissingError",
+  { sessionFile: Schema.String, empty: Schema.Boolean },
+) {
+  override get message(): string {
+    return `Pi's saved session file is ${this.empty ? "empty" : "missing"}, so this conversation cannot be resumed from it.`;
+  }
+}
+
 const PiProviderCapabilitiesV2 = {
   runtimePolicy: { enforcement: "client-boundary" },
   sessions: {
@@ -539,9 +549,18 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         const realCwd = yield* fileSystem.realPath(cwd).pipe(Effect.orElseSucceed(() => cwd));
         return sessionCwd === realCwd;
       });
+      // Only a definite miss counts: other stat failures leave the open to Pi, as before.
+      const savedSessionGap = (sessionFile: string) =>
+        fileSystem.stat(path.resolve(cwd, sessionFile)).pipe(
+          Effect.map((info) => (info.size > 0n ? undefined : ("empty" as const))),
+          Effect.catchReason("PlatformError", "NotFound", () => Effect.succeed("missing" as const)),
+          Effect.orElseSucceed(() => undefined),
+        );
       // Spawning on a session from another cwd would skip the handoff fork in registerThread.
+      // A missing or empty one is left to registerThread, which fails the resume.
       const initialSessionPath =
         input.initialNativeThreadId !== undefined &&
+        (yield* savedSessionGap(input.initialNativeThreadId)) === undefined &&
         (yield* sessionHeaderNamesCwd(input.initialNativeThreadId))
           ? input.initialNativeThreadId
           : undefined;
@@ -3179,6 +3198,9 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         sessionFile: string,
         providerThreadCreatedAt: DateTime.Utc,
       ) {
+        const gap = yield* savedSessionGap(sessionFile);
+        if (gap !== undefined)
+          return yield* new PiSessionFileMissingError({ sessionFile, empty: gap === "empty" });
         if (yield* sessionHeaderNamesCwd(sessionFile)) return sessionFile;
         return yield* forkSessionIntoCwd(sessionFile, { type: "nothing" }, providerThreadCreatedAt);
       });
@@ -3187,6 +3209,8 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         function* (
           threadInput: ProviderAdapter.ProviderAdapterV2EnsureThreadInput,
           publish = true,
+          // forkSessionIntoCwd just made it in this cwd; Pi writes it only once it holds a message.
+          freshFork = false,
         ) {
           if (rollbackBarrier !== null)
             return yield* protocolError("Cannot register a Pi thread during rollback");
@@ -3244,7 +3268,9 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 ? yield* reportingResume(
                     lifecycleRequest({
                       type: "switch_session",
-                      sessionPath: yield* sessionFileInCwd(resumeId, existing.createdAt),
+                      sessionPath: freshFork
+                        ? resumeId
+                        : yield* sessionFileInCwd(resumeId, existing.createdAt),
                     }),
                   )
                 : yield* lifecycleRequest({ type: "new_session" });
@@ -4507,6 +4533,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
                 },
               },
               false,
+              true,
             );
           },
           (effect, forkInput) =>

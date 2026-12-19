@@ -12,6 +12,9 @@ import { VideoThumbnailImage } from "./VideoThumbnailImage";
 import { useMediaActions } from "../state/mediaActions";
 import { fitVideoFrame } from "../lib/videoFrameFit";
 import { loadVideoThumbnail } from "../lib/videoThumbnails";
+import type { AttachmentPreviewFile } from "../lib/attachmentDownload";
+import { isRelayAssetUrl } from "../features/agentd/relay/relayAssets";
+import { downloadRelayCopy } from "../features/agentd/relay/useRelayFileCopy";
 import { type MediaActionsSource } from "../lib/mediaActionsSource";
 import { useMediaVideoPlayback } from "../lib/useMediaVideoPlayback";
 import { MediaActionsMenu } from "./MediaActionsMenu";
@@ -69,16 +72,35 @@ function LoadedMediaVideo(props: {
     };
   }, [active, fullscreen, player, playback]);
   const { status } = useEvent(player, "statusChange", { status: player.status });
+  const relayCopy = useRef<AttachmentPreviewFile | null>(null);
   const loadSource = useEffectEvent(async (signal: AbortSignal) => {
     const playIfUninterrupted = createPlayRequest();
     const uri = props.resolvePlaybackUri ? await props.resolvePlaybackUri() : props.uri;
     if (signal.aborted) return;
     if (uri === null) throw new Error("Video unavailable");
+    // The native player cannot resolve relay addresses, so it plays a copy downloaded through the relay.
+    const copy = isRelayAssetUrl(uri) ? await downloadRelayCopy(uri, signal, "video/mp4") : null;
+    if (signal.aborted) return copy?.dispose();
     playback.pause();
     previousPlaybackRequested.current = false;
-    await player.replaceAsync({ uri, contentType: "progressive" });
+    await player
+      .replaceAsync({ uri: copy?.uri ?? uri, contentType: "progressive" })
+      .catch((error: unknown) => {
+        copy?.dispose();
+        throw error;
+      });
+    relayCopy.current?.dispose();
+    relayCopy.current = copy;
     if (!signal.aborted && props.playRequested) await playIfUninterrupted();
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- deletes the relay video copy when the player unmounts
+  useEffect(
+    () => () => {
+      relayCopy.current?.dispose();
+      relayCopy.current = null;
+    },
+    [],
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the video source into the native player and aborts the load on cleanup
   useEffect(() => {

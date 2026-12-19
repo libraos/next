@@ -728,7 +728,7 @@ export function AgentdBackgroundTaskRow(props: {
               <span>
                 <T>Release this task in a LibraOS Engine terminal.</T>
               </span>{" "}
-              <code>libraos-core handoff unpark {row.id}</code>
+              <code>libraos-engine handoff unpark {row.id}</code>
             </span>
           ) : parkAction === "approval" ? (
             <span>

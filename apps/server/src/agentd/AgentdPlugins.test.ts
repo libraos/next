@@ -761,6 +761,66 @@ it.live(
     }).pipe(Effect.provide(dependencies)),
 );
 
+// libraos/veil#5: a client seeds a new thread's title from the text as typed, so a confirmed
+// rewrite takes the title again from the confirmed text; a title the caller chose stays.
+it.live("a confirmed rewrite takes the thread's title from the confirmed text", () =>
+  Effect.gen(function* () {
+    const h = yield* harness(scriptedRunner(namingHook, []));
+    yield* h.enable("rewrite");
+    const typed = "Draft a note to Maren Holloway about her notice pay.";
+    const confirmLaunch = Effect.fn("test.confirmLaunch")(function* (
+      messageId: string,
+      fields: Record<string, unknown>,
+    ) {
+      const id = MessageId.make(messageId);
+      const input = {
+        commandId: CommandId.make(`launch-${messageId}`),
+        threadId: THREAD,
+        projectId: "project-1",
+        title: "Draft a note to Maren Holloway about her notice…",
+        generateTitle: true,
+        createdBy: "user",
+        creationSource: "web",
+        initialMessage: { messageId: id, text: typed, attachments: [] },
+        ...fields,
+      } as never;
+      yield* h.send({ text: typed, messageId: id, resend: { kind: "launch", input } });
+      const review = (yield* h.service.review({ threadId: THREAD, messageId: id }))!;
+      const resend = yield* h.service.confirm({
+        reviewId: review.reviewId,
+        content: review.proposed,
+      });
+      return resend.kind === "launch" ? resend.input : null;
+    });
+
+    const seeded = yield* confirmLaunch("m-launch", {});
+    expect(seeded?.title).toBe("Draft a note to [PERSON_1] about her notice pay.");
+    expect(JSON.stringify(seeded)).not.toContain("Maren");
+
+    const chosen = yield* confirmLaunch("m-chosen", { title: "Notice pay", titleRenamed: true });
+    expect(chosen?.title).toBe("Notice pay");
+
+    const id = MessageId.make("m-dispatch");
+    yield* h.send({
+      text: typed,
+      messageId: id,
+      resend: {
+        kind: "dispatch",
+        command: { ...dispatch, messageId: id, text: typed, titleSeed: "Draft a note to Maren" },
+      } as never,
+    });
+    const review = (yield* h.service.review({ threadId: THREAD, messageId: id }))!;
+    const resend = yield* h.service.confirm({
+      reviewId: review.reviewId,
+      content: review.proposed,
+    });
+    expect(resend.kind === "dispatch" && resend.command).toMatchObject({
+      text: "Draft a note to [PERSON_1] about her notice pay.",
+      titleSeed: "Draft a note to [PERSON_1] about her notice pay.",
+    });
+  }).pipe(Effect.provide(dependencies)),
+);
+
 it.live("a review numbered before another confirm took its placeholder must be sent again", () =>
   Effect.gen(function* () {
     const h = yield* harness(scriptedRunner(namingHook, []));

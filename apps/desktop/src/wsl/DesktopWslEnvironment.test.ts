@@ -136,10 +136,11 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     };
   };
 
-  const probeFixture = (fixture: ReturnType<typeof createFixture>) =>
+  const probeFixture = (fixture: ReturnType<typeof createFixture>, profile: string = "") =>
     runShell(
       [
         `export HOME=${sh(`${fixture.work}/home`)}`,
+        profile,
         'export NVM_DIR="$HOME/.nvm" FNM_DIR="$HOME/.fnm" VOLTA_HOME="$HOME/.volta"',
         "bash() { (",
         "  command() {",
@@ -176,6 +177,16 @@ describe.skipIf(posixShellRunner === null)("WSL runtime install script (executed
     const provider = runShell(`export PATH=${sh(resolvedPath ?? "")}\nnode provider.js`);
     expect(provider.status, provider.stderr).toBe(0);
     expect(provider.stdout).toBe("linux-node-provider\n");
+  });
+
+  it("passes on a profile's LIBRAOS_NEXT_HOME over its T3CODE_HOME", () => {
+    const fixture = createFixture();
+    const both = probeFixture(fixture, "export LIBRAOS_NEXT_HOME=/srv/next T3CODE_HOME=/srv/t3");
+    expect(both.status, both.stderr).toBe(0);
+    expect(readField(both.stdout, "t3Home")).toBe("/srv/next");
+
+    const legacy = probeFixture(fixture, "unset LIBRAOS_NEXT_HOME; export T3CODE_HOME=/srv/t3");
+    expect(readField(legacy.stdout, "t3Home")).toBe("/srv/t3");
   });
 
   it("reuses a warm cache without touching the archive", () => {

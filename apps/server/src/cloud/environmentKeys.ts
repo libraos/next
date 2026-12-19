@@ -80,6 +80,14 @@ const persistEnvironmentKeyPair = Effect.fn("persistEnvironmentKeyPair")(functio
   );
 });
 
+/** Forgets the key pair, so the next read makes a new one: a copied server's own identity. */
+export const removeEnvironmentKeyPairFromSecretStore = (
+  secrets: ServerSecretStore.ServerSecretStore["Service"],
+) =>
+  Effect.forEach([CLOUD_LINK_KEY_PAIR, CLOUD_LINK_PRIVATE_KEY, CLOUD_LINK_PUBLIC_KEY], (name) =>
+    secrets.remove(name),
+  ).pipe(Effect.asVoid);
+
 export const getOrCreateEnvironmentKeyPairFromSecretStore = Effect.fn(function* (
   secrets: ServerSecretStore.ServerSecretStore["Service"],
 ) {

@@ -9,6 +9,7 @@ import {
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   customGatewayIdOfInstance,
   isGatewayInstanceId,
+  isLibraosGatewayInstanceId,
   isManagedDriverAllowed,
   isProviderDriverOffered,
 } from "@t3tools/contracts";
@@ -21,8 +22,10 @@ import {
 import {
   gatewayNameOfInstance,
   groupModelsBySubProvider,
+  isLibraosGatewaySource,
   providerBillingRoute,
   providerSourceLabel,
+  providerSubscriptionName,
   subProviderSectionTitle,
 } from "@t3tools/client-runtime/providerSubProviders";
 import { useNavigate } from "@tanstack/react-router";
@@ -40,6 +43,9 @@ import {
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
 import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
+import { LibraosNoModelsNotice, useLibraosNoModels } from "../agentd/LibraosNoModels";
+import { useCloudSignInNotes } from "../agentd/cloudGateway";
+import { useLibraosSignInFacts } from "../agentd/useLibraosLimitAccount";
 import { barColor } from "../usage/UsageLimits";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
@@ -235,28 +241,33 @@ function ModelPickerProviderNotices({
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const cloudSignInNote = useCloudSignInNotes(environmentId);
   return (
     <>
       {setupEntries.length > 0 ? (
         <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border/70 p-2">
-          {setupEntries.map((entry) => (
-            <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
-              <p className="line-clamp-3 text-muted-foreground">
-                {getProviderStatusMessage(entry.snapshot, messages)}
-              </p>
-              <InlineButton
-                className="mt-1"
-                onClick={() => {
-                  onRequestClose?.();
-                  onOpenProviderSetup?.(entry.instanceId);
-                }}
-              >
-                {setupEntries.length > 1
-                  ? gt`Set up ${{ provider: entry.displayName }}`
-                  : gt`Open provider setup`}
-              </InlineButton>
-            </div>
-          ))}
+          {setupEntries.map((entry) => {
+            const cloud = cloudSignInNote?.(entry) ?? null;
+            return (
+              <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
+                <p className="line-clamp-3 text-muted-foreground">
+                  {cloud?.note ?? getProviderStatusMessage(entry.snapshot, messages)}
+                </p>
+                <InlineButton
+                  className="mt-1"
+                  onClick={() => {
+                    onRequestClose?.();
+                    onOpenProviderSetup?.(entry.instanceId);
+                  }}
+                >
+                  {cloud?.action ??
+                    (setupEntries.length > 1
+                      ? gt`Set up ${{ provider: entry.displayName }}`
+                      : gt`Open provider setup`)}
+                </InlineButton>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
@@ -442,6 +453,20 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         entry.driverKind === props.lockedProvider &&
         isManagedDriverAllowed(managedPolicy, entry.driverKind)),
   );
+  const gatewaySourceIds = new Set(
+    instanceEntries.flatMap((entry) =>
+      isLibraosGatewaySource(entry.snapshot) ? [entry.instanceId] : [],
+    ),
+  );
+  // Read only when the Gateway's own agents are listed: no other route depends on the sign-in.
+  const libraosSignIn = useLibraosSignInFacts(
+    props.environmentId ?? undefined,
+    instanceEntries.some((entry) => isLibraosGatewayInstanceId(entry.instanceId)),
+  );
+  // agentd: the account in use may have no LibraOS models (billing only, or viewed).
+  const libraosNoModels = useLibraosNoModels(props.environmentId);
+  const noLibraosModels = (instanceId: ProviderInstanceId) =>
+    libraosNoModels !== null && isLibraosGatewayInstanceId(instanceId);
   const isUnconfiguredDefault = (entry: ProviderInstanceEntry) =>
     entry.isDefault && !entry.enabled && !configuredInstances?.[entry.instanceId];
   const offersSetup = (entry: ProviderInstanceEntry) =>
@@ -554,7 +579,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   ): string | null => {
     if (
       getModelDisabledReason?.(instanceId, modelSlug) ||
-      missingAgentByInstanceId.has(instanceId)
+      missingAgentByInstanceId.has(instanceId) ||
+      noLibraosModels(instanceId)
     ) {
       return null;
     }
@@ -654,7 +680,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }),
   );
   const billingRouteByInstanceId = new Map(
-    instanceEntries.map((entry) => [entry.instanceId, providerBillingRoute(entry.snapshot)]),
+    instanceEntries.map((entry) => [
+      entry.instanceId,
+      providerBillingRoute(entry.snapshot, libraosSignIn),
+    ]),
+  );
+  const subscriptionNameByInstanceId = new Map(
+    instanceEntries.map((entry) => [entry.instanceId, providerSubscriptionName(entry.snapshot)]),
   );
   const subProvidersByInstance = new Map(
     instanceEntries.flatMap((entry) =>
@@ -700,6 +732,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               gatewayId !== null && agent && (readyAgents.get(gatewayId) ?? 0) > 1
                 ? `${source} · ${agent}`
                 : label,
+            // The row's badge names the subscription, so the source beside it does not repeat it;
+            // the list of a model's sources has no badges and keeps it.
+            besideBadge: subscriptionNameByInstanceId.get(entry.instanceId) ? source : undefined,
           },
         ];
       }),
@@ -1176,7 +1211,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 const sourceColorOf = (variant: ModelPickerItem) =>
                   variant.instanceAccentColor ?? barColor(variant.driverKind);
                 const disabledReason =
-                  getModelDisabledReason?.(model.instanceId, model.slug) ?? needsAgentReason(model);
+                  getModelDisabledReason?.(model.instanceId, model.slug) ??
+                  needsAgentReason(model) ??
+                  (noLibraosModels(model.instanceId)
+                    ? gt({ context: "a model the account in use can't use" })`Unavailable`
+                    : null);
                 const labelOf = (variant: ModelPickerItem) => {
                   const missing = missingAgentByInstanceId.get(variant.instanceId);
                   if (missing)
@@ -1199,13 +1238,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     acpRegistryAgentId={model.acpRegistryAgentId}
                     acpRegistryIconUrl={model.acpRegistryIconUrl}
                     sourceLabel={
-                      isVariant || row.variants.length > 1
+                      sourceLabels.get(model.instanceId)?.besideBadge ??
+                      (isVariant || row.variants.length > 1
                         ? labelOf(model)
-                        : (sourceLabels.get(model.instanceId)?.source ?? model.instanceDisplayName)
+                        : (sourceLabels.get(model.instanceId)?.source ?? model.instanceDisplayName))
                     }
                     sourceColor={sourceColorOf(model)}
                     relayHost={relayHostByInstanceId.get(model.instanceId)}
                     billingRoute={billingRouteByInstanceId.get(model.instanceId)}
+                    subscriptionName={subscriptionNameByInstanceId.get(model.instanceId)}
+                    billedThroughLibraos={gatewaySourceIds.has(model.instanceId)}
                     sources={
                       !isVariant && row.variants.length > 1
                         ? row.variants.map((variant) => ({
@@ -1255,6 +1297,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onRequestClose={onRequestClose}
               onOpenProviderSetup={onOpenProviderSetup}
             />
+            {libraosNoModels !== null &&
+            instanceEntries.some((entry) => isLibraosGatewayInstanceId(entry.instanceId)) ? (
+              <LibraosNoModelsNotice
+                kind={libraosNoModels.kind}
+                team={libraosNoModels.team}
+                onRequestClose={onRequestClose}
+              />
+            ) : null}
             {props.listFooter}
           </div>
         </Combobox>

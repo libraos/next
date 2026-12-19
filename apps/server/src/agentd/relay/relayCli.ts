@@ -5,7 +5,9 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag } from "effect/cli";
-import { WebSocket } from "undici";
+import type * as Undici from "undici";
+
+import { loadUndici } from "../../outboundHttp.ts";
 
 import { baseDirFlag } from "../../cli/config.ts";
 import * as ServerConfig from "../../config.ts";
@@ -21,12 +23,17 @@ import {
   relayEndpoint,
 } from "./relayApi.ts";
 import { readRelayOverview, revokeRelayDevice } from "./relayDevices.ts";
+import { workspaceHostCommand } from "./workspaceHostCli.ts";
 import {
   loadOrCreateHostKey,
   removeRelayConfig,
   toBase64Url,
   writeRelayConfig,
 } from "./relayStore.ts";
+
+// undici stays outside the CLI bundle, and a single-executable loads it from disk only with require.
+const { WebSocket } = loadUndici();
+type WebSocket = Undici.WebSocket;
 
 const HELLO_TIMEOUT_MS = 10_000;
 const DEV_STATE_PLACEHOLDER_URL = new URL("http://localhost");
@@ -187,12 +194,18 @@ const connectCommand = Command.make("connect", {
   ),
 );
 
-const connectionText = (relay: { readonly online: boolean; readonly notAllowed: boolean }) =>
+const connectionText = (relay: {
+  readonly online: boolean;
+  readonly notAllowed: boolean;
+  readonly removed: boolean;
+}) =>
   relay.online
     ? "open"
     : relay.notAllowed
       ? `refused. ${RELAY_NOT_ALLOWED_MESSAGE}`
-      : "not open (is the server running?)";
+      : relay.removed
+        ? "refused: the relay no longer knows this computer. Turn remote access on again, or run lnext relay connect."
+        : "not open (is the server running?)";
 
 const statusCommand = Command.make("status", { baseDir: baseDirFlag }).pipe(
   Command.withDescription("Show the relay this computer uses and its paired relay devices."),
@@ -287,5 +300,6 @@ export const relayCommand = Command.make("relay").pipe(
     devicesCommand,
     revokeCommand,
     disconnectCommand,
+    workspaceHostCommand,
   ]),
 );

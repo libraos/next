@@ -5,23 +5,25 @@ import type { EnvironmentId, LibraosGatewaySignIn } from "@t3tools/contracts";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
-import { requestConfirmDialog } from "~/confirmDialog";
 import { openLibraosSignInPage, useLibraosGatewayCommands } from "~/lib/libraosGatewayState";
-import { useRelayHostCommands } from "~/lib/relayHostState";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { Button } from "../../ui/button";
-import { RelayPlanNotice } from "./RelayPlanNotice";
+import { RelayComputersNotice, RelayPlanNotice } from "./RelayPlanNotice";
 
 type Failure = Parameters<typeof squashAtomCommandFailure>[0];
 
-const isNotAllowed = (failure: Failure) => {
+type Refusal = "relay_not_allowed" | "too_many_computers" | "environment_in_use";
+
+/** The Console's reason for refusing this computer, when the server named one. */
+const refusalOf = (failure: Failure): Refusal | null => {
   const error = squashAtomCommandFailure(failure);
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "reason" in error &&
-    error.reason === "relay_not_allowed"
-  );
+  if (typeof error !== "object" || error === null || !("reason" in error)) return null;
+  const reason = error.reason;
+  return reason === "relay_not_allowed" ||
+    reason === "too_many_computers" ||
+    reason === "environment_in_use"
+    ? reason
+    : null;
 };
 
 /**
@@ -43,8 +45,8 @@ export function TurnOnRemoteAccess({
     readonly busy: boolean;
     readonly waiting: LibraosGatewaySignIn | null;
     readonly error: string | null;
-    readonly notAllowed: boolean;
-  }>({ busy: false, waiting: null, error: null, notAllowed: false });
+    readonly refusal: Refusal | null;
+  }>({ busy: false, waiting: null, error: null, refusal: null });
   // The server refuses it too; this only spares a sign-in that cannot succeed.
   const policyDenial = managedCapabilityDenial(useManagedPolicy(environmentId), "remoteClients", m);
   if (!canChange) return null;
@@ -54,7 +56,7 @@ export function TurnOnRemoteAccess({
     setState({
       busy: false,
       waiting: null,
-      notAllowed: isNotAllowed(result),
+      refusal: refusalOf(result),
       error:
         thrownErrorMessage(squashAtomCommandFailure(result), m) ||
         gt`Could not reach this environment.`,
@@ -62,22 +64,22 @@ export function TurnOnRemoteAccess({
 
   const start = async () => {
     if (state.busy) return;
-    setState({ busy: true, waiting: null, error: null, notAllowed: false });
+    setState({ busy: true, waiting: null, error: null, refusal: null });
     const started = await signInStart({ environmentId, input: { purpose: "relay" } });
     if (started._tag === "Failure") return failed(started);
     // A browser blocks a window opened after an await: the web build opens it from the button.
     if (desktop) openLibraosSignInPage(started.value.verificationUriComplete);
-    setState({ busy: true, waiting: started.value, error: null, notAllowed: false });
+    setState({ busy: true, waiting: started.value, error: null, refusal: null });
     const result = await signInWait({ environmentId, input: {} });
     if (result._tag === "Failure") return failed(result);
-    setState({ busy: false, waiting: null, error: null, notAllowed: false });
+    setState({ busy: false, waiting: null, error: null, refusal: null });
     onTurnedOn();
   };
 
   const waiting = state.waiting;
   return (
     <span className="block space-y-2">
-      {waiting === null ? (
+      {waiting === null && state.refusal === "relay_not_allowed" ? null : waiting === null ? (
         <Button type="button" size="xs" disabled={state.busy} onClick={() => void start()}>
           <T>Turn on remote access</T>
         </Button>
@@ -111,57 +113,13 @@ export function TurnOnRemoteAccess({
           </span>
         </>
       )}
-      {state.notAllowed ? (
+      {state.refusal === "relay_not_allowed" ? (
         <RelayPlanNotice />
+      ) : state.refusal !== null ? (
+        <RelayComputersNotice reason={state.refusal} />
       ) : state.error === null ? null : (
         <span role="alert" className="block wrap-anywhere text-destructive">
           {state.error}
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** Stops using the relay. Paired devices stay paired for when it is turned on again. */
-export function TurnOffRemoteAccess({ environmentId }: { readonly environmentId: EnvironmentId }) {
-  const gt = useGT();
-  const m = useMessages();
-  const { canDisconnect, disconnect } = useRelayHostCommands(environmentId);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  if (!canDisconnect) return null;
-
-  const turnOff = async () => {
-    const confirmed = await requestConfirmDialog(
-      gt`Turn off remote access?\nPaired devices can no longer reach this computer from other networks. They stay paired for when you turn it on again.`,
-      { variant: "destructive" },
-    );
-    if (confirmed !== true) return;
-    setBusy(true);
-    setError(null);
-    const result = await disconnect({ environmentId, input: {} });
-    setBusy(false);
-    if (result._tag === "Failure") {
-      setError(
-        thrownErrorMessage(squashAtomCommandFailure(result), m) ||
-          gt`Remote access was not turned off.`,
-      );
-    }
-  };
-
-  return (
-    <span className="flex flex-col items-end gap-1">
-      <Button
-        size="xs"
-        variant="destructive-outline"
-        disabled={busy}
-        onClick={() => void turnOff()}
-      >
-        {busy ? gt`Turning off…` : gt`Turn off`}
-      </Button>
-      {error === null ? null : (
-        <span role="alert" className="text-sm wrap-anywhere text-destructive">
-          {error}
         </span>
       )}
     </span>

@@ -76,13 +76,18 @@ export function appliedRouteSetting(input: {
 /** Where the person asked a task to run: Engine decides (auto), or they chose one. */
 export type TaskWhere = "auto" | "local" | "cloud";
 
-/** The dialog's starting choice: automatic with routing, else the setting kept on this client. */
+/**
+ * The dialog's starting choice: automatic with routing, else the setting kept on this client. A
+ * LibraOS key that may not read its account's setting (missing_scope) starts on this machine.
+ */
 export function defaultTaskWhere(
   mode: RoutingMode,
   legacySetting: "local" | "cloud",
   asked?: "local" | "cloud",
+  missingScope = false,
 ): TaskWhere {
   if (asked !== undefined) return asked;
+  if (missingScope) return "local";
   return mode === "routing" ? "auto" : legacySetting;
 }
 

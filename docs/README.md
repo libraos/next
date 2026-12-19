@@ -16,7 +16,7 @@ New to LibraOS Next? Start with the **[User Guide & Index](./user/README.md)** f
 - [Built-in browser](./user/browser.md) ([default browser](./user/default-browser.md)) · [Devices](./user/devices.md)
 - [Terminal](./user/terminal.md) · [Visual replies & MCP apps](./user/html-renders.md) · [SnapShots](./user/snap-shot.md) · [Voice input](./user/voice-input.md)
 - [Workflows](./user/workflows.md) · [Text generation models](./user/text-generation.md) · [Prompt links](./user/prompt-links.md) · [MCP servers and skills](./user/tools.md)
-- [Hand a task to a worker](./user/workers.md) · [Customize: connectors and skills](./user/customize.md) · [Plugin catalogues](./user/plugin-catalogues.md)
+- [Hand a task to a worker](./user/workers.md) · [Cloud workspaces (preview)](./user/workspaces.md) · [Customize: connectors and skills](./user/customize.md) · [Plugin catalogues](./user/plugin-catalogues.md)
 - [Activity log](./user/activity-log.md) · [Appearance and themes](./user/appearance.md) · [Keybindings](./user/keybindings.md) · [Keyboard focus](./user/keyboard-focus.md)
 
 ### Remote, security & operations

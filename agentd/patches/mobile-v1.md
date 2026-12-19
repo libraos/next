@@ -40,7 +40,7 @@ removing it would fight every upstream sync.
 - `apps/mobile/src/features/home/home-empty-state.ts`, `apps/mobile/src/features/layout/WorkspaceEmptyDetail.tsx`:
   with no environment, the first screen asks to pair with your computer and says how.
 - `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`: without a relay,
-  says notifications arrive while the app is open.
+  says how notifications arrive (see `501-all-devices-mobile.md`).
 - `apps/mobile/src/features/connection/pairing.ts` and its test, `apps/mobile/src/state/use-remote-environment-registry.ts`:
   a failed pairing with a loopback address says it reaches only the phone. It is tried first
   because a simulator's loopback is the computer.

@@ -1,13 +1,15 @@
-import type {
-  AgentdError,
-  AgentdWorkspaceActionResult,
-  AgentdWorkspaceCredential,
-  AgentdWorkspaceCredentialHere,
-  AgentdWorkspaceCredentialInput,
-  AgentdWorkspaceFilled,
-  AgentdWorkspaceToSet,
+import {
+  AgentdGitHubRepository,
+  type AgentdError,
+  type AgentdWorkspaceActionResult,
+  type AgentdWorkspaceCredential,
+  type AgentdWorkspaceCredentialHere,
+  type AgentdWorkspaceCredentialInput,
+  type AgentdWorkspaceFilled,
+  type AgentdWorkspaceToSet,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import {
@@ -23,6 +25,8 @@ const FAILED = "LibraOS Engine didn’t finish the command.";
 const OLDER = "This LibraOS Engine can’t set credentials in a workspace. Update LibraOS Engine.";
 const NO_GITHUB =
   "This computer has no GitHub sign-in to copy. Run gh auth login here, or sign in inside the workspace.";
+const CHECKOUT_FAILED = "The workspace didn’t finish checking the repository out.";
+const isRepository = Schema.is(AgentdGitHubRepository);
 const CHECKED = ["ready", "not_set", "not_signed_in", "unknown"] as const;
 const SOURCES = ["workspace_key", "person", "sign_in", "console"] as const;
 
@@ -162,8 +166,37 @@ export const makeWorkspaceCredentials = ({
     }
   });
 
+  /**
+   * What Engine's open does with `--repo` once GitHub is signed in inside. Engine doesn't go back to
+   * it on a later open or wake (core#1832), so it runs here. Safe to run again.
+   */
+  const checkout = Effect.fn("AgentdWorkspaceCredentials.checkout")(function* (
+    name: string,
+    repo: string,
+  ) {
+    if (!isRepository(repo)) return refused("invalid_value", "Name the repository as OWNER/REPO.");
+    const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
+    const script = `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
+    const output = yield* runProcess({
+      command: yield* binary,
+      args: ["workspace", "exec", name, "--", "sh", "-c", script],
+      timeout: "20 minutes",
+      maxOutputBytes: 65_536,
+      outputMode: "truncate",
+    }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
+    if (output.code === 0)
+      return {
+        kind: "checked_out",
+        name,
+        repo,
+      } satisfies AgentdWorkspaceActionResult;
+    const said = (output.stderr.trim() || output.stdout.trim()).split("\n").slice(-3).join("\n");
+    return refused("failed", said === "" ? CHECKOUT_FAILED : said.slice(-600));
+  });
+
   return {
     credential,
+    checkout,
     /** This computer's git identity and GitHub account, for the create form to name. */
     here: Effect.fn("AgentdWorkspaceCredentials.here")(function* () {
       const [[gitName, gitEmail], account] = yield* Effect.all([gitIdentity(), githubAccount()], {
@@ -212,8 +245,14 @@ export const makeWorkspaceCredentials = ({
         note("github-token", yield* copyGithub(name));
       if (filled.length === 0) return result;
       const done = new Set(filled.filter((entry) => entry.error === null).map((e) => e.item));
+      const { repo } = result.workspace;
+      const checkedOut =
+        repo !== null && done.has("github-token") ? yield* checkout(name, repo) : null;
       return {
         ...result,
+        ...(checkedOut === null
+          ? {}
+          : { checkout: { error: checkedOut.kind === "error" ? checkedOut.error : null } }),
         ...(toSet === undefined
           ? {}
           : {

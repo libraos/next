@@ -14,6 +14,7 @@ import {
   type AgentdCloudGitHubRefusal,
   type AgentdTask,
   type AgentdTaskRow,
+  type AgentdWorkspaceTasks,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
@@ -52,6 +53,7 @@ const bridge = vi.hoisted(() => ({
   useAgentdCloudAccount: vi.fn<(environmentId: EnvironmentId | null) => { data: unknown }>(() => ({
     data: { setupUrl: "https://cloud-api.libraos.com" },
   })),
+  workspaceTasks: vi.fn<() => AgentdWorkspaceTasks[]>(() => []),
 }));
 
 vi.mock("../../lib/agentdState", async () => {
@@ -59,7 +61,7 @@ vi.mock("../../lib/agentdState", async () => {
   const canStop = Atom.make(true);
   return {
     ...bridge,
-    useAgentdWorkspaceTasks: () => ({ data: [], refresh: () => {} }),
+    useAgentdWorkspaceTasks: () => ({ data: bridge.workspaceTasks(), refresh: () => {} }),
     agentdEnvironment: {
       retryStart: { permissionAtom: () => canStop },
       tasks: ({ environmentId }: { environmentId: EnvironmentId }) =>
@@ -500,7 +502,7 @@ it.each([
   await expect.element(screen.getByText(nextStep, { exact: true })).toBeVisible();
   if (parkAction === "unpark") {
     await expect
-      .element(screen.getByText(`libraos-core handoff unpark ${parked.id}`, { exact: true }))
+      .element(screen.getByText(`libraos-engine handoff unpark ${parked.id}`, { exact: true }))
       .toBeVisible();
   }
 });
@@ -540,7 +542,7 @@ it("answers a task's own approval with Approve or Reject and a note", async () =
   bridge.canAnswer.mockReturnValue(true);
   bridge.answerApproval.mockResolvedValue(AsyncResult.success({}));
   await using screen = await openWaitingTask();
-  expect(screen.getByText(/libraos-core approval answer/).all()).toHaveLength(0);
+  expect(screen.getByText(/libraos-engine approval answer/).all()).toHaveLength(0);
   await userEvent.fill(screen.getByRole("textbox", { name: "Note for this answer" }), " 60m more ");
   await userEvent.click(screen.getByRole("button", { name: "Approve" }));
   await userEvent.click(screen.getByRole("button", { name: "Reject" }));
@@ -588,12 +590,12 @@ it("keeps the terminal commands for a client that may not answer approvals", asy
   await using screen = await openWaitingTask();
   await expect
     .element(
-      screen.getByText("libraos-core approval answer apr-0a1b2c3d4e --approve", { exact: true }),
+      screen.getByText("libraos-engine approval answer apr-0a1b2c3d4e --approve", { exact: true }),
     )
     .toBeVisible();
   await expect
     .element(
-      screen.getByText("libraos-core approval answer apr-0a1b2c3d4e --reject", { exact: true }),
+      screen.getByText("libraos-engine approval answer apr-0a1b2c3d4e --reject", { exact: true }),
     )
     .toBeVisible();
   expect(screen.getByRole("button", { name: "Approve" }).all()).toHaveLength(0);
@@ -1199,4 +1201,25 @@ it.each([
   expect(screen.getByText(next).query()).toBeNull();
   expect(screen.getByText("Next step").query()).toBeNull();
   await expect.element(screen.getByTitle("agentd/hof-456def")).toBeVisible();
+});
+
+it("says nothing of no tasks beneath the tasks a workspace lists", async () => {
+  setup();
+  bridge.useAgentdTasks.mockReturnValue(answer([]));
+  bridge.workspaceTasks.mockReturnValue([]);
+  {
+    await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+    await expect.element(screen.getByText("No background tasks")).toBeVisible();
+  }
+  bridge.workspaceTasks.mockReturnValue([
+    {
+      name: "dev",
+      reachable: true,
+      updatedAt: null,
+      tasks: [{ ...finished, id: "hof-777aaa", workspace: "dev" }],
+    },
+  ]);
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  await expect.element(screen.getByText("In workspace dev")).toBeVisible();
+  await expect.element(screen.getByText("No background tasks")).not.toBeInTheDocument();
 });

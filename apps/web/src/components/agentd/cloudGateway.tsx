@@ -1,0 +1,398 @@
+import { useAtomValue } from "@effect/atom-react";
+import { type EnvironmentId, type ModelSelection, type ServerProvider } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import { useNavigate } from "@tanstack/react-router";
+import * as Option from "effect/Option";
+import { msg, T, useGT } from "gt-react";
+import { CircleAlertIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { create } from "zustand";
+
+import { m } from "~/i18n/messages";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import {
+  type ComposerThreadTarget,
+  composerDraftHasUserContent,
+  composerTargetKey,
+  useComposerDraftStore,
+} from "../../composerDraftStore";
+import { agentdEnvironment } from "../../lib/agentdState";
+import {
+  readEnvironment,
+  readEnvironmentProviders,
+  useEnvironment,
+  usePrimaryEnvironmentId,
+} from "../../state/environments";
+import { environmentPresentations } from "../../state/presentation";
+import { serverEnvironment } from "../../state/server";
+import { environmentShell } from "../../state/shell";
+import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
+import { watchComposerSendEdits } from "../chat/preparingComposerImages";
+import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
+import {
+  hasLibraosGateway,
+  runsAThread,
+  withCloudGateway,
+  withGatewayInstances,
+} from "./cloudGateway.logic";
+import { cloudMachinesAtom } from "./cloudMachines";
+import { reconnect } from "./cloudWake";
+import { workspaceConnectCommands } from "./workspaceConnect";
+
+/** A Cloud workspace's machine here, and the environment beside LibraOS Engine that keeps it. */
+interface GatewayMachine {
+  readonly engine: EnvironmentId;
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+}
+
+interface CloudGatewayState {
+  /** By machine: its key under way (`error` null), or why the last try failed. */
+  readonly provisions: Readonly<
+    Record<string, { readonly error: string | null; readonly signInNeeded?: boolean }>
+  >;
+  /** By composer target: a Send waiting for its machine's LibraOS models; `ready` once there. */
+  readonly queued: Readonly<
+    Record<string, { readonly environmentId: EnvironmentId; readonly ready: boolean }>
+  >;
+}
+
+export const useCloudGatewayStore = create<CloudGatewayState>(() => ({
+  provisions: {},
+  queued: {},
+}));
+
+function setKeyed<K extends keyof CloudGatewayState>(
+  key: K,
+  id: string,
+  value: CloudGatewayState[K][string] | null,
+) {
+  useCloudGatewayStore.setState((state) => {
+    const { [id]: _previous, ...rest } = state[key];
+    return {
+      [key]: value === null ? rest : { ...rest, [id]: value },
+    } as Partial<CloudGatewayState>;
+  });
+}
+
+const AGENTS_WAIT_MS = 90_000;
+
+/** Resolves true once the machine lists LibraOS Gateway agents, false when it doesn't in time. */
+function waitForGatewayAgents(environmentId: EnvironmentId): Promise<boolean> {
+  const there = () => hasLibraosGateway(readEnvironmentProviders(environmentId) ?? []);
+  if (there()) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const settle = (value: boolean) => {
+      stop();
+      window.clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => settle(false), AGENTS_WAIT_MS);
+    const stop = appAtomRegistry.subscribe(
+      environmentPresentations.providersByEnvironmentAtom,
+      () => {
+        if (there()) settle(true);
+      },
+    );
+  });
+}
+
+interface Refusal {
+  readonly error: string;
+  readonly signInNeeded?: boolean;
+}
+
+/** Asks for the key, then waits for the models: null once they are there, else why not. */
+async function giveGateway(machine: GatewayMachine): Promise<Refusal | null> {
+  const { engine, environmentId, name } = machine;
+  const answer = await workspaceConnectCommands(engine, name).machine("gateway");
+  if (answer?.kind === "error")
+    return answer.error.code === "sign_in_needed"
+      ? { error: answer.error.message, signInNeeded: true }
+      : { error: answer.error.message };
+  if (answer?.kind !== "gateway")
+    return { error: m(msg("LibraOS Engine didn’t finish the command.")) };
+  const label = readEnvironment(environmentId)?.label ?? name;
+  if (answer.gateway === "refused")
+    return {
+      error: m(
+        msg`LibraOS didn’t give ${{ machine: label }} a key for its models. Retry, or choose another model.`,
+      ),
+    };
+  if (answer.gateway === "old_server")
+    return {
+      error: m(
+        msg`${{ machine: label }} runs a LibraOS Next too old to take a LibraOS key. Connect it again from Machines to update it.`,
+      ),
+    };
+  // Its server started again with the agents: reach it now rather than at the next retry.
+  if (answer.gateway === "given") await reconnect(environmentId);
+  if (await waitForGatewayAgents(environmentId)) return null;
+  return {
+    error: m(
+      msg`${{ machine: label }} has its LibraOS key, but its LibraOS models haven’t appeared yet. Retry in a moment.`,
+    ),
+  };
+}
+
+const provisions = new Map<EnvironmentId, Promise<string | null>>();
+
+/**
+ * Gives the workspace's server its LibraOS key through LibraOS Engine, with the sign-in this
+ * computer kept, then waits for its LibraOS models. Resolves null once they are there, else with
+ * the reason. One at a time per machine; the server makes no second key for one that has one.
+ */
+export function provisionGateway(machine: GatewayMachine): Promise<string | null> {
+  const { environmentId } = machine;
+  const under = provisions.get(environmentId);
+  if (under !== undefined) return under;
+  setKeyed("provisions", environmentId, { error: null });
+  const run = giveGateway(machine)
+    .catch((cause: unknown): Refusal => ({
+      error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
+    }))
+    .then((refusal) => {
+      setKeyed("provisions", environmentId, refusal);
+      return refusal?.error ?? null;
+    })
+    .finally(() => provisions.delete(environmentId));
+  provisions.set(environmentId, run);
+  return run;
+}
+
+/** The Cloud workspace `environmentId` is the machine of, with Engine beside this app. */
+function useGatewayMachine(environmentId: EnvironmentId | null): GatewayMachine | null {
+  const machines = useAtomValue(cloudMachinesAtom);
+  const engine = usePrimaryEnvironmentId();
+  const machine = environmentId === null ? undefined : machines.get(environmentId);
+  return engine === null || environmentId === null || environmentId === engine || !machine
+    ? null
+    : { engine, environmentId, name: machine.workspace };
+}
+
+/**
+ * The providers a composer on `environmentId` offers: a Cloud workspace that lacks the LibraOS
+ * Gateway offers this computer's Gateway agents too, which a Send gets it first (core#2078).
+ */
+export function useCloudGatewayProviders(
+  environmentId: EnvironmentId | undefined,
+  own: ReadonlyArray<ServerProvider>,
+  providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>,
+) {
+  const machine = useGatewayMachine(environmentId ?? null);
+  return withCloudGateway(
+    own,
+    machine === null ? undefined : providersByEnvironment.get(machine.engine),
+  );
+}
+
+/**
+ * The settings a composer on `environmentId` reads: on a Cloud workspace, this computer's own
+ * LibraOS Gateway instances are configured too, so the agents it borrows are enabled there.
+ */
+export function useCloudGatewaySettings<S extends Pick<ServerSettings, "providerInstances">>(
+  environmentId: EnvironmentId,
+  settings: S,
+): S {
+  const machine = useGatewayMachine(environmentId);
+  const here = useAtomValue(
+    serverEnvironment.settingsValueAtom(machine?.engine ?? environmentId),
+    (read) => read?.providerInstances,
+  );
+  return machine === null || here === undefined ? settings : withGatewayInstances(settings, here);
+}
+
+const watching = new Map<string, () => "ready" | "edited" | "attachments-cancelled">();
+
+function dropQueuedSend(key: string) {
+  watching.get(key)?.();
+  watching.delete(key);
+  setKeyed("queued", key, null);
+}
+
+/** The models are there and the composer can send: true when the draft is as it was at Send. */
+function finishQueuedSend(key: string): boolean {
+  const finishWatching = watching.get(key);
+  watching.delete(key);
+  setKeyed("queued", key, null);
+  return finishWatching?.() === "ready";
+}
+
+/** Send with a LibraOS model the workspace lacks: the draft stays, queued, while it gets them. */
+function queueSendForGateway(target: ComposerThreadTarget, machine: GatewayMachine): boolean {
+  const draft = useComposerDraftStore.getState().getComposerDraft(target);
+  if (!composerDraftHasUserContent(draft)) return false;
+  const key = composerTargetKey(target);
+  dropQueuedSend(key);
+  const finishWatching = watchComposerSendEdits(target);
+  watching.set(key, finishWatching);
+  setKeyed("queued", key, { environmentId: machine.environmentId, ready: false });
+  void provisionGateway(machine).then((error) => {
+    if (watching.get(key) !== finishWatching) return;
+    if (error === null)
+      setKeyed("queued", key, { environmentId: machine.environmentId, ready: true });
+    else dropQueuedSend(key);
+  });
+  return true;
+}
+
+/**
+ * A composer on a Cloud workspace with one of this computer's LibraOS models chosen that the
+ * workspace lacks: Send gets the workspace its key, then goes out with that model, never another.
+ * `selectedInstanceId` is the composer's model's provider now; `ready`, that it can send.
+ */
+export function useGatewayOnSend(input: {
+  readonly environmentId: EnvironmentId | null;
+  readonly label: string | null;
+  readonly borrowed: ReadonlySet<string>;
+  readonly selectedInstanceId: string | null;
+  readonly draftTarget: ComposerThreadTarget;
+  readonly ready: boolean;
+  readonly send: () => void;
+  readonly changed: () => void;
+}): {
+  readonly intercept: (selection: ModelSelection | null) => boolean;
+  readonly bannerItem: ComposerBannerStackItem | null;
+} {
+  const { borrowed, draftTarget, ready, send, changed } = input;
+  const gt = useGT();
+  const navigate = useNavigate();
+  const machine = useGatewayMachine(input.environmentId);
+  const key = composerTargetKey(draftTarget);
+  const queued = useCloudGatewayStore((state) => state.queued[key]);
+  const provision = useCloudGatewayStore((state) =>
+    machine === null ? undefined : state.provisions[machine.environmentId],
+  );
+  const pending = input.selectedInstanceId !== null && borrowed.has(input.selectedInstanceId);
+  const back = queued?.ready === true;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the queued draft once its machine lists the LibraOS models and the composer can send
+  useEffect(() => {
+    if (!back || !ready || pending) return;
+    if (finishQueuedSend(key)) send();
+    else changed();
+  }, [back, changed, key, pending, ready, send]);
+
+  const intercept = (selection: ModelSelection | null) => {
+    if (queued !== undefined) return true;
+    if (machine === null || selection === null || !borrowed.has(selection.instanceId)) return false;
+    return queueSendForGateway(draftTarget, machine);
+  };
+  if (machine === null || (queued === undefined && !pending) || provision === undefined)
+    return { intercept, bannerItem: null };
+  const id = `cloud-gateway:${machine.environmentId}`;
+  const label = input.label ?? machine.name;
+  if (provision.error === null)
+    return {
+      intercept,
+      bannerItem: {
+        id,
+        variant: "info",
+        icon: <Spinner size="xs" aria-hidden="true" />,
+        title: (
+          <span aria-live="polite">{gt`Getting LibraOS models ready on ${{ machine: label }}…`}</span>
+        ),
+        description:
+          queued !== undefined
+            ? gt`Your message is queued and sends with the model you chose once they are there.`
+            : gt`Your cloud workspace gets its own LibraOS key, revoked when you disconnect it.`,
+        ...(queued !== undefined
+          ? {
+              actions: (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => dropQueuedSend(key)}
+                >
+                  <T>Cancel</T>
+                </Button>
+              ),
+            }
+          : {}),
+      },
+    };
+  return {
+    intercept,
+    bannerItem: {
+      id,
+      variant: "error",
+      icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
+      title: gt`Couldn’t get LibraOS models on ${{ machine: label }}`,
+      description: provision.error,
+      actions: provision.signInNeeded ? (
+        <Button
+          size="xs"
+          variant="outline"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => void navigate({ to: "/machines", hash: "agentd-workspaces" })}
+        >
+          <T>Open Machines</T>
+        </Button>
+      ) : (
+        <Button
+          size="xs"
+          variant="outline"
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => void provisionGateway(machine)}
+        >
+          <T>Retry</T>
+        </Button>
+      ),
+      dismissLabel: gt`Dismiss`,
+      onDismiss: () => setKeyed("provisions", machine.environmentId, null),
+    },
+  };
+}
+
+/**
+ * Each Cloud workspace's machine reached here (connected, woken, or back after the relay dropped)
+ * whose server lacks the LibraOS Gateway gets its key, once per connection. One running a thread
+ * is left as it is, since its server starts again: a Send with a LibraOS model gets it the key.
+ */
+export function CloudGatewayKeeper({ engine }: { readonly engine: EnvironmentId }) {
+  const allowed = useAtomValue(agentdEnvironment.workspaceMachine.permissionAtom(engine));
+  const machines = useAtomValue(cloudMachinesAtom);
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
+  const asked = useRef(new Set<EnvironmentId>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks LibraOS Engine once per connection for the key of a reached workspace that lacks the Gateway
+  useEffect(() => {
+    if (!allowed) return;
+    for (const [environmentId, machine] of machines) {
+      if (environmentId === engine) continue;
+      const presentation = presentations.get(environmentId);
+      if (presentation?.connection.phase !== "connected" || !presentation.serverConfig) {
+        asked.current.delete(environmentId);
+        continue;
+      }
+      const providers = providersByEnvironment.get(environmentId) ?? [];
+      if (asked.current.has(environmentId) || providers.length === 0) continue;
+      if (hasLibraosGateway(providers)) continue;
+      asked.current.add(environmentId);
+      const shell = appAtomRegistry.get(environmentShell.stateValueAtom(environmentId));
+      if (runsAThread(Option.getOrNull(shell.snapshot)?.threads ?? [])) continue;
+      void provisionGateway({ engine, environmentId, name: machine.workspace });
+    }
+  });
+  return null;
+}
+
+/**
+ * On a Cloud workspace, the model picker's note for a provider that isn't signed in says the
+ * workspace needs the sign-in: a subscription signs in on each machine. Null on any other machine.
+ */
+export function useCloudSignInNotes(environmentId: EnvironmentId | null) {
+  const gt = useGT();
+  const machine = useGatewayMachine(environmentId);
+  const label = useEnvironment(machine?.environmentId ?? null)?.label ?? machine?.name;
+  if (machine === null || label === undefined) return null;
+  return (entry: { readonly displayName: string; readonly snapshot: ServerProvider }) =>
+    entry.snapshot.auth.status === "unauthenticated"
+      ? {
+          note: gt`${{ provider: entry.displayName }} isn’t signed in on ${{ machine: label }}, your cloud workspace. A subscription signs in on each machine, so sign in there too, or choose a LibraOS model.`,
+          action: gt`Sign in on ${{ machine: label }}`,
+        }
+      : null;
+}

@@ -139,6 +139,15 @@ export function useAgentdWorkerGateway(target: EnvironmentId | null) {
   );
 }
 
+/** Engine's worker provider bindings and pending requests, endpoints as origins. */
+export function useAgentdWorkerProviders(target: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workerProviders({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
 /** The environment's `agentd init` run: its phase and output. */
 export function useAgentdSetup(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
@@ -178,6 +187,9 @@ export function useAgentdCommands() {
     cloudKeyFileFix: useAtomCommand(agentdEnvironment.cloudKeyFileFix),
     repairServices: useAtomCommand(agentdEnvironment.repairServices),
     setWorkerGateway: useAtomCommand(agentdEnvironment.setWorkerGateway, { reportFailure: false }),
+    workerProviderAction: useAtomCommand(agentdEnvironment.workerProviderAction, {
+      reportFailure: false,
+    }),
     lowerPermissionMode: useAtomCommand(agentdEnvironment.lowerPermissionMode, {
       reportFailure: false,
     }),
@@ -262,6 +274,10 @@ export function useAgentdCustomizeCommands() {
     connectorSetEnabled: useAtomCommand(agentdEnvironment.connectorSetEnabled, quiet),
     connectorAdd: useAtomCommand(agentdEnvironment.connectorAdd, quiet),
     connectorRemove: useAtomCommand(agentdEnvironment.connectorRemove, quiet),
+    connectorProbe: useAtomCommand(agentdEnvironment.connectorProbe, quiet),
+    connectorConnectStart: useAtomCommand(agentdEnvironment.connectorConnectStart, quiet),
+    connectorConnectComplete: useAtomCommand(agentdEnvironment.connectorConnectComplete, quiet),
+    connectorDisconnect: useAtomCommand(agentdEnvironment.connectorDisconnect, quiet),
     skillSetEnabled: useAtomCommand(agentdEnvironment.skillSetEnabled, quiet),
   };
 }
@@ -300,11 +316,11 @@ export function useAgentdCloudAccount(target: EnvironmentId | null) {
   );
 }
 
-/** The cloud account for the Usage page, through the primary environment's agentd. */
-export function useAgentdCloudBalance() {
-  const environmentId = useAgentdEnvironment(undefined);
+/** The cloud account through an environment's agentd, the primary's unless one is named. */
+export function useAgentdCloudBalance(target?: EnvironmentId | null, enabled = true) {
+  const environmentId = useAgentdEnvironment(target);
   const query = useEnvironmentQuery(
-    environmentId === null
+    environmentId === null || !enabled
       ? null
       : agentdEnvironment.cloudBalance({
           environmentId,
@@ -312,7 +328,12 @@ export function useAgentdCloudBalance() {
         }),
     useMessages(),
   );
-  return { environmentId, data: query.data, dataUpdatedAt: query.dataUpdatedAt };
+  return {
+    environmentId,
+    data: query.data,
+    dataUpdatedAt: query.dataUpdatedAt,
+    isPending: query.isPending,
+  };
 }
 
 export function useAgentdCloudSetup(
@@ -351,7 +372,7 @@ export function useAgentdCloudRepos(query: string | null, target: EnvironmentId 
 }
 
 /** Engine's workspaces, this computer's and the account's others. */
-export function useAgentdWorkspaces(target: EnvironmentId) {
+export function useAgentdWorkspaces(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaces({ environmentId, input: {} }),
@@ -359,7 +380,7 @@ export function useAgentdWorkspaces(target: EnvironmentId) {
   );
 }
 
-export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
+export function useAgentdWorkspaceDefaults(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null
@@ -373,6 +394,27 @@ export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaceTasks({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
+/** Engine's schedules, file and Engine-kept, and whether Engine can draft one. */
+export function useAgentdSchedules(target?: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.schedules({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
+/** One task in a workspace, while its row is open. */
+export function useAgentdWorkspaceTask(
+  target: EnvironmentId,
+  input: { readonly name: string; readonly id: string },
+) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workspaceTask({ environmentId, input }),
     useMessages(),
   );
 }

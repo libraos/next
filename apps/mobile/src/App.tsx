@@ -27,6 +27,7 @@ import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import * as Dialog from "./components/ui/Dialog";
 import { CloudAuthProvider } from "./features/cloud/CloudAuthProvider";
+import { accountSessionEndsAtom } from "./features/agentd/account/consoleAccountCommands";
 import { prepareNativeShowcaseCapture } from "./features/showcase/nativeShowcaseScene";
 import { installShowcaseCapture } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
@@ -248,6 +249,7 @@ const appServiceDisposers = [
   // the first screen read lets the handshakes, several round trips on a slow network, overlap the
   // first render instead of following it.
   appAtomRegistry.mount(environmentCatalog.catalogValueAtom),
+  appAtomRegistry.mount(accountSessionEndsAtom),
   installUiRuntimeMemoryWarningGc(),
   installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({

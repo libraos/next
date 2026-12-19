@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   connectFixFor,
   agentdIndicatorState,
+  machineFailingCheck,
   offerAccountLink,
   OFFER_AFTER_MS,
   parseDefaultBudget,
@@ -66,6 +67,31 @@ describe("workerReadiness", () => {
     expect(workerReadiness({ ...base, engine, status: null })).toEqual(expected);
   });
 
+  it("leaves another worker's failing setup check to that worker", () => {
+    const piMcp = { id: "pi-mcp", status: "fail", detail: "not registered", fix: "connect pi" };
+    const codexMcp = { id: "codex-mcp", status: "fail", detail: "missing", fix: "connect codex" };
+    const checks = [...status.checks, piMcp, codexMcp];
+    expect(
+      workerReadiness({ ...base, engine: "attention", status: { ...status, checks } }),
+    ).toEqual({ kind: "ready", missingSkills: [] });
+    expect(
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        worker: "codex",
+        status: { ...status, checks },
+      }),
+    ).toEqual({ kind: "setup-failed", missing: "engine", check: codexMcp });
+    const claudeHooks = { id: "claude-hooks", status: "fail", detail: "missing", fix: "connect" };
+    expect(
+      workerReadiness({
+        ...base,
+        engine: "attention",
+        status: { ...status, checks: [...status.checks, claudeHooks] },
+      }),
+    ).toEqual({ kind: "setup-failed", missing: "engine", check: claudeHooks });
+  });
+
   it("fails on a failing required check with agentd's fix, or when agentd does not answer", () => {
     const server = { id: "server", status: "fail", detail: "device revoked", fix: "join again" };
     expect(
@@ -90,9 +116,12 @@ describe("workerReadiness", () => {
       missing: "sign-in",
       worker: "codex",
     });
-    expect(workerReadiness({ ...base, status: mixed, worker: "codex", cloud: true })).toMatchObject(
-      { kind: "ready" },
-    );
+    expect(
+      workerReadiness({ ...base, status: mixed, worker: "codex", placement: "cloud" }),
+    ).toMatchObject({ kind: "ready" });
+    expect(
+      workerReadiness({ ...base, status: mixed, worker: "codex", placement: "workspace" }),
+    ).toMatchObject({ kind: "ready" });
     expect(workerReadiness({ ...base, status: { ...status, defaultWorker: null } })).toMatchObject({
       missing: "sign-in",
       worker: null,
@@ -134,7 +163,7 @@ describe("workerReadiness", () => {
       id: "pi-mcp",
       status: "fail",
       detail: "not registered",
-      fix: "libraos-core connect pi",
+      fix: "libraos-engine connect pi",
     };
     const checks = [...status.checks, pass("pi"), piMcp];
     const withPi = { ...base, engine: "attention" as const, status: { ...status, checks } };
@@ -142,11 +171,8 @@ describe("workerReadiness", () => {
       kind: "ready",
       missingSkills: [],
     });
-    expect(workerReadiness(withPi)).toEqual({
-      kind: "setup-failed",
-      missing: "engine",
-      check: piMcp,
-    });
+    // Interactive Pi registration is Pi's own and never blocks a Claude worker either.
+    expect(workerReadiness(withPi)).toEqual({ kind: "ready", missingSkills: [] });
     const config = { id: "config", status: "fail", detail: "invalid config", fix: null };
     expect(
       workerReadiness({
@@ -158,6 +184,54 @@ describe("workerReadiness", () => {
       kind: "setup-failed",
       missing: "engine",
       check: config,
+    });
+  });
+
+  it("lets no check of this machine's worker tools stop a task in a workspace or Cloud Workers", () => {
+    const fail = (id: string) => ({ id, status: "fail", detail: "broken", fix: null });
+    const local = ["claude-mcp", "claude-approval", "claude", "worker-limit", "git"];
+    for (const id of local) {
+      const broken = { ...base, engine: "attention" as const };
+      const checks = { ...status, checks: [...status.checks, fail(id)] };
+      expect(workerReadiness({ ...broken, status: checks })).toMatchObject({
+        kind: "setup-failed",
+        check: { id },
+      });
+      for (const placement of ["workspace", "cloud"] as const)
+        expect(workerReadiness({ ...broken, status: checks, placement })).toEqual({
+          kind: "ready",
+          missingSkills: [],
+        });
+    }
+    // The Engine that places the task is still this machine's: its own config holds everywhere.
+    const config = fail("config");
+    for (const placement of ["workspace", "cloud", "local"] as const)
+      expect(
+        workerReadiness({
+          ...base,
+          engine: "attention",
+          status: { ...status, checks: [...status.checks, config] },
+          placement,
+        }),
+      ).toEqual({ kind: "setup-failed", missing: "engine", check: config });
+  });
+
+  it("warns about missing Skills only for a worker on this machine", () => {
+    const skills = { ...status, missingSkills: ["agentd-setup"] };
+    expect(workerReadiness({ ...base, status: skills, placement: "workspace" })).toEqual({
+      kind: "ready",
+      missingSkills: [],
+    });
+  });
+
+  it("runs a workspace task in the workspace's checkout, whatever this folder is", () => {
+    for (const isRepo of [false, null] as const)
+      expect(workerReadiness({ ...base, isRepo, placement: "workspace" })).toEqual({
+        kind: "ready",
+        missingSkills: [],
+      });
+    expect(workerReadiness({ ...base, isRepo: false, placement: "cloud" })).toMatchObject({
+      missing: "repository",
     });
   });
 
@@ -182,6 +256,29 @@ describe("connectFixFor", () => {
     expect(connectFixFor("config")).toBeNull();
     expect(connectFixFor("claude-login")).toBeNull();
     expect(connectFixFor("toString")).toBeNull();
+  });
+});
+
+describe("machineFailingCheck", () => {
+  const fail = (id: string) => ({ id, status: "fail", detail: null, fix: null });
+  const piMcp = fail("pi-mcp");
+
+  it("names a check the default worker needs before one only another worker needs", () => {
+    const hooks = fail("claude-hooks");
+    const login = fail("claude-login");
+    const of = (checks: ReadonlyArray<ReturnType<typeof fail>>) =>
+      machineFailingCheck({ checks, defaultWorker: "claude" });
+    expect(of([piMcp, hooks])).toEqual({ check: hooks, needed: true });
+    expect(of([piMcp, login])).toEqual({ check: login, needed: true });
+    expect(of([piMcp, fail("codex-login")])).toEqual({ check: piMcp, needed: false });
+    expect(of([])).toBeNull();
+  });
+
+  it("leaves interactive Pi's registration out of what a Pi worker needs", () => {
+    expect(machineFailingCheck({ checks: [piMcp], defaultWorker: "pi" })).toEqual({
+      check: piMcp,
+      needed: false,
+    });
   });
 });
 

@@ -259,7 +259,14 @@ export class TerminalManager extends Context.Service<
       viewerId?: string,
     ) => Effect.Effect<void, TerminalError>;
 
-    readonly clear: (input: TerminalClearInput) => Effect.Effect<void, TerminalError>;
+    /**
+     * With `unlessShownAfter`, nothing is cleared when text shows after the pattern's last match in
+     * what the terminal printed, output not yet drained included.
+     */
+    readonly clear: (
+      input: TerminalClearInput,
+      options?: { readonly unlessShownAfter?: RegExp },
+    ) => Effect.Effect<void, TerminalError>;
 
     /** Omit terminalId to close all sessions for the thread. */
     readonly close: (input: TerminalCloseInput) => Effect.Effect<void, TerminalError>;
@@ -1688,6 +1695,18 @@ function snapshotHistory(session: TerminalSessionState, supportsSnapshotSequence
   return state === TERMINAL_SEQUENCE_GROUND
     ? { history: closedHistory }
     : { history: closedHistory, historySequenceState: state };
+}
+
+// Complete escape sequences only: history holds an unfinished one back until it ends.
+const HISTORY_ESCAPES =
+  /\u001b(?:\[[0-?]*[ -/]*[@-~]|[\]P^_X][^\u0007\u001b]*(?:\u0007|\u001b\\)|[ -/]*[0-~])/g;
+
+/** Whether `printed` shows text after the global `pattern`'s last match; false with no match. */
+function showsTextAfter(printed: string, pattern: RegExp): boolean {
+  const last = [...printed.matchAll(pattern)].at(-1);
+  if (last === undefined) return false;
+  const shown = printed.slice(last.index + last[0].length);
+  return /\S/u.test(shown.replace(HISTORY_ESCAPES, "").replace(/[\x00-\x1f\x7f]/g, ""));
 }
 
 /** `omitted` collects the complete control sequences history leaves out, such as queries. */
@@ -4794,12 +4813,26 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   const resize: TerminalManager["Service"]["resize"] = (input, viewerId) =>
     withThreadLock(input.threadId, resizeLocked(input, viewerId));
 
-  const clear: TerminalManager["Service"]["clear"] = (input) =>
+  const clear: TerminalManager["Service"]["clear"] = (input, options) =>
     withThreadLock(
       input.threadId,
       Effect.gen(function* () {
         const terminalId = input.terminalId;
         const session = yield* requireSession(input.threadId, terminalId);
+        const after = options?.unlessShownAfter;
+        if (after !== undefined) {
+          let printed = session.history.value();
+          let pending = session.pendingHistoryControlSequence;
+          for (const event of session.pendingProcessEvents.slice(
+            session.pendingProcessEventIndex,
+          )) {
+            if (event?.type !== "output") continue;
+            const sanitized = sanitizeTerminalHistoryChunk(pending, event.data);
+            printed += sanitized.visibleText;
+            pending = sanitized.pendingControlSequence;
+          }
+          if (showsTextAfter(printed, after)) return;
+        }
         let queuedExit: PendingProcessEvent | undefined;
         // Discard pre-clear output while keeping the parser in sync with the PTY.
         for (const event of session.pendingProcessEvents.slice(session.pendingProcessEventIndex)) {

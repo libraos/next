@@ -12,6 +12,7 @@ import {
   customGatewayModels,
   customPiTarget,
   LIBRAOS_PI_TARGET,
+  libraosPiModels,
   piGatewayFiles,
   withCustomGateway,
   withGatewayModels,
@@ -121,6 +122,87 @@ describe("gatewaySetup", () => {
         else expect(String(variable.value)).not.toContain("lk_test_key_123456");
       }
     }
+  });
+
+  describe("on the Enterprise plan", () => {
+    const key = "lk_test_key_123456";
+    const models = [
+      { id: "anthropic/claude-opus-5-5", name: "Claude Opus 5.5" },
+      { id: "openai/gpt-5.5" },
+      { id: "gemini/gemini-2.5-pro", name: "Gemini 2.5 Pro" },
+      { id: "Qwen/Qwen3.5-Plus" },
+      { id: "anthropic/claude-haiku-5-5" },
+    ];
+    const byId = (instances: ReturnType<typeof gatewayProviderInstances>) =>
+      Object.fromEntries(instances.map(({ instanceId, instance }) => [instanceId, instance]));
+    const slugs = (instance: { readonly config?: unknown } | undefined) =>
+      readCustomModelEntries(
+        (instance?.config as { customModels?: unknown } | undefined)?.customModels,
+      ).map(({ slug }) => slug);
+    const opencodeModels = (instance: ReturnType<typeof byId>[string] | undefined) =>
+      Object.keys(
+        JSON.parse(
+          String(instance?.environment?.find((v) => v.name === "OPENCODE_CONFIG_CONTENT")?.value),
+        ).provider.libraos.models,
+      );
+
+    it("lists each agent's own family only, and every other family where it was", () => {
+      const split = byId(gatewayProviderInstances(key, models, "/pi", true));
+      expect(slugs(split[GATEWAY_INSTANCE_IDS.claude])).toEqual([
+        "claude-opus-5-5",
+        "claude-haiku-5-5",
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-haiku-5-5",
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+      expect(slugs(split[GATEWAY_INSTANCE_IDS.codex])).toEqual([
+        "gpt-5.5",
+        "openai/gpt-5.5",
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+      expect(slugs(split[GATEWAY_INSTANCE_IDS.pi])).toEqual([
+        "libraos/gemini/gemini-2.5-pro",
+        "libraos/Qwen/Qwen3.5-Plus",
+      ]);
+      expect(opencodeModels(split[GATEWAY_INSTANCE_IDS.opencode])).toEqual([
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+      expect(libraosPiModels(models, true).map((model) => model.id)).toEqual([
+        "gemini/gemini-2.5-pro",
+        "Qwen/Qwen3.5-Plus",
+      ]);
+    });
+
+    it("changes nothing without it, and a plan change refreshes the lists both ways", () => {
+      const unsplit = byId(gatewayProviderInstances(key, models, "/pi"));
+      expect(byId(gatewayProviderInstances(key, models, "/pi", false))).toEqual(unsplit);
+      expect(libraosPiModels(models, false)).toBe(models);
+      // Every model, and a bare row besides for each of the agent's own family.
+      for (const [agent, own] of [
+        ["claude", 2],
+        ["codex", 1],
+        ["pi", 0],
+      ] as const) {
+        expect(slugs(unsplit[GATEWAY_INSTANCE_IDS[agent]])).toHaveLength(models.length + own);
+      }
+      expect(opencodeModels(unsplit[GATEWAY_INSTANCE_IDS.opencode])).toHaveLength(models.length);
+
+      const split = withGatewayModels(unsplit, models, models, true);
+      expect(split).toEqual(byId(gatewayProviderInstances(key, models, "/pi", true)));
+      expect(withGatewayModels(split, models, models, true)).toBe(split);
+      const back = withGatewayModels(split, models);
+      for (const agent of ["claude", "codex", "pi"] as const) {
+        const id = GATEWAY_INSTANCE_IDS[agent];
+        expect(back[id]).toEqual(unsplit[id]);
+      }
+      // opencode keeps the default it has while the Gateway still serves it.
+      expect(opencodeModels(back[GATEWAY_INSTANCE_IDS.opencode])).toEqual(
+        opencodeModels(unsplit[GATEWAY_INSTANCE_IDS.opencode]),
+      );
+    });
   });
 
   it("keeps both rows of a model when the key adds or drops its bare id", () => {
@@ -280,6 +362,50 @@ describe("gatewaySetup", () => {
     );
   });
 
+  it("keeps no copy of the key on the Gateway's Claude agent, which launches read at each start", () => {
+    const key = "lk_test_key_123456";
+    const models = [{ id: "anthropic/claude-opus-5-5" }];
+    const instances = gatewayProviderInstances(key, models, "/pi");
+    const current = Object.fromEntries(
+      instances.map(({ instanceId, instance }) => [instanceId, instance]),
+    );
+    const claude = current[GATEWAY_INSTANCE_IDS.claude]!;
+    const [claudeEntry, codexEntry] = instances;
+    expect(claudeEntry?.instance.environment?.map(({ name }) => name)).not.toContain(
+      "ANTHROPIC_API_KEY",
+    );
+    expect(env(claudeEntry, "ANTHROPIC_BASE_URL")).toBe("https://api.libraos.com");
+    expect(env(claudeEntry, "ANTHROPIC_AUTH_TOKEN")).toBeUndefined();
+    // Codex, opencode and Pi have no settings layer to send the connected key: they keep theirs.
+    expect(env(codexEntry, "LIBRAOS_API_KEY")).toBe(key);
+
+    // A Claude agent an older build signed in loses its copy at the next Refresh.
+    const storedKey = { name: "ANTHROPIC_API_KEY", value: key, sensitive: true };
+    const older = {
+      ...current,
+      [GATEWAY_INSTANCE_IDS.claude]: {
+        ...claude,
+        environment: [...(claude.environment ?? []), storedKey],
+      },
+    };
+    expect(withGatewayModels(older, models)[GATEWAY_INSTANCE_IDS.claude]?.environment).toEqual(
+      claude.environment,
+    );
+    // Sent elsewhere by hand, the agent's key is that endpoint's and stays.
+    const relay = {
+      ...current,
+      [GATEWAY_INSTANCE_IDS.claude]: {
+        ...claude,
+        environment: [
+          ...(claude.environment ?? []).filter(({ name }) => name !== "ANTHROPIC_BASE_URL"),
+          { name: "ANTHROPIC_BASE_URL", value: "https://relay.example", sensitive: false },
+          storedKey,
+        ],
+      },
+    };
+    expect(withGatewayModels(relay, models)).toBe(relay);
+  });
+
   it("offers Claude Code only the ids it sends as they are", () => {
     const [claude, codex] = gatewayProviderInstances(
       "lk_test_key_123456",
@@ -403,6 +529,15 @@ describe("gatewaySetup", () => {
     );
     expect(echoed("Bad header: Bearer lk_x.y")).toBe("Bad header: [redacted]");
     expect(echoed("x".repeat(500))).toHaveLength(200);
+  });
+
+  it("a gateway named OpenAI is not Codex's own OpenAI provider", () => {
+    const [codex] = customGatewayInstances({ ...customGateway, name: "OpenAI" });
+    expect(codex?.instance.displayName).toBe("Codex · OpenAI");
+    const config = codex?.instance.config as { launchArgs: string };
+    expect(tokenizeCliArgs(config.launchArgs)).toContain(
+      'model_providers.gw_a1.name="OpenAI (gw.example.com)"',
+    );
   });
 
   it("openai format builds codex and opencode with one /v1", () => {

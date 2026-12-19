@@ -72,6 +72,8 @@ import {
   type Placement,
 } from "./cloudRouting.logic";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
+import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
+import { modalReturnThreadRef } from "./AgentdPage.logic";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { memberLimitKind } from "./threadTaskCard.logic";
 
@@ -88,6 +90,15 @@ export function useTaskDirectory(threadRef: ScopedThreadRef | null) {
     source ? scopeProjectRef(source.environmentId, source.projectId) : null,
   );
   return { thread, cwd: source?.worktreePath ?? project?.workspaceRoot ?? null };
+}
+
+/** The project directory of the thread or unsent chat the Engine page opened over, if in `environmentId`. */
+export function useModalReturnDirectory(environmentId: EnvironmentId): string | null {
+  const previous = getAppModalReturnThreadTarget();
+  const draft = useComposerDraftStore((store) =>
+    previous?.kind === "draft" ? store.getDraftSession(previous.draftId) : null,
+  );
+  return useTaskDirectory(modalReturnThreadRef(previous, draft, environmentId)).cwd;
 }
 
 export function useTaskDefaults(
@@ -179,7 +190,9 @@ export function useTaskPlan({
   const now = useNowMinute();
 
   const estimate = defaults?.estimate ?? null;
-  const dollarBudgets = status.data?.dollarBudgets ?? null;
+  // This machine's model prices say nothing of a workspace's Engine, which holds its own budget.
+  const localPrices = status.data?.dollarBudgets ?? null;
+  const dollarBudgets = inWorkspace === null ? localPrices : null;
   const maxWorkers = status.data?.maxWorkers ?? null;
   const local = autoBudget({
     estimate,
@@ -189,7 +202,8 @@ export function useTaskPlan({
   });
   // The suggested check comes from this checkout and says nothing about another repository.
   const suggestedCheck = cloud.enabled && cloud.picked !== null ? "" : (defaults?.check ?? "");
-  const defaultBudget = localBudget(local, dollarBudgets);
+  // A workspace's default is minutes only, which its Engine holds with or without prices.
+  const defaultBudget = localBudget(local, inWorkspace === null ? localPrices : false);
   const filled: TaskFields = {
     ...fields,
     budget: fields.budget.trim() || defaultBudget,
@@ -308,8 +322,14 @@ export function useTaskPlan({
     engine,
     status: status.data,
     worker,
-    // The workspace's Engine says when its worker can't run there.
-    cloud: cloud.enabled || cloud.waiting || inWorkspace !== null,
+    // The workspace's Engine says when its worker can't run there. An automatic task Engine would
+    // send to Cloud Workers is held to the same checks as one sent there by choice.
+    placement:
+      cloud.enabled || cloud.waiting || autoCloud !== null
+        ? "cloud"
+        : inWorkspace !== null
+          ? "workspace"
+          : "local",
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
   const readinessText = useWorkerReadinessText(readiness);
@@ -340,6 +360,7 @@ export function useTaskPlan({
     creditProblem: cloud.setup?.problem === "credit",
     modelAccess: cloud.modelAccess,
     planProblem: cloud.planProblem,
+    gatewayProblem: cloud.gatewayProblem,
     signedIn: cloud.signedIn,
     gatewayConnected,
     worker,
@@ -369,13 +390,42 @@ export function useTaskPlan({
     hasDirectory: cwd !== null,
     problem: problemKind,
   });
+  // What stops Start before any input: named beside it too, not only in the notice above.
+  const readinessNeed = !readinessBlocks
+    ? null
+    : readiness.kind === "setup-failed"
+      ? readiness.check === undefined
+        ? gt({
+            context: "an input a task still needs before it can start",
+          })`an answer from LibraOS Engine`
+        : readiness.check.detail
+          ? gt({
+              context: "an input a task still needs before it can start",
+            })`a fix for LibraOS Engine’s “${{ detail: readiness.check.detail }}”`
+          : gt({
+              context: "an input a task still needs before it can start",
+            })`a passing LibraOS Engine check`
+      : readiness.kind !== "setup-required" ||
+          (readiness.missing === "repository" && missingKeys.includes("repository"))
+        ? null
+        : readiness.missing === "repository"
+          ? missingLabels.repository
+          : readiness.missing === "sign-in" && readiness.worker
+            ? gt({
+                context: "an input a task still needs before it can start",
+              })`${{ worker: TASK_WORKERS[readiness.worker] }} sign-in`
+            : gt({
+                context: "an input a task still needs before it can start",
+              })`LibraOS Engine setup`;
+  const missingItems = [
+    ...(readinessNeed === null ? [] : [readinessNeed]),
+    ...missingKeys.map((key) => missingLabels[key]),
+  ];
   const missing =
-    missingKeys.length === 0
+    missingItems.length === 0
       ? null
       : gt`Still needed: ${{
-          items: new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(
-            missingKeys.map((key) => missingLabels[key]),
-          ),
+          items: new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(missingItems),
         }}`;
   const repositoryReason = gt`The repository owner must install the Cloud Workers GitHub App on this repository.`;
   const problem = (() => {
@@ -396,6 +446,10 @@ export function useTaskPlan({
         return cloud.plan === "codex"
           ? gt`Set up your ChatGPT plan, or choose another model access.`
           : gt`Set up your Claude plan, or choose another model access.`;
+      case "gateway": {
+        const name = cloud.gatewayName ?? gt`this session’s gateway`;
+        return gt`A cloud worker can’t use ${{ name }}. Choose other model access, or run the task on this computer.`;
+      }
       case "worker":
         return gt`Choose a worker. The default is set in LibraOS Engine.`;
       case "not-repo":
@@ -433,11 +487,12 @@ export function useTaskPlan({
     if (!cloud.enabled && cwd !== null && git.error) return git.error;
     return null;
   })();
-  const checking = cloud.enabled
+  const checkingTask = cloud.enabled
     ? cloud.checkingBalance
     : cloud.waiting ||
       readiness.kind === "unknown" ||
       (cwd !== null && inWorkspace === null && (git.data === null || gitIdentity.isPending));
+  const checking = cloud.checkingPlacement || checkingTask;
 
   // A local dollar limit is promised only when agentd can hold it. An automatic task bound for the
   // cloud, now or once pushed, promises the budget Start sends, without the local default's dollars.
@@ -458,6 +513,7 @@ export function useTaskPlan({
       : sentMinutes !== null
         ? gt`time limit ${{ minutes: sentMinutes }} min`
         : null;
+  // A workspace's worker uses the workspace's model access, not this machine's gateway.
   const models = cloud.enabled
     ? cloud.modelAccess === "libraos"
       ? gt`LibraOS models`
@@ -465,8 +521,10 @@ export function useTaskPlan({
         ? cloud.plan === "codex"
           ? gt`your ChatGPT plan`
           : gt`your Claude plan`
-        : gt`your API key`
-    : gatewayConnected
+        : cloud.choice === "gateway"
+          ? gt`your gateway ${{ name: cloud.gatewayName ?? "" }}`
+          : gt`your API key`
+    : gatewayConnected && inWorkspace === null
       ? gt`LibraOS models`
       : null;
   const summary = [
@@ -493,9 +551,10 @@ export function useTaskPlan({
       : autoCloud !== null
         ? autoCloudCost(placement?.funding ?? null)
         : null;
-  // Push and run in cloud's cost lines sit beside its button; the local estimate isn't theirs.
+  // Push and run in cloud's cost lines sit beside its button; the local estimate isn't theirs, nor
+  // a workspace's, whose summary names its budget.
   const estimateLine =
-    cloudCost !== null || pushCost !== null
+    cloudCost !== null || pushCost !== null || inWorkspace !== null
       ? null
       : capText === null
         ? dollarBudgets === false
@@ -636,7 +695,7 @@ export function useTaskPlan({
     trustClaudeFolder = false,
     route: TaskStartRoute = {},
   ): Promise<TaskStartOutcome | null> {
-    if (startingRef.current) return Promise.resolve(null);
+    if (startingRef.current || cloud.checkingPlacement) return Promise.resolve(null);
     startingRef.current = true;
     setStarting(true);
     return run(cloud.enabled ? replacing : null, trustClaudeFolder, route)
@@ -676,6 +735,7 @@ export function useTaskPlan({
     needsGitHubApp: problem === repositoryReason && isLibraosJobApi(cloud.setup?.setupUrl),
     missing,
     checking,
+    checkingPlacement: cloud.checkingPlacement,
     summary,
     estimateLine,
     cloudCost,
@@ -711,6 +771,7 @@ export function TaskPlanSummary({
     | "cloudCost"
     | "whereLine"
     | "problem"
+    | "checkingPlacement"
     | "needsCredits"
     | "needsGitHubApp"
     | "environmentId"
@@ -734,6 +795,11 @@ export function TaskPlanSummary({
   const blocked = plan.readinessBlocks;
   return (
     <div className="min-w-0 space-y-1">
+      {plan.checkingPlacement ? (
+        <p role="status" className="text-muted-foreground text-xs">
+          <T>Checking your LibraOS account…</T>
+        </p>
+      ) : null}
       <TaskPlacement
         placementText={plan.placementText}
         pushOffer={plan.pushOffer}

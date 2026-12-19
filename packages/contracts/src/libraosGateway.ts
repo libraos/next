@@ -5,6 +5,7 @@ import { TrimmedNonEmptyString } from "./baseSchemas.ts";
 // The LibraOS Gateway: a Console API key (lk_…) that agentd's workers and the app's chats use for
 // model access, pay as you go. The server keeps the key; clients only see whether it is connected.
 
+/** LibraOS's own Gateway; compare endpoints with `libraosGatewayOrigin()`, which a dev run may move. */
 export const LIBRAOS_GATEWAY_ORIGIN = "https://api.libraos.com";
 /** LibraOS Cloud (Console): device sign-in (RFC 8628) and the Gateway keys a sign-in may make. */
 export const LIBRAOS_CLOUD_ORIGIN = "https://console.libraos.com";
@@ -16,6 +17,22 @@ export const LIBRAOS_DEVICE_CLIENT_ID = "agentd-desktop";
  * production builds never read it.
  */
 export const LIBRAOS_DEV_CONSOLE_ORIGIN_ENV = "LIBRAOS_DEV_CONSOLE_ORIGIN";
+/** The same for the Gateway (`/v1/models` and every Gateway agent's requests). */
+export const LIBRAOS_DEV_GATEWAY_ORIGIN_ENV = "LIBRAOS_DEV_GATEWAY_ORIGIN";
+
+let gatewayOrigin = LIBRAOS_GATEWAY_ORIGIN;
+
+/**
+ * The Gateway this process uses and recognizes in agents' endpoints: LIBRAOS_GATEWAY_ORIGIN, unless
+ * a development run set another at start (the server from LIBRAOS_DEV_GATEWAY_ORIGIN, the web app
+ * under the Vite dev server from its `VITE_` twin). Never set in a packed or production build.
+ */
+export const libraosGatewayOrigin = (): string => gatewayOrigin;
+
+/** For a development run's start only; `origin` has passed `parseLibraosConsoleOrigin`. */
+export function setLibraosDevGatewayOrigin(origin: string): void {
+  gatewayOrigin = origin;
+}
 
 const isLoopbackHostname = (hostname: string) =>
   hostname === "localhost" ||
@@ -28,6 +45,7 @@ const isLoopbackHostname = (hostname: string) =>
  */
 export function parseLibraosConsoleOrigin(
   value: string,
+  service: "Console" | "Gateway" = "Console",
 ):
   | { readonly ok: true; readonly origin: string }
   | { readonly ok: false; readonly message: string } {
@@ -44,7 +62,7 @@ export function parseLibraosConsoleOrigin(
   if (url.protocol === "http:" && !isLoopbackHostname(url.hostname)) {
     return {
       ok: false,
-      message: `"${trimmed}" must use https://; http:// works only for a Console on this machine (localhost, 127.0.0.1 or [::1]).`,
+      message: `"${trimmed}" must use https://; http:// works only for a ${service} on this machine (localhost, 127.0.0.1 or [::1]).`,
     };
   }
   if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
@@ -131,6 +149,40 @@ export function libraosCreditsRefusal(
   return null;
 }
 
+// On the Enterprise plan the Gateway refuses a model from an agent its family does not run in (403
+// `agent_not_allowed`), as a thread started before the plan changed can still ask. Agents word the
+// refusal their own way, so both the code and Console's words are matched.
+const AGENT_NOT_ALLOWED = /\bagent_not_allowed\b|\bOn the Enterprise plan, .*\bmodels run in\b/i;
+const QUOTED_MESSAGE = /"message"\s*:\s*("(?:[^"\\]|\\.)*")/;
+const CONSOLE_WORDS = /\bOn the Enterprise plan, [^"]*/;
+const LIBRAOS_MATCHING_AGENT_HINT = "Start a new thread in the matching agent.";
+
+/**
+ * What a turn the Gateway refused as `agent_not_allowed` says: Console's message as it came, then
+ * what to do; null for any other error, or from an agent that is not a LibraOS Gateway agent.
+ */
+export function libraosAgentNotAllowedMessage(
+  instanceId: string | null | undefined,
+  error: string | null | undefined,
+): string | null {
+  if (error == null || instanceId == null || !isLibraosGatewayInstanceId(instanceId)) return null;
+  if (!AGENT_NOT_ALLOWED.test(error)) return null;
+  const text = error.trim();
+  if (text.endsWith(LIBRAOS_MATCHING_AGENT_HINT)) return text;
+  const quoted = QUOTED_MESSAGE.exec(text)?.[1];
+  let said: unknown;
+  try {
+    said = quoted === undefined ? undefined : JSON.parse(quoted);
+  } catch {
+    said = undefined;
+  }
+  const message =
+    typeof said === "string" && said.trim() !== ""
+      ? said.trim()
+      : (CONSOLE_WORDS.exec(text)?.[0].trim() ?? text);
+  return `${message} ${LIBRAOS_MATCHING_AGENT_HINT}`;
+}
+
 /** The model is one of a sub-provider whose list the key it sends to its endpoint decides. */
 export const isEndpointDecidedModel = (
   auth: { readonly endpointProviders?: ReadonlyArray<string> | undefined },
@@ -159,12 +211,22 @@ export const LibraosGatewayStatus = Schema.Struct({
   connected: Schema.Boolean,
   /** The models the key may use, from its last check; empty while not connected. */
   models: Schema.Array(LibraosGatewayModel),
+  /**
+   * Why the key's models are not known yet: the Gateway did not answer (down, busy or unreadable).
+   * The server asks again by itself and then adds the Gateway agents; null once it has answered.
+   */
+  modelsUnavailable: Schema.optional(Schema.NullOr(Schema.String)),
   /** agentd's answer to the last connect since the server started; null before one. */
   agentd: Schema.NullOr(LibraosGatewayAgentdSetup),
   /** The Gateway's reason for refusing the key at its last refresh; null while it serves it. */
   refusal: Schema.optional(Schema.NullOr(Schema.String)),
   /** The account a sign-in made the key for; null for a pasted key. Disconnect then revokes it. */
   account: Schema.NullOr(LibraosGatewayAccount),
+  /**
+   * Console's plans last said the account, or a member's team, is on Enterprise: each LibraOS
+   * agent lists only its own family's models, and the plan is named Enterprise.
+   */
+  enterprise: Schema.optional(Schema.Boolean),
   /** The device sign-in waiting for approval, if any. */
   signIn: Schema.NullOr(LibraosGatewaySignIn),
   /** What the last disconnect did to the key in LibraOS (revoked, or why not). */
@@ -243,6 +305,53 @@ export const LibraosPlanOverageResult = Schema.Union([
 ]);
 export type LibraosPlanOverageResult = typeof LibraosPlanOverageResult.Type;
 
+/**
+ * A running plan's use as Console reports it with the balance: shares of the allowance, never an
+ * amount. A window is the 5-hour, weekly or monthly limit.
+ */
+export const LibraosPlanUsage = Schema.Struct({
+  /** The plan month's share used; null when Console named none. */
+  usedPercent: Schema.NullOr(Schema.Finite),
+  windows: Schema.Array(
+    Schema.Struct({
+      name: Schema.Literals(["5h", "7d", "month"]),
+      usedPercent: Schema.Finite,
+      /** The share open Cloud Worker jobs hold of the month; null with none. */
+      reservedPercent: Schema.NullOr(Schema.Finite),
+      resetsAt: Schema.NullOr(Schema.String),
+    }),
+  ),
+  /** When the plan month resets (RFC 3339). */
+  resetsAt: Schema.NullOr(Schema.String),
+});
+export type LibraosPlanUsage = typeof LibraosPlanUsage.Type;
+
+/**
+ * One person's use of a Team's monthly allowance, as Console tells the team's owner: shares only,
+ * never an amount. The limit fields are null for someone with no limit.
+ */
+export const LibraosTeamMemberUsage = Schema.Struct({
+  email: Schema.String,
+  owner: Schema.Boolean,
+  usedPercent: Schema.Finite,
+  /** What their running Cloud Worker jobs reserved and have not used; null with none. */
+  reservedPercent: Schema.NullOr(Schema.Finite),
+  limitPercent: Schema.NullOr(Schema.Finite),
+  /** How much of their limit is used or reserved. */
+  limitUsedPercent: Schema.NullOr(Schema.Finite),
+  /** The limit is the team's default for members, as they have none of their own. */
+  limitDefault: Schema.Boolean,
+});
+export type LibraosTeamMemberUsage = typeof LibraosTeamMemberUsage.Type;
+
+/** Each person's use of the Team plan, the owner first; empty without a Team plan. */
+export const LibraosTeamUsage = Schema.Struct({
+  /** When the plan month, and each person's use with it, resets (RFC 3339). */
+  resetsAt: Schema.NullOr(Schema.String),
+  members: Schema.Array(LibraosTeamMemberUsage),
+});
+export type LibraosTeamUsage = typeof LibraosTeamUsage.Type;
+
 /** The connected key's account balance, as Console reports it to the account's owner. */
 export const LibraosGatewayOwnerCredits = Schema.Struct({
   availableUsd: Schema.Finite,
@@ -253,7 +362,14 @@ export const LibraosGatewayOwnerCredits = Schema.Struct({
   /** The amounts a checkout may buy; the only ones the app offers. */
   amountsUsd: Schema.Array(Schema.Finite),
   creditsUrl: Schema.String,
-  plan: Schema.NullOr(Schema.Struct({ name: Schema.String, overage: Schema.Boolean })),
+  plan: Schema.NullOr(
+    Schema.Struct({
+      name: Schema.String,
+      overage: Schema.Boolean,
+      /** Absent when Console sent no use (no running plan, or an older Console or server). */
+      usage: Schema.optionalKey(LibraosPlanUsage),
+    }),
+  ),
   /** Absent from an older server, null from a Console that does not route tasks yet. */
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
 });
@@ -284,6 +400,8 @@ export const LibraosGatewayMemberCredits = Schema.Struct({
       name: Schema.String,
       /** Null when the owner set no limit of the member's own. */
       memberLimit: Schema.NullOr(LibraosGatewayMemberLimit),
+      /** The team plan's use; absent when Console sent none. */
+      usage: Schema.optionalKey(LibraosPlanUsage),
     }),
   ),
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
@@ -306,6 +424,62 @@ export const libraosOwnerCredits = (
 export const libraosMemberCredits = (
   credits: LibraosGatewayCredits | null | undefined,
 ): LibraosGatewayMemberCredits | null => (credits != null && "member" in credits ? credits : null);
+
+/** A usage limit reset restores the plan's 5-hour limit, its weekly limit, or both (`full`). */
+export const LibraosPlanResetKind = Schema.Literals(["full", "five_hour", "weekly"]);
+export type LibraosPlanResetKind = typeof LibraosPlanResetKind.Type;
+
+/** A reset an admin granted the plan's account, not used yet. */
+export const LibraosPlanReset = Schema.Struct({
+  id: Schema.String,
+  kind: LibraosPlanResetKind,
+  /** RFC 3339. */
+  expiresAt: Schema.String,
+});
+export type LibraosPlanReset = typeof LibraosPlanReset.Type;
+
+export const LibraosPlanResetPast = Schema.Struct({
+  id: Schema.String,
+  kind: LibraosPlanResetKind,
+  state: Schema.Literals(["used", "expired", "revoked"]),
+  /** When it was used, expired or was revoked (RFC 3339). */
+  at: Schema.String,
+});
+export type LibraosPlanResetPast = typeof LibraosPlanResetPast.Type;
+
+/** The account's usage limit resets (GET /v1/plan/resets); a team member's key reads the team's. */
+export const LibraosPlanResets = Schema.Struct({
+  /** Only the plan's owner may use one. */
+  canUse: Schema.Boolean,
+  available: Schema.Array(LibraosPlanReset),
+  history: Schema.Array(LibraosPlanResetPast),
+});
+export type LibraosPlanResets = typeof LibraosPlanResets.Type;
+
+export const LibraosPlanResetUseInput = Schema.Struct({
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+});
+export type LibraosPlanResetUseInput = typeof LibraosPlanResetUseInput.Type;
+
+/** Why Console refused a reset; `unknown`: it knows no such grant (404). */
+export const LibraosPlanResetRefusal = Schema.Literals([
+  "used",
+  "expired",
+  "revoked",
+  "nothing_to_reset",
+  "month_used_up",
+  "owner_only",
+  "no_plan",
+  "unknown",
+]);
+export type LibraosPlanResetRefusal = typeof LibraosPlanResetRefusal.Type;
+
+export const LibraosPlanResetUseResult = Schema.Union([
+  /** The windows are restored; the balance read again shows them. */
+  Schema.Struct({ used: Schema.Literal(true) }),
+  Schema.Struct({ refused: LibraosPlanResetRefusal }),
+]);
+export type LibraosPlanResetUseResult = typeof LibraosPlanResetUseResult.Type;
 
 export const LibraosGatewayCheckoutInput = Schema.Struct({
   usd: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 100_000 })),
@@ -363,7 +537,24 @@ export class LibraosGatewayError extends Schema.TaggedError<LibraosGatewayError>
   {
     /** The Gateway's own message for a refused key, or what went wrong on this host. */
     message: Schema.String,
-    /** relay_not_allowed: turning on remote access failed because the plan does not include it. */
-    reason: Schema.optionalKey(Schema.Literal("relay_not_allowed")),
+    /**
+     * Why it failed: relay_not_allowed, the plan does not include remote access;
+     * too_many_computers, the plan's computers are used up; environment_in_use, another computer
+     * of the account has this one's environment id; missing_scope, the key lacks the `budget`
+     * scope, so Console refuses to read its usage.
+     */
+    reason: Schema.optionalKey(
+      Schema.Literals([
+        "relay_not_allowed",
+        "missing_scope",
+        "too_many_computers",
+        "environment_in_use",
+      ]),
+    ),
+    /**
+     * Console's code for a refused team call (viewer_read_only, seat_needed, not_in_team,
+     * owner_only, …), which clients word themselves; `message` keeps Console's English.
+     */
+    code: Schema.optionalKey(Schema.String),
   },
 ) {}

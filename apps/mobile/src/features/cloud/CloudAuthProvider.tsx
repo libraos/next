@@ -2,6 +2,7 @@ import { ClerkProvider, getClerkInstance } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import type { ReactNode } from "react";
 
+import { followConsoleAccount } from "../agentd/account/consoleAccount";
 import { cloudAccountService, deactivateCloudRelayAccount } from "./cloudAccountService";
 import { resolveCloudPublicConfig } from "./publicConfig";
 
@@ -17,6 +18,10 @@ if (publishableKey) {
   // Without cloud config no account can ever activate, so drop anything a
   // previous build with cloud enabled left registered.
   deactivateCloudRelayAccount();
+  // The LibraOS account takes the hosted relay's place.
+  void followConsoleAccount().catch((error: unknown) =>
+    console.warn("Could not read the LibraOS account session.", error),
+  );
 }
 
 export function CloudAuthProvider(props: { readonly children: ReactNode }) {

@@ -1,7 +1,9 @@
 import {
   customGatewayIdOfInstance,
+  defaultInstanceIdForDriver,
+  isGatewayInstanceId,
   isLibraosGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   type ServerProvider,
   type ServerProviderSubProvider,
 } from "@t3tools/contracts";
@@ -91,7 +93,7 @@ export function subProviderSectionTitle(name: string, gatewayName: string | null
  */
 function claudeLoginLabel(auth: ServerProvider["auth"]): string | undefined {
   if (auth.endpoint !== undefined) {
-    return URL.parse(auth.endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN
+    return URL.parse(auth.endpoint)?.origin === libraosGatewayOrigin()
       ? LIBRAOS_GATEWAY_NAME
       : undefined;
   }
@@ -119,24 +121,99 @@ export function providerSourceLabel(
     : `${displayName} · ${login}`;
 }
 
+/** The LibraOS Gateway serves the instance's models: one of its agents, or an agent sent to it. */
+export function isLibraosGatewaySource(provider: Pick<ServerProvider, "instanceId" | "auth">) {
+  const { endpoint } = provider.auth;
+  return (
+    isLibraosGatewayInstanceId(provider.instanceId) ||
+    (endpoint !== undefined && URL.parse(endpoint)?.origin === libraosGatewayOrigin())
+  );
+}
+
 /**
- * Who pays for a turn on an instance's models: the user's own plan ("subscription"), or per token
- * ("metered") through the LibraOS Gateway or an API key. Null when the snapshot cannot tell, such
- * as a custom gateway or relay, whose billing is the gateway's own.
+ * Who pays for a turn: the user's own plan ("subscription"), the LibraOS plan's allowance ("plan",
+ * the Gateway's agents on a key the sign-in made), per token ("metered"), or whichever LibraOS
+ * account owns a key the sign-in did not make ("gatewayKey"). Null when nobody can tell.
  */
-export type ProviderBillingRoute = "subscription" | "metered";
+export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewayKey";
+
+/**
+ * The LibraOS sign-in on the local Engine, each null until read: whether its account has a plan
+ * allowance, and whether the key of the Gateway's own agents was made by signing in, not pasted.
+ */
+export interface LibraosSignInFacts {
+  readonly plan: boolean | null;
+  readonly keyFromSignIn: boolean | null;
+}
 
 export function providerBillingRoute(
   provider: Pick<ServerProvider, "instanceId" | "auth">,
+  libraos: LibraosSignInFacts,
 ): ProviderBillingRoute | null {
   const { auth } = provider;
-  if (isLibraosGatewayInstanceId(provider.instanceId)) return "metered";
-  if (auth.endpoint !== undefined) {
-    return URL.parse(auth.endpoint)?.origin === LIBRAOS_GATEWAY_ORIGIN ? "metered" : null;
+  if (isLibraosGatewayInstanceId(provider.instanceId)) {
+    if (libraos.keyFromSignIn === false) return "gatewayKey";
+    if (libraos.keyFromSignIn === null || libraos.plan === null) return null;
+    return libraos.plan ? "plan" : "metered";
   }
+  // A key typed into an agent or a custom gateway may be another LibraOS account's.
+  if (isLibraosGatewaySource(provider)) return "gatewayKey";
+  if (auth.endpoint !== undefined) return null;
   if (customGatewayIdOfInstance(provider.instanceId) !== null) return null;
   if (auth.status !== "authenticated") return null;
   if (auth.type === "apiKey") return "metered";
   if (auth.type === "chatgpt" || /\bsubscription$/i.test(auth.label ?? "")) return "subscription";
   return null;
+}
+
+/**
+ * The subscription a source's turns are billed to, by its product name: "Claude Max" for a
+ * "Claude Max Subscription" sign-in, the label of a ChatGPT one. Null when the source bills no
+ * subscription or its sign-in names none.
+ */
+export function providerSubscriptionName(
+  provider: Pick<ServerProvider, "instanceId" | "auth">,
+): string | null {
+  // A subscription route never depends on the LibraOS sign-in.
+  if (providerBillingRoute(provider, { plan: null, keyFromSignIn: null }) !== "subscription") {
+    return null;
+  }
+  return provider.auth.label?.trim().replace(/\s*subscription$/i, "") || null;
+}
+
+/** Whose models a composer's selection uses; each client words it. Never the agent's name. */
+export type ComposerModelSource =
+  | { readonly kind: "libraos" }
+  | { readonly kind: "gateway"; readonly name: string }
+  | { readonly kind: "plan"; readonly name: string }
+  | { readonly kind: "subscription" }
+  | { readonly kind: "apiKey" }
+  | { readonly kind: "ownSignIn" };
+
+/**
+ * The source to name before the model in a composer: a gateway, or how the agent's own sign-in
+ * is billed. Null when the agent has one source only, so there is nothing to tell apart.
+ */
+export function composerModelSource(
+  provider: Pick<ServerProvider, "instanceId" | "driver" | "auth" | "displayName">,
+  providers: Iterable<Pick<ServerProvider, "instanceId" | "driver">>,
+): ComposerModelSource | null {
+  if (isLibraosGatewayInstanceId(provider.instanceId)) return { kind: "libraos" };
+  const gatewayName = gatewayNameOfInstance(provider.instanceId, provider.displayName ?? "");
+  if (gatewayName !== null) return { kind: "gateway", name: gatewayName };
+  if (provider.instanceId !== defaultInstanceIdForDriver(provider.driver)) return null;
+  let sharesAgent = false;
+  for (const other of providers) {
+    if (other.driver === provider.driver && isGatewayInstanceId(other.instanceId)) {
+      sharesAgent = true;
+      break;
+    }
+  }
+  if (!sharesAgent) return null;
+  // A sign-in of the agent's own never depends on the LibraOS account.
+  const route = providerBillingRoute(provider, { plan: null, keyFromSignIn: null });
+  if (route === "metered") return { kind: "apiKey" };
+  if (route !== "subscription") return { kind: "ownSignIn" };
+  const name = providerSubscriptionName(provider);
+  return name ? { kind: "plan", name } : { kind: "subscription" };
 }

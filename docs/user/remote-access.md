@@ -9,7 +9,7 @@ Environments use their machine's name. To rename one on every device, choose **R
 ## Pair over a LAN or private network
 
 - **Desktop host**: Enable **Settings → Sharing & access → Network access** (restarts desktop) and create a one-time pairing link.
-- **CLI host**: Run `lnext up --lan` (background service) or `lnext serve --lan` (foreground), then run `lnext pair` to generate a QR code / pairing URL (`libraos-next://pair` opens directly in the desktop app).
+- **CLI host**: Run `lnext up --lan` (background service, which needs a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL`) or `lnext serve --lan` (foreground), then run `lnext pair` to generate a QR code / pairing URL (`libraos-next://pair` opens directly in the desktop app).
 - **Session lifetime**: Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
 ### Reach one machine several ways
@@ -40,34 +40,99 @@ encrypted between the phone and this computer, so the relay passes them on
 without being able to read or change them. It sees only which device talks to
 which computer, when, and how much.
 
-Signing in to the relay is not enough to reach the computer. A phone gets in
-only after it pairs with a link from this computer, and the phone still signs in
-to LibraOS Next with that link, as on a LAN.
+A phone gets in only when this computer lets it: by scanning a code from this
+computer, or by being signed in to the same LibraOS account as this computer.
+Signing in to some other relay is not enough.
 
-### Turn on remote access with LibraOS
+### Connect a phone
 
-With a LibraOS account, the LibraOS Console runs the relay for you. In
-**Settings → Relay**, choose **Turn on remote access** and approve in your
-browser, checking that the page shows the same code. The computer registers
-with the Console and connects within a few seconds; nothing is copied by hand.
-It then appears under **My computers** in the Console.
+Open **Settings → Phone** on the computer and scan the code with the LibraOS app
+on your phone. The app is not in the App Store or Google Play yet (see
+[Install](./install.md#mobile-app)). The code is ready when the page opens and
+is replaced every few minutes. With remote access on, the app reaches this
+computer from any network; without it, the phone has to be on this computer's
+network. Without the app, the phone's camera opens the code as a link in its
+browser, which pairs only where the phone reaches this computer's own address,
+as in [Pair over a LAN or private network](#pair-over-a-lan-or-private-network).
+If no code can be made, the page says why,
+for example that too many were made in a short time, and **Show a new code**
+tries again.
 
-Pairing links made while it is on open the LibraOS Next web app, so a browser
-on any network can pair and reach the computer through the relay. A phone pairs
-with the same link, and `lnext pair` prints it too.
+### Remote access with LibraOS
 
-Remote access has to be part of your LibraOS plan. If it is not, turning it on
-says so and links to **Plans**, and nothing is kept on the computer.
+With a LibraOS account, the LibraOS Console runs the relay for you, and signing
+in to LibraOS on the computer turns remote access on. The approval page in your
+browser says so. The computer registers with the Console and connects within a
+few seconds; nothing is copied by hand. It then appears under **My computers**
+in the Console, and on a phone signed in to the same LibraOS account.
+
+A phone signed in to your account reaches the computer without a code. The
+first time it connects, the computer shows a notice naming the phone, with
+**Revoke**. To decide each time, turn on **Ask before a new phone connects** in
+**Settings → Phone**: a new phone then waits, the computer asks, and the phone
+gets in after you choose **Approve**. Phones you already let in are not asked
+again.
+
+### From a thread or a terminal
+
+Type `/remote-control` in a thread to reach it from your phone or the web. It
+turns remote access on, as the switch in **Settings → Phone** does, and shows
+whether the computer is connected, the LibraOS account, a code to scan and a
+link that open this thread on the phone, and a link to it on the web when the
+computer has an address other devices reach. If the computer is not signed in
+to LibraOS, it asks you to sign in first and goes on once you approve in your
+browser. `/remote-control off` turns remote access off, and `/remote-control
+status` only shows it.
+
+On a computer without the desktop app, or over SSH, run the same from a
+terminal:
+
+```bash
+lnext remote-control          # turn it on; same as `on`
+lnext remote-control off
+lnext remote-control status
+```
+
+When the computer is not signed in, `lnext remote-control` prints a code and a
+link: open the link in a browser on any device, check that the page shows the
+code, and approve. A running LibraOS Next server connects within a few seconds.
+Neither replaces a relay connected with `lnext relay connect`; they show it.
+Signed out, **Settings → Phone** still shows remote access, says it needs a
+LibraOS account and offers **Sign in to LibraOS**.
+
+### See all your computers from another one
+
+On any computer, open **Settings → Environments** and choose **Sign in to
+LibraOS** under **Your computers**. Every computer where you turned on remote
+access is added to the environments on that page when it is online. One that is
+offline, or that waits for you to approve this device, is listed with what to
+do. **Sign out** removes the computers your account added from this device;
+ones you added with a code or an address stay.
+
+On the phone, open **Settings → LibraOS account** and sign in; your computers
+appear on the home screen without a code to scan. The same page turns on
+notifications from your agents and can leave names out of them.
+
+To delete your LibraOS account, open **Settings → LibraOS account → Delete
+account** on the phone, or use the LibraOS Console in a browser. LibraOS mails
+you a code to confirm. Every device is signed out and your computers lose remote
+access; the computers and the code on them are not touched. For 30 days you can
+get the account back by signing in to the Console.
+
+Remote access has to be part of your LibraOS plan. If it is not, signing in
+still works, **Settings → Phone** says remote access is not included and links
+to **Plans**, and nothing about the relay is kept on the computer.
 
 If your organization's policy does not allow connecting from other devices,
 remote access cannot be turned on. A computer that already has it stays
 registered but does not connect to the relay until the policy allows it again.
 
-**Turn off** in **Settings → Relay** stops using the relay. Paired phones and
-browsers stay paired for when you turn it on again; remove the computer from
-**My computers** in the Console to drop it there as well. A computer already
-connected to another relay with `lnext relay connect` keeps it: disconnect that
-relay first.
+The **Remote access through LibraOS** switch in **Settings → Phone** turns it
+off on this computer. It stays off when you sign in again, and turning it back
+on needs no sign-in. Signing out of LibraOS on the computer removes it, with the
+phones that got in through your account; phones paired with a code stay paired.
+A computer already connected to another relay with `lnext relay connect` keeps
+it: disconnect that relay first.
 
 ### Connect the computer
 
@@ -92,26 +157,27 @@ directory, readable only by your user account. A managed policy that does not
 allow remote clients turns the relay off.
 
 A relay can also leave remote access to your admin. If none of your plans turns
-it on, the relay refuses the computer and its phones: **Settings → Relay** says
+it on, the relay refuses the computer and its phones: **Settings → Phone** says
 **Not allowed** with **See plans** beside it, pairing links work only over the
 computer's own address, and a phone paired before says to ask your admin. Once your admin turns it on, the
 computer and its phones connect again on their own within a minute.
 
 ### Pair a phone through the relay
 
-While the computer is connected, pairing links from `lnext pair` and from
-**Settings → Sharing & access** also carry the relay's address and what the
+While the computer is connected, the code in **Settings → Phone** and pairing
+links from `lnext pair` and **Settings → Sharing & access** also carry the relay's address and what the
 phone needs to check that it is talking to this computer. A link works for one
 device, once, until it expires; through the relay, that is at most 10 minutes,
 even when the link itself lasts longer.
 
-Open the link on the phone, or scan its QR code, as you would on a LAN. The
-phone pairs over the computer's own address when it answers and through the
-relay when it does not, and keeps both. Afterwards it uses the computer's
-address whenever that answers and the relay otherwise, and switches back on its
-own. Under **Settings → Environments**, the computer's row says which one it is
-using. The phone keeps its relay keys in the system keychain, on that phone
-only.
+Open the link on the phone, scan its QR code, or paste the whole link into
+**Add environment**, as you would on a LAN. An address and code typed by hand
+carry no relay, so that phone pairs only over the address. The phone pairs over
+the computer's own address when it answers and through the relay when it does
+not, and keeps both. Afterwards it uses the computer's address whenever that
+answers and the relay otherwise, and switches back on its own. Under
+**Settings → Environments**, the computer's row says which one it is using. The
+phone keeps its relay keys in the system keychain, on that phone only.
 
 When your build of LibraOS Next has a hosted web app, a pairing link that
 carries the relay opens that web app, whatever address the computer has, so any
@@ -127,7 +193,7 @@ them, and the browser has to pair again.
 
 ### Revoke a phone or stop using the relay
 
-**Settings → Relay** shows the relay this computer uses, whether the server is
+**Settings → Phone** shows the relay this computer uses, whether the server is
 connected to it, and each phone paired through it with when it last connected.
 **Revoke** there does what `lnext relay revoke` does. From the terminal:
 
@@ -149,7 +215,10 @@ relay again lets them back in.
 
 ## Desktop-managed SSH
 
-In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). LibraOS Next downloads its runtime to `~/.agentd-desktop/runtime` on the Linux or Apple Silicon macOS host, starts or reuses a server, and manages port forwarding automatically.
+A new thread's **Run on** menu also has **Add SSH connection…** under **Other machines**, which
+opens the same dialog.
+
+In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). LibraOS Next downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host (this needs a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` on your computer, unless the host's `PATH` already has a `t3` command of the app's version), starts or reuses a server, and manages port forwarding automatically.
 
 - Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).
 - For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.
@@ -165,7 +234,7 @@ Browser tabs belong to the host environment so you and your agents share them fr
 - **Open on this device (mobile)**: Tap **Open on this device** on a streamed `localhost` tab or long-press a `localhost` link in chat for native touch scrolling.
 - **Disable preview tunnel**: Turn off **Settings → Sharing & access → Preview tunnel** on the host (or via [managed policy](./managed-policy.md#other-capabilities)) to disable port forwarding and **Open on this device** (streamed tabs continue working).
 - **Take control**: Click **Take control** before typing into an agent's tab, and release control when done.
-- **Local servers**: LibraOS Next lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `T3CODE_PORT_DISCOVERY=0`.
+- **Local servers**: LibraOS Next lists listening ports from your terminals and agents as `http://localhost:<port>` (set a script's **Preview URL** for HTTPS or subpaths). Disable discovery with `LIBRAOS_NEXT_PORT_DISCOVERY=0`.
 
 ### Browser host setup
 
@@ -175,11 +244,11 @@ The first server browser tab downloads ~120 MB headless Chromium (shared with [H
 sudo lnext browser setup
 ```
 
-This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your host, set `T3CODE_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
+This installs an AppArmor profile for Chrome's sandbox plus missing libraries and fonts. Never run the server as root (Chrome's sandbox rejects root); if sandboxing is impossible on your host, set `LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0` in the server environment and restart.
 
 ## Link another environment
 
-Link two LibraOS Next machines (beta) so agents on one can launch, message, and manage threads on the other.
+Link two LibraOS Next machines (beta) so agents on one can launch, message, and manage threads on the other. Agents are offered these thread tools only on a machine with `"enableAgentOrchestrationTools": true` in its `userdata/settings.json`; it is off by default.
 
 1. Enable **Settings → Labs → Linked environments** on **both** machines (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
 2. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `lnext environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking.
@@ -196,11 +265,11 @@ Open a thread link on a linked machine to follow it live (read-only) in the righ
 
 A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette (the thread's long-press menu on mobile), then pick the machine. The thread has to be idle.
 
-You can also tell the agent to move it, for example "I need to wrap up, move this to my VPS". The agent can only ask: a card in the thread lets you pick the machine and confirm, or decline. Once you accept, the agent finishes its reply, then the thread moves and picks up where it said it would. Sending a message before then cancels the move.
+With those thread tools on, you can also tell the agent to move it, for example "I need to wrap up, move this to my VPS". The agent can only ask: a card in the thread lets you pick the machine and confirm, or decline. Once you accept, the agent finishes its reply, then the thread moves and picks up where it said it would. Sending a message before then cancels the move.
 
 If you choose a machine this app is connected to and it still needs a link, you can set up that link from the move card. If the project is missing, choose **Add project and move** to clone it on the destination as part of the move.
 
-The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
+The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
 
 If the other machine's branch has commits this one lacks, the move is refused and nothing changes on either side. A thread whose folder is not a Git repository with at least one commit cannot move.
 
@@ -218,11 +287,9 @@ Over a link with less than full access, the thread arrives limited the way that 
 
 Manage pairing links and active client sessions in **Settings → Sharing & access** or via `lnext auth --help`.
 
-- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `lnext pair`, `lnext auth pairing create`, or `lnext auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`, `relay:configure`). Re-pair with a fresh link to change an existing client's scopes.
+- **Scoped tokens**: Pass `--scope <scope>` (repeatable) to `lnext pair`, `lnext auth pairing create`, or `lnext auth session issue` to restrict permissions (e.g. `orchestration:read`, `source-control:write`, `filesystem:read`, `filesystem:write`, `terminal:operate`). Re-pair with a fresh link to change an existing client's scopes.
 - Treat pairing URLs and codes as passwords—never paste them into logs or screenshots.
 
 ## Desktop app as a remote only
 
 Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same LibraOS Next home, **Open in** still works locally).
-
-## Troubleshooting

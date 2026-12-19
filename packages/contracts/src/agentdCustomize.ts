@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { ProjectId } from "./baseSchemas.ts";
+import { McpSignInAttempt } from "./provider.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 // Customize: the agents' own connectors (MCP servers) and skills, read from and written to each
@@ -22,12 +23,29 @@ export const AgentdConnectorScope = Schema.Literals([
   "managed",
   /** A connected gateway's server, given to every thread unless switched off here. */
   "gateway",
+  /** LibraOS Next's own server (Settings → Tools), given to every agent's threads. */
+  "app",
 ]);
 export type AgentdConnectorScope = typeof AgentdConnectorScope.Type;
 
 /** none: cannot be switched here; project: only for the chosen project; user: for every project. */
 export const AgentdCustomizeToggle = Schema.Literals(["none", "project", "user"]);
 export type AgentdCustomizeToggle = typeof AgentdCustomizeToggle.Type;
+
+/**
+ * An http connector's sign-in as LibraOS Next sees it. signedIn: it holds the sign-in; noSignIn:
+ * it answers and needs none; needsSignIn: it offers OAuth and nobody signed in; error: no answer.
+ */
+export const AgentdConnectorSignIn = Schema.Literals([
+  "signedIn",
+  "noSignIn",
+  "needsSignIn",
+  "error",
+]);
+export type AgentdConnectorSignIn = typeof AgentdConnectorSignIn.Type;
+
+export const AgentdConnectorReach = Schema.Literals(["libraosNext", "agent"]);
+export type AgentdConnectorReach = typeof AgentdConnectorReach.Type;
 
 /** A connector as listed: the names of its environment variables and headers, never their values. */
 export const AgentdConnector = Schema.Struct({
@@ -51,6 +69,15 @@ export const AgentdConnector = Schema.Struct({
   removable: Schema.Boolean,
   /** Why it cannot be used or switched, such as an entry the agent cannot read. */
   problem: Schema.optionalKey(Schema.String),
+  /** Absent when it isn't known, such as for a command server. */
+  signIn: Schema.optionalKey(AgentdConnectorSignIn),
+  /** Why Connect isn't offered for it here. */
+  connectReason: Schema.optionalKey(Schema.String),
+  /**
+   * For an enabled app HTTP server with a known address: how a new agent session reaches it. libraosNext:
+   * through LibraOS Next's local gateway with its sign-in; agent: directly, as configured.
+   */
+  reach: Schema.optionalKey(AgentdConnectorReach),
 });
 export type AgentdConnector = typeof AgentdConnector.Type;
 
@@ -72,11 +99,23 @@ export type AgentdConnectorsListInput = typeof AgentdConnectorsListInput.Type;
 
 export const AgentdConnectors = Schema.Struct({
   agents: Schema.Array(AgentdCustomizeAgentConnectors),
+  /** LibraOS Next's own servers, given to every agent; it signs them in itself. */
+  app: Schema.optionalKey(
+    Schema.Struct({
+      /**
+       * Labs → MCP gateway. Off, a server connected here still reaches agents through LibraOS
+       * Next; on, LibraOS Next also signs in to the rest from a thread's card.
+       */
+      gatewayEnabled: Schema.Boolean,
+      connectors: Schema.Array(AgentdConnector),
+    }),
+  ),
 });
 export type AgentdConnectors = typeof AgentdConnectors.Type;
 
 export const AgentdConnectorRef = Schema.Struct({
-  instanceId: ProviderInstanceId,
+  /** The agent whose row it is; not with scope app, which every agent gets. */
+  instanceId: Schema.optionalKey(ProviderInstanceId),
   name: Schema.String,
   scope: AgentdConnectorScope,
   projectId: Schema.optionalKey(ProjectId),
@@ -106,14 +145,44 @@ export const AgentdConnectorServer = Schema.Union([
 export type AgentdConnectorServer = typeof AgentdConnectorServer.Type;
 
 export const AgentdConnectorAddInput = Schema.Struct({
-  instanceId: ProviderInstanceId,
+  /** The agent whose configuration it is written to; not with scope app. */
+  instanceId: Schema.optionalKey(ProviderInstanceId),
   name: Schema.String,
-  /** user: every project; local: Claude only, the chosen project only. */
-  scope: Schema.Literals(["user", "local"]),
+  /** user: every project; local: Claude only, the chosen project only; app: LibraOS Next's own. */
+  scope: Schema.Literals(["user", "local", "app"]),
   projectId: Schema.optionalKey(ProjectId),
   server: AgentdConnectorServer,
 });
 export type AgentdConnectorAddInput = typeof AgentdConnectorAddInput.Type;
+
+export const AgentdConnectorProbeInput = Schema.Struct({ url: Schema.String });
+export type AgentdConnectorProbeInput = typeof AgentdConnectorProbeInput.Type;
+
+/** oauth: the server signs in with the service (MCP authorization); none: it answers without. */
+export const AgentdConnectorProbe = Schema.Struct({
+  signIn: Schema.Literals(["oauth", "none", "unreachable"]),
+});
+export type AgentdConnectorProbe = typeof AgentdConnectorProbe.Type;
+
+/** One of LibraOS Next's own servers, by name. */
+export const AgentdConnectorConnectInput = Schema.Struct({
+  name: Schema.String,
+  projectId: Schema.optionalKey(ProjectId),
+});
+export type AgentdConnectorConnectInput = typeof AgentdConnectorConnectInput.Type;
+
+export const AgentdConnectorConnectStarted = Schema.Struct({
+  authorizationUrl: Schema.String,
+  ...McpSignInAttempt,
+});
+export type AgentdConnectorConnectStarted = typeof AgentdConnectorConnectStarted.Type;
+
+export const AgentdConnectorConnectCompleteInput = Schema.Struct({
+  ...AgentdConnectorConnectInput.fields,
+  /** The address the browser was sent to after approving, usually a localhost page. */
+  callbackUrl: Schema.String.check(Schema.isMaxLength(16_384)),
+});
+export type AgentdConnectorConnectCompleteInput = typeof AgentdConnectorConnectCompleteInput.Type;
 
 export const AgentdSkillRef = Schema.Struct({
   instanceId: ProviderInstanceId,

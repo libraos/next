@@ -42,26 +42,64 @@ function SourceDot({ color }: { readonly color: string }) {
   );
 }
 
-function BillingRouteBadge(props: { route: ProviderBillingRoute; source: string }) {
+function BillingRouteBadge(props: {
+  route: ProviderBillingRoute;
+  source: string;
+  subscriptionName: string | null;
+  throughLibraos: boolean;
+}) {
   const gt = useGT();
-  const subscription = props.route === "subscription";
   const source = props.source;
-  const label = subscription
-    ? gt({ context: "badge on a model billed to the user's own subscription" })`Included`
-    : gt({ context: "badge on a model billed per token" })`Metered`;
-  const explanation = subscription
-    ? gt`Billed to your subscription (${{ source }}): uses its quota, not per-token charges.`
-    : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`;
+  const { label, explanation } =
+    props.route === "subscription"
+      ? {
+          // A product name stays English; the tooltip names it in full when the badge cuts it off.
+          label:
+            props.subscriptionName ??
+            gt({
+              context:
+                "short badge on a model billed to the user's own subscription of unknown name",
+            })`Subscription`,
+          explanation: gt`Billed to your subscription (${{ source: props.subscriptionName ?? source }}): uses its quota, not per-token charges.`,
+        }
+      : props.route === "plan"
+        ? {
+            // As short as its neighbours, so a narrow picker keeps the model's name; the tooltip names LibraOS.
+            label: gt({
+              context: "short badge on a model covered by the user's LibraOS plan",
+            })`Plan`,
+            explanation: gt`Covered by your LibraOS plan (${{ source }}): uses your plan allowance first, then credits.`,
+          }
+        : props.route === "gatewayKey"
+          ? {
+              label: gt({
+                context: "badge on a model served through LibraOS Gateway with a key of its own",
+              })`Gateway`,
+              explanation: gt`Billed to the LibraOS account that owns this key (${{ source }}), which may not be the one you're signed in to.`,
+            }
+          : {
+              label: gt({ context: "badge on a model billed per token" })`Metered`,
+              explanation: props.throughLibraos
+                ? gt`Billed per token (${{ source }}): each turn is charged from your LibraOS credits.`
+                : gt`Billed per token (${{ source }}): each turn is charged for the tokens it uses.`,
+            };
   return (
     <SharedTooltipTrigger
       render={
         <Badge
-          variant={subscription ? "success" : "info"}
+          variant={
+            props.route === "metered"
+              ? "info"
+              : props.route === "gatewayKey"
+                ? "secondary"
+                : "success"
+          }
           size="sm"
           data-model-billing={props.route}
           aria-label={explanation}
+          className="max-w-20"
         >
-          {label}
+          <span className="truncate">{label}</span>
         </Badge>
       }
       label={explanation}
@@ -91,6 +129,10 @@ export const ModelListRow = memo(function ModelListRow(props: {
   relayHost?: string | undefined;
   /** Who pays for a turn on this source, when its snapshot tells. */
   billingRoute?: ProviderBillingRoute | null | undefined;
+  /** The subscription a "subscription" route bills, by name; the badge shows it, not the source. */
+  subscriptionName?: string | null | undefined;
+  /** The source is the LibraOS Gateway, so per-token charges come from LibraOS credits. */
+  billedThroughLibraos?: boolean | undefined;
   /** Every source of a model that has several, this row's included; shown while the row is pointed at. */
   sources?: ReadonlyArray<ModelRowSource> | undefined;
   onPickSource?: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -109,11 +151,11 @@ export const ModelListRow = memo(function ModelListRow(props: {
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
 }) {
   const gt = useGT();
-  const model = {
+  const displayName = getDisplayModelName({
     slug: props.slug,
     name: props.name,
     subProvider: props.subProvider,
-  };
+  });
 
   const row = (
     <ComboboxItem
@@ -145,9 +187,16 @@ export const ModelListRow = memo(function ModelListRow(props: {
       <div className="flex min-w-0 flex-auto items-center gap-2 text-left">
         <div
           className="min-w-0 truncate text-sm font-normal leading-snug"
-          onPointerEnter={titleWhenCutOff(getDisplayModelName(model))}
+          onPointerEnter={
+            // A name spelled out from a raw id keeps that id on hover.
+            displayName === props.slug
+              ? titleWhenCutOff(displayName)
+              : (event) => {
+                  event.currentTarget.title = props.slug;
+                }
+          }
         >
-          {getDisplayModelName(model)}
+          {displayName}
           {/* The logo is decorative, so name the provider for screen readers. */}
           <span className="sr-only">, {props.providerDisplayName}</span>
         </div>
@@ -187,12 +236,17 @@ export const ModelListRow = memo(function ModelListRow(props: {
           />
         ) : null}
         {props.billingRoute ? (
-          <BillingRouteBadge route={props.billingRoute} source={props.sourceLabel} />
+          <BillingRouteBadge
+            route={props.billingRoute}
+            source={props.sourceLabel}
+            subscriptionName={props.subscriptionName ?? null}
+            throughLibraos={props.billedThroughLibraos === true}
+          />
         ) : null}
       </div>
 
-      {/* The source gives way before the model's name does. */}
-      <div className="flex min-w-16 shrink-[99999] items-center gap-1.5">
+      {/* The source gives way, down to its dot, before the model's name does. */}
+      <div className="flex min-w-12 shrink-[99999] items-center gap-1.5">
         {/* Pointing at a model with several sources offers each one, in its color. */}
         {props.sources && !props.disabledReason ? (
           <span className="hidden items-center gap-1 group-hover:flex">

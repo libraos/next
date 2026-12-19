@@ -222,12 +222,7 @@ export const CHAT_MARKDOWN_SANITIZE_SCHEMA = {
     ],
     blockquote: [...(defaultSchema.attributes?.blockquote ?? []), "dataAlert"],
     // Spaces typed at the start of a user's line (keepLeadingWhitespace).
-    // agentd: dataAgentdRestored is a value restored from a before-send placeholder.
-    span: [
-      ...(defaultSchema.attributes?.span ?? []),
-      "dataLeadingWhitespace",
-      "dataAgentdRestored",
-    ],
+    span: [...(defaultSchema.attributes?.span ?? []), "dataLeadingWhitespace"],
     div: [...(defaultSchema.attributes?.div ?? []), ...CODEX_ARTIFACT_TEMPLATE_HAST_PROPERTIES],
     a: [...(defaultSchema.attributes?.a ?? []), "dataPullRequestAutolink"],
     img: [

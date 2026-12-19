@@ -2,19 +2,27 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T } from "gt-react";
 
 import { useThreadPlaceholders } from "~/lib/agentdState";
+import type { MarkdownExtensions } from "~/markdown/wordsHast";
 import {
   hasPlaceholders,
-  restorePlaceholderPlugins,
+  placeholderExtensions,
   restorePlaceholders,
 } from "./restorePlaceholders.logic";
 
-/** ChatMarkdown props that show `text`'s placeholders as their originals, and whether any are. */
-export function useRestoredMarkdown(threadRef: ScopedThreadRef | null | undefined, text: string) {
+/**
+ * ChatMarkdown props that show `text`'s placeholders as their originals, and whether any are.
+ * `base` is the message's own Markdown extensions, kept as they are.
+ */
+export function useRestoredMarkdown(
+  threadRef: ScopedThreadRef | null | undefined,
+  text: string,
+  base?: MarkdownExtensions,
+) {
   const map = useThreadPlaceholders(threadRef);
   const restoring = map !== null && hasPlaceholders(text, map);
   return {
     restoring,
-    markdownProps: restoring ? { extraRemarkPlugins: restorePlaceholderPlugins(map) } : {},
+    markdownProps: { extensions: restoring ? placeholderExtensions(map, base) : base },
   };
 }
 

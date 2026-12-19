@@ -1,5 +1,9 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { AgentdStatus, EnvironmentId } from "@t3tools/contracts";
+import {
+  resolveEnvironmentMachineKind,
+  type AgentdStatus,
+  type EnvironmentId,
+} from "@t3tools/contracts";
 import { Link, useParams } from "@tanstack/react-router";
 import { T, useGT, useLocale } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
@@ -8,10 +12,11 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { useAgentdCloudAccount } from "~/lib/agentdState";
 import { cn } from "~/lib/utils";
 import { useProject, useQuietThreadShell } from "~/state/entities";
-import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { vcsEnvironment } from "~/state/vcs";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -21,6 +26,7 @@ import {
   useCanSetUpAgentd,
 } from "./AgentdSetupDialog";
 import {
+  machineFailingCheck,
   offerAccountLink,
   workerReadiness,
   type AgentdIndicatorState,
@@ -73,14 +79,15 @@ function useIndicatorReadiness(environmentId: EnvironmentId | null, cwd: string 
 /** Re-reads what the popover shows, so a fix made elsewhere shows without reloading the window. */
 function AgentdRefreshButton({
   environmentId,
-  state,
+  setUp,
   onRefresh,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly state: AgentdIndicatorState;
+  /** Whether the status lines read the LibraOS account, so Refresh reads it again too. */
+  readonly setUp: boolean;
   readonly onRefresh: () => void;
 }) {
-  const account = useAgentdCloudAccount(state === "on" ? environmentId : null);
+  const account = useAgentdCloudAccount(setUp ? environmentId : null);
   return (
     <Button
       size="xs"
@@ -115,8 +122,10 @@ export function AgentdStatusLines({
 }) {
   const gt = useGT();
   const locale = useLocale();
-  const account = useAgentdCloudAccount(state === "on" ? environmentId : null).data;
-  const failing = status?.checks.find((check) => check.status === "fail");
+  // A failing check leaves the engine answering, so the account is read whenever it is set up.
+  const asked = status?.setUp === true;
+  const account = useAgentdCloudAccount(asked ? environmentId : null).data;
+  const failing = status ? machineFailingCheck(status) : null;
   const worker = status?.defaultWorker ? TASK_WORKERS[status.defaultWorker] : null;
   const machine =
     state === "not-installed"
@@ -124,9 +133,11 @@ export function AgentdStatusLines({
       : state === "not-set-up"
         ? gt`not set up`
         : state === "attention"
-          ? failing
-            ? gt`check failing: ${{ check: failing.detail ?? failing.id }}`
-            : gt`LibraOS Engine did not answer`
+          ? failing === null
+            ? gt`LibraOS Engine did not answer`
+            : failing.needed
+              ? gt`check failing: ${{ check: failing.check.detail ?? failing.check.id }}`
+              : gt`set up; ${{ check: failing.check.id }} is failing, which the default worker does not need`
           : state === "on"
             ? worker
               ? gt`set up, default worker ${{ worker }}`
@@ -141,7 +152,7 @@ export function AgentdStatusLines({
         );
   const libraos =
     account === null || account === undefined
-      ? state === "on"
+      ? asked
         ? gt`checking…`
         : gt`not linked (optional): Cloud Workers and reporting need it`
       : linked
@@ -177,11 +188,24 @@ export function useCloudWorkersLinked(environmentId: EnvironmentId | null): bool
   return account.supported && account.problem !== "setup";
 }
 
-/** The sidebar row: whether background workers can start, with the reason and fix one click away. */
+/**
+ * The sidebar row: the machine the open project runs on, by name, and whether background workers
+ * can start there, with the reason and fix one click away.
+ */
 export function AgentdIndicator() {
+  const gt = useGT();
   const { environmentId, cwd } = useAgentdIndicatorTarget();
   const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
   const { label, reason } = useWorkerReadinessText(readiness);
+  const { environments } = useEnvironments();
+  const environment = environments.find((entry) => entry.environmentId === environmentId);
+  const machine = environment?.label ?? gt`This computer`;
+  const shortState = {
+    unknown: null,
+    ready: gt`Ready`,
+    "setup-failed": gt`Setup failed`,
+    "setup-required": gt`Setup required`,
+  }[readiness.kind];
   const canSetUp = useCanSetUpAgentd(environmentId);
   if (environmentId === null) return null;
 
@@ -202,8 +226,15 @@ export function AgentdIndicator() {
           />
           <TooltipPopup side="top">{reason === null ? label : `${label}. ${reason}`}</TooltipPopup>
         </Tooltip>
+        <EnvironmentMachineIcon
+          kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
+          className="size-3.5 shrink-0 text-sidebar-muted-foreground group-data-[collapsible=icon]:hidden"
+        />
         <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">
-          {label}
+          {machine}
+          {shortState === null ? null : (
+            <span className="text-sidebar-muted-foreground"> · {shortState}</span>
+          )}
         </span>
       </PopoverTrigger>
       <PopoverPopup side="top" align="start" padding="compact" width="sm">
@@ -223,7 +254,11 @@ export function AgentdIndicator() {
             <Button size="xs" variant="outline" render={<Link to="/settings/workers" />}>
               <T>Worker settings</T>
             </Button>
-            <AgentdRefreshButton environmentId={environmentId} state={state} onRefresh={refresh} />
+            <AgentdRefreshButton
+              environmentId={environmentId}
+              setUp={status?.setUp === true}
+              onRefresh={refresh}
+            />
           </div>
         </div>
       </PopoverPopup>

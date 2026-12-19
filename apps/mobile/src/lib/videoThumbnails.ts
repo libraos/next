@@ -1,5 +1,6 @@
 import type { VideoThumbnail } from "expo-video";
 
+import { isRelayAssetUrl } from "../features/agentd/relay/relayAssets";
 import type { AttachmentPreviewFile } from "./attachmentDownload";
 
 const thumbnails = new Map<string, VideoThumbnail>();
@@ -11,6 +12,8 @@ export function cachedVideoThumbnail(key: string): VideoThumbnail | null {
 }
 
 async function extractFrame(uri: string) {
+  // The native player cannot resolve relay addresses, and a frame is not worth downloading the whole video.
+  if (isRelayAssetUrl(uri)) return null;
   const { createVideoPlayer } = await import("expo-video");
   const player = createVideoPlayer(null);
   let disposed = false;

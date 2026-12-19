@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   available: vi.fn(),
   open: vi.fn(),
   uuid: vi.fn(),
+  relayFetch: vi.fn(),
+  written: vi.fn(),
 }));
 
 vi.mock("expo-file-system", () => {
@@ -56,6 +58,12 @@ vi.mock("expo-file-system", () => {
     async copy(destination: File): Promise<void> {
       await mocks.copy(this.uri, destination.uri);
     }
+
+    readonly exists = false;
+    create(): void {}
+    async write(content: Uint8Array): Promise<void> {
+      mocks.written(this.uri, content);
+    }
   }
 
   return { Directory, File, Paths: { cache: "file:///cache" } };
@@ -69,6 +77,7 @@ vi.mock("expo-sharing", () => ({
 }));
 
 vi.mock("./uuid", () => ({ uuidv4: mocks.uuid }));
+vi.mock("../features/agentd/relay/relayTransport", () => ({ relayAwareFetch: mocks.relayFetch }));
 vi.mock("./shareFileFromSource", () => ({ shareFileFromSource: mocks.shareFromSource }));
 
 import {
@@ -95,6 +104,8 @@ beforeEach(() => {
   mocks.shareFromSource.mockReset();
   mocks.available.mockReset();
   mocks.uuid.mockReset();
+  mocks.relayFetch.mockReset();
+  mocks.written.mockReset();
   mocks.download.mockImplementation(async (_url: string, file: { uri: string }) => file);
   mocks.copy.mockResolvedValue(undefined);
   mocks.share.mockResolvedValue(undefined);
@@ -159,6 +170,23 @@ describe("attachment preview files", () => {
     file?.dispose();
     file?.dispose();
     expect(mocks.deleted).toHaveBeenCalledTimes(1);
+  });
+
+  it("downloads a relay address through the relay instead of native networking", async () => {
+    mocks.relayFetch.mockResolvedValue(new Response(Uint8Array.of(7, 8, 9), { status: 200 }));
+    const url = "https://host-1.relay.invalid/api/assets/signed-token/clip.mp4";
+    const controller = new AbortController();
+    const file = await downloadAttachmentForPreview({
+      url,
+      attachment: { name: "clip", mimeType: "video/mp4" },
+      signal: controller.signal,
+    });
+
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.relayFetch).toHaveBeenCalledWith(url, { signal: controller.signal });
+    expect(file?.uri.endsWith("/clip.mp4")).toBe(true);
+    expect(mocks.written).toHaveBeenCalledWith(file?.uri, Uint8Array.of(7, 8, 9));
+    file?.dispose();
   });
 
   it("copies a local original before sharing without downloading or deleting the source", async () => {

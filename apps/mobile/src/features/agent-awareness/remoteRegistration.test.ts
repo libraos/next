@@ -44,6 +44,7 @@ import {
   type AgentAwarenessRegistrationError,
   type AgentAwarenessRegistrationServices,
 } from "./remoteRegistration";
+import { makeRelayDeviceRegistrationRequest } from "./registrationPayload";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
@@ -356,6 +357,19 @@ describe("makeRelayDeviceRegistrationRequest", () => {
     environmentConfigsMock.configs.clear();
   });
 
+  it("asks for notifications without names only when the person chose that", () => {
+    const request = (preferences: Preferences) =>
+      makeRelayDeviceRegistrationRequest({
+        deviceId: "device-1",
+        label: "Phone",
+        iosMajorVersion: 18,
+        notificationsEnabled: true,
+        preferences,
+      });
+    expect(request({ hideNotificationContent: true }).hideContent).toBe(true);
+    expect("hideContent" in request({})).toBe(false);
+  });
+
   it.effect("registers a Live Activity push token that rotates after registration", () => {
     const registeredTokens: Array<string> = [];
     vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
@@ -478,6 +492,13 @@ describe("makeRelayDeviceRegistrationRequest", () => {
     expect(end).toHaveBeenCalledWith("immediate");
     expect(widgetMocks.dismissEnded).toHaveBeenCalled();
     expect(appStateMock.listeners).toHaveLength(0);
+  });
+
+  it("leaves ActivityKit alone when a launch starts signed out", () => {
+    setAgentAwarenessRelayTokenProvider(null);
+
+    expect(widgetMocks.getInstances).not.toHaveBeenCalled();
+    expect(widgetMocks.dismissEnded).not.toHaveBeenCalled();
   });
 
   it.effect("registers the APNs device when cloud auth becomes available", () => {

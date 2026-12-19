@@ -125,6 +125,24 @@ describe("AddEnvironmentDialog", () => {
     });
   });
 
+  it("opens on SSH when asked to", async () => {
+    using _bridge = setup();
+    await using _screen = await render(
+      <AppAtomRegistryProvider>
+        <AddEnvironmentDialog
+          open
+          initialMode="ssh"
+          routeTarget={null}
+          error={null}
+          savedEnvironments={[]}
+          onOpenChange={() => {}}
+          onErrorChange={() => {}}
+        />
+      </AppAtomRegistryProvider>,
+    );
+    await expect.element(sshCard()).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("reopens on Remote link after adding an SSH environment", async () => {
     using _bridge = setup();
     await using _screen = await render(<Owner />);

@@ -17,6 +17,8 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectPinButton } from "./ProjectPinButton";
+import { RunOnMenu } from "./agentd/RunOnMenu";
+import type { RunOnEntry } from "./agentd/runOnEntries";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
   Select,
@@ -37,6 +39,8 @@ interface BranchToolbarEnvironmentSelectorProps {
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onAddToMachine?: (() => void) | undefined;
+  /** A new thread's other places to run: the menu takes Run on's own shape. */
+  entries?: readonly RunOnEntry[];
 }
 
 // Action values cannot collide with server-minted environment IDs.
@@ -44,7 +48,18 @@ const AUTO_VALUE = "action:auto";
 const ADD_MACHINE_VALUE = "action:add-machine";
 const environmentValue = (id: EnvironmentId) => `env:${id}`;
 
-export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
+export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector(
+  props: BranchToolbarEnvironmentSelectorProps,
+) {
+  const { entries, availableEnvironments, envLocked, ...rest } = props;
+  return entries && entries.length > 0 && !envLocked ? (
+    <RunOnMenu {...rest} environments={availableEnvironments} entries={entries} />
+  ) : (
+    <EnvironmentSelect {...props} />
+  );
+});
+
+function EnvironmentSelect({
   autoEnvironmentLabel,
   onAutoEnvironment,
   envLocked,
@@ -217,4 +232,4 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       </SelectPopup>
     </Select>
   );
-});
+}

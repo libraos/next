@@ -1,4 +1,8 @@
-import type { AgentdBlockingTask, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  AgentdBlockingTask,
+  AgentdProviderRefusal,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { useState } from "react";
 
@@ -8,6 +12,7 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { BlockedTaskStart } from "./BlockedTaskStart";
+import { ProviderRefusedStart, providerRefusalOf } from "./ProviderRefusedStart";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 import {
   StartTaskGitHubAccess,
@@ -37,12 +42,13 @@ export function TaskDraftCard({
 }) {
   const gt = useGT();
   const resolve = useMessages();
-  const { cwd } = useTaskDirectory(threadRef);
+  const { cwd, thread } = useTaskDirectory(threadRef);
   const defaults = useTaskDefaults(cwd, threadRef.environmentId, fields.size);
   const gatewayConnected = useLibraosGatewayConnected(threadRef.environmentId);
   const cloud = useStartTaskCloud(cwd, threadRef.environmentId, {
     estimate: defaults?.estimate ?? null,
     gatewayConnected,
+    modelInstanceId: thread?.modelSelection.instanceId,
     // The card runs on the checkout's origin; Edit opens the dialog with the repository list.
     listRepositories: false,
   });
@@ -71,9 +77,17 @@ export function TaskDraftCard({
     readonly route: TaskStartRoute;
   } | null>(null);
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
+  const [providerRefusal, setProviderRefusal] = useState<AgentdProviderRefusal | null>(null);
 
   function settle(outcome: TaskStartOutcome) {
     setBlocking(outcome.kind === "offered" ? (outcome.task.blocking ?? null) : null);
+    setProviderRefusal(
+      outcome.kind === "offered"
+        ? (outcome.task.providerRefusal ?? null)
+        : outcome.kind === "failed"
+          ? providerRefusalOf(outcome.error)
+          : null,
+    );
     switch (outcome.kind) {
       case "started":
         setResult(null);
@@ -165,7 +179,18 @@ export function TaskDraftCard({
         onTrust={() => void start(null, true, untrusted?.route)}
         onCancel={() => setUntrusted(null)}
       />
-      {startedId !== null && blocking !== null && plan.worker !== null ? (
+      {providerRefusal !== null && plan.worker !== null ? (
+        <div role="status" className="text-xs">
+          <ProviderRefusedStart
+            environmentId={threadRef.environmentId}
+            taskId={startedId}
+            worker={plan.worker}
+            refusal={providerRefusal}
+            onResult={(task) => settle({ kind: task.started ? "started" : "offered", task })}
+            onRetry={() => void start()}
+          />
+        </div>
+      ) : startedId !== null && blocking !== null && plan.worker !== null ? (
         <div role="status" className="text-xs">
           <BlockedTaskStart
             key={blocking.id}

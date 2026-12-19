@@ -66,6 +66,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/server.ts";
 import { sourceControlEnvironment } from "../../state/sourceControl.ts";
 import { formatQueryError } from "../../state/forge.ts";
+import { vcsEnvironment } from "../../state/vcs.ts";
 import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
@@ -610,6 +611,21 @@ function LocalFolderScreen(props: {
       setError(failureMessage(result));
       return;
     }
+    // As apps/mobile: a plain folder is still a valid project; say so once instead of refusing it.
+    void runAtomCommand(
+      appAtomRegistry,
+      vcsEnvironment.refreshLocalStatusForPicker,
+      { environmentId: environment.environmentId, input: { cwd: lookupPath, omitResult: false } },
+      { reportFailure: false },
+    ).then((status) => {
+      if (status._tag !== "Success" || !("isRepo" in status.value) || status.value.isRepo) return;
+      alert(
+        mNow(msg("Not a Git repository")),
+        mNow(
+          msg`${{ folder: lookupPath }} is not in a Git repository. The project works, but worktrees and checkpoints need Git.`,
+        ),
+      );
+    });
     const project = await waitForProject({ environmentId: environment.environmentId, projectId });
     setSubmitting(false);
     if (project === null) {

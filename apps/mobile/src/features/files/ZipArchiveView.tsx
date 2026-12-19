@@ -20,6 +20,7 @@ import {
 import { LegendList } from "@legendapp/list/react-native";
 import * as Schema from "effect/Schema";
 import { fetch } from "expo/fetch";
+import { fetchThroughRelayAsStream, isRelayAssetUrl } from "../agentd/relay/relayAssets";
 import { File } from "expo-file-system";
 import { useNavigation, usePreventRemove } from "@react-navigation/native";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
@@ -229,7 +230,9 @@ function useZipArchive(input: {
         return openArchive(await file.arrayBuffer(), abort.signal);
       }
       downloadUrl = (await refresh()) ?? uri;
-      const response = await fetch(downloadUrl, { signal: abort.signal });
+      const response = isRelayAssetUrl(downloadUrl)
+        ? await fetchThroughRelayAsStream(downloadUrl, { signal: abort.signal })
+        : await fetch(downloadUrl, { signal: abort.signal });
       const headerSize = filePreviewResponseSize(response);
       if (response.status === 413 || (headerSize ?? 0) > limit) {
         void response.body?.cancel().catch(() => undefined);

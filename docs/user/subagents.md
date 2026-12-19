@@ -8,4 +8,4 @@ LibraOS Next does not offer app-managed task delegation. To hand work off to run
 
 - **Inspect**: Click a subagent card in the conversation or open **Agents** in the thread to view its timeline.
 - **Side panel vs. main view**: On web and desktop, subagents open as a tab in the right panel by default (`Cmd`/`Ctrl`-click or middle-click opens in the main view). Change the default in **Settings → Chat → Open subagents and side chats in**.
-- **PR watching**: Subagents cannot watch pull requests—the parent thread watches PRs instead.
+- **PR watching**: The agent pull request tools are off by default (see [Source control](./source-control.md)). When they are on, subagents cannot watch pull requests—the parent thread watches PRs instead.

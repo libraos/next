@@ -84,6 +84,16 @@ import {
   useComposerSendHeld,
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
+import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
+import { useMissingProviderBanner } from "./agentd/useMissingProviderBanner";
+import { useRunOnSend } from "./agentd/useRunOnSend";
+import { useCloudMachine } from "./agentd/cloudWake";
+import {
+  useCloudGatewayProviders,
+  useCloudGatewaySettings,
+  useGatewayOnSend,
+} from "./agentd/cloudGateway";
+import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -763,7 +773,7 @@ export default function ChatView(props: ChatViewProps) {
     }
     return ids;
   })();
-  const settings = useEnvironmentSettings(environmentId);
+  const settings = useCloudGatewaySettings(environmentId, useEnvironmentSettings(environmentId));
   const clientSettingsHydrated = useClientSettingsHydrated();
   const timestampFormat = settings.timestampFormat;
   const navigate = useNavigate();
@@ -1550,12 +1560,18 @@ export default function ChatView(props: ChatViewProps) {
         worktreePath: activeThread?.worktreePath ?? null,
       })
     : null;
-  const providerStatuses = resolveProvidersForCwd(
-    (providerEnvironmentId === undefined
-      ? undefined
-      : providersByEnvironment.get(providerEnvironmentId)) ?? EMPTY_PROVIDERS,
-    gitCwd,
+  // agentd: a Cloud workspace without the LibraOS Gateway offers this computer's (core#2078).
+  const cloudGateway = useCloudGatewayProviders(
+    providerEnvironmentId,
+    resolveProvidersForCwd(
+      (providerEnvironmentId === undefined
+        ? undefined
+        : providersByEnvironment.get(providerEnvironmentId)) ?? EMPTY_PROVIDERS,
+      gitCwd,
+    ),
+    providersByEnvironment,
   );
+  const providerStatuses = cloudGateway.providers;
   const composerModelSelectionApplies = draftModelSelectionApplies(
     { modelSelectionExplicit: composerModelSelectionExplicit },
     threadHasStarted(activeThread),
@@ -1618,7 +1634,11 @@ export default function ChatView(props: ChatViewProps) {
         return environment ? [environment] : [];
       })
     : EMPTY_AUTO_UPDATE_ENVIRONMENTS;
+  const cloudMachine = useCloudMachine(
+    activeEnvironmentUnavailable ? (activeEnvironment?.environmentId ?? null) : null,
+  );
   const systemComposerBannerItems = useSystemComposerBanners({
+    cloudMachine,
     activeEnvironment,
     activeEnvironmentUnavailable,
     activeEnvironmentUnavailableState,
@@ -1634,17 +1654,22 @@ export default function ChatView(props: ChatViewProps) {
     activeProject?.id ?? null,
   );
   const activeThreadModelInstanceId = activeThread?.modelSelection.instanceId;
-  const { selectedProviderEntry, requestedDriverKind } = resolveComposerProviderSelection({
-    entries: providerInstanceEntries,
-    candidateInstanceIds: [
-      selectedProviderByThreadId,
-      activeRuntime?.providerInstanceId,
-      activeThreadModelInstanceId,
-      activeProjectDefaultModelSelection?.instanceId,
-    ],
-    lockedProvider,
-    lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
-  });
+  const { selectedProviderEntry, requestedDriverKind, missingInstanceId } =
+    resolveComposerProviderSelection({
+      entries: providerInstanceEntries,
+      candidateInstanceIds: [
+        selectedProviderByThreadId,
+        activeRuntime?.providerInstanceId,
+        activeThreadModelInstanceId,
+        activeProjectDefaultModelSelection?.instanceId,
+      ],
+      lockedProvider,
+      lockedInstanceId: activeRuntime?.providerInstanceId ?? activeThreadModelInstanceId,
+      chosen:
+        composerModelSelectionApplies &&
+        composerModelSelectionExplicit &&
+        composerSelectedModelSelection !== null,
+    });
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
   const threadErrorProvider =
@@ -1736,6 +1761,14 @@ export default function ChatView(props: ChatViewProps) {
   });
   // Updating a queued message saves `/usage-limits` as its text.
   const usageLimitsOffered = providerOffersUsageLimits && !queuedRunEdit.isEditing;
+  // A draft is not on the server yet, so no phone could open it.
+  const remoteControlAvailable =
+    isServerThread && activeThreadId !== null && !queuedRunEdit.isEditing;
+  const remoteControl = useRemoteControlBanner({
+    environmentId,
+    threadId: remoteControlAvailable ? activeThreadId : null,
+    threadKey: routeThreadKey,
+  });
   const {
     beginLocalDispatch,
     resetLocalDispatch,
@@ -3077,6 +3110,80 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
+  // A draft the composer can send now, on its own: a resend after a switch waits for this.
+  const draftSendReady =
+    isLocalDraftThread &&
+    !isSendBusy &&
+    !isRevertingCheckpoint &&
+    !threadDetailLoading &&
+    clientSettingsHydrated &&
+    !needsLoadBalancing &&
+    !activeEnvironmentUnavailable &&
+    !activePendingUserInput &&
+    !feedbackUploading &&
+    missingInstanceId === undefined;
+  const missingProviderBanner = useMissingProviderBanner({
+    environmentId: providerEnvironmentId ?? null,
+    machine:
+      providerEnvironmentId === undefined
+        ? null
+        : (environmentById.get(providerEnvironmentId)?.label ?? null),
+    instanceId: missingInstanceId,
+    model:
+      composerSelectedModelSelection?.instanceId === missingInstanceId
+        ? (composerSelectedModelSelection?.model ?? null)
+        : null,
+    providersByEnvironment,
+  });
+  const machineSendReady =
+    !activeEnvironmentUnavailable &&
+    !isSendBusy &&
+    !isRevertingCheckpoint &&
+    !threadDetailLoading &&
+    clientSettingsHydrated &&
+    !activePendingUserInput &&
+    !feedbackUploading;
+  const sendNow = () => {
+    noteThreadSend(activeThreadRef, isWorking);
+    void onSend();
+  };
+  const draftChangedWhilePreparing = () =>
+    setThreadError(
+      activeThread?.id ?? null,
+      gt`Draft changed while preparing this message. Review it and send again.`,
+    );
+  const gatewayOnSend = useGatewayOnSend({
+    environmentId: providerEnvironmentId ?? null,
+    label:
+      providerEnvironmentId === undefined
+        ? null
+        : (environmentById.get(providerEnvironmentId)?.label ?? null),
+    borrowed: cloudGateway.borrowed,
+    selectedInstanceId: activeProviderInstanceId,
+    draftTarget: composerDraftTarget,
+    ready: machineSendReady,
+    send: sendNow,
+    changed: draftChangedWhilePreparing,
+  });
+  // A send a target got ready for still gets a Cloud workspace its LibraOS models first.
+  const sendThroughGateway = () => {
+    const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
+    if (!gatewayOnSend.intercept(sentWith)) sendNow();
+  };
+  const runOnSend = useRunOnSend({
+    draftId,
+    project: activeProject ?? null,
+    ready: draftSendReady,
+    send: sendThroughGateway,
+    changed: draftChangedWhilePreparing,
+  });
+  const wakeOnSend = useWakeOnSend({
+    machine: cloudMachine,
+    draftTarget: composerDraftTarget,
+    ready: machineSendReady,
+    send: sendThroughGateway,
+    changed: draftChangedWhilePreparing,
+  });
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
@@ -3134,12 +3241,19 @@ export default function ChatView(props: ChatViewProps) {
     );
     const extensionStatusItems = extensionStatusBanner === null ? [] : [extensionStatusBanner];
     const usageLimitsItems = usageLimitsBanner === null ? [] : [usageLimitsBanner];
+    const remoteControlItems = remoteControl.banner === null ? [] : [remoteControl.banner];
     const projectCloneItems = projectCloneBannerItem === null ? [] : [projectCloneBannerItem];
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
       freshSessionPending && activePendingApproval === null
         ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
         : [];
+    const runOnItems = [
+      runOnSend.bannerItem,
+      missingProviderBanner,
+      gatewayOnSend.bannerItem,
+      wakeOnSend.bannerItem,
+    ].filter((item) => item !== null);
     const heldSendItems = composerSendHeld
       ? [
           heldComposerSendBannerItem(
@@ -3155,9 +3269,11 @@ export default function ChatView(props: ChatViewProps) {
         ...limitRecoveryItems,
         ...extensionStatusItems,
         ...usageLimitsItems,
+        ...remoteControlItems,
         ...projectCloneItems,
         ...freshSessionItems,
         ...heldSendItems,
+        ...runOnItems,
         ...systemComposerBannerItems,
         ...handoffItems,
       ];
@@ -3168,9 +3284,11 @@ export default function ChatView(props: ChatViewProps) {
       ...limitRecoveryItems,
       ...extensionStatusItems,
       ...usageLimitsItems,
+      ...remoteControlItems,
       ...projectCloneItems,
       ...freshSessionItems,
       ...heldSendItems,
+      ...runOnItems,
       ...systemComposerBannerItems,
       ...handoffItems,
       branchMismatchBannerItem(
@@ -3518,6 +3636,7 @@ export default function ChatView(props: ChatViewProps) {
     resumeCompactionTokens,
     usageLimitsKey,
     usageLimitsOffered,
+    onRemoteControlCommand: remoteControlAvailable ? remoteControl.open : null,
     openUsageLimits,
     clearUsageLimitsFor,
     needsLoadBalancing,
@@ -3562,6 +3681,13 @@ export default function ChatView(props: ChatViewProps) {
   };
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
+    const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
+    if (
+      runOnSend.intercept(sentWith) ||
+      wakeOnSend.intercept() ||
+      gatewayOnSend.intercept(sentWith)
+    )
+      return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
     return onSend(...args);
   });
@@ -3710,17 +3836,7 @@ export default function ChatView(props: ChatViewProps) {
   };
   const resendAfterWorkLocallyStable = useStableCallback(resendAfterWorkLocally);
   const workLocallyResendReady =
-    workLocallyResendDraftId !== null &&
-    workLocallyResendDraftId === draftId &&
-    isLocalDraftThread &&
-    !isSendBusy &&
-    !isRevertingCheckpoint &&
-    !threadDetailLoading &&
-    clientSettingsHydrated &&
-    !needsLoadBalancing &&
-    !activeEnvironmentUnavailable &&
-    !activePendingUserInput &&
-    !feedbackUploading;
+    workLocallyResendDraftId !== null && workLocallyResendDraftId === draftId && draftSendReady;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- switches the draft to local mode, then resends the waiting message once sending is idle
   useEffect(() => {
     if (
@@ -4395,6 +4511,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onToggleKeepFullHistory={toggleKeepFullHistoryStable}
                                 sideChatAvailable={sideChat.available}
                                 sideChatDisabledReason={sideChatDisabledReason}
+                                remoteControlAvailable={remoteControlAvailable}
                                 onFreshSession={
                                   freshSessionCommandAvailable ? armFreshSessionStable : undefined
                                 }
@@ -4406,6 +4523,7 @@ export default function ChatView(props: ChatViewProps) {
                                     : undefined
                                 }
                                 environmentUnavailable={activeEnvironmentUnavailableState}
+                                sendWakesEnvironment={wakeOnSend.sendWakes}
                                 activePendingApproval={activePendingApproval}
                                 pendingApprovals={pendingApprovals}
                                 onHeldRequestIdsChange={onHeldRequestIdsChange}

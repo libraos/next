@@ -4,7 +4,7 @@ LibraOS Next runs Google's official Antigravity ACP agent on your selected envir
 
 ## Set up Antigravity
 
-Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, LibraOS Next downloads its managed runtime instead.
+On the Welcome page, open **More agents**, turn Antigravity on, then click **Set up** next to it to finish in Settings. Installing there runs Google's Antigravity CLI installer; if it fails or your platform has none, LibraOS Next downloads its managed runtime instead.
 
 To set it up from Settings:
 

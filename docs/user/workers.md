@@ -12,19 +12,26 @@ goal, acceptance criteria, check command and budget, then choose **Start**.
 
 The **Background workers** line at the bottom of the sidebar says whether a worker can start
 from the open project: **Ready**, **Setup required** or **Setup failed**. Ready needs LibraOS
-Engine set up with no failing check, the default worker signed in, and a Git repository. Click
-the line for the reason and its fix. When the failing check is LibraOS Engine's link to Claude Code,
-Codex, opencode or Pi (its MCP registration, hooks or approval settings), **Fix** writes that link into
-the tool's settings again and checks once more; the command it stands for is under **Fix by
-hand**. After fixing something in a terminal, choose **Refresh** there to check again. **Hand to
-a worker** makes the same check and starts nothing until it passes. Missing LibraOS Engine Skills
-only show a warning.
+Engine set up with no failing check the worker needs, the default worker signed in, and a Git
+repository; a failing check of another worker's link does not stop it. Click the line for the
+reason and its fix. When the failing check is LibraOS Engine's link to Claude Code, Codex or
+opencode (its MCP registration, hooks or approval settings), **Fix** writes that link into the
+tool's settings again and checks once more; the command it stands for is under **Fix by hand**.
+Pi workers get their link from Engine for each run, so a failing **pi-mcp** check stops no worker;
+it is your interactive Pi's link, which you fix with `libraos-engine connect pi`. After fixing
+something in a terminal, choose **Refresh** there to check again. For a worker on your machine,
+**Hand to a worker** makes the same check and starts nothing until it passes. A task for Cloud
+Workers or a workspace runs that place's own worker, so only LibraOS Engine's own checks hold it
+back: this machine's worker sign-in and its link to the tool don't, and a workspace task doesn't
+need the open folder to be a Git repository. Missing LibraOS Engine Skills only show a warning.
 
 For a worker on your machine, the working directory must be a Git repository on a named branch.
 From `main` or `master`, the worker runs on a new branch in its own worktree and leaves your
 checkout alone.
 
-For LibraOS Cloud Workers, link your LibraOS account on the **LibraOS Engine** page. Choose
+For LibraOS Cloud Workers, link your LibraOS account in **Settings → Workers → Cloud Workers**. Cloud
+Workers and [cloud workspaces](./workspaces.md) run on LibraOS, so they go on while this computer is off; signed
+out, each says it needs a LibraOS account and offers **Sign in to LibraOS**. Choose
 **Connect GitHub** and check that the code on the approval page matches the one in Next.
 Use a GitHub account with write access to the repositories where you want to run tasks.
 
@@ -48,6 +55,19 @@ With an older LibraOS Engine, **Repository** is a text field that starts on the 
 repository; press Enter or choose **Use** after typing another. Connected to a Next server from
 before the repository list, a cloud task runs only on the checkout's repository until that server
 is updated.
+
+**Model access** starts on the model your session uses: a model on the LibraOS Gateway runs the
+cloud task on LibraOS, and a model on your own API key starts on **Your API key**. A Claude or
+ChatGPT subscription sign-in stays on your computer, so a session on one starts the cloud task on
+LibraOS, or on your API key when you aren't signed in to LibraOS, and says why. You can still
+choose another option before **Start**.
+
+A session on a custom gateway from **Settings → Providers** starts on **Your gateway**: the cloud
+worker sends its model requests to that gateway with the key saved for it, which this computer
+hands to the task and LibraOS doesn't store. LibraOS bills the worker's time and your gateway bills
+the models. A cloud worker reaches only a public https address on port 443, with no user name,
+password or query in the URL, so a gateway on your own network or another port runs its tasks on
+your computer instead. This needs LibraOS Engine v0.1.36 or later.
 
 ## Code changes you ask for in chat
 
@@ -75,7 +95,9 @@ repository** trusts the repository itself, even when a folder above it is alread
 the task again. When two sessions work in the same folder at once, a handed-off task can miss its
 card; it still shows with your background tasks. On a team, your team admin raises the allowance and
 sets **Run tasks on**. If the app says your sign-in can't change **Run tasks on**, sign out of
-LibraOS and sign in again, or change it in Console under **Workers**.
+LibraOS and sign in again, or change it in Console under **Workers**. If it says your LibraOS key
+can't read usage, the key lacks the budget scope: tasks stay on this machine until you sign in again
+or connect a key that has it, unless you choose the cloud for a task yourself.
 
 While a cloud task runs, its card shows what the worker is doing, such as "Running check · go test
 ./...", and updates every few seconds while the card is on screen. **Show progress** lists the
@@ -97,13 +119,13 @@ same time. It suggests a number for the machine's CPU cores, used only if you ch
 In **Background tasks**, a queued local task with no agent chosen waits until someone
 starts it. Use **Start with…** to choose an agent for the working directory shown in the
 menu, or **Stop** to cancel the task. Tasks addressed to a recipient or waiting for a remote
-worker show who can pick them up. If Core pauses automatic retries, look under **Waiting**
+worker show who can pick them up. If LibraOS Engine pauses automatic retries, look under **Waiting**
 for the reason. Use **Start anyway** to retry an eligible task in its listed checkout. A task
 whose worker asks for your approval also waits there: open its card to read the request, add a
 note if you like, and choose **Approve** or **Reject**. The same buttons are under **Needs you**
-on the LibraOS Engine page, and the session panel marks such a worker **Needs approval**. Core
+on the LibraOS Engine page, and the session panel marks such a worker **Needs approval**. LibraOS Engine
 still decides who may answer: on a team, a request from your own task goes to someone else, and
-Core's reason shows beside the buttons.
+LibraOS Engine's reason shows beside the buttons.
 
 ## Pi workers
 
@@ -126,7 +148,7 @@ Set worker policies in Engine configuration. The task form does not override the
 The native connector editor supports Claude Code and Codex. Manage opencode’s connectors in
 opencode’s own configuration. Pi connectors use the **pi-mcp** extension, which the editor does
 not configure. Engine supplies each Pi worker’s MCP configuration for that run, independently
-of your interactive Pi registration. Use `libraos-core connect pi` to connect interactive Pi to
+of your interactive Pi registration. Use `libraos-engine connect pi` to connect interactive Pi to
 Engine.
 
 ## Get a task card from the conversation
@@ -135,7 +157,7 @@ In **Hand to a worker**, choose **Draft from this conversation**. The session's 
 is asked to write the task, and its reply shows in the chat as a task card with **Start** and
 **Edit**. **Edit** opens the dialog with the card's fields.
 
-Only that button produces a card. If you ask the agent in your own words, for example
+Only that button produces this card. If you ask the agent in your own words, for example
 "hand this to a worker", its answer is an ordinary reply: the app does not read it as a task. An
 agent connected to LibraOS Engine may try to create the task itself, and LibraOS Engine refuses it while the
 checkout is on the default branch. In either case, open **Hand to a worker** and choose
@@ -157,6 +179,22 @@ Before you start a cloud task, the summary says the dollar amount it stops at wh
 and, once LibraOS has enough recent cloud jobs on the same agent to tell, what such jobs usually
 cost. An automatic task on a plan stops at your budget or less, as the plan's allowance allows. **View cost**
 on a cloud task in **Background tasks** opens that job's costs in the LibraOS Console.
+
+## Worker providers
+
+A task can ask for its worker's model requests to go through a gateway. When none is bound for
+that worker on this computer, **Start** says so and offers **Bind provider**. An owner of LibraOS
+Engine chooses there, or in **Settings → Workers → Worker providers**:
+
+- **Always use this provider.** LibraOS Engine tests the endpoint with the key first, then every
+  task uses it without asking.
+- **Ask again if the endpoint changes.** Nothing changes; a request for any other endpoint waits
+  for an owner here.
+- **Revoke access.** Workers go back to the tool's own sign-in.
+
+A binding applies to every project on this computer. Once it is set, **Start again** runs the same
+task; nothing has to be typed again. The key is passed to LibraOS Engine once and is not kept,
+shown or logged by the app; endpoints are shown by their address only.
 
 ## What workers may do without asking
 

@@ -383,6 +383,15 @@ function GatewayConnectPanel({
             </T>
           </p>
         ) : null}
+        {status.modelsUnavailable ? (
+          <p role="status" className="text-muted-foreground">
+            <T>
+              LibraOS Gateway did not answer, so its agents are not added yet. They appear here and
+              in the model picker once it does; no need to sign in again. What it said:{" "}
+              <Var>{status.modelsUnavailable}</Var>
+            </T>
+          </p>
+        ) : null}
         {status.refusal ? null : <LibraosCreditsPanel environmentId={environmentId} />}
         {status.refusal ? null : <LibraosPlansPanel environmentId={environmentId} />}
         {status.account === null ? null : (

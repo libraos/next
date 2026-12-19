@@ -129,3 +129,23 @@ it("re-reads the Engine and the LibraOS account from the popover's Refresh", asy
   await expect.element(page.getByText("linked, Cloud Workers credit $12.00")).toBeVisible();
   expect(engine.refreshAccount).toHaveBeenCalled();
 });
+
+it("says Ready with another worker's failing check, naming it as not needed", async () => {
+  const piUnlinked = status([
+    { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-engine connect pi" },
+  ]);
+  engine.state.read = { status: piUnlinked, account: account(5) };
+  engine.state.answer = engine.state.read;
+
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  await screen.getByRole("button", { name: "Background workers: Ready" }).click();
+  await expect
+    .element(page.getByText("set up; pi-mcp is failing, which the default worker does not need"))
+    .toBeVisible();
+  await expect.element(page.getByText(/check failing/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("linked, Cloud Workers credit $5.00")).toBeVisible();
+});

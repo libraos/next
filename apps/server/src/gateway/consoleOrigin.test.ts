@@ -1,7 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 
 import serverBuildConfig from "../../vite.config.ts";
-import { consolePageUrl, isPackedBuild, resolveConsoleOrigin } from "./consoleOrigin.ts";
+import {
+  consolePageUrl,
+  isPackedBuild,
+  resolveConsoleOrigin,
+  resolveGatewayOrigin,
+} from "./consoleOrigin.ts";
 
 const LOCAL = { LIBRAOS_DEV_CONSOLE_ORIGIN: "http://localhost:8080" };
 
@@ -41,6 +46,57 @@ describe("resolveConsoleOrigin", () => {
     expect(resolveConsoleOrigin({ LIBRAOS_DEV_CONSOLE_ORIGIN: "localhost" }, false)).toEqual({
       refused:
         'LIBRAOS_DEV_CONSOLE_ORIGIN: "localhost" is not a URL, such as http://localhost:8080.',
+    });
+  });
+});
+
+describe("resolveGatewayOrigin", () => {
+  const BOTH = { ...LOCAL, LIBRAOS_DEV_GATEWAY_ORIGIN: "http://127.0.0.1:8900/" };
+
+  it("uses LibraOS's Gateway unless a source run names another", () => {
+    expect(resolveGatewayOrigin({}, false)).toEqual({
+      origin: "https://api.libraos.com",
+      override: false,
+    });
+    expect(resolveGatewayOrigin(BOTH, false)).toEqual({
+      origin: "http://127.0.0.1:8900",
+      override: true,
+    });
+  });
+
+  it("refuses a development Console alone, whose keys would go to LibraOS's Gateway", () => {
+    const resolved = resolveGatewayOrigin(LOCAL, false);
+    expect("refused" in resolved && resolved.refused).toContain(
+      "LIBRAOS_DEV_CONSOLE_ORIGIN is set but LIBRAOS_DEV_GATEWAY_ORIGIN is not",
+    );
+    // Naming LibraOS's own Gateway is a choice, not an oversight.
+    expect(
+      resolveGatewayOrigin(
+        { ...LOCAL, LIBRAOS_DEV_GATEWAY_ORIGIN: "https://api.libraos.com" },
+        false,
+      ),
+    ).toEqual({ origin: "https://api.libraos.com", override: false });
+  });
+
+  it("a packed server ignores both overrides, even malformed ones", () => {
+    for (const value of ["http://localhost:8900", "http://10.0.0.5:8900", "nonsense"]) {
+      expect(resolveGatewayOrigin({ ...LOCAL, LIBRAOS_DEV_GATEWAY_ORIGIN: value }, true)).toEqual({
+        origin: "https://api.libraos.com",
+        override: false,
+      });
+    }
+    expect(resolveGatewayOrigin(LOCAL, true)).toEqual({
+      origin: "https://api.libraos.com",
+      override: false,
+    });
+  });
+
+  it("refuses plain http off this machine, naming the variable", () => {
+    expect(
+      resolveGatewayOrigin({ LIBRAOS_DEV_GATEWAY_ORIGIN: "http://10.0.0.5:8900" }, false),
+    ).toEqual({
+      refused:
+        'LIBRAOS_DEV_GATEWAY_ORIGIN: "http://10.0.0.5:8900" must use https://; http:// works only for a Gateway on this machine (localhost, 127.0.0.1 or [::1]).',
     });
   });
 });

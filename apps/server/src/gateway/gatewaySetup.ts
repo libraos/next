@@ -3,7 +3,7 @@ import {
   type CustomGatewayFormat,
   type CustomModelSetting,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   ProviderDriverKind,
   ProviderInstanceId,
   type CustomModelEntry,
@@ -141,7 +141,7 @@ const CLAUDE_CODE_KEEP_MODEL = [
 
 /** The keep-model flags any Claude Code process sending to the Gateway gets, however configured. */
 export function gatewayClaudeEnvironment(baseUrl: string | undefined): Record<string, string> {
-  if (URL.parse(baseUrl?.trim() ?? "")?.origin !== LIBRAOS_GATEWAY_ORIGIN) return {};
+  if (URL.parse(baseUrl?.trim() ?? "")?.origin !== libraosGatewayOrigin()) return {};
   return Object.fromEntries(CLAUDE_CODE_KEEP_MODEL.map((name) => [name, "1"]));
 }
 
@@ -181,6 +181,42 @@ export function gatewayAgentModels(models: ReadonlyArray<LibraosGatewayModel>, f
   return [...ownModels, ...ownFullIds, ...other];
 }
 
+type ListedAgent = GatewayAgent | "opencode" | "pi";
+
+// On the Enterprise plan the Gateway serves each of these families only from its vendor's agent
+// (403 agent_not_allowed otherwise). Gemini joins once Antigravity · LibraOS ships.
+const ENTERPRISE_FAMILY_AGENTS: ReadonlyMap<string, ListedAgent> = new Map([
+  ["anthropic", "claude"],
+  ["openai", "codex"],
+]);
+
+const enterpriseAllows = (id: string, agent: ListedAgent) => {
+  const bound = ENTERPRISE_FAMILY_AGENTS.get(id.split("/")[0] ?? "");
+  return bound === undefined || bound === agent;
+};
+
+/** The models `agent` may call on an Enterprise account; other families stay in every agent. */
+function enterpriseAgentModels(
+  models: ReadonlyArray<LibraosGatewayModel>,
+  agent: ListedAgent,
+): ReadonlyArray<LibraosGatewayModel> {
+  return models.filter((model) => enterpriseAllows(model.id, agent));
+}
+
+/**
+ * The same split of a key's models as `gatewayAgentModels(…, family)` lists them (an own model
+ * without its prefix stays); `family` undefined is an agent of neither family, as opencode.
+ */
+export function enterpriseKeyModels(
+  models: ReadonlyArray<CustomModelSetting>,
+  family: "anthropic" | "openai" | undefined,
+): ReadonlyArray<CustomModelSetting> {
+  const agent = family === "anthropic" ? "claude" : family === "openai" ? "codex" : "opencode";
+  return models.filter((model) =>
+    enterpriseAllows(typeof model === "string" ? model : model.slug, agent),
+  );
+}
+
 const tomlString = (value: string) => JSON.stringify(value);
 // Single quotes keep each `-c key="value"` one argument through the launch-argument tokenizer.
 const codexConfigArg = (key: string, value: string) => `-c '${key}=${tomlString(value)}'`;
@@ -210,6 +246,11 @@ interface GatewayShape extends PiGatewayTarget {
   readonly renamable: boolean;
   /** Variables set to "1" for Claude Code, added to agents connected before they existed. */
   readonly claudeEnvironment: ReadonlyArray<string>;
+  /**
+   * Claude Code launches at this origin send the key this app connected (claudeGatewayKey.ts), read
+   * at each launch, so its agent keeps no copy that could outlive a sign-out or a new key.
+   */
+  readonly claudeSendsConnectedKey: boolean;
   readonly agentModels: (
     models: ReadonlyArray<LibraosGatewayModel>,
     agent: GatewayAgent,
@@ -221,14 +262,20 @@ const LIBRAOS_SHAPE: GatewayShape = {
   providerId: PROVIDER_ID,
   name: DISPLAY_SUFFIX,
   agentSuffix: AGENT_SUFFIX,
-  origin: LIBRAOS_GATEWAY_ORIGIN,
-  base: `${LIBRAOS_GATEWAY_ORIGIN}/v1`,
+  // Getters: a development run moves the Gateway at start, after this module loads.
+  get origin() {
+    return libraosGatewayOrigin();
+  },
+  get base() {
+    return `${libraosGatewayOrigin()}/v1`;
+  },
   keyEnv: KEY_ENV,
   opencodeNpm: "@ai-sdk/openai-compatible",
   agents: ["claude", "codex"],
   pi: true,
   renamable: false,
   claudeEnvironment: CLAUDE_CODE_KEEP_MODEL,
+  claudeSendsConnectedKey: true,
   // Every key model runs on both agents, by the rules of `gatewayAgentModels`.
   agentModels: (models, agent) =>
     gatewayAgentModels(models, agent === "claude" ? "anthropic" : "openai"),
@@ -236,9 +283,12 @@ const LIBRAOS_SHAPE: GatewayShape = {
 
 function codexLaunchArgs(shape: GatewayShape): string {
   const prefix = `model_providers.${shape.providerId}`;
+  // By this exact name Codex takes a provider for OpenAI's own and asks it for
+  // /v1/responses/compact, which gateways lack.
+  const name = shape.name === "OpenAI" ? `OpenAI (${new URL(shape.base).host})` : shape.name;
   return [
     codexConfigArg("model_provider", shape.providerId),
-    codexConfigArg(`${prefix}.name`, shape.name),
+    codexConfigArg(`${prefix}.name`, name),
     codexConfigArg(`${prefix}.base_url`, shape.base),
     ...(shape.keyEnv === null ? [] : [codexConfigArg(`${prefix}.env_key`, shape.keyEnv)]),
     codexConfigArg(`${prefix}.wire_api`, "responses"),
@@ -338,7 +388,9 @@ export function piGatewayFiles(
 
 export const LIBRAOS_PI_TARGET: PiGatewayTarget = {
   providerId: PROVIDER_ID,
-  base: `${LIBRAOS_GATEWAY_ORIGIN}/v1`,
+  get base() {
+    return `${libraosGatewayOrigin()}/v1`;
+  },
   keyEnv: KEY_ENV,
 };
 
@@ -356,11 +408,21 @@ type GatewayInstances = ReadonlyArray<{
   readonly instance: ProviderInstanceConfig;
 }>;
 
+/** Each agent's share of a gateway's models; all of them when unsplit. */
+type AgentSplit = (
+  models: ReadonlyArray<LibraosGatewayModel>,
+  agent: ListedAgent,
+) => ReadonlyArray<LibraosGatewayModel>;
+const unsplit: AgentSplit = (models) => models;
+const splitFor = (enterprise: boolean): AgentSplit =>
+  enterprise ? enterpriseAgentModels : unsplit;
+
 function shapeInstances(
   shape: GatewayShape,
   key: string | null,
   models: ReadonlyArray<LibraosGatewayModel>,
   piAgentDir: string,
+  split: AgentSplit = unsplit,
 ): GatewayInstances {
   const keyVariable = shape.keyEnv !== null && key !== null ? [secret(shape.keyEnv, key)] : [];
   const agents: Record<GatewayAgent, ProviderInstanceConfig> = {
@@ -370,11 +432,16 @@ function shapeInstances(
       enabled: true,
       environment: [
         plain("ANTHROPIC_BASE_URL", shape.origin),
-        ...(key === null ? [] : [secret("ANTHROPIC_API_KEY", key)]),
+        ...(key === null || shape.claudeSendsConnectedKey
+          ? []
+          : [secret("ANTHROPIC_API_KEY", key)]),
         ...shape.claudeEnvironment.map((name) => plain(name, "1")),
       ],
       // The gateway's models replace Claude's catalog: any other model would fail there.
-      config: { customModels: shape.agentModels(models, "claude"), onlyCustomModels: true },
+      config: {
+        customModels: shape.agentModels(split(models, "claude"), "claude"),
+        onlyCustomModels: true,
+      },
     },
     codex: {
       driver: ProviderDriverKind.make("codex"),
@@ -384,7 +451,7 @@ function shapeInstances(
       config: {
         setupMode: "existing",
         launchArgs: codexLaunchArgs(shape),
-        customModels: shape.agentModels(models, "codex"),
+        customModels: shape.agentModels(split(models, "codex"), "codex"),
         onlyCustomModels: true,
       },
     },
@@ -399,7 +466,7 @@ function shapeInstances(
         enabled: true,
         environment: [
           ...keyVariable,
-          plain(OPENCODE_CONFIG_ENV, opencodeGatewayConfig(shape, models)),
+          plain(OPENCODE_CONFIG_ENV, opencodeGatewayConfig(shape, split(models, "opencode"))),
         ],
         config: { enabled: true },
       },
@@ -413,7 +480,7 @@ function shapeInstances(
               displayName: `Pi · ${shape.agentSuffix}`,
               enabled: true,
               environment: [...keyVariable, plain(PI_AGENT_DIR_ENV, piAgentDir)],
-              config: { customModels: piGatewayModels(shape, models) },
+              config: { customModels: piGatewayModels(shape, split(models, "pi")) },
             },
           },
         ]
@@ -421,14 +488,24 @@ function shapeInstances(
   ];
 }
 
-/** `piAgentDir` is the directory the server keeps for the Pi agent's models.json. */
+/**
+ * `piAgentDir` is the directory the server keeps for the Pi agent's models.json; `enterprise`, the
+ * account is on the Enterprise plan (Console's plans say so), splits the models by agent.
+ */
 export const gatewayProviderInstances = (
   key: string,
   models: ReadonlyArray<LibraosGatewayModel>,
   piAgentDir: string,
-): GatewayInstances => shapeInstances(LIBRAOS_SHAPE, key, models, piAgentDir);
+  enterprise = false,
+): GatewayInstances => shapeInstances(LIBRAOS_SHAPE, key, models, piAgentDir, splitFor(enterprise));
 
-const CUSTOM_KEY_ENV = "CUSTOM_GATEWAY_API_KEY";
+/** The models the LibraOS Pi agent lists, for its models.json. */
+export const libraosPiModels = (
+  models: ReadonlyArray<LibraosGatewayModel>,
+  enterprise: boolean,
+): ReadonlyArray<LibraosGatewayModel> => splitFor(enterprise)(models, "pi");
+
+export const CUSTOM_GATEWAY_KEY_ENV = "CUSTOM_GATEWAY_API_KEY";
 const CUSTOM_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
 
 /** 8 characters of [a-z0-9]: a valid instance slug as `gw-<id>-…` and a bare TOML key as `gw_<id>`. */
@@ -468,7 +545,7 @@ function customShape(gateway: Omit<CustomGatewayInput, "key">, hasKey: boolean):
     agentSuffix: gateway.name,
     origin,
     base: `${origin}/v1`,
-    keyEnv: hasKey ? CUSTOM_KEY_ENV : null,
+    keyEnv: hasKey ? CUSTOM_GATEWAY_KEY_ENV : null,
     opencodeNpm: gateway.format === "anthropic" ? "@ai-sdk/anthropic" : "@ai-sdk/openai-compatible",
     agents: customGatewayAgentsOf(gateway.format).filter(
       (agent) => agent === "claude" || agent === "codex",
@@ -477,6 +554,7 @@ function customShape(gateway: Omit<CustomGatewayInput, "key">, hasKey: boolean):
     pi: gateway.format !== "anthropic",
     renamable: true,
     claudeEnvironment: [],
+    claudeSendsConnectedKey: false,
     // A custom gateway's ids are what its agents ask for, as given.
     agentModels: (models) =>
       models.map((model) => ({ slug: model.id, ...(model.name ? { name: model.name } : {}) })),
@@ -552,9 +630,10 @@ export function extendCustomGatewayInstances(
         ...existing,
         environment: [
           ...environment.filter(
-            (variable) => variable.name !== OPENCODE_CONFIG_ENV && variable.name !== CUSTOM_KEY_ENV,
+            (variable) =>
+              variable.name !== OPENCODE_CONFIG_ENV && variable.name !== CUSTOM_GATEWAY_KEY_ENV,
           ),
-          ...(gateway.key !== null ? [secret(CUSTOM_KEY_ENV, gateway.key)] : []),
+          ...(gateway.key !== null ? [secret(CUSTOM_GATEWAY_KEY_ENV, gateway.key)] : []),
           plain(OPENCODE_CONFIG_ENV, config),
         ],
       };
@@ -562,8 +641,8 @@ export function extendCustomGatewayInstances(
       next[instanceId] = {
         ...existing,
         environment: [
-          ...environment.filter((variable) => variable.name !== CUSTOM_KEY_ENV),
-          secret(CUSTOM_KEY_ENV, gateway.key),
+          ...environment.filter((variable) => variable.name !== CUSTOM_GATEWAY_KEY_ENV),
+          secret(CUSTOM_GATEWAY_KEY_ENV, gateway.key),
         ],
         ...(instanceId === shape.ids.codex
           ? {
@@ -688,13 +767,16 @@ export function opencodeOwnGatewayKey(
 /**
  * Only the Gateway agents' model lists change; `models: null` (not asked yet) keeps them and marks
  * Claude and Codex limited to them. opencode keeps its list in its config, so it takes the list of
- * the key it sends as `opencodeModels`. Returns `current` itself when nothing changes.
+ * the key it sends as `opencodeModels`. `enterprise` splits the lists by agent, as
+ * `gatewayProviderInstances`. Returns `current` itself when nothing changes.
  */
 export const withGatewayModels = (
   current: ProviderInstanceConfigMap,
   models: ReadonlyArray<LibraosGatewayModel> | null,
   opencodeModels: ReadonlyArray<LibraosGatewayModel> | null = models,
-): ProviderInstanceConfigMap => withShapeModels(LIBRAOS_SHAPE, current, models, opencodeModels);
+  enterprise = false,
+): ProviderInstanceConfigMap =>
+  withShapeModels(LIBRAOS_SHAPE, current, models, opencodeModels, splitFor(enterprise));
 
 /** The model list a custom gateway's agents have now, null without any agent. */
 export function customGatewayModels(
@@ -751,7 +833,7 @@ export function withCustomGateway(
   const ids = customGatewayInstanceIds(gateway.id);
   const codex = current[ids.codex];
   const hasKey = [ids.codex, ids.opencode, ids.pi].some((id) =>
-    current[id]?.environment?.some((variable) => variable.name === CUSTOM_KEY_ENV),
+    current[id]?.environment?.some((variable) => variable.name === CUSTOM_GATEWAY_KEY_ENV),
   );
   const shape = customShape(gateway, hasKey);
   const named: Record<string, ProviderInstanceConfig> = { ...current };
@@ -788,6 +870,7 @@ function withShapeModels(
   current: ProviderInstanceConfigMap,
   models: ReadonlyArray<LibraosGatewayModel> | null,
   opencodeModels: ReadonlyArray<LibraosGatewayModel> | null,
+  split: AgentSplit = unsplit,
 ): ProviderInstanceConfigMap {
   const next: Record<string, ProviderInstanceConfig> = { ...current };
   let changed = false;
@@ -801,7 +884,18 @@ function withShapeModels(
     const existing = current[instanceId];
     if (existing === undefined) continue;
     const config = isRecord(existing.config) ? existing.config : {};
-    const environment = existing.environment ?? [];
+    const stored = existing.environment ?? [];
+    // An agent signed in by an older build holds a copy of the key; launches send the connected
+    // one, so the copy goes. One beside another address is that endpoint's and stays.
+    const dropsStoredKey =
+      agent === "claude" &&
+      shape.claudeSendsConnectedKey &&
+      stored.some(
+        (variable) => variable.name === "ANTHROPIC_BASE_URL" && variable.value === shape.origin,
+      );
+    const environment = dropsStoredKey
+      ? stored.filter((variable) => variable.name !== "ANTHROPIC_API_KEY")
+      : stored;
     // Claude agents connected before these variables existed get them too.
     const missing =
       agent === "claude"
@@ -811,12 +905,14 @@ function withShapeModels(
         : [];
     set(instanceId, {
       ...existing,
-      ...(missing.length > 0
+      ...(missing.length > 0 || environment.length !== stored.length
         ? { environment: [...environment, ...missing.map((name) => plain(name, "1"))] }
         : {}),
       config: {
         ...config,
-        ...(models === null ? {} : { customModels: shape.agentModels(models, agent) }),
+        ...(models === null
+          ? {}
+          : { customModels: shape.agentModels(split(models, agent), agent) }),
         onlyCustomModels: true,
       },
     });
@@ -832,7 +928,7 @@ function withShapeModels(
         : patchOpencodeGatewayConfig(
             shape,
             typeof existing === "string" ? existing : undefined,
-            opencodeModels,
+            split(opencodeModels, "opencode"),
           );
     set(shape.ids.opencode, {
       ...opencode,
@@ -856,7 +952,7 @@ function withShapeModels(
     const config = isRecord(pi.config) ? pi.config : {};
     set(shape.ids.pi, {
       ...pi,
-      config: { ...config, customModels: piGatewayModels(shape, models) },
+      config: { ...config, customModels: piGatewayModels(shape, split(models, "pi")) },
     });
   }
   return changed ? next : current;
