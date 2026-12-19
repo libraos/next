@@ -1426,6 +1426,7 @@ it.each([
     elsewhere: true,
   },
   { when: "a second model added while it wakes", sentWith: GPT, added: FABLE },
+  { when: "another model picked while it wakes", sentWith: GPT, picked: FABLE },
   { when: "its provider ready", sentWith: GPT },
   { when: "its provider ready, and its host answering last", sentWith: GPT, grantLast: true },
   // Retry after the wake failed and the person opened something else meanwhile (core#2082).
@@ -1448,6 +1449,12 @@ it.each([
     retried: true,
   },
   {
+    when: "another model picked while Retry wakes it, after leaving the failed draft",
+    sentWith: GPT,
+    picked: FABLE,
+    retried: true,
+  },
+  {
     when: "its provider ready, on Retry after leaving the failed draft",
     sentWith: GPT,
     retried: true,
@@ -1458,6 +1465,7 @@ it.each([
     const { when, sentWith } = input;
     const unavailable = "unavailable" in input;
     const added = "added" in input ? input.added : null;
+    const picked = "picked" in input ? input.picked : null;
     await using app = await newThreadOnSavedWorkspace({
       id: `run-on-${when.replaceAll(/\W+/g, "-")}`,
       models: false,
@@ -1512,12 +1520,12 @@ it.each([
       await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(2));
     }
 
-    if (added !== null) {
+    if (added !== null || picked !== null) {
       await userEvent.click(picker());
       await page
         .getByRole("option", { name: /Fable 5\.2/ })
         .first()
-        .click({ modifiers: ["Shift"] });
+        .click(added === null ? {} : { modifiers: ["Shift"] });
       await userEvent.keyboard("{Escape}");
     }
     // The workspace lists the provider but not ready yet, as a server does while it loads it.
@@ -1545,7 +1553,7 @@ it.each([
       expect(launchedOn).toEqual([]);
       app.sessions.serve();
     }
-    if (!unavailable && added === null) {
+    if (!unavailable && added === null && picked === null) {
       // One Send, one launch, with the model it was sent with.
       await vi.waitFor(() =>
         expect(launchedOn).toEqual([{ machine: app.saved, text, ...sentWith }]),
@@ -1564,8 +1572,11 @@ it.each([
     expect(launchedOn).toEqual([]);
     await expect.element(notSent).toBeVisible();
     expect(composerText()).toBe(text);
+    // The model picked meanwhile stays: the one sent with isn't put back over it.
+    if (picked !== null) expect(picker().getAttribute("aria-label")).toContain("Fable 5.2");
 
-    // Only a new Send goes out: to both once the person sent to both, else once it is ready.
+    // Only a new Send goes out: to both once the person sent to both, to the model picked since,
+    // else once it is ready.
     if (unavailable) {
       unavailableProviders.delete(app.saved);
       machines.drop.get(app.saved)?.();
@@ -1583,13 +1594,105 @@ it.each([
     await page.getByRole("button", { name: "Submit message", exact: true }).click();
     await vi.waitFor(() =>
       expect(launchedOn).toEqual(
-        [sentWith, ...(added === null ? [] : [added])].map((sent) => ({
-          machine: app.saved,
-          text,
-          ...sent,
-        })),
+        (picked === null ? [sentWith, ...(added === null ? [] : [added])] : [picked]).map(
+          (sent) => ({
+            machine: app.saved,
+            text,
+            ...sent,
+          }),
+        ),
       ),
     );
+  },
+);
+
+it.each([
+  { when: "in the failed draft", sentWith: GPT, now: FABLE, away: false },
+  { when: "after leaving the failed draft", sentWith: GPT, now: FABLE, away: true },
+  {
+    when: "after leaving the failed draft, the other way round",
+    sentWith: FABLE,
+    now: GPT,
+    away: true,
+  },
+] as const)(
+  "Run on → Cloud's Retry never sends a rewritten draft: another model and text chosen $when keep it for a new Send, which goes to that model",
+  async ({ when, sentWith, now, away }) => {
+    await using app = await newThreadOnSavedWorkspace({
+      id: `retry-rewritten-${when.replaceAll(/\W+/g, "-")}`,
+      models: false,
+    });
+    const picker = () => document.querySelector("[data-chat-provider-model-picker]")!;
+    const pickerShows = (model: typeof GPT | typeof FABLE) =>
+      expect(picker().getAttribute("aria-label")).toContain(
+        model === FABLE ? "Fable 5.2" : "GPT-5.5",
+      );
+    if (sentWith === FABLE)
+      useComposerDraftStore
+        .getState()
+        .setModelSelection(
+          app.opened,
+          { instanceId: ProviderInstanceId.make(FABLE.instance), model: FABLE.model },
+          { explicit: true },
+        );
+    await pickCloud(app.opened);
+    await type("First request");
+    pickerShows(sentWith);
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(1));
+    app.cloud.control.woken.resolve({ refused: "Daily limit reached" });
+    await expect.element(page.getByText("Daily limit reached")).toBeVisible();
+    app.cloud.control.woken = Promise.withResolvers();
+    if (away) {
+      await act(() =>
+        app.router.navigate({
+          to: "/$environmentId/$threadId",
+          params: { environmentId: app.other, threadId: SAVED_THREAD.id },
+        }),
+      );
+      await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
+      await act(() =>
+        app.router.navigate({ to: "/draft/$draftId", params: { draftId: app.opened } }),
+      );
+      await vi.waitFor(() => expect(composerText()).toBe("First request"));
+    }
+
+    // With the failure still shown, the person picks another model and rewrites the message.
+    await userEvent.click(picker());
+    await page
+      .getByRole("option", { name: now === FABLE ? /Fable 5\.2/ : /GPT-5\.5/ })
+      .first()
+      .click();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => pickerShows(now));
+    const text = "New prompt for the visible model";
+    await userEvent.click(page.getByTestId("composer-editor"));
+    await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+    await cdp().send("Input.insertText", { text });
+    await vi.waitFor(() => expect(composerText()).toBe(text));
+
+    await page.getByRole("button", { name: "Retry", exact: true }).click();
+    await expect
+      .element(
+        page.getByText("Draft changed while preparing this message. Review it and send again."),
+      )
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Retry", exact: true }).elements()).toEqual([]);
+    expect(app.cloud.control.wakes).toHaveLength(1);
+    expect(launchedOn).toEqual([]);
+    expect(composerText()).toBe(text);
+    pickerShows(now);
+
+    // A new Send goes out with the text and the model now in the composer.
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(2));
+    app.sessions.serve();
+    app.cloud.control.woken.resolve(null);
+    await vi.waitFor(() => expect(app.cloud.control.state).toBe("running"));
+    await runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, app.saved, {
+      reportFailure: false,
+    });
+    await vi.waitFor(() => expect(launchedOn).toEqual([{ machine: app.saved, text, ...now }]));
   },
 );
 

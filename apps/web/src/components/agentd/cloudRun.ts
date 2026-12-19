@@ -585,8 +585,9 @@ export async function startRunOn(input: {
             loadBalancedEnvironmentId: null,
           });
           // The model the person sent with goes along, missing there or not (core#2069); with
-          // none, the machine's own default applies.
-          if (selection !== null)
+          // none, the machine's own default applies. Edited meanwhile, nothing goes out and the
+          // model the person picked since stays in the picker (core#2082).
+          if (selection !== null && !edited)
             drafts.setModelSelection(draftId, selection, { explicit: true, replaceOptions: true });
           else seedDraftModelSelection(draftId, projectRef);
           // Watched again from here: moving the draft above is no edit of the person's.
@@ -601,7 +602,7 @@ export async function startRunOn(input: {
     );
   } catch (cause) {
     if (!current()) return;
-    dropPendingSend(draftId);
+    // The watch goes on: Retry is for this Send only while the draft stays as it was sent.
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
     setKeyed("progress", draftId, {
       step,
@@ -611,6 +612,28 @@ export async function startRunOn(input: {
       },
     });
   }
+}
+
+/**
+ * Retry runs the steps again for the Send they failed for, only while the draft, its model and
+ * its multiple-model choice (`choice`, now) are as that Send left them. Otherwise the failure and
+ * its Retry go, the draft stays as the person left it, and only a new Send goes out (core#2082).
+ */
+export function retryRunOn(
+  draftId: DraftId,
+  choice: ReadonlyArray<ModelSelection> | null,
+): RunOnSent | null {
+  const failed = useRunOnStore.getState().progress[draftId]?.error;
+  const pending = pendingSends.get(draftId);
+  const unchanged =
+    failed !== undefined &&
+    pending !== undefined &&
+    pending.finishWatching() === "ready" &&
+    Equal.equals(failed.sent.sentTo.choice, choice);
+  if (unchanged) return failed.sent;
+  dropPendingSend(draftId);
+  setKeyed("progress", draftId, null);
+  return null;
 }
 
 /**

@@ -104,7 +104,8 @@ send: Next opens your cloud workspace (or wakes it if it is saved), connects it 
 the project there at the branch you chose, and starts the thread in it. A line above the message
 box says what it is doing, and if a step fails it says why with **Retry**; your message is kept.
 If you edit the message, change its models or pick something else in **Run on** meanwhile, nothing
-goes to the cloud until you send again. The same holds if the model you chose isn't ready on the
+goes to the cloud until you send again; **Retry** is only for the message as you sent it, so after
+such a change it goes away and you send again instead. The same holds if the model you chose isn't ready on the
 workspace once it is up: your message never goes to another model instead.
 The first connection signs the workspace in to your LibraOS account with no step of yours. When
 LibraOS can't do that (for example, this app's sign-in is from an older version), it asks you to

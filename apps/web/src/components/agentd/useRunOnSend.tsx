@@ -13,6 +13,7 @@ import { Spinner } from "../ui/spinner";
 import {
   type CloudRunProgress,
   finishRunOn,
+  retryRunOn,
   type RunOnEnd,
   type RunOnSent,
   startRunOn,
@@ -66,6 +67,12 @@ export function useRunOnSend(input: {
     if (draftId !== null && project !== null)
       void startRunOn({ draftId, engine, source: project, sent });
   };
+  const retry = () => {
+    if (draftId === null || project === null) return;
+    const sent = retryRunOn(draftId, appAtomRegistry.get(selections));
+    if (sent === null) changed("edited");
+    else start(sent);
+  };
   const intercept = (selection: ModelSelection | null) => {
     if (draftId === null || project === null) return false;
     if (progress !== undefined && progress.error === undefined) return true;
@@ -109,7 +116,7 @@ export function useRunOnSend(input: {
                 size="xs"
                 variant="outline"
                 onPointerDown={(event) => event.preventDefault()}
-                onClick={() => start(failed.sent)}
+                onClick={retry}
               >
                 <T>Retry</T>
               </Button>
