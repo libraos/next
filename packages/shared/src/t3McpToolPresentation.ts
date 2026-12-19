@@ -138,7 +138,7 @@ const T3_MCP_SERVER_ALIASES = new Set([
 
 /** Maps a legacy `t3_`-prefixed tool name to its current name; other names pass through. */
 function normalizeLegacyAppMcpToolName(tool: string): string {
-  return tool.startsWith(LEGACY_APP_MCP_TOOL_PREFIX)
+  return tool.startsWith(LEGACY_APP_MCP_TOOL_PREFIX) && !Object.hasOwn(T3_MCP_TOOLS, tool)
     ? tool.slice(LEGACY_APP_MCP_TOOL_PREFIX.length)
     : tool;
 }
@@ -290,7 +290,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "thread-interrupt",
   ),
   thread_force_stop: tool(
-    ["Interrupt", "Interrupting", "Requested an interrupt of", "a T3 thread"],
+    ["Interrupt", "Interrupting", "Requested an interrupt of", "a LibraOS Next thread"],
     "thread-interrupt",
   ),
   worktree_handoff: tool(
@@ -443,10 +443,10 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "thread-merge",
   ),
   thread_search: tool(["Search", "Searching", "Searched", "thread content"], "thread-search"),
-  t3_thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
+  thread_transfers: tool(["Read", "Reading", "Read", "thread transfers"], "thread-transfers"),
   thread_organize: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
   thread_group: tool(["Organize", "Organizing", "Organized", "a thread"], "thread-organize"),
-  thread_update: tool(["Update", "Updating", "Updated", "T3 thread metadata"], "thread-update"),
+  thread_update: tool(["Update", "Updating", "Updated", "thread metadata"], "thread-update"),
   worktree_list: tool(["List", "Listing", "Listed", "workspace branches"], "worktree-list"),
   preview_list: tool(["List", "Listing", "Listed", "preview tabs"], "browser", "browser"),
   preview_close: tool(["Close", "Closing", "Closed", "a preview tab"], "browser", "browser"),

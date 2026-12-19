@@ -215,7 +215,7 @@ labels again (`t3McpToolPresentation.ts` already said LibraOS Next). See [the De
 - `packages/contracts/src/preview.ts`: text people or their agents read says LibraOS Next.
 - `packages/contracts/src/pullRequest.ts`: text people or their agents read says LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/relay.ts`: text people or their agents read says LibraOS Next.
-- `packages/contracts/src/t3ProjectFile.ts`: text people or their agents read says LibraOS Next.
+- `packages/contracts/src/t3ProjectFile.ts`: text people or their agents read says LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated copy or compatibility code.
 - `packages/provider-acp-registry/src/server/driver.ts`: text people or their agents read says LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/provider-acp/src/server/adapter.ts`: text people or their agents read says LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/provider-acp/src/server/mcpOverAcpBridge.ts`: text people or their agents read says LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

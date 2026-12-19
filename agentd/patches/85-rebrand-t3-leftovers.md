@@ -30,7 +30,7 @@ Upstream T3 Code names still showed to agents (tool names), in the CLI, in T3 Co
 - `t3code:` / `t3:` storage keys, the `t3-code` and `t3-chat` theme ids, `T3CODE_*` env vars, the `t3_session` cookie and `t3-thread://` links. Renaming them would drop saved settings and sessions.
 - `@t3tools/*` package names, the `t3` server package name, lint rule names (`t3code/…`), and file, component and native module names.
 - The mobile Expo `slug`, bundle ids and URL schemes. Changing them breaks installs and EAS links.
-- Prompt tag names such as `<t3_code_instructions>` (their text now says AgentD Desktop), and MCP tool titles such as "Create T3 threads".
+- Prompt tags such as `<t3_code_instructions>` retain their serialized names. MCP tool titles and prompt copy use the current product name. See [the December 20 sync](sync-2026-12-20.md).
 - Text on the hosted relay and T3 Chat pages that only render with the flag on (for example "Link T3 Chat") names the upstream service they link to; it is never shown while the flag is off.
 - Maintainer-only scripts (`apps/server/scripts`, `apps/mobile/scripts`) and the marketing site's legal pages, which are not part of the app.
 - The standalone server CLI self-install (`npx t3` → `t3`, `apps/server/src/cli/install.ts`) still installs and names `t3`. Renaming that runtime layout is outside this patch. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

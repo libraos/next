@@ -217,7 +217,7 @@ export function useRemoteConnections() {
         environmentId,
       );
       const openAccount = {
-        text: m(msg`Open ${{ account: "T3 Account" }}`),
+        text: m(msg`Open ${{ account: "Account" }}`),
         onPress: openAccountSheet,
       };
       const cancel = { text: m(msg("Cancel")), style: "cancel" } as const;

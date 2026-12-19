@@ -9,7 +9,7 @@ Upstream files changed:
 - `apps/desktop/resources/linux/com.libraos.next.metainfo.xml`: homepage, bug tracker and source links.
 - `apps/web/src/branding.ts`: the desktop download link.
 - `apps/web/src/components/settings/MultipleAccountsNote.tsx`, `apps/web/src/legalLinks.ts`: links into `libraos/next`'s docs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `packages/contracts/src/t3ProjectFile.ts`: the schema description's documentation link.
+- `packages/contracts/src/t3ProjectFile.ts`: the schema description's documentation link. See [the December 20 sync](sync-2026-12-20.md) for the updated copy or compatibility code.
 - `scripts/build-desktop-artifact.ts`: the package homepage and the `gh release download -R libraos/cli` hint. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `scripts/build-desktop-artifact.test.ts`: the Linux package carries the `libraos/next` homepage and update feed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/src/updates/DesktopUpdates.test.ts`: the release-page case uses a `libraos/next` feed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

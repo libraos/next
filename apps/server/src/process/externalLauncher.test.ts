@@ -1094,10 +1094,9 @@ it.effect(
       const session0 = yield* runReveal(fakeKoffiNativeProbes({ sessionId: 0, registry: {} }));
       assert.isTrue(Exit.isFailure(session0.exit));
       if (Exit.isFailure(session0.exit)) {
-        assert.instanceOf(
-          Cause.squash(session0.exit.cause),
-          ExternalLauncher.ExternalLauncherNoDesktopSessionError,
-        );
+        const error = Cause.squash(session0.exit.cause);
+        assert.instanceOf(error, ExternalLauncher.ExternalLauncherNoDesktopSessionError);
+        assert.include(error.message, "LibraOS Next server");
       }
       assert.deepEqual(session0.spawned, []);
 

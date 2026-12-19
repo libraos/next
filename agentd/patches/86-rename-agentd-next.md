@@ -511,7 +511,7 @@ The i18n catalogs (`apps/{web,mobile,desktop}/src/i18n/translations/*.json`) wer
 - `packages/contracts/src/pullRequest.ts` — product name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/relay.ts` — product name.
 - `packages/contracts/src/speech.ts` — product name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `packages/contracts/src/t3ProjectFile.ts` — product name.
+- `packages/contracts/src/t3ProjectFile.ts` — product name. See [the December 20 sync](sync-2026-12-20.md) for the updated copy or compatibility code.
 - `packages/effect-acp/src/client.ts` — CLI command `agentd-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/effect-acp/test/fixtures/acp-mock-peer.ts` — CLI command `agentd-next`.
 - `packages/effect-codex-app-server/scripts/generate.ts` — product name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

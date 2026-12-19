@@ -185,7 +185,7 @@ function makeSubcommandEntries(
     },
     {
       name: "start",
-      description: "Same as `t3`.",
+      description: "Same as `lnext`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },
@@ -193,12 +193,12 @@ function makeSubcommandEntries(
       name: "serve",
       shortDescription: "Run LibraOS Next in this terminal, with no browser.",
       description:
-        "Run LibraOS Next in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run LibraOS Next in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `lnext pair`. To set up access from your other devices, run `lnext up`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
       name: "app",
-      description: "Open a project in the running LibraOS Next desktop app.",
+      description: "Open a project in the running LibraOS Next app.",
       load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
@@ -225,7 +225,7 @@ function makeSubcommandEntries(
     },
     {
       name: "browser",
-      description: "Open pages in T3's browser and set it up on this host.",
+      description: "Open pages in the LibraOS Next browser and set it up on this host.",
       load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
     },
     {
@@ -268,12 +268,13 @@ function makeSubcommandEntries(
     },
     {
       name: "remote-control",
-      description: "Turn remote access through LibraOS on or off, or see this computer's status.",
+      description:
+        "Reach this computer from your phone and the web through LibraOS: on (signs in with a code approved in a browser when needed), off, or status. The same switch as Settings → Phone.",
       load: () => import("./agentd/relay/remoteControlCli.ts").then((m) => m.remoteControlCommand),
     },
     {
       name: "relay",
-      description: "Connect to the LibraOS relay and manage paired devices.",
+      description: "Reach this computer from your phone through a relay.",
       load: () => import("./agentd/relay/relayCli.ts").then((m) => m.relayCommand),
     },
     {
@@ -284,18 +285,18 @@ function makeSubcommandEntries(
     {
       name: "update",
       description:
-        "Download a newer t3 and switch this machine to it, including the background service when one is installed.",
+        "Download a newer lnext and switch this machine to it, including the background service when one is installed.",
       load: () => import("./cli/update.ts").then((m) => m.updateCommand),
     },
     {
       name: "install",
-      description: "Install this version as the `t3` command.",
+      description: "Install this version as a command on your PATH.",
       load: () => import("./cli/install.ts").then((m) => m.installCommand),
     },
     {
       name: "uninstall",
       description:
-        "Remove t3 from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
+        "Remove the LibraOS Next command from this machine: the background service, the launcher, and every downloaded version. Your projects and threads are kept.",
       load: () => import("./cli/uninstall.ts").then((m) => m.uninstallCommand),
     },
     serviceLauncherCommand,
@@ -350,7 +351,7 @@ function makeSubcommandEntries(
       ? {
           name: "connect",
           description:
-            "Set up hosted relay for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+            "Set up the hosted relay for this machine. Same as `lnext up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
           load: () => import("./cli/up.ts").then((m) => m.connectCommand),
         }
       : connectUnavailableCommand,

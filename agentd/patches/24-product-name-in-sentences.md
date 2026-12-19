@@ -225,7 +225,7 @@ The current per-file lines for the 2026-12-02 sync are in [the sync record](sync
 - `packages/contracts/src/pullRequest.ts`: product name in sentences (messages, errors, labels or comments). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/relay.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/contracts/src/speech.ts`: product name in sentences (messages, errors, labels or comments). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `packages/contracts/src/t3ProjectFile.ts`: t3.json schema descriptions; the documentation link points at this repository (the `$schema` URL id is unchanged).
+- `packages/contracts/src/t3ProjectFile.ts`: t3.json schema descriptions; the documentation link points at this repository (the `$schema` URL id is unchanged). See [the December 20 sync](sync-2026-12-20.md) for the updated copy or compatibility code.
 - `packages/effect-codex-app-server/scripts/generate.ts`: product name in sentences (messages, errors, labels or comments). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/provider-acp-registry/src/server/driver.ts`: product name in sentences (messages, errors, labels or comments). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/provider-acp/src/server/adapter.ts`: product name in sentences (messages, errors, labels or comments). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

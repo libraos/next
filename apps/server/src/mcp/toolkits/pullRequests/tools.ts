@@ -93,8 +93,8 @@ export class PullRequestThreadRequiredError extends Schema.TaggedError<PullReque
 ) {
   override get message(): string {
     return this.acceptsThreadId === false
-      ? "This tool requires a T3 thread: this MCP client is not running inside one."
-      : "Pass threadId: this MCP client is not running inside a T3 thread.";
+      ? "This tool requires a LibraOS Next thread: this MCP client is not running inside one."
+      : "Pass threadId: this MCP client is not running inside a LibraOS Next thread.";
   }
 }
 
@@ -494,7 +494,7 @@ const WatchPullRequestInput = Schema.Struct({
 
 const WatchPullRequestTool = Tool.make("watch_pull_request", {
   description:
-    "Watch an open PR for this thread, linking it if needed. T3 wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
+    "Watch an open PR for this thread, linking it if needed. LibraOS Next wakes you on failed checks, passed required checks, new comments or reviews, conflicts, and once on merge or close unless you did it via CLI. Handle old comments first; only new ones wake you. After this call, end your turn. The watch stays on: do not call this again on a wake. A wake is not a merge decision. Check readiness yourself.",
   parameters: WatchPullRequestInput,
   success: WatchPullRequestResult,
   failure: PullRequestToolError,
