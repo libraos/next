@@ -28,6 +28,7 @@ import {
   antigravityUserSkillDirectories,
   resolveAntigravityUserHome,
 } from "./Drivers/AntigravitySkills.ts";
+import { throughRelay } from "../gateway/relayRoute.ts";
 
 export const ANTIGRAVITY_AUTH_STDOUT_PREFIX =
   "Open the following link to authenticate the ACP server: ";
@@ -147,7 +148,7 @@ export function antigravityGatewayKeyIssue(
     instanceId === LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity || auth.apiKey.startsWith("lk_");
   if (!libraosKey || auth.authMethod !== "gemini-api-key" || !auth.apiKey) return null;
   const base = URL.parse(environmentValue(environment, GEMINI_BASE_URL_ENV) ?? "");
-  return base?.origin === libraosGatewayOrigin()
+  return throughRelay(base?.origin) === libraosGatewayOrigin()
     ? null
     : `A LibraOS key is sent only to the LibraOS Gateway; set ${GEMINI_BASE_URL_ENV} to ${libraosGatewayOrigin()}, or sign in to LibraOS again.`;
 }

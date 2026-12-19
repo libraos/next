@@ -53,6 +53,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import { retryConsoleRateLimit } from "../agentd/consoleRateLimit.ts";
+import { ownSignInToken } from "../agentd/workspaceRelay.ts";
 import {
   GatewayMcpService,
   LIBRAOS_GATEWAY_MCP_ID,
@@ -90,7 +91,8 @@ import {
   withEnterprisePlans,
   type UsageRefusal,
 } from "./gatewayCredits.ts";
-import { forgetDeviceSession, keepDeviceSession } from "./deviceSession.ts";
+import { bindProofKey, forgetProofKey, proofKeyRefused, readProofKey } from "./deviceProofKey.ts";
+import { forgetDeviceSession, keepDeviceSession, readDeviceSession } from "./deviceSession.ts";
 import { askGatewayModels, enterpriseMarkerFile } from "./gatewayKeyModels.ts";
 import { gatewayAgentsPendingFile, handedGatewayKeyFile } from "./handedGatewayKey.ts";
 import {
@@ -701,6 +703,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       refusal: yield* Ref.get(refusal),
       account: account === null ? null : { email: account.email, workspace: account.workspace },
       enterprise: yield* Ref.get(enterprise),
+      ...((yield* withSecrets(proofKeyRefused)) ? { proofKeyTaken: true } : {}),
       signIn,
       notice: lastNotice,
     };
@@ -811,6 +814,9 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .pipe(Effect.catch(storageFailure("remove the LibraOS account")));
     yield* withSecrets(forgetDeviceSession()).pipe(
       Effect.catch(storageFailure("remove the LibraOS sign-in")),
+    );
+    yield* withSecrets(forgetProofKey()).pipe(
+      Effect.catch(storageFailure("remove the LibraOS device proof key")),
     );
     yield* Ref.set(models, null);
     yield* Ref.set(modelsUnavailable, null);
@@ -1129,6 +1135,32 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     Effect.withSpan("LibraosGateway.shortenNames"),
   );
 
+  // The device proof key of libraos/cloud#917; the sign-in stands whatever Console answers.
+  const bindProof = (accessToken: string, fresh: boolean) =>
+    bindProofKey({ consoleUrl: consoleOrigin, accessToken, fresh }).pipe(
+      Effect.tap((binding) =>
+        binding === "bound"
+          ? Effect.void
+          : Effect.logInfo("LibraOS Gateway: the device proof key is not bound", { binding }),
+      ),
+      withSecrets,
+      Effect.provideService(HttpClient.HttpClient, http),
+    );
+
+  // A sign-in kept by a build before the device proof binds its key at the first start.
+  const bindKeptSignIn = Effect.gen(function* () {
+    const kept = yield* readProofKey();
+    if (kept !== null && kept.binding !== "new") return;
+    const session = yield* readDeviceSession();
+    if (session === null || session.consoleUrl !== consoleOrigin) return;
+    const signIn = yield* ownSignInToken(session.consoleUrl, session, null);
+    if (signIn !== null) yield* bindProof(signIn.token, false);
+  }).pipe(
+    withSecrets,
+    Effect.provideService(HttpClient.HttpClient, http),
+    Effect.withSpan("LibraosGateway.bindKeptSignIn"),
+  );
+
   // Agents added by an older build listed the agent's whole catalog; a key changed in Console since the
   // last start shows without waiting for a manual refresh.
   yield* settings.ready.pipe(
@@ -1139,6 +1171,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     Effect.catch((cause) =>
       Effect.logWarning("LibraOS Gateway: startup refresh failed", { cause }),
     ),
+    Effect.andThen(bindKeptSignIn),
     Effect.forkScoped,
   );
 
@@ -1262,6 +1295,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         Effect.logInfo("LibraOS Gateway: sign-in kept nothing for connecting Cloud workspaces"),
       ),
     );
+    yield* bindProof(signedIn.token, true);
   });
 
   // With the token: make a key and connect it, revoking it again if connecting fails, so a failed

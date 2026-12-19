@@ -66,6 +66,7 @@ import {
 } from "./codexUsageLimits.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import packageJson from "../../package.json" with { type: "json" };
+import { throughRelay } from "../gateway/relayRoute.ts";
 const isCodexAppServerSpawnError = Schema.is(CodexErrors.CodexAppServerSpawnError);
 
 // npm's `codex` launcher runs, but the platform package with the native binary
@@ -664,7 +665,7 @@ const requestCodexChatGptModels = Effect.fn("requestCodexChatGptModels")(functio
  * rule reads it (cloud#900), and CODEX_CLIENT_NAME elsewhere, where OpenAI's catalog depends on it.
  */
 const codexClientName = (launchArgs: string | undefined): string =>
-  URL.parse(codexLaunchBaseUrl(launchArgs) ?? "")?.origin === libraosGatewayOrigin()
+  throughRelay(URL.parse(codexLaunchBaseUrl(launchArgs) ?? "")?.origin) === libraosGatewayOrigin()
     ? LIBRAOS_CODEX_CLIENT_NAME
     : CODEX_CLIENT_NAME;
 
@@ -889,7 +890,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
   const cyberAccess = Option.getOrUndefined(decodeCodexCyberAccessConfig(config));
   return {
     account: accountResponse,
-    endpoint: config ? codexCustomEndpoint(config) : undefined,
+    endpoint: config ? throughRelay(codexCustomEndpoint(config)) : undefined,
     endpointKeyEnv: config ? codexEndpointKeyEnv(config) : undefined,
     ...(config === undefined ? { routeUnknown: true } : {}),
     nativeUsage,

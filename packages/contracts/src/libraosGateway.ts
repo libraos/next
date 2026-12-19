@@ -254,6 +254,11 @@ export const LibraosGatewayStatus = Schema.Struct({
    * agent lists only its own family's models, and the plan is named Enterprise.
    */
   enterprise: Schema.optional(Schema.Boolean),
+  /**
+   * LibraOS bound another device proof key to this sign-in first (libraos/cloud#917), as after
+   * this computer's data was reset: LibraOS agents' calls go without a proof until a new sign-in.
+   */
+  proofKeyTaken: Schema.optional(Schema.Boolean),
   /** The device sign-in waiting for approval, if any. */
   signIn: Schema.NullOr(LibraosGatewaySignIn),
   /** What the last disconnect did to the key in LibraOS (revoked, or why not). */

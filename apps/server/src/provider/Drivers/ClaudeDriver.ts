@@ -3,6 +3,7 @@ import {
   makeGatewayKeyModels,
   rememberServedModels,
 } from "../../gateway/gatewayKeyModels.ts";
+import { mintRelayToken } from "../../gateway/relayRoute.ts";
 import {
   ClaudeSettings,
   isLibraosGatewayInstanceId,
@@ -209,9 +210,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       Effect.provideService(HttpClient.HttpClient, httpClient),
       Effect.flatMap(rememberServedModels),
     );
-    // Read at each use, so a sign-in, a sign-out or a Refresh needs no new instance.
+    // Read at each use, so a sign-in, a sign-out or a Refresh needs no new instance. While the
+    // relay runs, launches send it this instance's token instead (libraos/cloud#917).
+    const relay = yield* mintRelayToken;
     const connectedGatewayKey = (yield* makeConnectedGatewayKey).pipe(
       Effect.map(Option.getOrUndefined),
+      Effect.map((key) => (key === undefined || relay === null ? key : relay.token)),
     );
     // A turn reads the picked id against the key's models, as the snapshot listed them.
     const routeModelCatalog: typeof modelRoutes.route = (catalog, cwd, launchSettings) =>

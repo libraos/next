@@ -30,6 +30,7 @@ import {
   parseGatewayModels,
 } from "./gatewaySetup.ts";
 import { certificateProblem } from "../agentd/systemCertificates.ts";
+import { isRelayToken, throughRelay } from "./relayRoute.ts";
 
 const CHECK_TIMEOUT = Duration.seconds(15);
 
@@ -184,8 +185,19 @@ export const makeGatewayKeyModels = Effect.fn("LibraosGateway.makeGatewayKeyMode
       ? enterpriseKeyModels(models, family)
       : models;
   });
-  const keyModels: EndpointKeyModels = ({ endpoint, key, known }) => {
-    if (endpoint !== libraosGatewayOrigin()) return Effect.undefined;
+  const keyModels: EndpointKeyModels = ({ endpoint, key: sent, known }) => {
+    if (throughRelay(endpoint) !== libraosGatewayOrigin()) return Effect.undefined;
+    // An agent at the relay sends its token, which the relay swaps for the connected key.
+    if (isRelayToken(sent)) {
+      return connectedKey.pipe(
+        Effect.flatMap((key) =>
+          Option.isSome(key)
+            ? keyModels({ endpoint, key: key.value, ...(known === undefined ? {} : { known }) })
+            : Effect.succeed([]),
+        ),
+      );
+    }
+    const key = sent;
     if (!key) return Effect.succeed([]);
     return askGatewayModels(key).pipe(
       Effect.provideService(HttpClient.HttpClient, http),

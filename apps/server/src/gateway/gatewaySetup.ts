@@ -16,6 +16,8 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { libraosAgentOrigin } from "./relayRoute.ts";
+
 // What a connected Gateway key turns into: one provider instance per agent whose environment and
 // arguments reach api.libraos.com for that instance's sessions alone. Choosing the instance in the
 // model picker is choosing the Gateway; the agent's own instance keeps its own login and config.
@@ -397,10 +399,26 @@ export function piGatewayFiles(
   };
 }
 
+/** models.json with the gateway's provider at `target.base`; undefined when it is already. */
+export function pointPiGatewayModels(current: string, target: PiGatewayTarget): string | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(current);
+  } catch {
+    return undefined;
+  }
+  const providers = isRecord(parsed) ? parsed.providers : undefined;
+  const provider = isRecord(providers) ? providers[target.providerId] : undefined;
+  if (!isRecord(provider) || provider.baseUrl === target.base) return undefined;
+  provider.baseUrl = target.base;
+  return `${JSON.stringify(parsed, null, 2)}\n`;
+}
+
 export const LIBRAOS_PI_TARGET: PiGatewayTarget = {
   providerId: PROVIDER_ID,
+  // Pi reads its base URL from models.json alone, so the file names the relay while it runs.
   get base() {
-    return `${libraosGatewayOrigin()}/v1`;
+    return `${libraosAgentOrigin()}/v1`;
   },
   keyEnv: KEY_ENV,
 };
