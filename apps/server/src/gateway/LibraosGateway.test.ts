@@ -1712,7 +1712,7 @@ it.effect(
 );
 
 it.effect(
-  "signing in again that fails to save keeps the earlier sign-in, its agents and Pi's sessions",
+  "signing in again that fails to read or save keeps the earlier sign-in, its agents and Pi's sessions",
   () => {
     const { secrets, cloud, layer } = setup({
       realSettings: true,
@@ -1736,7 +1736,29 @@ it.effect(
         );
       // The one file that is busy while signing in again, once.
       let busy: string | null = null;
+      // Reading the connected key fails once, after Console made the new one.
+      const store = yield* ServerSecretStore.ServerSecretStore;
+      const keysMade = () =>
+        cloud.filter((r) => r.method === "POST" && r.url === "/v1/gateway-keys").length;
+      let unreadableAfter: number | null = null;
       const gateway = yield* LibraosGateway.make().pipe(
+        Effect.provideService(ServerSecretStore.ServerSecretStore, {
+          ...store,
+          get: (name) =>
+            Effect.suspend(() => {
+              if (
+                name !== "libraos-gateway-key" ||
+                unreadableAfter === null ||
+                keysMade() <= unreadableAfter
+              ) {
+                return store.get(name);
+              }
+              unreadableAfter = null;
+              return Effect.fail(
+                new ServerSecretStore.SecretStoreReadError({ resource: name, cause: "busy" }),
+              );
+            }),
+        }),
         Effect.provideService(
           FileSystem.FileSystem,
           FileSystem.FileSystem.of({
@@ -1769,18 +1791,27 @@ it.effect(
       const before = (yield* settings.getSettings).providerInstances;
       assert.isTrue((yield* gateway.status).signInAgain);
 
-      // Before the agents are rewritten (Pi's models.json), and after (their pending marker).
+      // Before the agents are rewritten (Pi's models.json), and after (their pending marker). An
+      // unreadable connected key ends the sign-in before Pi's models.json would be busy.
       const failures = [
         { file: path.join(piDir, "models.json.tmp"), message: "Pi agent's model list" },
         { file: gatewayAgentsPendingFile(path, stateDir), message: "pending state" },
+        {
+          file: path.join(piDir, "models.json.tmp"),
+          message: "read the LibraOS Gateway key",
+          unreadable: true,
+        },
       ];
       for (const [round, failure] of failures.entries()) {
         busy = failure.file;
+        if (failure.unreadable) unreadableAfter = keysMade();
         yield* gateway.signInStart("connect");
         const wait = yield* Effect.forkChild(gateway.signInWait);
         yield* TestClock.adjust("5 seconds");
         assert.include(failureText(yield* Effect.exit(Fiber.join(wait))), failure.message);
-        assert.isNull(busy);
+        assert.isNull(unreadableAfter);
+        assert.strictEqual(busy, failure.unreadable ? failure.file : null);
+        busy = null;
 
         const after = yield* gateway.status;
         assert.isTrue(after.connected);

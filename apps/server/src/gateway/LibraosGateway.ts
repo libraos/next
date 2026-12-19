@@ -1030,11 +1030,15 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         if ((yield* Ref.get(keyRevision)) !== before) {
           return yield* fail("The connected key changed during validation. Try again.");
         }
-        const previous = yield* readKey.pipe(Effect.orElseSucceed(() => null));
+        // A connection that cannot be read cannot be kept: signing in again then changes nothing
+        // here, so only a confirmed first connection is removed when connecting fails.
+        const previous = keepPrevious
+          ? yield* readKey
+          : yield* readKey.pipe(Effect.orElseSucceed(() => null));
         // Unreadable counts as replaced: a rebuild costs a restart, a missed one a 401 per turn.
         const replaced = previous === null || (Option.isSome(previous) && previous.value !== key);
         const kept =
-          keepPrevious && previous !== null && Option.isSome(previous) && replaced
+          keepPrevious && previous !== null && Option.isSome(previous)
             ? yield* keepConnection(previous.value)
             : null;
         yield* fs
