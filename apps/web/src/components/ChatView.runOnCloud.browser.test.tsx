@@ -12,6 +12,7 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
+  AuthOrchestrationOperateScope,
   EnvironmentId,
   type OrchestrationProjectShell,
   type OrchestrationV2ShellStreamItem,
@@ -42,6 +43,7 @@ import { agentdEnvironment } from "~/lib/agentdState";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
 import { readEnvironment } from "~/state/environments";
+import { readEnvironmentScope, readEnvironmentScopeDenied } from "~/state/session";
 import {
   CLAUDE_PROVIDER,
   CODEX_PROVIDER,
@@ -791,7 +793,7 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
             return { kind: "error", error: { code: "limit_reached", message: answer.refused } };
           // As the server does after a wake: the machine inside starts again.
           control.state = "running";
-          machines.offline.delete(CLOUD);
+          if (machine !== null) machines.offline.delete(machine);
           return { kind: "workspace", workspace: workspace() };
         }),
       );
@@ -801,8 +803,60 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
   return { control, [Symbol.dispose]: () => stack.dispose() };
 }
 
-/** The thread on its machine, which then goes offline as the gateway saves the workspace. */
-async function mountSavedThread(label = "Cloud") {
+/**
+ * The machines' answers to what this connection may do, all from the one fake origin: as served,
+ * none yet (`hold`, as from a workspace not reached since the app started), or without operate.
+ */
+function hostSessions() {
+  const fakeFetch = globalThis.fetch;
+  let answer: "served" | "held" | "without-operate" = "served";
+  let held = Promise.withResolvers<void>();
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    if (url.pathname !== "/api/auth/session" || answer === "served") return fakeFetch(input, init);
+    if (answer === "held") {
+      await held.promise;
+      return fakeFetch(input, init);
+    }
+    const session = (await (await fakeFetch(input, init)).json()) as { scopes: string[] };
+    return Response.json({
+      ...session,
+      scopes: session.scopes.filter((scope) => scope !== AuthOrchestrationOperateScope),
+    });
+  };
+  const serve = () => {
+    answer = "served";
+    held.resolve();
+    held = Promise.withResolvers<void>();
+  };
+  return {
+    hold: () => void (answer = "held"),
+    withoutOperate: () => void (answer = "without-operate"),
+    serve,
+    [Symbol.dispose]: () => {
+      serve();
+      globalThis.fetch = fakeFetch;
+    },
+  };
+}
+
+/**
+ * The thread on its machine, which then goes offline as the gateway saves the workspace.
+ * `beforeMachine` runs once this app's own machine has said what this connection may do, and
+ * `whileConnected` before the workspace's goes offline; a `machine` no earlier test used has no
+ * answer kept from one, as after the app starts.
+ */
+async function mountSavedThread({
+  label = "Cloud",
+  machine = CLOUD,
+  beforeMachine = () => {},
+  whileConnected = async () => {},
+}: {
+  readonly label?: string;
+  readonly machine?: EnvironmentId;
+  readonly beforeMachine?: () => void;
+  readonly whileConnected?: () => Promise<void>;
+} = {}) {
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -810,15 +864,20 @@ async function mountSavedThread(label = "Cloud") {
   await page.viewport(1400, 900);
   await using stack = new AsyncDisposableStack();
   const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${CLOUD}/${SAVED_THREAD.id}`] }),
+    createMemoryHistory({ initialEntries: [`/${machine}/${SAVED_THREAD.id}`] }),
   );
   await router.load();
   stack.use(await render(<AppRoot router={router} />, { router: false }));
-  stack.use(await addMachine(CLOUD, label));
+  await vi.waitFor(() =>
+    expect(readEnvironmentScope(ENVIRONMENT_ID, AuthOrchestrationOperateScope)).toBe(true),
+  );
+  beforeMachine();
+  stack.use(await addMachine(machine, label));
   await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
-  machines.offline.add(CLOUD);
-  machines.drop.get(CLOUD)?.();
-  await vi.waitFor(() => expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected"));
+  await whileConnected();
+  machines.offline.add(machine);
+  machines.drop.get(machine)?.();
+  await vi.waitFor(() => expect(readEnvironment(machine)?.connection.phase).not.toBe("connected"));
   // The list as this test's gateway has it, not as an earlier test's left it.
   await act(() =>
     appAtomRegistry.refresh(
@@ -889,6 +948,70 @@ it("Send wakes a saved workspace, shows the message queued, and sends it once it
   expect(page.getByText("Waking…").elements()).toHaveLength(0);
 });
 
+// Saved workspaces this app hasn't heard from since it started: no earlier test used their ids.
+const NOT_READ = EnvironmentId.make("environment-cloud-not-read");
+const REFUSING = EnvironmentId.make("environment-cloud-refusing");
+
+it("Send wakes a saved workspace whose machine hasn't said what this connection may do, and sends once it has", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(NOT_READ);
+  using sessions = hostSessions();
+  await using _app = await mountSavedThread({ machine: NOT_READ, beforeMachine: sessions.hold });
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+  expect(readEnvironmentScope(NOT_READ, AuthOrchestrationOperateScope)).toBe(false);
+  expect(readEnvironmentScopeDenied(NOT_READ, AuthOrchestrationOperateScope)).toBe(false);
+
+  await type("Pick up after the restart");
+  const send = page.getByRole("button", { name: "Submit message", exact: true });
+  await expect.element(send).toBeEnabled();
+  await send.click();
+  await expect
+    .element(page.getByText("Your message is queued and sends once your workspace is back."))
+    .toBeVisible();
+  expect(cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]);
+
+  // Up again, but its host hasn't answered yet: the message waits for it.
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() =>
+    expect(Object.values(useCloudWakeStore.getState().queued)).toEqual([
+      { environmentId: NOT_READ, back: true },
+    ]),
+  );
+  expect(readEnvironment(NOT_READ)?.connection.phase).toBe("connected");
+  expect(sentTexts()).not.toContain("Pick up after the restart");
+
+  sessions.serve();
+  await vi.waitFor(() => expect(sentTexts()).toContain("Pick up after the restart"));
+  await vi.waitFor(() => expect(composerText()).toBe(""));
+  expect(useCloudWakeStore.getState().queued).toEqual({});
+});
+
+it("a saved workspace whose machine said this connection cannot change threads keeps Send off and never wakes", async () => {
+  using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
+  using cloud = savedCloudWorkspace(REFUSING);
+  using sessions = hostSessions();
+  await using _app = await mountSavedThread({
+    machine: REFUSING,
+    beforeMachine: sessions.withoutOperate,
+    whileConnected: () =>
+      vi.waitFor(() =>
+        expect(readEnvironmentScopeDenied(REFUSING, AuthOrchestrationOperateScope)).toBe(true),
+      ),
+  });
+  sessions.serve();
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+
+  await type("Change something");
+  await expect
+    .element(page.getByRole("button", { name: "This connection cannot change threads." }))
+    .toBeDisabled();
+  await userEvent.keyboard("{Enter}");
+  expect(useCloudWakeStore.getState().queued).toEqual({});
+  expect(cloud.control.wakes).toEqual([]);
+  expect(composerText()).toBe("Change something");
+  expect(sentTexts()).not.toContain("Change something");
+});
+
 it("a refused wake shows the gateway's reason and keeps the message in the composer", async () => {
   using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
   using cloud = savedCloudWorkspace(CLOUD);
@@ -910,7 +1033,7 @@ it("a refused wake shows the gateway's reason and keeps the message in the compo
 it("another offline machine, such as an SSH host, keeps the reconnecting banner and never wakes", async () => {
   using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
   using cloud = savedCloudWorkspace(null);
-  await using _app = await mountSavedThread("Build box");
+  await using _app = await mountSavedThread({ label: "Build box" });
 
   await expect.element(page.getByText("Build box is reconnecting")).toBeVisible();
   expect(page.getByText("Saved while idle").elements()).toHaveLength(0);
