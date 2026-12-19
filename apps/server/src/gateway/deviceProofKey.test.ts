@@ -12,7 +12,6 @@ import {
   modelCallProof,
   newProofKey,
   PROOF_KEY_SECRET_NAME,
-  proofKeyRefused,
   proofPublicJwk,
   readProofKey,
   recordBinding,
@@ -181,7 +180,7 @@ describe("bindProofKey", () => {
           ),
           "taken",
         );
-        assert.isTrue(yield* run(proofKeyRefused));
+        assert.strictEqual((yield* run(readProofKey()))?.binding, "taken");
         assert.isNull(
           yield* run(
             modelCallProof({ method: "POST", url: "https://api.libraos.com/v1/x", key: KEY }),
@@ -196,7 +195,7 @@ describe("bindProofKey", () => {
           ),
           "bound",
         );
-        assert.isFalse(yield* run(proofKeyRefused));
+        assert.strictEqual((yield* run(readProofKey()))?.binding, "bound");
       }),
   );
 
@@ -215,7 +214,7 @@ describe("bindProofKey", () => {
       assert.deepStrictEqual(decodeSegment(proof.split(".")[0]).jwk, proofPublicJwk(kept!));
       // The computer holding the workspace's sign-in sends it; the answer is kept inside.
       yield* run(recordBinding("taken"));
-      assert.isTrue(yield* run(proofKeyRefused));
+      assert.strictEqual((yield* run(readProofKey()))?.binding, "taken");
       assert.strictEqual(sent.length, 1);
     }),
   );

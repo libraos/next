@@ -91,7 +91,7 @@ import {
   withEnterprisePlans,
   type UsageRefusal,
 } from "./gatewayCredits.ts";
-import { bindProofKey, forgetProofKey, proofKeyRefused, readProofKey } from "./deviceProofKey.ts";
+import { bindProofKey, forgetProofKey, readProofKey } from "./deviceProofKey.ts";
 import { forgetDeviceSession, keepDeviceSession, readDeviceSession } from "./deviceSession.ts";
 import { askGatewayModels, enterpriseMarkerFile } from "./gatewayKeyModels.ts";
 import { gatewayAgentsPendingFile, handedGatewayKeyFile } from "./handedGatewayKey.ts";
@@ -662,6 +662,20 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     ),
   );
 
+  // An Enterprise sign-in's key whose calls only a new sign-in can prove (libraos/cloud#917): a
+  // build before the device proof kept no sign-in to bind a key with, Console signed it out, or it
+  // bound another key first. A pasted key has no sign-in; another plan's rate needs no proof.
+  const needsSignInAgain = Effect.fn("LibraosGateway.needsSignInAgain")(function* (
+    account: StoredAccount | null,
+  ) {
+    if (account === null || !(yield* Ref.get(enterprise))) return false;
+    const proofKey = yield* readProofKey();
+    if (proofKey?.binding === "bound") return false;
+    if (proofKey?.binding === "taken") return true;
+    const session = yield* readDeviceSession();
+    return session === null || session.consoleUrl !== consoleOrigin;
+  }, withSecrets);
+
   const status: LibraosGateway["Service"]["status"] = Effect.gen(function* () {
     const revision = yield* Ref.get(keyRevision);
     const key = yield* readKey;
@@ -703,7 +717,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       refusal: yield* Ref.get(refusal),
       account: account === null ? null : { email: account.email, workspace: account.workspace },
       enterprise: yield* Ref.get(enterprise),
-      ...((yield* withSecrets(proofKeyRefused)) ? { proofKeyTaken: true } : {}),
+      ...((yield* needsSignInAgain(account)) ? { signInAgain: true } : {}),
       signIn,
       notice: lastNotice,
     };
@@ -1315,7 +1329,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
     const created = parseGatewayKey(answer.body);
     if (created === null) return yield* fail("LibraOS answered with an unreadable Gateway key.");
-    const connected = yield* connectKey(created.key, { keyId: created.id, ...account }).pipe(
+    yield* connectKey(created.key, { keyId: created.id, ...account }).pipe(
       Effect.tapError(() => revokeInCloud(token, created.id).pipe(Effect.ignore)),
     );
     yield* keepSignIn(signedIn);
@@ -1341,10 +1355,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         ),
       );
     }
-    // Read after the binding, which the status `connectKey` answered came before.
-    return (yield* withSecrets(proofKeyRefused))
-      ? { ...connected, proofKeyTaken: true }
-      : connected;
+    // Read again after the binding: the status `connectKey` answered came before it.
+    return yield* status;
   });
 
   const turnOnRelay = (token: string) =>
@@ -1380,7 +1392,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
     yield* cancelPending;
     const connected = Option.isSome(yield* readKey);
-    if (purpose === "connect" && connected) {
+    if (purpose === "connect" && connected && !(yield* needsSignInAgain(yield* readAccount))) {
       return yield* fail("LibraOS Gateway is already connected. Disconnect it first.");
     }
     if (purpose === "revoke" && (!connected || (yield* readAccount) === null)) {

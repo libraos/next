@@ -11212,6 +11212,8 @@
   "212450db5ed91c10": "Mit einem API-Schlüssel verbunden",
   "0a74d2b60fcb697e": "LibraOS Console öffnen",
   "5e06a7900d90677f": "Pläne",
+  "13241d7d02e3bd9a": "Melde dich erneut bei LibraOS an, damit LibraOS-Agenten weiter den Tarif deines Plans erhalten.",
+  "32111e0efc4c768e": "Erneut anmelden",
   "649a904f532be2fa": [
     "Angemeldet als",
     " ",
@@ -17004,7 +17006,6 @@
       "v": "v"
     }
   ],
-  "13241d7d02e3bd9a": "Melde dich erneut bei LibraOS an, damit LibraOS-Agenten weiter den Tarif deines Plans erhalten.",
   "3e8762a005463ae3": [
     "Angemeldet als ",
     {

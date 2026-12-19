@@ -235,6 +235,21 @@ export function LibraosAccountCard({
         </p>
       </div>
       {actions}
+      {connection.kind === "connected" && !viewer && gateway.data?.signInAgain ? (
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <p className="min-w-0 text-xs text-warning-foreground">
+            <T>Sign in to LibraOS again to keep your plan's rate in LibraOS agents.</T>
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!signIn.canChange}
+            onClick={() => void signIn.start()}
+          >
+            <T>Sign in again</T>
+          </Button>
+        </div>
+      ) : null}
       {overageOwner === null ? null : (
         <PlanOverageSwitch environmentId={environmentId} credits={overageOwner} />
       )}

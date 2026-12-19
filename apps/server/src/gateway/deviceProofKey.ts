@@ -216,6 +216,3 @@ export const modelCallProof = Effect.fn("DeviceProofKey.modelCallProof")(functio
     nowMillis: yield* Clock.currentTimeMillis,
   });
 });
-
-/** Console bound another key to this sign-in first: only signing in again gets the plan's rate. */
-export const proofKeyRefused = readProofKey().pipe(Effect.map((key) => key?.binding === "taken"));

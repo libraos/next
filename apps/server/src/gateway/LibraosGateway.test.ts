@@ -1591,6 +1591,7 @@ it.effect("a refresh adds the agents of a sign-in the Gateway did not answer", (
 
 it.effect("sign-in binds a device proof key; one bound first asks for a new sign-in", () => {
   const { secrets, cloud, layer } = setup({
+    plans: { status: 200, body: onEnterprise },
     proofKey: [
       { status: 409, body: { error: "proof_key_bound" } },
       { status: 200, body: { bound: true } },
@@ -1608,7 +1609,7 @@ it.effect("sign-in binds a device proof key; one bound first asks for a new sign
     // settings say how to get the plan's rate back.
     const first = yield* signIn;
     assert.isTrue(first.connected);
-    assert.isTrue(first.proofKeyTaken);
+    assert.isTrue(first.signInAgain);
     const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
     assert.strictEqual(bind.length, 1);
     assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
@@ -1620,18 +1621,106 @@ it.effect("sign-in binds a device proof key; one bound first asks for a new sign
         nowEpochSeconds: Math.floor((yield* Clock.currentTimeMillis) / 1000),
       }).ok,
     );
-    // Signing in again binds a new key, and the notice goes.
-    yield* gateway.disconnect;
-    assert.isFalse(secrets.has("libraos-device-proof-key"));
+    // Signing in again, with no disconnect first, binds a new key, and the notice goes.
     const second = yield* signIn;
-    assert.isUndefined(second.proofKeyTaken);
+    assert.isUndefined(second.signInAgain);
+    assert.isUndefined((yield* gateway.status).signInAgain);
     assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 2);
     const kept = JSON.parse(new TextDecoder().decode(secrets.get("libraos-device-proof-key")));
     assert.strictEqual(kept.binding, "bound");
     // The private key is in the secret store alone, and never in what Console was sent.
     for (const request of cloud) assert.notInclude(JSON.stringify(request), kept.jwk.d);
+    // A proven sign-in is not replaced by another one: Disconnect comes first.
+    const again = yield* Effect.exit(gateway.signInStart("connect"));
+    assert.isTrue(Exit.isFailure(again));
+    yield* gateway.disconnect;
+    assert.isFalse(secrets.has("libraos-device-proof-key"));
   }).pipe(Effect.provide(layer));
 });
+
+// What v0.7.5, the last stable build before the kept sign-in (libraos/cloud#896), saved.
+const keepStableSignIn = (secrets: Map<string, Uint8Array>, key: string, signedIn: boolean) => {
+  secrets.set("libraos-gateway-key", new TextEncoder().encode(key));
+  if (!signedIn) return;
+  secrets.set(
+    "libraos-gateway-account",
+    new TextEncoder().encode(
+      JSON.stringify({
+        keyId: "key_stable",
+        email: "jo@example.com",
+        workspace: "Acme",
+        tenantId: "tenant-acme",
+      }),
+    ),
+  );
+};
+
+it.effect(
+  "an Enterprise sign-in from a stable build without the kept sign-in is asked to sign in again, which binds",
+  () => {
+    const { secrets, cloud, layer } = setup({
+      holdStartup: true,
+      plans: { status: 200, body: onEnterprise },
+      proofKey: [{ status: 200, body: { bound: true } }],
+    });
+    keepStableSignIn(secrets, GOOD_KEY, true);
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      // The startup refresh learns the plan; nothing here can bind, so nothing is sent.
+      yield* gateway.refreshModels;
+      const before = yield* gateway.status;
+      assert.isTrue(before.connected);
+      assert.isTrue(before.enterprise);
+      assert.isTrue(before.signInAgain);
+      assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 0);
+
+      // Sign in again from the connected state: a new key and a bound proof key.
+      yield* gateway.signInStart("connect");
+      const wait = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("5 seconds");
+      const after = yield* Fiber.join(wait);
+      assert.isTrue(after.connected);
+      assert.isUndefined(after.signInAgain);
+      assert.strictEqual(
+        new TextDecoder().decode(secrets.get("libraos-gateway-key")),
+        SIGNED_IN_KEY,
+      );
+      const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
+      assert.strictEqual(bind.length, 1);
+      assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
+      assert.strictEqual(
+        JSON.parse(new TextDecoder().decode(secrets.get("libraos-device-proof-key"))).binding,
+        "bound",
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a pasted key, or a sign-in on another plan, is not asked to sign in again", () =>
+  Effect.gen(function* () {
+    const cases = [
+      { signedIn: false, plans: onEnterprise },
+      { signedIn: true, plans: onTeam },
+    ];
+    for (const { signedIn, plans } of cases) {
+      const { secrets, cloud, layer } = setup({
+        holdStartup: true,
+        plans: { status: 200, body: plans },
+      });
+      keepStableSignIn(secrets, GOOD_KEY, signedIn);
+      yield* Effect.gen(function* () {
+        const gateway = yield* LibraosGateway.LibraosGateway;
+        yield* gateway.refreshModels;
+        const status = yield* gateway.status;
+        assert.isTrue(status.connected);
+        assert.isUndefined(status.signInAgain);
+        const exit = yield* Effect.exit(gateway.signInStart("connect"));
+        assert.isTrue(Exit.isFailure(exit));
+        assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/code").length, 0);
+      }).pipe(Effect.provide(layer));
+    }
+  }),
+);
 
 it.effect("a sign-in from before the device proof binds its key at the next start", () => {
   const { secrets, cloud, proofKeyBound, layer } = setup({

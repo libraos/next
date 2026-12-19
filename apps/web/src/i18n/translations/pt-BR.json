@@ -11153,6 +11153,8 @@
   "212450db5ed91c10": "Conectado com uma chave de API",
   "0a74d2b60fcb697e": "Abrir o LibraOS Console",
   "5e06a7900d90677f": "Planos",
+  "13241d7d02e3bd9a": "Entre no LibraOS de novo para manter a tarifa do seu plano nos agentes do LibraOS.",
+  "32111e0efc4c768e": "Entrar novamente",
   "649a904f532be2fa": [
     "Conectado como",
     " ",
@@ -16894,7 +16896,6 @@
       "v": "v"
     }
   ],
-  "13241d7d02e3bd9a": "Entre no LibraOS de novo para manter a tarifa do seu plano nos agentes do LibraOS.",
   "3e8762a005463ae3": [
     "Conectado como ",
     {
