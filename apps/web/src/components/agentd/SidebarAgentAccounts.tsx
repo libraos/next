@@ -1,0 +1,169 @@
+import { useAtomValue } from "@effect/atom-react";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  AuthProvidersManageScope,
+  type EnvironmentId,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { Atom } from "effect/reactivity";
+import { T, useGT } from "gt-react";
+
+import { ensureLocalApi } from "../../localApi";
+import { useEnvironment } from "../../state/environments";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
+import { useAtomCommand } from "../../state/use-atom-command";
+import {
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubPopup,
+  MenuSubTrigger,
+} from "../ui/menu";
+import { useSidebarMobile } from "../ui/sidebar";
+import { toastManager } from "../ui/toast";
+import { agentAccounts } from "./agentAccounts.logic";
+
+const NO_ENVIRONMENT = Atom.make(null);
+
+/**
+ * The account menu's Agent accounts: each coding agent's own sign-in, whatever the LibraOS Gateway
+ * says. A signed-in agent signs out here or opens its provider's Account row to change account; one
+ * that needs sign-in opens that row. Without the right to manage providers the rows only show status.
+ */
+export function SidebarAgentAccounts({
+  environmentId,
+}: {
+  readonly environmentId: EnvironmentId | null;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const { isMobile } = useSidebarMobile();
+  const providers = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT : serverEnvironment.providersValueAtom(environmentId),
+  );
+  const settings = useAtomValue(
+    environmentId === null ? NO_ENVIRONMENT : serverEnvironment.configValueAtom(environmentId),
+  )?.settings;
+  const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const environmentLabel = useEnvironment(environmentId)?.label ?? gt`this computer`;
+  const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
+  const agents = agentAccounts(providers, settings, resolveProviderInstanceDisplayName);
+  // Phones manage agent accounts in Settings, as the mobile apps do (next#564).
+  if (isMobile || environmentId === null || agents.length === 0) return null;
+
+  const openAgent = (instanceId: ProviderInstanceId) => {
+    void navigate({ to: "/settings/providers", search: { environmentId, instanceId } });
+  };
+  const signOut = async (instanceId: ProviderInstanceId, name: string) => {
+    const failed = (error: unknown) =>
+      toastManager.add({
+        type: "error",
+        title: gt`Could not sign out of ${{ agent: name }}`,
+        description: error instanceof Error ? error.message : undefined,
+      });
+    let confirmed: boolean;
+    try {
+      // The provider's Account row asks the same before it signs out.
+      confirmed = await ensureLocalApi().dialogs.confirm(
+        gt`Sign out of ${{ provider: name }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
+      );
+    } catch (error) {
+      failed(error);
+      return;
+    }
+    if (!confirmed) return;
+    const result = await logout({ environmentId, input: { instanceId } });
+    if (result._tag === "Success") {
+      toastManager.add({ type: "success", title: gt`Signed out of ${{ agent: name }}` });
+    } else if (!isAtomCommandInterrupted(result)) {
+      failed(squashAtomCommandFailure(result));
+    }
+  };
+
+  return (
+    <>
+      <MenuSeparator />
+      <MenuGroup>
+        <MenuGroupLabel>
+          <T>Agent accounts</T>
+        </MenuGroupLabel>
+        {agents.map((agent) => {
+          const label =
+            agent.state === "signedIn"
+              ? agent.email === null
+                ? gt`${{ agent: agent.name }}: signed in`
+                : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
+              : agent.state === "signInRequired"
+                ? gt`${{ agent: agent.name }}: sign-in required`
+                : gt`${{ agent: agent.name }}: sign-in status unknown`;
+          const detail =
+            agent.email ??
+            (agent.state === "signedIn"
+              ? gt`Signed in`
+              : agent.state === "unknown"
+                ? gt`Sign-in status unknown`
+                : null);
+          const text = (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{agent.name}</span>
+              {detail === null ? null : (
+                <span className="block wrap-anywhere text-muted-foreground text-xs">{detail}</span>
+              )}
+            </span>
+          );
+          if (!canManage) {
+            return (
+              <MenuItem key={agent.instanceId} aria-label={label} disabled>
+                {text}
+                {agent.state === "signInRequired" ? (
+                  <span className="ms-auto shrink-0 ps-4 text-muted-foreground text-xs">
+                    {gt`Needs sign-in`}
+                  </span>
+                ) : null}
+              </MenuItem>
+            );
+          }
+          if (agent.state !== "signedIn") {
+            return (
+              <MenuItem
+                key={agent.instanceId}
+                aria-label={label}
+                onClick={() => openAgent(agent.instanceId)}
+              >
+                {text}
+                {agent.state === "signInRequired" ? (
+                  <span className="ms-auto shrink-0 ps-4 text-warning-foreground text-xs">
+                    {gt`Sign in`}
+                  </span>
+                ) : null}
+              </MenuItem>
+            );
+          }
+          return (
+            <MenuSub key={agent.instanceId}>
+              <MenuSubTrigger aria-label={label}>{text}</MenuSubTrigger>
+              <MenuSubPopup className="w-48">
+                <MenuItem onClick={() => openAgent(agent.instanceId)}>
+                  <T>Change account</T>
+                </MenuItem>
+                {agent.canSignOut ? (
+                  <MenuItem onClick={() => void signOut(agent.instanceId, agent.name)}>
+                    <T>Sign out</T>
+                  </MenuItem>
+                ) : null}
+              </MenuSubPopup>
+            </MenuSub>
+          );
+        })}
+      </MenuGroup>
+    </>
+  );
+}
