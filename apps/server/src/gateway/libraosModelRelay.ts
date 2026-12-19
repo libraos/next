@@ -221,18 +221,21 @@ export const layer = Layer.effectDiscard(
         ),
       );
     const server = yield* Effect.acquireRelease(
-      // A malformed proxy setting stops the relay here, never the server.
-      Effect.tryPromise(() =>
-        listenRelay(
-          makeRelayHandler(tokens, {
+      Effect.promise(async () => {
+        // A malformed proxy setting stops the relay here, never the server.
+        try {
+          const handler = makeRelayHandler(tokens, {
             origin: libraosGatewayOrigin,
             send: relaySend(),
             key,
             proof: (input) =>
               withSecrets(modelCallProof(input).pipe(Effect.orElseSucceed(() => null))),
-          }),
-        ),
-      ).pipe(Effect.option),
+          });
+          return Option.some(await listenRelay(handler));
+        } catch {
+          return Option.none();
+        }
+      }),
       (started) => (Option.isSome(started) ? Effect.promise(started.value.close) : Effect.void),
     );
     if (Option.isNone(server)) {

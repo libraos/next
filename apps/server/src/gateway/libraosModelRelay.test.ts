@@ -336,19 +336,18 @@ describe("the relay layer", () => {
       remove: () => Effect.void,
     }),
   );
+  /** The server's `https_proxy` set to `value`; returns the one it replaced. */
+  const setHttpsProxy = (value: string | undefined) => {
+    const before = process.env.https_proxy;
+    if (value === undefined) delete process.env.https_proxy;
+    else process.env.https_proxy = value;
+    return before;
+  };
   const startWithHttpsProxy = (value: string) =>
     Effect.gen(function* () {
       yield* Effect.acquireRelease(
-        Effect.sync(() => {
-          const before = process.env.https_proxy;
-          process.env.https_proxy = value;
-          return before;
-        }),
-        (before) =>
-          Effect.sync(() => {
-            if (before === undefined) delete process.env.https_proxy;
-            else process.env.https_proxy = before;
-          }),
+        Effect.sync(() => setHttpsProxy(value)),
+        (before) => Effect.sync(() => setHttpsProxy(before)),
       );
       return yield* Effect.exit(Layer.build(layer.pipe(Layer.provide(noSecrets))));
     });

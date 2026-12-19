@@ -313,6 +313,28 @@ const withKeptGatewayInstances = (
   return next;
 };
 
+/** `instances` with `key` in the Gateway agents' variables `sent` names (`<instance>/<name>`). */
+const withSentGatewayKey = (
+  instances: ProviderInstanceConfigMap,
+  sent: ReadonlySet<string>,
+  key: string,
+): ProviderInstanceConfigMap => {
+  const next: Record<string, ProviderInstanceConfig> = { ...instances };
+  for (const [id, instance] of Object.entries(instances)) {
+    if (!GATEWAY_IDS.has(id) || instance.environment === undefined) continue;
+    next[id] = {
+      ...instance,
+      environment: instance.environment.map((variable) => {
+        if (!sent.has(`${id}/${variable.name}`)) return variable;
+        // Unmarked, so the write stores the new key rather than keeping the stored one.
+        const { valueRedacted: _omit, ...rest } = variable;
+        return { ...rest, value: key };
+      }),
+    };
+  }
+  return next;
+};
+
 class KeyFileError extends Schema.TaggedError<KeyFileError>()("KeyFileError", {
   detail: Schema.String,
 }) {}
@@ -840,6 +862,51 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .pipe(Effect.catch(storageFailure("clear the LibraOS Gateway agents' pending state")));
   });
 
+  // Signing in again keeps the agents as the person left them, removed, switched off or changed:
+  // those that sent the replaced key send the new one, and their models follow the Gateway's.
+  const rekeyAgents = Effect.fn("LibraosGateway.rekeyAgents")(function* (
+    previous: string,
+    key: string,
+    list: ReadonlyArray<LibraosGatewayModel> | null,
+  ) {
+    if (list !== null) {
+      yield* Ref.set(models, list);
+      yield* Ref.set(modelsUnavailable, null);
+    }
+    yield* Ref.set(refusal, null);
+    const split = yield* Ref.get(enterprise);
+    const current = (yield* settings.getSettings.pipe(
+      Effect.catch(storageFailure("read settings")),
+    )).providerInstances;
+    const sent = new Set(
+      Object.entries(current).flatMap(([id, instance]) =>
+        GATEWAY_IDS.has(id)
+          ? (instance.environment ?? [])
+              .filter((variable) => variable.value === previous)
+              .map((variable) => `${id}/${variable.name}`)
+          : [],
+      ),
+    );
+    if (list !== null && current[GATEWAY_INSTANCE_IDS.pi] !== undefined) {
+      yield* withFiles(
+        writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split)),
+      ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
+    }
+    // An opencode sending a key of its own keeps that key's models.
+    const opencodeOwn = opencodeOwnGatewayKey(current, previous) !== undefined;
+    yield* settings
+      .updateProviderInstances((instances) =>
+        withGatewayModels(
+          withSentGatewayKey(instances, sent, key),
+          list,
+          opencodeOwn ? null : list,
+          split,
+          !opencodeOwn && split,
+        ),
+      )
+      .pipe(Effect.catch(storageFailure("update the LibraOS Gateway agents")));
+  });
+
   const retryFillIn = (revision: number) =>
     FiberHandle.run(
       modelRetry,
@@ -1041,6 +1108,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           keepPrevious && previous !== null && Option.isSome(previous)
             ? yield* keepConnection(previous.value)
             : null;
+        // Defaults only for a first sign-in, or one whose agents still wait to be added.
+        const rekeyFrom = kept !== null && !kept.pending ? kept.key : null;
         yield* fs
           .remove(handedFile, { force: true })
           .pipe(Effect.catch(storageFailure("forget the handed LibraOS Gateway key")));
@@ -1060,7 +1129,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           yield* syncAntigravityKey(key).pipe(
             Effect.catch(storageFailure("give Antigravity · LibraOS the new key")),
           );
-          if (answer.kind === "models") {
+          if (rekeyFrom !== null) {
+            yield* rekeyAgents(rekeyFrom, key, answer.kind === "models" ? answer.models : null);
+            if (answer.kind === "unavailable") yield* Ref.set(modelsUnavailable, answer.message);
+          } else if (answer.kind === "models") {
             yield* addAgents(key, answer.models);
           } else {
             yield* fs
@@ -1084,7 +1156,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
                 )
           ).pipe(Effect.catch(storageFailure("store the LibraOS account")));
           yield* Ref.set(notice, null);
-          if (answer.kind === "unavailable") {
+          if (answer.kind === "unavailable" && rekeyFrom === null) {
             yield* retryFillIn(revision);
           } else {
             yield* probeMcp(key);

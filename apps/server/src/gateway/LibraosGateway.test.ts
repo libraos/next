@@ -9,6 +9,7 @@ import {
   libraosOwnerCredits,
   type ManagedPolicyDocument,
   ProviderDriverKind,
+  type ProviderInstanceConfig,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -61,11 +62,7 @@ import {
   gatewayProviderInstances,
 } from "./gatewaySetup.ts";
 import * as GatewayKeyRestart from "./gatewayKeyRestart.ts";
-import {
-  gatewayAgentsPendingFile,
-  insideGateway,
-  keepHandedGatewayKey,
-} from "./handedGatewayKey.ts";
+import { insideGateway, keepHandedGatewayKey } from "./handedGatewayKey.ts";
 import * as LibraosGateway from "./LibraosGateway.ts";
 
 // Another family's model keeps its Gateway id, sits under its family and has no agent options.
@@ -1741,9 +1738,19 @@ it.effect(
       const keysMade = () =>
         cloud.filter((r) => r.method === "POST" && r.url === "/v1/gateway-keys").length;
       let unreadableAfter: number | null = null;
+      // Saving the new sign-in's account fails once, after the agents were given the new key.
+      let accountBusy = false;
       const gateway = yield* LibraosGateway.make().pipe(
         Effect.provideService(ServerSecretStore.ServerSecretStore, {
           ...store,
+          set: (name, value) =>
+            Effect.suspend(() => {
+              if (name !== "libraos-gateway-account" || !accountBusy) return store.set(name, value);
+              accountBusy = false;
+              return Effect.fail(
+                new ServerSecretStore.SecretStorePersistError({ resource: name, cause: "busy" }),
+              );
+            }),
           get: (name) =>
             Effect.suspend(() => {
               if (
@@ -1791,11 +1798,11 @@ it.effect(
       const before = (yield* settings.getSettings).providerInstances;
       assert.isTrue((yield* gateway.status).signInAgain);
 
-      // Before the agents are rewritten (Pi's models.json), and after (their pending marker). An
+      // Before the agents are rewritten (Pi's models.json), and after (the account). An
       // unreadable connected key ends the sign-in before Pi's models.json would be busy.
       const failures = [
         { file: path.join(piDir, "models.json.tmp"), message: "Pi agent's model list" },
-        { file: gatewayAgentsPendingFile(path, stateDir), message: "pending state" },
+        { file: null, message: "store the LibraOS account", account: true },
         {
           file: path.join(piDir, "models.json.tmp"),
           message: "read the LibraOS Gateway key",
@@ -1805,11 +1812,13 @@ it.effect(
       for (const [round, failure] of failures.entries()) {
         busy = failure.file;
         if (failure.unreadable) unreadableAfter = keysMade();
+        if (failure.account) accountBusy = true;
         yield* gateway.signInStart("connect");
         const wait = yield* Effect.forkChild(gateway.signInWait);
         yield* TestClock.adjust("5 seconds");
         assert.include(failureText(yield* Effect.exit(Fiber.join(wait))), failure.message);
         assert.isNull(unreadableAfter);
+        assert.isFalse(accountBusy);
         assert.strictEqual(busy, failure.unreadable ? failure.file : null);
         busy = null;
 
@@ -1832,6 +1841,110 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+const signInAgain = (gateway: LibraosGateway.LibraosGateway["Service"]) =>
+  Effect.gen(function* () {
+    yield* gateway.signInStart("connect");
+    const wait = yield* Effect.forkChild(gateway.signInWait);
+    yield* TestClock.adjust("5 seconds");
+    return yield* Fiber.join(wait);
+  });
+const sentKey = (instance: ProviderInstanceConfig | undefined) =>
+  instance?.environment?.find((variable) => variable.name === "LIBRAOS_API_KEY")?.value;
+
+it.effect("signing in again keeps the agents as the person left them, with the new key", () => {
+  const { secrets, layer } = setup({
+    realSettings: true,
+    plans: { status: 200, body: onEnterprise },
+    proofKey: [{ status: 200, body: { bound: true } }],
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const ids = GATEWAY_INSTANCE_IDS;
+    yield* gateway.connect(GOOD_KEY);
+    keepStableSignIn(secrets, GOOD_KEY, true);
+    const before = (yield* settings.getSettings).providerInstances;
+    const codex = before[ids.codex]!;
+    const launchArgs = `${codexGatewayLaunchArgs()} -c 'model_reasoning_summary="none"'`;
+    const proxy = {
+      name: "HTTPS_PROXY",
+      value: "http://proxy.example.test:3128",
+      sensitive: false,
+    };
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId: ids.codex,
+      instance: {
+        ...codex,
+        environment: [...codex.environment!, proxy],
+        config: { ...(codex.config as object), launchArgs },
+      },
+    });
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId: ids.claude,
+      instance: { ...before[ids.claude]!, enabled: false },
+    });
+    yield* settings.updateProviderInstance({ operation: "remove", instanceId: ids.opencode });
+    assert.isTrue((yield* gateway.status).signInAgain);
+
+    assert.isUndefined((yield* signInAgain(gateway)).signInAgain);
+    assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), SIGNED_IN_KEY);
+    const after = (yield* settings.getSettings).providerInstances;
+    assert.isFalse(after[ids.claude]?.enabled);
+    assert.notProperty(after, ids.opencode);
+    const codexConfig = after[ids.codex]?.config as { readonly launchArgs?: string } | undefined;
+    assert.strictEqual(codexConfig?.launchArgs, launchArgs);
+    assert.deepInclude(after[ids.codex]?.environment ?? [], proxy);
+    // Those that sent the replaced key send the new one, so their launches take the relay's route.
+    assert.strictEqual(sentKey(after[ids.codex]), SIGNED_IN_KEY);
+    assert.strictEqual(sentKey(after[ids.pi]), SIGNED_IN_KEY);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("signing in again under a policy that allows only Pi keeps Pi alone", () => {
+  const { secrets, cloud, layer } = setup({
+    realSettings: true,
+    plans: { status: 200, body: onEnterprise },
+    proofKey: [{ status: 200, body: { bound: true } }],
+    policy: {
+      schemaVersion: 1,
+      organization: "Example Corp",
+      limits: { providers: { allowedDrivers: [ProviderDriverKind.make("pi")] } },
+    },
+  });
+  keepStableSignIn(secrets, GOOD_KEY, true);
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const piDir = path.join(stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
+    const session = path.join(piDir, "sessions", "--work--", "prior.jsonl");
+    yield* fs.makeDirectory(path.dirname(session), { recursive: true });
+    yield* fs.writeFileString(session, '{"type":"session","cwd":"/work"}\n');
+    const pi = gatewayProviderInstances(GOOD_KEY, [{ id: "example" }], piDir).find(
+      ({ instanceId }) => instanceId === GATEWAY_INSTANCE_IDS.pi,
+    )!;
+    yield* settings.updateProviderInstance({ operation: "upsert", ...pi });
+    yield* gateway.refreshModels;
+    assert.isTrue((yield* gateway.status).signInAgain);
+
+    const after = yield* signInAgain(gateway);
+    assert.isTrue(after.connected);
+    assert.isUndefined(after.signInAgain);
+    const instances = (yield* settings.getSettings).providerInstances;
+    assert.deepStrictEqual(
+      Object.keys(instances).filter((id) => GATEWAY_INSTANCES.includes(id)),
+      [GATEWAY_INSTANCE_IDS.pi],
+    );
+    assert.strictEqual(sentKey(instances[GATEWAY_INSTANCE_IDS.pi]), SIGNED_IN_KEY);
+    assert.strictEqual(yield* fs.readFileString(session), '{"type":"session","cwd":"/work"}\n');
+    assert.strictEqual(cloud.filter((r) => r.method === "DELETE").length, 0);
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect("a pasted key, or a sign-in on another plan, is not asked to sign in again", () =>
   Effect.gen(function* () {
