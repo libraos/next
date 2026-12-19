@@ -21,11 +21,11 @@ const PLANNER_RESPONSE_STEP_TYPE = 15;
 const DONE_STEP_STATUS = 3;
 // The harness error text leads the payload; a Go stack trace follows it.
 const MAX_ERROR_PAYLOAD_BYTES = 16_384;
-// The Go harness's rendering of a Google API error, as the agent's api_errors.py reads it.
-// Status is a gRPC code, or an HTTP status line such as "502 Bad Gateway". A message
-// stops at the next error, so each start scans its own span and the match stays linear.
+// The Go harness's Google API error. Status is a gRPC code or an HTTP status line; a body not in
+// Google's shape (LibraOS Gateway's) reads "Error 0, …, Status: ,". A message stops at the next
+// error, so the match stays linear.
 const API_ERROR =
-  /Error (\d{3}), Message: ((?:(?!, Status: |Error \d{3}, Message: ).)+), Status: ([A-Z_]+|\d{3}[^,\n]*)/s;
+  /Error (\d{3}|0), Message: ((?:(?!, Status: |Error (?:\d{3}|0), Message: ).)+), Status: ([A-Z_]*|\d{3}[^,\n]*)/s;
 // Antigravity 1.5 with a Google account writes "STATUS (code NNN): message".
 const STATUS_ERROR = /(?<![A-Z_])([A-Z_]+) \(code (\d{3})\): (\P{Cc}+)/u;
 // Newer Antigravity builds attach the HTTP JSON body (pretty-printed or compact) to the error step.
@@ -279,7 +279,7 @@ function turnFailure(
   const failure = makeProviderFailure({
     class: rateLimited ? "usage_limit" : "provider_error",
     message: message!.trim(),
-    code: status ?? null,
+    code: status || null,
     retryable: rateLimited || transientNotFound || Number(httpStatus) >= 500,
     resetAt: resetAtFrom(text, now) ?? null,
   });

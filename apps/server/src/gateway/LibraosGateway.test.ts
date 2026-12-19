@@ -69,7 +69,13 @@ const decodeClaudeSettings = Schema.decodeEffect(ClaudeSettings);
 const GOOD_KEY = "lk_good_key_0123456789";
 // A key the user put on the opencode Gateway agent instead of the connected one.
 const OWN_KEY = "lk_own_key_0123456789";
-const GATEWAY_INSTANCES = ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"];
+const GATEWAY_INSTANCES = [
+  "libraosClaude",
+  "libraosCodex",
+  "libraosOpencode",
+  "libraosPi",
+  "libraosAntigravity",
+];
 
 const SIGNED_IN_KEY = "lk_signed_in_key_0123456789";
 const SESSION_TOKEN = "session-token-kept-for-workspaces";
@@ -510,6 +516,16 @@ it.effect("connect keeps the key for agentd and the agents; disconnect removes i
       model: "default",
     });
 
+    // Antigravity reaches the Gateway's Gemini API with the key as a Gemini API key, beside the
+    // person's own Antigravity, which keeps its Google sign-in.
+    const antigravity = instances[GATEWAY_INSTANCE_IDS.antigravity];
+    assert.strictEqual(antigravity?.driver, "antigravity");
+    assert.strictEqual(antigravity?.displayName, "Antigravity · LibraOS");
+    assert.deepStrictEqual(antigravity?.config, { authMethod: "gemini-api-key", apiKey: GOOD_KEY });
+    assert.deepStrictEqual(antigravity?.environment, [
+      { name: "GOOGLE_GEMINI_BASE_URL", value: "https://api.libraos.com", sensitive: false },
+    ]);
+
     const disconnected = yield* gateway.disconnect;
     assert.notStrictEqual(yield* gateway.keyRevision, afterConnect);
     assert.deepStrictEqual(disconnected, {
@@ -932,6 +948,66 @@ it.effect("a key connected before the Gateway had Pi gets the Pi agent at start,
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("a key connected before Antigravity · LibraOS gets it at start, once", () => {
+  const ownAntigravity = {
+    driver: "antigravity" as never,
+    displayName: "Antigravity",
+    enabled: true,
+    config: { authMethod: "oauth-personal" },
+  };
+  const { secrets, layer, logs } = setup({
+    settings: {
+      providerInstances: {
+        ...Object.fromEntries(
+          gatewayProviderInstances(GOOD_KEY, [{ id: "openai/gpt-5.5" }], "/pi")
+            .filter(({ instanceId }) => instanceId !== GATEWAY_INSTANCE_IDS.antigravity)
+            .map(({ instanceId, instance }) => [instanceId, instance]),
+        ),
+        antigravity: ownAntigravity,
+      },
+    },
+    holdStartup: true,
+  });
+  secrets.set("libraos-gateway-key", new TextEncoder().encode(GOOD_KEY));
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    yield* gateway.backfillAntigravity;
+    const instances = (yield* settings.getSettings).providerInstances;
+    assert.deepStrictEqual(instances[GATEWAY_INSTANCE_IDS.antigravity]?.config, {
+      authMethod: "gemini-api-key",
+      apiKey: GOOD_KEY,
+    });
+    // The person's own Antigravity keeps its Google sign-in.
+    assert.deepStrictEqual(instances.antigravity?.config, ownAntigravity.config);
+    assert.notInclude(logs.join("\n"), GOOD_KEY);
+
+    // Removed afterwards, it stays removed through later starts.
+    yield* settings.updateProviderInstance({
+      operation: "remove",
+      instanceId: GATEWAY_INSTANCE_IDS.antigravity,
+    });
+    yield* gateway.backfillAntigravity;
+    assert.notProperty(
+      (yield* settings.getSettings).providerInstances,
+      GATEWAY_INSTANCE_IDS.antigravity,
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("with no key connected, the Antigravity backfill adds nothing", () => {
+  const { layer } = setup({ holdStartup: true });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    yield* gateway.backfillAntigravity;
+    assert.notProperty(
+      (yield* settings.getSettings).providerInstances,
+      GATEWAY_INSTANCE_IDS.antigravity,
+    );
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("agents named as before 0.5.1 get the shorter name at start, once", () => {
   const named = (names: Record<string, string>) =>
     Object.fromEntries(
@@ -965,6 +1041,7 @@ it.effect("agents named as before 0.5.1 get the shorter name at start, once", ()
       "Work Codex",
       "opencode · LibraOS",
       "Pi · LibraOS",
+      "Antigravity · LibraOS",
     ]);
 
     // A person who types the old name back afterwards keeps it through later starts.
@@ -1170,8 +1247,9 @@ it.effect("a sign-in the Gateway does not answer stands, and its agents come whe
       const { gatewayState, secrets, cloud, layer } = setup({
         holdStartup: true,
         beforeModels: () => Queue.offer(requests, undefined),
+        // The last agent the Gateway adds.
         onUpsert: (instanceId) =>
-          instanceId === GATEWAY_INSTANCE_IDS.pi
+          instanceId === GATEWAY_INSTANCE_IDS.antigravity
             ? Deferred.succeed(piAdded, undefined)
             : Effect.void,
       });

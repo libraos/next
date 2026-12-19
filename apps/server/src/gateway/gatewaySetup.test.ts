@@ -257,7 +257,38 @@ describe("gatewaySetup", () => {
       "Codex · LibraOS",
       "opencode · LibraOS",
       "Pi · LibraOS",
+      "Antigravity · LibraOS",
     ]);
+  });
+
+  it("adds Antigravity at the Gateway's Gemini API with the key as its Gemini API key", () => {
+    const key = "lk_test_key_123456";
+    const entry = gatewayProviderInstances(key, [{ id: "openai/gpt-5.5" }], "/pi").find(
+      ({ instanceId }) => instanceId === GATEWAY_INSTANCE_IDS.antigravity,
+    );
+    expect(entry?.instance).toEqual({
+      driver: "antigravity",
+      displayName: "Antigravity · LibraOS",
+      enabled: true,
+      environment: [
+        { name: "GOOGLE_GEMINI_BASE_URL", value: "https://api.libraos.com", sensitive: false },
+      ],
+      config: { authMethod: "gemini-api-key", apiKey: key },
+    });
+    // agy's own catalog is the list: the key's ids, split or not, never reach it.
+    const enterprise = gatewayProviderInstances(key, [{ id: "openai/gpt-5.5" }], "/pi", true);
+    expect(enterprise.at(-1)?.instance).toEqual(entry?.instance);
+    // Its own profile directory keeps the person's ~/.gemini and Google sign-in apart: no HOME
+    // or GEMINI_HOME here, and no setting names another directory.
+    expect(entry?.instance.environment?.map(({ name }) => name)).toEqual([
+      "GOOGLE_GEMINI_BASE_URL",
+    ]);
+    // A custom gateway speaks OpenAI's or Anthropic's API only, so it gets no Antigravity.
+    for (const format of ["openai", "anthropic"] as const) {
+      expect(
+        customGatewayInstances({ ...customGateway, format }).map(({ instance }) => instance.driver),
+      ).not.toContain("antigravity");
+    }
   });
 
   it("shortens the old default names of the Gateway's agents, never a name the person chose", () => {

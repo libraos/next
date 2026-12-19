@@ -23,6 +23,25 @@ describe("withAgentNotAllowedFailure", () => {
     });
   });
 
+  it("makes Antigravity · LibraOS's refusal the same, as agy words it", () => {
+    // AntigravityTurnOutcome's failure for agy's "Error 0, Message: …, Status: ," step.
+    const antigravity = {
+      class: "provider_error" as const,
+      message: said,
+      code: null,
+      retryable: false,
+    };
+    expect(withAgentNotAllowedFailure("libraosAntigravity", antigravity)).toEqual({
+      class: "permission_error",
+      message: `${said} Start a new thread in the matching agent.`,
+      code: "agent_not_allowed",
+      retryable: false,
+      resetAt: null,
+    });
+    // The user's own Antigravity, signed in with Google, is not a LibraOS agent.
+    expect(withAgentNotAllowedFailure("antigravity", antigravity)).toBe(antigravity);
+  });
+
   it("leaves other failures, and other agents' turns, as they are", () => {
     const failure = {
       class: "provider_error" as const,

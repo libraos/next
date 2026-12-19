@@ -82,6 +82,12 @@ install wins). This Pi keeps its own settings, so your `~/.pi` stays as it is.
 If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
 
+Signing in to LibraOS also adds **Antigravity · LibraOS**, which runs Gemini
+models through LibraOS with your LibraOS key. It needs Antigravity installed
+(see [Antigravity](providers-antigravity.md)) and lists Antigravity's own
+models. Your own Antigravity, its Google sign-in and `~/.gemini` are not
+changed.
+
 On the **Enterprise** plan, LibraOS runs Claude models only in Claude Code and
 GPT models only in Codex. So **Claude Code · LibraOS** lists Claude models but no
 GPT ones, **Codex · LibraOS** the other way round, and **opencode · LibraOS** and

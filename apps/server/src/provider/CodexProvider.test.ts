@@ -11,6 +11,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import { codexGatewayLaunchArgs as gatewayLaunchArgs } from "../gateway/gatewaySetup.ts";
 import {
   applyPreferredCodexDefaultModel,
   codexCustomEndpoint,
@@ -25,6 +26,8 @@ import {
 function makeFakeCodexAppServers() {
   const helpers: Array<{
     readonly codexHome: unknown;
+    readonly originator: unknown;
+    clientName?: unknown;
     readonly crash: Effect.Effect<void>;
     readonly requests: Array<unknown>;
     closed: boolean;
@@ -37,8 +40,10 @@ function makeFakeCodexAppServers() {
         Effect.andThen(Queue.end(output)),
         Effect.asVoid,
       );
-      const helper = {
-        codexHome: command._tag === "StandardCommand" ? command.options.env?.CODEX_HOME : undefined,
+      const env = command._tag === "StandardCommand" ? command.options.env : undefined;
+      const helper: (typeof helpers)[number] = {
+        codexHome: env?.CODEX_HOME,
+        originator: env?.CODEX_INTERNAL_ORIGINATOR_OVERRIDE,
         crash,
         requests: [] as Array<unknown>,
         closed: false,
@@ -63,10 +68,14 @@ function makeFakeCodexAppServers() {
               const frame = JSON.parse(line) as {
                 readonly id?: number;
                 readonly method: string;
-                readonly params?: { readonly cwds: ReadonlyArray<string> };
+                readonly params?: {
+                  readonly cwds: ReadonlyArray<string>;
+                  readonly clientInfo?: { readonly name: string };
+                };
               };
               if (frame.id === undefined) return Effect.void;
               if (frame.method === "initialize") {
+                helper.clientName = frame.params?.clientInfo?.name;
                 return respond(frame.id, {
                   codexHome: "/codex-home",
                   platformFamily: "unix",
@@ -147,6 +156,38 @@ it.effect("reuses one Codex skills helper per launch until it idles out", () =>
     yield* Scope.close(providerScope, Exit.void);
     assert.strictEqual(helpers[3]!.closed, true);
   }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+);
+
+it.effect("names Codex LibraOS Next only when its launch sends it to LibraOS Gateway", () =>
+  Effect.gen(function* () {
+    const { helpers, spawner } = makeFakeCodexAppServers();
+    const probe = yield* makeCodexSkillsProbe().pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+    );
+    const launch = (launchArgs: string | undefined) =>
+      probe({
+        binaryPath: "codex",
+        homePath: `/home-${helpers.length}`,
+        cwd: "/w",
+        environment: {},
+        ...(launchArgs === undefined ? {} : { launchArgs }),
+      });
+    const gateway = (base: string) =>
+      `-c 'model_provider="libraos"' -c 'model_providers.libraos.base_url="${base}"'`;
+    // OpenAI's catalog for a ChatGPT sign-in follows the originator, so it keeps T3 Code's.
+    for (const [launchArgs, name] of [
+      [gatewayLaunchArgs(), "LibraOS Next"],
+      [undefined, "T3 Code"],
+      [gateway("https://relay.example/v1"), "T3 Code"],
+      // A provider defined but not chosen does not route Codex there.
+      [`-c 'model_providers.libraos.base_url="https://api.libraos.com/v1"'`, "T3 Code"],
+    ] as const) {
+      yield* launch(launchArgs);
+      const helper = helpers.at(-1)!;
+      assert.strictEqual(helper.originator, name, launchArgs);
+      assert.strictEqual(helper.clientName, name, launchArgs);
+    }
+  }).pipe(Effect.provideService(HostProcess.Platform, "linux"), Effect.scoped),
 );
 
 it("maps current Codex model capability fields", () => {

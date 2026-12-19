@@ -76,6 +76,16 @@ const MISSING_SIGNATURE_ERROR = errorPayload(
 const INVALID_SIGNATURE_ERROR = errorPayload(
   'Error 400, Message: {"type":"error","error":{"type":"invalid_request_error","message":"messages.3.content.0: Invalid `signature` in `thinking` block"}}, Status: INVALID_ARGUMENT, Details: []',
 );
+// Antigravity 1.6.1 at LibraOS Gateway (captured 12-19): Console's 403 body is not in Google's
+// shape, so agy has no status for it; computing-gateway's Gemini-shaped one keeps its own.
+const ENTERPRISE_SAID =
+  "On the Enterprise plan, Claude models run in Claude Code, GPT models in Codex, and Gemini models in Antigravity.";
+const CONSOLE_REFUSAL_ERROR = errorPayload(
+  `Error 0, Message: ${ENTERPRISE_SAID}, Status: , Details: []`,
+);
+const GEMINI_SHAPED_REFUSAL_ERROR = errorPayload(
+  `Error 403, Message: ${ENTERPRISE_SAID}, Status: PERMISSION_DENIED, Details: [map[@type:type.googleapis.com/google.rpc.ErrorInfo domain:computing-gateway reason:agent_not_allowed]]`,
+);
 const NOT_FOUND_ERROR = errorPayload(
   "Error 404, Message: Requested entity was not found., Status: NOT_FOUND, Details: []",
 );
@@ -271,6 +281,31 @@ describe("watchAntigravityPromptOutcome", () => {
           message: "Bad Gateway: Failed to connect to backend API",
           retryable: true,
         },
+      );
+      // A gateway's refusal shows its message, in either shape, not "stopped because of an error".
+      assert.deepEqual(
+        yield* turn([
+          [USER_INPUT, input],
+          [ERROR_MESSAGE, CONSOLE_REFUSAL_ERROR],
+        ]),
+        reusable({
+          class: "provider_error",
+          message: ENTERPRISE_SAID,
+          code: null,
+          retryable: false,
+        }),
+      );
+      assert.deepEqual(
+        yield* turn([
+          [USER_INPUT, input],
+          [ERROR_MESSAGE, GEMINI_SHAPED_REFUSAL_ERROR],
+        ]),
+        reusable({
+          class: "provider_error",
+          message: ENTERPRISE_SAID,
+          code: "PERMISSION_DENIED",
+          retryable: false,
+        }),
       );
       // A prompt the watchdog retired keeps an absolute reset time but drops a relative one.
       assert.deepEqual(
