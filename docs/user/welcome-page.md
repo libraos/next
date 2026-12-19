@@ -27,7 +27,8 @@ only picks what setup recommends; it never limits what you can use later.
   to install: sign in to LibraOS, which gives you models through the LibraOS
   Gateway, then **Continue to Connectors** to add the apps you use, such as a
   case or document system, and sign in to them in your browser. Coding agents,
-  projects and terminals are not shown.
+  projects and terminals are not shown, and the sidebar lists background workers
+  as optional instead of asking you to set them up.
 
 Your field is kept on this device. To change it, pick another under **Your
 field** in **Settings → About**, or open the Welcome page again from there and

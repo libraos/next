@@ -9,6 +9,7 @@ import { T, useGT, useLocale } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useAgentdCloudAccount } from "~/lib/agentdState";
 import { cn } from "~/lib/utils";
 import { useProject, useQuietThreadShell } from "~/state/entities";
@@ -16,6 +17,7 @@ import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { vcsEnvironment } from "~/state/vcs";
 import { resolveThreadRouteTarget } from "~/threadRoutes";
+import { developerToolsOptional, WELCOME_ROLE_KEY, WelcomeRole } from "~/onboarding/welcomeState";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -196,7 +198,14 @@ export function AgentdIndicator() {
   const gt = useGT();
   const { environmentId, cwd } = useAgentdIndicatorTarget();
   const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
-  const { label, reason } = useWorkerReadinessText(readiness);
+  const text = useWorkerReadinessText(readiness);
+  const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  // Setup never offered workers to this field, so their absence is not a warning; a failure is.
+  const optional = readiness.kind === "setup-required" && developerToolsOptional(role);
+  const label = optional ? gt`Background workers: Optional` : text.label;
+  const reason = optional
+    ? gt`Workers run coding tasks in the background. Set them up only if you want them.`
+    : text.reason;
   const { environments } = useEnvironments();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const machine = environment?.label ?? gt`This computer`;
@@ -204,7 +213,7 @@ export function AgentdIndicator() {
     unknown: null,
     ready: gt`Ready`,
     "setup-failed": gt`Setup failed`,
-    "setup-required": gt`Setup required`,
+    "setup-required": optional ? gt`Optional` : gt`Setup required`,
   }[readiness.kind];
   const canSetUp = useCanSetUpAgentd(environmentId);
   if (environmentId === null) return null;
@@ -220,7 +229,10 @@ export function AgentdIndicator() {
             render={
               <span
                 aria-hidden
-                className={cn("size-2 shrink-0 rounded-full", DOT_CLASS[readiness.kind])}
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  optional ? DOT_CLASS.unknown : DOT_CLASS[readiness.kind],
+                )}
               />
             }
           />
@@ -240,12 +252,16 @@ export function AgentdIndicator() {
       <PopoverPopup side="top" align="start" padding="compact" width="sm">
         <div className="space-y-3">
           <p className="font-medium text-sm">{label}</p>
-          <WorkerReadinessNotice
-            environmentId={environmentId}
-            readiness={readiness}
-            enginePage={false}
-            onSetUp={canSetUp ? () => openAgentdSetupDialog(environmentId) : undefined}
-          />
+          {optional ? (
+            <p className="text-muted-foreground text-xs">{reason}</p>
+          ) : (
+            <WorkerReadinessNotice
+              environmentId={environmentId}
+              readiness={readiness}
+              enginePage={false}
+              onSetUp={canSetUp ? () => openAgentdSetupDialog(environmentId) : undefined}
+            />
+          )}
           <AgentdStatusLines environmentId={environmentId} state={state} status={status} />
           <div className="flex flex-wrap gap-2">
             <Button size="xs" variant="outline" render={<Link to="/agentd" />}>

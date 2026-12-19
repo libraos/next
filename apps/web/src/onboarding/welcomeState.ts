@@ -35,5 +35,8 @@ export type WelcomeRole = typeof WelcomeRole.Type;
 
 export const WELCOME_ROLE_KEY = "t3code:welcome-role";
 
+/** Whether developer tools are optional extras for this field rather than missing setup. */
+export const developerToolsOptional = (role: WelcomeRole) => role !== null && role !== "engineer";
+
 export const welcomeImportSelectionKey = (environmentId: EnvironmentId) =>
   `t3code:welcome-import-selection:${environmentId}`;
