@@ -19,13 +19,19 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import {
+  HttpClient,
+  type HttpClientError,
+  HttpClientRequest,
+  HttpClientResponse,
+} from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as NodeCrypto from "node:crypto";
 import * as ServerConfig from "../config.ts";
@@ -35,6 +41,7 @@ import {
   makeLocalBinaryProbeCache,
 } from "./localBinaryProbe.ts";
 import { selectManagedRelease } from "./managedRelease.ts";
+import codexRelease from "./codexRelease.json" with { type: "json" };
 import * as ModelManifest from "./ModelManifest.ts";
 
 const DRIVER = ProviderDriverKind.make("codex");
@@ -75,52 +82,27 @@ export interface CodexReleaseAsset {
   /** Null for an upstream release, whose package checksum is published without a size. */
   readonly archiveBytes: number | null;
 }
-const RELEASES: Readonly<Record<string, CodexReleaseAsset>> = {
-  "darwin-arm64": {
-    version: "0.166.0",
-    target: "aarch64-apple-darwin",
-    url: "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-package-aarch64-apple-darwin.tar.gz",
-    sha256: "55a440cb579f970abe7c79ab181e54b0ea4c419be99f333bbd868eebac9c21f0",
-    archiveBytes: 165951869,
-  },
-  "darwin-x64": {
-    version: "0.166.0",
-    target: "x86_64-apple-darwin",
-    url: "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-package-x86_64-apple-darwin.tar.gz",
-    sha256: "1cb65690230be5982c654ba2655e3a3b594dce9c55b780e78bfdfeff829d7ad9",
-    archiveBytes: 180076524,
-  },
-  "linux-arm64": {
-    version: "0.166.0",
-    target: "aarch64-unknown-linux-musl",
-    url: "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-package-aarch64-unknown-linux-musl.tar.gz",
-    sha256: "7821b77dda2e6283fb1f63f3165177a271da8833e857cf673c6ca1c9db3bfcc6",
-    archiveBytes: 187370368,
-  },
-  "linux-x64": {
-    version: "0.166.0",
-    target: "x86_64-unknown-linux-musl",
-    url: "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-package-x86_64-unknown-linux-musl.tar.gz",
-    sha256: "1d44b28bc4ac9937d7d3532264baa68a507ce364956a0d4ebb856f331cdee254",
-    archiveBytes: 199694962,
-  },
-  "win32-arm64": {
-    version: "0.166.0",
-    target: "aarch64-pc-windows-msvc",
-    url: "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-package-aarch64-pc-windows-msvc.tar.gz",
-    sha256: "9383152a72f97bb5dd148493c8214e4fed38d805aa2c3297cb3739f7f130becf",
-    archiveBytes: 187024318,
-  },
-  "win32-x64": {
-    version: "0.166.0",
-    target: "x86_64-pc-windows-msvc",
-    url: "https://github.com/openai/codex/releases/download/rust-v0.166.0/codex-package-x86_64-pc-windows-msvc.tar.gz",
-    sha256: "d559bb88e74d471265857b93b7f19bc250dae527673b9191b33534478093f6bc",
-    archiveBytes: 202589789,
-  },
+/** The official package the app ships, beside its resources; null when this build has none. */
+export const BundledCodexArchive = Context.Reference<string | null>(
+  "t3/provider/BundledCodexArchive",
+  { defaultValue: () => process.env.LIBRAOS_NEXT_CODEX_ARCHIVE?.trim() || null },
+);
+const PINNED_ASSETS: Readonly<
+  Record<string, Pick<CodexReleaseAsset, "target" | "sha256" | "archiveBytes">>
+> = codexRelease.assets;
+const resolveCodexReleaseAsset = (
+  platform: NodeJS.Platform,
+  arch: string,
+): CodexReleaseAsset | null => {
+  const pinned = PINNED_ASSETS[`${platform}-${arch}`];
+  if (!pinned) return null;
+  const { version } = codexRelease;
+  return {
+    ...pinned,
+    version,
+    url: `${UPSTREAM_RELEASES_URL}/rust-v${version}/codex-package-${pinned.target}.tar.gz`,
+  };
 };
-const resolveCodexReleaseAsset = (platform: NodeJS.Platform, arch: string) =>
-  RELEASES[`${platform}-${arch}`] ?? null;
 export class CodexInstallationError extends Schema.TaggedError<CodexInstallationError>()(
   "CodexInstallationError",
   {
@@ -151,6 +133,11 @@ interface CodexInstallationService {
   readonly compatibility: (
     version: string,
   ) => Effect.Effect<ServerProviderCompatibilityAdvisory | undefined>;
+  /**
+   * Where the Codex an agent may use besides the person's own is, or will be once `start`
+   * succeeds; null when the app ships none. An update leaves it in place until the next launch.
+   */
+  readonly agentBinDirectory: Effect.Effect<string | null>;
   readonly start: Effect.Effect<ProviderInstallState, CodexInstallationError>;
   readonly cancel: (
     operationId: string,
@@ -205,6 +192,12 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
     options.releaseAsset === undefined
       ? resolveCodexReleaseAsset(platform, arch)
       : options.releaseAsset;
+  const bundledArchive = asset === null ? null : yield* BundledCodexArchive;
+  // A person who updated past the pinned release downloads as before.
+  const isBundled = (release: CodexReleaseAsset) =>
+    bundledArchive !== null &&
+    release.version === asset?.version &&
+    release.sha256 === asset.sha256;
   const managedDirectory = path.join(options.baseDir, "tools", "codex");
   const activePath = path.join(managedDirectory, "active.json");
   const localProbePath = path.join(options.baseDir, "caches", "codex-local-probe.json");
@@ -212,6 +205,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
   const gate = yield* Semaphore.make(1);
   const updateCheckGate = yield* Semaphore.make(1);
   const leases = new Map<string, number>();
+  const agentDirectories = new Set<string>();
   let running: { readonly operationId: string; readonly fiber: Fiber.Fiber<void> } | undefined;
   let upstream: CodexReleaseAsset | null = null;
   let upstreamCheckedAt: number | null = null;
@@ -391,6 +385,15 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       wrapFailure("resolve", "Codex is not installed in LibraOS Next. Install it to continue."),
     ),
   );
+  const agentBinDirectory = Effect.gen(function* () {
+    if (bundledArchive === null || !asset) return null;
+    const directory = yield* resolveManaged().pipe(
+      Effect.map((executable) => executable.managedVersionDirectory),
+      Effect.orElseSucceed(() => path.join(managedDirectory, asset.version)),
+    );
+    agentDirectories.add(directory);
+    return path.join(directory, "bin");
+  }).pipe(Effect.withSpan("CodexInstallation.agentBinDirectory"));
   const acquire = Effect.fn("CodexInstallation.acquire")(function* () {
     return yield* Effect.acquireRelease(
       gate.withPermit(
@@ -591,7 +594,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       )
         continue;
       const directory = path.join(managedDirectory, entry);
-      if (leases.has(directory)) continue;
+      if (leases.has(directory) || agentDirectories.has(directory)) continue;
       yield* fs.remove(directory, { recursive: true, force: true }).pipe(Effect.ignore);
     }
   }).pipe(
@@ -673,10 +676,17 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       const maxArchiveBytes = release.archiveBytes ?? UPSTREAM_MAX_ARCHIVE_BYTES;
       let downloadedBytes = 0;
       let lastProgressAt = yield* Clock.currentTimeMillis;
-      const response = yield* http
-        .execute(HttpClientRequest.get(release.url))
-        .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk));
-      yield* response.stream.pipe(
+      const bundled = isBundled(release);
+      const source: Stream.Stream<
+        Uint8Array,
+        PlatformError.PlatformError | HttpClientError.HttpClientError
+      > =
+        bundled && bundledArchive !== null
+          ? fs.stream(bundledArchive)
+          : (yield* http
+              .execute(HttpClientRequest.get(release.url))
+              .pipe(Effect.flatMap(HttpClientResponse.filterStatusOk))).stream;
+      yield* source.pipe(
         Stream.tap((chunk) =>
           Effect.gen(function* () {
             downloadedBytes += chunk.byteLength;
@@ -710,7 +720,9 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       )
         return yield* installationError(
           "download",
-          "The Codex download failed its size or SHA-256 check. Nothing was installed.",
+          bundled
+            ? "The Codex that came with LibraOS Next is damaged. Reinstall LibraOS Next. Nothing was installed."
+            : "The Codex download failed its size or SHA-256 check. Nothing was installed.",
         );
       yield* SubscriptionRef.update(
         state,
@@ -845,10 +857,14 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
         const next: ProviderInstallState = {
           ...current,
           operationId,
-          phase: release ? "downloading" : "verifying",
+          phase: !release ? "verifying" : isBundled(release) ? "extracting" : "downloading",
           downloadedBytes: 0,
           ...offer(installedVersion),
-          message: release ? "Downloading Codex." : "Checking Codex.",
+          message: !release
+            ? "Checking Codex."
+            : isBundled(release)
+              ? "Setting up Codex."
+              : "Downloading Codex.",
         };
         yield* SubscriptionRef.set(state, next);
         const work = (release ? install(release) : reverify()).pipe(
@@ -1020,6 +1036,7 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
     resolve,
     acquire,
     compatibility,
+    agentBinDirectory,
     start,
     cancel,
     state: SubscriptionRef.get(state),

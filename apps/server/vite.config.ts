@@ -158,6 +158,13 @@ export default mergeConfig(
         // A packed server never reads LIBRAOS_DEV_CONSOLE_ORIGIN (apps/server/src/gateway/consoleOrigin.ts).
         __LIBRAOS_PACKED_BUILD__: "true",
         __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
+        // A cloud workspace connected as a machine installs this release's pinned server archive.
+        __T3CODE_BUILD_RELEASE_BASE_URL__: JSON.stringify(
+          repoEnv.T3CODE_BUILD_RELEASE_BASE_URL?.trim() ?? "",
+        ),
+        __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__: JSON.stringify(
+          repoEnv.T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS?.trim() ?? "",
+        ),
         __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
         // The hosted app the web build links pairing to, so `pair` prints the link Settings makes.
         __T3CODE_BUILD_HOSTED_APP_URL__: JSON.stringify(

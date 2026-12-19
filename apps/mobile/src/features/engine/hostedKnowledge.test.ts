@@ -55,8 +55,8 @@ describe("deriveHostedKnowledge", () => {
       return view.text;
     };
     expect(why({ reason: "notSetUp" })).toBe("Set up LibraOS Engine on your computer");
-    expect(why({ reason: "eulaNotAccepted" })).toContain("libraos-core init");
-    expect(why({ reason: "engineTooOld" })).toContain("libraos-core upgrade");
+    expect(why({ reason: "eulaNotAccepted" })).toContain("libraos-engine init");
+    expect(why({ reason: "engineTooOld" })).toContain("libraos-engine upgrade");
     expect(why({ reason: "runtimeConfigured" })).toContain("A local Runtime is configured");
     expect(why({ reason: "missingScope", scope: "kb:write" })).toBe(
       "Your LibraOS key does not have the kb:write scope. Add it on Console's API keys page.",

@@ -1,4 +1,4 @@
-import { LIBRAOS_GATEWAY_ORIGIN, type ProjectId } from "@t3tools/contracts";
+import { libraosGatewayOrigin, type ProjectId } from "@t3tools/contracts";
 import type { McpHttpServer } from "@t3tools/provider-core/server/mcpSession";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
@@ -353,6 +353,6 @@ export const layerLive = layer.pipe(Layer.provide(FetchHttpClient.layer));
 
 export const libraosGatewayMcpTarget = (key: string | null): GatewayMcpTarget => ({
   id: LIBRAOS_GATEWAY_MCP_ID,
-  base: LIBRAOS_GATEWAY_ORIGIN,
+  base: libraosGatewayOrigin(),
   key,
 });

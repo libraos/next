@@ -5,7 +5,7 @@ import { codexModelFamily } from "@t3tools/shared/model";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { LIBRAOS_GATEWAY_ORIGIN, TrimmedNonEmptyString } from "@t3tools/contracts";
+import { libraosGatewayOrigin, TrimmedNonEmptyString } from "@t3tools/contracts";
 
 const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily };
 
@@ -46,7 +46,7 @@ export function applyCodexModelCatalog(
 ): ServerProviderDraft {
   // The Gateway key, not the CLI version, decides which models a Gateway agent lacks.
   const keyDecides =
-    options?.onlyCustomModels === true || draft.auth.endpoint === LIBRAOS_GATEWAY_ORIGIN;
+    options?.onlyCustomModels === true || draft.auth.endpoint === libraosGatewayOrigin();
   const updateRequiredModels = keyDecides ? [] : codexUpdateRequiredModels(catalog, draft);
   return {
     ...ModelCatalog.applyModelCatalog(draft, catalog, CODEX_MATCHING),

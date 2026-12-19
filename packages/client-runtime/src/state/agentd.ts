@@ -416,6 +416,20 @@ export function createAgentdEnvironmentAtoms<R, E>(
       label: "environment-data:agentd:workspace-action",
       tag: WS_METHODS.agentdWorkspaceAction,
     }),
+    // Engine's schedules, read each time: the app keeps no copy. A server older than Automations
+    // lists none and says nothing of drafting.
+    schedules: createEnvironmentQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:schedules",
+      staleTimeMs: 5_000,
+      execute: (_input: Record<string, never>) =>
+        request(WS_METHODS.agentdSchedules, {}).pipe(
+          whenUnknownRequest(WS_METHODS.agentdSchedules, { state: "unsupported" } as const),
+        ),
+    }),
+    scheduleAction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:schedule-action",
+      tag: WS_METHODS.agentdScheduleAction,
+    }),
     workspaceAgentAccess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-agent-access",
       tag: WS_METHODS.agentdWorkspaceAgentAccess,
@@ -427,6 +441,10 @@ export function createAgentdEnvironmentAtoms<R, E>(
     workspacePorts: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-ports",
       tag: WS_METHODS.agentdWorkspacePorts,
+    }),
+    workspaceMachine: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:workspace-machine",
+      tag: WS_METHODS.agentdWorkspaceMachine,
     }),
     workspaceSession: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:workspace-session",
@@ -524,6 +542,16 @@ export function createAgentdEnvironmentAtoms<R, E>(
     setWorkerGateway: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:set-worker-gateway",
       tag: WS_METHODS.agentdSetWorkerGateway,
+      scheduler,
+    }),
+    workerProviders: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:worker-providers",
+      tag: WS_METHODS.agentdWorkerProviders,
+      staleTimeMs: 30_000,
+    }),
+    workerProviderAction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:worker-provider-action",
+      tag: WS_METHODS.agentdWorkerProviderAction,
       scheduler,
     }),
     // The hosted knowledge base, as agentd's doctor reads it: on, off, or why not.

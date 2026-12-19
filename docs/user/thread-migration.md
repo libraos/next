@@ -4,12 +4,12 @@ On your first V2 launch, LibraOS Next automatically copies your V1 database (`st
 
 ## What migrates
 
-- **Included**: Thread metadata (title, project, provider/model, modes, branch/worktree, archive/settle/snooze/pin state, linked PR), user/assistant messages, timestamps, and supported attachments. On desktop, first launch also copies V1 stashed prompts, drafts, layout, and theme (browser cookies/caches do not carry over).
-- **Not included**: Live provider sessions, old run records, checkpoints/diffs, tool activity, approvals, and proposed plan history.
+- **Included**: Thread metadata (title, project, provider/model, modes, branch/worktree, archive/settle/snooze/pin state, linked PR), user/assistant messages, timestamps, and supported attachments.
+- **Not included**: Live provider sessions, old run records, checkpoints/diffs, tool activity, approvals, and proposed plan history. On desktop, V1 stashed prompts, drafts, layout, theme, and browser cookies/caches do not carry over.
 
 ## Continuing a migrated thread
 
-Sending your first message starts a fresh provider session using the [portable handoff budget](./portable-handoffs.md). Omitted text remains saved in the thread and readable by the agent, though for long or critical threads it's worth restating key constraints—or starting a fresh thread with a short summary.
+Sending your first message starts a fresh provider session using the [portable handoff budget](./portable-handoffs.md). Omitted text remains saved in the thread. The agent can read it only when its thread tools are turned on (off by default; see [portable handoffs](./portable-handoffs.md)), so for long or critical threads restate key constraints—or start a fresh thread with a short summary.
 
 ## Keeping a recovery copy
 

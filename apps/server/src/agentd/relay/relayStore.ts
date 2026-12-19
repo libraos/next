@@ -82,7 +82,7 @@ const isMissing = (cause: unknown) =>
 const ensureDir = (dir: string) => NodeFSP.mkdir(dir, { recursive: true, mode: PRIVATE_DIR });
 
 /** Replaces the file whole, so a reader never sees half of it. */
-const writePrivateFile = async (path: string, content: string) => {
+export const writePrivateFile = async (path: string, content: string) => {
   await ensureDir(NodePath.dirname(path));
   const temp = `${path}.${process.pid}.${NodeCrypto.randomBytes(4).toString("hex")}.tmp`;
   try {
@@ -133,6 +133,18 @@ export const removeRelayConfig = async (stateDir: string) => {
   await NodeFSP.rm(configPath(stateDir), { force: true });
   await NodeFSP.rm(libraosTokenPath(stateDir), { force: true });
 };
+
+/** The host's static public key, base64url, without making one; null when there is none. */
+export const readHostPublicKey = async (stateDir: string): Promise<string | null> => {
+  const existing = await readText(hostKeyPath(stateDir));
+  return existing === null
+    ? null
+    : toBase64Url(keyPairFromSecretKey(fromBase64Url(existing.trim())).publicKey);
+};
+
+/** Removes every relay file: settings, host key, paired devices, codes and links. */
+export const removeRelayState = (stateDir: string) =>
+  NodeFSP.rm(relayDir(stateDir), { recursive: true, force: true });
 
 /** The host's static key, made on first use. */
 export const loadOrCreateHostKey = async (stateDir: string): Promise<KeyPair> => {

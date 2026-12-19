@@ -68,6 +68,7 @@ import {
   BotIcon,
   BugIcon,
   ActivityIcon,
+  CalendarClockIcon,
   ChartNoAxesColumnIcon,
   CreditCardIcon,
   CheckIcon,
@@ -147,11 +148,13 @@ import { sourceControlEnvironment } from "../state/sourceControl";
 import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+import { vcsEnvironment } from "../state/vcs";
 import { useScratchProject } from "../hooks/useScratchProject";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
 import { pickTriageEnvironment } from "../lib/triageTarget";
 import { useLibraosCredits } from "../lib/libraosGatewayState";
+import { useSwitchTeamPaletteItem } from "./agentd/useSwitchTeamPaletteItem";
 import { productProfile } from "../productProfile";
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
@@ -544,6 +547,9 @@ function OpenCommandPaletteDialog(props: {
   const createProject = useAtomCommand(projectEnvironment.create, {
     reportFailure: false,
   });
+  const readFolderStatus = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
+    reportFailure: false,
+  });
   const updateProject = useOrchestrationCommand(projectEnvironment.update, {
     label: "project unarchive",
   });
@@ -571,6 +577,7 @@ function OpenCommandPaletteDialog(props: {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   // agentd: a team member's LibraOS key buys nothing; only the team's owner does.
   const libraosMember = libraosMemberCredits(useLibraosCredits().data) !== null;
+  const switchTeamItem = useSwitchTeamPaletteItem();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
@@ -2036,6 +2043,8 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (switchTeamItem !== null) actionItems.push(switchTeamItem);
+
   actionItems.push({
     kind: "action",
     value: "action:usage",
@@ -2065,7 +2074,7 @@ function OpenCommandPaletteDialog(props: {
       title: gt`Buy LibraOS credits`,
       icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/settings/providers", hash: "libraos-credits" });
+        await navigate({ to: "/settings/account", hash: "libraos-credits" });
       },
     });
 
@@ -2077,9 +2086,20 @@ function OpenCommandPaletteDialog(props: {
       title: gt`See LibraOS plans`,
       icon: <CreditCardIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        await navigate({ to: "/settings/providers", hash: "libraos-plans" });
+        await navigate({ to: "/settings/account", hash: "libraos-plans" });
       },
     });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:machines",
+    searchTerms: ["machines", "computers", "workspace", "cloud", "remote", "ssh"],
+    title: gt`Open Machines`,
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/machines" });
+    },
+  });
 
   actionItems.push({
     kind: "action",
@@ -2089,6 +2109,17 @@ function OpenCommandPaletteDialog(props: {
     icon: <ActivityIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
       await navigate({ to: "/agentd" });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:automations",
+    searchTerms: ["automations", "schedules", "schedule", "recurring", "cron", "run now", "agentd"],
+    title: gt`Open Automations`,
+    icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      await navigate({ to: "/settings/automations" });
     },
   });
 
@@ -2488,6 +2519,20 @@ function OpenCommandPaletteDialog(props: {
       }
       return;
     }
+    // A plain folder is still a valid project; say so once instead of refusing it.
+    void readFolderStatus({
+      environmentId: input.environmentId,
+      input: { cwd, omitResult: false },
+    }).then((status) => {
+      if (status._tag !== "Success" || !("isRepo" in status.value) || status.value.isRepo) return;
+      toastManager.add(
+        stackedThreadToast({
+          type: "warning",
+          title: gt`Not a Git repository`,
+          description: gt`${{ folder: cwd }} is not in a Git repository. The project works, but worktrees and checkpoints need Git.`,
+        }),
+      );
+    });
 
     const navigationResult = await settlePromise(() =>
       openAddedProject(

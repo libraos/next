@@ -26,6 +26,9 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.mcpGatewaySignInStart]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignInComplete]: AuthProvidersManageScope,
   [WS_METHODS.mcpGatewaySignOut]: AuthProvidersManageScope,
+  // Reveals only an outcome, to whoever holds the unguessable id its start returned: Settings,
+  // a thread's card and Connect (environment:maintain) all watch with it.
+  [WS_METHODS.mcpSignInWatch]: AuthOrchestrationReadScope,
   [WS_METHODS.providerMcpSignInComplete]: AuthProvidersManageScope,
   [WS_METHODS.previewClose]: AuthPreviewOperateScope,
   // Stopping a server signals its processes, as closing a terminal does.
@@ -123,7 +126,11 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdWorkspaceGatewayKey]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceSession]: AuthTerminalOperateScope,
   [WS_METHODS.agentdWorkspacePorts]: AuthTerminalOperateScope,
+  // Installs and starts a server in the workspace and mints its pairing code.
+  [WS_METHODS.agentdWorkspaceMachine]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceCredential]: AuthEnvironmentMaintainScope,
+  // Enabling or running an automation starts workers that spend, as starting a task does.
+  [WS_METHODS.agentdScheduleAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdCloudGitHubConnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdCloudGitHubWait]: AuthEnvironmentMaintainScope,
   // Making a key file private changes a mode anywhere the server user can, not only in a workspace.
@@ -140,6 +147,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdSetMaxWorkers]: AuthEnvironmentMaintainScope,
   // Which gateway and model every local worker sends its requests to is agentd's config on this host.
   [WS_METHODS.agentdSetWorkerGateway]: AuthEnvironmentMaintainScope,
+  // Binding, approving, cancelling or revoking a worker provider is Engine's owner-only Settings.
+  [WS_METHODS.agentdWorkerProviderAction]: AuthEnvironmentMaintainScope,
   // Skills are written into, and removed from, the agents' Skills folders on this host.
   [WS_METHODS.agentdSkillsInstall]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdSkillsRemove]: AuthEnvironmentMaintainScope,
@@ -188,6 +197,18 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.libraosGatewaySetCloudRoute]: AuthEnvironmentMaintainScope,
   // Lets the host's key spend credits past the plan's limit, as a checkout charges it.
   [WS_METHODS.libraosGatewaySetPlanOverage]: AuthEnvironmentMaintainScope,
+  // Spends one of the account's resets, which the host's key reaches as a checkout does.
+  [WS_METHODS.libraosGatewayUsePlanReset]: AuthEnvironmentMaintainScope,
+  // Team changes act with the host's key, as its checkouts do; a dry-run invite prices one.
+  [WS_METHODS.libraosGatewayTeamInvite]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamRevokeInvite]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamRemoveMember]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetMemberLimit]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetBillingOnly]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetInviteByLink]: AuthEnvironmentMaintainScope,
+  // Replaces the key this host's chats and workers use.
+  [WS_METHODS.libraosGatewaySwitchTeam]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayNewTeam]: AuthEnvironmentMaintainScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,
   // An answer, a resume and a cancel each decide what a run's agents do next.
   [WS_METHODS.workflowsAnswer]: AuthOrchestrationOperateScope,

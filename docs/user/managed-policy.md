@@ -111,7 +111,7 @@ When `maxRuntimeMode` is set, users cannot modify provider launch settings (`bin
 ### Other capabilities
 
 - `webhookTasks: false`: Disables workflow webhooks.
-- `browserCookieImport: false`: Disables importing cookies from other browsers.
+- `browserCookieImport: false`: Disables importing cookies from other browsers. LibraOS Next does not offer that import, so the key is accepted but changes nothing.
 - `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
 - `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
 - `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control mobile).

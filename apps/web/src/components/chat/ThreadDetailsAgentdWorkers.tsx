@@ -90,8 +90,13 @@ export function ThreadDetailsAgentdWorkers({ threadRef }: { readonly threadRef: 
   const keptHere = useClientSettings((settings) => settings.agentdRunTasksOn);
   const routing = useCloudRouting(threadRef.environmentId);
   // With routing the account's Run tasks on decides, as it does for the chat's own hand-offs.
-  const runTasksOn =
-    routing.mode === "routing" ? (routing.route?.setting === "auto" ? "cloud" : "local") : keptHere;
+  const runTasksOn = routing.missingScope
+    ? "local"
+    : routing.mode === "routing"
+      ? routing.route?.setting === "auto"
+        ? "cloud"
+        : "local"
+      : keptHere;
   const canStartTask = useCanStartTask(threadRef.environmentId);
   const activity = groupWorkerActivity(tasks ?? [], []);
   const running = [

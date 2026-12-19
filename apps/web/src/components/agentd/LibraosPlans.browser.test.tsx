@@ -13,9 +13,10 @@ const state = vi.hoisted(() => ({
     error: null as string | null,
     isPending: false,
     isSuccess: true,
+    missingScope: false,
     refresh: vi.fn(),
   },
-  credits: { data: null as LibraosGatewayCredits | null },
+  credits: { data: null } as { data: LibraosGatewayCredits | null; missingScope?: boolean },
   subscribing: {
     canSubscribe: true,
     subscribe: (_plan: string) => Promise.resolve(),
@@ -86,6 +87,7 @@ function setup(
     error: null,
     isPending: false,
     isSuccess: true,
+    missingScope: false,
     ...plans,
   };
   state.plans.refresh.mockClear();
@@ -136,6 +138,22 @@ it("says it is reading the plans, and offers Retry when they cannot be read", as
   await expect.element(screen.getByText("Couldn't reach LibraOS.")).toBeVisible();
   await screen.getByRole("button", { name: "Retry" }).click();
   expect(state.plans.refresh).toHaveBeenCalledOnce();
+});
+
+it("says once a key without the budget scope can't read plans, with no Retry", async () => {
+  const refused = { data: null, isSuccess: false, error: "Console refused", missingScope: true };
+  {
+    setup(refused);
+    await using screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+    await expect.element(screen.getByText(/This LibraOS key can't read usage/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Retry" }).all()).toHaveLength(0);
+    expect(screen.getByText("Console refused").all()).toHaveLength(0);
+  }
+  // Beside the balance panel, which already says it: nothing more.
+  setup(refused);
+  state.credits = { data: null, missingScope: true };
+  await using screen = await render(<LibraosPlansPanel environmentId={environmentId} />);
+  expect(screen.container.textContent).toBe("");
 });
 
 it("shows a card per plan with Console's name, price and summary, and subscribes to one", async () => {

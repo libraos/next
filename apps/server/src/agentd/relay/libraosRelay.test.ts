@@ -468,6 +468,21 @@ describe("remote access through the LibraOS Console's relay", () => {
       ),
   );
 
+  it.live("turning on again keeps the new host the Console answers, and leaves one", () =>
+    withFixture((made) =>
+      Effect.gen(function* () {
+        expect(Exit.isSuccess(yield* turnOn(made))).toBe(true);
+        expect(Exit.isSuccess(yield* turnOn(made))).toBe(true);
+        // The Console gives the same computer a new host id; its environment id stays.
+        const config = yield* Effect.promise(() => readRelayConfig(made.stateDir));
+        expect(config?.hostId).not.toBe(TEST_HOST_ID);
+        expect(made.relay.activeHosts()).toEqual([
+          expect.objectContaining({ id: config?.hostId, environmentId: TEST_ENVIRONMENT_ID }),
+        ]);
+      }),
+    ),
+  );
+
   it.live("keeps nothing when the plan has no remote access, and says so", () =>
     withFixture((made) =>
       Effect.gen(function* () {

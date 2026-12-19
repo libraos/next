@@ -236,16 +236,17 @@ extension Color {
   }
 }
 
-struct T3MarkLogo: View {
+// The N fills its viewBox, so 0.77 of `height` matches the label's cap height.
+struct NextMarkLogo: View {
   let height: CGFloat
   let color: Color
 
   var body: some View {
-    Image("T3Mark")
+    Image("NextMark")
       .renderingMode(.template)
       .resizable()
       .aspectRatio(contentMode: .fit)
-      .frame(width: height * 1.5, height: height)
+      .frame(width: height * 0.77, height: height * 0.77)
       .foregroundStyle(color)
   }
 }

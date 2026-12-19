@@ -1,7 +1,7 @@
 {
   "f63aaf38addff379": "LibraOS Next 启动失败",
   "b4978c6c81557ef8": "此 LibraOS Next 主目录不可用",
-  "64e0499bb84f2dbc": "请输入正在此设备、局域网或 Tailscale 网络上运行的 T3 Code 开发服务器的根 URL。",
+  "9604c019872ad1df": "请输入正在此设备、局域网或 Tailscale 网络上运行的 LibraOS Next 开发服务器的根 URL。",
   "be9c862bf6362cf6": "请输入包含 index.html 的构建目录的完整路径。",
   "2fcf62b16083c240": "无法保存前端偏好设置",
   "e65bbe9fcd576a10": "确定",
@@ -28,38 +28,38 @@
   "cdfdc0abb6b43c99": "本次启动 LibraOS Next 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "998520433c51fde6": "正在回退到 Windows 后端，以便打开 LibraOS Next。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
-  "f8ed430c977ad400": "另一个 LibraOS Next 服务器（例如后台服务）正在使用此数据目录，或者为它设置了旧版后台服务。请停止该服务器，或尝试 `lnext update`。如果旧版启动器无法更新，请运行 `lnext service uninstall`，并可选择用当前版本的 CLI 运行 `lnext service install` 重新安装。如果缺少 `t3` 或版本过旧，请使用 `npx t3@latest`，并在每条命令中用 `--base-dir` 传入该服务的 数据目录。然后重新打开 LibraOS Next。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。",
-  "d909dcfc7831263b": [
+  "7cc726a2461dd420": "另一个 LibraOS Next 服务器（例如后台服务）正在使用此数据目录，或者为它设置了旧版后台服务。请停止该服务器，或尝试 `lnext update`。如果旧版启动器无法更新，请运行 `lnext service uninstall`，并可选择用当前版本的 CLI 运行 `lnext service install` 重新安装。如果缺少 `t3` 或版本过旧，请使用 `npx t3@latest`，并在每条命令中用 `--base-dir` 传入该服务的 数据目录。然后重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与正在运行的服务器配对。",
+  "306e0c926d194f96": [
     "LibraOS Next 后台服务正在使用此 LibraOS Next 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
     "，版本 ",
     ["version"],
-    "）。请运行 `lnext service uninstall` 并用 `--base-dir` 传入此主目录来停止它，然后重新打开 LibraOS Next。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
+    "）。请运行 `lnext service uninstall` 并用 `--base-dir` 传入此主目录来停止它，然后重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与正在运行的服务器配对。"
   ],
-  "d8758cae81417868": [
+  "aa1ba2c777792884": [
     "LibraOS Next 后台服务正在使用此 LibraOS Next 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
-    "）。请运行 `lnext service uninstall` 并用 `--base-dir` 传入此主目录来停止它，然后重新打开 LibraOS Next。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
+    "）。请运行 `lnext service uninstall` 并用 `--base-dir` 传入此主目录来停止它，然后重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与正在运行的服务器配对。"
   ],
-  "e119d606e6bca373": [
+  "9e4a62634a559587": [
     "另一个 LibraOS Next 服务器（例如 `lnext serve`，或通过 SSH 启动的服务器）正在使用此 LibraOS Next 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
     "，版本 ",
     ["version"],
-    "）。如果它是另一台机器上的 LibraOS Next 通过 SSH 启动的，那个应用会重新启动它：请在那边移除或断开该 SSH 环境，或退出那个应用。然后停止该服务器，并重新打开 LibraOS Next。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
+    "）。如果它是另一台机器上的 LibraOS Next 通过 SSH 启动的，那个应用会重新启动它：请在那边移除或断开该 SSH 环境，或退出那个应用。然后停止该服务器，并重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与正在运行的服务器配对。"
   ],
-  "9c59ece9931d4598": [
+  "7183f7e00f378fdc": [
     "另一个 LibraOS Next 服务器（例如 `lnext serve`，或通过 SSH 启动的服务器）正在使用此 LibraOS Next 主目录（PID ",
     ["pid"],
     "，端口 ",
     ["port"],
-    "）。如果它是另一台机器上的 LibraOS Next 通过 SSH 启动的，那个应用会重新启动它：请在那边移除或断开该 SSH 环境，或退出那个应用。然后停止该服务器，并重新打开 LibraOS Next。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
+    "）。如果它是另一台机器上的 LibraOS Next 通过 SSH 启动的，那个应用会重新启动它：请在那边移除或断开该 SSH 环境，或退出那个应用。然后停止该服务器，并重新打开 LibraOS Next。你也可以设置单独的 LIBRAOS_NEXT_HOME，并与正在运行的服务器配对。"
   ],
   "90ccaf218f2b1927": "设置屏幕录制",
   "bec9cd92b8557fb9": "设置辅助功能",
@@ -179,14 +179,13 @@
   "212f81a832f97856": "前置全部窗口",
   "b6cdad5a66a21f36": "帮助",
   "cfbdf75fdb0c8102": "自定义前端",
-  "a2177e063575e325": "T3 Code 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
+  "cea9780935d21fea": "LibraOS Next 将在启动时加载此前端。你可以随时通过“视图”菜单切换回来。",
   "8186594f19285dea": "开发服务器 URL 或构建目录",
   "d0e24bc088b596e9": "浏览…",
   "823f1de841139edb": "请仅使用你信任的代码。",
   "bcc8af7701664bbc": "此前端及其后续修改可以访问已连接的环境，并以你的权限执行命令。",
-  "913be9aaf7c9ef7c": "使用风险由你自行承担。T3 Tools 的责任有限。",
+  "7749fa29e4ec4139": "使用风险由你自行承担。LibraOS 的责任有限。",
   "5b9857a9cd0e7a6f": "服务条款",
-  "da5fddb339325f89": "自定义前端指南",
   "cb27bf7770f47446": "信任并使用",
   "248cca9d2ff58753": "自定义前端不可用",
   "8d0e24a49eef1cd1": "请检查开发服务器，然后重试。",

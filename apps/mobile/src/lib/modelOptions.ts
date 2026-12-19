@@ -15,8 +15,10 @@ import type {
 } from "@t3tools/contracts";
 import {
   isEndpointDecidedModel,
-  isLibraosGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  listsGatewayCatalog,
+  libraosEnterpriseAgent,
+  libraosEnterpriseRefuses,
+  libraosGatewayOrigin,
   isManagedDriverAllowed,
   isProviderDriverKind,
   resolveProjectProviderInstanceEnabled,
@@ -25,6 +27,7 @@ import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
 } from "@t3tools/shared/model";
+import { readableModelName } from "@t3tools/client-runtime/agentd/model-names";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { providerSourceLabel } from "@t3tools/client-runtime/providerSubProviders";
@@ -223,11 +226,24 @@ function isDroppedGatewayModel(
 ): boolean {
   return (
     provider !== undefined &&
-    (isLibraosGatewayInstanceId(selection.instanceId) ||
-      provider.auth.endpoint === LIBRAOS_GATEWAY_ORIGIN ||
+    (listsGatewayCatalog(selection.instanceId) ||
+      provider.auth.endpoint === libraosGatewayOrigin() ||
       isEndpointDecidedModel(provider.auth, selection.model)) &&
     !provider.models.some((model) => model.slug === selection.model)
   );
+}
+
+/** The LibraOS agent that still lists a model this one dropped, as the Enterprise split does. */
+function enterpriseMatchingAgent(
+  config: T3ServerConfig | null | undefined,
+  selection: ModelSelection,
+) {
+  if (!libraosEnterpriseRefuses(selection.instanceId, selection.model)) return undefined;
+  const agent = libraosEnterpriseAgent(selection.model);
+  // Pi and opencode name a Gateway model under their `libraos` provider.
+  const model = selection.model.trim().replace(/^libraos\//, "");
+  const matching = config?.providers.find((candidate) => candidate.instanceId === agent);
+  return matching?.models.some((candidate) => candidate.slug === model) ? matching : undefined;
 }
 
 /** Require explicit projectId or null so omissions cannot bypass project provider disablement. */
@@ -293,21 +309,31 @@ export function describeUnavailableModelSelection(
       detail: m(msg("Turn it back on from web or desktop, or choose another model.")),
     };
   }
-  return isDroppedGatewayModel(provider, selection)
-    ? {
-        title: m(
-          msg`${{ provider: provider?.displayName ?? selection.instanceId }} model unavailable`,
-        ),
-        detail: m(
-          msg("Your LibraOS Gateway key no longer allows this model. Choose another model."),
-        ),
-      }
-    : {
-        title: m(msg`${{ provider: "Antigravity" }} model unavailable`),
-        detail: m(
-          msg`Set up ${{ provider: "Antigravity" }} on web or desktop, or choose another model.`,
-        ),
-      };
+  if (!isDroppedGatewayModel(provider, selection)) {
+    return {
+      title: m(msg`${{ provider: "Antigravity" }} model unavailable`),
+      detail: m(
+        msg`Set up ${{ provider: "Antigravity" }} on web or desktop, or choose another model.`,
+      ),
+    };
+  }
+  const title = m(
+    msg`${{ provider: provider?.displayName ?? selection.instanceId }} model unavailable`,
+  );
+  const matching = enterpriseMatchingAgent(config, selection);
+  if (matching === undefined) {
+    return {
+      title,
+      detail: m(msg("Your LibraOS Gateway key no longer allows this model. Choose another model.")),
+    };
+  }
+  const agent = providerDisplayLabel(matching);
+  return {
+    title,
+    detail: m(
+      msg`On the Enterprise plan, this model runs in ${{ agent }}. Start a new thread in ${{ agent }}.`,
+    ),
+  };
 }
 
 export function resolveSelectableModelSelection(
@@ -537,7 +563,7 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug: model.slug,
-        label: model.name,
+        label: readableModelName(model.name),
         ...(shortName ? { shortName } : {}),
         subtitle: model.subProvider ?? "",
         providerKey: provider.instanceId,
@@ -607,7 +633,7 @@ function computeModelOptions(
       options.set(key, {
         key,
         slug,
-        label: model?.name ?? fallbackModelSelection.model,
+        label: readableModelName(model?.name ?? fallbackModelSelection.model),
         ...(shortName ? { shortName } : {}),
         subtitle: model?.subProvider ?? "",
         providerKey: fallbackModelSelection.instanceId,

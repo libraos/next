@@ -119,14 +119,8 @@ export function CustomizeConnectors({ environmentId }: { readonly environmentId:
               <T>LibraOS Next · every agent</T>
             </h2>
             <p className="text-xs text-muted-foreground">
-              {data.app.gatewayEnabled ? (
-                <T>LibraOS Next signs these in and passes them to every agent's threads.</T>
-              ) : (
-                <T>
-                  Turn on Labs → MCP gateway to connect these here; without it, each agent signs in
-                  when a thread first uses one.
-                </T>
-              )}
+              <T>Sign in to each service once for all supported agents.</T>{" "}
+              <T>Your sign-in stays on the computer running LibraOS Next.</T>
             </p>
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {data.app.connectors.map((connector) => (
@@ -309,7 +303,11 @@ function ConnectorRow({
         >
           {connector.gateway ?? connector.name}
         </button>
-        <Badge variant="outline">{scopeLabel}</Badge>
+        {connector.scope !== "app" ? (
+          <Badge variant="outline">{scopeLabel}</Badge>
+        ) : !connector.enabled ? (
+          <Badge variant="outline">{gt({ context: "MCP server status" })`Turned off`}</Badge>
+        ) : null}
         {connector.problem !== undefined ? (
           <Badge variant="warning">
             <T>Problem</T>
@@ -323,36 +321,43 @@ function ConnectorRow({
             onChanged={onChanged}
           />
         ) : null}
-        <Switch
-          checked={connector.enabled}
-          disabled={!switchable || busy}
-          aria-label={gt`Turn ${{ name: connector.gateway ?? connector.name }} on`}
-          onCheckedChange={async (checked) => {
-            setBusy(true);
-            setFailure(null);
-            const result: CommandResult = await commands.connectorSetEnabled({
-              environmentId,
-              input: {
-                ...(instanceId === null ? {} : { instanceId }),
-                name: connector.name,
-                scope: connector.scope,
-                enabled: Boolean(checked),
-                ...(projectId === null ? {} : { projectId }),
-              },
-            });
-            setBusy(false);
-            if (result._tag === "Failure") {
-              const error = squashAtomCommandFailure(result);
-              setFailure(
-                error instanceof Error ? error.message : gt`The connector was not changed.`,
-              );
-            }
-            onChanged();
-          }}
-        />
+        {connector.scope !== "app" ? (
+          <Switch
+            checked={connector.enabled}
+            disabled={!switchable || busy}
+            aria-label={gt`Turn ${{ name: connector.gateway ?? connector.name }} on`}
+            onCheckedChange={async (checked) => {
+              setBusy(true);
+              setFailure(null);
+              const result: CommandResult = await commands.connectorSetEnabled({
+                environmentId,
+                input: {
+                  ...(instanceId === null ? {} : { instanceId }),
+                  name: connector.name,
+                  scope: connector.scope,
+                  enabled: Boolean(checked),
+                  ...(projectId === null ? {} : { projectId }),
+                },
+              });
+              setBusy(false);
+              if (result._tag === "Failure") {
+                const error = squashAtomCommandFailure(result);
+                setFailure(
+                  error instanceof Error ? error.message : gt`The connector was not changed.`,
+                );
+              }
+              onChanged();
+            }}
+          />
+        ) : null}
       </div>
       {connector.connectReason !== undefined && connector.signIn === "needsSignIn" ? (
         <p className="text-xs text-muted-foreground">{connector.connectReason}</p>
+      ) : null}
+      {connector.reach === "libraosNext" ? (
+        <p className="text-xs text-muted-foreground">
+          <T>Muse Code and Pi can’t use this connector yet.</T>
+        </p>
       ) : null}
       {failure !== null ? <p className="text-xs text-destructive-foreground">{failure}</p> : null}
     </div>
@@ -422,10 +427,7 @@ function ConnectorDetail({
       ) : null}
       {connector.scope === "app" ? (
         <p className="text-xs text-muted-foreground">
-          <T>
-            One of LibraOS Next's own servers, also under Settings → Tools; every agent's threads
-            get it. LibraOS Next keeps its sign-in and never writes it to an agent's configuration.
-          </T>
+          <T>You can also manage this connector in Settings → Tools.</T>
         </p>
       ) : null}
       {connector.scope === "gateway" ? (
@@ -586,7 +588,7 @@ function AddConnectorDialog({
     onClose();
   }
 
-  const targetLabel = everyAgent ? gt`Every agent (LibraOS Next signs in)` : agent?.name;
+  const targetLabel = everyAgent ? gt`Every agent` : agent?.name;
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogPopup showCloseButton={!busy}>
@@ -597,8 +599,8 @@ function AddConnectorDialog({
           <DialogDescription>
             {everyAgent ? (
               <T>
-                It is added to LibraOS Next's own servers, which every agent gets. Values you type
-                here are not shown again.
+                This connector is saved in LibraOS Next for all supported agents. Values you type
+                here are hidden after saving.
               </T>
             ) : (
               <T>
@@ -623,9 +625,7 @@ function AddConnectorDialog({
                 </SelectTrigger>
                 <SelectPopup>
                   {appAvailable ? (
-                    <SelectItem value={EVERY_AGENT}>
-                      {gt`Every agent (LibraOS Next signs in)`}
-                    </SelectItem>
+                    <SelectItem value={EVERY_AGENT}>{gt`Every agent`}</SelectItem>
                   ) : null}
                   {agents.map((candidate) => (
                     <SelectItem key={candidate.instanceId} value={candidate.instanceId}>

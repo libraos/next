@@ -8,6 +8,9 @@ import {
   ProjectId,
   ProviderInstanceId,
   ThreadId,
+  WS_METHODS,
+  type McpSignInProgress,
+  type McpSignInWatchInput,
   type OrchestrationV2Command,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadFamily,
@@ -41,6 +44,7 @@ import {
 import type { EnvironmentShellState, EnvironmentShellStatus } from "./shell.ts";
 import { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
+import { mcpGatewayRevision } from "./mcpGatewayRevision.ts";
 
 const ENVIRONMENT_ID = EnvironmentId.make("remote");
 const THREAD_ID = ThreadId.make("thread");
@@ -98,6 +102,7 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
   readonly family?: (input: {
     threadId: ThreadId;
   }) => Effect.Effect<OrchestrationV2ThreadFamily, Error>;
+  readonly watchSignIn?: (input: McpSignInWatchInput) => Stream.Stream<McpSignInProgress>;
 }) {
   const requests = yield* Queue.unbounded<{
     command: OrchestrationV2Command;
@@ -114,6 +119,8 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
         }),
       [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input: { threadId: ThreadId }) =>
         options?.family?.(input) ?? Effect.die("unused"),
+      [WS_METHODS.mcpSignInWatch]: (input: McpSignInWatchInput) =>
+        options?.watchSignIn?.(input) ?? Stream.die("unused"),
     },
   } as unknown as RpcSession);
   const session = yield* SubscriptionRef.make(
@@ -204,6 +211,51 @@ const makeHarness = Effect.fn("TestThreadCommands.makeHarness")(function* (optio
     connectionFollowed,
   };
 });
+
+it.effect("marks the thread signed in only when its watched attempt succeeds", () =>
+  Effect.gen(function* () {
+    const signedInAt = DateTime.formatIso(NOW);
+    const h = yield* makeHarness({
+      watchSignIn: ({ attemptId }) =>
+        attemptId === "current"
+          ? Stream.make(
+              { state: "waiting", listening: true },
+              { state: "signed-in", listening: false, signedInAt },
+            )
+          : Stream.succeed({ state: "expired", listening: false }),
+    });
+    const thread = { threadId: THREAD_ID, server: "casebook" };
+    const scope = { environmentId: ENVIRONMENT_ID, thread };
+    const notice = h.commands.mcpSignedInAtom(ENVIRONMENT_ID, {
+      ...thread,
+      noticeAt: DateTime.toEpochMillis(NOW),
+    });
+    const laterNotice = h.commands.mcpSignedInAtom(ENVIRONMENT_ID, {
+      ...thread,
+      noticeAt: DateTime.toEpochMillis(NOW) + 1,
+    });
+    const revision = mcpGatewayRevision(ENVIRONMENT_ID);
+
+    expect(
+      yield* h.commands.watchMcpSignIn.run(h.registry, {
+        ...scope,
+        input: { attemptId: "expired" },
+      }),
+    ).toMatchObject({ state: "expired" });
+    expect(h.registry.get(notice)).toBe(false);
+    expect(h.registry.get(revision)).toBe(0);
+
+    expect(
+      yield* h.commands.watchMcpSignIn.run(h.registry, {
+        ...scope,
+        input: { attemptId: "current" },
+      }),
+    ).toMatchObject({ state: "signed-in", signedInAt });
+    expect(h.registry.get(notice)).toBe(true);
+    expect(h.registry.get(laterNotice)).toBe(false);
+    expect(h.registry.get(revision)).toBe(1);
+  }).pipe(Effect.scoped),
+);
 
 describe("history loading", () => {
   it.effect("sends a message on the thread while earlier history is loading", () =>

@@ -10,7 +10,6 @@ import {
   type McpServerConfig,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { BuildingIcon, CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -48,7 +47,6 @@ import {
   configOf,
   formatAgentSourcesCompact,
   formatAgentSourcesDetail,
-  gatewayOffImpact,
   groupMcpServers,
   isAgentMcpServerInT3,
   mcpServerNote,
@@ -248,16 +246,12 @@ function McpServerRows({
     );
   }
 
-  const offImpact = gatewayOffImpact(query.data.enabled, query.data.servers);
   const { groups, showGroupHeaders } = groupMcpServers(query.data.servers);
   const gridCols = canManage ? TOOLS_GRID_ACTIONS : TOOLS_GRID_READONLY;
-  const hasTopBanner = offImpact !== null || editDisabledReason !== undefined;
+  const hasTopBanner = editDisabledReason !== undefined;
 
   return (
     <>
-      {offImpact !== null ? (
-        <McpGatewayOffRow environmentId={environmentId} impact={offImpact} />
-      ) : null}
       {notice}
       <div className="@container/tools-table">
         <div className={gridCols}>
@@ -320,37 +314,6 @@ function McpServerRows({
   );
 }
 
-function McpGatewayOffRow({
-  environmentId,
-  impact,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly impact: "sign-in-and-use" | "sign-in" | "use";
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 first:rounded-t-xl">
-      <p className="min-w-0 text-xs text-muted-foreground">
-        {impact === "sign-in" ? (
-          <T>The MCP gateway is off, so you can't sign in here.</T>
-        ) : impact === "use" ? (
-          <T>The MCP gateway is off, so agents don't use these sign-ins.</T>
-        ) : (
-          <T>The MCP gateway is off. Turn it on in Labs to use sign-ins here.</T>
-        )}
-      </p>
-      <Button
-        variant="outline"
-        size="sm"
-        render={
-          <Link to="/settings/labs" search={{ machine: environmentId }} hash="mcp-gateway-beta" />
-        }
-      >
-        <T>Open Labs</T>
-      </Button>
-    </div>
-  );
-}
-
 function ServerGroupLabel({ group }: { readonly group: McpServerGroup }) {
   switch (group) {
     case "signed-in":
@@ -408,12 +371,13 @@ function McpGatewayServerRow({
   const [removing, setRemoving] = useState<"confirm" | "busy" | null>(null);
   const input = { server: server.name };
   const { begin, dialog } = useMcpSignInDialog({
+    environmentId,
     server: server.name,
     start: async () => {
       const result = await start({ environmentId, input });
       return result._tag === "Failure"
         ? { ok: false, message: formatEnvironmentQueryError(result.cause, m) }
-        : { ok: true, value: result.value.authorizationUrl };
+        : { ok: true, value: result.value };
     },
     complete: async (callbackUrl) => {
       const result = await complete({ environmentId, input: { ...input, callbackUrl } });
@@ -615,9 +579,9 @@ function McpGatewayServerRow({
             <AlertDialogTitle>{gt`Remove ${{ server: server.name }}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {server.signIn === "signed-in" ? (
-                <T>Agents stop getting it from T3 Code, and T3 Code signs out of it.</T>
+                <T>Agents stop getting it from LibraOS Next, and LibraOS Next signs out of it.</T>
               ) : (
-                <T>Agents stop getting it from T3 Code.</T>
+                <T>Agents stop getting it from LibraOS Next.</T>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -683,17 +647,17 @@ function mcpServerNoteCopy(
     case "signed-in-turned-off":
       return {
         label: gt({ context: "MCP server status" })`Turned off`,
-        detail: gt`Turned off in settings. T3 Code still holds its sign-in.`,
+        detail: gt`Turned off in settings. LibraOS Next still holds its sign-in.`,
       };
     case "signed-in-local":
       return {
         label: gt({ context: "MCP server runs locally as a command" })`Local`,
-        detail: gt`Runs on this machine. T3 Code still holds its sign-in.`,
+        detail: gt`Runs on this machine. LibraOS Next still holds its sign-in.`,
       };
     case "signed-in-insecure":
       return {
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; T3 Code won't send it a sign-in. T3 Code still holds its sign-in.`,
+        detail: gt`Plain HTTP to another machine; LibraOS Next won't send it a sign-in. LibraOS Next still holds its sign-in.`,
       };
     case "unreachable":
       return {
@@ -718,7 +682,7 @@ function mcpServerNoteCopy(
     case "insecure":
       return {
         label: gt({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: gt`Plain HTTP to another machine; T3 Code won't send it a sign-in.`,
+        detail: gt`Plain HTTP to another machine; LibraOS Next won't send it a sign-in.`,
       };
     case "turned-off":
       return {
@@ -802,8 +766,8 @@ function AgentMcpServerRows({
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers from your agents' own configs. Adding one copies it to T3 Code without changing
-          their files.
+          Servers from your agents' own configs. Adding one copies it to LibraOS Next without
+          changing their files.
         </T>
       }
       headerAction={filter}
@@ -975,7 +939,7 @@ function AgentMcpServerRows({
                     render={
                       <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
                     }
-                    label={gt`Already in T3 Code.`}
+                    label={gt`Already in LibraOS Next.`}
                   >
                     <CheckIcon aria-hidden className="size-3.5 shrink-0" />
                     <T context="agent MCP server already added to T3 Code">Added</T>
@@ -988,7 +952,7 @@ function AgentMcpServerRows({
                         className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       />
                     }
-                    label={gt`Uses SSE, which T3 Code doesn't support.`}
+                    label={gt`Uses SSE, which LibraOS Next doesn't support.`}
                   >
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
                     <T context="agent MCP server uses unsupported transport">Unsupported</T>
@@ -998,7 +962,7 @@ function AgentMcpServerRows({
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={gt`Add ${{ server: server.name }} to T3 Code`}
+                      aria-label={gt`Add ${{ server: server.name }} to LibraOS Next`}
                       disabled={!canAdd}
                       onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
                     >

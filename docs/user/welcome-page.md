@@ -55,6 +55,31 @@ terminal metadata while the terminal process can use them.
 If no agent is ready, **Skip for now** finishes setup without one; connect an
 agent later in **Settings → Providers**.
 
+## Setup steps
+
+Below the agents, **Setup steps** shows what is done and what is left. Only
+an agent is required; the other steps are optional and each says what it adds:
+
+- **Choose a default agent** opens **Settings → General** at **Model**, the
+  agent and model new threads start with. Until you choose, the app picks one
+  that is ready.
+- **Sign in to LibraOS** opens the LibraOS Gateway screen. It stays open while
+  the Gateway rejects this computer's key, so you can sign in again.
+- **Connect tools** and **Choose skills** open **Customize** on Connectors or
+  Skills. **Connect tools** is done once a connector you or your project added
+  is switched on, for every agent or in an agent's own settings (a gateway's
+  tools do not count), and **Choose skills** once an agent has a skill you or
+  your project added (the skills an agent ships with do not count). For an agent
+  that cannot list its connectors or skills, select **Mark done** when you have
+  what you need; **Undo** takes it back.
+- **Allow notifications** asks your system for permission and turns on
+  **Thread notifications**. If your browser or system blocks notifications
+  later, the step shows as not done again.
+
+**Skip** sets an optional step aside, and **Undo** brings it back. The steps are
+kept for each computer, so open the Welcome page again from **Settings → About**
+to finish them later.
+
 ## API keys and gateways
 
 **Use an API key or custom gateway**, below the agents, lets you choose **LibraOS Gateway** and the agent to
@@ -82,10 +107,30 @@ install wins). This Pi keeps its own settings, so your `~/.pi` stays as it is.
 If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
 
+Signing in to LibraOS also adds **Antigravity · LibraOS**, which runs Gemini
+models through LibraOS with your LibraOS key. It needs Antigravity installed
+(see [Antigravity](providers-antigravity.md)) and lists Antigravity's own
+models. Your own Antigravity, its Google sign-in and `~/.gemini` are not
+changed.
+
+On the **Enterprise** plan, LibraOS runs Claude models only in Claude Code and
+GPT models only in Codex. So **Claude Code · LibraOS** lists Claude models but no
+GPT ones, **Codex · LibraOS** the other way round, and **opencode · LibraOS** and
+**Pi · LibraOS** list neither; other models stay in every agent. A thread started
+in another agent before the plan changed stops with LibraOS's message: start a
+new thread in the matching agent.
+
+The desktop app also ships Codex, so **Codex · LibraOS** needs no install. The
+first time you connect a gateway, LibraOS Next sets it up, which takes up to a
+minute and no download; your own `codex` is used instead when one is on your
+`PATH`. When it is ready, Codex becomes the default in place of Pi, unless you
+have picked a model yourself.
+
 Your own Claude Code stays apart from **Claude Code · LibraOS**, and the model
-picker names what it signs in with, such as **Claude Code · Claude Pro**. A
-LibraOS Gateway address and key in the environment AgentD Next starts from are
-left out, so your Claude login is used. If it reads **Claude Code · Claude API
+picker names what it signs in with: a subscription in the model's badge, such
+as **Claude Pro**, anything else beside the agent's name. A LibraOS Gateway
+address and key in the environment LibraOS Next starts from are left out, so
+your Claude login is used. If it reads **Claude Code · Claude API
 Key**, a key of your own (`ANTHROPIC_API_KEY`) wins over your Claude login:
 remove it from your shell profile to use your subscription. **Claude Code ·
 LibraOS Gateway** means Claude Code's own settings or the agent's variables
@@ -93,7 +138,9 @@ send it to the Gateway.
 
 Each model row also says who pays for a turn:
 
-- **Included**: your own plan's quota (a Claude or ChatGPT subscription).
+- **Claude Max**, **ChatGPT** and the like: the quota of your own
+  subscription, by its name, or **Subscription** when the sign-in does not
+  name it.
 - **Plan**: the LibraOS Gateway while your account has a LibraOS plan.
   Turns use the plan's allowance first, then your credits if **Use credits
   after the plan limit** is on.
@@ -130,12 +177,26 @@ credits have run out.** Buy credits, then press **Retry** to continue where the
 agent stopped. Pi cannot resume a turn, so with Pi send a message instead.
 Starting a cloud worker without enough credit offers **Buy credits** too.
 
+A Claude turn that stops for billing says which account ran out. Only **Your
+LibraOS credits have run out** is your LibraOS balance. If it says the LibraOS
+Gateway's model provider refused the request, your balance and your Claude plan
+are fine and signing in again will not help: try again later, or pick
+**Claude Code** to use your own Claude login. A refusal from your own Claude
+plan or Anthropic API key names that account instead.
+
 When your plan's limit is reached, the card says until when. Buying more
 credits does not help while **Use credits after the plan limit** is off: press
 **Use credits to keep going**, confirm, and the agent continues on your credits
 (or send a message, for an agent that cannot resume). With no credits left, buy
 some as well. Turn the setting off or on again on the LibraOS card in
 **Settings → Providers**. On a team, only the owner can change it.
+
+LibraOS sometimes gives a plan **usage limit resets**. They show on the LibraOS
+card under **Usage limit resets**, each with its expiry date. **Use reset**
+restores the plan's 5-hour limit, its weekly limit, or both, at once; the
+monthly allowance stays as it is, so a reset cannot help once the month is used
+up. Each reset works once, and **History** lists the ones used or expired. On a
+team, only the owner can use one; members see how many the team has.
 
 ### LibraOS plans
 
@@ -152,10 +213,9 @@ instead, and the out-of-credits card offers only **Buy credits**.
 ### On a LibraOS team
 
 If you sign in as a member of someone else's LibraOS team, the team pays for
-your Gateway use. The **LibraOS** card and the Gateway panel say **Paid by your
-team** with the owner's email, the team's plan, and the limit the owner set for
-you as a share of the plan's monthly allowance, with how much of it you have used
-and when it resets. There is no balance, **Buy credits** or **Plans**: only the
+your Gateway use. The **LibraOS** card and the Gateway panel show the team's
+plan and the limit the owner set for you as a share of the plan's monthly
+allowance, with how much of it you have used and when it resets. There is no balance, **Buy credits** or **Plans**: only the
 team's owner buys credits or changes the plan. When you reach your limit, a
 Gateway agent's turn stops with **Your limit on your team's plan is reached**;
 ask the team's owner to raise it. Past your limit, automatic tasks run on this
@@ -213,11 +273,11 @@ key it already holds for Cloud Workers; LibraOS Next never reads that key.
 
 While it is on, the row shows how many documents your workspace holds and their size. **Turn off**
 stops the uploads. The copy already uploaded stays in your workspace unless you also choose to
-delete it; to delete it later, run `libraos-core cloud disconnect --delete` in a terminal.
+delete it; to delete it later, run `libraos-engine cloud disconnect --delete` in a terminal.
 
 When it cannot be turned on, the row says why: LibraOS Engine is not set up, its End User
-Agreement is not accepted yet (run `libraos-core init` in a terminal), LibraOS Engine is too old
-(`libraos-core upgrade`), your key lacks the knowledge scope (change the key on Console's API keys
+Agreement is not accepted yet (run `libraos-engine init` in a terminal), LibraOS Engine is too old
+(`libraos-engine upgrade`), your key lacks the knowledge scope (change the key on Console's API keys
 page), or a local Runtime is configured, which LibraOS Engine searches instead. Turning it on or off
 needs maintain access to the environment. On a phone, the LibraOS Engine screen shows the same
 state, or why it is unavailable; turn it on or off on your computer, where the upload is previewed.

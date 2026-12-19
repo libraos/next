@@ -1744,6 +1744,7 @@ export * from "./threadHistoryMerge.ts";
 export * from "./threadSnapshotHttp.ts";
 export * from "./composerPathSearch.ts";
 export * from "./threadCommands.ts";
+export { isMcpAuthorizationAddress, mcpSignInCopy, mcpSignInFailure } from "../mcpSignIn.ts";
 export * from "./threadFeedback.ts";
 export * from "./threadDetail.ts";
 export * from "./threadFamilies.ts";

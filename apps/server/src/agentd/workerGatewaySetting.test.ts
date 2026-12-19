@@ -2,6 +2,7 @@ import type { CustomGatewaySummary } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  cloudGatewayEndpoint,
   readWorkerGatewayRecord,
   workerGatewayChoice,
   workerGatewayRecordText,
@@ -21,6 +22,44 @@ const gateway = (format: "openai" | "anthropic", hasKey = true): CustomGatewaySu
 });
 const keyFile = (id: string) => `/secrets/${id}.bin`;
 const pick = { id: "gw1", model: "m-large" };
+
+describe("cloudGatewayEndpoint", () => {
+  it("gives a cloud task the gateway's base URL, its format and its key's own file", () => {
+    expect(cloudGatewayEndpoint("gw1", [gateway("openai")], keyFile)).toEqual({
+      url: "https://gw.example/v1",
+      format: "openai",
+      keyFile: "/secrets/gw1.bin",
+    });
+    expect(cloudGatewayEndpoint("gw1", [gateway("anthropic")], keyFile)).toEqual({
+      url: "https://gw.example",
+      format: "anthropic",
+      keyFile: "/secrets/gw1.bin",
+    });
+  });
+
+  it("refuses, with the reason, a gateway Engine would refuse or one with no key", () => {
+    const at = (url: string) => [{ ...gateway("openai"), url }];
+    const refusal = (gateways: ReadonlyArray<CustomGatewaySummary>, id = "gw1") => {
+      const made = cloudGatewayEndpoint(id, gateways, keyFile);
+      return "refused" in made ? made.refused : null;
+    };
+    expect(refusal(at("http://gw.example/v1"))).toBe(
+      "Team GW doesn’t use https, so a cloud task can’t send its key to it. Run the task on this computer.",
+    );
+    expect(refusal(at("https://gw.example:8443/v1"))).toBe(
+      "Team GW isn’t on port 443, the only port a cloud task can reach. Run the task on this computer.",
+    );
+    expect(refusal(at("https://192.168.1.4/v1"))).toBe(
+      "Team GW is on a private network, which a cloud task can’t reach. Run the task on this computer.",
+    );
+    expect(refusal([gateway("openai", false)])).toBe(
+      "Team GW has no key saved, so a cloud task can’t use it. Add its key in Providers.",
+    );
+    expect(refusal([gateway("openai")], "gone")).toBe(
+      "That gateway is no longer in Providers, so nothing was submitted.",
+    );
+  });
+});
 
 describe("workerGatewayChoice", () => {
   it("gives Claude Code the gateway's origin and the others its /v1", () => {

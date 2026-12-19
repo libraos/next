@@ -120,4 +120,85 @@ it.layer(Layer.mergeAll(node, ProcessRunner.layer.pipe(Layer.provide(node))), {
       expect(visible).toBe("ready\r\n");
     }),
   );
+
+  it.effect.each([
+    {
+      case: "text queued after it",
+      publishing: "old\r\n\u001b[2J",
+      queued: "refused\r\n",
+      kept: true,
+    },
+    {
+      case: "only controls after it",
+      publishing: "old\r\n\u001b[2J",
+      queued: "\u001b[?25h\r\n",
+      kept: false,
+    },
+    {
+      case: "a clear and a title cut by chunks",
+      publishing: "old\r\n\u001b[2J\u001b[3",
+      queued: "J\u001b]0;dev\u0007\r\n",
+      kept: false,
+    },
+  ])("clears unless text shows after the pattern, with $case", (row) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const logsDir = yield* fs.makeTempDirectoryScoped();
+      const onData = vi.fn<(callback: (data: string) => void) => () => void>(() => () => {});
+      const manager = yield* makeWithOptions({
+        logsDir,
+        ptyAdapter: {
+          spawn: () =>
+            Effect.succeed({
+              pid: 9000,
+              write: () => {},
+              resize: () => {},
+              kill: () => {},
+              onData,
+              onExit: () => () => {},
+            }),
+        },
+        foregroundProcessGroup: (pid) => Effect.succeed(pid),
+        processKillGraceMs: 0,
+      }).pipe(Effect.provideService(SpawnExecutableResolution, (command) => command));
+      const input = { threadId: ThreadId.make("thread-1"), terminalId: DEFAULT_TERMINAL_ID };
+      yield* manager.open({ ...input, cwd: logsDir });
+
+      const publishing = yield* Deferred.make<void>();
+      const resume = yield* Deferred.make<void>();
+      const printed = yield* Deferred.make<void>();
+      yield* Effect.acquireRelease(
+        manager.subscribe((event) => {
+          if (event.type !== "output") return Effect.void;
+          // Holding the first chunk's publish leaves the next one queued, not yet drained.
+          if (event.data === row.publishing) {
+            return Deferred.succeed(publishing, undefined).pipe(
+              Effect.andThen(Deferred.await(resume)),
+            );
+          }
+          if (event.data === "ready\r\n") return Deferred.succeed(printed, undefined);
+          return Effect.void;
+        }),
+        (unsubscribe) =>
+          Deferred.succeed(resume, undefined).pipe(Effect.andThen(Effect.sync(unsubscribe))),
+      );
+      const emitData = onData.mock.calls[0]![0];
+      emitData(row.publishing);
+      yield* Deferred.await(publishing);
+      emitData(row.queued);
+      yield* manager.clear(input, { unlessShownAfter: /\u001b\[[23]J/g });
+      yield* Deferred.succeed(resume, undefined);
+      emitData("ready\r\n");
+      yield* Deferred.await(printed);
+
+      const reopened = yield* Stream.toPull(manager.attachOutputStream(input, "reopened"));
+      const [event] = yield* reopened;
+      if (event?.type !== "snapshot") throw new Error("Expected a terminal snapshot");
+      const visible = event.snapshot.history.replace(
+        /\u001b(?:\][^\u0007]*\u0007|\[[?0-9;]*[a-zA-Z])/g,
+        "",
+      );
+      expect(visible).toBe(row.kept ? "old\r\nrefused\r\nready\r\n" : "ready\r\n");
+    }),
+  );
 });

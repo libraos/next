@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -147,4 +148,22 @@ describe("DesktopHomeOwner.reclaimHomeFromSshServer", () => {
       }).pipe(Effect.scoped),
     ),
   );
+});
+
+describe("DesktopHomeOwner.homeOwnedMessage", () => {
+  it("names LIBRAOS_NEXT_HOME as the way to a separate home (#537)", () => {
+    const owners = [
+      Option.none(),
+      ...[true, false].flatMap((serviceManaged) =>
+        [undefined, "0.7.5"].map((serverVersion) =>
+          Option.some({ pid: 1, port: 2, serviceManaged, serverVersion }),
+        ),
+      ),
+    ];
+    for (const owner of owners) {
+      const message = DesktopHomeOwner.homeOwnedMessage(owner);
+      assert.include(message, "set a separate LIBRAOS_NEXT_HOME");
+      assert.notInclude(message, "T3CODE_HOME");
+    }
+  });
 });

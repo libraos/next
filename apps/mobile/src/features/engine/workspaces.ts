@@ -182,7 +182,7 @@ export function deriveWorkspaces(
       kind: "message",
       warn: false,
       message: resolve(
-        msg`This ${{ product: PRODUCT }} has no workspaces. Update it on your computer with ${{ command: "libraos-core upgrade" }}.`,
+        msg`This ${{ product: PRODUCT }} has no workspaces. Update it on your computer with ${{ command: "libraos-engine upgrade" }}.`,
       ),
     };
   if (list.state === "failed")

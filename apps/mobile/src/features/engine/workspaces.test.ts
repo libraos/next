@@ -127,7 +127,7 @@ describe("deriveWorkspaces", () => {
     ].map((view) => (view.kind === "message" ? view.message : view.kind));
     expect(messages).toEqual([
       "No workspaces. Open one in LibraOS Next on your computer.",
-      "This LibraOS Engine has no workspaces. Update it on your computer with libraos-core upgrade.",
+      "This LibraOS Engine has no workspaces. Update it on your computer with libraos-engine upgrade.",
       "Couldn't read workspaces from LibraOS Engine.",
       "gateway timed out",
       "The connected Computing Gateway has workspaces turned off.",

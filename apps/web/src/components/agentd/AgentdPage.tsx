@@ -5,7 +5,7 @@ import {
   AuthOrchestrationReadScope,
   type AgentdTaskRow,
 } from "@t3tools/contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
@@ -19,7 +19,6 @@ import {
   useAgentdStatus,
   useAgentdTask,
   useAgentdTasks,
-  useAgentdWorkspaces,
 } from "../../lib/agentdState";
 import { useVisibleThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
@@ -34,10 +33,10 @@ import { AgentdNeedsYou, AgentdRead, AgentdSection, AgentdStatusDetails } from "
 import { TaskWaiting } from "./WorkerPermissionMode";
 import { AgentdCloudSummary } from "./AgentdPageCloud";
 import { AgentdPageWorkers } from "./AgentdPageWorkers";
-import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
 import { openAgentdSetupDialog, useCanSetUpAgentd } from "./AgentdSetupDialog";
 import { AgentdTeamNodeSwitch } from "./AgentdTeamNodeSwitch";
-import { agentdTaskLink } from "./backgroundTasks.logic";
+import { shownAgentdTask } from "./AgentdPage.logic";
+import { agentdTaskIdFromHash, agentdTaskLink } from "./backgroundTasks.logic";
 import { CloudGitHubRefusal } from "./CloudGitHubAccess";
 import { CloudTaskCostLink } from "./CloudTaskCost";
 
@@ -62,9 +61,17 @@ export function AgentdPage() {
     id: AgentdHandoffId;
     environmentId: NonNullable<typeof environmentId>;
   } | null>(null);
-  const task = useAgentdTask(selectedTask?.id ?? null, selectedTask?.environmentId ?? null);
+  // A link to #agentd-task-<id> (an automation's run in Settings) opens that task here.
+  const hashId = useLocation({ select: (location) => agentdTaskIdFromHash(location.hash) });
+  const linkedId = hashId !== null && isHandoffId(hashId) ? hashId : null;
+  const shownTask = shownAgentdTask(linkedId, selectedTask, activeEnvironmentId);
+  // A task linked by the hash shows until the hash goes, so picking another one clears it.
+  const pickTask = (id: AgentdHandoffId, inEnvironment: NonNullable<typeof environmentId>) => {
+    setSelectedTask({ id, environmentId: inEnvironment });
+    if (linkedId !== null) void navigate({ to: "/agentd", replace: true });
+  };
+  const task = useAgentdTask(shownTask?.id ?? null, shownTask?.environmentId ?? null);
   const cloudAccount = useAgentdCloudAccount(activeEnvironmentId);
-  const workspaces = useAgentdWorkspaces(activeEnvironmentId);
 
   const refresh = () => {
     status.refresh();
@@ -74,7 +81,6 @@ export function AgentdPage() {
     inbox.refresh();
     task.refresh();
     cloudAccount.refresh();
-    workspaces.refresh();
   };
 
   const openTask = (row: AgentdTaskRow) => {
@@ -91,7 +97,7 @@ export function AgentdPage() {
           ? scopeThreadRef(thread.environmentId, thread.id)
           : null;
     if (threadRef === null) {
-      setSelectedTask({ id: row.id, environmentId: activeEnvironmentId });
+      pickTask(row.id, activeEnvironmentId);
       return;
     }
     openBackgroundTasks(threadRef);
@@ -107,7 +113,7 @@ export function AgentdPage() {
     const row = tasks.data?.find((candidate) => candidate.id === id);
     if (row) openTask(row);
     else if (activeEnvironmentId !== null && isHandoffId(id)) {
-      setSelectedTask({ id, environmentId: activeEnvironmentId });
+      pickTask(id, activeEnvironmentId);
     }
   };
 
@@ -129,9 +135,16 @@ export function AgentdPage() {
       </header>
       <div className="min-h-0 grow overflow-y-auto scrollbar-gutter-both">
         <div className="mx-auto grid max-w-4xl gap-4 p-5 sm:p-7">
-          {selectedTask !== null ? (
+          {shownTask !== null ? (
             <AgentdSection id="agentd-task" title={<T>Background task</T>}>
-              <Button size="sm" variant="outline" onClick={() => setSelectedTask(null)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSelectedTask(null);
+                  if (linkedId !== null) void navigate({ to: "/agentd", replace: true });
+                }}
+              >
                 <T>Back to LibraOS Engine</T>
               </Button>
               <AgentdRead query={task}>
@@ -146,7 +159,7 @@ export function AgentdPage() {
                     {data.workerState === "blocked" ? <TaskWaiting task={data} /> : null}
                     {data.cloud?.githubRefusal ? (
                       <CloudGitHubRefusal
-                        environmentId={selectedTask.environmentId}
+                        environmentId={shownTask.environmentId}
                         reason={data.cloud.githubRefusal}
                         repository={data.project}
                       />
@@ -230,10 +243,6 @@ export function AgentdPage() {
               </AgentdSection>
               {activeEnvironmentId !== null ? (
                 <>
-                  <AgentdPageWorkspaces environmentId={activeEnvironmentId} />
-                  <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
-                    <AgentdCloudSummary environmentId={activeEnvironmentId} />
-                  </AgentdSection>
                   <AgentdSection id="agentd-needs-you" title={<T>Needs you</T>}>
                     <AgentdNeedsYou
                       environmentId={activeEnvironmentId}
@@ -243,6 +252,18 @@ export function AgentdPage() {
                   </AgentdSection>
                   <AgentdSection id="agentd-workers" title={<T>Workers</T>}>
                     <AgentdPageWorkers tasks={tasks} people={people} open={openTask} />
+                  </AgentdSection>
+                  <p className="text-sm text-muted-foreground">
+                    <T>
+                      Cloud workspaces are listed under{" "}
+                      <Link className="underline" to="/machines">
+                        Machines
+                      </Link>
+                      .
+                    </T>
+                  </p>
+                  <AgentdSection id="agentd-cloud" title={<T>Cloud Workers</T>}>
+                    <AgentdCloudSummary environmentId={activeEnvironmentId} />
                   </AgentdSection>
                 </>
               ) : null}

@@ -61,6 +61,14 @@ vi.mock("../../state/environments", async (importOriginal) => ({
   usePrimaryEnvironmentId: () => environmentId,
 }));
 
+// Whether the indicator's machine is a Cloud workspace, and its "Set up workers" step.
+const cloud = vi.hoisted(() => ({ on: false, run: vi.fn(async () => {}) }));
+vi.mock("./cloudWorkers", () => ({
+  useCloudWorkspaceMachine: (target: EnvironmentId | null) =>
+    cloud.on && target !== null ? { engine: "engine", environmentId: target, name: "cloud" } : null,
+  useCloudWorkers: () => ({ allowed: true, setup: null, run: cloud.run }),
+}));
+
 import { AgentdIndicator } from "./AgentdIndicator";
 
 const status = (checks: AgentdStatus["checks"]): AgentdStatus => ({
@@ -128,4 +136,57 @@ it("re-reads the Engine and the LibraOS account from the popover's Refresh", asy
   await expect.element(page.getByText("set up, default worker Claude Code")).toBeVisible();
   await expect.element(page.getByText("linked, Cloud Workers credit $12.00")).toBeVisible();
   expect(engine.refreshAccount).toHaveBeenCalled();
+});
+
+it("shows a Cloud workspace's missing model in plain words with an in-app step, never shell steps", async () => {
+  const notSignedIn = status([
+    {
+      id: "claude-login",
+      status: "fail",
+      detail: "not logged in, and neither is codex; workers need your own credentials for one",
+      fix: "claude auth login (or export ANTHROPIC_API_KEY, or agentd init --model-key FILE in config.toml)",
+    },
+  ]);
+  engine.state.read = { status: notSignedIn, account: null };
+  engine.state.answer = engine.state.read;
+  cloud.on = true;
+  cloud.run.mockClear();
+  try {
+    await using screen = await render(
+      <TooltipProvider>
+        <AgentdIndicator />
+      </TooltipProvider>,
+    );
+    await screen.getByRole("button", { name: "Background workers: Setup required" }).click();
+    await expect
+      .element(page.getByText("Workers in your cloud workspace have no model to run on yet."))
+      .toBeVisible();
+    const shown = document.body.textContent;
+    for (const shell of ["auth login", "export ", "--model-key", "config.toml", "credentials for"])
+      expect(shown).not.toContain(shell);
+    await page.getByRole("button", { name: "Set up workers with your LibraOS key" }).click();
+    expect(cloud.run).toHaveBeenCalledOnce();
+  } finally {
+    cloud.on = false;
+  }
+});
+
+it("says Ready with another worker's failing check, naming it as not needed", async () => {
+  const piUnlinked = status([
+    { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-engine connect pi" },
+  ]);
+  engine.state.read = { status: piUnlinked, account: account(5) };
+  engine.state.answer = engine.state.read;
+
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  await screen.getByRole("button", { name: "Background workers: Ready" }).click();
+  await expect
+    .element(page.getByText("set up; pi-mcp is failing, which the default worker does not need"))
+    .toBeVisible();
+  await expect.element(page.getByText(/check failing/)).not.toBeInTheDocument();
+  await expect.element(page.getByText("linked, Cloud Workers credit $5.00")).toBeVisible();
 });

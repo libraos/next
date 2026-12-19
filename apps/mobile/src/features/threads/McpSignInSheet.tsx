@@ -1,19 +1,25 @@
 import type { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
+  isMcpAuthorizationAddress,
+  mcpSignInCopy,
+  mcpSignInFailure,
+} from "@t3tools/client-runtime/state/threads";
+import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import * as Haptics from "expo-haptics";
-import { msg, T, useGT, useMessages } from "gt-react-native";
-import { useRef, useState } from "react";
-import { ScrollView } from "react-native";
+import { T, useGT, useMessages } from "gt-react-native";
+import { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -24,11 +30,8 @@ export interface McpSignInTarget {
   readonly server: string;
 }
 
-/**
- * Signs an agent's MCP server in from the notice that says it needs one. The
- * agent keeps the credential; the user approves in a browser, then pastes back
- * the address it lands on, which is often a localhost page on another machine.
- */
+const quiet = { reportFailure: false, reportDefect: false };
+
 export function McpSignInSheet(props: {
   readonly environmentId: EnvironmentId;
   readonly target: McpSignInTarget;
@@ -37,78 +40,104 @@ export function McpSignInSheet(props: {
   const gt = useGT();
   const m = useMessages();
   const insets = useSafeAreaInsets();
-  const { server } = props.target;
-  const start = useAtomCommand(threadEnvironment.mcpSignInStart, {
-    label: "start MCP sign-in",
-    reportFailure: false,
-    reportDefect: false,
-  });
-  const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, {
-    label: "finish MCP sign-in",
-    reportFailure: false,
-    reportDefect: false,
-  });
+  const { environmentId, target } = props;
+  const { server } = target;
+  const start = useAtomCommand(threadEnvironment.mcpSignInStart, quiet);
+  const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, quiet);
+  const watch = useAtomCommand(threadEnvironment.watchMcpSignIn, quiet);
   const [url, setUrl] = useState<string | null>(null);
   const [callbackUrl, setCallbackUrl] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"starting" | "finishing" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // A result that lands after the sheet closed must not open a browser or report anything.
-  const closed = useRef(false);
+  const [ended, setEnded] = useState(false);
+  const attempt = useRef<AbortController | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the sign-in watch if navigation removes the sheet
+  useEffect(() => () => attempt.current?.abort(), []);
+
   const close = () => {
-    closed.current = true;
+    attempt.current?.abort();
     props.onClose();
   };
-
-  const failed = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
-    if (isAtomCommandInterrupted(result)) return;
-    setError(
-      errorDisplayMessage(squashAtomCommandFailure(result), m) ??
-        m(msg("The sign-in couldn't continue. Try again.")),
-    );
-  };
-  // The command marks the server signed in for the thread, which every notice about it shows.
   const signedIn = () => {
+    AccessibilityInfo.announceForAccessibility(gt`Signed in to ${{ server }}`);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     close();
   };
-  const openSignInPage = async () => {
-    setBusy(true);
-    setError(null);
-    let page = url;
-    if (page === null) {
-      const result = await start({ environmentId: props.environmentId, input: props.target });
-      if (closed.current) return;
-      if (result._tag === "Failure") {
-        setBusy(false);
-        failed(result);
-        return;
-      }
-      if (result.value.authorizationUrl === null) {
-        setBusy(false);
-        signedIn();
-        return;
-      }
-      page = result.value.authorizationUrl;
-      setUrl(page);
-    }
-    setBusy(false);
-    if (!(await tryOpenExternalUrl(page, "provider-auth"))) {
+  const fail = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
+    if (isAtomCommandInterrupted(result)) return;
+    setError(errorDisplayMessage(squashAtomCommandFailure(result), m) ?? m(mcpSignInCopy.failed));
+  };
+  const openOrCopyPage = async (page: string, action: "open" | "copy", signal: AbortSignal) => {
+    if (action === "copy") {
+      copyTextWithHaptic(page);
+    } else if (!(await tryOpenExternalUrl(page, "provider-auth")) && !signal.aborted) {
       setError(gt`Could not open the sign-in page.`);
     }
   };
+  const openOrCopy = async (action: "open" | "copy", retry = false) => {
+    if (busy !== null) return;
+    setError(null);
+    if (url !== null && attempt.current !== null && !retry) {
+      await openOrCopyPage(url, action, attempt.current.signal);
+      return;
+    }
+    attempt.current?.abort();
+    const { signal } = (attempt.current = new AbortController());
+    setEnded(false);
+    setBusy("starting");
+    setUrl(null);
+    setCallbackUrl("");
+    const result = await start({ environmentId, input: target });
+    if (signal.aborted) return;
+    setBusy(null);
+    if (result._tag === "Failure") {
+      setEnded(true);
+      fail(result);
+      return;
+    }
+    const { authorizationUrl: page, attemptId } = result.value;
+    if (page === null) {
+      signedIn();
+      return;
+    }
+    setUrl(page);
+    if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(m(mcpSignInCopy.waiting));
+    void openOrCopyPage(page, action, signal);
+    if (attemptId === undefined) return;
+    const terminal = await watch(
+      { environmentId, input: { attemptId }, thread: target },
+      { signal },
+    );
+    if (signal.aborted || terminal._tag !== "Success" || terminal.value === undefined) return;
+    if (terminal.value.state === "signed-in") {
+      signedIn();
+      return;
+    }
+    attempt.current?.abort();
+    setUrl(null);
+    setCallbackUrl("");
+    setBusy(null);
+    setError(m(mcpSignInFailure(terminal.value)));
+    setEnded(true);
+  };
   const finish = async () => {
     const pasted = callbackUrl.trim();
-    if (pasted.length === 0) return;
-    setBusy(true);
+    if (busy !== null || pasted.length === 0 || url === null) return;
+    if (isMcpAuthorizationAddress(pasted, url)) {
+      setError(m(mcpSignInCopy.authorizationAddress));
+      return;
+    }
+    const signal = attempt.current?.signal;
+    setBusy("finishing");
     setError(null);
     const result = await complete({
-      environmentId: props.environmentId,
-      input: { ...props.target, callbackUrl: pasted },
+      environmentId,
+      input: { ...target, callbackUrl: pasted },
     });
-    if (closed.current) return;
-    setBusy(false);
+    if (signal?.aborted) return;
+    setBusy(null);
     if (result._tag === "Success") signedIn();
-    else failed(result);
+    else fail(result);
   };
 
   return (
@@ -116,40 +145,81 @@ export function McpSignInSheet(props: {
       <ScrollView
         className="flex-1 bg-sheet-solid"
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerClassName="gap-5 p-5"
+        contentContainerClassName="gap-4 p-5"
         contentContainerStyle={{ paddingBottom: insets.bottom + 20 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="font-sans text-sm leading-5 text-foreground-muted">
-          <T>
-            Approve access in your browser. It then opens a page that may not load: copy that page's
-            address and paste it here.
-          </T>
-        </Text>
-        <Button
-          label={gt`Open sign-in page`}
-          icon="globe"
-          tone="secondary"
-          disabled={busy}
-          onPress={() => void openSignInPage()}
-          fullWidth
-        />
-        {url !== null ? (
-          <TextInput
-            accessibilityLabel={gt`Address of the page your browser opened`}
-            placeholder="http://127.0.0.1:…/callback?code=…"
-            value={callbackUrl}
-            onChangeText={setCallbackUrl}
-            editable={!busy}
-            autoCorrect={false}
-            autoCapitalize="none"
-            keyboardType="url"
-            spellCheck={false}
-            returnKeyType="done"
-            onSubmitEditing={() => void finish()}
-          />
-        ) : null}
-        {error !== null ? (
+        {!ended && (
+          <>
+            <Text className="font-sans text-sm leading-5 text-foreground-muted">
+              {m(mcpSignInCopy.instructions)}
+            </Text>
+            <View className="gap-2">
+              <Button
+                label={gt`Open sign-in page`}
+                icon="globe"
+                tone="secondary"
+                disabled={busy !== null}
+                onPress={() => void openOrCopy("open")}
+                fullWidth
+              />
+              <Button
+                label={gt`Copy link`}
+                tone="secondary"
+                disabled={busy !== null}
+                onPress={() => void openOrCopy("copy")}
+                fullWidth
+              />
+            </View>
+            <View className="gap-2">
+              <Text className="font-sans text-sm text-foreground">
+                {m(mcpSignInCopy.callbackLabel)}
+              </Text>
+              <TextInput
+                accessibilityLabel={m(mcpSignInCopy.callbackLabel)}
+                placeholder="http://127.0.0.1:…/callback"
+                value={callbackUrl}
+                onChangeText={(text) => {
+                  setCallbackUrl(text);
+                  setError(null);
+                }}
+                editable={busy === null && url !== null}
+                maxLength={16_384}
+                autoCorrect={false}
+                autoCapitalize="none"
+                keyboardType="url"
+                spellCheck={false}
+                returnKeyType="done"
+                onSubmitEditing={() => void finish()}
+              />
+            </View>
+            <Text
+              accessibilityLiveRegion="polite"
+              className="font-sans text-sm text-foreground-muted"
+            >
+              {busy === "starting" ? (
+                <T>Starting the sign-in…</T>
+              ) : busy === "finishing" ? (
+                m(mcpSignInCopy.finishing)
+              ) : url !== null ? (
+                m(mcpSignInCopy.waiting)
+              ) : null}
+            </Text>
+            <Button
+              label={gt`Finish sign-in`}
+              tone="primary"
+              disabled={busy !== null || url === null || callbackUrl.trim().length === 0}
+              onPress={() => void finish()}
+              fullWidth
+            />
+            {(url !== null || busy === "starting") && (
+              <Text className="font-sans text-sm text-foreground-muted">
+                {m(mcpSignInCopy.continuing)}
+              </Text>
+            )}
+          </>
+        )}
+        {error !== null && (
           <Text
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
@@ -157,18 +227,17 @@ export function McpSignInSheet(props: {
           >
             {error}
           </Text>
-        ) : null}
-        {url !== null ? (
+        )}
+        {(ended || error !== null) && (
           <Button
-            label={gt`Finish sign-in`}
-            tone="primary"
-            loading={busy}
-            disabled={busy || callbackUrl.trim().length === 0}
-            onPress={() => void finish()}
+            label={gt`Try again`}
+            tone={ended ? "primary" : "secondary"}
+            disabled={busy !== null}
+            onPress={() => void openOrCopy("open", true)}
             fullWidth
           />
-        ) : null}
-        <Button label={gt`Cancel`} tone="secondary" onPress={close} fullWidth />
+        )}
+        <Button label={gt`Close`} tone="secondary" onPress={close} fullWidth />
       </ScrollView>
     </Sheet>
   );

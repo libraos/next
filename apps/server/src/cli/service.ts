@@ -10,6 +10,7 @@ import { Command, Flag, GlobalFlag, Prompt } from "effect/cli";
 import { FetchHttpClient } from "effect/http";
 
 import packageJson from "../../package.json" with { type: "json" };
+import { commandEnvEntries, readCommandEnv } from "../agentd/commandEnvAliases.ts";
 import * as BootService from "../cloud/bootService.ts";
 import * as ServiceProtection from "../cloud/serviceProtection.ts";
 import { compareExactServiceVersions, SERVICE_ENV_FILE } from "../cloud/serviceProtocol.ts";
@@ -102,7 +103,7 @@ export const writeServiceEnv = Effect.fn("cli.service.write_env")(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const current = yield* readServiceEnv(baseDir);
-  const next = upsertServiceEnv(current.contents, entries);
+  const next = upsertServiceEnv(current.contents, commandEnvEntries(current.entries, entries));
   if (next === current.contents) return;
   yield* fs.makeDirectory(baseDir, { recursive: true });
   yield* fs.writeFileString(current.path, next);
@@ -128,7 +129,10 @@ export const reconcileService = Effect.fn("cli.service.reconcile")(function* (op
   if (status.supported && !status.installed) {
     // A new service listens on this machine only, until `lnext up` opens the local network.
     const { entries } = yield* readServiceEnv(baseDir);
-    if (entries.T3CODE_LAN === undefined && entries.T3CODE_HOST === undefined) {
+    if (
+      readCommandEnv(entries, "LAN") === undefined &&
+      readCommandEnv(entries, "HOST") === undefined
+    ) {
       yield* writeServiceEnv(baseDir, { T3CODE_LAN: "false" });
     }
   }

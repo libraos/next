@@ -59,6 +59,9 @@ describe("threadTaskPhase", () => {
 
   it("waits for a person when its worker asks", () => {
     expect(threadTaskPhase({ ...row, workerState: "blocked" }, details)).toBe("waiting");
+    expect(threadTaskPhase({ ...row, workerState: "suspect", workerRunning: false }, details)).toBe(
+      "running",
+    );
   });
 
   it("ends with a finished task or a final cloud job", () => {

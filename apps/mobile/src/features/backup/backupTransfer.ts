@@ -6,6 +6,8 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { downloadThroughRelay, isRelayAssetUrl } from "../agentd/relay/relayAssets";
+
 /**
  * Bringing one computer's agentd backup onto this device: ask the computer to make a backup
  * encrypted to this device's public key, download it, and keep it only if its size and SHA-256 are
@@ -150,7 +152,8 @@ export async function deviceBackupFolder(environmentId: string): Promise<BackupF
     },
     download: async (url, name, signal) => {
       directory.create({ idempotent: true, intermediates: true });
-      await File.downloadFileAsync(url, file(name), { idempotent: true, signal });
+      if (isRelayAssetUrl(url)) await downloadThroughRelay(url, file(name), signal);
+      else await File.downloadFileAsync(url, file(name), { idempotent: true, signal });
     },
     measure: async (name) => {
       const handle = file(name).open(FileMode.ReadOnly);

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { libraosCreditsRefusal, parseLibraosConsoleOrigin } from "./libraosGateway.ts";
+import {
+  libraosAgentNotAllowedMessage,
+  libraosCreditsRefusal,
+  parseLibraosConsoleOrigin,
+} from "./libraosGateway.ts";
 
 const MESSAGE =
   "Your LibraOS credits have run out. Top up on the Credits page of the Console to continue.";
@@ -78,6 +82,43 @@ describe("libraosCreditsRefusal", () => {
     expect(libraosCreditsRefusal("gw-abc-claude", BODY)).toBeNull();
     expect(libraosCreditsRefusal(undefined, BODY)).toBeNull();
     expect(libraosCreditsRefusal("libraosPi", null)).toBeNull();
+  });
+});
+
+describe("libraosAgentNotAllowedMessage", () => {
+  const said =
+    "On the Enterprise plan, Claude models run in Claude Code, GPT models in Codex, and Gemini models in Antigravity.";
+  const shown = `${said} Start a new thread in the matching agent.`;
+  const body = { error: { type: "agent_not_allowed", message: said } };
+
+  it("shows Console's message as it came, then what to do, in each agent's words for the 403", () => {
+    const failures = {
+      // Claude Code: the API error with Anthropic's envelope, or the message alone.
+      libraosClaude: `API Error: 403 ${JSON.stringify({ type: "error", ...body, request_id: "req_1" })}`,
+      // Codex: its status line, the body and the URL.
+      libraosCodex: `unexpected status 403 Forbidden: ${JSON.stringify(body)}, url: https://api.libraos.com/v1/responses`,
+      libraosPi: `403: ${JSON.stringify({ type: "agent_not_allowed", message: said })}`,
+      libraosOpencode: said,
+    };
+    for (const [instanceId, error] of Object.entries(failures)) {
+      expect(libraosAgentNotAllowedMessage(instanceId, error), instanceId).toBe(shown);
+    }
+    expect(libraosAgentNotAllowedMessage("libraosClaude", `API Error: 403 ${said}`)).toBe(shown);
+    // Console's words are never replaced by the app's, whatever they say.
+    const other = { error: { type: "agent_not_allowed", message: "Use Codex for GPT models." } };
+    expect(
+      libraosAgentNotAllowedMessage("libraosClaude", `API Error: 403 ${JSON.stringify(other)}`),
+    ).toBe("Use Codex for GPT models. Start a new thread in the matching agent.");
+  });
+
+  it("says it once, is no credit refusal, and leaves other errors and agents alone", () => {
+    expect(libraosAgentNotAllowedMessage("libraosCodex", shown)).toBe(shown);
+    expect(libraosCreditsRefusal("libraosClaude", `API Error: 403 ${JSON.stringify(body)}`)).toBe(
+      null,
+    );
+    expect(libraosAgentNotAllowedMessage("libraosClaude", "API Error: 403 Forbidden")).toBeNull();
+    expect(libraosAgentNotAllowedMessage("claudeAgent", said)).toBeNull();
+    expect(libraosAgentNotAllowedMessage("libraosPi", null)).toBeNull();
   });
 });
 

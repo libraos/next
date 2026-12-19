@@ -150,7 +150,7 @@ it("tells a connection that can't repair the services how to turn the timer on",
       onRepaired={vi.fn()}
     />,
   );
-  await expect.element(page.getByText(/run libraos-core install, then systemctl/)).toBeVisible();
+  await expect.element(page.getByText(/run libraos-engine install, then systemctl/)).toBeVisible();
   await expect.element(page.getByText(/Repair turns it on/)).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Repair…" })).not.toBeInTheDocument();
 });

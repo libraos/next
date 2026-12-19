@@ -110,7 +110,6 @@ function needsPerson(
     a2aState === "input-required" ||
     a2aState === "failed" ||
     workerState === "blocked" ||
-    workerState === "suspect" ||
     workerState === "waiting_answer" ||
     budgetState === "budget_exceeded"
   );
@@ -247,6 +246,8 @@ export function runningAgentdTaskLabel(
   if (workerState === "gone") return resolve(msg("Worker exited"));
   if (workerState === "stopped" || budgetState === "stopped") return resolve(msg("Worker stopped"));
   if (workerRunning) return resolve(msg({ context: "status of background work" })`Running`);
+  // Engine missed the worker once and looks again; nobody is asked anything yet.
+  if (workerState === "suspect") return resolve(msg("Checking the worker…"));
   if (state === "blocked") return resolve(msg("Waiting for other tasks"));
   if (state === "offered") return resolve(msg({ context: "status of background work" })`Queued`);
   if (state === "held" || state === "checkpoint")

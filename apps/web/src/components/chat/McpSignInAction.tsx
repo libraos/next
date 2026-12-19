@@ -38,12 +38,14 @@ export function McpSignInAction({
   const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, { reportFailure: false });
   const input = { threadId, providerThreadId, server };
   const { begin, dialog } = useMcpSignInDialog({
+    environmentId,
     server,
+    threadId,
     start: async () => {
       const result = await start({ environmentId, input });
       return result._tag === "Failure"
         ? { ok: false, message: formatEnvironmentQueryError(result.cause) }
-        : { ok: true, value: result.value.authorizationUrl };
+        : { ok: true, value: result.value };
     },
     complete: async (callbackUrl) => {
       const result = await complete({ environmentId, input: { ...input, callbackUrl } });

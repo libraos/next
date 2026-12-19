@@ -494,6 +494,13 @@ describe("makeRelayDeviceRegistrationRequest", () => {
     expect(appStateMock.listeners).toHaveLength(0);
   });
 
+  it("leaves ActivityKit alone when a launch starts signed out", () => {
+    setAgentAwarenessRelayTokenProvider(null);
+
+    expect(widgetMocks.getInstances).not.toHaveBeenCalled();
+    expect(widgetMocks.dismissEnded).not.toHaveBeenCalled();
+  });
+
   it.effect("registers the APNs device when cloud auth becomes available", () => {
     const fetchMock = stubRelayFetch();
     Constants.expoConfig!.extra = {

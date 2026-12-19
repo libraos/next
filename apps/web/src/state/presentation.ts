@@ -9,6 +9,7 @@ import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { shallow } from "zustand/shallow";
 
+import { labelledCatalogValueAtom } from "../components/agentd/cloudMachines";
 import { environmentCatalog } from "../connection/catalog";
 import { environmentServerConfigsAtom, serverEnvironment } from "./server";
 import { expectsPrimaryEnvironment } from "./shell";
@@ -24,7 +25,7 @@ const presentationConfigAtom = Atom.family((environmentId: EnvironmentId) =>
 );
 
 export const environmentPresentations = createEnvironmentPresentationAtoms({
-  catalogValueAtom: environmentCatalog.catalogValueAtom,
+  catalogValueAtom: labelledCatalogValueAtom,
   stateAtom: environmentCatalog.stateAtom,
   serverConfigValueAtom: presentationConfigAtom,
 });
@@ -40,7 +41,7 @@ export const environmentHostPressureAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-environment-host-pressure"));
 
 export const environmentSummaries = createEnvironmentSummaryAtoms({
-  catalogValueAtom: environmentCatalog.catalogValueAtom,
+  catalogValueAtom: labelledCatalogValueAtom,
   presentationAtom: environmentPresentations.presentationAtom,
 });
 

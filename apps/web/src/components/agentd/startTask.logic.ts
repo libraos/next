@@ -11,6 +11,10 @@ import {
   type AgentdCloudSubscription,
   type AgentdTaskEstimate,
   type ClientSettings,
+  type CustomGatewayCloudProblem,
+  type CustomGatewayFormat,
+  type CustomGatewaySummary,
+  customGatewayCloudProblem,
   type MessageId,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
@@ -346,30 +350,51 @@ export function defaultModelAccess(signedIn: boolean, gatewayConnected: boolean)
 
 /**
  * What the session's model entry asks of a cloud task, the entry being its route: LibraOS for a
- * LibraOS Gateway entry, the person's own key for a metered key, "local" for a subscription login,
- * which stays on this device. Null when the entry says nothing a Cloud Worker can follow.
+ * LibraOS Gateway entry, the person's own key for a metered key, their custom gateway's endpoint
+ * and key for one of its entries, "local" for a subscription login, which stays on this device.
+ * Null when the entry says nothing a Cloud Worker can follow.
  */
-export type EntryCloudRoute = "libraos" | "byok" | "local";
+export type EntryCloudRoute = "libraos" | "byok" | "gateway" | "local";
 
-export function entryCloudRoute(billing: {
-  readonly route: ProviderBillingRoute | null;
-  readonly throughLibraos: boolean;
-}): EntryCloudRoute | null {
+export function entryCloudRoute(
+  billing: {
+    readonly route: ProviderBillingRoute | null;
+    readonly throughLibraos: boolean;
+  },
+  customGateway = false,
+): EntryCloudRoute | null {
   if (billing.throughLibraos) return "libraos";
+  if (customGateway) return "gateway";
   if (billing.route === "subscription") return "local";
   if (billing.route === "metered") return "byok";
   return null;
 }
+
+/** Model access as the form offers it: byok on key files, or on the session's custom gateway. */
+export type CloudModelChoice = AgentdCloudModelAccess | "gateway";
 
 /** The session entry's route when a Cloud Worker can follow it; else the signed-in default. */
 export function entryModelAccess(
   entry: EntryCloudRoute | null,
   signedIn: boolean,
   gatewayConnected: boolean,
-): AgentdCloudModelAccess {
-  return entry === "libraos" || entry === "byok"
+): CloudModelChoice {
+  return entry === "libraos" || entry === "byok" || entry === "gateway"
     ? entry
     : defaultModelAccess(signedIn, gatewayConnected);
+}
+
+export type GatewayCloudProblem = CustomGatewayCloudProblem | "no-key" | "missing";
+
+/**
+ * Why a cloud task can't run on the session's gateway, checked before anything is sent: Engine
+ * takes only a public https endpoint on port 443, and the server needs the gateway's key.
+ */
+export function gatewayCloudProblem(
+  gateway: Pick<CustomGatewaySummary, "url" | "hasKey"> | null | undefined,
+): GatewayCloudProblem | null {
+  if (gateway == null) return "missing";
+  return customGatewayCloudProblem(gateway.url) ?? (gateway.hasKey ? null : "no-key");
 }
 
 /**
@@ -409,8 +434,12 @@ export function cloudJobTool(input: {
   readonly plan: AgentdCloudPlan;
   readonly anthropicKey: boolean;
   readonly openaiKey: boolean;
+  /** With byok on a custom gateway: its format, which Engine runs Codex on only when OpenAI's. */
+  readonly gatewayFormat?: CustomGatewayFormat | null;
 }): AgentdCloudPlan {
   if (input.modelAccess === "subscription") return input.plan;
+  if (input.modelAccess === "byok" && input.gatewayFormat != null)
+    return input.gatewayFormat === "openai" ? "codex" : "claude";
   if (input.modelAccess === "byok" && input.openaiKey && !input.anthropicKey) return "codex";
   return "claude";
 }
@@ -508,6 +537,7 @@ export type TaskStartProblem =
   | "balance"
   | "sign-in"
   | "subscription"
+  | "gateway"
   | "worker"
   | "no-directory"
   | "not-repo"
@@ -522,6 +552,8 @@ export function taskStartProblem(input: {
   readonly modelAccess: AgentdCloudModelAccess;
   /** With subscription: why the chosen plan can't run it. */
   readonly planProblem: CloudPlanProblem | null;
+  /** On the session's custom gateway: why a cloud worker can't use it. */
+  readonly gatewayProblem?: GatewayCloudProblem | null;
   readonly signedIn: boolean;
   readonly gatewayConnected: boolean;
   readonly worker: AgentdWorkerTool | null;
@@ -537,6 +569,7 @@ export function taskStartProblem(input: {
     if (input.modelAccess === "libraos" && !input.signedIn && !input.gatewayConnected)
       return "sign-in";
     if (input.modelAccess === "subscription" && input.planProblem !== null) return "subscription";
+    if (input.gatewayProblem != null) return "gateway";
     return null;
   }
   // agentd gives a worker on the default branch its own worktree and branch, so that is no problem.

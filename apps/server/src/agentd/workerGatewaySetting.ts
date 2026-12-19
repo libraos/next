@@ -1,14 +1,23 @@
-// Settings → Workers: which of this environment's gateways a tool's local workers use. agentd
-// keeps the setting; it is given the gateway's key as the path of the secret-store file.
+// Settings → Workers: which of this environment's gateways a tool's local workers use, and the
+// gateway a cloud task runs on. agentd is given the gateway's key as the path of the secret-store
+// file, never the key: it reads the file again on each retry and resupply.
 import {
+  AgentdCommandError,
   type AgentdWorkerGateway,
   type AgentdWorkerGatewayInput,
+  type CustomGatewayCloudProblem,
+  type CustomGatewayError,
+  type CustomGatewayList,
   type CustomGatewaySummary,
   customGatewayAgentsOf,
+  customGatewayCloudEndpoint,
+  customGatewayCloudProblem,
   customGatewayWorkerUrl,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 
 import { customGatewayKeySecret } from "../gateway/gatewaySetup.ts";
+import type { AgentdCloudEndpoint } from "./agentdCommands.ts";
 
 /** The gateway's key in the server's secret store, as a file agentd reads. */
 export const workerGatewayKeyFile = (
@@ -60,3 +69,54 @@ export function readWorkerGatewayRecord(text: string): AgentdWorkerGateway["chos
 
 export const workerGatewayRecordText = (chosen: AgentdWorkerGateway["chosen"]): string =>
   JSON.stringify(chosen);
+
+const cloudRefusals = {
+  "not-https": (name) =>
+    `${name} doesn’t use https, so a cloud task can’t send its key to it. Run the task on this computer.`,
+  port: (name) =>
+    `${name} isn’t on port 443, the only port a cloud task can reach. Run the task on this computer.`,
+  credentials: (name) =>
+    `${name}’s URL holds a user, password or query, which a cloud task can’t carry. Remove it in Providers, or run the task on this computer.`,
+  private: (name) =>
+    `${name} is on a private network, which a cloud task can’t reach. Run the task on this computer.`,
+} satisfies Record<CustomGatewayCloudProblem, (name: string) => string>;
+
+/** The endpoint a cloud task on the gateway runs on, or why Engine would refuse it. */
+export function cloudGatewayEndpoint(
+  id: string,
+  gateways: ReadonlyArray<CustomGatewaySummary>,
+  keyFile: (id: string) => string,
+): AgentdCloudEndpoint | { readonly refused: string } {
+  const gateway = gateways.find((candidate) => candidate.id === id);
+  if (gateway === undefined)
+    return { refused: "That gateway is no longer in Providers, so nothing was submitted." };
+  if (!gateway.hasKey)
+    return {
+      refused: `${gateway.name} has no key saved, so a cloud task can’t use it. Add its key in Providers.`,
+    };
+  const problem = customGatewayCloudProblem(gateway.url);
+  if (problem !== null) return { refused: cloudRefusals[problem](gateway.name) };
+  return {
+    url: customGatewayCloudEndpoint(gateway.format, gateway.url),
+    format: gateway.format,
+    keyFile: keyFile(gateway.id),
+  };
+}
+
+/** A Start's gateway read from Providers; null when the task names none. */
+export const cloudGatewayReader =
+  (list: Effect.Effect<CustomGatewayList, CustomGatewayError>, keyFile: (id: string) => string) =>
+  (id: string | undefined): Effect.Effect<AgentdCloudEndpoint | null, AgentdCommandError> =>
+    id === undefined
+      ? Effect.succeed(null)
+      : list.pipe(
+          Effect.mapError(
+            (error) => new AgentdCommandError({ message: error.message, notSetUp: false }),
+          ),
+          Effect.flatMap(({ gateways }) => {
+            const made = cloudGatewayEndpoint(id, gateways, keyFile);
+            return "refused" in made
+              ? Effect.fail(new AgentdCommandError({ message: made.refused, notSetUp: false }))
+              : Effect.succeed(made);
+          }),
+        );

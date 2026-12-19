@@ -36,7 +36,7 @@ import {
 import { makeCloudEstimate } from "./agentdCloudEstimate.ts";
 import { makeCloudGitHub } from "./agentdCloudGitHub.ts";
 import { makeCloudRepos } from "./agentdCloudRepos.ts";
-import { agentdArgs, gaveNoAnswer } from "./agentdCommands.ts";
+import { type AgentdCloudEndpoint, agentdArgs, gaveNoAnswer } from "./agentdCommands.ts";
 import {
   CLOUD_REASONS,
   cloudFailureReason,
@@ -134,19 +134,23 @@ const setupTarget = Schema.decodeUnknownOption(
 const configJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 const EXPIRY = /^\d{4}-\d{2}-\d{2}$/;
 const UPGRADE_SUBSCRIPTION =
-  "This version of LibraOS Engine can’t run Cloud Workers on your own subscription. Run libraos-core upgrade, then try again.";
+  "This version of LibraOS Engine can’t run Cloud Workers on your own subscription. Run libraos-engine upgrade, then try again.";
 const UPGRADE_CHATGPT =
-  "This version of LibraOS Engine can’t run Codex on your ChatGPT plan. Run libraos-core upgrade, then try again.";
+  "This version of LibraOS Engine can’t run Codex on your ChatGPT plan. Run libraos-engine upgrade, then try again.";
 export const UPGRADE_ROUTING =
-  "This version of LibraOS Engine can’t choose where a task runs. Run libraos-core upgrade, then try again.";
+  "This version of LibraOS Engine can’t choose where a task runs. Run libraos-engine upgrade, then try again.";
+const UPGRADE_ENDPOINT =
+  "This version of LibraOS Engine can’t run a cloud task on your own gateway. It needs LibraOS Engine v0.1.36 or later: run libraos-engine upgrade, then try again.";
+const UPDATE_APP_ENDPOINT =
+  "This app’s LibraOS Engine can’t run a cloud task on your own gateway. It needs LibraOS Engine v0.1.36 or later: update LibraOS Next, then try again.";
 const UPGRADE_SETUP =
-  "This version of LibraOS Engine can’t set up Cloud Workers. Run libraos-core upgrade, then try again.";
+  "This version of LibraOS Engine can’t set up Cloud Workers. Run libraos-engine upgrade, then try again.";
 // The desktop app runs its own Engine or a newer one, so only a newer app brings `cloud setup`.
 const UPDATE_APP_SETUP =
   "This app’s LibraOS Engine can’t set up Cloud Workers. Update LibraOS Next, then try again.";
 // Engine answered without the `cloud setup` form the app drives; nothing says an upgrade adds it.
 const SETUP_NOT_OFFERED =
-  "LibraOS Engine didn’t offer Cloud Workers setup to this app, so the key wasn’t sent. Run libraos-core cloud setup in a terminal instead.";
+  "LibraOS Engine didn’t offer Cloud Workers setup to this app, so the key wasn’t sent. Run libraos-engine cloud setup in a terminal instead.";
 
 interface CloudFeatures {
   readonly cloud: boolean;
@@ -156,6 +160,8 @@ interface CloudFeatures {
   readonly codex: boolean;
   /** Engine places a task itself (`--where`, with `--push`): cloud-first routing. */
   readonly where: boolean;
+  /** byok on the person's own endpoint, `--model-endpoint` (v0.1.36). */
+  readonly endpoint: boolean;
 }
 
 // The usage form at `start`: up to the next "|" outside brackets, or the first line not indented
@@ -365,6 +371,8 @@ function readBalance(stdout: string) {
   );
   return {
     ...emptySetup,
+    // Read with the key: a null balance here is Console's to withhold, not a missing sign-in.
+    ...(details._tag === "Some" ? { accountRead: true } : {}),
     balanceUsd,
     plan: details._tag === "Some" ? planUsage(details.value.plan) : null,
     routeSetting: details._tag === "Some" ? routeSettingOf(details.value.route) : null,
@@ -410,6 +418,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
           subscription: /--claude-token-file\b/.test(help),
           codex: /--codex-auth-file\b/.test(help),
           where: /(?:^|[\s[|])--where(?=[\s\]|=,]|$)/u.test(help) && /--push\b/.test(help),
+          endpoint: /--model-endpoint\b/.test(help),
         })),
       ),
     { capacity: 16, timeToLive: (exit) => (Exit.isSuccess(exit) ? "Infinity" : 0) },
@@ -708,6 +717,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
 
   const startCloudTask = Effect.fn("AgentdCloud.startTask")(function* (
     input: AgentdCloudTaskInput,
+    gatewayEndpoint: AgentdCloudEndpoint | null = null,
   ) {
     if (!isCloudTask(input.cloud.budget))
       return yield* commandError("Enter a positive dollar cap for this cloud task.");
@@ -720,7 +730,22 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
       return yield* commandError(
         "Enter the absolute path of the credential file on the selected machine.",
       );
-    if (input.cloud.modelAccess === "byok") {
+    const gateway = input.cloud.gateway !== undefined;
+    const endpoint = gateway ? gatewayEndpoint : null;
+    if (
+      gateway &&
+      (input.cloud.modelAccess !== "byok" ||
+        input.cloud.anthropicKeyFile !== undefined ||
+        input.cloud.openaiKeyFile !== undefined)
+    )
+      return yield* commandError(
+        "A cloud task on your own gateway uses the gateway’s key alone, with no other model access or key files.",
+      );
+    if (gateway && endpoint === null)
+      return yield* commandError(
+        "That gateway is no longer in Providers, so nothing was submitted.",
+      );
+    if (input.cloud.modelAccess === "byok" && !gateway) {
       const files = [input.cloud.anthropicKeyFile, input.cloud.openaiKeyFile].filter(
         (file) => file !== undefined,
       );
@@ -754,6 +779,8 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     if (found === null)
       return yield* commandError("This version of LibraOS Engine does not support Cloud Workers.");
     const { command, features } = found;
+    if (endpoint !== null && !features.endpoint)
+      return yield* commandError(bundled ? UPDATE_APP_ENDPOINT : UPGRADE_ENDPOINT);
     if (subscribed && !features.subscription) return yield* commandError(UPGRADE_SUBSCRIPTION);
     if (subscribed && input.cloud.plan === "codex" && !features.codex)
       return yield* commandError(UPGRADE_CHATGPT);
@@ -766,7 +793,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
         `A Cloud Workers submission for ${project} is in progress. Wait for it before starting another.`,
       );
     inFlight.add(project);
-    return yield* submitCloudTask(command, project, resolved).pipe(
+    return yield* submitCloudTask(command, project, resolved, endpoint).pipe(
       Effect.ensuring(Effect.sync(() => inFlight.delete(project))),
     );
   });
@@ -775,6 +802,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     command: string,
     project: string,
     input: AgentdCloudTaskInput,
+    endpoint: AgentdCloudEndpoint | null,
   ) {
     const session = submissionSession(project);
     const fingerprint = submissionFingerprint(input, project);
@@ -933,7 +961,7 @@ export const makeAgentdCloud = Effect.fn("AgentdCloud.make")(function* (deps: {
     // reservation and its other attempts stay: another server sharing this ledger may already be
     // offering under it.
     const argv = yield* args(() =>
-      agentdArgs.cloudOffer(input, project, submission, fingerprint),
+      agentdArgs.cloudOffer(input, project, submission, fingerprint, endpoint),
     ).pipe(Effect.tapError(() => release(submission, attempt)));
     yield* agentd(() => agentdArgs.appSession(input.cwd)).pipe(
       Effect.catchTags({

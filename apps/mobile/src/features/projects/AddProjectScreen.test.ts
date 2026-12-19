@@ -38,6 +38,7 @@ const state = vi.hoisted(() => ({
   navigationState: undefined as NavigationState | undefined,
   environments: [{ environmentId: "environment", environmentLabel: "Environment" }],
   discovery: null as unknown,
+  readFolderStatus: vi.fn(),
 }));
 
 function loadRouters() {
@@ -161,6 +162,9 @@ vi.mock("../../state/presentation", () => ({
   useEnvironmentPresentation: () => ({ isReady: true, presentation: null }),
 }));
 vi.mock("../../state/filesystem", () => ({ filesystemEnvironment: {} }));
+vi.mock("../../state/vcs", () => ({
+  vcsEnvironment: { refreshLocalStatusForPicker: state.readFolderStatus },
+}));
 vi.mock("../../state/sourceControl", () => ({
   sourceControlEnvironment: {
     discovery: (input: unknown) => input,
@@ -499,6 +503,7 @@ describe("local project navigation", () => {
     state.dispatch.mockReset();
     state.alert.mockReset();
     state.waitForProject.mockReset();
+    state.readFolderStatus.mockReset().mockResolvedValue(AsyncResult.success({ isRepo: true }));
     const created = Promise.withResolvers<ReturnType<typeof AsyncResult.success<void>>>();
     const projected = Promise.withResolvers<unknown>();
     state.createResult = created.promise;
@@ -510,6 +515,37 @@ describe("local project navigation", () => {
     if (!submit) throw new Error("Add project action missing");
     return { created, projected, submit };
   }
+
+  it.each([
+    { isRepo: false, warned: true },
+    { isRepo: true, warned: false },
+  ])(
+    "warns after adding a folder only when it is not in a Git repository (%j)",
+    async ({ isRepo, warned }) => {
+      const { created, projected, submit } = setup();
+      state.readFolderStatus.mockResolvedValue(AsyncResult.success({ isRepo }));
+      created.resolve(AsyncResult.success(undefined));
+      projected.resolve({ id: "project" });
+      await submit();
+      // The screen's handler was attached first, so it has run once this settles.
+      await state.readFolderStatus.mock.results[0]?.value;
+
+      expect(state.readFolderStatus).toHaveBeenCalledExactlyOnceWith({
+        environmentId: "environment",
+        input: { cwd: "/tmp/t3-mobile-audit-fixture", omitResult: false },
+      });
+      expect(state.alert.mock.calls).toEqual(
+        warned
+          ? [
+              [
+                "Not a Git repository",
+                "/tmp/t3-mobile-audit-fixture is not in a Git repository. The project works, but worktrees and checkpoints need Git.",
+              ],
+            ]
+          : [],
+      );
+    },
+  );
 
   it.each([
     { origin: "Thread", withDraft: true, withChooser: true },

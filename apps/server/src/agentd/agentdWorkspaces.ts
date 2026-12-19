@@ -30,6 +30,7 @@ import * as Option from "effect/Option";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import { agentdTask, agentdTaskRow } from "./agentdJson.ts";
@@ -75,6 +76,9 @@ export function lines(stdout: string): Array<Record<string, unknown>> {
   });
 }
 
+// Engine's form of a LibraOS Cloud workspace's Console id (workspaceCloudIDRE).
+const CONSOLE_ID = /^cws_[0-9a-f]{8,64}$/;
+
 function workspaceOf(value: unknown): AgentdWorkspace | null {
   const raw = record(value);
   if (raw === null || !isName(raw.name)) return null;
@@ -97,6 +101,9 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
     localKey: raw.local_key === true,
     ...(typeof raw.agent_access === "boolean" ? { agentAccess: raw.agent_access } : {}),
     ...(raw.opened_by === "person" || raw.opened_by === "agent" ? { openedBy: raw.opened_by } : {}),
+    ...(typeof raw.console_id === "string" && CONSOLE_ID.test(raw.console_id)
+      ? { consoleId: raw.console_id }
+      : {}),
   };
 }
 
@@ -181,6 +188,15 @@ export function gatewayOriginOf(value: string): string | null {
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
   if (url.username !== "" || url.password !== "") return null;
   return url.protocol === "https:" || (url.protocol === "http:" && loopback) ? url.origin : null;
+}
+
+/** A saved gateway as the key input Engine takes; one without a key, or gone, stays `use` and is refused. */
+export function savedGatewayKeyInput(
+  input: AgentdWorkspaceGatewayKeyInput,
+  saved: { readonly base: string; readonly key: string | null } | null,
+): AgentdWorkspaceGatewayKeyInput {
+  if (input.action !== "use" || saved === null || saved.key === null) return input;
+  return { action: "set", url: saved.base, key: saved.key };
 }
 
 /** `workspace credential set|clear --json`: exit 0 is done; else Engine's reason, never the key. */
@@ -458,8 +474,27 @@ export const makeWorkspaces = ({
       ...(stdin === undefined ? {} : { stdin }),
     }).pipe(Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })));
   });
+  // An action bumps `acted`; until a refreshed read has caught up with it, a list read asks the
+  // gateway again instead of answering from Engine's cache, which can predate the action.
+  let acted = 0;
+  let refreshed = 0;
+  // One refresh at a time: a read that waited on another's refresh then reads the cache it wrote.
+  const refreshing = Semaphore.makeUnsafe(1);
+  const cachedList = () => engine(["workspace", "list", "--json"], "30 seconds");
   const list = Effect.fn("AgentdWorkspaces.list")(function* () {
-    return workspacesOf(yield* engine(["workspace", "list", "--json"], "30 seconds"));
+    if (refreshed === acted) return workspacesOf(yield* cachedList());
+    return yield* refreshing.withPermits(1)(
+      Effect.gen(function* () {
+        const wanted = acted;
+        if (refreshed >= wanted) return workspacesOf(yield* cachedList());
+        const fresh = yield* engine(["workspace", "list", "--json", "--refresh"], "30 seconds");
+        // An Engine without the flag refuses it; its list has no cache to skip.
+        const refused =
+          fresh.code !== 0 && (UNSUPPORTED.test(fresh.stderr) || UNSUPPORTED.test(fresh.stdout));
+        if (fresh.code === 0 || refused) refreshed = wanted;
+        return workspacesOf(refused ? yield* cachedList() : fresh);
+      }),
+    );
   });
   return {
     list,
@@ -506,6 +541,8 @@ export const makeWorkspaces = ({
           yield* engine(["workspace", "credential", "clear", "--json"], "30 seconds"),
           "",
         );
+      // ws.ts turns a saved gateway into its address and key before it gets here.
+      if (input.action === "use") return refused("Providers has no key saved for that gateway.");
       const origin = gatewayOriginOf(input.url);
       if (origin === null) return refused("Enter the gateway’s address, starting with https://.");
       const secret = input.key.trim();
@@ -556,25 +593,26 @@ export const makeWorkspaces = ({
       name,
       action,
       limit,
+      limits = [],
       repo,
-    }: AgentdWorkspaceActionInput) {
+    }: AgentdWorkspaceActionInput & { readonly action: keyof typeof ACTION_TIMEOUT }) {
       // Only the form of an Engine with `workspace defaults` sends a limit, so the flag is known.
       // `--repo` is older: an Engine with `workspace open --json` takes it.
       const flags =
         action === "open"
           ? [
               ...(repo === undefined ? [] : ["--repo", repo]),
-              ...(limit === undefined
-                ? []
-                : [
-                    limit.per === "day" ? "--limit-per-day" : "--limit-per-month",
-                    String(limit.usd),
-                  ]),
+              ...[...(limit === undefined ? [] : [limit]), ...limits].flatMap((each) => [
+                each.per === "day" ? "--limit-per-day" : "--limit-per-month",
+                String(each.usd),
+              ]),
             ]
           : [];
-      return workspaceActionOf(
+      const answer = workspaceActionOf(
         yield* engine(["workspace", action, name, ...flags, "--json"], ACTION_TIMEOUT[action]),
       );
+      acted += 1;
+      return answer;
     }),
   };
 };

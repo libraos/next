@@ -14,6 +14,7 @@ import type {
   AgentdPermissionMode,
   AgentdStartTaskInput,
   AgentdWorkerTool,
+  CustomGatewayFormat,
 } from "@t3tools/contracts";
 
 // Every agentd command the server runs, as a fixed argument list. Client text reaches one only as a
@@ -63,6 +64,20 @@ function text(name: string, value: string): string {
   if (value.trimStart().startsWith("-")) {
     throw new AgentdArgumentError({ message: `${name} cannot start with "-"` });
   }
+  return value;
+}
+
+const SCHEDULE_NAME = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+
+function scheduleName(value: string): string {
+  if (!SCHEDULE_NAME.test(value))
+    throw new AgentdArgumentError({ message: "not a LibraOS Engine automation name" });
+  return value;
+}
+
+function scheduleDigest(value: string): string {
+  if (!/^[0-9a-f]{6,64}$/.test(value))
+    throw new AgentdArgumentError({ message: "not a LibraOS Engine automation digest" });
   return value;
 }
 
@@ -168,6 +183,38 @@ function subscriptionFile(cloud: AgentdCloudTaskInput["cloud"]): ReadonlyArray<s
   return cloud.claudeTokenFile === undefined
     ? []
     : ["--claude-token-file", text("Claude token file", cloud.claudeTokenFile)];
+}
+
+/** A custom gateway a byok cloud job runs on: its base URL and format, and the file of its key. */
+export interface AgentdCloudEndpoint {
+  readonly url: string;
+  readonly format: CustomGatewayFormat;
+  readonly keyFile: string;
+}
+
+// The gateway takes the place of the official key files: Engine refuses both on one job.
+function modelCredential(
+  cloud: AgentdCloudTaskInput["cloud"],
+  endpoint: AgentdCloudEndpoint | null,
+): ReadonlyArray<string> {
+  if (cloud.modelAccess !== "byok") return [];
+  if (endpoint !== null)
+    return [
+      "--model-endpoint",
+      text("gateway URL", endpoint.url),
+      "--model-format",
+      endpoint.format,
+      "--model-key-file",
+      text("gateway key file", endpoint.keyFile),
+    ];
+  return [
+    ...(cloud.anthropicKeyFile === undefined
+      ? []
+      : ["--anthropic-key-file", text("Anthropic key file", cloud.anthropicKeyFile)]),
+    ...(cloud.openaiKeyFile === undefined
+      ? []
+      : ["--openai-key-file", text("OpenAI key file", cloud.openaiKeyFile)]),
+  ];
 }
 
 export const HANDOFF_PAGE_SIZE = 20;
@@ -328,6 +375,8 @@ export const agentdArgs = {
     ...(force ? ["--force"] : []),
     ...(queuedCwd === undefined ? [] : ["--cwd", absolute(queuedCwd), "--session", APP_SESSION]),
   ],
+  // Worker providers: read here; bind, approve, cancel and revoke are an owner's in Settings.
+  providerStatus: () => ["provider", "status", "--json"],
   connectAgent: (input: AgentdConnectAgentInput) => [
     "connect",
     input.agent,
@@ -465,6 +514,7 @@ export const agentdArgs = {
     project: string,
     submission: string,
     fingerprint: string,
+    endpoint: AgentdCloudEndpoint | null = null,
   ) => [
     "handoff",
     "offer",
@@ -481,12 +531,7 @@ export const agentdArgs = {
     input.cloud.budget,
     "--model-access",
     input.cloud.modelAccess,
-    ...(input.cloud.modelAccess === "byok" && input.cloud.anthropicKeyFile !== undefined
-      ? ["--anthropic-key-file", text("Anthropic key file", input.cloud.anthropicKeyFile)]
-      : []),
-    ...(input.cloud.modelAccess === "byok" && input.cloud.openaiKeyFile !== undefined
-      ? ["--openai-key-file", text("OpenAI key file", input.cloud.openaiKeyFile)]
-      : []),
+    ...modelCredential(input.cloud, endpoint),
     ...subscriptionFile(input.cloud),
     "--project",
     project,
@@ -498,6 +543,30 @@ export const agentdArgs = {
     ]),
     ...(input.check === null ? ["--no-check"] : ["--check", text("check", input.check)]),
     "--json",
+  ],
+  schedules: () => ["schedule", "list", "--json"],
+  schedulesBare: () => ["schedule", "list"],
+  scheduleHelp: () => ["schedule", "--help"],
+  // No --force or session: Engine holds a person's click to its rules on who enables, as at a
+  // terminal, and refuses enable and run to an agent session.
+  // `--digest` pins enable to the definition the person read (libraos/core#1999).
+  scheduleAction: (
+    action: "enable" | "disable" | "run" | "remove",
+    name: string,
+    which: {
+      readonly repo?: string | undefined;
+      readonly source?: "file" | "engine" | undefined;
+      readonly digest?: string | undefined;
+    },
+  ) => [
+    "schedule",
+    action,
+    scheduleName(name),
+    ...(which.repo === undefined ? [] : ["--repo", absolute(which.repo)]),
+    ...(which.source === undefined ? [] : ["--source", which.source]),
+    ...((action !== "enable" && action !== "remove") || which.digest === undefined
+      ? []
+      : ["--digest", scheduleDigest(which.digest)]),
   ],
   enrolWorker: (server: string) => [
     "worker",

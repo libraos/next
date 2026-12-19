@@ -41,6 +41,8 @@ export const CLOUD_REASONS = {
   chatgptAuth: "Your ChatGPT plan isn’t set up for Codex. Run codex login in a terminal.",
   pickPlan: "Both a Claude and a ChatGPT plan are set up. Choose the plan for this task.",
   teamServer: "Submit cloud tasks from a local LibraOS Engine session, not through a team server.",
+  endpoint:
+    "LibraOS Engine couldn’t send this task to your gateway. Check the gateway’s URL and key in Providers, or run the task on this computer.",
   gatewayUnavailable:
     "LibraOS model access couldn’t reach the model provider. This isn’t your key, account or code. Try again later, or run the task on your own subscription or API key.",
   providerSignIn:
@@ -124,6 +126,22 @@ export function routeRefusalReason(message: string): string | null {
   return null;
 }
 
+// Engine's refusals of a gateway as a job's endpoint, made at offer before any job exists. Not
+// "Your model endpoint (ORIGIN)", which names the endpoint in a running job's failure.
+const ENDPOINT_REFUSAL =
+  /\bmodel_endpoint\b|\bmodel endpoint \S+ (?:is refused|does not resolve|could not be resolved)|\bthe model key file (?:must|holds)|\ba byok endpoint needs\b|\bthe endpoint's key \(or a piece of it\)/i;
+
+function endpointReason(message: string): string | null {
+  if (!ENDPOINT_REFUSAL.test(message)) return null;
+  const refused = /model endpoint (https:\/\/\S+) is refused: (.+?)\. A cloud job/i.exec(message);
+  if (refused !== null)
+    return `Cloud Workers can’t reach your gateway at ${refused[1]}: ${refused[2]}. Run the task on this computer.`;
+  const unresolved = /model endpoint (https:\/\/\S+) does not resolve/i.exec(message);
+  if (unresolved !== null)
+    return `Your gateway at ${unresolved[1]} doesn’t resolve to an address, so Cloud Workers can’t reach it. Check its URL in Providers.`;
+  return CLOUD_REASONS.endpoint;
+}
+
 // The LibraOS gateway's answer when it holds no usable credential for the provider (libraos/next#287).
 const GATEWAY_UNAVAILABLE = /\b503 auth_unavailable\b|\bno auth available\b/i;
 
@@ -139,6 +157,8 @@ export function cloudReason(message: string): string | null {
   if (setup !== null) return CLOUD_REASONS[setup];
   if (/can be read or written by others|belongs to another user/i.test(message))
     return sharedFileReason(message);
+  const endpoint = endpointReason(message);
+  if (endpoint !== null) return endpoint;
   const chatgpt = chatgptReason(message);
   if (chatgpt !== null) return chatgpt;
   if (/must hold the token from claude setup-token/i.test(message))
@@ -239,7 +259,12 @@ const REFUSALS: ReadonlySet<string> = new Set([
 
 /** agentd refused the offer outright, so it made no task and no cloud job. */
 export function refusedBeforeTask(message: string): boolean {
-  if (cloudGitHubRefusal(message) !== null || SHARED_FILE.test(message)) return true;
+  if (
+    cloudGitHubRefusal(message) !== null ||
+    SHARED_FILE.test(message) ||
+    ENDPOINT_REFUSAL.test(message)
+  )
+    return true;
   const reason = cloudReason(message);
   return reason !== null && REFUSALS.has(reason);
 }

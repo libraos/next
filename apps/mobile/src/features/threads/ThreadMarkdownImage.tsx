@@ -21,7 +21,8 @@ import type { MediaActionsSource } from "../../lib/mediaActionsSource";
 import { useAssetUrlState } from "../../state/assets";
 import { WorkspaceMutationIdContext } from "./workspaceMutationIdContext";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
-import { assetImageCacheKey } from "../../lib/assetImageSource";
+import { assetImageCacheKey, useLocalImageUri } from "../../lib/assetImageSource";
+import { isRelayAssetUrl, relayFetch } from "../agentd/relay/relayAssets";
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
 import {
   decodeDataUriComponent,
@@ -55,7 +56,7 @@ async function readSvgXml(uri: string, signal: AbortSignal): Promise<string> {
     );
   }
   // expo/fetch, not the runtime HttpClient: it is the one that reads file:// URIs.
-  const response = await fetch(uri, { signal });
+  const response = await (isRelayAssetUrl(uri) ? relayFetch : fetch)(uri, { signal });
   if (!response.ok && !(response.status === 0 && uri.startsWith("file://")))
     throw new Error(`SVG request failed: ${response.status}`);
   return response.text();
@@ -236,11 +237,13 @@ function ThreadMarkdownImageRequest(props: {
   readonly onError: () => void;
 }) {
   const [loaded, setLoaded] = useState(false);
+  const uri = useLocalImageUri(props.uri, props.cacheKey ?? null);
+  if (uri === null) return <ThreadMarkdownImageLoading />;
 
   return (
     <>
       <Image
-        source={{ uri: props.uri, cacheKey: props.cacheKey }}
+        source={uri === props.uri ? { uri, cacheKey: props.cacheKey } : { uri }}
         contentFit="contain"
         cachePolicy="memory-disk"
         accessible={false}

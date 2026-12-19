@@ -4,7 +4,7 @@ Run LibraOS Next as a background user service on Linux, macOS, or Windows so you
 
 ## Manage the service
 
-Install the `lnext` CLI first ([Command line](./install.md#command-line)), then run these commands on the host machine:
+Install the `lnext` CLI first ([Command line](./install.md#the-lnext-command)), then run these commands on the host machine. Installing the service (`lnext up`, `lnext service install`) and `lnext update` need a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` ([Update a server](./updating.md#update-a-server)):
 
 | Task                                    | Command                                                                  |
 | --------------------------------------- | ------------------------------------------------------------------------ |
@@ -22,18 +22,19 @@ Install the `lnext` CLI first ([Command line](./install.md#command-line)), then 
 
 ## Local network access
 
-New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `lnext up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`.
+New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true` in `service.env`) to listen on LAN and Tailscale addresses for direct desktop/mobile connections, or `lnext up --no-lan` to disable it. Anyone on that network can reach the port (gated by pairing). `T3CODE_HOST` overrides `T3CODE_LAN`. If `service.env` spells a setting `LIBRAOS_NEXT_LAN` or `LIBRAOS_NEXT_HOST`, that name wins and `lnext up` keeps it.
 
 ## Configure the service environment
 
 Add `KEY=VALUE` entries to `service.env` in your LibraOS Next home directory (`~/.agentd-desktop/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
 
 ```dotenv
-T3CODE_PORT=3773
-T3CODE_HOST=127.0.0.1
+LIBRAOS_NEXT_PORT=3773
+LIBRAOS_NEXT_HOST=127.0.0.1
 ```
 
-- `PATH`, `T3CODE_HOME`, `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
+- `PATH`, `T3CODE_HOME` (or `LIBRAOS_NEXT_HOME`), `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.
+- Any `T3CODE_<NAME>` can be written `LIBRAOS_NEXT_<NAME>`; when both are set, `LIBRAOS_NEXT_<NAME>` wins.
 - Run `lnext service restart` after editing (and `chmod 600 ~/.agentd-desktop/service.env` if it holds secrets).
 
 ## Platform support

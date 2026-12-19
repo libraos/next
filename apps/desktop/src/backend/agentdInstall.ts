@@ -180,10 +180,11 @@ export const installAgentdAfterConsent = Effect.fn("desktop.agentdInstall.afterC
     const action = yield* place(target);
     const placed = action === "installed" || action === "replaced";
     const kept = action === "kept-newer" || action === "kept-unknown";
-    // Windows: plugin setups and the docs run libraos-engine, so the same binary goes under that
-    // name too (libraos/next#317). A folder whose agentd the user put there is left to them.
+    // The app's hints, plugin setups and the docs run libraos-engine, so the same binary goes under
+    // that name too. A folder whose agentd the user put there, and a link someone made at that
+    // name, are left to them.
     const engineAlias = path.join(directory, AgentdBinary.engineBinaryName(environment.platform));
-    if (windows && !kept) {
+    if (!kept && !(yield* isLink(engineAlias))) {
       const aliasAction = yield* place(engineAlias).pipe(
         Effect.catchCause((cause) =>
           logWarning("could not install libraos-engine", { cause }).pipe(Effect.as(null)),

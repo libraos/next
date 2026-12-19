@@ -1,6 +1,7 @@
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
 import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
+import { isRelayAssetUrl } from "../agentd/relay/relayAssets";
 import { environmentSession } from "../../state/session";
 import {
   StackActions,
@@ -1029,7 +1030,8 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
               }),
           } as const)
         : null,
-      isBrowserFile && typeof assetPreviewUri === "string"
+      // A browser cannot reach a relay address, so the action is not offered for one.
+      isBrowserFile && typeof assetPreviewUri === "string" && !isRelayAssetUrl(assetPreviewUri)
         ? ({
             id: "open-browser",
             title: Platform.OS === "ios" ? gt`Open in Safari` : gt`Open in browser`,
