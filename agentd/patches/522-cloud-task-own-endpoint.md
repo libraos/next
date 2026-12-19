@@ -22,4 +22,6 @@ Upstream files changed:
 
 Surfaces: web and desktop share the form. `apps/mobile` has no cloud start form (as in the first piece); `apps/mobile-nitro` does not ship. Providers: a gateway's agents are Claude Code, Codex, opencode and Pi; Engine's cloud job runs Claude Code or Codex from the format, so an opencode or Pi session on a gateway sends its task to whichever of those the format serves.
 
-Not done: a real cloud job against a real endpoint (Engine's side has not run one either), and the task view naming the endpoint's origin that Engine's `handoff show` reports.
+The task view: Engine's `handoff show` reports a byok endpoint job's `cloud.model_endpoint` as its origin only. The server keeps it as `cloud.endpoint` (https origins only, re-derived so no path reaches the client), and the cloud task's summary and **Inference** line say **Your gateway https://…** and **Billed by your gateway https://…** in place of **Your API key** and **Billed by your provider**. Ours: `AgentdHandoffShowJson.cloud.model_endpoint` and `AgentdTask.cloud.endpoint` in `packages/contracts/src/agentd.ts`, `apps/server/src/agentd/agentdJson.ts`, `apps/web/src/components/agentd/AgentdBackgroundTaskRow.tsx`; tests in `AgentdBridge.test.ts` and `BackgroundTasksPane.browser.test.tsx`. Upstream: two more strings in `apps/web/src/i18n/translations/*.json`, translated; one sentence in `docs/user/workers.md`. `apps/mobile` shows no cloud task details.
+
+Not done: a real cloud job against a real endpoint (Engine's side has not run one either).

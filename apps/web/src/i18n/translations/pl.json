@@ -10428,11 +10428,25 @@
   "5be144476e4fe449": "Your ChatGPT subscription",
   "a0a9216d601d2a9f": "Your Claude subscription",
   "35c01798af22a7d2": "Your API key",
+  "f5a4d5c589176e88": [
+    "Twoja brama ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "91b40cc5ab2fd703": "Worker cost",
   "791f268c965b3592": "Inference",
   "019fc25332367d9a": "Billed to your ChatGPT plan",
   "2638e1148d82c395": "Billed to your Claude plan",
   "5068e32811182556": "Billed by your provider",
+  "89aa7908edbf82e5": [
+    "Rozliczane przez twoją bramę ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "d55ed6218137a8b8": "Total (LibraOS)",
   "054addb669385cde": "Agent unknown",
   "5eceb3d89a7bfa33": "Release this task in a LibraOS Engine terminal.",

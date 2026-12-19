@@ -62,7 +62,8 @@ holds the gateway's key, and the Cloud Worker sends its turns there. The key goe
 task and isn't kept in the cloud. A gateway on your own network or without a public `https`
 address can't be reached from a Cloud Worker, so the form asks for provider key files instead.
 Sending a task to your own gateway needs a LibraOS Engine that supports it; an older one asks you to
-upgrade.
+upgrade. The task then names the gateway's address (never its key) where it says what pays for
+its models.
 
 ## Code changes you ask for in chat
 

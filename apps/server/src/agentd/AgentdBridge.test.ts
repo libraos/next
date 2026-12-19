@@ -918,6 +918,14 @@ describe("AgentdBridge", () => {
                 "result":"the GitHub App is not installed on owner/fork: the repository's owner installs it once for that repository"}
             }`),
             );
+          case "handoff show hof-abc790 --json":
+            return Effect.succeed(
+              output(`{
+              "id":"hof-abc790", "state":"claimed", "cloud_state":"running",
+              "body":{"goal":"On my gateway","model_access":"byok","model_endpoint":"https://openrouter.ai/api/v1","model_key_file":"/private/gw-key"},
+              "cloud":{"state":"running","model_source":"byok","model_endpoint":"https://openrouter.ai","model_format":"openai"}
+            }`),
+            );
           case "handoff show hof-abc789 --json":
             return Effect.succeed(
               output(`{
@@ -968,6 +976,13 @@ describe("AgentdBridge", () => {
         note: "The repository owner must install the Cloud Workers GitHub App on this repository.",
       });
       expect(JSON.stringify(task)).not.toContain("/private/model-key");
+      expect(task.cloud).not.toHaveProperty("endpoint");
+      const gateway = yield* bridge.task({ id: "hof-abc790" });
+      expect(gateway.cloud).toMatchObject({
+        modelAccess: "byok",
+        endpoint: "https://openrouter.ai",
+      });
+      expect(JSON.stringify(gateway)).not.toContain("/private/gw-key");
       const subscribed = yield* bridge.task({ id: "hof-abc789" });
       expect(subscribed.started).toBe("2026-11-20T09:00:00Z");
       expect(subscribed.cloud).toMatchObject({ modelAccess: "subscription", plan: "codex" });
