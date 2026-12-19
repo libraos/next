@@ -9,12 +9,15 @@ import {
   libraosOwnerCredits,
   type ManagedPolicyDocument,
   ProviderDriverKind,
+  type ProviderInstanceConfig,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import { CommandAvailability } from "@t3tools/shared/shell";
+import { verifyDpopProof } from "@t3tools/shared/dpop";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -40,7 +43,8 @@ import { mergeClaudeProcessEnvironment } from "../provider/Drivers/ClaudeHome.ts
 import { relayEndpoint } from "../agentd/relay/relayApi.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { ProviderInstanceRegistryMutator } from "../provider/ProviderInstanceRegistryMutator.ts";
-import { ServerSettingsService } from "../serverSettings.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import { layer as serverSettingsLayer, ServerSettingsService } from "../serverSettings.ts";
 import {
   CLAUDE_SETTING_SOURCES,
   claudeLaunchEndpointKey,
@@ -104,6 +108,7 @@ interface CloudRequest {
   readonly method: string;
   readonly url: string;
   readonly authorization: string | undefined;
+  readonly dpop?: string | undefined;
   readonly body: string;
 }
 
@@ -178,6 +183,10 @@ function setup(
     readonly consoleOrigin?: string;
     /** The fake Console's team API; a path it leaves undefined answers 404. */
     readonly teams?: (path: string, method: string, body: string) => Response | undefined;
+    /** What Console answers POST /v1/device/proof-key in turn; 404 when absent. */
+    readonly proofKey?: ConsoleScript;
+    /** The server's own settings, kept in a file with their secrets apart, never ready. */
+    readonly realSettings?: boolean;
   } = {},
 ) {
   const consoleOrigin = options.consoleOrigin ?? "https://console.libraos.com";
@@ -198,6 +207,7 @@ function setup(
   const cloud: CloudRequest[] = [];
   const secrets = new Map<string, Uint8Array>();
   const relayEnabled = Deferred.makeUnsafe<void>();
+  const proofKeyBound = Deferred.makeUnsafe<void>();
   const relayLimited = Deferred.makeUnsafe<void>();
   const cloudDeleteLimited = Deferred.makeUnsafe<void>();
   const cloudKeyRevoked = Deferred.makeUnsafe<void>();
@@ -209,7 +219,10 @@ function setup(
         Effect.tap(() =>
           name === "cloud-publish-agent-activity"
             ? Deferred.succeed(relayEnabled, undefined)
-            : Effect.void,
+            : name === "libraos-device-proof-key" &&
+                new TextDecoder().decode(value).includes('"binding":"bound"')
+              ? Deferred.succeed(proofKeyBound, undefined)
+              : Effect.void,
         ),
       ),
     remove: (name) => Effect.sync(() => void secrets.delete(name)),
@@ -250,6 +263,9 @@ function setup(
     }
     if (url.pathname === "/v1/device/token") {
       return nextResponse(tokenScript);
+    }
+    if (url.pathname === "/v1/device/proof-key" && method === "POST" && options.proofKey) {
+      return nextResponse(options.proofKey);
     }
     if (url.pathname === "/v1/gateway-keys" && method === "POST") {
       return Response.json(
@@ -324,6 +340,7 @@ function setup(
         method: request.method,
         url: url.pathname,
         authorization: request.headers.authorization,
+        ...(request.headers.dpop === undefined ? {} : { dpop: request.headers.dpop }),
         body: sent,
       });
       return HttpClientResponse.fromWeb(request, cloudAnswer(url, request.method, sent));
@@ -343,6 +360,7 @@ function setup(
               ),
     );
   };
+  const config = ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" });
   const layer = Layer.effect(LibraosGateway.LibraosGateway, LibraosGateway.make()).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
@@ -391,28 +409,35 @@ function setup(
         Layer.succeed(CommandAvailability, (command: string) =>
           Effect.succeed(options.found?.includes(command) ?? false),
         ),
-        options.holdStartup || options.onUpsert
-          ? Layer.effect(
-              ServerSettingsService,
-              Effect.map(Effect.service(ServerSettingsService), (service) =>
-                ServerSettingsService.of({
-                  ...service,
-                  ...(options.holdStartup ? { ready: Effect.never } : {}),
-                  updateProviderInstance: (mutation, patch) =>
-                    service
-                      .updateProviderInstance(mutation, patch)
-                      .pipe(
-                        Effect.tap(() =>
-                          mutation.operation === "upsert" && options.onUpsert
-                            ? options.onUpsert(mutation.instanceId)
-                            : Effect.void,
+        options.realSettings
+          ? serverSettingsLayer.pipe(
+              Layer.provide(Layer.succeed(ServerSecretStore.ServerSecretStore, secretStore)),
+              Layer.provide(ManagedPolicy.layerTest(options.policy)),
+              Layer.provide(SqlitePersistence.layerMemory),
+              Layer.provide(config),
+            )
+          : options.holdStartup || options.onUpsert
+            ? Layer.effect(
+                ServerSettingsService,
+                Effect.map(Effect.service(ServerSettingsService), (service) =>
+                  ServerSettingsService.of({
+                    ...service,
+                    ...(options.holdStartup ? { ready: Effect.never } : {}),
+                    updateProviderInstance: (mutation, patch) =>
+                      service
+                        .updateProviderInstance(mutation, patch)
+                        .pipe(
+                          Effect.tap(() =>
+                            mutation.operation === "upsert" && options.onUpsert
+                              ? options.onUpsert(mutation.instanceId)
+                              : Effect.void,
+                          ),
                         ),
-                      ),
-                }),
-              ),
-            ).pipe(Layer.provide(ServerSettingsService.layerTest(options.settings)))
-          : ServerSettingsService.layerTest(options.settings),
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-gateway-test-" }),
+                  }),
+                ),
+              ).pipe(Layer.provide(ServerSettingsService.layerTest(options.settings)))
+            : ServerSettingsService.layerTest(options.settings),
+        config,
         ManagedPolicy.layerTest(options.policy),
         // Makes the environment key a registration names; the server and the CLI provide it too.
         NodeCrypto.layer,
@@ -431,6 +456,7 @@ function setup(
     logs,
     origins,
     relayEnabled,
+    proofKeyBound,
     relayLimited,
     cloudDeleteLimited,
     cloudKeyRevoked,
@@ -1572,6 +1598,404 @@ it.effect("a refresh adds the agents of a sign-in the Gateway did not answer", (
     const instances = (yield* settings.getSettings).providerInstances;
     for (const id of GATEWAY_INSTANCES) assert.property(instances, id);
     assert.isNull((yield* gateway.status).modelsUnavailable);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("sign-in binds a device proof key; one bound first asks for a new sign-in", () => {
+  const { secrets, cloud, layer } = setup({
+    plans: { status: 200, body: onEnterprise },
+    proofKey: [
+      { status: 409, body: { error: "proof_key_bound" } },
+      { status: 200, body: { bound: true } },
+    ],
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const signIn = Effect.gen(function* () {
+      yield* gateway.signInStart("connect");
+      const wait = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("5 seconds");
+      return yield* Fiber.join(wait);
+    });
+    // Another key was bound first (this computer's data was reset): the sign-in stands, and
+    // settings say how to get the plan's rate back.
+    const first = yield* signIn;
+    assert.isTrue(first.connected);
+    assert.isTrue(first.signInAgain);
+    const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
+    assert.strictEqual(bind.length, 1);
+    assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
+    assert.isTrue(
+      verifyDpopProof({
+        proof: bind[0]?.dpop,
+        method: "POST",
+        url: "https://console.libraos.com/v1/device/proof-key",
+        nowEpochSeconds: Math.floor((yield* Clock.currentTimeMillis) / 1000),
+      }).ok,
+    );
+    // Signing in again, with no disconnect first, binds a new key, and the notice goes.
+    const second = yield* signIn;
+    assert.isUndefined(second.signInAgain);
+    assert.isUndefined((yield* gateway.status).signInAgain);
+    assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 2);
+    const kept = JSON.parse(new TextDecoder().decode(secrets.get("libraos-device-proof-key")));
+    assert.strictEqual(kept.binding, "bound");
+    // The private key is in the secret store alone, and never in what Console was sent.
+    for (const request of cloud) assert.notInclude(JSON.stringify(request), kept.jwk.d);
+    // A proven sign-in is not replaced by another one: Disconnect comes first.
+    const again = yield* Effect.exit(gateway.signInStart("connect"));
+    assert.isTrue(Exit.isFailure(again));
+    yield* gateway.disconnect;
+    assert.isFalse(secrets.has("libraos-device-proof-key"));
+  }).pipe(Effect.provide(layer));
+});
+
+// What v0.7.5, the last stable build before the kept sign-in (libraos/cloud#896), saved.
+const keepStableSignIn = (secrets: Map<string, Uint8Array>, key: string, signedIn: boolean) => {
+  secrets.set("libraos-gateway-key", new TextEncoder().encode(key));
+  if (!signedIn) return;
+  secrets.set(
+    "libraos-gateway-account",
+    new TextEncoder().encode(
+      JSON.stringify({
+        keyId: "key_stable",
+        email: "jo@example.com",
+        workspace: "Acme",
+        tenantId: "tenant-acme",
+      }),
+    ),
+  );
+};
+
+it.effect(
+  "an Enterprise sign-in from a stable build without the kept sign-in is asked to sign in again, which binds",
+  () => {
+    const { secrets, cloud, layer } = setup({
+      holdStartup: true,
+      plans: { status: 200, body: onEnterprise },
+      proofKey: [{ status: 200, body: { bound: true } }],
+    });
+    keepStableSignIn(secrets, GOOD_KEY, true);
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      // The startup refresh learns the plan; nothing here can bind, so nothing is sent.
+      yield* gateway.refreshModels;
+      const before = yield* gateway.status;
+      assert.isTrue(before.connected);
+      assert.isTrue(before.enterprise);
+      assert.isTrue(before.signInAgain);
+      assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 0);
+
+      // Sign in again from the connected state: a new key and a bound proof key.
+      yield* gateway.signInStart("connect");
+      const wait = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("5 seconds");
+      const after = yield* Fiber.join(wait);
+      assert.isTrue(after.connected);
+      assert.isUndefined(after.signInAgain);
+      assert.strictEqual(
+        new TextDecoder().decode(secrets.get("libraos-gateway-key")),
+        SIGNED_IN_KEY,
+      );
+      const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
+      assert.strictEqual(bind.length, 1);
+      assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
+      assert.strictEqual(
+        JSON.parse(new TextDecoder().decode(secrets.get("libraos-device-proof-key"))).binding,
+        "bound",
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "signing in again that fails to read or save keeps the earlier sign-in, its agents and Pi's sessions",
+  () => {
+    const { secrets, cloud, layer } = setup({
+      realSettings: true,
+      plans: { status: 200, body: onEnterprise },
+      proofKey: [{ status: 200, body: { bound: true } }],
+    });
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const settings = yield* ServerSettingsService;
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const piDir = path.join(stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
+      const busyError = (file: string, method: string) =>
+        Effect.fail(
+          PlatformError.systemError({
+            _tag: "Busy",
+            module: "FileSystem",
+            method,
+            pathOrDescriptor: file,
+          }),
+        );
+      // The one file that is busy while signing in again, once.
+      let busy: string | null = null;
+      // Reading the connected key fails once, after Console made the new one.
+      const store = yield* ServerSecretStore.ServerSecretStore;
+      const keysMade = () =>
+        cloud.filter((r) => r.method === "POST" && r.url === "/v1/gateway-keys").length;
+      let unreadableAfter: number | null = null;
+      // Saving the new sign-in's account fails once, after the agents were given the new key.
+      let accountBusy = false;
+      const gateway = yield* LibraosGateway.make().pipe(
+        Effect.provideService(ServerSecretStore.ServerSecretStore, {
+          ...store,
+          set: (name, value) =>
+            Effect.suspend(() => {
+              if (name !== "libraos-gateway-account" || !accountBusy) return store.set(name, value);
+              accountBusy = false;
+              return Effect.fail(
+                new ServerSecretStore.SecretStorePersistError({ resource: name, cause: "busy" }),
+              );
+            }),
+          get: (name) =>
+            Effect.suspend(() => {
+              if (
+                name !== "libraos-gateway-key" ||
+                unreadableAfter === null ||
+                keysMade() <= unreadableAfter
+              ) {
+                return store.get(name);
+              }
+              unreadableAfter = null;
+              return Effect.fail(
+                new ServerSecretStore.SecretStoreReadError({ resource: name, cause: "busy" }),
+              );
+            }),
+        }),
+        Effect.provideService(
+          FileSystem.FileSystem,
+          FileSystem.FileSystem.of({
+            ...fs,
+            writeFileString: (file, text, options) => {
+              if (file !== busy) return fs.writeFileString(file, text, options);
+              busy = null;
+              return busyError(file, "writeFileString");
+            },
+            remove: (file, options) => {
+              if (file !== busy) return fs.remove(file, options);
+              busy = null;
+              return busyError(file, "remove");
+            },
+          }),
+        ),
+      );
+      yield* gateway.connect(GOOD_KEY);
+      keepStableSignIn(secrets, GOOD_KEY, true);
+      const claude = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.claude]!;
+      yield* settings.updateProviderInstance({
+        operation: "upsert",
+        instanceId: GATEWAY_INSTANCE_IDS.claude,
+        instance: { ...claude, enabled: false },
+      });
+      const session = path.join(piDir, "sessions", "--work--", "prior.jsonl");
+      yield* fs.makeDirectory(path.dirname(session), { recursive: true });
+      yield* fs.writeFileString(session, '{"type":"session","cwd":"/work"}\n');
+      const piModels = yield* fs.readFileString(path.join(piDir, "models.json"));
+      const before = (yield* settings.getSettings).providerInstances;
+      assert.isTrue((yield* gateway.status).signInAgain);
+
+      // Before the agents are rewritten (Pi's models.json), and after (the account). An
+      // unreadable connected key ends the sign-in before Pi's models.json would be busy.
+      const failures = [
+        { file: path.join(piDir, "models.json.tmp"), message: "Pi agent's model list" },
+        { file: null, message: "store the LibraOS account", account: true },
+        {
+          file: path.join(piDir, "models.json.tmp"),
+          message: "read the LibraOS Gateway key",
+          unreadable: true,
+        },
+      ];
+      for (const [round, failure] of failures.entries()) {
+        busy = failure.file;
+        if (failure.unreadable) unreadableAfter = keysMade();
+        if (failure.account) accountBusy = true;
+        yield* gateway.signInStart("connect");
+        const wait = yield* Effect.forkChild(gateway.signInWait);
+        yield* TestClock.adjust("5 seconds");
+        assert.include(failureText(yield* Effect.exit(Fiber.join(wait))), failure.message);
+        assert.isNull(unreadableAfter);
+        assert.isFalse(accountBusy);
+        assert.strictEqual(busy, failure.unreadable ? failure.file : null);
+        busy = null;
+
+        const after = yield* gateway.status;
+        assert.isTrue(after.connected);
+        assert.isTrue(after.signInAgain);
+        assert.deepStrictEqual(after.account, { email: "jo@example.com", workspace: "Acme" });
+        assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), GOOD_KEY);
+        assert.isTrue(yield* fs.exists(session));
+        assert.strictEqual(yield* fs.readFileString(path.join(piDir, "models.json")), piModels);
+        // The agents as they were: the person's changes, and the stored key each one sends.
+        assert.deepStrictEqual((yield* settings.getSettings).providerInstances, before);
+        // The new key goes again in LibraOS; nothing is bound for a sign-in that did not stand.
+        assert.strictEqual(
+          cloud.filter((r) => r.method === "DELETE" && r.url === "/v1/gateway-keys/key_1").length,
+          round + 1,
+        );
+        assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 0);
+      }
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+const signInAgain = (gateway: LibraosGateway.LibraosGateway["Service"]) =>
+  Effect.gen(function* () {
+    yield* gateway.signInStart("connect");
+    const wait = yield* Effect.forkChild(gateway.signInWait);
+    yield* TestClock.adjust("5 seconds");
+    return yield* Fiber.join(wait);
+  });
+const sentKey = (instance: ProviderInstanceConfig | undefined) =>
+  instance?.environment?.find((variable) => variable.name === "LIBRAOS_API_KEY")?.value;
+
+it.effect("signing in again keeps the agents as the person left them, with the new key", () => {
+  const { secrets, layer } = setup({
+    realSettings: true,
+    plans: { status: 200, body: onEnterprise },
+    proofKey: [{ status: 200, body: { bound: true } }],
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const ids = GATEWAY_INSTANCE_IDS;
+    yield* gateway.connect(GOOD_KEY);
+    keepStableSignIn(secrets, GOOD_KEY, true);
+    const before = (yield* settings.getSettings).providerInstances;
+    const codex = before[ids.codex]!;
+    const launchArgs = `${codexGatewayLaunchArgs()} -c 'model_reasoning_summary="none"'`;
+    const proxy = {
+      name: "HTTPS_PROXY",
+      value: "http://proxy.example.test:3128",
+      sensitive: false,
+    };
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId: ids.codex,
+      instance: {
+        ...codex,
+        environment: [...codex.environment!, proxy],
+        config: { ...(codex.config as object), launchArgs },
+      },
+    });
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId: ids.claude,
+      instance: { ...before[ids.claude]!, enabled: false },
+    });
+    yield* settings.updateProviderInstance({ operation: "remove", instanceId: ids.opencode });
+    assert.isTrue((yield* gateway.status).signInAgain);
+
+    assert.isUndefined((yield* signInAgain(gateway)).signInAgain);
+    assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), SIGNED_IN_KEY);
+    const after = (yield* settings.getSettings).providerInstances;
+    assert.isFalse(after[ids.claude]?.enabled);
+    assert.notProperty(after, ids.opencode);
+    const codexConfig = after[ids.codex]?.config as { readonly launchArgs?: string } | undefined;
+    assert.strictEqual(codexConfig?.launchArgs, launchArgs);
+    assert.deepInclude(after[ids.codex]?.environment ?? [], proxy);
+    // Those that sent the replaced key send the new one, so their launches take the relay's route.
+    assert.strictEqual(sentKey(after[ids.codex]), SIGNED_IN_KEY);
+    assert.strictEqual(sentKey(after[ids.pi]), SIGNED_IN_KEY);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("signing in again under a policy that allows only Pi keeps Pi alone", () => {
+  const { secrets, cloud, layer } = setup({
+    realSettings: true,
+    plans: { status: 200, body: onEnterprise },
+    proofKey: [{ status: 200, body: { bound: true } }],
+    policy: {
+      schemaVersion: 1,
+      organization: "Example Corp",
+      limits: { providers: { allowedDrivers: [ProviderDriverKind.make("pi")] } },
+    },
+  });
+  keepStableSignIn(secrets, GOOD_KEY, true);
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const piDir = path.join(stateDir, "pi-gateway", GATEWAY_INSTANCE_IDS.pi);
+    const session = path.join(piDir, "sessions", "--work--", "prior.jsonl");
+    yield* fs.makeDirectory(path.dirname(session), { recursive: true });
+    yield* fs.writeFileString(session, '{"type":"session","cwd":"/work"}\n');
+    const pi = gatewayProviderInstances(GOOD_KEY, [{ id: "example" }], piDir).find(
+      ({ instanceId }) => instanceId === GATEWAY_INSTANCE_IDS.pi,
+    )!;
+    yield* settings.updateProviderInstance({ operation: "upsert", ...pi });
+    yield* gateway.refreshModels;
+    assert.isTrue((yield* gateway.status).signInAgain);
+
+    const after = yield* signInAgain(gateway);
+    assert.isTrue(after.connected);
+    assert.isUndefined(after.signInAgain);
+    const instances = (yield* settings.getSettings).providerInstances;
+    assert.deepStrictEqual(
+      Object.keys(instances).filter((id) => GATEWAY_INSTANCES.includes(id)),
+      [GATEWAY_INSTANCE_IDS.pi],
+    );
+    assert.strictEqual(sentKey(instances[GATEWAY_INSTANCE_IDS.pi]), SIGNED_IN_KEY);
+    assert.strictEqual(yield* fs.readFileString(session), '{"type":"session","cwd":"/work"}\n');
+    assert.strictEqual(cloud.filter((r) => r.method === "DELETE").length, 0);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a pasted key, or a sign-in on another plan, is not asked to sign in again", () =>
+  Effect.gen(function* () {
+    const cases = [
+      { signedIn: false, plans: onEnterprise },
+      { signedIn: true, plans: onTeam },
+    ];
+    for (const { signedIn, plans } of cases) {
+      const { secrets, cloud, layer } = setup({
+        holdStartup: true,
+        plans: { status: 200, body: plans },
+      });
+      keepStableSignIn(secrets, GOOD_KEY, signedIn);
+      yield* Effect.gen(function* () {
+        const gateway = yield* LibraosGateway.LibraosGateway;
+        yield* gateway.refreshModels;
+        const status = yield* gateway.status;
+        assert.isTrue(status.connected);
+        assert.isUndefined(status.signInAgain);
+        const exit = yield* Effect.exit(gateway.signInStart("connect"));
+        assert.isTrue(Exit.isFailure(exit));
+        assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/code").length, 0);
+      }).pipe(Effect.provide(layer));
+    }
+  }),
+);
+
+it.effect("a sign-in from before the device proof binds its key at the next start", () => {
+  const { secrets, cloud, proofKeyBound, layer } = setup({
+    proofKey: [{ status: 200, body: {} }],
+  });
+  secrets.set("libraos-gateway-key", new TextEncoder().encode(SIGNED_IN_KEY));
+  secrets.set(
+    "libraos-device-session",
+    new TextEncoder().encode(
+      JSON.stringify({
+        consoleUrl: "https://console.libraos.com",
+        email: "jo@example.com",
+        tenantId: "tenant-acme",
+        accessToken: SESSION_TOKEN,
+        refreshToken: SESSION_REFRESH_TOKEN,
+        accessExpiresAt: 86_400_000,
+      }),
+    ),
+  );
+  return Effect.gen(function* () {
+    yield* LibraosGateway.LibraosGateway;
+    yield* Deferred.await(proofKeyBound);
+    const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
+    assert.strictEqual(bind.length, 1);
+    assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
   }).pipe(Effect.provide(layer));
 });
 

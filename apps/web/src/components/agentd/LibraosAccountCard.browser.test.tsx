@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
       connected: boolean;
       refusal: string | null;
       account: LibraosGatewayAccount | null;
+      signInAgain?: boolean;
     } | null,
     error: null as string | null,
     isPending: false,
@@ -583,4 +584,35 @@ it("for a Viewer says whose team they view and that it uses no models: no limit,
     .toBeVisible();
   expect(screen.getByText(/member of|Your limit|Usage limit resets/).all()).toHaveLength(0);
   expect(screen.getByRole("button").all()).toHaveLength(0);
+});
+
+it("asks an Enterprise sign-in without a device proof to sign in again, and starts the sign-in", async () => {
+  setup(true, balance({ plan: { name: "Enterprise", overage: false } }), plansBody, null, signedIn);
+  state.gateway = { ...state.gateway, data: { ...state.gateway.data!, signInAgain: true } };
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(
+        screen.getByText("Sign in to LibraOS again to keep your plan's rate in LibraOS agents."),
+      )
+      .toBeVisible();
+    await screen.getByRole("button", { name: "Sign in again" }).click();
+    expect(state.start).toHaveBeenCalledOnce();
+  }
+
+  // A Viewer uses no models, so there is no rate to keep.
+  state.team = {
+    accountId: "acc_view",
+    name: "Viewed team",
+    role: "viewer",
+    group: "viewer",
+    billingOnly: false,
+    canUseModels: false,
+    plan: "Team",
+    status: "ok",
+    current: true,
+  };
+  await using viewer = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect.element(viewer.getByText(/This account doesn't use LibraOS models/)).toBeVisible();
+  expect(viewer.getByRole("button", { name: "Sign in again" }).all()).toHaveLength(0);
 });

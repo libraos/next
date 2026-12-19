@@ -254,6 +254,13 @@ export const LibraosGatewayStatus = Schema.Struct({
    * agent lists only its own family's models, and the plan is named Enterprise.
    */
   enterprise: Schema.optional(Schema.Boolean),
+  /**
+   * An Enterprise sign-in's key carries no device proof (libraos/cloud#917), and only a new
+   * sign-in gives it one: an older build's sign-in kept nothing to bind a proof key with, or
+   * LibraOS bound another one first. A `connect` sign-in is allowed while connected and replaces
+   * the key; until then LibraOS agents' calls go without a proof.
+   */
+  signInAgain: Schema.optional(Schema.Boolean),
   /** The device sign-in waiting for approval, if any. */
   signIn: Schema.NullOr(LibraosGatewaySignIn),
   /** What the last disconnect did to the key in LibraOS (revoked, or why not). */

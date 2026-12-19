@@ -51,6 +51,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import {
   adoptCommand,
   adoptedOf,
+  bindingProofOf,
   engineMissing,
   execFailureOf,
   forgetCommand,
@@ -63,6 +64,7 @@ import {
   launchedPortOf,
   pairingCommand,
   pairingUrlOf,
+  proofKeyCommand,
   renewCommand,
   renewedOf,
   stopCommand,
@@ -112,6 +114,7 @@ import {
   writeWorkspaceHost,
 } from "./workspaceRelay.ts";
 import { workspaceErrorOf, type Output } from "./agentdWorkspaces.ts";
+import { sendBindingProof } from "../gateway/deviceProofKey.ts";
 import { readGatewayKey } from "../gateway/gatewaySetup.ts";
 
 // A cleanup `done` entry for a Gateway key left; workspace names, and so retired keys, hold no colon.
@@ -659,6 +662,28 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   });
 
   /**
+   * The inside server's device proof key, bound to the workspace's own sign-in (cloud#917): the
+   * proof is made inside, Console's answer kept there. Unanswered, its agents go without a proof.
+   */
+  const bindInsideProofKey = Effect.fn("AgentdWorkspaceSessions.bindInsideProofKey")(function* (
+    name: string,
+    consoleUrl: string,
+    accessToken: string,
+  ) {
+    const asked = yield* exec(proofKeyCommand(name, { consoleUrl }), "1 minute");
+    const proof = asked === null ? null : bindingProofOf(asked);
+    if (proof === null) return;
+    const binding = yield* withRelay(sendBindingProof({ consoleUrl, accessToken, proof }));
+    if (binding !== "unanswered") yield* exec(proofKeyCommand(name, { binding }), "1 minute");
+    if (binding !== "bound") {
+      yield* Effect.logInfo("LibraOS Next: a workspace's device proof key is not bound", {
+        workspace: name,
+        binding,
+      });
+    }
+  });
+
+  /**
    * One Gateway key of the workspace's own (core#2069) for its server and its Engine's workers
    * (core#2083); the person's own key or sign-in stays. Its id is in the record before the key
    * goes in on stdin, so it is revoked with the host. `signedOut`: the sign-in can make no key.
@@ -754,6 +779,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         }
       }
     }
+    if (toServer) yield* bindInsideProofKey(name, record.consoleUrl, accessToken);
     // The server adds the Gateway agents as it starts, so one already running starts again.
     if (toServer) yield* exec(stopCommand(name), "1 minute");
     // The keys it replaced are out of use now; one Console doesn't confirm goes with the host.

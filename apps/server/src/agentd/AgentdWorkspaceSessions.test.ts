@@ -374,6 +374,20 @@ process.stdin.on("end", () => {
     if (scenario === "gateway_fails") { process.stderr.write("cannot keep " + handed.key + "\\n"); process.exit(1); }
     if (fs.existsSync("own-gateway")) console.log('{"gateway":"kept"}');
     else { fs.writeFileSync("gateway-key", handed.key); console.log('{"gateway":"stored"}'); }
+  } else if (stdin.includes("relay workspace proof-key")) {
+    // The server's device proof key: a proof made by it for Console's binding route, then the answer.
+    const step = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
+    if (step.binding) { fs.writeFileSync("proof-binding", step.binding); console.log(JSON.stringify({ binding: step.binding })); }
+    else {
+      const crypto = require("node:crypto");
+      if (!fs.existsSync("proof-key")) fs.writeFileSync("proof-key", JSON.stringify(crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" })));
+      const jwk = JSON.parse(fs.readFileSync("proof-key", "utf8"));
+      const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const head = part({ typ: "dpop+jwt", alg: "ES256", jwk: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y } });
+      const claims = part({ htm: "POST", htu: step.consoleUrl + "/v1/device/proof-key", jti: crypto.randomUUID(), iat: Math.floor(Date.now() / 1000) });
+      const signature = crypto.sign("sha256", Buffer.from(head + "." + claims), { key: crypto.createPrivateKey({ key: jwk, format: "jwk" }), dsaEncoding: "ieee-p1363" });
+      console.log(JSON.stringify({ binding: "new", proof: head + "." + claims + "." + signature.toString("base64url") }));
+    }
   } else if (stdin.includes("relay workspace pair")) {
     const grant = JSON.parse(fs.readFileSync("adopted", "utf8"));
     const host = scenario === "other_host" ? "fedcba9876543210fedcba9876543210" : grant.hostId;
@@ -787,14 +801,21 @@ describe("AgentdWorkspaceSessions machine", () => {
           "adopt",
           "workers?",
           "gateway",
+          "proof",
+          "proof",
           "stop",
           "launch",
           "pair",
         ]);
+        // The server's device proof key is bound to the workspace's own sign-in (cloud#917).
+        expect(consoleRelay.proofKeys()).toEqual([
+          { session: "s1", thumbprint: expect.any(String) },
+        ]);
+        expect(String(all[5]?.stdin)).toContain('{"binding":"bound"}');
         const handed = all[3];
         expect(handed?.rest).toEqual(["--", "sh", "-s"]);
         expect(String(handed?.stdin)).toContain(TEST_WORKSPACE_GATEWAY_KEY);
-        expect(all[5]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(all[7]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
         for (const { rest, stdin } of all) {
           expect(JSON.stringify([rest, stdin])).not.toContain(DESKTOP_KEY);
           if (stdin !== handed?.stdin)
@@ -1015,11 +1036,13 @@ describe("AgentdWorkspaceSessions machine", () => {
           "identity",
           "workers?",
           "gateway",
+          "proof",
+          "proof",
           "stop",
           "launch",
           "pair",
         ]);
-        expect(after[4]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
+        expect(after[6]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2" });
       }).pipe(Effect.scoped),
   );
@@ -1043,8 +1066,16 @@ describe("AgentdWorkspaceSessions machine", () => {
         const before = calls().length;
         expect(yield* wake()).toMatchObject({ kind: "workspace" });
         const after = calls().slice(before);
-        expect(after.map(step)).toEqual(["identity", "workers?", "gateway", "stop", "launch"]);
-        expect(after[4]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+        ]);
+        expect(after[6]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
         expect(consoleRelay.registrations).toHaveLength(1);
         expect(consoleRelay.gatewayKeys()).toEqual([
           expect.objectContaining({ id: "gk1", session: "s1", revoked: false }),
@@ -1073,7 +1104,15 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(given).toEqual({ kind: "gateway", name: "dev", gateway: "given", workers: "ready" });
         const after = calls().slice(before);
         // No sign-in, no new host, and no pairing: the app's connection to it comes back as it was.
-        expect(after.map(step)).toEqual(["identity", "workers?", "gateway", "stop", "launch"]);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+        ]);
         expect(consoleRelay.registrations).toHaveLength(1);
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", revoke: "none" });
         for (const shown of [given, logged.mock.calls])
@@ -1129,6 +1168,8 @@ describe("AgentdWorkspaceSessions machine", () => {
           "workers?",
           "gateway",
           "workers",
+          "proof",
+          "proof",
           "stop",
           "launch",
           "pair",
@@ -1177,11 +1218,13 @@ describe("AgentdWorkspaceSessions machine", () => {
           "workers?",
           "gateway",
           "workers",
+          "proof",
+          "proof",
           "stop",
           "launch",
         ]);
         const second = `${TEST_WORKSPACE_GATEWAY_KEY}-2`;
-        expect(after[5]?.launchedGatewayKey).toBe(second);
+        expect(after[7]?.launchedGatewayKey).toBe(second);
         expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(second);
         expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
           { id: "gk1", revoked: true },
