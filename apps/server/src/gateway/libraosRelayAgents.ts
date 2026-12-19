@@ -2,6 +2,7 @@ import {
   isLibraosGatewayInstanceId,
   libraosGatewayOrigin,
   type ResolvedProviderInstanceEnvironment,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import type { ProviderDriverError } from "@t3tools/provider-core/server/errors";
@@ -10,11 +11,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import { makeConnectedGatewayKey } from "./gatewayKeyModels.ts";
 import { LIBRAOS_PI_TARGET } from "./gatewaySetup.ts";
 import { pointPiGatewayAgentDir } from "./piGatewayAgent.ts";
-import { mintRelayToken } from "./relayRoute.ts";
+import { mintRelayToken, throughRelay } from "./relayRoute.ts";
 
 // Codex, opencode, Pi and Antigravity · LibraOS reach the Gateway through the loopback relay
 // (libraos/cloud#917): each instance gets the relay's address and a token of its own in place of
@@ -91,9 +93,34 @@ export const withLibraosRelay = <R, UsageR>(
               route !== null && relayed !== input ? route.origin : libraosGatewayOrigin();
             yield* pointPiAgent(input.environment, `${origin}/v1`);
           }
-          return yield* driver.create(relayed === input ? input : { ...input, ...relayed });
+          if (relayed === input) return yield* driver.create(input);
+          return withGatewayEndpoint(yield* driver.create({ ...input, ...relayed }));
         }),
       };
+
+const atGateway = <S extends { readonly auth: ServerProvider["auth"] }>(snapshot: S): S => {
+  const endpoint = throughRelay(snapshot.auth.endpoint);
+  return endpoint === snapshot.auth.endpoint
+    ? snapshot
+    : { ...snapshot, auth: { ...snapshot.auth, endpoint } };
+};
+
+/** Its snapshots name the Gateway where the agent names the relay, as clients and checks expect. */
+const withGatewayEndpoint = (instance: ProviderInstance): ProviderInstance => {
+  const { snapshot, snapshotForCwd } = instance;
+  return {
+    ...instance,
+    snapshot: {
+      ...snapshot,
+      getSnapshot: snapshot.getSnapshot.pipe(Effect.map(atGateway)),
+      refresh: snapshot.refresh.pipe(Effect.map(atGateway)),
+      streamChanges: snapshot.streamChanges.pipe(Stream.map(atGateway)),
+    },
+    ...(snapshotForCwd === undefined
+      ? {}
+      : { snapshotForCwd: (cwd: string) => snapshotForCwd(cwd).pipe(Effect.map(atGateway)) }),
+  };
+};
 
 // Pi reads its base URL from models.json, never the environment; the relay's port is new each run.
 const pointPiAgent = Effect.fn("LibraosRelayAgents.pointPi")(function* (

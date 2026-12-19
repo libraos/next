@@ -5,8 +5,9 @@ import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ResolvedProviderInstanceEnvironment,
+  type ServerProvider,
 } from "@t3tools/contracts";
-import type { AnyProviderDriver } from "@t3tools/provider-core/server/driver";
+import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -15,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import {
@@ -244,6 +246,57 @@ describe("LibraOS agents behind the relay", () => {
         assert.isUndefined(managed.environment.ANTHROPIC_BASE_URL);
       }),
     ),
+  );
+});
+
+describe("what relayed agents report", () => {
+  it.effect("their snapshots name the Gateway, not the relay, as clients and checks expect", () =>
+    withRelay(() =>
+      Effect.gen(function* () {
+        const scope = yield* Scope.make();
+        const [, , opencode] = gatewayProviderInstances(KEY, MODELS, "/pi");
+        const reported = (endpoint: string) =>
+          ({ auth: { status: "authenticated", endpoint } }) as unknown as ServerProvider;
+        const driver = withLibraosRelay<never, unknown>({
+          ...recordingDriver("opencode", []),
+          create: (input) =>
+            Effect.succeed({
+              instanceId: input.instanceId,
+              driverKind: ProviderDriverKind.make("opencode"),
+              continuationIdentity: {
+                driverKind: ProviderDriverKind.make("opencode"),
+                continuationKey: "opencode",
+              },
+              displayName: undefined,
+              enabled: true,
+              snapshot: {
+                getSnapshot: Effect.succeed(reported(RELAY)),
+                refresh: Effect.succeed(reported(RELAY)),
+                streamChanges: Stream.make(reported(RELAY)),
+              } as unknown as ProviderInstance["snapshot"],
+              orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+              textGeneration: {} as ProviderInstance["textGeneration"],
+            }),
+        });
+        const instance = yield* driver
+          .create({
+            instanceId: ProviderInstanceId.make(opencode!.instanceId),
+            displayName: undefined,
+            environment: resolved(opencode!.instance),
+            enabled: true,
+            config: opencode!.instance.config ?? {},
+          })
+          .pipe(Effect.provideService(Scope.Scope, scope));
+        assert.strictEqual((yield* instance.snapshot.getSnapshot).auth.endpoint, GATEWAY);
+        assert.strictEqual((yield* instance.snapshot.refresh).auth.endpoint, GATEWAY);
+        const streamed = yield* Stream.runCollect(instance.snapshot.streamChanges);
+        assert.deepStrictEqual(
+          [...streamed].map((snapshot) => snapshot.auth.endpoint),
+          [GATEWAY],
+        );
+        yield* Scope.close(scope, Exit.void);
+      }),
+    ).pipe(Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore)),
   );
 });
 
