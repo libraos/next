@@ -27,6 +27,7 @@ import {
   type LibraosTeamMemberLimitResult,
   type LibraosTeamsSummary,
   type LibraosTeamSwitchResult,
+  ProviderDriverKind,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -149,6 +150,8 @@ export class LibraosGateway extends Context.Service<
     readonly refreshModels: Effect.Effect<void>;
     /** Gives a key connected before the Gateway had a Pi agent that agent, once; runs at start. */
     readonly backfillPi: Effect.Effect<void>;
+    /** The same for Antigravity · LibraOS; one the user removed later stays removed. */
+    readonly backfillAntigravity: Effect.Effect<void>;
     /** Gives the Gateway agents still named as before 0.5.1 the shorter name, once; runs at start. */
     readonly shortenNames: Effect.Effect<void>;
     /**
@@ -703,6 +706,38 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     };
   }).pipe(Effect.withSpan("LibraosGateway.status"));
 
+  // Antigravity · LibraOS is optional: a policy that leaves its driver out keeps the other agents.
+  const antigravityAllowed = () =>
+    policy.providers.isDriverAllowed(ProviderDriverKind.make("antigravity"));
+
+  // It holds the key itself, unlike the other agents, so a new key reaches it before its models.
+  // One that cannot take the new key is switched off rather than left on another account's key.
+  const syncAntigravityKey = (key: string) => {
+    const withKey = (enabled: boolean) =>
+      settings.updateProviderInstances((instances) => {
+        const current = instances[GATEWAY_INSTANCE_IDS.antigravity];
+        const config = current?.config as { readonly apiKey?: unknown } | undefined;
+        if (current === undefined || config?.apiKey === key) return instances;
+        return {
+          ...instances,
+          [GATEWAY_INSTANCE_IDS.antigravity]: enabled
+            ? { ...current, config: { ...config, apiKey: key } }
+            : { ...current, enabled: false },
+        };
+      });
+    return withKey(true).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning(
+          "LibraOS Gateway: Antigravity · LibraOS kept the old key; turning it off",
+          {
+            cause,
+          },
+        ).pipe(Effect.andThen(withKey(false))),
+      ),
+      Effect.asVoid,
+    );
+  };
+
   // The Gateway agents, for a key whose models are known.
   const addAgents = Effect.fn("LibraosGateway.addAgents")(function* (
     key: string,
@@ -718,6 +753,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split)),
     ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
     for (const { instanceId, instance } of gatewayProviderInstances(key, list, piDir, split)) {
+      if (instanceId === GATEWAY_INSTANCE_IDS.antigravity && !antigravityAllowed()) continue;
       yield* settings
         .updateProviderInstance({ operation: "upsert", instanceId, instance })
         .pipe(Effect.catch(storageFailure("add the LibraOS Gateway agents")));
@@ -827,6 +863,9 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           // Another key can be another account's: one Console did not answer for starts unsplit.
           yield* keepEnterprise(plan ?? (replaced ? false : null));
           yield* writeKeyFile(key);
+          yield* syncAntigravityKey(key).pipe(
+            Effect.catch(storageFailure("give Antigravity · LibraOS the new key")),
+          );
           if (answer.kind === "models") {
             yield* addAgents(key, answer.models);
           } else {
@@ -916,6 +955,14 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           const planChanged = (yield* keepEnterprise(plan)) || planRevision !== undefined;
           const split = yield* Ref.get(enterprise);
           if (waiting && answer.kind === "unavailable") {
+            // A key kept here while the server was stopped reaches Antigravity before its models.
+            yield* syncAntigravityKey(key).pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("LibraOS Gateway: could not update Antigravity · LibraOS", {
+                  cause,
+                }),
+              ),
+            );
             yield* Ref.set(modelsUnavailable, answer.message);
             return revision;
           }
@@ -1032,6 +1079,39 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Effect.withSpan("LibraosGateway.backfillPi"),
     );
 
+  // Once per state directory, so an agent the person removed is not given back at the next start.
+  const backfillAntigravity: LibraosGateway["Service"]["backfillAntigravity"] = lock
+    .withPermits(1)(
+      Effect.gen(function* () {
+        const marker = path.join(stateDir, "pi-gateway", ".backfilled-libraos-antigravity");
+        if (yield* fs.exists(marker)) return;
+        const key = yield* readKey;
+        // A sign-in still waiting for its agents gets Antigravity with them.
+        if (Option.isSome(key) && antigravityAllowed() && !(yield* fs.exists(agentsPendingFile))) {
+          const current = yield* settings.getSettings;
+          const id = GATEWAY_INSTANCE_IDS.antigravity;
+          const added = gatewayProviderInstances(key.value, [], piDir).find(
+            (entry) => entry.instanceId === id,
+          );
+          if (added !== undefined && current.providerInstances[id] === undefined) {
+            yield* settings.updateProviderInstance({
+              operation: "upsert",
+              instanceId: id,
+              instance: added.instance,
+            });
+          }
+        }
+        yield* fs.makeDirectory(path.dirname(marker), { recursive: true, mode: 0o700 });
+        yield* fs.writeFileString(marker, "");
+      }),
+    )
+    .pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("LibraOS Gateway: could not add the Antigravity agent", { cause }),
+      ),
+      Effect.withSpan("LibraosGateway.backfillAntigravity"),
+    );
+
   // Once per state directory, so a person who later types the old name back keeps it.
   const shortenNames: LibraosGateway["Service"]["shortenNames"] = Effect.gen(function* () {
     const marker = path.join(stateDir, "pi-gateway", ".renamed-libraos");
@@ -1055,6 +1135,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     Effect.andThen(shortenNames),
     Effect.andThen(refreshModels),
     Effect.andThen(backfillPi),
+    Effect.andThen(backfillAntigravity),
     Effect.catch((cause) =>
       Effect.logWarning("LibraOS Gateway: startup refresh failed", { cause }),
     ),
@@ -1593,6 +1674,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     keyRevision: Ref.get(keyRevision),
     refreshModels,
     backfillPi,
+    backfillAntigravity,
     shortenNames,
     signInStart,
     signInWait,

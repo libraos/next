@@ -577,6 +577,31 @@ describe("synchronized mobile model visibility", () => {
     });
   });
 
+  it("accepts Antigravity · LibraOS's default alias, as agy's own catalog names it", () => {
+    const instanceId = ProviderInstanceId.make("libraosAntigravity");
+    const saved = { instanceId, model: "antigravity-default" };
+    const gateway = {
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { [instanceId]: { driver: "antigravity", enabled: true } },
+      },
+      providers: [
+        {
+          instanceId,
+          driver: "antigravity",
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          models: [{ ...models[1], isDefault: true, aliases: [saved.model] }],
+        },
+      ],
+    } as unknown as ServerConfig;
+
+    expect(isModelSelectionUnavailable(gateway, saved, null)).toBe(false);
+    expect(isModelSelectionUnavailable(gateway, { instanceId, model: "gone" }, null)).toBe(true);
+  });
+
   describe("managed provider policy", () => {
     const config = {
       providers: [

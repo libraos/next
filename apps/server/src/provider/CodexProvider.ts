@@ -31,12 +31,17 @@ import type {
   ServerProviderModel,
   ServerProviderSkill,
 } from "@t3tools/contracts";
-import { PREFERRED_DEFAULT_CODEX_MODELS, ServerSettingsError } from "@t3tools/contracts";
+import {
+  libraosGatewayOrigin,
+  PREFERRED_DEFAULT_CODEX_MODELS,
+  ServerSettingsError,
+} from "@t3tools/contracts";
 
 import { codexModelFamily, createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import {
   codexAppServerArgs,
+  codexLaunchBaseUrl,
   codexUsesStrictConfig,
   resolveCodexLaunchArgs,
 } from "./codexLaunchArgs.ts";
@@ -166,6 +171,7 @@ const CODEX_CONFIG_PROBE_TIMEOUT_MS = 3_000;
 const CODEX_CATALOG_REFRESH_POLL = "100 millis" as const;
 // Codex tailors its model catalog to this originator: a wire id, not shown to people.
 const CODEX_CLIENT_NAME = "T3 Code";
+const LIBRAOS_CODEX_CLIENT_NAME = "LibraOS Next";
 // Handshake plus account/models/skills requests can exceed the shared 10s probe budget.
 const CODEX_AUTH_PROBE_TIMEOUT_MS = 20_000;
 const CODEX_DISCOVERY_MARGIN_MS = 250;
@@ -653,19 +659,35 @@ const requestCodexChatGptModels = Effect.fn("requestCodexChatGptModels")(functio
   );
 });
 
-/** Set originator at spawn; the pre-initialize refresh otherwise overwrites shared cache with plain-CLI models. */
+/**
+ * The originator a Codex launch sends: LibraOS Next's own at LibraOS Gateway, whose Enterprise
+ * rule reads it (cloud#900), and CODEX_CLIENT_NAME elsewhere, where OpenAI's catalog depends on it.
+ */
+const codexClientName = (launchArgs: string | undefined): string =>
+  URL.parse(codexLaunchBaseUrl(launchArgs) ?? "")?.origin === libraosGatewayOrigin()
+    ? LIBRAOS_CODEX_CLIENT_NAME
+    : CODEX_CLIENT_NAME;
+
+/**
+ * Set originator at spawn; the pre-initialize refresh otherwise overwrites shared cache with
+ * plain-CLI models. An inherited override wins elsewhere, never over LibraOS Gateway's own name.
+ */
 export const codexAppServerEnvironment = (
   environment: NodeJS.ProcessEnv | undefined,
-): NodeJS.ProcessEnv => ({
-  CODEX_INTERNAL_ORIGINATOR_OVERRIDE: CODEX_CLIENT_NAME,
-  ...environment,
-});
+  launchArgs?: string,
+): NodeJS.ProcessEnv => {
+  const name = codexClientName(launchArgs);
+  return name === LIBRAOS_CODEX_CLIENT_NAME
+    ? { ...environment, CODEX_INTERNAL_ORIGINATOR_OVERRIDE: name }
+    : { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: name, ...environment };
+};
 
-export function buildCodexInitializeParams(): CodexSchema.V1InitializeParams {
+export function buildCodexInitializeParams(launchArgs?: string): CodexSchema.V1InitializeParams {
+  const name = codexClientName(launchArgs);
   return {
     clientInfo: {
-      name: CODEX_CLIENT_NAME,
-      title: CODEX_CLIENT_NAME,
+      name,
+      title: name,
       version: packageJson.version,
     },
     capabilities: {
@@ -676,6 +698,7 @@ export function buildCodexInitializeParams(): CodexSchema.V1InitializeParams {
 
 const codexProcessEnvironment = Effect.fn("codexProcessEnvironment")(function* (input: {
   readonly homePath?: string | undefined;
+  readonly launchArgs?: string | undefined;
   readonly environment?: NodeJS.ProcessEnv | undefined;
 }) {
   // Expand CODEX_HOME explicitly: spawn passes a literal ~ that Codex rejects.
@@ -683,7 +706,7 @@ const codexProcessEnvironment = Effect.fn("codexProcessEnvironment")(function* (
     ? expandHomePath(input.homePath, yield* HostProcess.HomeDirectory)
     : undefined;
   return {
-    ...codexAppServerEnvironment(input.environment),
+    ...codexAppServerEnvironment(input.environment, input.launchArgs),
     ...(resolvedHomePath ? { CODEX_HOME: resolvedHomePath } : {}),
   };
 });
@@ -725,7 +748,10 @@ export const withCodexAppServerClient = Effect.fn("withCodexAppServerClient")(fu
   const client = yield* Effect.service(CodexClient.CodexAppServerClient).pipe(
     Effect.provide(clientContext),
   );
-  const initialize = yield* client.request("initialize", buildCodexInitializeParams());
+  const initialize = yield* client.request(
+    "initialize",
+    buildCodexInitializeParams(input.launchArgs),
+  );
   yield* client.notify("initialized", undefined);
   return { client, initialize, pid: child.pid };
 });

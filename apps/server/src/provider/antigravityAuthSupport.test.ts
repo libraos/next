@@ -1,4 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ProviderInstanceId } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -16,6 +17,7 @@ import {
   ANTIGRAVITY_SIGN_IN_REQUIRED_MESSAGE,
   type AntigravityAuthConfig,
   type AntigravityProfile,
+  antigravityGatewayKeyIssue,
   buildAntigravityAcpSpawnInput,
   isAntigravitySignInRequiredError,
   makeAntigravityStderrHandler,
@@ -100,6 +102,29 @@ describe("Antigravity process environment", () => {
     });
   });
 
+  it("refuses Antigravity · LibraOS's key unless its endpoint is the LibraOS Gateway", () => {
+    const auth = {
+      authMethod: "gemini-api-key",
+      apiKey: "secret",
+      gcpProject: "",
+      gcpLocation: "",
+    } as const;
+    const id = ProviderInstanceId.make("libraosAntigravity");
+    // A managed policy stripped the variable, or something points it elsewhere.
+    expect(antigravityGatewayKeyIssue(auth, {}, id)).toContain("LibraOS Gateway");
+    expect(
+      antigravityGatewayKeyIssue(auth, { GOOGLE_GEMINI_BASE_URL: "https://other.example" }, id),
+    ).toContain("LibraOS Gateway");
+    expect(
+      antigravityGatewayKeyIssue(auth, { GOOGLE_GEMINI_BASE_URL: "https://api.libraos.com/" }, id),
+    ).toBeNull();
+    // The user's own Gemini key on their own instance is theirs to send anywhere.
+    expect(antigravityGatewayKeyIssue(auth, {}, ProviderInstanceId.make("antigravity"))).toBeNull();
+    expect(antigravityGatewayKeyIssue({ ...auth, apiKey: "lk_libraos_secret" }, {})).toContain(
+      "LibraOS Gateway",
+    );
+  });
+
   it("passes only the configured method's credential and keeps the GCP pair out of the environment", () => {
     const baseEnv = { PATH: "/usr/bin", GOOGLE_API_KEY: "ambient-key" };
     const spawnFor = (auth: AntigravityAuthConfig) =>
@@ -138,6 +163,23 @@ describe("Antigravity process environment", () => {
     });
     expect(business.GEMINI_API_KEY).toBeUndefined();
     expect(business.GOOGLE_API_KEY).toBeUndefined();
+
+    // A LibraOS key goes only to the LibraOS Gateway, never to Google's default endpoint.
+    const libraos = {
+      authMethod: "gemini-api-key",
+      apiKey: "lk_libraos_secret",
+      gcpProject: "",
+      gcpLocation: "",
+    } as const;
+    expect(spawnFor(libraos).GEMINI_API_KEY).toBeUndefined();
+    const toGateway = buildAntigravityAcpSpawnInput({
+      installation: { executablePath: "/usr/bin/agy" },
+      profile,
+      cwd: "/project",
+      baseEnv: { ...baseEnv, GOOGLE_GEMINI_BASE_URL: "https://api.libraos.com" },
+      auth: libraos,
+    }).env;
+    expect(toGateway?.GEMINI_API_KEY).toBe("lk_libraos_secret");
 
     // Only the Google account method has the `--login` sign-in that works without the keyring.
     for (const env of [geminiKey, vertexKey, business]) expect(env.SSH_CONNECTION).toBeUndefined();

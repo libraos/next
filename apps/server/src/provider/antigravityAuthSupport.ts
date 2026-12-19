@@ -1,7 +1,12 @@
 // @effect-diagnostics-next-line nodeBuiltinImport:off - Effect's symlink has no type argument, and Windows needs a junction to link without elevation.
 import * as NodeFSP from "node:fs/promises";
 
-import type { AntigravityAuthMethod, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  type AntigravityAuthMethod,
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
+  libraosGatewayOrigin,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveNodeExecutable, nodeRuntimeUnavailableMessage } from "@t3tools/shared/nodeRuntime";
 import * as Digest from "effect/crypto/Digest";
@@ -121,6 +126,32 @@ export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string 
   }
 }
 
+/** Where agy sends Gemini API requests instead of Google's. */
+const GEMINI_BASE_URL_ENV = "GOOGLE_GEMINI_BASE_URL";
+
+function environmentValue(environment: NodeJS.ProcessEnv, name: string): string | undefined {
+  const entry = Object.entries(environment).find(([key]) => key.toUpperCase() === name);
+  return entry?.[1];
+}
+
+/**
+ * A LibraOS key goes only to the LibraOS Gateway. Its base URL is an environment variable a managed
+ * policy or the host can strip or replace, so without it the key would reach Google instead.
+ */
+export function antigravityGatewayKeyIssue(
+  auth: AntigravityAuthConfig,
+  environment: NodeJS.ProcessEnv,
+  instanceId?: ProviderInstanceId,
+): string | null {
+  const libraosKey =
+    instanceId === LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity || auth.apiKey.startsWith("lk_");
+  if (!libraosKey || auth.authMethod !== "gemini-api-key" || !auth.apiKey) return null;
+  const base = URL.parse(environmentValue(environment, GEMINI_BASE_URL_ENV) ?? "");
+  return base?.origin === libraosGatewayOrigin()
+    ? null
+    : `A LibraOS key is sent only to the LibraOS Gateway; set ${GEMINI_BASE_URL_ENV} to ${libraosGatewayOrigin()}, or sign in to LibraOS again.`;
+}
+
 export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string | null {
   switch (auth.authMethod) {
     case "oauth-personal":
@@ -210,7 +241,9 @@ function antigravityEnvironment(
   }
   // Put the GCP pair in settings.json because GOOGLE_API_KEY takes precedence in the environment.
   const credential =
-    auth.authMethod === "gemini-api-key" && auth.apiKey
+    auth.authMethod === "gemini-api-key" &&
+    auth.apiKey &&
+    antigravityGatewayKeyIssue(auth, baseEnv) === null
       ? { GEMINI_API_KEY: auth.apiKey }
       : auth.authMethod === "agent-platform" && auth.apiKey
         ? { GOOGLE_API_KEY: auth.apiKey }

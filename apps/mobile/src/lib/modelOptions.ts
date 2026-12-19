@@ -15,7 +15,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   isEndpointDecidedModel,
-  isLibraosGatewayInstanceId,
+  listsGatewayCatalog,
   libraosEnterpriseAgent,
   libraosEnterpriseRefuses,
   libraosGatewayOrigin,
@@ -226,7 +226,7 @@ function isDroppedGatewayModel(
 ): boolean {
   return (
     provider !== undefined &&
-    (isLibraosGatewayInstanceId(selection.instanceId) ||
+    (listsGatewayCatalog(selection.instanceId) ||
       provider.auth.endpoint === libraosGatewayOrigin() ||
       isEndpointDecidedModel(provider.auth, selection.model)) &&
     !provider.models.some((model) => model.slug === selection.model)

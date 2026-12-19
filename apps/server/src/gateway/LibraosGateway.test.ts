@@ -8,6 +8,8 @@ import {
   EnvironmentId,
   libraosOwnerCredits,
   type ManagedPolicyDocument,
+  ProviderDriverKind,
+  ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
@@ -74,7 +76,13 @@ const decodeClaudeSettings = Schema.decodeEffect(ClaudeSettings);
 const GOOD_KEY = "lk_good_key_0123456789";
 // A key the user put on the opencode Gateway agent instead of the connected one.
 const OWN_KEY = "lk_own_key_0123456789";
-const GATEWAY_INSTANCES = ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"];
+const GATEWAY_INSTANCES = [
+  "libraosClaude",
+  "libraosCodex",
+  "libraosOpencode",
+  "libraosPi",
+  "libraosAntigravity",
+];
 
 const SIGNED_IN_KEY = "lk_signed_in_key_0123456789";
 const SESSION_TOKEN = "session-token-kept-for-workspaces";
@@ -514,6 +522,16 @@ it.effect("connect keeps the key for agentd and the agents; disconnect removes i
       instanceId: GATEWAY_INSTANCE_IDS.pi,
       model: "default",
     });
+
+    // Antigravity reaches the Gateway's Gemini API with the key as a Gemini API key, beside the
+    // person's own Antigravity, which keeps its Google sign-in.
+    const antigravity = instances[GATEWAY_INSTANCE_IDS.antigravity];
+    assert.strictEqual(antigravity?.driver, "antigravity");
+    assert.strictEqual(antigravity?.displayName, "Antigravity · LibraOS");
+    assert.deepStrictEqual(antigravity?.config, { authMethod: "gemini-api-key", apiKey: GOOD_KEY });
+    assert.deepStrictEqual(antigravity?.environment, [
+      { name: "GOOGLE_GEMINI_BASE_URL", value: "https://api.libraos.com", sensitive: false },
+    ]);
 
     const disconnected = yield* gateway.disconnect;
     assert.notStrictEqual(yield* gateway.keyRevision, afterConnect);
@@ -1137,6 +1155,67 @@ it.effect("a key connected before the Gateway had Pi gets the Pi agent at start,
   }).pipe(Effect.provide(layer));
 });
 
+it.effect("a key connected before Antigravity · LibraOS gets it at start, once", () => {
+  const ownId = ProviderInstanceId.make("antigravity");
+  const ownAntigravity = {
+    driver: "antigravity" as never,
+    displayName: "Antigravity",
+    enabled: true,
+    config: { authMethod: "oauth-personal" },
+  };
+  const { secrets, layer, logs } = setup({
+    settings: {
+      providerInstances: {
+        ...Object.fromEntries(
+          gatewayProviderInstances(GOOD_KEY, [{ id: "openai/gpt-5.5" }], "/pi")
+            .filter(({ instanceId }) => instanceId !== GATEWAY_INSTANCE_IDS.antigravity)
+            .map(({ instanceId, instance }) => [instanceId, instance]),
+        ),
+        [ownId]: ownAntigravity,
+      },
+    },
+    holdStartup: true,
+  });
+  secrets.set("libraos-gateway-key", new TextEncoder().encode(GOOD_KEY));
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    yield* gateway.backfillAntigravity;
+    const instances = (yield* settings.getSettings).providerInstances;
+    assert.deepStrictEqual(instances[GATEWAY_INSTANCE_IDS.antigravity]?.config, {
+      authMethod: "gemini-api-key",
+      apiKey: GOOD_KEY,
+    });
+    // The person's own Antigravity keeps its Google sign-in.
+    assert.deepStrictEqual(instances[ownId]?.config, ownAntigravity.config);
+    assert.notInclude(logs.join("\n"), GOOD_KEY);
+
+    // Removed afterwards, it stays removed through later starts.
+    yield* settings.updateProviderInstance({
+      operation: "remove",
+      instanceId: GATEWAY_INSTANCE_IDS.antigravity,
+    });
+    yield* gateway.backfillAntigravity;
+    assert.notProperty(
+      (yield* settings.getSettings).providerInstances,
+      GATEWAY_INSTANCE_IDS.antigravity,
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("with no key connected, the Antigravity backfill adds nothing", () => {
+  const { layer } = setup({ holdStartup: true });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    yield* gateway.backfillAntigravity;
+    assert.notProperty(
+      (yield* settings.getSettings).providerInstances,
+      GATEWAY_INSTANCE_IDS.antigravity,
+    );
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("agents named as before 0.5.1 get the shorter name at start, once", () => {
   const named = (names: Record<string, string>) =>
     Object.fromEntries(
@@ -1170,6 +1249,7 @@ it.effect("agents named as before 0.5.1 get the shorter name at start, once", ()
       "Work Codex",
       "opencode · LibraOS",
       "Pi · LibraOS",
+      "Antigravity · LibraOS",
     ]);
 
     // A person who types the old name back afterwards keeps it through later starts.
@@ -1375,8 +1455,9 @@ it.effect("a sign-in the Gateway does not answer stands, and its agents come whe
       const { gatewayState, secrets, cloud, layer } = setup({
         holdStartup: true,
         beforeModels: () => Queue.offer(requests, undefined),
+        // The last agent the Gateway adds.
         onUpsert: (instanceId) =>
-          instanceId === GATEWAY_INSTANCE_IDS.pi
+          instanceId === GATEWAY_INSTANCE_IDS.antigravity
             ? Deferred.succeed(piAdded, undefined)
             : Effect.void,
       });
@@ -1440,6 +1521,45 @@ it.effect("a sign-in the Gateway does not answer stands, and its agents come whe
   }),
 );
 
+it.effect("a policy that leaves out Antigravity keeps the sign-in and the other agents", () => {
+  const { secrets, layer } = setup({
+    holdStartup: true,
+    policy: {
+      schemaVersion: 1,
+      organization: "Example Corp",
+      limits: {
+        providers: {
+          allowedDrivers: [
+            ProviderDriverKind.make("claudeAgent"),
+            ProviderDriverKind.make("codex"),
+            ProviderDriverKind.make("opencode"),
+            ProviderDriverKind.make("pi"),
+          ],
+        },
+      },
+    },
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    const connected = yield* gateway.connect(GOOD_KEY);
+    assert.isTrue(connected.connected);
+    const instances = (yield* settings.getSettings).providerInstances;
+    for (const id of GATEWAY_INSTANCES.filter((id) => id !== GATEWAY_INSTANCE_IDS.antigravity)) {
+      assert.property(instances, id);
+    }
+    assert.notProperty(instances, GATEWAY_INSTANCE_IDS.antigravity);
+
+    // Nor does a later start add it.
+    yield* gateway.backfillAntigravity;
+    assert.notProperty(
+      (yield* settings.getSettings).providerInstances,
+      GATEWAY_INSTANCE_IDS.antigravity,
+    );
+    assert.strictEqual(new TextDecoder().decode(secrets.get("libraos-gateway-key")), GOOD_KEY);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("a refresh adds the agents of a sign-in the Gateway did not answer", () => {
   const { gatewayState, layer } = setup();
   gatewayState.now = "down";
@@ -1490,6 +1610,12 @@ it.effect("signing in with models unknown retires the running Claude instance's 
     assert.deepStrictEqual(
       (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.claude],
       claude,
+    );
+    // Antigravity holds the key itself, so it takes the new one without waiting for the models.
+    assert.propertyVal(
+      (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.antigravity]?.config,
+      "apiKey",
+      SIGNED_IN_KEY,
     );
     assert.strictEqual(yield* gateway.keyRevision, 2);
 

@@ -93,6 +93,21 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
     );
   });
 
+  it("keeps Antigravity · LibraOS's cached catalog, which settings do not list", () => {
+    const instanceId = ProviderInstanceId.make("libraosAntigravity");
+    const driver = ProviderDriverKind.make("antigravity");
+    const cached = makeProvider(driver, {
+      instanceId,
+      models: [{ slug: "gemini-b", name: "Gemini B", isCustom: false, capabilities: null }],
+    });
+    const fallback = makeProvider(driver, { instanceId, status: "warning", models: [] });
+
+    assert.deepStrictEqual(
+      hydrateCachedProvider({ cachedProvider: cached, fallbackProvider: fallback }).models,
+      cached.models,
+    );
+  });
+
   it("shows a LibraOS Gateway agent only the key's models from its cached catalog", () => {
     const row = (slug: string, isCustom: boolean) =>
       ({ slug, name: slug, isCustom, capabilities: emptyCapabilities }) as const;

@@ -115,6 +115,7 @@ export const LIBRAOS_GATEWAY_INSTANCE_IDS = {
   codex: "libraosCodex",
   opencode: "libraosOpencode",
   pi: "libraosPi",
+  antigravity: "libraosAntigravity",
 } as const;
 
 export const isLibraosGatewayInstanceId = (instanceId: string): boolean =>
