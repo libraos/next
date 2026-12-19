@@ -59,8 +59,15 @@ const gatewayAgentsChecked = Atom.family((environmentId: EnvironmentId) =>
 // must not disagree until the status goes stale.
 const liveStatus = Atom.family((environmentId: EnvironmentId) => {
   const query = status({ environmentId, input: {} });
+  // The refresh rebuilds this atom, which subscribes again while the registry is still notifying,
+  // and the registry calls that new listener too: each check refreshes once, or the page hangs.
+  let refreshedFor: string | undefined;
   return Atom.make((get) => {
-    get.subscribe(gatewayAgentsChecked(environmentId), () => get.refresh(query));
+    get.subscribe(gatewayAgentsChecked(environmentId), (checked) => {
+      if (checked === refreshedFor) return;
+      refreshedFor = checked;
+      get.refresh(query);
+    });
     return get(query);
   }).pipe(Atom.withLabel(`environment-data:libraos-gateway:live-status:${environmentId}`));
 });

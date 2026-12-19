@@ -481,10 +481,14 @@ it("offers this computer's LibraOS models on a Cloud workspace without them; Sen
   await vi.waitFor(() => expect(pickerLabel()).toContain("Fable 5.2"));
   expect(cloud.launches).toHaveLength(0);
 
-  // The picker offers this computer's LibraOS models beside the workspace's own, and says the
-  // workspace needs its own sign-in for a subscription.
+  // The picker offers this computer's LibraOS models beside the workspace's own, and Codex's tab
+  // says the workspace needs its own sign-in for a subscription.
   await userEvent.click(document.querySelector("[data-chat-provider-model-picker]")!);
   await expect.element(page.getByRole("option", { name: /Fable 5\.2/ }).first()).toBeVisible();
+  await page
+    .getByRole("toolbar", { name: "Agents" })
+    .getByRole("button", { name: "Codex", exact: true })
+    .click();
   await expect
     .element(
       page.getByText(
