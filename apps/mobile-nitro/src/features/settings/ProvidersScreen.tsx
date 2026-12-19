@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { agentAccountActions } from "@t3tools/client-runtime/agentd/provider-account";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   isAtomCommandInterrupted,
@@ -154,9 +155,18 @@ function ProviderAccount(props: {
     !signedIn &&
     (provider.setup?.canAuthenticate === false ||
       (provider.driver === "acpRegistry" && state?.methods?.length === 0));
-  const canSignIn = !active && !needsExternalSetup && provider.enabled && provider.installed;
-  const canSignOut =
-    !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) === true;
+  // A key or endpoint set up for the agent outranks its sign-in, as on web (next#635).
+  const accountActions = agentAccountActions({
+    ...provider,
+    auth: { ...provider.auth, status: signedIn ? "authenticated" : provider.auth.status },
+  });
+  const canSignIn =
+    !active &&
+    !needsExternalSetup &&
+    accountActions.canSignIn &&
+    provider.enabled &&
+    provider.installed;
+  const canSignOut = !active && accountActions.canSignOut;
   const disabled = pending || authError !== null || discovering || state === null;
   const url: string | null =
     (interaction?.type === "browser" || interaction?.type === "deviceCode"

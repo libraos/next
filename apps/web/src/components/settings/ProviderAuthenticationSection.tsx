@@ -1,3 +1,4 @@
+import { agentAccountActions } from "@t3tools/client-runtime/agentd/provider-account";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import {
@@ -30,7 +31,6 @@ import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { readProviderAuthCallbackMode } from "./providerSignInRouting";
-import { agentAccountActions } from "../agentd/agentAccounts.logic";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 

@@ -698,6 +698,51 @@ it("names the key an agent runs on and offers no sign-out or account change for 
   expect(state.logout).not.toHaveBeenCalled();
 });
 
+it("shows the masked agent emails only on request, and never in a row's name", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada@claude.example",
+    }),
+  ]);
+  await using _screen = await render(<Footer />);
+  await button().click();
+  const claude = item("Claude Code: signed in");
+  await expect
+    .element(claude)
+    .toHaveTextContent(`Claude Code${redactedPlaceholder("ada@claude.example")}`);
+  await item("Show emails").click();
+  // The menu stays open, now with the address, which stays out of the row's accessible name.
+  await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
+  await expect.element(claude).toHaveAccessibleName("Claude Code: signed in");
+  await item("Hide emails").click();
+  await expect
+    .element(claude)
+    .toHaveTextContent(`Claude Code${redactedPlaceholder("ada@claude.example")}`);
+  expect(page.getByText("ada@claude.example").all()).toHaveLength(0);
+});
+
+it("keeps Change account and Sign out for a key Codex's own login stored", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  // The snapshot Codex reports after `codex login --with-api-key`: logout clears that key.
+  setAgents([
+    agent("codex", "codex", "Codex", {
+      status: "authenticated",
+      type: "apiKey",
+      label: "OpenAI API Key",
+      canLogout: true,
+    }),
+  ]);
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await item("Codex: signed in").click();
+  await expect.element(item("Change account")).toBeVisible();
+  await expect.element(item("Sign out").last()).toBeVisible();
+});
+
 it("keeps an agent signed in when its sign-out is not confirmed or not allowed", async () => {
   await reset();
   signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);

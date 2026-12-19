@@ -12,6 +12,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
+import { useState } from "react";
 
 import { ensureLocalApi } from "../../localApi";
 import { useEnvironment } from "../../state/environments";
@@ -57,6 +58,8 @@ export function SidebarAgentAccounts({
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const environmentLabel = useEnvironment(environmentId)?.label ?? gt`this computer`;
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
+  // Masked by default for screen sharing; shown only on request, for this open menu.
+  const [emailsShown, setEmailsShown] = useState(false);
   const agents = agentAccounts(
     providers,
     settings,
@@ -103,7 +106,7 @@ export function SidebarAgentAccounts({
           <T>Agent accounts</T>
         </MenuGroupLabel>
         {agents.map((agent) => {
-          // Masked as in Settings, and left out of the name, for screen sharing (next#635).
+          // Masked as in Settings unless shown below, and never in the name, for screen sharing (next#635).
           const label =
             agent.state === "signedIn"
               ? gt`${{ agent: agent.name }}: signed in`
@@ -112,8 +115,8 @@ export function SidebarAgentAccounts({
                 : gt`${{ agent: agent.name }}: sign-in status unknown`;
           const detail =
             agent.email !== null ? (
-              <span className="select-none blur-xs" aria-hidden>
-                {redactedPlaceholder(agent.email)}
+              <span className={emailsShown ? undefined : "select-none blur-xs"} aria-hidden>
+                {emailsShown ? agent.email : redactedPlaceholder(agent.email)}
               </span>
             ) : agent.configured && agent.credential !== null ? (
               agent.credential
@@ -175,6 +178,13 @@ export function SidebarAgentAccounts({
             </MenuSub>
           );
         })}
+        {agents.some((agent) => agent.email !== null) ? (
+          <MenuItem closeOnClick={false} onClick={() => setEmailsShown((shown) => !shown)}>
+            <span className="text-muted-foreground text-xs">
+              {emailsShown ? gt`Hide emails` : gt`Show emails`}
+            </span>
+          </MenuItem>
+        ) : null}
       </MenuGroup>
     </>
   );

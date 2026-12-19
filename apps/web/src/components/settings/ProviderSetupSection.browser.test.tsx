@@ -252,4 +252,32 @@ describe("Claude Account row", () => {
       expect.arrayContaining(["Change account", "Sign out"]),
     );
   });
+
+  it("keeps Change account and Sign out for a key Codex's own login stored", async () => {
+    resetSetup();
+    setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
+    await using screen = await renderAccount({
+      ...claude({
+        status: "authenticated",
+        type: "apiKey",
+        label: "OpenAI API Key",
+        canLogout: true,
+      }),
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: ProviderDriverKind.make("codex"),
+    });
+    expect(buttons(screen.container)).toEqual(
+      expect.arrayContaining(["Change account", "Sign out"]),
+    );
+  });
+
+  it("offers no Sign in while a configured endpoint's account check has not answered", async () => {
+    resetSetup();
+    setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
+    await using screen = await renderAccount(
+      claude({ status: "unknown", endpoint: "https://proxy.example" }),
+    );
+    expect(buttons(screen.container)).not.toContain("Sign in");
+    expect(buttons(screen.container)).not.toContain("Change account");
+  });
 });

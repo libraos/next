@@ -866,6 +866,41 @@ it.layer(
       }),
     );
 
+    it.effect("lets a key stored by Codex's own login be signed out, but no other key", () =>
+      Effect.gen(function* () {
+        const apiKey =
+          (input: Partial<CodexAppServerProviderSnapshot> = {}) =>
+          () =>
+            Effect.succeed(
+              makeCodexProbeSnapshot({
+                account: { account: { type: "apiKey" }, requiresOpenaiAuth: true },
+                ...input,
+              }),
+            );
+        const stored = yield* checkCodexProviderStatus(defaultCodexSettings, apiKey(), {});
+        assert.strictEqual(stored.auth.type, "apiKey");
+        // `account/logout` clears the key `account/login/start` stored.
+        assert.strictEqual(stored.auth.canLogout, true);
+        const fromEnvironment = yield* checkCodexProviderStatus(defaultCodexSettings, apiKey(), {
+          OPENAI_API_KEY: "sk-env",
+        });
+        assert.strictEqual(fromEnvironment.auth.canLogout, undefined);
+        const forEndpoint = yield* checkCodexProviderStatus(
+          defaultCodexSettings,
+          apiKey({ endpoint: "https://hub.example.com" }),
+          {},
+        );
+        assert.strictEqual(forEndpoint.auth.canLogout, undefined);
+        assert.strictEqual(forEndpoint.auth.endpoint, "https://hub.example.com");
+        const unreadRoute = yield* checkCodexProviderStatus(
+          defaultCodexSettings,
+          apiKey({ routeUnknown: true }),
+          {},
+        );
+        assert.strictEqual(unreadRoute.auth.canLogout, undefined);
+      }),
+    );
+
     it.effect("returns ready with unknown auth when app-server does not require OpenAI auth", () =>
       Effect.gen(function* () {
         const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
@@ -3832,6 +3867,27 @@ it.layer(
         assert.strictEqual(status.auth.type, "customEndpoint");
         assert.strictEqual(status.auth.label, "Custom API endpoint");
         assert.strictEqual(status.modelsIncomplete, true);
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
+    );
+
+    it.effect("keeps a configured endpoint when Claude's account check does not answer", () =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          () => Effect.undefined,
+          { ANTHROPIC_BASE_URL: "https://proxy.example/api" },
+        );
+        // Without the endpoint, the app would offer a CLI sign-in the endpoint overrides.
+        assert.strictEqual(status.auth.status, "unknown");
+        assert.strictEqual(status.auth.endpoint, "https://proxy.example");
       }).pipe(
         Effect.provide(
           layerMockSpawner((args) => {

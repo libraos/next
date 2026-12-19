@@ -1225,6 +1225,25 @@ function accountProbeStatus(
   return { status: "ready", auth };
 }
 
+/**
+ * An API key Codex stored at its own `codex login` (in the app or the CLI): `account/logout`
+ * clears it. A key from the environment or for a custom endpoint stays in use after a logout.
+ */
+function codexCliManagesApiKey(
+  snapshot: CodexAppServerProviderSnapshot,
+  environment: NodeJS.ProcessEnv,
+  managedAuth: ServerProvider["auth"] | undefined,
+): boolean {
+  return (
+    managedAuth === undefined &&
+    snapshot.account.account?.type === "apiKey" &&
+    snapshot.endpoint === undefined &&
+    snapshot.routeUnknown !== true &&
+    !environment.OPENAI_API_KEY?.trim() &&
+    !environment.CODEX_API_KEY?.trim()
+  );
+}
+
 const probeCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(function* (
   codexSettings: CodexSettings,
   probe: (input: {
@@ -1402,7 +1421,9 @@ const probeCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(function*
       status: snapshot.models === undefined ? "warning" : accountStatus.status,
       auth: snapshot.endpoint
         ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
-        : accountStatus.auth,
+        : codexCliManagesApiKey(snapshot, resolvedEnvironment, managedAuth)
+          ? { ...accountStatus.auth, canLogout: true }
+          : accountStatus.auth,
       ...(accountStatus.message
         ? { message: accountStatus.message }
         : snapshot.models === undefined

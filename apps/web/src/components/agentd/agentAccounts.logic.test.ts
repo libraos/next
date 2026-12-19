@@ -1,3 +1,4 @@
+import { agentAccountActions } from "@t3tools/client-runtime/agentd/provider-account";
 import {
   LIBRAOS_GATEWAY_INSTANCE_IDS,
   ProviderDriverKind,
@@ -6,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentAccountActions, agentAccounts } from "./agentAccounts.logic";
+import { agentAccounts } from "./agentAccounts.logic";
 
 const agent = (
   instanceId: string,
