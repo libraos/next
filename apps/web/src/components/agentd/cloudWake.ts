@@ -176,8 +176,17 @@ export async function wakeIfSaved(machine: CloudMachine): Promise<void> {
   if (state !== undefined && SAVED.has(state)) await wakeCloudMachine(machine);
 }
 
-// A queued Send goes out only as the person left it: an edit meanwhile keeps it for another Send.
-const watching = new Map<string, () => "ready" | "edited" | "attachments-cancelled">();
+/** The machine and project a new thread's draft is on; a thread's own never change. */
+const placeOf = (target: ComposerThreadTarget) => {
+  if (typeof target !== "string") return null;
+  const session = useComposerDraftStore.getState().getDraftSession(target);
+  return session === null ? "" : `${session.environmentId}\n${session.projectId}`;
+};
+
+// A queued Send goes out only as the person left it and where they sent it: an edit meanwhile
+// keeps it for another Send, and moving the new thread to another machine or project drops it,
+// as Run on does (core#2082). True when it may go out.
+const watching = new Map<string, () => boolean>();
 
 /**
  * Send in a thread whose workspace is saved: the draft stays in the composer, shown as queued,
@@ -189,7 +198,16 @@ export function queueSendOnWake(target: ComposerThreadTarget, machine: CloudMach
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchComposerSendEdits(target);
+  const place = placeOf(target);
+  const finishEdits = watchComposerSendEdits(target);
+  const stopWatchingPlace = useComposerDraftStore.subscribe(() => {
+    if (watching.get(key) === finishWatching && placeOf(target) !== place) dropQueuedSend(key);
+  });
+  const finishWatching = () => {
+    stopWatchingPlace();
+    const unedited = finishEdits() === "ready";
+    return unedited && placeOf(target) === place;
+  };
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
   void wakeCloudMachine(machine).then((error) => {
@@ -207,10 +225,13 @@ export function dropQueuedSend(key: string) {
   setKeyed("queued", key, null);
 }
 
-/** The machine is back and the composer can send: true when the draft is as it was at Send. */
+/**
+ * The machine is back and the composer can send: true when the draft is as it was at Send and
+ * still on the machine and project it was sent on.
+ */
 export function finishQueuedSend(key: string): boolean {
   const finishWatching = watching.get(key);
   watching.delete(key);
   setKeyed("queued", key, null);
-  return finishWatching?.() === "ready";
+  return finishWatching?.() === true;
 }

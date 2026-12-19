@@ -4,7 +4,9 @@ After the app restarted while a Cloud workspace was saved, Send in its threads (
 
 Now, while the thread's machine is a saved, saving, waking or failed-to-wake Cloud workspace (the states in which Send wakes it), Send is off with that reason only when the machine's host has answered without the scope (`useEnvironmentScopeDenied`). Otherwise Send queues the message and wakes the workspace as in core#2070, and the queued message goes once the machine is back and its host has answered with the scope. A host that answers without it ends the wait: the message stays in the composer and Send says why. Any other machine, and a Cloud workspace that is up, keep today's behaviour.
 
-Tests: `ChatView.runOnCloud.browser.test.tsx` covers a saved workspace whose machine hasn't answered (Send on, queued, wake asked for, sent only once the host answers) and one that answered without the scope (Send off with the reason, no wake). `mountSavedThread` takes the machine and hooks for the session answers.
+A queued Send goes only where it was sent: a new thread moved to another machine or project in Run on meanwhile drops it, the text stays in the composer, and only a new Send goes to the new machine (`cloudWake.ts`, ours), as Run on → Cloud does in `finishRunOn`. Without that, a Send let through before the workspace's host answered went to the machine picked meanwhile once it could send there.
+
+Tests: `ChatView.runOnCloud.browser.test.tsx` covers a saved workspace whose machine hasn't answered (Send on, queued, wake asked for, sent only once the host answers), one that answered without the scope (Send off with the reason, no wake), and a new thread moved to another machine while the workspace wakes, or once it is back but before its host has answered (the queued Send is dropped; only a new Send goes to the other machine). `mountSavedThread` takes the machine and hooks for the session answers.
 
 ## Upstream files changed
 

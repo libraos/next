@@ -206,6 +206,8 @@ setting itself.
   **Saved while idle** instead of reconnecting. Send a message, or choose **Wake** (or **Retry
   now**): your message waits as queued and goes out once the workspace is back. If the wake is
   refused, for example at the spending limit, the line says why and your message stays in the box.
+  If you move a new thread to another machine in **Run on** meanwhile, the message stays in the box
+  and goes nowhere until you send it again.
   The phone app doesn't wake a workspace yet: wake it from the computer first.
 - **Wake**, on a saved workspace's row, starts it again, and a workspace connected as a machine
   becomes reachable again.
