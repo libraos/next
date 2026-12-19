@@ -809,7 +809,24 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
   const version = versionMatch ? versionMatch[1] : undefined;
 
   const accountResponse = yield* client.request("account/read", {});
-  if (!accountResponse.account && accountResponse.requiresOpenaiAuth) {
+  // Optional discovery must finish before the outer timeout can discard the account result.
+  const deadlineMs = spawnedAtMs + input.probeTimeoutMs - CODEX_DISCOVERY_MARGIN_MS;
+  const readConfig = withCodexDiscoveryDeadline(
+    client.request("config/read", { includeLayers: false }),
+    deadlineMs,
+    CODEX_CONFIG_PROBE_TIMEOUT_MS,
+  ).pipe(
+    Effect.catch(() => Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined))),
+  );
+  // Without a login Codex still says it needs one, though a custom provider's env_key sends a key
+  // of its own: only a config naming no custom endpoint makes the missing login the answer.
+  const signedOutConfig =
+    !accountResponse.account && accountResponse.requiresOpenaiAuth ? yield* readConfig : undefined;
+  if (
+    !accountResponse.account &&
+    accountResponse.requiresOpenaiAuth &&
+    (signedOutConfig === undefined || codexCustomEndpoint(signedOutConfig.config) === undefined)
+  ) {
     return {
       account: accountResponse,
       version,
@@ -818,8 +835,6 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
     } satisfies CodexAppServerProviderSnapshot;
   }
 
-  // Optional discovery must finish before the outer timeout can discard the account result.
-  const deadlineMs = spawnedAtMs + input.probeTimeoutMs - CODEX_DISCOVERY_MARGIN_MS;
   const [skillsResponse, models, { config, nativeUsage, rateLimits }] = yield* Effect.all(
     [
       withCodexDiscoveryDeadline(client.request("skills/list", { cwds: [input.cwd] }), deadlineMs),
@@ -832,12 +847,7 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
           })
         : withCodexDiscoveryDeadline(requestAllCodexModels(client), deadlineMs),
       // The shared catalog must exclude config from the server's launch project.
-      withCodexDiscoveryDeadline(
-        client.request("config/read", { includeLayers: false }),
-        deadlineMs,
-        CODEX_CONFIG_PROBE_TIMEOUT_MS,
-      ).pipe(
-        Effect.catch(() => Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined))),
+      (signedOutConfig ? Effect.succeed(signedOutConfig) : readConfig).pipe(
         Effect.flatMap((config) => {
           // Only a confirmed native route may probe or publish the login's quota.
           const nativeUsage =
@@ -1186,7 +1196,7 @@ const makePendingCodexProvider = Effect.fn("CodexProvider.makePendingCodexProvid
 const quotePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
 
 function accountProbeStatus(
-  { account, rateLimits }: CodexAppServerProviderSnapshot,
+  { account, rateLimits, endpoint }: CodexAppServerProviderSnapshot,
   codexHome: string | undefined,
 ): {
   readonly status: Exclude<ServerProviderState, "disabled">;
@@ -1212,7 +1222,7 @@ function accountProbeStatus(
     return { status: "ready", auth };
   }
 
-  if (account.requiresOpenaiAuth) {
+  if (account.requiresOpenaiAuth && endpoint === undefined) {
     return {
       status: "error",
       auth: { status: "unauthenticated" },
@@ -1227,20 +1237,19 @@ function accountProbeStatus(
 
 /**
  * An API key Codex stored at its own `codex login` (in the app or the CLI): `account/logout`
- * clears it. A key from the environment or for a custom endpoint stays in use after a logout.
+ * clears it. app-server reports that stored login as its account and sends it to OpenAI even with
+ * OPENAI_API_KEY or CODEX_API_KEY in its environment, so only a custom endpoint's key outlasts a
+ * logout.
  */
 function codexCliManagesApiKey(
   snapshot: CodexAppServerProviderSnapshot,
-  environment: NodeJS.ProcessEnv,
   managedAuth: ServerProvider["auth"] | undefined,
 ): boolean {
   return (
     managedAuth === undefined &&
     snapshot.account.account?.type === "apiKey" &&
     snapshot.endpoint === undefined &&
-    snapshot.routeUnknown !== true &&
-    !environment.OPENAI_API_KEY?.trim() &&
-    !environment.CODEX_API_KEY?.trim()
+    snapshot.routeUnknown !== true
   );
 }
 
@@ -1421,7 +1430,7 @@ const probeCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(function*
       status: snapshot.models === undefined ? "warning" : accountStatus.status,
       auth: snapshot.endpoint
         ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
-        : codexCliManagesApiKey(snapshot, resolvedEnvironment, managedAuth)
+        : codexCliManagesApiKey(snapshot, managedAuth)
           ? { ...accountStatus.auth, canLogout: true }
           : accountStatus.auth,
       ...(accountStatus.message

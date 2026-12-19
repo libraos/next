@@ -713,14 +713,19 @@ it("shows the masked agent emails only on request, and never in a row's name", a
   await expect
     .element(claude)
     .toHaveTextContent(`Claude Code${redactedPlaceholder("ada@claude.example")}`);
+  await expect.element(claude).toHaveAccessibleName("Claude Code: signed in");
+  await expect.element(claude).toHaveAccessibleDescription("");
   await item("Show emails").click();
-  // The menu stays open, now with the address, which stays out of the row's accessible name.
+  // The menu stays open, now with the address: a screen reader hears it as the row's
+  // description, while the row's name stays free of it.
   await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
   await expect.element(claude).toHaveAccessibleName("Claude Code: signed in");
+  await expect.element(claude).toHaveAccessibleDescription("ada@claude.example");
   await item("Hide emails").click();
   await expect
     .element(claude)
     .toHaveTextContent(`Claude Code${redactedPlaceholder("ada@claude.example")}`);
+  await expect.element(claude).toHaveAccessibleDescription("");
   expect(page.getByText("ada@claude.example").all()).toHaveLength(0);
 });
 

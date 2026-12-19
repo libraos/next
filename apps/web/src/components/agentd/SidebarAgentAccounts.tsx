@@ -12,7 +12,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { ensureLocalApi } from "../../localApi";
 import { useEnvironment } from "../../state/environments";
@@ -60,6 +60,7 @@ export function SidebarAgentAccounts({
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
   // Masked by default for screen sharing; shown only on request, for this open menu.
   const [emailsShown, setEmailsShown] = useState(false);
+  const emailIdPrefix = useId();
   const agents = agentAccounts(
     providers,
     settings,
@@ -105,8 +106,11 @@ export function SidebarAgentAccounts({
         <MenuGroupLabel>
           <T>Agent accounts</T>
         </MenuGroupLabel>
-        {agents.map((agent) => {
+        {agents.map((agent, index) => {
           // Masked as in Settings unless shown below, and never in the name, for screen sharing (next#635).
+          // A shown address describes the row, so assistive technology reads it too.
+          const emailId =
+            emailsShown && agent.email !== null ? `${emailIdPrefix}-${index}` : undefined;
           const label =
             agent.state === "signedIn"
               ? gt`${{ agent: agent.name }}: signed in`
@@ -115,9 +119,13 @@ export function SidebarAgentAccounts({
                 : gt`${{ agent: agent.name }}: sign-in status unknown`;
           const detail =
             agent.email !== null ? (
-              <span className={emailsShown ? undefined : "select-none blur-xs"} aria-hidden>
-                {emailsShown ? agent.email : redactedPlaceholder(agent.email)}
-              </span>
+              emailId ? (
+                <span id={emailId}>{agent.email}</span>
+              ) : (
+                <span className="select-none blur-xs" aria-hidden>
+                  {redactedPlaceholder(agent.email)}
+                </span>
+              )
             ) : agent.configured && agent.credential !== null ? (
               agent.credential
             ) : agent.state === "signedIn" ? (
@@ -135,7 +143,12 @@ export function SidebarAgentAccounts({
           );
           if (!canManage) {
             return (
-              <MenuItem key={agent.instanceId} aria-label={label} disabled>
+              <MenuItem
+                key={agent.instanceId}
+                aria-label={label}
+                aria-describedby={emailId}
+                disabled
+              >
                 {text}
                 {agent.state === "signInRequired" && !agent.configured ? (
                   <span className="ms-auto shrink-0 ps-4 text-muted-foreground text-xs">
@@ -151,6 +164,7 @@ export function SidebarAgentAccounts({
               <MenuItem
                 key={agent.instanceId}
                 aria-label={label}
+                aria-describedby={emailId}
                 onClick={() => openAgent(agent.instanceId)}
               >
                 {text}
@@ -164,7 +178,9 @@ export function SidebarAgentAccounts({
           }
           return (
             <MenuSub key={agent.instanceId}>
-              <MenuSubTrigger aria-label={label}>{text}</MenuSubTrigger>
+              <MenuSubTrigger aria-label={label} aria-describedby={emailId}>
+                {text}
+              </MenuSubTrigger>
               <MenuSubPopup className="w-48">
                 <MenuItem onClick={() => openAgent(agent.instanceId)}>
                   <T>Change account</T>
