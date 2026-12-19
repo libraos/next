@@ -55,10 +55,41 @@ export const WorkspaceHostRecord = Schema.Struct({
   revoke: Schema.Literals(["none", "pending", "stuck"]),
   /** The Gateway key this sign-in made for the server inside, revoked before the sign-in ends. */
   gatewayKeyId: Schema.optionalKey(Schema.String),
-  /** LibraOS Engine inside runs its workers on that key: this computer set it, and clears it. */
+  /** Keys it made before, out of use: each id stays until Console confirms that key revoked. */
+  oldGatewayKeyIds: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** LibraOS Engine inside may run its workers on that key: this computer set it, and clears it. */
   workersKey: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkspaceHostRecord = typeof WorkspaceHostRecord.Type;
+
+/** Every Gateway key a record names, each still to revoke before its sign-in ends. */
+const gatewayKeyIdsOf = (record: WorkspaceHostRecord): ReadonlyArray<string> => [
+  ...(record.gatewayKeyId === undefined ? [] : [record.gatewayKeyId]),
+  ...(record.oldGatewayKeyIds ?? []),
+];
+
+/** The record naming a key out of use, still to revoke; as it is when there is none. */
+export const withOldGatewayKey = (
+  record: WorkspaceHostRecord,
+  keyId: string | undefined,
+): WorkspaceHostRecord =>
+  keyId === undefined || record.oldGatewayKeyIds?.includes(keyId)
+    ? record
+    : { ...record, oldGatewayKeyIds: [...(record.oldGatewayKeyIds ?? []), keyId] };
+
+/** The record once Console confirms a key revoked. */
+export const withoutGatewayKey = (
+  record: WorkspaceHostRecord,
+  keyId: string,
+): WorkspaceHostRecord => {
+  const { gatewayKeyId, oldGatewayKeyIds, ...rest } = record;
+  const old = (oldGatewayKeyIds ?? []).filter((id) => id !== keyId);
+  return {
+    ...rest,
+    ...(gatewayKeyId === undefined || gatewayKeyId === keyId ? {} : { gatewayKeyId }),
+    ...(old.length === 0 ? {} : { oldGatewayKeyIds: old }),
+  };
+};
 
 const recordName = (name: string) => `libraos-workspace-host-${name}`;
 const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(WorkspaceHostRecord));
@@ -733,7 +764,7 @@ export const recordToken = Effect.fn("WorkspaceRelay.recordToken")(function* (
 
 /** The name, on Console's API keys page, of the Gateway key a record still names, if any. */
 export const heldGatewayKey = (name: string, record: WorkspaceHostRecord) =>
-  record.gatewayKeyId === undefined ? undefined : workspaceGatewayKeyName(workspaceOfKey(name));
+  gatewayKeyIdsOf(record).length === 0 ? undefined : workspaceGatewayKeyName(workspaceOfKey(name));
 
 export type RevokeAttempt =
   | { readonly kind: "revoked"; readonly keyLeft?: string }
@@ -755,23 +786,22 @@ export const revokeAttempt = Effect.fn("WorkspaceRelay.revokeAttempt")(function*
   const token = yield* recordToken(name, record);
   if (token === "unreachable") return { kind: "retry", afterSeconds: 0 } satisfies RevokeAttempt;
   if (token === "expired") return { kind: "stuck", record } satisfies RevokeAttempt;
-  // The Gateway key goes first: once the sign-in is out, nothing here can revoke it. Its id goes
+  // The Gateway keys go first: once the sign-in is out, nothing here can revoke them. An id goes
   // only once Console confirms; a refusal keeps it for the next try, and the host goes all the same.
   let kept = token.record;
   let refused = false;
-  if (kept.gatewayKeyId !== undefined) {
+  for (const keyId of gatewayKeyIdsOf(kept)) {
     const revoked = yield* revokeWorkspaceGatewayKey({
       consoleUrl: record.consoleUrl,
       accessToken: token.token,
-      keyId: kept.gatewayKeyId,
+      keyId,
     });
     if (revoked === "retry") return { kind: "retry", afterSeconds: 0 } satisfies RevokeAttempt;
     if (revoked === "revoked") {
-      const { gatewayKeyId: _revoked, ...withoutKey } = kept;
-      yield* writeWorkspaceHost(name, withoutKey);
-      kept = withoutKey;
+      kept = withoutGatewayKey(kept, keyId);
+      yield* writeWorkspaceHost(name, kept);
     }
-    refused = revoked === "refused";
+    if (revoked === "refused") refused = true;
   }
   const keyLeft = heldGatewayKey(name, kept);
   const retry = (afterSeconds: number): RevokeAttempt =>

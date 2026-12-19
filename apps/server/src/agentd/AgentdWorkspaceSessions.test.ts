@@ -1107,6 +1107,64 @@ describe("AgentdWorkspaceSessions machine", () => {
       }).pipe(Effect.scoped),
   );
 
+  it.effect.each(["disconnect", "remove"] as const)(
+    "keeps a replaced key until LibraOS confirms it revoked, and revokes it on %s",
+    (end) =>
+      Effect.gen(function* () {
+        const { run, remove, consoleRelay, secrets, home } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        NodeFS.rmSync(NodePath.join(home, "workers-signed-in"));
+        // LibraOS doesn't answer as the old key is revoked: its id stays, kept across restarts.
+        consoleRelay.refuseGatewayKeyDeletes(503);
+        expect(yield* run("gateway")).toMatchObject({ gateway: "given", workers: "set" });
+        expect(consoleRelay.requests).toContain("DELETE /v1/gateway-keys/gk1");
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", oldGatewayKeyIds: ["gk1"] });
+        const ended = yield* end === "disconnect" ? run("disconnect") : remove();
+        expect(ended.kind).toBe(end === "disconnect" ? "disconnected" : "removed");
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: true },
+          { id: "gk2", revoked: true },
+        ]);
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        expect(record(secrets)).toBeNull();
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["answers", "doesn't answer"] as const)(
+    "takes back a workers key Engine may have kept without answering, keeping its id until LibraOS confirms it revoked, when the clear %s",
+    (clear) =>
+      Effect.gen(function* () {
+        const { run, consoleRelay, secrets, home } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        // Engine keeps the key, and its answer is lost; so is the first clear's, if asked.
+        let engine = FAKE_MACHINE_ENGINE.replace(
+          'else fs.writeFileSync("workers-key", stdin.trim());',
+          'else { fs.writeFileSync("workers-key", stdin.trim()); process.exit(1); }',
+        );
+        if (clear === "doesn't answer")
+          engine = engine.replace(
+            'if (rest.includes("--clear")) fs.rmSync',
+            'if (rest.includes("--clear") && !fs.existsSync("cleared-once")) { fs.writeFileSync("cleared-once", ""); process.exit(1); }\n    if (rest.includes("--clear")) fs.rmSync',
+          );
+        NodeFS.writeFileSync(NodePath.join(home, "workspace"), engine);
+        consoleRelay.refuseGatewayKeyDeletes(503);
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(consoleRelay.requests).toContain("DELETE /v1/gateway-keys/gk1");
+        const file = NodePath.join(home, "workers-key");
+        expect(NodeFS.existsSync(file)).toBe(clear === "doesn't answer");
+        const kept = record(secrets);
+        expect(kept).toMatchObject({ oldGatewayKeyIds: ["gk1"], revoke: "none" });
+        expect(kept?.gatewayKeyId).toBeUndefined();
+        expect(kept?.workersKey).toBe(clear === "doesn't answer" ? true : undefined);
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(NodeFS.existsSync(file)).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
   it.effect(
     "gives only the workers a key beside the person's own, revoking one Engine refused, and clears it on Remove",
     () =>
