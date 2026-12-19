@@ -8,6 +8,7 @@ import {
   EnvironmentId,
   libraosOwnerCredits,
   type ManagedPolicyDocument,
+  ProviderDriverKind,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -1526,7 +1527,16 @@ it.effect("a policy that leaves out Antigravity keeps the sign-in and the other 
     policy: {
       schemaVersion: 1,
       organization: "Example Corp",
-      limits: { providers: { allowedDrivers: ["claudeAgent", "codex", "opencode", "pi"] } },
+      limits: {
+        providers: {
+          allowedDrivers: [
+            ProviderDriverKind.make("claudeAgent"),
+            ProviderDriverKind.make("codex"),
+            ProviderDriverKind.make("opencode"),
+            ProviderDriverKind.make("pi"),
+          ],
+        },
+      },
     },
   });
   return Effect.gen(function* () {
