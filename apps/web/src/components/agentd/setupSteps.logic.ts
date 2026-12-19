@@ -99,21 +99,24 @@ export function resolveSetupSteps(facts: SetupStepFacts, choices: SetupStepChoic
 
 /** Codex lists the skills it ships (system) and an administrator's (admin); neither was chosen here. */
 const BUILT_IN_SKILL_SCOPES: ReadonlySet<string> = new Set(["system", "admin"]);
+/** OpenCode 2 lists the skills it ships (opencode, report) with no scope, under this path. */
+const OPENCODE_BUILT_IN_SKILL_PATH = "/builtin/";
+
+const isBuiltInSkill = (skill: Pick<ServerProviderSkill, "scope" | "path">) =>
+  skill.scope === undefined
+    ? skill.path.startsWith(OPENCODE_BUILT_IN_SKILL_PATH)
+    : BUILT_IN_SKILL_SCOPES.has(skill.scope);
 
 export function hasAddedSkill(
   providers: ReadonlyArray<
     Pick<ServerProvider, "enabled"> & {
-      readonly skills: ReadonlyArray<Pick<ServerProviderSkill, "enabled" | "scope">>;
+      readonly skills: ReadonlyArray<Pick<ServerProviderSkill, "enabled" | "scope" | "path">>;
     }
   >,
 ) {
   return providers.some(
     (provider) =>
-      provider.enabled &&
-      provider.skills.some(
-        (skill) =>
-          skill.enabled && (skill.scope === undefined || !BUILT_IN_SKILL_SCOPES.has(skill.scope)),
-      ),
+      provider.enabled && provider.skills.some((skill) => skill.enabled && !isBuiltInSkill(skill)),
   );
 }
 

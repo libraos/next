@@ -152,8 +152,8 @@ describe("resolveSetupSteps", () => {
   });
 
   it("counts skills done once an agent has one someone added, not only the ones it ships", () => {
-    const skill = (scope: string | undefined, enabled = true) =>
-      scope === undefined ? { enabled } : { enabled, scope };
+    const skill = (scope: string | undefined, enabled = true, path = "/skills/a/SKILL.md") =>
+      scope === undefined ? { enabled, path } : { enabled, scope, path };
     expect(hasAddedSkill([])).toBe(false);
     expect(hasAddedSkill([{ enabled: true, skills: [skill("system"), skill("admin")] }])).toBe(
       false,
@@ -162,6 +162,23 @@ describe("resolveSetupSteps", () => {
     expect(hasAddedSkill([{ enabled: false, skills: [skill("user")] }])).toBe(false);
     expect(hasAddedSkill([{ enabled: true, skills: [skill("repo")] }])).toBe(true);
     expect(hasAddedSkill([{ enabled: true, skills: [skill(undefined)] }])).toBe(true);
+    // OpenCode 2 ships these with no scope; only the path says they are its own.
+    const openCodeShipped = [
+      skill(undefined, true, "/builtin/opencode.md"),
+      skill(undefined, true, "/builtin/report.md"),
+    ];
+    expect(hasAddedSkill([{ enabled: true, skills: openCodeShipped }])).toBe(false);
+    expect(
+      hasAddedSkill([
+        {
+          enabled: true,
+          skills: [
+            ...openCodeShipped,
+            skill(undefined, true, "/work/.opencode/skills/plum/SKILL.md"),
+          ],
+        },
+      ]),
+    ).toBe(true);
 
     const step = resolveSetupSteps(
       { ...nothing, skillsInstalled: true },
