@@ -1,5 +1,7 @@
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdWorkspaceState, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdWorkspaceState, EnvironmentId, ModelSelection } from "@t3tools/contracts";
+import * as Equal from "effect/Equal";
+import type { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -183,15 +185,27 @@ const placeOf = (target: ComposerThreadTarget) => {
   return session === null ? "" : `${session.environmentId}\n${session.projectId}`;
 };
 
+/** The composer's multiple-model choice, kept apart from its draft (`draftFanoutSelectionsAtom`). */
+export type ModelSelections = Atom.Atom<ReadonlyArray<ModelSelection> | null>;
+
 /**
- * Watches a Send queued while its machine gets ready (a wake, its LibraOS models), from Send on.
- * The check it returns is true when the Send may go out: the draft is as the person left it, and a
- * new thread is still on the machine and project it was sent on. Moving the new thread calls
- * `moved` at once: only a new Send goes to the new place, as in Run on (core#2082).
+ * Watches a Send queued while its machine gets ready (a wake, its LibraOS models). Its check is true
+ * when the draft, and the models it goes to, are as at Send and a new thread is where it was sent.
+ * Moving the new thread calls `moved` at once: only a new Send goes there, as in Run on (core#2082).
  */
-export function watchQueuedSend(target: ComposerThreadTarget, moved: () => void): () => boolean {
+export function watchQueuedSend(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  moved: () => void,
+): () => boolean {
   const place = placeOf(target);
   const finishEdits = watchComposerSendEdits(target);
+  let chosen = appAtomRegistry.get(selections);
+  let rechosen = false;
+  const stopWatchingChoice = appAtomRegistry.subscribe(selections, (next) => {
+    rechosen ||= !Equal.equals(chosen, next);
+    chosen = next;
+  });
   const stopWatchingPlace = useComposerDraftStore.subscribe(() => {
     if (placeOf(target) === place) return;
     stopWatchingPlace();
@@ -199,7 +213,8 @@ export function watchQueuedSend(target: ComposerThreadTarget, moved: () => void)
   });
   return () => {
     stopWatchingPlace();
-    return finishEdits() === "ready" && placeOf(target) === place;
+    stopWatchingChoice();
+    return finishEdits() === "ready" && !rechosen && placeOf(target) === place;
   };
 }
 
@@ -211,12 +226,16 @@ const watching = new Map<string, () => boolean>();
  * while the workspace wakes. A failed wake leaves it there, with the reason on the banner.
  * False when there is nothing to send.
  */
-export function queueSendOnWake(target: ComposerThreadTarget, machine: CloudMachine): boolean {
+export function queueSendOnWake(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  machine: CloudMachine,
+): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchQueuedSend(target, () => dropQueuedSend(key));
+  const finishWatching = watchQueuedSend(target, selections, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
   void wakeCloudMachine(machine).then((error) => {

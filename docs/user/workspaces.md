@@ -115,7 +115,8 @@ connected with an older Next, or whose key was revoked) gets one when Next reach
 **Wake**, or when it comes back after the connection dropped. On a Cloud workspace the model picker
 always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending
 gets it its key first, then sends with the model you chose. If you move a new thread to another
-machine in **Run on** meanwhile, the message stays in the box until you send it again.
+machine in **Run on** or change its models meanwhile, the message stays in the box until you send
+it again.
 The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
 revoke it. **Disconnect** revokes it too; if LibraOS refuses, the workspace's row names the key
@@ -208,8 +209,8 @@ setting itself.
   **Saved while idle** instead of reconnecting. Send a message, or choose **Wake** (or **Retry
   now**): your message waits as queued and goes out once the workspace is back. If the wake is
   refused, for example at the spending limit, the line says why and your message stays in the box.
-  If you move a new thread to another machine in **Run on** meanwhile, the message stays in the box
-  and goes nowhere until you send it again.
+  If you move a new thread to another machine in **Run on** or change its models meanwhile, the
+  message stays in the box and goes nowhere until you send it again.
   The phone app doesn't wake a workspace yet: wake it from the computer first.
 - **Wake**, on a saved workspace's row, starts it again, and a workspace connected as a machine
   becomes reachable again.

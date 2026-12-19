@@ -12,6 +12,7 @@ import {
   dropQueuedSend,
   finishQueuedSend,
   isSavedMachine,
+  type ModelSelections,
   queueSendOnWake,
   replacesUnavailableBanner,
   useCloudWakeStore,
@@ -21,11 +22,13 @@ import {
 /**
  * A thread whose machine is a saved Cloud workspace: its own banner, with Wake, in place of the
  * reconnecting one, and a Send that wakes the workspace and goes out once it is back. `ready`
- * says the composer can send now; `changed` says the draft was edited meanwhile.
+ * says the composer can send now; `changed` says the draft, or the models it goes to
+ * (`selections`), changed meanwhile.
  */
 export function useWakeOnSend(input: {
   readonly machine: CloudMachine | null;
   readonly draftTarget: ComposerThreadTarget;
+  readonly selections: ModelSelections;
   readonly ready: boolean;
   readonly send: () => void;
   readonly changed: () => void;
@@ -35,7 +38,7 @@ export function useWakeOnSend(input: {
   readonly intercept: () => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
-  const { machine, draftTarget, ready, send, changed } = input;
+  const { machine, draftTarget, selections, ready, send, changed } = input;
   const gt = useGT();
   const key = composerTargetKey(draftTarget);
   const queued = useCloudWakeStore((state) => state.queued[key]);
@@ -54,7 +57,7 @@ export function useWakeOnSend(input: {
   const saved = isSavedMachine(machine);
   const intercept = () => {
     if (queued !== undefined) return true;
-    return saved && queueSendOnWake(draftTarget, machine);
+    return saved && queueSendOnWake(draftTarget, selections, machine);
   };
   if (!replacesUnavailableBanner(machine, wake))
     return { sendWakes: false, intercept, bannerItem: null };

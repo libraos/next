@@ -3168,6 +3168,7 @@ export default function ChatView(props: ChatViewProps) {
     borrowed: cloudGateway.borrowed,
     selectedInstanceId: activeProviderInstanceId,
     draftTarget: composerDraftTarget,
+    selections: fanoutSelectionsAtom,
     ready: machineSendReady,
     send: sendNow,
     changed: draftChangedWhilePreparing,
@@ -3187,6 +3188,7 @@ export default function ChatView(props: ChatViewProps) {
   const wakeOnSend = useWakeOnSend({
     machine: cloudMachine,
     draftTarget: composerDraftTarget,
+    selections: fanoutSelectionsAtom,
     ready: machineSendReady,
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,

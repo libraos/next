@@ -36,7 +36,7 @@ import {
   withGatewayInstances,
 } from "./cloudGateway.logic";
 import { cloudMachinesAtom } from "./cloudMachines";
-import { reconnect, watchQueuedSend } from "./cloudWake";
+import { type ModelSelections, reconnect, watchQueuedSend } from "./cloudWake";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
 /** A Cloud workspace's machine here, and the environment beside LibraOS Engine that keeps it. */
@@ -223,12 +223,16 @@ function finishQueuedSend(key: string): boolean {
 }
 
 /** Send with a LibraOS model the workspace lacks: the draft stays, queued, while it gets them. */
-function queueSendForGateway(target: ComposerThreadTarget, machine: GatewayMachine): boolean {
+function queueSendForGateway(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  machine: GatewayMachine,
+): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchQueuedSend(target, () => dropQueuedSend(key));
+  const finishWatching = watchQueuedSend(target, selections, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, ready: false });
   void provisionGateway(machine).then((error) => {
@@ -243,7 +247,8 @@ function queueSendForGateway(target: ComposerThreadTarget, machine: GatewayMachi
 /**
  * A composer on a Cloud workspace with one of this computer's LibraOS models chosen that the
  * workspace lacks: Send gets the workspace its key, then goes out with that model, never another.
- * `selectedInstanceId` is the composer's model's provider now; `ready`, that it can send.
+ * `selectedInstanceId` is the composer's model's provider now; `selections`, its multiple-model
+ * choice; `ready`, that it can send.
  */
 export function useGatewayOnSend(input: {
   readonly environmentId: EnvironmentId | null;
@@ -251,6 +256,7 @@ export function useGatewayOnSend(input: {
   readonly borrowed: ReadonlySet<string>;
   readonly selectedInstanceId: string | null;
   readonly draftTarget: ComposerThreadTarget;
+  readonly selections: ModelSelections;
   readonly ready: boolean;
   readonly send: () => void;
   readonly changed: () => void;
@@ -258,7 +264,7 @@ export function useGatewayOnSend(input: {
   readonly intercept: (selection: ModelSelection | null) => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
-  const { borrowed, draftTarget, ready, send, changed } = input;
+  const { borrowed, draftTarget, selections, ready, send, changed } = input;
   const gt = useGT();
   const navigate = useNavigate();
   const machine = useGatewayMachine(input.environmentId);
@@ -280,7 +286,7 @@ export function useGatewayOnSend(input: {
   const intercept = (selection: ModelSelection | null) => {
     if (queued !== undefined) return true;
     if (machine === null || selection === null || !borrowed.has(selection.instanceId)) return false;
-    return queueSendForGateway(draftTarget, machine);
+    return queueSendForGateway(draftTarget, selections, machine);
   };
   if (machine === null || (queued === undefined && !pending) || provision === undefined)
     return { intercept, bannerItem: null };
