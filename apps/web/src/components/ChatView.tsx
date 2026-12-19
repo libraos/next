@@ -86,6 +86,7 @@ import {
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
 import { useMissingProviderBanner } from "./agentd/useMissingProviderBanner";
+import type { RunOnEnd } from "./agentd/cloudRun";
 import { useRunOnSend } from "./agentd/useRunOnSend";
 import { useCloudMachine } from "./agentd/cloudWake";
 import {
@@ -3154,12 +3155,14 @@ export default function ChatView(props: ChatViewProps) {
     noteThreadSend(activeThreadRef, isWorking);
     void onSend();
   };
-  const draftChangedWhilePreparing = (end: "edited" | "unavailable" = "edited") =>
+  const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") =>
     setThreadError(
       activeThread?.id ?? null,
       end === "unavailable"
         ? gt`The model you chose isn’t available on your cloud workspace right now, so your message wasn’t sent. Choose a model and send again.`
-        : gt`Draft changed while preparing this message. Review it and send again.`,
+        : end === "unavailable-there"
+          ? gt`The model you chose isn’t available on that machine right now, so your message wasn’t sent. Choose a model and send again.`
+          : gt`Draft changed while preparing this message. Review it and send again.`,
     );
   // agentd: a queued Send goes only to the models it was sent to, never a fallback (core#2082).
   const composerSendsTo = () => {
@@ -3191,7 +3194,10 @@ export default function ChatView(props: ChatViewProps) {
   const runOnSend = useRunOnSend({
     draftId,
     project: activeProject ?? null,
-    ready: draftSendReady,
+    selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
+    // agentd: as a queued wake, it waits for the host's answer; a refusal ends the wait (core#2082).
+    ready: draftSendReady && (canOperateThread || operateScopeDenied),
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
   });

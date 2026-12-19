@@ -19,6 +19,7 @@ import {
   type ScopedProjectRef,
 } from "@t3tools/contracts";
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { msg } from "gt-react";
 import { create } from "zustand";
@@ -39,6 +40,7 @@ import { projectEnvironment } from "../../state/projects";
 import { environmentShell } from "../../state/shell";
 import { vcsEnvironment } from "../../state/vcs";
 import { projectSubdirectory } from "../AddProjectToMachineDialog";
+import { carryFanoutSelections } from "../chat/useDraftEnvironmentRouting";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import {
   CLOUD_ACCOUNTS_KEY,
@@ -56,6 +58,7 @@ import {
   placeProject,
 } from "./cloudRun.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
+import type { QueuedSendEnd } from "./cloudWake";
 import {
   connectWorkspaceMachine,
   workspaceConnectCommands,
@@ -129,14 +132,30 @@ function setKeyed<K extends "targets" | "progress">(
   });
 }
 
+/** The provider and model of each, which a Send's models must keep to go out. */
+export const modelsKey = (models: ReadonlyArray<ModelSelection>) =>
+  models.map((each) => `${each.instanceId}\n${each.model}`).join("\n\n");
+
+/** What a Send goes to: the composer's multiple-model choice, and the models it resolves. */
+export interface SentTo {
+  readonly choice: ReadonlyArray<ModelSelection> | null;
+  readonly models: ReadonlyArray<ModelSelection>;
+}
+
+/** How a Send that waited for its target ends; `unavailable-there` is on a machine, not Cloud. */
+export type RunOnEnd = QueuedSendEnd | "unavailable-there";
+
 /**
  * A Send waiting for its target to get ready. It goes out only to the project it was readied
  * for and as the person left it: a new choice in Run on drops it, and an edit meanwhile keeps
- * the edit and needs another Send, as the composer does while it routes a send.
+ * the edit and needs another Send, as the composer does while it routes a send. It also goes
+ * only to the models it was sent to, never a fallback there (core#2082).
  */
 interface PendingSend {
   finishWatching: () => "ready" | "edited" | "attachments-cancelled";
   projectRef: ScopedProjectRef | null;
+  readonly sentTo: SentTo | null;
+  readonly cloud: boolean;
 }
 const pendingSends = new Map<DraftId, PendingSend>();
 
@@ -505,15 +524,20 @@ export async function startRunOn(input: {
   readonly source: EnvironmentProject;
   /** The model the composer showed when the person sent; null when it showed none. */
   readonly selection?: ModelSelection | null;
+  readonly sentTo?: SentTo;
 }) {
   const { draftId, engine, source } = input;
   const selection = input.selection?.instanceId && input.selection.model ? input.selection : null;
   const target = useRunOnStore.getState().targets[draftId];
   if (!target) return;
   dropPendingSend(draftId);
+  const sentTo = input.sentTo ?? null;
   const pending: PendingSend = {
     finishWatching: watchComposerSendEdits(draftId),
     projectRef: null,
+    // With no model at Send, the machine's own default applies there (`start` below).
+    sentTo: selection === null && sentTo?.choice == null ? null : sentTo,
+    cloud: target.kind === "cloud",
   };
   pendingSends.set(draftId, pending);
   // The person chose another target meanwhile: this run's steps no longer touch the draft.
@@ -545,6 +569,8 @@ export async function startRunOn(input: {
           // A home folder with no repository has no branch to start from. Read from the source:
           // a new project's repository identity can reach this app after the project does.
           const repository = remoteUrlOf(source) !== "";
+          const before = drafts.getDraftSession(draftId);
+          if (before !== null) carryFanoutSelections(before, projectRef.environmentId);
           drafts.setDraftThreadContext(draftId, {
             projectRef,
             branch: repository ? (drafts.getDraftSession(draftId)?.branch ?? null) : null,
@@ -578,20 +604,27 @@ export async function startRunOn(input: {
 }
 
 /**
- * The draft is on its new machine and the composer can send: the progress line goes. True when
- * it may go out now; false when it was edited or moved meanwhile, and waits for another Send.
+ * The draft is on its new machine and the composer can send: the progress line goes. Ready when
+ * it may go out now, to `now` (what the composer sends to there); otherwise it waits for another
+ * Send: edited, rechosen or moved meanwhile, or its models resolve to others there.
  */
-export function finishRunOn(draftId: DraftId): boolean {
+export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
   const pending = pendingSends.get(draftId);
   pendingSends.delete(draftId);
   useRunOnStore.setState({ resend: null });
   setKeyed("progress", draftId, null);
-  if (pending?.projectRef == null) return false;
+  if (pending?.projectRef == null) return "edited";
   const unedited = pending.finishWatching() === "ready";
   const session = useComposerDraftStore.getState().getDraftSession(draftId);
-  return (
-    unedited &&
-    session?.environmentId === pending.projectRef.environmentId &&
-    session.projectId === pending.projectRef.projectId
-  );
+  if (
+    !unedited ||
+    session?.environmentId !== pending.projectRef.environmentId ||
+    session.projectId !== pending.projectRef.projectId
+  )
+    return "edited";
+  const { sentTo } = pending;
+  if (sentTo === null) return "ready";
+  if (!Equal.equals(sentTo.choice, now.choice)) return "edited";
+  if (modelsKey(sentTo.models) === modelsKey(now.models)) return "ready";
+  return pending.cloud ? "unavailable" : "unavailable-there";
 }

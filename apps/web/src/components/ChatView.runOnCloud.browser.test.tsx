@@ -1082,16 +1082,19 @@ const LIBRAOS_CLAUDE = {
 /**
  * A new thread on a saved workspace's project, as after a restart (no earlier test used its id), and
  * a build box with the same repository. With `models` the workspace lacks the LibraOS agent until
- * `giveKey` (core#2078); with `branch` the thread starts from it, so it can go to several models.
+ * `giveKey` (core#2078); with `branch` the thread starts from it, so it can go to several models;
+ * with `elsewhere` it starts on the build box's copy of the project instead.
  */
 async function newThreadOnSavedWorkspace({
   id,
   models,
   branch = null,
+  elsewhere = false,
 }: {
   readonly id: string;
   readonly models: boolean;
   readonly branch?: string | null;
+  readonly elsewhere?: boolean;
 }) {
   const saved = EnvironmentId.make(`environment-cloud-left-${id}`);
   const other = EnvironmentId.make(`environment-build-box-${id}`);
@@ -1114,21 +1117,22 @@ async function newThreadOnSavedWorkspace({
     unavailableProviders.delete(saved);
     forgetCloudMachine("cloud");
     useCloudGatewayStore.setState({ provisions: {}, queued: {} });
+    useRunOnStore.setState({ targets: {}, progress: {}, resend: null, confirming: null });
+    localStorage.removeItem("libraos:run-on-cloud:v1");
   });
-  if (models)
-    stack.use(
-      answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) =>
-        input.action === "gateway"
-          ? Effect.promise(() => giveKey.promise).pipe(
-              Effect.map(() => {
-                hiddenProviders.delete(saved);
-                machines.drop.get(saved)?.();
-                return { kind: "gateway", name: "cloud", gateway: "given" };
-              }),
-            )
-          : Effect.succeed({ kind: "status", name: "cloud", environmentId: saved }),
-      ),
-    );
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) =>
+      input.action === "gateway"
+        ? Effect.promise(() => giveKey.promise).pipe(
+            Effect.map(() => {
+              hiddenProviders.delete(saved);
+              machines.drop.get(saved)?.();
+              return { kind: "gateway", name: "cloud", gateway: "given" };
+            }),
+          )
+        : Effect.succeed({ kind: "status", name: "cloud", environmentId: saved }),
+    ),
+  );
   if (branch !== null) {
     stack.use(
       answerRpc(WS_METHODS.subscribeVcsStatus, () =>
@@ -1178,7 +1182,7 @@ async function newThreadOnSavedWorkspace({
   await act(async () => {
     draftId =
       (
-        await createNewThreadHandler(router)(scopeProjectRef(saved, WIDGET), {
+        await createNewThreadHandler(router)(scopeProjectRef(elsewhere ? other : saved, WIDGET), {
           envMode: "local",
           ...(branch === null ? {} : { branch }),
         })
@@ -1187,7 +1191,7 @@ async function newThreadOnSavedWorkspace({
   if (draftId === null) throw new Error("No draft opened");
   const opened: DraftId = draftId;
   const draftOn = () => useComposerDraftStore.getState().getDraftSession(opened)?.environmentId;
-  expect(draftOn()).toBe(saved);
+  expect(draftOn()).toBe(elsewhere ? other : saved);
   machines.offline.add(saved);
   machines.drop.get(saved)?.();
   await vi.waitFor(() => expect(readEnvironment(saved)?.connection.phase).not.toBe("connected"));
@@ -1208,7 +1212,13 @@ async function newThreadOnSavedWorkspace({
       agentdEnvironment.workspaces({ environmentId: ENVIRONMENT_ID, input: {} }),
     ),
   );
-  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+  if (elsewhere)
+    await vi.waitFor(() =>
+      expect(page.getByTestId("composer-editor").element().getAttribute("contenteditable")).toBe(
+        "true",
+      ),
+    );
+  else await expect.element(page.getByText("Saved while idle")).toBeVisible();
   const app = stack.move();
   return {
     saved,
@@ -1216,6 +1226,7 @@ async function newThreadOnSavedWorkspace({
     cloud,
     sessions,
     giveKey: () => giveKey.resolve(),
+    opened,
     draftOn,
     [Symbol.asyncDispose]: () => app.disposeAsync(),
   };
@@ -1396,6 +1407,144 @@ it.each([
     await vi.waitFor(() => expect(readEnvironment(app.saved)?.connection.phase).toBe("connected"));
     await page.getByRole("button", { name: "Submit message", exact: true }).click();
     await vi.waitFor(() => expect(launchedOn).toEqual([{ machine: app.saved, text, ...sentWith }]));
+  },
+);
+
+it.each([
+  { when: "its provider back but not ready", sentWith: GPT, unavailable: true },
+  {
+    when: "its provider back but not ready, the other way round",
+    sentWith: FABLE,
+    unavailable: true,
+  },
+  {
+    when: "its provider back but not ready, from another machine's draft",
+    sentWith: GPT,
+    unavailable: true,
+    elsewhere: true,
+  },
+  { when: "a second model added while it wakes", sentWith: GPT, added: FABLE },
+  { when: "its provider ready", sentWith: GPT },
+  { when: "its provider ready, and its host answering last", sentWith: GPT, grantLast: true },
+] as const)(
+  "Run on → Cloud on a saved workspace sends only to the models it was sent to, once its host allows it: $when",
+  async (input) => {
+    const { when, sentWith } = input;
+    const unavailable = "unavailable" in input;
+    const added = "added" in input ? input.added : null;
+    await using app = await newThreadOnSavedWorkspace({
+      id: `run-on-${when.replaceAll(/\W+/g, "-")}`,
+      models: false,
+      branch: added === null ? null : "main",
+      elsewhere: "elsewhere" in input,
+    });
+    if (sentWith === FABLE)
+      useComposerDraftStore
+        .getState()
+        .setModelSelection(
+          app.opened,
+          { instanceId: ProviderInstanceId.make(FABLE.instance), model: FABLE.model },
+          { explicit: true },
+        );
+    // Engine's status of the workspace's machine, which Run on waits for once it is woken.
+    const status = Promise.withResolvers<void>();
+    using _status = answerRpc(WS_METHODS.agentdWorkspaceMachine, () =>
+      Effect.promise(() => status.promise).pipe(
+        Effect.as({ kind: "status", name: "cloud", environmentId: app.saved }),
+      ),
+    );
+    // Cloud chosen again in Run on: its steps take the Send, not the wake's queue.
+    await pickCloud(app.opened);
+    const text = "Only for the model I chose";
+    await type(text);
+    const picker = () => document.querySelector("[data-chat-provider-model-picker]")!;
+    expect(picker().getAttribute("aria-label")).toContain(
+      sentWith === FABLE ? "Fable 5.2" : "GPT-5.5",
+    );
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(app.cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]),
+    );
+    expect(useCloudWakeStore.getState().queued).toEqual({});
+
+    if (added !== null) {
+      await userEvent.click(picker());
+      await page
+        .getByRole("option", { name: /Fable 5\.2/ })
+        .first()
+        .click({ modifiers: ["Shift"] });
+      await userEvent.keyboard("{Escape}");
+    }
+    // The workspace lists the provider but not ready yet, as a server does while it loads it.
+    if (unavailable) unavailableProviders.set(app.saved, [sentWith.instance]);
+    if (!("grantLast" in input)) app.sessions.serve();
+    app.cloud.control.woken.resolve(null);
+    await vi.waitFor(() => expect(app.cloud.control.state).toBe("running"));
+    await runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, app.saved, {
+      reportFailure: false,
+    });
+    // Back with its providers, and (unless it answers last) its host's answer, before Run on goes on.
+    await vi.waitFor(() => {
+      expect(readEnvironment(app.saved)?.connection.phase).toBe("connected");
+      if (!("grantLast" in input))
+        expect(readEnvironmentScope(app.saved, AuthOrchestrationOperateScope)).toBe(true);
+    });
+    status.resolve();
+
+    if ("grantLast" in input) {
+      // The project is there and the draft on it, but the host hasn't said what it may do.
+      await vi.waitFor(() => {
+        expect(app.draftOn()).toBe(app.saved);
+        expect(useRunOnStore.getState().progress[app.opened]?.step ?? "send").toBe("send");
+      });
+      expect(launchedOn).toEqual([]);
+      app.sessions.serve();
+    }
+    if (!unavailable && added === null) {
+      // One Send, one launch, with the model it was sent with.
+      await vi.waitFor(() =>
+        expect(launchedOn).toEqual([{ machine: app.saved, text, ...sentWith }]),
+      );
+      return;
+    }
+
+    const notSent = page.getByText(
+      unavailable
+        ? "The model you chose isn’t available on your cloud workspace right now, so your message wasn’t sent. Choose a model and send again."
+        : "Draft changed while preparing this message. Review it and send again.",
+    );
+    await vi.waitFor(() =>
+      expect(notSent.elements().length > 0 || launchedOn.length > 0).toBe(true),
+    );
+    expect(launchedOn).toEqual([]);
+    await expect.element(notSent).toBeVisible();
+    expect(composerText()).toBe(text);
+
+    // Only a new Send goes out: to both once the person sent to both, else once it is ready.
+    if (unavailable) {
+      unavailableProviders.delete(app.saved);
+      machines.drop.get(app.saved)?.();
+      await vi.waitFor(() =>
+        expect(
+          appAtomRegistry
+            .get(serverEnvironment.providersValueAtom(app.saved))
+            ?.find((provider) => provider.instanceId === sentWith.instance)?.availability,
+        ).not.toBe("unavailable"),
+      );
+      await vi.waitFor(() =>
+        expect(readEnvironment(app.saved)?.connection.phase).toBe("connected"),
+      );
+    }
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(launchedOn).toEqual(
+        [sentWith, ...(added === null ? [] : [added])].map((sent) => ({
+          machine: app.saved,
+          text,
+          ...sent,
+        })),
+      ),
+    );
   },
 );
 

@@ -18,7 +18,7 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
-import { waitForEnvironment, wakeCloudWorkspace } from "./cloudRun";
+import { modelsKey, waitForEnvironment, wakeCloudWorkspace } from "./cloudRun";
 
 /** A thread's machine that is one of this computer's Cloud workspaces, as the gateway last said. */
 export interface CloudMachine {
@@ -191,11 +191,6 @@ export type ModelSelections = Atom.Atom<ReadonlyArray<ModelSelection> | null>;
 /** The models a Send goes to now, as the composer resolves them against its machine's providers. */
 export type SendsTo = () => ReadonlyArray<ModelSelection>;
 
-const modelsOf = (sendsTo: SendsTo) =>
-  sendsTo()
-    .map((each) => `${each.instanceId}\n${each.model}`)
-    .join("\n\n");
-
 /**
  * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; or its machine
  * came back without one of its models ready, and the composer now resolves another one.
@@ -214,7 +209,7 @@ export function watchQueuedSend(
   moved: () => void,
 ): () => QueuedSendEnd {
   const place = placeOf(target);
-  const models = modelsOf(sendsTo);
+  const models = modelsKey(sendsTo());
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
   let rechosen = false;
@@ -231,7 +226,7 @@ export function watchQueuedSend(
     stopWatchingPlace();
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
-    return modelsOf(sendsTo) === models ? "ready" : "unavailable";
+    return modelsKey(sendsTo()) === models ? "ready" : "unavailable";
   };
 }
 
