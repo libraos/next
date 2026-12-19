@@ -1,5 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
+  AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -49,7 +51,8 @@ const state = vi.hoisted(() => {
     providersAtom: null as unknown,
     logout: vi.fn(),
     confirm: vi.fn(),
-    canManageProviders: true,
+    /** The scopes each environment's session grants; any other environment grants none. */
+    grants: {} as Record<string, ReadonlyArray<string>>,
   };
 });
 
@@ -110,7 +113,8 @@ vi.mock(import("../../state/server"), async (original) => {
 });
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
-  useEnvironmentScope: (() => state.canManageProviders) as never,
+  useEnvironmentScope: ((environmentId: string | null, scope: string) =>
+    environmentId !== null && (state.grants[environmentId] ?? []).includes(scope)) as never,
 }));
 vi.mock(import("../../state/use-atom-command"), async (original) => {
   const { serverEnvironment } = await import("../../state/server");
@@ -138,6 +142,7 @@ import {
 import { toastManager } from "../ui/toast";
 import { TooltipProvider } from "../ui/tooltip";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { redactedPlaceholder } from "../settings/RedactedSensitiveText";
 import { SidebarAccountMenu } from "./SidebarAccountMenu";
 
 const agent = (
@@ -214,7 +219,7 @@ async function reset() {
   state.disconnect.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
   state.signInStart.mockReset().mockResolvedValue(undefined);
   state.gatewayError = null;
-  state.canManageProviders = true;
+  state.grants = { "env-1": [AuthOrchestrationReadScope, AuthProvidersManageScope] };
   state.logout.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
   state.confirm.mockReset().mockResolvedValue(true);
   setAgents([]);
@@ -583,15 +588,14 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
   await using screen = await render(<Footer />);
   await button().click();
   await expect.element(page.getByText("Agent accounts", { exact: true })).toBeVisible();
-  const claude = page.getByRole("menuitem", {
-    name: "Claude Code: signed in as ada.lovelace.analytical.engine@claude.example",
-  });
+  const claude = item("Claude Code: signed in");
   await expect.element(claude).toBeVisible();
-  await expect
-    .element(claude)
-    .toHaveTextContent("Claude Codeada.lovelace.analytical.engine@claude.example");
+  // The address is masked, as in Settings, and stays out of the row's name.
+  const masked = redactedPlaceholder("ada.lovelace.analytical.engine@claude.example");
+  await expect.element(claude).toHaveTextContent(`Claude Code${masked}`);
+  expect(page.getByText("ada.lovelace.analytical.engine@claude.example").all()).toHaveLength(0);
   // A long address wraps instead of being cut at the menu's width.
-  const address = claude.getByText("ada.lovelace.analytical.engine@claude.example").element();
+  const address = claude.getByText(masked).element();
   expect(address.scrollWidth).toBeLessThanOrEqual(address.clientWidth);
   await expect.element(item("Codex: sign-in required")).toBeVisible();
   await expect.element(item("Codex: sign-in required")).toHaveTextContent("CodexSign in");
@@ -636,7 +640,11 @@ it("lists each agent's own account, signs out of it here and leads to sign-in an
 
 it("shows each agent's account but no actions to someone who can't manage providers", async () => {
   await reset();
-  state.canManageProviders = false;
+  // A reader of env-1, and a manager only of another environment the menu must not consult.
+  state.grants = {
+    "env-1": [AuthOrchestrationReadScope],
+    "env-2": [AuthOrchestrationReadScope, AuthProvidersManageScope],
+  };
   state.canChange = false;
   signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
   setAgents([
@@ -652,8 +660,11 @@ it("shows each agent's account but no actions to someone who can't manage provid
   const opencode = item("OpenCode: sign-in status unknown");
   await expect.element(opencode).toHaveTextContent("OpenCodeSign-in status unknown");
   await expect.element(opencode).toHaveAttribute("aria-disabled", "true");
-  const claude = item("Claude Code: signed in as ada@claude.example");
-  await expect.element(claude).toHaveTextContent("Claude Codeada@claude.example");
+  const claude = item("Claude Code: signed in");
+  await expect
+    .element(claude)
+    .toHaveTextContent(`Claude Code${redactedPlaceholder("ada@claude.example")}`);
+  expect(page.getByText("ada@claude.example").all()).toHaveLength(0);
   await expect.element(claude).toHaveAttribute("aria-disabled", "true");
   const codex = item("Codex: sign-in required");
   await expect.element(codex).toHaveTextContent("CodexNeeds sign-in");
@@ -662,6 +673,29 @@ it("shows each agent's account but no actions to someone who can't manage provid
   expect(page.getByText("Sign in", { exact: true }).all()).toHaveLength(0);
   expect(item("Sign out").all()).toHaveLength(0);
   expect(screen.router?.state.location.pathname).not.toBe("/settings/providers");
+});
+
+it("names the key an agent runs on and offers no sign-out or account change for it", async () => {
+  await reset();
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  // Claude with ANTHROPIC_API_KEY set: its CLI login could be cleared while the key stays in use.
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      type: "apiKey",
+      label: "Claude API Key",
+    }),
+  ]);
+  await using screen = await render(<Footer />);
+  await button().click();
+  const claude = item("Claude Code: signed in");
+  await expect.element(claude).toHaveTextContent("Claude CodeClaude API Key");
+  await claude.click();
+  expect(item("Change account").all()).toHaveLength(0);
+  expect(item("Sign out").all()).toHaveLength(0);
+  // It opens the provider's settings, where the key is set.
+  expect(screen.router?.state.location.search).toMatchObject({ instanceId: "claudeAgent" });
+  expect(state.logout).not.toHaveBeenCalled();
 });
 
 it("keeps an agent signed in when its sign-out is not confirmed or not allowed", async () => {

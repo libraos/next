@@ -30,6 +30,7 @@ import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { readProviderAuthCallbackMode } from "./providerSignInRouting";
+import { agentAccountActions } from "../agentd/agentAccounts.logic";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 
@@ -80,6 +81,11 @@ export function ProviderAuthenticationSection({
     !signedIn &&
     (provider.setup?.canAuthenticate === false ||
       (provider.driver === "acpRegistry" && auth?.methods?.length === 0));
+  // Also stands in for an unknown status the finished sign-in above has since proven.
+  const accountActions = agentAccountActions({
+    ...provider,
+    auth: { ...provider.auth, status: signedIn ? "authenticated" : provider.auth.status },
+  });
   const usesCredentials =
     provider.driver === "antigravity" &&
     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
@@ -99,11 +105,13 @@ export function ProviderAuthenticationSection({
       ? gt`Signed in.`
       : isDiscovering
         ? gt`Discovering sign-in methods…`
-        : needsExternalSetup
-          ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
-          : usesCredentials
-            ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
-            : gt`Sign in on ${{ environment: environmentLabel }}.`;
+        : accountActions.configured
+          ? gt`Runs on the key or endpoint set for this provider, not a sign-in.`
+          : needsExternalSetup
+            ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
+            : usesCredentials
+              ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
+              : gt`Sign in on ${{ environment: environmentLabel }}.`;
   const statusMessage = auth?.phase === "failed" ? auth.message : null;
   const disabled = readOnly || pending || query.error !== null || isDiscovering;
   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
@@ -303,7 +311,7 @@ export function ProviderAuthenticationSection({
               >
                 <T>Cancel</T>
               </Button>
-            ) : !active && !needsExternalSetup && provider.setup?.canAuthenticate !== false ? (
+            ) : !active && !needsExternalSetup && accountActions.canSignIn ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -334,7 +342,7 @@ export function ProviderAuthenticationSection({
                       : gt`Sign in`}
               </Button>
             ) : null}
-            {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
+            {!active && signedIn && accountActions.canSignOut ? (
               <Button
                 size="sm"
                 variant="ghost"

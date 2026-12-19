@@ -3937,6 +3937,31 @@ it.layer(
         assert.strictEqual(status.status, "ready");
         assert.strictEqual(status.auth.status, "authenticated");
         assert.strictEqual(status.auth.label, "Claude API Key");
+        // The key comes from the environment, so `claude auth logout` would not stop its use.
+        assert.strictEqual(status.auth.canLogout, undefined);
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
+    );
+
+    it.effect("lets a Console login's managed key be signed out", () =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          claudeCapabilities({
+            tokenSource: "none",
+            apiKeySource: "/login managed key",
+            apiProvider: "firstParty",
+          }),
+        );
+        assert.strictEqual(status.auth.type, "apiKey");
+        assert.strictEqual(status.auth.canLogout, true);
       }).pipe(
         Effect.provide(
           layerMockSpawner((args) => {

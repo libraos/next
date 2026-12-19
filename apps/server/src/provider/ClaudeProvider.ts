@@ -1049,6 +1049,10 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
         ...(capabilities.email ? { email: capabilities.email } : {}),
         ...(capabilities.workspaceId ? { workspaceId: capabilities.workspaceId } : {}),
         ...(authMetadata ? authMetadata : {}),
+        // A Console login's key reads as an API key, but `claude auth logout` does clear it.
+        ...(authMetadata?.type === "apiKey" && capabilities.apiKeySource === "/login managed key"
+          ? { canLogout: true }
+          : {}),
       },
       ...(versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
       usageLimits: resetCredits ? { ...usageLimits, resetCredits } : usageLimits,

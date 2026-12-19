@@ -11,7 +11,7 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 import { ensureLocalApi } from "../../localApi";
 import { useEnvironment } from "../../state/environments";
@@ -29,6 +29,7 @@ import {
 } from "../ui/menu";
 import { useSidebarMobile } from "../ui/sidebar";
 import { toastManager } from "../ui/toast";
+import { redactedPlaceholder } from "../settings/RedactedSensitiveText";
 import { agentAccounts } from "./agentAccounts.logic";
 
 const NO_ENVIRONMENT = Atom.make(null);
@@ -36,7 +37,8 @@ const NO_ENVIRONMENT = Atom.make(null);
 /**
  * The account menu's Agent accounts: each coding agent's own sign-in, whatever the LibraOS Gateway
  * says. A signed-in agent signs out here or opens its provider's Account row to change account; one
- * that needs sign-in opens that row. Without the right to manage providers the rows only show status.
+ * that needs sign-in opens that row. One on a configured key or endpoint only shows it and opens its
+ * settings. Without the right to manage providers the rows only show status.
  */
 export function SidebarAgentAccounts({
   environmentId,
@@ -55,7 +57,12 @@ export function SidebarAgentAccounts({
   const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const environmentLabel = useEnvironment(environmentId)?.label ?? gt`this computer`;
   const logout = useAtomCommand(serverEnvironment.logoutProviderAuth);
-  const agents = agentAccounts(providers, settings, resolveProviderInstanceDisplayName);
+  const agents = agentAccounts(
+    providers,
+    settings,
+    resolveProviderInstanceDisplayName,
+    useMessages(),
+  );
   // Phones manage agent accounts in Settings, as the mobile apps do (next#564).
   if (isMobile || environmentId === null || agents.length === 0) return null;
 
@@ -96,21 +103,25 @@ export function SidebarAgentAccounts({
           <T>Agent accounts</T>
         </MenuGroupLabel>
         {agents.map((agent) => {
+          // Masked as in Settings, and left out of the name, for screen sharing (next#635).
           const label =
             agent.state === "signedIn"
-              ? agent.email === null
-                ? gt`${{ agent: agent.name }}: signed in`
-                : gt`${{ agent: agent.name }}: signed in as ${{ email: agent.email }}`
+              ? gt`${{ agent: agent.name }}: signed in`
               : agent.state === "signInRequired"
                 ? gt`${{ agent: agent.name }}: sign-in required`
                 : gt`${{ agent: agent.name }}: sign-in status unknown`;
           const detail =
-            agent.email ??
-            (agent.state === "signedIn"
-              ? gt`Signed in`
-              : agent.state === "unknown"
-                ? gt`Sign-in status unknown`
-                : null);
+            agent.email !== null ? (
+              <span className="select-none blur-xs" aria-hidden>
+                {redactedPlaceholder(agent.email)}
+              </span>
+            ) : agent.configured && agent.credential !== null ? (
+              agent.credential
+            ) : agent.state === "signedIn" ? (
+              gt`Signed in`
+            ) : agent.state === "unknown" ? (
+              gt`Sign-in status unknown`
+            ) : null;
           const text = (
             <span className="min-w-0 flex-1">
               <span className="block truncate">{agent.name}</span>
@@ -123,7 +134,7 @@ export function SidebarAgentAccounts({
             return (
               <MenuItem key={agent.instanceId} aria-label={label} disabled>
                 {text}
-                {agent.state === "signInRequired" ? (
+                {agent.state === "signInRequired" && !agent.configured ? (
                   <span className="ms-auto shrink-0 ps-4 text-muted-foreground text-xs">
                     {gt`Needs sign-in`}
                   </span>
@@ -131,7 +142,8 @@ export function SidebarAgentAccounts({
               </MenuItem>
             );
           }
-          if (agent.state !== "signedIn") {
+          // A key or endpoint set up for the agent outranks its sign-in: only its settings change it.
+          if (agent.state !== "signedIn" || agent.configured) {
             return (
               <MenuItem
                 key={agent.instanceId}
@@ -139,7 +151,7 @@ export function SidebarAgentAccounts({
                 onClick={() => openAgent(agent.instanceId)}
               >
                 {text}
-                {agent.state === "signInRequired" ? (
+                {agent.state === "signInRequired" && !agent.configured ? (
                   <span className="ms-auto shrink-0 ps-4 text-warning-foreground text-xs">
                     {gt`Sign in`}
                   </span>
