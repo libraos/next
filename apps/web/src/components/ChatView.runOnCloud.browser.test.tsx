@@ -198,11 +198,6 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, driver) };
 });
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 machines.unavailable = () =>
   new ConnectionTransientError({ reason: "remote-unavailable", detail: "Workspace saved" });
 

@@ -1,6 +1,5 @@
 import type { ExpoConfig } from "expo/config";
 
-import desktopPackage from "../desktop/package.json";
 import { BRAND_ASSET_PATHS } from "../../scripts/lib/brand-assets.ts";
 import { HOSTED_RELAY_ENABLED } from "../../packages/shared/src/hostedRelay.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
@@ -238,13 +237,15 @@ const clerkPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 // CI numbers each store build with its run; the stores refuse a build number they have seen.
 const buildNumber = repoEnv.T3CODE_MOBILE_BUILD_NUMBER?.trim() || undefined;
 
+const microphonePermission =
+  "Allow T3 Code to use your microphone for voice input and video recording.";
+
 const config: ExpoConfig = {
   name: variant.appName,
   slug: "libraos-next",
   platforms: ["ios", "android"],
   scheme: variant.scheme,
-  // Store builds follow the desktop release unless T3CODE_MOBILE_VERSION pins a version.
-  version: repoEnv.T3CODE_MOBILE_VERSION ?? desktopPackage.version,
+  version: repoEnv.T3CODE_MOBILE_VERSION ?? "2.6.2",
   runtimeVersion: {
     // Skip costly fingerprinting on dev launches; preview and production OTAs require matching native projects.
     policy: runtimeVersionPolicy,
@@ -409,7 +410,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow LibraOS Next to use your microphone for voice input.",
+        microphonePermission,
         recordAudioAndroid: true,
         enableBackgroundPlayback: true,
         enableBackgroundRecording: false,
@@ -419,10 +420,10 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow LibraOS Next to use your camera to scan pairing QR codes and take photos to attach.",
-        microphonePermission: false,
+          "Allow LibraOS Next to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        microphonePermission,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
     [
@@ -430,7 +431,7 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow LibraOS Next to use your microphone for voice input.",
+        microphonePermission,
       },
     ],
     [
@@ -439,6 +440,17 @@ const config: ExpoConfig = {
         backgroundColor: "#ffffff",
         dark: {
           backgroundColor: "#0a0a0a",
+        },
+        // The welcome animation starts from this exact frame (WelcomeIntro). The legacy
+        // full-screen mode is the only way to fit it to the screen width.
+        ios: {
+          image: "./assets/splash/welcome-light.png",
+          resizeMode: "contain",
+          enableFullScreenImage_legacy: true,
+          dark: {
+            image: "./assets/splash/welcome-dark.png",
+            backgroundColor: "#000000",
+          },
         },
       },
     ],

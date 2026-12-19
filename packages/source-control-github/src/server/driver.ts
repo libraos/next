@@ -12,6 +12,7 @@ import { HttpClient } from "effect/http";
 
 import { definition } from "../shared/definition.ts";
 
+import * as GitHubAgentEnvironment from "./gitHubAgentEnvironment.ts";
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubMediaFetch from "./gitHubMediaFetch.ts";
@@ -126,6 +127,7 @@ const makeInstance = Effect.gen(function* () {
       isRepositoryStarred: makeIsRepositoryStarred,
       starRepository: makeStarRepository,
       repositoryCredential: makeRepositoryCredential,
+      agentEnvironment: GitHubAgentEnvironment.make,
     }),
     services,
   );

@@ -9,4 +9,4 @@ Issue: a cloud task LibraOS Engine ran from an upload of the local checkout come
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/*.json`: the card's and the review dialog's new copy, translated where the locale has its neighbours; a duplicated "Check failed" key collapsed onto its translation.
+- `apps/web/src/i18n/translations/*.json`: the card's and the review dialog's new copy, translated where the locale has its neighbours; a duplicated "Check failed" key collapsed onto its translation. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

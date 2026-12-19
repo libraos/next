@@ -14,7 +14,7 @@ as a second subprotocol, `libraos-relay.token.<token>`, beside `libraos-relay.1`
 the token from the header or from that subprotocol, and the header wins when both are sent. It
 refuses a request that offers two token subprotocols, and never reads a token from the URL. It
 selects only `libraos-relay.1`, so the token is never echoed back. The test relay in
-`apps/server/src/agentd/relay/testRelay.ts` does the same as the Computing Gateway relay
+`apps/server/src/agentd/relay/testRelay.ts` does the same as the Computing Gateway relay. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 (`docs/api.md` there). The Noise tunnel is unchanged, so the relay still sees only ciphertext.
 
 The hosted `/pair` page now stays up after it takes the one-time token out of the address, so a
@@ -29,14 +29,14 @@ file above, and `packages/relay-session`.
   the `RelayRouteKeys` capability over it, moved from mobile.
 - `apps/web/src/lib/runtime.ts`: the HTTP client and the WebSocket constructor carry relay addresses
   through the relay.
-- `apps/web/src/connection/platform.ts`: provides `RelayRouteKeys`.
-- `apps/web/src/components/auth/PairingRouteSurface.tsx`: pairs a hosted link with a relay route
+- `apps/web/src/connection/platform.ts`: provides `RelayRouteKeys`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/auth/PairingRouteSurface.tsx`: pairs a hosted link with a relay route. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   through it, strips the route from the address, and explains a mixed-content or relay failure.
-- `apps/web/src/components/settings/AddEnvironmentDialog.tsx`: a pasted link with a relay route pairs
+- `apps/web/src/components/settings/AddEnvironmentDialog.tsx`: a pasted link with a relay route pairs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   as a whole link, so its route is kept.
 - `apps/web/src/hostedPairing.ts`, `hostedPairing.test.ts`: the `/pair` page stays up after its token
   is stripped.
 - `apps/web/src/components/auth/PairingRouteSurface.browser.test.tsx`: the hosted pairing mock gets
   `markHostedPairingSubmitted`.
-- `apps/web/src/i18n/translations/*.json`: the new strings.
-- `docs/user/remote-access.md`: a browser pairs through the relay as well.
+- `apps/web/src/i18n/translations/*.json`: the new strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/remote-access.md`: a browser pairs through the relay as well. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

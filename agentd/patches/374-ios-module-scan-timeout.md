@@ -12,5 +12,5 @@ that finishes in time behaves as before.
 - `patches/expo-modules-autolinking@58.1.0.patch`: new, `timeout: 5000` to `60000` in
   `build/platforms/apple/moduleScanner.js` and its `src` twin. Drop it when upstream's Expo raises or
   removes that limit.
-- `pnpm-workspace.yaml`: the patch listed under `patchedDependencies`.
-- `pnpm-lock.yaml`: its hash, from `vp i`.
+- `pnpm-workspace.yaml`: the patch listed under `patchedDependencies`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `pnpm-lock.yaml`: its hash, from `vp i`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

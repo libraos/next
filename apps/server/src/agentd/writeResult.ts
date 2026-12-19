@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Effect's FileSystem removes a folder only with what it holds; an emptied one needs rmdir.
+// oxlint-disable effecttsgo/node-builtin-import -- Effect's FileSystem removes a folder only with what it holds; an emptied one needs rmdir.
 import * as NodeFSP from "node:fs/promises";
 
 import * as SecureRandom from "effect/crypto/SecureRandom";

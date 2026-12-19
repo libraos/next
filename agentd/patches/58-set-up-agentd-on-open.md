@@ -10,15 +10,15 @@ New, ours:
 
 Upstream files changed (fewest lines):
 
-- `apps/web/src/routes/__root.tsx`: one import and one `<AgentdSetupDialogHost />` among the app's dialog hosts, which render before and over the first-run screens.
-- `apps/server/src/server.ts`: `AgentdInit.layer` merged into the agentd layer, given the existing `PtyAdapter` layer.
-- `apps/server/src/ws.ts`: three handlers (`agentd.eula`, `agentd.setupStart`, `agentd.subscribeSetup`), each one service call.
-- `apps/server/src/ws.test.ts`: the new service mocked beside the other agentd services.
-- `apps/server/src/auth/RpcAuthorization.ts`: read scope for `agentd.eula` and `agentd.subscribeSetup`.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the three methods under `agentd`.
-- `packages/contracts/src/clientRpcPermissions.ts`: `agentd.setupStart` needs `AuthEnvironmentMaintainScope` (it accepts the EULA and writes services on the host).
-- `packages/contracts/src/rpc.ts`: the three methods and their RPCs, at the end of the agentd lists.
-- `packages/client-runtime/src/rpc/client.ts`: `agentd.subscribeSetup` among the subscription tags.
+- `apps/web/src/routes/__root.tsx`: one import and one `<AgentdSetupDialogHost />` among the app's dialog hosts, which render before and over the first-run screens. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: `AgentdInit.layer` merged into the agentd layer, given the existing `PtyAdapter` layer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: three handlers (`agentd.eula`, `agentd.setupStart`, `agentd.subscribeSetup`), each one service call. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts`: the new service mocked beside the other agentd services. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: read scope for `agentd.eula` and `agentd.subscribeSetup`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the three methods under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: `agentd.setupStart` needs `AuthEnvironmentMaintainScope` (it accepts the EULA and writes services on the host). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts`: the three methods and their RPCs, at the end of the agentd lists. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/rpc/client.ts`: `agentd.subscribeSetup` among the subscription tags. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Shared files (entries added at the end, fewest lines):
 

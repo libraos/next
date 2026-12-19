@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off globalTimers:off globalDate:off - plain errors and socket timers keep this package free of Effect for React Native.
+// oxlint-disable effecttsgo/extends-native-error, effecttsgo/global-timers, effecttsgo/global-date -- plain errors and socket timers keep this package free of Effect for React Native.
 import { encodeText, type HttpHead } from "./frames.ts";
 import { Multiplexer, type MuxStream } from "./mux.ts";
 import { KEY_LENGTH, type KeyPair } from "./noise.ts";

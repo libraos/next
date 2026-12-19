@@ -15,6 +15,6 @@ The `v0.7.0` tag build after the 2026-12-09 sync failed the same way with 143 fi
 
 ## Upstream files changed
 
-- `scripts/build-desktop-artifact.ts`: the app's `files` leave out `apps/desktop/{resources,prod-resources}/resource-monitor`;
+- `scripts/build-desktop-artifact.ts`: the app's `files` leave out `apps/desktop/{resources,prod-resources}/resource-monitor`; See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   the Windows file limit is 145, with a comment naming the compile cache entries.
-- `scripts/build-desktop-artifact.test.ts`: a test that the resource monitor ships only as an extra resource.
+- `scripts/build-desktop-artifact.test.ts`: a test that the resource monitor ships only as an extra resource. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -11,14 +11,14 @@ A Windows machine without Git can create projects, and agents that need bash hav
 - Measured in a Windows 11 VM with Defender on: 31 to 45 s to unpack, 426 MB, no window shown. Installer, Windows x64: 445 MB with Codex, 514 MB with Git as well.
 - Not covered: macOS, Linux, the WSL backend and remote servers.
 
-Ours: `apps/server/src/agentd/BundledGit.ts`, `apps/desktop/src/backend/bundledArchives.ts`, `agentd/third-party/git-for-windows/LICENSE`, `agentd/scripts/build-desktop.sh` (`PORTABLE_GIT_DIST_DIR`, downloaded when unset).
+Ours: `apps/server/src/agentd/BundledGit.ts`, `apps/desktop/src/backend/bundledArchives.ts`, `agentd/third-party/git-for-windows/LICENSE`, `agentd/scripts/build-desktop.sh` (`PORTABLE_GIT_DIST_DIR`, downloaded when unset). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Upstream files changed
 
-- `apps/server/src/server.ts` — prepares the shipped Git right after `fixPath`, before providers copy the environment.
-- `apps/server/src/project/ManagedProjectFolders.ts` and its test — creating a project waits for it.
-- `apps/server/src/sourceControl/SourceControlRepositoryService.ts` and its test — cloning waits for it.
-- `apps/desktop/src/backend/DesktopBackendConfiguration.ts` and its test — `LIBRAOS_NEXT_GIT_ARCHIVE` for the backend.
-- `scripts/build-desktop-artifact.ts` and its test — `stagePortableGit`; the build fails when the pinned file is missing or altered. The Windows file limit goes up by one.
-- `third-party-licenses.config.json` — Git for Windows in the app's licence list.
+- `apps/server/src/server.ts` — prepares the shipped Git right after `fixPath`, before providers copy the environment. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/project/ManagedProjectFolders.ts` and its test — creating a project waits for it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/sourceControl/SourceControlRepositoryService.ts` and its test — cloning waits for it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/backend/DesktopBackendConfiguration.ts` and its test — `LIBRAOS_NEXT_GIT_ARCHIVE` for the backend. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `scripts/build-desktop-artifact.ts` and its test — `stagePortableGit`; the build fails when the pinned file is missing or altered. The Windows file limit goes up by one. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `third-party-licenses.config.json` — Git for Windows in the app's licence list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/install.md` — the shipped Git.

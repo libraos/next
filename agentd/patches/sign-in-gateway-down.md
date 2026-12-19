@@ -31,19 +31,19 @@ Engine is set up with `init --model-base`. A development Console never gets a Cl
 Steps: [docs/operations/06_local-libraos-console.md](../../docs/operations/06_local-libraos-console.md).
 
 Ours: `apps/server/src/gateway/LibraosGateway.ts`, `consoleOrigin.ts`, `gatewaySetup.ts`,
-`gatewayKeyModels.ts`, `claudeGatewayKey.ts`, `apps/server/src/agentd/GatewayMcp.ts`,
+`gatewayKeyModels.ts`, `claudeGatewayKey.ts`, `apps/server/src/agentd/GatewayMcp.ts`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 `claudeBillingFailure.ts`, `packages/contracts/src/libraosGateway.ts`,
 `apps/web/src/components/agentd/libraosConsole*.ts`, `claudeEndpoint.logic.ts` and
 `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx`.
 
 ## Upstream files changed
 
-- `apps/server/src/server.ts`: applies the development origins before any layer is built, so provider probes recognize the moved Gateway.
-- `apps/server/src/provider/ProviderRegistry.ts`: compares with `libraosGatewayOrigin()`.
+- `apps/server/src/server.ts`: applies the development origins before any layer is built, so provider probes recognize the moved Gateway. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ProviderRegistry.ts`: compares with `libraosGatewayOrigin()`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/codexModelCatalog.ts`: compares with `libraosGatewayOrigin()`.
 - `apps/server/src/provider/Drivers/ClaudeHome.ts`: compares with `libraosGatewayOrigin()`.
-- `apps/web/src/modelSelection.ts`: compares with `libraosGatewayOrigin()`.
+- `apps/web/src/modelSelection.ts`: compares with `libraosGatewayOrigin()`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/vite-env.d.ts`: the type of `VITE_LIBRAOS_DEV_GATEWAY_ORIGIN`.
-- `apps/mobile/src/lib/modelOptions.ts`: compares with `libraosGatewayOrigin()`. Mobile has no override, so it keeps LibraOS's own.
+- `apps/mobile/src/lib/modelOptions.ts`: compares with `libraosGatewayOrigin()`. Mobile has no override, so it keeps LibraOS's own. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/providerSubProviders.ts`: compares with `libraosGatewayOrigin()`.
-- `apps/web/src/i18n/translations/*.json`: the Settings line saying the Gateway did not answer, in every locale.
+- `apps/web/src/i18n/translations/*.json`: the Settings line saying the Gateway did not answer, in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

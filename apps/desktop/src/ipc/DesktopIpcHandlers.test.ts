@@ -25,7 +25,7 @@ it.effect("does not register the hidden cookie import and custom frontend handle
       handleSync: ({ channel }) => Effect.sync(() => void channels.add(channel)),
     };
     // The fake registers channels without running handlers, so their services are never read.
-    // @effect-diagnostics-next-line unsafeEffectTypeAssertion:off
+    // oxlint-disable-next-line effecttsgo/unsafe-effect-type-assertion -- The fixture injects only the IPC methods the test exercises.
     const install = installDesktopIpcHandlers() as Effect.Effect<
       void,
       DesktopIpc.DesktopIpcRegistrationError,
@@ -37,6 +37,7 @@ it.effect("does not register the hidden cookie import and custom frontend handle
     assert.isFalse(channels.has(IpcChannels.PREVIEW_IMPORT_SOURCES_CHANNEL));
     assert.isFalse(channels.has(IpcChannels.PREVIEW_IMPORT_COOKIES_CHANNEL));
     assert.isTrue(channels.has(IpcChannels.IS_CUSTOM_FRONTEND_CHANNEL));
+    assert.isFalse(channels.has(IpcChannels.CHOOSE_CUSTOM_FRONTEND_CHANNEL));
     assert.isFalse(channels.has(IpcChannels.RESTORE_BUNDLED_FRONTEND_CHANNEL));
   }),
 );

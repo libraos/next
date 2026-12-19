@@ -8,55 +8,55 @@ The desktop's own command is now `libraos-next` (`libraos-next.cmd` on Windows),
 
 ## Files
 
-- `agentd/patches/1038-cli-libraos-next.md` — this file.
-- `apps/desktop/src/app/DesktopCliCommand.test.ts` — the new name, both aliases, an earlier `agentd-next` install, foreign `agentd-next` and `t3` files left alone.
-- `apps/desktop/src/app/DesktopCliCommand.ts` — installs and removes `agentd-next` and `t3` as aliases; messages name `libraos-next`.
+- `agentd/patches/1038-cli-libraos-next.md` — this file. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/app/DesktopCliCommand.test.ts` — the new name, both aliases, an earlier `agentd-next` install, foreign `agentd-next` and `t3` files left alone. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/app/DesktopCliCommand.ts` — installs and removes `agentd-next` and `t3` as aliases; messages name `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/src/app/DesktopCliShim.ts` — launcher `libraos-next` with a new marker; earlier markers count as ours; earlier launchers refreshed, never created.
-- `apps/desktop/src/backend/DesktopBackendConfiguration.test.ts` — the `LIBRAOS_NEXT_` spelling is cleared too.
-- `apps/desktop/src/backend/DesktopBackendConfiguration.ts` — clears `LIBRAOS_NEXT_<NAME>` beside each `T3CODE_<NAME>` the backend must not inherit.
-- `apps/server/package.json` — `libraos-next` and `agentd-next` bin entries beside `t3`.
+- `apps/desktop/src/backend/DesktopBackendConfiguration.test.ts` — the `LIBRAOS_NEXT_` spelling is cleared too. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/backend/DesktopBackendConfiguration.ts` — clears `LIBRAOS_NEXT_<NAME>` beside each `T3CODE_<NAME>` the backend must not inherit. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/package.json` — `libraos-next` and `agentd-next` bin entries beside `t3`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/commandEnvAliases.test.ts` — new: the new variable name first.
 - `apps/server/src/agentd/commandEnvAliases.ts` — new: copies `LIBRAOS_NEXT_<NAME>` over `T3CODE_<NAME>`.
-- `apps/server/src/bin.ts` — applies the variable aliases first.
-- `apps/server/src/binCli.test.ts` — every bin name finds the same home through `LIBRAOS_NEXT_HOME`.
-- `apps/server/src/binCli.ts` — command `libraos-next`; help names the aliases.
-- `apps/server/src/cli/app.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/app.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/browser.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/config.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/connect.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/environment.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/invocation.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/invocation.ts` — printed commands use `libraos-next` and look for it on PATH.
-- `apps/server/src/cli/pair.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/pair.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/runningServer.ts` — credential label `libraos-next cli`.
-- `apps/server/src/cli/server.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/service.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/theme.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/thread.ts` — credential label `libraos-next thread cli`.
-- `apps/server/src/cli/uninstall.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/up.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/up.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/update.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cli/update.ts` — CLI command `libraos-next`.
+- `apps/server/src/bin.ts` — applies the variable aliases first. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/binCli.test.ts` — every bin name finds the same home through `LIBRAOS_NEXT_HOME`. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/binCli.ts` — command `libraos-next`; help names the aliases. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/app.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/app.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/browser.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/config.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/connect.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/environment.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/invocation.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/invocation.ts` — printed commands use `libraos-next` and look for it on PATH. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/pair.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/pair.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/runningServer.ts` — credential label `libraos-next cli`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/server.ts` — CLI command `libraos-next`. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/cli/service.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/theme.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/thread.ts` — credential label `libraos-next thread cli`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/uninstall.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/up.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/up.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/update.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/update.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cliCompileCache.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/CliTokenManager.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/CliTokenManager.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/CloudLink.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/ConnectReachability.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/bootService.ts` — CLI command `libraos-next`.
+- `apps/server/src/cloud/CliTokenManager.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/CliTokenManager.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/CloudLink.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/ConnectReachability.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/bootService.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cloud/relayResponse.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/selfUpdate.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/selfUpdate.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/servicePreflight.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/cloud/servicePreflight.ts` — CLI command `libraos-next`.
-- `apps/server/src/policy/policyTemplates.ts` — CLI command `libraos-next`.
+- `apps/server/src/cloud/selfUpdate.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/selfUpdate.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/servicePreflight.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/servicePreflight.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/policy/policyTemplates.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/preview/PreviewBrowserHost.test.ts` — CLI command `libraos-next`.
 - `apps/server/src/preview/PreviewBrowserHost.ts` — CLI command `libraos-next`.
-- `apps/server/src/serverOwnership.ts` — CLI command `libraos-next`.
-- `apps/server/src/serverRuntimeState.test.ts` — CLI command `libraos-next`.
-- `apps/server/src/terminal/Manager.test.ts` — `LIBRAOS_NEXT_` variables stay out of terminals.
-- `apps/server/src/terminal/Manager.ts` — keeps `LIBRAOS_NEXT_` variables out of terminals, as `T3CODE_` ones are.
+- `apps/server/src/serverOwnership.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/serverRuntimeState.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/terminal/Manager.test.ts` — `LIBRAOS_NEXT_` variables stay out of terminals. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/terminal/Manager.ts` — keeps `LIBRAOS_NEXT_` variables out of terminals, as `T3CODE_` ones are. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/triage/triagePrompt.ts` — CLI command `libraos-next` outside the playbook text.
 - `packages/shared/src/desktopIdentity.ts` — `CLI_COMMAND_NAME` is `libraos-next`, `CLI_COMMAND_ALIASES` are `agentd-next` and `t3`; `LIBRAOS_NEXT_HOME` read first.

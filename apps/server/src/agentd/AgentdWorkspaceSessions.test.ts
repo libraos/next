@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a stand-in Engine, run by Node from a temporary home, answers `workspace dash`.
+// oxlint-disable effecttsgo/node-builtin-import -- a stand-in Engine, run by Node from a temporary home, answers `workspace dash`.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

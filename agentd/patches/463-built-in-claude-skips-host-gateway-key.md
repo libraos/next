@@ -4,12 +4,12 @@ Claude Code ranks `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` in its env above 
 
 The model picker's source label is cut short in the narrow web picker, so a cut-off source (and model name) is named in full on hover.
 
-Ours: `agentd/patches/463-built-in-claude-skips-host-gateway-key.md`.
+Ours: `agentd/patches/463-built-in-claude-skips-host-gateway-key.md`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Upstream files changed
 
 - `apps/server/src/provider/Drivers/ClaudeHome.ts` — `mergeClaudeProcessEnvironment` leaves a host Gateway address and key out.
 - `apps/server/src/provider/Drivers/ClaudeHome.test.ts` — Host Gateway key dropped; an agent's own Gateway variables and another host endpoint kept.
-- `apps/web/src/components/chat/ModelListRow.tsx` — A cut-off source label is titled in full on hover, as the model name already was.
+- `apps/web/src/components/chat/ModelListRow.tsx` — A cut-off source label is titled in full on hover, as the model name already was. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — The cut-off "Claude Code · Claude Pro" is titled on hover.
 - `docs/user/welcome-page.md` — The built-in Claude Code no longer takes a host Gateway key.

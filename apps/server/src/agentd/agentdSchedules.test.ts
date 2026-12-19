@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Reads the MCP toolkits' sources to show none reaches the schedule action.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the MCP toolkits' sources to show none reaches the schedule action.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeFS from "node:fs";
 

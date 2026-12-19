@@ -14,9 +14,9 @@ Engine's `verdict.next`, which is written for the agent waiting on the task.
 
 ## Upstream files changed
 
-- `apps/web/src/i18n/translations/*.json`: the new labels and check lines in every language
+- `apps/web/src/i18n/translations/*.json`: the new labels and check lines in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   (Chinese translated from the strings they replace), the old `Label: value` strings dropped.
 
-Ours: `apps/web/src/components/agentd/BackgroundTaskCard.tsx`, `AgentdBackgroundTaskRow.tsx`,
+Ours: `apps/web/src/components/agentd/BackgroundTaskCard.tsx`, `AgentdBackgroundTaskRow.tsx`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 `AgentdPageWorkers.tsx`, `CloudTaskReview.tsx` (wrapped review buttons start at the left),
 `backgroundTasks.logic.ts` (`finishedAgentdTaskCheck`, and test), `BackgroundTasksPane.browser.test.tsx`.

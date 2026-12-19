@@ -44,6 +44,7 @@ import {
   getAppBranding,
   isCustomFrontend,
   restoreBundledFrontend,
+  chooseCustomFrontend,
   getDatabaseMigrationProgress,
   getLocalEnvironmentBootstraps,
   getLocalEnvironmentBearerToken,
@@ -118,6 +119,7 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   // Kept while the custom frontend is hidden: the renderer's synchronous read must get an answer.
   yield* ipc.handleSync(isCustomFrontend);
   if (desktopProductProfile.customFrontend) {
+    yield* ipc.handle(chooseCustomFrontend);
     yield* ipc.handle(restoreBundledFrontend);
   }
   yield* ipc.handle(getDatabaseMigrationProgress);

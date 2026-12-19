@@ -11,17 +11,17 @@ New, ours:
 
 Upstream files changed:
 
-- `scripts/build-desktop-artifact.ts`: `stageAgentdCli` also checks `SKILL.md` and `SKILL-agentd.md` against `SHA256SUMS` and copies them into `resources/agentd/` beside the binary (`AGENTD_SKILL_ASSETS`); a missing or mismatched Skill fails the build like the binary.
-- `scripts/build-desktop-artifact.test.ts`: the staging test now has the Skills, and a mismatched Skill fails.
+- `scripts/build-desktop-artifact.ts`: `stageAgentdCli` also checks `SKILL.md` and `SKILL-agentd.md` against `SHA256SUMS` and copies them into `resources/agentd/` beside the binary (`AGENTD_SKILL_ASSETS`); a missing or mismatched Skill fails the build like the binary. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `scripts/build-desktop-artifact.test.ts`: the staging test now has the Skills, and a mismatched Skill fails. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/resources/installer.nsh`: one `!include` of `agentd-uninstall.nsh`.
-- `apps/desktop/src/app/DesktopApp.ts`: at start-up, after the login-shell PATH is known, run the install pass when consent was already given (forked; a failure only logs).
+- `apps/desktop/src/app/DesktopApp.ts`: at start-up, after the login-shell PATH is known, run the install pass when consent was already given (forked; a failure only logs). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/src/ipc/methods/clientSettings.ts`: when a settings write turns `onboardingCompletedAt` from unset to set, run the install pass (forked). This is the consent moment.
-- `apps/desktop/src/app/DesktopCliCommand.ts`: export `WINDOWS_USER_PATH_SCRIPT`, so the user PATH is written through the same script and process wrapper as the `t3` command's (REG_EXPAND_SZ kept, Explorer notified).
+- `apps/desktop/src/app/DesktopCliCommand.ts`: export `WINDOWS_USER_PATH_SCRIPT`, so the user PATH is written through the same script and process wrapper as the `t3` command's (REG_EXPAND_SZ kept, Explorer notified). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Shared files (entries added at the end, fewest lines):
 
 - `apps/desktop/src/backend/agentdBinary.ts`: export four existing helpers (binary name, version compare, bundled path, version read).
-- `apps/desktop/src/backend/DesktopBackendConfiguration.ts`: the primary backend gets `AGENTD_DESKTOP_INSTALL_RECORD` (path of the record).
+- `apps/desktop/src/backend/DesktopBackendConfiguration.ts`: the primary backend gets `AGENTD_DESKTOP_INSTALL_RECORD` (path of the record). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/agentd.ts`: `AgentdInstallRecord`; `AgentdStatus` gains optional `binary` and `install`.
 - `apps/server/src/agentd/AgentdBridge.ts`: `status` adds the resolved binary and the decoded record (unset, missing or unreadable: null).
 - `apps/server/src/agentd/AgentdBridge.test.ts`: the status test reads a hand-written record.

@@ -161,6 +161,9 @@ export const writeWorkspaceHost = Effect.fn("WorkspaceRelay.write")(function* (
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   yield* setIndex((names) => (names.includes(name) ? names : [...names, name]));
   yield* secrets.set(recordName(name), new TextEncoder().encode(encodeRecord(record))).pipe(
+    Effect.tapError((error) =>
+      Effect.logDebug("Workspace relay key could not be stored", { tag: error._tag }),
+    ),
     Effect.mapError(
       () =>
         new WorkspaceRelayError({
@@ -172,13 +175,14 @@ export const writeWorkspaceHost = Effect.fn("WorkspaceRelay.write")(function* (
 
 export const removeWorkspaceHost = Effect.fn("WorkspaceRelay.remove")(function* (name: string) {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
-  yield* secrets
-    .remove(recordName(name))
-    .pipe(
-      Effect.mapError(
-        () => new WorkspaceRelayError({ message: "Could not remove the workspace's sign-in." }),
-      ),
-    );
+  yield* secrets.remove(recordName(name)).pipe(
+    Effect.tapError((error) =>
+      Effect.logDebug("Workspace relay key could not be removed", { tag: error._tag }),
+    ),
+    Effect.mapError(
+      () => new WorkspaceRelayError({ message: "Could not remove the workspace's sign-in." }),
+    ),
+  );
   yield* setIndex((names) => names.filter((entry) => entry !== name)).pipe(Effect.ignore);
 });
 

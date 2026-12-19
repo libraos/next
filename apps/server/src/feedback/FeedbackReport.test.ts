@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
 import type { Command } from "effect/cli";
 
 import { makeCli } from "../binCli.ts";
@@ -17,12 +18,24 @@ const listedPaths = (command: Command.Command.Any, prefix: string): ReadonlyArra
 };
 
 describe("resolveFeedbackSubject", () => {
-  it("keeps every listed lnext command as the subject, under any of the command's names", () => {
-    const paths = listedPaths(makeCli({ cloudEnabled: true }), "");
-    expect(paths).toContain("lnext thread send");
-    for (const name of ["lnext", "libraos-next", "agentd-next", "t3"]) {
-      const named = (path: string) => path.replace(/^lnext/u, name);
-      expect(paths.filter((path) => resolveFeedbackSubject(named(path), []) !== path)).toEqual([]);
+  it.effect("keeps every listed t3 command as the subject", () =>
+    Effect.gen(function* () {
+      const paths = listedPaths(yield* makeCli({ cloudEnabled: true }), "");
+      expect(paths).toContain("t3 thread send");
+      expect(paths.filter((path) => resolveFeedbackSubject(path, []) !== path)).toEqual([]);
+    }),
+  );
+
+  it("resolves an unlisted T3 tool under single- or double-underscore prefixes", () => {
+    const tools = ["t3_feedback", "tool_search", "tool_call"];
+    for (const [name, subject] of [
+      ["mcp_t3-code_tool_search", "tool_search"],
+      ["t3-code_t3_feedback", "t3_feedback"],
+      ["t3-code-direct.tool_call", "tool_call"],
+      ["mcp_t3-code_not_a_tool", "general"],
+      ["t3-code-thread_1_not_a_tool", "general"],
+    ] as const) {
+      expect(resolveFeedbackSubject(name, tools), name).toBe(subject);
     }
   });
 });

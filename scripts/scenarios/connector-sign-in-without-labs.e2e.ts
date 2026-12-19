@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - a fake OAuth service for the browser and server
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a fake OAuth service for the browser and server
 import * as NodeHttp from "node:http";
 import { expect } from "e2e";
 

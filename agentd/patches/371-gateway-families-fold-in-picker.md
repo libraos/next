@@ -5,6 +5,6 @@
 ## Upstream files changed
 
 - `packages/provider-core/src/server/snapshotProbe.ts` — `buildServerProvider` lists the families of its custom models as `subProviders`.
-- `apps/server/src/provider/Drivers/ClaudeDriver.test.ts` — A Gateway Claude agent's snapshot names its families.
-- `apps/server/src/provider/ProviderRegistry.test.ts` — A Gateway Codex agent's snapshot names its families after the key's models are read.
+- `apps/server/src/provider/Drivers/ClaudeDriver.test.ts` — A Gateway Claude agent's snapshot names its families. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ProviderRegistry.test.ts` — A Gateway Codex agent's snapshot names its families after the key's models are read. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — Other families and full ids are closed sections in the picker.

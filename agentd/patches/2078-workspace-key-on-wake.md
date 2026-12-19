@@ -6,14 +6,14 @@ On a Cloud workspace that lacks them, the composer offers this computer's Gatewa
 
 Ours (no upstream counterpart):
 
-- `apps/server/src/agentd/AgentdWorkspaceSessions.ts` (+ test), `packages/contracts/src/agentd.ts` — the `gateway` machine action and its answer.
+- `apps/server/src/agentd/AgentdWorkspaceSessions.ts` (+ test), `packages/contracts/src/agentd.ts` — the `gateway` machine action and its answer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/cloudGateway.tsx`, `cloudGateway.logic.ts` (+ test) — the borrowed agents and settings, the Send that gets the key first, the app-wide keeper, the Cloud sign-in note.
-- `apps/web/src/components/agentd/AgentdWorkspaceRoutesCleanup.tsx`, `cloudRun.ts`, `cloudWake.ts` — mount the keeper; Run on uses a held workspace as it is; `reconnect` exported.
+- `apps/web/src/components/agentd/AgentdWorkspaceRoutesCleanup.tsx`, `cloudRun.ts`, `cloudWake.ts` — mount the keeper; Run on uses a held workspace as it is; `reconnect` exported. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/AgentdWorkspaceAccess.browser.test.tsx` — the routes cleanup case stubs the keeper, whose imports read state this file mocks away.
 
 Upstream files changed:
 
-- `apps/web/src/components/ChatView.tsx` — a Cloud workspace's providers and settings include the borrowed Gateway agents; Send, Run on and Wake resends go through the key step, with its banner.
-- `apps/web/src/components/chat/ModelPickerContent.tsx` — the Cloud workspace's own copy and action label for a provider that isn't signed in.
-- `apps/web/src/components/ChatView.runOnCloud.browser.test.tsx` — a held workspace is used as it is for any model; the key store is reset between cases. The picker, send and keeper cases are in `ChatView.cloudGateway.browser.test.tsx` (ours), in a page of their own.
-- `apps/web/src/i18n/translations/*.json` — the new copy in every locale.
+- `apps/web/src/components/ChatView.tsx` — a Cloud workspace's providers and settings include the borrowed Gateway agents; Send, Run on and Wake resends go through the key step, with its banner. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/ModelPickerContent.tsx` — the Cloud workspace's own copy and action label for a provider that isn't signed in. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatView.runOnCloud.browser.test.tsx` — a held workspace is used as it is for any model; the key store is reset between cases. The picker, send and keeper cases are in `ChatView.cloudGateway.browser.test.tsx` (ours), in a page of their own. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — the new copy in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

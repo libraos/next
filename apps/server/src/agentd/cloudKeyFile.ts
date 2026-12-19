@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- O_NONBLOCK, which Effect's open can't pass.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- O_NONBLOCK, which Effect's open can't pass.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- fstat, fchmod and read on one descriptor.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- fstat, fchmod and read on one descriptor.
 import * as NodeFSP from "node:fs/promises";
 
 import {

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The MCP sign-in's loopback callback is a Node HTTP boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- The MCP sign-in's loopback callback is a Node HTTP boundary.
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 

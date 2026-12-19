@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The paths under test are the host OS's.
+// oxlint-disable effecttsgo/node-builtin-import -- The paths under test are the host OS's.
 import * as NodePath from "node:path";
 
 import { assert, it } from "@effect/vitest";

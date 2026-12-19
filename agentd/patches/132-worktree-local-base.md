@@ -13,12 +13,12 @@ The server needed no change. With `startFromOrigin: false` it already creates th
 
 Upstream files changed:
 
-- `apps/web/src/components/BranchToolbar.logic.ts`: `resolveStartFromOriginAfterBasePick`, `resolveLocalBaseAheadCount`, and the "(local)" label in `resolveBranchTriggerLabel` (new optional `hasRemote`).
-- `apps/web/src/components/BranchToolbar.logic.test.ts`: rows for the pick rule, the label and the ahead count.
-- `apps/web/src/components/BranchToolbarBranchSelector.tsx`: a base pick applies the rule, passes `hasRemote` to the label and shows the ahead notice.
-- `apps/web/src/components/WorktreeBaseBranchPicker.tsx` (the scheduled task base picker): the same pick rule and label.
+- `apps/web/src/components/BranchToolbar.logic.ts`: `resolveStartFromOriginAfterBasePick`, `resolveLocalBaseAheadCount`, and the "(local)" label in `resolveBranchTriggerLabel` (new optional `hasRemote`). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/BranchToolbar.logic.test.ts`: rows for the pick rule, the label and the ahead count. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/BranchToolbarBranchSelector.tsx`: a base pick applies the rule, passes `hasRemote` to the label and shows the ahead notice. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/WorktreeBaseBranchPicker.tsx` (the scheduled task base picker): the same pick rule and label. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/WorktreeBaseBranchPicker.browser.test.tsx`: picking local `main` turns the switch off and the label reads local. Picking `origin/main` leaves the switch alone. Remote refs in the fixture are now marked `isRemote`.
-- `apps/web/src/i18n/translations/*.json`: two new strings, translated in every locale.
+- `apps/web/src/i18n/translations/*.json`: two new strings, translated in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not verified:
 

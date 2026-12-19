@@ -6,9 +6,9 @@ Ours: `packages/client-runtime/src/agentd/modelNames.ts`, `packages/client-runti
 
 ## Upstream files changed
 
-- `packages/client-runtime/package.json` — Exports `./agentd/model-names`.
+- `packages/client-runtime/package.json` — Exports `./agentd/model-names`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/providerIconUtils.ts` — `getDisplayModelName` spells out a raw id; the trigger's short name starts from that name.
-- `apps/web/src/components/chat/ModelListRow.tsx` — A spelled-out row names its raw id on hover.
+- `apps/web/src/components/chat/ModelListRow.tsx` — A spelled-out row names its raw id on hover. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Raw Claude ids read apart whole at 420 px, keep the id on hover, and pick by id.
 - `apps/web/src/components/chat/composerModelMentions.test.ts` — The `@` menu item reads "Gemini 2.5 Pro".
-- `apps/mobile/src/lib/modelOptions.ts` — A mobile model option's label is spelled out the same way.
+- `apps/mobile/src/lib/modelOptions.ts` — A mobile model option's label is spelled out the same way. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Runs before the Clerk bridge registers its privileged scheme, so it must not yield to Electron's ready event.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs before the Clerk bridge registers its privileged scheme, so it must not yield to Electron's ready event.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as Effect from "effect/Effect";

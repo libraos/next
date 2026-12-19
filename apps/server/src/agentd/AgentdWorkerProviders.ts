@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Loopback requests use a fresh agent, so no environment proxy sees the cookie or key.
+// oxlint-disable effecttsgo/node-builtin-import -- Loopback requests use a fresh agent, so no environment proxy sees the cookie or key.
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 

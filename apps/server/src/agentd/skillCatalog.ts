@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - paths for another OS, and git's SHA-1 blob ids.
+// oxlint-disable effecttsgo/node-builtin-import -- paths for another OS, and git's SHA-1 blob ids.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 

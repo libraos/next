@@ -6,9 +6,9 @@ Ours: `apps/web/src/components/agentd/claudeEndpoint.logic.ts`, `apps/web/src/co
 
 ## Upstream files changed
 
-- `apps/web/src/components/chat/ModelPickerContent.tsx` — Passes each Claude source's third-party host to its rows.
-- `apps/web/src/components/chat/ModelListRow.tsx` — Shows the Third-party badge, with its host on hover.
+- `apps/web/src/components/chat/ModelPickerContent.tsx` — Passes each Claude source's third-party host to its rows. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/ModelListRow.tsx` — Shows the Third-party badge, with its host on hover. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Only the relay's model row carries the badge.
-- `apps/web/src/components/settings/ProviderInstanceCard.tsx` — Shows the Third-party endpoint badge in the card's status row.
-- `apps/web/src/i18n/translations/*.json` — The badge and hover copy, translated.
-- `docs/user/providers-claude.md` — Says what the badge means and that it is not an authenticity check.
+- `apps/web/src/components/settings/ProviderInstanceCard.tsx` — Shows the Third-party endpoint badge in the card's status row. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — The badge and hover copy, translated. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/providers-claude.md` — Says what the badge means and that it is not an authenticity check. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

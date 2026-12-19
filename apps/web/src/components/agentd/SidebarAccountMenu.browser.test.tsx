@@ -405,9 +405,7 @@ it("speaks Chinese in a zh session", async () => {
   await expect.element(item("机器")).toBeVisible();
   await expect.element(item("退出登录")).toBeVisible();
   await expect.element(item("设置")).toBeVisible();
-  for (const name of ["PR", "Issue", "用量", "机器"]) {
-    await expect.element(item(name)).toBeVisible();
-  }
+  await expect.poll(menuItemNames).toEqual(expect.arrayContaining(["PR", "问题", "用量", "机器"]));
 });
 
 it("names the Team and the role in Chinese, and that a billing-only account uses no models", async () => {

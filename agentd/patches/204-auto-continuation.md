@@ -18,14 +18,14 @@ automatically" note.
 New files: `apps/server/src/orchestration-v2/AutoContinuationReactor.ts` (+ test),
 `packages/shared/src/orchestrationV2AutoContinuation.ts` (+ test).
 
-- `packages/contracts/src/orchestrationV2.ts` — `autoContinuationOfRunId` on runs and `message.dispatch`.
-- `packages/contracts/src/settings.ts` — the two settings, global and project-scoped.
-- `packages/shared/package.json` — export the new shared module.
-- `apps/web/src/session-logic.ts`, `apps/mobile/src/lib/threadActivity.ts` — show assistant text without the status line.
-- `apps/web/src/components/settings/SettingsPanels.tsx`, `settingsSearch.ts` — the switch under Follow-ups.
-- `packages/provider-core/src/server/runtimeInstructions.ts` — ask every harness for the status line.
-- `packages/provider-pi/src/server/mcpExtensionSource.ts` (+ test) — Pi, which takes no runtime instructions, gets the status line through its system prompt hook.
+- `packages/contracts/src/orchestrationV2.ts` — `autoContinuationOfRunId` on runs and `message.dispatch`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/settings.ts` — the two settings, global and project-scoped. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/package.json` — export the new shared module. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/session-logic.ts`, `apps/mobile/src/lib/threadActivity.ts` — show assistant text without the status line. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SettingsPanels.tsx`, `settingsSearch.ts` — the switch under Follow-ups. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/provider-core/src/server/runtimeInstructions.ts` — ask every harness for the status line. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/provider-pi/src/server/mcpExtensionSource.ts` (+ test) — Pi, which takes no runtime instructions, gets the status line through its system prompt hook. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/provider-core/src/server/runtimeInstructions.test.ts` — assert the status line is asked for.
-- `apps/server/src/orchestration-v2/Orchestrator.ts` — copy the field onto runs, refuse a continuation that is stale or changes provider or model, let it carry its notice, and add `noteRunSystemNotice` for the "not continued" note.
-- `apps/server/src/server.ts` — start the reactor, with the plugin service its before-send check reads.
-- `apps/server/src/provider/agentContextBudget.json` — the measured size with the status-line instructions.
+- `apps/server/src/orchestration-v2/Orchestrator.ts` — copy the field onto runs, refuse a continuation that is stale or changes provider or model, let it carry its notice, and add `noteRunSystemNotice` for the "not continued" note. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — start the reactor, with the plugin service its before-send check reads. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/agentContextBudget.json` — the measured size with the status-line instructions. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).

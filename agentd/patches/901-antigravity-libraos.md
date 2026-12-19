@@ -13,17 +13,17 @@ Ours (no upstream counterpart):
 - `apps/server/src/gateway/gatewaySetup.ts` (+ test) — the Antigravity instance.
 - `apps/server/src/gateway/LibraosGateway.ts` (+ test) — the one-time backfill for keys connected earlier.
 - `apps/server/src/agentd/agentNotAllowedFailure.test.ts` — Antigravity's refusal as agy words it.
-- `apps/server/src/serverSettings.test.ts` — the key stays out of the settings file and out of client settings.
-- `docs/user/welcome-page.md`, `docs/user/providers-antigravity.md` — Antigravity · LibraOS.
+- `apps/server/src/serverSettings.test.ts` — the key stays out of the settings file and out of client settings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/welcome-page.md`, `docs/user/providers-antigravity.md` — Antigravity · LibraOS. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Upstream files changed:
 
 - `apps/server/src/provider/codexLaunchArgs.ts` — `codexLaunchBaseUrl`: the base URL of the launch's selected model provider.
-- `apps/server/src/provider/CodexProvider.ts` (+ test) — `codexClientName` picks "LibraOS Next" for the LibraOS Gateway; the environment and initialize params use it.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — passes the resolved launch args to the environment and initialize.
-- `apps/server/src/textGeneration/CodexTextGeneration.ts` — passes launch args to the environment.
-- `apps/server/src/provider/acp/AntigravityTurnOutcome.ts` (+ test) — reads agy's `Error 0 … Status: ,` form; numeric statuses such as `502 Bad Gateway` still match first.
+- `apps/server/src/provider/CodexProvider.ts` (+ test) — `codexClientName` picks "LibraOS Next" for the LibraOS Gateway; the environment and initialize params use it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — passes the resolved launch args to the environment and initialize. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/textGeneration/CodexTextGeneration.ts` — passes launch args to the environment. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/acp/AntigravityTurnOutcome.ts` (+ test) — reads agy's `Error 0 … Status: ,` form; numeric statuses such as `502 Bad Gateway` still match first. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/customGateway.ts` — `listsGatewayCatalog`: a Gateway agent whose models are the Gateway's list.
-- `apps/server/src/provider/providerStatusCache.ts`, `apps/server/src/provider/ProviderRegistry.ts` (+ tests) — use `listsGatewayCatalog`, so Antigravity · LibraOS keeps its discovered models.
-- `apps/mobile/src/lib/modelOptions.ts` (+ test) — the same, so its default alias stays selectable.
-- `apps/server/src/provider/antigravityAuthSupport.ts` (+ test), `apps/server/src/provider/Drivers/AntigravityDriver.ts` — a LibraOS key goes only to the LibraOS Gateway.
+- `apps/server/src/provider/providerStatusCache.ts`, `apps/server/src/provider/ProviderRegistry.ts` (+ tests) — use `listsGatewayCatalog`, so Antigravity · LibraOS keeps its discovered models. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/lib/modelOptions.ts` (+ test) — the same, so its default alias stays selectable. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/antigravityAuthSupport.ts` (+ test), `apps/server/src/provider/Drivers/AntigravityDriver.ts` — a LibraOS key goes only to the LibraOS Gateway. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

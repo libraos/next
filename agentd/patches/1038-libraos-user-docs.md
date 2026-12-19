@@ -6,7 +6,7 @@ agentd, the component it reads tasks, approvals and workers from, is LibraOS Cor
 
 ## Files changed
 
-- `docs/user/*.md`: the product "AgentD Next" is "LibraOS Next"; agentd as the component is "LibraOS
+- `docs/user/*.md`: the product "AgentD Next" is "LibraOS Next"; agentd as the component is "LibraOS. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   Core". Bold UI labels and quoted messages that still said "AgentD Desktop" use the name the app
   shows after the rename: **LibraOS Next** (default browser, Group Policy category, the restart
   message, About on mobile, the GNOME extension, **Open pull requests in LibraOS Next**, **viewed in
@@ -17,7 +17,7 @@ agentd, the component it reads tasks, approvals and workers from, is LibraOS Cor
   copies its app data on first start, leaving the old copy.
 - `docs/user/prompt-links.md`: links use `libraos-next://`; `agentd-desktop://` links still open the
   app.
-- `docs/user/*.md`, `README.md`, `docs/internals/environment-auth.md`: the command is `libraos-next`
+- `docs/user/*.md`, `README.md`, `docs/internals/environment-auth.md`: the command is `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   where they said `agentd-next` or `t3` (dec-03bf28162a; the command itself is
   `1038-cli-libraos-next.md`). `install.md` says once that `agentd-next` and `t3` still work, and its
   anchor `#the-agentd-next-command` is `#the-libraos-next-command`, with the links to it updated.

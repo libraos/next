@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Builds filesystem fixtures for installed provider discovery.
 import * as NodeHttp from "node:http";
 
 import { describe, expect, it } from "@effect/vitest";

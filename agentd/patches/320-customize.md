@@ -11,11 +11,11 @@ Connectors:
 - **Next plugin servers** show as `agentdPlugin` rows; they are changed on the Plugins pane. Other agents are listed as unsupported, with the reason.
 - Rows carry env and header names, never values.
 
-Writes to `.claude.json` (the switch here, and the trust of 152) go through a writer ported from Orca (MIT, pinned commit; listed in `third-party-licenses.config.json`). It publishes only while the file still holds the text the edit was made from, keeps the old text in a rolling `.bak` with the file's mode, and never replaces a save Claude made meanwhile. On a drive without hard links it refuses rather than risk that.
+Writes to `.claude.json` (the switch here, and the trust of 152) go through a writer ported from Orca (MIT, pinned commit; listed in `third-party-licenses.config.json`). It publishes only while the file still holds the text the edit was made from, keeps the old text in a rolling `.bak` with the file's mode, and never replaces a save Claude made meanwhile. On a drive without hard links it refuses rather than risk that. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 New, ours:
 
-- `apps/server/src/agentd/agentConfigs/configFileWrite.ts`, `.test.ts`: the safe writer, and Orca's publish-race test ported.
+- `apps/server/src/agentd/agentConfigs/configFileWrite.ts`, `.test.ts`: the safe writer, and Orca's publish-race test ported. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/agentConfigs/claudeConnectors.ts`, `.test.ts`: Claude's rows, switch, add and remove.
 - `apps/server/src/agentd/agentConfigs/codexConnectors.ts`, `.test.ts`: Codex's rows and batch writes.
 - `apps/server/src/agentd/AgentdConnectors.ts`, `.test.ts`: instances from settings, project to folder, refusals (`locked`, `invalid`, `notFound`, `unsupported`, `changed`).
@@ -23,21 +23,21 @@ New, ours:
 
 Shared files:
 
-- `packages/contracts/src/rpc.ts`: the `agentd.customizeConnector*` and skill RPCs.
-- `packages/contracts/src/index.ts`: exports `agentdCustomize.ts`.
-- `packages/contracts/src/clientRpcPermissions.ts`: the four Customize changes need the maintain scope.
-- `apps/server/src/auth/RpcAuthorization.ts`: the connector list and the skill read need the maintain scope too: a listing names the host's files and commands, and a command line can carry a token.
-- `apps/server/src/ws.ts`: handlers calling the two services.
-- `apps/server/src/ws.test.ts`: mocks of the two services.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the RPCs are counted under `agentd`.
-- `apps/server/src/server.ts`: the two layers, connectors given the plugins service and the project store.
+- `packages/contracts/src/rpc.ts`: the `agentd.customizeConnector*` and skill RPCs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/index.ts`: exports `agentdCustomize.ts`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: the four Customize changes need the maintain scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: the connector list and the skill read need the maintain scope too: a listing names the host's files and commands, and a command line can carry a token. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: handlers calling the two services. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts`: mocks of the two services. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the RPCs are counted under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: the two layers, connectors given the plugins service and the project store. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdBridge.ts`: the trust write goes through the safe writer.
 - `apps/server/src/agentd/claudeTrust.ts`, `.test.ts`: the safe writer; the `-custom-oauth` and legacy `.config.json` file names Claude uses.
 - `apps/server/src/agentd/AgentdPlugins.ts`: `connectors(projectId)`, the plugin servers a project's agents get, read without network or secret files.
-- `third-party-licenses.config.json`: the Orca notice.
-- `apps/web/src/components/sidebar/SidebarChrome.tsx`: the sidebar entry is named Customize.
-- `apps/web/src/components/CommandPalette.tsx`: Open plugins is also found by connectors, MCP and skills.
-- `apps/web/src/i18n/translations/*.json`: the panes' strings in every locale.
+- `third-party-licenses.config.json`: the Orca notice. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx`: the sidebar entry is named Customize. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/CommandPalette.tsx`: Open plugins is also found by connectors, MCP and skills. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the panes' strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not covered: OpenCode, Pi and the other agents are listed as unsupported, because the app can't read or change their connectors yet. Claude switches per project only, as Claude itself does. Codex servers from a project, system or managed layer can't be switched or removed here, because writes go to the user's file only.
 
@@ -51,12 +51,12 @@ The Skills pane shows a listed skill's SKILL.md and turns it on or off where the
 
 Upstream files changed for skills:
 
-- `packages/provider-core/src/server/driver.ts` — optional `skillSwitch` on `ProviderInstance`, so a driver says where its skill switch lives.
-- `apps/server/src/provider/Drivers/ClaudeDriver.ts` — give the instance's config dir and environment as its `skillSwitch`.
-- `apps/server/src/provider/Drivers/CodexDriver.ts` — give `codexSkillSwitch` with the instance's binary, home and launch args.
-- `apps/server/src/provider/Drivers/CodexManagedProvider.ts` — the same for the managed Codex runtime.
-- `apps/server/src/provider/Drivers/ClaudeSkills.ts` — export the settings-file order, managed paths, repository root lookup and `SkillOverrideValue`, so the writer matches the reader.
-- `apps/server/src/server.ts` — build the skills service beside the provider registry it reads and refreshes.
-- `apps/server/package.json`, `pnpm-lock.yaml` — `jsonc-parser`, to edit settings files without losing comments.
+- `packages/provider-core/src/server/driver.ts` — optional `skillSwitch` on `ProviderInstance`, so a driver says where its skill switch lives. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/ClaudeDriver.ts` — give the instance's config dir and environment as its `skillSwitch`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/CodexDriver.ts` — give `codexSkillSwitch` with the instance's binary, home and launch args. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/CodexManagedProvider.ts` — the same for the managed Codex runtime. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/ClaudeSkills.ts` — export the settings-file order, managed paths, repository root lookup and `SkillOverrideValue`, so the writer matches the reader. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — build the skills service beside the provider registry it reads and refreshes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/package.json`, `pnpm-lock.yaml` — `jsonc-parser`, to edit settings files without losing comments. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 New fork files: `apps/server/src/agentd/codexSkillSwitch.ts` and the service's tests.

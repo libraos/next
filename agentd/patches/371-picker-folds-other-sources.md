@@ -4,7 +4,7 @@ With a gateway connected the picker lists a group of models per agent and per ga
 
 ## Upstream files changed
 
-- `apps/web/src/components/chat/ModelPickerContent.tsx` — A source other than the thread's is one fold row once there are more than two sources.
-- `apps/web/src/components/chat/ModelListRow.tsx` — The source label shrinks before the model name.
+- `apps/web/src/components/chat/ModelPickerContent.tsx` — A source other than the thread's is one fold row once there are more than two sources. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/ModelListRow.tsx` — The source label shrinks before the model name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Other sources fold to one row, open and close.
-- `apps/web/src/i18n/translations/*.json` — "{source}: {count} models" in every locale.
+- `apps/web/src/i18n/translations/*.json` — "{source}: {count} models" in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -1,11 +1,14 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@t3tools/contracts";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useUiStateStore } from "../../uiStateStore";
@@ -13,6 +16,8 @@ import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
 
 const FOLDER_DOT_CLASS_NAME = {
   attention: "bg-warning",
@@ -28,6 +33,10 @@ const FOLDER_DOT_LABEL = {
   working: msg({ context: "project folder status, read after its name" })`, working`,
 } as const;
 
+function folderSection(group: SidebarProjectSnapshot) {
+  return group.archived ? "archived" : group.pinned ? "pinned" : "open";
+}
+
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
 export function sidebarFolderRowId(projectKey: string) {
   return `folder:${projectKey}`;
@@ -42,6 +51,9 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   group: SidebarProjectSnapshot;
   collapsed: boolean;
   hiddenThreads: readonly EnvironmentThreadShell[];
+  onDragProject: ((key: string | null) => void) | undefined;
+  draggedProject: SidebarProjectSnapshot | undefined;
+  onDropProject: (group: SidebarProjectSnapshot) => void;
   onToggle: (group: SidebarProjectSnapshot) => void;
   onNewThread: (group: SidebarProjectSnapshot) => void;
   onContextMenu: (
@@ -53,6 +65,14 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   const gt = useGT();
   const m = useMessages();
   const { group, collapsed, hiddenThreads } = props;
+  const [dragOver, setDragOver] = useState(false);
+  const [cutOffName, setCutOffName] = useState<string | null>(null);
+  const canDrop =
+    props.onDragProject &&
+    props.draggedProject &&
+    props.draggedProject !== group &&
+    folderSection(props.draggedProject) === folderSection(group);
+  if (dragOver && !canDrop) setDragOver(false);
   const rowId = sidebarFolderRowId(group.projectKey);
   const localLabel = gt`This computer`;
   const remoteLabel = group.remoteEnvironmentLabels.join(", ") || gt`Remote machine`;
@@ -77,75 +97,134 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         })),
       )
     : null;
+  const hasCount = collapsed && hiddenThreads.length > 0;
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="mt-2 flex list-none items-center gap-1 pe-(--sidebar-row-content-inset) first:mt-0"
+      className="group/project-folder relative mt-2 list-none first:mt-0"
     >
-      <h3 className="min-w-0 flex-1">
-        <button
-          type="button"
-          data-sidebar-row={rowId}
-          aria-expanded={!collapsed}
-          onClick={() => props.onToggle(group)}
-          onContextMenu={(event) => {
-            event.preventDefault();
-            props.onContextMenu(
-              group,
-              { x: event.clientX, y: event.clientY },
-              contextMenuSourceOf(event),
-            );
-          }}
-          className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-start outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          <ProjectFavicon project={group} className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm leading-tight font-medium text-sidebar-foreground/90">
-              {group.displayName}
-            </span>{" "}
-            <span className="block truncate text-xs text-sidebar-muted-foreground">
-              {machineLabel}
-            </span>
-          </span>
-          {dot ? (
-            <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
-              <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
-            </span>
-          ) : null}
-          {collapsed && hiddenThreads.length > 0 ? (
-            <span className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">
-              {hiddenThreads.length}
-            </span>
-          ) : null}
-          <ChevronDownIcon
-            aria-hidden
-            className={cn(
-              "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
-              collapsed && "-rotate-90",
-            )}
-          />
-        </button>
-      </h3>
-      <SharedTooltipTrigger
-        render={
-          <Button
-            data-sidebar-action-for={rowId}
-            size="icon-xs"
-            variant="ghost-muted"
-            aria-label={gt`New thread in ${{ project: group.displayName }}`}
-            onClick={() => props.onNewThread(group)}
-          />
-        }
-        label={
-          <>
-            <T>
-              New thread in <Var>{group.displayName}</Var>
-            </T>
-          </>
-        }
+      <button
+        type="button"
+        data-sidebar-row={rowId}
+        data-project-folder={group.projectKey}
+        aria-expanded={!collapsed}
+        draggable={!!props.onDragProject}
+        onDragStart={(event) => {
+          event.dataTransfer.setData(PROJECT_DRAG_TYPE, "");
+          event.dataTransfer.effectAllowed = "move";
+          props.onDragProject?.(group.projectKey);
+        }}
+        onDragEnd={() => props.onDragProject?.(null)}
+        onDragOver={(event) => {
+          if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          setDragOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          )
+            return;
+          setDragOver(false);
+        }}
+        onDrop={(event) => {
+          if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+          event.preventDefault();
+          setDragOver(false);
+          props.onDropProject(group);
+        }}
+        data-thread-move-over={dragOver ? "" : undefined}
+        onClick={() => props.onToggle(group)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          props.onContextMenu(
+            group,
+            { x: event.clientX, y: event.clientY },
+            contextMenuSourceOf(event),
+          );
+        }}
+        className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
       >
-        <PlusIcon aria-hidden />
-      </SharedTooltipTrigger>
+        <ProjectFavicon
+          project={group}
+          fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
+          className="pointer-events-none size-4 shrink-0"
+        />
+        <SharedTooltipTrigger
+          render={
+            <span
+              ref={(name) => {
+                if (name === null) return;
+                return observeResize(name, () =>
+                  setCutOffName(name.scrollWidth > name.clientWidth ? group.displayName : null),
+                );
+              }}
+              className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90"
+              dir={textDirection(group.displayName)}
+            />
+          }
+          label={group.displayName}
+          align="start"
+          disabled={cutOffName !== group.displayName}
+        >
+          {group.displayName}
+        </SharedTooltipTrigger>{" "}
+        <SharedTooltipTrigger
+          render={<span className="max-w-24 truncate text-xs text-sidebar-muted-foreground" />}
+          label={machineLabel}
+        >
+          {machineLabel}
+        </SharedTooltipTrigger>
+        {group.pinned ? (
+          <PinIcon
+            aria-label={gt`Pinned`}
+            role="img"
+            className="size-3 shrink-0 text-sidebar-muted-foreground"
+          />
+        ) : null}
+        {dot ? (
+          <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
+            <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
+          </span>
+        ) : null}
+        {hasCount ? (
+          <span className="shrink-0 text-xs tabular-nums text-sidebar-muted-foreground">
+            {hiddenThreads.length}
+          </span>
+        ) : null}
+        <span aria-hidden className="min-w-4 shrink-0" />
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
+            collapsed && "-rotate-90",
+          )}
+        />
+      </button>
+      <span className="absolute inset-y-0 right-6 flex items-center">
+        <SharedTooltipTrigger
+          render={
+            <Button
+              data-sidebar-action-for={rowId}
+              size="icon-xs"
+              variant="ghost-muted"
+              aria-label={gt`New thread in ${{ project: group.displayName }}`}
+              onClick={() => props.onNewThread(group)}
+            />
+          }
+          label={
+            <>
+              <T>
+                New thread in <Var>{group.displayName}</Var>
+              </T>
+            </>
+          }
+        >
+          <PlusIcon aria-hidden />
+        </SharedTooltipTrigger>
+      </span>
     </li>
   );
 });
