@@ -6,7 +6,7 @@ import { computeDpopJwkThumbprint, verifyDpopProof } from "@t3tools/shared/dpop"
 import { afterEach, assert, describe, it } from "vite-plus/test";
 
 import { newProofKey, proofPublicJwk, signDpopProof } from "./deviceProofKey.ts";
-import { isRelayedRoute, listenRelay, makeRelayHandler } from "./libraosModelRelay.ts";
+import { isRelayedRoute, listenRelay, makeRelayHandler, relaySend } from "./libraosModelRelay.ts";
 import { RelayTokens } from "./relayRoute.ts";
 
 const KEY = "lk_next_model_key_0123456789";
@@ -72,6 +72,7 @@ async function relayTo(
   const relay = await listenRelay(
     makeRelayHandler(tokens, {
       origin: () => origin,
+      send: relaySend(),
       key: async () => (options.key === undefined ? KEY : options.key),
       proof: async (input) =>
         options.proof === false
@@ -99,6 +100,7 @@ describe("isRelayedRoute", () => {
       "/v1/models",
       "/v1beta/models/gemini-3-pro:streamGenerateContent",
       "/v1beta/models/gemini-3-pro:countTokens",
+      "/v1beta/models",
     ]) {
       assert.isTrue(isRelayedRoute(path), path);
     }
@@ -108,7 +110,7 @@ describe("isRelayedRoute", () => {
       "/v1/keys",
       "/v1/messages/batches",
       "/v1/models/../keys",
-      "/v1beta/models",
+      "/v1beta/cachedContents",
       "/v1/device/proof-key",
       "/api/v1/messages",
     ]) {
@@ -140,6 +142,7 @@ describe("the LibraOS model relay", () => {
     let forwarded = false;
     const handler = makeRelayHandler(tokens, {
       origin: () => "http://127.0.0.1:9",
+      send: relaySend(),
       key: async () => {
         forwarded = true;
         return KEY;

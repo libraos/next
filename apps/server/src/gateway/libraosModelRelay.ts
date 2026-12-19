@@ -1,13 +1,14 @@
-// @effect-diagnostics nodeBuiltinImport:off -- model calls stream through node:http both ways, unbuffered.
+// @effect-diagnostics nodeBuiltinImport:off -- model calls stream through node:http and undici both ways, unbuffered.
 import * as NodeHttp from "node:http";
-import * as NodeHttps from "node:https";
 
 import { libraosGatewayOrigin } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as Undici from "undici";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { loadUndici, makeHttp1Dispatcher } from "../outboundHttp.ts";
 import { modelCallProof } from "./deviceProofKey.ts";
 import { GATEWAY_KEY_SECRET } from "./gatewaySetup.ts";
 import { liveRelay, RelayTokens, setLiveRelay } from "./relayRoute.ts";
@@ -24,7 +25,8 @@ const MODEL_ROUTES = [
   /^\/v1\/responses$/,
   /^\/v1\/chat\/completions$/,
   /^\/v1\/models$/,
-  /^\/v1beta\/models(?:\/[\w.:~@%+-]+)+$/,
+  // Gemini's model list too, as `/v1/models` is the others'.
+  /^\/v1beta\/models(?:\/[\w.:~@%+-]+)*$/,
 ];
 
 export const isRelayedRoute = (pathname: string) =>
@@ -70,6 +72,11 @@ const refuse = (response: NodeHttp.ServerResponse, status: number, message: stri
 /** Where a call goes and with what; read at each call, so a new key or binding counts at once. */
 export interface RelayUpstream {
   readonly origin: () => string;
+  /** undici's `request`, through the dispatcher the relay sends with. */
+  readonly send: (
+    url: URL,
+    options: Omit<Undici.Dispatcher.RequestOptions, "origin" | "path">,
+  ) => Promise<Undici.Dispatcher.ResponseData>;
   readonly key: () => Promise<string | null>;
   readonly proof: (input: {
     readonly method: string;
@@ -118,27 +125,37 @@ async function relay(
     .catch(() => null);
   if (proof !== null) headers.dpop = proof;
 
-  const client = target.protocol === "https:" ? NodeHttps : NodeHttp;
-  const outgoing = client.request(target, { method: request.method, headers }, (incoming) => {
-    const answered: NodeHttp.OutgoingHttpHeaders = {};
-    for (const [name, value] of Object.entries(incoming.headers)) {
-      if (value !== undefined && !HOP_BY_HOP.has(name)) answered[name] = value;
-    }
-    response.writeHead(incoming.statusCode ?? 502, answered);
-    // An event stream's first bytes may be minutes away; the agent sees the status now.
-    response.flushHeaders();
-    incoming.on("error", () => response.destroy());
-    incoming.pipe(response);
-  });
-  outgoing.on("error", () => {
-    if (!response.headersSent)
-      refuse(response, 502, "LibraOS Next could not reach LibraOS Gateway.");
-    else response.destroy();
-  });
+  // Ended by the agent hanging up, never by a deadline: undici's default 300 s ones are off.
+  const abort = new AbortController();
   response.on("close", () => {
-    if (!response.writableFinished) outgoing.destroy();
+    if (!response.writableFinished) abort.abort();
   });
-  request.pipe(outgoing);
+  const method = request.method ?? "GET";
+  const answer = await upstream
+    .send(target, {
+      method,
+      headers,
+      ...(method === "GET" || method === "HEAD" ? {} : { body: request }),
+      signal: abort.signal,
+      headersTimeout: 0,
+      bodyTimeout: 0,
+    })
+    .catch(() => null);
+  if (answer === null) {
+    if (!response.headersSent && !abort.signal.aborted) {
+      refuse(response, 502, "LibraOS Next could not reach LibraOS Gateway.");
+    }
+    return;
+  }
+  const answered: NodeHttp.OutgoingHttpHeaders = {};
+  for (const [name, value] of Object.entries(answer.headers)) {
+    if (value !== undefined && !HOP_BY_HOP.has(name)) answered[name] = value;
+  }
+  response.writeHead(answer.statusCode, answered);
+  // An event stream's first bytes may be minutes away; the agent sees the status now.
+  response.flushHeaders();
+  answer.body.on("error", () => response.destroy());
+  answer.body.pipe(response);
 }
 
 /** Listens on a random loopback port; no timeout of its own cuts a long answer short. */
@@ -163,6 +180,16 @@ export const listenRelay = (handler: NodeHttp.RequestListener) =>
     },
   );
 
+/**
+ * Sends as the agents did on their own: HTTP/1.1, through HTTPS_PROXY / NO_PROXY when they name
+ * one, since Claude Code, Codex and the rest honor them.
+ */
+export const relaySend = (): RelayUpstream["send"] => {
+  const undici = loadUndici();
+  const dispatcher = makeHttp1Dispatcher(undici, {}, {});
+  return (url, options) => undici.request(url, { ...options, dispatcher });
+};
+
 /** Runs the relay for the server's life; a relay that cannot start leaves the agents as before. */
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -181,6 +208,7 @@ export const layer = Layer.effectDiscard(
       );
     const handler = makeRelayHandler(tokens, {
       origin: libraosGatewayOrigin,
+      send: relaySend(),
       key,
       proof: (input) => withSecrets(modelCallProof(input).pipe(Effect.orElseSucceed(() => null))),
     });

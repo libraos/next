@@ -83,24 +83,28 @@ export const withLibraosRelay = <R, UsageR>(
             Effect.map(Option.getOrUndefined),
           );
           const minted = key === undefined ? null : yield* mintRelayToken;
-          if (driver.driverKind === "pi") yield* pointPiAgent(input.environment);
-          if (key === undefined || minted === null) return yield* driver.create(input);
-          return yield* driver.create({
-            ...input,
-            ...relayedInstance(input, { ...minted, key }),
-          });
+          const route = key === undefined || minted === null ? null : { ...minted, key };
+          const relayed = route === null ? input : relayedInstance(input, route);
+          // A Pi sending a key of its own keeps calling the Gateway with it.
+          if (driver.driverKind === "pi") {
+            const origin =
+              route !== null && relayed !== input ? route.origin : libraosGatewayOrigin();
+            yield* pointPiAgent(input.environment, `${origin}/v1`);
+          }
+          return yield* driver.create(relayed === input ? input : { ...input, ...relayed });
         }),
       };
 
 // Pi reads its base URL from models.json, never the environment; the relay's port is new each run.
 const pointPiAgent = Effect.fn("LibraosRelayAgents.pointPi")(function* (
   environment: ResolvedProviderInstanceEnvironment,
+  base: string,
 ) {
   const dir = environment.find((variable) => variable.name === "PI_CODING_AGENT_DIR")?.value;
   const fs = yield* Effect.serviceOption(FileSystem.FileSystem);
   const path = yield* Effect.serviceOption(Path.Path);
   if (dir === undefined || Option.isNone(fs) || Option.isNone(path)) return;
-  yield* pointPiGatewayAgentDir(dir, LIBRAOS_PI_TARGET).pipe(
+  yield* pointPiGatewayAgentDir(dir, { ...LIBRAOS_PI_TARGET, base }).pipe(
     Effect.provideService(FileSystem.FileSystem, fs.value),
     Effect.provideService(Path.Path, path.value),
     Effect.catch((cause) =>
