@@ -198,6 +198,8 @@ export const startTestRelay = async () => {
   let gatewayKeys: Array<GatewayKey> | null = null;
   // The status the next key deletions answer instead of revoking, as a Console that refuses them.
   const keyDeleteAnswers: Array<number> = [];
+  // By key id: the status every deletion of that key answers instead of revoking it.
+  const keyRefusals = new Map<string, number>();
   let nextId = 0;
   const id = () => `id${String((nextId += 1))}`;
   // The Console answers each registration a new host id and token, as when a computer registers
@@ -479,14 +481,17 @@ export const startTestRelay = async () => {
           revoked: false,
         };
         gatewayKeys.push(made);
-        return json(response, 201, { id: made.id, key: made.key, name: made.name });
+        // Console's hint: the key's first characters, which its API keys page shows.
+        const hint = made.key.slice(0, 9);
+        return json(response, 201, { id: made.id, key: made.key, hint, name: made.name });
       }
       const match = /^\/v1\/gateway-keys\/([^/]+)$/.exec(request.url);
       const found = gatewayKeys.find(
         (each) => each.id === decodeURIComponent(match?.[1] ?? "") && !each.revoked,
       );
       if (request.method === "DELETE" && match !== null) {
-        const refused = keyDeleteAnswers.shift();
+        const refused =
+          keyRefusals.get(decodeURIComponent(match[1] ?? "")) ?? keyDeleteAnswers.shift();
         if (refused !== undefined) return json(response, refused, { error: "refused" });
         if (found === undefined) return json(response, 404, { error: "not_found" });
         found.revoked = true;
@@ -587,6 +592,8 @@ export const startTestRelay = async () => {
     /** The next key deletions answer these statuses, one each, and revoke nothing. */
     refuseGatewayKeyDeletes: (...statuses: ReadonlyArray<number>) =>
       void keyDeleteAnswers.push(...statuses),
+    /** Every deletion of this key answers `status` and revokes nothing. */
+    refuseGatewayKeyDelete: (id: string, status: number) => void keyRefusals.set(id, status),
     rotateRefreshTokens: (on: boolean) => void (refreshRotates = on),
     /** Answers POST /oauth/token, minting a workspace's sign-in, as Console with cloud#899 does. */
     exchangeTokens: (on: boolean) => void (tokenExchange = on),

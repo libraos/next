@@ -876,6 +876,90 @@ describe("AgentdWorkspaceSessions machine", () => {
       }).pipe(Effect.scoped),
   );
 
+  /** A key LibraOS refused, as Console's API keys page shows it: by name and first characters. */
+  const KEY_LEFT = { keyName: "LibraOS Next in workspace dev", hint: "lk_test-w" };
+  const keyLeftInCleanup = (id: string, consoleUrl: string) => ({
+    key: `gateway-key:${id}`,
+    name: "dev",
+    ...KEY_LEFT,
+    account: {
+      id: `${TEST_ACCOUNT_TENANT_ID}:${TEST_ACCOUNT_EMAIL.toLowerCase()}`,
+      consoleUrl,
+    },
+  });
+
+  it.effect.each([
+    { end: "disconnect", kind: "shared" },
+    { end: "remove", kind: "shared" },
+    { end: "disconnect", kind: "workers-only" },
+    { end: "remove", kind: "workers-only" },
+  ] as const)(
+    "keeps naming a $kind key LibraOS refused on $end once the host is gone, across a restart, until the person says it is revoked",
+    ({ end, kind }) =>
+      Effect.gen(function* () {
+        const { run, remove, home, consoleRelay, secrets, restart } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        // With the person's own key in the server, the workspace's key is its workers' alone.
+        if (kind === "workers-only") NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(record(secrets)).toMatchObject({ workersKey: true, gatewayKeyId: "gk1" });
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        const outcome = yield* end === "disconnect" ? run("disconnect") : remove();
+        // The sign-in is out and its record gone with the host: nothing here can revoke the key.
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([false]);
+        expect(record(secrets)).toBeNull();
+        expect(retiredKeys(secrets)).toEqual([]);
+        expect(outcome).toMatchObject(
+          end === "remove"
+            ? { kind: "removed", gatewayConfirmed: true, gatewayKeysLeft: [KEY_LEFT] }
+            : { kind: "disconnected", gatewayKeyLeft: KEY_LEFT.keyName },
+        );
+        const restarted = yield* restart();
+        expect(yield* restarted.cleanup()).toEqual({
+          kind: "cleanup",
+          workspaces: [],
+          gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+        });
+        expect(yield* restarted.cleanup(["gateway-key:gk1"])).toEqual({
+          kind: "cleanup",
+          workspaces: [],
+        });
+        expect(yield* restarted.cleanup()).toEqual({ kind: "cleanup", workspaces: [] });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["disconnect", "remove"] as const)(
+    "names a replaced key LibraOS refused on %s, and not the current one it revoked",
+    (end) =>
+      Effect.gen(function* () {
+        const { run, remove, home, consoleRelay, secrets, restart } = yield* machines({
+          gateway: true,
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        NodeFS.rmSync(NodePath.join(home, "workers-signed-in"));
+        // Setting the workers up replaces the server's key, and Console can't revoke the old one yet.
+        consoleRelay.refuseGatewayKeyDeletes(503);
+        expect(yield* run("gateway")).toMatchObject({ workers: "set" });
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", oldGatewayKeyIds: ["gk1"] });
+        consoleRelay.refuseGatewayKeyDelete("gk1", 403);
+        const outcome = yield* end === "disconnect" ? run("disconnect") : remove();
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: false },
+          { id: "gk2", revoked: true },
+        ]);
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        if (end === "remove")
+          expect(outcome).toMatchObject({ kind: "removed", gatewayKeysLeft: [KEY_LEFT] });
+        const restarted = yield* restart();
+        expect(yield* restarted.cleanup()).toMatchObject({
+          gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+        });
+      }).pipe(Effect.scoped),
+  );
+
   it.effect("leaves the person's own Gateway key in the workspace, and makes none", () =>
     Effect.gen(function* () {
       const { run, calls, consoleRelay, home } = yield* machines({ gateway: true });
@@ -1376,6 +1460,52 @@ describe("AgentdWorkspaceSessions machine", () => {
           "revoke “LibraOS Next in workspace dev” on its API keys page",
         );
       }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "names a stuck host's key on Remove, and keeps naming it once the person removed the host",
+    () =>
+      Effect.gen(function* () {
+        const { run, remove, consoleRelay, secrets, restart } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        consoleRelay.ignoreSignOuts(true);
+        yield* expireSavedAccessSoon(secrets);
+        expect((yield* run("disconnect")).kind).toBe("disconnecting");
+        yield* retryAt(run, "2 seconds");
+        expect(record(secrets)).toMatchObject({ revoke: "stuck", gatewayKeyId: "gk1" });
+        expect(yield* remove()).toMatchObject({ kind: "removed", gatewayKeysLeft: [KEY_LEFT] });
+        const restarted = yield* restart();
+        const listed = yield* restarted.cleanup();
+        const hosts = listed.kind === "cleanup" ? listed.workspaces.map((each) => each.key) : [];
+        expect(hosts).toHaveLength(1);
+        expect(yield* restarted.cleanup(hosts)).toEqual({
+          kind: "cleanup",
+          workspaces: [],
+          gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+        });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("names a stuck host's key once Connect replaces its record", () =>
+    Effect.gen(function* () {
+      const { run, consoleRelay, secrets, restart } = yield* machines({ gateway: true });
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      consoleRelay.refuseGatewayKeyDeletes(403);
+      consoleRelay.ignoreSignOuts(true);
+      yield* expireSavedAccessSoon(secrets);
+      expect((yield* run("disconnect")).kind).toBe("disconnecting");
+      yield* retryAt(run, "2 seconds");
+      expect(record(secrets)).toMatchObject({ revoke: "stuck", gatewayKeyId: "gk1" });
+      consoleRelay.ignoreSignOuts(false);
+      consoleRelay.removeOnMyComputers();
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      expect(record(secrets)).toMatchObject({ revoke: "none" });
+      expect(record(secrets)).not.toHaveProperty("gatewayKeyId", "gk1");
+      expect(yield* (yield* restart()).cleanup()).toMatchObject({
+        gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+      });
+    }).pipe(Effect.scoped),
   );
 
   // Finding 3: once the owner removed the host on My computers, Connect again leaves the state.
