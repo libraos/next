@@ -9,6 +9,8 @@ export interface MainWindowRequestHeaderPolicy {
   readonly desktopOrigin: string;
   readonly mainWebContentsId: number;
   readonly clerkFrontendApiHostname?: string | undefined;
+  /** Origins that answer CORS only when `Origin` is sent, such as the LibraOS Console. */
+  readonly preserveOriginFor?: ReadonlyArray<string> | undefined;
   readonly devServerOrigin?: string | undefined;
   readonly isDevelopment: boolean;
 }
@@ -76,6 +78,13 @@ function shouldPreserveOriginHeader(policy: MainWindowRequestHeaderPolicy, url: 
     hostname === normalizeHostname(policy.clerkFrontendApiHostname)
   ) {
     return true;
+  }
+  if (policy.preserveOriginFor !== undefined) {
+    const origin = URL.parse(toHttpOrigin(url));
+    if (origin !== null) {
+      origin.hostname = hostname;
+      if (policy.preserveOriginFor.includes(origin.origin)) return true;
+    }
   }
   if (!policy.isDevelopment) return false;
   if (policy.devServerOrigin !== undefined && toHttpOrigin(url) === policy.devServerOrigin) {
