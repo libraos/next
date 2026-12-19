@@ -18,7 +18,7 @@ Install the `lnext` CLI first ([Command line](./install.md#the-lnext-command)), 
 | Remove service, launcher, and downloads | `lnext uninstall` (keeps `~/.agentd-desktop/userdata` and `service.env`) |
 
 - Pairing codes are never written to logs; run `lnext pair` or `lnext up` on the host to connect a device.
-- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
+- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly` (no nightly builds are published at present), or downgrade with `--allow-downgrade`.
 
 ## Local network access
 

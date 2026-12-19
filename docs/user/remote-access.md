@@ -218,7 +218,7 @@ relay again lets them back in.
 A new thread's **Run on** menu also has **Add SSH connection…** under **Other machines**, which
 opens the same dialog.
 
-In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). LibraOS Next downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host (this needs a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` on your computer, unless the host's `PATH` already has a `t3` command of the app's version), starts or reuses a server, and manages port forwarding automatically.
+In the desktop app, open **Settings → Environments → Add environment → SSH** and enter a host or SSH alias (e.g. `user@example.com`). LibraOS Next downloads its runtime to `~/.t3/runtime` on the Linux or Apple Silicon macOS host (from the app's own release, checked against its checksums; set `LIBRAOS_NEXT_RELEASE_BASE_URL` on your computer to use a mirror instead, and a host whose `PATH` already has a `t3` command of the app's version uses that), starts or reuses a server, and manages port forwarding automatically.
 
 - Provider CLIs must be on a non-interactive login shell's `PATH` (check with `ssh user@example.com 'sh -lc "command -v claude codex"'`).
 - For 2FA/Duo hosts on macOS/Linux, enable SSH `ControlMaster` in `~/.ssh/config` and open a terminal SSH session first.

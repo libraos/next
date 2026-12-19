@@ -97,7 +97,7 @@ catalog-named row then runs that route. Claude Code leaves out the few ids
 it would run as another model, such as `best`, `default` or a name ending in
 `[1m]`; Codex still lists them.
 
-The **LibraOS** card at the top of **Settings → Providers** shows which account
+The **LibraOS** card at the top of **Settings → Account** shows which account
 is signed in, or that a pasted API key is connected.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
@@ -161,7 +161,7 @@ tokens.
 ### LibraOS credits
 
 Gateway use is paid from your LibraOS credits. While the Gateway is connected, its
-panel, the **LibraOS** card at the top of **Settings → Providers** and the
+panel, the **LibraOS** card at the top of **Settings → Account** and the
 **Usage** page show the balance. To get there from anywhere,
 search Settings for "credits" or run **Buy LibraOS credits** from the command
 palette.
@@ -189,7 +189,7 @@ credits does not help while **Use credits after the plan limit** is off: press
 **Use credits to keep going**, confirm, and the agent continues on your credits
 (or send a message, for an agent that cannot resume). With no credits left, buy
 some as well. Turn the setting off or on again on the LibraOS card in
-**Settings → Providers**. On a team, only the owner can change it.
+**Settings → Account**. On a team, only the owner can change it.
 
 LibraOS sometimes gives a plan **usage limit resets**. They show on the LibraOS
 card under **Usage limit resets**, each with its expiry date. **Use reset**
@@ -259,8 +259,8 @@ it in your browser and offers to sign in to LibraOS.
 
 ### Hosted knowledge base
 
-With LibraOS connected and [LibraOS Engine](workers.md) set up, **Hosted knowledge base**, below the
-**LibraOS** card in **Settings → Providers** and at the top of **Customize → Connectors**, keeps a
+With LibraOS connected and [LibraOS Engine](workers.md) set up, **Hosted knowledge base**, in
+**Settings → Providers** and at the top of **Customize → Connectors**, keeps a
 copy of LibraOS Engine's records in your LibraOS workspace. Search and ask then find them from any
 agent connected to LibraOS Engine (Claude Code, Codex, opencode or Pi) and from your other machines.
 

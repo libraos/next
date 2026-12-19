@@ -21,7 +21,7 @@ See [Install LibraOS Next](./install.md#the-lnext-command) for installation.
 | Command                             | Description                                                                                                                                         |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lnext service`                     | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md). |
-| `lnext update [version]`            | Update `lnext` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                 |
+| `lnext update [version]`            | Update `lnext` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`). No nightly builds are published at present.                                                                 |
 | `lnext install` / `lnext uninstall` | Put this version on your `PATH`, or remove the `lnext` launcher, background service and downloaded versions (keeps `~/.agentd-desktop/userdata`).   |
 
 `lnext up`, `lnext service install` and `lnext update` need a release mirror in `LIBRAOS_NEXT_RELEASE_BASE_URL` ([Update a server](./updating.md#update-a-server)).

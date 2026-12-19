@@ -114,7 +114,9 @@ When a turn ends with work the agent says it could not finish, the reply offers 
 a worker** with that work as the goal; nothing starts until you choose **Start**.
 
 **Settings → Workers → Local workers at once** sets how many workers run on your machine at the
-same time. It suggests a number for the machine's CPU cores, used only if you choose it.
+same time. It suggests a number from the machine's cores and memory (half the performance cores, or a
+third of all cores where they are not told apart, at most one per 16 GB of memory, and never fewer
+than 4), used only if you choose it.
 
 In **Background tasks**, a queued local task with no agent chosen waits until someone
 starts it. Use **Start with…** to choose an agent for the working directory shown in the
