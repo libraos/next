@@ -1341,7 +1341,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         ),
       );
     }
-    return connected;
+    // Read after the binding, which the status `connectKey` answered came before.
+    return (yield* withSecrets(proofKeyRefused))
+      ? { ...connected, proofKeyTaken: true }
+      : connected;
   });
 
   const turnOnRelay = (token: string) =>

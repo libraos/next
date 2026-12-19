@@ -392,6 +392,11 @@ function GatewayConnectPanel({
             </T>
           </p>
         ) : null}
+        {status.proofKeyTaken ? (
+          <p role="status" className="text-muted-foreground">
+            <T>Sign in to LibraOS again to keep your plan's rate in LibraOS agents.</T>
+          </p>
+        ) : null}
         {status.refusal ? null : <LibraosCreditsPanel environmentId={environmentId} />}
         {status.refusal ? null : <LibraosPlansPanel environmentId={environmentId} />}
         {status.account === null ? null : (

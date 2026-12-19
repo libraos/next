@@ -14,7 +14,9 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { readCustomModelEntries } from "@t3tools/shared/model";
 import { CommandAvailability } from "@t3tools/shared/shell";
+import { verifyDpopProof } from "@t3tools/shared/dpop";
 import * as Cause from "effect/Cause";
+import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -104,6 +106,7 @@ interface CloudRequest {
   readonly method: string;
   readonly url: string;
   readonly authorization: string | undefined;
+  readonly dpop?: string | undefined;
   readonly body: string;
 }
 
@@ -178,6 +181,8 @@ function setup(
     readonly consoleOrigin?: string;
     /** The fake Console's team API; a path it leaves undefined answers 404. */
     readonly teams?: (path: string, method: string, body: string) => Response | undefined;
+    /** What Console answers POST /v1/device/proof-key in turn; 404 when absent. */
+    readonly proofKey?: ConsoleScript;
   } = {},
 ) {
   const consoleOrigin = options.consoleOrigin ?? "https://console.libraos.com";
@@ -198,6 +203,7 @@ function setup(
   const cloud: CloudRequest[] = [];
   const secrets = new Map<string, Uint8Array>();
   const relayEnabled = Deferred.makeUnsafe<void>();
+  const proofKeyBound = Deferred.makeUnsafe<void>();
   const relayLimited = Deferred.makeUnsafe<void>();
   const cloudDeleteLimited = Deferred.makeUnsafe<void>();
   const cloudKeyRevoked = Deferred.makeUnsafe<void>();
@@ -209,7 +215,10 @@ function setup(
         Effect.tap(() =>
           name === "cloud-publish-agent-activity"
             ? Deferred.succeed(relayEnabled, undefined)
-            : Effect.void,
+            : name === "libraos-device-proof-key" &&
+                new TextDecoder().decode(value).includes('"binding":"bound"')
+              ? Deferred.succeed(proofKeyBound, undefined)
+              : Effect.void,
         ),
       ),
     remove: (name) => Effect.sync(() => void secrets.delete(name)),
@@ -250,6 +259,9 @@ function setup(
     }
     if (url.pathname === "/v1/device/token") {
       return nextResponse(tokenScript);
+    }
+    if (url.pathname === "/v1/device/proof-key" && method === "POST" && options.proofKey) {
+      return nextResponse(options.proofKey);
     }
     if (url.pathname === "/v1/gateway-keys" && method === "POST") {
       return Response.json(
@@ -324,6 +336,7 @@ function setup(
         method: request.method,
         url: url.pathname,
         authorization: request.headers.authorization,
+        ...(request.headers.dpop === undefined ? {} : { dpop: request.headers.dpop }),
         body: sent,
       });
       return HttpClientResponse.fromWeb(request, cloudAnswer(url, request.method, sent));
@@ -431,6 +444,7 @@ function setup(
     logs,
     origins,
     relayEnabled,
+    proofKeyBound,
     relayLimited,
     cloudDeleteLimited,
     cloudKeyRevoked,
@@ -1572,6 +1586,77 @@ it.effect("a refresh adds the agents of a sign-in the Gateway did not answer", (
     const instances = (yield* settings.getSettings).providerInstances;
     for (const id of GATEWAY_INSTANCES) assert.property(instances, id);
     assert.isNull((yield* gateway.status).modelsUnavailable);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("sign-in binds a device proof key; one bound first asks for a new sign-in", () => {
+  const { secrets, cloud, layer } = setup({
+    proofKey: [
+      { status: 409, body: { error: "proof_key_bound" } },
+      { status: 200, body: { bound: true } },
+    ],
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const signIn = Effect.gen(function* () {
+      yield* gateway.signInStart("connect");
+      const wait = yield* Effect.forkChild(gateway.signInWait);
+      yield* TestClock.adjust("5 seconds");
+      return yield* Fiber.join(wait);
+    });
+    // Another key was bound first (this computer's data was reset): the sign-in stands, and
+    // settings say how to get the plan's rate back.
+    const first = yield* signIn;
+    assert.isTrue(first.connected);
+    assert.isTrue(first.proofKeyTaken);
+    const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
+    assert.strictEqual(bind.length, 1);
+    assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
+    assert.isTrue(
+      verifyDpopProof({
+        proof: bind[0]?.dpop,
+        method: "POST",
+        url: "https://console.libraos.com/v1/device/proof-key",
+        nowEpochSeconds: Math.floor((yield* Clock.currentTimeMillis) / 1000),
+      }).ok,
+    );
+    // Signing in again binds a new key, and the notice goes.
+    yield* gateway.disconnect;
+    assert.isFalse(secrets.has("libraos-device-proof-key"));
+    const second = yield* signIn;
+    assert.isUndefined(second.proofKeyTaken);
+    assert.strictEqual(cloud.filter((r) => r.url === "/v1/device/proof-key").length, 2);
+    const kept = JSON.parse(new TextDecoder().decode(secrets.get("libraos-device-proof-key")));
+    assert.strictEqual(kept.binding, "bound");
+    // The private key is in the secret store alone, and never in what Console was sent.
+    for (const request of cloud) assert.notInclude(JSON.stringify(request), kept.jwk.d);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a sign-in from before the device proof binds its key at the next start", () => {
+  const { secrets, cloud, proofKeyBound, layer } = setup({
+    proofKey: [{ status: 200, body: {} }],
+  });
+  secrets.set("libraos-gateway-key", new TextEncoder().encode(SIGNED_IN_KEY));
+  secrets.set(
+    "libraos-device-session",
+    new TextEncoder().encode(
+      JSON.stringify({
+        consoleUrl: "https://console.libraos.com",
+        email: "jo@example.com",
+        tenantId: "tenant-acme",
+        accessToken: SESSION_TOKEN,
+        refreshToken: SESSION_REFRESH_TOKEN,
+        accessExpiresAt: 86_400_000,
+      }),
+    ),
+  );
+  return Effect.gen(function* () {
+    yield* LibraosGateway.LibraosGateway;
+    yield* Deferred.await(proofKeyBound);
+    const bind = cloud.filter((r) => r.url === "/v1/device/proof-key");
+    assert.strictEqual(bind.length, 1);
+    assert.strictEqual(bind[0]?.authorization, `Bearer ${SESSION_TOKEN}`);
   }).pipe(Effect.provide(layer));
 });
 
