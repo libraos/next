@@ -13,6 +13,7 @@ import {
   type AgentdCloudSetup,
   type AgentdWorkspace,
   type AgentdStartTaskResult,
+  type AgentdCheckProgram,
   type AgentdTaskDefaults,
   type AgentdTaskOther,
   type CustomGatewaySummary,
@@ -94,6 +95,9 @@ const state = vi.hoisted(() => ({
   // The thread is a draft not yet on the server.
   draft: false,
   identity: { name: "", email: "" },
+  // The server's probe of a check's program, by check; absent for one it can run.
+  probes: {} as Record<string, AgentdCheckProgram>,
+  probesAsked: [] as Array<{ cwd: string | null; check: string }>,
   setGitIdentity: vi.fn(),
   // Console's balance with its route block; null reads as no Console balance.
   credits: null as LibraosGatewayCredits | null,
@@ -165,6 +169,10 @@ vi.mock("~/lib/agentdState", async () => {
       error: null,
     }),
     useAgentdTaskDefaults: () => ({ data: state.defaults }),
+    useAgentdCheckProgram: (cwd: string | null, check: string) => {
+      if (cwd !== null && check !== "") state.probesAsked.push({ cwd, check });
+      return { data: cwd === null || check === "" ? null : (state.probes[check] ?? null) };
+    },
     useAgentdGitIdentity: (cwd: string | null) => {
       // A refresh reads the identity again, as the real query does.
       const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -364,6 +372,8 @@ function setup(
   state.maxWorkers = null;
   state.draft = false;
   state.identity = { name: "Ada Lovelace", email: "ada@example.com" };
+  state.probes = {};
+  state.probesAsked = [];
   state.credits = null;
   state.creditsPending = false;
   state.connectionPending = false;
@@ -1872,6 +1882,40 @@ it("flags a check its local worker can't run beside the check, and starts withou
     accept: ["Keeps the row order"],
     check: null,
     worker: "opencode",
+  });
+});
+
+it("flags a check its local worker can't run before the first Start", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const path = "/usr/bin:/bin:/Users/me/.local/bin";
+  state.probes["vp run check:changed"] = {
+    command: "vp",
+    kind: "on-path",
+    message: `check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (${path}); add its directory there`,
+  };
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  const flag = card.getByRole("alert");
+  await expect
+    .element(flag.getByText(/The check runs vp, which the worker on this machine can’t find/))
+    .toBeVisible();
+  await expect.element(flag.getByText(path, { exact: false })).not.toBeVisible();
+  expect(state.start).not.toHaveBeenCalled();
+  expect(state.probesAsked).toContainEqual({
+    cwd: "/repo/worktrees/export",
+    check: "vp run check:changed",
   });
 });
 

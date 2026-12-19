@@ -642,21 +642,6 @@ export function unavailableCheckOf(error: unknown): UnavailableCheck | null {
 }
 
 /**
- * The first program a shell check runs, past a leading `cd DIR &&` and assignments, as Engine reads
- * it; empty when the shell would have to expand it first.
- */
-export function checkProgram(check: string): string {
-  let words = check.trim().split(/\s+/).filter(Boolean);
-  while (words.length > 2 && words[0] === "cd" && words[2] === "&&") words = words.slice(3);
-  while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]!)) {
-    if (/["']/.test(words[0]!)) return "";
-    words = words.slice(1);
-  }
-  const name = words[0] ?? "";
-  return /[|&;()<>`$"'\\*?[\]{}~]/.test(name) && name !== "[" ? "" : name;
-}
-
-/**
  * The first meaningful line of agentd's refusal, without its `error:` prefix, for one plain line;
  * the whole text when no line says anything.
  */

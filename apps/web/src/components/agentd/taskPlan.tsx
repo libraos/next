@@ -7,6 +7,7 @@ import {
   type AgentdStartTaskResult,
   type AgentdTaskDefaults,
   type EnvironmentId,
+  checkProgramName,
   libraosOwnerCredits,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -21,6 +22,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import { updateClientSettings, useClientSettings, usePrimarySettings } from "~/hooks/useSettings";
 import {
   agentdEnvironment,
+  useAgentdCheckProgram,
   useAgentdCloudEstimate,
   useAgentdGitIdentity,
   useAgentdStatus,
@@ -32,6 +34,7 @@ import { formatUpcomingTimestamp } from "~/timestampFormat";
 import { useLibraosGatewayConnected } from "~/lib/libraosGatewayState";
 import { useProject, useQuietThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
+import { useDebouncedValue } from "~/state/queries";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
@@ -46,7 +49,6 @@ import {
   autoBudget,
   budgetDollarCap,
   budgetMinutes,
-  checkProgram,
   localBudget,
   prepareTaskFields,
   repairTaskAccept,
@@ -592,14 +594,19 @@ export function useTaskPlan({
       ? null
       : gt`Runs on a new branch in its own worktree, from ${{ branch: defaultBranch }}.`;
 
-  // Only this machine's Engine has said which programs its worker can't run; a workspace's or the
-  // cloud's runs elsewhere.
+  // Only this machine's worker is probed; a workspace's or the cloud's runs elsewhere.
   const checkHere = !cloud.enabled && !cloud.waiting && inWorkspace === null;
-  const program = checkHere ? checkProgram(validation.input.check) : "";
+  const program = checkHere ? checkProgramName(validation.input.check) : "";
   const checkKey =
     program === "" || cwd === null ? null : unavailableKey(environmentId, cwd, program);
   const knownUnavailable = useAtomValue(unavailableChecks);
-  const unavailableCheck = checkKey === null ? null : (knownUnavailable[checkKey] ?? null);
+  const probedCheck = useDebouncedValue(program === "" ? "" : validation.input.check.trim(), 300);
+  const probed = useAgentdCheckProgram(checkHere ? cwd : null, probedCheck, environmentId).data;
+  // The probe answers before any Start; Engine's own refusal covers what the probe can't tell.
+  const unavailableCheck =
+    checkKey === null
+      ? null
+      : ((probed?.command === program ? probed : null) ?? knownUnavailable[checkKey] ?? null);
 
   const readyBesideCheck =
     canStart &&

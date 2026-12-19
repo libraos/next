@@ -1813,6 +1813,37 @@ export const AgentdTaskDefaults = Schema.Struct({
 });
 export type AgentdTaskDefaults = typeof AgentdTaskDefaults.Type;
 
+/**
+ * The first program a shell check runs, past a leading `cd DIR &&` and assignments, as Engine's
+ * dispatch reads it (dispatchCheckCommand); empty when the shell would have to expand it first.
+ */
+export function checkProgramName(check: string): string {
+  let words = check.trim().split(/\s+/).filter(Boolean);
+  while (words.length > 2 && words[0] === "cd" && words[2] === "&&") words = words.slice(3);
+  while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]!)) {
+    if (/["']/.test(words[0]!)) return "";
+    words = words.slice(1);
+  }
+  const name = words[0] ?? "";
+  return /[|&;()<>`$"'\\*?[\]{}~]/.test(name) && name !== "[" ? "" : name;
+}
+
+export const AgentdCheckProgramInput = Schema.Struct({
+  cwd: AbsolutePath,
+  check: Schema.String.check(Schema.isMaxLength(8192)),
+});
+export type AgentdCheckProgramInput = typeof AgentdCheckProgramInput.Type;
+/** The check's first program a local worker can't run, as Engine's dispatch would refuse it. */
+export const AgentdCheckProgram = Schema.NullOr(
+  Schema.Struct({
+    command: Schema.String,
+    kind: Schema.Literals(["on-path", "file"]),
+    /** Engine's wording, the PATH searched included. */
+    message: Schema.String,
+  }),
+);
+export type AgentdCheckProgram = typeof AgentdCheckProgram.Type;
+
 export const AgentdGitIdentityInput = Schema.Struct({ cwd: AbsolutePath });
 export type AgentdGitIdentityInput = typeof AgentdGitIdentityInput.Type;
 /** `git config user.name` / `user.email` as Git resolves them in the folder; "" when unset. */

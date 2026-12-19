@@ -470,6 +470,17 @@ export function useAgentdGitIdentity(cwd: string | null, target: EnvironmentId) 
   );
 }
 
+/** The check's program a local worker on this host can't run, as Engine's Start would refuse it. */
+export function useAgentdCheckProgram(cwd: string | null, check: string, target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || cwd === null || check === ""
+      ? null
+      : agentdEnvironment.checkProgram({ environmentId, input: { cwd, check } }),
+    useMessages(),
+  );
+}
+
 export function useAgentdTaskOthers(input: AgentdTaskOthersInput | null, target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(

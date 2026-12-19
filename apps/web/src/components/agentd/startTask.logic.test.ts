@@ -1,4 +1,9 @@
-import { MessageId, ProviderInstanceId, type AgentdCloudGitHubCheck } from "@t3tools/contracts";
+import {
+  checkProgramName,
+  MessageId,
+  ProviderInstanceId,
+  type AgentdCloudGitHubCheck,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 
@@ -21,7 +26,6 @@ import {
   gatewayCloudProblem,
   keyFileProblem,
   refusalLine,
-  checkProgram,
   unavailableCheckOf,
   rememberKeyFiles,
   modelAccessChoices,
@@ -561,9 +565,9 @@ it("reads the check program Engine refused for a local worker, and the one it wo
     "file",
   );
   expect(unavailableCheckOf("dispatch refused: already has handoff hof-abc123")).toBeNull();
-  expect(checkProgram("cd app && vp run check:changed")).toBe("vp");
-  expect(checkProgram("CI=1 pnpm test")).toBe("pnpm");
-  expect(checkProgram("$HOME/bin/check")).toBe("");
+  expect(checkProgramName("cd app && vp run check:changed")).toBe("vp");
+  expect(checkProgramName("CI=1 pnpm test")).toBe("pnpm");
+  expect(checkProgramName("$HOME/bin/check")).toBe("");
 });
 
 it("offers each subscription plan only when agentd can run it and has its credential", () => {
