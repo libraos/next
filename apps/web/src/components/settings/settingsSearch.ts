@@ -1113,6 +1113,12 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "welcome-role",
+    title: msg("Your field"),
+    to: "/settings/about",
+    searchTerms: [msg("role field work legal finance sales operations engineer recommendations")],
+  },
+  {
     id: "privacy-policy",
     title: msg("Privacy policy"),
     to: "/settings/about",

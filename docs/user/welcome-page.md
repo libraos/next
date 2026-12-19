@@ -29,8 +29,9 @@ only picks what setup recommends; it never limits what you can use later.
   case or document system, and sign in to them in your browser. Coding agents,
   projects and terminals are not shown.
 
-Your field is kept on this device. To change it, open the Welcome page again
-from **Settings → About** and choose **Change your field**. Setting up an agent
+Your field is kept on this device. To change it, pick another under **Your
+field** in **Settings → About**, or open the Welcome page again from there and
+choose **Change your field**. Setting up an agent
 from a chat, or importing projects from **Settings → Projects**, always opens
 the agents and projects setup.
 

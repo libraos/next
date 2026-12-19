@@ -10,7 +10,7 @@ import { WelcomeLibraosRow } from "./WelcomeLibraosRow";
 
 type Role = (typeof WELCOME_ROLES)[number];
 
-function useRoleLabels(): Record<Role, string> {
+export function useRoleLabels(): Record<Role, string> {
   const gt = useGT();
   return {
     legal: gt({ context: "a person's field of work" })`Legal`,
