@@ -1,5 +1,7 @@
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdWorkspaceState, EnvironmentId } from "@t3tools/contracts";
+import type { AgentdWorkspaceState, EnvironmentId, ModelSelection } from "@t3tools/contracts";
+import * as Equal from "effect/Equal";
+import type { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 import { useEffect } from "react";
 import { create } from "zustand";
@@ -16,7 +18,13 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
-import { waitForEnvironment, wakeCloudWorkspace } from "./cloudRun";
+import {
+  draftPlace,
+  modelsKey,
+  useRunOnStore,
+  waitForEnvironment,
+  wakeCloudWorkspace,
+} from "./cloudRun";
 
 /** A thread's machine that is one of this computer's Cloud workspaces, as the gateway last said. */
 export interface CloudMachine {
@@ -176,20 +184,83 @@ export async function wakeIfSaved(machine: CloudMachine): Promise<void> {
   if (state !== undefined && SAVED.has(state)) await wakeCloudMachine(machine);
 }
 
-// A queued Send goes out only as the person left it: an edit meanwhile keeps it for another Send.
-const watching = new Map<string, () => "ready" | "edited" | "attachments-cancelled">();
+/** The machine, project and Run on choice of a new thread's draft; a thread's own never change. */
+const placeOf = (target: ComposerThreadTarget) =>
+  typeof target === "string"
+    ? `${draftPlace(target)}\n${JSON.stringify(useRunOnStore.getState().targets[target] ?? null)}`
+    : null;
+
+/** The composer's multiple-model choice, kept apart from its draft (`draftFanoutSelectionsAtom`). */
+export type ModelSelections = Atom.Atom<ReadonlyArray<ModelSelection> | null>;
+
+/** The models a Send goes to now, as the composer resolves them against its machine's providers. */
+export type SendsTo = () => ReadonlyArray<ModelSelection>;
+
+/**
+ * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; or its machine
+ * came back without one of its models ready, and the composer now resolves another one.
+ */
+export type QueuedSendEnd = "ready" | "edited" | "unavailable";
+
+/**
+ * Watches a Send queued while its machine gets ready (a wake, its LibraOS models): ready only when
+ * the draft, its models (`sendsTo`, which falls back when a provider comes back unavailable) and a
+ * new thread's place and Run on choice are as at Send. A move or a new Run on choice calls `moved`
+ * at once, as in Run on (core#2082).
+ */
+export function watchQueuedSend(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  sendsTo: SendsTo,
+  moved: () => void,
+): () => QueuedSendEnd {
+  const place = placeOf(target);
+  const models = modelsKey(sendsTo());
+  const finishEdits = watchComposerSendEdits(target);
+  let chosen = appAtomRegistry.get(selections);
+  let rechosen = false;
+  const stopWatchingChoice = appAtomRegistry.subscribe(selections, (next) => {
+    rechosen ||= !Equal.equals(chosen, next);
+    chosen = next;
+  });
+  const watchPlace = () => {
+    if (placeOf(target) === place) return;
+    stopWatchingPlace();
+    moved();
+  };
+  const stopWatchingDraft = useComposerDraftStore.subscribe(watchPlace);
+  const stopWatchingRunOn = useRunOnStore.subscribe(watchPlace);
+  const stopWatchingPlace = () => {
+    stopWatchingDraft();
+    stopWatchingRunOn();
+  };
+  return () => {
+    stopWatchingPlace();
+    stopWatchingChoice();
+    if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
+    return modelsKey(sendsTo()) === models ? "ready" : "unavailable";
+  };
+}
+
+/** By composer target: the check of a Send waiting for its machine to wake. */
+const watching = new Map<string, () => QueuedSendEnd>();
 
 /**
  * Send in a thread whose workspace is saved: the draft stays in the composer, shown as queued,
  * while the workspace wakes. A failed wake leaves it there, with the reason on the banner.
  * False when there is nothing to send.
  */
-export function queueSendOnWake(target: ComposerThreadTarget, machine: CloudMachine): boolean {
+export function queueSendOnWake(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  sendsTo: SendsTo,
+  machine: CloudMachine,
+): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
-  const finishWatching = watchComposerSendEdits(target);
+  const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
   void wakeCloudMachine(machine).then((error) => {
@@ -207,10 +278,13 @@ export function dropQueuedSend(key: string) {
   setKeyed("queued", key, null);
 }
 
-/** The machine is back and the composer can send: true when the draft is as it was at Send. */
-export function finishQueuedSend(key: string): boolean {
+/**
+ * The machine is back and the composer can send: ready when the draft is as it was at Send, still
+ * on the machine and project it was sent on, and goes to the models it was sent to.
+ */
+export function finishQueuedSend(key: string): QueuedSendEnd {
   const finishWatching = watching.get(key);
   watching.delete(key);
   setKeyed("queued", key, null);
-  return finishWatching?.() === "ready";
+  return finishWatching?.() ?? "edited";
 }

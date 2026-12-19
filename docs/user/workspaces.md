@@ -102,9 +102,12 @@ In the LibraOS Next app, a new thread's **Run on** menu has **Cloud**, **Local**
 and **Other machines**. Pick **Cloud**, type, and
 send: Next opens your cloud workspace (or wakes it if it is saved), connects it as a machine, puts
 the project there at the branch you chose, and starts the thread in it. A line above the message
-box says what it is doing, and if a step fails it says why with **Retry**; your message is kept.
-If you edit the message or pick something else in **Run on** meanwhile, nothing goes to the cloud
-until you send again.
+box says what it is doing, and if a step fails it says why with **Retry**; your message stays in
+the box, unsent. **Retry** only gets the workspace ready again: once it is, press **Send** again, and
+the message goes as the box shows it then, with the model chosen then. If you edit the message,
+change its models or pick something else in **Run on** while it gets ready, nothing goes to the
+cloud until you send again. The same holds if the model you chose isn't ready on the workspace once
+it is up: your message never goes to another model instead.
 The first connection signs the workspace in to your LibraOS account with no step of yours. When
 LibraOS can't do that (for example, this app's sign-in is from an older version), it asks you to
 approve the workspace's sign-in in your browser, which opens by itself.
@@ -117,7 +120,10 @@ offers **Set up workers with your LibraOS key**. A workspace that has no key (on
 connected with an older Next, or whose key was revoked) gets one when Next reaches it again: on
 **Wake**, or when it comes back after the connection dropped. On a Cloud workspace the model picker
 always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending
-gets it its key first, then sends with the model you chose. The key is named "LibraOS Next in
+gets it its key first, then sends with the model you chose. If you move a new thread to another
+machine in **Run on** or change its models meanwhile, the message stays in the box until you send
+it again.
+The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
 revoke it. **Disconnect** and **Remove** revoke it too. If LibraOS refuses, the app names the key,
 with the first characters the API keys page shows beside it, for you to revoke there, and keeps
@@ -210,7 +216,13 @@ setting itself.
   a question doesn't count. In the LibraOS Next app, a thread whose workspace is saved says
   **Saved while idle** instead of reconnecting. Send a message, or choose **Wake** (or **Retry
   now**): your message waits as queued and goes out once the workspace is back. If the wake is
-  refused, for example at the spending limit, the line says why and your message stays in the box.
+  refused, for example at the spending limit, the line says why and your message stays in the box,
+  unsent: choose **Wake** again, and press **Send** again once the workspace is back. If you edit
+  the message, change its models, or move a new thread to another machine or project or pick
+  something else in **Run on** meanwhile, the message stays in the box and goes nowhere until you
+  send it again. The same holds if the workspace doesn't let this connection change threads, or if
+  the model you chose isn't ready on the workspace when it is back: it never goes to another model
+  instead.
   The phone app doesn't wake a workspace yet: wake it from the computer first.
 - **Wake**, on a saved workspace's row, starts it again, and a workspace connected as a machine
   becomes reachable again.

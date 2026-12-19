@@ -481,7 +481,10 @@ export interface ChatComposerProps {
     readonly label: string;
     readonly connection: EnvironmentConnectionPresentation;
   } | null;
-  /** Sending wakes the offline machine first (a saved Cloud workspace), so Send stays on. */
+  /**
+   * Sending wakes the offline machine first (a saved Cloud workspace), so Send stays on, even
+   * before its host has said what this connection may do: a host's refusal is `sendDisabledReason`.
+   */
   sendWakesEnvironment?: boolean;
 
   activePendingApproval: PendingApproval | null;
@@ -2579,7 +2582,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
       return false;
     }
-    if (submissionBlocked || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) {
+    if (
+      submissionBlocked ||
+      !(sendWakesEnvironment || readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+    ) {
       event?.preventDefault();
       return false;
     }
@@ -4696,7 +4702,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}
                     compact={isComposerPrimaryActionsCompact}
-                    canOperateThread={canOperateThread}
+                    canOperateThread={canOperateThread || sendWakesEnvironment}
                     pendingAction={pendingPrimaryAction}
                     isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
                     canInterrupt={canInterrupt}

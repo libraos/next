@@ -86,6 +86,7 @@ import {
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
 import { useMissingProviderBanner } from "./agentd/useMissingProviderBanner";
+import type { RunOnEnd } from "./agentd/cloudRun";
 import { useRunOnSend } from "./agentd/useRunOnSend";
 import { useCloudMachine } from "./agentd/cloudWake";
 import {
@@ -320,7 +321,7 @@ import { useKnownTerminalSessions, useThreadRunningTerminalIds } from "../state/
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
 import { filesystemEnvironment } from "../state/filesystem";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-import { useEnvironmentScope } from "~/state/session";
+import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../state/server";
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
@@ -610,6 +611,11 @@ export default function ChatView(props: ChatViewProps) {
   const embedded = parentPanel !== undefined;
   const panelHostShell = useQuietThreadShell(parentPanel?.hostRef ?? null);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+  // agentd: a saved Cloud workspace may not have answered since the app started (core#2082).
+  const operateScopeDenied = useEnvironmentScopeDenied(
+    environmentId,
+    AuthOrchestrationOperateScope,
+  );
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const draftId = routeKind === "draft" ? props.draftId : null;
   const handleNewThread = useNewThreadHandler();
@@ -3135,7 +3141,9 @@ export default function ChatView(props: ChatViewProps) {
         : null,
     providersByEnvironment,
   });
+  // A held send waits until the host has said what this connection may do; a refusal ends the wait.
   const machineSendReady =
+    (canOperateThread || operateScopeDenied) &&
     !activeEnvironmentUnavailable &&
     !isSendBusy &&
     !isRevertingCheckpoint &&
@@ -3147,11 +3155,22 @@ export default function ChatView(props: ChatViewProps) {
     noteThreadSend(activeThreadRef, isWorking);
     void onSend();
   };
-  const draftChangedWhilePreparing = () =>
+  const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") =>
     setThreadError(
       activeThread?.id ?? null,
-      gt`Draft changed while preparing this message. Review it and send again.`,
+      end === "unavailable"
+        ? gt`The model you chose isn’t available on your cloud workspace right now, so your message wasn’t sent. Choose a model and send again.`
+        : end === "unavailable-there"
+          ? gt`The model you chose isn’t available on that machine right now, so your message wasn’t sent. Choose a model and send again.`
+          : gt`Draft changed while preparing this message. Review it and send again.`,
     );
+  // agentd: a queued Send goes only to the models it was sent to, never a fallback (core#2082).
+  const composerSendsTo = () => {
+    const context = composerRef.current?.getSendContext();
+    return context === undefined
+      ? []
+      : (context.multipleModelSelections ?? [context.selectedModelSelection]);
+  };
   const gatewayOnSend = useGatewayOnSend({
     environmentId: providerEnvironmentId ?? null,
     label:
@@ -3161,25 +3180,34 @@ export default function ChatView(props: ChatViewProps) {
     borrowed: cloudGateway.borrowed,
     selectedInstanceId: activeProviderInstanceId,
     draftTarget: composerDraftTarget,
+    selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
     ready: machineSendReady,
     send: sendNow,
     changed: draftChangedWhilePreparing,
   });
-  // A send a target got ready for still gets a Cloud workspace its LibraOS models first.
+  // A send a target got ready for still gets a Cloud workspace its LibraOS models first. A host's
+  // refusal ends it: the draft stays and Send says why (core#2082).
   const sendThroughGateway = () => {
+    if (operateScopeDenied) return;
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
     if (!gatewayOnSend.intercept(sentWith)) sendNow();
   };
   const runOnSend = useRunOnSend({
     draftId,
     project: activeProject ?? null,
-    ready: draftSendReady,
+    selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
+    // agentd: as a queued wake, it waits for the host's answer; a refusal ends the wait (core#2082).
+    ready: draftSendReady && (canOperateThread || operateScopeDenied),
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
   });
   const wakeOnSend = useWakeOnSend({
     machine: cloudMachine,
     draftTarget: composerDraftTarget,
+    selections: fanoutSelectionsAtom,
+    sendsTo: composerSendsTo,
     ready: machineSendReady,
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
@@ -4482,7 +4510,7 @@ export default function ChatView(props: ChatViewProps) {
                                 canResume={canResume && missingWorkspace === null}
                                 isRevertingCheckpoint={isRevertingCheckpoint}
                                 sendDisabledReason={
-                                  !canOperateThread
+                                  !canOperateThread && (operateScopeDenied || !wakeOnSend.sendWakes)
                                     ? gt`This connection cannot change threads.`
                                     : ((missingWorkspace && !queuedRunEdit.isEditing
                                         ? gt`Workspace folder missing`
