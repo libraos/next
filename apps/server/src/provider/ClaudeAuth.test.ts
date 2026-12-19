@@ -48,7 +48,7 @@ case "$1 $2" in
 "auth login")
   echo "$3" > "$dir/method"
   echo $$ > "$dir/pid"
-  printf '%s' "$CLAUDE_CODE_GIT_BASH_PATH" > "$dir/git-bash"
+  echo "$CLAUDE_CODE_GIT_BASH_PATH" >> "$dir/git-bash"
   echo "Opening browser to sign in…"
   ${options.skipBrowser ? ":" : `if [ -n "$BROWSER" ] && [ "$BROWSER" != true ]; then "$BROWSER" ${options.browserFlags ?? ""} '${options.openedUrl ?? OPENED_URL}'; fi`}
   if [ -e "$dir/release" ]; then read -r go < "$dir/release"; fi
@@ -62,10 +62,11 @@ case "$1 $2" in
     printf '%s' "$code" > "$dir/received"
     [ "$code" = good-code ] || exit 1
   fi
-  touch "$dir/signed-in"
+  : > "$dir/signed-in"
   echo "Login successful."
   ;;
 "auth status")
+  echo "$CLAUDE_CODE_GIT_BASH_PATH" >> "$dir/git-bash"
   if [ -e "$dir/signed-in" ]; then echo '{"loggedIn":true,"authMethod":"claude.ai"}'; exit 0; fi
   echo '{"loggedIn":false,"authMethod":"none"}'; exit 1
   ;;
@@ -78,6 +79,7 @@ interface SimulatedWindows {
   readonly gitBashPath?: (dir: string) => string;
   /** The Windows PATH, `;`-separated. */
   readonly path?: (dir: string) => string;
+  readonly localAppData?: (dir: string) => string;
   /** The git.exe a lookup over `pathValue` finds; none when it returns undefined. */
   readonly gitOnPath?: (dir: string, pathValue: string) => string | undefined;
   /** Stands in for the shipped Git unpacking. */
@@ -101,7 +103,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
   const script = fakeClaude(dir, options);
   yield* fs.writeFileString(
     binaryPath,
-    options.statusSaysSignedOut ? script.replace('touch "$dir/signed-in"', ":") : script,
+    options.statusSaysSignedOut ? script.replace(': > "$dir/signed-in"', ":") : script,
     { mode: 0o755 },
   );
   let changes = 0;
@@ -113,6 +115,7 @@ const makeHarness = Effect.fn("ClaudeAuth.test.makeHarness")(function* (
     environment: {
       PATH: windows?.path?.(dir) ?? "/usr/bin:/bin",
       HOME: dir,
+      ...(windows?.localAppData ? { LOCALAPPDATA: windows.localAppData(dir) } : {}),
       ...(windows?.gitBashPath ? { CLAUDE_CODE_GIT_BASH_PATH: windows.gitBashPath(dir) } : {}),
     },
     onChanged: Effect.sync(() => {
@@ -267,7 +270,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
-  const fakeBash = (exitCode: number) => `#!/bin/sh\nexit ${exitCode}\n`;
+  // Exit 0 stands for a working Git Bash (the host's bash); anything else is a bash that fails.
+  const fakeBash = (exitCode: number) =>
+    exitCode === 0 ? `#!/bin/sh\nexec /bin/bash "$@"\n` : `#!/bin/sh\nexit ${exitCode}\n`;
   const startAndFinish = Effect.fn("ClaudeAuth.test.startAndFinish")(function* (
     harness: Effect.Success<ReturnType<typeof makeHarness>>,
   ) {
@@ -289,6 +294,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
   it.live.each([
     ["a file that cannot run", "", 0o644],
     ["a bash that fails", fakeBash(1), 0o755],
+    ["a program that exits 0 but is not bash", '#!/bin/sh\necho "$@"\n', 0o755],
   ] as const)("on Windows, rejects a CLAUDE_CODE_GIT_BASH_PATH that is %s", ([, content, mode]) =>
     Effect.gen(function* () {
       const harness = yield* makeHarness({
@@ -319,7 +325,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
-  // No override: bash is found beside the shipped git.exe once it has unpacked, and must run.
+  // No override: bash is found beside the shipped git.exe (PortableGit's bin folder) once it has unpacked, and must run.
   it.live.each([
     ["starts once that bash runs", 0],
     ["stops when that bash fails", 1],
@@ -329,12 +335,10 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
       let unpacked = false;
       const harness = yield* makeHarness({
         windows: {
-          gitOnPath: (dir) => (unpacked ? `${dir}/Git/cmd/git.exe` : undefined),
+          gitOnPath: (dir) => (unpacked ? `${dir}/Git/bin/git.exe` : undefined),
           bundledGitSettles: (dir) =>
             Effect.gen(function* () {
-              yield* fs.makeDirectory(`${dir}/Git/cmd`, { recursive: true });
               yield* fs.makeDirectory(`${dir}/Git/bin`, { recursive: true });
-              yield* fs.writeFileString(`${dir}/Git/cmd/git.exe`, "", { mode: 0o755 });
               yield* fs.writeFileString(`${dir}/Git/bin/bash.exe`, fakeBash(bashExit), {
                 mode: 0o755,
               });
@@ -360,34 +364,39 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
-  // A shim with no bash beside it, then a Git whose bash fails, then a working install.
+  // A shim with no bash beside it, then a Git whose bash fails, then a working install that is
+  // not on PATH, as when Git was installed after the app started.
   it.live("on Windows, looks past git on PATH that has no working Git Bash", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const harness = yield* makeHarness({
         windows: {
-          path: (dir) => `${dir}/scoop/shims;${dir}/Broken/cmd;${dir}/Git/cmd`,
-          gitOnPath: (_dir, pathValue) =>
-            pathValue.includes(";") ? `${pathValue.split(";")[0]}/git.exe` : `${pathValue}/git.exe`,
+          path: (dir) => `${dir}/scoop/shims;${dir}/Broken/cmd`,
+          localAppData: (dir) => dir,
+          gitOnPath: (_dir, pathValue) => `${pathValue.split(";")[0]}/git.exe`,
           bundledGitSettles: (dir) =>
             Effect.gen(function* () {
-              for (const root of ["Broken", "Git"]) {
+              for (const root of ["Broken", "Programs/Git"]) {
                 yield* fs.makeDirectory(`${dir}/${root}/bin`, { recursive: true });
               }
               yield* fs.writeFileString(`${dir}/Broken/bin/bash.exe`, fakeBash(1), { mode: 0o755 });
-              yield* fs.writeFileString(`${dir}/Git/bin/bash.exe`, fakeBash(0), { mode: 0o755 });
+              yield* fs.writeFileString(`${dir}/Programs/Git/bin/bash.exe`, fakeBash(0), {
+                mode: 0o755,
+              });
             }).pipe(Effect.orDie),
         },
       });
       yield* harness.controller.start(owner, Effect.void, "claudeai", undefined, "client");
       const prompt = yield* Effect.raceFirst(harness.waiting, harness.finished);
       assert.strictEqual(prompt.phase, "waiting", prompt.message ?? undefined);
-      // The CLI gets the bash that ran, not one it would find past the shim on its own.
-      assert.strictEqual(
-        yield* fs.readFileString(`${harness.dir}/git-bash`),
-        `${harness.dir}/Git/bin/bash.exe`,
-      );
-      yield* harness.controller.cancel(owner, prompt.flowId!);
+      yield* harness.controller.complete(owner, {
+        flowId: prompt.flowId!,
+        callbackUrl: "good-code",
+      });
+      assert.strictEqual((yield* harness.finished).phase, "succeeded");
+      // Login and the status check get the bash that ran, not one the CLI would find on its own.
+      const bash = `${harness.dir}/Programs/Git/bin/bash.exe`;
+      assert.strictEqual(yield* fs.readFileString(`${harness.dir}/git-bash`), `${bash}\n${bash}\n`);
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

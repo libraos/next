@@ -5,13 +5,14 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  ProviderAuthInteraction,
-  ProviderAuthRespondInput,
-  ProviderAuthResponse,
-  ProviderInstanceId,
-  ServerProvider,
+import {
+  PROVIDER_AUTH_WAITING_MESSAGE,
+  type EnvironmentId,
+  type ProviderAuthInteraction,
+  type ProviderAuthRespondInput,
+  type ProviderAuthResponse,
+  type ProviderInstanceId,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -108,7 +109,7 @@ export function ProviderAuthenticationSection({
   const statusMessage =
     auth?.phase === "failed" ||
     // A provider's own hint while waiting, such as Claude's blocked-callback fallback.
-    (auth?.phase === "waiting" && auth.message !== "Complete sign-in to continue.")
+    (auth?.phase === "waiting" && auth.message !== PROVIDER_AUTH_WAITING_MESSAGE)
       ? auth.message
       : null;
   const disabled = readOnly || pending || query.error !== null || isDiscovering;

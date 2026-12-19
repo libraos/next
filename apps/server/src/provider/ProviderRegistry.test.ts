@@ -3886,11 +3886,22 @@ it.layer(
 
         const signedOut = yield* check;
         assert.strictEqual(signedOut.auth.status, "unauthenticated");
-        assert.notInclude(signedOut.message ?? "", "sign-in was found");
+        assert.notInclude(signedOut.message ?? "", "records a Claude Code account");
+
+        // Account metadata that names no account is no sign-in.
+        for (const oauthAccount of [{}, { accountUuid: "" }, null]) {
+          yield* fs.writeFileString(defaultAccountFile, JSON.stringify({ oauthAccount }));
+          const stale = yield* check.pipe(
+            Effect.ensuring(fs.remove(defaultAccountFile).pipe(Effect.ignore)),
+          );
+          assert.notInclude(stale.message ?? "", "records a Claude Code account");
+        }
 
         yield* fs.writeFileString(
           defaultAccountFile,
-          JSON.stringify({ oauthAccount: { emailAddress: "someone@example.com" } }),
+          JSON.stringify({
+            oauthAccount: { accountUuid: "acct-1", emailAddress: "someone@example.com" },
+          }),
         );
         const signedInElsewhere = yield* check.pipe(
           Effect.ensuring(fs.remove(defaultAccountFile).pipe(Effect.ignore)),
@@ -3898,7 +3909,7 @@ it.layer(
         assert.strictEqual(signedInElsewhere.auth.status, "unauthenticated");
         assert.include(
           signedInElsewhere.message ?? "",
-          `A Claude Code sign-in was found at ${JSON.stringify(defaultAccountFile)}, but this provider reads ${JSON.stringify(path.resolve(homePath))}`,
+          `${JSON.stringify(defaultAccountFile)} records a Claude Code account, so a sign-in may have gone to the default location, but this provider reads ${JSON.stringify(path.resolve(homePath))}`,
         );
         assert.notInclude(signedInElsewhere.message ?? "", "someone@example.com");
       }).pipe(

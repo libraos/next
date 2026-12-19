@@ -10,6 +10,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   gitForWindowsBash,
   resolveSpawnCommand,
+  setWindowsPath,
   SpawnExecutableResolution,
 } from "@t3tools/shared/shell";
 import * as Deferred from "effect/Deferred";
@@ -164,9 +165,12 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   });
 
   /** Runs a short `claude auth` command to the end and returns its exit code and stdout. */
-  const runAuthCommand = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
+  const runAuthCommand = Effect.fnUntraced(function* (
+    args: ReadonlyArray<string>,
+    environment = options.environment,
+  ) {
     return yield* Effect.gen(function* () {
-      const child = yield* spawnClaude(args, options.environment, home);
+      const child = yield* spawnClaude(args, environment, home);
       const [stdout, , exitCode] = yield* Effect.all(
         [
           collectUint8StreamText({ stream: child.stdout, maxBytes: 64 * 1024 }),
@@ -179,15 +183,16 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     }).pipe(Effect.scoped, Effect.timeoutOption(STATUS_TIMEOUT), Effect.map(Option.getOrUndefined));
   });
 
-  const isSignedIn = runAuthCommand(["auth", "status", "--json"]).pipe(
-    Effect.map(
-      (result) =>
-        result !== undefined &&
-        result.exitCode === 0 &&
-        Option.exists(decodeAuthStatus(result.stdout), (status) => status.loggedIn),
-    ),
-    Effect.orElseSucceed(() => false),
-  );
+  const isSignedIn = (environment: NodeJS.ProcessEnv) =>
+    runAuthCommand(["auth", "status", "--json"], environment).pipe(
+      Effect.map(
+        (result) =>
+          result !== undefined &&
+          result.exitCode === 0 &&
+          Option.exists(decodeAuthStatus(result.stdout), (status) => status.loggedIn),
+      ),
+      Effect.orElseSucceed(() => false),
+    );
 
   // Claude Code on Windows runs through Git for Windows' bash. Without a working one,
   // `claude auth login` writes its config and then hangs with no way to finish.
@@ -197,24 +202,30 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   > {
     // The Git the Windows app ships is already on PATH while it unpacks.
     yield* bundledGit.settled;
-    // A name check passes git.exe renamed, an empty file or a broken install; running it does not.
-    const runs = (bash: string) =>
-      spawner
-        .exitCode(
-          ChildProcess.make(bash, ["-c", "exit 0"], {
+    // A name check passes git.exe renamed, an empty file or a broken install, and an exit code
+    // passes any wrapper that ignores its arguments; only bash prints its own BASH_VERSION.
+    const runs = Effect.fn("ClaudeAuth.checkGitBash")(
+      function* (bash: string) {
+        const child = yield* spawner.spawn(
+          ChildProcess.make(bash, ["-c", "echo bash $BASH_VERSION"], {
             env: options.environment,
             extendEnv: false,
             stdin: "ignore",
-            stdout: "ignore",
             stderr: "ignore",
             forceKillAfter: "1 second",
           }),
-        )
-        .pipe(
-          Effect.timeoutOption(BASH_CHECK_TIMEOUT),
-          Effect.map((exit) => Option.exists(exit, (code) => Number(code) === 0)),
-          Effect.orElseSucceed(() => false),
         );
+        const [stdout, exitCode] = yield* Effect.all(
+          [collectUint8StreamText({ stream: child.stdout, maxBytes: 4096 }), child.exitCode],
+          { concurrency: "unbounded" },
+        );
+        return Number(exitCode) === 0 && /^bash \d+\.\d+/u.test(stdout.text);
+      },
+      Effect.scoped,
+      Effect.timeoutOption(BASH_CHECK_TIMEOUT),
+      Effect.map((ran) => Option.getOrElse(ran, () => false)),
+      Effect.orElseSucceed(() => false),
+    );
     const configured = options.environment.CLAUDE_CODE_GIT_BASH_PATH?.trim();
     if (configured) {
       if (yield* runs(configured)) return { bash: configured };
@@ -222,15 +233,26 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         missing: `Claude Code on Windows needs Git for Windows' bash. CLAUDE_CODE_GIT_BASH_PATH is set to ${configured}, but that does not run as bash. Correct that path or install Git for Windows from https://git-scm.com/downloads/win, then start sign-in again.`,
       };
     }
-    // Every git on PATH, in order: a shim (Scoop, a wrapper) can come before a real install.
-    const pathValue =
-      options.environment.PATH ?? options.environment.Path ?? options.environment.path ?? "";
+    const environmentValue = (name: string) =>
+      Object.entries(options.environment).find(([key]) => key.toUpperCase() === name)?.[1];
+    // Every git on PATH, in order: a shim (Scoop, a wrapper) can come before a real install. Then
+    // Git's default folders: one installed while this app runs is not on its PATH yet.
+    const folders = [
+      ...(environmentValue("PATH") ?? "").split(";"),
+      ...[
+        ["PROGRAMFILES", "Git\\cmd"],
+        ["LOCALAPPDATA", "Programs\\Git\\cmd"],
+      ].flatMap(([name, folder]) => {
+        const root = environmentValue(name!);
+        return root ? [`${root}\\${folder}`] : [];
+      }),
+    ];
     const tried = new Set<string>();
-    for (const entry of pathValue.split(";")) {
-      if (entry.trim() === "") continue;
-      const git = yield* Effect.promise(async () =>
-        resolveExecutable("git", "win32", { ...options.environment, PATH: entry, Path: entry }),
-      );
+    for (const folder of folders) {
+      if (folder.trim() === "") continue;
+      const env = { ...options.environment };
+      setWindowsPath(env, folder);
+      const git = yield* Effect.promise(async () => resolveExecutable("git", "win32", env));
       const bash = git === undefined ? undefined : locateGitBash(git);
       if (bash === undefined || tried.has(bash.toLowerCase())) continue;
       tried.add(bash.toLowerCase());
@@ -262,11 +284,12 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         ),
       );
     const capturedPath = path.join(directory, "url");
-    const env: NodeJS.ProcessEnv = {
+    // Left to itself the CLI can pick the git shim or broken install the check passed over.
+    const claudeEnvironment: NodeJS.ProcessEnv = {
       ...options.environment,
-      // Left to itself the CLI can pick the git shim or broken install the check passed over.
       ...(gitBash === undefined ? {} : { CLAUDE_CODE_GIT_BASH_PATH: gitBash.bash }),
     };
+    const env = { ...claudeEnvironment };
     const openedUrl = yield* Deferred.make<string>();
     const readCaptured = fileSystem.readFileString(capturedPath).pipe(
       Effect.map((text) =>
@@ -456,7 +479,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     if (exitCode !== 0) {
       return yield* failure("start", "Claude Code could not finish sign-in. Start sign-in again.");
     }
-    if (!(yield* isSignedIn)) {
+    if (!(yield* isSignedIn(claudeEnvironment))) {
       return yield* failure(
         "start",
         "Claude Code did not report a signed-in account. Start sign-in again.",

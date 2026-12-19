@@ -1,4 +1,5 @@
 import {
+  PROVIDER_AUTH_WAITING_MESSAGE,
   ProviderSetupError,
   type ProviderAuthInteraction,
   type ProviderAuthMethod,
@@ -321,7 +322,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                       interaction.type === "browser" || interaction.type === "deviceCode"
                         ? interaction.url
                         : null,
-                    message: message ?? "Complete sign-in to continue.",
+                    message: message ?? PROVIDER_AUTH_WAITING_MESSAGE,
                   });
                 },
               ),

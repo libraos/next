@@ -114,6 +114,9 @@ export const ProviderAuthRespondInput = Schema.Struct({
 });
 export type ProviderAuthRespondInput = typeof ProviderAuthRespondInput.Type;
 
+/** The waiting message when the provider has nothing more specific to say. */
+export const PROVIDER_AUTH_WAITING_MESSAGE = "Complete sign-in to continue.";
+
 export const ProviderAuthState = Schema.Struct({
   instanceId: ProviderInstanceId,
   phase: Schema.Literals([

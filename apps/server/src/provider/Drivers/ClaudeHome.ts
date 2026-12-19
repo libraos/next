@@ -217,13 +217,19 @@ export const claudeSignedOutMessage = (input: {
 };
 
 const decodeDefaultAccount = Schema.decodeEffect(
-  Schema.fromJsonString(Schema.Struct({ oauthAccount: Schema.optional(Schema.Unknown) })),
+  Schema.fromJsonString(
+    Schema.Struct({
+      oauthAccount: Schema.optional(
+        Schema.Struct({ accountUuid: Schema.optional(Schema.Unknown) }),
+      ),
+    }),
+  ),
 );
 
 /**
  * The account file of a sign-in Claude Code saved in its default location (`claude auth login`
- * from a plain terminal), when this instance reads another config directory. Only the presence of
- * `oauthAccount` is read; no credential is.
+ * from a plain terminal), when this instance reads another config directory. Only whether
+ * `oauthAccount` names an account is read; no credential is, so the sign-in may since have expired.
  */
 export const findDefaultClaudeSignIn = Effect.fn("findDefaultClaudeSignIn")(function* (
   configDir: string,
@@ -234,7 +240,10 @@ export const findDefaultClaudeSignIn = Effect.fn("findDefaultClaudeSignIn")(func
   if (path.resolve(configDir, ".claude.json") === path.resolve(accountFile)) return undefined;
   const signedIn = yield* fileSystem.readFileString(accountFile).pipe(
     Effect.flatMap(decodeDefaultAccount),
-    Effect.map((config) => typeof config.oauthAccount === "object" && config.oauthAccount !== null),
+    Effect.map((config) => {
+      const account = config.oauthAccount?.accountUuid;
+      return typeof account === "string" && account.trim() !== "";
+    }),
     Effect.orElseSucceed(() => false),
   );
   return signedIn ? accountFile : undefined;
@@ -244,4 +253,4 @@ export const claudeSignedInElsewhereMessage = (input: {
   readonly configDir: string;
   readonly accountFile: string;
 }): string =>
-  ` A Claude Code sign-in was found at ${quotePath(input.accountFile)}, but this provider reads ${quotePath(input.configDir)}, so it does not use that sign-in. Sign in from this provider's settings to sign in there.`;
+  ` ${quotePath(input.accountFile)} records a Claude Code account, so a sign-in may have gone to the default location, but this provider reads ${quotePath(input.configDir)} and does not use it. Sign in from this provider's settings to sign in there.`;
