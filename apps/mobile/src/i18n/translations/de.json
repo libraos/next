@@ -10993,11 +10993,18 @@
   "06e3ce911dc8cc02": "Modell für dieses Projekt ausgeschaltet",
   "daa3a3fe99993cdb": "Schalte es im Web oder auf dem Desktop wieder ein oder wähle ein anderes Modell.",
   "95893f3af79e8bf9": [["provider"], "-Modell nicht verfügbar"],
-  "6695d29034c6fe27": "Ihr LibraOS-Gateway-Schlüssel erlaubt dieses Modell nicht mehr. Wählen Sie ein anderes Modell.",
   "26192bf14d0bf04d": [
     "Richte ",
     ["provider"],
     " im Web oder auf dem Desktop ein oder wähle ein anderes Modell."
+  ],
+  "6695d29034c6fe27": "Ihr LibraOS-Gateway-Schlüssel erlaubt dieses Modell nicht mehr. Wählen Sie ein anderes Modell.",
+  "03eee480631582b4": [
+    "Im Enterprise-Plan läuft dieses Modell in ",
+    ["agent"],
+    ". Starte einen neuen Thread in ",
+    ["agent"],
+    "."
   ],
   "76dd7a460d949bda": "Der Server hat kein PDF zurückgegeben. Prüfe die Verbindung und versuche es erneut.",
   "aba2fe3ecdb4e1ed": [

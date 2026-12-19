@@ -1,6 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { withAgentNotAllowedFailure } from "./agentNotAllowedFailure.ts";
+import { ProviderInstanceId } from "@t3tools/contracts";
+import { threadErrorSummary } from "@t3tools/shared/orchestrationV2ThreadError";
+
+import {
+  withAgentNotAllowedFailure,
+  withAgentNotAllowedSession,
+} from "./agentNotAllowedFailure.ts";
 
 const said =
   "On the Enterprise plan, Claude models run in Claude Code, GPT models in Codex, and Gemini models in Antigravity.";
@@ -33,5 +39,47 @@ describe("withAgentNotAllowedFailure", () => {
     expect(withAgentNotAllowedFailure("libraosClaude", failure)).toBe(failure);
     const elsewhere = { ...failure, message: said };
     expect(withAgentNotAllowedFailure("claudeAgent", elsewhere)).toBe(elsewhere);
+  });
+});
+
+describe("withAgentNotAllowedSession", () => {
+  const hint = "Start a new thread in the matching agent.";
+
+  it.each([
+    ["libraosPi", `403: ${JSON.stringify({ type: "agent_not_allowed", message: said })}`],
+    ["libraosOpencode", said],
+  ] as const)(
+    "%s keeps the code and what to do when its session and turn store the refusal",
+    (instanceId, raw) => {
+      const failure = withAgentNotAllowedFailure(instanceId, {
+        class: "provider_error",
+        message: raw,
+        code: null,
+        retryable: null,
+      });
+      const session = withAgentNotAllowedSession({
+        providerInstanceId: ProviderInstanceId.make(instanceId),
+        lastError: raw,
+      });
+      expect(session.lastError).toBe(`${said} ${hint}`);
+      const summary = threadErrorSummary(failure, session.lastError);
+      expect([summary.lastErrorCode, summary.lastErrorClass, summary.lastError]).toEqual([
+        "agent_not_allowed",
+        "permission_error",
+        `${said} ${hint}`,
+      ]);
+    },
+  );
+
+  it("leaves other session errors, and other agents' sessions, as they are", () => {
+    const session = {
+      providerInstanceId: ProviderInstanceId.make("libraosPi"),
+      lastError: "403: Forbidden",
+    };
+    expect(withAgentNotAllowedSession(session)).toBe(session);
+    const elsewhere = { providerInstanceId: ProviderInstanceId.make("pi"), lastError: said };
+    expect(withAgentNotAllowedSession(elsewhere)).toBe(elsewhere);
+    const cleared = { ...session, lastError: null };
+    expect(withAgentNotAllowedSession(cleared)).toBe(cleared);
   });
 });

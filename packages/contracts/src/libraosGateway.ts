@@ -120,6 +120,32 @@ export const LIBRAOS_GATEWAY_INSTANCE_IDS = {
 export const isLibraosGatewayInstanceId = (instanceId: string): boolean =>
   Object.values(LIBRAOS_GATEWAY_INSTANCE_IDS).some((id) => id === instanceId);
 
+const ENTERPRISE_FAMILY_AGENTS: ReadonlyMap<string, string> = new Map([
+  ["anthropic", LIBRAOS_GATEWAY_INSTANCE_IDS.claude],
+  ["openai", LIBRAOS_GATEWAY_INSTANCE_IDS.codex],
+]);
+
+/**
+ * The LibraOS agent the Enterprise plan runs `model` in: Claude Code for a Claude model, Codex for
+ * a GPT one; undefined for a family every agent runs. Pi's and opencode's ids carry their
+ * `libraos/` provider first.
+ */
+export function libraosEnterpriseAgent(model: string): string | undefined {
+  return ENTERPRISE_FAMILY_AGENTS.get(
+    model
+      .trim()
+      .replace(/^libraos\//, "")
+      .split("/")[0] ?? "",
+  );
+}
+
+/** On the Enterprise plan, whether the Gateway refuses `model` from the LibraOS agent `instanceId`. */
+export function libraosEnterpriseRefuses(instanceId: string, model: string): boolean {
+  if (!isLibraosGatewayInstanceId(instanceId)) return false;
+  const agent = libraosEnterpriseAgent(model);
+  return agent !== undefined && agent !== instanceId;
+}
+
 // The Gateway's refusals: 402 `insufficient_credits`, a used-up plan's 429 `plan_limit_reached`,
 // and a team member's own limit's 429 `member_limit`. Each agent words the failed turn its own way;
 // some keep the error type, some keep only the Gateway's message, so both are matched. The owner's

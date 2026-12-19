@@ -10773,8 +10773,15 @@
   "06e3ce911dc8cc02": "Model turned off for this project",
   "daa3a3fe99993cdb": "Turn it back on from web or desktop, or choose another model.",
   "95893f3af79e8bf9": [["provider"], " model unavailable"],
-  "6695d29034c6fe27": "Your LibraOS Gateway key no longer allows this model. Choose another model.",
   "26192bf14d0bf04d": ["Set up ", ["provider"], " on web or desktop, or choose another model."],
+  "6695d29034c6fe27": "Your LibraOS Gateway key no longer allows this model. Choose another model.",
+  "03eee480631582b4": [
+    "On the Enterprise plan, this model runs in ",
+    ["agent"],
+    ". Start a new thread in ",
+    ["agent"],
+    "."
+  ],
   "76dd7a460d949bda": "The server did not return a PDF. Check the connection and try again.",
   "aba2fe3ecdb4e1ed": [
     [

@@ -21,7 +21,6 @@ import {
   readEnvironment,
   readEnvironmentProviders,
   useEnvironment,
-  usePrimaryEnvironmentId,
 } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -43,14 +42,10 @@ import {
   type SendsTo,
   watchQueuedSend,
 } from "./cloudWake";
+import { type CloudWorkspaceMachine, useCloudWorkspaceMachine } from "./cloudWorkers";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
-/** A Cloud workspace's machine here, and the environment beside LibraOS Engine that keeps it. */
-interface GatewayMachine {
-  readonly engine: EnvironmentId;
-  readonly environmentId: EnvironmentId;
-  readonly name: string;
-}
+type GatewayMachine = CloudWorkspaceMachine;
 
 interface CloudGatewayState {
   /** By machine: its key under way (`error` null), or why the last try failed. */
@@ -148,7 +143,7 @@ const provisions = new Map<EnvironmentId, Promise<string | null>>();
  * computer kept, then waits for its LibraOS models. Resolves null once they are there, else with
  * the reason. One at a time per machine; the server makes no second key for one that has one.
  */
-export function provisionGateway(machine: GatewayMachine): Promise<string | null> {
+function provisionGateway(machine: GatewayMachine): Promise<string | null> {
   const { environmentId } = machine;
   const under = provisions.get(environmentId);
   if (under !== undefined) return under;
@@ -166,16 +161,6 @@ export function provisionGateway(machine: GatewayMachine): Promise<string | null
   return run;
 }
 
-/** The Cloud workspace `environmentId` is the machine of, with Engine beside this app. */
-function useGatewayMachine(environmentId: EnvironmentId | null): GatewayMachine | null {
-  const machines = useAtomValue(cloudMachinesAtom);
-  const engine = usePrimaryEnvironmentId();
-  const machine = environmentId === null ? undefined : machines.get(environmentId);
-  return engine === null || environmentId === null || environmentId === engine || !machine
-    ? null
-    : { engine, environmentId, name: machine.workspace };
-}
-
 /**
  * The providers a composer on `environmentId` offers: a Cloud workspace that lacks the LibraOS
  * Gateway offers this computer's Gateway agents too, which a Send gets it first (core#2078).
@@ -185,7 +170,7 @@ export function useCloudGatewayProviders(
   own: ReadonlyArray<ServerProvider>,
   providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>,
 ) {
-  const machine = useGatewayMachine(environmentId ?? null);
+  const machine = useCloudWorkspaceMachine(environmentId ?? null);
   return withCloudGateway(
     own,
     machine === null ? undefined : providersByEnvironment.get(machine.engine),
@@ -200,7 +185,7 @@ export function useCloudGatewaySettings<S extends Pick<ServerSettings, "provider
   environmentId: EnvironmentId,
   settings: S,
 ): S {
-  const machine = useGatewayMachine(environmentId);
+  const machine = useCloudWorkspaceMachine(environmentId);
   const here = useAtomValue(
     serverEnvironment.settingsValueAtom(machine?.engine ?? environmentId),
     (read) => read?.providerInstances,
@@ -274,7 +259,7 @@ export function useGatewayOnSend(input: {
   const { borrowed, draftTarget, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
   const navigate = useNavigate();
-  const machine = useGatewayMachine(input.environmentId);
+  const machine = useCloudWorkspaceMachine(input.environmentId);
   const key = composerTargetKey(draftTarget);
   const queued = useCloudGatewayStore((state) => state.queued[key]);
   const provision = useCloudGatewayStore((state) =>
@@ -402,7 +387,7 @@ export function CloudGatewayKeeper({ engine }: { readonly engine: EnvironmentId 
  */
 export function useCloudSignInNotes(environmentId: EnvironmentId | null) {
   const gt = useGT();
-  const machine = useGatewayMachine(environmentId);
+  const machine = useCloudWorkspaceMachine(environmentId);
   const label = useEnvironment(machine?.environmentId ?? null)?.label ?? machine?.name;
   if (machine === null || label === undefined) return null;
   return (entry: { readonly displayName: string; readonly snapshot: ServerProvider }) =>

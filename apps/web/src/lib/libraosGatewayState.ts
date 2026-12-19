@@ -17,6 +17,7 @@ import {
   type LibraosPlanResetRefusal,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
 import { useContext, useEffect, useState } from "react";
@@ -64,12 +65,21 @@ const liveStatus = Atom.family((environmentId: EnvironmentId) => {
   }).pipe(Atom.withLabel(`environment-data:libraos-gateway:live-status:${environmentId}`));
 });
 
+const gatewayEnterprise = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const result = get(liveStatus(environmentId));
+    return AsyncResult.isSuccess(result) && result.value.enterprise === true;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:enterprise:${environmentId}`)),
+);
+
 // Console's balance for the connected key. No timer: it is read again when the window regains
-// focus, which is also when someone comes back from paying in the browser.
+// focus, which is also when someone comes back from paying in the browser. It names the plan, so
+// a change to Enterprise or back reads it again: a read on focus can beat the plans to the server.
 const credits = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:libraos-gateway:credits",
   tag: WS_METHODS.libraosGatewayCredits,
   staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => gatewayEnterprise(environmentId),
 });
 
 // Console's plans, read again on focus like the balance: someone may come back from subscribing.

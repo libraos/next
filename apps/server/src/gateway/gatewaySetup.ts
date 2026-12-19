@@ -765,18 +765,116 @@ export function opencodeOwnGatewayKey(
 }
 
 /**
- * Only the Gateway agents' model lists change; `models: null` (not asked yet) keeps them and marks
- * Claude and Codex limited to them. opencode keeps its list in its config, so it takes the list of
- * the key it sends as `opencodeModels`. `enterprise` splits the lists by agent, as
- * `gatewayProviderInstances`. Returns `current` itself when nothing changes.
+ * Only the Gateway agents' model lists change; `models: null` (not asked yet) keeps them. opencode
+ * takes the list (`opencodeModels`) and plan (`opencodeEnterprise`) of the key it sends.
+ * `enterprise` splits the lists by agent. Returns `current` itself when nothing changes.
  */
 export const withGatewayModels = (
   current: ProviderInstanceConfigMap,
   models: ReadonlyArray<LibraosGatewayModel> | null,
   opencodeModels: ReadonlyArray<LibraosGatewayModel> | null = models,
   enterprise = false,
+  opencodeEnterprise = enterprise,
 ): ProviderInstanceConfigMap =>
-  withShapeModels(LIBRAOS_SHAPE, current, models, opencodeModels, splitFor(enterprise));
+  withShapeModels(
+    LIBRAOS_SHAPE,
+    current,
+    models,
+    opencodeModels,
+    splitFor(enterprise),
+    splitFor(opencodeEnterprise),
+  );
+
+const slugOf = (model: unknown) =>
+  typeof model === "string"
+    ? model
+    : isRecord(model) && typeof model.slug === "string"
+      ? model.slug
+      : undefined;
+
+/**
+ * The Gateway agents' saved lists less the models Enterprise moves to another agent: for an
+ * upgrade Console reports while the Gateway lists no models to split (a start in its outage).
+ * opencode sending a key other than `connected` keeps its own. `current` itself when unchanged.
+ */
+export function withEnterpriseSavedModels(
+  current: ProviderInstanceConfigMap,
+  connected: string,
+): ProviderInstanceConfigMap {
+  const next: Record<string, ProviderInstanceConfig> = { ...current };
+  let changed = false;
+  const lists = [
+    ["claude", ""],
+    ["codex", ""],
+    ["pi", `${PROVIDER_ID}/`],
+  ] as const;
+  for (const [agent, prefix] of lists) {
+    const instanceId = GATEWAY_INSTANCE_IDS[agent];
+    const instance = current[instanceId];
+    const config = isRecord(instance?.config) ? instance.config : undefined;
+    if (instance === undefined || !Array.isArray(config?.customModels)) continue;
+    const kept = config.customModels.filter((model: unknown) => {
+      const slug = slugOf(model);
+      return slug === undefined || enterpriseAllows(slug.slice(prefix.length), agent);
+    });
+    if (kept.length === config.customModels.length) continue;
+    next[instanceId] = { ...instance, config: { ...config, customModels: kept } };
+    changed = true;
+  }
+  const opencode = current[GATEWAY_INSTANCE_IDS.opencode];
+  const inline = opencode?.environment?.find((variable) => variable.name === OPENCODE_CONFIG_ENV);
+  const listed = typeof inline?.value === "string" ? opencodeConfigModels(inline.value) : null;
+  if (
+    opencode !== undefined &&
+    typeof inline?.value === "string" &&
+    listed !== null &&
+    opencodeOwnGatewayKey(current, connected) === undefined
+  ) {
+    const kept = listed.filter((model) => enterpriseAllows(model.id, "opencode"));
+    if (kept.length !== listed.length) {
+      const value = patchOpencodeGatewayConfig(LIBRAOS_SHAPE, inline.value, kept);
+      next[GATEWAY_INSTANCE_IDS.opencode] = {
+        ...opencode,
+        environment: (opencode.environment ?? []).map((variable) =>
+          variable === inline ? { ...variable, value } : variable,
+        ),
+      };
+      changed = true;
+    }
+  }
+  return changed ? next : current;
+}
+
+/** The Pi Gateway agent's saved list as the Gateway names its models; null without the agent. */
+export function savedLibraosPiModels(
+  current: ProviderInstanceConfigMap,
+): ReadonlyArray<LibraosGatewayModel> | null {
+  const config = current[GATEWAY_INSTANCE_IDS.pi]?.config;
+  if (!isRecord(config) || !Array.isArray(config.customModels)) return null;
+  const prefix = `${PROVIDER_ID}/`;
+  return config.customModels.flatMap((model: unknown) => {
+    const slug = slugOf(model);
+    if (slug === undefined || !slug.startsWith(prefix)) return [];
+    const name = isRecord(model) && typeof model.name === "string" ? { name: model.name } : {};
+    return [{ id: slug.slice(prefix.length), ...name }];
+  });
+}
+
+/** The models in a gateway's opencode inline config, under `providerId`; null if unreadable. */
+function opencodeConfigModels(
+  inline: string,
+  providerId = PROVIDER_ID,
+): ReadonlyArray<LibraosGatewayModel> | null {
+  try {
+    const parsed: unknown = JSON.parse(inline);
+    const provider =
+      isRecord(parsed) && isRecord(parsed.provider) ? parsed.provider[providerId] : null;
+    const models = isRecord(provider) && isRecord(provider.models) ? provider.models : null;
+    return models === null ? null : Object.keys(models).map((model) => ({ id: model }));
+  } catch {
+    return null;
+  }
+}
 
 /** The model list a custom gateway's agents have now, null without any agent. */
 export function customGatewayModels(
@@ -812,16 +910,7 @@ export function customGatewayModels(
   const inline = current[ids.opencode]?.environment?.find(
     (variable) => variable.name === OPENCODE_CONFIG_ENV,
   )?.value;
-  if (typeof inline !== "string") return null;
-  try {
-    const parsed: unknown = JSON.parse(inline);
-    const provider =
-      isRecord(parsed) && isRecord(parsed.provider) ? parsed.provider[`gw_${id}`] : null;
-    const models = isRecord(provider) && isRecord(provider.models) ? provider.models : null;
-    return models === null ? null : Object.keys(models).map((model) => ({ id: model }));
-  } catch {
-    return null;
-  }
+  return typeof inline === "string" ? opencodeConfigModels(inline, `gw_${id}`) : null;
 }
 
 /** A custom gateway's agents given its current name and model list, `current` when unchanged. */
@@ -871,6 +960,7 @@ function withShapeModels(
   models: ReadonlyArray<LibraosGatewayModel> | null,
   opencodeModels: ReadonlyArray<LibraosGatewayModel> | null,
   split: AgentSplit = unsplit,
+  opencodeSplit: AgentSplit = split,
 ): ProviderInstanceConfigMap {
   const next: Record<string, ProviderInstanceConfig> = { ...current };
   let changed = false;
@@ -928,7 +1018,7 @@ function withShapeModels(
         : patchOpencodeGatewayConfig(
             shape,
             typeof existing === "string" ? existing : undefined,
-            split(opencodeModels, "opencode"),
+            opencodeSplit(opencodeModels, "opencode"),
           );
     set(shape.ids.opencode, {
       ...opencode,

@@ -1,7 +1,7 @@
 import type { ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { runsAThread, withCloudGateway } from "./cloudGateway.logic";
+import { enterpriseRefusesDraftModel, runsAThread, withCloudGateway } from "./cloudGateway.logic";
 
 const provider = (instanceId: string, enabled = true) =>
   ({ instanceId, driver: "claudeAgent", enabled, models: [] }) as unknown as ServerProvider;
@@ -36,5 +36,47 @@ describe("the LibraOS models a Cloud workspace offers (core#2078)", () => {
     expect(runsAThread([{ status: "idle" }, { status: "completed" }])).toBe(false);
     expect(runsAThread([{ status: "idle" }, { status: "running" }])).toBe(true);
     expect(runsAThread([{ status: "waiting" }])).toBe(true);
+  });
+});
+
+describe("a new draft's model Enterprise refuses (cloud#909)", () => {
+  const listing = (instanceId: string, slugs: ReadonlyArray<string>) => ({
+    instanceId: instanceId as ServerProvider["instanceId"],
+    models: slugs.map((slug) => ({ slug })) as unknown as ServerProvider["models"],
+  });
+  const claudeCode = listing("libraosClaude", ["claude-opus-5-5", "anthropic/claude-opus-5-5"]);
+  const draft = { enterprise: true, threadStarted: false, provider: claudeCode };
+
+  it("blocks GPT saved on Claude Code, Claude on Codex and either on Pi before the first send", () => {
+    expect(enterpriseRefusesDraftModel({ ...draft, model: "openai/gpt-5.5" })).toBe(true);
+    const codex = listing("libraosCodex", ["gpt-5.5", "openai/gpt-5.5"]);
+    expect(
+      enterpriseRefusesDraftModel({
+        ...draft,
+        provider: codex,
+        model: "anthropic/claude-opus-5-5",
+      }),
+    ).toBe(true);
+    const pi = listing("libraosPi", ["libraos/Qwen/Qwen3.5-Plus"]);
+    for (const model of ["libraos/anthropic/claude-opus-5-5", "libraos/openai/gpt-5.5"]) {
+      expect(enterpriseRefusesDraftModel({ ...draft, provider: pi, model }), model).toBe(true);
+    }
+  });
+
+  it("leaves the agent's own family, other families, a started thread and any plan but Enterprise", () => {
+    for (const model of ["anthropic/claude-opus-5-5", "claude-opus-5-5", "Qwen/Qwen3.5-Plus"]) {
+      expect(enterpriseRefusesDraftModel({ ...draft, model }), model).toBe(false);
+    }
+    const gpt = "openai/gpt-5.5";
+    expect(enterpriseRefusesDraftModel({ ...draft, threadStarted: true, model: gpt })).toBe(false);
+    for (const enterprise of [false, undefined]) {
+      expect(enterpriseRefusesDraftModel({ ...draft, enterprise, model: gpt })).toBe(false);
+    }
+    // A list that still has it is the server's word; and a provider of the user's own is theirs.
+    const unsplit = listing("libraosClaude", ["anthropic/claude-opus-5-5", gpt]);
+    expect(enterpriseRefusesDraftModel({ ...draft, provider: unsplit, model: gpt })).toBe(false);
+    const own = listing("claudeAgent", []);
+    expect(enterpriseRefusesDraftModel({ ...draft, provider: own, model: gpt })).toBe(false);
+    expect(enterpriseRefusesDraftModel({ ...draft, provider: undefined, model: gpt })).toBe(false);
   });
 });

@@ -124,6 +124,28 @@ export function gatewayKeptOf(output: Output): "stored" | "kept" | null {
   return gateway === "stored" || gateway === "kept" ? gateway : null;
 }
 
+/**
+ * LibraOS Engine's own way to give the workers inside a model key (core#2083): `workspace set NAME
+ * model-key`, run on this computer, with the key on its stdin only. Engine keeps it in a mode-600
+ * file inside and names it for the Claude and Codex workers there, at LibraOS's model API.
+ */
+export const workersKeyCommand = (name: string, key: string) => ({
+  args: ["workspace", "set", name, "model-key", "--json"],
+  stdin: `${key}\n`,
+});
+
+/** Takes out that file and the settings naming it; a model route of the person's own stays. */
+export const workersKeyClearCommand = (name: string) => ({
+  args: ["workspace", "set", name, "model-key", "--clear", "--json"],
+  stdin: "",
+});
+
+/** Whether the workers inside have a model: a usable key file, or a Claude or Codex sign-in. */
+export const workersModelCommand = (name: string) => ({
+  args: ["workspace", "check", name, "model-key", "--json"],
+  stdin: "",
+});
+
 /** A one-time pairing code and a link that carries the relay route; its last line is that JSON. */
 export function pairingCommand(name: string) {
   return { args: exec(name, loginShell("")), stdin: `set -eu\n${insideCli(name, "pair")}\n` };

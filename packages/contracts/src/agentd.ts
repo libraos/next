@@ -1292,6 +1292,17 @@ export const AgentdWorkspaceFilled = Schema.Struct({
 });
 export type AgentdWorkspaceFilled = typeof AgentdWorkspaceFilled.Type;
 
+/**
+ * A LibraOS Gateway key a workspace was given that LibraOS didn't revoke and this computer no longer
+ * can: the person revokes it on Console's API keys page. Keys of one workspace share `keyName`;
+ * `hint`, the key's first characters, tells them apart there.
+ */
+export const AgentdWorkspaceGatewayKeyLeft = Schema.Struct({
+  keyName: Schema.String,
+  hint: Schema.optionalKey(Schema.String),
+});
+export type AgentdWorkspaceGatewayKeyLeft = typeof AgentdWorkspaceGatewayKeyLeft.Type;
+
 export const AgentdWorkspaceActionResult = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("workspace"),
@@ -1313,6 +1324,8 @@ export const AgentdWorkspaceActionResult = Schema.Union([
     /** False: the gateway did not confirm, so the workspace may still run and be billed. */
     gatewayConfirmed: Schema.Boolean,
     remains: Schema.Array(AgentdWorkspaceRemains),
+    /** The workspace's Gateway keys that still work, whatever the gateway confirmed. */
+    gatewayKeysLeft: Schema.optionalKey(Schema.Array(AgentdWorkspaceGatewayKeyLeft)),
   }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
@@ -1451,7 +1464,8 @@ export const AgentdWorkspaceMachineInput = Schema.Union([
   }),
   /**
    * Removed workspaces whose remote access only My computers can end, kept across restarts until
-   * the person or the account's list says the host is gone (`done`, by `key`).
+   * the person or the account's list says the host is gone (`done`, by `key`), and the Gateway keys
+   * workspaces were given that only Console's API keys page can revoke, until the person says so.
    */
   Schema.Struct({
     action: Schema.Literal("cleanup"),
@@ -1512,11 +1526,14 @@ export const AgentdWorkspaceMachine = Schema.Union([
   /**
    * What `gateway` found: the server has a key (`present`), got one and started again with the
    * agents (`given`), LibraOS made none (`refused`), or its server is too old to take one.
+   * `workers`: LibraOS Engine inside had a model key or sign-in for its workers (`ready`), now runs
+   * them on the workspace's LibraOS key (`set`), couldn't take it (`failed`), or couldn't say.
    */
   Schema.Struct({
     kind: Schema.Literal("gateway"),
     name: AgentdWorkspaceName,
     gateway: Schema.Literals(["present", "given", "refused", "old_server"]),
+    workers: Schema.optionalKey(Schema.Literals(["ready", "set", "failed", "unknown"])),
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({
@@ -1537,6 +1554,20 @@ export const AgentdWorkspaceMachine = Schema.Union([
           Schema.Struct({ id: Schema.String, consoleUrl: Schema.String }),
         ),
       }),
+    ),
+    gatewayKeys: Schema.optionalKey(
+      Schema.Array(
+        Schema.Struct({
+          ...AgentdWorkspaceGatewayKeyLeft.fields,
+          key: Schema.String,
+          /** The workspace it was given to. */
+          name: Schema.String,
+          /** The Console and account whose API keys page lists it. */
+          account: Schema.optionalKey(
+            Schema.Struct({ id: Schema.String, consoleUrl: Schema.String }),
+          ),
+        }),
+      ),
     ),
   }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),

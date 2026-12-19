@@ -22,6 +22,7 @@ import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
@@ -44,7 +45,11 @@ import {
   readClaudeKeySettings,
   withClaudeLaunchKey,
 } from "./claudeGatewayKey.ts";
-import { makeConnectedGatewayKey, makeGatewayKeyModels } from "./gatewayKeyModels.ts";
+import {
+  enterpriseMarkerFile,
+  makeConnectedGatewayKey,
+  makeGatewayKeyModels,
+} from "./gatewayKeyModels.ts";
 import {
   codexGatewayLaunchArgs,
   GATEWAY_INSTANCE_IDS,
@@ -816,6 +821,206 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+const enterpriseTeam = {
+  id: "team",
+  name: "Team",
+  price_usd: 99,
+  interval: "month",
+  state: "current",
+};
+const onTeam = { plans: [enterpriseTeam], current: "team" };
+const onEnterprise = { ...onTeam, enterprise: true };
+const slugsOf = (models: unknown) => readCustomModelEntries(models).map(({ slug }) => slug);
+const savedSlugs = (instance: { readonly config?: unknown } | undefined) =>
+  slugsOf((instance?.config as { customModels?: unknown } | undefined)?.customModels);
+const inlineModelsOf = (environment: ReadonlyArray<{ name: string; value: unknown }> = []) =>
+  Object.keys(
+    JSON.parse(String(environment.find((v) => v.name === "OPENCODE_CONFIG_CONTENT")?.value))
+      .provider.libraos.models,
+  );
+
+it.effect("a plan change Console said once holds when its second answer fails", () => {
+  const script: ConsoleScript = [
+    { status: 200, body: onTeam },
+    { status: 200, body: onEnterprise },
+    { status: 503, body: {} },
+  ];
+  const { cloud, layer } = setup({
+    holdStartup: true,
+    credits: { status: 200, body: { available_usd: 12, plan: { name: "Team" } } },
+    teams: (path) => (path === "/v1/plans" ? nextResponse(script) : undefined),
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    yield* gateway.connect(GOOD_KEY);
+    assert.equal((yield* gateway.plans)?.plans[0]?.name, "Enterprise");
+    assert.equal(cloud.filter((request) => request.url === "/v1/plans").length, 2);
+    assert.isTrue((yield* gateway.status).enterprise);
+    assert.equal((yield* gateway.credits)?.plan?.name, "Enterprise");
+    const pi = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.pi];
+    assert.deepStrictEqual(savedSlugs(pi), []);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a balance read while a plan change applies names the new plan", () => {
+  const plans = { status: 200, body: { member: true } as object };
+  const waiting = Deferred.makeUnsafe<void>();
+  const resume = Deferred.makeUnsafe<void>();
+  let hold = false;
+  const { layer } = setup({
+    plans,
+    holdStartup: true,
+    credits: { status: 200, body: { member: true, plan: { name: "Team" } } },
+    beforeModels: () =>
+      hold
+        ? Deferred.succeed(waiting, undefined).pipe(Effect.andThen(Deferred.await(resume)))
+        : Effect.void,
+  });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* gateway.connect(GOOD_KEY);
+    hold = true;
+    plans.body = { member: true, enterprise: true };
+    const read = yield* gateway.plans.pipe(Effect.forkChild);
+    // The Gateway's models are still being asked for the new lists.
+    yield* Deferred.await(waiting);
+    assert.equal((yield* gateway.credits)?.plan?.name, "Enterprise");
+    yield* Deferred.succeed(resume, undefined);
+    assert.isNull(yield* Fiber.join(read));
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("an upgrade seen at a start the Gateway does not answer splits the saved lists", () => {
+  const plans = { status: 200, body: onTeam as object };
+  const { gatewayState, served, layer } = setup({ holdStartup: true, plans });
+  served.push({ id: "Qwen/Qwen3.5-Plus" });
+  return Effect.gen(function* () {
+    const settings = yield* ServerSettingsService;
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const piDir = path.join((yield* ServerConfig.ServerConfig).stateDir, "pi-gateway", "libraosPi");
+    yield* (yield* LibraosGateway.LibraosGateway).connect(GOOD_KEY);
+    plans.body = onEnterprise;
+    gatewayState.now = "down";
+    const restarted = yield* LibraosGateway.make();
+    yield* restarted.refreshModels;
+    assert.isTrue((yield* restarted.status).enterprise);
+    const instances = (yield* settings.getSettings).providerInstances;
+    const piFile = JSON.parse(yield* fs.readFileString(path.join(piDir, "models.json")));
+    assert.deepStrictEqual(
+      {
+        claude: savedSlugs(instances[GATEWAY_INSTANCE_IDS.claude]),
+        codex: savedSlugs(instances[GATEWAY_INSTANCE_IDS.codex]),
+        opencode: inlineModelsOf(instances[GATEWAY_INSTANCE_IDS.opencode]?.environment),
+        pi: savedSlugs(instances[GATEWAY_INSTANCE_IDS.pi]),
+        piFile: piFile.providers.libraos.models.map((model: { id: string }) => model.id),
+      },
+      {
+        claude: ["claude-opus-5-5", "anthropic/claude-opus-5-5", "Qwen/Qwen3.5-Plus"],
+        codex: ["gpt-5.5", "openai/gpt-5.5", "Qwen/Qwen3.5-Plus"],
+        opencode: ["Qwen/Qwen3.5-Plus"],
+        pi: ["libraos/Qwen/Qwen3.5-Plus"],
+        piFile: ["Qwen/Qwen3.5-Plus"],
+      },
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("opencode's own key keeps its models when the connected account is on Enterprise", () => {
+  const { layer } = setup({ holdStartup: true, plans: { status: 200, body: onEnterprise } });
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    const settings = yield* ServerSettingsService;
+    yield* gateway.connect(GOOD_KEY);
+    const opencode = (yield* settings.getSettings).providerInstances[
+      GATEWAY_INSTANCE_IDS.opencode
+    ]!;
+    yield* settings.updateProviderInstance({
+      operation: "upsert",
+      instanceId: GATEWAY_INSTANCE_IDS.opencode,
+      instance: {
+        ...opencode,
+        environment: (opencode.environment ?? []).map((variable) =>
+          variable.name === "LIBRAOS_API_KEY" ? { ...variable, value: OWN_KEY } : variable,
+        ),
+      },
+    });
+    yield* gateway.refreshModels;
+    const after = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.opencode];
+    assert.deepStrictEqual(inlineModelsOf(after?.environment), ["openai/gpt-6-sol"]);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a workspace handed another key forgets the last key's plan", () => {
+  const plans = { status: 200, body: onEnterprise as object };
+  const { layer } = setup({ holdStartup: true, plans });
+  return Effect.gen(function* () {
+    const { stateDir } = yield* ServerConfig.ServerConfig;
+    const hand = (key: string) => keepHandedGatewayKey({ stateDir, raw: JSON.stringify({ key }) });
+    const settings = yield* ServerSettingsService;
+    assert.equal(yield* hand(GOOD_KEY), "stored");
+    const first = yield* LibraosGateway.make();
+    yield* first.refreshModels;
+    assert.isTrue((yield* first.status).enterprise);
+    // The same key handed again, as at each connection, keeps the plan through an outage.
+    plans.status = 503;
+    assert.equal(yield* hand(GOOD_KEY), "stored");
+    assert.isTrue((yield* (yield* LibraosGateway.make()).status).enterprise);
+    assert.equal(yield* hand(SIGNED_IN_KEY), "stored");
+    const second = yield* LibraosGateway.make();
+    yield* second.refreshModels;
+    assert.isFalse((yield* second.status).enterprise);
+    const pi = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.pi];
+    assert.deepStrictEqual(savedSlugs(pi), [
+      "libraos/anthropic/claude-opus-5-5",
+      "libraos/openai/gpt-5.5",
+    ]);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a plan marker that could not be written is written at the next answer", () => {
+  const plans = { status: 200, body: onTeam as object };
+  const { layer } = setup({ holdStartup: true, plans });
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const marker = enterpriseMarkerFile(
+      yield* Path.Path,
+      (yield* ServerConfig.ServerConfig).stateDir,
+    );
+    let failures = 0;
+    const failsOnce = FileSystem.FileSystem.of({
+      ...fs,
+      writeFileString: (file, content, options) => {
+        if (file !== marker || failures > 0) return fs.writeFileString(file, content, options);
+        failures++;
+        return Effect.fail(
+          PlatformError.systemError({
+            _tag: "Busy",
+            module: "FileSystem",
+            method: "writeFileString",
+            pathOrDescriptor: file,
+          }),
+        );
+      },
+    });
+    const gateway = yield* LibraosGateway.make().pipe(
+      Effect.provideService(FileSystem.FileSystem, failsOnce),
+    );
+    yield* gateway.connect(GOOD_KEY);
+    plans.body = onEnterprise;
+    yield* gateway.refreshModels;
+    assert.equal(failures, 1);
+    assert.isFalse(yield* fs.exists(marker));
+    yield* gateway.refreshModels;
+    assert.isTrue(yield* fs.exists(marker));
+    // Claude Code's probe lists the key's models by the marker, as its saved list is split.
+    const claudeKeyModels = yield* makeGatewayKeyModels("anthropic");
+    const live = yield* claudeKeyModels({ endpoint: "https://api.libraos.com", key: GOOD_KEY });
+    assert.notInclude(slugsOf(live), "openai/gpt-5.5");
+  }).pipe(Effect.provide(layer));
+});
 
 it.effect("a refresh after the key is revoked leaves the agents no models and says why", () => {
   const { gatewayState, layer } = setup();

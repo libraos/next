@@ -1,6 +1,7 @@
 import {
   libraosAgentNotAllowedMessage,
   type OrchestrationV2ProviderFailure,
+  type OrchestrationV2ProviderSession,
 } from "@t3tools/contracts";
 
 /**
@@ -22,4 +23,18 @@ export function withAgentNotAllowedFailure(
     retryable: false,
     resetAt: null,
   };
+}
+
+/**
+ * The same refusal kept as the session's last error, worded as the failed turn is: the thread's
+ * summary takes the session's text over a turn whose text differs, which would drop the code and
+ * what to do. Any other session comes back as it is.
+ */
+export function withAgentNotAllowedSession<
+  Session extends Pick<OrchestrationV2ProviderSession, "providerInstanceId" | "lastError">,
+>(session: Session): Session {
+  const lastError = libraosAgentNotAllowedMessage(session.providerInstanceId, session.lastError);
+  return lastError === null || lastError === session.lastError
+    ? session
+    : { ...session, lastError };
 }

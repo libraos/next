@@ -5,6 +5,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import { enterpriseMarkerFile } from "./gatewayKeyModels.ts";
 import { GATEWAY_KEY_SECRET, readGatewayKey } from "./gatewaySetup.ts";
 
 // A Cloud workspace's server is handed a Gateway key of its own by the computer that connects it
@@ -62,10 +63,15 @@ export const keepHandedGatewayKey = Effect.fn("HandedGatewayKey.keep")(function*
   const path = yield* Path.Path;
   // Markers first: a key kept without them would read as the person's own, or never get agents.
   yield* Effect.gen(function* () {
+    const secrets = yield* ServerSecretStore.ServerSecretStore;
+    const previous = yield* secrets.get(GATEWAY_KEY_SECRET);
+    // Another key can be another account's: its plan is Console's to say, as at a sign-in.
+    if (Option.isNone(previous) || new TextDecoder().decode(previous.value).trim() !== read.key) {
+      yield* fs.remove(enterpriseMarkerFile(path, input.stateDir), { force: true });
+    }
     yield* fs.makeDirectory(path.join(input.stateDir, "agentd"), { recursive: true });
     yield* fs.writeFileString(handedGatewayKeyFile(path, input.stateDir), "");
     yield* fs.writeFileString(gatewayAgentsPendingFile(path, input.stateDir), "");
-    const secrets = yield* ServerSecretStore.ServerSecretStore;
     yield* secrets.set(GATEWAY_KEY_SECRET, new TextEncoder().encode(read.key));
   }).pipe(Effect.mapError(failed));
   return "stored" as const;
