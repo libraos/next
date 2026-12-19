@@ -9894,6 +9894,7 @@
   "8a79f8db0d916279": "par jour",
   "6cba79f204fdf554": "par mois",
   "0eadf4cab66aa627": "Période de la limite de dépenses",
+  "4ee1cceb9fb99425": "Ouvrir API keys",
   "3a43ee90ccebf99b": "Espaces de travail cloud",
   "10b711843f7b186a": "Un espace de travail est une machine dans le cloud qui continue de tourner pendant que cet ordinateur est éteint. LibraOS l’exécute pour votre compte.",
   "3e94ae32ede4b5ab": "Un espace de travail est une machine dans le cloud avec LibraOS Engine à l’intérieur. Il continue de fonctionner quand cet ordinateur est en veille et il est facturé à l’heure jusqu’à sa limite de dépenses.",
@@ -10028,19 +10029,26 @@
   "d52442a6b1b7240e": "Acceptez d’abord l’accord de LibraOS Engine : configurez LibraOS Engine sur cette page.",
   "6c3f12e5d1616aea": "Il ne reste plus de marge dans votre budget pour faire fonctionner un espace de travail.",
   "f1d54b1ff3c1ab27": "LibraOS Engine indique qu’un espace de travail ne peut pas être ouvert pour le moment.",
-  "c855d10e2547086a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " supprimé. La passerelle a confirmé qu’elle n’en conserve plus rien."
-  ],
   "5715e209d9b5b718": [
     {
       "i": 1,
       "v": "v"
     },
     " a été supprimé de cet ordinateur, mais la passerelle ne l’a pas confirmé. Il tourne peut-être encore et est facturé : vérifie ton compte LibraOS."
+  ],
+  "513e39e9f2646f8d": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " supprimé."
+  ],
+  "c855d10e2547086a": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " supprimé. La passerelle a confirmé qu’elle n’en conserve plus rien."
   ],
   "53bebceb0f55e804": [
     "Extraction de ",
@@ -10250,7 +10258,6 @@
   "50d55d89adc66bde": "Don't suggest again",
   "01fbd3f68be13cc1": ["Espace de travail ", ["name"]],
   "8ba8f98cd6ef40b9": ["Détails de ", ["name"]],
-  "4ee1cceb9fb99425": "Ouvrir API keys",
   "a3fdd12da050f707": "Ouvrir My computers",
   "871625f40ba78a3d": "Fermer le tableau de bord",
   "ec4f4829528daad0": "Fermer le terminal",
@@ -10313,6 +10320,22 @@
   "f0b1e0b1a8bcb0e6": "LibraOS Engine vous demande de lire ceci avant de l’autoriser :",
   "f3f106894260ac32": "Vos propres sessions d’IA sur cet ordinateur pourront alors le consulter, lancer et suivre des tâches, y exécuter des commandes capables de lire les clés que vous y avez placées, rediriger ses ports, et l’enregistrer ou le réveiller ; sa suppression, sa limite de dépenses et ses identifiants restent les vôtres.",
   "8edfbcfa6415dec8": "Autoriser",
+  "e08d2dacf63fa6a4": [
+    "LibraOS n’a pas révoqué la clé « ",
+    ["key"],
+    " » donnée au workspace ",
+    ["name"],
+    ", elle fonctionne donc toujours. Révoquez-la sur la page API keys de LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "LibraOS n’a pas révoqué la clé « ",
+    ["key"],
+    " » (",
+    ["hint"],
+    "…) donnée au workspace ",
+    ["name"],
+    ", elle fonctionne donc toujours. Révoquez-la sur la page API keys de LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "Une connexion précédente de l’espace de travail ",
     {
@@ -10352,6 +10375,15 @@
   ],
   "9ec433045537acfc": "Vérifier à nouveau",
   "187070fd9940163c": "C’est supprimé",
+  "6a138815fdc8494f": [
+    "Elle se trouve sur le compte LibraOS ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "C’est révoqué",
   "4ecbe85f7c82f1e3": "Vérifier",
   "cf7c73410315c8c6": "Retirer",
   "8f5e3aa9a5952dd7": "Ils restent dans l’espace de travail lors de la mise en veille et du réveil, jusqu’à ce que vous les retiriez. Une fois enregistrés, ils ne sont plus jamais affichés.",
@@ -10415,13 +10447,6 @@
     " a été retiré, et cet ordinateur ne peut plus le demander. Retirez-le dans My computers sur LibraOS et révoquez la clé « ",
     ["key"],
     " » sur la page API keys de LibraOS Console."
-  ],
-  "e08d2dacf63fa6a4": [
-    "LibraOS n’a pas révoqué la clé « ",
-    ["key"],
-    " » donnée au workspace ",
-    ["name"],
-    ", elle fonctionne donc toujours. Révoquez-la sur la page API keys de LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "Le serveur de l’espace de travail ",
@@ -12469,16 +12494,29 @@
   "e39a57514be028e9": "Consulter",
   "8536c096408c9e01": "Modifier",
   "3613879d62ba2c8f": "Workers en arrière-plan : prêts",
+  "623e61cd133f851e": "Des Skills de LibraOS Engine manquent dans votre espace de travail cloud. Les workers démarrent quand même.",
+  "defa26e58105346d": "Workers en arrière-plan : échec de la configuration",
+  "cabaa66f2aaa3590": [
+    "Une vérification de LibraOS Engine échoue dans votre espace de travail cloud : ",
+    ["check"],
+    "."
+  ],
+  "449ca92a259bb404": "LibraOS Engine de votre espace de travail cloud n’a pas répondu.",
+  "e1da71771ab58b92": "Actualisez dans une minute ou ouvrez la page LibraOS Engine pour voir ses vérifications.",
+  "03f62ef385860c9f": "Workers en arrière-plan : configuration requise",
+  "d4a82b2e66c6f181": "LibraOS Engine n’est pas encore configuré dans votre espace de travail cloud.",
+  "5e4283d603f9c75e": "Les workers de votre espace de travail cloud n’ont pas encore de modèle sur lequel tourner.",
+  "7e1b79b619ea3e28": "Ils peuvent tourner avec votre clé LibraOS, celle qu’utilisent les chats de cet espace de travail.",
+  "26db0e2d662484f6": "Ce projet n’est pas un dépôt Git.",
+  "70903cd825a106ba": "Les workers commitent leur travail sur une branche, ils ont donc besoin d’un projet dans Git.",
   "81bec8a007245a51": [
     "Des Skills de LibraOS Engine manquent : ",
     ["skills"],
     ". Les workers démarrent quand même."
   ],
-  "defa26e58105346d": "Workers en arrière-plan : échec de la configuration",
   "d5bdc7c836cee95c": ["La vérification ", ["check"], " de LibraOS Engine échoue : ", ["detail"]],
   "abaf399c7f1d78c1": "LibraOS Engine n’a pas répondu.",
   "e42d729a787f77b9": "Ouvre la page LibraOS Engine pour voir ses vérifications et Réparer.",
-  "03f62ef385860c9f": "Workers en arrière-plan : configuration requise",
   "e770adab0519e670": "LibraOS Engine n’est pas installé.",
   "0993b314c1341976": "Ouvre la page LibraOS Engine pour savoir comment l’installer.",
   "2b2f36f23f190bb4": "LibraOS Engine n’est pas configuré.",
@@ -12490,7 +12528,6 @@
   "d830839e80502cb7": [["worker"], " n’est pas connecté : ", ["detail"]],
   "86e4d729cfa87fe5": [["worker"], " n’est pas connecté."],
   "3d58cbce06cec186": "Connecte-toi dans l’environnement :",
-  "26db0e2d662484f6": "Ce projet n’est pas un dépôt Git.",
   "12fca50cb4cc9e56": "Les workers commitent leur travail sur une branche. Exécute ceci dans le dossier du projet, puis fais un premier commit :",
   "cd9eede73bd05b67": [
     "Corrigé : la vérification ",
@@ -12514,6 +12551,9 @@
     "."
   ],
   "fff98e6e49894e27": "Corriger à la main",
+  "d8d1e00ce476e7ee": "Configurez-les depuis l’app LibraOS Next sur l’ordinateur qui a connecté cet espace de travail.",
+  "3dba9ab961c62714": "Configuration des workers…",
+  "66d17a7133bf40aa": "Configurer les workers avec votre clé LibraOS",
   "91da9ae63a2721e1": "Pour les ajouter, exécute ceci dans l’environnement :",
   "5a42afbd6757501c": "Workers",
   "df4eb23898bdb6ab": "Suggest workers",
@@ -12729,6 +12769,9 @@
     ["machine"],
     " n’a pas répondu. Réveillez-le à nouveau ou reconnectez-le depuis Machines."
   ],
+  "3fd866cfc5bf5e05": "Votre espace de travail cloud exécute un LibraOS Next trop ancien pour recevoir une clé LibraOS. Reconnectez-le depuis Machines pour le mettre à jour.",
+  "9f3003b6e419db64": "Les workers de votre espace de travail cloud n’ont pas reçu la clé LibraOS. Réessayez dans une minute.",
+  "14a4081f7a59632d": "LibraOS Engine n’a pas pu savoir si les workers de votre espace de travail cloud ont un modèle. Réessayez dans une minute.",
   "cbec718baa50ee24": [
     [
       "count",

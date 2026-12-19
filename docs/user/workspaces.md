@@ -110,14 +110,18 @@ LibraOS can't do that (for example, this app's sign-in is from an older version)
 approve the workspace's sign-in in your browser, which opens by itself.
 
 The thread runs with the model you chose in the message box. Connecting gives the workspace its own
-LibraOS key, so LibraOS models work there with no step of yours. A workspace that has no key (one
+LibraOS key, so LibraOS models work there with no step of yours. Background workers in the
+workspace run on the same key, unless they already have a key or a Claude or ChatGPT sign-in of
+yours there; if they still can't run, the **Background workers** line in the sidebar says so and
+offers **Set up workers with your LibraOS key**. A workspace that has no key (one
 connected with an older Next, or whose key was revoked) gets one when Next reaches it again: on
 **Wake**, or when it comes back after the connection dropped. On a Cloud workspace the model picker
 always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending
 gets it its key first, then sends with the model you chose. The key is named "LibraOS Next in
 workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
-revoke it. **Disconnect** revokes it too; if LibraOS refuses, the workspace's row names the key
-for you to revoke there. If the workspace (or any machine you move a new thread to) doesn't have
+revoke it. **Disconnect** and **Remove** revoke it too. If LibraOS refuses, the app names the key,
+with the first characters the API keys page shows beside it, for you to revoke there, and keeps
+naming it, even after it restarts, until you choose **It’s revoked**. If the workspace (or any machine you move a new thread to) doesn't have
 the model you chose, the message box says what is missing, with **Retry**, and sends nothing. It
 never switches to another model by itself, so choose another one there if you want to go on without
 waiting. A Claude or ChatGPT subscription signs in on each machine, so the model picker says when
@@ -175,7 +179,8 @@ A workspace whose home was copied from another computer (this one included) gets
 its own when you connect it, so the other computer and the phones paired with it keep working.
 
 **Disconnect** removes the workspace from your account's machines, revokes the LibraOS key it was
-given, signs it out, and stops LibraOS Next inside. Its disk and work stay. It shows on a saved workspace too, so you can remove one you
+given (and takes it out of its workers' settings while it runs), signs it out, and stops LibraOS
+Next inside. Its disk and work stay. It shows on a saved workspace too, so you can remove one you
 can't wake. The button says **Disconnecting…** until LibraOS confirms the removal; the app keeps
 asking, even after it restarts, and then removes the workspace from this app's machines. If it can
 no longer ask, it says so: remove the workspace on My computers in LibraOS, then choose **Connect

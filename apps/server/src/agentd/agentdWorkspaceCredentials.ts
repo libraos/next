@@ -58,6 +58,15 @@ export function credentialAnswerOf(output: Output): AgentdWorkspaceCredential {
   };
 }
 
+/**
+ * Whether a `set` got Engine's own answer, done or refused. A run that ended without one (a
+ * timeout, a lost connection) may have made the change all the same.
+ */
+export const engineAnswered = (output: Output) => {
+  const last = lines(output.stdout).at(-1);
+  return record(last?.set) !== null || record(last?.error) !== null;
+};
+
 const GITHUB_LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /** Engine removes keys from its messages; a token piped in is taken out here as well. */
