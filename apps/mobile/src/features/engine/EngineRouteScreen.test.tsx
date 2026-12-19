@@ -115,6 +115,7 @@ vi.mock("../../components/ui/ListRowLayout", () => ({
 vi.mock("../../components/ui/ListSection", () => ({ ListSection: Section }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: Children }));
+vi.mock("./EngineSelfcheck", () => ({ EngineSelfcheck: () => <h2>Recurring problems</h2> }));
 
 import { ENGINE_SCHEDULE_LIST } from "@t3tools/shared/testing/agentdSchedules";
 import { readAgentdScheduleDefinition } from "@t3tools/shared/agentdScheduleDraft";

@@ -29,6 +29,8 @@ Turn on **Check for recurring problems** in the Diagnostics view to see the erro
 
 To help us fix a problem, choose **Review report**. It shows the exact text that would be sent: a code for each problem, how often it happened, version numbers and a few sample lines with names, paths, addresses and tokens removed. Nothing leaves the computer until you click **Send**, which sends it with this computer's LibraOS account. A computer sends at most three reports a day.
 
+On a phone, the same section is on the computer's **LibraOS Engine** screen.
+
 ## Inspect local trace files (`lnext trace`)
 
 Summarize latency, rates, interrupts, and failures from the server's rotated trace files directly from the host terminal:

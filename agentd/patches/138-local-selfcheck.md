@@ -8,6 +8,7 @@ Ours (no upstream counterpart):
 - `apps/server/src/agentd/localSelfcheck.ts` (+ test) — `readSelfcheckReport` refuses anything but a report this app wrote; times checked; feedback-sized cap.
 - `apps/server/src/agentd/AgentdBridge.ts` (+ test), `agentdCommands.ts` — `sendSelfcheckReport` through `agentd feedback`.
 - `apps/web/src/components/agentd/AgentdSelfcheck.tsx` — The Diagnostics section.
+- `apps/mobile/src/features/engine/EngineSelfcheck.tsx` (+ test) — The same section on a phone, on the computer's LibraOS Engine screen (mobile-nitro has no Engine screen).
 
 Upstream files changed:
 
@@ -23,3 +24,6 @@ Upstream files changed:
 - `apps/web/src/components/settings/DiagnosticsSettings.tsx` — Mounts the section.
 - `apps/web/src/i18n/translations/*.json` — The new strings, translated in every locale.
 - `docs/user/diagnostics.md` — Recurring problems and what a report holds.
+- `apps/mobile/src/features/engine/EngineRouteScreen.tsx` (+ test) — Mounts the phone section.
+- `apps/mobile/vite.config.ts` — The section's test runs under jsdom.
+- `apps/mobile/src/i18n/translations/*.json` — The phone strings, translated in every locale.

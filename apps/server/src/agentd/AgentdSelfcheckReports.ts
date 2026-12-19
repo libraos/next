@@ -5,6 +5,7 @@ import {
   type AgentdSelfcheckSendInput,
   type AgentdSelfcheckSent,
 } from "@t3tools/contracts";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import * as Clock from "effect/Clock";
@@ -115,9 +116,11 @@ export const make = Effect.fn("AgentdSelfcheckReports.make")(function* () {
         // Counted before it is sent: a send that fails may still have arrived, so a retry
         // cannot pass the cap.
         const sent = [...recent, now];
-        yield* fs.makeDirectory(config.stateDir, { recursive: true }).pipe(
-          Effect.andThen(encodeSentAt(sent)),
-          Effect.flatMap((text) => fs.writeFileString(sentPath, text)),
+        // Atomic: a torn record would be unreadable and refuse every later send.
+        yield* encodeSentAt(sent).pipe(
+          Effect.flatMap((contents) => writeFileStringAtomically({ filePath: sentPath, contents })),
+          Effect.provideService(FileSystem.FileSystem, fs),
+          Effect.provideService(Path.Path, pathService),
           Effect.mapError(() =>
             commandError("The self-check's record of sent reports could not be saved."),
           ),

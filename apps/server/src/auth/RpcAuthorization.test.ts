@@ -119,6 +119,14 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdCloudRepos)).toBe(AuthOrchestrationReadScope);
   });
 
+  it("lets diagnostics readers see the self-check, and only maintainers send its report", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentdSelfcheck)).toBe(AuthDiagnosticsReadScope);
+    // The report leaves the machine with this install's credential.
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentdSelfcheckSend)).toBe(
+      AuthEnvironmentMaintainScope,
+    );
+  });
+
   it("lets anyone who reads the environment see what Cloud Workers jobs usually cost", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdCloudEstimate)).toBe(
       AuthOrchestrationReadScope,
