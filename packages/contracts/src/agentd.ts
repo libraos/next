@@ -1512,11 +1512,14 @@ export const AgentdWorkspaceMachine = Schema.Union([
   /**
    * What `gateway` found: the server has a key (`present`), got one and started again with the
    * agents (`given`), LibraOS made none (`refused`), or its server is too old to take one.
+   * `workers`: LibraOS Engine inside had a model key or sign-in for its workers (`ready`), now runs
+   * them on the workspace's LibraOS key (`set`), couldn't take it (`failed`), or couldn't say.
    */
   Schema.Struct({
     kind: Schema.Literal("gateway"),
     name: AgentdWorkspaceName,
     gateway: Schema.Literals(["present", "given", "refused", "old_server"]),
+    workers: Schema.optionalKey(Schema.Literals(["ready", "set", "failed", "unknown"])),
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({

@@ -55,6 +55,8 @@ export const WorkspaceHostRecord = Schema.Struct({
   revoke: Schema.Literals(["none", "pending", "stuck"]),
   /** The Gateway key this sign-in made for the server inside, revoked before the sign-in ends. */
   gatewayKeyId: Schema.optionalKey(Schema.String),
+  /** LibraOS Engine inside runs its workers on that key: this computer set it, and clears it. */
+  workersKey: Schema.optionalKey(Schema.Boolean),
 });
 export type WorkspaceHostRecord = typeof WorkspaceHostRecord.Type;
 

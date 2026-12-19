@@ -329,6 +329,19 @@ process.stdin.on("end", () => {
     process.stderr.write("workspace exec: workspace " + name + " is saved, not running, and workspace exec never wakes it: libraos-engine workspace wake " + name + " runs it\\n");
     process.exit(1);
   }
+  // Engine's own model key for the workers inside: the key on stdin, kept in "workers-key".
+  if (sub === "check") {
+    const ready = fs.existsSync("workers-signed-in") || fs.existsSync("workers-key");
+    console.log(JSON.stringify({ check: { name, item: rest[0], state: ready ? "ready" : "not_signed_in" } }));
+    process.exit(0);
+  }
+  if (sub === "set") {
+    if (scenario === "workers_fail") { console.log(JSON.stringify({ error: { code: "set_failed", message: "Engine refused." } })); process.exit(1); }
+    if (rest.includes("--clear")) fs.rmSync("workers-key", { force: true });
+    else fs.writeFileSync("workers-key", stdin.trim());
+    console.log(JSON.stringify({ set: { name, item: rest[0], state: rest.includes("--clear") ? "cleared" : "set" } }));
+    process.exit(0);
+  }
   if (scenario === "mismatch" && stdin.includes("T3_ARCHIVE_VERSION=")) {
     process.stderr.write("Checksum mismatch for t3-0.7.2-linux-x64.tar.gz: it is not the archive this app was built with, so it was not unpacked.\\n");
     process.exit(1);
@@ -416,6 +429,8 @@ describe("AgentdWorkspaceSessions machine", () => {
     readonly copiedHostId?: string;
     /** The server inside says whose Gateway key it has, and Console makes keys for workspaces. */
     readonly gateway?: boolean;
+    /** Engine's workers inside have a sign-in of the person's own (the default), or no model. */
+    readonly workers?: "signed_in" | "missing";
     /** Engine names the workspace's Console id, as for a LibraOS Cloud workspace. */
     readonly consoleId?: string;
     /** This computer's own sign-in, kept as a sign-in on this build keeps it; absent: none kept. */
@@ -440,6 +455,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         NodeFS.writeFileSync(NodePath.join(home, "gateway-aware"), "");
         consoleRelay.makeGatewayKeys();
       }
+      if (options.workers !== "missing")
+        NodeFS.writeFileSync(NodePath.join(home, "workers-signed-in"), "");
       if (options.copiedHostId !== undefined)
         NodeFS.writeFileSync(
           NodePath.join(home, "adopted"),
@@ -723,6 +740,11 @@ describe("AgentdWorkspaceSessions machine", () => {
   /** What each `workspace exec` ran inside, by its script. */
   const step = (call: Record<string, unknown>) => {
     const stdin = String(call.stdin);
+    if (call.sub === "check") return "workers?";
+    if (call.sub === "set")
+      return Array.isArray(call.rest) && call.rest.includes("--clear")
+        ? "workers clear"
+        : "workers";
     return (
       /relay workspace (\w+)/.exec(stdin)?.[1] ??
       (stdin.includes('STATE_KEY="$1"')
@@ -760,11 +782,19 @@ describe("AgentdWorkspaceSessions machine", () => {
         ]);
         const all = calls();
         // Handed in before the server starts, which adds the Gateway agents as it does.
-        expect(all.map(step)).toEqual(["identity", "adopt", "gateway", "stop", "launch", "pair"]);
-        const handed = all[2];
+        expect(all.map(step)).toEqual([
+          "identity",
+          "adopt",
+          "workers?",
+          "gateway",
+          "stop",
+          "launch",
+          "pair",
+        ]);
+        const handed = all[3];
         expect(handed?.rest).toEqual(["--", "sh", "-s"]);
         expect(String(handed?.stdin)).toContain(TEST_WORKSPACE_GATEWAY_KEY);
-        expect(all[4]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(all[5]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
         for (const { rest, stdin } of all) {
           expect(JSON.stringify([rest, stdin])).not.toContain(DESKTOP_KEY);
           if (stdin !== handed?.stdin)
@@ -852,7 +882,7 @@ describe("AgentdWorkspaceSessions machine", () => {
       NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
       expect((yield* connectApproved(run)).kind).toBe("connected");
       expect(consoleRelay.gatewayKeys()).toEqual([]);
-      expect(calls().map(step)).toEqual(["identity", "adopt", "launch", "pair"]);
+      expect(calls().map(step)).toEqual(["identity", "adopt", "workers?", "launch", "pair"]);
     }).pipe(Effect.scoped),
   );
 
@@ -862,7 +892,7 @@ describe("AgentdWorkspaceSessions machine", () => {
       // A server of this build inside, and a Console that answers the key's request 401.
       NodeFS.writeFileSync(NodePath.join(home, "gateway-aware"), "");
       expect((yield* connectApproved(run)).kind).toBe("connected");
-      expect(calls().map(step)).toEqual(["identity", "adopt", "launch", "pair"]);
+      expect(calls().map(step)).toEqual(["identity", "adopt", "workers?", "launch", "pair"]);
       expect(record(secrets)?.gatewayKeyId).toBeUndefined();
     }).pipe(Effect.scoped),
   );
@@ -897,8 +927,15 @@ describe("AgentdWorkspaceSessions machine", () => {
           { id: "gk2", revoked: false },
         ]);
         const after = calls().slice(before);
-        expect(after.map(step)).toEqual(["identity", "gateway", "stop", "launch", "pair"]);
-        expect(after[3]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "stop",
+          "launch",
+          "pair",
+        ]);
+        expect(after[4]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2" });
       }).pipe(Effect.scoped),
   );
@@ -922,8 +959,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         const before = calls().length;
         expect(yield* wake()).toMatchObject({ kind: "workspace" });
         const after = calls().slice(before);
-        expect(after.map(step)).toEqual(["identity", "gateway", "stop", "launch"]);
-        expect(after[3]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(after.map(step)).toEqual(["identity", "workers?", "gateway", "stop", "launch"]);
+        expect(after[4]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
         expect(consoleRelay.registrations).toHaveLength(1);
         expect(consoleRelay.gatewayKeys()).toEqual([
           expect.objectContaining({ id: "gk1", session: "s1", revoked: false }),
@@ -935,7 +972,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         // Woken again with its key: none is made, and the server just starts.
         const again = calls().length;
         yield* wake();
-        expect(calls().slice(again).map(step)).toEqual(["identity", "launch"]);
+        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?", "launch"]);
         expect(consoleRelay.gatewayKeys()).toHaveLength(1);
       }).pipe(Effect.scoped),
   );
@@ -949,18 +986,23 @@ describe("AgentdWorkspaceSessions machine", () => {
         const before = calls().length;
         const given = yield* run("gateway");
         logged.mockRestore();
-        expect(given).toEqual({ kind: "gateway", name: "dev", gateway: "given" });
+        expect(given).toEqual({ kind: "gateway", name: "dev", gateway: "given", workers: "ready" });
         const after = calls().slice(before);
         // No sign-in, no new host, and no pairing: the app's connection to it comes back as it was.
-        expect(after.map(step)).toEqual(["identity", "gateway", "stop", "launch"]);
+        expect(after.map(step)).toEqual(["identity", "workers?", "gateway", "stop", "launch"]);
         expect(consoleRelay.registrations).toHaveLength(1);
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", revoke: "none" });
         for (const shown of [given, logged.mock.calls])
           expect(JSON.stringify(shown)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
         // Asked again, as a second window would: the key is there, so nothing is made or restarted.
         const again = calls().length;
-        expect(yield* run("gateway")).toEqual({ kind: "gateway", name: "dev", gateway: "present" });
-        expect(calls().slice(again).map(step)).toEqual(["identity"]);
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "present",
+          workers: "ready",
+        });
+        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?"]);
         expect(consoleRelay.gatewayKeys()).toHaveLength(1);
         // Disconnect revokes it, as it does a key given at Connect.
         expect((yield* run("disconnect")).kind).toBe("disconnected");
@@ -973,10 +1015,135 @@ describe("AgentdWorkspaceSessions machine", () => {
       const { run, calls, consoleRelay, home } = yield* connectedWithoutKey();
       NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
       const before = calls().length;
-      expect(yield* run("gateway")).toEqual({ kind: "gateway", name: "dev", gateway: "present" });
-      expect(calls().slice(before).map(step)).toEqual(["identity"]);
+      expect(yield* run("gateway")).toEqual({
+        kind: "gateway",
+        name: "dev",
+        gateway: "present",
+        workers: "ready",
+      });
+      expect(calls().slice(before).map(step)).toEqual(["identity", "workers?"]);
       expect(consoleRelay.gatewayKeys()).toEqual([]);
     }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "runs Engine's workers inside on the same key, through Engine's own model-key set on stdin, and clears it on Disconnect",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets, home } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        const logged = vi.spyOn(console, "log");
+        const connected = yield* connectApproved(run);
+        logged.mockRestore();
+        expect(connected.kind).toBe("connected");
+        const all = calls();
+        expect(all.map(step)).toEqual([
+          "identity",
+          "adopt",
+          "workers?",
+          "gateway",
+          "workers",
+          "stop",
+          "launch",
+          "pair",
+        ]);
+        // One key, made once: the server's and the workers'. Never an argument, answer or log line.
+        expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+        expect(all[4]?.rest).toEqual(["model-key", "--json"]);
+        expect(all[4]?.stdin).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}\n`);
+        expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(
+          TEST_WORKSPACE_GATEWAY_KEY,
+        );
+        for (const shown of [connected, logged.mock.calls, all.map((call) => call.rest)])
+          expect(JSON.stringify(shown)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", workersKey: true });
+        // Connecting again leaves both as they are.
+        const again = calls().length;
+        expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?", "launch", "pair"]);
+        // Disconnect revokes the key and has Engine take out what it set for the workers.
+        const before = calls().length;
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(calls().slice(before).map(step)).toEqual(["workers clear", "forget", "stop"]);
+        expect(NodeFS.existsSync(NodePath.join(home, "workers-key"))).toBe(false);
+        expect(consoleRelay.gatewayKeys()[0]?.revoked).toBe(true);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "gives a workspace whose server has a handed key, and whose workers have none, one new key for both and revokes the old",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets, home } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        // Connected before core#2083: its workers had no model of their own.
+        NodeFS.rmSync(NodePath.join(home, "workers-signed-in"));
+        const before = calls().length;
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "given",
+          workers: "set",
+        });
+        const after = calls().slice(before);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "workers",
+          "stop",
+          "launch",
+        ]);
+        const second = `${TEST_WORKSPACE_GATEWAY_KEY}-2`;
+        expect(after[5]?.launchedGatewayKey).toBe(second);
+        expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(second);
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: true },
+          { id: "gk2", revoked: false },
+        ]);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", workersKey: true });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "gives only the workers a key beside the person's own, revoking one Engine refused, and clears it on Remove",
+    () =>
+      Effect.gen(function* () {
+        const { run, remove, calls, consoleRelay, secrets, home } = yield* machines({
+          gateway: true,
+          workers: "missing",
+          scenario: "workers_fail",
+        });
+        NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(calls().map(step)).toEqual([
+          "identity",
+          "adopt",
+          "workers?",
+          "workers",
+          "launch",
+          "pair",
+        ]);
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(record(secrets)?.gatewayKeyId).toBeUndefined();
+        // Engine takes it now; the server keeps the person's key and isn't started again.
+        NodeFS.rmSync(NodePath.join(home, "scenario"));
+        const before = calls().length;
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "present",
+          workers: "set",
+        });
+        expect(calls().slice(before).map(step)).toEqual(["identity", "workers?", "workers"]);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", workersKey: true });
+        const removing = calls().length;
+        expect((yield* remove()).kind).toBe("removed");
+        expect(calls().slice(removing).map(step)).toEqual(["workers clear", "forget", "stop"]);
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true, true]);
+      }).pipe(Effect.scoped),
   );
 
   it.effect(
