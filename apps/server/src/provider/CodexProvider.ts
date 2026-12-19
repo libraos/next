@@ -663,7 +663,7 @@ const requestCodexChatGptModels = Effect.fn("requestCodexChatGptModels")(functio
  * The originator a Codex launch sends: LibraOS Next's own at LibraOS Gateway, whose Enterprise
  * rule reads it (cloud#900), and CODEX_CLIENT_NAME elsewhere, where OpenAI's catalog depends on it.
  */
-export const codexClientName = (launchArgs: string | undefined): string =>
+const codexClientName = (launchArgs: string | undefined): string =>
   URL.parse(codexLaunchBaseUrl(launchArgs) ?? "")?.origin === libraosGatewayOrigin()
     ? LIBRAOS_CODEX_CLIENT_NAME
     : CODEX_CLIENT_NAME;

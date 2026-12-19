@@ -143,7 +143,7 @@ const provisions = new Map<EnvironmentId, Promise<string | null>>();
  * computer kept, then waits for its LibraOS models. Resolves null once they are there, else with
  * the reason. One at a time per machine; the server makes no second key for one that has one.
  */
-export function provisionGateway(machine: GatewayMachine): Promise<string | null> {
+function provisionGateway(machine: GatewayMachine): Promise<string | null> {
   const { environmentId } = machine;
   const under = provisions.get(environmentId);
   if (under !== undefined) return under;
