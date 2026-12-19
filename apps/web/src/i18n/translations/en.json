@@ -12733,6 +12733,8 @@
     " in that machine’s Settings and retry, or choose another model."
   ],
   "5e616378a03aae32": "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.",
+  "b77e8702ae6a3191": "Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.",
+  "78c8d375ef65b5fe": "Your message wasn’t sent. Choose Retry, then press Send again once the project is there.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -12746,6 +12748,7 @@
   "99f5ea777019f38e": "Your message is queued and sends once your workspace is back.",
   "cfe2de7c7895b250": "Your files are kept.",
   "4eaba0efde358cf3": "Couldn’t wake your cloud workspace",
+  "06c29b1d3ace7508": "Nothing was sent. Choose Wake, then press Send again once your workspace is back.",
   "3e2ada040b4a2890": "Saved at its spending limit",
   "d146dd35471a9cf6": "Saved while idle",
   "7aa41efecac55c1a": "Your files are kept. Send a message or Wake to continue.",

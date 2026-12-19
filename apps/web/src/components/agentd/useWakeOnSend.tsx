@@ -116,7 +116,7 @@ export function useWakeOnSend(input: {
         group: "environment",
         icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
         title: gt`Couldn’t wake your cloud workspace`,
-        description: wake.error,
+        description: `${wake.error} ${gt`Nothing was sent. Choose Wake, then press Send again once your workspace is back.`}`,
         actions: wakeButton,
         dismissLabel: gt`Dismiss`,
         onDismiss: () => clearWakeError(machine.environmentId),

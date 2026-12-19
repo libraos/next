@@ -12879,6 +12879,8 @@
     " en la Configuración de esa máquina y reintenta, o elige otro modelo."
   ],
   "5e616378a03aae32": "Esta clave de LibraOS no puede leer el uso. Cierra sesión y vuelve a iniciarla, o conecta una clave con el ámbito budget.",
+  "b77e8702ae6a3191": "Tu mensaje no se envió. Elige Reintentar y vuelve a pulsar Enviar cuando tu espacio de trabajo esté listo.",
+  "78c8d375ef65b5fe": "Tu mensaje no se envió. Elige Reintentar y vuelve a pulsar Enviar cuando el proyecto esté allí.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -12892,6 +12894,7 @@
   "99f5ea777019f38e": "Tu mensaje está en cola y se envía cuando tu espacio de trabajo vuelva.",
   "cfe2de7c7895b250": "Tus archivos se conservan.",
   "4eaba0efde358cf3": "No se pudo reactivar tu espacio de trabajo en la nube",
+  "06c29b1d3ace7508": "No se envió nada. Elige Reactivar y vuelve a pulsar Enviar cuando tu espacio de trabajo vuelva.",
   "3e2ada040b4a2890": "Guardado al alcanzar su límite de gasto",
   "d146dd35471a9cf6": "Guardado por inactividad",
   "7aa41efecac55c1a": "Tus archivos se conservan. Envía un mensaje o pulsa Reactivar para continuar.",

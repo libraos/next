@@ -3186,8 +3186,10 @@ export default function ChatView(props: ChatViewProps) {
     send: sendNow,
     changed: draftChangedWhilePreparing,
   });
-  // A send a target got ready for still gets a Cloud workspace its LibraOS models first.
+  // A send a target got ready for still gets a Cloud workspace its LibraOS models first. A host's
+  // refusal ends it: the draft stays and Send says why (core#2082).
   const sendThroughGateway = () => {
+    if (operateScopeDenied) return;
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
     if (!gatewayOnSend.intercept(sentWith)) sendNow();
   };

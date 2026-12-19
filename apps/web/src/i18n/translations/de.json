@@ -12975,6 +12975,8 @@
     " in den Einstellungen dieses Rechners hinzu und versuche es erneut, oder wähle ein anderes Modell."
   ],
   "5e616378a03aae32": "Dieser LibraOS-Schlüssel kann die Nutzung nicht lesen. Melde dich ab und wieder an oder verbinde einen Schlüssel mit dem Bereich budget.",
+  "b77e8702ae6a3191": "Deine Nachricht wurde nicht gesendet. Wähle Wiederholen und drücke dann erneut auf Senden, sobald dein Workspace bereit ist.",
+  "78c8d375ef65b5fe": "Deine Nachricht wurde nicht gesendet. Wähle Wiederholen und drücke dann erneut auf Senden, sobald das Projekt dort ist.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -12988,6 +12990,7 @@
   "99f5ea777019f38e": "Deine Nachricht ist in der Warteschlange und wird gesendet, sobald dein Workspace wieder da ist.",
   "cfe2de7c7895b250": "Deine Dateien bleiben erhalten.",
   "4eaba0efde358cf3": "Dein Cloud-Workspace konnte nicht aufgeweckt werden",
+  "06c29b1d3ace7508": "Es wurde nichts gesendet. Wähle Aufwecken und drücke dann erneut auf Senden, sobald dein Workspace wieder da ist.",
   "3e2ada040b4a2890": "Bei seinem Ausgabenlimit gesichert",
   "d146dd35471a9cf6": "Im Leerlauf gesichert",
   "7aa41efecac55c1a": "Deine Dateien bleiben erhalten. Sende eine Nachricht oder tippe auf Aufwecken, um weiterzumachen.",

@@ -367,7 +367,7 @@ it("drops a Cloud send when Run on changes before the workspace is ready", async
     draftId,
     engine: ENVIRONMENT_ID,
     source: readProject(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))!,
-    sent: { selection: null, sentTo: { choice: null, models: [] } },
+    send: { selection: null, sentTo: { choice: null, models: [] } },
   });
   await connecting(draftId);
   // What picking this machine in Run on does; the person then goes on typing for it.
@@ -519,7 +519,7 @@ it.each(["wide", "compact"] as const)(
     await type("First message");
     cloud.control.listFails = true;
     await userEvent.keyboard("{Enter}");
-    await expect.element(page.getByText("Temporary outage")).toBeVisible();
+    await expect.element(page.getByText(/^Temporary outage /)).toBeVisible();
     // Send would retry Cloud, so Run on says Cloud, not this machine.
     await expect.element(app.picker.trigger()).toHaveTextContent("Cloud");
 
@@ -539,7 +539,7 @@ it.each(["wide", "compact"] as const)(
   },
 );
 
-it("Retry after a failed workspace list starts the thread in Cloud", async () => {
+it("Retry after a failed workspace list gets Cloud ready, and only a new Send starts the thread there", async () => {
   using _environment = installFakeEnvironment([], { extraProjects: [{ id: HOME, title: "home" }] });
   using cloud = cloudWorkspace(Promise.resolve());
   const draftId = newDraft("run-on-outage-retry");
@@ -548,14 +548,27 @@ it("Retry after a failed workspace list starts the thread in Cloud", async () =>
   await type("Cloud request");
   cloud.control.listFails = true;
   await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByText("Temporary outage")).toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "Temporary outage Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.",
+      ),
+    )
+    .toBeVisible();
 
   cloud.control.listFails = false;
   await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await vi.waitFor(() => {
+    expect(projectOf(draftId)).toBe(HOME);
+    expect(useRunOnStore.getState()).toMatchObject({ targets: {}, progress: {}, resend: null });
+  });
+  expect(cloud.launches).toHaveLength(0);
+  expect(composerText()).toBe("Cloud request");
+
+  await page.getByRole("button", { name: "Submit message", exact: true }).click();
   await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
   expect(launchText(cloud.launches[0])).toContain("Cloud request");
   expect(launchText(cloud.launches[0])).toContain(HOME);
-  expect(projectOf(draftId)).toBe(HOME);
 });
 
 // The workspace as its own machine, with no project yet: a GitHub draft is checked out there, and
@@ -798,7 +811,7 @@ it("uses a held workspace as it is, whatever model is sent with: the Send gets i
         draftId,
         engine: ENVIRONMENT_ID,
         source: readProject(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID))!,
-        sent: { selection, sentTo: { choice: null, models: [selection] } },
+        send: { selection, sentTo: { choice: null, models: [selection] } },
       }),
     );
   }
@@ -1372,6 +1385,90 @@ it.each([
 );
 
 it.each([
+  { change: "its text edited", edit: true },
+  { change: "another model picked", picked: FABLE },
+  { change: "Run on → Cloud chosen", cloud: true },
+  { change: "its project changed", project: true },
+  { change: "its host refusing", refused: true },
+  {
+    change: "its host refusing, with a LibraOS model the workspace lacks",
+    refused: true,
+    models: true,
+  },
+] as const)(
+  "a queued Send goes out only as it was sent: $change while the workspace wakes keeps the message for a new Send",
+  async (input) => {
+    const { change } = input;
+    const models = "models" in input;
+    await using app = await newThreadOnSavedWorkspace({
+      id: `queued-${change.replaceAll(/\W+/g, "-")}`,
+      models,
+    });
+    let text = "Only as I sent it";
+    await type(text);
+    await sendAndQueue(app, "waking");
+
+    if ("edit" in input) {
+      await type(" and more");
+      text = "Only as I sent it and more";
+    }
+    if ("picked" in input) {
+      await userEvent.click(document.querySelector("[data-chat-provider-model-picker]")!);
+      await page
+        .getByRole("option", { name: /Fable 5\.2/ })
+        .first()
+        .click();
+      await userEvent.keyboard("{Escape}");
+    }
+    if ("cloud" in input) await pickCloud(app.opened);
+    if ("project" in input)
+      await act(() =>
+        useComposerDraftStore.getState().setDraftThreadContext(app.opened, {
+          projectRef: scopeProjectRef(app.saved, PROJECT_ID),
+        }),
+      );
+    // A new place or Run on choice drops it at once; any other change once it is back.
+    if ("cloud" in input || "project" in input)
+      expect(useCloudWakeStore.getState().queued).toEqual({});
+
+    if ("refused" in input) {
+      app.sessions.withoutOperate();
+      app.cloud.control.woken.resolve(null);
+      await vi.waitFor(() => {
+        expect(readEnvironmentScopeDenied(app.saved, AuthOrchestrationOperateScope)).toBe(true);
+        expect(useCloudWakeStore.getState().queued).toEqual({});
+      });
+      await expect
+        .element(page.getByRole("button", { name: "This connection cannot change threads." }))
+        .toBeDisabled();
+      expect(useCloudGatewayStore.getState().queued).toEqual({});
+      expect(launchedOn).toEqual([]);
+      expect(composerText()).toBe(text);
+      return;
+    }
+    await workspaceReady(app);
+    const send = page.getByRole("button", { name: "Submit message", exact: true });
+    await expect.element(send).toBeEnabled();
+    if ("edit" in input || "picked" in input)
+      await expect
+        .element(
+          page.getByText("Draft changed while preparing this message. Review it and send again."),
+        )
+        .toBeVisible();
+    expect(launchedOn).toEqual([]);
+    expect(composerText()).toBe(text);
+
+    // A new Send goes out once, as the composer now stands.
+    await send.click();
+    await vi.waitFor(() =>
+      expect(launchedOn).toEqual([
+        { machine: app.saved, text, ...("picked" in input ? input.picked : GPT) },
+      ]),
+    );
+  },
+);
+
+it.each([
   { when: "while it wakes", id: "waking", models: false },
   { when: "while it gets its LibraOS models", id: "models", models: true },
 ] as const)(
@@ -1429,36 +1526,7 @@ it.each([
   { when: "another model picked while it wakes", sentWith: GPT, picked: FABLE },
   { when: "its provider ready", sentWith: GPT },
   { when: "its provider ready, and its host answering last", sentWith: GPT, grantLast: true },
-  // Retry after the wake failed and the person opened something else meanwhile (core#2082).
-  {
-    when: "its provider back but not ready, on Retry after leaving the failed draft",
-    sentWith: GPT,
-    unavailable: true,
-    retried: true,
-  },
-  {
-    when: "its provider back but not ready, the other way round, on Retry after leaving the failed draft",
-    sentWith: FABLE,
-    unavailable: true,
-    retried: true,
-  },
-  {
-    when: "a second model added while Retry wakes it, after leaving the failed draft",
-    sentWith: GPT,
-    added: FABLE,
-    retried: true,
-  },
-  {
-    when: "another model picked while Retry wakes it, after leaving the failed draft",
-    sentWith: GPT,
-    picked: FABLE,
-    retried: true,
-  },
-  {
-    when: "its provider ready, on Retry after leaving the failed draft",
-    sentWith: GPT,
-    retried: true,
-  },
+  { when: "its host refusing", sentWith: GPT, refused: true },
 ] as const)(
   "Run on → Cloud on a saved workspace sends only to the models it was sent to, once its host allows it: $when",
   async (input) => {
@@ -1500,26 +1568,6 @@ it.each([
       expect(app.cloud.control.wakes).toEqual([{ name: "cloud", action: "wake" }]),
     );
     expect(useCloudWakeStore.getState().queued).toEqual({});
-    if ("retried" in input) {
-      // The wake fails; the person opens another thread, comes back to the draft and retries.
-      app.cloud.control.woken.resolve({ refused: "Daily limit reached" });
-      await expect.element(page.getByText("Daily limit reached")).toBeVisible();
-      app.cloud.control.woken = Promise.withResolvers();
-      await act(() =>
-        app.router.navigate({
-          to: "/$environmentId/$threadId",
-          params: { environmentId: app.other, threadId: SAVED_THREAD.id },
-        }),
-      );
-      await expect.element(page.getByText("Answer 0 for thread-on-cloud.")).toBeVisible();
-      await act(() =>
-        app.router.navigate({ to: "/draft/$draftId", params: { draftId: app.opened } }),
-      );
-      await vi.waitFor(() => expect(composerText()).toBe(text));
-      await page.getByRole("button", { name: "Retry", exact: true }).click();
-      await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(2));
-    }
-
     if (added !== null || picked !== null) {
       await userEvent.click(picker());
       await page
@@ -1530,7 +1578,8 @@ it.each([
     }
     // The workspace lists the provider but not ready yet, as a server does while it loads it.
     if (unavailable) unavailableProviders.set(app.saved, [sentWith.instance]);
-    if (!("grantLast" in input)) app.sessions.serve();
+    if ("refused" in input) app.sessions.withoutOperate();
+    else if (!("grantLast" in input)) app.sessions.serve();
     app.cloud.control.woken.resolve(null);
     await vi.waitFor(() => expect(app.cloud.control.state).toBe("running"));
     await runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, app.saved, {
@@ -1539,10 +1588,27 @@ it.each([
     // Back with its providers, and (unless it answers last) its host's answer, before Run on goes on.
     await vi.waitFor(() => {
       expect(readEnvironment(app.saved)?.connection.phase).toBe("connected");
-      if (!("grantLast" in input))
+      if ("refused" in input)
+        expect(readEnvironmentScopeDenied(app.saved, AuthOrchestrationOperateScope)).toBe(true);
+      else if (!("grantLast" in input))
         expect(readEnvironmentScope(app.saved, AuthOrchestrationOperateScope)).toBe(true);
     });
     status.resolve();
+
+    if ("refused" in input) {
+      // The refusal ends the Send: the draft stays on the workspace, and Send says why.
+      await vi.waitFor(() => {
+        expect(app.draftOn()).toBe(app.saved);
+        expect(useRunOnStore.getState()).toMatchObject({ progress: {}, resend: null });
+      });
+      await expect
+        .element(page.getByRole("button", { name: "This connection cannot change threads." }))
+        .toBeDisabled();
+      expect(launchedOn).toEqual([]);
+      expect(composerText()).toBe(text);
+      expect(useCloudGatewayStore.getState().queued).toEqual({});
+      return;
+    }
 
     if ("grantLast" in input) {
       // The project is there and the draft on it, but the host hasn't said what it may do.
@@ -1607,19 +1673,28 @@ it.each([
 );
 
 it.each([
-  { when: "in the failed draft", sentWith: GPT, now: FABLE, away: false },
-  { when: "after leaving the failed draft", sentWith: GPT, now: FABLE, away: true },
+  { when: "unchanged", sentWith: GPT, now: GPT, away: false },
+  { when: "unchanged, after leaving the failed draft", sentWith: GPT, now: GPT, away: true },
+  { when: "another model and text chosen in the failed draft", sentWith: GPT, now: FABLE },
   {
-    when: "after leaving the failed draft, the other way round",
+    when: "another model and text chosen after leaving the failed draft",
+    sentWith: GPT,
+    now: FABLE,
+    away: true,
+  },
+  {
+    when: "another model and text chosen after leaving the failed draft, the other way round",
     sentWith: FABLE,
     now: GPT,
     away: true,
   },
+  { when: "Send pressed while Retry wakes it", sentWith: GPT, now: GPT, sendWhileWaking: true },
 ] as const)(
-  "Run on → Cloud's Retry never sends a rewritten draft: another model and text chosen $when keep it for a new Send, which goes to that model",
-  async ({ when, sentWith, now, away }) => {
+  "Run on → Cloud's Retry after a failed wake only wakes the workspace: nothing goes out until a new Send, which takes the text and model in the composer then ($when)",
+  async (input) => {
+    const { when, sentWith, now } = input;
     await using app = await newThreadOnSavedWorkspace({
-      id: `retry-rewritten-${when.replaceAll(/\W+/g, "-")}`,
+      id: `retry-${when.replaceAll(/\W+/g, "-")}`,
       models: false,
     });
     const picker = () => document.querySelector("[data-chat-provider-model-picker]")!;
@@ -1635,15 +1710,29 @@ it.each([
           { instanceId: ProviderInstanceId.make(FABLE.instance), model: FABLE.model },
           { explicit: true },
         );
+    // Engine's status of the workspace's machine, which Run on waits for once it is woken.
+    const status = Promise.withResolvers<void>();
+    using _status = answerRpc(WS_METHODS.agentdWorkspaceMachine, () =>
+      Effect.promise(() => status.promise).pipe(
+        Effect.as({ kind: "status", name: "cloud", environmentId: app.saved }),
+      ),
+    );
     await pickCloud(app.opened);
     await type("First request");
     pickerShows(sentWith);
-    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    const send = page.getByRole("button", { name: "Submit message", exact: true });
+    await send.click();
     await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(1));
     app.cloud.control.woken.resolve({ refused: "Daily limit reached" });
-    await expect.element(page.getByText("Daily limit reached")).toBeVisible();
+    await expect
+      .element(
+        page.getByText(
+          "Daily limit reached Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.",
+        ),
+      )
+      .toBeVisible();
     app.cloud.control.woken = Promise.withResolvers();
-    if (away) {
+    if ("away" in input && input.away) {
       await act(() =>
         app.router.navigate({
           to: "/$environmentId/$threadId",
@@ -1656,47 +1745,60 @@ it.each([
       );
       await vi.waitFor(() => expect(composerText()).toBe("First request"));
     }
-
-    // With the failure still shown, the person picks another model and rewrites the message.
-    await userEvent.click(picker());
-    await page
-      .getByRole("option", { name: now === FABLE ? /Fable 5\.2/ : /GPT-5\.5/ })
-      .first()
-      .click();
-    await userEvent.keyboard("{Escape}");
-    await vi.waitFor(() => pickerShows(now));
-    const text = "New prompt for the visible model";
-    await userEvent.click(page.getByTestId("composer-editor"));
-    await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
-    await cdp().send("Input.insertText", { text });
-    await vi.waitFor(() => expect(composerText()).toBe(text));
+    let text = "First request";
+    if (now !== sentWith) {
+      // With the failure still shown, the person picks another model and rewrites the message.
+      await userEvent.click(picker());
+      await page
+        .getByRole("option", { name: now === FABLE ? /Fable 5\.2/ : /GPT-5\.5/ })
+        .first()
+        .click();
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => pickerShows(now));
+      text = "New prompt for the visible model";
+      await userEvent.click(page.getByTestId("composer-editor"));
+      await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+      await cdp().send("Input.insertText", { text });
+      await vi.waitFor(() => expect(composerText()).toBe(text));
+    }
 
     await page.getByRole("button", { name: "Retry", exact: true }).click();
-    await expect
-      .element(
-        page.getByText("Draft changed while preparing this message. Review it and send again."),
-      )
-      .toBeVisible();
-    expect(page.getByRole("button", { name: "Retry", exact: true }).elements()).toEqual([]);
-    expect(app.cloud.control.wakes).toHaveLength(1);
-    expect(launchedOn).toEqual([]);
-    expect(composerText()).toBe(text);
-    pickerShows(now);
-
-    // A new Send goes out with the text and the model now in the composer.
-    await page.getByRole("button", { name: "Submit message", exact: true }).click();
     await vi.waitFor(() => expect(app.cloud.control.wakes).toHaveLength(2));
+    // A Send while Retry's steps run is the Send that goes out once they are done.
+    if ("sendWhileWaking" in input) await send.click();
     app.sessions.serve();
     app.cloud.control.woken.resolve(null);
     await vi.waitFor(() => expect(app.cloud.control.state).toBe("running"));
     await runAtomCommand(appAtomRegistry, environmentCatalog.retryNow, app.saved, {
       reportFailure: false,
     });
+    await vi.waitFor(() => {
+      expect(readEnvironment(app.saved)?.connection.phase).toBe("connected");
+      expect(readEnvironmentScope(app.saved, AuthOrchestrationOperateScope)).toBe(true);
+    });
+    status.resolve();
+    if ("sendWhileWaking" in input) {
+      await vi.waitFor(() => expect(launchedOn).toEqual([{ machine: app.saved, text, ...now }]));
+      return;
+    }
+
+    // The workspace is back and the draft on it, as the person left it, and nothing went out.
+    await vi.waitFor(() => {
+      expect(app.draftOn()).toBe(app.saved);
+      expect(useRunOnStore.getState()).toMatchObject({ targets: {}, progress: {}, resend: null });
+    });
+    expect(launchedOn).toEqual([]);
+    expect(composerText()).toBe(text);
+    pickerShows(now);
+
+    // Send then goes out once, with the text and the model now in the composer.
+    await send.click();
     await vi.waitFor(() => expect(launchedOn).toEqual([{ machine: app.saved, text, ...now }]));
+    expect(app.cloud.control.wakes).toHaveLength(2);
   },
 );
 
-it("a refused wake shows the gateway's reason and keeps the message in the composer", async () => {
+it("a refused wake shows the gateway's reason and keeps the message in the composer; Wake then only wakes, and a new Send sends it", async () => {
   using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
   using cloud = savedCloudWorkspace(CLOUD);
   await using _app = await mountSavedThread();
@@ -1708,10 +1810,34 @@ it("a refused wake shows the gateway's reason and keeps the message in the compo
   cloud.control.woken.resolve({ refused: "Today's spending limit of $2.00 is reached." });
 
   await expect.element(page.getByText("Couldn’t wake your cloud workspace")).toBeVisible();
-  await expect.element(page.getByText("Today's spending limit of $2.00 is reached.")).toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "Today's spending limit of $2.00 is reached. Nothing was sent. Choose Wake, then press Send again once your workspace is back.",
+      ),
+    )
+    .toBeVisible();
   expect(composerText()).toBe("Run the tests");
   expect(sentTexts()).not.toContain("Run the tests");
   expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected");
+  expect(useCloudWakeStore.getState().queued).toEqual({});
+
+  // Wake brings it back and sends nothing; Send then sends the message once.
+  cloud.control.woken = Promise.withResolvers();
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  cloud.control.woken.resolve(null);
+  await vi.waitFor(() => expect(useCloudWakeStore.getState().wakes).toEqual({}));
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+  expect(cloud.control.wakes).toHaveLength(2);
+  expect(sentTexts()).not.toContain("Run the tests");
+  expect(composerText()).toBe("Run the tests");
+
+  await page.getByRole("button", { name: "Submit message", exact: true }).click();
+  await vi.waitFor(() => expect(sentTexts()).toContain("Run the tests"));
+  expect(
+    dispatchedCommands().filter((command) => JSON.stringify(command).includes("Run the tests")),
+  ).toHaveLength(1);
+  expect(cloud.control.wakes).toHaveLength(2);
 });
 
 it("another offline machine, such as an SSH host, keeps the reconnecting banner and never wakes", async () => {

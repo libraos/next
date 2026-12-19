@@ -18,7 +18,13 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
-import { modelsKey, waitForEnvironment, wakeCloudWorkspace } from "./cloudRun";
+import {
+  draftPlace,
+  modelsKey,
+  useRunOnStore,
+  waitForEnvironment,
+  wakeCloudWorkspace,
+} from "./cloudRun";
 
 /** A thread's machine that is one of this computer's Cloud workspaces, as the gateway last said. */
 export interface CloudMachine {
@@ -178,12 +184,11 @@ export async function wakeIfSaved(machine: CloudMachine): Promise<void> {
   if (state !== undefined && SAVED.has(state)) await wakeCloudMachine(machine);
 }
 
-/** The machine and project a new thread's draft is on; a thread's own never change. */
-const placeOf = (target: ComposerThreadTarget) => {
-  if (typeof target !== "string") return null;
-  const session = useComposerDraftStore.getState().getDraftSession(target);
-  return session === null ? "" : `${session.environmentId}\n${session.projectId}`;
-};
+/** The machine, project and Run on choice of a new thread's draft; a thread's own never change. */
+const placeOf = (target: ComposerThreadTarget) =>
+  typeof target === "string"
+    ? `${draftPlace(target)}\n${JSON.stringify(useRunOnStore.getState().targets[target] ?? null)}`
+    : null;
 
 /** The composer's multiple-model choice, kept apart from its draft (`draftFanoutSelectionsAtom`). */
 export type ModelSelections = Atom.Atom<ReadonlyArray<ModelSelection> | null>;
@@ -200,7 +205,8 @@ export type QueuedSendEnd = "ready" | "edited" | "unavailable";
 /**
  * Watches a Send queued while its machine gets ready (a wake, its LibraOS models): ready only when
  * the draft, its models (`sendsTo`, which falls back when a provider comes back unavailable) and a
- * new thread's place are as at Send. A move calls `moved` at once, as in Run on (core#2082).
+ * new thread's place and Run on choice are as at Send. A move or a new Run on choice calls `moved`
+ * at once, as in Run on (core#2082).
  */
 export function watchQueuedSend(
   target: ComposerThreadTarget,
@@ -217,11 +223,17 @@ export function watchQueuedSend(
     rechosen ||= !Equal.equals(chosen, next);
     chosen = next;
   });
-  const stopWatchingPlace = useComposerDraftStore.subscribe(() => {
+  const watchPlace = () => {
     if (placeOf(target) === place) return;
     stopWatchingPlace();
     moved();
-  });
+  };
+  const stopWatchingDraft = useComposerDraftStore.subscribe(watchPlace);
+  const stopWatchingRunOn = useRunOnStore.subscribe(watchPlace);
+  const stopWatchingPlace = () => {
+    stopWatchingDraft();
+    stopWatchingRunOn();
+  };
   return () => {
     stopWatchingPlace();
     stopWatchingChoice();

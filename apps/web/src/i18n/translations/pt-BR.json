@@ -12912,6 +12912,8 @@
     " nas Configurações dessa máquina e tente de novo, ou escolha outro modelo."
   ],
   "5e616378a03aae32": "Esta chave do LibraOS não consegue ler o uso. Saia e entre de novo, ou conecte uma chave com o escopo budget.",
+  "b77e8702ae6a3191": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando seu workspace estiver pronto.",
+  "78c8d375ef65b5fe": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando o projeto estiver lá.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -12925,6 +12927,7 @@
   "99f5ea777019f38e": "Sua mensagem está na fila e será enviada assim que seu workspace voltar.",
   "cfe2de7c7895b250": "Seus arquivos são mantidos.",
   "4eaba0efde358cf3": "Não foi possível despertar seu workspace na nuvem",
+  "06c29b1d3ace7508": "Nada foi enviado. Escolha Despertar e pressione Enviar de novo quando seu workspace voltar.",
   "3e2ada040b4a2890": "Salvo ao atingir o limite de gastos",
   "d146dd35471a9cf6": "Salvo por inatividade",
   "7aa41efecac55c1a": "Seus arquivos são mantidos. Envie uma mensagem ou clique em Despertar para continuar.",

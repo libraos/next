@@ -13,7 +13,7 @@ import { Spinner } from "../ui/spinner";
 import {
   type CloudRunProgress,
   finishRunOn,
-  retryRunOn,
+  holdRunOnSend,
   type RunOnEnd,
   type RunOnSent,
   startRunOn,
@@ -61,23 +61,23 @@ export function useRunOnSend(input: {
     else changed(end);
   }, [changed, draftId, ready, selections, send, sending, sendsTo]);
 
-  // Retry runs the steps again for the Send they failed for, which the store keeps with the
-  // failure: this view's own state is gone once the person opens another thread (core#2082).
-  const start = (sent: RunOnSent) => {
+  // Retry (send null) only gets the target ready: a new Send goes out from there (core#2082).
+  const start = (send: RunOnSent | null) => {
     if (draftId !== null && project !== null)
-      void startRunOn({ draftId, engine, source: project, sent });
-  };
-  const retry = () => {
-    if (draftId === null || project === null) return;
-    const sent = retryRunOn(draftId, appAtomRegistry.get(selections));
-    if (sent === null) changed("edited");
-    else start(sent);
+      void startRunOn({ draftId, engine, source: project, send });
   };
   const intercept = (selection: ModelSelection | null) => {
     if (draftId === null || project === null) return false;
-    if (progress !== undefined && progress.error === undefined) return true;
+    const send = {
+      selection,
+      sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() },
+    };
+    if (progress !== undefined && progress.error === undefined) {
+      holdRunOnSend(draftId, send);
+      return true;
+    }
     if (pending === undefined) return false;
-    start({ selection, sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() } });
+    start(send);
     return true;
   };
 
@@ -95,7 +95,13 @@ export function useRunOnSend(input: {
       ),
       title: <span aria-live="polite">{stepTitle(progress, pending?.kind === "cloud", gt)}</span>,
       ...(failed
-        ? { description: failed.message }
+        ? {
+            description: `${failed} ${
+              pending?.kind === "cloud"
+                ? gt`Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.`
+                : gt`Your message wasn’t sent. Choose Retry, then press Send again once the project is there.`
+            }`,
+          }
         : progress.userCode
           ? {
               description: (
@@ -116,7 +122,7 @@ export function useRunOnSend(input: {
                 size="xs"
                 variant="outline"
                 onPointerDown={(event) => event.preventDefault()}
-                onClick={retry}
+                onClick={() => start(null)}
               >
                 <T>Retry</T>
               </Button>

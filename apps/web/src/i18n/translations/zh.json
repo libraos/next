@@ -11887,6 +11887,8 @@
     " 后重试，或选择其他模型。"
   ],
   "5e616378a03aae32": "此 LibraOS 密钥无法读取用量。请退出并重新登录，或连接一个具有 budget 范围的密钥。",
+  "b77e8702ae6a3191": "你的消息未发送。请选择重试，待工作区就绪后再次点击发送。",
+  "78c8d375ef65b5fe": "你的消息未发送。请选择重试，待项目就绪后再次点击发送。",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -11900,6 +11902,7 @@
   "99f5ea777019f38e": "你的消息已排队，工作区恢复后即会发送。",
   "cfe2de7c7895b250": "你的文件已保留。",
   "4eaba0efde358cf3": "无法唤醒你的云端工作区",
+  "06c29b1d3ace7508": "未发送任何内容。请选择唤醒，待工作区恢复后再次点击发送。",
   "3e2ada040b4a2890": "因达到支出上限而保存",
   "d146dd35471a9cf6": "因空闲而保存",
   "7aa41efecac55c1a": "你的文件已保留。发送消息或点击唤醒即可继续。",

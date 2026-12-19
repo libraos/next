@@ -101,8 +101,7 @@ function writeCloudAccount(account: string, update: { limits?: CloudLimits; work
 export interface CloudRunProgress {
   readonly step: CloudRunStep | "send";
   readonly userCode?: string;
-  /** Why a step failed, kept with the Send the steps ran for: Retry runs them again for it. */
-  readonly error?: { readonly message: string; readonly sent: RunOnSent };
+  readonly error?: string;
 }
 
 interface RunOnState {
@@ -155,22 +154,33 @@ export interface RunOnSent {
 /** How a Send that waited for its target ends; `unavailable-there` is on a machine, not Cloud. */
 export type RunOnEnd = QueuedSendEnd | "unavailable-there";
 
+/** The machine and project a new thread's draft is on. */
+export function draftPlace(draftId: DraftId): string {
+  const session = useComposerDraftStore.getState().getDraftSession(draftId);
+  return session === null ? "" : `${session.environmentId}\n${session.projectId}`;
+}
+
 /**
- * A Send waiting for its target to get ready. It goes out only to the project it was readied
- * for and as the person left it: a new choice in Run on drops it, and an edit meanwhile keeps
- * the edit and needs another Send, as the composer does while it routes a send. It also goes
- * only to the models it was sent to, never a fallback there (core#2082).
+ * A draft whose target gets ready, and the Send waiting for it. The Send goes out only as sent: a
+ * new Run on choice, a move, an edit or other models drop it, the draft staying as the person
+ * left it. A failed step drops it too, and Retry only gets the target ready (core#2082).
  */
 interface PendingSend {
-  finishWatching: () => "ready" | "edited" | "attachments-cancelled";
+  /** Where the draft was when the steps started: moved since, they no longer touch it. */
+  readonly place: string;
+  send: {
+    readonly selection: ModelSelection | null;
+    /** Checked again before it goes out; null with no model at Send. */
+    readonly sentTo: SentTo | null;
+    finishWatching: () => "ready" | "edited" | "attachments-cancelled";
+  } | null;
   projectRef: ScopedProjectRef | null;
-  readonly sentTo: SentTo | null;
   readonly cloud: boolean;
 }
 const pendingSends = new Map<DraftId, PendingSend>();
 
 function dropPendingSend(draftId: DraftId) {
-  pendingSends.get(draftId)?.finishWatching();
+  pendingSends.get(draftId)?.send?.finishWatching();
   pendingSends.delete(draftId);
   if (useRunOnStore.getState().resend === draftId) useRunOnStore.setState({ resend: null });
 }
@@ -524,26 +534,39 @@ function cloudRunDeps(
   };
 }
 
+/** The Send's watch, from now: what it goes to is checked again before it goes out. */
+function watchSend(
+  draftId: DraftId,
+  { selection, sentTo }: RunOnSent,
+): NonNullable<PendingSend["send"]> {
+  const model = selection?.instanceId && selection.model ? selection : null;
+  return {
+    selection: model,
+    // With no model at Send, the machine's own default applies there (`start` below).
+    sentTo: model === null && sentTo.choice === null ? null : sentTo,
+    finishWatching: watchComposerSendEdits(draftId),
+  };
+}
+
 /**
  * Runs the steps for a draft with a pending target, showing each in the composer. The draft is
- * only pointed at the project once it is there, and then sent by the composer as usual.
+ * only pointed at the project once it is there, and then sent by the composer as usual. `send` is
+ * the Send that started them; Retry has none and only gets the target ready (core#2082).
  */
 export async function startRunOn(input: {
   readonly draftId: DraftId;
   readonly engine: EnvironmentId | null;
   readonly source: EnvironmentProject;
-  readonly sent: RunOnSent;
+  readonly send: RunOnSent | null;
 }) {
-  const { draftId, engine, source, sent } = input;
-  const selection = sent.selection?.instanceId && sent.selection.model ? sent.selection : null;
+  const { draftId, engine, source } = input;
   const target = useRunOnStore.getState().targets[draftId];
   if (!target) return;
   dropPendingSend(draftId);
   const pending: PendingSend = {
-    finishWatching: watchComposerSendEdits(draftId),
+    place: draftPlace(draftId),
+    send: input.send === null ? null : watchSend(draftId, input.send),
     projectRef: null,
-    // With no model at Send, the machine's own default applies there (`start` below).
-    sentTo: selection === null && sent.sentTo.choice === null ? null : sent.sentTo,
     cloud: target.kind === "cloud",
   };
   pendingSends.set(draftId, pending);
@@ -571,7 +594,13 @@ export async function startRunOn(input: {
           if (target.kind === "cloud" && workspace !== null)
             writeCloudAccount(target.account, { workspace });
           if (!current()) return;
-          const edited = pending.finishWatching() !== "ready";
+          if (draftPlace(draftId) !== pending.place) {
+            dropPendingSend(draftId);
+            setKeyed("progress", draftId, null);
+            return;
+          }
+          const { send } = pending;
+          const edited = send !== null && send.finishWatching() !== "ready";
           const drafts = useComposerDraftStore.getState();
           // A home folder with no repository has no branch to start from. Read from the source:
           // a new project's repository identity can reach this app after the project does.
@@ -584,16 +613,24 @@ export async function startRunOn(input: {
             environmentSelection: "manual",
             loadBalancedEnvironmentId: null,
           });
-          // The model the person sent with goes along, missing there or not (core#2069); with
-          // none, the machine's own default applies. Edited meanwhile, nothing goes out and the
-          // model the person picked since stays in the picker (core#2082).
-          if (selection !== null && !edited)
-            drafts.setModelSelection(draftId, selection, { explicit: true, replaceOptions: true });
+          // The model the person sent with goes along, missing there or not (core#2069). Else
+          // (edited meanwhile, Retry, or no model at Send) the person's own pick stays in the
+          // picker, and with none the machine's own default applies (core#2082).
+          if (send?.selection != null && !edited)
+            drafts.setModelSelection(draftId, send.selection, {
+              explicit: true,
+              replaceOptions: true,
+            });
           else seedDraftModelSelection(draftId, projectRef);
-          // Watched again from here: moving the draft above is no edit of the person's.
-          pending.finishWatching = edited ? () => "edited" : watchComposerSendEdits(draftId);
-          pending.projectRef = projectRef;
           setKeyed("targets", draftId, null);
+          if (send === null) {
+            pendingSends.delete(draftId);
+            setKeyed("progress", draftId, null);
+            return;
+          }
+          // Watched again from here: moving the draft above is no edit of the person's.
+          send.finishWatching = edited ? () => "edited" : watchComposerSendEdits(draftId);
+          pending.projectRef = projectRef;
           progress({ step: "send" });
           useRunOnStore.setState({ resend: draftId });
         },
@@ -602,38 +639,20 @@ export async function startRunOn(input: {
     );
   } catch (cause) {
     if (!current()) return;
-    // The watch goes on: Retry is for this Send only while the draft stays as it was sent.
+    // The Send goes: Retry only gets the target ready, and a new Send goes out (core#2082).
+    dropPendingSend(draftId);
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
     setKeyed("progress", draftId, {
       step,
-      error: {
-        message: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
-        sent,
-      },
+      error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
     });
   }
 }
 
-/**
- * Retry runs the steps again for the Send they failed for, only while the draft, its model and
- * its multiple-model choice (`choice`, now) are as that Send left them. Otherwise the failure and
- * its Retry go, the draft stays as the person left it, and only a new Send goes out (core#2082).
- */
-export function retryRunOn(
-  draftId: DraftId,
-  choice: ReadonlyArray<ModelSelection> | null,
-): RunOnSent | null {
-  const failed = useRunOnStore.getState().progress[draftId]?.error;
+/** A Send while Retry's steps run: it goes out once they are done, as the first Send does. */
+export function holdRunOnSend(draftId: DraftId, send: RunOnSent) {
   const pending = pendingSends.get(draftId);
-  const unchanged =
-    failed !== undefined &&
-    pending !== undefined &&
-    pending.finishWatching() === "ready" &&
-    Equal.equals(failed.sent.sentTo.choice, choice);
-  if (unchanged) return failed.sent;
-  dropPendingSend(draftId);
-  setKeyed("progress", draftId, null);
-  return null;
+  if (pending !== undefined && pending.send === null) pending.send = watchSend(draftId, send);
 }
 
 /**
@@ -646,8 +665,9 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
   pendingSends.delete(draftId);
   useRunOnStore.setState({ resend: null });
   setKeyed("progress", draftId, null);
-  if (pending?.projectRef == null) return "edited";
-  const unedited = pending.finishWatching() === "ready";
+  const send = pending?.send;
+  if (pending?.projectRef == null || send == null) return "edited";
+  const unedited = send.finishWatching() === "ready";
   const session = useComposerDraftStore.getState().getDraftSession(draftId);
   if (
     !unedited ||
@@ -655,7 +675,7 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
     session.projectId !== pending.projectRef.projectId
   )
     return "edited";
-  const { sentTo } = pending;
+  const { sentTo } = send;
   if (sentTo === null) return "ready";
   if (!Equal.equals(sentTo.choice, now.choice)) return "edited";
   if (modelsKey(sentTo.models) === modelsKey(now.models)) return "ready";

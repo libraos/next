@@ -13875,6 +13875,8 @@
     " w Ustawieniach tej maszyny i spróbuj ponownie albo wybierz inny model."
   ],
   "5e616378a03aae32": "Ten klucz LibraOS nie może odczytać użycia. Wyloguj się i zaloguj ponownie albo połącz klucz z zakresem budget.",
+  "b77e8702ae6a3191": "Wiadomość nie została wysłana. Wybierz Ponów, a gdy obszar roboczy będzie gotowy, ponownie naciśnij Wyślij.",
+  "78c8d375ef65b5fe": "Wiadomość nie została wysłana. Wybierz Ponów, a gdy projekt tam będzie, ponownie naciśnij Wyślij.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -13888,6 +13890,7 @@
   "99f5ea777019f38e": "Twoja wiadomość czeka w kolejce i zostanie wysłana, gdy obszar roboczy wróci.",
   "cfe2de7c7895b250": "Twoje pliki są zachowane.",
   "4eaba0efde358cf3": "Nie udało się obudzić obszaru roboczego w chmurze",
+  "06c29b1d3ace7508": "Nic nie zostało wysłane. Wybierz Obudź, a gdy obszar roboczy wróci, ponownie naciśnij Wyślij.",
   "3e2ada040b4a2890": "Zapisano po osiągnięciu limitu wydatków",
   "d146dd35471a9cf6": "Zapisano z powodu bezczynności",
   "7aa41efecac55c1a": "Twoje pliki są zachowane. Wyślij wiadomość lub kliknij Obudź, aby kontynuować.",

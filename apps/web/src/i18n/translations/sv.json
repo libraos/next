@@ -12800,6 +12800,8 @@
     " i den datorns inställningar och försök igen, eller välj en annan modell."
   ],
   "5e616378a03aae32": "Den här LibraOS-nyckeln kan inte läsa användningen. Logga ut och logga in igen, eller anslut en nyckel med behörigheten budget.",
+  "b77e8702ae6a3191": "Ditt meddelande skickades inte. Välj Försök igen och tryck sedan på Skicka igen när din arbetsyta är redo.",
+  "78c8d375ef65b5fe": "Ditt meddelande skickades inte. Välj Försök igen och tryck sedan på Skicka igen när projektet finns där.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -12813,6 +12815,7 @@
   "99f5ea777019f38e": "Ditt meddelande står i kö och skickas när din arbetsyta är tillbaka.",
   "cfe2de7c7895b250": "Dina filer finns kvar.",
   "4eaba0efde358cf3": "Det gick inte att väcka din molnarbetsyta",
+  "06c29b1d3ace7508": "Inget skickades. Välj Väck och tryck sedan på Skicka igen när din arbetsyta är tillbaka.",
   "3e2ada040b4a2890": "Sparad vid sin utgiftsgräns",
   "d146dd35471a9cf6": "Sparad vid inaktivitet",
   "7aa41efecac55c1a": "Dina filer finns kvar. Skicka ett meddelande eller tryck på Väck för att fortsätta.",

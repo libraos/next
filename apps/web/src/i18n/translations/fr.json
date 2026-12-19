@@ -12970,6 +12970,8 @@
     " dans les Réglages de cette machine et réessayez, ou choisissez un autre modèle."
   ],
   "5e616378a03aae32": "Cette clé LibraOS ne peut pas lire l’utilisation. Déconnectez-vous puis reconnectez-vous, ou connectez une clé qui a la portée budget.",
+  "b77e8702ae6a3191": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois votre espace de travail prêt.",
+  "78c8d375ef65b5fe": "Votre message n’a pas été envoyé. Choisissez Réessayer, puis appuyez à nouveau sur Envoyer une fois le projet en place.",
   "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
   "bc26c4b5200957cf": "Couldn’t add the project to that machine",
   "fbe485d1377b7658": "Starting your cloud workspace…",
@@ -12983,6 +12985,7 @@
   "99f5ea777019f38e": "Votre message est en file d’attente et sera envoyé dès que votre espace de travail sera de retour.",
   "cfe2de7c7895b250": "Vos fichiers sont conservés.",
   "4eaba0efde358cf3": "Impossible de réveiller votre espace de travail cloud",
+  "06c29b1d3ace7508": "Rien n’a été envoyé. Choisissez Réveiller, puis appuyez à nouveau sur Envoyer une fois votre espace de travail de retour.",
   "3e2ada040b4a2890": "Enregistré à sa limite de dépenses",
   "d146dd35471a9cf6": "Enregistré après inactivité",
   "7aa41efecac55c1a": "Vos fichiers sont conservés. Envoyez un message ou cliquez sur Réveiller pour continuer.",
