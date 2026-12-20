@@ -12211,6 +12211,16 @@
   "fd6da7c7ce51cb47": "Cloud Workers를 확인하기 위해 LibraOS Engine에 연결할 수 없습니다.",
   "ffd5d229a33df2a3": "OpenAI 키 칸의 파일에 Anthropic 키가 들어 있어 아무것도 제출되지 않았습니다. 각 키 파일을 해당 제공자의 칸에 넣으세요.",
   "a33fbb8baa2525a7": "Anthropic 키 칸의 파일에 OpenAI 키가 들어 있어 아무것도 제출되지 않았습니다. 각 키 파일을 해당 제공자의 칸에 넣으세요.",
+  "553e0aba12b4d318": [
+    "검사는 ",
+    ["command"],
+    "을(를) 실행하지만 실행 가능한 파일이 아닙니다. 검사 명령은 이 컴퓨터의 워커가 사용할 수 있어야 합니다. 검사를 수정하거나 검사 없이 시작하세요."
+  ],
+  "cd7c123fc2da2d92": [
+    "검사는 ",
+    ["command"],
+    "을(를) 실행하지만 이 컴퓨터의 워커가 PATH에서 찾을 수 없습니다. 검사 명령은 이 컴퓨터의 워커가 사용할 수 있어야 합니다. 검사를 수정하거나 검사 없이 시작하세요."
+  ],
   "d07abf927fb38ca3": [
     "The ",
     ["count"],
@@ -12238,6 +12248,8 @@
     ["limit"],
     " LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first."
   ],
+  "e48debaf9ebfb259": "검사 수정",
+  "6169e160dac078f2": "검사 없이 시작",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
   "b59142fa2ff99ce3": ["워크스페이스 ", ["name"], "에서 실행됩니다."],

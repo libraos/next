@@ -148,6 +148,14 @@ it("lists file and Engine automations and sends each action to Engine with its i
   ]);
 });
 
+it("says a newer Engine is needed when it can't list automations", async () => {
+  state.list = { state: "engine-too-old" };
+  await using screen = await render(ui());
+  await expect
+    .element(screen.getByText("Automations need a newer LibraOS Engine. Update LibraOS Engine."))
+    .toBeVisible();
+});
+
 it("offers no Enable for an Engine automation listed without its digest", async () => {
   state.list = listed(schedule({ digest: null }));
   state.sent = [];

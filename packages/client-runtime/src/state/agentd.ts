@@ -502,6 +502,12 @@ export function createAgentdEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       staleTimeMs: 0,
     }),
+    checkProgram: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:check-program",
+      tag: WS_METHODS.agentdCheckProgram,
+      idleTtlMs: 0,
+      staleTimeMs: 0,
+    }),
     setGitIdentity: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agentd:set-git-identity",
       tag: WS_METHODS.agentdSetGitIdentity,

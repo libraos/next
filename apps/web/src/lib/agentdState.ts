@@ -10,9 +10,12 @@ import {
   type ProjectId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
+import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
+import * as Effect from "effect/Effect";
 import { useMessages } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { usePrimaryEnvironment } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
 import { useEnvironmentScope } from "../state/session";
@@ -408,6 +411,13 @@ export function useAgentdSchedules(target?: EnvironmentId | null) {
   );
 }
 
+/** Engine's schedules read again now, not from the cache; null when they don't arrive in time. */
+export function readAgentdSchedulesNow(environmentId: EnvironmentId) {
+  return Effect.runPromise(
+    rereadQuery(appAtomRegistry, agentdEnvironment.schedules({ environmentId, input: {} })),
+  );
+}
+
 /** One task in a workspace, while its row is open. */
 export function useAgentdWorkspaceTask(
   target: EnvironmentId,
@@ -467,6 +477,17 @@ export function useAgentdGitIdentity(cwd: string | null, target: EnvironmentId) 
     environmentId === null || cwd === null
       ? null
       : agentdEnvironment.gitIdentity({ environmentId, input: { cwd } }),
+    useMessages(),
+  );
+}
+
+/** The check's program a local worker on this host can't run, as Engine's Start would refuse it. */
+export function useAgentdCheckProgram(cwd: string | null, check: string, target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || cwd === null || check === ""
+      ? null
+      : agentdEnvironment.checkProgram({ environmentId, input: { cwd, check } }),
     useMessages(),
   );
 }
