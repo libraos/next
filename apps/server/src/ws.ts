@@ -4911,6 +4911,12 @@ export const layerWsRpc = (
         [WS_METHODS.agentdRepairServices]: (input) => agentd.repairServices(input),
         [WS_METHODS.agentdTaskDefaults]: (input) => agentd.taskDefaults(input),
         [WS_METHODS.agentdGitIdentity]: (input) => agentd.gitIdentity(input),
+        [WS_METHODS.agentdCheckProgram]: (input) =>
+          projectStore.list().pipe(
+            Effect.map((rows) => rows.map((row) => row.workspaceRoot)),
+            Effect.orElseSucceed((): ReadonlyArray<string> => []),
+            Effect.flatMap((roots) => agentd.checkProgram(input, roots)),
+          ),
         [WS_METHODS.agentdSetGitIdentity]: (input) => agentd.setGitIdentity(input),
         [WS_METHODS.agentdTaskOthers]: (input) => agentd.taskOthers(input),
         [WS_METHODS.agentdSubscribeTeamNode]: (_input) => teamNode.subscribe,
