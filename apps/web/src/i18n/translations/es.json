@@ -9810,8 +9810,12 @@
   "b0e36fd2b8644e96": "Quitar y borrar los datos",
   "ee5915052adddc3d": "Couldn't read LibraOS Engine",
   "5a0125dd9241cdec": "Cargando…",
+  "ec015eed4b735f1f": "Sin configurar",
   "7fec02fafc537109": "Checks passed",
   "1c83f2488ecfb7e2": "Checks failed",
+  "45280ca21e1ce99d": "LibraOS Engine es opcional",
+  "187a904a9a605d24": "Ejecuta tareas de programación con workers en segundo plano. Los chats y las apps conectadas funcionan sin ella. Configúrala solo si quieres workers.",
+  "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "bb8ff647af64d83a": "LibraOS Engine is not set up",
   "290669943840b23f": [
     "Run ",
@@ -9822,7 +9826,6 @@
     },
     " on this environment."
   ],
-  "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "aeb3e97bdc42aa73": "Team",
   "a804d8c3337bb790": "Not joined",
   "cfb6d3ce9fc10c8d": "Connect to an Engine team server",
@@ -10689,6 +10692,18 @@
       "v": "v"
     }
   ],
+  "5a72a1dd695b8603": "LibraOS Engine no respondió.",
+  "a54a71199cbe659c": "Pega el token que muestra",
+  "1cbeb8aee923dfd2": "LibraOS Next lo guarda en esa máquina en un archivo que solo tú puedes leer y configura LibraOS Engine para usarlo.",
+  "2e7ab1edaa6ccacf": [
+    "Codex tiene un inicio de sesión guardado en esa máquina, en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine comprueba que sea un inicio de sesión de ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Usar este inicio de sesión",
   "0c7c1017a94f8be0": ["Usar ", ["repository"]],
   "bf88b3089c0156f9": "Buscando repositorios de GitHub…",
   "9dd9d8836616a77f": "No se pudieron buscar tus repositorios de GitHub.",
@@ -11919,6 +11934,7 @@
   "0dbadade61a0ef52": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your ChatGPT plan.",
   "ef7c37be80fefd83": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your Claude plan.",
   "2f0f13a3d4ae6ec1": "Setting up a subscription from this app isn’t available on Windows yet: LibraOS Engine can’t keep the sign-in file private there.",
+  "cc4f98ed225b411e": "Tu plan de ChatGPT no está configurado para Cloud Workers.",
   "26d7ef6f29db2664": "LibraOS Engine can’t use your ChatGPT sign-in. Sign in again in a terminal:",
   "75191ad4c65ff49d": "Your ChatGPT plan isn’t set up for Cloud Workers. Sign in in a terminal:",
   "6f96d6861970cb51": "Your Claude token is missing, expired or not valid. Make a new one in a terminal:",
@@ -27093,18 +27109,5 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
-  "5a72a1dd695b8603": "LibraOS Engine no respondió.",
-  "a54a71199cbe659c": "Pega el token que muestra",
-  "1cbeb8aee923dfd2": "LibraOS Next lo guarda en esa máquina en un archivo que solo tú puedes leer y configura LibraOS Engine para usarlo.",
-  "2e7ab1edaa6ccacf": [
-    "Codex tiene un inicio de sesión guardado en esa máquina, en ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine comprueba que sea un inicio de sesión de ChatGPT."
-  ],
-  "6e6af05d928e7ba9": "Usar este inicio de sesión",
-  "cc4f98ed225b411e": "Tu plan de ChatGPT no está configurado para Cloud Workers."
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
 }
