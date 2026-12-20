@@ -8994,8 +8994,12 @@
   "b0e36fd2b8644e96": "移除并删除数据",
   "ee5915052adddc3d": "无法读取 LibraOS Engine",
   "5a0125dd9241cdec": "加载中…",
+  "ec015eed4b735f1f": "未设置",
   "7fec02fafc537109": "检查通过",
   "1c83f2488ecfb7e2": "检查未通过",
+  "45280ca21e1ce99d": "LibraOS Engine 是可选的",
+  "187a904a9a605d24": "它通过后台 worker 运行编码任务。聊天和已连接的应用无需它即可使用。只有在需要 worker 时才设置它。",
+  "bbf0dcbf0d35994e": "设置 LibraOS Engine",
   "bb8ff647af64d83a": "LibraOS Engine 尚未设置",
   "290669943840b23f": [
     "请在此环境中运行 ",
@@ -9006,7 +9010,6 @@
     },
     "。"
   ],
-  "bbf0dcbf0d35994e": "设置 LibraOS Engine",
   "aeb3e97bdc42aa73": "团队",
   "a804d8c3337bb790": "未加入",
   "cfb6d3ce9fc10c8d": "连接 Engine 团队服务器",
@@ -9866,6 +9869,18 @@
       "v": "v"
     }
   ],
+  "5a72a1dd695b8603": "LibraOS Engine 没有响应。",
+  "a54a71199cbe659c": "粘贴它输出的令牌",
+  "1cbeb8aee923dfd2": "LibraOS Next 会将其保存在该机器上只有你能读取的文件中，并设置 LibraOS Engine 使用它。",
+  "2e7ab1edaa6ccacf": [
+    "Codex 已在该机器上保存了登录信息，位于 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "。LibraOS Engine 会检查它是否为 ChatGPT 登录。"
+  ],
+  "6e6af05d928e7ba9": "使用此登录",
   "0c7c1017a94f8be0": ["使用 ", ["repository"]],
   "bf88b3089c0156f9": "正在搜索 GitHub 仓库…",
   "9dd9d8836616a77f": "无法搜索你的 GitHub 仓库。",
@@ -11040,6 +11055,7 @@
   "0dbadade61a0ef52": "需要更新版本的 LibraOS Engine。运行 libraos-engine upgrade 后即可使用你的 ChatGPT 套餐。",
   "ef7c37be80fefd83": "需要更新版本的 LibraOS Engine。运行 libraos-engine upgrade 后即可使用你的 Claude 套餐。",
   "2f0f13a3d4ae6ec1": "在 Windows 上暂时无法从本应用设置订阅：LibraOS Engine 在那里无法确保登录文件是私有的。",
+  "cc4f98ed225b411e": "你的 ChatGPT 套餐尚未为 Cloud Workers 设置。",
   "26d7ef6f29db2664": "LibraOS Engine 无法使用你的 ChatGPT 登录。请在终端里重新登录：",
   "75191ad4c65ff49d": "你的 ChatGPT 套餐还没有为 Cloud Workers 设置。请在终端里登录：",
   "6f96d6861970cb51": "你的 Claude token 缺失、已过期或无效。请在终端里生成一个新的：",
@@ -25314,18 +25330,5 @@
   "8a7fde7c3ead39fc": "审查导览已就绪",
   "6d7f7e9d1c304fbf": "审查导览生成失败",
   "3c0251c48f1b09b1": "打开导览",
-  "f105ebba00bd4f07": "无法开始生成审查导览",
-  "5a72a1dd695b8603": "LibraOS Engine 没有响应。",
-  "a54a71199cbe659c": "粘贴它输出的令牌",
-  "1cbeb8aee923dfd2": "LibraOS Next 会将其保存在该机器上只有你能读取的文件中，并设置 LibraOS Engine 使用它。",
-  "2e7ab1edaa6ccacf": [
-    "Codex 已在该机器上保存了登录信息，位于 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "。LibraOS Engine 会检查它是否为 ChatGPT 登录。"
-  ],
-  "6e6af05d928e7ba9": "使用此登录",
-  "cc4f98ed225b411e": "你的 ChatGPT 套餐尚未为 Cloud Workers 设置。"
+  "f105ebba00bd4f07": "无法开始生成审查导览"
 }
