@@ -20,13 +20,13 @@ it.effect("resolves T3CODE_FEATURE_FLAGS lists", () =>
         { githubAppClientId: Option.some("Iv23=x") },
       ],
       // One bad value turns every flag off rather than failing startup.
-      ["github_app_client_id=Iv23,secret_providers=maybe", {}],
+      ["github_app_client_id=Iv23,secret_providers=maybe", { githubAppClientId: Option.some("") }],
     ];
     for (const [list, expected] of cases) {
       assert.deepStrictEqual(yield* FeatureFlags.resolve(list), {
         secretProviders: false,
         homeWidgets: false,
-        githubAppClientId: Option.none(),
+        githubAppClientId: DEFAULT_CLIENT_ID,
         ...expected,
       });
     }

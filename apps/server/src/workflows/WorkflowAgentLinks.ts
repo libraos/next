@@ -35,7 +35,7 @@ import {
 // only ceiling on what it starts there is the access the link was paired with.
 const LIMITS = { runtimeMode: "full-access", interactionMode: "default" } as const;
 
-// hosted relay's edge drops a request that is idle for about 100 s, and t3_thread_wait caps at 45 s.
+// hosted relay's edge drops a request that is idle for about 100 s, and thread_wait caps at 45 s.
 const WAIT_PIECE = Duration.seconds(45);
 
 /** The link is gone or the thread is: asking again cannot help. */
@@ -298,7 +298,7 @@ export const make = Effect.gen(function* () {
       // The wait follows restart continuations, so the run it names may be a later one.
       const turnId = waited.runId ?? turn.turnId;
       // The newest activity carries a turn's error, so a failed turn needs no second read.
-      const read = yield* call(environment, "t3_thread_read", OrchestratorMcpThreadReadResult, {
+      const read = yield* call(environment, "thread_read", OrchestratorMcpThreadReadResult, {
         threadId: turn.threadId,
         view: "activity",
         limit: 10,

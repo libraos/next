@@ -12,6 +12,7 @@ import * as Scope from "effect/Scope";
 import { msg } from "gt-i18n";
 
 import { codexAuthDeliveryUrl, readCodexAuthHandoff } from "@t3tools/shared/codexAuthHandoff";
+import { appLinkSchemes } from "@t3tools/shared/desktopIdentity";
 import { receiveCodexAuthCallback, CodexAuthCallbackError } from "./CodexAuthCallback.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -343,7 +344,9 @@ export const make = Effect.gen(function* () {
         event.preventDefault();
         void runPromise(webLinks.receive(NodeURL.pathToFileURL(path).href));
       });
-      const appSchemePrefix = `${ElectronProtocol.getDesktopScheme(environment.isDevelopment)}://`;
+      const appSchemePrefixes = appLinkSchemes(environment.isDevelopment).map(
+        (scheme) => `${scheme}://`,
+      );
       let relaunchAfterQuit = false;
       handleSecondInstance = (argv, additionalData) => {
         // dev-electron.mjs tags its launches. One that lost the single-instance lock to a
@@ -375,7 +378,7 @@ export const make = Effect.gen(function* () {
           return;
         // Clerk handles its own app-scheme OAuth callbacks; never treat them as a channel switch.
         const hasAppSchemeUrl = argv?.some((value) =>
-          value.toLowerCase().startsWith(appSchemePrefix),
+          appSchemePrefixes.some((prefix) => value.toLowerCase().startsWith(prefix)),
         );
         if (!hasAppSchemeUrl && promptChannelSwitch(additionalData)) return;
         void runPromise(

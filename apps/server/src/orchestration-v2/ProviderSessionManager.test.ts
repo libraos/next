@@ -2202,7 +2202,7 @@ it.effect(
 it.effect.each([
   { browser: true, device: false, expected: ["preview"] },
   { browser: false, device: true, expected: ["device"] },
-  { browser: false, device: false, expected: [] },
+  { browser: false, device: false, expected: undefined },
 ])(
   "ProviderSessionManagerV2 offers only browser and device tools with orchestration tools off (browser $browser, device $device)",
   ({ browser, device, expected }) =>

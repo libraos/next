@@ -505,7 +505,7 @@ const layerBaseRuntime = Layer.mergeAll(
   ThreadCommandExecutor.layer,
 );
 
-const layerScheduledTasksForCleanup = RuntimeLayer.layerScheduledTask.pipe(
+const layerScheduledTasksForCleanup = RuntimeLayer.layerScheduledTaskTest.pipe(
   Layer.provide(
     Layer.mergeAll(
       ManagedPolicy.layerTest(),

@@ -361,7 +361,7 @@ const withHarness = <A, E>(
       ToolFailures.layer,
     );
     const layerStore = Layer.fresh(Store.layer).pipe(Layer.provideMerge(layerBase));
-    const layerFeedback = Feedback.layer(() => ["t3_thread_read", "t3_feedback"]).pipe(
+    const layerFeedback = Feedback.layer(() => ["thread_read", "feedback"]).pipe(
       Layer.provideMerge(layerStore),
     );
 

@@ -27,6 +27,7 @@ import {
 import { normalizeSelectionOptions } from "@t3tools/shared/model";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
+import { providerSourceLabel } from "@t3tools/client-runtime/providerSubProviders";
 
 import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/state/unstarted-thread-model";
 
@@ -515,7 +516,10 @@ function computeModelOptions(
       continue;
     }
 
-    const providerLabel = resolveProviderInstanceDisplayName(provider);
+    const providerLabel = providerSourceLabel(
+      provider,
+      resolveProviderInstanceDisplayName(provider),
+    );
     const providerBadge = providerBadgeFor(provider.instanceId);
     const updateRequired = provider.updateRequiredModels?.length
       ? {
@@ -591,13 +595,14 @@ function computeModelOptions(
       const providerDriver =
         provider?.driver ?? instanceConfig?.driver ?? fallbackModelSelection.instanceId;
       const providerBadge = providerBadgeFor(fallbackModelSelection.instanceId);
-      const providerLabel =
+      const displayLabel =
         providerBadge?.displayName ??
         providerDisplayLabel({
           driver: providerDriver,
           displayName: provider?.displayName ?? instanceConfig?.displayName,
           instanceId: fallbackModelSelection.instanceId,
         });
+      const providerLabel = provider ? providerSourceLabel(provider, displayLabel) : displayLabel;
       const shortName = model
         ? resolveModelShortName(model, isProviderDriverKind(providerDriver) ? providerDriver : null)
         : undefined;

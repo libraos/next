@@ -242,13 +242,15 @@ export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
-// Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp[-_]{1,2})?t3[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
+const APP_TOOL_PREFIX =
+  /^(?:mcp[-_]{1,2})?(?:agentd[-_]next|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered AgentD tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
-  const tool = resolveT3McpToolId(name) ?? name.replace(T3_PREFIX, "");
+  const tool = resolveT3McpToolId(name) ?? name.replace(APP_TOOL_PREFIX, "");
   if (toolNames.includes(tool)) return tool;
+  const currentTool = tool.replace(/^t3_/, "");
+  if (currentTool !== tool && toolNames.includes(currentTool)) return currentTool;
   // OpenCode 2 prefixes tools with `agentd-next-<thread>_`, underscores and all: the longest name wins.
   if (!/^(?:agentd-next|t3-code)-/iu.test(name)) return undefined;
   return toolNames

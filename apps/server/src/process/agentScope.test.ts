@@ -319,7 +319,7 @@ describe("AgentScope service", () => {
             name: "terminal",
             survivesRestart: true,
           });
-          expect(sliceOf(terminal)).toBe("app-t3code-agents.slice");
+          expect(sliceOf(terminal)).toBe("app-agentd-desktop-agents.slice");
           expect(terminal.args).toContain("--no-ask-password");
           expect(stopsOf(calls)).toHaveLength(1);
         }),

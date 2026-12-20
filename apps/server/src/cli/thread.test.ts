@@ -92,14 +92,14 @@ it.effect("list includes delegated threads across pages and still leaves out sub
       baseDir,
     ]).pipe(
       provideToolSession((tool, args) => {
-        if (tool === "t3_project_list")
+        if (tool === "project_list")
           return Effect.succeed({
             structuredContent: {
               projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
               nextCursor: null,
             },
           });
-        if (tool === "t3_thread_list") {
+        if (tool === "thread_list") {
           const all = args.includeSubagents ? [root, subagent, delegated] : [root];
           const cursor = Number(args.cursor);
           return Effect.succeed({
@@ -195,14 +195,14 @@ it.effect("list --json lists every pull request linked to a thread, not the 5-en
       baseDir,
     ]).pipe(
       provideToolSession((tool) => {
-        if (tool === "t3_project_list")
+        if (tool === "project_list")
           return Effect.succeed({
             structuredContent: {
               projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
               nextCursor: null,
             },
           });
-        if (tool === "t3_thread_list")
+        if (tool === "thread_list")
           return Effect.succeed({
             structuredContent: {
               projectId,
@@ -289,14 +289,14 @@ it.effect("list shows that a thread is waiting for an answer, not only that it i
       baseDir,
     ]).pipe(
       provideToolSession((tool) => {
-        if (tool === "t3_project_list")
+        if (tool === "project_list")
           return Effect.succeed({
             structuredContent: {
               projects: [{ id: projectId, title: "Project", workspaceRoot: baseDir }],
               nextCursor: null,
             },
           });
-        if (tool === "t3_thread_list")
+        if (tool === "thread_list")
           return Effect.succeed({
             structuredContent: {
               projectId,
@@ -342,7 +342,7 @@ it.effect("send answers the question a thread waits on instead of queuing behind
     let questions: ReadonlyArray<Record<string, unknown>> = [];
     const withSession = provideToolSession((tool, args) => {
       calls.push({ tool, args });
-      if (tool !== "t3_pending_request") return Effect.die(`unexpected ${tool} call`);
+      if (tool !== "pending_request") return Effect.die(`unexpected ${tool} call`);
       const action = (args as { readonly action: string }).action;
       return Effect.succeed({
         structuredContent:
@@ -392,7 +392,7 @@ it.effect("send answers the question a thread waits on instead of queuing behind
     }
     assert.strictEqual((yield* TestConsole.logLines).at(-1), "Answered.");
 
-    const unanswered = `Thread ${threadId} is waiting on a question this message does not answer. Answer it in T3 Code.`;
+    const unanswered = `Thread ${threadId} is waiting on a question this message does not answer. Answer it in LibraOS Next.`;
     for (const { pending, message, detail } of [
       {
         pending: [
@@ -400,7 +400,7 @@ it.effect("send answers the question a thread waits on instead of queuing behind
           { id: "size", options: [] },
         ],
         message: "blue",
-        detail: `Thread ${threadId} is waiting on 2 questions. Answer them in T3 Code.`,
+        detail: `Thread ${threadId} is waiting on 2 questions. Answer them in LibraOS Next.`,
       },
       { pending: [fixed], message: "red", detail: unanswered },
       { pending: [fixed], message: "blue ", detail: unanswered },
@@ -486,9 +486,9 @@ it.effect("list resolves external tracked folders without overriding registered 
         ...(project === undefined ? [] : ["--project", project]),
       ]).pipe(
         provideToolSession((tool, args) => {
-          if (tool === "t3_project_list")
+          if (tool === "project_list")
             return Effect.succeed({ structuredContent: { projects, nextCursor: null } });
-          if (tool === "t3_thread_list") {
+          if (tool === "thread_list") {
             calls.push(args.projectId);
             return Effect.succeed({
               structuredContent: {
@@ -509,7 +509,7 @@ it.effect("list resolves external tracked folders without overriding registered 
     yield* list(path.join(external, "src", "not-created.ts"));
     assert.deepStrictEqual(calls, [first.id, first.id]);
     const notFound = yield* Effect.flip(list(unrelated));
-    assert.include(notFound.message, "No T3 Code project matches");
+    assert.include(notFound.message, "No LibraOS Next project matches");
 
     projects = [first, other];
     const ambiguous = yield* Effect.flip(list());
@@ -588,9 +588,9 @@ it.effect(
       });
       const withSession = provideToolSession((tool, args) => {
         switch (tool) {
-          case "t3_project_list":
+          case "project_list":
             return Effect.succeed({ structuredContent: { projects, nextCursor: null } });
-          case "t3_thread_launch":
+          case "thread_launch":
             return Effect.succeed({
               structuredContent: { threadId, projectId: args.projectId, runId: null },
             });
@@ -883,7 +883,7 @@ it.effect("configure sets the model, then prints what the thread now uses", () =
       baseDir,
     ]).pipe(
       provideToolSession((tool, args) => {
-        if (tool !== "t3_thread_configure") return Effect.die(`unexpected ${tool} call`);
+        if (tool !== "thread_configure") return Effect.die(`unexpected ${tool} call`);
         calls.push(args);
         const input = args as { readonly modelSelection?: unknown };
         if (input.modelSelection !== undefined) {
@@ -935,7 +935,7 @@ it.effect("show counts the replacement reply even when a withdrawn draft sorts l
       { ...message, position: 3, status: "cancelled" },
     ];
     const { tools } = scriptedTools({
-      t3_thread_read: [{ thread: { itemCount: items.length } }, { items, hasMore: false }],
+      thread_read: [{ thread: { itemCount: items.length } }, { items, hasMore: false }],
     });
     const { messages } = yield* readLatestMessages(tools, threadId, 3);
     assert.deepStrictEqual(
@@ -945,7 +945,7 @@ it.effect("show counts the replacement reply even when a withdrawn draft sorts l
   }),
 );
 
-/** Serves t3_thread_read pages the way the server does: positions count every item, and a cursorless read is the newest page. */
+/** Serves thread_read pages the way the server does: positions count every item, and a cursorless read is the newest page. */
 const timelineTools = (types: ReadonlyArray<string>) => {
   const items = types.map((type, position) => ({ position, itemId: `item-${position}`, type }));
   const served: Array<number> = [];

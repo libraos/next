@@ -5,7 +5,7 @@ import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
 
 // In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle LibraOS Next, so
 // only Codex carries this line.
-const THEME_ROUTING = `- A user who asks by name to restyle LibraOS Next itself means the app they run: \`t3_theme_read\`, then \`t3_theme_set\`. One who says they are working on LibraOS Next's source, or on a project's own styles, wants a file edit.
+const THEME_ROUTING = `- A user who asks by name to restyle LibraOS Next itself means the app they run: \`theme_read\`, then \`theme_set\`. One who says they are working on LibraOS Next's source, or on a project's own styles, wants a file edit.
 `;
 
 // Without it Haiku wrote WidgetKit code into an empty project. Only servers with the
@@ -56,17 +56,17 @@ ${
 }- Workflow only when asked.
 - As a subagent or child, do the work yourself. Start no subagents unless your task says to.`,
   `- \`thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
-- Given a thread id, \`t3_thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`t3_thread_organize\`.
-- Another machine: \`t3_environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to LibraOS Next tools. Continuing this thread there: \`t3_thread_handoff\`, not a delegate.
-- Unlinked ("delegate this to my vps"): \`t3_environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
+- Given a thread id, \`thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`thread_organize\`.
+- Another machine: \`environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to LibraOS Next tools. Continuing this thread there: \`thread_handoff\`, not a delegate.
+- Unlinked ("delegate this to my vps"): \`environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
 - A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. ${automationProductProfile.scheduledTasks ? "Asked only to schedule: `schedule_task` without running its prompt." : "For recurring work, use LibraOS Engine schedules."}
-- Adding or changing an MCP server for LibraOS Next's agents: \`t3_mcp_server_update\`, never settings.json.
+- Adding or changing an MCP server for LibraOS Next's agents: \`mcp_server_update\`, never settings.json.
 ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
     // Leading with the tool makes a harness that reads its description peek at T3's theme before a project edit.
     themeRouting
-      ? `Asked by name to change what LibraOS Next's own sidebar thread rows show: \`t3_theme_set\` does that too`
-      : `\`t3_theme_set\` also arranges LibraOS Next's own sidebar thread rows. Asked by name to change what they show: use it`
+      ? `Asked by name to change what LibraOS Next's own sidebar thread rows show: \`theme_set\` does that too`
+      : `\`theme_set\` also arranges LibraOS Next's own sidebar thread rows. Asked by name to change what they show: use it`
   }, never settings.json, and the app's source only when asked to edit it. Any other sidebar is the project's: edit its files.
 - LibraOS Next tools may load late. Try the name once before you call it absent.`,
   `### Visuals and preview

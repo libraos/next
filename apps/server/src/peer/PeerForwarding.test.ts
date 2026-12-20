@@ -768,7 +768,7 @@ it.effect("keeps a forwarded wait short and its retries scoped to the caller", (
     Effect.gen(function* () {
       const { a, seen } = yield* setupLinked("auto");
 
-      const overCap = yield* a.call("thread:laptop-full", "t3_thread_wait", {
+      const overCap = yield* a.call("thread:laptop-full", "thread_wait", {
         environmentId: box.environmentId,
         threadId: boxThread,
         timeoutMs: 600_000,
@@ -866,7 +866,7 @@ it.effect("brings a repository to a linked environment, only through full access
       const clone = { repository: "pingdotgg/t3code", destinationPath: "/home/box/t3code" };
       const register = { title: "t3code", workspaceRoot: "/home/box/t3code" };
 
-      const cloned = yield* a.call("thread:laptop-full", "t3_project_clone", {
+      const cloned = yield* a.call("thread:laptop-full", "project_clone", {
         environmentId: box.environmentId,
         ...clone,
       });

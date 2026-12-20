@@ -83,7 +83,7 @@ it.effect("falls back to existing CLI dirs when probes return no PATH", () =>
 
 it.effect("waits longer for a login shell that times out at startup", () =>
   Effect.gen(function* () {
-    const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
+    const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin", HOME: "/home/u" };
 
     yield* fixPath().pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
@@ -98,7 +98,7 @@ it.effect("waits longer for a login shell that times out at startup", () =>
       Effect.provide(NodeServices.layer),
     );
 
-    assert.equal(env.PATH, "/opt/tools/bin:/usr/bin");
+    assert.equal(env.PATH, `/opt/tools/bin:/usr/bin:${agentCliDirs("/home/u")}:/usr/local/bin`);
   }),
 );
 

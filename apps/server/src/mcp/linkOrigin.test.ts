@@ -290,7 +290,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       const events = yield* EventStore.EventStoreV2;
       const clientRequestId = "lost-reply";
       const lookup = (scope: McpInvocationContext.McpInvocationScope) =>
-        call(scope, "t3_thread_list", { projectId, clientRequestId }).pipe(
+        call(scope, "thread_list", { projectId, clientRequestId }).pipe(
           Effect.map((result) => {
             assert.isFalse(result.isError, JSON.stringify(result.content));
             return (result.structuredContent as OrchestratorMcpThreadListResult).threads.map(
@@ -409,7 +409,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isDefined(first);
       assert.equal(
         withMessageSenderNote(first!, first!.text),
-        '[T3 Code: the agent in T3 thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
+        '[LibraOS Next: the agent in LibraOS Next thread "thread:laptop-parent" on linked environment "environment-laptop" sent this message, not the user.]\n\nDo the work.',
       );
     }),
   );
@@ -584,8 +584,8 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.equal(yield* groupOf(first), null);
       // An agent sets the icon, and a rename that leaves it out keeps it.
       const icon = { kind: "lucide", name: "rocket", color: "violet" } as const;
-      yield* call(agent(true), "t3_thread_group", { action: "group", group: { ...moved, icon } });
-      yield* call(agent(true), "t3_thread_group", {
+      yield* call(agent(true), "thread_group", { action: "group", group: { ...moved, icon } });
+      yield* call(agent(true), "thread_group", {
         action: "group",
         group: { id: moved.id, name: "Shipped" },
       });
@@ -740,15 +740,15 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
 
       const fs = yield* FileSystem.FileSystem;
       const newProjectRoot = yield* fs.makeTempDirectoryScoped({ prefix: "t3-link-origin-proj-" });
-      const renamed = yield* call(trusted, "t3_thread_update", {
+      const renamed = yield* call(trusted, "thread_update", {
         threadId: users,
         action: "rename",
         title: "Renamed from the desk",
       });
       assert.equal(renamed.isError, false, JSON.stringify(renamed.content));
       for (const [name, args] of [
-        ["t3_project_update", { projectId, title: "The desk's now" }],
-        ["t3_project_create", { title: "t3code-desk", workspaceRoot: newProjectRoot }],
+        ["project_update", { projectId, title: "The desk's now" }],
+        ["project_create", { title: "t3code-desk", workspaceRoot: newProjectRoot }],
       ] as const) {
         const changed = yield* call(trusted, name, args);
         assert.equal(changed.isError, false, `${name}: ${JSON.stringify(changed.content)}`);
@@ -849,7 +849,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
         },
       });
 
-      const answered = yield* call(trusted, "t3_pending_request", {
+      const answered = yield* call(trusted, "pending_request", {
         action: "respond",
         threadId,
         requestId,

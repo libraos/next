@@ -211,7 +211,7 @@ const assistant = (
 it.effect("starts a thread there by the project's folder, with the step's key as the request", () =>
   Effect.gen(function* () {
     const there = peer({
-      t3_project_list: [
+      project_list: [
         { projects: [project("p-other", "/work/other")], nextCursor: 1 },
         { projects: [project("p-app", "/work/app")], nextCursor: null },
       ],
@@ -269,9 +269,9 @@ it.effect("registers a folder that is not a project there yet", () =>
       ["C:\\work\\app", "app"],
     ] as const) {
       const there = peer({
-        t3_project_list: [{ projects: [], nextCursor: null }],
-        t3_project_create: [project("p-new", projectPath)],
-        t3_thread_launch: [launched],
+        project_list: [{ projects: [], nextCursor: null }],
+        project_create: [project("p-new", projectPath)],
+        thread_launch: [launched],
       });
       yield* Effect.provide(
         Effect.flatMap(WorkflowAgentLinks.make, (links) =>
@@ -364,7 +364,7 @@ it.effect("a restarted turn there gives the result of the turn that continued it
         thread_wait: [
           { ...waited, runId: "turn-2", status: "completed", timedOut: false, output: { pr: 7 } },
         ],
-        t3_thread_read: [
+        thread_read: [
           readPage({ recentRuns: history.slice(0, 50) }),
           readPage({ items: [assistant(3, "turn-2", "Done, pushed.")] }),
         ],
@@ -435,8 +435,8 @@ it.effect("a turn that failed there reports the turn's error, not only its statu
     };
     const page = readPage({ recentRuns: [threadRun("turn-1", "failed")], items: [failure] });
     const there = peer({
-      t3_thread_wait: [{ ...waited, timedOut: false }],
-      t3_thread_read: [page, page, page],
+      thread_wait: [{ ...waited, timedOut: false }],
+      thread_read: [page, page, page],
     });
     const result = yield* Effect.provide(
       Effect.flatMap(WorkflowAgentLinks.make, (links) =>
@@ -448,7 +448,7 @@ it.effect("a turn that failed there reports the turn's error, not only its statu
     assert.match(result.detail, /^failed: .*Codex exited with code 1: connection reset/);
 
     // The error comes with the status read: ending the step costs no extra call.
-    assert.equal(there.calls.filter((call) => call.tool === "t3_thread_read").length, 1);
+    assert.equal(there.calls.filter((call) => call.tool === "thread_read").length, 1);
   }),
 );
 

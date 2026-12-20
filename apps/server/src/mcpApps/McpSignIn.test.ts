@@ -239,6 +239,7 @@ const withHarness = <A, E>(
       readonly released: () => number;
       readonly reconnected: Array<string>;
       readonly finish: McpClientOAuth.SignInFinish | undefined;
+      readonly loseToken: () => void;
       canRoute: boolean;
     };
   }) => Effect.Effect<A, E>,
@@ -252,6 +253,9 @@ const withHarness = <A, E>(
     native: [] as Array<string>,
     released: () => releasedCount,
     reconnected: [] as Array<string>,
+    loseToken: () => {
+      holdsToken = false;
+    },
     canRoute: true,
   };
   const mcpSignIn: ProviderAdapter.ProviderAdapterMcpSignIn = {
@@ -346,6 +350,7 @@ const withHarness = <A, E>(
   const layerSignIn = Layer.fresh(McpSignIn.layer).pipe(
     Layer.provide(
       Layer.mergeAll(
+        layerCore,
         McpProviderSessions.layer,
         layerNotices,
         layerGateway,
@@ -365,7 +370,6 @@ const withHarness = <A, E>(
                 ),
           })),
         ).pipe(Layer.provide(layerCore)),
-        layerCore,
       ),
     ),
   );
@@ -529,6 +533,7 @@ it.effect("checks the server against current settings, and spares a session alre
     // A lost grant on a routed server: the same live session connects it again.
     yield* withHarness({ enabled: true, routed: true }, ({ service, calls }) =>
       Effect.gen(function* () {
+        calls.loseToken();
         yield* service.start(input);
         yield* service.complete({ ...input, callbackUrl });
         assert.deepStrictEqual(calls.t3Completed, [callbackUrl]);
@@ -540,6 +545,7 @@ it.effect("checks the server against current settings, and spares a session alre
     // A provider that can't reconnect in place reopens the session instead.
     yield* withHarness({ enabled: true, routed: true, noReconnect: true }, ({ service, calls }) =>
       Effect.gen(function* () {
+        calls.loseToken();
         yield* service.start(input);
         yield* service.complete({ ...input, callbackUrl });
         assert.strictEqual(calls.released(), 1);
@@ -806,10 +812,13 @@ it.effect("signs a server in and out from Settings, and only while T3 can serve 
     );
     yield* withToolsHarness(false, {}, ({ service: off }) =>
       Effect.gen(function* () {
-        assert.include((yield* Effect.flip(off.gatewaySignInStart(logs))).detail, "Turn on Labs");
+        assert.strictEqual(
+          (yield* off.gatewaySignInStart(logs)).authorizationUrl,
+          "https://logs.example/authorize",
+        );
         assert.strictEqual(
           (yield* off.gatewayServers({})).servers.find((s) => s.name === "logs")?.unavailable,
-          "labs-off",
+          undefined,
         );
       }),
     );

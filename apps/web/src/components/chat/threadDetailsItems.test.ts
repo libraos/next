@@ -33,6 +33,7 @@ describe("thread details items", () => {
       usage: true,
       context: true,
       gitActions: false,
+      repositories: false,
     },
     {
       legacy: true,

@@ -105,7 +105,7 @@ const CLEAR_FAILED_ATTEMPTS = 120;
 const MAX_TRACKED_THREADS = 500;
 
 const unitName = (name: string, suffix: string) =>
-  `t3code-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
+  `${OS_NAME}-${name}-${NodeCrypto.randomUUID().slice(0, 8)}.${suffix}`;
 
 // A job is created only once the agent runs, so a unit that is never held costs nothing.
 function makeWindows(): AgentScopeShape {

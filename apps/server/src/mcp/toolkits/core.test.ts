@@ -475,7 +475,7 @@ it.effect("snoozes a thread indefinitely when an agent gives no wake time", () =
   return Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const result = yield* server
-      .callTool({ name: "t3_thread_organize", arguments: { action: "snooze" } })
+      .callTool({ name: "thread_organize", arguments: { action: "snooze" } })
       .pipe(
         Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
         Effect.provideService(McpSchema.McpServerClient, client),
@@ -595,11 +595,11 @@ it.effect(
             Effect.provideService(McpSchema.McpServerClient, client),
           );
 
-      const untargeted = yield* call("t3_thread_organize", { action: "pin" }, clientScope("auto"));
+      const untargeted = yield* call("thread_organize", { action: "pin" }, clientScope("auto"));
       expect(declaredFailure(untargeted)).toMatchObject({ code: "target_required" });
 
       const pinned = yield* call(
-        "t3_thread_organize",
+        "thread_organize",
         { action: "pin", threadId: otherThreadId },
         clientScope("auto"),
       );
@@ -607,7 +607,7 @@ it.effect(
       expect(pinned.structuredContent).toMatchObject({ sequence: expect.any(Number) });
 
       const aboveCeiling = yield* call(
-        "t3_thread_organize",
+        "thread_organize",
         { action: "pin", threadId: otherThreadId },
         clientScope("approval-required"),
       );
@@ -616,7 +616,7 @@ it.effect(
       });
 
       const forked = yield* call(
-        "t3_thread_transfer",
+        "thread_transfer",
         { action: "fork", sourcePoint: { type: "latest_stable" } },
         clientScope("auto"),
       );
@@ -652,7 +652,7 @@ it.effect("a read-only client reads threads and is refused every write before it
           Effect.provideService(McpSchema.McpServerClient, client),
         );
 
-    const configuration = yield* call("t3_thread_configure", {
+    const configuration = yield* call("thread_configure", {
       threadId: otherThreadId,
     });
     expect(configuration.isError).toBe(false);
@@ -665,7 +665,7 @@ it.effect("a read-only client reads threads and is refused every write before it
     expect(declaredFailure(pinned)).toMatchObject({ code: "capability_denied" });
     expect(dispatched).toEqual([]);
 
-    const configure = yield* call("t3_thread_configure", {
+    const configure = yield* call("thread_configure", {
       threadId: otherThreadId,
       modelSelection: { instanceId: "codex", model: "gpt-5" },
     });
@@ -1027,7 +1027,7 @@ it.effect("discovers workflow stop targets and requires orchestration capability
     const callerScope = clientScope("full-access");
     const read = yield* server
       .callTool({
-        name: "t3_thread_read",
+        name: "thread_read",
         arguments: { threadId: workflowThreadId, view: "activity" },
       })
       .pipe(
@@ -1040,7 +1040,7 @@ it.effect("discovers workflow stop targets and requires orchestration capability
     const call = (invocation: McpInvocationContext.McpInvocationScope) =>
       server
         .callTool({
-          name: "t3_workflow_stop",
+          name: "workflow_stop",
           arguments: { threadId: workflowThreadId, subagentId: result.items[0]?.subagentId },
         })
         .pipe(
@@ -1157,7 +1157,7 @@ it.effect("replays an attachment send after the client loses the reply", () => {
           Effect.provideService(McpSchema.McpServerClient, client),
         );
     const upload = { type: "image", name: "shot.png", mimeType: "image/png", sizeBytes: 4 };
-    const prepared = yield* call("t3_attachment_prepare_upload", { upload });
+    const prepared = yield* call("attachment_prepare_upload", { upload });
     const { attachmentId } = prepared.structuredContent as { readonly attachmentId: string };
     yield* fs.writeFile(path.join(config.attachmentsDir, `${attachmentId}.png`), new Uint8Array(4));
     const input = {
@@ -1167,13 +1167,13 @@ it.effect("replays an attachment send after the client loses the reply", () => {
       attachments: [{ ...upload, id: attachmentId }],
     };
     const send = (args: Record<string, unknown>, caller = clientScope("full-access")) =>
-      call("t3_thread_send_attachments", args, caller);
+      call("thread_send_attachments", args, caller);
     const [original, concurrent] = yield* Effect.all([send(input), send(input)], {
       concurrency: 2,
     });
     expect(original.isError).toBe(false);
     expect(concurrent.structuredContent).toEqual(original.structuredContent);
-    expect((yield* call("t3_attachment_discard", { attachmentId })).isError).toBe(false);
+    expect((yield* call("attachment_discard", { attachmentId })).isError).toBe(false);
 
     const retry = yield* send(input);
     expect(retry.structuredContent).toEqual(original.structuredContent);

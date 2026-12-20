@@ -112,6 +112,8 @@ vi.mock("../layout/workspace/workspace-selection-store", () => ({
 }));
 vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
 vi.mock("../layout/account-presentation", () => ({ openAccount: vi.fn() }));
+vi.mock("../agentd/account/AccountSignInRow", () => ({ AccountSignInRow: () => null }));
+vi.mock("../agentd/relay/useRelayPairingRefusal", () => ({ useRelayPairingRefusal: () => null }));
 vi.mock("./CloudEnvironmentRows", () => ({ CloudEnvironmentRows: () => null }));
 vi.mock("./environmentSections", () => ({
   splitEnvironmentSections: () => ({ connectedCloudEnvironments: [] }),

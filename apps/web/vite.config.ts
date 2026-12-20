@@ -137,6 +137,8 @@ const browserTestProject = {
       "@base-ui/react/number-field",
       "@effect/vitest",
       "@pierre/diffs/ssr",
+      "@pierre/trees/react",
+      "diff",
       "effect/testing",
       "saxes",
       "@noble/ciphers/aes.js",

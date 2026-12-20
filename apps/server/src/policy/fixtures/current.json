@@ -4,6 +4,7 @@
   "supportUrl": "https://it.example/t3",
   "settings": {
     "addProjectBaseDirectory": { "value": "", "locked": true },
+    "agentdDefaultBudget": { "value": "60m,$5", "locked": true },
     "agentFeedback": { "value": { "mode": "off" }, "locked": true },
     "autoResumeLimitedThreads": { "value": false, "locked": true },
     "autoUpdateProviders": { "value": false, "locked": true },
@@ -23,6 +24,8 @@
     },
     "codexMcpToolApprovals": { "value": [], "locked": true },
     "continueThreadsAfterServerUpdate": { "value": true, "locked": true },
+    "continueWhileWorkRemains": { "value": false, "locked": true },
+    "customGateways": { "value": [], "locked": true },
     "defaultAppearance": { "value": "", "locked": true },
     "defaultAppearanceSetAt": { "value": "", "locked": true },
     "defaultAutoPull": { "value": false, "locked": true },
@@ -45,7 +48,9 @@
     "easDeviceHosts": { "value": [], "locked": true },
     "enableAgentBrowserAccess": { "value": false, "locked": true },
     "enableAgentDeviceAccess": { "value": false, "locked": true },
+    "enableAgentOrchestrationTools": { "value": false, "locked": true },
     "enableDeviceSupport": { "value": false, "locked": true },
+    "enableMcpAppViews": { "value": true, "locked": true },
     "enablePreviewTunnel": { "value": false, "locked": true },
     "enableProviderUpdateChecks": { "value": true, "locked": true },
     "environmentIcon": { "value": null, "locked": true },
@@ -60,6 +65,7 @@
     "hideTaggedThreads": { "value": false, "locked": true },
     "idleCompaction": { "value": "off", "locked": true },
     "keepAwakeWhileAgentsWork": { "value": true, "locked": true },
+    "maxAutomaticContinuations": { "value": 3, "locked": true },
     "mcpGatewayEnabled": { "value": false, "locked": true },
     "mcpServers": { "value": {}, "locked": true },
     "newWorktreesStartFromOrigin": { "value": true, "locked": true },
@@ -95,6 +101,7 @@
       ],
       "locked": true
     },
+    "showOtherAgents": { "value": false, "locked": true },
     "sourceControlHosts": { "value": {}, "locked": true },
     "sourceControlWriterModelSelection": { "value": null, "locked": true },
     "sourceControlWritingStyle": {
@@ -158,6 +165,7 @@
     "previewTunnel": false,
     "worktreeLayoutCommands": false,
     "linkedEnvironments": false,
+    "skillCatalog": false,
     "providers": {
       "allowedDrivers": [
         "codex",

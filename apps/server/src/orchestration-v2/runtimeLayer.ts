@@ -69,6 +69,7 @@ import * as ThreadLaunchService from "./ThreadLaunchService.ts";
 import * as ThreadForkService from "./ThreadForkService.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 import * as ScheduledTaskProfile from "../agentd/ScheduledTaskProfile.ts";
+import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
@@ -324,16 +325,15 @@ const layerSecretRequestsProvided = SecretRequests.layer.pipe(
 const layerFeedbackStoreProvided = FeedbackStore.layer.pipe(
   Layer.provide(layerThreadManagementProvided),
 );
+const layerScheduledTaskDependencies = Layer.mergeAll(
+  layerThreadLaunchProvided,
+  layerThreadManagementProvided,
+  layerManagedProjectFoldersProvided,
+  layerSecretRequestsProvided,
+  ProcessRunner.layer,
+);
 const layerScheduledTaskProvided = ScheduledTaskProfile.layer.pipe(
-  Layer.provide(
-    Layer.mergeAll(
-      layerThreadLaunchProvided,
-      layerThreadManagementProvided,
-      layerManagedProjectFoldersProvided,
-      layerSecretRequestsProvided,
-      ProcessRunner.layer,
-    ),
-  ),
+  Layer.provide(layerScheduledTaskDependencies),
 );
 const layerThreadWorkspaceServiceProvided = ThreadWorkspaceService.layer.pipe(
   Layer.provide(
@@ -438,7 +438,10 @@ const layerLeaves = Layer.mergeAll(
 
 export const layer = layerCore.pipe(Layer.provideMerge(layerLeaves));
 
-export const layerScheduledTask = layerScheduledTaskProvided.pipe(Layer.provide(layerLeaves));
+export const layerScheduledTaskTest = ScheduledTaskService.layer.pipe(
+  Layer.provide(layerScheduledTaskDependencies),
+  Layer.provide(layerLeaves),
+);
 
 export const layerProduction = Layer.mergeAll(
   WorktreeBranchSync.layer.pipe(Layer.provide(layerThreadManagementProvided)),

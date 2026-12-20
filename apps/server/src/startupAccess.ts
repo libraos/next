@@ -361,8 +361,8 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const pairCommand =
     baseDir === (yield* resolveBaseDir(undefined))
-      ? "t3 pair"
-      : `t3 pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
+      ? "lnext pair"
+      : `lnext pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
     "LibraOS Next server is ready.",
     `Connection string: ${yield* resolveServeConnectionString}`,

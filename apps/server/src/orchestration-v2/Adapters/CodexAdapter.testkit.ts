@@ -10,6 +10,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../../config.ts";
+import { buildCodexInitializeParams } from "../../provider/CodexProvider.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -160,13 +161,29 @@ const decodeCodexAppServerReplayTranscript = Schema.decodeUnknownEffect(
   CodexReplay.CodexAppServerReplayTranscript,
 );
 
+function materializeCodexClientIdentity(transcript: ProviderReplayTranscript) {
+  const { clientInfo } = buildCodexInitializeParams();
+  return {
+    ...transcript,
+    entries: transcript.entries.map((entry) => {
+      if (entry.type !== "expect_outbound" || !Predicate.isObject(entry.frame)) return entry;
+      const { method, params } = entry.frame;
+      if (method !== "initialize" || !Predicate.isObject(params)) return entry;
+      if (!Predicate.isObject(params.clientInfo) || params.clientInfo.name !== "T3 Code") {
+        return entry;
+      }
+      return { ...entry, frame: { ...entry.frame, params: { ...params, clientInfo } } };
+    }),
+  };
+}
+
 export const CodexOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness<
   CodexReplay.CodexAppServerReplayTranscript,
   CodexOrchestratorReplayHarnessError
 > = {
   driver: CODEX_DRIVER_KIND,
   decodeTranscript: (transcript) =>
-    decodeCodexAppServerReplayTranscript(transcript).pipe(
+    decodeCodexAppServerReplayTranscript(materializeCodexClientIdentity(transcript)).pipe(
       Effect.mapError(
         (cause) =>
           new CodexReplayTranscriptDecodeError({
