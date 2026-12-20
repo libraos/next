@@ -178,20 +178,18 @@ export function providersWithLimits(
 
 /**
  * Signed-in agents whose provider reports no usage windows, so the view can say so instead of
- * leaving them out. A driver a usage hub already reports for is covered there.
+ * leaving them out. A driver a usage hub on the same environment reports for is covered there.
  */
 export function providersWithoutUsageData(
   presentations: LimitPresentations,
 ): readonly { readonly environmentLabel: string; readonly name: string }[] {
-  const hubDrivers = new Set(
-    [...presentations.values()].flatMap((presentation) =>
+  return [...presentations.values()].flatMap((presentation) => {
+    const hubDrivers = new Set(
       (presentation.serverConfig?.usageLimitSources ?? []).flatMap((source) =>
         source.accounts.map((account) => account.driver),
       ),
-    ),
-  );
-  return [...presentations.values()].flatMap((presentation) =>
-    (presentation.serverConfig?.providers ?? []).flatMap((provider) => {
+    );
+    return (presentation.serverConfig?.providers ?? []).flatMap((provider) => {
       const limits = provider.usageLimits;
       const silent =
         limits === undefined ||
@@ -213,8 +211,8 @@ export function providersWithoutUsageData(
         PROVIDER_DISPLAY_NAMES[provider.driver] ||
         String(provider.driver);
       return [{ environmentLabel: presentation.entry.target.label, name }];
-    }),
-  );
+    });
+  });
 }
 
 export type LimitPresentations = ReadonlyMap<

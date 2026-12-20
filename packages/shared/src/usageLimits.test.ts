@@ -1259,6 +1259,36 @@ describe("usage limits unavailable", () => {
     };
     expect(collectUnavailableUsageNotes(presentations([provider({})], [hub as never]))).toEqual([]);
   });
+
+  it("keeps the notice for an agent on another environment than the hub", () => {
+    const hub = {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy" as const,
+      label: "Accounts",
+      origin: "http://hub:8317",
+      checkedAt: limits.checkedAt,
+      accounts: [{ id: "a", driver: ProviderDriverKind.make("codex"), usageLimits: limits }],
+    };
+    const both = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: { providers: [provider({})], usageLimitSources: [hub as never] },
+        },
+      ],
+      [
+        EnvironmentId.make("laptop"),
+        {
+          entry: { target: { label: "Laptop" } },
+          serverConfig: { providers: [provider({})], usageLimitSources: [] },
+        },
+      ],
+    ]);
+    expect(collectUnavailableUsageNotes(both)).toEqual([
+      "Laptop · Codex: Usage limits unavailable. This agent does not report them.",
+    ]);
+  });
 });
 
 describe("/usage-limits", () => {
