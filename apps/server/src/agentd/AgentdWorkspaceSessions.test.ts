@@ -38,12 +38,19 @@ import {
   startTestRelay,
   TEST_ACCOUNT_EMAIL,
   TEST_ACCOUNT_TENANT_ID,
+  TEST_CONSOLE_WORKSPACE_ID,
+  TEST_DESKTOP_REFRESH_TOKEN,
+  TEST_DESKTOP_SIGN_IN_TOKEN,
   TEST_HOST_ID,
   TEST_HOST_TOKEN,
+  TEST_MINTED_REFRESH_TOKEN,
+  TEST_MINTED_SIGN_IN_TOKEN,
   TEST_REFRESH_TOKEN,
   TEST_SIGN_IN_TOKEN,
   TEST_USER_CODE,
+  TEST_WORKSPACE_GATEWAY_KEY,
 } from "./relay/testRelay.ts";
+import { DEVICE_SESSION_SECRET_NAME } from "../gateway/deviceSession.ts";
 import { ACCOUNT_SECRET_NAME } from "../gateway/deviceSignIn.ts";
 import {
   AgentdWorkspaceSessions,
@@ -316,10 +323,24 @@ process.stdin.on("data", (chunk) => (stdin += chunk));
 process.stdin.on("end", () => {
   const launch = stdin.includes('STATE_KEY="$1"');
   const grant = fs.existsSync("adopted") ? JSON.parse(fs.readFileSync("adopted", "utf8")) : null;
-  log({ sub, name, rest, stdin, ...(launch ? { launchedHostId: grant?.hostId ?? null } : {}) });
+  const gatewayKey = fs.existsSync("gateway-key") ? fs.readFileSync("gateway-key", "utf8") : null;
+  log({ sub, name, rest, stdin, ...(launch ? { launchedHostId: grant?.hostId ?? null, launchedGatewayKey: gatewayKey } : {}) });
   if (scenario === "not_running") {
     process.stderr.write("workspace exec: workspace " + name + " is saved, not running, and workspace exec never wakes it: libraos-engine workspace wake " + name + " runs it\\n");
     process.exit(1);
+  }
+  // Engine's own model key for the workers inside: the key on stdin, kept in "workers-key".
+  if (sub === "check") {
+    const ready = fs.existsSync("workers-signed-in") || fs.existsSync("workers-key");
+    console.log(JSON.stringify({ check: { name, item: rest[0], state: ready ? "ready" : "not_signed_in" } }));
+    process.exit(0);
+  }
+  if (sub === "set") {
+    if (scenario === "workers_fail") { console.log(JSON.stringify({ error: { code: "set_failed", message: "Engine refused." } })); process.exit(1); }
+    if (rest.includes("--clear")) fs.rmSync("workers-key", { force: true });
+    else fs.writeFileSync("workers-key", stdin.trim());
+    console.log(JSON.stringify({ set: { name, item: rest[0], state: rest.includes("--clear") ? "cleared" : "set" } }));
+    process.exit(0);
   }
   if (scenario === "mismatch" && stdin.includes("T3_ARCHIVE_VERSION=")) {
     process.stderr.write("Checksum mismatch for t3-0.7.2-linux-x64.tar.gz: it is not the archive this app was built with, so it was not unpacked.\\n");
@@ -331,9 +352,12 @@ process.stdin.on("end", () => {
     : { environmentId: "env-ws", hostKey: "HOSTKEY" };
   if (launch) console.log(JSON.stringify({ remotePort: 3773, serverKind: "managed" }));
   else if (stdin.includes("relay workspace identity")) {
+    // A server of this build says whose Gateway key it has; an older one says nothing.
+    const gateway = fs.existsSync("own-gateway") ? "own" : gatewayKey !== null ? "handed" : "none";
     console.log(JSON.stringify({
       ...identity, environmentKey: "PEM", relay: grant !== null,
       hostId: grant?.hostId ?? null, relayUrl: grant?.consoleUrl ?? null,
+      ...(fs.existsSync("gateway-aware") ? { gateway } : {}),
     }));
   } else if (stdin.includes("relay workspace renew")) {
     const n = (identity.renewed ?? 0) + 1;
@@ -345,6 +369,25 @@ process.stdin.on("end", () => {
     if (scenario === "adopt_fails") { process.stderr.write("cannot keep " + grant.hostToken + "\\n"); process.exit(1); }
     fs.writeFileSync("adopted", JSON.stringify(grant));
     console.log(JSON.stringify({ adopted: true, hostId: "h" }));
+  } else if (stdin.includes("relay workspace gateway")) {
+    const handed = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
+    if (scenario === "gateway_fails") { process.stderr.write("cannot keep " + handed.key + "\\n"); process.exit(1); }
+    if (fs.existsSync("own-gateway")) console.log('{"gateway":"kept"}');
+    else { fs.writeFileSync("gateway-key", handed.key); console.log('{"gateway":"stored"}'); }
+  } else if (stdin.includes("relay workspace proof-key")) {
+    // The server's device proof key: a proof made by it for Console's binding route, then the answer.
+    const step = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
+    if (step.binding) { fs.writeFileSync("proof-binding", step.binding); console.log(JSON.stringify({ binding: step.binding })); }
+    else {
+      const crypto = require("node:crypto");
+      if (!fs.existsSync("proof-key")) fs.writeFileSync("proof-key", JSON.stringify(crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" })));
+      const jwk = JSON.parse(fs.readFileSync("proof-key", "utf8"));
+      const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+      const head = part({ typ: "dpop+jwt", alg: "ES256", jwk: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y } });
+      const claims = part({ htm: "POST", htu: step.consoleUrl + "/v1/device/proof-key", jti: crypto.randomUUID(), iat: Math.floor(Date.now() / 1000) });
+      const signature = crypto.sign("sha256", Buffer.from(head + "." + claims), { key: crypto.createPrivateKey({ key: jwk, format: "jwk" }), dsaEncoding: "ieee-p1363" });
+      console.log(JSON.stringify({ binding: "new", proof: head + "." + claims + "." + signature.toString("base64url") }));
+    }
   } else if (stdin.includes("relay workspace pair")) {
     const grant = JSON.parse(fs.readFileSync("adopted", "utf8"));
     const host = scenario === "other_host" ? "fedcba9876543210fedcba9876543210" : grant.hostId;
@@ -398,6 +441,14 @@ describe("AgentdWorkspaceSessions machine", () => {
     /** This computer's own environment id and relay host key. */
     readonly here?: { readonly environmentId: string; readonly hostKey?: string };
     readonly copiedHostId?: string;
+    /** The server inside says whose Gateway key it has, and Console makes keys for workspaces. */
+    readonly gateway?: boolean;
+    /** Engine's workers inside have a sign-in of the person's own (the default), or no model. */
+    readonly workers?: "signed_in" | "missing";
+    /** Engine names the workspace's Console id, as for a LibraOS Cloud workspace. */
+    readonly consoleId?: string;
+    /** This computer's own sign-in, kept as a sign-in on this build keeps it; absent: none kept. */
+    readonly deviceSession?: { readonly accessExpiresAt?: number; readonly refreshToken?: string };
   }) =>
     Effect.gen(function* () {
       const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-machine-"));
@@ -414,6 +465,12 @@ describe("AgentdWorkspaceSessions machine", () => {
         NodeFS.writeFileSync(NodePath.join(home, "scenario"), options.scenario);
       if (options.identity !== undefined)
         NodeFS.writeFileSync(NodePath.join(home, "identity"), JSON.stringify(options.identity));
+      if (options.gateway === true) {
+        NodeFS.writeFileSync(NodePath.join(home, "gateway-aware"), "");
+        consoleRelay.makeGatewayKeys();
+      }
+      if (options.workers !== "missing")
+        NodeFS.writeFileSync(NodePath.join(home, "workers-signed-in"), "");
       if (options.copiedHostId !== undefined)
         NodeFS.writeFileSync(
           NodePath.join(home, "adopted"),
@@ -451,7 +508,12 @@ describe("AgentdWorkspaceSessions machine", () => {
             ? Effect.fail(missing)
             : Effect.succeed({
                 state: "listed",
-                workspaces: [workspace(options.state ?? "running")],
+                workspaces: [
+                  {
+                    ...workspace(options.state ?? "running"),
+                    ...(options.consoleId === undefined ? {} : { consoleId: options.consoleId }),
+                  },
+                ],
               }),
       };
       const secrets = new Map<string, Uint8Array>();
@@ -469,6 +531,20 @@ describe("AgentdWorkspaceSessions machine", () => {
               email: signedIn,
               workspace: "",
               tenantId: options.signedInTenant ?? TEST_ACCOUNT_TENANT_ID,
+            }),
+          ),
+        );
+      if (options.deviceSession !== undefined)
+        secrets.set(
+          DEVICE_SESSION_SECRET_NAME,
+          new TextEncoder().encode(
+            JSON.stringify({
+              consoleUrl: consoleRelay.url,
+              email: TEST_ACCOUNT_EMAIL,
+              tenantId: TEST_ACCOUNT_TENANT_ID,
+              accessToken: TEST_DESKTOP_SIGN_IN_TOKEN,
+              refreshToken: options.deviceSession.refreshToken ?? TEST_DESKTOP_REFRESH_TOKEN,
+              accessExpiresAt: options.deviceSession.accessExpiresAt ?? Number.MAX_SAFE_INTEGER,
             }),
           ),
         );
@@ -527,6 +603,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           service.machine({ name: "dev", action }, local === true ? "desktop" : local || null),
         remove: () => service.act({ name: "dev", action: "rm" }),
         wake: () => service.act({ name: "dev", action: "wake" }),
+        list: () => service.list(),
         routes: (
           removed?: ReadonlyArray<{ environmentId: string; relayHostId: string }>,
           local = true,
@@ -674,12 +751,614 @@ describe("AgentdWorkspaceSessions machine", () => {
     );
   });
 
+  /** What each `workspace exec` ran inside, by its script. */
+  const step = (call: Record<string, unknown>) => {
+    const stdin = String(call.stdin);
+    if (call.sub === "check") return "workers?";
+    if (call.sub === "set")
+      return Array.isArray(call.rest) && call.rest.includes("--clear")
+        ? "workers clear"
+        : "workers";
+    return (
+      /relay workspace (\w+)/.exec(stdin)?.[1] ??
+      (stdin.includes('STATE_KEY="$1"')
+        ? "launch"
+        : stdin.includes('{"stopped":true}')
+          ? "stop"
+          : "other")
+    );
+  };
+
+  const DESKTOP_KEY = "lk_this-computers-own-key-0123";
+
+  it.effect(
+    "gives the workspace's server a Gateway key of its own, made with its sign-in and named after it, on stdin only, and revokes it before signing the workspace out",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets } = yield* machines({ gateway: true });
+        // This computer's own connected key never goes in.
+        secrets.set("libraos-gateway-key", new TextEncoder().encode(DESKTOP_KEY));
+        const logged = vi.spyOn(console, "log");
+        const connected = yield* connectApproved(run);
+        const status = yield* run("status", false);
+        logged.mockRestore();
+        expect(connected).toMatchObject({ kind: "connected", environmentId: "env-ws" });
+        // The workspace's own sign-in (s1) made it, as it registered the host.
+        expect(consoleRelay.gatewayKeys()).toEqual([
+          {
+            id: "gk1",
+            key: TEST_WORKSPACE_GATEWAY_KEY,
+            name: "LibraOS Next in workspace dev",
+            deviceName: "Workspace dev",
+            session: "s1",
+            revoked: false,
+          },
+        ]);
+        const all = calls();
+        // Handed in before the server starts, which adds the Gateway agents as it does.
+        expect(all.map(step)).toEqual([
+          "identity",
+          "adopt",
+          "workers?",
+          "gateway",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+          "pair",
+        ]);
+        // The server's device proof key is bound to the workspace's own sign-in (cloud#917).
+        expect(consoleRelay.proofKeys()).toEqual([
+          { session: "s1", thumbprint: expect.any(String) },
+        ]);
+        expect(String(all[5]?.stdin)).toContain('{"binding":"bound"}');
+        const handed = all[3];
+        expect(handed?.rest).toEqual(["--", "sh", "-s"]);
+        expect(String(handed?.stdin)).toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(all[7]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
+        for (const { rest, stdin } of all) {
+          expect(JSON.stringify([rest, stdin])).not.toContain(DESKTOP_KEY);
+          if (stdin !== handed?.stdin)
+            expect(JSON.stringify([rest, stdin])).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        }
+        expect(JSON.stringify(handed?.rest)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        // Never in an answer a client gets, a log line, or this computer's record, which keeps its id.
+        for (const shown of [connected, status, logged.mock.calls])
+          expect(JSON.stringify(shown)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", revoke: "none" });
+        expect(JSON.stringify(record(secrets))).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        // Connecting again leaves the key the server has.
+        expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+        expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+        // Disconnect revokes it while the sign-in can, then signs the workspace out.
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(consoleRelay.gatewayKeys()[0]?.revoked).toBe(true);
+        const requests = consoleRelay.requests;
+        expect(requests.indexOf("DELETE /v1/gateway-keys/gk1")).toBeGreaterThan(-1);
+        expect(requests.indexOf("DELETE /v1/gateway-keys/gk1")).toBeLessThan(
+          requests.indexOf("POST /v1/device/sign-out"),
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "says which key to revoke in Console when LibraOS refuses to revoke the workspace's, and still ends its remote access",
+    () =>
+      Effect.gen(function* () {
+        const { run, consoleRelay, secrets, home } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        const keyLeft = "LibraOS Next in workspace dev";
+        // Not a plain success: the answer names the key still working, by its name in Console.
+        expect(yield* run("disconnect")).toEqual({
+          kind: "disconnected",
+          name: "dev",
+          environmentId: "env-ws",
+          relayHostId: TEST_HOST_ID,
+          gatewayKeyLeft: keyLeft,
+        });
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([false]);
+        expect(NodeFS.existsSync(NodePath.join(home, "gateway-key"))).toBe(true);
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        expect(record(secrets)).toBeNull();
+        // The row says so whenever it reads the workspace, until it is connected again.
+        expect(yield* run("status", false)).toEqual({
+          kind: "status",
+          name: "dev",
+          environmentId: null,
+          gatewayKeyLeft: keyLeft,
+        });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "tries a refused key again while the sign-out is retried, and stops naming it once revoked",
+    () =>
+      Effect.gen(function* () {
+        const { run, consoleRelay, secrets } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        consoleRelay.failSignOuts(1);
+        expect(yield* run("disconnect")).toMatchObject({
+          kind: "disconnecting",
+          gatewayKeyLeft: "LibraOS Next in workspace dev",
+        });
+        // Only Console's confirmation lets its id go.
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", revoke: "pending" });
+        // The sign-out's 503 asked for 7 seconds.
+        yield* retryAt(run, "7 seconds");
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        expect(yield* run("status", false)).toEqual({
+          kind: "status",
+          name: "dev",
+          environmentId: null,
+        });
+      }).pipe(Effect.scoped),
+  );
+
+  /** A key LibraOS refused, as Console's API keys page shows it: by name and first characters. */
+  const KEY_LEFT = { keyName: "LibraOS Next in workspace dev", hint: "lk_test-w" };
+  const keyLeftInCleanup = (id: string, consoleUrl: string) => ({
+    key: `gateway-key:${id}`,
+    name: "dev",
+    ...KEY_LEFT,
+    account: {
+      id: `${TEST_ACCOUNT_TENANT_ID}:${TEST_ACCOUNT_EMAIL.toLowerCase()}`,
+      consoleUrl,
+    },
+  });
+
+  it.effect.each([
+    { end: "disconnect", kind: "shared" },
+    { end: "remove", kind: "shared" },
+    { end: "disconnect", kind: "workers-only" },
+    { end: "remove", kind: "workers-only" },
+  ] as const)(
+    "keeps naming a $kind key LibraOS refused on $end once the host is gone, across a restart, until the person says it is revoked",
+    ({ end, kind }) =>
+      Effect.gen(function* () {
+        const { run, remove, home, consoleRelay, secrets, restart } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        // With the person's own key in the server, the workspace's key is its workers' alone.
+        if (kind === "workers-only") NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(record(secrets)).toMatchObject({ workersKey: true, gatewayKeyId: "gk1" });
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        const outcome = yield* end === "disconnect" ? run("disconnect") : remove();
+        // The sign-in is out and its record gone with the host: nothing here can revoke the key.
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([false]);
+        expect(record(secrets)).toBeNull();
+        expect(retiredKeys(secrets)).toEqual([]);
+        expect(outcome).toMatchObject(
+          end === "remove"
+            ? { kind: "removed", gatewayConfirmed: true, gatewayKeysLeft: [KEY_LEFT] }
+            : { kind: "disconnected", gatewayKeyLeft: KEY_LEFT.keyName },
+        );
+        const restarted = yield* restart();
+        expect(yield* restarted.cleanup()).toEqual({
+          kind: "cleanup",
+          workspaces: [],
+          gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+        });
+        expect(yield* restarted.cleanup(["gateway-key:gk1"])).toEqual({
+          kind: "cleanup",
+          workspaces: [],
+        });
+        expect(yield* restarted.cleanup()).toEqual({ kind: "cleanup", workspaces: [] });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["disconnect", "remove"] as const)(
+    "names a replaced key LibraOS refused on %s, and not the current one it revoked",
+    (end) =>
+      Effect.gen(function* () {
+        const { run, remove, home, consoleRelay, secrets, restart } = yield* machines({
+          gateway: true,
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        NodeFS.rmSync(NodePath.join(home, "workers-signed-in"));
+        // Setting the workers up replaces the server's key, and Console can't revoke the old one yet.
+        consoleRelay.refuseGatewayKeyDeletes(503);
+        expect(yield* run("gateway")).toMatchObject({ workers: "set" });
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", oldGatewayKeyIds: ["gk1"] });
+        consoleRelay.refuseGatewayKeyDelete("gk1", 403);
+        const outcome = yield* end === "disconnect" ? run("disconnect") : remove();
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: false },
+          { id: "gk2", revoked: true },
+        ]);
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        if (end === "remove")
+          expect(outcome).toMatchObject({ kind: "removed", gatewayKeysLeft: [KEY_LEFT] });
+        const restarted = yield* restart();
+        expect(yield* restarted.cleanup()).toMatchObject({
+          gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+        });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("leaves the person's own Gateway key in the workspace, and makes none", () =>
+    Effect.gen(function* () {
+      const { run, calls, consoleRelay, home } = yield* machines({ gateway: true });
+      NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      expect(consoleRelay.gatewayKeys()).toEqual([]);
+      expect(calls().map(step)).toEqual(["identity", "adopt", "workers?", "launch", "pair"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("connects all the same, handing nothing in, when LibraOS makes no key for it", () =>
+    Effect.gen(function* () {
+      const { run, calls, home, secrets } = yield* machines({});
+      // A server of this build inside, and a Console that answers the key's request 401.
+      NodeFS.writeFileSync(NodePath.join(home, "gateway-aware"), "");
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      expect(calls().map(step)).toEqual(["identity", "adopt", "workers?", "launch", "pair"]);
+      expect(record(secrets)?.gatewayKeyId).toBeUndefined();
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("revokes a key the server couldn't keep at once, and connects all the same", () =>
+    Effect.gen(function* () {
+      const { run, consoleRelay, secrets } = yield* machines({
+        gateway: true,
+        scenario: "gateway_fails",
+      });
+      const connected = yield* connectApproved(run);
+      expect(connected.kind).toBe("connected");
+      expect(JSON.stringify(connected)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+      expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+      expect(record(secrets)?.gatewayKeyId).toBeUndefined();
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "gives a connected workspace whose server lost its key a new one on Connect, with no sign-in, and revokes the old",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, home, secrets } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        // The person disconnected LibraOS inside the workspace.
+        NodeFS.rmSync(NodePath.join(home, "gateway-key"));
+        const before = calls().length;
+        expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+        expect(consoleRelay.registrations).toHaveLength(1);
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: true },
+          { id: "gk2", revoked: false },
+        ]);
+        const after = calls().slice(before);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+          "pair",
+        ]);
+        expect(after[6]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2" });
+      }).pipe(Effect.scoped),
+  );
+
+  /** Connected while LibraOS made no keys for workspaces, as before core#2069; it makes them now. */
+  const connectedWithoutKey = () =>
+    Effect.gen(function* () {
+      const machine = yield* machines({});
+      NodeFS.writeFileSync(NodePath.join(machine.home, "gateway-aware"), "");
+      expect((yield* connectApproved(machine.run)).kind).toBe("connected");
+      expect(NodeFS.existsSync(NodePath.join(machine.home, "gateway-key"))).toBe(false);
+      machine.consoleRelay.makeGatewayKeys();
+      return machine;
+    });
+
+  it.effect(
+    "a wake gives a workspace connected without a Gateway key its key with the kept sign-in, and none once it has one",
+    () =>
+      Effect.gen(function* () {
+        const { wake, calls, consoleRelay, home, secrets } = yield* connectedWithoutKey();
+        const before = calls().length;
+        expect(yield* wake()).toMatchObject({ kind: "workspace" });
+        const after = calls().slice(before);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+        ]);
+        expect(after[6]?.launchedGatewayKey).toBe(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(consoleRelay.registrations).toHaveLength(1);
+        expect(consoleRelay.gatewayKeys()).toEqual([
+          expect.objectContaining({ id: "gk1", session: "s1", revoked: false }),
+        ]);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1" });
+        expect(NodeFS.readFileSync(NodePath.join(home, "gateway-key"), "utf8")).toBe(
+          TEST_WORKSPACE_GATEWAY_KEY,
+        );
+        // Woken again with its key: none is made, and the server just starts.
+        const again = calls().length;
+        yield* wake();
+        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?", "launch"]);
+        expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a reached workspace without a Gateway key gets one on the app's ask and starts again; one with a key gets none",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets } = yield* connectedWithoutKey();
+        const logged = vi.spyOn(console, "log");
+        const before = calls().length;
+        const given = yield* run("gateway");
+        logged.mockRestore();
+        expect(given).toEqual({ kind: "gateway", name: "dev", gateway: "given", workers: "ready" });
+        const after = calls().slice(before);
+        // No sign-in, no new host, and no pairing: the app's connection to it comes back as it was.
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+        ]);
+        expect(consoleRelay.registrations).toHaveLength(1);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", revoke: "none" });
+        for (const shown of [given, logged.mock.calls])
+          expect(JSON.stringify(shown)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        // Asked again, as a second window would: the key is there, so nothing is made or restarted.
+        const again = calls().length;
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "present",
+          workers: "ready",
+        });
+        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?"]);
+        expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+        // Disconnect revokes it, as it does a key given at Connect.
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(consoleRelay.gatewayKeys()[0]?.revoked).toBe(true);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("leaves a workspace with the person's own Gateway key as it is", () =>
+    Effect.gen(function* () {
+      const { run, calls, consoleRelay, home } = yield* connectedWithoutKey();
+      NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+      const before = calls().length;
+      expect(yield* run("gateway")).toEqual({
+        kind: "gateway",
+        name: "dev",
+        gateway: "present",
+        workers: "ready",
+      });
+      expect(calls().slice(before).map(step)).toEqual(["identity", "workers?"]);
+      expect(consoleRelay.gatewayKeys()).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "runs Engine's workers inside on the same key, through Engine's own model-key set on stdin, and clears it on Disconnect",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets, home } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        const logged = vi.spyOn(console, "log");
+        const connected = yield* connectApproved(run);
+        logged.mockRestore();
+        expect(connected.kind).toBe("connected");
+        const all = calls();
+        expect(all.map(step)).toEqual([
+          "identity",
+          "adopt",
+          "workers?",
+          "gateway",
+          "workers",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+          "pair",
+        ]);
+        // One key, made once: the server's and the workers'. Never an argument, answer or log line.
+        expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+        expect(all[4]?.rest).toEqual(["model-key", "--json"]);
+        expect(all[4]?.stdin).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}\n`);
+        expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(
+          TEST_WORKSPACE_GATEWAY_KEY,
+        );
+        for (const shown of [connected, logged.mock.calls, all.map((call) => call.rest)])
+          expect(JSON.stringify(shown)).not.toContain(TEST_WORKSPACE_GATEWAY_KEY);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", workersKey: true });
+        // Connecting again leaves both as they are.
+        const again = calls().length;
+        expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?", "launch", "pair"]);
+        // Disconnect revokes the key and has Engine take out what it set for the workers.
+        const before = calls().length;
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(calls().slice(before).map(step)).toEqual(["workers clear", "forget", "stop"]);
+        expect(NodeFS.existsSync(NodePath.join(home, "workers-key"))).toBe(false);
+        expect(consoleRelay.gatewayKeys()[0]?.revoked).toBe(true);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "gives a workspace whose server has a handed key, and whose workers have none, one new key for both and revokes the old",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets, home } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        // Connected before core#2083: its workers had no model of their own.
+        NodeFS.rmSync(NodePath.join(home, "workers-signed-in"));
+        const before = calls().length;
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "given",
+          workers: "set",
+        });
+        const after = calls().slice(before);
+        expect(after.map(step)).toEqual([
+          "identity",
+          "workers?",
+          "gateway",
+          "workers",
+          "proof",
+          "proof",
+          "stop",
+          "launch",
+        ]);
+        const second = `${TEST_WORKSPACE_GATEWAY_KEY}-2`;
+        expect(after[7]?.launchedGatewayKey).toBe(second);
+        expect(NodeFS.readFileSync(NodePath.join(home, "workers-key"), "utf8")).toBe(second);
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: true },
+          { id: "gk2", revoked: false },
+        ]);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", workersKey: true });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["disconnect", "remove"] as const)(
+    "keeps a replaced key until LibraOS confirms it revoked, and revokes it on %s",
+    (end) =>
+      Effect.gen(function* () {
+        const { run, remove, consoleRelay, secrets, home } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        NodeFS.rmSync(NodePath.join(home, "workers-signed-in"));
+        // LibraOS doesn't answer as the old key is revoked: its id stays, kept across restarts.
+        consoleRelay.refuseGatewayKeyDeletes(503);
+        expect(yield* run("gateway")).toMatchObject({ gateway: "given", workers: "set" });
+        expect(consoleRelay.requests).toContain("DELETE /v1/gateway-keys/gk1");
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", oldGatewayKeyIds: ["gk1"] });
+        const ended = yield* end === "disconnect" ? run("disconnect") : remove();
+        expect(ended.kind).toBe(end === "disconnect" ? "disconnected" : "removed");
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: true },
+          { id: "gk2", revoked: true },
+        ]);
+        expect(consoleRelay.hostRevoked()).toBe(true);
+        expect(record(secrets)).toBeNull();
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each(["answers", "doesn't answer"] as const)(
+    "takes back a workers key Engine may have kept without answering, keeping its id until LibraOS confirms it revoked, when the clear %s",
+    (clear) =>
+      Effect.gen(function* () {
+        const { run, consoleRelay, secrets, home } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        // Engine keeps the key, and its answer is lost; so is the first clear's, if asked.
+        let engine = FAKE_MACHINE_ENGINE.replace(
+          'else fs.writeFileSync("workers-key", stdin.trim());',
+          'else { fs.writeFileSync("workers-key", stdin.trim()); process.exit(1); }',
+        );
+        if (clear === "doesn't answer")
+          engine = engine.replace(
+            'if (rest.includes("--clear")) fs.rmSync',
+            'if (rest.includes("--clear") && !fs.existsSync("cleared-once")) { fs.writeFileSync("cleared-once", ""); process.exit(1); }\n    if (rest.includes("--clear")) fs.rmSync',
+          );
+        NodeFS.writeFileSync(NodePath.join(home, "workspace"), engine);
+        consoleRelay.refuseGatewayKeyDeletes(503);
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(consoleRelay.requests).toContain("DELETE /v1/gateway-keys/gk1");
+        const file = NodePath.join(home, "workers-key");
+        expect(NodeFS.existsSync(file)).toBe(clear === "doesn't answer");
+        const kept = record(secrets);
+        expect(kept).toMatchObject({ oldGatewayKeyIds: ["gk1"], revoke: "none" });
+        expect(kept?.gatewayKeyId).toBeUndefined();
+        expect(kept?.workersKey).toBe(clear === "doesn't answer" ? true : undefined);
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(NodeFS.existsSync(file)).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "gives only the workers a key beside the person's own, revoking one Engine refused, and clears it on Remove",
+    () =>
+      Effect.gen(function* () {
+        const { run, remove, calls, consoleRelay, secrets, home } = yield* machines({
+          gateway: true,
+          workers: "missing",
+          scenario: "workers_fail",
+        });
+        NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(calls().map(step)).toEqual([
+          "identity",
+          "adopt",
+          "workers?",
+          "workers",
+          "launch",
+          "pair",
+        ]);
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(record(secrets)?.gatewayKeyId).toBeUndefined();
+        // Engine takes it now; the server keeps the person's key and isn't started again.
+        NodeFS.rmSync(NodePath.join(home, "scenario"));
+        const before = calls().length;
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "present",
+          workers: "set",
+        });
+        expect(calls().slice(before).map(step)).toEqual(["identity", "workers?", "workers"]);
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2", workersKey: true });
+        const removing = calls().length;
+        expect((yield* remove()).kind).toBe("removed");
+        expect(calls().slice(removing).map(step)).toEqual(["workers clear", "forget", "stop"]);
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true, true]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "says a sign-in is needed, and runs nothing inside, for a workspace this computer holds no registration of",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay } = yield* machines({ gateway: true });
+        const answer = yield* run("gateway");
+        expect(answer.kind === "error" && answer.error.code).toBe("sign_in_needed");
+        expect(answer.kind === "error" && answer.error.message).toContain(
+          "Connect it again and approve its sign-in",
+        );
+        expect(calls()).toEqual([]);
+        expect(consoleRelay.gatewayKeys()).toEqual([]);
+        // Only this computer's app asks for it.
+        expect((yield* run("gateway", false)).kind).toBe("error");
+      }).pipe(Effect.scoped),
+  );
+
   it.effect.each(["running", "saved"])(
     "disconnecting revokes the host while the workspace is %s",
     (state) =>
       Effect.gen(function* () {
-        const { run, calls, consoleRelay, secrets, home } = yield* machines({});
+        const { run, list, calls, consoleRelay, secrets, home } = yield* machines({});
         expect((yield* connectApproved(run)).kind).toBe("connected");
+        // The list names the machine it is connected as, so a thread there knows its workspace.
+        expect(yield* list()).toEqual({
+          state: "listed",
+          workspaces: [{ ...workspace("running"), environmentId: "env-ws" }],
+        });
         if (state === "saved") NodeFS.writeFileSync(NodePath.join(home, "scenario"), "not_running");
         expect(yield* run("disconnect")).toEqual({
           kind: "disconnected",
@@ -694,6 +1373,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(String(after.at(-2)?.stdin)).toContain("relay workspace forget");
         expect(String(after.at(-1)?.stdin)).toContain('{"stopped":true}');
         expect(yield* run("status")).toEqual({ kind: "status", name: "dev", environmentId: null });
+        expect(yield* list()).toEqual({ state: "listed", workspaces: [workspace("running")] });
       }).pipe(Effect.scoped),
   );
 
@@ -798,6 +1478,76 @@ describe("AgentdWorkspaceSessions machine", () => {
       expect(again.kind === "error" && again.error.message).toContain("My computers");
       // Nothing claims it is gone: the record stays until the person removes it there.
       expect(record(secrets)).not.toBeNull();
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "names the workspace's key too once its sign-in ran out before the key was revoked",
+    () =>
+      Effect.gen(function* () {
+        const { run, consoleRelay, secrets } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        consoleRelay.ignoreSignOuts(true);
+        yield* expireSavedAccessSoon(secrets);
+        expect((yield* run("disconnect")).kind).toBe("disconnecting");
+        yield* retryAt(run, "2 seconds");
+        expect(record(secrets)).toMatchObject({ revoke: "stuck", gatewayKeyId: "gk1" });
+        expect(yield* run("status", false)).toMatchObject({
+          disconnecting: "stuck",
+          gatewayKeyLeft: "LibraOS Next in workspace dev",
+        });
+        const again = yield* run("disconnect");
+        expect(again.kind === "error" && again.error.code).toBe("revoke_stuck");
+        expect(again.kind === "error" && again.error.message).toContain(
+          "revoke “LibraOS Next in workspace dev” on its API keys page",
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "names a stuck host's key on Remove, and keeps naming it once the person removed the host",
+    () =>
+      Effect.gen(function* () {
+        const { run, remove, consoleRelay, secrets, restart } = yield* machines({ gateway: true });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        consoleRelay.refuseGatewayKeyDeletes(403);
+        consoleRelay.ignoreSignOuts(true);
+        yield* expireSavedAccessSoon(secrets);
+        expect((yield* run("disconnect")).kind).toBe("disconnecting");
+        yield* retryAt(run, "2 seconds");
+        expect(record(secrets)).toMatchObject({ revoke: "stuck", gatewayKeyId: "gk1" });
+        expect(yield* remove()).toMatchObject({ kind: "removed", gatewayKeysLeft: [KEY_LEFT] });
+        const restarted = yield* restart();
+        const listed = yield* restarted.cleanup();
+        const hosts = listed.kind === "cleanup" ? listed.workspaces.map((each) => each.key) : [];
+        expect(hosts).toHaveLength(1);
+        expect(yield* restarted.cleanup(hosts)).toEqual({
+          kind: "cleanup",
+          workspaces: [],
+          gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+        });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("names a stuck host's key once Connect replaces its record", () =>
+    Effect.gen(function* () {
+      const { run, consoleRelay, secrets, restart } = yield* machines({ gateway: true });
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      consoleRelay.refuseGatewayKeyDeletes(403);
+      consoleRelay.ignoreSignOuts(true);
+      yield* expireSavedAccessSoon(secrets);
+      expect((yield* run("disconnect")).kind).toBe("disconnecting");
+      yield* retryAt(run, "2 seconds");
+      expect(record(secrets)).toMatchObject({ revoke: "stuck", gatewayKeyId: "gk1" });
+      consoleRelay.ignoreSignOuts(false);
+      consoleRelay.removeOnMyComputers();
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      expect(record(secrets)).toMatchObject({ revoke: "none" });
+      expect(record(secrets)).not.toHaveProperty("gatewayKeyId", "gk1");
+      expect(yield* (yield* restart()).cleanup()).toMatchObject({
+        gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
+      });
     }).pipe(Effect.scoped),
   );
 
@@ -1486,6 +2236,176 @@ describe("AgentdWorkspaceSessions machine", () => {
       expect(consoleRelay.registrations).toEqual([]);
       expect(consoleRelay.signOuts()).toBe(1);
       expect(record(secrets)).toBeNull();
+    }).pipe(Effect.scoped),
+  );
+
+  const EXCHANGE = {
+    grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+    client_id: "agentd-desktop",
+    subject_token: TEST_DESKTOP_SIGN_IN_TOKEN,
+    subject_token_type: "urn:ietf:params:oauth:token-type:access_token",
+    audience: TEST_CONSOLE_WORKSPACE_ID,
+    device_name: "Workspace dev",
+  };
+  const EVERY_SIGN_IN_TOKEN = [
+    TEST_DESKTOP_SIGN_IN_TOKEN,
+    TEST_DESKTOP_REFRESH_TOKEN,
+    TEST_MINTED_SIGN_IN_TOKEN,
+    TEST_MINTED_REFRESH_TOKEN,
+  ];
+  const keptSignIn = (secrets: Map<string, Uint8Array>) => {
+    const raw = secrets.get(DEVICE_SESSION_SECRET_NAME);
+    return raw === undefined
+      ? null
+      : (JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>);
+  };
+
+  it.effect(
+    "connects a Cloud workspace with a sign-in minted from this computer's: no code, no browser, and no token shown",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, secrets } = yield* machines({
+          consoleId: TEST_CONSOLE_WORKSPACE_ID,
+          deviceSession: {},
+          gateway: true,
+        });
+        consoleRelay.exchangeTokens(true);
+        const logged = vi.spyOn(console, "log");
+        const connected = yield* run("connect");
+        const status = yield* run("status", false);
+        logged.mockRestore();
+        expect(connected).toMatchObject({
+          kind: "connected",
+          name: "dev",
+          environmentId: "env-ws",
+        });
+        expect(consoleRelay.requests).not.toContain("POST /v1/device/code");
+        expect(consoleRelay.exchanges).toEqual([EXCHANGE]);
+        // Where an approved code's sign-in goes: the record, the host and the Gateway key.
+        expect(consoleRelay.registrations).toHaveLength(1);
+        expect(record(secrets)).toMatchObject({
+          hostId: TEST_HOST_ID,
+          accessToken: TEST_MINTED_SIGN_IN_TOKEN,
+          refreshToken: TEST_MINTED_REFRESH_TOKEN,
+          accountEmail: TEST_ACCOUNT_EMAIL,
+          tenantId: TEST_ACCOUNT_TENANT_ID,
+          revoke: "none",
+          gatewayKeyId: "gk1",
+        });
+        expect(consoleRelay.gatewayKeys()).toMatchObject([{ session: "m1", revoked: false }]);
+        for (const token of EVERY_SIGN_IN_TOKEN) {
+          for (const shown of [connected, status, logged.mock.calls])
+            expect(JSON.stringify(shown)).not.toContain(token);
+          for (const call of calls()) expect(JSON.stringify(call)).not.toContain(token);
+        }
+        // Disconnect signs out the workspace's sign-in alone, as before; this computer's stays.
+        expect((yield* run("disconnect")).kind).toBe("disconnected");
+        expect(consoleRelay.signedOut(TEST_MINTED_SIGN_IN_TOKEN)).toBe(true);
+        expect(consoleRelay.signedOut(TEST_DESKTOP_SIGN_IN_TOKEN)).toBe(false);
+        expect(consoleRelay.gatewayKeys()).toMatchObject([{ revoked: true }]);
+        expect(record(secrets)).toBeNull();
+        expect(keptSignIn(secrets)).toMatchObject({ accessToken: TEST_DESKTOP_SIGN_IN_TOKEN });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("trades this computer's expired sign-in first, and keeps its next refresh token", () =>
+    Effect.gen(function* () {
+      const { run, consoleRelay, secrets } = yield* machines({
+        consoleId: TEST_CONSOLE_WORKSPACE_ID,
+        deviceSession: { accessExpiresAt: 0 },
+      });
+      consoleRelay.exchangeTokens(true);
+      expect(yield* run("connect")).toMatchObject({ kind: "connected" });
+      expect(consoleRelay.refreshTrades()).toBe(1);
+      // The one traded is spent: sent again, Console would sign this computer out.
+      expect(keptSignIn(secrets)).toMatchObject({
+        refreshToken: `${TEST_DESKTOP_REFRESH_TOKEN}-r1`,
+      });
+      expect(consoleRelay.exchanges).toHaveLength(1);
+      expect(consoleRelay.requests).not.toContain("POST /v1/device/code");
+    }).pipe(Effect.scoped),
+  );
+
+  const unsure = (error: string) => ({ status: 400, body: { error, error_description: "no" } });
+  type DeviceSessionOption = { readonly accessExpiresAt?: number; readonly refreshToken?: string };
+  /** Each with the workspace's Console id and this computer's sign-in kept, unless it says. */
+  const fallback = (
+    why: string,
+    exchanges: number,
+    options: {
+      readonly answer?: { readonly status: number; readonly body: unknown };
+      readonly consoleId?: string | null;
+      readonly deviceSession?: DeviceSessionOption | null;
+    } = {},
+  ) => ({
+    why,
+    exchanges,
+    answer: options.answer ?? null,
+    consoleId: options.consoleId === undefined ? TEST_CONSOLE_WORKSPACE_ID : options.consoleId,
+    deviceSession: options.deviceSession === undefined ? {} : options.deviceSession,
+  });
+  it.effect.each([
+    fallback("a Console without the exchange (404)", 1),
+    fallback("a deployment that can't mint", 1, { answer: unsure("unsupported_grant_type") }),
+    fallback("a workspace Console refuses", 1, { answer: unsure("invalid_target") }),
+    fallback("the account's rate limit", 1, {
+      answer: { status: 429, body: { error: "slow_down" } },
+    }),
+    fallback("a Console that can't check now", 1, {
+      answer: { status: 503, body: { error: "temporarily_unavailable" } },
+    }),
+    fallback("a sign-in for another workspace", 1, {
+      answer: {
+        status: 200,
+        body: {
+          access_token: "minted-for-another",
+          refresh_token: "minted-for-another-refresh",
+          issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+          workspace_id: "cws_ffffffffffff",
+          tenant_id: TEST_ACCOUNT_TENANT_ID,
+          email: TEST_ACCOUNT_EMAIL,
+        },
+      },
+    }),
+    fallback("this computer's sign-in from before this build", 0, { deviceSession: null }),
+    fallback("this computer's sign-in ended on Console", 0, {
+      deviceSession: { accessExpiresAt: 0, refreshToken: "spent" },
+    }),
+    fallback("a workspace with no Console id", 0, { consoleId: null }),
+  ])("asks for the browser approval as before with $why, saying nothing of it", (fallback) =>
+    Effect.gen(function* () {
+      const { run, consoleRelay, secrets } = yield* machines({
+        ...(fallback.consoleId === null ? {} : { consoleId: fallback.consoleId }),
+        ...(fallback.deviceSession === null ? {} : { deviceSession: fallback.deviceSession }),
+      });
+      if (fallback.answer !== null) {
+        consoleRelay.exchangeTokens(true);
+        consoleRelay.answerExchanges(fallback.answer);
+      }
+      const logged = vi.spyOn(console, "log");
+      const started = yield* run("connect");
+      logged.mockRestore();
+      expect(started).toEqual({
+        kind: "signIn",
+        name: "dev",
+        userCode: TEST_USER_CODE,
+        verificationUriComplete: expect.any(String),
+        expiresAt: expect.any(Number),
+      });
+      expect(consoleRelay.exchanges).toHaveLength(fallback.exchanges);
+      expect(record(secrets)).toBeNull();
+      // A sign-in minted for another workspace is signed out again, never used.
+      if (fallback.why === "a sign-in for another workspace")
+        expect(consoleRelay.requests).toContain("POST /v1/device/sign-out");
+      // A refresh token Console refused is dropped: nothing is minted from it again.
+      if (fallback.deviceSession?.refreshToken === "spent") expect(keptSignIn(secrets)).toBeNull();
+      for (const token of [...EVERY_SIGN_IN_TOKEN, "minted-for-another"])
+        expect(JSON.stringify(logged.mock.calls)).not.toContain(token);
+      // The approval then connects the workspace as before.
+      const finishing = yield* run("await").pipe(Effect.forkChild);
+      yield* TestClock.adjust("2 seconds");
+      expect(yield* Fiber.join(finishing)).toMatchObject({ kind: "connected" });
+      expect(record(secrets)).toMatchObject({ refreshToken: TEST_REFRESH_TOKEN });
     }).pipe(Effect.scoped),
   );
 

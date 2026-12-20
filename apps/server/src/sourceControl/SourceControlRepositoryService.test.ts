@@ -19,6 +19,7 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { WindowsShellEnvironment } from "@t3tools/shared/shell";
 
+import { BundledGit } from "../agentd/BundledGit.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import type * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
@@ -457,6 +458,27 @@ it.effect.each([
     );
 
     assert.strictEqual(error.detail, detail);
+  }),
+);
+
+it.effect("waits for the Git the app ships before cloning", () =>
+  Effect.gen(function* () {
+    let ready = false;
+    yield* cloneInTemporaryDirectory(
+      {
+        execute: () =>
+          Effect.suspend(() =>
+            ready ? Effect.succeed(processOutput()) : Effect.die("git ran before it was unpacked"),
+          ),
+      },
+      { remoteUrl: CLONE_URLS.url },
+    ).pipe(
+      Effect.provideService(BundledGit, {
+        settled: Effect.sync(() => {
+          ready = true;
+        }),
+      }),
+    );
   }),
 );
 

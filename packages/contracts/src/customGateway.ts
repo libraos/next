@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { isLibraosGatewayInstanceId } from "./libraosGateway.ts";
+import { isLibraosGatewayInstanceId, LIBRAOS_GATEWAY_INSTANCE_IDS } from "./libraosGateway.ts";
 
 // A gateway the user adds by URL (a company proxy, LiteLLM, OpenRouter): it becomes provider
 // instances for the agents that speak its format. The server keeps its key; clients see hasKey.
@@ -29,9 +29,16 @@ const INSTANCE_ID_PATTERN = /^gw-([a-z0-9]{1,16})-(?:claude|codex|opencode|pi)$/
 export const customGatewayIdOfInstance = (instanceId: string): string | null =>
   INSTANCE_ID_PATTERN.exec(instanceId)?.[1] ?? null;
 
-/** The instance's models are a gateway's list, so a model missing from it was taken away. */
+/** The instance is one a gateway's key added: its account, billing and refusals are the gateway's. */
 export const isGatewayInstanceId = (instanceId: string): boolean =>
   isLibraosGatewayInstanceId(instanceId) || customGatewayIdOfInstance(instanceId) !== null;
+
+/**
+ * The instance's models are a gateway's list, so a model missing from it was taken away.
+ * Antigravity · LibraOS lists agy's own catalog, discovered at runtime and kept like any agy's.
+ */
+export const listsGatewayCatalog = (instanceId: string): boolean =>
+  isGatewayInstanceId(instanceId) && instanceId !== LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity;
 
 export const CustomGatewayAgent = Schema.Literals(["claude", "codex", "opencode", "pi"]);
 export type CustomGatewayAgent = typeof CustomGatewayAgent.Type;

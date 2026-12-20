@@ -22,6 +22,8 @@ import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import rootPackageJson from "../package.json" with { type: "json" };
 import desktopPackageJson from "../apps/desktop/package.json" with { type: "json" };
 import gnomeCaptureBundle from "../apps/desktop/gnome-extension/bundle.json" with { type: "json" };
+import codexRelease from "../apps/server/src/provider/codexRelease.json" with { type: "json" };
+import portableGitRelease from "../apps/server/src/agentd/portableGitRelease.json" with { type: "json" };
 import serverPackageJson from "../apps/server/package.json" with { type: "json" };
 
 import {
@@ -1017,6 +1019,10 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/resources/agentd/**/*",
   "!apps/desktop/prod-resources/agentd",
   "!apps/desktop/prod-resources/agentd/**/*",
+  "!apps/desktop/prod-resources/codex",
+  "!apps/desktop/prod-resources/codex/**/*",
+  "!apps/desktop/prod-resources/git",
+  "!apps/desktop/prod-resources/git/**/*",
   // Ships once as an extra resource; the packaged app never runs the in-ASAR copies.
   "!apps/desktop/resources/resource-monitor",
   "!apps/desktop/resources/resource-monitor/**/*",
@@ -1087,7 +1093,7 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
 // It catches files that should not ship: 0.3.0's Pi added 7, now packed in the ASAR or dropped.
 // Each server startup chunk adds a server-compile-cache entry, so upstream syncs that split the
 // server bundle raise the count: 40 entries in 0.6.4, 76 after the 2026-12-09 sync (143 files).
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 145;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 147;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -1129,6 +1135,16 @@ export const DESKTOP_EXTRA_RESOURCES = [
   {
     from: "apps/desktop/prod-resources/agentd",
     to: "agentd",
+  },
+  // OpenAI's Codex package as published; the server unpacks it on first use. Missing as above.
+  {
+    from: "apps/desktop/prod-resources/codex",
+    to: "codex",
+  },
+  // PortableGit as published, Windows only; the server unpacks it when the machine has no Git.
+  {
+    from: "apps/desktop/prod-resources/git",
+    to: "git",
   },
 ] as const;
 export const LINUX_CAPTURE_EXTRA_RESOURCES = [
@@ -2655,6 +2671,134 @@ export const stageAgentdCli = Effect.fn("stageAgentdCli")(function* (input: {
   yield* Effect.log(
     `[desktop-artifact] Bundled LibraOS Engine (${assets.join(", ")}) at ${destinationPath}.`,
   );
+});
+
+/** Copies `source` when it has the pinned SHA-256; otherwise says what is wrong with it. */
+const copyPinnedFile = Effect.fn("copyPinnedFile")(function* (input: {
+  readonly source: string;
+  readonly sha256: string;
+  readonly destination: string;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const bytes = yield* fs.readFile(input.source).pipe(Effect.orElseSucceed(() => null));
+  if (bytes === null) return `${input.source} is not readable`;
+  const actual = NodeCrypto.createHash("sha256").update(bytes).digest("hex");
+  if (actual !== input.sha256) {
+    return `${input.source} has sha256 ${actual}, not the pinned ${input.sha256}`;
+  }
+  yield* fs.makeDirectory(path.dirname(input.destination), { recursive: true });
+  yield* fs.copyFile(input.source, input.destination);
+  return null;
+});
+
+export class CodexStageError extends Schema.TaggedError<CodexStageError>()("CodexStageError", {
+  reason: Schema.String,
+}) {
+  override get message(): string {
+    return (
+      `Cannot bundle Codex: ${this.reason}. Put the codex-package-<target>.tar.gz that ` +
+      "apps/server/src/provider/codexRelease.json pins into a folder and set CODEX_DIST_DIR to it " +
+      "(agentd/scripts/build-desktop.sh does this). For a local development build only, set " +
+      "AGENTD_ALLOW_NO_BUNDLE=1."
+    );
+  }
+}
+
+/** Copies the target's pinned Codex archive into resources/codex, still packed: its 500 MB stay outside the signed app. */
+export const stageCodex = Effect.fn("stageCodex")(function* (input: {
+  readonly stageResourcesDir: string;
+  readonly platform: typeof BuildPlatform.Type;
+  readonly arch: typeof BuildArch.Type;
+  readonly assets?: Readonly<Record<string, { readonly target: string; readonly sha256: string }>>;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinationDirectory = path.join(input.stageResourcesDir, "codex");
+  yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
+
+  const distDir = (yield* Config.String("CODEX_DIST_DIR").pipe(Config.withDefault(""))).trim();
+  if (distDir === "") {
+    const allowed = yield* Config.String("AGENTD_ALLOW_NO_BUNDLE").pipe(Config.withDefault(""));
+    if (allowed.trim() !== "1") {
+      return yield* new CodexStageError({ reason: "CODEX_DIST_DIR is unset" });
+    }
+    yield* Effect.log(
+      "[desktop-artifact] AGENTD_ALLOW_NO_BUNDLE=1: building without Codex (development only).",
+    );
+    return;
+  }
+  const os = { mac: "darwin", win: "win32", linux: "linux" }[input.platform];
+  const assets: NonNullable<typeof input.assets> = input.assets ?? codexRelease.assets;
+  const asset = assets[`${os}-${input.arch}`];
+  if (!asset) {
+    return yield* new CodexStageError({
+      reason: `no Codex package is pinned for ${input.platform} ${input.arch}`,
+    });
+  }
+  const source = path.join(path.resolve(distDir), `codex-package-${asset.target}.tar.gz`);
+  const problem = yield* copyPinnedFile({
+    source,
+    sha256: asset.sha256,
+    destination: path.join(destinationDirectory, "codex-package.tar.gz"),
+  });
+  if (problem !== null) return yield* new CodexStageError({ reason: problem });
+  yield* Effect.log(`[desktop-artifact] Bundled Codex (${asset.target}).`);
+});
+
+export class PortableGitStageError extends Schema.TaggedError<PortableGitStageError>()(
+  "PortableGitStageError",
+  { reason: Schema.String },
+) {
+  override get message(): string {
+    return (
+      `Cannot bundle Git: ${this.reason}. Put the PortableGit file that ` +
+      "apps/server/src/agentd/portableGitRelease.json pins into a folder and set " +
+      "PORTABLE_GIT_DIST_DIR to it (agentd/scripts/build-desktop.sh does this). For a local " +
+      "development build only, set AGENTD_ALLOW_NO_BUNDLE=1."
+    );
+  }
+}
+
+/** Copies the pinned PortableGit into the Windows app's resources/git. Not named .exe there: signing the app would change it. */
+export const stagePortableGit = Effect.fn("stagePortableGit")(function* (input: {
+  readonly stageResourcesDir: string;
+  readonly platform: typeof BuildPlatform.Type;
+  readonly arch: typeof BuildArch.Type;
+  readonly release?: { readonly asset: string; readonly sha256: string };
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinationDirectory = path.join(input.stageResourcesDir, "git");
+  yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
+  if (input.platform !== "win") return;
+
+  const distDir = (yield* Config.String("PORTABLE_GIT_DIST_DIR").pipe(
+    Config.withDefault(""),
+  )).trim();
+  if (distDir === "") {
+    const allowed = yield* Config.String("AGENTD_ALLOW_NO_BUNDLE").pipe(Config.withDefault(""));
+    if (allowed.trim() !== "1") {
+      return yield* new PortableGitStageError({ reason: "PORTABLE_GIT_DIST_DIR is unset" });
+    }
+    yield* Effect.log(
+      "[desktop-artifact] AGENTD_ALLOW_NO_BUNDLE=1: building without Git (development only).",
+    );
+    return;
+  }
+  if (input.arch !== "x64") {
+    return yield* new PortableGitStageError({
+      reason: `no PortableGit is pinned for ${input.arch}`,
+    });
+  }
+  const { asset, sha256 } = input.release ?? portableGitRelease;
+  const problem = yield* copyPinnedFile({
+    source: path.join(path.resolve(distDir), asset),
+    sha256,
+    destination: path.join(destinationDirectory, "portable-git.7z"),
+  });
+  if (problem !== null) return yield* new PortableGitStageError({ reason: problem });
+  yield* Effect.log(`[desktop-artifact] Bundled Git (${asset}).`);
 });
 
 export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (input: {
@@ -4228,6 +4372,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     arch: options.arch,
     verbose: options.verbose,
   });
+  yield* stageCodex({ stageResourcesDir, platform: options.platform, arch: options.arch });
+  yield* stagePortableGit({ stageResourcesDir, platform: options.platform, arch: options.arch });
   if (options.platform === "linux") {
     for (const backend of ["kde", "hyprland"] as const)
       yield* stageLinuxCaptureHelper({

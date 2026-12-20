@@ -76,6 +76,9 @@ export function lines(stdout: string): Array<Record<string, unknown>> {
   });
 }
 
+// Engine's form of a LibraOS Cloud workspace's Console id (workspaceCloudIDRE).
+const CONSOLE_ID = /^cws_[0-9a-f]{8,64}$/;
+
 function workspaceOf(value: unknown): AgentdWorkspace | null {
   const raw = record(value);
   if (raw === null || !isName(raw.name)) return null;
@@ -98,6 +101,9 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
     localKey: raw.local_key === true,
     ...(typeof raw.agent_access === "boolean" ? { agentAccess: raw.agent_access } : {}),
     ...(raw.opened_by === "person" || raw.opened_by === "agent" ? { openedBy: raw.opened_by } : {}),
+    ...(typeof raw.console_id === "string" && CONSOLE_ID.test(raw.console_id)
+      ? { consoleId: raw.console_id }
+      : {}),
   };
 }
 
@@ -587,20 +593,19 @@ export const makeWorkspaces = ({
       name,
       action,
       limit,
+      limits = [],
       repo,
-    }: AgentdWorkspaceActionInput) {
+    }: AgentdWorkspaceActionInput & { readonly action: keyof typeof ACTION_TIMEOUT }) {
       // Only the form of an Engine with `workspace defaults` sends a limit, so the flag is known.
       // `--repo` is older: an Engine with `workspace open --json` takes it.
       const flags =
         action === "open"
           ? [
               ...(repo === undefined ? [] : ["--repo", repo]),
-              ...(limit === undefined
-                ? []
-                : [
-                    limit.per === "day" ? "--limit-per-day" : "--limit-per-month",
-                    String(limit.usd),
-                  ]),
+              ...[...(limit === undefined ? [] : [limit]), ...limits].flatMap((each) => [
+                each.per === "day" ? "--limit-per-day" : "--limit-per-month",
+                String(each.usd),
+              ]),
             ]
           : [];
       const answer = workspaceActionOf(

@@ -1,5 +1,5 @@
 import {
-  isGatewayInstanceId,
+  listsGatewayCatalog,
   type ProviderInstanceId,
   type ServerProvider,
   ServerProvider as ServerProviderSchema,
@@ -90,7 +90,7 @@ export const hydrateCachedProvider = (input: {
     models: mergeProviderModels(
       input.fallbackProvider.models,
       input.cachedProvider.models,
-      isGatewayInstanceId(input.fallbackProvider.instanceId),
+      listsGatewayCatalog(input.fallbackProvider.instanceId),
     ),
     installed: input.cachedProvider.installed,
     version: input.cachedProvider.version,

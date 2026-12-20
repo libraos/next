@@ -127,7 +127,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Installs and starts a server in the workspace and mints its pairing code.
   [WS_METHODS.agentdWorkspaceMachine]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceCredential]: AuthEnvironmentMaintainScope,
-  // Turning an automation off changes what Engine runs, as stopping a task does.
+  // Enabling or running an automation starts workers that spend, as starting a task does.
   [WS_METHODS.agentdScheduleAction]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentdCloudGitHubConnect]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdCloudGitHubWait]: AuthEnvironmentMaintainScope,
@@ -203,6 +203,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.libraosGatewayTeamRemoveMember]: AuthEnvironmentMaintainScope,
   [WS_METHODS.libraosGatewayTeamSetMemberLimit]: AuthEnvironmentMaintainScope,
   [WS_METHODS.libraosGatewayTeamSetBillingOnly]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.libraosGatewayTeamSetInviteByLink]: AuthEnvironmentMaintainScope,
   // Replaces the key this host's chats and workers use.
   [WS_METHODS.libraosGatewaySwitchTeam]: AuthEnvironmentMaintainScope,
   [WS_METHODS.libraosGatewayNewTeam]: AuthEnvironmentMaintainScope,

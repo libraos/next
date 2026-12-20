@@ -2115,7 +2115,7 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push({
     kind: "action",
     value: "action:automations",
-    searchTerms: ["automations", "schedules", "schedule", "recurring", "cron", "agentd"],
+    searchTerms: ["automations", "schedules", "schedule", "recurring", "cron", "run now", "agentd"],
     title: gt`Open Automations`,
     icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
     run: async () => {

@@ -1,13 +1,16 @@
 import type { AgentdWorkspaceRelayRoute, EnvironmentId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { usePrimaryEnvironmentId } from "~/state/environments";
-import { agentdEnvironment } from "../../lib/agentdState";
+import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
+import { useLibraosGateway } from "../../lib/libraosGatewayState";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { workspaceRoute } from "./AgentdWorkspaceMachine";
+import { CloudGatewayKeeper } from "./cloudGateway";
+import { noteCloudMachine } from "./cloudMachines";
+import { workspaceRoute } from "./workspaceConnect";
 
 const READ_EVERY_MS = 60_000;
 
@@ -21,8 +24,41 @@ const isTagged = (error: unknown, tag: string) =>
 export function AgentdWorkspaceRoutesCleanup() {
   const environmentId = usePrimaryEnvironmentId();
   return environmentId === null || !window.desktopBridge ? null : (
-    <RoutesCleanup environmentId={environmentId} />
+    <>
+      <RoutesCleanup environmentId={environmentId} />
+      <CloudMachinesRead environmentId={environmentId} />
+      <CloudGatewayKeeper engine={environmentId} />
+    </>
   );
+}
+
+/**
+ * Asks Engine once which environment each of this computer's workspaces is, so one connected
+ * before the app named them, or from the Machines page in another window, reads as Cloud too.
+ * A status read runs nothing inside the workspace and never wakes it.
+ */
+function CloudMachinesRead({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const allowed = useAtomValue(agentdEnvironment.workspaceMachine.permissionAtom(environmentId));
+  const signedIn = useLibraosGateway(environmentId, allowed).data?.account != null;
+  const workspaces = useAgentdWorkspaces(allowed && signedIn ? environmentId : null).data;
+  const run = useAtomCommand(agentdEnvironment.workspaceMachine, { reportFailure: false });
+  const names =
+    workspaces?.state === "listed"
+      ? workspaces.workspaces.filter((workspace) => workspace.localKey).map(({ name }) => name)
+      : [];
+  const read = useRef(new Set<string>());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads Engine's registration of each workspace once per session.
+  useEffect(() => {
+    for (const name of names) {
+      if (read.current.has(name)) continue;
+      read.current.add(name);
+      void run({ environmentId, input: { name, action: "status" } }).then((result) => {
+        if (result._tag === "Success" && result.value.kind === "status")
+          noteCloudMachine(result.value);
+      });
+    }
+  });
+  return null;
 }
 
 function RoutesCleanup({ environmentId }: { readonly environmentId: EnvironmentId }) {

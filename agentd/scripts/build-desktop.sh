@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LibraOS Next with LibraOS Engine (agentd) inside. Usage: agentd/scripts/build-desktop.sh linux|win|mac [arm64|x64]
+# LibraOS Next with LibraOS Engine (agentd) and Codex inside, on Windows Git too. Usage: agentd/scripts/build-desktop.sh linux|win|mac [arm64|x64]
 #
 # Writes release/LibraOS-Next-<version>-<arch>.{deb,exe,dmg,zip}, LibraOS-Next-x86_64.AppImage (no
 # version in the name, so the updater replaces it in place) and the updater's latest*.yml. Nothing is
@@ -13,6 +13,8 @@
 #                             empty: no update feed)
 #   AGENTD_DIST_DIR=DIR       agentd release assets and their SHA256SUMS; unset: downloaded with gh
 #   AGENTD_RELEASE=vX.Y.Z     the agentd release to download (default: the latest of libraos/engine)
+#   CODEX_DIST_DIR=DIR        the pinned codex-package-<target>.tar.gz; unset: downloaded with curl
+#   PORTABLE_GIT_DIST_DIR=DIR the pinned PortableGit, win only; unset: downloaded with curl
 #   AGENTD_BUILD_ON_HOST=1    run the packager here, not in the container (the host then needs
 #                             cargo, cc, make, libsecret-1-dev and ImageMagick; win: Windows with
 #                             MSVC, run from Git Bash)
@@ -80,6 +82,41 @@ if [ "${AGENTD_BUILD_INSIDE:-}" != 1 ]; then
   AGENTD_DIST_DIR=$(cd "$AGENTD_DIST_DIR" && { pwd -W 2>/dev/null || pwd; })
   export AGENTD_DIST_DIR
 
+  if [ -z "${CODEX_DIST_DIR:-}" ]; then
+    case "$os" in windows) codex_key=win32-$arch ;; *) codex_key=$os-$arch ;; esac
+    codex_pin=./apps/server/src/provider/codexRelease.json
+    codex_version=$(node -p "require('$codex_pin').version")
+    codex_target=$(node -p "require('$codex_pin').assets['$codex_key'].target")
+    codex_bytes=$(node -p "require('$codex_pin').assets['$codex_key'].archiveBytes")
+    codex_asset=codex-package-$codex_target.tar.gz
+    CODEX_DIST_DIR=$repo/release/codex-dist/$codex_version
+    # A cut-off download is fetched again here; the packager checks the SHA-256.
+    if [ "$(wc -c <"$CODEX_DIST_DIR/$codex_asset" 2>/dev/null | tr -d ' ')" != "$codex_bytes" ]; then
+      mkdir -p "$CODEX_DIST_DIR"
+      curl -fsSL --retry 3 -o "$CODEX_DIST_DIR/$codex_asset" \
+        "https://github.com/openai/codex/releases/download/rust-v$codex_version/$codex_asset"
+    fi
+  fi
+  CODEX_DIST_DIR=$(cd "$CODEX_DIST_DIR" && { pwd -W 2>/dev/null || pwd; })
+  export CODEX_DIST_DIR
+
+  if [ "$platform" = win ] && [ -z "${PORTABLE_GIT_DIST_DIR:-}" ]; then
+    git_pin=./apps/server/src/agentd/portableGitRelease.json
+    git_tag=$(node -p "require('$git_pin').tag")
+    git_asset=$(node -p "require('$git_pin').asset")
+    git_bytes=$(node -p "require('$git_pin').archiveBytes")
+    PORTABLE_GIT_DIST_DIR=$repo/release/git-dist/$git_tag
+    if [ "$(wc -c <"$PORTABLE_GIT_DIST_DIR/$git_asset" 2>/dev/null | tr -d ' ')" != "$git_bytes" ]; then
+      mkdir -p "$PORTABLE_GIT_DIST_DIR"
+      curl -fsSL --retry 3 -o "$PORTABLE_GIT_DIST_DIR/$git_asset" \
+        "https://github.com/git-for-windows/git/releases/download/$git_tag/$git_asset"
+    fi
+  fi
+  if [ "$platform" = win ]; then
+    PORTABLE_GIT_DIST_DIR=$(cd "$PORTABLE_GIT_DIST_DIR" && { pwd -W 2>/dev/null || pwd; })
+    export PORTABLE_GIT_DIST_DIR
+  fi
+
   if [ "${AGENTD_BUILD_ON_HOST:-}" != 1 ]; then
     # Electron's runtime libraries: the packager runs the packaged app to fill the compile cache.
     dockerfile="FROM $builder_image
@@ -101,7 +138,10 @@ RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-to
     # "stack smashing detected" on include paths near 300 characters, which pnpm's patched
     # app-builder-lib directory reaches under a deep checkout.
     mounts=(-v "$repo:/w" -v "$node_dir:$node_dir:ro" -v "$git_common:$git_common:ro"
-      -v "$AGENTD_DIST_DIR:/agentd-dist:ro")
+      -v "$AGENTD_DIST_DIR:/agentd-dist:ro" -v "$CODEX_DIST_DIR:/codex-dist:ro")
+    if [ "$platform" = win ]; then
+      mounts+=(-v "$PORTABLE_GIT_DIST_DIR:/git-dist:ro" -e PORTABLE_GIT_DIST_DIR=/git-dist)
+    fi
     if [ -n "${npm_config_store_dir:-}" ]; then
       mounts+=(-v "$npm_config_store_dir:$npm_config_store_dir")
     fi
@@ -109,7 +149,8 @@ RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-to
       -e HOME=/w/release/.agentd-build-home -e CARGO_HOME=/w/release/.agentd-build-home/cargo \
       -e RUSTUP_HOME=/opt/rustup \
       -e PATH="$node_dir:/w/node_modules/.bin:/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin" \
-      -e AGENTD_BUILD_INSIDE=1 -e AGENTD_DIST_DIR=/agentd-dist -e AGENTD_UPDATE_REPOSITORY \
+      -e AGENTD_BUILD_INSIDE=1 -e AGENTD_DIST_DIR=/agentd-dist -e CODEX_DIST_DIR=/codex-dist \
+      -e AGENTD_UPDATE_REPOSITORY \
       -e npm_config_store_dir -e T3CODE_DESKTOP_VERBOSE -e T3CODE_DESKTOP_SKIP_BUILD \
       -e T3CODE_BUILD_RELEASE_BASE_URL -e T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS \
       "$image" bash agentd/scripts/build-desktop.sh "$platform"
@@ -132,7 +173,7 @@ if [ "$platform" = win ] && [ "${AGENTD_BUILD_INSIDE:-}" = 1 ]; then
   export T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=1
 fi
 
-echo "[agentd] building $platform/$target $arch $version with agentd from $AGENTD_DIST_DIR"
+echo "[agentd] building $platform/$target $arch $version with agentd from $AGENTD_DIST_DIR and Codex from $CODEX_DIST_DIR"
 node scripts/build-desktop-artifact.ts --platform "$platform" --target "$target" --arch "$arch"
 if [ "$platform" = linux ] && [ -e "release/LibraOS-Next-$version-x86_64.AppImage" ]; then
   # Without a feed the AppImage is versioned; it then carries x64 as on Windows. With one, its name

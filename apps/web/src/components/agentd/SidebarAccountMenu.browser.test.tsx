@@ -129,9 +129,10 @@ function signOut() {
   state.plans = { data: null, error: null, isSuccess: true };
 }
 
-/** Each test starts wide, with nothing hidden, every permission and no calls recorded. */
+/** Each test starts wide, with nothing hidden, every permission, no Teams and no calls recorded. */
 async function reset() {
   await page.viewport(1280, 800);
+  teams.accounts = null;
   localStorage.removeItem("t3code.hiddenNavigationEntries");
   state.canChange = true;
   state.pullRequestsSupported = true;
@@ -270,14 +271,10 @@ it("signed out: says so, and keeps Settings and the pages in the menu", async ()
     .element(page.getByRole("button", { name: "Not signed in to LibraOS" }))
     .toBeVisible();
   await button().click();
-  expect(menuItemNames()).toEqual([
-    "Settings",
-    "Pull requests",
-    "Issues",
-    "Usage",
-    "Machines",
-    "Sign in to LibraOS",
-  ]);
+  // The click returns before the menu's items are drawn.
+  await expect
+    .poll(menuItemNames)
+    .toEqual(["Settings", "Pull requests", "Issues", "Usage", "Machines", "Sign in to LibraOS"]);
   expect(page.getByText(/@/).all()).toHaveLength(0);
 });
 
@@ -450,7 +447,6 @@ it("names the Team and the role in Chinese, and that a billing-only account uses
   // Viewing Beta: a new team is opened from the person's own account.
   expect(item("新建团队").all()).toHaveLength(0);
   expect(item("邀请成员").all()).toHaveLength(0);
-  teams.accounts = null;
 });
 
 it("never says who pays for a member's models (core#2010)", async () => {

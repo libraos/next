@@ -71,6 +71,7 @@ import {
   shouldShowAllowancePrompt,
   type Placement,
 } from "./cloudRouting.logic";
+import { useCloudWorkspaceMachine } from "./cloudWorkers";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
 import { modalReturnThreadRef } from "./AgentdPage.logic";
@@ -332,7 +333,8 @@ export function useTaskPlan({
           : "local",
     isRepo: cwd === null ? undefined : (git.data?.isRepo ?? null),
   });
-  const readinessText = useWorkerReadinessText(readiness);
+  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
+  const readinessText = useWorkerReadinessText(readiness, onCloud);
   // With no worker named, the form's own "Choose a worker" says it; the person can pick one here.
   const readinessBlocks =
     readiness.kind === "setup-failed" ||

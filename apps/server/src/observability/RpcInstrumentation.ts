@@ -410,6 +410,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.libraosGatewayTeamRemoveMember]: "libraosGateway",
   [WS_METHODS.libraosGatewayTeamSetMemberLimit]: "libraosGateway",
   [WS_METHODS.libraosGatewayTeamSetBillingOnly]: "libraosGateway",
+  [WS_METHODS.libraosGatewayTeamSetInviteByLink]: "libraosGateway",
   [WS_METHODS.libraosGatewaySwitchTeam]: "libraosGateway",
   [WS_METHODS.libraosGatewayNewTeam]: "libraosGateway",
   [WS_METHODS.relayHostStatus]: "relayHost",

@@ -29,8 +29,8 @@ New services bind to localhost only. Run `lnext up --lan` (sets `T3CODE_LAN=true
 Add `KEY=VALUE` entries to `service.env` in your LibraOS Next home directory (`~/.agentd-desktop/service.env` by default). Values are literal (quote spaces or `#`; no shell expansion) and survive installs and updates.
 
 ```dotenv
-T3CODE_PORT=3773
-T3CODE_HOST=127.0.0.1
+LIBRAOS_NEXT_PORT=3773
+LIBRAOS_NEXT_HOST=127.0.0.1
 ```
 
 - `PATH`, `T3CODE_HOME` (or `LIBRAOS_NEXT_HOME`), `T3_BOOT_SERVICE_UNIT`, and `T3_SERVICE_LAUNCHER_CONTEXT` cannot be overridden here.

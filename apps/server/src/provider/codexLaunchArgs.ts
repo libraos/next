@@ -13,18 +13,29 @@ export const resolveCodexLaunchArgs = (
 
 const codexLaunchArgv = (launchArgs?: string): ReadonlyArray<string> => tokenizeCliArgs(launchArgs);
 
-/** The `model_provider` the launch args route Codex to, if they set one. */
-export const codexLaunchModelProvider = (launchArgs?: string): string | undefined => {
+/** The `-c key=value` overrides in launch args, the last of each key winning, as Codex reads them. */
+const codexLaunchConfig = (launchArgs?: string): ReadonlyMap<string, string> => {
   const args = codexLaunchArgv(launchArgs);
-  let provider: string | undefined;
+  const config = new Map<string, string>();
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? "";
     const inline = /^(?:-c|--config)=(.*)$/su.exec(arg)?.[1];
     const value = inline ?? (arg === "-c" || arg === "--config" ? args[++index] : undefined);
-    const match = value === undefined ? null : /^model_provider\s*=\s*"?([^"]*)"?\s*$/u.exec(value);
-    if (match) provider = match[1];
+    const match = value === undefined ? null : /^([\w.-]+)\s*=\s*"?([^"]*)"?\s*$/u.exec(value);
+    if (match) config.set(match[1]!, match[2]!);
   }
-  return provider || undefined;
+  return config;
+};
+
+/** The `model_provider` the launch args route Codex to, if they set one. */
+export const codexLaunchModelProvider = (launchArgs?: string): string | undefined =>
+  codexLaunchConfig(launchArgs).get("model_provider") || undefined;
+
+/** The base URL of the provider the launch args route Codex to, if they set both. */
+export const codexLaunchBaseUrl = (launchArgs?: string): string | undefined => {
+  const config = codexLaunchConfig(launchArgs);
+  const provider = config.get("model_provider");
+  return (provider && config.get(`model_providers.${provider}.base_url`)) || undefined;
 };
 
 export const codexUsesStrictConfig = (launchArgs?: string) =>

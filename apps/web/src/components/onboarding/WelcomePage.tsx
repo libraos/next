@@ -109,6 +109,7 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { WelcomeLibraosRow } from "../agentd/WelcomeLibraosRow";
+import { WelcomeSetupSteps } from "../agentd/WelcomeSetupSteps";
 import { ConnectEndpointScreen } from "./ConnectEndpointScreen";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -363,6 +364,11 @@ export function WelcomePage({
                         <T>Use an API key or custom gateway</T>
                       </Link>
                     </div>
+                    <WelcomeSetupSteps
+                      environmentId={environmentId}
+                      agentReady={agentReady}
+                      agentsId={agentsId}
+                    />
                     <div className="mt-7 flex justify-center">
                       <Button
                         ref={continueRef}

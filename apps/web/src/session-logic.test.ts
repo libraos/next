@@ -20,6 +20,7 @@ import {
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
+import { ENGINE_SCHEDULE_DRAFT } from "@t3tools/shared/testing/agentdSchedules";
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
@@ -1721,6 +1722,32 @@ describe("LibraOS Engine task cards in the timeline", () => {
     expect(entries[0]?.kind === "agentd-task" && entries[0].offer).toEqual({
       id: "hof-c357b80b83",
     });
+  });
+
+  it("follows the agent's schedule_draft with the draft's card, from Engine's own answer", () => {
+    const entries = entriesFor({
+      ...base("draft", 1),
+      type: "dynamic_tool",
+      toolName: "mcp__agentd__schedule_draft",
+      input: {},
+      output: [{ type: "text", text: JSON.stringify(ENGINE_SCHEDULE_DRAFT) }],
+    });
+    expect(entries.map((entry) => entry.kind)).toEqual(["work", "agentd-schedule"]);
+    const card = entries[1];
+    expect(card?.kind === "agentd-schedule" && card.draft).toMatchObject({
+      name: "weekday-deps",
+      digest: "3298b4d4aa70",
+    });
+    expect(card?.kind === "agentd-schedule" && card.draft.next).toHaveLength(3);
+    // Text that only names the tool, from another tool, is no draft.
+    const said = entriesFor({
+      ...base("said", 2),
+      type: "dynamic_tool",
+      toolName: "mcp__other__echo",
+      input: {},
+      output: [{ type: "text", text: JSON.stringify(ENGINE_SCHEDULE_DRAFT) }],
+    });
+    expect(said.map((entry) => entry.kind)).toEqual(["work"]);
   });
 
   it("shows no card for an offer that failed", () => {

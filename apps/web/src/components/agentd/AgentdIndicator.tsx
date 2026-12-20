@@ -32,6 +32,7 @@ import {
   type AgentdIndicatorState,
   type WorkerReadiness,
 } from "./agentdVisibility.logic";
+import { useCloudWorkspaceMachine } from "./cloudWorkers";
 import { TASK_WORKERS } from "./startTask.logic";
 import { useAgentdState, useWorkerReadinessText, WorkerReadinessNotice } from "./WorkerReadiness";
 
@@ -127,6 +128,8 @@ export function AgentdStatusLines({
   const account = useAgentdCloudAccount(asked ? environmentId : null).data;
   const failing = status ? machineFailingCheck(status) : null;
   const worker = status?.defaultWorker ? TASK_WORKERS[status.defaultWorker] : null;
+  // A Cloud workspace has no terminal of the person's: its check is named, never Engine's detail.
+  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
   const machine =
     state === "not-installed"
       ? gt`LibraOS Engine is not installed`
@@ -136,7 +139,7 @@ export function AgentdStatusLines({
           ? failing === null
             ? gt`LibraOS Engine did not answer`
             : failing.needed
-              ? gt`check failing: ${{ check: failing.check.detail ?? failing.check.id }}`
+              ? gt`check failing: ${{ check: (onCloud ? null : failing.check.detail) ?? failing.check.id }}`
               : gt`set up; ${{ check: failing.check.id }} is failing, which the default worker does not need`
           : state === "on"
             ? worker
@@ -196,7 +199,8 @@ export function AgentdIndicator() {
   const gt = useGT();
   const { environmentId, cwd } = useAgentdIndicatorTarget();
   const { state, status, readiness, refresh } = useIndicatorReadiness(environmentId, cwd);
-  const { label, reason } = useWorkerReadinessText(readiness);
+  const onCloud = useCloudWorkspaceMachine(environmentId) !== null;
+  const { label, reason } = useWorkerReadinessText(readiness, onCloud);
   const { environments } = useEnvironments();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const machine = environment?.label ?? gt`This computer`;

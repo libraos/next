@@ -2,6 +2,7 @@ import type {
   EnvironmentId,
   LibraosTeamInviteEffect,
   LibraosTeamInviteRole,
+  LibraosTeamSentInvite,
 } from "@t3tools/contracts";
 import { plural, part, useGT, useLocale, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -22,20 +23,25 @@ import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { inviteButtonLabel, looksLikeEmail, parseInviteEmails } from "./libraosTeams.logic";
+import { TeamInviteLinks } from "./TeamInviteLinks";
 
 /**
  * Invite: several addresses at once, as Members (use models, take a seat) or Viewers (see use and
  * billing, change nothing, take no seat). Console prices the invite before it is sent, and an extra
- * seat is only bought with the button that names its price.
+ * seat is only bought with the button that names its price. With "Generate invite links"
+ * on, nobody is emailed: the dialog then shows the new invites' links, once.
  */
 export function TeamInviteDialog({
   environmentId,
   team,
+  byLink,
   open,
   onOpenChange,
 }: {
   readonly environmentId: EnvironmentId | null;
   readonly team: string;
+  /** The Team's "Generate invite links", as Console last read it. */
+  readonly byLink: boolean;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }) {
@@ -48,6 +54,7 @@ export function TeamInviteDialog({
   const [effect, setEffect] = useState<LibraosTeamInviteEffect | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [links, setLinks] = useState<ReadonlyArray<LibraosTeamSentInvite> | null>(null);
   const emails = parseInviteEmails(text);
   const invalid = emails.filter((email) => !looksLikeEmail(email));
   const seats = Math.max(emails.length, 1);
@@ -77,8 +84,11 @@ export function TeamInviteDialog({
     setText("");
     setRole("member");
     setError(null);
+    setLinks(null);
     onOpenChange(false);
   };
+  // Addresses Console refused wait in the form, as after an emailed invite; the links are dropped.
+  const doneWithLinks = () => (text === "" ? close() : setLinks(null));
 
   const memberLine =
     effect !== null && effect.seatsLeft !== null && effect.seatsIncluded !== null
@@ -117,6 +127,17 @@ export function TeamInviteDialog({
       return;
     }
     const { sent, refused } = answer.value;
+    const linked = sent.filter((invite) => invite.byLink);
+    if (linked.length > 0) {
+      setText(refused.map((entry) => entry.email).join("\n"));
+      setError(
+        refused.length === 0
+          ? null
+          : refused.map((entry) => `${entry.email}: ${entry.message}`).join("\n"),
+      );
+      setLinks(linked);
+      return;
+    }
     if (sent.length > 0) {
       toastManager.add({
         type: "success",
@@ -143,12 +164,52 @@ export function TeamInviteDialog({
     },
   ];
 
+  const doneLabel = gt({ context: "button: closes the invite links" })`Done`;
+  const errorLine =
+    error === null ? null : (
+      <p role="alert" className="whitespace-pre-line text-destructive-foreground text-sm">
+        {error}
+      </p>
+    );
+  if (links !== null) {
+    return (
+      // A stray click must not drop links that are shown once.
+      <Dialog
+        open={open}
+        disablePointerDismissal
+        onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      >
+        <DialogPopup className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{gt`Invite links for ${{ team }}`}</DialogTitle>
+            <DialogDescription>
+              {gt`LibraOS emailed no one. Copy each link and send it to its person yourself.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogPanel>
+            <div className="space-y-3">
+              <TeamInviteLinks invites={links} />
+              {errorLine}
+            </div>
+          </DialogPanel>
+          <DialogFooter>
+            <Button onClick={doneWithLinks}>{doneLabel}</Button>
+          </DialogFooter>
+        </DialogPopup>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogPopup className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{gt`Invite people to ${{ team }}`}</DialogTitle>
-          <DialogDescription>{gt`Each address gets an email to join.`}</DialogDescription>
+          <DialogDescription>
+            {byLink
+              ? gt`You get a link for each person. A link works once, for 7 days.`
+              : gt`Each address gets an email to join.`}
+          </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
@@ -201,11 +262,7 @@ export function TeamInviteDialog({
                   : refusal.message}
               </p>
             )}
-            {error === null ? null : (
-              <p role="alert" className="whitespace-pre-line text-destructive-foreground text-sm">
-                {error}
-              </p>
-            )}
+            {errorLine}
           </div>
         </DialogPanel>
         <DialogFooter>
@@ -218,7 +275,7 @@ export function TeamInviteDialog({
           >
             {needsConfirm
               ? gt`Invite and pay +${{ price: usd(price) }}/month`
-              : inviteButtonLabel(role, emails.length, messages)}
+              : inviteButtonLabel(role, emails.length, byLink, messages)}
           </Button>
         </DialogFooter>
       </DialogPopup>

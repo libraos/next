@@ -55,6 +55,31 @@ terminal metadata while the terminal process can use them.
 If no agent is ready, **Skip for now** finishes setup without one; connect an
 agent later in **Settings → Providers**.
 
+## Setup steps
+
+Below the agents, **Setup steps** shows what is done and what is left. Only
+an agent is required; the other steps are optional and each says what it adds:
+
+- **Choose a default agent** opens **Settings → General** at **Model**, the
+  agent and model new threads start with. Until you choose, the app picks one
+  that is ready.
+- **Sign in to LibraOS** opens the LibraOS Gateway screen. It stays open while
+  the Gateway rejects this computer's key, so you can sign in again.
+- **Connect tools** and **Choose skills** open **Customize** on Connectors or
+  Skills. **Connect tools** is done once a connector you or your project added
+  is switched on, for every agent or in an agent's own settings (a gateway's
+  tools do not count), and **Choose skills** once an agent has a skill you or
+  your project added (the skills an agent ships with do not count). For an agent
+  that cannot list its connectors or skills, select **Mark done** when you have
+  what you need; **Undo** takes it back.
+- **Allow notifications** asks your system for permission and turns on
+  **Thread notifications**. If your browser or system blocks notifications
+  later, the step shows as not done again.
+
+**Skip** sets an optional step aside, and **Undo** brings it back. The steps are
+kept for each computer, so open the Welcome page again from **Settings → About**
+to finish them later.
+
 ## API keys and gateways
 
 **Use an API key or custom gateway**, below the agents, lets you choose **LibraOS Gateway** and the agent to
@@ -81,6 +106,25 @@ LibraOS Next ships Pi and uses it when no `pi` is on your `PATH` (your own
 install wins). This Pi keeps its own settings, so your `~/.pi` stays as it is.
 If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
+
+Signing in to LibraOS also adds **Antigravity · LibraOS**, which runs Gemini
+models through LibraOS with your LibraOS key. It needs Antigravity installed
+(see [Antigravity](providers-antigravity.md)) and lists Antigravity's own
+models. Your own Antigravity, its Google sign-in and `~/.gemini` are not
+changed.
+
+On the **Enterprise** plan, LibraOS runs Claude models only in Claude Code and
+GPT models only in Codex. So **Claude Code · LibraOS** lists Claude models but no
+GPT ones, **Codex · LibraOS** the other way round, and **opencode · LibraOS** and
+**Pi · LibraOS** list neither; other models stay in every agent. A thread started
+in another agent before the plan changed stops with LibraOS's message: start a
+new thread in the matching agent.
+
+The desktop app also ships Codex, so **Codex · LibraOS** needs no install. The
+first time you connect a gateway, LibraOS Next sets it up, which takes up to a
+minute and no download; your own `codex` is used instead when one is on your
+`PATH`. When it is ready, Codex becomes the default in place of Pi, unless you
+have picked a model yourself.
 
 Your own Claude Code stays apart from **Claude Code · LibraOS**, and the model
 picker names what it signs in with: a subscription in the model's badge, such

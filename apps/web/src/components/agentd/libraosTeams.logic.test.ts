@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   canOpenTeam,
   inviteButtonLabel,
+  inviteLinksText,
   isPersonalAccount,
   showsAllTeams,
   showsTeamSpend,
@@ -54,7 +55,13 @@ describe("isPersonalAccount", () => {
       isPersonalAccount(own("Plus"), {
         ...nobody,
         invites: [
-          { id: "i1", email: "a@x.com", role: "viewer", expiresAt: "2027-01-01T00:00:00Z" },
+          {
+            id: "i1",
+            email: "a@x.com",
+            role: "viewer",
+            expiresAt: "2027-01-01T00:00:00Z",
+            byLink: false,
+          },
         ],
       }),
     ).toBe(false);
@@ -111,12 +118,15 @@ describe("canOpenTeam", () => {
     expect(canOpenTeam(null, { canOpenTeam: true })).toBe(true);
   });
 
-  it("without it, is the person's own account in use, on Team and paid up", () => {
+  it("without it, is the person's own account in use, on Team or Enterprise and paid up", () => {
     for (const summary of [{}, null, undefined]) {
       expect(canOpenTeam(ownTeam, summary)).toBe(true);
       expect(canOpenTeam({ ...ownTeam, plan: "team (annual)" }, summary)).toBe(true);
+      expect(canOpenTeam({ ...ownTeam, plan: "Enterprise" }, summary)).toBe(true);
       expect(canOpenTeam({ ...ownTeam, plan: "Plus" }, summary)).toBe(false);
-      expect(canOpenTeam({ ...ownTeam, plan: "Enterprise" }, summary)).toBe(false);
+      expect(
+        canOpenTeam({ ...ownTeam, plan: "Enterprise", status: "payment_failed" }, summary),
+      ).toBe(false);
       expect(canOpenTeam({ ...ownTeam, plan: "" }, summary)).toBe(false);
       expect(canOpenTeam({ ...ownTeam, status: "payment_failed" }, summary)).toBe(false);
       expect(canOpenTeam(account("owner", "managed"), summary)).toBe(false);
@@ -137,10 +147,31 @@ describe("showsTeamSpend", () => {
 
 describe("inviteButtonLabel", () => {
   it("is singular for one address, or none typed yet, and counts two or more", () => {
-    expect(inviteButtonLabel("viewer", 0)).toBe("Invite as Viewer");
-    expect(inviteButtonLabel("viewer", 1)).toBe("Invite as Viewer");
-    expect(inviteButtonLabel("viewer", 3)).toBe("Invite 3 as Viewers");
-    expect(inviteButtonLabel("member", 1)).toBe("Invite as Member");
-    expect(inviteButtonLabel("member", 2)).toBe("Invite 2 as Members");
+    expect(inviteButtonLabel("viewer", 0, false)).toBe("Invite as Viewer");
+    expect(inviteButtonLabel("viewer", 1, false)).toBe("Invite as Viewer");
+    expect(inviteButtonLabel("viewer", 3, false)).toBe("Invite 3 as Viewers");
+    expect(inviteButtonLabel("member", 1, false)).toBe("Invite as Member");
+    expect(inviteButtonLabel("member", 2, false)).toBe("Invite 2 as Members");
+  });
+
+  it("generates links instead when the Team sends invites as links", () => {
+    expect(inviteButtonLabel("member", 0, true)).toBe("Generate invite link");
+    expect(inviteButtonLabel("viewer", 1, true)).toBe("Generate invite link");
+    expect(inviteButtonLabel("viewer", 2, true)).toBe("Generate 2 invite links");
+  });
+});
+
+describe("inviteLinksText", () => {
+  it("is one email<TAB>link line for each invite that has its link", () => {
+    expect(
+      inviteLinksText([
+        { email: "a@x.com", inviteUrl: "https://console.libraos.com/team/join?token=a" },
+        { email: "lost@x.com", inviteUrl: null },
+        { email: "b@x.com", inviteUrl: "https://console.libraos.com/team/join?token=b" },
+      ]),
+    ).toBe(
+      "a@x.com\thttps://console.libraos.com/team/join?token=a\nb@x.com\thttps://console.libraos.com/team/join?token=b",
+    );
+    expect(inviteLinksText([])).toBe("");
   });
 });

@@ -22,6 +22,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 
+import { BundledGit } from "../agentd/BundledGit.ts";
 import * as ServerConfig from "../config.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
@@ -410,6 +411,37 @@ it.effect("starts a named project as a committed repository, and suffixes a take
       }),
     ),
   ),
+);
+
+it.effect("waits for the Git the app ships before creating a named project", () =>
+  Effect.gen(function* () {
+    let ready = false;
+    yield* withScratch(
+      () =>
+        Effect.gen(function* () {
+          const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+          yield* folders.createNamedProject({ name: "Demo" });
+        }),
+      {
+        git: Layer.effect(
+          GitVcsDriver.GitVcsDriver,
+          GitVcsDriver.GitVcsDriver.pipe(
+            Effect.map((real) => ({
+              ...real,
+              execute: (input: GitVcsDriver.ExecuteGitInput) =>
+                ready ? real.execute(input) : Effect.die("git ran before it was unpacked"),
+            })),
+          ),
+        ).pipe(Layer.provide(layerRealGit)),
+      },
+    ).pipe(
+      Effect.provideService(BundledGit, {
+        settled: Effect.sync(() => {
+          ready = true;
+        }),
+      }),
+    );
+  }),
 );
 
 it.effect("creates a named project in the chosen parent and refuses a taken target", () =>
