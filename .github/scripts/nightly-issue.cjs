@@ -108,4 +108,4 @@ async function assertNightlyPassed({ github, context, sha }) {
   }
 }
 
-module.exports = { TITLE, issueBody, reportFailingNightly, assertNightlyPassed };
+module.exports = { TITLE, reportFailingNightly, assertNightlyPassed };

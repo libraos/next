@@ -10,3 +10,8 @@ runs nightly on main, on a release tag, by hand, and on a PR labeled `full-tests
 - `.github/workflows/release.yml`: a tag builds only from a commit with a passing nightly or manual full run.
 - `scripts/check-changed.ts`: its header and summary say the full suites run nightly.
 - `AGENTS.md`, `CONTRIBUTING.md`: say the tiers.
+
+Why `Unit tests (web 1/2)` was cancelled on #642 and #649: both first attempts ran exactly 30
+minutes, the job's `timeout-minutes`, sitting in `apps/web/src/components/ChatView.cloudGateway.browser.test.tsx`,
+which never finished (339 of 340 files reported). In tier 2 that shard now runs only at night; the
+hang itself is still open.

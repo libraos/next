@@ -301,6 +301,6 @@ function main() {
   for (const [key, value] of Object.entries(outputs)) console.log(`${key}=${value}`);
 }
 
-module.exports = { readWorkspace, decide, decideTier, besideTests, selectJobs };
+module.exports = { readWorkspace, decide, besideTests, selectJobs };
 
 if (require.main === module) main();
