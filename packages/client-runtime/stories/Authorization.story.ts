@@ -1,4 +1,5 @@
 import { describe, it } from "@effect/vitest";
+import { HOSTED_RELAY_ENABLED } from "@t3tools/shared/hostedRelay";
 
 import * as Story from "../testkit/story/Story.ts";
 
@@ -244,7 +245,8 @@ describe("Spec: Authorization, DPoP Renewal, and Relay Auth", () => {
     },
   );
 
-  it.effect(
+  // Hosted relay adoption is off in this build; account pairing through the LibraOS Console replaces it.
+  it.effect.skipIf(!HOSTED_RELAY_ENABLED)(
     "adopts discovered relay environments, respects removal tombstones, and resets tombstones on sign-out",
     () => {
       const discoveredBox = Story.Host.define("env-discovered", {

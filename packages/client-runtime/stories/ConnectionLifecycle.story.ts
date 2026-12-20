@@ -570,6 +570,7 @@ describe("Spec: Connection Lifecycle, Routing, Wakeups, and Registry", () => {
 
       return Story.make({
         name: "discovery-watchers-compatibility-and-wake",
+        connection: { accountPairing: true },
         initialCloudAccount: { accountId: "account-1" },
         hosts: [relayWatch, relayWake, manualNoAdopt],
       })(

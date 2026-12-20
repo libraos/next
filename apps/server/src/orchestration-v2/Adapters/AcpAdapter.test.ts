@@ -63,6 +63,7 @@ import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
+import { APP_MCP_SERVER_NAME } from "@t3tools/shared/t3McpToolPresentation";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
@@ -667,7 +668,7 @@ describe("AcpAdapter", () => {
       assert.equal(t2.terminal.status, "completed");
       assert.deepEqual(promptRuntimes, [1, 2], "the next turn runs on a fresh runtime");
       assert.include(promptTexts[1] ?? "", "<runtime_info>");
-      assert.include(promptTexts[1] ?? "", "T3 Code interaction mode: Default");
+      assert.include(promptTexts[1] ?? "", "LibraOS Next interaction mode: Default");
       assert.equal(watchedSessions.length, 2);
       assert.equal(watchedSessions[0], watchedSessions[1]);
 
@@ -968,9 +969,9 @@ describe("AcpAdapter", () => {
 
         const firstDef = yield* runTurn("/src/app.ts crashes on startup.");
         assert.equal(firstDef.textBlockCount, 2);
-        assert.include(firstDef.prompt, "T3 Code interaction mode: Default");
-        assert.notInclude(firstDef.prompt, "## T3 Code browser");
-        assert.include(firstDef.prompt, "T3 Code orchestration");
+        assert.include(firstDef.prompt, "LibraOS Next interaction mode: Default");
+        assert.notInclude(firstDef.prompt, "## LibraOS Next browser");
+        assert.include(firstDef.prompt, "LibraOS Next orchestration");
         assert.include(firstDef.prompt, "<runtime_info>");
         assert.equal(firstDef.configWriteCount, 0);
 
@@ -981,7 +982,7 @@ describe("AcpAdapter", () => {
         const firstPlan = yield* runTurn("Plan this change.", {
           runtimePolicy: { interactionMode: "plan" },
         });
-        assert.include(firstPlan.prompt, "T3 Code interaction mode: Plan");
+        assert.include(firstPlan.prompt, "LibraOS Next interaction mode: Plan");
         assert.deepEqual(firstPlan.modeSets, [planModeId]);
         assert.include(
           (yield* runTurn("Continue planning.", { runtimePolicy: { interactionMode: "plan" } }))
@@ -992,7 +993,7 @@ describe("AcpAdapter", () => {
         const restored = yield* runTurn("Implement the change.", {
           runtimePolicy: { interactionMode: "default" },
         });
-        assert.include(restored.prompt, "T3 Code interaction mode: Default");
+        assert.include(restored.prompt, "LibraOS Next interaction mode: Default");
         assert.deepEqual(restored.modeSets, [buildModeId]);
 
         const switched = yield* runTurn("Switch models.", {
@@ -1008,9 +1009,9 @@ describe("AcpAdapter", () => {
     request: string,
   ) => {
     const text = blocks[0]?.text ?? "";
-    assert.include(text, "T3 Code interaction mode: Default");
-    assert.include(text, "## T3 Code browser");
-    assert.include(text, "T3 Code orchestration");
+    assert.include(text, "LibraOS Next interaction mode: Default");
+    assert.include(text, "## LibraOS Next browser");
+    assert.include(text, "LibraOS Next orchestration");
     assert.include(text, `<user_request>\n${request}\n</user_request>`);
     assert.include(blocks[1]?.text ?? "", "<runtime_info>");
   };
@@ -2098,7 +2099,7 @@ describe("AcpAdapter", () => {
           (i) =>
             i.threadId === task?.childThreadId &&
             i.type === "dynamic_tool" &&
-            i.toolName === "t3-code.task_status",
+            i.toolName === `${APP_MCP_SERVER_NAME}.task_status`,
         ),
       );
       for (const tid of [acp.threadId, task?.childThreadId]) {
@@ -2486,8 +2487,8 @@ describe("AcpAdapter", () => {
         assert.deepEqual(
           (acp.controller().attachedInput().mcpServers ?? []).map((s) => s.name),
           includeUnbridgedHttp
-            ? ["t3-code", "linear", "local", "sentry", "notes"]
-            : ["t3-code", "local", "notes"],
+            ? [APP_MCP_SERVER_NAME, "linear", "local", "sentry", "notes"]
+            : [APP_MCP_SERVER_NAME, "local", "notes"],
         );
         assert.deepEqual(
           acp
@@ -2497,7 +2498,7 @@ describe("AcpAdapter", () => {
             ),
           Array.from({ length: noticed }, () => ({
             message:
-              "MCP servers skipped: linear, sentry\n\nThis agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. Local command servers and signed-in servers routed through the Labs MCP gateway still work.",
+              "MCP servers skipped: linear, sentry\n\nThis agent does not accept MCP servers that connect over HTTP, so LibraOS Next left them out of this session. Local command servers and servers signed in to LibraOS Next still work.",
             level: "warning" as const,
           })),
         );
@@ -3762,7 +3763,7 @@ describe("AcpAdapter", () => {
       assert.equal(forked.forkedFrom?.providerThreadId, sourceProviderThread.id);
       assert.deepEqual(forkActivation?.mcpServers, [
         {
-          name: "t3-code",
+          name: APP_MCP_SERVER_NAME,
           command: process.execPath,
           args: [
             process.argv[1] === undefined ? "t3" : NodePath.resolve(process.argv[1]),
@@ -5406,7 +5407,7 @@ describe("AcpAdapter", () => {
       assert.equal(lookups, 2);
       assert.deepEqual(
         opened.runtimeInputs[0]?.mcpServers?.flatMap((server) =>
-          "command" in server && server.name !== "t3-code" ? [server.command] : [],
+          "command" in server && server.name !== APP_MCP_SERVER_NAME ? [server.command] : [],
         ),
         ["/resolved/srv1-bin", "missing-bin"],
       );

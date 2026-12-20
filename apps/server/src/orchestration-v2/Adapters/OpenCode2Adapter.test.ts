@@ -32,7 +32,11 @@ import {
 } from "@t3tools/provider-opencode/testing";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import { makeProviderReplayGate } from "@t3tools/provider-testing/replayGate";
-import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  APP_MCP_SERVER_NAME,
+  LEGACY_APP_MCP_SERVER_NAME,
+  T3_MCP_TOOL_NAMES,
+} from "@t3tools/shared/t3McpToolPresentation";
 import {
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
@@ -112,8 +116,9 @@ const ev = (
 });
 
 const mcpRules = [
-  rule("t3-code-*", "*", "deny"),
-  rule("t3-code-c26f2f1fb6fbbcc2_*", "*", "allow"),
+  rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+  rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+  rule(`${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2_*`, "*", "allow"),
   rule("t3u-*", "*", "deny"),
 ];
 const t3Rules = [rule("*", "*", "allow"), ...mcpRules];
@@ -369,7 +374,7 @@ const withInstructions = (
         ...entries.slice(0, at),
         ...req("session.instructions.entry.put", {
           sessionID: SESSION,
-          key: "t3-code",
+          key: APP_MCP_SERVER_NAME,
           value: "<any>",
         }),
         ...entries.slice(at),
@@ -1780,7 +1785,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       assert.equal(ended.status, "failed");
       assert.equal(
         ended.failure?.message,
-        "OpenCode is waiting on a request T3 Code couldn't answer.",
+        "OpenCode is waiting on a request LibraOS Next couldn't answer.",
       );
       assert.equal(response._tag, s.outcome);
     }),
@@ -2688,7 +2693,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       Effect.gen(function* () {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
-        const server = "t3-code-c26f2f1fb6fbbcc2";
+        const server = `${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2`;
         const pages = [
           { html: "<p>orbits</p>", title: "Orbits", height: 480 },
           { html: "<p>scale</p>", title: "Scale", height: 1490 },
@@ -2905,7 +2910,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         const mcp = yield* McpProviderSessions.McpProviderSessions;
         yield* Effect.addFinalizer(() => mcp.clear(threadId));
         yield* setMcpSession(mcp);
-        const server = "t3-code-c26f2f1fb6fbbcc2";
+        const server = `${APP_MCP_SERVER_NAME}-c26f2f1fb6fbbcc2`;
         const addT3 = out("mcp.add", {
           server,
           "location[directory]": WORK,
@@ -2927,7 +2932,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             reply("mcp.add", { status: 500, body: { message: "MCP unavailable" } }),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: "t3-code",
+              key: APP_MCP_SERVER_NAME,
               value: buildRuntimeInstructions({ harness: "OpenCode", model: bigPickle.model }),
             }),
             ...promptSeq(),
@@ -2952,11 +2957,11 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         ];
         const names = yield* Effect.forEach(ids, t3McpServerName);
         for (const name of names) {
-          assert.match(name, /^t3-code-[0-9a-f]{16}$/);
+          assert.match(name, new RegExp(`^${APP_MCP_SERVER_NAME}-[0-9a-f]{16}$`));
           for (const tool of T3_MCP_TOOL_NAMES) assert.isAtMost(`${name}_${tool}`.length, 64);
         }
         assert.equal(new Set(names).size, ids.length);
-        assert.equal(names[0], "t3-code-63abb5df2b188bdd");
+        assert.equal(names[0], `${APP_MCP_SERVER_NAME}-63abb5df2b188bdd`);
         assert.equal(yield* t3McpServerName(threadId), server);
       }),
   );
@@ -3010,7 +3015,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ...addMcp("docs_wiki"),
           ...req("session.instructions.entry.put", {
             sessionID: SESSION,
-            key: "t3-code",
+            key: APP_MCP_SERVER_NAME,
             value: "<any>",
           }),
           ...promptSeq(),
@@ -3085,7 +3090,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ),
             ...req("session.instructions.entry.put", {
               sessionID: SESSION,
-              key: "t3-code",
+              key: APP_MCP_SERVER_NAME,
               value: "<any>",
             }),
             ...promptSeq(),
@@ -3772,7 +3777,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         ...promptSeq("<any>", "msg_recorded_turn_a", SESSION),
         ...req("session.instructions.entry.put", {
           sessionID: OTHER,
-          key: "t3-code",
+          key: APP_MCP_SERVER_NAME,
           value: "<any>",
         }),
         ...promptSeq("<any>", "msg_recorded_turn_b", OTHER),
@@ -3813,8 +3818,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             sessionID: FORK,
             permissions: [
               rule("*", "*", "allow"),
-              rule("t3-code-*", "*", "deny"),
-              rule("t3-code-7c81f4ba96860743_*", "*", "allow"),
+              rule(`${APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+              rule(`${LEGACY_APP_MCP_SERVER_NAME}-*`, "*", "deny"),
+              rule(`${APP_MCP_SERVER_NAME}-7c81f4ba96860743_*`, "*", "allow"),
               rule("t3u-*", "*", "deny"),
             ],
           }),
