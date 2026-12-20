@@ -1,6 +1,14 @@
 name: CI changes
 description: Decide which CI jobs a change needs. See .github/scripts/ci-changes.cjs.
 outputs:
+  tier:
+    value: ${{ steps.detect.outputs.tier }}
+  full_tests:
+    value: ${{ steps.detect.outputs.full_tests }}
+  changed_tests:
+    value: ${{ steps.detect.outputs.changed_tests }}
+  mobile_ui:
+    value: ${{ steps.detect.outputs.mobile_ui }}
   typecheck:
     value: ${{ steps.detect.outputs.typecheck }}
   build:
@@ -28,12 +36,17 @@ runs:
       shell: bash
       env:
         EVENT_NAME: ${{ github.event_name }}
+        REF: ${{ github.ref }}
         BEFORE_SHA: ${{ github.event.before }}
+        LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
       run: |
         set -uo pipefail
 
+        script=.github/scripts/ci-changes.cjs
+        tier=(--event "$EVENT_NAME" --ref "$REF" --labels "$LABELS")
+
         decide() {
-          node .github/scripts/ci-changes.cjs "$@" | tee -a "$GITHUB_OUTPUT"
+          node "$script" "${tier[@]}" "$@" | tee -a "$GITHUB_OUTPUT"
           exit "${PIPESTATUS[0]}"
         }
 
@@ -48,13 +61,18 @@ runs:
           # A pull request checks out GitHub's merge commit with fetch-depth: 2,
           # so its first parent is the base branch and the diff is the PR's change.
           base=HEAD^1
-          mode=()
-        else
+          # The base branch's copy picks the tier, so a pull request cannot pick its own.
+          if git show "$base:$script" > .github/scripts/ci-changes.base.cjs 2>/dev/null \
+            && grep -q selectJobs .github/scripts/ci-changes.base.cjs; then
+            script=.github/scripts/ci-changes.base.cjs
+          fi
+        elif [[ "$EVENT_NAME" == push && -n "$BEFORE_SHA" && ! "$BEFORE_SHA" =~ ^0+$ ]]; then
           base=$BEFORE_SHA
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$base" \
             || fail_open "Could not fetch ${base}."
-          # main keeps a full run as the backstop for anything the gate misses.
-          mode=(--full)
+        else
+          # Schedule, workflow_dispatch and tags run every suite.
+          decide
         fi
 
         # --no-renames lists a rename as its old and new path: renaming a file out
@@ -62,4 +80,5 @@ runs:
         # git from fetching file contents to score renames.
         git diff --name-only --no-renames "$base" HEAD > "$RUNNER_TEMP/changed-paths" \
           || fail_open "Could not diff against ${base}."
-        decide --paths "$RUNNER_TEMP/changed-paths" "${mode[@]}"
+        git ls-files > "$RUNNER_TEMP/tracked-paths"
+        decide --paths "$RUNNER_TEMP/changed-paths" --tracked "$RUNNER_TEMP/tracked-paths"

@@ -203,22 +203,104 @@ function decide(files, packages, full) {
   };
 }
 
+const FULL_TESTS_LABEL = "full-tests";
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|astro)$/;
+const MOBILE_UI = /^(apps\/mobile\/|scripts\/mobile-|pnpm-lock\.yaml$)/;
+
+// Tier 1 (a pull request) runs the tests beside the change; tier 2 runs every suite. A pull
+// request that edits .github/ runs tier 2: its own copy of this selection must not choose less.
+// A push to a branch is tier 1 too: main's whole suite runs at night.
+function decideTier({ event, ref = "", labels = [], files }) {
+  if (event === "push" && ref.startsWith("refs/heads/"))
+    return { tier: 1, reason: `push to ${ref}` };
+  if (event !== "pull_request") return { tier: 2, reason: `${event} ${ref}`.trim() };
+  if (labels.includes(FULL_TESTS_LABEL)) return { tier: 2, reason: `labeled ${FULL_TESTS_LABEL}` };
+  if (files === null) return { tier: 2, reason: "the change could not be read" };
+  const ci = files.find((file) => file.startsWith(".github/"));
+  if (ci) return { tier: 2, reason: `changes CI: ${ci}` };
+  return { tier: 1, reason: "pull request" };
+}
+
+// The changed test files and the ones beside a changed source file (foo.ts -> foo.test.ts,
+// foo.browser.test.tsx), as scripts/check-changed.ts selects them. `tracked` is every file in
+// the checkout; a deleted file selects nothing.
+function besideTests(files, tracked) {
+  const present = new Set(tracked);
+  const selected = new Set();
+  for (const file of files) {
+    if (!present.has(file) || !CODE_FILE.test(file)) continue;
+    if (TEST_FILE.test(file)) {
+      selected.add(file);
+      continue;
+    }
+    const prefix = file.replace(CODE_FILE, ".");
+    for (const candidate of tracked) {
+      if (
+        candidate.startsWith(prefix) &&
+        !candidate.slice(prefix.length).includes("/") &&
+        TEST_FILE.test(candidate)
+      ) {
+        selected.add(candidate);
+      }
+    }
+  }
+  // node:test files under .github/scripts run with `node --test`, not vitest.
+  const tests = [...selected].sort();
+  return {
+    vitest: tests.filter((file) => !file.startsWith(".github/")),
+    node: tests.filter((file) => file.startsWith(".github/")),
+  };
+}
+
+// What each tier runs: tier 2 every suite, tier 1 the tests beside the change and the mobile
+// UI tests when the change touches the app.
+function selectJobs({ event, ref, labels, files, tracked }) {
+  const { tier, reason } = decideTier({ event, ref, labels, files });
+  if (tier === 2 || files === null) {
+    return { tier, reason, full_tests: true, changed_tests: "", mobile_ui: true };
+  }
+  const { vitest } = besideTests(files, tracked);
+  return {
+    tier,
+    reason,
+    full_tests: false,
+    changed_tests: vitest.join(" "),
+    mobile_ui: files.some((file) => MOBILE_UI.test(file)),
+  };
+}
+
+const readLines = (file) => fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+
 function main() {
   const args = process.argv.slice(2);
-  const pathsIndex = args.indexOf("--paths");
-  const files =
-    pathsIndex === -1
-      ? null
-      : fs
-          .readFileSync(args[pathsIndex + 1], "utf8")
-          .split("\n")
-          .filter(Boolean);
-  const { affected, outputs } = decide(files, readWorkspace(), args.includes("--full"));
+  const option = (name) => {
+    const index = args.indexOf(name);
+    return index === -1 ? undefined : args[index + 1];
+  };
+  const pathsFile = option("--paths");
+  const files = pathsFile === undefined ? null : readLines(pathsFile);
+  const event = option("--event");
+  let full = args.includes("--full");
+  if (event !== undefined) {
+    const trackedFile = option("--tracked");
+    const jobs = selectJobs({
+      event,
+      ref: option("--ref"),
+      labels: (option("--labels") ?? "").split(",").filter(Boolean),
+      files,
+      tracked: trackedFile === undefined ? [] : readLines(trackedFile),
+    });
+    console.error(`Tier ${jobs.tier}: ${jobs.reason}`);
+    for (const [key, value] of Object.entries(jobs)) console.log(`${key}=${value}`);
+    full ||= jobs.tier === 2;
+  }
+  const { affected, outputs } = decide(files, readWorkspace(), full);
 
   console.error(`Affected packages: ${affected.join(", ") || "none"}`);
   for (const [key, value] of Object.entries(outputs)) console.log(`${key}=${value}`);
 }
 
-module.exports = { readWorkspace, decide };
+module.exports = { readWorkspace, decide, decideTier, besideTests, selectJobs };
 
 if (require.main === module) main();

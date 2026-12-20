@@ -52,7 +52,13 @@ If a coding agent did the work, name the model and the tool at the end of the de
 - `vp run check:changed` runs CI's fast checks for the files you changed before you push: format,
   lint, typecheck and the tests beside your changes.
 
-CI runs the full test suites, so you do not need to run them yourself. The
+CI's tests are tiered. A pull request runs tier 1: format, lint, i18n, typecheck, the web build
+and the tests beside the files it changes (the same selection as `check:changed`), plus the mobile UI
+tests when it changes `apps/mobile`. Tier 2, every test suite including the browser and mobile UI
+tests, runs each night on `main`, on a release tag, by hand, and on a pull request that has the
+`full-tests` label or changes `.github/`. A failing nightly opens an issue naming the day's merges,
+and a release is built only from a commit whose nightly passed. You do not need to run the full
+suites yourself. The
 [development runbook](docs/operations/development.md#first-checkout) explains how to set up a checkout
 and run the app.
 
