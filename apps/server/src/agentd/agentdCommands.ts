@@ -363,6 +363,13 @@ export const agentdArgs = {
     "cloud.model_access",
     source === "subscription" || source === "byok" ? source : "console",
   ],
+  // agentd checks the file (its owner, mode and what it holds) before it points at it.
+  setCloudPlanFile: (plan: "claude" | "codex", file: string) => [
+    "config",
+    "set",
+    plan === "codex" ? "cloud.codex_auth_file" : "cloud.claude_token_file",
+    absolute(file),
+  ],
   // force starts past an open task holding the directory or issue, after the person chose to.
   dispatch: (id: string, worker: AgentdWorkerTool, force: boolean, queuedCwd?: string) => [
     "handoff",

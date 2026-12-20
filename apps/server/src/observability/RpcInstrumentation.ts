@@ -329,6 +329,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentdCloudEstimate]: "agentd",
   [WS_METHODS.agentdCloudReview]: "agentd",
   [WS_METHODS.agentdCloudConfigure]: "agentd",
+  [WS_METHODS.agentdCloudPlanSetup]: "agentd",
   [WS_METHODS.agentdCloudKeyFile]: "agentd",
   [WS_METHODS.agentdCloudKeyFileFix]: "agentd",
   [WS_METHODS.agentdRepairServices]: "agentd",

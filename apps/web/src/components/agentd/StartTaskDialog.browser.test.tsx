@@ -83,6 +83,7 @@ const state = vi.hoisted(() => ({
   // Paths this connection may not check: it lacks filesystem read.
   keyFilesDenied: new Set<string>(),
   fixKeyFile: vi.fn(),
+  planSetup: vi.fn(),
   tasks: vi.fn(),
   // The synced task list, as its subscription last answered.
   rows: [] as Array<{
@@ -146,6 +147,7 @@ vi.mock("~/lib/agentdState", async () => {
       cloudGitHubConnect: { permissionAtom: () => allowed, label: "github-connect" },
       cloudGitHubWait: { label: "github-wait" },
       cloudKeyFileFix: { permissionAtom: () => allowed },
+      cloudPlanSetup: { permissionAtom: () => allowed },
       setGitIdentity: { permissionAtom: () => allowed },
       connectAgent: { permissionAtom: () => allowed },
     },
@@ -234,6 +236,7 @@ vi.mock("~/lib/agentdState", async () => {
     },
     useAgentdCommands: () => ({
       cloudKeyFileFix: state.fixKeyFile,
+      cloudPlanSetup: state.planSetup,
       retryStart: state.retryStart,
       setGitIdentity: state.setGitIdentity,
     }),
@@ -365,6 +368,7 @@ function setup(
   state.keyFiles = {};
   state.keyFilesDenied = new Set();
   state.fixKeyFile.mockReset();
+  state.planSetup.mockReset();
   state.tasks.mockReset();
   state.rows = [];
   state.rowListeners.clear();
@@ -3127,6 +3131,70 @@ it("says how to set up a plan with no credential, and starts with a chosen file"
         codexAuthFile: "/home/me/.codex/auth.json",
       },
     },
+  });
+});
+
+it("sets a plan up from the dialog: a pasted Claude token sent once, a ChatGPT sign-in found", async () => {
+  setup("feature/export");
+  const auth = "C:\\Users\\me\\.codex\\auth.json";
+  const token = `sk-ant-oat01-${"a".repeat(40)}`;
+  state.cloud = cloudReady({
+    subscription: {
+      claude: plan({ configured: false, valid: null }),
+      codex: plan({ configured: false, valid: null }),
+      // A Windows server that sets plans up.
+      setupUnavailable: true,
+      planSetup: true,
+      codexSignIn: auth,
+    },
+  });
+  const refusal = "error: cloud.claude_token_file must hold the token from claude setup-token";
+  state.planSetup
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValue(AsyncResult.success({}));
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await page.getByRole("combobox", { name: "Model access" }).click();
+  await page.getByRole("option", { name: "Your subscription" }).click();
+  await expect.element(page.getByText(/claude setup-token$/)).toBeVisible();
+  await expect.element(page.getByText(/isn’t available on Windows/)).not.toBeInTheDocument();
+  const paste = page.getByLabelText("Paste the token it prints");
+  await expect.element(paste).toHaveAttribute("type", "password");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeDisabled();
+  await userEvent.fill(paste, token);
+  await save.click();
+  // Cleared once sent, whatever agentd answers; its refusal is shown as said.
+  await expect.element(paste).toHaveValue("");
+  await expect.element(page.getByText(refusal)).toBeVisible();
+  expect(state.cloudRefresh).not.toHaveBeenCalled();
+  await userEvent.fill(paste, token);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(paste).toHaveValue("");
+  expect(state.planSetup).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: { plan: "claude", token },
+  });
+  await expect.poll(() => state.cloudRefresh.mock.calls.length).toBeGreaterThan(0);
+  await expect.element(page.getByText(token)).not.toBeInTheDocument();
+
+  // ChatGPT: the sign-in Codex saved is offered in place of codex login, its path never sent.
+  await page.getByRole("combobox", { name: "Plan" }).click();
+  await page.getByRole("option", { name: "ChatGPT (Codex)" }).click();
+  await expect
+    .element(page.getByText(/^Codex has a sign-in saved on that machine, in /))
+    .toHaveTextContent(
+      `Codex has a sign-in saved on that machine, in ${auth}. LibraOS Engine checks that it’s a ChatGPT sign-in.`,
+    );
+  await expect.element(page.getByText(/codex login$/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Use this sign-in" }).click();
+  expect(state.planSetup).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: { plan: "codex" },
   });
 });
 

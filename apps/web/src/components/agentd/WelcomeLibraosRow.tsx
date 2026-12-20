@@ -23,14 +23,17 @@ import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 /**
  * The welcome page's LibraOS row, shaped like an agent row: the account (cloud workers, every
  * device, models with nothing to install), not a preferred agent. Sign in starts the browser
- * sign-in at once; Manage leads to the Gateway screen.
+ * sign-in at once; Manage leads to the Gateway screen. `chatOnly` is the non-developer setup: it
+ * names only the bundled Pi, never a coding agent.
  */
 export function WelcomeLibraosRow({
   environmentId,
   gatewayLink,
+  chatOnly = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly gatewayLink: ReactElement;
+  readonly chatOnly?: boolean;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -40,7 +43,12 @@ export function WelcomeLibraosRow({
   const buying = useBuyLibraosCredits(credits.environmentId);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const settings = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.settings;
-  const ready = libraosReadyAgents(providers, settings, resolveProviderInstanceDisplayName);
+  const ready = libraosReadyAgents(
+    providers,
+    settings,
+    resolveProviderInstanceDisplayName,
+    chatOnly,
+  );
   const connection = libraosConnection(gateway);
   const balance = libraosBalance(credits, credits.data?.plan != null);
   const member = useLibraosMemberLines(credits.data);
@@ -154,7 +162,7 @@ export function WelcomeLibraosRow({
         <div role="status" className="space-y-0.5">
           {lines}
         </div>
-        {ready.othersReady ? (
+        {ready.othersReady && !chatOnly ? (
           <Line>{gt`Agents you already use keep their own sign-in and billing.`}</Line>
         ) : null}
       </div>

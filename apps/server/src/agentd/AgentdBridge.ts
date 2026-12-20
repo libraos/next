@@ -56,6 +56,8 @@ import {
   type AgentdCloudReposInput,
   type AgentdCloudConfigureInput,
   type AgentdCloudConfigured,
+  type AgentdCloudPlanSetupInput,
+  type AgentdCloudPlanSetupResult,
   type AgentdCloudKeyFileCheck,
   type AgentdCloudKeyFileInput,
   type AgentdServicesProblem,
@@ -141,6 +143,7 @@ import { makeConfigFiles } from "./agentConfigs/configFileWrite.ts";
 import { makeClaudeTrust, projectFolder } from "./claudeTrust.ts";
 import { makeCloudKeyFile } from "./cloudKeyFile.ts";
 import { makeCheckProgram } from "./checkProgram.ts";
+import { makeCloudPlanFiles } from "./cloudPlanFiles.ts";
 import { AGENTD_SKILLS, workerSkillsDirectories } from "./skillCatalog.ts";
 import {
   estimateType,
@@ -262,6 +265,10 @@ export class AgentdBridge extends Context.Service<
     readonly cloudConfigure: (
       input: AgentdCloudConfigureInput,
     ) => Effect.Effect<AgentdCloudConfigured, AgentdError>;
+    /** A pasted Claude token saved privately, or Codex's own auth.json, set as agentd's plan file. */
+    readonly cloudPlanSetup: (
+      input: AgentdCloudPlanSetupInput,
+    ) => Effect.Effect<AgentdCloudPlanSetupResult, AgentdError>;
     /** A chosen key file's provider and privacy; with makePrivate, chmod 600 first. */
     readonly cloudKeyFile: (
       input: AgentdCloudKeyFileInput,
@@ -567,6 +574,15 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         Effect.orElseSucceed(() => null),
       ),
     bundled: env.AGENTD_DESKTOP_BUNDLED === "1",
+    planFiles: makeCloudPlanFiles({
+      fs,
+      path: pathService,
+      runProcess: runner.run,
+      platform,
+      home: skillHost.home || null,
+      env,
+      username: hostUser,
+    }),
   });
 
   const workspaces = makeWorkspaces({ binary, runProcess: runner.run });
@@ -1562,6 +1578,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
     scheduleAction: schedules.act,
     cloudReview,
     cloudConfigure: cloud.cloudConfigure,
+    cloudPlanSetup: cloud.cloudPlanSetup,
     cloudKeyFile,
     repairServices: repairAgentdServices,
     taskDefaults,
