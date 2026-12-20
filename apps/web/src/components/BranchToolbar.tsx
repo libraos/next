@@ -301,8 +301,10 @@ const RunContextSelector = memo(function RunContextSelector({
     mode !== "machine" && offersWorkspaceModes && (mode === "toolbar" || !forceNewWorktree);
   const isLocked =
     envLocked || (mode === "machine" ? !showMachineMenu : envModeLocked || !showWorkspaceMenu);
-  const showEnvironmentIndicator = mode === "machine" || (mode === "toolbar" && showToolbarMachine);
-  const machineLabel = autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`;
+  const showEnvironmentIndicator =
+    mode === "machine" || (mode === "toolbar" && (showToolbarMachine || chosenEntry !== undefined));
+  const machineLabel =
+    chosenEntry?.label ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`;
   const context = showEnvironmentIndicator ? machineLabel : workspaceLabel;
   const panelLabel = isPanel ? gt`Run context: ${{ context }}` : undefined;
   const workspacePath =
@@ -412,7 +414,7 @@ const RunContextSelector = memo(function RunContextSelector({
         aria-label={panelLabel}
         data-composer-context-control
         data-composer-shortcut={[
-          showMachineMenu && showEnvironmentPicker ? "composer.host" : "",
+          showMachineMenu ? "composer.host" : "",
           showWorkspaceMenu && !envModeLocked ? "composer.workspace" : "",
         ].join(" ")}
       >

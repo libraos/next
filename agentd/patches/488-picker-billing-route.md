@@ -14,7 +14,7 @@ Ours: `agentd/patches/488-picker-billing-route.md`. See [the December 20 sync](s
 - `packages/client-runtime/src/providerSubProviders.test.ts` — Subscription, metered and unknown routes.
 - `apps/web/src/components/chat/ModelListRow.tsx` — Included / Metered badge with a tooltip naming the account. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — Passes each source's billing route to its rows. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — A Claude Team row reads Included, a LibraOS Gateway row Metered.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — A Claude Team row reads Included, a LibraOS Gateway row Metered. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/components/chat/ComposerModelEffort.tsx` — Tooltips on Standard, Fast and Ultracode. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ComposerModelEffort.browser.test.tsx` — The three tooltips. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 - `apps/web/src/i18n/translations/de.json` — Billing badge and speed copy in German. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

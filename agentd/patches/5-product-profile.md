@@ -4,7 +4,7 @@ The profile controls what AgentD Desktop and its web UI show, not what a connect
 
 Windows and Linux use the same UI flags and URL routes; no filesystem paths, shell commands, or native code changed. Browser checks ran on Linux, not on Windows.
 
-- `apps/web/src/productProfile.ts` — one switch per area. Everything is on again except `guestLinks` (guests arrive through the hosted relay) and `mobileApp` (its buttons open T3 Code's store listings).
+- `apps/web/src/productProfile.ts` — one switch per area. Everything is on again except `guestLinks` (guests arrive through the hosted relay) and `mobileApp` (its buttons open T3 Code's store listings). The December 20 sync gives the disabled store links a separate build-time flag.
 - `apps/web/src/state/environments.ts` — combines the existing sidebar availability checks with the profile, without touching shared sidebar code or changing server capabilities. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/CommandPalette.tsx` — filters optional navigation and related thread actions, including Share with guest (`guestLinks`), without replacing existing permission checks. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/CommandPalette.composition.browser.test.tsx` — checks that a capable environment does not expose hidden actions and Usage stays available. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

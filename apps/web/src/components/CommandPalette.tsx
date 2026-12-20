@@ -1246,6 +1246,12 @@ function OpenCommandPaletteDialog(props: {
     viewGeneration.current += 1;
     browseNavigation.invalidate();
     setPendingBrowseItemValue(null);
+    if (isChoosingNewProjectFolder) {
+      setIsChoosingNewProjectFolder(false);
+      dispatchSearch({ type: "back" });
+      setHighlightedItemValue(null);
+      return;
+    }
     cloneLookupGeneration.current += 1;
     setIsRemoteProjectLookingUp(false);
     setAddProjectCloneFlow(null);

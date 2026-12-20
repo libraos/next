@@ -8,7 +8,7 @@ A source counts as missing its agent when it is a gateway instance that is turne
 
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — List a gateway source whose agent is missing as a disabled "needs <agent>" source of a shared model, refuse picking it, and show a notice with an Install action. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ModelListRow.tsx` — A hover source choice can be disabled, with its reason as the title. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — A gateway source with no Claude Code shows as needing it, cannot be picked, and Install opens the welcome page.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — A gateway source with no Claude Code shows as needing it, cannot be picked, and Install opens the welcome page. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/i18n/translations/*.json` (all ten locales) — The "needs <agent>", notice and "(not installed)" strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — A gateway's source needs its agent installed; the picker says so and offers Install.
 

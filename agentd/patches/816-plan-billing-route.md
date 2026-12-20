@@ -17,7 +17,7 @@ Ours: `agentd/patches/816-plan-billing-route.md`, `apps/web/src/components/agent
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — Reads the plan when a Gateway source is listed and passes it to the routes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ComposerModelEffort.tsx` — Route-aware Standard / Fast tooltips and the billing line in the picker footer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ComposerControlsBar.tsx` — Passes the selected source and environment to the picker footer.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — The plan badge and its tooltip, the Gateway's credits tooltip.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — The plan badge and its tooltip, the Gateway's credits tooltip. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/components/chat/ComposerModelEffort.browser.test.tsx` — Fast tooltip and billing line for each route. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 - `apps/web/src/i18n/translations/de.json` — Plan badge, billing line and speed copy in German. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/en.json` — Plan badge, billing line and speed copy in English. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

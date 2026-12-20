@@ -304,6 +304,16 @@ function setup(input: {
   state.folder = input.folder;
   state.pullRequests = input.pullRequests ?? [];
   state.issues = input.issues ?? [];
+  state.checkpoints = input.checkpoints ?? [];
+  state.repositoryIdentity = input.repositoryIdentity ?? null;
+  state.projection = input.projection ?? null;
+  state.tasks = input.tasks ?? null;
+  state.taskDetail = input.taskDetail ?? null;
+  state.stopTask.mockReset();
+  state.approvals = input.approvals ?? [];
+  state.answerApproval.mockClear();
+  useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
+  useDiffPanelStore.setState({ byThreadKey: {} });
   state.hasServerThread = input.hasServerThread ?? true;
   state.statusAtom = input.repo
     ? Atom.make(
@@ -437,7 +447,12 @@ function Panel({
           onAddProjectScript={scriptResult}
           onUpdateProjectScript={scriptResult}
           onDeleteProjectScript={scriptResult}
-          usage={{} as never}
+          usage={{
+            providerInstanceId: null,
+            model: null,
+            sources: [],
+            contextWindow: fixture.contextWindow,
+          }}
           taskList={null}
         />
       </ChatCanvasContext>
@@ -640,7 +655,7 @@ it("opens the latest diff for a repeated output and offers the rest beyond eight
   });
   await using _screen = await render(<Panel fixture={fixture} />);
   const context = page.getByRole("region", { name: "Context" });
-  await expect.element(context.getByText("25% used")).toBeVisible();
+  await expect.element(context.getByLabelText("Context: 25% used")).toBeVisible();
   await expect.element(context.getByText("25k / 100k")).toBeVisible();
   const outputs = page.getByRole("region", { name: "Outputs" });
   const rows = outputs.getByRole("button", { name: /^Open diff for / });

@@ -340,7 +340,7 @@ Upstream T3 Code names still showed to agents (tool names), in the CLI, in T3 Co
 - `apps/server/src/preview/ServerBrowser.ts` — app tool names without `t3_`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/CodexAuthCallbackPage.ts` — brand on the sign-in callback page reads AgentD Desktop.
 - `apps/server/src/provider/CodexChatGptAuth.ts` — "AgentD Desktop" for "T3 Code". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/provider/CodexDeveloperInstructions.test.ts` — app tool names without `t3_`.
+- `apps/server/src/provider/CodexDeveloperInstructions.test.ts` checks the registered tool names and LibraOS work guidance after the December 20 sync.
 - `apps/server/src/provider/CodexManagedRuntime.ts` — visible text without T3. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/CodexProvider.ts` — "AgentD Desktop" for "T3 Code". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/Drivers/ClaudeHome.ts` — MCP server/client name `agentd-desktop`; "AgentD Desktop" for "T3 Code".

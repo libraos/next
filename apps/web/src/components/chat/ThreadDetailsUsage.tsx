@@ -379,59 +379,55 @@ function ContextUsageRow({ usage }: { readonly usage: ContextWindowSnapshot }) {
   const locale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
   return (
-    <ThreadDetailsSection
-      headingId="thread-details-context-heading"
-      title={gt`Context window`}
-      showHeading={false}
+    <div
+      className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs"
       data-thread-details-compact-rows
     >
-      <div className="grid grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
-        <UsageRow
-          label={gt({ context: "context window row label" })`Context`}
-          fill={used}
-          tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
-          tick={tick}
-          muted
-          value={
-            maxTokens !== null
-              ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
-              : usedTokens
-          }
-          ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
-          tooltip={
-            <>
-              <span className="text-foreground">
-                {used !== null
-                  ? gt`Context: ${{ used }}% used`
-                  : gt`Context: ${{ usedTokens }} tokens used`}
+      <UsageRow
+        label={gt({ context: "context window row label" })`Context`}
+        fill={used}
+        tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
+        tick={tick}
+        muted
+        value={
+          maxTokens !== null
+            ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
+            : usedTokens
+        }
+        ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
+        tooltip={
+          <>
+            <span className="text-foreground">
+              {used !== null
+                ? gt`Context: ${{ used }}% used`
+                : gt`Context: ${{ usedTokens }} tokens used`}
+            </span>
+            {maxTokens !== null ? (
+              <span className="text-muted-foreground">
+                {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
               </span>
-              {maxTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
-                </span>
-              ) : null}
-              {inputTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {cachedInputTokens !== null && cachedInputTokens > 0
-                    ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
-                    : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
-                </span>
-              ) : null}
-              {outputTokens !== null ? (
-                <span className="text-muted-foreground">
-                  {gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}
-                </span>
-              ) : null}
-              {threshold !== null && threshold > 0 ? (
-                <span className="text-muted-foreground">
-                  {formatContextWindowCompactionMessage(threshold, m, locale)}
-                </span>
-              ) : null}
-            </>
-          }
-        />
-      </div>
-    </ThreadDetailsSection>
+            ) : null}
+            {inputTokens !== null ? (
+              <span className="text-muted-foreground">
+                {cachedInputTokens !== null && cachedInputTokens > 0
+                  ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
+                  : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
+              </span>
+            ) : null}
+            {outputTokens !== null ? (
+              <span className="text-muted-foreground">
+                {gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}
+              </span>
+            ) : null}
+            {threshold !== null && threshold > 0 ? (
+              <span className="text-muted-foreground">
+                {formatContextWindowCompactionMessage(threshold, m, locale)}
+              </span>
+            ) : null}
+          </>
+        }
+      />
+    </div>
   );
 }
 

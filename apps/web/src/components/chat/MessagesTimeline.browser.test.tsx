@@ -1523,7 +1523,12 @@ describe("MessagesTimeline citations", () => {
       />,
     );
     const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
-    await vi.waitFor(() => expect(viewport.scrollTop).toBeGreaterThan(0));
+    await vi.waitFor(() => {
+      expect(viewport.scrollTop).toBeGreaterThan(100);
+      expect(
+        viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop,
+      ).toBeLessThanOrEqual(1);
+    });
     const start = viewport.scrollTop;
     const reached: WheelEvent[] = [];
     const record = (event: WheelEvent) => reached.push(event);

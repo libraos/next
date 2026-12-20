@@ -19,6 +19,7 @@ import {
 } from "./ui/alert-dialog";
 import { Button } from "./ui/button";
 import { DialogWindow } from "./DialogWindow";
+import { WorktreeLayoutCommandFiles } from "./agentd/WorktreeLayoutCommandFiles";
 
 export const WORKTREE_LAYOUT_COMMAND_LABELS: Record<WorktreeLayoutCommandKind, string> = {
   create: msg("Runs when a worktree thread starts, and when its folder is restored"),
@@ -68,6 +69,7 @@ export function WorktreeLayoutApprovalDialogHost() {
                   <pre className="max-h-48 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-md border bg-muted/40 px-3 py-2 font-mono text-xs">
                     {command.command}
                   </pre>
+                  <WorktreeLayoutCommandFiles files={command.files} />
                 </div>
               ))}
             </div>

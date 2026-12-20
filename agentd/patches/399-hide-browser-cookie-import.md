@@ -7,7 +7,7 @@ If it comes back: one chosen site at a time, saying that agents in that profile 
 - `apps/desktop/src/agentd/productProfile.ts` (new) — the desktop's profile: `browserCookieImport: false`.
 - `apps/desktop/src/ipc/DesktopIpcHandlers.ts` — registers `desktop:preview-import-sources` and `desktop:preview-import-cookies` only when the profile allows the import, so the renderer cannot start it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/src/ipc/DesktopIpcHandlers.test.ts` (new) — the two channels are not registered; other preview channels are. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/productProfile.ts` — `browserCookieImport: false`.
+- `apps/web/src/productProfile.ts` — `browserCookieImport: false`. The December 20 sync gives the disabled store links a separate build-time flag.
 - `apps/web/src/components/settings/IntegrationsSettings.tsx` — Add profile has no Import from group and does not list browsers while the profile hides the import. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/IntegrationsSettings.browser.test.tsx` — Add profile offers Blank profile and no Import from.
 - `docs/user/browser-import.md` — removed.

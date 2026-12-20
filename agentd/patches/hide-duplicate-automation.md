@@ -22,7 +22,7 @@ The shared product profile disables scheduled tasks and app-managed delegation w
 - `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.test.ts`: Verify Engine guidance for shared Codex sessions and after compaction. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
 - `apps/server/src/orchestration-v2/runtimeLayer.ts`: Supply the profile-selected schedule service without changing the shared workflow scheduler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/AgentContextBudget.test.ts`: Exclude tools the shipped profile does not advertise from the measured budget. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/provider/CodexDeveloperInstructions.test.ts`: Verify separate Engine, native subagent, and thread guidance.
+- `apps/server/src/provider/CodexDeveloperInstructions.test.ts` verifies separate Engine, native subagent and thread guidance with the tool names registered after the December 20 sync.
 - `apps/server/src/provider/agentContextBudget.json`: Record the smaller provider prompt and tool catalog budgets. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/scheduledTasks/ScheduledTaskService.interval.test.ts`: Verify that an existing due schedule and pending webhook delivery remain unchanged. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/MessagesTimeline.browser.test.tsx`: Verify that an old prompt stays readable without exposing the saved schedule. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
@@ -33,7 +33,7 @@ The shared product profile disables scheduled tasks and app-managed delegation w
 - `apps/web/src/components/chat/threadDetailsItems.test.ts`: Verify that a saved preference cannot surface the hidden panel. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/settingsScopeNavigation.test.ts`: Verify direct schedule links redirect in the shipped profile. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/settingsSearch.test.ts`: Verify that schedule pages and keywords are absent from search. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/productProfile.ts`: Use the shared schedule flag in both web and desktop renderers.
+- `apps/web/src/productProfile.ts`: Use the shared schedule flag in both web and desktop renderers. The December 20 sync gives the disabled store links a separate build-time flag.
 - `docs/user/README.md`: Remove schedules from the Next feature index.
 - `docs/user/managed-policy.md`: Explain the webhook policy for the still-available Workflows feature. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/multi-repo-projects.md`: Remove app-managed delegation from the worktree setup examples. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -12,7 +12,7 @@ Ours: `packages/client-runtime/src/providerSubProviders.test.ts`, `apps/web/src/
 - `apps/web/src/components/chat/ModelMentionChip.tsx` — A model chip's popover names the maker.
 - `apps/web/src/components/chat/composerModelMentions.ts` — An `@` menu model item names the maker. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/ProviderModelsSection.tsx` — A Settings model row names the maker, and shows it once: the 2026-12-02 sync had left four more copies beside the row's buttons. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Section titles and row text for mixed-case and unknown families; picking a row sends its raw id.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Section titles and row text for mixed-case and unknown families; picking a row sends its raw id. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/components/settings/ProviderModelsSection.browser.test.tsx` — A Settings row names its maker once. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx` — A family heading in the mobile picker shows the maker name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/features/threads/ThreadSettingsRows.shared.tsx` — A mobile model row's subtitle and accessibility label name the maker. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

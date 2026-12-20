@@ -3361,6 +3361,11 @@ export default function ChatView(props: ChatViewProps) {
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
   });
+  const prepareCloudTargetForSend = (sentWith: ModelSelection | null) =>
+    runOnSend.intercept(sentWith) || wakeOnSend.intercept();
+  const onWakeForSend = useStableCallback(() =>
+    prepareCloudTargetForSend(composerRef.current?.getSendContext().selectedModelSelection ?? null),
+  );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
@@ -3917,11 +3922,7 @@ export default function ChatView(props: ChatViewProps) {
   const onWorktreeSetupWorkLocallyStable = useStableCallback(onWorktreeSetupWorkLocally);
   const onComposerSendStable = useStableCallback((...args: Parameters<typeof onSend>) => {
     const sentWith = composerRef.current?.getSendContext().selectedModelSelection ?? null;
-    if (
-      runOnSend.intercept(sentWith) ||
-      wakeOnSend.intercept() ||
-      gatewayOnSend.intercept(sentWith)
-    )
+    if (prepareCloudTargetForSend(sentWith) || gatewayOnSend.intercept(sentWith))
       return args[0]?.preventDefault();
     noteThreadSend(activeThreadRef, isWorking);
     return onSend(...args);
@@ -4822,6 +4823,7 @@ export default function ChatView(props: ChatViewProps) {
                                 onPageScrollRelease={onComposerPageScrollReleaseStable}
                                 onCompactContext={onComposerCompactContextStable}
                                 onSend={onComposerSendStable}
+                                onWakeForSend={wakeOnSend.sendWakes ? onWakeForSend : undefined}
                                 onSteerNextQueuedMessage={steerNextQueuedMessageStable}
                                 captureDetachedSend={captureDetachedSend}
                                 onResume={onComposerResumeStable}

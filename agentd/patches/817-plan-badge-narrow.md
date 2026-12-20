@@ -7,7 +7,7 @@ Ours: `agentd/patches/817-plan-badge-narrow.md`. See [the December 20 sync](sync
 ## Upstream files changed
 
 - `apps/web/src/components/chat/ModelListRow.tsx` — The plan badge's label is **Plan**. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Model names stay whole beside the plan badge at 420 px, in English and German.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Model names stay whole beside the plan badge at 420 px, in English and German. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/i18n/translations/de.json` — Plan badge label in German. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/en.json` — Plan badge label in English. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/es.json` — Plan badge label in Spanish. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

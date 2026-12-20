@@ -6,7 +6,7 @@ import {
   ServerConfig,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -97,13 +97,14 @@ function pickerRegistry(
           },
         }),
   });
-  const configAtom = serverEnvironment.configValueAtom(environmentId);
-  const registry = stack.adopt(
-    AtomRegistry.make({ initialValues: [[configAtom, config, { skipInitialRun: true }]] }),
-    (registry) => registry.dispose(),
+  const configAtom = Atom.make<ServerConfig | null>(config);
+  const readConfig = serverEnvironment.configValueAtom;
+  stack.use(
+    vi
+      .spyOn(serverEnvironment, "configValueAtom")
+      .mockImplementation((id) => (id === environmentId ? configAtom : readConfig(id))),
   );
-  stack.defer(registry.mount(configAtom));
-  return registry;
+  return stack.adopt(AtomRegistry.make(), (registry) => registry.dispose());
 }
 
 function provider(

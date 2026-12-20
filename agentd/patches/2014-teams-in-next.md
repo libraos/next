@@ -24,7 +24,7 @@ Upstream files changed:
 - `apps/web/src/components/CommandPalette.tsx` — Pushes Switch team. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/CommandPalette.composition.browser.test.tsx` — Stubs Switch team. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — LibraOS models unavailable while the account in use has none, with the line and Switch team. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — That state.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — That state. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/components/chat/ChatBannerLane.tsx` — A turn refused for want of a seat shows the same line, no raw code.
 - `apps/web/src/components/settings/settingsSearch.ts` — Settings → Team is Teams; its search words. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/*.json` — The new strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

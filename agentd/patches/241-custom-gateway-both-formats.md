@@ -10,7 +10,7 @@
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — Keep the full Claude Code label for a single source and use the existing gateway-first labels and hover choices for shared models. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ModelListRow.tsx` — Give source labels space to show the gateway name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ProviderModelPicker.tsx` — Identify the Claude Code or Codex source in the composer when custom gateways are configured. A long gateway name is cut before the model name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Verify the picker distinguishes built-in Claude Code and gateway-backed agents on a shared model.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Verify the picker distinguishes built-in Claude Code and gateway-backed agents on a shared model. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/i18n/translations/de.json` — Translate the format, save confirmation, and Claude source labels. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/en.json` — Extract the format, save confirmation, and Claude source labels. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/es.json` — Translate the format, save confirmation, and Claude source labels. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

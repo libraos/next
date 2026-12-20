@@ -128,6 +128,7 @@ it("offers Background tasks in both launchers and opens it from the add menu", a
       surfaces.find((surface) => surface.id === activeSurfaceId) ?? DIFF_SURFACE,
       surfaces,
       {
+        activeSurfaceId,
         onAddBackgroundTasks: () => openBackgroundTasks(threadRef),
         backgroundTasksAvailable: true,
         children: <BackgroundTasksPane threadRef={threadRef} />,

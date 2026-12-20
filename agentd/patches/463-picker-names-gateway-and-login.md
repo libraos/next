@@ -9,7 +9,7 @@ Ours: `agentd/patches/463-picker-names-gateway-and-login.md`. See [the December 
 - `packages/client-runtime/src/providerSubProviders.ts` — Adds `gatewayNameOfInstance`, `subProviderSectionTitle` and `providerSourceLabel`.
 - `packages/client-runtime/src/providerSubProviders.test.ts` — Section titles and Claude source labels.
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — Family titles name the gateway; a Claude source names its sign-in. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Custom-gateway titles carry the gateway's name; LibraOS Gateway titles and the built-in agent's "Claude Pro".
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Custom-gateway titles carry the gateway's name; LibraOS Gateway titles and the built-in agent's "Claude Pro". The December 20 sync supplies a stable environment policy fixture.
 - `apps/mobile/src/lib/modelOptions.ts` — A Claude agent's provider label names its sign-in. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/lib/modelOptions.test.ts` — The built-in agent's label for a Claude Max login and for a Gateway key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx` — A gateway's family heading names the gateway. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

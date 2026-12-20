@@ -60,7 +60,7 @@ import {
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { isElectron } from "../../env";
-import { productProfile } from "~/productProfile";
+import { mobileAppStoreLinksEnabled, productProfile } from "~/productProfile";
 import { buildHostedChannelSelectionUrl, type HostedAppChannel } from "../../hostedPairing";
 import {
   readAppearanceModePreference,
@@ -2803,7 +2803,7 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
-        {productProfile.mobileApp ? <MobileAppSettingsRow /> : null}
+        {mobileAppStoreLinksEnabled ? <MobileAppSettingsRow /> : null}
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}

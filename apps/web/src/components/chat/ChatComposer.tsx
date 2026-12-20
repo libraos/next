@@ -361,6 +361,7 @@ import { usePanelAnimationSettings } from "../../panelAnimations";
 import { readHostEnvironmentId } from "../../state/primaryEnvironment";
 import {
   readEnvironmentScope,
+  readEnvironmentScopeDenied,
   readPreparedConnection,
   useEnvironmentScope,
   usePreparedConnection,
@@ -614,6 +615,7 @@ export interface ChatComposerProps {
     dispatchMode?: ComposerDispatchMode,
     submissionIntent?: ComposerSubmissionIntent,
   ) => void;
+  onWakeForSend?: (() => boolean) | undefined;
   onSteerNextQueuedMessage: () => boolean;
   captureDetachedSend?: () => (
     e?: { preventDefault: () => void },
@@ -801,6 +803,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     onPageScrollRelease,
     onCompactContext,
     onSend,
+    onWakeForSend,
     onSteerNextQueuedMessage,
     captureDetachedSend,
     onResume,
@@ -2992,10 +2995,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       });
       return false;
     }
+    const canOperate = readEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
+    const canQueueWake =
+      !canOperate &&
+      onWakeForSend !== undefined &&
+      !activePendingProgress &&
+      !readEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
     if (
       (activePendingProgress?.isLastQuestion && otherQuestionVoiceActive) ||
       submissionBlocked ||
-      !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)
+      (!canOperate && !canQueueWake)
     ) {
       event?.preventDefault();
       return false;
@@ -3049,6 +3058,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       submissionTarget,
       event,
       onSend: (sendEvent) => {
+        if (!canOperate) {
+          sendEvent?.preventDefault();
+          return canQueueWake && onWakeForSend();
+        }
         providerInputRejectedRef.current = false;
         onSend(
           sendEvent,

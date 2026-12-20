@@ -290,10 +290,13 @@ export function WelcomePage({
     void projectImport.runImport(selected);
   };
   const cancelable = onCancel !== undefined;
-  const cancel = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  const leaveImportReview = () => {
     if (isImporting || holdPageRef.current) return;
     onCancel?.();
+  };
+  const cancel = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    leaveImportReview();
   });
   // On window so popups and the sign-in terminal, which handle Escape on document, go first.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for Escape anywhere on the page, including with nothing focused
@@ -388,7 +391,12 @@ export function WelcomePage({
                       agentReady={agentReady}
                       agentsId={agentsId}
                     />
-                    <div className="mt-7 flex justify-center">
+                    <div className="mt-7 flex justify-center gap-2">
+                      {cancelable ? (
+                        <Button variant="ghost" disabled={isImporting} onClick={leaveImportReview}>
+                          <T>Back</T>
+                        </Button>
+                      ) : null}
                       <Button
                         ref={continueRef}
                         disabled={!agentReady || isImporting}

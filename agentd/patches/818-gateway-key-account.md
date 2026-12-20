@@ -15,7 +15,7 @@ Ours: `agentd/patches/818-gateway-key-account.md`, `apps/web/src/components/agen
 - `apps/web/src/lib/libraosGatewayState.ts` — `useLibraosGateway` can stay idle.
 - `apps/web/src/components/chat/ModelListRow.tsx` — Neutral **Gateway** badge and its tooltip. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — Reads the sign-in only when a `libraos*` agent is listed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — No plan badge on a custom gateway, a built-in agent at the Gateway or a pasted key.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — No plan badge on a custom gateway, a built-in agent at the Gateway or a pasted key. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/components/chat/ComposerModelEffort.browser.test.tsx` — Footer line and Fast tooltip for a custom gateway and a pasted key. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 - `apps/web/src/i18n/translations/de.json` — Badge tooltip and footer line in German. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/en.json` — Badge, tooltip and footer line in English. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

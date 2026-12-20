@@ -14,7 +14,7 @@ Ours: `agentd/patches/862-subscription-badge-name.md`. See [the December 20 sync
 - `packages/client-runtime/src/providerSubProviders.test.ts` — Subscription names for Claude and ChatGPT sign-ins, none without a name or a subscription.
 - `apps/web/src/components/chat/ModelListRow.tsx` — The subscription badge shows the name or the fallback, cut off at a width cap; the source can shrink to its dot. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ModelPickerContent.tsx` — Passes each source's subscription name; a row beside that badge leaves it out of its source. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Named badges and the fallback, the source without the name, model names whole beside **Claude Max** at 420 px.
+- `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — Named badges and the fallback, the source without the name, model names whole beside **Claude Max** at 420 px. The December 20 sync supplies a stable environment policy fixture.
 - `apps/web/src/i18n/translations/de.json` — Fallback badge word in German; drops **Included**. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/en.json` — Fallback badge word in English; drops **Included**. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/i18n/translations/es.json` — Fallback badge word in Spanish; drops **Included**. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
