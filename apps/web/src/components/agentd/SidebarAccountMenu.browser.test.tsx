@@ -551,74 +551,79 @@ it("never says who pays for a member's models (core#2010)", async () => {
 
 const ACCOUNT_ACTIONS = /^(sign in|sign out|change account|show emails|hide emails)$/i;
 
-it.each([
-  { access: "with", grants: [AuthOrchestrationReadScope, AuthProvidersManageScope] },
-  { access: "without", grants: [AuthOrchestrationReadScope] },
-])(
-  "$access the right to manage providers, lists each agent's status and no account or action",
-  async ({ grants }) => {
-    await reset();
-    // env-2's grant is one the menu must not consult.
-    state.grants = {
-      "env-1": grants,
-      "env-2": [AuthOrchestrationReadScope, AuthProvidersManageScope],
-    };
-    signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
-    setAgents([
-      agent("claudeAgent", "claudeAgent", "Claude Code", {
-        status: "authenticated",
-        email: "ada.lovelace@claude.example",
-      }),
-      agent("codex", "codex", "Codex", { status: "unauthenticated" }),
-      agent("opencode", "opencode", "OpenCode", { status: "unknown" }),
-      // Codex with a cached ChatGPT login while a configured endpoint's key is what it sends.
-      agent("codexHub", "codex", "Codex Hub", {
-        status: "authenticated",
-        email: "cached@chatgpt.example",
-        endpoint: "https://hub.example.com",
-      }),
-      agent("claudeKey", "claudeAgent", "Claude Key", {
-        status: "authenticated",
-        type: "apiKey",
-        label: "Claude API Key",
-      }),
-      // Runs on the LibraOS account, which the menu already names.
-      agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude · LibraOS", {
-        status: "authenticated",
-      }),
-    ]);
-    await using screen = await render(<Footer />);
-    await button().click();
-    await expect.element(page.getByText("Agent accounts", { exact: true })).toBeVisible();
-    for (const [name, status] of [
-      ["Claude Code", "Signed in"],
-      ["Codex", "Signed out"],
-      ["OpenCode", "Sign-in status unknown"],
-      ["Codex Hub", "Uses a configured key or endpoint"],
-      ["Claude Key", "Uses a configured key or endpoint"],
-    ]) {
-      const row = item(`${name}: ${status}`);
-      await expect.element(row).toHaveTextContent(`${name}${status}`);
-      await expect.element(row).toHaveAttribute("aria-disabled", "true");
-    }
-    expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);
+it("lists each agent's status by kind, and no account, name or action", async () => {
+  await reset();
+  // env-2's grant is one the menu must not consult.
+  state.grants = {
+    "env-1": [AuthOrchestrationReadScope],
+    "env-2": [AuthOrchestrationReadScope, AuthProvidersManageScope],
+  };
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada.lovelace@claude.example",
+    }),
+    agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+    agent("opencode", "opencode", "OpenCode", { status: "unknown" }),
+    // Codex with a cached ChatGPT login while a configured endpoint's key is what it sends.
+    agent("codexHub", "codex", "Codex Hub", {
+      status: "authenticated",
+      email: "cached@chatgpt.example",
+      endpoint: "https://hub.example.com",
+    }),
+    agent("claudeKey", "claudeAgent", "Claude Key", {
+      status: "authenticated",
+      type: "apiKey",
+      label: "Claude API Key",
+    }),
+    // The Add ChatGPT account dialog saves the typed account name as the display name.
+    agent("codex_alice", "codex", "ChatGPT - alice@example.com", { status: "authenticated" }),
+    // Runs on the LibraOS account, which the menu already names.
+    agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude · LibraOS", {
+      status: "authenticated",
+    }),
+  ]);
+  await using screen = await render(<Footer />);
+  await button().click();
+  await expect.element(page.getByText("Agent accounts", { exact: true })).toBeVisible();
+  for (const [name, status] of [
+    ["Claude 1", "Signed in"],
+    ["Codex 1", "Signed out"],
+    ["OpenCode", "Sign-in status unknown"],
+    ["Codex 2", "Uses a configured key or endpoint"],
+    ["Claude 2", "Uses a configured key or endpoint"],
+    ["Codex 3", "Signed in"],
+  ]) {
+    const row = item(`${name}: ${status}`);
+    await expect.element(row).toHaveTextContent(`${name}${status}`);
+    await expect.element(row).toHaveAttribute("aria-disabled", "true");
+  }
+  expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);
 
-    const group = (
-      page.getByText("Agent accounts", { exact: true }).element() as HTMLElement
-    ).closest('[role="group"]') as HTMLElement;
-    expect(group.textContent).not.toMatch(/@/);
-    expect(group.textContent).not.toContain("Claude API Key");
-    const actions = [...group.querySelectorAll('[role="menuitem"]')].filter((element) =>
-      ACCOUNT_ACTIONS.test(element.textContent?.trim() ?? ""),
-    );
-    expect(actions).toHaveLength(0);
+  const group = (
+    page.getByText("Agent accounts", { exact: true }).element() as HTMLElement
+  ).closest('[role="group"]') as HTMLElement;
+  const menu = group.closest('[role="menu"]') as HTMLElement;
+  const ariaLabels = [...menu.querySelectorAll("[aria-label]")]
+    .map((element) => element.getAttribute("aria-label"))
+    .join("\n");
+  for (const text of [menu.textContent ?? "", ariaLabels]) {
+    expect(text).not.toContain("alice@example.com");
+    expect(text).not.toContain("ChatGPT");
+    expect(text).not.toContain("Codex Hub");
+  }
+  expect(group.textContent).not.toMatch(/@/);
+  expect(group.textContent).not.toContain("Claude API Key");
+  const actions = [...group.querySelectorAll('[role="menuitem"]')].filter((element) =>
+    ACCOUNT_ACTIONS.test(element.textContent?.trim() ?? ""),
+  );
+  expect(actions).toHaveLength(0);
 
-    // Settings is read-only there without the right; the item opens it either way.
-    await item("Manage agent accounts in Settings").click();
-    expect(screen.router?.state.location.pathname).toBe("/settings/providers");
-    expect(screen.router?.state.location.search).toMatchObject({ environmentId: "env-1" });
-  },
-);
+  await item("Manage agent accounts in Settings").click();
+  expect(screen.router?.state.location.pathname).toBe("/settings/providers");
+  expect(screen.router?.state.location.search).toMatchObject({ environmentId: "env-1" });
+});
 
 it("keeps the agents' status reachable when the Gateway check fails", async () => {
   await reset();

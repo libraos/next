@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
@@ -16,7 +15,7 @@ const NO_ENVIRONMENT = Atom.make(null);
 /**
  * The account menu's Agent accounts: each coding agent's sign-in status, read-only, then the way to
  * Settings' provider accounts, where signing in, out or switching happens (read-only there too
- * without the right to manage providers). No account names here, for screen sharing.
+ * without the right to manage providers). No account or instance names here, for screen sharing.
  */
 export function SidebarAgentAccounts({
   environmentId,
@@ -32,7 +31,7 @@ export function SidebarAgentAccounts({
   const settings = useAtomValue(
     environmentId === null ? NO_ENVIRONMENT : serverEnvironment.configValueAtom(environmentId),
   )?.settings;
-  const agents = agentAccounts(providers, settings, resolveProviderInstanceDisplayName);
+  const agents = agentAccounts(providers, settings);
   // Phones manage agent accounts in Settings, as the mobile apps do (next#564).
   if (isMobile || environmentId === null || agents.length === 0) return null;
 

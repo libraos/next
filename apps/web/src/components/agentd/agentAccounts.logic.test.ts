@@ -28,7 +28,6 @@ const agent = (
   skills: [],
   ...overrides,
 });
-const nameOf = (provider: ServerProvider) => provider.displayName ?? provider.instanceId;
 
 describe("agentAccounts", () => {
   it("gives each agent a status and no account name", () => {
@@ -42,13 +41,25 @@ describe("agentAccounts", () => {
           agent("pi", "pi", { auth: { status: "unknown" } }),
         ],
         undefined,
-        nameOf,
       ),
     ).toEqual([
-      { instanceId: "claudeAgent", name: "claudeAgent", state: "signedIn" },
-      { instanceId: "codex", name: "codex", state: "signedOut" },
-      { instanceId: "pi", name: "pi", state: "unknown" },
+      { instanceId: "claudeAgent", name: "Claude", state: "signedIn" },
+      { instanceId: "codex", name: "Codex", state: "signedOut" },
+      { instanceId: "pi", name: "Pi", state: "unknown" },
     ]);
+  });
+
+  it("names agents by kind, numbering a kind with several, never by their display name", () => {
+    expect(
+      agentAccounts(
+        [
+          agent("codex", "codex"),
+          agent("codex_work", "codex", { displayName: "ChatGPT - alice@example.com" }),
+          agent("claudeAgent", "claudeAgent", { displayName: "Work" }),
+        ],
+        undefined,
+      ).map(({ name }) => name),
+    ).toEqual(["Codex 1", "Codex 2", "Claude"]);
   });
 
   it("says an agent uses a configured key or endpoint when the snapshot does", () => {
@@ -59,7 +70,7 @@ describe("agentAccounts", () => {
       { status: "unknown", endpoint: "https://relay.example" },
     ] as const) {
       expect(
-        agentAccounts([agent("claudeAgent", "claudeAgent", { auth })], undefined, nameOf),
+        agentAccounts([agent("claudeAgent", "claudeAgent", { auth })], undefined),
       ).toMatchObject([{ state: "configured" }]);
     }
   });
@@ -75,7 +86,6 @@ describe("agentAccounts", () => {
           agent("none", "opencode", { setup: undefined }),
         ],
         undefined,
-        nameOf,
       ),
     ).toEqual([]);
   });
