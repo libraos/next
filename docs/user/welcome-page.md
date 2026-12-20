@@ -100,6 +100,14 @@ it would run as another model, such as `best`, `default` or a name ending in
 The **LibraOS** card at the top of **Settings → Providers** shows which account
 is signed in, or that a pasted API key is connected.
 
+The account entry at the bottom left of the sidebar shows the same LibraOS
+account and has **Sign out**. Its **Agent accounts** list shows whether each
+coding agent you sign in to yourself, such as Claude Code or Codex, is signed
+in, signed out, or uses an API key or endpoint you configured for it, even when
+LibraOS cannot be reached. To sign an agent in or out, or change its account,
+choose **Manage agent accounts in Settings**. In a phone-sized window, use
+**Settings → Providers** directly.
+
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:
 LibraOS Next ships Pi and uses it when no `pi` is on your `PATH` (your own
