@@ -14090,6 +14090,16 @@
   "3cd02de4e4cc8443": "Zu Favoriten hinzufügen",
   "5c07d8f2e865bc06": "Nicht verfügbar",
   "d0caab10e0d663f5": ["Modell ", ["label"]],
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Einrichtungshinweis"],
+        "other": [["count"], " Einrichtungshinweise"]
+      }
+    ]
+  ],
   "fb5da2e7b41533ea": [["provider"], " einrichten"],
   "b89a621d9a9fe022": "Anbietereinrichtung öffnen",
   "5fcbf9508d96001a": [["source"], " braucht ", ["agent"], ", das nicht installiert ist."],

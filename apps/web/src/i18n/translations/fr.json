@@ -14087,6 +14087,16 @@
   "3cd02de4e4cc8443": "Ajouter aux favoris",
   "5c07d8f2e865bc06": "Indisponible",
   "d0caab10e0d663f5": ["Modèle ", ["label"]],
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " avis de configuration"],
+        "other": [["count"], " avis de configuration"]
+      }
+    ]
+  ],
   "fb5da2e7b41533ea": ["Configurer ", ["provider"]],
   "b89a621d9a9fe022": "Ouvrir la configuration du fournisseur",
   "5fcbf9508d96001a": [["source"], " nécessite ", ["agent"], ", qui n’est pas installé."],

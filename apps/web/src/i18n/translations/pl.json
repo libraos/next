@@ -15008,6 +15008,18 @@
   "3cd02de4e4cc8443": "Dodaj do ulubionych",
   "5c07d8f2e865bc06": "Niedostępne",
   "d0caab10e0d663f5": ["Model ", ["label"]],
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " powiadomienie o konfiguracji"],
+        "few": [["count"], " powiadomienia o konfiguracji"],
+        "many": [["count"], " powiadomień o konfiguracji"],
+        "other": [["count"], " powiadomienia o konfiguracji"]
+      }
+    ]
+  ],
   "fb5da2e7b41533ea": ["Skonfiguruj ", ["provider"]],
   "b89a621d9a9fe022": "Otwórz konfigurację dostawcy",
   "5fcbf9508d96001a": [["source"], " needs ", ["agent"], ", which is not installed."],
