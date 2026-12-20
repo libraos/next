@@ -1,4 +1,3 @@
-import { agentAccountActions } from "@t3tools/client-runtime/agentd/provider-account";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -243,20 +242,16 @@ function ProviderAccount({
   const name = provider.displayName ?? provider.driver;
   const email = signedIn && !active && provider.enabled ? provider.auth.email?.trim() : undefined;
   const methods = state?.methods ?? [];
-  // A key or endpoint set up for the agent outranks its sign-in, as on web (next#635).
-  const accountRules = agentAccountActions({
-    ...provider,
-    auth: { ...provider.auth, status: signedIn ? "authenticated" : provider.auth.status },
-  });
   // The status line says why a provider that is missing or turned off can't sign in.
   const canSignIn =
     !active &&
     !needsExternalSetup &&
-    accountRules.canSignIn &&
+    provider.setup?.canAuthenticate !== false &&
     provider.enabled &&
     provider.installed;
   const signInDisabled = disabled || state === null;
-  const canSignOut = !active && accountRules.canSignOut;
+  const canSignOut =
+    !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate);
   const showCallback =
     Boolean(url) && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction);
   const usesCredentials =

@@ -76,17 +76,12 @@ The **LibraOS** card at the top of **Settings → Providers** shows which accoun
 is signed in, or that a pasted API key is connected.
 
 The account entry at the bottom left of the sidebar shows the same LibraOS
-account and has **Sign out**. Its **Agent accounts** list names each coding
-agent you sign in to yourself, such as Claude Code or Codex, with the account
-it uses (hidden, as in Settings) or **Sign in** when it needs one. Point at a
-signed-in agent for **Change account** or **Sign out**; the list stays there
-even when LibraOS cannot be reached. An agent that runs on an API key or a
-custom endpoint you set for it shows that instead and opens its settings:
-signing its own account in or out would not change what it uses. **Sign in**,
-**Change account** and **Sign out** need the permission to manage providers on
-that environment; without it you still see each agent's sign-in status, or
-that it is unknown, but no actions. In a phone-sized window, manage agent
-accounts in **Settings → Providers** instead.
+account and has **Sign out**. Its **Agent accounts** list shows whether each
+coding agent you sign in to yourself, such as Claude Code or Codex, is signed
+in, signed out, or uses an API key or endpoint you configured for it, even when
+LibraOS cannot be reached. To sign an agent in or out, or change its account,
+choose **Manage agent accounts in Settings**. In a phone-sized window, use
+**Settings → Providers** directly.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:

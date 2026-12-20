@@ -866,90 +866,6 @@ it.layer(
       }),
     );
 
-    it.effect("lets a key stored by Codex's own login be signed out, but no other key", () =>
-      Effect.gen(function* () {
-        const apiKey =
-          (input: Partial<CodexAppServerProviderSnapshot> = {}) =>
-          () =>
-            Effect.succeed(
-              makeCodexProbeSnapshot({
-                account: { account: { type: "apiKey" }, requiresOpenaiAuth: true },
-                ...input,
-              }),
-            );
-        const stored = yield* checkCodexProviderStatus(defaultCodexSettings, apiKey(), {});
-        assert.strictEqual(stored.auth.type, "apiKey");
-        // `account/logout` clears the key `account/login/start` stored.
-        assert.strictEqual(stored.auth.canLogout, true);
-        // Codex sends its stored key, not an inherited one, and logout still clears it.
-        for (const variable of ["OPENAI_API_KEY", "CODEX_API_KEY"]) {
-          const inherited = yield* checkCodexProviderStatus(defaultCodexSettings, apiKey(), {
-            [variable]: "sk-env",
-          });
-          assert.strictEqual(inherited.auth.canLogout, true, variable);
-        }
-        const forEndpoint = yield* checkCodexProviderStatus(
-          defaultCodexSettings,
-          apiKey({ endpoint: "https://hub.example.com" }),
-          {},
-        );
-        assert.strictEqual(forEndpoint.auth.canLogout, undefined);
-        assert.strictEqual(forEndpoint.auth.endpoint, "https://hub.example.com");
-        const unreadRoute = yield* checkCodexProviderStatus(
-          defaultCodexSettings,
-          apiKey({ routeUnknown: true }),
-          {},
-        );
-        assert.strictEqual(unreadRoute.auth.canLogout, undefined);
-      }),
-    );
-
-    it.effect("offers no sign-in for a custom provider whose env_key Codex sends", () =>
-      Effect.gen(function* () {
-        if ((yield* HostProcess.Platform) === "win32") return;
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const { directory, binaryPath } = yield* writeFakeCodexCli(
-          `exec "${process.execPath}" "$(dirname "$0")/app-server.mjs"`,
-        );
-        // What Codex answers with `env_key` set and no stored login (Codex 0.177.3).
-        yield* fs.writeFileString(
-          path.join(directory, "app-server.mjs"),
-          `import * as NodeReadline from "node:readline";
-const results = {
-  initialize: { userAgent: "codex/0.177.3", codexHome: "/tmp", platformFamily: "unix", platformOs: "linux" },
-  "account/read": { account: null, requiresOpenaiAuth: true },
-  "config/read": {
-    config: {
-      model_provider: "hub",
-      model_providers: { hub: { base_url: "https://hub.example.com/v1", env_key: "OPENAI_API_KEY" } },
-    },
-    origins: {},
-  },
-  "skills/list": { data: [] },
-  "model/list": { data: [], nextCursor: null },
-};
-NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
-  const { id, method } = JSON.parse(line);
-  if (id === undefined) return;
-  const result = results[method];
-  process.stdout.write(JSON.stringify(result ? { id, result } : { id, error: { code: -32601, message: method } }) + "\\n");
-});
-`,
-        );
-        const status = yield* checkCodexProviderStatus(
-          decodeCodexSettings({ binaryPath, homePath: directory }),
-          undefined,
-          { ...process.env, OPENAI_API_KEY: "sk-env" },
-        );
-        // The endpoint is what keeps every client's account row from offering Sign in.
-        assert.strictEqual(status.auth.endpoint, "https://hub.example.com");
-        assert.strictEqual(status.auth.status, "unknown");
-        assert.strictEqual(status.status, "ready");
-        assert.strictEqual(status.message, undefined);
-      }),
-    );
-
     it.effect("returns ready with unknown auth when app-server does not require OpenAI auth", () =>
       Effect.gen(function* () {
         const status = yield* checkCodexProviderStatus(defaultCodexSettings, () =>
@@ -3927,38 +3843,6 @@ NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
       ),
     );
 
-    it.effect("keeps a configured endpoint when Claude's account check does not answer", () =>
-      Effect.gen(function* () {
-        const status = yield* checkClaudeProviderStatus(
-          defaultClaudeSettings,
-          () => Effect.undefined,
-          { ANTHROPIC_BASE_URL: "https://proxy.example/api" },
-        );
-        // Without the endpoint, the app would offer a CLI sign-in the endpoint overrides.
-        assert.strictEqual(status.auth.status, "unknown");
-        assert.strictEqual(status.auth.endpoint, "https://proxy.example");
-        // An API key in the environment likewise outranks a CLI sign-in, verified or not.
-        const keyed = yield* checkClaudeProviderStatus(
-          defaultClaudeSettings,
-          () => Effect.undefined,
-          {
-            ANTHROPIC_API_KEY: "sk-ant-env",
-          },
-        );
-        assert.strictEqual(keyed.auth.status, "unknown");
-        assert.strictEqual(keyed.auth.type, "apiKey");
-        assert.strictEqual(keyed.auth.canLogout, undefined);
-      }).pipe(
-        Effect.provide(
-          layerMockSpawner((args) => {
-            const joined = args.join(" ");
-            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
-            throw new Error(`Unexpected args: ${joined}`);
-          }),
-        ),
-      ),
-    );
-
     it.effect.each([
       {
         settings: { env: { ANTHROPIC_BASE_URL: "https://hub.example.ts.net:8317" } },
@@ -4053,31 +3937,6 @@ NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
         assert.strictEqual(status.status, "ready");
         assert.strictEqual(status.auth.status, "authenticated");
         assert.strictEqual(status.auth.label, "Claude API Key");
-        // The key comes from the environment, so `claude auth logout` would not stop its use.
-        assert.strictEqual(status.auth.canLogout, undefined);
-      }).pipe(
-        Effect.provide(
-          layerMockSpawner((args) => {
-            const joined = args.join(" ");
-            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
-            throw new Error(`Unexpected args: ${joined}`);
-          }),
-        ),
-      ),
-    );
-
-    it.effect("lets a Console login's managed key be signed out", () =>
-      Effect.gen(function* () {
-        const status = yield* checkClaudeProviderStatus(
-          defaultClaudeSettings,
-          claudeCapabilities({
-            tokenSource: "none",
-            apiKeySource: "/login managed key",
-            apiProvider: "firstParty",
-          }),
-        );
-        assert.strictEqual(status.auth.type, "apiKey");
-        assert.strictEqual(status.auth.canLogout, true);
       }).pipe(
         Effect.provide(
           layerMockSpawner((args) => {

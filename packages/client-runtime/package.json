@@ -460,10 +460,6 @@
       "types": "./src/agentd/modelNames.ts",
       "default": "./src/agentd/modelNames.ts"
     },
-    "./agentd/provider-account": {
-      "types": "./src/agentd/providerAccount.ts",
-      "default": "./src/agentd/providerAccount.ts"
-    },
     "./agentd/workspaces": {
       "types": "./src/agentd/workspaces.ts",
       "default": "./src/agentd/workspaces.ts"

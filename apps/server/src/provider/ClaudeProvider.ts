@@ -965,17 +965,7 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
         installed: true,
         version: parsedVersion,
         status: "warning",
-        // An endpoint or key is configured whether or not the account check answered, so it still
-        // rules out a CLI sign-in that would not apply.
-        auth: {
-          status: "unknown",
-          ...(endpoint
-            ? { endpoint }
-            : (settingsEnv.ANTHROPIC_API_KEY ?? resolvedEnvironment.ANTHROPIC_API_KEY)?.trim()
-              ? { type: "apiKey", label: "Claude API Key" }
-              : {}),
-          ...endpointAuth,
-        },
+        auth: { status: "unknown", ...endpointAuth },
         message: probeFailure
           ? Cause.isTimeoutError(probeFailure)
             ? `Timed out after ${resolveProviderProbeTimeoutMs("claude", CAPABILITIES_PROBE_TIMEOUT_MS, resolvedEnvironment) / 1_000}s while checking Claude account status.`
@@ -1059,10 +1049,6 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
         ...(capabilities.email ? { email: capabilities.email } : {}),
         ...(capabilities.workspaceId ? { workspaceId: capabilities.workspaceId } : {}),
         ...(authMetadata ? authMetadata : {}),
-        // A Console login's key reads as an API key, but `claude auth logout` does clear it.
-        ...(authMetadata?.type === "apiKey" && capabilities.apiKeySource === "/login managed key"
-          ? { canLogout: true }
-          : {}),
       },
       ...(versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
       usageLimits: resetCredits ? { ...usageLimits, resetCredits } : usageLimits,

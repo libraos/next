@@ -78,7 +78,6 @@ vi.mock(import("../../localApi"), async (original) => ({
   ensureLocalApi: () => ({ dialogs: { confirm: setup.confirm } }) as never,
 }));
 
-import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
 import { ProviderSetupSection } from "./ProviderSetupSection";
 
 const environmentId = EnvironmentId.make("remote-google");
@@ -208,76 +207,5 @@ describe("Antigravity setup", () => {
       }),
     );
     expect(screen.occurrences("Signed in.")).toBe(1);
-  });
-});
-
-describe("Claude Account row", () => {
-  const claude = (auth: ServerProvider["auth"]): ServerProvider => ({
-    ...provider,
-    instanceId: ProviderInstanceId.make("claudeAgent"),
-    driver: ProviderDriverKind.make("claudeAgent"),
-    status: "ready",
-    auth,
-  });
-  const renderAccount = (snapshot: ServerProvider) =>
-    render(
-      <ProviderAuthenticationSection
-        environmentId={environmentId}
-        environmentLabel="Remote Google device"
-        instanceId={snapshot.instanceId}
-        provider={snapshot}
-        readOnly={false}
-      />,
-    );
-  const buttons = (container: HTMLElement) =>
-    [...container.querySelectorAll("button")].map((element) => element.textContent);
-
-  it("offers no Change account or Sign out on a configured key (next#635)", async () => {
-    resetSetup();
-    setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
-    // The snapshot Claude reports with ANTHROPIC_API_KEY set.
-    {
-      await using screen = await renderAccount(
-        claude({ status: "authenticated", type: "apiKey", label: "Claude API Key" }),
-      );
-      expect(screen.container.textContent).toContain("Signed in.");
-      expect(buttons(screen.container)).not.toContain("Change account");
-      expect(buttons(screen.container)).not.toContain("Sign out");
-    }
-    // A subscription sign-in keeps both.
-    await using screen = await renderAccount(
-      claude({ status: "authenticated", type: "max", label: "Claude Max Subscription" }),
-    );
-    expect(buttons(screen.container)).toEqual(
-      expect.arrayContaining(["Change account", "Sign out"]),
-    );
-  });
-
-  it("keeps Change account and Sign out for a key Codex's own login stored", async () => {
-    resetSetup();
-    setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
-    await using screen = await renderAccount({
-      ...claude({
-        status: "authenticated",
-        type: "apiKey",
-        label: "OpenAI API Key",
-        canLogout: true,
-      }),
-      instanceId: ProviderInstanceId.make("codex"),
-      driver: ProviderDriverKind.make("codex"),
-    });
-    expect(buttons(screen.container)).toEqual(
-      expect.arrayContaining(["Change account", "Sign out"]),
-    );
-  });
-
-  it("offers no Sign in while a configured endpoint's account check has not answered", async () => {
-    resetSetup();
-    setup.auth = authState({ phase: "idle", flowId: null, authorizationUrl: null });
-    await using screen = await renderAccount(
-      claude({ status: "unknown", endpoint: "https://proxy.example" }),
-    );
-    expect(buttons(screen.container)).not.toContain("Sign in");
-    expect(buttons(screen.container)).not.toContain("Change account");
   });
 });
