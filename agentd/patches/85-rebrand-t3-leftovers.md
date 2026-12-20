@@ -78,7 +78,7 @@ Upstream T3 Code names still showed to agents (tool names), in the CLI, in T3 Co
 - `apps/marketing/vercel.ts` — hosted relay wording / no t3.chat or app.t3.codes.
 - `apps/mobile/README.md` — hosted relay wording / no t3.chat or app.t3.codes; "AgentD Desktop" for "T3 Code".
 - `apps/mobile/app.config.ts` — "AgentD Desktop" for "T3 Code"; hosted app link domain only with `HOSTED_APP_HOST`; relay sign-in associated domains only with `HOSTED_RELAY_ENABLED`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/mobile/app.config.test.ts` — no hosted link domains by default; `HOSTED_APP_HOST` opts in.
+- `apps/mobile/app.config.test.ts` checks default link domains, opt-in through `HOSTED_APP_HOST`, and the fork's Android link and microphone configuration.
 - `apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt` — hosted relay wording / no t3.chat or app.t3.codes; "AgentD Desktop" for "T3 Code". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditor.podspec` — "AgentD Desktop" for "T3 Code".
 - `apps/mobile/modules/t3-composer-editor/ios/T3ComposerEditorModule.swift` — hosted relay wording / no t3.chat or app.t3.codes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

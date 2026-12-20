@@ -9,8 +9,8 @@
 - **misleading**: upstream's hosted services or release process. Same top line, and dropped from
   `docs/README.md`'s index.
 
-In a sync, an upstream page new to these folders needs a row here; `scripts/agentd-docs-sorting.test.ts`
-fails until it has one. Take upstream's version of an upstream-only or misleading page and keep its
+The updated `scripts/agentd-docs-sorting.test.ts` requires a row here for each new upstream page in these folders.
+Take upstream's version of an upstream-only or misleading page and keep its
 top line.
 
 | Page                                           | Class         | December sync                                                                  |
@@ -58,7 +58,7 @@ Why some pages are where they are:
 - `docs/README.md`: titled for LibraOS Next; the four misleading pages are out of the index; one
   sentence points here.
 - The seven upstream-only and misleading pages above: one line added under the title.
-- `docs/operations/00_development.md`, `docs/internals/00_glossary.md`, `01_architecture.md`,
+- `docs/operations/00_development.md` and the internal guides `docs/internals/00_glossary.md`, `01_architecture.md`,
   `08_product-analytics.md` (also: no analytics unless an endpoint is configured), and the other
   applies pages: product name, clone URL and data folder paths.
 

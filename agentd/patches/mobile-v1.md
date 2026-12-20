@@ -7,18 +7,12 @@ removing it would fight every upstream sync.
 
 ## Upstream files changed
 
-- `apps/mobile/app.config.ts`: ids `com.libraos.next(.dev|.preview)`, Apple team `3NP2A75X35`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-  slug `libraos-next`, no `owner`, updates off with no feed, no EAS project id, no Clerk extras,
-  no default trace endpoint, the `@clerk/expo` plugin only with the hosted relay, and the version
-  follows `apps/desktop/package.json` unless `T3CODE_MOBILE_VERSION` is set, and. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-  `T3CODE_MOBILE_BUILD_NUMBER` numbers a store build on both platforms, and the
-  `withAndroidKeepNewIntent` plugin.
-- `apps/mobile/app.config.test.ts`: the new ids and the absence of every upstream service.
+- `apps/mobile/app.config.ts` uses the fork bundle IDs, Apple team and slug. Store builds take a version and build number from the release environment. The hosted relay gates the Clerk plugin and the build disables over-the-air updates. See [the December 20 sync](sync-2026-12-20.md).
+- `apps/mobile/app.config.test.ts` checks the fork IDs and microphone prompt, the default-off hosted build settings, and the empty Android link association.
 - `apps/mobile/eas.json`: no `channel` or `environment` of upstream's EAS project, no App Store
   app id, no pinned TestFlight version.
 - `apps/web/public/.well-known/apple-app-site-association.json`: our team and ids.
 - `apps/web/public/.well-known/assetlinks.json`: empty until a fork deployment supplies its own Android app link association. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-  signing fingerprint is not known yet.
 - `apps/mobile/src/features/settings/lib/legal-document-url.ts`: the Legal page opens this build's
   telemetry notice, as web's privacy link does, instead of upstream's marketing site.
 - `apps/mobile/src/Stack.tsx`: the `SettingsEngine` route (`settings/engine/:environmentId`), See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
