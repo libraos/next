@@ -18,6 +18,7 @@ import {
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
+  collectUnavailableUsageNotes,
   cursorUsageWindowDetails,
 } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react-native";
@@ -561,6 +562,7 @@ export function UsageLimitsSection({
   const m = useMessages();
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);
+  const unavailable = collectUnavailableUsageNotes(selected, m);
   const colors = useProviderColors();
   const gt = useGT();
   return (
@@ -569,7 +571,8 @@ export function UsageLimitsSection({
       notices.length === 0 &&
       failedLabels.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      quotaSources.length === 0 &&
+      unavailable.length === 0 ? (
         <Text className="py-12 text-center text-base text-foreground-muted">
           {selected.size === 0
             ? gt`Select an environment to see limits.`
@@ -685,6 +688,15 @@ export function UsageLimitsSection({
           </Pressable>
         </View>
       ))}
+      {unavailable.length > 0 ? (
+        <View className="gap-1">
+          {unavailable.map((note) => (
+            <Text key={note} className="text-sm text-foreground-muted">
+              {note}
+            </Text>
+          ))}
+        </View>
+      ) : null}
       {notices.length > 0 || failedLabels.length > 0 ? (
         <View
           accessible

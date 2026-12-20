@@ -22648,7 +22648,6 @@
     ["organization"],
     " verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie."
   ],
-  "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
@@ -24916,7 +24915,6 @@
   "91b2507cf21becbe": "Mobile App",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Willkommensseite",
-  "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "c3bdc69d53bbc007": "Datenschutzerklärung",
   "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
   "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
@@ -27779,5 +27777,79 @@
   "1c62629150f90c20": "Alle Repositorys dieses Besitzers",
   "d474542c17ada902": "Überschreibung hinzufügen",
   "8077d6efcae6cf94": "Issues werden geladen",
-  "cd87cdd348f8dc82": "Issues konnten nicht geladen werden"
+  "cd87cdd348f8dc82": "Issues konnten nicht geladen werden",
+  "3ec170d86237fb63": [
+    ["agent"],
+    ": Nutzungslimits nicht verfügbar. Dieser Agent meldet sie nicht."
+  ],
+  "f5a4d5c589176e88": [
+    "Dein Gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "89aa7908edbf82e5": [
+    "Abgerechnet von deinem Gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b087f1f29b430785": "Hintergrund-Worker: Optional",
+  "224a297414ffb924": "Worker führen Coding-Aufgaben im Hintergrund aus. Richte sie nur ein, wenn du sie willst.",
+  "ec015eed4b735f1f": "Nicht eingerichtet",
+  "45280ca21e1ce99d": "LibraOS Engine ist optional",
+  "187a904a9a605d24": "Sie führt Coding-Aufgaben mit Hintergrund-Workern aus. Chats und verbundene Apps funktionieren ohne sie. Richte sie nur ein, wenn du Worker möchtest.",
+  "5a72a1dd695b8603": "LibraOS Engine hat nicht geantwortet.",
+  "a54a71199cbe659c": "Füge das ausgegebene Token ein",
+  "1cbeb8aee923dfd2": "LibraOS Next speichert es auf diesem Rechner in einer Datei, die nur du lesen kannst, und richtet LibraOS Engine darauf ein.",
+  "2e7ab1edaa6ccacf": [
+    "Codex hat auf diesem Rechner eine Anmeldung gespeichert, in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine prüft, ob es eine ChatGPT-Anmeldung ist."
+  ],
+  "6e6af05d928e7ba9": "Diese Anmeldung verwenden",
+  "6ac112d1fd762a45": "Abgemeldet",
+  "6309fa4c3398808f": "Nutzt einen eingerichteten Schlüssel oder Endpunkt",
+  "1a2b3957a9bb0e19": "Anmeldestatus unbekannt",
+  "b5f776adecd3aaa7": "Agent-Konten",
+  "0e711d0240ccbb14": "Agent-Konten in den Einstellungen verwalten",
+  "cc4f98ed225b411e": "Dein ChatGPT-Abo ist nicht für Cloud Workers eingerichtet.",
+  "fcba01d6f6cf9564": "Nicht festgelegt",
+  "1804514c83584ca7": "Bestimmt, was die Einrichtung empfiehlt, etwa Coding-Agenten für Entwickler oder Connectors für andere Fachgebiete. Es schränkt nie ein, was du nutzen kannst, und bleibt auf diesem Gerät.",
+  "f6b4b01e37fb398e": "Dein Fachgebiet",
+  "5361007f91317b6b": "Recht",
+  "92758a8d6bc26255": "Finanzen und Buchhaltung",
+  "fda7c4bab0b83d0d": "Vertrieb und Marketing",
+  "c9e702a2fae0e01d": "Betrieb",
+  "580b275b798cacc4": "Engineering oder Entwicklung",
+  "f3e07d06b607a38c": "Sonstiges",
+  "bf5ec702b1a417fb": "Überspringen",
+  "b9a782624df37d42": "Weiter zu Connectors",
+  "98ee0ec664917456": "Fachgebiet wählen",
+  "64f28553eb82768c": "Fachgebiet ändern",
+  "b196ff786a84d846": "Was ist dein Fachgebiet?",
+  "f3a7e802c705b022": "Die Einrichtung empfiehlt, was dazu passt. Du kannst es später ändern.",
+  "747453aa6cb3ee16": "Deine Apps verbinden",
+  "6a03756e2e31ebb7": "Füge als Nächstes in Connectors eine App hinzu, etwa dein Akten- oder Dokumentensystem, und melde dich im Browser dort an. Chats können sie dann nutzen.",
+  "553e0aba12b4d318": [
+    "Die Prüfung führt ",
+    ["command"],
+    ", aus, das keine ausführbare Datei ist. Der Prüfbefehl muss für den Worker auf diesem Rechner verfügbar sein. Bearbeite die Prüfung oder starte ohne."
+  ],
+  "cd7c123fc2da2d92": [
+    "Die Prüfung führt ",
+    ["command"],
+    ", aus, das der Worker auf diesem Rechner in seinem PATH nicht findet. Der Prüfbefehl muss für den Worker auf diesem Rechner verfügbar sein. Bearbeite die Prüfung oder starte ohne."
+  ],
+  "e48debaf9ebfb259": "Prüfung bearbeiten",
+  "6169e160dac078f2": "Ohne Prüfung starten",
+  "d2727766bf178559": "Fachgebiet ändern",
+  "1a1b7e5c2966c991": "Sieh deine Agents und übernimm Projekte, oder ändere dein Fachgebiet, um die passende Einrichtung zu erhalten.",
+  "a07ee4d4f13f5443": "onboarding einrichtung erster start erste schritte agenten import projekte fachgebiet rolle connectors",
+  "b8c7700249e03daf": "rolle fachgebiet beruf recht finanzen vertrieb betrieb entwicklung empfehlungen"
 }

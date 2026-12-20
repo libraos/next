@@ -48,6 +48,7 @@ import { APP_VERSION, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../..
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MobileAppSettingsRow } from "./MobileAppSettingsRow";
+import { WelcomeRoleSettingsRow } from "../agentd/WelcomeRoleSettingsRow";
 import {
   canCheckForUpdate,
   getDesktopUpdateButtonTooltip,
@@ -2804,10 +2805,11 @@ export function AboutSettingsPanel() {
           </>
         )}
         {mobileAppStoreLinksEnabled ? <MobileAppSettingsRow /> : null}
+        <WelcomeRoleSettingsRow />
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}
-            description={gt`See your agents, import projects, and set up your phone.`}
+            description={gt`See your agents and import projects, or change your field to get the setup that fits it.`}
             control={
               // The agents hash opens setup itself, past the first-run sign-in step.
               <Button

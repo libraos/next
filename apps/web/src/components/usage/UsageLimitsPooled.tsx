@@ -46,6 +46,7 @@ import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } fr
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
+  collectUnavailableUsageNotes,
   cursorUsageWindowDetails,
   formatDuration,
   formatResetsIn,
@@ -855,12 +856,14 @@ export function UsageLimitsPooled({
   const unplacedLinks = externalLinks.filter(
     (link) => !pools.some((pool) => pool.driver === link.driver),
   );
+  const unavailable = collectUnavailableUsageNotes(presentations, m);
   return (
     <div className="flex flex-col gap-8">
       {pools.length === 0 &&
       notices.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0 ? (
+      quotaSources.length === 0 &&
+      unavailable.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           <T>No provider on the selected environments reports subscription limits.</T>
         </p>
@@ -939,6 +942,15 @@ export function UsageLimitsPooled({
           <ManageUsageButton link={link} />
         </section>
       ))}
+      {unavailable.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+          {unavailable.map((note) => (
+            <li key={note} className="break-words">
+              {note}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <LimitNotices notices={notices} />
     </div>
   );

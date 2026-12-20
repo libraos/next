@@ -919,6 +919,14 @@ describe("AgentdBridge", () => {
                 "result":"the GitHub App is not installed on owner/fork: the repository's owner installs it once for that repository"}
             }`),
             );
+          case "handoff show hof-abc790 --json":
+            return Effect.succeed(
+              output(`{
+              "id":"hof-abc790", "state":"claimed", "cloud_state":"running",
+              "body":{"goal":"On my gateway","model_access":"byok","model_endpoint":"https://openrouter.ai/api/v1","model_key_file":"/private/gw-key"},
+              "cloud":{"state":"running","model_source":"byok","model_endpoint":"https://openrouter.ai","model_format":"openai"}
+            }`),
+            );
           case "handoff show hof-abc789 --json":
             return Effect.succeed(
               output(`{
@@ -969,6 +977,13 @@ describe("AgentdBridge", () => {
         note: "The repository owner must install the Cloud Workers GitHub App on this repository.",
       });
       expect(JSON.stringify(task)).not.toContain("/private/model-key");
+      expect(task.cloud).not.toHaveProperty("endpoint");
+      const gateway = yield* bridge.task({ id: "hof-abc790" });
+      expect(gateway.cloud).toMatchObject({
+        modelAccess: "byok",
+        endpoint: "https://openrouter.ai",
+      });
+      expect(JSON.stringify(gateway)).not.toContain("/private/gw-key");
       const subscribed = yield* bridge.task({ id: "hof-abc789" });
       expect(subscribed.started).toBe("2026-11-20T09:00:00Z");
       expect(subscribed.cloud).toMatchObject({ modelAccess: "subscription", plan: "codex" });
@@ -3258,7 +3273,13 @@ describe("AgentdBridge", () => {
           default:
             return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
         }
-      });
+      }).pipe(
+        // No Codex sign-in to find in a home that doesn't exist.
+        Effect.provideService(
+          HostProcess.HomeDirectory,
+          `${NodeOS.tmpdir()}/no-such-home-for-subscription-test`,
+        ),
+      );
       const platform = yield* HostProcess.Platform;
       const path = yield* Effect.provide(Path.Path, NodeServices.layer);
       const cwd = platform === "win32" ? "C:\\work\\app" : "/work/app";
@@ -3286,6 +3307,8 @@ describe("AgentdBridge", () => {
         claude: { supported: true, configured: true, valid: true, expiresAbout: "2027-11-01" },
         codex: { supported: true, configured: false, valid: null, expiresAbout: null },
         setupUnavailable: platform === "win32",
+        planSetup: true,
+        codexSignIn: null,
       });
       // With no flag agentd runs on whichever plan is set up, so the chosen plan's file is named.
       yield* task("On the configured Claude token", { plan: "claude" });
@@ -3330,6 +3353,8 @@ describe("AgentdBridge", () => {
         claude: { supported: true, configured: true, valid: null, expiresAbout: "2027-10-02" },
         codex: { supported: false, configured: false, valid: null, expiresAbout: null },
         setupUnavailable: platform === "win32",
+        planSetup: true,
+        codexSignIn: null,
       });
       yield* task("v0.1.14, on the configured Claude token", { plan: "claude" });
       expect((yield* Effect.flip(task("Too old", { plan: "codex" }))).message).toBe(
@@ -3349,6 +3374,145 @@ describe("AgentdBridge", () => {
       ]);
       expect(runs.some(({ args }) => args.join(" ") === "cloud subscription --json")).toBe(true);
     }),
+  );
+
+  it.effect(
+    "sets a plan up through agentd: a pasted Claude token kept private, Codex's own auth.json found here",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped();
+        const token = `sk-ant-oat01-${"a".repeat(40)}`;
+        const tokens = path.join(home, ".config", "libraos");
+        const sets: Array<ReadonlyArray<string>> = [];
+        let codex = '{"configured":false,"valid":false}';
+        let configured = '""';
+        // What agentd answers a `config set`, with what the file held when it read it.
+        let refusal: string | null = null;
+        const held: Array<string> = [];
+        const env: NodeJS.ProcessEnv = { AGENTD_BIN: process.execPath };
+        const bridge = yield* makeBridge(env, (input) => {
+          const line = input.args.join(" ");
+          if (line === "version") return Effect.succeed(output("agentd v0.1.16"));
+          if (line === "handoff offer --help")
+            return Effect.succeed(
+              output(
+                "usage: agentd handoff offer [--cloud] [--claude-token-file F] [--codex-auth-file F]",
+              ),
+            );
+          if (line === "help cloud") return Effect.succeed(output("usage: agentd cloud balance"));
+          if (line === "cloud balance --json")
+            return Effect.succeed(output('{"available_usd":"4.00"}'));
+          if (line === "cloud subscription --json")
+            return Effect.succeed(
+              output(`{"providers":{"claude":{"configured":false},"codex":${codex}}}`),
+            );
+          if (line === "config get cloud.claude_token_file --json")
+            return Effect.succeed(output(configured));
+          if (input.args.slice(0, 2).join(" ") === "config set") {
+            sets.push(input.args);
+            const file = input.args[3]!;
+            return fs.readFileString(file).pipe(
+              Effect.orElseSucceed(() => "(none)"),
+              Effect.map((text) => {
+                held.push(text);
+                return refusal === null ? output("{}") : output(refusal, 1);
+              }),
+            );
+          }
+          return Effect.die(`unexpected agentd ${line}`);
+        }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+        const subscription = () =>
+          bridge
+            .cloudSetup({ cwd: null, includeBalance: true })
+            .pipe(Effect.map((setup) => setup.subscription));
+
+        // No Codex sign-in in a file: nothing to use, and nothing set.
+        expect(yield* subscription()).toMatchObject({ planSetup: true, codexSignIn: null });
+        expect((yield* Effect.flip(bridge.cloudPlanSetup({ plan: "codex" }))).message).toMatch(
+          /Run codex login/,
+        );
+        expect(sets).toEqual([]);
+
+        // ~/.codex/auth.json: found while ChatGPT isn't set up, and agentd is pointed at it alone.
+        const auth = path.join(home, ".codex", "auth.json");
+        yield* fs.makeDirectory(path.dirname(auth), { recursive: true });
+        yield* fs.writeFileString(auth, '{"auth_mode":"chatgpt"}');
+        expect(yield* subscription()).toMatchObject({ codexSignIn: auth });
+        yield* bridge.cloudPlanSetup({ plan: "codex" });
+        expect(sets).toEqual([["config", "set", "cloud.codex_auth_file", auth]]);
+        // agentd's refusal (an API-key sign-in) is shown, and the setting it had stays its own.
+        refusal = `error: ${auth} is an API-key sign-in, not a ChatGPT one`;
+        expect((yield* Effect.flip(bridge.cloudPlanSetup({ plan: "codex" }))).message).toBe(
+          refusal,
+        );
+        refusal = null;
+        // $CODEX_HOME is where Codex keeps it; a relative one names no file.
+        const codexHome = path.join(home, "codex-home");
+        yield* fs.makeDirectory(codexHome);
+        yield* fs.writeFileString(path.join(codexHome, "auth.json"), "{}");
+        env.CODEX_HOME = codexHome;
+        expect(yield* subscription()).toMatchObject({
+          codexSignIn: path.join(codexHome, "auth.json"),
+        });
+        env.CODEX_HOME = "codex-home";
+        expect(yield* subscription()).toMatchObject({ codexSignIn: null });
+        delete env.CODEX_HOME;
+        // Once ChatGPT is set up there is nothing to offer.
+        codex = '{"configured":true,"valid":true}';
+        expect(yield* subscription()).toMatchObject({ codexSignIn: null });
+
+        // Anything but a setup-token alone is refused before a file is written or agentd is asked.
+        sets.length = 0;
+        const saved = () =>
+          fs.readDirectory(tokens).pipe(
+            Effect.orElseSucceed((): Array<string> => []),
+            Effect.map((names) => names.map((name) => path.join(tokens, name)).toSorted()),
+          );
+        for (const pasted of ["sk-ant-api03-abcdefghijkl", `${token}\n${token}`, "hello"]) {
+          expect(
+            (yield* Effect.flip(bridge.cloudPlanSetup({ plan: "claude", token: pasted }))).message,
+          ).toBe(
+            "Paste the token claude setup-token printed, on one line. It starts with sk-ant-oat.",
+          );
+        }
+        expect(sets).toEqual([]);
+        expect(yield* saved()).toEqual([]);
+
+        // Saved alone in a file only this user can read, before agentd is pointed at it.
+        yield* bridge.cloudPlanSetup({ plan: "claude", token: `  ${token}\n` });
+        const [first] = yield* saved();
+        expect(sets).toEqual([["config", "set", "cloud.claude_token_file", first]]);
+        expect(held.at(-1)).toBe(`${token}\n`);
+        if ((yield* HostProcess.Platform) !== "win32")
+          expect((yield* fs.stat(first!)).mode & 0o777).toBe(0o600);
+
+        // agentd refuses a new token: it goes, the one agentd reads stays whole, and the reason
+        // never carries the token.
+        configured = JSON.stringify(first);
+        refusal = `error: cloud.claude_token_file must hold the token from claude setup-token, not ${token}`;
+        const refused = yield* Effect.flip(bridge.cloudPlanSetup({ plan: "claude", token }));
+        expect(refused.message).not.toContain(token);
+        expect(refused.message).toContain("[redacted]");
+        expect(yield* saved()).toEqual([first]);
+        expect(yield* fs.readFileString(first!)).toBe(`${token}\n`);
+
+        // A new token agentd takes replaces the app's earlier file, which nothing reads any more.
+        refusal = null;
+        const renewed = `sk-ant-oat01-${"b".repeat(40)}`;
+        yield* bridge.cloudPlanSetup({ plan: "claude", token: renewed });
+        const [second] = yield* saved();
+        expect(second).not.toBe(first);
+        expect(yield* saved()).toEqual([second]);
+        expect(yield* fs.readFileString(second!)).toBe(`${renewed}\n`);
+        // A file the person chose is theirs: never removed.
+        const own = path.join(home, "my-claude-token");
+        yield* fs.writeFileString(own, `${token}\n`);
+        configured = JSON.stringify(own);
+        yield* bridge.cloudPlanSetup({ plan: "claude", token });
+        expect(yield* fs.exists(own)).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("runs a cloud task on a custom gateway's endpoint and key file, never the key", () =>

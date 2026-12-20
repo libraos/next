@@ -24121,7 +24121,6 @@
     ["organization"],
     ". Niektóre ustawienia i funkcje podlegają jej zasadom."
   ],
-  "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
   "4caaafb5bd6e5556": "Informacje prawne",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
@@ -26436,7 +26435,6 @@
   "91b2507cf21becbe": "Aplikacja mobilna",
   "9fd00997254ee3c0": "telefon tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Strona powitalna",
-  "52cc0414cbdbfbcf": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty",
   "c3bdc69d53bbc007": "Polityka prywatności",
   "0c46d104588a93ed": "telemetria analityka dane użycia śledzenie kwestie prawne rezygnacja",
   "4a235d1b7925d25e": "OTel OTLP telemetria eksport punkty końcowe logi trace'y metryki Grafana",
@@ -29445,5 +29443,76 @@
   "1c62629150f90c20": "Wszystkie repozytoria tego właściciela",
   "d474542c17ada902": "Dodaj nadpisanie",
   "8077d6efcae6cf94": "Wczytywanie zgłoszeń",
-  "cd87cdd348f8dc82": "Nie udało się wczytać zgłoszeń"
+  "cd87cdd348f8dc82": "Nie udało się wczytać zgłoszeń",
+  "3ec170d86237fb63": [["agent"], ": Limity użycia są niedostępne. Ten agent ich nie raportuje."],
+  "f5a4d5c589176e88": [
+    "Twoja brama ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "89aa7908edbf82e5": [
+    "Rozliczane przez twoją bramę ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b087f1f29b430785": "Workery w tle: opcjonalne",
+  "224a297414ffb924": "Workery wykonują zadania programistyczne w tle. Skonfiguruj je tylko wtedy, gdy ich chcesz.",
+  "ec015eed4b735f1f": "Nieskonfigurowany",
+  "45280ca21e1ce99d": "LibraOS Engine jest opcjonalny",
+  "187a904a9a605d24": "Uruchamia zadania programistyczne za pomocą workerów w tle. Czaty i połączone aplikacje działają bez niego. Skonfiguruj go tylko, jeśli chcesz używać workerów.",
+  "5a72a1dd695b8603": "LibraOS Engine nie odpowiedział.",
+  "a54a71199cbe659c": "Wklej wyświetlony token",
+  "1cbeb8aee923dfd2": "LibraOS Next zapisuje go na tym komputerze w pliku, który możesz odczytać tylko ty, i ustawia LibraOS Engine, by go używał.",
+  "2e7ab1edaa6ccacf": [
+    "Codex ma zapisane logowanie na tym komputerze, w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sprawdza, czy to logowanie ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Użyj tego logowania",
+  "6ac112d1fd762a45": "Wylogowano",
+  "6309fa4c3398808f": "Używa skonfigurowanego klucza lub punktu końcowego",
+  "1a2b3957a9bb0e19": "Stan logowania nieznany",
+  "b5f776adecd3aaa7": "Konta agentów",
+  "0e711d0240ccbb14": "Zarządzaj kontami agentów w Ustawieniach",
+  "cc4f98ed225b411e": "Twój plan ChatGPT nie jest skonfigurowany dla Cloud Workers.",
+  "fcba01d6f6cf9564": "Nie ustawiono",
+  "1804514c83584ca7": "Wybiera, co poleca konfiguracja, na przykład agentów kodowania dla inżynierów lub konektory dla innych dziedzin. Nigdy nie ogranicza tego, czego możesz używać, i zostaje na tym urządzeniu.",
+  "f6b4b01e37fb398e": "Twoja dziedzina",
+  "5361007f91317b6b": "Prawo",
+  "92758a8d6bc26255": "Finanse i księgowość",
+  "fda7c4bab0b83d0d": "Sprzedaż i marketing",
+  "c9e702a2fae0e01d": "Operacje",
+  "580b275b798cacc4": "Inżynier lub programista",
+  "f3e07d06b607a38c": "Inne",
+  "bf5ec702b1a417fb": "Pomiń",
+  "b9a782624df37d42": "Przejdź do konektorów",
+  "98ee0ec664917456": "Wybierz dziedzinę",
+  "64f28553eb82768c": "Zmień dziedzinę",
+  "b196ff786a84d846": "Jaka jest Twoja dziedzina?",
+  "f3a7e802c705b022": "Konfiguracja poleca to, co do niej pasuje. Możesz ją później zmienić.",
+  "747453aa6cb3ee16": "Połącz swoje aplikacje",
+  "6a03756e2e31ebb7": "Następnie dodaj w konektorach aplikację, na przykład system spraw lub dokumentów, i zaloguj się do niej w przeglądarce. Czaty będą mogły z niej korzystać.",
+  "553e0aba12b4d318": [
+    "Sprawdzenie uruchamia ",
+    ["command"],
+    ", który nie jest plikiem wykonywalnym. Polecenie sprawdzenia musi być dostępne dla workera na tym komputerze. Edytuj sprawdzenie lub uruchom bez niego."
+  ],
+  "cd7c123fc2da2d92": [
+    "Sprawdzenie uruchamia ",
+    ["command"],
+    ", którego worker na tym komputerze nie znajduje w swoim PATH. Polecenie sprawdzenia musi być dostępne dla workera na tym komputerze. Edytuj sprawdzenie lub uruchom bez niego."
+  ],
+  "e48debaf9ebfb259": "Edytuj sprawdzenie",
+  "6169e160dac078f2": "Uruchom bez sprawdzenia",
+  "d2727766bf178559": "Zmień dziedzinę",
+  "1a1b7e5c2966c991": "Zobacz swoich agentów i dodaj projekty albo zmień dziedzinę, aby dostać pasującą konfigurację.",
+  "a07ee4d4f13f5443": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty dziedzina rola konektory",
+  "b8c7700249e03daf": "rola dziedzina praca prawo finanse sprzedaż operacje inżynier rekomendacje"
 }

@@ -16,6 +16,26 @@ If LibraOS Next cannot read your saved settings, it shows **Could not read setti
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
+## Your field
+
+The page first asks **What is your field?**: Legal, Finance and accounting,
+Sales and marketing, Operations, Engineer or developer, or Other. Your field
+only picks what setup recommends; it never limits what you can use later.
+
+- **Engineer or developer** shows the agents and projects described below.
+- Every other field, **Other** and **Skip** keep setup to two steps with nothing
+  to install: sign in to LibraOS, which gives you models through the LibraOS
+  Gateway, then **Continue to Connectors** to add the apps you use, such as a
+  case or document system, and sign in to them in your browser. Coding agents,
+  projects and terminals are not shown, and the sidebar lists background workers
+  as optional instead of asking you to set them up.
+
+Your field is kept on this device. To change it, pick another under **Your
+field** in **Settings → About**, or open the Welcome page again from there and
+choose **Change your field**. Setting up an agent
+from a chat, or importing projects from **Settings → Projects**, always opens
+the agents and projects setup.
+
 ## Agents
 
 The first row is **LibraOS**: one account for cloud workers that keep going
@@ -99,6 +119,14 @@ it would run as another model, such as `best`, `default` or a name ending in
 
 The **LibraOS** card at the top of **Settings → Providers** shows which account
 is signed in, or that a pasted API key is connected.
+
+The account entry at the bottom left of the sidebar shows the same LibraOS
+account and has **Sign out**. Its **Agent accounts** list shows whether each
+coding agent you sign in to yourself, such as Claude Code or Codex, is signed
+in, signed out, or uses an API key or endpoint you configured for it, even when
+LibraOS cannot be reached. To sign an agent in or out, or change its account,
+choose **Manage agent accounts in Settings**. In a phone-sized window, use
+**Settings → Providers** directly.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:

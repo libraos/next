@@ -286,6 +286,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
         note: NullableString,
         result: NullableString,
         reason: NullableString,
+        /** A byok job on the person's own endpoint: its origin only, never the path or key (core#1966). */
+        model_endpoint: NullableString,
         progress_latest: Schema.optionalKey(Schema.NullOr(AgentdProgressEventJson)),
       }),
     ),
@@ -673,6 +675,8 @@ export const AgentdTask = Schema.Struct({
       modelAccess: Schema.NullOr(AgentdCloudModelAccess),
       /** The plan a subscription job bills; null for other model access. */
       plan: Schema.optionalKey(Schema.NullOr(AgentdCloudPlan)),
+      /** The origin of the person's own endpoint a byok job sends its turns to; absent for official keys. */
+      endpoint: Schema.optionalKey(Schema.String),
       workerUsd: Schema.NullOr(Schema.Number),
       inferenceUsd: Schema.NullOr(Schema.Number),
       totalUsd: Schema.NullOr(Schema.Number),
@@ -1673,10 +1677,32 @@ export type AgentdCloudPlanState = typeof AgentdCloudPlanState.Type;
 export const AgentdCloudSubscription = Schema.Struct({
   claude: AgentdCloudPlanState,
   codex: AgentdCloudPlanState,
-  /** Setting a plan up is not offered on this host (Windows); a configured one still runs. */
+  /**
+   * A server from before `planSetup` offers no setup on Windows; a configured plan still runs.
+   * A client that sees `planSetup` reads this as false.
+   */
   setupUnavailable: Schema.Boolean,
+  /** The server takes `agentd.cloudPlanSetup`: it saves a pasted Claude token or uses `codexSignIn`. */
+  planSetup: Schema.optionalKey(Schema.Boolean),
+  /** Codex's own auth.json on this host, found while the ChatGPT plan isn't set up; agentd checks it. */
+  codexSignIn: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type AgentdCloudSubscription = typeof AgentdCloudSubscription.Type;
+
+/**
+ * Sets a plan up through agentd. Claude: the token from `claude setup-token`, saved to a file only
+ * this user can read. ChatGPT: the auth.json the server found itself, never a path the caller names.
+ */
+export const AgentdCloudPlanSetupInput = Schema.Union([
+  Schema.Struct({
+    plan: Schema.Literal("claude"),
+    token: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+  }),
+  Schema.Struct({ plan: Schema.Literal("codex") }),
+]);
+export type AgentdCloudPlanSetupInput = typeof AgentdCloudPlanSetupInput.Type;
+export const AgentdCloudPlanSetupResult = Schema.Struct({});
+export type AgentdCloudPlanSetupResult = typeof AgentdCloudPlanSetupResult.Type;
 export const AgentdCloudPlanWindowName = Schema.Literals(["5h", "7d", "month"]);
 
 /** The plan's allowance and any separate worker minutes, as `agentd cloud balance` reports them. */
@@ -1875,6 +1901,63 @@ export const AgentdTaskDefaults = Schema.Struct({
   check: Schema.NullOr(Schema.String),
 });
 export type AgentdTaskDefaults = typeof AgentdTaskDefaults.Type;
+
+// Shell syntax that opens a command rather than naming a program: no lookup answers for these.
+const SHELL_WORDS = new Set([
+  "!",
+  "if",
+  "then",
+  "else",
+  "elif",
+  "fi",
+  "for",
+  "while",
+  "until",
+  "do",
+  "done",
+  "case",
+  "esac",
+  "select",
+  "function",
+  "time",
+  "coproc",
+]);
+
+/**
+ * The first program a shell check runs, past a leading `cd DIR &&` and assignments, as Engine's
+ * dispatch reads it (dispatchCheckCommand); empty when the shell would have to expand it first.
+ */
+export function checkProgramName(check: string): string {
+  let words = check.trim().split(/\s+/).filter(Boolean);
+  while (words.length > 2 && words[0] === "cd" && words[2] === "&&") words = words.slice(3);
+  while (words.length > 0 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0]!)) {
+    if (/["']/.test(words[0]!)) return "";
+    words = words.slice(1);
+  }
+  const name = words[0] ?? "";
+  if (SHELL_WORDS.has(name)) return "";
+  return /[|&;()<>`$"'\\*?[\]{}~]/.test(name) && name !== "[" ? "" : name;
+}
+
+export const AgentdCheckProgramInput = Schema.Struct({
+  cwd: AbsolutePath,
+  check: Schema.String.check(Schema.isMaxLength(8192)),
+});
+export type AgentdCheckProgramInput = typeof AgentdCheckProgramInput.Type;
+/**
+ * What the lookup of the check's first program found, as Engine's dispatch would: "available" when
+ * it runs, else why a local worker can't run it. Null when the lookup can't tell (Windows, a
+ * program the shell expands, a folder outside the app's projects, a failed lookup).
+ */
+export const AgentdCheckProgram = Schema.NullOr(
+  Schema.Struct({
+    command: Schema.String,
+    kind: Schema.Literals(["on-path", "file", "available"]),
+    /** Engine's wording, the PATH searched included. */
+    message: Schema.String,
+  }),
+);
+export type AgentdCheckProgram = typeof AgentdCheckProgram.Type;
 
 export const AgentdGitIdentityInput = Schema.Struct({ cwd: AbsolutePath });
 export type AgentdGitIdentityInput = typeof AgentdGitIdentityInput.Type;

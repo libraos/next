@@ -98,6 +98,10 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdRepairServices)).toBe(
       AuthEnvironmentMaintainScope,
     );
+    // Plan setup writes a token file on the host and points agentd's Cloud Workers at it.
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentdCloudPlanSetup)).toBe(
+      AuthEnvironmentMaintainScope,
+    );
     // The local worker limit is agentd's config on the host.
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdSetMaxWorkers)).toBe(
       AuthEnvironmentMaintainScope,

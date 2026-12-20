@@ -18,6 +18,7 @@ import {
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
+  collectUnavailableUsageNotes,
   cursorUsageWindowDetails,
 } from "@t3tools/shared/usageLimitsCopy";
 import { Atom } from "effect/reactivity";
@@ -615,6 +616,7 @@ export function useUsageLimitBlocks(props: {
     const quotaSources = collectHttpQuotaSources(selected);
     const notices = collectLimitNotices(selected, m);
     const externalLinks = collectExternalUsageLinks(selected, m);
+    const unavailable = collectUnavailableUsageNotes(selected, m);
     const blocks: { readonly key: string; readonly node: ReactNode; readonly signature: string }[] =
       [];
     if (
@@ -622,7 +624,8 @@ export function useUsageLimitBlocks(props: {
       notices.length === 0 &&
       failedLabels.length === 0 &&
       externalLinks.length === 0 &&
-      quotaSources.length === 0
+      quotaSources.length === 0 &&
+      unavailable.length === 0
     ) {
       const emptyText =
         selected.size === 0
@@ -666,6 +669,21 @@ export function useUsageLimitBlocks(props: {
         key: `limits:link:${link.driver}:${link.url}`,
         signature: JSON.stringify(link),
         node: <ExternalUsageLinkCard link={link} />,
+      });
+    }
+    if (unavailable.length > 0) {
+      blocks.push({
+        key: "limits:unavailable",
+        signature: JSON.stringify(unavailable),
+        node: (
+          <View layout={{ ...CARD_SLOT_LAYOUT, gap: 4 }}>
+            {unavailable.map((note) => (
+              <Text key={note} fontSize={14} color={theme.secondary} numberOfLines={0}>
+                {note}
+              </Text>
+            ))}
+          </View>
+        ),
       });
     }
     if (notices.length > 0 || failedLabels.length > 0) {

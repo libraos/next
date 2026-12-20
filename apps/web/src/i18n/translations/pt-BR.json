@@ -22609,7 +22609,6 @@
     ["organization"],
     ". Algumas configurações e recursos seguem a política dela."
   ],
-  "f21837892a7c1322": "Veja seus agentes, importe projetos e configure seu celular.",
   "4caaafb5bd6e5556": "Jurídico",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Como tratamos seus dados. ", ["telemetryOff"]],
@@ -24868,7 +24867,6 @@
   "91b2507cf21becbe": "App móvel",
   "9fd00997254ee3c0": "celular tablet iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Página de boas-vindas",
-  "52cc0414cbdbfbcf": "integração configuração primeira execução primeiros passos agentes importar projetos",
   "c3bdc69d53bbc007": "Política de privacidade",
   "0c46d104588a93ed": "telemetria analytics dados de uso rastreamento legal desativar",
   "4a235d1b7925d25e": "OTel OTLP telemetria exportar endpoints logs traces métricas Grafana",
@@ -27713,5 +27711,76 @@
   "1c62629150f90c20": "Todos os repositórios deste proprietário",
   "d474542c17ada902": "Adicionar substituição",
   "8077d6efcae6cf94": "Carregando issues",
-  "cd87cdd348f8dc82": "Não foi possível carregar as issues"
+  "cd87cdd348f8dc82": "Não foi possível carregar as issues",
+  "3ec170d86237fb63": [["agent"], ": Limites de uso indisponíveis. Este agente não os informa."],
+  "f5a4d5c589176e88": [
+    "Seu gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "89aa7908edbf82e5": [
+    "Cobrado pelo seu gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b087f1f29b430785": "Workers em segundo plano: opcionais",
+  "224a297414ffb924": "Os workers executam tarefas de código em segundo plano. Configure-os só se quiser.",
+  "ec015eed4b735f1f": "Não configurado",
+  "45280ca21e1ce99d": "O LibraOS Engine é opcional",
+  "187a904a9a605d24": "Ele executa tarefas de programação com workers em segundo plano. Chats e apps conectados funcionam sem ele. Configure-o só se quiser workers.",
+  "5a72a1dd695b8603": "O LibraOS Engine não respondeu.",
+  "a54a71199cbe659c": "Cole o token exibido",
+  "1cbeb8aee923dfd2": "O LibraOS Next o salva nessa máquina em um arquivo que só você pode ler e configura o LibraOS Engine para usá-lo.",
+  "2e7ab1edaa6ccacf": [
+    "O Codex tem um login salvo nessa máquina, em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". O LibraOS Engine verifica se é um login do ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Usar este login",
+  "6ac112d1fd762a45": "Desconectado",
+  "6309fa4c3398808f": "Usa uma chave ou um endpoint configurado",
+  "1a2b3957a9bb0e19": "Status de login desconhecido",
+  "b5f776adecd3aaa7": "Contas dos agentes",
+  "0e711d0240ccbb14": "Gerenciar contas de agentes nas Configurações",
+  "cc4f98ed225b411e": "Seu plano do ChatGPT não está configurado para Cloud Workers.",
+  "fcba01d6f6cf9564": "Não definido",
+  "1804514c83584ca7": "Define o que a configuração recomenda, como agentes de código para engenheiros ou conectores para outras áreas. Nunca limita o que você pode usar e fica neste dispositivo.",
+  "f6b4b01e37fb398e": "Sua área",
+  "5361007f91317b6b": "Jurídico",
+  "92758a8d6bc26255": "Finanças e contabilidade",
+  "fda7c4bab0b83d0d": "Vendas e marketing",
+  "c9e702a2fae0e01d": "Operações",
+  "580b275b798cacc4": "Engenharia ou desenvolvimento",
+  "f3e07d06b607a38c": "Outro",
+  "bf5ec702b1a417fb": "Pular",
+  "b9a782624df37d42": "Continuar para Conectores",
+  "98ee0ec664917456": "Escolher sua área",
+  "64f28553eb82768c": "Mudar sua área",
+  "b196ff786a84d846": "Qual é a sua área?",
+  "f3a7e802c705b022": "A configuração recomenda o que combina com ela. Você pode mudá-la depois.",
+  "747453aa6cb3ee16": "Conecte seus apps",
+  "6a03756e2e31ebb7": "Em seguida, adicione um app, como seu sistema de processos ou documentos, em Conectores e entre nele pelo navegador. Os chats poderão usá-lo.",
+  "553e0aba12b4d318": [
+    "A verificação executa ",
+    ["command"],
+    ", que não é um arquivo executável. O comando de verificação precisa estar disponível para o worker nesta máquina. Edite a verificação ou inicie sem ela."
+  ],
+  "cd7c123fc2da2d92": [
+    "A verificação executa ",
+    ["command"],
+    ", que o worker desta máquina não encontra no PATH. O comando de verificação precisa estar disponível para o worker nesta máquina. Edite a verificação ou inicie sem ela."
+  ],
+  "e48debaf9ebfb259": "Editar verificação",
+  "6169e160dac078f2": "Iniciar sem verificação",
+  "d2727766bf178559": "Mudar sua área",
+  "1a1b7e5c2966c991": "Veja seus agentes e importe projetos, ou mude sua área para ter a configuração que combina com ela.",
+  "a07ee4d4f13f5443": "integração configuração primeira execução primeiros passos agentes importar projetos área função conectores",
+  "b8c7700249e03daf": "função área trabalho jurídico finanças vendas operações engenheiro recomendações"
 }

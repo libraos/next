@@ -22714,7 +22714,6 @@
     ["organization"],
     ". Certains paramètres et fonctionnalités suivent sa politique."
   ],
-  "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
   "4caaafb5bd6e5556": "Mentions légales",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Comment nous traitons vos données. ", ["telemetryOff"]],
@@ -24990,7 +24989,6 @@
   "91b2507cf21becbe": "App mobile",
   "9fd00997254ee3c0": "téléphone tablette iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Page d’accueil",
-  "52cc0414cbdbfbcf": "prise en main configuration premier lancement démarrer agents importer projets",
   "c3bdc69d53bbc007": "Politique de confidentialité",
   "0c46d104588a93ed": "télémétrie analytique données d’utilisation suivi mentions légales refuser",
   "4a235d1b7925d25e": "OTel OTLP télémétrie export points de terminaison journaux traces métriques Grafana",
@@ -27844,5 +27842,79 @@
   "1c62629150f90c20": "Tous les dépôts de ce propriétaire",
   "d474542c17ada902": "Ajouter un remplacement",
   "8077d6efcae6cf94": "Chargement des tickets",
-  "cd87cdd348f8dc82": "Impossible de charger les tickets"
+  "cd87cdd348f8dc82": "Impossible de charger les tickets",
+  "3ec170d86237fb63": [
+    ["agent"],
+    " : limites d’utilisation indisponibles. Cet agent ne les communique pas."
+  ],
+  "f5a4d5c589176e88": [
+    "Ta passerelle ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "89aa7908edbf82e5": [
+    "Facturé par ta passerelle ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b087f1f29b430785": "Workers en arrière-plan : facultatifs",
+  "224a297414ffb924": "Les workers exécutent des tâches de code en arrière-plan. Configurez-les seulement si vous le souhaitez.",
+  "ec015eed4b735f1f": "Non configuré",
+  "45280ca21e1ce99d": "LibraOS Engine est facultatif",
+  "187a904a9a605d24": "Il exécute des tâches de code avec des workers en arrière-plan. Les chats et les apps connectées fonctionnent sans lui. Configurez-le seulement si vous voulez des workers.",
+  "5a72a1dd695b8603": "LibraOS Engine n’a pas répondu.",
+  "a54a71199cbe659c": "Collez le jeton qu’elle affiche",
+  "1cbeb8aee923dfd2": "LibraOS Next l’enregistre sur cette machine dans un fichier que vous seul pouvez lire et configure LibraOS Engine pour l’utiliser.",
+  "2e7ab1edaa6ccacf": [
+    "Codex a une connexion enregistrée sur cette machine, dans ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine vérifie qu’il s’agit d’une connexion ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Utiliser cette connexion",
+  "6ac112d1fd762a45": "Déconnecté",
+  "6309fa4c3398808f": "Utilise une clé ou un point de terminaison configuré",
+  "1a2b3957a9bb0e19": "État de connexion inconnu",
+  "b5f776adecd3aaa7": "Comptes des agents",
+  "0e711d0240ccbb14": "Gérer les comptes des agents dans les Réglages",
+  "cc4f98ed225b411e": "Votre forfait ChatGPT n’est pas configuré pour Cloud Workers.",
+  "fcba01d6f6cf9564": "Non défini",
+  "1804514c83584ca7": "Choisit ce que la configuration recommande, comme des agents de code pour les ingénieurs ou des connecteurs pour les autres domaines. Il ne limite jamais ce que vous pouvez utiliser et reste sur cet appareil.",
+  "f6b4b01e37fb398e": "Votre domaine",
+  "5361007f91317b6b": "Juridique",
+  "92758a8d6bc26255": "Finance et comptabilité",
+  "fda7c4bab0b83d0d": "Ventes et marketing",
+  "c9e702a2fae0e01d": "Opérations",
+  "580b275b798cacc4": "Ingénierie ou développement",
+  "f3e07d06b607a38c": "Autre",
+  "bf5ec702b1a417fb": "Passer",
+  "b9a782624df37d42": "Continuer vers les connecteurs",
+  "98ee0ec664917456": "Choisir votre domaine",
+  "64f28553eb82768c": "Changer de domaine",
+  "b196ff786a84d846": "Quel est votre domaine ?",
+  "f3a7e802c705b022": "La configuration recommande ce qui lui correspond. Vous pourrez le changer plus tard.",
+  "747453aa6cb3ee16": "Connectez vos apps",
+  "6a03756e2e31ebb7": "Ajoutez ensuite une app, comme votre système de dossiers ou de documents, depuis les connecteurs, puis connectez-vous-y dans le navigateur. Les conversations pourront l’utiliser.",
+  "553e0aba12b4d318": [
+    "La vérification exécute ",
+    ["command"],
+    ", qui n’est pas un fichier exécutable. La commande de vérification doit être disponible pour le worker sur cette machine. Modifiez la vérification ou démarrez sans."
+  ],
+  "cd7c123fc2da2d92": [
+    "La vérification exécute ",
+    ["command"],
+    ", que le worker de cette machine ne trouve pas dans son PATH. La commande de vérification doit être disponible pour le worker sur cette machine. Modifiez la vérification ou démarrez sans."
+  ],
+  "e48debaf9ebfb259": "Modifier la vérification",
+  "6169e160dac078f2": "Démarrer sans vérification",
+  "d2727766bf178559": "Changer de domaine",
+  "1a1b7e5c2966c991": "Voyez vos agents et importez des projets, ou changez de domaine pour obtenir la configuration adaptée.",
+  "a07ee4d4f13f5443": "prise en main configuration premier lancement démarrer agents importer projets domaine rôle connecteurs",
+  "b8c7700249e03daf": "rôle domaine métier juridique finance ventes opérations ingénieur recommandations"
 }

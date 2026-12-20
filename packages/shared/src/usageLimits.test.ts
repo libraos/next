@@ -26,7 +26,7 @@ import {
   nextLibraosReading,
   unshownFailedHubAccounts,
 } from "./usageLimits.ts";
-import { libraosCopy } from "./usageLimitsCopy.ts";
+import { collectUnavailableUsageNotes, libraosCopy } from "./usageLimitsCopy.ts";
 
 const now = Date.parse("2026-09-03T12:00:00.000Z");
 
@@ -1283,6 +1283,103 @@ describe("pooled account columns", () => {
       `${firstId}-weekly`,
       `${secondId}-5h`,
       `${secondId}-weekly`,
+    ]);
+  });
+});
+
+describe("usage limits unavailable", () => {
+  const presentations = (providers: ServerProvider[], sources: never[] = []) =>
+    new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: { providers, usageLimitSources: sources },
+        },
+      ],
+    ]);
+  const limits = { checkedAt: "2026-09-03T11:00:00.000Z", windows: [window] };
+
+  it("names signed-in agents that report no limits, and only those", () => {
+    const notes = collectUnavailableUsageNotes(
+      presentations([
+        provider({ usageLimits: limits }),
+        provider({
+          instanceId: ProviderInstanceId.make("pi"),
+          driver: ProviderDriverKind.make("pi"),
+          displayName: "Pi",
+        }),
+        provider({
+          instanceId: ProviderInstanceId.make("claude"),
+          driver: ProviderDriverKind.make("claudeAgent"),
+          usageLimits: { ...limits, windows: [], unavailable: { reason: "unsupported" } },
+        }),
+        provider({
+          instanceId: ProviderInstanceId.make("signed-out"),
+          driver: ProviderDriverKind.make("opencode"),
+          auth: { status: "unauthenticated" },
+        }),
+        provider({
+          instanceId: ProviderInstanceId.make("disabled"),
+          driver: ProviderDriverKind.make("cursor"),
+          enabled: false,
+        }),
+        provider({
+          instanceId: ProviderInstanceId.make("chatgpt"),
+          usageLimits: {
+            ...limits,
+            windows: [],
+            unavailable: { reason: "unsupported", message: "Open ChatGPT." },
+            externalUsage: { label: "ChatGPT usage", url: "https://chatgpt.com/#settings/Usage" },
+          },
+        }),
+      ]),
+    );
+    expect(notes).toEqual([
+      "Pi: Usage limits unavailable. This agent does not report them.",
+      "Claude: Usage limits unavailable. This agent does not report them.",
+    ]);
+  });
+
+  it("leaves out an agent a usage hub reports for", () => {
+    const hub = {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy" as const,
+      label: "Accounts",
+      origin: "http://hub:8317",
+      checkedAt: limits.checkedAt,
+      accounts: [{ id: "a", driver: ProviderDriverKind.make("codex"), usageLimits: limits }],
+    };
+    expect(collectUnavailableUsageNotes(presentations([provider({})], [hub as never]))).toEqual([]);
+  });
+
+  it("keeps the notice for an agent on another environment than the hub", () => {
+    const hub = {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy" as const,
+      label: "Accounts",
+      origin: "http://hub:8317",
+      checkedAt: limits.checkedAt,
+      accounts: [{ id: "a", driver: ProviderDriverKind.make("codex"), usageLimits: limits }],
+    };
+    const both = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: { providers: [provider({})], usageLimitSources: [hub as never] },
+        },
+      ],
+      [
+        EnvironmentId.make("laptop"),
+        {
+          entry: { target: { label: "Laptop" } },
+          serverConfig: { providers: [provider({})], usageLimitSources: [] },
+        },
+      ],
+    ]);
+    expect(collectUnavailableUsageNotes(both)).toEqual([
+      "Laptop · Codex: Usage limits unavailable. This agent does not report them.",
     ]);
   });
 });

@@ -14,6 +14,7 @@ import {
   type LibraosCopy,
   type LimitPresentations,
   providersWithLimits,
+  providersWithoutUsageData,
   type ResetCreditChoice,
   resetCountdown,
   unshownFailedHubAccounts,
@@ -138,6 +139,18 @@ export function collectLimitNotices(
     }
   }
   return [...notices];
+}
+
+/** @public One line per signed-in agent that reports no usage limits; nothing is estimated for it. */
+export function collectUnavailableUsageNotes(
+  presentations: LimitPresentations,
+  resolve: M = mSource,
+): readonly string[] {
+  const notes = providersWithoutUsageData(presentations).map(({ environmentLabel, name }) => {
+    const agent = presentations.size > 1 ? `${environmentLabel} · ${name}` : name;
+    return resolve(msg`${{ agent }}: Usage limits unavailable. This agent does not report them.`);
+  });
+  return [...new Set(notes)];
 }
 
 /** @public */

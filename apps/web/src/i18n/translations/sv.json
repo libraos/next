@@ -22480,7 +22480,6 @@
     ["organization"],
     ". Vissa inställningar och funktioner följer dess policy."
   ],
-  "f21837892a7c1322": "Se dina agenter, importera projekt och konfigurera din telefon.",
   "4caaafb5bd6e5556": "Juridiskt",
   "10a7763852ff7d44": "How we handle your data. Usage data is off unless an analytics endpoint is configured.",
   "839480a750be0623": ["Hur vi hanterar dina data. ", ["telemetryOff"]],
@@ -24732,7 +24731,6 @@
   "91b2507cf21becbe": "Mobilapp",
   "9fd00997254ee3c0": "telefon surfplatta iPhone iPad iOS Android App Store Google Play QR",
   "85f5f7c3376675f8": "Välkomstsida",
-  "52cc0414cbdbfbcf": "introduktion konfiguration första start kom igång agenter importera projekt",
   "c3bdc69d53bbc007": "Integritetspolicy",
   "0c46d104588a93ed": "telemetri analys användningsdata spårning juridiskt avböj",
   "4a235d1b7925d25e": "OTel OTLP telemetri export slutpunkter loggar spår mätvärden Grafana",
@@ -27528,5 +27526,79 @@
   "1c62629150f90c20": "Alla repon som ägaren har",
   "d474542c17ada902": "Lägg till åsidosättning",
   "8077d6efcae6cf94": "Läser in ärenden",
-  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden"
+  "cd87cdd348f8dc82": "Kunde inte läsa in ärenden",
+  "3ec170d86237fb63": [
+    ["agent"],
+    ": Användningsgränser är inte tillgängliga. Den här agenten rapporterar dem inte."
+  ],
+  "f5a4d5c589176e88": [
+    "Din gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "89aa7908edbf82e5": [
+    "Debiteras av din gateway ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b087f1f29b430785": "Bakgrundsworkers: Valfritt",
+  "224a297414ffb924": "Workers kör kodningsuppgifter i bakgrunden. Konfigurera dem bara om du vill ha dem.",
+  "ec015eed4b735f1f": "Inte konfigurerad",
+  "45280ca21e1ce99d": "LibraOS Engine är valfri",
+  "187a904a9a605d24": "Den kör kodningsuppgifter med bakgrundsarbetare. Chattar och anslutna appar fungerar utan den. Konfigurera den bara om du vill ha arbetare.",
+  "5a72a1dd695b8603": "LibraOS Engine svarade inte.",
+  "a54a71199cbe659c": "Klistra in token som skrivs ut",
+  "1cbeb8aee923dfd2": "LibraOS Next sparar den på den datorn i en fil som bara du kan läsa och ställer in LibraOS Engine att använda den.",
+  "2e7ab1edaa6ccacf": [
+    "Codex har en inloggning sparad på den datorn, i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine kontrollerar att det är en ChatGPT-inloggning."
+  ],
+  "6e6af05d928e7ba9": "Använd den här inloggningen",
+  "6ac112d1fd762a45": "Utloggad",
+  "6309fa4c3398808f": "Använder en konfigurerad nyckel eller slutpunkt",
+  "1a2b3957a9bb0e19": "Inloggningsstatus okänd",
+  "b5f776adecd3aaa7": "Agentkonton",
+  "0e711d0240ccbb14": "Hantera agentkonton i Inställningar",
+  "cc4f98ed225b411e": "Din ChatGPT-plan är inte konfigurerad för Cloud Workers.",
+  "fcba01d6f6cf9564": "Inte angivet",
+  "1804514c83584ca7": "Styr vad konfigurationen rekommenderar, till exempel kodagenter för utvecklare eller kopplingar för andra områden. Det begränsar aldrig vad du kan använda och sparas på den här enheten.",
+  "f6b4b01e37fb398e": "Ditt område",
+  "5361007f91317b6b": "Juridik",
+  "92758a8d6bc26255": "Ekonomi och redovisning",
+  "fda7c4bab0b83d0d": "Försäljning och marknadsföring",
+  "c9e702a2fae0e01d": "Drift",
+  "580b275b798cacc4": "Ingenjör eller utvecklare",
+  "f3e07d06b607a38c": "Annat",
+  "bf5ec702b1a417fb": "Hoppa över",
+  "b9a782624df37d42": "Fortsätt till kopplingar",
+  "98ee0ec664917456": "Välj ditt område",
+  "64f28553eb82768c": "Byt område",
+  "b196ff786a84d846": "Vilket är ditt område?",
+  "f3a7e802c705b022": "Konfigurationen rekommenderar det som passar. Du kan ändra det senare.",
+  "747453aa6cb3ee16": "Anslut dina appar",
+  "6a03756e2e31ebb7": "Lägg sedan till en app, till exempel ditt ärende- eller dokumentsystem, under kopplingar och logga in i den i webbläsaren. Chattar kan sedan använda den.",
+  "553e0aba12b4d318": [
+    "Kontrollen kör ",
+    ["command"],
+    ", som inte är en körbar fil. Kontrollkommandot måste vara tillgängligt för workern på den här datorn. Redigera kontrollen eller starta utan den."
+  ],
+  "cd7c123fc2da2d92": [
+    "Kontrollen kör ",
+    ["command"],
+    ", som workern på den här datorn inte hittar i sin PATH. Kontrollkommandot måste vara tillgängligt för workern på den här datorn. Redigera kontrollen eller starta utan den."
+  ],
+  "e48debaf9ebfb259": "Redigera kontroll",
+  "6169e160dac078f2": "Starta utan kontroll",
+  "d2727766bf178559": "Byt område",
+  "1a1b7e5c2966c991": "Se dina agenter och ta in projekt, eller byt område för att få den konfiguration som passar.",
+  "a07ee4d4f13f5443": "introduktion konfiguration första start kom igång agenter importera projekt område roll kopplingar",
+  "b8c7700249e03daf": "roll område arbete juridik ekonomi försäljning drift utvecklare rekommendationer"
 }

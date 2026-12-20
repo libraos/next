@@ -266,6 +266,7 @@
   "apps/web/src/components/agentd/AgentdIndicator.browser.test.tsx",
   "apps/web/src/components/agentd/AgentdInstallStatus.browser.test.tsx",
   "apps/web/src/components/agentd/AgentdPagePlugins.browser.test.tsx",
+  "apps/web/src/components/agentd/AgentdPageReads.browser.test.tsx",
   "apps/web/src/components/agentd/AgentdPageTaskDetails.browser.test.tsx",
   "apps/web/src/components/agentd/AgentdPageWorkspaces.browser.test.tsx",
   "apps/web/src/components/agentd/AgentdSetupDialog.browser.test.tsx",

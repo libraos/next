@@ -48,6 +48,8 @@ const state = vi.hoisted(() => ({
   closeTerminal: vi.fn(),
   libraosStart: vi.fn(),
   libraosView: null as unknown,
+  libraosConnected: false,
+  navigate: vi.fn(),
   libraosGateway: { connected: false, refusal: null as string | null },
   notificationMode: "off" as "off" | "notifications",
   agentConnectors: null as unknown,
@@ -107,7 +109,21 @@ vi.mock(import("../../lib/libraosGatewayState"), async (original) => ({
     cancel: () => {},
     finish: () => {},
   })) as never,
+  useLibraosGatewayConnected: (() => state.libraosConnected) as never,
 }));
+vi.mock(import("@tanstack/react-router"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useNavigate: (() => {
+      const navigate = actual.useNavigate();
+      return (options: Parameters<typeof navigate>[0]) => {
+        state.navigate(options);
+        return navigate(options);
+      };
+    }) as never,
+  };
+});
 vi.mock(import("../../lib/agentdState"), async (original) => {
   const actual = await original();
   return {
@@ -209,7 +225,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
   ) => state[command]) as never,
 }));
 
-import { welcomeImportSelectionKey } from "../../onboarding/welcomeState";
+import { WELCOME_ROLE_KEY, welcomeImportSelectionKey } from "../../onboarding/welcomeState";
 import { setupStepChoicesKey } from "../agentd/setupSteps.logic";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { WelcomePage } from "./WelcomePage";
@@ -420,8 +436,123 @@ function setup() {
     command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   }
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
+  // Most cases are about the coding setup; the field question has its own cases.
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("engineer"));
+  state.libraosConnected = false;
+  state.navigate.mockReset();
   return now;
 }
+
+it("asks for a field; Legal shows sign-in and connectors with no agent, project or terminal", async () => {
+  using _now = setup();
+  localStorage.removeItem(WELCOME_ROLE_KEY);
+  appAtomRegistry.set(state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>, []);
+  await using screen = await mountWelcome({ findProjects: false });
+  await expect.element(screen.getByText("What is your field?")).toBeVisible();
+  expect(pageText()).not.toContain("Claude Code");
+  expect(pageText()).not.toMatch(/write code/u);
+
+  await click("Legal");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
+  await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+  for (const developerOnly of ["Claude Code", "Codex", "Git", "terminal", "Find my projects"]) {
+    expect(pageText()).not.toContain(developerOnly);
+  }
+  // Without a LibraOS sign-in there are no models yet, so only Skip moves on.
+  expect(button("Continue to Connectors").disabled).toBe(true);
+  await click("Skip for now");
+  expect(state.completeOnboarding).toHaveBeenCalledOnce();
+  expect(state.onDone).toHaveBeenCalledOnce();
+  expect(state.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/plugins" }));
+});
+
+it("Skip and Other get the plain LibraOS setup", async () => {
+  using _now = setup();
+  for (const choice of ["Skip", "Other"]) {
+    localStorage.removeItem(WELCOME_ROLE_KEY);
+    await using screen = await mountWelcome({ findProjects: false });
+    await click(choice);
+    expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(
+      JSON.stringify(choice === "Skip" ? "skipped" : "other"),
+    );
+    await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+    expect(pageText()).not.toContain("Claude Code");
+  }
+});
+
+it("signed in to LibraOS on the plain setup, Continue finishes setup and opens Connectors", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("finance"));
+  state.libraosConnected = true;
+  await using _screen = await mountWelcome({ findProjects: false });
+  await click("Continue to Connectors");
+  await vi.waitFor(() =>
+    expect(state.navigate).toHaveBeenCalledWith({ to: "/plugins", search: { pane: "connectors" } }),
+  );
+  expect(state.completeOnboarding).toHaveBeenCalledOnce();
+  expect(state.createProject).not.toHaveBeenCalled();
+});
+
+it("Engineer keeps the coding setup, and the field can be changed from either page", async () => {
+  using _now = setup();
+  localStorage.removeItem(WELCOME_ROLE_KEY);
+  await using screen = await mountWelcome({ findProjects: false });
+  await click("Engineer or developer");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("engineer"));
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  expect(pageText()).toContain("Bring in your projects");
+
+  await click("Change your field");
+  await click("Operations");
+  await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+  await click("Change your field");
+  await click("Engineer or developer");
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+});
+
+it("an agent's Set up opens the coding setup even when another field is saved, and keeps it", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("legal"));
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage
+        environmentId={primaryId}
+        onDone={state.onDone}
+        setupInstanceId={readyClaude.instanceId}
+      />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  expect(pageText()).not.toContain("Connect your apps");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
+});
+
+it("a project import shortcut opens the coding setup even when another field is saved", async () => {
+  using _now = setup();
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify("sales"));
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomePage environmentId={primaryId} onDone={state.onDone} reviewProjects />
+    </RegistryContext.Provider>,
+  );
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  expect(pageText()).not.toContain("Connect your apps");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("sales"));
+});
+
+it("a field changed on the page wins over a saved project pick, which is kept", async () => {
+  using _now = setup();
+  const saved = JSON.stringify({ knownKeys: ["a"], keys: [], optedOut: true });
+  localStorage.setItem(welcomeImportSelectionKey(primaryId), saved);
+  await using screen = await mountWelcome({ findProjects: false });
+  await expect.element(screen.getByText("Claude Code", { exact: true })).toBeVisible();
+  await click("Change your field");
+  await click("Legal");
+  expect(localStorage.getItem(WELCOME_ROLE_KEY)).toBe(JSON.stringify("legal"));
+  await expect.element(screen.getByText("Connect your apps")).toBeVisible();
+  expect(pageText()).not.toContain("Claude Code");
+  expect(localStorage.getItem(welcomeImportSelectionKey(primaryId))).toBe(saved);
+});
 
 it("reads no agent history until Find my projects is pressed, which can also allow usage stats", async () => {
   using _now = setup();

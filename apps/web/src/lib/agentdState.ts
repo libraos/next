@@ -185,6 +185,7 @@ export function useAgentdCommands() {
     setTeamNode: useAtomCommand(agentdEnvironment.setTeamNode),
     cloudConfigure: useAtomCommand(agentdEnvironment.cloudConfigure),
     cloudKeyFileFix: useAtomCommand(agentdEnvironment.cloudKeyFileFix),
+    cloudPlanSetup: useAtomCommand(agentdEnvironment.cloudPlanSetup, { reportFailure: false }),
     repairServices: useAtomCommand(agentdEnvironment.repairServices),
     setWorkerGateway: useAtomCommand(agentdEnvironment.setWorkerGateway, { reportFailure: false }),
     workerProviderAction: useAtomCommand(agentdEnvironment.workerProviderAction, {
@@ -466,6 +467,17 @@ export function useAgentdGitIdentity(cwd: string | null, target: EnvironmentId) 
     environmentId === null || cwd === null
       ? null
       : agentdEnvironment.gitIdentity({ environmentId, input: { cwd } }),
+    useMessages(),
+  );
+}
+
+/** The check's program a local worker on this host can't run, as Engine's Start would refuse it. */
+export function useAgentdCheckProgram(cwd: string | null, check: string, target: EnvironmentId) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null || cwd === null || check === ""
+      ? null
+      : agentdEnvironment.checkProgram({ environmentId, input: { cwd, check } }),
     useMessages(),
   );
 }
