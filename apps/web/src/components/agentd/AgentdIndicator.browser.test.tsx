@@ -61,6 +61,7 @@ vi.mock("../../state/environments", async (importOriginal) => ({
   usePrimaryEnvironmentId: () => environmentId,
 }));
 
+import { WELCOME_ROLE_KEY } from "../../onboarding/welcomeState";
 // Whether the indicator's machine is a Cloud workspace, and its "Set up workers" step.
 const cloud = vi.hoisted(() => ({ on: false, run: vi.fn(async () => {}) }));
 vi.mock("./cloudWorkers", () => ({
@@ -189,4 +190,46 @@ it("says Ready with another worker's failing check, naming it as not needed", as
     .toBeVisible();
   await expect.element(page.getByText(/check failing/)).not.toBeInTheDocument();
   await expect.element(page.getByText("linked, Cloud Workers credit $5.00")).toBeVisible();
+});
+
+function storedRole(role: string) {
+  localStorage.setItem(WELCOME_ROLE_KEY, JSON.stringify(role));
+  return { [Symbol.dispose]: () => localStorage.removeItem(WELCOME_ROLE_KEY) };
+}
+
+const notSetUp: AgentdStatus = { ...status([]), setUp: false, defaultWorker: null };
+
+it("calls workers optional, not a setup warning, for a field that was not offered them", async () => {
+  using _role = storedRole("legal");
+  engine.state.read = { status: notSetUp, account: null };
+  engine.state.answer = engine.state.read;
+
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  const row = screen.getByRole("button", { name: "Background workers: Optional" });
+  await expect.element(row).toBeVisible();
+  expect(row.element().querySelector(".bg-warning")).toBeNull();
+  await row.click();
+  await expect
+    .element(page.getByText("Set them up only if you want them.", { exact: false }))
+    .toBeVisible();
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+});
+
+it("keeps Setup required for an engineer", async () => {
+  using _role = storedRole("engineer");
+  engine.state.read = { status: notSetUp, account: null };
+  engine.state.answer = engine.state.read;
+
+  await using screen = await render(
+    <TooltipProvider>
+      <AgentdIndicator />
+    </TooltipProvider>,
+  );
+  const row = screen.getByRole("button", { name: "Background workers: Setup required" });
+  await expect.element(row).toBeVisible();
+  expect(row.element().querySelector(".bg-warning")).not.toBeNull();
 });
