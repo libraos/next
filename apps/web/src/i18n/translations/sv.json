@@ -27600,5 +27600,15 @@
   "d2727766bf178559": "Byt område",
   "1a1b7e5c2966c991": "Se dina agenter och ta in projekt, eller byt område för att få den konfiguration som passar.",
   "a07ee4d4f13f5443": "introduktion konfiguration första start kom igång agenter importera projekt område roll kopplingar",
-  "b8c7700249e03daf": "roll område arbete juridik ekonomi försäljning drift utvecklare rekommendationer"
+  "b8c7700249e03daf": "roll område arbete juridik ekonomi försäljning drift utvecklare rekommendationer",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " installationsmeddelande"],
+        "other": [["count"], " installationsmeddelanden"]
+      }
+    ]
+  ]
 }

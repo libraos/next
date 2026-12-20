@@ -27916,5 +27916,15 @@
   "d2727766bf178559": "Changer de domaine",
   "1a1b7e5c2966c991": "Voyez vos agents et importez des projets, ou changez de domaine pour obtenir la configuration adaptée.",
   "a07ee4d4f13f5443": "prise en main configuration premier lancement démarrer agents importer projets domaine rôle connecteurs",
-  "b8c7700249e03daf": "rôle domaine métier juridique finance ventes opérations ingénieur recommandations"
+  "b8c7700249e03daf": "rôle domaine métier juridique finance ventes opérations ingénieur recommandations",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " avis de configuration"],
+        "other": [["count"], " avis de configuration"]
+      }
+    ]
+  ]
 }

@@ -104,8 +104,11 @@ describe("WorktreeBaseBranchPicker", () => {
       .element(page.getByRole("option", { name: "develop", exact: true }))
       .toHaveAttribute("data-highlighted");
     await userEvent.keyboard("{ArrowDown}" + row.keys);
-    expect(onStartFromOriginChange.mock.calls.map(([checked]) => checked)).toEqual(
-      row.startFromOrigin,
+    // A loaded host can deliver the keys before the picker reacts to them.
+    await vi.waitFor(() =>
+      expect(onStartFromOriginChange.mock.calls.map(([checked]) => checked)).toEqual(
+        row.startFromOrigin,
+      ),
     );
 
     await screen.rerender(picker(row.name, row.startFromOrigin[0] ?? true));

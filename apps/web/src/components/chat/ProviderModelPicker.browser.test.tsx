@@ -288,6 +288,7 @@ it("shows a gateway source whose agent is not installed as needing it, with an i
   await expect
     .element(page.getByRole("button", { name: "Work GW · needs Claude Code", exact: true }))
     .toBeDisabled();
+  await page.getByRole("button", { name: "1 setup notice", exact: true }).click();
   await expect
     .element(page.getByText("Work GW needs Claude Code, which is not installed.", { exact: false }))
     .toBeVisible();
@@ -322,6 +323,63 @@ it("offers every source of a model shared by four of them when pointed at", asyn
   await screen.getByRole("button", { name: "Choose model" }).click();
   await page.getByRole("option", { name: /shared/ }).hover();
   await vi.waitFor(() => expect(hoverChoices()).toHaveLength(4));
+});
+
+it("folds setup notices of agents that are not set up into one row the user can open", async () => {
+  localStorage.clear();
+  using stack = new DisposableStack();
+  stack.defer(() => localStorage.clear());
+  const registry = pickerRegistry(stack, false);
+  const notInstalled = (id: string, message: string) =>
+    provider(id, id, {
+      installed: false,
+      status: "error",
+      auth: { status: "unknown" },
+      message,
+      setup: { canAuthenticate: false, canInstall: true },
+    });
+  const entries = deriveProviderInstanceEntries([
+    provider("opencode", "opencode", {
+      models: [{ slug: "chat-small", name: "chat-small", isCustom: false, capabilities: {} }],
+    }),
+    notInstalled("claudeAgent", "Claude Agent CLI was not found on PATH."),
+    notInstalled("codex", "Could not start Codex CLI."),
+  ]);
+  const onOpenProviderSetup = vi.fn();
+  const renderPicker = () => (
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={environmentId}
+        activeInstanceId={ProviderInstanceId.make("opencode")}
+        model="chat-small"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        triggerAriaLabel="Choose model"
+        onInstanceModelChange={vi.fn()}
+        onOpenProviderSetup={onOpenProviderSetup}
+      />
+    </RegistryContext.Provider>
+  );
+  {
+    await using screen = await render(renderPicker());
+    await screen.getByRole("button", { name: "Choose model" }).click();
+    await expect.element(page.getByRole("option", { name: /chat-small/ })).toBeVisible();
+    const toggle = page.getByRole("button", { name: "2 setup notices", exact: true });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(page.getByText("Could not start Codex CLI.").query()).toBeNull();
+    await toggle.click();
+    await expect.element(page.getByText("Could not start Codex CLI.")).toBeVisible();
+    await toggle.click();
+    expect(page.getByText("Could not start Codex CLI.").query()).toBeNull();
+    await toggle.click();
+  }
+  // Opened, they stay open on the next open of the picker, with setup one click away.
+  await using screen = await render(renderPicker());
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await expect.element(page.getByText("Claude Agent CLI was not found on PATH.")).toBeVisible();
+  await page.getByRole("button", { name: "Set up Codex", exact: true }).click();
+  expect(onOpenProviderSetup).toHaveBeenCalledWith(ProviderInstanceId.make("codex"));
 });
 
 it("folds every source but the thread's past two, and keeps one the user opened open", async () => {

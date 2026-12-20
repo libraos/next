@@ -27782,5 +27782,15 @@
   "d2727766bf178559": "Mudar sua área",
   "1a1b7e5c2966c991": "Veja seus agentes e importe projetos, ou mude sua área para ter a configuração que combina com ela.",
   "a07ee4d4f13f5443": "integração configuração primeira execução primeiros passos agentes importar projetos área função conectores",
-  "b8c7700249e03daf": "função área trabalho jurídico finanças vendas operações engenheiro recomendações"
+  "b8c7700249e03daf": "função área trabalho jurídico finanças vendas operações engenheiro recomendações",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aviso de configuração"],
+        "other": [["count"], " avisos de configuração"]
+      }
+    ]
+  ]
 }

@@ -29514,5 +29514,17 @@
   "d2727766bf178559": "Zmień dziedzinę",
   "1a1b7e5c2966c991": "Zobacz swoich agentów i dodaj projekty albo zmień dziedzinę, aby dostać pasującą konfigurację.",
   "a07ee4d4f13f5443": "onboarding konfiguracja pierwsze uruchomienie zaczynamy agenci import projekty dziedzina rola konektory",
-  "b8c7700249e03daf": "rola dziedzina praca prawo finanse sprzedaż operacje inżynier rekomendacje"
+  "b8c7700249e03daf": "rola dziedzina praca prawo finanse sprzedaż operacje inżynier rekomendacje",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " powiadomienie o konfiguracji"],
+        "few": [["count"], " powiadomienia o konfiguracji"],
+        "many": [["count"], " powiadomień o konfiguracji"],
+        "other": [["count"], " powiadomienia o konfiguracji"]
+      }
+    ]
+  ]
 }

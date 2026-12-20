@@ -27472,5 +27472,15 @@
   "d2727766bf178559": "Change your field",
   "1a1b7e5c2966c991": "See your agents and import projects, or change your field to get the setup that fits it.",
   "a07ee4d4f13f5443": "onboarding setup first run getting started agents import projects field role connectors",
-  "b8c7700249e03daf": "role field work legal finance sales operations engineer recommendations"
+  "b8c7700249e03daf": "role field work legal finance sales operations engineer recommendations",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " setup notice"],
+        "other": [["count"], " setup notices"]
+      }
+    ]
+  ]
 }

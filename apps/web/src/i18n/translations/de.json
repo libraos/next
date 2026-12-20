@@ -27851,5 +27851,15 @@
   "d2727766bf178559": "Fachgebiet ändern",
   "1a1b7e5c2966c991": "Sieh deine Agents und übernimm Projekte, oder ändere dein Fachgebiet, um die passende Einrichtung zu erhalten.",
   "a07ee4d4f13f5443": "onboarding einrichtung erster start erste schritte agenten import projekte fachgebiet rolle connectors",
-  "b8c7700249e03daf": "rolle fachgebiet beruf recht finanzen vertrieb betrieb entwicklung empfehlungen"
+  "b8c7700249e03daf": "rolle fachgebiet beruf recht finanzen vertrieb betrieb entwicklung empfehlungen",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Einrichtungshinweis"],
+        "other": [["count"], " Einrichtungshinweise"]
+      }
+    ]
+  ]
 }

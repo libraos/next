@@ -27776,5 +27776,15 @@
   "d2727766bf178559": "Cambiar tu ámbito",
   "1a1b7e5c2966c991": "Mira tus agentes e importa proyectos, o cambia tu ámbito para obtener la configuración que le encaja.",
   "a07ee4d4f13f5443": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos ámbito rol conectores",
-  "b8c7700249e03daf": "rol campo trabajo legal finanzas ventas operaciones ingeniero recomendaciones"
+  "b8c7700249e03daf": "rol campo trabajo legal finanzas ventas operaciones ingeniero recomendaciones",
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aviso de configuración"],
+        "other": [["count"], " avisos de configuración"]
+      }
+    ]
+  ]
 }
