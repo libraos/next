@@ -177,6 +177,22 @@ describe("libraosSignedInAs", () => {
     });
   });
 
+  it("names a Viewer's email and the team they view, not a member of its owner's team", () => {
+    const viewed = { role: "viewer" as const, name: "Viewed team" };
+    expect(libraosSignedInAs(account("vi@example.com"), memberCredits(), viewed)).toEqual({
+      kind: "viewer",
+      email: "vi@example.com",
+      team: "Viewed team",
+    });
+    expect(
+      libraosSignedInAs(account("bo@example.com"), memberCredits(), { ...viewed, role: "member" }),
+    ).toMatchObject({ kind: "member" });
+    expect(
+      libraosSignedInAs(account("ada@example.com"), credits(), { ...viewed, role: "owner" }),
+    ).toMatchObject({ kind: "owner" });
+    expect(libraosSignedInAs(null, memberCredits(), viewed)).toEqual({ kind: "apiKey" });
+  });
+
   it("says nothing for a sign-in that named no email", () => {
     expect(libraosSignedInAs(account(" ", "Lab"), credits())).toBeNull();
   });

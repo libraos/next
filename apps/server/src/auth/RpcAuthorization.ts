@@ -280,6 +280,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdWorkspaceTasks]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdWorkspaceTask]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdWorkspaceDefaults]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdSchedules]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdCloudEstimate]: AuthOrchestrationReadScope,
   // Opens a path the caller names on this host, as browsing the filesystem does.
   [WS_METHODS.agentdCloudKeyFile]: AuthFilesystemReadScope,
@@ -294,6 +295,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdTeamNodeForeground]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdEula]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdWorkerGateway]: AuthOrchestrationReadScope,
+  [WS_METHODS.agentdWorkerProviders]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdSubscribeSetup]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdPermissionMode]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdSkillsList]: AuthOrchestrationReadScope,
@@ -307,6 +309,11 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.libraosGatewayStatus]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayCredits]: AuthOrchestrationReadScope,
   [WS_METHODS.libraosGatewayPlans]: AuthOrchestrationReadScope,
+  [WS_METHODS.libraosGatewayPlanResets]: AuthOrchestrationReadScope,
+  [WS_METHODS.libraosGatewayTeamUsage]: AuthOrchestrationReadScope,
+  [WS_METHODS.libraosGatewayTeamAccounts]: AuthOrchestrationReadScope,
+  [WS_METHODS.libraosGatewayTeamsSummary]: AuthOrchestrationReadScope,
+  [WS_METHODS.libraosGatewayTeam]: AuthOrchestrationReadScope,
   [WS_METHODS.customGatewayList]: AuthOrchestrationReadScope,
   // Which devices hold a relay key is read as the authorized clients are.
   [WS_METHODS.relayHostStatus]: AuthAccessReadScope,

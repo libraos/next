@@ -243,6 +243,27 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         restarts: 0,
         envAfter: "T3CODE_LAN=true\n",
       },
+      {
+        label: "a choice under the new name keeps that name",
+        installed: true,
+        env: "LIBRAOS_NEXT_LAN=false\nT3CODE_LAN=true\n",
+        args: ["--lan"],
+        installs: 0,
+        restarts: 1,
+        envAfter: "LIBRAOS_NEXT_LAN=true\n",
+      },
+      {
+        label: "status reads the new names",
+        installed: true,
+        reportStatus: true,
+        prints: ["overridden · LIBRAOS_NEXT_HOST=0.0.0.0"],
+        omits: "kept from an older install",
+        env: "LIBRAOS_NEXT_HOST=0.0.0.0\n",
+        args: [],
+        installs: 0,
+        restarts: 0,
+        envAfter: "LIBRAOS_NEXT_HOST=0.0.0.0\n",
+      },
     ])("keeps service changes and access settings consistent: $label", (input) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 
 import {
   gatewayOriginOf,
+  savedGatewayKeyInput,
   makeWorkspaces,
   workspaceActionOf,
   workspaceAgentAccessDisclosureOf,
@@ -122,14 +125,14 @@ describe("workspacesOf", () => {
     });
   });
 
-  it("reads agent access and who opened it, and leaves both out for an older Engine", () => {
+  it("reads agent access, who opened it and its Console id, and leaves them out for an older Engine", () => {
     const listed = workspacesOf(
       ok(
         JSON.stringify({
           workspaces: [
-            { ...DEV, agent_access: true, opened_by: "agent" },
+            { ...DEV, agent_access: true, opened_by: "agent", console_id: "cws_0123abcd" },
             { ...DEV, name: "docs", agent_access: false, opened_by: "person" },
-            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot" },
+            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot", console_id: "wsp-1" },
           ],
         }),
       ),
@@ -137,7 +140,7 @@ describe("workspacesOf", () => {
     expect(listed).toEqual({
       state: "listed",
       workspaces: [
-        { ...DEV_CARD, agentAccess: true, openedBy: "agent" },
+        { ...DEV_CARD, agentAccess: true, openedBy: "agent", consoleId: "cws_0123abcd" },
         { ...DEV_CARD, name: "docs", agentAccess: false, openedBy: "person" },
         { ...DEV_CARD, name: "odd" },
       ],
@@ -301,14 +304,87 @@ describe("makeWorkspaces", () => {
           } as never);
         },
       });
+      yield* workspaces.list();
       yield* workspaces.act({ name: "dev", action: "open" });
       yield* workspaces.act({ name: "dev", action: "stop" });
       yield* workspaces.act({ name: "dev", action: "rm" });
       yield* workspaces.list();
+      yield* workspaces.list();
       expect(calls).toEqual([
+        ["workspace", "list", "--json"],
         ["workspace", "open", "dev", "--json"],
         ["workspace", "stop", "dev", "--json"],
         ["workspace", "rm", "dev", "--json"],
+        // Right after an action Engine's cached list can predate it.
+        ["workspace", "list", "--json", "--refresh"],
+        ["workspace", "list", "--json"],
+      ]);
+    }),
+  );
+
+  it.effect("reads the list without the refresh flag from an Engine that refuses it", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const workspaces = makeWorkspaces({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: (input) => {
+          calls.push(input.args);
+          const refused = input.args.includes("--refresh");
+          return Effect.succeed({
+            stdout: refused ? "" : JSON.stringify({ workspaces: [DEV] }),
+            stderr: refused ? "flag provided but not defined: -refresh" : "",
+            code: refused ? 2 : 0,
+          } as never);
+        },
+      });
+      yield* workspaces.act({ name: "dev", action: "stop" });
+      expect((yield* workspaces.list()).state).toBe("listed");
+      yield* workspaces.list();
+      expect(calls.slice(1)).toEqual([
+        ["workspace", "list", "--json", "--refresh"],
+        ["workspace", "list", "--json"],
+        ["workspace", "list", "--json"],
+      ]);
+    }),
+  );
+
+  it.effect("keeps asking for a refresh until one succeeds, one read at a time", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const answers = [
+        { stdout: "", stderr: "", code: null },
+        { stdout: JSON.stringify({ workspaces: [DEV] }), stderr: "", code: 0 },
+      ];
+      const release = yield* Deferred.make<void>();
+      const workspaces = makeWorkspaces({
+        binary: Effect.succeed("/opt/engine"),
+        runProcess: (input) => {
+          calls.push(input.args);
+          if (!input.args.includes("--refresh"))
+            return Effect.succeed({ ...answers[1], stdout: "" } as never);
+          const answer = answers.shift()!;
+          return (answer.code === 0 ? Deferred.await(release) : Effect.void).pipe(
+            Effect.as(answer as never),
+          );
+        },
+      });
+      yield* workspaces.act({ name: "dev", action: "stop" });
+      // A refresh that times out is a failure, not the cached list from before the stop.
+      expect((yield* workspaces.list()).state).toBe("failed");
+      const first = yield* Effect.forkChild(workspaces.list());
+      const second = yield* Effect.forkChild(workspaces.list());
+      yield* Effect.yieldNow;
+      yield* Effect.yieldNow;
+      expect(calls).toHaveLength(3);
+      calls.push(["released"]);
+      yield* Deferred.succeed(release, undefined);
+      expect((yield* Fiber.join(first)).state).toBe("listed");
+      yield* Fiber.join(second);
+      expect(calls.slice(1)).toEqual([
+        ["workspace", "list", "--json", "--refresh"],
+        ["workspace", "list", "--json", "--refresh"],
+        ["released"],
+        // The read that waited answers from the cache the refresh just wrote.
         ["workspace", "list", "--json"],
       ]);
     }),
@@ -572,7 +648,18 @@ describe("makeWorkspaces open", () => {
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
       yield* opened(calls).act({ name: "dev", action: "open", limit: { per: "month", usd: 50 } });
-      expect(calls).toEqual([["workspace", "open", "dev", "--limit-per-month", "50", "--json"]]);
+      yield* opened(calls).act({
+        name: "cloud",
+        action: "open",
+        limits: [
+          { per: "day", usd: 2 },
+          { per: "month", usd: 20 },
+        ],
+      });
+      expect(calls).toEqual([
+        ["workspace", "open", "dev", "--limit-per-month", "50", "--json"],
+        ["workspace", "open", "cloud", "--limit-per-day", "2", "--limit-per-month", "20", "--json"],
+      ]);
     }),
   );
 
@@ -905,6 +992,19 @@ describe("gatewayOriginOf", () => {
     expect(gatewayOriginOf("http://127.0.0.1:8080/x")).toBe("http://127.0.0.1:8080");
     expect(gatewayOriginOf("https://user:pw@gateway.example.com")).toBeNull();
     expect(gatewayOriginOf("gateway.example.com")).toBeNull();
+  });
+});
+
+describe("savedGatewayKeyInput", () => {
+  it("sends a saved gateway's own address and key, and leaves one with no key to be refused", () => {
+    const use = { action: "use", gatewayId: "gw-1" } as const;
+    expect(savedGatewayKeyInput(use, { base: "https://gateway.example.com/v1", key: "k" })).toEqual(
+      { action: "set", url: "https://gateway.example.com/v1", key: "k" },
+    );
+    expect(savedGatewayKeyInput(use, { base: "https://gateway.example.com/v1", key: null })).toBe(
+      use,
+    );
+    expect(savedGatewayKeyInput(use, null)).toBe(use);
   });
 });
 

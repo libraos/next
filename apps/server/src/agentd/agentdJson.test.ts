@@ -295,3 +295,31 @@ describe("whether a worker took an offered task before", () => {
     expect(task).not.toHaveProperty("workedOn");
   });
 });
+
+describe("a task's check without Core's verdict", () => {
+  const show = (results: ReadonlyArray<{ check_result: string }>, state = "done") =>
+    agentdTask({ id: "hof-abc123", state, check_cmd: "vp test", results }, null).verdict;
+
+  it("shows a finished task's last failed run, not a check that never ran", () => {
+    expect(show([{ check_result: "not run" }, { check_result: "failed: exit 1" }])).toEqual({
+      verdict: "act",
+      check: "failed: exit 1",
+      delivery: null,
+      next: null,
+    });
+    expect(show([{ check_result: "timed_out after 10m" }], "delivered")?.check).toBe(
+      "timed_out after 10m",
+    );
+  });
+
+  it("leaves a passed, missing, superseded or unfinished run without a verdict", () => {
+    expect(show([{ check_result: "passed" }])).toBeNull();
+    expect(show([{ check_result: "not run" }])).toBeNull();
+    expect(show([])).toBeNull();
+    // A later attempt ran no check: the earlier failure is not this task's answer.
+    expect(show([{ check_result: "failed: exit 1" }, { check_result: "not run" }])).toBeNull();
+    // Started again, or waiting for a worker: only Core says what to do.
+    expect(show([{ check_result: "failed: exit 1" }], "claimed")).toBeNull();
+    expect(show([{ check_result: "failed: exit 1" }], "offered")).toBeNull();
+  });
+});

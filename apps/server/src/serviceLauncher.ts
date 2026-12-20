@@ -10,6 +10,7 @@ import * as NodeUtil from "node:util";
 import { acquireServiceSelectionLock } from "./cloud/serviceSelectionLock.ts";
 import { RESTORE_OOMD_WATCH_SCRIPT } from "./cloud/userManagerOom.ts";
 import { windowsSystem32Path } from "@t3tools/shared/windowsSystem";
+import { legacyEnvName } from "./agentd/commandEnvAliases.ts";
 import { isNoCopyOnWrite, markNoCopyOnWrite, setNoCopyOnWrite } from "./noCopyOnWrite.ts";
 
 import type {
@@ -357,7 +358,7 @@ export async function readServiceEnvironment(
   for (const [name, value] of Object.entries(NodeUtil.parseEnv(contents))) {
     if (
       /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) &&
-      !MANAGED_SERVICE_ENV_NAMES.has(name.toUpperCase())
+      !MANAGED_SERVICE_ENV_NAMES.has(legacyEnvName(name).toUpperCase())
     ) {
       environment[name] = value;
     }
@@ -1680,7 +1681,7 @@ export interface LauncherOptions {
 export async function main(options: LauncherOptions = {}): Promise<void> {
   const baseDir = options.baseDir ?? process.env.T3CODE_HOME;
   if (baseDir === undefined || baseDir.trim() === "") {
-    throw new Error("T3CODE_HOME is required by the LibraOS Next service launcher.");
+    throw new Error("LIBRAOS_NEXT_HOME is required by the LibraOS Next service launcher.");
   }
   const output =
     options.logFile === undefined ? undefined : NodeFS.openSync(options.logFile, "a", 0o600);

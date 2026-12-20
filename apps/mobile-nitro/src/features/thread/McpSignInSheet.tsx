@@ -1,6 +1,11 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
+  isMcpAuthorizationAddress,
+  mcpSignInCopy,
+  mcpSignInFailure,
+} from "@t3tools/client-runtime/state/threads";
+import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
   runAtomCommand,
@@ -16,18 +21,18 @@ import { T3UIKit } from "app-t3uikit";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 import { Atom } from "effect/reactivity";
-import { useRef, useState } from "react";
-import { renderRoot, Text, ViewController } from "nitro-ui-renderer";
+import { useEffect, useRef, useState } from "react";
+import { renderRoot, Text, TextInput, ViewController } from "nitro-ui-renderer";
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
-import { t3Platform } from "../../platform/native.ts";
+import { copyText, t3Platform } from "../../platform/native.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { threadEnvironment } from "../../state/threads.ts";
 import { Button } from "../../ui/Button.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic } from "../../ui/uikit.ts";
-import { RequestError, RequestField } from "./RequestCards.tsx";
+import { RequestError } from "./RequestCards.tsx";
 
 interface McpSignInTarget {
   readonly threadId: ThreadId;
@@ -114,10 +119,6 @@ function SheetContent() {
 
 const quiet = { reportFailure: false, reportDefect: false } as const;
 
-/**
- * apps/mobile's McpSignInSheet: the agent keeps the credential; the user approves in a browser,
- * then pastes back the address it lands on, which is often a localhost page on another machine.
- */
 function McpSignIn(props: {
   readonly environmentId: EnvironmentId;
   readonly target: McpSignInTarget;
@@ -125,120 +126,202 @@ function McpSignIn(props: {
 }) {
   const theme = useTheme();
   const m = useMessages();
+  const { environmentId, target } = props;
   const [url, setUrl] = useState<string | null>(null);
   const callbackUrl = useRef("");
   const [hasCallback, setHasCallback] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"starting" | "finishing" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ended, setEnded] = useState(false);
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => attempt.current?.abort(), []);
+
   const closed = () => !isOpen(props.session);
   const close = () => {
     if (closed()) return;
+    attempt.current?.abort();
     appAtomRegistry.set(sheetTargetAtom, null);
     uikit().dismissSheet();
   };
-
-  const failed = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
-    if (isAtomCommandInterrupted(result)) return;
-    setError(
-      errorDisplayMessage(squashAtomCommandFailure(result), mNow) ??
-        mNow(msg("The sign-in couldn't continue. Try again.")),
-    );
-  };
-  // The command marks the server signed in for the thread, which every notice about it shows.
   const signedIn = () => {
+    t3Platform().announceAccessibility(mNow(msg`Signed in to ${{ server: target.server }}`));
     impactHaptic();
     close();
   };
-  const openSignInPage = async () => {
-    setBusy(true);
-    setError(null);
-    let page = url;
-    if (page === null) {
-      const result = await runAtomCommand(
-        appAtomRegistry,
-        threadEnvironment.mcpSignInStart,
-        { environmentId: props.environmentId, input: props.target },
-        quiet,
-      );
-      if (closed()) return;
-      if (result._tag === "Failure") {
-        setBusy(false);
-        failed(result);
-        return;
-      }
-      if (result.value.authorizationUrl === null) {
-        setBusy(false);
-        signedIn();
-        return;
-      }
-      page = result.value.authorizationUrl;
-      setUrl(page);
-    }
-    setBusy(false);
-    if (!(await t3Platform().openURL(page)))
+  const fail = (result: AtomCommandResult<unknown, unknown> & { readonly _tag: "Failure" }) => {
+    if (isAtomCommandInterrupted(result)) return;
+    setError(
+      errorDisplayMessage(squashAtomCommandFailure(result), mNow) ?? mNow(mcpSignInCopy.failed),
+    );
+  };
+  const openOrCopyPage = async (page: string, action: "open" | "copy", signal: AbortSignal) => {
+    if (action === "copy") {
+      copyText(page);
+    } else if (!(await t3Platform().openURL(page)) && !closed() && !signal.aborted) {
       setError(mNow(msg("Could not open the sign-in page.")));
+    }
+  };
+  const openOrCopy = async (action: "open" | "copy", retry = false) => {
+    if (busy !== null || closed()) return;
+    setError(null);
+    if (url !== null && attempt.current !== null && !retry) {
+      await openOrCopyPage(url, action, attempt.current.signal);
+      return;
+    }
+    attempt.current?.abort();
+    const { signal } = (attempt.current = new AbortController());
+    setEnded(false);
+    setBusy("starting");
+    setUrl(null);
+    callbackUrl.current = "";
+    setHasCallback(false);
+    const result = await runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.mcpSignInStart,
+      { environmentId, input: target },
+      quiet,
+    );
+    if (closed() || signal.aborted) return;
+    setBusy(null);
+    if (result._tag === "Failure") {
+      setEnded(true);
+      fail(result);
+      return;
+    }
+    const { authorizationUrl: page, attemptId } = result.value;
+    if (page === null) {
+      signedIn();
+      return;
+    }
+    setUrl(page);
+    t3Platform().announceAccessibility(mNow(mcpSignInCopy.waiting));
+    void openOrCopyPage(page, action, signal);
+    if (attemptId === undefined) return;
+    const terminal = await runAtomCommand(
+      appAtomRegistry,
+      threadEnvironment.watchMcpSignIn,
+      { environmentId, input: { attemptId }, thread: target },
+      { ...quiet, signal },
+    );
+    if (closed() || signal.aborted || terminal._tag !== "Success" || terminal.value === undefined)
+      return;
+    if (terminal.value.state === "signed-in") {
+      signedIn();
+      return;
+    }
+    attempt.current?.abort();
+    setUrl(null);
+    setHasCallback(false);
+    callbackUrl.current = "";
+    setBusy(null);
+    setError(mNow(mcpSignInFailure(terminal.value)));
+    setEnded(true);
   };
   const finish = async () => {
     const pasted = callbackUrl.current.trim();
-    if (pasted.length === 0) return;
-    setBusy(true);
+    if (busy !== null || pasted.length === 0 || url === null) return;
+    if (isMcpAuthorizationAddress(pasted, url)) {
+      setError(mNow(mcpSignInCopy.authorizationAddress));
+      return;
+    }
+    const signal = attempt.current?.signal;
+    setBusy("finishing");
     setError(null);
     const result = await runAtomCommand(
       appAtomRegistry,
       threadEnvironment.mcpSignInComplete,
-      { environmentId: props.environmentId, input: { ...props.target, callbackUrl: pasted } },
+      { environmentId, input: { ...target, callbackUrl: pasted } },
       quiet,
     );
-    if (closed()) return;
-    setBusy(false);
+    if (closed() || signal?.aborted) return;
+    setBusy(null);
     if (result._tag === "Success") signedIn();
-    else failed(result);
+    else fail(result);
   };
 
   return (
     <ScrollPage
-      gap={20}
+      gap={16}
       paddingTop={20}
       paddingBottom={20}
       paddingHorizontal={20}
       background={theme.sheet}
     >
-      <Text fontSize={14} lineHeight={20} color={theme.muted}>
-        {m(
-          msg(
-            "Approve access in your browser. It then opens a page that may not load: copy that page's address and paste it here.",
-          ),
-        )}
-      </Text>
-      <Button
-        label={m(msg("Open sign-in page"))}
-        icon="globe"
-        tone="secondary"
-        fullWidth
-        disabled={busy}
-        onPress={() => void openSignInPage()}
-      />
-      {url !== null ? (
-        <RequestField
-          placeholder="http://127.0.0.1:…/callback?code=…"
-          editable={!busy}
-          onChange={(text) => {
-            callbackUrl.current = text;
-            setHasCallback(text.trim().length > 0);
-          }}
-        />
-      ) : null}
+      {!ended && (
+        <>
+          <Text fontSize={14} lineHeight={20} color={theme.muted}>
+            {m(mcpSignInCopy.instructions)}
+          </Text>
+          <Button
+            label={m(msg("Open sign-in page"))}
+            icon="globe"
+            tone="secondary"
+            fullWidth
+            disabled={busy !== null}
+            onPress={() => void openOrCopy("open")}
+          />
+          <Button
+            label={m(msg("Copy link"))}
+            tone="secondary"
+            fullWidth
+            disabled={busy !== null}
+            onPress={() => void openOrCopy("copy")}
+          />
+          <Text fontSize={14} lineHeight={20}>
+            {m(mcpSignInCopy.callbackLabel)}
+          </Text>
+          <TextInput
+            key={url === null ? "new" : "callback"}
+            placeholder={m(mcpSignInCopy.callbackLabel)}
+            onBeforeTextChange={(edit) =>
+              busy === null && url !== null && edit.proposedText.length <= 16_384
+                ? edit.proposedText
+                : edit.text
+            }
+            onTextChanged={({ text }) => {
+              callbackUrl.current = text;
+              setHasCallback(text.trim().length > 0);
+              setError(null);
+            }}
+            layout={{ height: 48, paddingLeft: 14, paddingRight: 14, borderWidth: 1 }}
+            style={{
+              background: theme.inputBackground,
+              cornerRadius: 16,
+              borderColor: theme.inputBorder,
+            }}
+          />
+          {(busy !== null || url !== null) && (
+            <Text fontSize={14} lineHeight={20} color={theme.muted}>
+              {busy === "starting"
+                ? m(msg("Starting the sign-in…"))
+                : m(busy === "finishing" ? mcpSignInCopy.finishing : mcpSignInCopy.waiting)}
+            </Text>
+          )}
+          <Button
+            label={m(msg("Finish sign-in"))}
+            tone="primary"
+            fullWidth
+            disabled={busy !== null || url === null || !hasCallback}
+            onPress={() => void finish()}
+          />
+          {(url !== null || busy === "starting") && (
+            <Text fontSize={12} lineHeight={18} color={theme.muted}>
+              {m(mcpSignInCopy.continuing)}
+            </Text>
+          )}
+        </>
+      )}
       <RequestError message={error} />
-      {url !== null ? (
+      {(ended || error !== null) && (
         <Button
-          label={m(msg("Finish sign-in"))}
-          tone="primary"
+          label={m(msg("Try again"))}
+          tone={ended ? "primary" : "secondary"}
           fullWidth
-          disabled={busy || !hasCallback}
-          onPress={() => void finish()}
+          disabled={busy !== null}
+          onPress={() => void openOrCopy("open", true)}
         />
-      ) : null}
-      <Button label={m(msg("Cancel"))} tone="secondary" fullWidth onPress={close} />
+      )}
+      <Button label={m(msg("Close"))} tone="secondary" fullWidth onPress={close} />
     </ScrollPage>
   );
 }

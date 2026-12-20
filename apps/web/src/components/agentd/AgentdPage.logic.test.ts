@@ -1,7 +1,9 @@
-import type { AgentdNode, AgentdTaskRow } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type AgentdNode, type AgentdTaskRow } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { groupWorkerActivity } from "./AgentdPage.logic";
+import type { DraftId } from "../../composerDraftStore";
+
+import { groupWorkerActivity, modalReturnThreadRef, shownAgentdTask } from "./AgentdPage.logic";
 
 const task = (id: string, values: Partial<AgentdTaskRow> = {}): AgentdTaskRow => ({
   id,
@@ -51,4 +53,32 @@ it("groups live work by location without losing idle nodes or confusing queued l
     ["remote-laptop", ["team-unlisted"]],
   ]);
   expect(activity.cloud.map(({ id }) => id)).toEqual(["cloud-running"]);
+});
+
+it("finds the project of an unsent chat the page opened over, as of a sent thread", () => {
+  const here = EnvironmentId.make("env-here");
+  const there = EnvironmentId.make("env-there");
+  const threadId = ThreadId.make("thread-1");
+  const sent = { kind: "server", threadRef: { environmentId: here, threadId } } as const;
+  const unsent = { kind: "draft", draftId: "draft-1" as DraftId } as const;
+  expect(modalReturnThreadRef(sent, null, here)).toEqual({ environmentId: here, threadId });
+  expect(modalReturnThreadRef(unsent, { environmentId: here, threadId }, here)).toEqual({
+    environmentId: here,
+    threadId,
+  });
+  expect(modalReturnThreadRef(unsent, null, here)).toBeNull();
+  expect(modalReturnThreadRef(unsent, { environmentId: there, threadId }, here)).toBeNull();
+  expect(modalReturnThreadRef(sent, null, there)).toBeNull();
+  expect(modalReturnThreadRef(null, null, here)).toBeNull();
+});
+
+it("opens the task a new hash names over one picked before, while the page stays mounted", () => {
+  const environmentId = EnvironmentId.make("agentd-page-env");
+  const picked = { id: "hof-aaaaaaaaaa", environmentId };
+  expect(shownAgentdTask("hof-bbbbbbbbbb", picked, environmentId)).toEqual({
+    id: "hof-bbbbbbbbbb",
+    environmentId,
+  });
+  expect(shownAgentdTask(null, picked, environmentId)).toBe(picked);
+  expect(shownAgentdTask("hof-bbbbbbbbbb", null, null)).toBeNull();
 });

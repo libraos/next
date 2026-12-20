@@ -5,6 +5,7 @@ import {
   type AgentdWorkspaceActionResult,
   type AgentdWorkspaceCredentialItem,
   type AgentdWorkspaceDefaults,
+  type AgentdWorkspaceError,
   type AgentdWorkspaceLimit,
   type EnvironmentId,
 } from "@t3tools/contracts";
@@ -16,7 +17,7 @@ import {
   workspaceCanOpen,
   workspacePollMs,
 } from "@t3tools/client-runtime/agentd/workspaces";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -26,7 +27,7 @@ import {
   useAgentdWorkspaceDefaults,
   useAgentdWorkspaces,
 } from "../../lib/agentdState";
-import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
+import { cn } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   AlertDialog,
@@ -43,36 +44,41 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
+import { libraosConsoleUrl } from "./libraosConsole";
+import { ExternalLink } from "./LibraosCredits";
 import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 import {
+  AgentdSavedWorkspaceMachine,
   AgentdWorkspaceAccess,
-  DetailRow,
   WorkspaceDetails,
   WorkspaceError,
   WorkspacesOffText,
 } from "./AgentdWorkspaceAccess";
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
-import { AgentdWorkspaceGateway } from "./AgentdWorkspaceGateway";
-import { useTaskDirectory } from "./taskPlan";
+import { AgentdWorkspaceCleanupNotice, GatewayKeyLeftText } from "./AgentdWorkspaceCleanupNotice";
+import type { CredentialChange } from "./AgentdWorkspaceCredentials";
+import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
+import { useModalReturnDirectory } from "./taskPlan";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const isRepository = Schema.is(AgentdGitHubRepository);
 
 type OpenOptions = Pick<AgentdWorkspaceActionInput, "limit" | "copyGithub" | "repo">;
 
-/** The GitHub OWNER/REPO of the project the page was opened over, when it has one. */
+/** The GitHub OWNER/REPO of the project (or unsent chat) the page opened over, when it has one. */
 function useProjectRepository(environmentId: EnvironmentId): string | null {
-  const previous = getAppModalReturnThreadTarget();
-  const { cwd } = useTaskDirectory(
-    previous?.kind === "server" && previous.threadRef.environmentId === environmentId
-      ? previous.threadRef
-      : null,
-  );
+  const cwd = useModalReturnDirectory(environmentId);
   return useAgentdCloudSetup(cwd, environmentId, false).data?.project ?? null;
 }
 
 type Acting = { readonly name: string; readonly action: AgentdWorkspaceActionInput["action"] };
-/** The last action's answer, with the action: only an open says whether Engine cloned the repo. */
+/** The repository's checkout inside: `pending` waits for a GitHub sign-in there. */
+type Checkout = {
+  readonly name: string;
+  readonly repo: string;
+  readonly state: "pending" | "running" | "done" | AgentdWorkspaceError;
+};
+/** The last action's answer, with the action. */
 type Outcome = { readonly action: Acting["action"]; readonly result: AgentdWorkspaceActionResult };
 
 /** The Engine page's workspaces: open one, see its state and spending, save, wake or remove it. */
@@ -86,12 +92,17 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
   // Another gateway's key opens workspaces too; only with no key at all is the account needed.
   const needsAccount =
     useLibraosSignedOut(environmentId) && (defaults === null || defaults.credential === "none");
+  const { source, refreshAccount } = useWorkspaceSource(environmentId, defaults);
+  // Engine names nothing to open with: the form would only be a list of fields that can't be sent.
+  const noSource = defaults?.reason === "no_credential";
   const allowed = useAtomValue(agentdEnvironment.workspaceAction.permissionAtom(environmentId));
   const run = useAtomCommand(agentdEnvironment.workspaceAction, { reportFailure: false });
   const projectRepository = useProjectRepository(environmentId);
   const [acting, setActing] = useState<Acting | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const data = list.data;
   const workspaces = data?.state === "listed" ? data.workspaces : [];
   const pollMs = workspacePollMs(workspaces, acting !== null);
@@ -108,8 +119,11 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     if (!allowed || acting !== null) return;
     setActing({ name, action });
     setOutcome(null);
+    setCheckout(null);
     const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
+    if (action === "open" && result._tag === "Success")
+      setCheckout(checkoutAfterOpen(result.value));
     setOutcome({
       action,
       result:
@@ -123,11 +137,33 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     refresh();
   }
 
-  // Wake's GitHub step is stale once GitHub is set again inside; open's still names the clone.
-  function credentialUpdated(name: string, item: AgentdWorkspaceCredentialItem) {
+  async function checkOut(name: string, repo: string) {
+    if (!allowed || acting !== null) return;
+    setActing({ name, action: "checkout" });
+    setCheckout({ name, repo, state: "running" });
+    const result = await run({ environmentId, input: { name, action: "checkout", repo } });
+    setActing(null);
+    setCheckout({
+      name,
+      repo,
+      state:
+        result._tag === "Success" && result.value.kind === "checked_out"
+          ? "done"
+          : result._tag === "Success" && result.value.kind === "error"
+            ? result.value.error
+            : { code: "failed", message: gt`LibraOS Engine didn’t finish the command.` },
+    });
+  }
+
+  function credentialUpdated(
+    { name, repo }: AgentdWorkspace,
+    item: AgentdWorkspaceCredentialItem,
+    action: CredentialChange,
+  ) {
+    if (item !== "github-token" || action === "clear") return;
+    if (repo !== null && isRepository(repo)) void checkOut(name, repo);
     setOutcome((now) =>
-      item === "github-token" &&
-      now?.action === "wake" &&
+      now !== null &&
       now.result.kind === "workspace" &&
       now.result.workspace.name === name &&
       now.result.toSet !== undefined
@@ -142,13 +178,21 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     );
   }
 
-  const opened = (name: string): OpenedOutcome | null =>
-    outcome?.result.kind === "workspace" && outcome.result.workspace.name === name
+  const opened =
+    outcome?.result.kind === "workspace"
       ? { action: outcome.action, result: outcome.result }
       : null;
+  const openedWorkspace =
+    opened === null
+      ? undefined
+      : workspaces.find(
+          (workspace) =>
+            workspace.name === opened.result.workspace.name &&
+            workspace.localKey === opened.result.workspace.localKey,
+        );
 
   return (
-    <AgentdSection id="agentd-workspaces" title={<T>Workspaces</T>}>
+    <AgentdSection id="agentd-workspaces" title={<T>Cloud workspaces</T>}>
       {needsAccount ? (
         <div className="mb-3">
           <LibraosAccountNeeded
@@ -156,7 +200,7 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             reason={
               <T>
                 A workspace is a machine in the cloud that keeps running while this computer is off.
-                LibraOS runs it for your account, or for a gateway key you add below.
+                LibraOS runs it for your account.
               </T>
             }
           />
@@ -189,46 +233,78 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
             )
           ) : (
             <ul className="space-y-2">
-              {workspaces.map((workspace) => (
+              {workspaces.map((workspace, index) => (
                 <WorkspaceCard
-                  key={workspace.name}
+                  key={workspace.localKey ? workspace.name : `${workspace.name}:${index}`}
                   environmentId={environmentId}
                   workspace={workspace}
-                  acting={acting?.name === workspace.name ? acting.action : null}
+                  acting={
+                    workspace.localKey && acting?.name === workspace.name ? acting.action : null
+                  }
                   disabled={!allowed || acting !== null}
                   onAct={(action) =>
                     action === "rm" ? setRemoving(workspace.name) : void act(workspace.name, action)
                   }
                   onChanged={refresh}
-                  onCredentialUpdated={(item) => credentialUpdated(workspace.name, item)}
-                  opened={opened(workspace.name)}
+                  onCredentialUpdated={(item, action) => credentialUpdated(workspace, item, action)}
+                  checkout={
+                    workspace.localKey && checkout?.name === workspace.name ? checkout : null
+                  }
+                  onCheckOut={checkOut}
+                  opened={workspace === openedWorkspace ? opened : null}
                 />
               ))}
             </ul>
           )}
-          {outcome === null ||
-          workspaces.some((workspace) => opened(workspace.name) !== null) ? null : (
-            <WorkspaceOutcome outcome={outcome} />
+          {outcome === null || openedWorkspace !== undefined ? null : (
+            <>
+              <WorkspaceOutcome outcome={outcome} />
+              {checkout === null ? null : (
+                <CheckoutNote
+                  checkout={checkout}
+                  disabled={!allowed || acting !== null}
+                  onCheckOut={checkOut}
+                />
+              )}
+            </>
           )}
-          {allowed && defaults !== null ? (
-            <AgentdWorkspaceGateway
+          {allowed && source !== null ? (
+            <WorkspaceSourceLine
               environmentId={environmentId}
-              defaults={defaults}
-              onChanged={defaultsQuery.refresh}
+              source={source}
+              onChanged={() => {
+                refreshAccount();
+                defaultsQuery.refresh();
+              }}
             />
           ) : null}
-          {allowed && !workspacesOff ? (
+          {!allowed || workspacesOff || noSource ? null : workspaces.length === 0 ||
+            adding ||
+            acting?.action === "open" ? (
             <OpenWorkspace
               taken={workspaces.map((workspace) => workspace.name)}
               opening={acting?.action === "open" ? acting.name : null}
               disabled={acting !== null}
               defaults={defaults}
               repository={projectRepository}
-              onOpen={(name, options) => void act(name, "open", options)}
+              onOpen={(name, options) => {
+                setAdding(false);
+                void act(name, "open", options);
+              }}
+              onCancel={workspaces.length === 0 ? undefined : () => setAdding(false)}
             />
-          ) : null}
+          ) : (
+            <Button type="button" size="sm" variant="outline" onClick={() => setAdding(true)}>
+              <PlusIcon />
+              <T>New cloud workspace</T>
+            </Button>
+          )}
         </div>
       )}
+      <AgentdWorkspaceCleanupNotice
+        environmentId={environmentId}
+        workspaces={workspaces.map((workspace) => workspace.name)}
+      />
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogPopup>
           <AlertDialogHeader>
@@ -291,6 +367,27 @@ function StateLabel({ state }: { readonly state: AgentdWorkspace["state"] }) {
   }
 }
 
+/** Green while it runs, amber while it changes or waits at its limit, red when it can't be reached. */
+const STATE_DOT: Record<AgentdWorkspace["state"], string> = {
+  creating: "bg-warning",
+  starting: "bg-warning",
+  running: "bg-success",
+  saving: "bg-warning",
+  saved: "bg-muted-foreground/50",
+  waking: "bg-warning",
+  saved_at_limit: "bg-warning",
+  unreachable: "bg-destructive",
+};
+
+function Stat({ label, children }: { readonly label: ReactNode; readonly children: ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
 function WorkspaceCard({
   environmentId,
   workspace,
@@ -300,6 +397,8 @@ function WorkspaceCard({
   onChanged,
   onCredentialUpdated,
   opened,
+  checkout,
+  onCheckOut,
 }: {
   readonly environmentId: EnvironmentId;
   readonly workspace: AgentdWorkspace;
@@ -307,9 +406,14 @@ function WorkspaceCard({
   readonly disabled: boolean;
   readonly onAct: (action: AgentdWorkspaceActionInput["action"]) => void;
   readonly onChanged: () => void;
-  readonly onCredentialUpdated: (item: AgentdWorkspaceCredentialItem) => void;
+  readonly onCredentialUpdated: (
+    item: AgentdWorkspaceCredentialItem,
+    action: CredentialChange,
+  ) => void;
   /** This page's open or wake of it: what was filled in and what Engine still lists to set. */
   readonly opened: OpenedOutcome | null;
+  readonly checkout: Checkout | null;
+  readonly onCheckOut: (name: string, repo: string) => Promise<void>;
 }) {
   const locale = useLocale();
   const gt = useGT();
@@ -318,18 +422,19 @@ function WorkspaceCard({
   const actions = workspaceActions(workspace);
   const [open, setOpen] = useState(false);
   const running = workspaceCanOpen(workspace);
+  // The row carries Save, Wake and Remove; the name opens what is left: access and credentials.
+  const expandable = running || (actions.length > 0 && workspace.agentAccess !== undefined);
   const button = (action: AgentdWorkspaceActionInput["action"]) => (
     <Button
       type="button"
       size="xs"
-      variant={action === "rm" ? "destructive-outline" : "outline"}
+      variant={action === "rm" ? "destructive" : "outline"}
       disabled={disabled}
       onClick={() => onAct(action)}
     >
       <ActionLabel action={action} busy={acting === action} />
     </Button>
   );
-  // A machine left idle is saved by the gateway, so Save is a detail; Wake is how a saved one is used.
   const details = (
     <>
       {workspace.agentAccess === undefined ? null : (
@@ -340,29 +445,17 @@ function WorkspaceCard({
           onChanged={onChanged}
         />
       )}
-      {actions.includes("stop") ? (
-        <DetailRow
-          title={<T>Save</T>}
-          note={<T>Stops the machine and keeps its disk. Wake it to go on.</T>}
-        >
-          {button("stop")}
-        </DetailRow>
-      ) : null}
-      {actions.includes("rm") ? (
-        <DetailRow
-          title={<T>Remove</T>}
-          note={<T>Deletes the machine and its disk, with any work not pushed.</T>}
-        >
-          {button("rm")}
-        </DetailRow>
-      ) : null}
     </>
   );
   return (
     <li className="space-y-2 rounded-lg border border-border p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p>
-          {actions.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-2">
+          <span
+            aria-hidden
+            className={cn("size-2 shrink-0 rounded-full", STATE_DOT[workspace.state])}
+          />
+          {!expandable ? (
             <span className="font-medium">{workspace.name}</span>
           ) : (
             <button
@@ -376,38 +469,35 @@ function WorkspaceCard({
             </button>
           )}
           {workspace.repo === null ? null : (
-            <span className="text-muted-foreground"> · {workspace.repo}</span>
+            <span className="truncate text-muted-foreground">{workspace.repo}</span>
           )}
         </p>
-        <p role="status" className="text-muted-foreground">
-          <StateLabel state={workspace.state} />
-        </p>
+        <div className="flex items-center gap-2">
+          <p role="status" className="text-muted-foreground">
+            <StateLabel state={workspace.state} />
+          </p>
+          {actions.includes("wake") ? button("wake") : null}
+          {actions.includes("stop") ? button("stop") : null}
+          {actions.includes("rm") ? button("rm") : null}
+        </div>
       </div>
-      <p className="text-muted-foreground">
-        {workspace.pricePerHour === null ? (
-          <T>The gateway hasn’t named a price.</T>
-        ) : (
-          <T>
-            <Var>{cost(workspace.pricePerHour)}</Var> an hour while running
-          </T>
-        )}
-        {workspace.spentToday === null ? null : (
-          <>
-            {" · "}
+      <dl className="flex flex-wrap gap-x-8 gap-y-2">
+        <Stat label={<T>While running</T>}>
+          {workspace.pricePerHour === null ? (
+            <T>The gateway hasn’t named a price.</T>
+          ) : (
             <T>
-              <Var>{cost(workspace.spentToday)}</Var> today
+              <Var>{cost(workspace.pricePerHour)}</Var> an hour
             </T>
-          </>
+          )}
+        </Stat>
+        {workspace.spentToday === null ? null : (
+          <Stat label={<T>Today</T>}>{cost(workspace.spentToday)}</Stat>
         )}
         {workspace.spentMonth === null ? null : (
-          <>
-            {" · "}
-            <T>
-              <Var>{cost(workspace.spentMonth)}</Var> this month
-            </T>
-          </>
+          <Stat label={<T>This month</T>}>{cost(workspace.spentMonth)}</Stat>
         )}
-      </p>
+      </dl>
       {budget === null ? null : (
         <div className="space-y-1">
           <div
@@ -461,6 +551,9 @@ function WorkspaceCard({
         </p>
       ) : null}
       {opened === null ? null : <OpenedNotes opened={opened} />}
+      {checkout === null ? null : (
+        <CheckoutNote checkout={checkout} disabled={disabled} onCheckOut={onCheckOut} />
+      )}
       {running ? (
         <AgentdWorkspaceAccess
           environmentId={environmentId}
@@ -468,13 +561,20 @@ function WorkspaceCard({
           onCredentialUpdated={onCredentialUpdated}
           open={open}
           details={details}
+          removing={acting === "rm"}
         />
-      ) : actions.length === 0 ? null : (
+      ) : (
         <>
-          {actions.includes("wake") ? (
-            <div className="flex flex-wrap gap-2">{button("wake")}</div>
+          {workspace.localKey ? (
+            <AgentdSavedWorkspaceMachine
+              environmentId={environmentId}
+              name={workspace.name}
+              removing={acting === "rm"}
+            />
           ) : null}
-          {open ? <WorkspaceDetails name={workspace.name}>{details}</WorkspaceDetails> : null}
+          {expandable && open ? (
+            <WorkspaceDetails name={workspace.name}>{details}</WorkspaceDetails>
+          ) : null}
         </>
       )}
     </li>
@@ -496,6 +596,7 @@ function ActionLabel({
     );
   if (action === "wake")
     return busy ? <T>Waking…</T> : <T context="verb: start a saved cloud workspace again">Wake</T>;
+  if (action === "checkout") return <T>Checking out…</T>;
   if (action === "rm")
     return busy ? <T>Removing…</T> : <T context="verb: delete a cloud workspace">Remove</T>;
   return busy ? <T>Opening…</T> : <T context="verb: create and start a cloud workspace">Open</T>;
@@ -508,6 +609,7 @@ function OpenWorkspace({
   defaults,
   repository,
   onOpen,
+  onCancel,
 }: {
   readonly taken: ReadonlyArray<string>;
   readonly opening: string | null;
@@ -517,6 +619,8 @@ function OpenWorkspace({
   /** The current project's GitHub repository, offered until the person types another. */
   readonly repository: string | null;
   readonly onOpen: (name: string, options: OpenOptions) => void;
+  /** Set when the list already has a workspace: the form was asked for and can be put away. */
+  readonly onCancel?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const locale = useLocale();
@@ -636,25 +740,26 @@ function OpenWorkspace({
       <Button type="submit" size="sm" disabled={!valid || disabled}>
         <T>Open workspace</T>
       </Button>
+      {onCancel === undefined ? null : (
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+          <T>Cancel</T>
+        </Button>
+      )}
       {defaults === null ? null : (
         <p className="basis-full text-muted-foreground">
-          {defaults.pricePerHour === null ? (
-            <T>The gateway hasn’t named a price.</T>
-          ) : (
+          {defaults.pricePerHour === null ? null : (
             <T>
               <Var>{money(locale, defaults.currency, defaults.pricePerHour)}</Var> an hour while
               running
             </T>
           )}
+          {defaults.pricePerHour === null || defaults.availableUsd === null ? null : " · "}
           {defaults.availableUsd === null ? null : (
-            <>
-              {" · "}
-              <T>
-                <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
-              </T>
-            </>
+            <T>
+              <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
+            </T>
           )}
-          {". "}
+          {defaults.pricePerHour === null && defaults.availableUsd === null ? null : ". "}
           <T>At the limit the workspace is saved and its disk is kept.</T>
         </p>
       )}
@@ -708,20 +813,8 @@ type Opened = Extract<AgentdWorkspaceActionResult, { kind: "workspace" }>;
 type OpenedOutcome = { readonly action: Acting["action"]; readonly result: Opened };
 
 /** After an open: what was filled in from this computer, and what Engine still lists to set. */
-function OpenedNotes({ opened: { action, result: opened } }: { readonly opened: OpenedOutcome }) {
+function OpenedNotes({ opened: { result: opened } }: { readonly opened: OpenedOutcome }) {
   const toSet = opened.toSet ?? [];
-  const { name, repo } = opened.workspace;
-  // Engine clones the repository at open only with a GitHub sign-in inside, and then lists GitHub
-  // to set; one brought in after the open is too late for the clone. Its words of how to clone it
-  // by hand are text only. A woken disk keeps the checkout it had, which Engine doesn't report.
-  const githubBroughtIn = (opened.filled ?? []).some(
-    (filled) => filled.item === "github-token" && filled.error === null,
-  );
-  const cloneSkipped =
-    action === "open" &&
-    repo !== null &&
-    isRepository(repo) &&
-    (githubBroughtIn || toSet.some((entry) => entry.item === "github"));
   return (
     <div className="space-y-2">
       {(opened.filled ?? []).map((filled) =>
@@ -763,9 +856,6 @@ function OpenedNotes({ opened: { action, result: opened } }: { readonly opened: 
           </ul>
         </section>
       )}
-      {cloneSkipped ? (
-        <PendingCheckout name={name} repo={repo} githubBroughtIn={githubBroughtIn} />
-      ) : null}
     </div>
   );
 }
@@ -808,9 +898,7 @@ function ToSetCommands({ entry }: { readonly entry: NonNullable<Opened["toSet"]>
 function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) {
   return (
     <p role="alert" className="basis-full text-destructive">
-      {reason === "no_credential" ? (
-        <T>Save a gateway key above to open a workspace.</T>
-      ) : reason === "eula_not_accepted" ? (
+      {reason === "eula_not_accepted" ? (
         <T>Accept LibraOS Engine’s agreement first: set up LibraOS Engine on this page.</T>
       ) : reason === "budget_exceeded" ? (
         <T>There’s no room left under your budget to run a workspace.</T>
@@ -822,22 +910,43 @@ function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) 
 }
 
 function WorkspaceOutcome({ outcome: { action, result: outcome } }: { readonly outcome: Outcome }) {
+  const gt = useGT();
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
   // Shown on the workspace's card once the list has it.
   if (outcome.kind === "workspace") return <OpenedNotes opened={{ action, result: outcome }} />;
+  // Its CheckoutNote says it.
+  if (outcome.kind === "checked_out") return null;
+  const keysLeft = outcome.gatewayKeysLeft ?? [];
   return (
-    <p role="status">
-      {outcome.gatewayConfirmed ? (
-        <T>
-          Removed <Var>{outcome.name}</Var>. The gateway confirmed it holds nothing more of it.
-        </T>
-      ) : (
-        <T>
-          Removed <Var>{outcome.name}</Var> from this computer, but the gateway didn’t confirm. It
-          may still be running and billed: check your LibraOS account.
-        </T>
-      )}
-    </p>
+    <div role="status" className="space-y-1">
+      <p>
+        {!outcome.gatewayConfirmed ? (
+          <T>
+            Removed <Var>{outcome.name}</Var> from this computer, but the gateway didn’t confirm. It
+            may still be running and billed: check your LibraOS account.
+          </T>
+        ) : keysLeft.length > 0 ? (
+          <T>
+            Removed <Var>{outcome.name}</Var>.
+          </T>
+        ) : (
+          <T>
+            Removed <Var>{outcome.name}</Var>. The gateway confirmed it holds nothing more of it.
+          </T>
+        )}
+      </p>
+      {keysLeft.map((left, index) => (
+        <p
+          key={`${left.keyName} ${left.hint ?? index}`}
+          className="flex flex-wrap items-center gap-x-2 text-destructive"
+        >
+          <span className="min-w-0 wrap-anywhere">
+            <GatewayKeyLeftText workspace={outcome.name} left={left} />
+          </span>
+          <ExternalLink href={libraosConsoleUrl("/api-keys")}>{gt`Open API keys`}</ExternalLink>
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -850,44 +959,79 @@ function checkoutCommand(repo: string): string {
   return `test -d ${dir} || gh repo clone ${repo} ${dir} && libraos-engine workspace setup --repo ${dir}`;
 }
 
-function PendingCheckout({
-  name,
-  repo,
-  githubBroughtIn,
+/**
+ * Engine clones the repository at open only with a GitHub sign-in inside, and then lists GitHub to
+ * set. Next's server checks it out once it brought one in.
+ */
+function checkoutAfterOpen(result: AgentdWorkspaceActionResult): Checkout | null {
+  if (result.kind !== "workspace") return null;
+  const { name, repo } = result.workspace;
+  if (repo === null || !isRepository(repo)) return null;
+  if (result.checkout !== undefined) return { name, repo, state: result.checkout.error ?? "done" };
+  const skipped = (result.toSet ?? []).some((entry) => entry.item === "github");
+  return skipped ? { name, repo, state: "pending" } : null;
+}
+
+function CheckoutNote({
+  checkout: { name, repo, state },
+  disabled,
+  onCheckOut,
 }: {
-  readonly name: string;
-  readonly repo: string;
-  readonly githubBroughtIn: boolean;
+  readonly checkout: Checkout;
+  readonly disabled: boolean;
+  readonly onCheckOut: (name: string, repo: string) => Promise<void>;
 }) {
-  return (
-    <div role="status" className="space-y-1">
-      <p>
-        {githubBroughtIn ? (
-          <T>
-            <Var>{repo}</Var> isn’t checked out in <Var>{name}</Var> yet: GitHub was brought in
-            after LibraOS Engine opened it, too late to clone it. A task there can’t start until it
-            is.
-          </T>
-        ) : (
+  if (state === "running")
+    return (
+      <p role="status">
+        <T>
+          Checking <Var>{repo}</Var> out in <Var>{name}</Var>…
+        </T>
+      </p>
+    );
+  if (state === "done")
+    return (
+      <p role="status" className="text-muted-foreground">
+        <T>
+          <Var>{repo}</Var> is checked out in <Var>{name}</Var>.
+        </T>
+      </p>
+    );
+  const button = (label: ReactNode) => (
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      disabled={disabled}
+      onClick={() => void onCheckOut(name, repo)}
+    >
+      {label}
+    </Button>
+  );
+  if (state === "pending")
+    return (
+      <div role="status" className="space-y-2">
+        <p>
           <T>
             <Var>{repo}</Var> isn’t checked out in <Var>{name}</Var> yet: GitHub isn’t signed in
-            inside it, so LibraOS Engine couldn’t clone it. A task there can’t start until it is.
+            inside it. Set GitHub under Credentials and it’s checked out right after. If you sign in
+            with gh auth login in Terminal, choose Check out.
           </T>
-        )}
+        </p>
+        {button(<T context="verb: clone the repository into a cloud workspace">Check out</T>)}
+      </div>
+    );
+  return (
+    <div className="space-y-2">
+      <p className="text-destructive">
+        <T>
+          Couldn’t check <Var>{repo}</Var> out in <Var>{name}</Var>.
+        </T>
       </p>
+      <WorkspaceError error={state} />
+      {button(<T>Try again</T>)}
       <p className="text-muted-foreground">
-        {githubBroughtIn ? (
-          <T>
-            Run this in Terminal: it clones the repository if it isn’t there yet and sets it up so a
-            worker can start in it. It’s safe to run again.
-          </T>
-        ) : (
-          <T>
-            Set GitHub under Credentials, or run gh auth login in Terminal. Then run this in
-            Terminal: it clones the repository if it isn’t there yet and sets it up so a worker can
-            start in it. It’s safe to run again.
-          </T>
-        )}
+        <T>Or run this in the workspace’s Terminal:</T>
       </p>
       <code className="block wrap-anywhere rounded-md bg-muted px-2 py-1 text-foreground">
         {checkoutCommand(repo)}

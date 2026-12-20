@@ -21,6 +21,7 @@ import {
   rememberServedModels,
 } from "./gatewayKeyModels.ts";
 import { GATEWAY_KEY_SECRET } from "./gatewaySetup.ts";
+import { RelayTokens, setLiveRelay } from "./relayRoute.ts";
 
 // Another family's model keeps its Gateway id, sits under its family and has no agent options.
 const otherFamily = (slug: string, name?: string) => ({
@@ -121,6 +122,39 @@ it.effect("an agent's own Gateway key decides its models", () => {
     );
     assert.strictEqual(requests.length, asked);
   }).pipe(
+    Effect.provideService(HttpClient.HttpClient, http),
+    Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
+  );
+});
+
+it.effect("an agent at the relay lists the connected key's models, asked of the Gateway", () => {
+  const requests: Array<{ readonly url: string; readonly auth: string | undefined }> = [];
+  const http = HttpClient.make((request) =>
+    Effect.sync(() => {
+      requests.push({ url: request.url, auth: request.headers.authorization });
+      return HttpClientResponse.fromWeb(
+        request,
+        Response.json({ data: [{ id: "openai/gpt-6-astra" }] }),
+      );
+    }),
+  );
+  return Effect.acquireUseRelease(
+    Effect.sync(() => {
+      const tokens = new RelayTokens();
+      setLiveRelay({ origin: "http://127.0.0.1:43123", tokens, key: async () => CONNECTED });
+      return tokens.mint().token;
+    }),
+    (token) =>
+      Effect.gen(function* () {
+        const keyModels = yield* makeGatewayKeyModels("openai");
+        const models = yield* keyModels({ endpoint: "http://127.0.0.1:43123", key: token });
+        assert.deepStrictEqual(models, [{ slug: "gpt-6-astra" }, ownFullId("openai/gpt-6-astra")]);
+        assert.deepStrictEqual(requests, [
+          { url: "https://api.libraos.com/v1/models", auth: `Bearer ${CONNECTED}` },
+        ]);
+      }),
+    () => Effect.sync(() => setLiveRelay(null)),
+  ).pipe(
     Effect.provideService(HttpClient.HttpClient, http),
     Effect.provideService(ServerSecretStore.ServerSecretStore, secretStore),
   );

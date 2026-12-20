@@ -9,7 +9,10 @@ import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
 import { useCallback } from "react";
 import * as Option from "effect/Option";
 
+import { isRelayAssetUrl } from "../features/agentd/relay/relayAssets";
+import { relayImageFile } from "../features/agentd/relay/relayImageCache";
 import { m } from "../i18n/messages";
+import { assetImageCacheKey } from "../lib/assetImageSource";
 import { assetEnvironment } from "../state/assets";
 import { environmentSession, usePreparedConnection } from "../state/session";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
@@ -60,7 +63,10 @@ export function useMarkdownImageSource(props: {
       if (result._tag !== "Success") throw new Error("Could not authorize Markdown image");
       const uri = resolveAssetUrl(httpBaseUrl, result.value.relativeUrl);
       if (uri === null) throw new Error("Markdown image URL is invalid");
-      return { uri };
+      if (!isRelayAssetUrl(uri)) return { uri };
+      // The native image loader cannot resolve relay addresses, so it loads a downloaded copy.
+      const key = assetImageCacheKey(environmentId, media.resource) ?? uri;
+      return { uri: await relayImageFile(key, uri) };
     },
     [
       captured,

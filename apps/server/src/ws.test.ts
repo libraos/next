@@ -161,6 +161,7 @@ import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
+import * as AgentdWorkerProviders from "./agentd/AgentdWorkerProviders.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
 import * as AgentdPlugins from "./agentd/AgentdPlugins.ts";
@@ -1669,6 +1670,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ThreadTasks.ThreadTasks)({}),
   Layer.mock(AgentdTeamNode.AgentdTeamNode)({}),
   Layer.mock(AgentdWorkspaceSessions.AgentdWorkspaceSessions)({}),
+  Layer.mock(AgentdWorkerProviders.AgentdWorkerProviders)({}),
   Layer.mock(AgentdInit.AgentdInit)({}),
   Layer.mock(AgentdSkills.AgentdSkillsService)({}),
   Layer.mock(AgentdPlugins.AgentdPluginsService)({
@@ -2971,14 +2973,34 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
   ),
 );
 
-it.effect("only a provider manager's model refresh rewrites the Gateway agents", () =>
+it.effect("only a provider manager's model refresh rewrites the gateways' agents", () =>
   Effect.gen(function* () {
     const gatewayRefreshes = yield* Ref.make(0);
+    const customRefreshes = yield* Ref.make<ReadonlyArray<string>>([]);
     const responses = yield* Queue.unbounded<unknown>();
+    const customGateway = {
+      id: "swan",
+      name: "Swan",
+      url: "https://api.swanchain.io/v1",
+      format: "openai",
+      hasKey: true,
+      modelCount: 1,
+      models: ["m1"],
+      hiddenModels: [],
+      mediaModels: [],
+      agents: ["pi"],
+    } as const;
     const services = Layer.mergeAll(
       layerUnusedConfigRpcServices,
       Layer.mock(LibraosGateway.LibraosGateway)({
         refreshModels: Ref.update(gatewayRefreshes, (count) => count + 1),
+      }),
+      Layer.mock(CustomGateway.CustomGateway)({
+        list: Effect.succeed({ gateways: [customGateway] }),
+        refreshModels: (id) =>
+          Ref.update(customRefreshes, (ids) => [...ids, id]).pipe(
+            Effect.as({ gateways: [customGateway] }),
+          ),
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
         invalidateModelCaches: () => Effect.void,
@@ -3033,7 +3055,9 @@ it.effect("only a provider manager's model refresh rewrites the Gateway agents",
     });
 
     assert.strictEqual(yield* refreshAs([]), 0);
+    assert.deepEqual(yield* Ref.get(customRefreshes), []);
     assert.strictEqual(yield* refreshAs([AuthProvidersManageScope]), 1);
+    assert.deepEqual(yield* Ref.get(customRefreshes), ["swan"]);
   }).pipe(
     Effect.provide(
       Layer.mergeAll(

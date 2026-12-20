@@ -1,4 +1,5 @@
 import type { ProviderDriverKind } from "@t3tools/contracts";
+import { readableModelName } from "@t3tools/client-runtime/agentd/model-names";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 
 export type ModelEsque = {
@@ -31,14 +32,19 @@ export function getDisplayModelName(
   model: ModelEsque,
   options?: { preferShortName?: boolean },
 ): string {
-  const name = options?.preferShortName && model.shortName ? model.shortName : model.name;
-  return stripLeadingQualifier(name, model.subProvider);
+  if (options?.preferShortName && model.shortName) {
+    return stripLeadingQualifier(model.shortName, model.subProvider);
+  }
+  return readableModelName(stripLeadingQualifier(model.name, model.subProvider));
 }
 
 export function getTriggerDisplayModelName(
   model: ModelEsque,
   driverKind: ProviderDriverKind | null | undefined,
 ): string {
-  const shortName = resolveModelShortName(model, driverKind);
+  const shortName = resolveModelShortName(
+    { ...model, name: getDisplayModelName(model) },
+    driverKind,
+  );
   return getDisplayModelName({ ...model, shortName }, { preferShortName: true });
 }

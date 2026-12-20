@@ -44,7 +44,7 @@ vi.mock("~/lib/libraosGatewayState", () => ({
   openLibraosSignInPage: () => {},
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
-vi.mock("./taskPlan", () => ({ useTaskDirectory: () => ({ cwd: null }) }));
+vi.mock("./taskPlan", () => ({ useModalReturnDirectory: () => null }));
 vi.mock("./CloudGitHubAccess", () => ({
   useCloudGitHubAccess: () => state.github,
   CloudGitHubAccess: () => <p>Checking GitHub access…</p>,

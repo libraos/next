@@ -2,7 +2,7 @@
 
 ## What is LibraOS Next?
 
-LibraOS Next is an open-source interface for coding agents installed on your computer or server. LibraOS Engine owns tasks, approvals and worker state. The app displays that state and drives agent tools; it does not call model APIs itself.
+LibraOS Next is an open-source interface for coding agents installed on your computer or server. LibraOS Engine owns tasks, approvals and worker state. The app displays that state and drives agent tools. It calls a model API itself only if you add a [text generator](./text-generation.md) for titles and commit messages.
 
 Use Claude Code, Codex, Cursor, OpenCode, Google Antigravity, Kiro, Pi, Muse Code, fx, or an [ACP agent](./providers-acp.md). See [Provider setup](./install.md#providers).
 
@@ -24,7 +24,7 @@ The repository includes iOS and Android clients. LibraOS Next does not use the u
 
 ## Can I use an API key or a custom gateway?
 
-Yes. Configure the agent that uses the key in **Settings → Providers**, or use the fork's [custom gateway](./providers-claude.md#openrouter-and-local-routers). Model access stays in that agent. See [OpenRouter for Claude](./providers-claude.md#openrouter-and-local-routers).
+Yes. Configure the agent that uses the key in **Settings → Providers**, or use a [custom gateway](./welcome-page.md#api-keys-and-gateways). Model access stays in that agent, except a [text generator](./text-generation.md) you add, which sends the short text it writes from (such as a diff for a commit message) to that API. See [OpenRouter for Claude](./providers-claude.md#openrouter-and-local-routers).
 
 ## Does my code leave my machine?
 

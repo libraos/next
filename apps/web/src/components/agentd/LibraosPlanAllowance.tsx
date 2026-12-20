@@ -27,13 +27,20 @@ export function LibraosPlanAllowance({
     >
       <div className="space-y-1">
         <h3 id={headingId} className="text-sm font-medium text-foreground">
-          {gt`Plan allowance`}
+          {allowance.memberLimitPercent === undefined ? gt`Plan allowance` : gt`Your limit`}
         </h3>
-        <p className="text-xs text-muted-foreground">
-          {allowance.includesWorkerTime
-            ? gt`Shared by model use and Cloud Worker time.`
-            : gt`For model use.`}
-        </p>
+        {allowance.memberLimitPercent === undefined ? null : (
+          <p className="text-xs text-muted-foreground">
+            {gt`${{ limit: percent.format(allowance.memberLimitPercent / 100) }} of your team’s monthly allowance.`}
+          </p>
+        )}
+        {allowance.includesWorkerTime === null ? null : (
+          <p className="text-xs text-muted-foreground">
+            {allowance.includesWorkerTime
+              ? gt`Shared by model use and Cloud Worker time.`
+              : gt`For model use.`}
+          </p>
+        )}
       </div>
       {allowance.windows.length > 0 ? (
         <dl className="grid gap-4 md:grid-cols-3">

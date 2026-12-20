@@ -100,6 +100,8 @@ const windowsPass = (input: {
   readonly installedVersion?: string;
   /** A libraos-engine already beside it; it answers `version` with installedVersion too. */
   readonly engineInstalled?: string;
+  /** libraos-engine is a link someone made to their own build. */
+  readonly engineLink?: boolean;
   readonly platform?: NodeJS.Platform;
   readonly taskAgentd?: (target: string) => string;
 }) =>
@@ -129,6 +131,12 @@ const windowsPass = (input: {
     if (input.engineInstalled !== undefined) {
       yield* fs.makeDirectory(directory, { recursive: true });
       yield* fs.writeFileString(engine, input.engineInstalled);
+    }
+    if (input.engineLink === true) {
+      yield* fs.makeDirectory(directory, { recursive: true });
+      const build = path.join(base, "their-build");
+      yield* fs.writeFileString(build, "libraos-engine v0.0.1 their build");
+      yield* fs.symlink(build, engine);
     }
     // The tasks agentd init registered for this root, through the launcher an older Engine wrote.
     yield* fs.makeDirectory(path.join(root, "services"), { recursive: true });
@@ -240,13 +248,43 @@ it.layer(NodeServices.layer)("installAgentdAfterConsent libraos-engine", (it) =>
     }),
   );
 
-  it.effect("macOS and Linux install only agentd, as before", () =>
+  it.effect("macOS and Linux install libraos-engine beside agentd too", () =>
     Effect.gen(function* () {
       for (const platform of ["linux", "darwin"] as const) {
         const pass = yield* windowsPass({ installed: null, platform });
         expect(pass.record.action).toBe("installed");
-        expect(pass.engine).toBeNull();
+        expect(pass.engine).toBe(BUNDLED);
+        const newer = yield* windowsPass({
+          installed: "agentd v0.2.0",
+          installedVersion: "v0.2.0",
+          platform,
+        });
+        expect(newer.record.action).toBe("kept-newer");
+        expect(newer.engine).toBeNull();
       }
+    }),
+  );
+
+  it.effect("another program or a link at libraos-engine is never replaced", () =>
+    Effect.gen(function* () {
+      for (const platform of ["linux", "darwin", "win32"] as const) {
+        // Its version cannot be read, so it is not known to be an older LibraOS Engine.
+        const other = yield* windowsPass({
+          installed: null,
+          engineInstalled: "another tool",
+          platform,
+        });
+        expect(other.record.action).toBe("installed");
+        expect(other.engine).toBe("another tool");
+      }
+      // An older version behind the link: without the link rule it would be replaced.
+      const linked = yield* windowsPass({
+        installed: null,
+        engineLink: true,
+        installedVersion: "v0.1.0",
+        platform: "linux",
+      });
+      expect(linked.engine).toBe("libraos-engine v0.0.1 their build");
     }),
   );
 });

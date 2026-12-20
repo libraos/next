@@ -106,6 +106,7 @@ import { uuidv4 } from "../../lib/uuid";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { suggestAppAccessForRemote } from "./suggestAppAccess";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { vcsEnvironment } from "../../state/vcs";
 import {
   useRemoteConnectionStatus,
   useRemoteEnvironmentRuntime,
@@ -1525,6 +1526,9 @@ export function AddProjectLocalFolderScreen(props: {
   const moveWorkspace = useAtomCommand(projectEnvironment.moveThreadWorkspace, {
     reportFailure: false,
   });
+  const readFolderStatus = useAtomCommand(vcsEnvironment.refreshLocalStatusForPicker, {
+    reportFailure: false,
+  });
   const { isBrowseNavigating, navigateToBrowsePath, pathInput, setPathInput, resolveHomePath } =
     useBrowsePathInput(environment);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1572,6 +1576,22 @@ export function AddProjectLocalFolderScreen(props: {
     const result = await createProject(resolved.path, originRoute, lookupPath);
     if (result && AsyncResult.isFailure(result)) {
       setError(errorMessage(Cause.squash(result.cause)));
+    } else if (result) {
+      // A plain folder is still a valid project; say so once instead of refusing it.
+      void readFolderStatus({
+        environmentId: environment.environmentId,
+        input: { cwd: lookupPath, omitResult: false },
+      }).then((status) => {
+        if (!AsyncResult.isSuccess(status) || !("isRepo" in status.value) || status.value.isRepo) {
+          return;
+        }
+        Dialog.alert(
+          m(msg("Not a Git repository")),
+          m(
+            msg`${{ folder: lookupPath }} is not in a Git repository. The project works, but worktrees and checkpoints need Git.`,
+          ),
+        );
+      });
     }
     setIsSubmitting(false);
   };

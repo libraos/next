@@ -1,6 +1,7 @@
-// Labs: agents reach the HTTP MCP servers T3 signed in to through T3's own endpoint,
-// /mcp/up/<name>. Provider config holds only that URL and the session's T3 bearer; T3 adds
-// the upstream's token on the last hop (McpGatewayHttp).
+// Agents reach the HTTP MCP servers T3 signed in to through T3's own endpoint, /mcp/up/<name>,
+// Labs or not; Labs → MCP gateway also lets T3 sign in to servers from a thread's card.
+// Provider config holds only that URL and the session's T3 bearer; T3 adds the upstream's
+// token on the last hop (McpGatewayHttp).
 import {
   type McpHttpTransport,
   type ProviderInstanceId,
@@ -71,7 +72,8 @@ export class McpGateway extends Context.Service<
   {
     /**
      * Records the thread's upstreams and returns its tools with every server T3 holds a sign-in
-     * for pointed at the gateway. Off, or for another provider, the tools come back unchanged.
+     * for pointed at the gateway. With Labs off, the others come back unchanged and only the
+     * routed ones are recorded, so T3 never takes over another server's sign-in.
      */
     readonly route: (input: McpGatewayRouteInput) => Effect.Effect<McpProviderSessionTools>;
     /** A server T3 itself signs in to for this thread's gateway sessions on this provider. */
@@ -152,24 +154,26 @@ const make = Effect.gen(function* () {
     );
 
   const route = Effect.fn("McpGateway.route")(function* (input: McpGatewayRouteInput) {
-    if (!input.enabled) {
-      yield* removeWhere((threadId) => threadId === input.threadId);
-      return input.tools;
-    }
+    // Labs off, only servers T3 holds a grant for (Connect) are routed; every other server
+    // reaches the agent exactly as configured, client secret included, and isn't a candidate.
+    const unrouted = input.enabled
+      ? withoutConfiguredSecret
+      : (server: ResolvedMcpServer) => server;
     const candidates = new Map<string, McpGatewayUpstream>();
     const routed = new Set<string>();
     const servers: Array<ResolvedMcpServer> = [];
     for (const server of input.tools.servers) {
       const upstream = asUpstream(server);
       if (upstream === undefined) {
-        servers.push(withoutConfiguredSecret(server));
+        servers.push(unrouted(server));
+        continue;
+      }
+      if (input.enabled) candidates.set(server.name, upstream);
+      if (!(yield* oauth.holdsToken(server))) {
+        servers.push(unrouted(server));
         continue;
       }
       candidates.set(server.name, upstream);
-      if (!(yield* oauth.holdsToken(server))) {
-        servers.push(withoutConfiguredSecret(server));
-        continue;
-      }
       routed.add(server.name);
       servers.push({
         name: server.name,
@@ -179,6 +183,10 @@ const make = Effect.gen(function* () {
           headers: [{ name: "Authorization", value: input.authorizationHeader, sensitive: true }],
         },
       });
+    }
+    if (!input.enabled && routed.size === 0) {
+      yield* removeWhere((threadId) => threadId === input.threadId);
+      return input.tools;
     }
     const previous = (yield* Ref.get(bindings)).get(input.threadId);
     const same =

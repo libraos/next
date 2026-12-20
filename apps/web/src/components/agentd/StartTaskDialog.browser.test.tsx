@@ -15,6 +15,7 @@ import {
   type AgentdStartTaskResult,
   type AgentdTaskDefaults,
   type AgentdTaskOther,
+  type CustomGatewaySummary,
   DEFAULT_CLIENT_SETTINGS,
   EnvironmentAuthorizationError,
   EnvironmentId,
@@ -97,6 +98,10 @@ const state = vi.hoisted(() => ({
   setGitIdentity: vi.fn(),
   // Console's balance with its route block; null reads as no Console balance.
   credits: null as LibraosGatewayCredits | null,
+  creditsPending: false,
+  connectionPending: false,
+  // The LibraOS key lacks the budget scope, so Console refused the credits read.
+  missingScope: false,
   // More of the checkout's Git status: its local and unpushed changes.
   git: {} as Record<string, unknown>,
   // Engine's `cloud estimate` per tool; null for none (below its floor, older Engine, no answer).
@@ -108,6 +113,9 @@ const state = vi.hoisted(() => ({
   modelSelection: null as ModelSelection | null,
   // The session's model entries on the task's server: the source and sign-in each bills.
   providers: [] as Array<Pick<ServerProvider, "instanceId" | "auth">>,
+  // The session's thread when not the default fixture, and the server's custom gateways.
+  thread: null as typeof thread | null,
+  gateways: [] as CustomGatewaySummary[],
 }));
 
 vi.mock("~/hooks/useSettings", async (importOriginal) => {
@@ -260,10 +268,12 @@ vi.mock("~/lib/libraosGatewayState", () => ({
   openLibraosSignInPage: state.openSignInPage,
   useLibraosCredits: () => ({
     environmentId: null,
-    connected: state.credits !== null,
+    connected: state.credits !== null || state.missingScope || state.creditsPending,
     data: state.credits,
-    error: null,
-    isPending: false,
+    missingScope: state.missingScope,
+    error: state.missingScope ? "no budget scope" : null,
+    isPending: state.creditsPending,
+    isConnectionPending: state.connectionPending,
     refresh: () => {},
   }),
   useLibraosPlans: () => ({ environmentId: null, connected: false, data: null }),
@@ -284,7 +294,7 @@ vi.mock("~/state/environments", async (importOriginal) => ({
   }),
 }));
 vi.mock("~/state/entities", () => ({
-  useQuietThreadShell: () => (state.draft ? null : thread),
+  useQuietThreadShell: () => (state.draft ? null : (state.thread ?? thread)),
   useProject: (ref: unknown) => (ref ? { workspaceRoot: "/repo" } : null),
   useThreadProjection: () => null,
 }));
@@ -294,7 +304,7 @@ vi.mock("~/state/vcs", () => ({
 }));
 vi.mock("~/state/query", () => ({
   useEnvironmentQuery: () => ({
-    data: { isRepo: true, refName: state.branch, ...state.git },
+    data: { isRepo: true, refName: state.branch, ...state.git, gateways: state.gateways },
     error: null,
   }),
 }));
@@ -359,12 +369,17 @@ function setup(
   state.draft = false;
   state.identity = { name: "Ada Lovelace", email: "ada@example.com" };
   state.credits = null;
+  state.creditsPending = false;
+  state.connectionPending = false;
+  state.missingScope = false;
   state.git = {};
   state.cloudEstimates = {};
   state.estimatesAsked = [];
   state.workspaces = [];
   state.modelSelection = null;
   state.providers = [];
+  state.thread = null;
+  state.gateways = [];
   state.setGitIdentity.mockReset();
   useComposerDraftStore.setState({ draftThreadsByThreadKey: {} });
   state.start.mockReset();
@@ -785,7 +800,13 @@ it("starts a workspace task past this machine's worker checks, without its local
   };
   state.worker = "claude";
   state.checks = [
-    { id: "pi-mcp", status: "fail", detail: "not registered", fix: "libraos-core connect pi" },
+    { id: "pi-mcp", status: "fail", detail: "pi not registered", fix: "libraos-core connect pi" },
+    {
+      id: "claude-mcp",
+      status: "fail",
+      detail: "not registered",
+      fix: "libraos-core connect claude",
+    },
     { id: "claude-login", status: "fail", detail: "not logged in", fix: "claude auth login" },
   ];
   state.dollarBudgets = false;
@@ -796,10 +817,11 @@ it("starts a workspace task past this machine's worker checks, without its local
   );
   await using _screen = await renderDialog();
   const start = page.getByRole("button", { name: "Start", exact: true });
-  // Here, the local check blocks and says so beside Start.
+  // Here, the Claude worker's own check blocks and says so beside Start; Pi's is not its concern.
   await userEvent.fill(page.getByLabelText("Goal"), "Fix export");
   await userEvent.fill(page.getByLabelText("Check command"), "pnpm test");
-  await expect.element(page.getByText(/pi-mcp is failing/)).toBeVisible();
+  await expect.element(page.getByText(/claude-mcp is failing/)).toBeVisible();
+  await expect.element(page.getByText(/pi-mcp is failing/)).not.toBeInTheDocument();
   await expect
     .element(page.getByText("Still needed: a fix for LibraOS Engine’s “not registered”"))
     .toBeVisible();
@@ -811,6 +833,7 @@ it("starts a workspace task past this machine's worker checks, without its local
   await expect.element(page.getByText(/Runs in workspace dev/)).toBeVisible();
   await expect.element(start).toBeEnabled();
   for (const local of [
+    /claude-mcp is failing/,
     /pi-mcp is failing/,
     /not signed in/,
     /Still needed/,
@@ -1062,6 +1085,56 @@ it("takes the session's own-key model entry as the cloud task's route", async ()
     .not.toBeInTheDocument();
 });
 
+it("runs a session on a custom gateway on that gateway, and refuses one a cloud worker can't reach", async () => {
+  setupSessionEntry({ status: "unknown" });
+  const instanceId = ProviderInstanceId.make("gw-acme-codex");
+  state.thread = { ...thread, modelSelection: { instanceId, model: "gpt-5.5" } };
+  state.providers = [{ instanceId, auth: { status: "unknown" } }];
+  const acme = {
+    id: "acme",
+    name: "Acme",
+    url: "https://gateway.example.com/v1",
+    format: "openai" as const,
+    hasKey: true,
+    modelCount: 1,
+    models: ["gpt-5.5"],
+    hiddenModels: [],
+    mediaModels: [],
+    agents: [],
+  };
+  state.gateways = [acme];
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-abc123", started: true, note: null }),
+  );
+  {
+    await using _screen = await renderDialog();
+    await fillTask();
+    await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+    await expect
+      .element(page.getByRole("combobox", { name: "Model access" }))
+      .toHaveTextContent("Your gateway (Acme)");
+    await expect.element(page.getByText(/uses Acme with its key from this computer/)).toBeVisible();
+    await expect.element(page.getByLabelText("OpenAI key file path")).not.toBeInTheDocument();
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    const sent = state.start.mock.lastCall?.[0]?.input;
+    expect(sent?.cloud).toMatchObject({ modelAccess: "byok", gateway: "acme" });
+    expect(sent?.cloud).not.toHaveProperty("openaiKeyFile");
+    expect(sent?.cloud).not.toHaveProperty("anthropicKeyFile");
+  }
+
+  state.start.mockClear();
+  state.gateways = [{ ...acme, url: "https://gateway.example.com:8443/v1" }];
+  openStartTaskDialog(threadRef);
+  await using _screen = await renderDialog();
+  await fillTask();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect.element(page.getByText(/Acme isn’t on port 443/)).toBeVisible();
+  await expect
+    .element(page.getByText("A cloud worker can’t use Acme.", { exact: false }))
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+});
+
 it("keeps the session's subscription sign-in here and says why the cloud task uses another", async () => {
   setupSessionEntry({ status: "authenticated", label: "Claude Max subscription" });
   await using _screen = await renderDialog();
@@ -1136,6 +1209,85 @@ it("fills where and with what budget a task runs from Settings → Workers", asy
     else await expect.element(choice).not.toBeChecked();
     await page.getByRole("button", { name: "Cancel" }).click();
   }
+});
+
+const cloudSetupWithCredit = {
+  supported: true,
+  project: "acme/app",
+  balanceUsd: 20,
+  balanceText: null,
+  defaultBudget: null,
+  problem: null,
+};
+
+it.each(["connectionPending", "creditsPending"] as const)(
+  "waits before using the saved Cloud Workers preference while %s",
+  async (pending) => {
+    setup("feature/export", drafted, { agentdRunTasksOn: "cloud" });
+    state[pending] = true;
+    state.cloud = cloudSetupWithCredit;
+    await using _screen = await renderDialog();
+    const start = page.getByRole("button", { name: "Start", exact: true });
+    await expect.element(start).toBeDisabled();
+    await expect.element(page.getByText("Checking your LibraOS account…")).toBeVisible();
+    await page.getByRole("button", { name: "Edit" }).click();
+    const option = page.getByRole("checkbox", { name: "Run in the cloud" });
+    await expect.element(option).not.toBeChecked();
+    await option.click();
+    await expect.element(start).toBeEnabled();
+  },
+);
+
+it("starts on this machine for a LibraOS key without the budget scope, whatever Settings keeps", async () => {
+  setup("feature/export", drafted, { agentdRunTasksOn: "cloud" });
+  state.missingScope = true;
+  state.cloud = cloudSetupWithCredit;
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-local", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: expect.objectContaining({ goal: drafted.goal, worker: "opencode" }),
+  });
+  const input = state.start.mock.calls[0]?.[0]?.input;
+  expect(input).not.toHaveProperty("cloud");
+  expect(input).not.toHaveProperty("where");
+});
+
+it("takes an Engine key whose balance is withheld as signed in to LibraOS", async () => {
+  setup("feature/export", drafted);
+  state.cloud = {
+    supported: true,
+    project: "acme/app",
+    accountRead: true,
+    balanceUsd: null,
+    balanceText: null,
+    defaultBudget: null,
+    problem: null,
+  };
+  state.start.mockResolvedValue(
+    AsyncResult.success({ id: "hof-cloud", started: true, note: null }),
+  );
+  await using _screen = await renderDialog();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await expect
+    .element(page.getByRole("combobox", { name: "Model access" }))
+    .toHaveTextContent("LibraOS");
+  await expect
+    .element(
+      page.getByText("Sign in to LibraOS or connect the LibraOS Gateway to use LibraOS models."),
+    )
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText(/Available LibraOS credit/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  expect(state.start).toHaveBeenCalledExactlyOnceWith({
+    environmentId: threadRef.environmentId,
+    input: expect.objectContaining({ cloud: expect.objectContaining({ modelAccess: "libraos" }) }),
+  });
 });
 
 it("checks an unknown cloud outcome before retrying and can replace an earlier submission", async () => {
@@ -2683,7 +2835,7 @@ it("offers no Turn on Cloud Workers without a sign-in, for another Job API, or t
   await expect.element(turnOn()).not.toBeInTheDocument();
 });
 
-it("keeps the Console link and asks for libraos-core upgrade when agentd has no cloud setup", async () => {
+it("keeps the Console link and asks for libraos-engine upgrade when agentd has no cloud setup", async () => {
   setup("feature/export");
   state.cloud = cloudReady({
     balanceUsd: null,
@@ -2696,7 +2848,7 @@ it("keeps the Console link and asks for libraos-core upgrade when agentd has no 
   await expect
     .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
     .toBeVisible();
-  await expect.element(page.getByText(/libraos-core upgrade$/)).toBeVisible();
+  await expect.element(page.getByText(/libraos-engine upgrade$/)).toBeVisible();
   await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
 });
 
@@ -2709,17 +2861,17 @@ it("asks to update LibraOS Next, not Engine, when the server can't set up and na
     .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
     .toBeVisible();
   await expect.element(page.getByText(/update LibraOS Next on this environment/)).toBeVisible();
-  await expect.element(page.getByText(/libraos-core/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/libraos-(engine|core)/)).not.toBeInTheDocument();
   await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
 });
 
-it("asks for libraos-core cloud setup, never an upgrade, when agentd didn't offer setup", async () => {
+it("asks for libraos-engine cloud setup, never an upgrade, when agentd didn't offer setup", async () => {
   setup("feature/export");
   await using _screen = await renderSetup({ canConfigure: undefined });
   await expect
     .element(page.getByRole("link", { name: "Open Cloud Workers setup in LibraOS Console" }))
     .toBeVisible();
-  await expect.element(page.getByText(/libraos-core cloud setup$/)).toBeVisible();
+  await expect.element(page.getByText(/libraos-engine cloud setup$/)).toBeVisible();
   await expect.element(page.getByText(/upgrade/)).not.toBeInTheDocument();
   await expect.element(page.getByLabelText("Cloud Workers account key")).not.toBeInTheDocument();
 });

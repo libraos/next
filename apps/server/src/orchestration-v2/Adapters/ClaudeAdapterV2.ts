@@ -189,6 +189,7 @@ import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import { claudeBillingFailureMessage } from "../../agentd/claudeBillingFailure.ts";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import { snapshotMcpApp } from "../../mcpApps/McpAppSnapshot.ts";
 import {
@@ -6057,6 +6058,8 @@ interface ActiveClaudeTurnContext {
   // MCP tools this turn called; a plugin server's sign-in notice waits for one of its own.
   readonly calledMcpTools: Set<string>;
   authenticationFailureMessage: string | undefined;
+  // Claude Code's text for a `billing_error`; the result names which account ran out.
+  billingFailureText: string | undefined;
   readonly rejectedRateLimitTypes: Set<string>;
   readonly rateLimitResetTimes: Map<string, string | null>;
   latestAssistantRateLimit: {
@@ -12926,6 +12929,11 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                   };
                 }
               }
+              if (message.error === "billing_error") {
+                context.billingFailureText = message.message.content
+                  .flatMap((block) => (block.type === "text" ? [block.text] : []))
+                  .join("\n");
+              }
               if (message.error === "authentication_failed") {
                 context.authenticationFailureMessage = claudeSignedOutMessage({
                   configDir: adapterOptions.environment.CLAUDE_CONFIG_DIR,
@@ -13935,6 +13943,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             }
             const usageLimited =
               context.authenticationFailureMessage === undefined &&
+              context.billingFailureText === undefined &&
               (context.rejectedRateLimitTypes.size > 0 ||
                 context.latestAssistantRateLimit !== null) &&
               (message.subtype !== "success" ||
@@ -13947,26 +13956,46 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             const permissionDenied =
               message.subtype === "success" && message.api_error_status === 403;
             const rewrittenVersion = claudeRewrittenVersion(message, liveQuery.claudeCodeVersion);
-            const endpointHost =
-              rewrittenVersion === undefined
+            const billingFailureText = interrupted ? undefined : context.billingFailureText;
+            const sessionEnv =
+              rewrittenVersion === undefined && billingFailureText === undefined
                 ? undefined
-                : customClaudeApiEndpointHost(
-                    (yield* readClaudeSettingsEnv(
+                : {
+                    ...adapterOptions.environment,
+                    ...(yield* readClaudeSettingsEnv(
                       adapterOptions.settings,
                       context.input.runtimePolicy.cwd ?? undefined,
                       adapterOptions.environment,
                     ).pipe(
                       Effect.provideService(FileSystem.FileSystem, fileSystem),
                       Effect.provideService(Path.Path, path),
-                    )).ANTHROPIC_BASE_URL ?? adapterOptions.environment.ANTHROPIC_BASE_URL,
-                  );
+                    )),
+                  };
+            const endpointHost =
+              rewrittenVersion === undefined || sessionEnv === undefined
+                ? undefined
+                : customClaudeApiEndpointHost(sessionEnv.ANTHROPIC_BASE_URL);
+            const billingFailureMessage =
+              billingFailureText === undefined || sessionEnv === undefined
+                ? undefined
+                : claudeBillingFailureMessage({
+                    baseUrl: sessionEnv.ANTHROPIC_BASE_URL,
+                    apiKeySet: Boolean(
+                      sessionEnv.ANTHROPIC_API_KEY?.trim() ||
+                      sessionEnv.ANTHROPIC_AUTH_TOKEN?.trim(),
+                    ),
+                    cliText:
+                      billingFailureText ||
+                      (message.subtype === "success" ? message.result : message.errors.join("\n")),
+                  });
             const rewrittenVersionError =
               endpointHost === undefined
                 ? undefined
                 : `The custom API endpoint ${endpointHost} reported Claude Code ${rewrittenVersion}, but this session runs Claude Code ${liveQuery.claudeCodeVersion}. Running claude update will not fix this; the endpoint or a proxy behind it rewrote the version.`;
             const failureHint = permissionDenied
               ? message.result
-              : (context.authenticationFailureMessage ??
+              : (billingFailureMessage ??
+                context.authenticationFailureMessage ??
                 (usageLimited
                   ? "Claude usage limit reached. Send the message again once the limit resets."
                   : rewrittenVersionError));
@@ -14014,7 +14043,10 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             const terminalFailure =
               resultFailure?.class === "usage_limit"
                 ? { ...resultFailure, resetAt }
-                : resultFailure;
+                : resultFailure !== null && billingFailureMessage !== undefined
+                  ? // Retrying cannot add credit.
+                    { ...resultFailure, retryable: false }
+                  : resultFailure;
             const status = interrupted
               ? "interrupted"
               : limitedCompaction !== null
@@ -15895,6 +15927,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               announcedUsageLimits: new Set(),
               calledMcpTools: new Set(),
               authenticationFailureMessage: undefined,
+              billingFailureText: undefined,
               rejectedRateLimitTypes: new Set(),
               rateLimitResetTimes: new Map(),
               latestAssistantRateLimit: null,

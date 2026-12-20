@@ -9,7 +9,7 @@
 - `apps/mobile/src/persistence/mobile-preferences.ts`: keep that choice.
 - `apps/mobile/src/features/cloud/CloudAuthProvider.tsx`: without the hosted relay, follow the LibraOS account session instead of Clerk's.
 - `apps/mobile/src/features/settings/SettingsRouteScreen.tsx`: the local Settings list starts with the LibraOS account row.
-- `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`: export the permission status atom for the account page's notifications switch.
+- `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx`: export the permission status atom for the account page's notifications switch; without the hosted relay, point a signed-in phone to that switch, and otherwise say that signing in brings notifications while the app is closed; a build without push (no Google services, iOS personal team) keeps the open-app-only sentence.
 - `apps/mobile/src/features/connection/pairing.ts`: `pairingUrlToSubmit` keeps a scanned link as it came while the fields shown are still its own.
 - `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx`: submit with `pairingUrlToSubmit`, so a scanned code keeps what it says about the relay; offer signing in to LibraOS when the hosted relay is off; when pairing fails because the relay refused the phone, say why (no remote access, or the computer has as many devices as the plan allows).
 - `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.test.tsx`: stub the account row, which needs the app runtime.

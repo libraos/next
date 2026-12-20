@@ -1,7 +1,6 @@
 import type { AgentdCloudSetup, EnvironmentId } from "@t3tools/contracts";
 import { T, Var } from "gt-react";
 
-import { getAppModalReturnThreadTarget } from "../sidebar/mainAppLocation";
 import { Button } from "../ui/button";
 import {
   CloudGitHubAccess,
@@ -10,7 +9,7 @@ import {
   useCloudGitHubAccess,
 } from "./CloudGitHubAccess";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
-import { useTaskDirectory } from "./taskPlan";
+import { useModalReturnDirectory } from "./taskPlan";
 
 export function CloudWorkersGitHubSetup({
   environmentId,
@@ -22,12 +21,7 @@ export function CloudWorkersGitHubSetup({
   /** Reads Cloud Workers setup again, when Engine didn't say which Job API it uses. */
   readonly onRetry?: (() => void) | undefined;
 }) {
-  const previous = getAppModalReturnThreadTarget();
-  const { cwd } = useTaskDirectory(
-    previous?.kind === "server" && previous.threadRef.environmentId === environmentId
-      ? previous.threadRef
-      : null,
-  );
+  const cwd = useModalReturnDirectory(environmentId);
   const hosted = isLibraosJobApi(setup.setupUrl);
   const github = useCloudGitHubAccess(
     cwd,

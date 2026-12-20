@@ -1,5 +1,5 @@
 import {
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   type ClaudeSettings,
   type ProviderInstanceEnvironment,
 } from "@t3tools/contracts";
@@ -94,7 +94,7 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   // (an agentd shell, a launcher) would silently bill the Gateway instead of the user's Claude
   // plan. The Gateway agent sets these on itself, and an agent or settings file may set them too.
   if (
-    URL.parse(baseEnvironment.ANTHROPIC_BASE_URL?.trim() ?? "")?.origin === LIBRAOS_GATEWAY_ORIGIN
+    URL.parse(baseEnvironment.ANTHROPIC_BASE_URL?.trim() ?? "")?.origin === libraosGatewayOrigin()
   ) {
     for (const name of HOST_GATEWAY_VARIABLES) delete baseEnvironment[name];
   }

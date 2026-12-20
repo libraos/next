@@ -208,7 +208,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
     onNone: () =>
       m(
         msg(
-          "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.",
+          "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
         ),
       ),
     onSome: (owner) => {
@@ -220,18 +220,18 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
-              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`lnext service uninstall\`, passing \`--base-dir\` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`lnext service uninstall\`, passing \`--base-dir\` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
             )
           : m(
-              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`lnext service uninstall\`, passing \`--base-dir\` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+              msg`The LibraOS Next background service is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`lnext service uninstall\`, passing \`--base-dir\` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
             );
       }
       return owner.serverVersion
         ? m(
-            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
           )
         : m(
-            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            msg`Another LibraOS Next server (for example \`lnext serve\`, or one started over SSH) is using this LibraOS Next home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.`,
           );
     },
   });

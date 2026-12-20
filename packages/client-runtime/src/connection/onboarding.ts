@@ -71,6 +71,8 @@ export interface PairingConnectionInput {
   readonly host?: string;
   readonly pairingCode?: string;
   readonly expectedEnvironmentId?: EnvironmentId;
+  /** Refuse a new address for an already saved environment, including when its ID was expected. */
+  readonly knownAddressOnly?: boolean;
 }
 
 export interface SshConnectionInput {
@@ -158,7 +160,7 @@ const resolvePairingTarget = Effect.fn("clientRuntime.connection.onboarding.reso
   },
 );
 
-function bearerConnectionId(environmentId: EnvironmentId, httpBaseUrl: string): string {
+export function bearerConnectionId(environmentId: EnvironmentId, httpBaseUrl: string): string {
   return `bearer:${environmentId}:${new URL(httpBaseUrl).origin}`;
 }
 
@@ -207,7 +209,7 @@ export const preparePairingRegistration = Effect.fn(
     }),
   };
   // The registry checks again under its lease; this early check keeps a refused code unspent.
-  if (input.expectedEnvironmentId === undefined) {
+  if (input.knownAddressOnly ?? input.expectedEnvironmentId === undefined) {
     const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
     yield* registry.assertKnownAddress({ ...route, profile: Option.some(route.profile) });
   }
@@ -353,7 +355,7 @@ const registerPairingConnection = Effect.fn(
   const { registration, relayRoute } =
     account === undefined ? prepared : pairedOverAccount(prepared);
   const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-  const knownAddressOnly = input.expectedEnvironmentId === undefined;
+  const knownAddressOnly = input.knownAddressOnly ?? input.expectedEnvironmentId === undefined;
   const registered = yield* registry.register(registration, {
     knownAddressOnly,
     ...(account?.adopt === undefined ? {} : { adopt: account.adopt }),

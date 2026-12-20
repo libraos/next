@@ -18,6 +18,7 @@ import {
   defaultModelAccess,
   entryCloudRoute,
   entryModelAccess,
+  gatewayCloudProblem,
   keyFileProblem,
   refusalLine,
   rememberKeyFiles,
@@ -390,6 +391,18 @@ it("reads the cloud estimate for the tool Engine will run the job on", () => {
   expect(job("byok", "claude")).toBe("claude");
   // Another access's plan is no part of the job.
   expect(job("libraos", "codex", { openaiKey: true })).toBe("claude");
+  // On a custom gateway its format says: Codex only for OpenAI's, else Claude Code.
+  const onGateway = (gatewayFormat: "openai" | "anthropic" | "both") =>
+    cloudJobTool({
+      modelAccess: "byok",
+      plan: "claude",
+      anthropicKey: false,
+      openaiKey: false,
+      gatewayFormat,
+    });
+  expect(onGateway("openai")).toBe("codex");
+  expect(onGateway("anthropic")).toBe("claude");
+  expect(onGateway("both")).toBe("claude");
 });
 
 it("writes dollars after US$ as whole dollars or cents", () => {
@@ -417,6 +430,9 @@ it("follows the session's model entry as the cloud task's route", () => {
   expect(route("metered")).toBe("byok");
   expect(route("subscription")).toBe("local");
   expect(route(null)).toBeNull();
+  // A custom gateway's entry runs on that gateway, unless its URL is the LibraOS Gateway's own.
+  expect(entryCloudRoute({ route: null, throughLibraos: false }, true)).toBe("gateway");
+  expect(entryCloudRoute({ route: "gatewayKey", throughLibraos: true }, true)).toBe("libraos");
 
   // The entry wins over the signed-in default; a subscription login never goes to the cloud.
   expect(entryModelAccess("byok", true, true)).toBe("byok");
@@ -424,6 +440,18 @@ it("follows the session's model entry as the cloud task's route", () => {
   expect(entryModelAccess("local", true, false)).toBe("libraos");
   expect(entryModelAccess("local", false, false)).toBe("byok");
   expect(entryModelAccess(null, false, true)).toBe("libraos");
+  expect(entryModelAccess("gateway", true, true)).toBe("gateway");
+});
+
+it("refuses a gateway Engine can't take before anything is sent", () => {
+  const gateway = (url: string, hasKey = true) => ({ url, hasKey });
+  expect(gatewayCloudProblem(gateway("https://openrouter.ai/api/v1"))).toBeNull();
+  expect(gatewayCloudProblem(gateway("http://gw.example.com/v1"))).toBe("not-https");
+  expect(gatewayCloudProblem(gateway("https://gw.example.com:8443/v1"))).toBe("port");
+  expect(gatewayCloudProblem(gateway("https://gw.example.com/v1?key=x"))).toBe("credentials");
+  expect(gatewayCloudProblem(gateway("https://10.0.0.5/v1"))).toBe("private");
+  expect(gatewayCloudProblem(gateway("https://gw.example.com/v1", false))).toBe("no-key");
+  expect(gatewayCloudProblem(null)).toBe("missing");
 });
 
 it("names the first problem that stops a Start", () => {
@@ -463,6 +491,11 @@ it("names the first problem that stops a Start", () => {
   expect(taskStartProblem(subscription)).toBeNull();
   expect(taskStartProblem({ ...subscription, planProblem: "not-set-up" })).toBe("subscription");
   expect(taskStartProblem({ ...cloud, planProblem: "agentd" })).toBeNull();
+  const onGateway = { ...cloud, signedIn: false, modelAccess: "byok" as const };
+  expect(taskStartProblem({ ...onGateway, gatewayProblem: null })).toBeNull();
+  expect(taskStartProblem({ ...onGateway, gatewayProblem: "port" })).toBe("gateway");
+  // Locally the gateway is the agent's own business.
+  expect(taskStartProblem({ ...ok, gatewayProblem: "port" })).toBeNull();
 });
 
 it("lists what a Start still needs, in form order", () => {

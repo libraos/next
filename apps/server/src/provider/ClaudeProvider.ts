@@ -10,12 +10,14 @@ import {
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -46,7 +48,13 @@ import {
   spawnAndCollect,
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
-import { claudeAtLibraosGateway, claudeEndpointKey } from "../gateway/claudeGatewayKey.ts";
+import {
+  claudeLaunchEndpointKey,
+  claudeLaunchSettingSources,
+  readClaudeKeySettings,
+  withClaudeLaunchKey,
+} from "../gateway/claudeGatewayKey.ts";
+import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
 import {
   claudeSignedOutMessage,
@@ -57,6 +65,7 @@ import {
   customClaudeApiEndpointHost,
   discoverClaudeSkills,
   readClaudeSettingsEnv,
+  resolveClaudeConfigDirPath,
 } from "./Drivers/ClaudeSkills.ts";
 import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
 import { makeUnavailableUsageLimits } from "@t3tools/provider-core/server/usageLimits";
@@ -252,6 +261,8 @@ const CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES = [
   "local",
 ] as const satisfies ReadonlyArray<SettingSource>;
 
+const PROBE_SETTINGS = { disableAllHooks: true } as const;
+
 /**
  * The SDK's own spawn forks the whole server on Linux and hands libuv the workspace as cwd, so a
  * mount that stops answering freezes the server. The server's spawner launches the CLI from the
@@ -280,6 +291,8 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
   readonly cwd: string | undefined;
   readonly managedMcpConfig: boolean;
   readonly spawnVia: LaunchedChild.Spawn | "launcher-thread" | undefined;
+  /** A private settings file that replaces the inline settings, which reach the process list. */
+  readonly settingsPath?: string | undefined;
 }): ClaudeQueryOptions {
   const { spawnVia } = input;
   return {
@@ -293,7 +306,7 @@ export function buildClaudeCapabilitiesProbeQueryOptions(input: {
     abortController: input.abortController,
     settingSources: [...CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES],
     // Keep settings for slash-command discovery, but disable hooks so health checks do not run SessionStart repeatedly.
-    settings: { disableAllHooks: true },
+    settings: input.settingsPath ?? PROBE_SETTINGS,
     allowedTools: [],
     // Exclude filesystem MCP servers; omit strict mode when managed-mcp.json already excludes them and forbids the flag.
     mcpServers: {},
@@ -495,21 +508,71 @@ class ClaudeCapabilitiesProbeSdkError extends Schema.TaggedError<ClaudeCapabilit
   }
 }
 
+class ClaudeProbeSettingsError extends Schema.TaggedError<ClaudeProbeSettingsError>()(
+  "ClaudeProbeSettingsError",
+  { cause: Schema.Defect() },
+) {}
+
+const encodeProbeSettings = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
+// Inline --settings JSON reaches the process list, so settings that carry a key go in a file in
+// the owner's private (0700) temporary directory.
+const writePrivateProbeSettings = Effect.fn("writePrivateProbeSettings")(
+  function* (settingsEnv: Readonly<Record<string, string>>) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const settingsPath = yield* fileSystem.makeTempFileScoped({
+      prefix: "t3code-claude-settings-",
+      suffix: ".json",
+    });
+    yield* fileSystem.writeFileString(
+      settingsPath,
+      yield* encodeProbeSettings({ ...PROBE_SETTINGS, env: settingsEnv }),
+    );
+    return settingsPath;
+  },
+  Effect.mapError((cause) => new ClaudeProbeSettingsError({ cause })),
+);
+
 /** A never-yielding prompt allows local initialization IPC without sending an Anthropic request. */
-const probeClaudeCapabilities = (
+const probeClaudeCapabilities = Effect.fn("probeClaudeCapabilities")((
   claudeSettings: ClaudeSettings,
   environment?: NodeJS.ProcessEnv,
   cwd?: string,
   includeStatus: boolean | "usageOnly" = true,
+  /** The key this app connected to LibraOS Gateway, which the probe sends there as a launch does. */
+  connectedGatewayKey?: Effect.Effect<string | undefined>,
 ) => {
   const includeUsage = includeStatus !== false;
   const includeSettings = includeStatus === true;
   const abort = new AbortController();
+  // Holds the private settings file with the connected key until the probe process ends.
+  const settingsScope = Scope.makeUnsafe();
   const abortProbe = Effect.sync(() => {
     if (!abort.signal.aborted) abort.abort();
-  });
+  }).pipe(Effect.andThen(Scope.close(settingsScope, Exit.void)));
   return Effect.gen(function* () {
-    const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
+    const baseEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
+    const launchKey =
+      connectedGatewayKey === undefined
+        ? { environment: baseEnvironment, settingsEnv: undefined }
+        : yield* withClaudeLaunchKey(
+            yield* readClaudeKeySettings({
+              homePath: yield* resolveClaudeConfigDirPath(claudeSettings, baseEnvironment, cwd),
+              cwd: cwd ?? null,
+              // The probe's own flag settings name no endpoint or key.
+              flagSettings: undefined,
+              settingSources: CLAUDE_CAPABILITIES_PROBE_SETTING_SOURCES,
+            }),
+            baseEnvironment,
+            connectedGatewayKey,
+          );
+    const claudeEnvironment = launchKey.environment;
+    const settingsPath =
+      launchKey.settingsEnv === undefined
+        ? undefined
+        : yield* writePrivateProbeSettings(launchKey.settingsEnv).pipe(
+            Effect.provideService(Scope.Scope, settingsScope),
+          );
     const executablePath = yield* resolveClaudeSdkExecutablePath(
       claudeSettings.binaryPath,
       claudeEnvironment,
@@ -543,6 +606,7 @@ const probeClaudeCapabilities = (
             cwd,
             managedMcpConfig,
             spawnVia,
+            settingsPath,
           }),
         });
         const init = await q.initializationResult();
@@ -627,7 +691,7 @@ const probeClaudeCapabilities = (
       Effect.logWarning("Claude capability probe failed.", { errorTag: error._tag }),
     ),
   );
-};
+});
 
 type ClaudeCapabilitiesProbeError = Effect.Error<ReturnType<typeof probeClaudeCapabilities>>;
 
@@ -654,6 +718,7 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
   machineSnapshot: ServerProvider,
   cwd: string,
   environment?: NodeJS.ProcessEnv,
+  connectedGatewayKey?: Effect.Effect<string | undefined>,
 ): Effect.fn.Return<
   ProviderWorkspaceSnapshot,
   never,
@@ -665,7 +730,13 @@ export const probeClaudeWorkspaceSnapshot = Effect.fn("probeClaudeWorkspaceSnaps
   // A deleted worktree can never answer the probe. Pending would make clients rescan it forever.
   const cwdExists = yield* fileSystem.exists(cwd).pipe(Effect.orElseSucceed(() => true));
   const probeResult = cwdExists
-    ? yield* probeClaudeCapabilities(claudeSettings, environment, cwd, false).pipe(Effect.result)
+    ? yield* probeClaudeCapabilities(
+        claudeSettings,
+        environment,
+        cwd,
+        false,
+        connectedGatewayKey,
+      ).pipe(Effect.result)
     : undefined;
   const capabilities =
     probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
@@ -806,18 +877,40 @@ const probeClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(functio
     probeResult && Result.isSuccess(probeResult) ? probeResult.success : undefined;
   const probeFailure =
     probeResult && Result.isFailure(probeResult) ? probeResult.failure : undefined;
-  const settingsEnv = yield* readClaudeSettingsEnv(claudeSettings, cwd, resolvedEnvironment);
+  // Chat's settings and key decision, from the instance's flags and files. The picker is the
+  // instance's, not a thread's, so project and local files (which vary by thread) are not read.
+  const settingSources = claudeLaunchSettingSources(claudeSettings.launchArgs);
+  const keySettings =
+    settingSources === undefined
+      ? undefined
+      : yield* readClaudeKeySettings({
+          homePath: yield* resolveClaudeConfigDirPath(claudeSettings, resolvedEnvironment, cwd),
+          cwd: null,
+          flagSettings: yield* readClaudeLaunchArgSettings({
+            settings: claudeSettings,
+            cwd: cwd ?? null,
+            fileSystem: yield* FileSystem.FileSystem,
+            path: yield* Path.Path,
+          }).pipe(Effect.orElseSucceed(() => undefined)),
+          settingSources,
+        });
+  const settingsEnv =
+    keySettings?.settingsEnv ??
+    (yield* readClaudeSettingsEnv(claudeSettings, cwd, resolvedEnvironment));
   const baseUrl = settingsEnv.ANTHROPIC_BASE_URL ?? resolvedEnvironment.ANTHROPIC_BASE_URL;
   const customApiEndpoint = customClaudeApiEndpointHost(baseUrl) !== undefined;
   const endpoint = customApiEndpoint ? URL.parse(baseUrl?.trim() ?? "")?.origin : undefined;
   // Claude lists its own catalog whatever endpoint it sends requests to; one that serves only some
   // models for the key Claude sends (LibraOS Gateway) decides which of them work, whether or not
   // Claude's own initialization answered.
-  const connectedKey =
-    connectedGatewayKey !== undefined && claudeAtLibraosGateway(settingsEnv, resolvedEnvironment)
-      ? yield* connectedGatewayKey
-      : undefined;
-  const endpointKey = claudeEndpointKey(settingsEnv, resolvedEnvironment, connectedKey);
+  const endpointKey = claudeLaunchEndpointKey(
+    keySettings,
+    yield* withClaudeLaunchKey(
+      keySettings,
+      resolvedEnvironment,
+      connectedGatewayKey ?? Effect.undefined,
+    ),
+  );
   // A Gateway agent's stored list is the connected key's; the key it sends now may be another.
   const endpointModels =
     endpointKeyModels && endpoint

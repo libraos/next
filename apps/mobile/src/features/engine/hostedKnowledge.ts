@@ -59,11 +59,11 @@ function unavailableText(status: AgentdHostedKnowledgeStatus, resolve: MessageRe
       return resolve(msg`Set up ${{ product: PRODUCT }} on your computer`);
     case "eulaNotAccepted":
       return resolve(
-        msg`${{ product: PRODUCT }}'s End User Agreement is not accepted on your computer. Accept it there by running ${{ command: "libraos-core init" }}.`,
+        msg`${{ product: PRODUCT }}'s End User Agreement is not accepted on your computer. Accept it there by running ${{ command: "libraos-engine init" }}.`,
       );
     case "engineTooOld":
       return resolve(
-        msg`This ${{ product: PRODUCT }} cannot turn it on. Update it on your computer with ${{ command: "libraos-core upgrade" }}.`,
+        msg`This ${{ product: PRODUCT }} cannot turn it on. Update it on your computer with ${{ command: "libraos-engine upgrade" }}.`,
       );
     case "runtimeConfigured":
       return resolve(

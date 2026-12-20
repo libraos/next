@@ -11,6 +11,7 @@ import { libraosBalance } from "./libraosAccount.logic";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd, isLowLibraosBalance } from "./libraosCredits.logic";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
+import { useMissingUsageScopeLine } from "./useMissingUsageScopeLine";
 
 export function ExternalLink({
   href,
@@ -34,7 +35,7 @@ export function ExternalLink({
 /**
  * The connected key's balance, Console's amounts to buy, and Manage billing. With no balance to
  * show (an older Console, or nothing connected) it is a single Buy credits link to Console. A team
- * member's key shows who pays and their own limit, with nothing to buy.
+ * member's key shows the plan and their own limit, with nothing to buy.
  */
 export function LibraosCreditsPanel({
   environmentId: target,
@@ -47,13 +48,13 @@ export function LibraosCreditsPanel({
   const credits = useLibraosCredits(target);
   const buying = useBuyLibraosCredits(credits.environmentId);
   const member = useLibraosMemberLines(credits.data);
+  const missingScope = useMissingUsageScopeLine();
   const money = (amount: number) => formatCreditsUsd(amount, locale);
 
   if (member !== null) {
     return (
       <div className="space-y-1 text-sm" role="status">
-        <p className="font-medium text-foreground">{member.paidBy}</p>
-        {member.plan === null ? null : <p className="text-muted-foreground">{member.plan}</p>}
+        {member.plan === null ? null : <p className="font-medium text-foreground">{member.plan}</p>}
         {member.limit === null ? null : (
           <p className={member.reached ? "text-warning-foreground" : "text-muted-foreground"}>
             {member.limit}
@@ -72,7 +73,11 @@ export function LibraosCreditsPanel({
     if (credits.isPending) return null;
     return (
       <div className="space-y-1 text-sm">
-        {credits.error === null ? null : <p className="text-muted-foreground">{credits.error}</p>}
+        {credits.error === null ? null : (
+          <p className="text-muted-foreground">
+            {credits.missingScope ? missingScope : credits.error}
+          </p>
+        )}
         <p>
           <ExternalLink href={libraosConsoleUrl("/credits")}>{gt`Buy credits`}</ExternalLink>
         </p>
@@ -201,7 +206,23 @@ export function LibraosCreditsUsageRow() {
   const locale = useLocale();
   const credits = useLibraosCredits();
   const member = useLibraosMemberLines(credits.data);
+  const missingScope = useMissingUsageScopeLine();
   if (!credits.connected) return null;
+  if (credits.missingScope) {
+    return (
+      <section
+        aria-label={gt`LibraOS Gateway balance`}
+        className="space-y-0.5 rounded-lg border border-border px-4 py-3 text-sm"
+      >
+        <p className="font-medium text-foreground">
+          <T>LibraOS Gateway</T>
+        </p>
+        <p role="status" className="text-xs text-warning-foreground">
+          {missingScope}
+        </p>
+      </section>
+    );
+  }
   if (member !== null) {
     return (
       <section
@@ -211,7 +232,6 @@ export function LibraosCreditsUsageRow() {
         <p className="font-medium text-foreground">
           <T>LibraOS Gateway</T>
         </p>
-        <p className="text-xs text-muted-foreground">{member.paidBy}</p>
         {member.limit === null ? null : (
           <p
             className={cn(

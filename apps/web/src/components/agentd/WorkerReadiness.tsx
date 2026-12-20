@@ -12,6 +12,11 @@ import {
   connectFixFor,
   type WorkerReadiness,
 } from "./agentdVisibility.logic";
+import {
+  type CloudWorkspaceMachine,
+  useCloudWorkers,
+  useCloudWorkspaceMachine,
+} from "./cloudWorkers";
 import { TASK_WORKERS } from "./startTask.logic";
 
 export function useAgentdState(environmentId: EnvironmentId | null) {
@@ -29,10 +34,61 @@ export function useAgentdState(environmentId: EnvironmentId | null) {
   };
 }
 
-/** What a readiness says: its label, the reason, and the fix as a sentence or agentd's command. */
-export function useWorkerReadinessText(readiness: WorkerReadiness) {
+/**
+ * What a readiness says: its label, the reason, and the fix as a sentence or agentd's command. A
+ * Cloud workspace (`cloud`) has no terminal of the person's: plain sentences, never a command.
+ */
+export function useWorkerReadinessText(readiness: WorkerReadiness, cloud = false) {
   const gt = useGT();
   const none = { reason: null, fix: null, command: null };
+  if (cloud && readiness.kind !== "unknown") {
+    switch (readiness.kind) {
+      case "ready":
+        return {
+          label: gt`Background workers: Ready`,
+          ...none,
+          ...(readiness.missingSkills.length === 0
+            ? {}
+            : {
+                reason: gt`LibraOS Engine Skills are missing in your cloud workspace. Workers still start without them.`,
+              }),
+        };
+      case "setup-failed":
+        return {
+          label: gt`Background workers: Setup failed`,
+          ...none,
+          reason: readiness.check
+            ? gt`A LibraOS Engine check is failing in your cloud workspace: ${{ check: readiness.check.id }}.`
+            : gt`LibraOS Engine in your cloud workspace did not answer.`,
+          fix: gt`Refresh in a minute, or open the LibraOS Engine page to see its checks.`,
+        };
+      case "setup-required": {
+        const label = gt`Background workers: Setup required`;
+        switch (readiness.missing) {
+          case "engine":
+            return {
+              label,
+              ...none,
+              reason: gt`LibraOS Engine in your cloud workspace is not set up yet.`,
+            };
+          case "sign-in":
+            return {
+              label,
+              ...none,
+              reason: gt`Workers in your cloud workspace have no model to run on yet.`,
+              fix: gt`They can run on your LibraOS key, the one this workspace’s chats use.`,
+            };
+          case "repository":
+            return {
+              label,
+              ...none,
+              reason: gt`This project is not a Git repository.`,
+              fix: gt`Workers commit their work on a branch, so they need a project in Git.`,
+            };
+        }
+      }
+    }
+  }
   switch (readiness.kind) {
     case "unknown":
       return { label: gt`Background workers`, ...none };
@@ -72,7 +128,7 @@ export function useWorkerReadinessText(readiness: WorkerReadiness) {
                 label,
                 reason: gt`LibraOS Engine is not set up.`,
                 fix: gt`Choose Set up LibraOS Engine, or run this on the environment:`,
-                command: "libraos-core init",
+                command: "libraos-engine init",
               };
         case "sign-in": {
           const worker = readiness.worker ? TASK_WORKERS[readiness.worker] : null;
@@ -81,7 +137,7 @@ export function useWorkerReadinessText(readiness: WorkerReadiness) {
               label,
               reason: gt`LibraOS Engine names no default worker.`,
               fix: gt`Choose one in a terminal on the environment:`,
-              command: "libraos-core config set dispatch.default_tool claude",
+              command: "libraos-engine config set dispatch.default_tool claude",
             };
           if (readiness.worker === "pi")
             return {
@@ -181,7 +237,8 @@ export function WorkerReadinessNotice({
   readonly onSetUp?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const text = useWorkerReadinessText(readiness);
+  const cloud = useCloudWorkspaceMachine(environmentId);
+  const text = useWorkerReadinessText(readiness, cloud !== null);
   const connectFix = useConnectFix(environmentId, readiness);
   const { attempt, outcome } = connectFix;
   const fixed =
@@ -197,6 +254,10 @@ export function WorkerReadinessNotice({
       readiness.kind === "setup-failed");
   const setUp = readiness.kind === "setup-required" && readiness.engine === "not-set-up" && onSetUp;
   const skills = readiness.kind === "ready";
+  const workers =
+    cloud !== null && readiness.kind === "setup-required" && readiness.missing === "sign-in"
+      ? cloud
+      : null;
   const offer = connectFix.offer;
   const running = outcome === "running";
   const stillFailing =
@@ -253,7 +314,8 @@ export function WorkerReadinessNotice({
         ) : (
           command
         )}
-        {skills ? <SkillsFix environmentId={environmentId} /> : null}
+        {workers !== null ? <CloudWorkersFix machine={workers} /> : null}
+        {skills && cloud === null ? <SkillsFix environmentId={environmentId} /> : null}
         {setUp || engine ? (
           <div className="flex flex-wrap gap-2 pt-1">
             {setUp ? (
@@ -273,6 +335,28 @@ export function WorkerReadinessNotice({
   );
 }
 
+/** A Cloud workspace's workers set up in the app, on the workspace's LibraOS key (core#2083). */
+function CloudWorkersFix({ machine }: { readonly machine: CloudWorkspaceMachine }) {
+  const { allowed, setup, run } = useCloudWorkers(machine);
+  if (!allowed)
+    return (
+      <p className="wrap-anywhere text-muted-foreground">
+        <T>Set them up from the LibraOS Next app on the computer that connected this workspace.</T>
+      </p>
+    );
+  const running = setup?.kind === "running";
+  return (
+    <>
+      {setup?.kind === "failed" ? <p className="wrap-anywhere">{setup.message}</p> : null}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button size="xs" variant="outline" disabled={running} onClick={() => void run()}>
+          {running ? <T>Setting up workers…</T> : <T>Set up workers with your LibraOS key</T>}
+        </Button>
+      </div>
+    </>
+  );
+}
+
 function SkillsFix({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const worker = useAgentdStatus(environmentId).data?.defaultWorker ?? null;
   if (worker === null) return null;
@@ -282,7 +366,7 @@ function SkillsFix({ environmentId }: { readonly environmentId: EnvironmentId })
         <T>To add them, run this on the environment:</T>
       </p>
       <code className="block whitespace-pre-wrap break-words rounded-md bg-muted px-2 py-1 text-foreground">
-        libraos-core connect {worker}
+        libraos-engine connect {worker}
       </code>
     </>
   );

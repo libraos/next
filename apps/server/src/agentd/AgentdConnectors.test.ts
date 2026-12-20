@@ -13,6 +13,7 @@ import {
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -55,6 +56,7 @@ const withService = <A, E>(
     readonly configFile: string;
     readonly cwd: string;
     readonly fs: FileSystem.FileSystem;
+    readonly settings: ServerSettings.ServerSettingsService["Service"];
   }) => Effect.Effect<A, E>,
   gatewayMcp?: Layer.Layer<GatewayMcp.GatewayMcpService>,
   app?: { readonly mcpGatewayEnabled: boolean },
@@ -134,18 +136,21 @@ const withService = <A, E>(
             Layer.provideMerge(NodeCryptoLayer.layer),
           );
     const layer = AgentdConnectors.layer.pipe(
-      Layer.provide(
+      Layer.provideMerge(
         Layer.mergeAll(settings, projects, plugins, runner, gatewayMcp ?? Layer.empty, oauth),
       ),
     );
     // The default instances resolve their homes here too, never the real one.
     const inTempHome = Effect.provideService(HostProcess.HomeDirectory, dir);
     // Built in the test's scope: the sign-in's secret store lives as long as the test.
-    const connectors = Context.get(
-      yield* Layer.build(layer).pipe(inTempHome),
-      AgentdConnectors.AgentdConnectorsService,
-    );
-    return yield* use({ connectors, configFile, cwd, fs }).pipe(inTempHome);
+    const services = yield* Layer.build(layer).pipe(inTempHome);
+    return yield* use({
+      connectors: Context.get(services, AgentdConnectors.AgentdConnectorsService),
+      configFile,
+      cwd,
+      fs,
+      settings: Context.get(services, ServerSettings.ServerSettingsService),
+    }).pipe(inTempHome);
   }).pipe(
     Effect.provideService(HostProcess.Environment, { PATH: "" }),
     Effect.scoped,
@@ -290,6 +295,14 @@ const fakeOAuthMcp = Effect.acquireRelease(
   (server) => Effect.sync(server.close),
 );
 
+/** A browser on this machine following the service's redirect back to LibraOS Next. */
+const browserReturns = (url: string) =>
+  HttpClient.get(url).pipe(
+    Effect.map((response) => response.status),
+    Effect.provide(FetchHttpClient.layer),
+    Effect.orDie,
+  );
+
 describe("AgentdConnectors", () => {
   it.effect(
     "adds an OAuth server by its URL alone, and Connect signs it in until it is connected",
@@ -317,6 +330,7 @@ describe("AgentdConnectors", () => {
                   toggle: "none",
                   removable: true,
                   signIn: "needsSignIn",
+                  reach: "agent",
                 },
               ]);
 
@@ -330,14 +344,15 @@ describe("AgentdConnectors", () => {
               expect(mcp.tokens).toEqual(["token-1"]);
               expect(JSON.stringify(connected)).not.toContain("token-1");
 
-              // Sign out is the way back, and Connect works again after it.
+              // Sign out is the way back, and Connect works again after it: this time the
+              // browser on this machine returns to LibraOS Next itself, with nothing pasted.
               const signedOut = yield* connectors.disconnect({ name: "casebook" });
               expect(signedOut.app?.connectors[0]?.signIn).toBe("needsSignIn");
               const again = yield* connectors.connectStart({ name: "casebook" });
-              const reconnected = yield* connectors.connectComplete({
-                name: "casebook",
-                callbackUrl: mcp.approve(again.authorizationUrl),
-              });
+              expect(again.listening).toBe(true);
+              const returned = yield* browserReturns(mcp.approve(again.authorizationUrl));
+              expect(returned).toBe(200);
+              const reconnected = yield* connectors.list({});
               expect(reconnected.app?.connectors[0]?.signIn).toBe("signedIn");
 
               const removed = yield* connectors.remove({
@@ -353,11 +368,11 @@ describe("AgentdConnectors", () => {
       }).pipe(Effect.scoped),
   );
 
-  it.effect("a server without OAuth keeps its headers, and Connect waits for the gateway", () =>
+  it.effect("a server without OAuth keeps its headers, and Connect needs no Labs switch", () =>
     Effect.gen(function* () {
       const mcp = yield* fakeOAuthMcp;
       yield* withService(
-        ({ connectors }) =>
+        ({ connectors, settings }) =>
           Effect.gen(function* () {
             // Nothing listens on port 9 of this machine.
             expect(yield* connectors.probe({ url: "http://127.0.0.1:9/mcp" })).toEqual({
@@ -382,12 +397,40 @@ describe("AgentdConnectors", () => {
               server: { transport: "http", url: mcp.url, headers: {} },
             });
             expect(added.app?.gatewayEnabled).toBe(false);
-            expect(added.app?.connectors.find((row) => row.name === "casebook")).toMatchObject({
-              signIn: "needsSignIn",
-              connectReason: expect.stringContaining("MCP gateway"),
+            const unconnected = added.app?.connectors.find((row) => row.name === "casebook");
+            expect(unconnected).toMatchObject({ signIn: "needsSignIn", reach: "agent" });
+            expect(unconnected?.connectReason).toBeUndefined();
+            expect(keyed?.reach).toBe("agent");
+
+            const casebook = (yield* settings.getSettings).mcpServers.casebook!;
+            const setEnabled = (enabled: boolean) =>
+              settings.updateSettings({ mcpServers: { casebook: { ...casebook, enabled } } });
+            yield* setEnabled(false);
+            const startWhileOff = yield* Effect.flip(connectors.connectStart({ name: "casebook" }));
+            expect(startWhileOff.reason).toBe("unsupported");
+            yield* setEnabled(true);
+            const { authorizationUrl } = yield* connectors.connectStart({ name: "casebook" });
+            const completion = {
+              name: "casebook",
+              callbackUrl: mcp.approve(authorizationUrl),
+            };
+            yield* setEnabled(false);
+            const completeWhileOff = yield* Effect.flip(connectors.connectComplete(completion));
+            expect(completeWhileOff.reason).toBe("unsupported");
+            yield* setEnabled(true);
+            const connected = yield* connectors.connectComplete(completion);
+            expect(connected.app?.connectors.find((row) => row.name === "casebook")).toMatchObject({
+              signIn: "signedIn",
+              reach: "libraosNext",
             });
-            const refused = yield* connectors.connectStart({ name: "casebook" }).pipe(Effect.flip);
-            expect(refused.reason).toBe("unsupported");
+            yield* setEnabled(false);
+            yield* connectors.disconnect({ name: "casebook" });
+            yield* setEnabled(true);
+            const signedOut = yield* connectors.list({});
+            expect(signedOut.app?.connectors.find((row) => row.name === "casebook")).toMatchObject({
+              signIn: "needsSignIn",
+              reach: "agent",
+            });
           }),
         undefined,
         { mcpGatewayEnabled: false },

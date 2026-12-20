@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { ProjectId } from "./baseSchemas.ts";
+import { McpSignInAttempt } from "./provider.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 // Customize: the agents' own connectors (MCP servers) and skills, read from and written to each
@@ -43,6 +44,9 @@ export const AgentdConnectorSignIn = Schema.Literals([
 ]);
 export type AgentdConnectorSignIn = typeof AgentdConnectorSignIn.Type;
 
+export const AgentdConnectorReach = Schema.Literals(["libraosNext", "agent"]);
+export type AgentdConnectorReach = typeof AgentdConnectorReach.Type;
+
 /** A connector as listed: the names of its environment variables and headers, never their values. */
 export const AgentdConnector = Schema.Struct({
   name: Schema.String,
@@ -69,6 +73,11 @@ export const AgentdConnector = Schema.Struct({
   signIn: Schema.optionalKey(AgentdConnectorSignIn),
   /** Why Connect isn't offered for it here. */
   connectReason: Schema.optionalKey(Schema.String),
+  /**
+   * For an enabled app HTTP server with a known address: how a new agent session reaches it. libraosNext:
+   * through LibraOS Next's local gateway with its sign-in; agent: directly, as configured.
+   */
+  reach: Schema.optionalKey(AgentdConnectorReach),
 });
 export type AgentdConnector = typeof AgentdConnector.Type;
 
@@ -93,7 +102,10 @@ export const AgentdConnectors = Schema.Struct({
   /** LibraOS Next's own servers, given to every agent; it signs them in itself. */
   app: Schema.optionalKey(
     Schema.Struct({
-      /** Labs → MCP gateway, through which agents get LibraOS Next's sign-in. */
+      /**
+       * Labs → MCP gateway. Off, a server connected here still reaches agents through LibraOS
+       * Next; on, LibraOS Next also signs in to the rest from a thread's card.
+       */
       gatewayEnabled: Schema.Boolean,
       connectors: Schema.Array(AgentdConnector),
     }),
@@ -159,7 +171,10 @@ export const AgentdConnectorConnectInput = Schema.Struct({
 });
 export type AgentdConnectorConnectInput = typeof AgentdConnectorConnectInput.Type;
 
-export const AgentdConnectorConnectStarted = Schema.Struct({ authorizationUrl: Schema.String });
+export const AgentdConnectorConnectStarted = Schema.Struct({
+  authorizationUrl: Schema.String,
+  ...McpSignInAttempt,
+});
 export type AgentdConnectorConnectStarted = typeof AgentdConnectorConnectStarted.Type;
 
 export const AgentdConnectorConnectCompleteInput = Schema.Struct({

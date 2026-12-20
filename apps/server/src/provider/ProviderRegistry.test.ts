@@ -1215,6 +1215,32 @@ it.layer(
       );
     });
 
+    it("keeps Antigravity · LibraOS's discovered models through its passive start-up probe", () => {
+      const previousProvider = {
+        instanceId: ProviderInstanceId.make("libraosAntigravity"),
+        driver: ProviderDriverKind.make("antigravity"),
+        status: "ready",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-12-18T00:00:00.000Z",
+        version: "1.6.1",
+        models: [{ slug: "gemini-b", name: "Gemini B", isCustom: false, capabilities: null }],
+        slashCommands: [],
+        skills: [],
+      } as const satisfies ServerProvider;
+      // agy's catalog is its own, not the Gateway key's list: a health check lists no models.
+      assert.deepStrictEqual(
+        ProviderRegistry.mergeProviderSnapshot(previousProvider, {
+          ...previousProvider,
+          status: "warning",
+          auth: { status: "unknown" },
+          models: [],
+        }).models,
+        previousProvider.models,
+      );
+    });
+
     it("does not bring back a model the LibraOS Gateway key no longer allows", () => {
       for (const [instanceId, driver, status, endpoint] of [
         ["libraosCodex", "codex", "warning", undefined],
@@ -3747,6 +3773,61 @@ it.layer(
             }),
           ),
         ),
+    );
+
+    it.effect("asks the Gateway with the key chat sends, from the settings chat loads", () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const configDir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-claude-gateway-launch-",
+        });
+        yield* fileSystem.writeFileString(
+          path.join(configDir, "settings.json"),
+          JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: "lk_job_api_key_456" } }),
+        );
+        const asked: Array<string | undefined> = [];
+        const check = (launchArgs: string, connectedKey?: string) =>
+          checkClaudeProviderStatus(
+            { ...defaultClaudeSettings, homePath: configDir, launchArgs },
+            claudeCapabilities({
+              tokenSource: "none",
+              apiKeySource: "none",
+              apiProvider: "firstParty",
+            }),
+            { ANTHROPIC_BASE_URL: "https://api.libraos.com", ANTHROPIC_API_KEY: "lk_env_key_123" },
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            (input) => Effect.sync(() => asked.push(input.key)).pipe(Effect.as([])),
+            Effect.succeed(connectedKey),
+          );
+
+        // A --settings key outranks the settings file, as it does for the launch.
+        yield* check(`--settings '{"env":{"ANTHROPIC_AUTH_TOKEN":"lk_flag_key_321"}}'`);
+        // A launch that reads no user file sends the key its environment names.
+        yield* check("--setting-sources project");
+        assert.deepStrictEqual(asked, ["lk_flag_key_321", "lk_env_key_123"]);
+        // A cached server-managed key may replace the endpoint at startup: chat sends the Gateway
+        // no key of this app's there, so the picker lists none rather than the connected key's.
+        yield* fileSystem.writeFileString(
+          path.join(configDir, "remote-settings.json"),
+          JSON.stringify({ env: { ANTHROPIC_API_KEY: "lk_remote_key_654" } }),
+        );
+        const unread = yield* check("", "lk_model_key_123");
+        assert.deepStrictEqual(asked[2], undefined);
+        assert.strictEqual(asked.length, 3);
+        assert.deepStrictEqual(unread.models, []);
+      }).pipe(
+        Effect.provide(
+          layerMockSpawner((args) => {
+            const joined = args.join(" ");
+            if (joined === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+            throw new Error(`Unexpected args: ${joined}`);
+          }),
+        ),
+      ),
     );
 
     it.effect.each([

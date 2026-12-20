@@ -2,8 +2,8 @@ import {
   defaultInstanceIdForDriver,
   isProviderWorkspaceSnapshotCurrent,
   isEndpointDecidedModel,
-  isGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  listsGatewayCatalog,
+  libraosGatewayOrigin,
   isProviderWorkspaceSnapshotPending,
   ProviderDriverKind,
   type ProviderInstanceId,
@@ -252,8 +252,8 @@ export function upsertProviderWorkspaceSnapshot(
 const shouldRetainMissingProviderModels = (provider: ServerProvider): boolean => {
   // A Gateway agent's list is the key's list, so a model missing from it was taken away.
   if (
-    isGatewayInstanceId(provider.instanceId) ||
-    provider.auth.endpoint === LIBRAOS_GATEWAY_ORIGIN
+    listsGatewayCatalog(provider.instanceId) ||
+    provider.auth.endpoint === libraosGatewayOrigin()
   ) {
     return false;
   }

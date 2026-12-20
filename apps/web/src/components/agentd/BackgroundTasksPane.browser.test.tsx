@@ -502,7 +502,7 @@ it.each([
   await expect.element(screen.getByText(nextStep, { exact: true })).toBeVisible();
   if (parkAction === "unpark") {
     await expect
-      .element(screen.getByText(`libraos-core handoff unpark ${parked.id}`, { exact: true }))
+      .element(screen.getByText(`libraos-engine handoff unpark ${parked.id}`, { exact: true }))
       .toBeVisible();
   }
 });
@@ -542,7 +542,7 @@ it("answers a task's own approval with Approve or Reject and a note", async () =
   bridge.canAnswer.mockReturnValue(true);
   bridge.answerApproval.mockResolvedValue(AsyncResult.success({}));
   await using screen = await openWaitingTask();
-  expect(screen.getByText(/libraos-core approval answer/).all()).toHaveLength(0);
+  expect(screen.getByText(/libraos-engine approval answer/).all()).toHaveLength(0);
   await userEvent.fill(screen.getByRole("textbox", { name: "Note for this answer" }), " 60m more ");
   await userEvent.click(screen.getByRole("button", { name: "Approve" }));
   await userEvent.click(screen.getByRole("button", { name: "Reject" }));
@@ -590,12 +590,12 @@ it("keeps the terminal commands for a client that may not answer approvals", asy
   await using screen = await openWaitingTask();
   await expect
     .element(
-      screen.getByText("libraos-core approval answer apr-0a1b2c3d4e --approve", { exact: true }),
+      screen.getByText("libraos-engine approval answer apr-0a1b2c3d4e --approve", { exact: true }),
     )
     .toBeVisible();
   await expect
     .element(
-      screen.getByText("libraos-core approval answer apr-0a1b2c3d4e --reject", { exact: true }),
+      screen.getByText("libraos-engine approval answer apr-0a1b2c3d4e --reject", { exact: true }),
     )
     .toBeVisible();
   expect(screen.getByRole("button", { name: "Approve" }).all()).toHaveLength(0);

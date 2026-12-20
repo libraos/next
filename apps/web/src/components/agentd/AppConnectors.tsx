@@ -25,7 +25,7 @@ export function ConnectorSignInBadge({ signIn }: { readonly signIn: AgentdConnec
   return <Badge variant={badge.variant}>{badge.label}</Badge>;
 }
 
-/** Connect (upstream's paste-back MCP sign-in) or Sign out for one of LibraOS Next's servers. */
+/** Connect or sign out of a server managed by LibraOS Next. */
 export function AppConnectorSignIn({
   connector,
   environmentId,
@@ -41,12 +41,15 @@ export function AppConnectorSignIn({
   const [failure, setFailure] = useState<string | null>(null);
   const input = { name: connector.name };
   const { begin, dialog } = useMcpSignInDialog({
+    environmentId,
     server: connector.name,
+    openOnStart: true,
+    onSignedIn: onChanged,
     start: async () => {
       const result = await commands.connectorConnectStart({ environmentId, input });
       return result._tag === "Failure"
         ? { ok: false, message: failureMessage(result) ?? gt`The sign-in didn't start.` }
-        : { ok: true, value: result.value.authorizationUrl };
+        : { ok: true, value: result.value };
     },
     complete: async (callbackUrl) => {
       const result = await commands.connectorConnectComplete({
@@ -56,7 +59,6 @@ export function AppConnectorSignIn({
       if (result._tag === "Failure") {
         return { ok: false, message: failureMessage(result) ?? gt`The sign-in didn't finish.` };
       }
-      onChanged();
       return { ok: true, value: result.value };
     },
   });
@@ -87,7 +89,7 @@ export function AppConnectorSignIn({
       </>
     );
   }
-  if (connector.signIn !== "needsSignIn") return null;
+  if (connector.signIn !== "needsSignIn" || !connector.enabled) return null;
   return (
     <>
       <Button

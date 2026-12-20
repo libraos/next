@@ -94,7 +94,7 @@ export function AgentdStatusDetails({
           <AlertDescription>
             <p>
               <T>
-                Run <code>libraos-core init</code> on this environment.
+                Run <code>libraos-engine init</code> on this environment.
               </T>
             </p>
             {onSetUp ? (

@@ -42,10 +42,7 @@ export function configOf(
   return Object.hasOwn(configs, name) ? configs[name] : undefined;
 }
 
-/**
- * The Labs gateway being off is stated once for the section, so rows still group by whether T3
- * holds a sign-in or can sign in once the gateway is on.
- */
+/** A legacy server's Labs restriction still belongs with the servers that need sign-in. */
 export function classifyMcpServerGroup(server: McpGatewayServer): McpServerGroup {
   if (server.signIn === "signed-in") return "signed-in";
   const unavailable = server.unavailable === "labs-off" ? undefined : server.unavailable;
@@ -142,25 +139,6 @@ export function groupMcpServers(servers: ReadonlyArray<McpGatewayServer>): {
   const showGroupHeaders =
     groups.length > 1 || (groups.length === 1 && groups[0]!.group !== "other");
   return { groups, showGroupHeaders };
-}
-
-/** Which OAuth-backed servers are affected while the Labs MCP gateway switch is off. */
-export function gatewayOffImpact(
-  enabled: boolean,
-  servers: ReadonlyArray<McpGatewayServer>,
-): "sign-in-and-use" | "sign-in" | "use" | null {
-  if (enabled) return null;
-  let hasSignedIn = false;
-  let hasSignedOut = false;
-  for (const server of servers) {
-    if (server.unavailable !== "labs-off") continue;
-    if (server.signIn === "signed-in") hasSignedIn = true;
-    else if (server.signIn === "signed-out") hasSignedOut = true;
-  }
-  if (hasSignedIn && hasSignedOut) return "sign-in-and-use";
-  if (hasSignedOut) return "sign-in";
-  if (hasSignedIn) return "use";
-  return null;
 }
 
 const variablesOf = (transport: McpServerTransport) =>

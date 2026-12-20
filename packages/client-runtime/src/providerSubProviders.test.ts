@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 
 import {
+  composerModelSource,
   gatewayNameOfInstance,
   providerBillingRoute,
   providerSourceLabel,
+  providerSubscriptionName,
   subProviderDisplayName,
   subProviderSectionTitle,
 } from "./providerSubProviders.ts";
@@ -256,5 +258,94 @@ describe("providerBillingRoute", () => {
     expect(
       route({ status: "authenticated", type: "bedrock", label: "Amazon Bedrock" }, "claudeAgent"),
     ).toBeNull();
+  });
+});
+
+describe("providerSubscriptionName", () => {
+  const name = (auth: ServerProvider["auth"], instanceId: string) =>
+    providerSubscriptionName({ instanceId: ProviderInstanceId.make(instanceId), auth });
+
+  it("names a Claude plan without the word subscription, and a ChatGPT sign-in by its label", () => {
+    expect(
+      name(
+        { status: "authenticated", type: "max", label: "Claude Max Subscription" },
+        "claudeAgent",
+      ),
+    ).toBe("Claude Max");
+    expect(
+      name({ status: "authenticated", label: "Claude Team subscription" }, "claude_work"),
+    ).toBe("Claude Team");
+    expect(name({ status: "authenticated", type: "chatgpt", label: "ChatGPT" }, "codex")).toBe(
+      "ChatGPT",
+    );
+    expect(
+      name(
+        { status: "authenticated", type: "chatgpt", label: "ChatGPT Plus Subscription" },
+        "codex",
+      ),
+    ).toBe("ChatGPT Plus");
+  });
+
+  it("names nothing for a subscription whose sign-in has no name", () => {
+    expect(name({ status: "authenticated", type: "chatgpt" }, "codex")).toBeNull();
+    expect(name({ status: "authenticated", label: "Subscription" }, "claudeAgent")).toBeNull();
+  });
+
+  it("names nothing for a source that bills no subscription", () => {
+    expect(
+      name({ status: "authenticated", type: "apiKey", label: "Claude API Key" }, "claudeAgent"),
+    ).toBeNull();
+    expect(
+      name({ status: "unauthenticated", label: "Claude Pro Subscription" }, "claudeAgent"),
+    ).toBeNull();
+    expect(
+      name(
+        {
+          status: "authenticated",
+          label: "Claude Pro Subscription",
+          endpoint: "https://relay.example.com",
+        },
+        "claudeAgent",
+      ),
+    ).toBeNull();
+    expect(
+      name({ status: "authenticated", label: "Claude Pro Subscription" }, "libraosClaude"),
+    ).toBeNull();
+  });
+});
+
+describe("composerModelSource", () => {
+  const snapshot = (
+    instanceId: string,
+    driver: string,
+    auth: ServerProvider["auth"] = { status: "authenticated" },
+    displayName?: string,
+  ) => ({
+    instanceId: ProviderInstanceId.make(instanceId),
+    driver: ProviderDriverKind.make(driver),
+    auth,
+    displayName,
+  });
+  const claude = snapshot("claudeAgent", "claudeAgent", {
+    status: "authenticated",
+    label: "Claude Max subscription",
+  });
+  const libraosClaude = snapshot("libraosClaude", "claudeAgent");
+  const gatewayCodex = snapshot("gw-abc-codex", "codex", undefined, "Codex · Work GW");
+  const codexKey = snapshot("codex", "codex", { status: "authenticated", type: "apiKey" });
+  const all = [claude, libraosClaude, gatewayCodex, codexKey];
+
+  it("names the source, never the agent", () => {
+    expect(composerModelSource(libraosClaude, all)).toEqual({ kind: "libraos" });
+    expect(composerModelSource(gatewayCodex, all)).toEqual({ kind: "gateway", name: "Work GW" });
+    expect(composerModelSource(claude, all)).toEqual({ kind: "plan", name: "Claude Max" });
+    expect(composerModelSource(codexKey, all)).toEqual({ kind: "apiKey" });
+    expect(composerModelSource(snapshot("codex", "codex", { status: "unknown" }), all)).toEqual({
+      kind: "ownSignIn",
+    });
+  });
+
+  it("names nothing for an agent with one source", () => {
+    expect(composerModelSource(claude, [claude, gatewayCodex])).toBeNull();
   });
 });

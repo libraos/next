@@ -48,9 +48,12 @@ const harness = (options: {
 }) => {
   const calls = {
     t3Completed: [] as Array<string>,
+    /** What the listener runs when the browser returns to it, as the last start passed it. */
+    finish: undefined as McpClientOAuth.SignInFinish | undefined,
     native: [] as Array<string>,
     released: 0,
     reconnected: [] as Array<string>,
+    canRoute: true,
   };
   const layer = McpSignIn.layer.pipe(
     Layer.provide(Layer.mock(McpSignInNotices.McpSignInNotices)({})),
@@ -70,7 +73,7 @@ const harness = (options: {
     ),
     Layer.provide(
       Layer.mock(McpClientOAuth.McpClientOAuth)({
-        start: (server) =>
+        start: (server, finish) =>
           options.t3CantSignIn || options.untrusted
             ? Effect.fail(
                 new McpClientOAuth.McpClientOAuthError({
@@ -81,9 +84,16 @@ const harness = (options: {
                   ...(options.untrusted ? { untrusted: true } : {}),
                 }),
               )
-            : Effect.succeed({ authorizationUrl: "https://logs.example/authorize" }),
+            : Effect.sync(() => {
+                calls.finish = finish;
+                return {
+                  authorizationUrl: "https://logs.example/authorize",
+                  attemptId: "attempt",
+                  listening: true,
+                };
+              }),
         complete: (_server, callbackUrl) =>
-          Effect.sync(() => void calls.t3Completed.push(callbackUrl)),
+          Effect.sync(() => calls.t3Completed.push(callbackUrl) === 1),
       }),
     ),
     Layer.provide(
@@ -111,9 +121,9 @@ const harness = (options: {
       Layer.mock(ThreadManagementService.ThreadManagementService)({
         getThreadRecords: () =>
           Effect.succeed({
-            providerThreads: [
-              { id: providerThreadId, providerSessionId, providerInstanceId: claude },
-            ],
+            providerThreads: calls.canRoute
+              ? [{ id: providerThreadId, providerSessionId, providerInstanceId: claude }]
+              : [],
           } as never),
       }),
     ),
@@ -171,6 +181,25 @@ it.effect("signs a gateway server in through T3, then reopens the idle agent thr
   }),
 );
 
+it.effect("finishes a thread's sign-in when the browser returns, as a pasted address would", () =>
+  Effect.gen(function* () {
+    const { calls, signIn } = harness({ enabled: true });
+    const service = yield* signIn;
+    const started = yield* service.start(input);
+    assert.deepInclude(started, { attemptId: "attempt", listening: true });
+    yield* calls.finish!(callbackUrl);
+    assert.deepStrictEqual(calls.t3Completed, [callbackUrl]);
+    assert.strictEqual(calls.released, 1);
+    // Finished once: a replayed return does nothing, and a late paste stays T3's, never the agent's.
+    yield* calls.finish!(callbackUrl);
+    assert.deepStrictEqual(calls.t3Completed, [callbackUrl]);
+    yield* service.complete({ ...input, callbackUrl });
+    assert.deepStrictEqual(calls.t3Completed, [callbackUrl, callbackUrl]);
+    assert.deepStrictEqual(calls.native, []);
+    assert.strictEqual(calls.released, 1);
+  }),
+);
+
 it.effect("keeps the agent's own sign-in when Labs is off or T3 can't sign the server in", () =>
   Effect.gen(function* () {
     for (const options of [{ enabled: false }, { enabled: true, t3CantSignIn: true }]) {
@@ -201,6 +230,23 @@ it.effect("never falls back to the agent when T3 refused to trust the sign-in se
     const { calls, signIn } = harness({ enabled: true, untrusted: true });
     const error = yield* Effect.flip((yield* signIn).start(input));
     assert.include(error.detail, "doesn't trust");
+    assert.deepStrictEqual(calls.native, []);
+  }),
+);
+
+it.effect("keeps a refused thread callback with its original owner when retried", () =>
+  Effect.gen(function* () {
+    const { calls, signIn } = harness({ enabled: true });
+    const service = yield* signIn;
+    yield* service.start(input);
+    calls.canRoute = false;
+    const first = yield* Effect.flip(service.complete({ ...input, callbackUrl }));
+    assert.include(first.detail, "Start the sign-in");
+
+    calls.canRoute = true;
+    const retry = yield* Effect.flip(service.complete({ ...input, callbackUrl }));
+    assert.include(retry.detail, "Start the sign-in");
+    assert.deepStrictEqual(calls.t3Completed, []);
     assert.deepStrictEqual(calls.native, []);
   }),
 );
@@ -283,9 +329,18 @@ const toolsHarness = (
                 : ("signedOut" as const),
           ),
         holdsToken: (server) => Effect.succeed(signedIn.has(grantOf(server))),
-        start: () => Effect.succeed({ authorizationUrl: "https://logs.example/authorize" }),
-        complete: (server) => Effect.sync(() => void signedIn.add(grantOf(server))),
-        signOut: (server) =>
+        start: () =>
+          Effect.succeed({
+            authorizationUrl: "https://logs.example/authorize",
+            attemptId: "attempt",
+            listening: true,
+          }),
+        complete: (server) =>
+          Effect.sync(() => {
+            signedIn.add(grantOf(server));
+            return true;
+          }),
+        signOut: (server, onLocalSignOut = Effect.void) =>
           options.signOutFails
             ? Effect.fail(
                 new McpClientOAuth.McpClientOAuthError({
@@ -293,7 +348,9 @@ const toolsHarness = (
                   detail: `Couldn't sign out of ${server.name}.`,
                 }),
               )
-            : Effect.sync(() => void signedIn.delete(grantOf(server))),
+            : Effect.sync(() => void signedIn.delete(grantOf(server))).pipe(
+                Effect.andThen(onLocalSignOut),
+              ),
       }),
     ),
     Layer.provide(
@@ -411,19 +468,23 @@ it.effect("signs a server in and out from Settings, and only while T3 can serve 
     // Only that server's relays end.
     assert.deepStrictEqual(calls.serverChanged, ["logs"]);
 
-    // Nothing to sign in for a command server, plain HTTP off this machine, or with Labs off.
+    // Nothing to sign in for a command server or plain HTTP off this machine.
     for (const name of ["files", "plain"]) {
       const error = yield* Effect.flip(
         service.gatewaySignInStart({ server: McpServerName.make(name) }),
       );
       assert.include(error.detail, "can't sign");
     }
+    // Labs off, a server signed in here is still served, so signing in needs no switch.
     const off = yield* toolsHarness(false).signIn;
-    assert.include((yield* Effect.flip(off.gatewaySignInStart(logs))).detail, "Turn on Labs");
-    assert.strictEqual(
-      (yield* off.gatewayServers).servers.find((s) => s.name === "logs")?.unavailable,
-      "labs-off",
-    );
+    const availableOff = (yield* off.gatewayServers).servers.find((s) => s.name === "logs");
+    assert.strictEqual(availableOff?.signIn, "signed-out");
+    assert.isUndefined(availableOff?.unavailable);
+    yield* off.gatewaySignInStart(logs);
+    yield* off.gatewaySignInComplete({ ...logs, callbackUrl });
+    const servedOff = (yield* off.gatewayServers).servers.find((s) => s.name === "logs");
+    assert.strictEqual(servedOff?.signIn, "signed-in");
+    assert.isUndefined(servedOff?.unavailable);
   }),
 );
 

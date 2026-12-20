@@ -2,11 +2,13 @@ import { CommandId, type ModelSelection, type RunId, type ThreadId } from "@t3to
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
+import * as Stream from "effect/Stream";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import {
   ORCHESTRATION_V2_WS_METHODS,
   WS_METHODS,
   type EnvironmentId,
+  type McpSignInWatchInput,
   type OrchestrationV2ShellSnapshot,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
@@ -25,7 +27,9 @@ import {
   createAtomCommandScheduler,
   createEnvironmentCommand,
   createEnvironmentRpcCommand,
+  createRuntimeCommand,
   environmentConnectionAtom,
+  followStreamInEnvironment,
 } from "./runtime.ts";
 import { waitForTitleRegenerationOutcome } from "./threadTitleRegeneration.ts";
 import {
@@ -78,6 +82,7 @@ import {
 import { connectionProjectionPhase } from "../connection/model.ts";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { subscribe } from "../rpc/client.ts";
 import * as ThreadHistoryController from "./threadHistoryController.ts";
 import { bumpMcpGatewayRevision } from "./mcpGatewayRevision.ts";
 
@@ -578,6 +583,35 @@ export function createThreadEnvironmentAtoms<R, E>(
           // A gateway sign-in from a thread changes the server's state and icon too.
           bumpMcpGatewayRevision(registry, environmentId);
         }),
+    }),
+    watchMcpSignIn: createRuntimeCommand(runtime, {
+      label: "environment-data:commands:mcp-sign-in-watch",
+      execute: (
+        target: {
+          readonly environmentId: EnvironmentId;
+          readonly input: McpSignInWatchInput;
+          readonly thread?: { readonly threadId: ThreadId; readonly server: string };
+        },
+        registry,
+      ) =>
+        followStreamInEnvironment(
+          target.environmentId,
+          subscribe(WS_METHODS.mcpSignInWatch, target.input),
+        ).pipe(
+          Stream.filter((progress) => progress.state !== "waiting"),
+          Stream.runHead,
+          Effect.timeout("11 minutes"),
+          Effect.map(Option.getOrUndefined),
+          Effect.tap((progress) =>
+            Effect.sync(() => {
+              if (progress?.state !== "signed-in") return;
+              if (target.thread && progress.signedInAt) {
+                markMcpSignedIn(registry, target.environmentId, target.thread, progress.signedInAt);
+              }
+              bumpMcpGatewayRevision(registry, target.environmentId);
+            }),
+          ),
+        ),
     }),
   };
   const commands = {

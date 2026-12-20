@@ -34,11 +34,11 @@ The first time an outside agent connects, approve its sign-in page (via an alrea
 
 ## Available tools and limits
 
-Tools that act as a running LibraOS Next thread (`create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `worktree_handoff`) only work for agents running **inside** LibraOS Next.
+Tools that act as a running LibraOS Next thread (`create_threads`, `request_secret`, `html_render`, `preview_*`, `device_*`, `worktree_handoff`) only work for agents running **inside** LibraOS Next. Of these, a thread's agent gets `create_threads`, `request_secret` and `worktree_handoff` only on a server with `"enableAgentOrchestrationTools": true` in its `userdata/settings.json`; it is off by default.
 
 - Use `thread_launch` + `thread_wait` / `thread_read` to run and follow work.
 - Pass `projectId` or `threadId` explicitly (or `allProjects: true` on `thread_list`).
-- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, guest, PR watch, and workflow events. For local webhook testing, set `T3CODE_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
+- **MCP Events (`io.modelcontextprotocol/events`)**: Bots can poll, stream, or subscribe via HTTPS webhooks (up to 1-hour leases; latest 1,000 milestones buffered in memory) for turn, approval, PR watch, and workflow events. For local webhook testing, set `LIBRAOS_NEXT_MCP_WEBHOOK_ALLOWED_HOSTS=localhost,127.0.0.1` on the server.
 
 Conversation tools do not replace LibraOS Engine tasks or approvals. Use the Engine tools for authoritative worker handoffs.
 

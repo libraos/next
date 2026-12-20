@@ -275,6 +275,42 @@ it("shows the plan message with Plans when the account's plan has no remote acce
     .not.toBeInTheDocument();
 });
 
+it("says the plan's computers are in use and links to My computers", async () => {
+  setup({ status: NONE });
+  state.signInWait.mockResolvedValue(
+    AsyncResult.failure(
+      Cause.fail(
+        new LibraosGatewayError({
+          message: "Your LibraOS plan's computers are all in use.",
+          reason: "too_many_computers",
+        }),
+      ),
+    ),
+  );
+  await using _screen = await render(<RelaySettings />);
+  await page.getByRole("button", { name: "Turn on remote access" }).click();
+  await expect.element(page.getByText(/computers are all in use/)).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open My computers" }))
+    .toHaveAttribute("href", "https://console.libraos.com/computers");
+  expect(page.getByRole("link", { name: "Open Plans" }).elements()).toHaveLength(0);
+  // Once one is removed there, turning it on again can succeed.
+  await expect.element(page.getByRole("button", { name: "Turn on remote access" })).toBeVisible();
+});
+
+it("links to My computers when another computer of the account has this one's id", async () => {
+  setup({ status: NONE });
+  state.signInWait.mockResolvedValue(
+    AsyncResult.failure(
+      Cause.fail(new LibraosGatewayError({ message: "In use.", reason: "environment_in_use" })),
+    ),
+  );
+  await using _screen = await render(<RelaySettings />);
+  await page.getByRole("button", { name: "Turn on remote access" }).click();
+  await expect.element(page.getByText(/has this computer's id/)).toBeVisible();
+  await expect.element(page.getByRole("link", { name: "Open My computers" })).toBeVisible();
+});
+
 it("turns LibraOS remote access off and on with a switch, and shows a refused plan", async () => {
   const libraos: RelayHostStatus = {
     ...connected,

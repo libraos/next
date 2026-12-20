@@ -6,7 +6,14 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import type { ServerSettingsService } from "../serverSettings.ts";
-import { piGatewayFiles, type PiGatewayTarget } from "./gatewaySetup.ts";
+import { BundledCodexArchive } from "../provider/CodexInstallation.ts";
+import {
+  clearFirstRunChoice,
+  PI_DEFAULT_MODEL,
+  readFirstRunChoice,
+  writeFirstRunChoice,
+} from "./firstRunChoice.ts";
+import { piGatewayFiles, type PiGatewayTarget, pointPiGatewayModels } from "./gatewaySetup.ts";
 
 // A gateway's Pi agent reads its models.json and settings.json from a directory the server owns,
 // one per instance, so neither ~/.pi nor the user's own Pi instance is touched.
@@ -34,6 +41,23 @@ export const writePiGatewayAgentDir = Effect.fn("PiGatewayAgent.write")(function
       .pipe(Effect.andThen(fs.rename(`${file}.tmp`, file)));
   yield* replace(path.join(dir, "models.json"), files.models);
   yield* replace(settingsFile, files.settings);
+});
+
+/** Points the gateway's provider in models.json at `target.base`, when it names another. */
+export const pointPiGatewayAgentDir = Effect.fn("PiGatewayAgent.point")(function* (
+  dir: string,
+  target: PiGatewayTarget,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(dir, "models.json");
+  const current = yield* fs.readFileString(file).pipe(Effect.option);
+  if (Option.isNone(current)) return;
+  const pointed = pointPiGatewayModels(current.value, target);
+  if (pointed === undefined) return;
+  yield* fs
+    .writeFileString(`${file}.tmp`, pointed, { mode: 0o600 })
+    .pipe(Effect.andThen(fs.rename(`${file}.tmp`, file)));
 });
 
 export const removePiGatewayAgentDir = Effect.fn("PiGatewayAgent.remove")(function* (dir: string) {
@@ -79,25 +103,37 @@ const OTHER_AGENTS = ["claude", "codex", "opencode"] as const;
 /**
  * On first run (no default model chosen yet) with no other agent on this host, a gateway's Pi
  * instance becomes the default. Pi's "default" model is the gateway's, from its settings.json.
+ * When the app ships Codex, gatewayCodexDefault.ts gives its Codex the place once that is ready.
  */
 export const choosePiFirstRunDefault = Effect.fn("PiGatewayAgent.chooseFirstRunDefault")(function* (
   settings: ServerSettingsService["Service"],
   instanceId: ProviderInstanceId,
+  stateDir: string,
 ) {
   if ((yield* settings.getSettings).defaultModelSelection !== null) return false;
   const available = yield* CommandAvailability;
   for (const command of OTHER_AGENTS) {
     if (yield* available(command)) return false;
   }
-  yield* settings.updateSettings({ defaultModelSelection: { instanceId, model: "default" } });
+  if ((yield* BundledCodexArchive) !== null) {
+    yield* writeFirstRunChoice(stateDir, { by: "pi", instanceId });
+  }
+  yield* settings.updateSettings({
+    defaultModelSelection: { instanceId, model: PI_DEFAULT_MODEL },
+  });
   return true;
 });
 
-/** A default left pointing at a removed Pi instance goes with it. */
-export const clearPiDefault = Effect.fn("PiGatewayAgent.clearDefault")(function* (
+/** A default left pointing at a removed gateway's agent, when the app chose it, goes with it. */
+export const clearFirstRunDefault = Effect.fn("PiGatewayAgent.clearDefault")(function* (
   settings: ServerSettingsService["Service"],
-  instanceId: ProviderInstanceId,
+  ids: { readonly pi: ProviderInstanceId; readonly codex: ProviderInstanceId },
+  stateDir: string,
 ) {
-  if ((yield* settings.getSettings).defaultModelSelection?.instanceId !== instanceId) return;
+  const chosen = (yield* settings.getSettings).defaultModelSelection?.instanceId;
+  const choice = yield* readFirstRunChoice(stateDir);
+  const codexByApp = choice?.by === "codex" && choice.instanceId === ids.codex;
+  if (choice?.instanceId === ids.pi || codexByApp) yield* clearFirstRunChoice(stateDir);
+  if (chosen !== ids.pi && !(codexByApp && chosen === ids.codex)) return;
   yield* settings.updateSettings({ defaultModelSelection: null });
 });

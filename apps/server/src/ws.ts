@@ -302,6 +302,7 @@ import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
+import * as AgentdWorkerProviders from "./agentd/AgentdWorkerProviders.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
 import * as AgentdSkills from "./agentd/AgentdSkills.ts";
 import * as AgentdPlugins from "./agentd/AgentdPlugins.ts";
@@ -313,11 +314,13 @@ import { enteredKeyFiles, startErrorFor } from "./agentd/cloudFailure.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
 import * as CustomGateway from "./gateway/CustomGateway.ts";
 import {
+  cloudGatewayReader,
   readWorkerGatewayRecord,
   workerGatewayChoice,
   workerGatewayRecordText,
   workerGatewayKeyFile,
 } from "./agentd/workerGatewaySetting.ts";
+import { savedGatewayKeyInput } from "./agentd/agentdWorkspaces.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import { setLibraosActivityPublishing } from "./agentd/relay/libraosRelay.ts";
 import { makeRelayHostRpc } from "./agentd/relay/relayHostRpc.ts";
@@ -2231,6 +2234,7 @@ export const layerWsRpc = (
       const threadTasks = yield* ThreadTasks.ThreadTasks;
       const teamNode = yield* AgentdTeamNode.AgentdTeamNode;
       const workspaceSessions = yield* AgentdWorkspaceSessions.AgentdWorkspaceSessions;
+      const workerProviders = yield* AgentdWorkerProviders.AgentdWorkerProviders;
       const agentdInit = yield* AgentdInit.AgentdInit;
       const agentdSkills = yield* AgentdSkills.AgentdSkillsService;
       const agentdPlugins = yield* AgentdPlugins.AgentdPluginsService;
@@ -2251,6 +2255,9 @@ export const layerWsRpc = (
       const workerGatewayRecordPath = secretPaths.join(
         config.stateDir,
         "agentd-worker-gateways.json",
+      );
+      const cloudGateway = cloudGatewayReader(customGateway.list, (id) =>
+        workerGatewayKeyFile(config.secretsDir, secretPaths.join, id),
       );
       const workerGatewayChosen = workerGatewayFiles.readFileString(workerGatewayRecordPath).pipe(
         Effect.orElseSucceed(() => ""),
@@ -3439,21 +3446,28 @@ export const layerWsRpc = (
             ) {
               yield* libraosGateway.refreshModels;
             }
-            const customGatewayId =
-              input.instanceId === undefined ? null : customGatewayIdOfInstance(input.instanceId);
-            if (
-              input.refreshModels &&
-              customGatewayId !== null &&
-              currentSession.scopes.includes(AuthProvidersManageScope)
-            ) {
+            if (input.refreshModels && currentSession.scopes.includes(AuthProvidersManageScope)) {
+              const customGatewayIds =
+                input.instanceId === undefined
+                  ? yield* customGateway.list.pipe(
+                      Effect.map(({ gateways }) => gateways.map((gateway) => gateway.id)),
+                      Effect.catch((error) =>
+                        Effect.logWarning("Custom gateway: could not list gateways", {
+                          message: error.message,
+                        }).pipe(Effect.as([])),
+                      ),
+                    )
+                  : [customGatewayIdOfInstance(input.instanceId)].filter((id) => id !== null);
               // An unreadable list keeps the last one; the provider's status shows the rest.
-              yield* customGateway.refreshModels(customGatewayId).pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("Custom gateway: could not refresh its models", {
-                    message: error.message,
-                  }),
-                ),
-              );
+              for (const customGatewayId of customGatewayIds) {
+                yield* customGateway.refreshModels(customGatewayId).pipe(
+                  Effect.catch((error) =>
+                    Effect.logWarning("Custom gateway: could not refresh its models", {
+                      message: error.message,
+                    }),
+                  ),
+                );
+              }
             }
             if (input.refreshModels) {
               yield* providerRegistry.invalidateModelCaches({
@@ -3564,6 +3578,7 @@ export const layerWsRpc = (
         [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
         [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
         [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),
+        [WS_METHODS.mcpSignInWatch]: (input) => mcpSignIn.watchSignIn(input.attemptId),
         [WS_METHODS.providerUploadFeedback]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(
@@ -4817,17 +4832,16 @@ export const layerWsRpc = (
         [WS_METHODS.agentdSetCloudModelSource]: (input) => agentd.setCloudModelSource(input),
         [WS_METHODS.agentdAnswerApproval]: (input) => agentd.answerApproval(input),
         [WS_METHODS.agentdStartTask]: (input) =>
-          agentd
-            .startTask(input)
-            .pipe(
-              Effect.mapError((error) =>
-                startErrorFor(
-                  error,
-                  currentSession.scopes.includes(AuthFilesystemReadScope),
-                  enteredKeyFiles(input),
-                ),
+          cloudGateway(input.cloud?.gateway).pipe(
+            Effect.flatMap((endpoint) => agentd.startTask(input, endpoint)),
+            Effect.mapError((error) =>
+              startErrorFor(
+                error,
+                currentSession.scopes.includes(AuthFilesystemReadScope),
+                enteredKeyFiles(input),
               ),
             ),
+          ),
         [WS_METHODS.agentdRetryStart]: (input) => agentd.retryStart(input),
         [WS_METHODS.agentdApprovals]: (_input) => agentd.approvals,
         [WS_METHODS.agentdInbox]: (_input) => agentd.inbox,
@@ -4856,21 +4870,38 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudGitHubWait]: (input) => agentd.cloudGitHubWait(input),
         [WS_METHODS.agentdCloudRepos]: (input) => agentd.cloudRepos(input),
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
-        [WS_METHODS.agentdWorkspaces]: (_input) => agentd.workspaces(),
+        [WS_METHODS.agentdWorkspaces]: (_input) => workspaceSessions.list(),
         [WS_METHODS.agentdWorkspaceTasks]: (_input) => agentd.workspaceTasks(),
         [WS_METHODS.agentdWorkspaceTask]: (input) => agentd.workspaceTask(input),
         [WS_METHODS.agentdWorkspaceDefaults]: (_input) => agentd.workspaceDefaults(),
-        [WS_METHODS.agentdWorkspaceAction]: (input) => agentd.workspaceAction(input),
+        [WS_METHODS.agentdWorkspaceAction]: (input) => workspaceSessions.act(input),
         [WS_METHODS.agentdWorkspaceAgentAccess]: (input) => agentd.workspaceAgentAccess(input),
         [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: (input) =>
           agentd.workspaceAgentAccessDisclosure(input),
-        [WS_METHODS.agentdWorkspaceGatewayKey]: (input) => agentd.workspaceGatewayKey(input),
+        [WS_METHODS.agentdWorkspaceGatewayKey]: Effect.fn("ws.agentd.workspaceGatewayKey")(
+          function* (input) {
+            const saved =
+              input.action === "use"
+                ? yield* customGateway
+                    .connection(input.gatewayId)
+                    .pipe(Effect.orElseSucceed(() => null))
+                : null;
+            return yield* agentd.workspaceGatewayKey(savedGatewayKeyInput(input, saved));
+          },
+        ),
         [WS_METHODS.agentdWorkspaceCredential]: (input) => agentd.workspaceCredential(input),
+        [WS_METHODS.agentdSchedules]: (_input) => agentd.schedules(),
+        [WS_METHODS.agentdScheduleAction]: (input) => agentd.scheduleAction(input),
         [WS_METHODS.agentdWorkspaceSession]: (input) =>
           workspaceSessions
             .session(input, currentSession.subject === "desktop-bootstrap")
             .pipe(Effect.provideService(TerminalManager.TerminalManager, terminalManager)),
         [WS_METHODS.agentdWorkspacePorts]: (input) => workspaceSessions.ports(input),
+        [WS_METHODS.agentdWorkspaceMachine]: (input) =>
+          workspaceSessions.machine(
+            input,
+            currentSession.subject === "desktop-bootstrap" ? currentSession.sessionId : null,
+          ),
         [WS_METHODS.agentdCloudReview]: (input) =>
           agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
@@ -4913,6 +4944,8 @@ export const layerWsRpc = (
             return yield* workerGateway;
           },
         ),
+        [WS_METHODS.agentdWorkerProviders]: (_input) => workerProviders.status,
+        [WS_METHODS.agentdWorkerProviderAction]: (input) => workerProviders.act(input),
         [WS_METHODS.agentdSetupStart]: (input) => agentdInit.start(input),
         [WS_METHODS.agentdSubscribeSetup]: (_input) => agentdInit.subscribe,
         [WS_METHODS.agentdPermissionMode]: (_input) => agentd.permissionMode,
@@ -5007,6 +5040,26 @@ export const layerWsRpc = (
           libraosGateway.setCloudRoute(input.setting),
         [WS_METHODS.libraosGatewaySetPlanOverage]: (input) =>
           libraosGateway.setPlanOverage(input.on),
+        [WS_METHODS.libraosGatewayPlanResets]: (_input) => libraosGateway.planResets,
+        [WS_METHODS.libraosGatewayTeamUsage]: (_input) => libraosGateway.teamUsage,
+        [WS_METHODS.libraosGatewayUsePlanReset]: (input) => libraosGateway.usePlanReset(input.id),
+        [WS_METHODS.libraosGatewayTeamAccounts]: (_input) => libraosGateway.teamAccounts,
+        [WS_METHODS.libraosGatewayTeamsSummary]: (_input) => libraosGateway.teamsSummary,
+        [WS_METHODS.libraosGatewayTeam]: (_input) => libraosGateway.team,
+        [WS_METHODS.libraosGatewayTeamInvite]: (input) => libraosGateway.teamInvite(input),
+        [WS_METHODS.libraosGatewayTeamRevokeInvite]: (input) =>
+          libraosGateway.teamRevokeInvite(input.id),
+        [WS_METHODS.libraosGatewayTeamRemoveMember]: (input) =>
+          libraosGateway.teamRemoveMember(input.id),
+        [WS_METHODS.libraosGatewayTeamSetMemberLimit]: (input) =>
+          libraosGateway.teamSetMemberLimit(input.id, input.limitPercent),
+        [WS_METHODS.libraosGatewayTeamSetBillingOnly]: (input) =>
+          libraosGateway.teamSetBillingOnly(input.billingOnly, input.confirmExtraSeat),
+        [WS_METHODS.libraosGatewayTeamSetInviteByLink]: (input) =>
+          libraosGateway.teamSetInviteByLink(input.inviteByLink),
+        [WS_METHODS.libraosGatewaySwitchTeam]: (input) =>
+          libraosGateway.switchTeam(input.accountId),
+        [WS_METHODS.libraosGatewayNewTeam]: (input) => libraosGateway.newTeam(input.name),
       });
       const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
       const forkHandlers: Pick<typeof handlers, ForkWsRpc["_tag"]> = handlers;

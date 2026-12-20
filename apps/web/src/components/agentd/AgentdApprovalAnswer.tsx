@@ -17,8 +17,8 @@ function TerminalCommands({ id }: { readonly id: string }) {
       <p className="basis-full text-muted-foreground">
         <T>Answer in a terminal on this environment using one of the commands below.</T>
       </p>
-      <code className="break-all">libraos-core approval answer {id} --approve</code>
-      <code className="break-all">libraos-core approval answer {id} --reject</code>
+      <code className="break-all">libraos-engine approval answer {id} --approve</code>
+      <code className="break-all">libraos-engine approval answer {id} --reject</code>
     </div>
   );
 }

@@ -1,7 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ThreadId, type AgentdCloudSetup, type LibraosGatewayCredits } from "@t3tools/contracts";
+import {
+  LibraosGatewayError,
+  ThreadId,
+  type AgentdCloudSetup,
+  type LibraosGatewayCredits,
+} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as LibraosGateway from "../gateway/LibraosGateway.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -32,6 +38,10 @@ describe("handoffRuleMode", () => {
     assert.equal(handoffRuleMode({ ...routed, engineSetting: null }), "local");
   });
 
+  it("stays local when the signed-in key may not read its setting (missing_scope)", () => {
+    assert.equal(handoffRuleMode({ ...routed, signedInSetting: "missing_scope" }), "local");
+  });
+
   it("stays local without a GitHub origin or an Engine that places tasks", () => {
     assert.equal(handoffRuleMode({ ...routed, githubOrigin: false }), "local");
     assert.equal(handoffRuleMode({ ...routed, routing: false }), "local");
@@ -54,7 +64,8 @@ const world = {
     routeSetting: "auto",
     project: "acme/app",
   } as unknown as AgentdCloudSetup,
-  signedIn: "auto" as "auto" | "local",
+  signedIn: "auto" as "auto" | "local" | "missing_scope" | "failed" | "signed_out",
+  keyRevision: 0,
   setupReads: 0,
 };
 
@@ -72,12 +83,20 @@ const layerFor = () =>
     ),
     Layer.provide(
       Layer.mock(LibraosGateway.LibraosGateway)({
-        credits: Effect.sync(
-          () =>
-            ({
-              route: { setting: world.signedIn },
-            }) as unknown as LibraosGatewayCredits,
+        credits: Effect.suspend(() =>
+          world.signedIn === "missing_scope"
+            ? Effect.fail(
+                new LibraosGatewayError({ message: "no budget scope", reason: "missing_scope" }),
+              )
+            : world.signedIn === "failed"
+              ? Effect.fail(new LibraosGatewayError({ message: "LibraOS could not read" }))
+              : world.signedIn === "signed_out"
+                ? Effect.succeed(null)
+                : Effect.succeed({
+                    route: { setting: world.signedIn },
+                  } as unknown as LibraosGatewayCredits),
         ),
+        keyRevision: Effect.sync(() => world.keyRevision),
       }),
     ),
     Layer.provide(ServerSettings.layerTest({ agentdDefaultBudget: "45m,$3" })),
@@ -117,5 +136,77 @@ it.effect("keeps today's text for a thread with no checkout", () =>
   Effect.gen(function* () {
     const rule = yield* CloudHandoffRule;
     assert.isUndefined(yield* rule.forTurn({ threadId: ThreadId.make("thread:chat"), cwd: null }));
+  }).pipe(Effect.provide(layerFor())),
+);
+
+it.effect("keeps a resumed thread local when the key no longer has the budget scope", () =>
+  Effect.gen(function* () {
+    const turn = { threadId: ThreadId.make("thread:s1"), cwd: "/a" };
+    const forTurn = Effect.gen(function* () {
+      const rule = yield* CloudHandoffRule;
+      return yield* rule.forTurn(turn);
+    });
+    world.signedIn = "auto";
+    assert.include(yield* forTurn.pipe(Effect.provide(layerFor())), "where=auto");
+    // The provider still has the earlier turn after Next restarted and lost its in-memory state.
+    world.signedIn = "missing_scope";
+    const resumed = yield* forTurn.pipe(Effect.provide(layerFor()));
+    world.signedIn = "auto";
+    assert.include(resumed, "earlier hand-off notes no longer apply");
+    assert.notInclude(resumed, "where=auto");
+  }),
+);
+
+it.effect("still hands off when the signed-in read fails for another reason", () =>
+  Effect.gen(function* () {
+    const rule = yield* CloudHandoffRule;
+    world.signedIn = "failed";
+    assert.include(
+      yield* rule.forTurn({ threadId: ThreadId.make("thread:s2"), cwd: "/b" }),
+      "where=auto",
+    );
+    world.signedIn = "auto";
+  }).pipe(Effect.provide(layerFor())),
+);
+
+it.effect("reads the signed-in setting again at once after the key changes or is signed out", () =>
+  Effect.gen(function* () {
+    const rule = yield* CloudHandoffRule;
+    world.signedIn = "auto";
+    const turn = { threadId: ThreadId.make("thread:k"), cwd: "/k" };
+    assert.include(yield* rule.forTurn(turn), "where=auto");
+    // Replaced with a key without the budget scope, inside the cache window.
+    world.signedIn = "missing_scope";
+    world.keyRevision += 1;
+    const local = yield* rule.forTurn(turn);
+    assert.include(local, "This machine");
+    assert.notInclude(local, "where=auto");
+    // Signed out: no key, so the rule is as before any sign-in.
+    world.signedIn = "signed_out";
+    world.keyRevision += 1;
+    assert.include(yield* rule.forTurn(turn), "where=auto");
+    world.signedIn = "auto";
+  }).pipe(Effect.provide(layerFor())),
+);
+
+it.effect("keeps the same key's setting for the cache window", () =>
+  Effect.gen(function* () {
+    const rule = yield* CloudHandoffRule;
+    world.signedIn = "auto";
+    assert.include(
+      yield* rule.forTurn({ threadId: ThreadId.make("thread:t1"), cwd: "/t" }),
+      "where=auto",
+    );
+    world.signedIn = "missing_scope";
+    yield* TestClock.adjust("29 seconds");
+    assert.include(
+      yield* rule.forTurn({ threadId: ThreadId.make("thread:t2"), cwd: "/t" }),
+      "where=auto",
+    );
+    yield* TestClock.adjust("1 second");
+    const local = yield* rule.forTurn({ threadId: ThreadId.make("thread:t3"), cwd: "/t" });
+    world.signedIn = "auto";
+    assert.include(local, "This machine");
+    assert.notInclude(local, "where=auto");
   }).pipe(Effect.provide(layerFor())),
 );

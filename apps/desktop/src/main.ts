@@ -22,6 +22,7 @@ import * as Electron from "electron";
 import * as NetService from "@t3tools/shared/Net";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import { applyCommandEnvAliases } from "./agentd/commandEnvAliases.ts";
 import * as DesktopIpc from "./ipc/DesktopIpc.ts";
 import * as ElectronApp from "./electron/ElectronApp.ts";
 import * as ElectronDialog from "./electron/ElectronDialog.ts";
@@ -91,6 +92,9 @@ if (process.argv.includes("--version")) {
   }
   Electron.app.exit(0);
 }
+
+// oxlint-disable-next-line t3code/no-global-process-runtime -- Runs before any Effect config reads the environment.
+applyCommandEnvAliases(process.env, process.platform);
 
 const layerDesktopEnvironment = Layer.unwrap(
   Effect.gen(function* () {

@@ -140,7 +140,7 @@ it("reports an item copied in once its check answers, and not after a check alon
     .click();
   await expect.element(page.getByText("Not signed in")).not.toBeInTheDocument();
   expect(inputs().at(-1)).toEqual({ name: "dev", item: "github-token", action: "check" });
-  expect(updated).toHaveBeenCalledExactlyOnceWith("github-token");
+  expect(updated).toHaveBeenCalledExactlyOnceWith("github-token", "copy");
 });
 
 it("sends the model key once and empties the field", async () => {

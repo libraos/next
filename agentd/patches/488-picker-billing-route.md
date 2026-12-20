@@ -29,3 +29,9 @@ Ours: `agentd/patches/488-picker-billing-route.md`.
 - `apps/web/src/i18n/translations/sv.json` — Billing badge and speed copy in Swedish.
 - `apps/web/src/i18n/translations/zh.json` — Billing badge and speed copy in Chinese.
 - `docs/user/welcome-page.md` — What the badges and the footer's speed choices mean.
+- `apps/web/src/components/chat/ProviderModelPicker.tsx` — The composer's model button names the source, never the agent: LibraOS, a gateway's name, or how the agent's own sign-in is billed (plan name, API key). Every agent; only when the agent has more than one source.
+- `packages/client-runtime/src/providerSubProviders.ts` — Adds `composerModelSource`, the one rule web and both mobile clients use for the source before the model.
+- `apps/mobile/src/components/ComposerModelControl.tsx` — The composer's model control names the source in place of the account name.
+- `apps/mobile/src/features/threads/ThreadComposer.tsx` — Hands the control the provider and the provider list.
+- `apps/mobile-nitro/src/features/modelPicker/ModelPicker.tsx` — The model summary carries the source's name.
+- `apps/mobile-nitro/src/features/thread/Composer.tsx` — The model chip shows the source before the model.

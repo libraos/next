@@ -52,7 +52,8 @@ const expandsTo = (configured: unknown, routed: unknown): boolean => {
 
 /**
  * Whether current settings still give a thread this server, configured exactly as it was routed with. Routes and sign-ins are recorded when a session is
- * prepared; settings and the thread's switches may have changed since.
+ * prepared; settings and the thread's switches may have changed since. Labs isn't asked: with it
+ * off, only servers T3 holds a grant for are routed, and the relay still needs that grant.
  */
 export const gatewayStillAllows = (
   settings: ServerSettings,
@@ -62,7 +63,7 @@ export const gatewayStillAllows = (
   } | null,
   upstream: McpGatewayUpstream,
 ): boolean => {
-  if (!settings.mcpGatewayEnabled || thread === null) return false;
+  if (thread === null) return false;
   const server = resolveAgentTools(settings, thread.projectId, thread.toolOverrides).servers.find(
     (candidate) => candidate.name === upstream.name,
   );

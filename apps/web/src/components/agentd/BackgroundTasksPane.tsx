@@ -226,8 +226,8 @@ export function BackgroundTasksPane({ threadRef }: { readonly threadRef: ScopedT
         ) : failure?._tag === "AgentdCommandError" && failure.notSetUp ? (
           <p className="text-muted-foreground" role="status">
             <T>
-              LibraOS Engine is installed but not set up. Run <code>libraos-core init</code> on the
-              server to set it up.
+              LibraOS Engine is installed but not set up. Run <code>libraos-engine init</code> on
+              the server to set it up.
             </T>
           </p>
         ) : error ? (

@@ -163,7 +163,7 @@ it("a key without the scope links to Console's API keys page", async () => {
 it("the EULA not accepted shows the command that accepts it", async () => {
   setup({ state: "unavailable", connected: false, reason: "eulaNotAccepted" });
   await using screen = await render(<HostedKnowledgeRow environmentId={environmentId} />);
-  await expect.element(screen.getByText("libraos-core init")).toBeVisible();
+  await expect.element(screen.getByText("libraos-engine init")).toBeVisible();
   expect(screen.getByRole("button").all()).toHaveLength(0);
 });
 

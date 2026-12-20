@@ -38,6 +38,9 @@ export function submissionFingerprint(input: AgentdCloudTaskInput, project: stri
     ...(modelAccess === "subscription"
       ? [plan, (plan === "codex" ? input.cloud.codexAuthFile : input.cloud.claudeTokenFile) ?? null]
       : []),
+    ...(modelAccess === "byok" && input.cloud.gateway !== undefined
+      ? ["gateway", input.cloud.gateway]
+      : []),
   ]);
 }
 

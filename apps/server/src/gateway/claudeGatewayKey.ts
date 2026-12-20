@@ -2,7 +2,7 @@ import {
   resolveSettings,
   type Settings as ClaudeSdkSettings,
 } from "@anthropic-ai/claude-agent-sdk";
-import { LIBRAOS_GATEWAY_ORIGIN } from "@t3tools/contracts";
+import { libraosGatewayOrigin } from "@t3tools/contracts";
 import { parseCliArgs } from "@t3tools/shared/cliArgs";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Effect from "effect/Effect";
@@ -13,6 +13,7 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import { claudeLocalSettingsDirectory } from "../provider/Drivers/ClaudeHome.ts";
+import { isRelayToken, libraosRelayOrigin, relayTokenKey } from "./relayRoute.ts";
 import { claudeLaunchArgParseOptions } from "../provider/Drivers/ClaudeSkills.ts";
 
 // Which key a Claude Code process sends LibraOS Gateway. The device holds two LibraOS keys after a
@@ -39,7 +40,7 @@ export function claudeAtLibraosGateway(
   environment: ClaudeKeyVariables,
 ): boolean {
   const baseUrl = settingsEnv.ANTHROPIC_BASE_URL ?? environment.ANTHROPIC_BASE_URL;
-  return URL.parse(baseUrl?.trim() ?? "")?.origin === LIBRAOS_GATEWAY_ORIGIN;
+  return URL.parse(baseUrl?.trim() ?? "")?.origin === libraosGatewayOrigin();
 }
 
 /**
@@ -113,13 +114,17 @@ export function withLibraosClaudeKey(
   const key = libraosKey(settingsEnv, environment, connectedKey, managedEnv);
   if (key === undefined) return { environment, settingsEnv: undefined };
   const { ANTHROPIC_AUTH_TOKEN: _token, ...rest } = environment;
+  // A relay token goes to the relay (libraosModelRelay.ts), which sends the Gateway the key.
+  const relay = isRelayToken(key) ? libraosRelayOrigin() : null;
+  const route = relay === null ? {} : { ANTHROPIC_BASE_URL: relay };
   const settingsNameAnother =
     nonEmpty(settingsEnv.ANTHROPIC_AUTH_TOKEN) !== undefined ||
-    (nonEmpty(settingsEnv.ANTHROPIC_API_KEY) ?? key) !== key;
+    (nonEmpty(settingsEnv.ANTHROPIC_API_KEY) ?? key) !== key ||
+    (relay !== null && nonEmpty(settingsEnv.ANTHROPIC_BASE_URL) !== undefined);
   return {
-    environment: { ...rest, ANTHROPIC_API_KEY: key },
+    environment: { ...rest, ANTHROPIC_API_KEY: key, ...route },
     settingsEnv: settingsNameAnother
-      ? { ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_API_KEY: key }
+      ? { ANTHROPIC_AUTH_TOKEN: "", ANTHROPIC_API_KEY: key, ...route }
       : undefined,
   };
 }
@@ -263,10 +268,30 @@ export const withClaudeLaunchKey = Effect.fn("withClaudeLaunchKey")(function* (
     return { environment: withoutGatewayKeys(environment), settingsEnv: undefined };
   }
   const { settingsEnv, managedEnv } = keySettings;
-  return withLibraosClaudeKey(
-    settingsEnv,
-    environment,
-    claudeAtLibraosGateway(settingsEnv, environment) ? yield* connectedKey : undefined,
-    managedEnv,
-  );
+  const connected = claudeAtLibraosGateway(settingsEnv, environment)
+    ? yield* connectedKey
+    : undefined;
+  // Nothing a launch sets moves an endpoint the managed tier names, so that Claude gets the key.
+  const key =
+    isRelayToken(connected) && nonEmpty(managedEnv.ANTHROPIC_BASE_URL) !== undefined
+      ? yield* relayTokenKey(connected)
+      : connected;
+  return withLibraosClaudeKey(settingsEnv, environment, key, managedEnv);
 });
+
+/**
+ * The key a launch withClaudeLaunchKey shaped sends its endpoint, so the picker asks the Gateway
+ * with the key chat sends. None on a route its settings leave unread: the launch sends the Gateway
+ * no key of this app's there.
+ */
+export function claudeLaunchEndpointKey(
+  keySettings: ClaudeKeySettings | undefined,
+  launch: ClaudeLaunchKey,
+): string | undefined {
+  if (keySettings === undefined) return undefined;
+  return claudeEndpointKey(
+    { ...keySettings.settingsEnv, ...launch.settingsEnv },
+    launch.environment,
+    undefined,
+  );
+}
