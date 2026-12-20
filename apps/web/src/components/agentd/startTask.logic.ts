@@ -398,8 +398,9 @@ export function gatewayCloudProblem(
 }
 
 /**
- * Why a plan cannot run this task: agentd too old for it, setup not offered on this host (Windows),
- * no credential configured, or one agentd cannot use. Null when it can; a chosen file always can.
+ * Why a plan cannot run this task: agentd too old for it, setup not offered on this host (Windows,
+ * on a server from before plan setup), no credential configured, or one agentd cannot use. Null
+ * when it can; a chosen file always can.
  */
 export type CloudPlanProblem = "agentd" | "windows" | "not-set-up" | "invalid";
 
@@ -411,7 +412,7 @@ export function cloudPlanProblem(
   const state = subscription?.[plan];
   if (!state?.supported) return "agentd";
   if (fileChosen || (state.configured && state.valid !== false)) return null;
-  if (subscription?.setupUnavailable) return "windows";
+  if (subscription?.setupUnavailable && !subscription.planSetup) return "windows";
   return state.configured ? "invalid" : "not-set-up";
 }
 

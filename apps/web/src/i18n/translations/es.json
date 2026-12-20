@@ -27047,5 +27047,18 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "5a72a1dd695b8603": "LibraOS Engine no respondió.",
+  "a54a71199cbe659c": "Pega el token que muestra",
+  "1cbeb8aee923dfd2": "LibraOS Next lo guarda en esa máquina en un archivo que solo tú puedes leer y configura LibraOS Engine para usarlo.",
+  "2e7ab1edaa6ccacf": [
+    "Codex tiene un inicio de sesión guardado en esa máquina, en ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine comprueba que sea un inicio de sesión de ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Usar este inicio de sesión",
+  "cc4f98ed225b411e": "Tu plan de ChatGPT no está configurado para Cloud Workers."
 }

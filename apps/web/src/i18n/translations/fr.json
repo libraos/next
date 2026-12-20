@@ -27183,5 +27183,18 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "5a72a1dd695b8603": "LibraOS Engine n’a pas répondu.",
+  "a54a71199cbe659c": "Collez le jeton qu’elle affiche",
+  "1cbeb8aee923dfd2": "LibraOS Next l’enregistre sur cette machine dans un fichier que vous seul pouvez lire et configure LibraOS Engine pour l’utiliser.",
+  "2e7ab1edaa6ccacf": [
+    "Codex a une connexion enregistrée sur cette machine, dans ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine vérifie qu’il s’agit d’une connexion ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Utiliser cette connexion",
+  "cc4f98ed225b411e": "Votre forfait ChatGPT n’est pas configuré pour Cloud Workers."
 }

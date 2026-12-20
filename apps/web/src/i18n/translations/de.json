@@ -27123,5 +27123,18 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "5a72a1dd695b8603": "LibraOS Engine hat nicht geantwortet.",
+  "a54a71199cbe659c": "Füge das ausgegebene Token ein",
+  "1cbeb8aee923dfd2": "LibraOS Next speichert es auf diesem Rechner in einer Datei, die nur du lesen kannst, und richtet LibraOS Engine darauf ein.",
+  "2e7ab1edaa6ccacf": [
+    "Codex hat auf diesem Rechner eine Anmeldung gespeichert, in ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine prüft, ob es eine ChatGPT-Anmeldung ist."
+  ],
+  "6e6af05d928e7ba9": "Diese Anmeldung verwenden",
+  "cc4f98ed225b411e": "Dein ChatGPT-Abo ist nicht für Cloud Workers eingerichtet."
 }

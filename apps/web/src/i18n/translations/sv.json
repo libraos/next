@@ -26872,5 +26872,18 @@
   "8a7fde7c3ead39fc": "Granskningsguiden är klar",
   "6d7f7e9d1c304fbf": "Granskningsguiden misslyckades",
   "3c0251c48f1b09b1": "Öppna guiden",
-  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide"
+  "f105ebba00bd4f07": "Kunde inte starta en granskningsguide",
+  "5a72a1dd695b8603": "LibraOS Engine svarade inte.",
+  "a54a71199cbe659c": "Klistra in token som skrivs ut",
+  "1cbeb8aee923dfd2": "LibraOS Next sparar den på den datorn i en fil som bara du kan läsa och ställer in LibraOS Engine att använda den.",
+  "2e7ab1edaa6ccacf": [
+    "Codex har en inloggning sparad på den datorn, i ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine kontrollerar att det är en ChatGPT-inloggning."
+  ],
+  "6e6af05d928e7ba9": "Använd den här inloggningen",
+  "cc4f98ed225b411e": "Din ChatGPT-plan är inte konfigurerad för Cloud Workers."
 }

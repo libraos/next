@@ -25745,5 +25745,18 @@
   "8a7fde7c3ead39fc": "검토 가이드 준비됨",
   "6d7f7e9d1c304fbf": "검토 가이드 실패",
   "3c0251c48f1b09b1": "가이드 열기",
-  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다"
+  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다",
+  "5a72a1dd695b8603": "LibraOS Engine이 응답하지 않았습니다.",
+  "a54a71199cbe659c": "출력된 토큰을 붙여넣으세요",
+  "1cbeb8aee923dfd2": "LibraOS Next가 해당 컴퓨터에 본인만 읽을 수 있는 파일로 저장하고 LibraOS Engine이 이를 사용하도록 설정합니다.",
+  "2e7ab1edaa6ccacf": [
+    "Codex가 해당 컴퓨터에 로그인 정보를 저장해 두었습니다: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine이 ChatGPT 로그인인지 확인합니다."
+  ],
+  "6e6af05d928e7ba9": "이 로그인 사용",
+  "cc4f98ed225b411e": "ChatGPT 요금제가 Cloud Workers용으로 설정되지 않았습니다."
 }

@@ -27052,5 +27052,18 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
+  "5a72a1dd695b8603": "O LibraOS Engine não respondeu.",
+  "a54a71199cbe659c": "Cole o token exibido",
+  "1cbeb8aee923dfd2": "O LibraOS Next o salva nessa máquina em um arquivo que só você pode ler e configura o LibraOS Engine para usá-lo.",
+  "2e7ab1edaa6ccacf": [
+    "O Codex tem um login salvo nessa máquina, em ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". O LibraOS Engine verifica se é um login do ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Usar este login",
+  "cc4f98ed225b411e": "Seu plano do ChatGPT não está configurado para Cloud Workers."
 }

@@ -25278,5 +25278,18 @@
   "8a7fde7c3ead39fc": "审查导览已就绪",
   "6d7f7e9d1c304fbf": "审查导览生成失败",
   "3c0251c48f1b09b1": "打开导览",
-  "f105ebba00bd4f07": "无法开始生成审查导览"
+  "f105ebba00bd4f07": "无法开始生成审查导览",
+  "5a72a1dd695b8603": "LibraOS Engine 没有响应。",
+  "a54a71199cbe659c": "粘贴它输出的令牌",
+  "1cbeb8aee923dfd2": "LibraOS Next 会将其保存在该机器上只有你能读取的文件中，并设置 LibraOS Engine 使用它。",
+  "2e7ab1edaa6ccacf": [
+    "Codex 已在该机器上保存了登录信息，位于 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "。LibraOS Engine 会检查它是否为 ChatGPT 登录。"
+  ],
+  "6e6af05d928e7ba9": "使用此登录",
+  "cc4f98ed225b411e": "你的 ChatGPT 套餐尚未为 Cloud Workers 设置。"
 }

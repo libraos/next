@@ -1673,10 +1673,32 @@ export type AgentdCloudPlanState = typeof AgentdCloudPlanState.Type;
 export const AgentdCloudSubscription = Schema.Struct({
   claude: AgentdCloudPlanState,
   codex: AgentdCloudPlanState,
-  /** Setting a plan up is not offered on this host (Windows); a configured one still runs. */
+  /**
+   * A server from before `planSetup` offers no setup on Windows; a configured plan still runs.
+   * A client that sees `planSetup` reads this as false.
+   */
   setupUnavailable: Schema.Boolean,
+  /** The server takes `agentd.cloudPlanSetup`: it saves a pasted Claude token or uses `codexSignIn`. */
+  planSetup: Schema.optionalKey(Schema.Boolean),
+  /** Codex's own auth.json on this host, found while the ChatGPT plan isn't set up; agentd checks it. */
+  codexSignIn: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type AgentdCloudSubscription = typeof AgentdCloudSubscription.Type;
+
+/**
+ * Sets a plan up through agentd. Claude: the token from `claude setup-token`, saved to a file only
+ * this user can read. ChatGPT: the auth.json the server found itself, never a path the caller names.
+ */
+export const AgentdCloudPlanSetupInput = Schema.Union([
+  Schema.Struct({
+    plan: Schema.Literal("claude"),
+    token: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+  }),
+  Schema.Struct({ plan: Schema.Literal("codex") }),
+]);
+export type AgentdCloudPlanSetupInput = typeof AgentdCloudPlanSetupInput.Type;
+export const AgentdCloudPlanSetupResult = Schema.Struct({});
+export type AgentdCloudPlanSetupResult = typeof AgentdCloudPlanSetupResult.Type;
 export const AgentdCloudPlanWindowName = Schema.Literals(["5h", "7d", "month"]);
 
 /** The plan's allowance and any separate worker minutes, as `agentd cloud balance` reports them. */

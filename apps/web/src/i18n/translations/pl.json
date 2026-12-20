@@ -28723,5 +28723,18 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "5a72a1dd695b8603": "LibraOS Engine nie odpowiedział.",
+  "a54a71199cbe659c": "Wklej wyświetlony token",
+  "1cbeb8aee923dfd2": "LibraOS Next zapisuje go na tym komputerze w pliku, który możesz odczytać tylko ty, i ustawia LibraOS Engine, by go używał.",
+  "2e7ab1edaa6ccacf": [
+    "Codex ma zapisane logowanie na tym komputerze, w ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine sprawdza, czy to logowanie ChatGPT."
+  ],
+  "6e6af05d928e7ba9": "Użyj tego logowania",
+  "cc4f98ed225b411e": "Twój plan ChatGPT nie jest skonfigurowany dla Cloud Workers."
 }
