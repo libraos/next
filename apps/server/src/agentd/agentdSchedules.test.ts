@@ -813,6 +813,17 @@ describe("makeSchedules", () => {
       expect(calls).toContainEqual(["schedule", "list"]);
     }),
   );
+
+  it.effect("says an Engine without schedule list is too old", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const schedules = runner(calls, () =>
+        ok("", 'error: unknown subcommand "schedule"\nusage: …', 2),
+      );
+      expect(yield* schedules.list()).toEqual({ state: "engine-too-old" });
+      expect(calls).toContainEqual(["schedule", "list"]);
+    }),
+  );
 });
 
 describe("who can act on an automation", () => {
