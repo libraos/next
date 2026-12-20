@@ -75,7 +75,7 @@ export class PreviewBrowserRootError extends Schema.TaggedError<PreviewBrowserRo
   {},
 ) {
   override get message(): string {
-    return "LibraOS Next server is running as root; Chrome's sandbox cannot start. Run LibraOS Next as a nonroot user. Otherwise set `T3CODE_SERVER_BROWSER_SANDBOX=0` in the LibraOS Next server's environment and restart the server; this disables Chrome's sandbox. Manual: `T3CODE_SERVER_BROWSER_SANDBOX=0 lnext serve`. Systemd: add `Environment=T3CODE_SERVER_BROWSER_SANDBOX=0` under `[Service]`, reload systemd, then restart the service. `lnext browser setup` cannot fix root sandboxing.";
+    return "LibraOS Next server is running as root; Chrome's sandbox cannot start. Run LibraOS Next as a nonroot user. Otherwise set `LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0` in the LibraOS Next server's environment and restart the server; this disables Chrome's sandbox. Manual: `LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0 lnext serve`. Systemd: add `Environment=LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX=0` under `[Service]`, reload systemd, then restart the service. `lnext browser setup` cannot fix root sandboxing.";
   }
 }
 

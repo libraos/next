@@ -4870,7 +4870,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudGitHubWait]: (input) => agentd.cloudGitHubWait(input),
         [WS_METHODS.agentdCloudRepos]: (input) => agentd.cloudRepos(input),
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
-        [WS_METHODS.agentdWorkspaces]: (_input) => agentd.workspaces(),
+        [WS_METHODS.agentdWorkspaces]: (_input) => workspaceSessions.list(),
         [WS_METHODS.agentdWorkspaceTasks]: (_input) => agentd.workspaceTasks(),
         [WS_METHODS.agentdWorkspaceTask]: (input) => agentd.workspaceTask(input),
         [WS_METHODS.agentdWorkspaceDefaults]: (_input) => agentd.workspaceDefaults(),
@@ -5055,6 +5055,8 @@ export const layerWsRpc = (
           libraosGateway.teamSetMemberLimit(input.id, input.limitPercent),
         [WS_METHODS.libraosGatewayTeamSetBillingOnly]: (input) =>
           libraosGateway.teamSetBillingOnly(input.billingOnly, input.confirmExtraSeat),
+        [WS_METHODS.libraosGatewayTeamSetInviteByLink]: (input) =>
+          libraosGateway.teamSetInviteByLink(input.inviteByLink),
         [WS_METHODS.libraosGatewaySwitchTeam]: (input) =>
           libraosGateway.switchTeam(input.accountId),
         [WS_METHODS.libraosGatewayNewTeam]: (input) => libraosGateway.newTeam(input.name),

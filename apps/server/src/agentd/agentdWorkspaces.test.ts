@@ -125,14 +125,14 @@ describe("workspacesOf", () => {
     });
   });
 
-  it("reads agent access and who opened it, and leaves both out for an older Engine", () => {
+  it("reads agent access, who opened it and its Console id, and leaves them out for an older Engine", () => {
     const listed = workspacesOf(
       ok(
         JSON.stringify({
           workspaces: [
-            { ...DEV, agent_access: true, opened_by: "agent" },
+            { ...DEV, agent_access: true, opened_by: "agent", console_id: "cws_0123abcd" },
             { ...DEV, name: "docs", agent_access: false, opened_by: "person" },
-            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot" },
+            { ...DEV, name: "odd", agent_access: "yes", opened_by: "robot", console_id: "wsp-1" },
           ],
         }),
       ),
@@ -140,7 +140,7 @@ describe("workspacesOf", () => {
     expect(listed).toEqual({
       state: "listed",
       workspaces: [
-        { ...DEV_CARD, agentAccess: true, openedBy: "agent" },
+        { ...DEV_CARD, agentAccess: true, openedBy: "agent", consoleId: "cws_0123abcd" },
         { ...DEV_CARD, name: "docs", agentAccess: false, openedBy: "person" },
         { ...DEV_CARD, name: "odd" },
       ],
@@ -648,7 +648,18 @@ describe("makeWorkspaces open", () => {
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];
       yield* opened(calls).act({ name: "dev", action: "open", limit: { per: "month", usd: 50 } });
-      expect(calls).toEqual([["workspace", "open", "dev", "--limit-per-month", "50", "--json"]]);
+      yield* opened(calls).act({
+        name: "cloud",
+        action: "open",
+        limits: [
+          { per: "day", usd: 2 },
+          { per: "month", usd: 20 },
+        ],
+      });
+      expect(calls).toEqual([
+        ["workspace", "open", "dev", "--limit-per-month", "50", "--json"],
+        ["workspace", "open", "cloud", "--limit-per-day", "2", "--limit-per-month", "20", "--json"],
+      ]);
     }),
   );
 

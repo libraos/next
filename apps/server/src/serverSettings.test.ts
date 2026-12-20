@@ -31,6 +31,7 @@ import * as SchemaAST from "effect/SchemaAST";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import { GATEWAY_INSTANCE_IDS, gatewayProviderInstances } from "./gateway/gatewaySetup.ts";
 import { sourceControlHostSecretName } from "./sourceControl/sourceControlHostSecrets.ts";
 import * as ServerConfig from "./config.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
@@ -783,6 +784,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           assert.isTrue(Option.isNone(yield* store.get(name)));
         }
       }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
+  );
+
+  it.effect("keeps Antigravity · LibraOS's key in the secret store, not the settings file", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const key = "lk_antigravity_key_0123456789";
+      const added = gatewayProviderInstances(key, [], "/pi").find(
+        ({ instanceId }) => instanceId === GATEWAY_INSTANCE_IDS.antigravity,
+      )!;
+      const saved = yield* service.updateProviderInstance({ operation: "upsert", ...added });
+      assert.propertyVal(saved.providerInstances[added.instanceId]?.config, "apiKey", key);
+      const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
+        secretReferences: true,
+      });
+      assert.notInclude(JSON.stringify(client), key);
+      assert.notInclude(yield* fs.readFileString(config.settingsPath), key);
+    }).pipe(Effect.provide(layerServerSettingsWithSecrets())),
   );
 
   it.effect("moves saved provider credentials to the secret store when settings load", () =>

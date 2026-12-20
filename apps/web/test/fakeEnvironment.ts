@@ -587,19 +587,30 @@ export const fakeDriver = {
 };
 export type FakeDriver = typeof fakeDriver;
 
-const realFetch = globalThis.fetch;
-// The app polls for its environment from import, before a test installs one. Hold that
-// first discovery until then, so it neither asks the dev server nor waits for the next poll.
-let releaseFirstDiscovery = () => {};
-const firstInstall = new Promise<void>((resolve) => (releaseFirstDiscovery = resolve));
-globalThis.fetch = (input, init) =>
-  new URL(input instanceof Request ? input.url : String(input), window.location.href).pathname ===
-  "/.well-known/t3/environment"
-    ? firstInstall.then(() => globalThis.fetch(input, init))
-    : realFetch(input, init);
 const encodedDescriptor = Schema.encodeSync(ExecutionEnvironmentDescriptor)(
   Schema.decodeUnknownSync(ExecutionEnvironmentDescriptor)(descriptor),
 );
+const realFetch = globalThis.fetch;
+// The app polls for its environment from import and every few seconds after, between tests too.
+// The dev server answers that poll with index.html (or, under load, not within its timeout), and
+// one failed poll drops the environment until the next: so this file's origin is always the fake.
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+  if (url.origin !== window.location.origin) return realFetch(input, init);
+  if (url.pathname === "/.well-known/t3/environment") return json(encodedDescriptor);
+  if (url.pathname === "/api/auth/session") {
+    return json({
+      authenticated: true,
+      auth,
+      scopes: AuthStandardClientScopes,
+      sessionMethod: "browser-session-cookie",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+    });
+  }
+  // Snapshot endpoints fall back to the socket, which serves the same fixtures.
+  if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);
+  return realFetch(input, init);
+};
 
 /** Serves the environment's HTTP API and these threads until disposed. */
 export function installFakeEnvironment(
@@ -640,27 +651,8 @@ export function installFakeEnvironment(
   ];
   publishSnapshots();
   holdCommand = options?.holdCommand ?? (() => false);
-  globalThis.fetch = async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (url.origin !== window.location.origin) return realFetch(input, init);
-    if (url.pathname === "/.well-known/t3/environment") return json(encodedDescriptor);
-    if (url.pathname === "/api/auth/session") {
-      return json({
-        authenticated: true,
-        auth,
-        scopes: AuthStandardClientScopes,
-        sessionMethod: "browser-session-cookie",
-        expiresAt: "2099-01-01T00:00:00.000Z",
-      });
-    }
-    // Snapshot endpoints fall back to the socket, which serves the same fixtures.
-    if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);
-    return realFetch(input, init);
-  };
-  releaseFirstDiscovery();
   return {
     [Symbol.dispose]: () => {
-      globalThis.fetch = realFetch;
       threads = [];
       baseServerConfig = makeServerConfig([CODEX_PROVIDER]);
       dispatched = [];

@@ -47,6 +47,7 @@ import {
   rejectRequestsUntilServing,
 } from "./httpResponseErrorGuard.ts";
 import { pointServicePathAtRuntime, resolveLauncherPath } from "./cloud/pinnedRuntime.ts";
+import { BundledGit, prepareBundledGit } from "./agentd/BundledGit.ts";
 import { fixPath } from "./os-jank.ts";
 import * as Ws from "./ws.ts";
 import * as AgentScopeLive from "./process/agentScope.ts";
@@ -237,6 +238,7 @@ import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as ThreadTaskWakes from "./agentd/threadTaskWakes.ts";
+import * as WorkspaceTurnHolds from "./agentd/WorkspaceTurnHolds.ts";
 import * as CloudHandoffRule from "./agentd/cloudHandoffRule.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
@@ -250,8 +252,10 @@ import * as GatewayMcp from "./agentd/GatewayMcp.ts";
 import * as AgentdCustomizeSkills from "./agentd/AgentdCustomizeSkills.ts";
 import * as PlaceholderCleanup from "./agentd/placeholderCleanup.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
+import * as LibraosModelRelay from "./gateway/libraosModelRelay.ts";
 import { applyDevLibraosOrigins } from "./gateway/consoleOrigin.ts";
 import * as GatewayKeyRestart from "./gateway/gatewayKeyRestart.ts";
+import * as GatewayCodexDefault from "./gateway/gatewayCodexDefault.ts";
 import * as CustomGateway from "./gateway/CustomGateway.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
@@ -897,9 +901,16 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
+  // agentd: inside a LibraOS Cloud workspace, a running turn keeps the workspace in use.
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* WorkspaceTurnHolds.WorkspaceTurnHolds).start();
+    }),
+  ).pipe(Layer.provide(WorkspaceTurnHolds.layer), Layer.provide(ProcessRunner.layer)),
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   GatewayKeyRestart.layer,
+  GatewayCodexDefault.layer,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
@@ -935,8 +946,14 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     ),
   ),
   // One gate for the server, below hydration so the Claude adapter sees it: layers memoize by
-  // reference, so the runtime layer shares it.
-  Layer.provideMerge(ProviderInstallationGate.layer),
+  // reference, so the runtime layer shares it. The LibraOS model relay is below hydration too, so
+  // the LibraOS agents start with its address (libraos/cloud#917).
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ProviderInstallationGate.layer,
+      LibraosModelRelay.layer.pipe(Layer.provide(ServerSecretStore.layer)),
+    ),
+  ),
   // Provider hydration builds the Claude runner, which reports agents to the same scanner the
   // terminal and preview layers share.
   Layer.provideMerge(layerPortScanner),
@@ -1168,6 +1185,7 @@ const layerMakeServer = Layer.unwrap(
     // Before fixPath: its login shell probe inherits PATH.
     yield* pointServicePathAtRuntime(config.baseDir, packageJson.version);
     yield* fixPath({ shellEnvironmentPrepared: config.shellEnvironmentPrepared });
+    const bundledGit = yield* prepareBundledGit({ baseDir: config.baseDir });
 
     const layerHttpListening = Layer.effectDiscard(
       Effect.gen(function* () {
@@ -1519,6 +1537,7 @@ const layerMakeServer = Layer.unwrap(
       Layer.provideMerge(layerPlatformServices),
       Layer.provideMerge(FeatureFlags.layer),
       Layer.provide(Layer.succeed(HostProcess.InvokedAs, invokedAs)),
+      Layer.provide(Layer.succeed(BundledGit, bundledGit)),
     );
   }),
 ).pipe(Layer.provide(ProcessRunner.layer));

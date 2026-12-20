@@ -19,13 +19,17 @@ import {
   type LibraosGatewayStatus,
   type LibraosNewTeam,
   type LibraosTeam,
+  type ProviderInstanceConfig,
+  type ProviderInstanceConfigMap,
   type LibraosTeamAccounts,
   type LibraosTeamBillingOnlyResult,
+  type LibraosTeamInviteByLinkResult,
   type LibraosTeamInviteInput,
   type LibraosTeamInviteResult,
   type LibraosTeamMemberLimitResult,
   type LibraosTeamsSummary,
   type LibraosTeamSwitchResult,
+  ProviderDriverKind,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -51,6 +55,7 @@ import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 
 import { AgentdBridge } from "../agentd/AgentdBridge.ts";
 import { retryConsoleRateLimit } from "../agentd/consoleRateLimit.ts";
+import { ownSignInToken } from "../agentd/workspaceRelay.ts";
 import {
   GatewayMcpService,
   LIBRAOS_GATEWAY_MCP_ID,
@@ -83,23 +88,32 @@ import {
   readPlanResetsAnswer,
   readTeamUsageAnswer,
   readPlansAnswer,
+  withEnterpriseAccount,
+  withEnterpriseCredits,
+  withEnterprisePlans,
   type UsageRefusal,
 } from "./gatewayCredits.ts";
-import { askGatewayModels } from "./gatewayKeyModels.ts";
+import { bindProofKey, forgetProofKey, readProofKey } from "./deviceProofKey.ts";
+import { forgetDeviceSession, keepDeviceSession, readDeviceSession } from "./deviceSession.ts";
+import { askGatewayModels, enterpriseMarkerFile } from "./gatewayKeyModels.ts";
+import { gatewayAgentsPendingFile, handedGatewayKeyFile } from "./handedGatewayKey.ts";
 import {
   GATEWAY_INSTANCE_IDS,
   GATEWAY_KEY_SECRET,
   gatewayProviderInstances,
   LIBRAOS_PI_TARGET,
+  libraosPiModels,
   opencodeOwnGatewayKey,
   readGatewayKey,
+  savedLibraosPiModels,
+  withEnterpriseSavedModels,
   withGatewayModels,
   withShortGatewayNames,
 } from "./gatewaySetup.ts";
 import {
   backfillPiOnce,
   choosePiFirstRunDefault,
-  clearPiDefault,
+  clearFirstRunDefault,
   hadPiGatewayAgent,
   piGatewayAgentDir,
   removePiGatewayAgentDir,
@@ -107,7 +121,6 @@ import {
 } from "./piGatewayAgent.ts";
 import {
   ACCOUNT_SECRET_NAME,
-  type DeviceAccount,
   cloudRefusal,
   DEVICE_GRANT_TYPE,
   gatewayKeyName,
@@ -121,6 +134,7 @@ import {
   SLOW_DOWN_SECONDS,
   type DeviceCode,
   type StoredAccount,
+  type TokenAnswer,
 } from "./deviceSignIn.ts";
 
 export class LibraosGateway extends Context.Service<
@@ -140,6 +154,8 @@ export class LibraosGateway extends Context.Service<
     readonly refreshModels: Effect.Effect<void>;
     /** Gives a key connected before the Gateway had a Pi agent that agent, once; runs at start. */
     readonly backfillPi: Effect.Effect<void>;
+    /** The same for Antigravity · LibraOS; one the user removed later stays removed. */
+    readonly backfillAntigravity: Effect.Effect<void>;
     /** Gives the Gateway agents still named as before 0.5.1 the shorter name, once; runs at start. */
     readonly shortenNames: Effect.Effect<void>;
     /**
@@ -203,6 +219,10 @@ export class LibraosGateway extends Context.Service<
       billingOnly: boolean,
       confirmExtraSeat: boolean,
     ) => Effect.Effect<LibraosTeamBillingOnlyResult, LibraosGatewayError>;
+    /** "Generate invite links" for the key's Team (PATCH /v1/account/settings); owner only. */
+    readonly teamSetInviteByLink: (
+      inviteByLink: boolean,
+    ) => Effect.Effect<LibraosTeamInviteByLinkResult, LibraosGatewayError>;
     /**
      * Asks Console for a key of another of the person's accounts (POST /v1/me/switch) and connects
      * it in place of this one, which Console revokes.
@@ -239,6 +259,81 @@ interface PendingSignIn {
   readonly done: Deferred.Deferred<LibraosGatewayStatus, LibraosGatewayError>;
   readonly fiber: Fiber.Fiber<unknown, unknown>;
 }
+
+/** The connection a sign-in replaces, as it was, so a failed one can put it back. */
+interface KeptConnection {
+  readonly key: string;
+  readonly account: Option.Option<Uint8Array>;
+  readonly enterprise: boolean;
+  readonly keyFile: boolean;
+  readonly handed: boolean;
+  readonly pending: boolean;
+  /** The Gateway agents' settings. */
+  readonly instances: ReadonlyMap<string, ProviderInstanceConfig>;
+  /** What the Pi agent's directory held of the files a connect writes; null without the directory. */
+  readonly piFiles: ReadonlyArray<readonly [name: string, text: string | null]> | null;
+  readonly models: ReadonlyArray<LibraosGatewayModel> | null;
+  readonly modelsUnavailable: string | null;
+  readonly refusal: string | null;
+  readonly notice: string | null;
+}
+
+// What writePiGatewayAgentDir writes; Pi keeps its sessions beside them.
+const PI_FILES = ["models.json", "settings.json"] as const;
+const GATEWAY_IDS: ReadonlySet<string> = new Set(Object.values(GATEWAY_INSTANCE_IDS));
+
+/**
+ * `instances` with the Gateway agents as `kept` had them. Settings read a stored secret back
+ * marked redacted, which a write takes as "keep what is stored now": unmarked, it is written.
+ */
+const withKeptGatewayInstances = (
+  instances: ProviderInstanceConfigMap,
+  keptById: ReadonlyMap<string, ProviderInstanceConfig>,
+): ProviderInstanceConfigMap => {
+  const written = (instance: ProviderInstanceConfig): ProviderInstanceConfig =>
+    instance.environment === undefined
+      ? instance
+      : {
+          ...instance,
+          environment: instance.environment.map((variable) => {
+            if (variable.valueRedacted !== true || variable.value === "") return variable;
+            const { valueRedacted: _omit, ...value } = variable;
+            return value;
+          }),
+        };
+  const next: Record<string, ProviderInstanceConfig> = {};
+  for (const [id, instance] of Object.entries(instances)) {
+    const before = keptById.get(id);
+    if (!GATEWAY_IDS.has(id)) next[id] = instance;
+    else if (before !== undefined) next[id] = written(before);
+  }
+  for (const [id, instance] of keptById) {
+    if (!Object.hasOwn(next, id)) next[id] = written(instance);
+  }
+  return next;
+};
+
+/** `instances` with `key` in the Gateway agents' variables `sent` names (`<instance>/<name>`). */
+const withSentGatewayKey = (
+  instances: ProviderInstanceConfigMap,
+  sent: ReadonlySet<string>,
+  key: string,
+): ProviderInstanceConfigMap => {
+  const next: Record<string, ProviderInstanceConfig> = { ...instances };
+  for (const [id, instance] of Object.entries(instances)) {
+    if (!GATEWAY_IDS.has(id) || instance.environment === undefined) continue;
+    next[id] = {
+      ...instance,
+      environment: instance.environment.map((variable) => {
+        if (!sent.has(`${id}/${variable.name}`)) return variable;
+        // Unmarked, so the write stores the new key rather than keeping the stored one.
+        const { valueRedacted: _omit, ...rest } = variable;
+        return { ...rest, value: key };
+      }),
+    };
+  }
+  return next;
+};
 
 class KeyFileError extends Schema.TaggedError<KeyFileError>()("KeyFileError", {
   detail: Schema.String,
@@ -319,14 +414,26 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       : FiberHandle.run(mcpProbe, gatewayMcp.value.probe(libraosGatewayMcpTarget(key)));
   // agentd reads the key from this file, which only it and the app read.
   const keyFile = path.join(stateDir, "agentd", GATEWAY_KEY_SECRET);
-  // Present while a signed-in key waits for the Gateway to name its models, across restarts too.
-  const agentsPendingFile = path.join(stateDir, "agentd", "libraos-gateway-agents-pending");
+  const agentsPendingFile = gatewayAgentsPendingFile(path, stateDir);
+  // A key connected here, or removed, is the person's choice over one a workspace was handed.
+  const handedFile = handedGatewayKeyFile(path, stateDir);
   const piDir = piGatewayAgentDir(path, stateDir, GATEWAY_INSTANCE_IDS.pi);
+  // Console's plans last said Enterprise, so the agents' lists are split by family. Kept
+  // across restarts: a Console that does not answer at start leaves the lists as they were.
+  // The agents' probes split the Gateway's live answer by this file, so it changes first.
+  const enterpriseFile = enterpriseMarkerFile(path, stateDir);
+  const enterprise = yield* Ref.make(
+    yield* fs.exists(enterpriseFile).pipe(Effect.orElseSucceed(() => false)),
+  );
+  // False after the file failed to follow `enterprise`, so the next answer writes it again.
+  const enterpriseKept = yield* Ref.make(true);
   const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     effect.pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, path),
     );
+  const withSecrets = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.provideService(effect, ServerSecretStore.ServerSecretStore, secrets);
 
   const storageFailure = (what: string) => (cause: unknown) =>
     Effect.logWarning(`LibraOS Gateway: failed to ${what}`, { cause }).pipe(
@@ -370,6 +477,45 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           fail(`Couldn't reach LibraOS at ${new URL(consoleOrigin).host}. Check your connection.`),
         ),
       );
+
+  // Whether Console's plans say Enterprise for the key's account; null when it did not answer.
+  const askEnterprise = (key: string) =>
+    cloudCall(
+      HttpClientRequest.get(`${consoleOrigin}/v1/plans`).pipe(HttpClientRequest.acceptJson),
+      key,
+    ).pipe(
+      Effect.map((answer) => {
+        const read = readPlansAnswer(answer.status, answer.body, consoleOrigin);
+        return "enterprise" in read ? read.enterprise : null;
+      }),
+      Effect.orElseSucceed(() => null),
+    );
+
+  /** Takes Console's word on Enterprise; true when it changed what the agents list. */
+  const keepEnterprise = Effect.fn("LibraosGateway.keepEnterprise")(function* (
+    next: boolean | null,
+  ) {
+    if (next === null) return false;
+    const changed = next !== (yield* Ref.get(enterprise));
+    if (!changed && (yield* Ref.get(enterpriseKept))) return false;
+    yield* Ref.set(enterprise, next);
+    const kept = yield* (
+      next
+        ? fs
+            .makeDirectory(path.dirname(enterpriseFile), { recursive: true })
+            .pipe(Effect.andThen(fs.writeFileString(enterpriseFile, "")))
+        : fs.remove(enterpriseFile, { force: true })
+    ).pipe(
+      Effect.as(true),
+      Effect.catch((cause) =>
+        Effect.logWarning("LibraOS Gateway: could not keep the account's plan", { cause }).pipe(
+          Effect.as(false),
+        ),
+      ),
+    );
+    yield* Ref.set(enterpriseKept, kept);
+    return changed;
+  });
 
   const cloudForm = (route: string, params: Record<string, string>) =>
     HttpClientRequest.post(`${consoleOrigin}${route}`).pipe(
@@ -593,6 +739,20 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     ),
   );
 
+  // An Enterprise sign-in's key whose calls only a new sign-in can prove (libraos/cloud#917): a
+  // build before the device proof kept no sign-in to bind a key with, Console signed it out, or it
+  // bound another key first. A pasted key has no sign-in; another plan's rate needs no proof.
+  const needsSignInAgain = Effect.fn("LibraosGateway.needsSignInAgain")(function* (
+    account: StoredAccount | null,
+  ) {
+    if (account === null || !(yield* Ref.get(enterprise))) return false;
+    const proofKey = yield* readProofKey();
+    if (proofKey?.binding === "bound") return false;
+    if (proofKey?.binding === "taken") return true;
+    const session = yield* readDeviceSession();
+    return session === null || session.consoleUrl !== consoleOrigin;
+  }, withSecrets);
+
   const status: LibraosGateway["Service"]["status"] = Effect.gen(function* () {
     const revision = yield* Ref.get(keyRevision);
     const key = yield* readKey;
@@ -633,10 +793,44 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       agentd: yield* Ref.get(agentdSetup),
       refusal: yield* Ref.get(refusal),
       account: account === null ? null : { email: account.email, workspace: account.workspace },
+      enterprise: yield* Ref.get(enterprise),
+      ...((yield* needsSignInAgain(account)) ? { signInAgain: true } : {}),
       signIn,
       notice: lastNotice,
     };
   }).pipe(Effect.withSpan("LibraosGateway.status"));
+
+  // Antigravity · LibraOS is optional: a policy that leaves its driver out keeps the other agents.
+  const antigravityAllowed = () =>
+    policy.providers.isDriverAllowed(ProviderDriverKind.make("antigravity"));
+
+  // It holds the key itself, unlike the other agents, so a new key reaches it before its models.
+  // One that cannot take the new key is switched off rather than left on another account's key.
+  const syncAntigravityKey = (key: string) => {
+    const withKey = (enabled: boolean) =>
+      settings.updateProviderInstances((instances) => {
+        const current = instances[GATEWAY_INSTANCE_IDS.antigravity];
+        const config = current?.config as { readonly apiKey?: unknown } | undefined;
+        if (current === undefined || config?.apiKey === key) return instances;
+        return {
+          ...instances,
+          [GATEWAY_INSTANCE_IDS.antigravity]: enabled
+            ? { ...current, config: { ...config, apiKey: key } }
+            : { ...current, enabled: false },
+        };
+      });
+    return withKey(true).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning(
+          "LibraOS Gateway: Antigravity · LibraOS kept the old key; turning it off",
+          {
+            cause,
+          },
+        ).pipe(Effect.andThen(withKey(false))),
+      ),
+      Effect.asVoid,
+    );
+  };
 
   // The Gateway agents, for a key whose models are known.
   const addAgents = Effect.fn("LibraosGateway.addAgents")(function* (
@@ -647,16 +841,18 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* Ref.set(models, list);
     yield* Ref.set(modelsUnavailable, null);
     yield* Ref.set(refusal, null);
+    const split = yield* Ref.get(enterprise);
     // Before the instance, so its first probe already reads the Gateway's models.
-    yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, list)).pipe(
-      Effect.catch(storageFailure("write the Pi agent's model list")),
-    );
-    for (const { instanceId, instance } of gatewayProviderInstances(key, list, piDir)) {
+    yield* withFiles(
+      writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split)),
+    ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
+    for (const { instanceId, instance } of gatewayProviderInstances(key, list, piDir, split)) {
+      if (instanceId === GATEWAY_INSTANCE_IDS.antigravity && !antigravityAllowed()) continue;
       yield* settings
         .updateProviderInstance({ operation: "upsert", instanceId, instance })
         .pipe(Effect.catch(storageFailure("add the LibraOS Gateway agents")));
     }
-    yield* withFiles(choosePiFirstRunDefault(settings, GATEWAY_INSTANCE_IDS.pi)).pipe(
+    yield* withFiles(choosePiFirstRunDefault(settings, GATEWAY_INSTANCE_IDS.pi, stateDir)).pipe(
       Effect.catch((cause) =>
         Effect.logWarning("LibraOS Gateway: could not make Pi the default agent", { cause }),
       ),
@@ -664,6 +860,51 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* fs
       .remove(agentsPendingFile, { force: true })
       .pipe(Effect.catch(storageFailure("clear the LibraOS Gateway agents' pending state")));
+  });
+
+  // Signing in again keeps the agents as the person left them, removed, switched off or changed:
+  // those that sent the replaced key send the new one, and their models follow the Gateway's.
+  const rekeyAgents = Effect.fn("LibraosGateway.rekeyAgents")(function* (
+    previous: string,
+    key: string,
+    list: ReadonlyArray<LibraosGatewayModel> | null,
+  ) {
+    if (list !== null) {
+      yield* Ref.set(models, list);
+      yield* Ref.set(modelsUnavailable, null);
+    }
+    yield* Ref.set(refusal, null);
+    const split = yield* Ref.get(enterprise);
+    const current = (yield* settings.getSettings.pipe(
+      Effect.catch(storageFailure("read settings")),
+    )).providerInstances;
+    const sent = new Set(
+      Object.entries(current).flatMap(([id, instance]) =>
+        GATEWAY_IDS.has(id)
+          ? (instance.environment ?? [])
+              .filter((variable) => variable.value === previous)
+              .map((variable) => `${id}/${variable.name}`)
+          : [],
+      ),
+    );
+    if (list !== null && current[GATEWAY_INSTANCE_IDS.pi] !== undefined) {
+      yield* withFiles(
+        writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split)),
+      ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
+    }
+    // An opencode sending a key of its own keeps that key's models.
+    const opencodeOwn = opencodeOwnGatewayKey(current, previous) !== undefined;
+    yield* settings
+      .updateProviderInstances((instances) =>
+        withGatewayModels(
+          withSentGatewayKey(instances, sent, key),
+          list,
+          opencodeOwn ? null : list,
+          split,
+          !opencodeOwn && split,
+        ),
+      )
+      .pipe(Effect.catch(storageFailure("update the LibraOS Gateway agents")));
   });
 
   const retryFillIn = (revision: number) =>
@@ -693,10 +934,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .remove(keyFile, { force: true })
       .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));
     yield* fs.remove(agentsPendingFile, { force: true }).pipe(Effect.ignore);
+    yield* fs.remove(handedFile, { force: true }).pipe(Effect.ignore);
     yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
       Effect.catch(storageFailure("remove the Pi agent's directory")),
     );
-    yield* clearPiDefault(settings, GATEWAY_INSTANCE_IDS.pi).pipe(
+    yield* withFiles(clearFirstRunDefault(settings, GATEWAY_INSTANCE_IDS, stateDir)).pipe(
       Effect.catch(storageFailure("clear the default agent")),
     );
     yield* secrets
@@ -706,24 +948,146 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* secrets
       .remove(ACCOUNT_SECRET_NAME)
       .pipe(Effect.catch(storageFailure("remove the LibraOS account")));
+    yield* withSecrets(forgetDeviceSession()).pipe(
+      Effect.catch(storageFailure("remove the LibraOS sign-in")),
+    );
+    yield* withSecrets(forgetProofKey()).pipe(
+      Effect.catch(storageFailure("remove the LibraOS device proof key")),
+    );
     yield* Ref.set(models, null);
     yield* Ref.set(modelsUnavailable, null);
     yield* Ref.set(refusal, null);
     yield* Ref.set(agentdSetup, null);
+    yield* keepEnterprise(false);
     yield* Ref.set(notice, lastNotice);
     if (Option.isSome(gatewayMcp)) yield* gatewayMcp.value.forget(LIBRAOS_GATEWAY_MCP_ID);
     return yield* status;
   });
 
+  // Read before a sign-in replaces the connected key, so a failed one restores it; removing it
+  // would sign the person out and delete Pi's directory, its sessions with it.
+  const keepConnection = Effect.fn("LibraosGateway.keepConnection")(
+    function* (key: string) {
+      const readIfThere = (file: string) =>
+        fs
+          .exists(file)
+          .pipe(
+            Effect.flatMap((there) => (there ? fs.readFileString(file) : Effect.succeed(null))),
+          );
+      const piFiles = (yield* fs.exists(piDir))
+        ? yield* Effect.forEach(PI_FILES, (name) =>
+            readIfThere(path.join(piDir, name)).pipe(Effect.map((text) => [name, text] as const)),
+          )
+        : null;
+      const instances = (yield* settings.getSettings).providerInstances;
+      const kept: KeptConnection = {
+        key,
+        account: yield* secrets.get(ACCOUNT_SECRET_NAME),
+        enterprise: yield* Ref.get(enterprise),
+        keyFile: yield* fs.exists(keyFile),
+        handed: yield* fs.exists(handedFile),
+        pending: yield* fs.exists(agentsPendingFile),
+        instances: new Map(Object.entries(instances).filter(([id]) => GATEWAY_IDS.has(id))),
+        piFiles,
+        models: yield* Ref.get(models),
+        modelsUnavailable: yield* Ref.get(modelsUnavailable),
+        refusal: yield* Ref.get(refusal),
+        notice: yield* Ref.get(notice),
+      };
+      return kept;
+    },
+    Effect.catch(storageFailure("read the connection a new sign-in would replace")),
+  );
+
+  // Each step on its own, so one that fails still leaves the others restored.
+  const restoreConnection = Effect.fn("LibraosGateway.restoreConnection")(function* (
+    kept: KeptConnection,
+  ) {
+    const step = <A, E>(what: string, effect: Effect.Effect<A, E>) =>
+      effect.pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning(`LibraOS Gateway: could not restore ${what}`, { cause }),
+        ),
+      );
+    yield* FiberHandle.clear(modelRetry);
+    yield* FiberHandle.clear(mcpProbe);
+    yield* step(
+      "the LibraOS Gateway agents",
+      settings.updateProviderInstances((instances) =>
+        withKeptGatewayInstances(instances, kept.instances),
+      ),
+    );
+    if (kept.piFiles === null) {
+      yield* step(
+        "the Pi agent's directory",
+        Effect.gen(function* () {
+          for (const name of PI_FILES) {
+            yield* fs.remove(path.join(piDir, name), { force: true });
+            yield* fs.remove(path.join(piDir, `${name}.tmp`), { force: true });
+          }
+          if ((yield* fs.readDirectory(piDir)).length === 0) {
+            yield* fs.remove(piDir, { recursive: true });
+          }
+        }),
+      );
+    } else {
+      for (const [name, text] of kept.piFiles) {
+        const file = path.join(piDir, name);
+        yield* step(
+          `the Pi agent's ${name}`,
+          text === null
+            ? fs.remove(file, { force: true })
+            : fs
+                .writeFileString(`${file}.tmp`, text, { mode: 0o600 })
+                .pipe(Effect.andThen(fs.rename(`${file}.tmp`, file))),
+        );
+      }
+    }
+    const marker = (file: string, there: boolean) =>
+      there
+        ? fs
+            .makeDirectory(path.dirname(file), { recursive: true })
+            .pipe(Effect.andThen(fs.writeFileString(file, "")))
+        : fs.remove(file, { force: true });
+    yield* step("the agents' pending state", marker(agentsPendingFile, kept.pending));
+    yield* step("the handed key's marker", marker(handedFile, kept.handed));
+    yield* kept.keyFile
+      ? step("LibraOS Engine's key file", writeKeyFile(kept.key))
+      : step("LibraOS Engine's key file", fs.remove(keyFile, { force: true }));
+    yield* step(
+      "the LibraOS account",
+      Option.isSome(kept.account)
+        ? secrets.set(ACCOUNT_SECRET_NAME, kept.account.value)
+        : secrets.remove(ACCOUNT_SECRET_NAME),
+    );
+    yield* step(
+      "the LibraOS Gateway key",
+      secrets.set(GATEWAY_KEY_SECRET, textEncoder.encode(kept.key)),
+    );
+    const revision = yield* Ref.updateAndGet(keyRevision, (n) => n + 1);
+    yield* PubSub.publish(keyChanges, undefined);
+    yield* keepEnterprise(kept.enterprise);
+    yield* Ref.set(models, kept.models);
+    yield* Ref.set(modelsUnavailable, kept.modelsUnavailable);
+    yield* Ref.set(refusal, kept.refusal);
+    yield* Ref.set(notice, kept.notice);
+    if (kept.pending) yield* retryFillIn(revision);
+    else yield* probeMcp(kept.key);
+  });
+
   const connectKey = Effect.fn("LibraosGateway.connectKey")(function* (
     raw: string,
     account: StoredAccount | null,
+    /** A key connected here stays, as it was, if connecting this one fails. */
+    keepPrevious = false,
   ) {
     const parsed = readGatewayKey(raw);
     if ("problem" in parsed) return yield* fail(parsed.problem);
     const key = parsed.key;
     const before = yield* Ref.get(keyRevision);
-    const answer = yield* askKeyModels(key);
+    const [answer, plan] = yield* Effect.all([askKeyModels(key), askEnterprise(key)], {
+      concurrency: 2,
+    });
     if (answer.kind === "refused") return yield* fail(answer.message);
     // A device sign-in can keep its Console account while a pasted key still needs validation.
     if (answer.kind === "unavailable" && account === null) return yield* fail(answer.message);
@@ -733,11 +1097,22 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         if ((yield* Ref.get(keyRevision)) !== before) {
           return yield* fail("The connected key changed during validation. Try again.");
         }
+        // A connection that cannot be read cannot be kept: signing in again then changes nothing
+        // here, so only a confirmed first connection is removed when connecting fails.
+        const previous = keepPrevious
+          ? yield* readKey
+          : yield* readKey.pipe(Effect.orElseSucceed(() => null));
         // Unreadable counts as replaced: a rebuild costs a restart, a missed one a 401 per turn.
-        const replaced = yield* readKey.pipe(
-          Effect.map((previous) => Option.isSome(previous) && previous.value !== key),
-          Effect.orElseSucceed(() => true),
-        );
+        const replaced = previous === null || (Option.isSome(previous) && previous.value !== key);
+        const kept =
+          keepPrevious && previous !== null && Option.isSome(previous)
+            ? yield* keepConnection(previous.value)
+            : null;
+        // Defaults only for a first sign-in, or one whose agents still wait to be added.
+        const rekeyFrom = kept !== null && !kept.pending ? kept.key : null;
+        yield* fs
+          .remove(handedFile, { force: true })
+          .pipe(Effect.catch(storageFailure("forget the handed LibraOS Gateway key")));
         yield* secrets
           .set(GATEWAY_KEY_SECRET, textEncoder.encode(key))
           .pipe(Effect.catch(storageFailure("store the LibraOS Gateway key")));
@@ -748,8 +1123,16 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         yield* Effect.gen(function* () {
           yield* FiberHandle.clear(modelRetry);
           yield* FiberHandle.clear(mcpProbe);
+          // Another key can be another account's: one Console did not answer for starts unsplit.
+          yield* keepEnterprise(plan ?? (replaced ? false : null));
           yield* writeKeyFile(key);
-          if (answer.kind === "models") {
+          yield* syncAntigravityKey(key).pipe(
+            Effect.catch(storageFailure("give Antigravity · LibraOS the new key")),
+          );
+          if (rekeyFrom !== null) {
+            yield* rekeyAgents(rekeyFrom, key, answer.kind === "models" ? answer.models : null);
+            if (answer.kind === "unavailable") yield* Ref.set(modelsUnavailable, answer.message);
+          } else if (answer.kind === "models") {
             yield* addAgents(key, answer.models);
           } else {
             yield* fs
@@ -764,21 +1147,27 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           }
           yield* (
             account === null
-              ? secrets.remove(ACCOUNT_SECRET_NAME)
+              ? secrets
+                  .remove(ACCOUNT_SECRET_NAME)
+                  .pipe(Effect.andThen(withSecrets(forgetDeviceSession())))
               : secrets.set(
                   ACCOUNT_SECRET_NAME,
                   textEncoder.encode(serializeStoredAccount(account)),
                 )
           ).pipe(Effect.catch(storageFailure("store the LibraOS account")));
           yield* Ref.set(notice, null);
-          if (answer.kind === "unavailable") {
+          if (answer.kind === "unavailable" && rekeyFrom === null) {
             yield* retryFillIn(revision);
           } else {
             yield* probeMcp(key);
           }
         }).pipe(
           Effect.tapError(() =>
-            account === null ? Effect.void : removeLocal(null).pipe(Effect.ignore),
+            kept !== null
+              ? restoreConnection(kept)
+              : account === null
+                ? Effect.void
+                : removeLocal(null).pipe(Effect.ignore),
           ),
         );
         return revision;
@@ -797,12 +1186,17 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const connect: LibraosGateway["Service"]["connect"] = (raw) =>
     connectKey(raw, null).pipe(Effect.withSpan("LibraosGateway.connect"));
 
+  /**
+   * `planRevision`: the key revision for which the caller just kept a changed plan; the refresh
+   * takes it as changed and does not ask Console again, whose second answer could fail.
+   */
   const refreshConnectedModels = Effect.fn("LibraosGateway.refreshConnectedModels")(
-    function* (retryRevision: number | undefined) {
+    function* (retryRevision: number | undefined, planRevision?: number) {
       const current = yield* lock.withPermits(1)(
         Effect.gen(function* () {
           const revision = yield* Ref.get(keyRevision);
           if (retryRevision !== undefined && retryRevision !== revision) return null;
+          if (planRevision !== undefined && planRevision !== revision) return null;
           const key = yield* readKey;
           if (Option.isNone(key)) return null;
           const waiting = yield* fs.exists(agentsPendingFile);
@@ -813,7 +1207,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       if (current === null) return;
       const { key, revision, waiting } = current;
       // The Gateway can stall. Only snapshot and apply under the key lock.
-      const answer = yield* askKeyModels(key);
+      const [answer, plan] = yield* Effect.all(
+        [askKeyModels(key), planRevision === undefined ? askEnterprise(key) : Effect.succeed(null)],
+        { concurrency: 2 },
+      );
       const list = answer.kind === "models" ? answer.models : answer.kind === "refused" ? [] : null;
       const ownKey = waiting
         ? undefined
@@ -825,7 +1222,17 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       return yield* lock.withPermits(1)(
         Effect.gen(function* () {
           if ((yield* Ref.get(keyRevision)) !== revision) return;
+          const planChanged = (yield* keepEnterprise(plan)) || planRevision !== undefined;
+          const split = yield* Ref.get(enterprise);
           if (waiting && answer.kind === "unavailable") {
+            // A key kept here while the server was stopped reaches Antigravity before its models.
+            yield* syncAntigravityKey(key).pipe(
+              Effect.catch((cause) =>
+                Effect.logWarning("LibraOS Gateway: could not update Antigravity · LibraOS", {
+                  cause,
+                }),
+              ),
+            );
             yield* Ref.set(modelsUnavailable, answer.message);
             return revision;
           }
@@ -839,19 +1246,35 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
               yield* Ref.set(modelsUnavailable, null);
               yield* Ref.set(refusal, answer.kind === "refused" ? answer.message : null);
             }
+            // A plan that changed while the Gateway did not answer splits the list it gave last.
+            const known = list ?? (planChanged ? yield* Ref.get(models) : null);
+            // After a start it gave none to split: the saved lists lose what Enterprise moves.
+            if (known === null && planChanged && split) {
+              yield* settings.updateProviderInstances((instances) =>
+                withEnterpriseSavedModels(instances, key),
+              );
+              const pi = savedLibraosPiModels((yield* settings.getSettings).providerInstances);
+              if (pi !== null)
+                yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, pi));
+            }
             const snapshot = yield* settings.getSettings;
             if (
-              list !== null &&
+              known !== null &&
               snapshot.providerInstances[GATEWAY_INSTANCE_IDS.pi] !== undefined
             ) {
-              yield* withFiles(writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, list));
+              yield* withFiles(
+                writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(known, split)),
+              );
             }
             const update = (instances: typeof snapshot.providerInstances) => {
               const activeOwnKey = opencodeOwnGatewayKey(instances, key);
+              // Console's plans were read for the connected key's account, not for opencode's own key.
               return withGatewayModels(
                 instances,
-                list,
-                activeOwnKey === undefined ? list : activeOwnKey === ownKey ? ownList : null,
+                known,
+                activeOwnKey === undefined ? known : activeOwnKey === ownKey ? ownList : null,
+                split,
+                activeOwnKey === undefined && split,
               );
             };
             if (update(snapshot.providerInstances) !== snapshot.providerInstances) {
@@ -868,8 +1291,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     ),
   );
 
-  const refreshModels: LibraosGateway["Service"]["refreshModels"] = Effect.gen(function* () {
-    const revision = yield* refreshConnectedModels(undefined);
+  const refreshWith = Effect.fn("LibraosGateway.refreshWith")(function* (planRevision?: number) {
+    const revision = yield* refreshConnectedModels(undefined, planRevision);
     if (revision !== undefined) {
       yield* lock.withPermits(1)(
         Effect.gen(function* () {
@@ -879,7 +1302,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         }),
       );
     }
-  }).pipe(Effect.withSpan("LibraosGateway.refreshModels"));
+  });
+
+  const refreshModels: LibraosGateway["Service"]["refreshModels"] = refreshWith().pipe(
+    Effect.withSpan("LibraosGateway.refreshModels"),
+  );
 
   // After a refresh, which leaves the key's models; an unreachable Gateway leaves it for the next start.
   const backfillPi: LibraosGateway["Service"]["backfillPi"] = lock
@@ -898,16 +1325,18 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
             const current = yield* settings.getSettings;
             const present = current.providerInstances[GATEWAY_INSTANCE_IDS.pi] !== undefined;
             if (yield* hadPiGatewayAgent(present, piDir)) return true;
-            yield* writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, list);
+            const split = yield* Ref.get(enterprise);
+            yield* writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split));
             for (const { instanceId, instance } of gatewayProviderInstances(
               key.value,
               list,
               piDir,
+              split,
             )) {
               if (instanceId !== GATEWAY_INSTANCE_IDS.pi) continue;
               yield* settings.updateProviderInstance({ operation: "upsert", instanceId, instance });
             }
-            yield* choosePiFirstRunDefault(settings, GATEWAY_INSTANCE_IDS.pi);
+            yield* choosePiFirstRunDefault(settings, GATEWAY_INSTANCE_IDS.pi, stateDir);
             return true;
           }),
         ),
@@ -918,6 +1347,39 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         Effect.logWarning("LibraOS Gateway: could not add the Pi agent", { cause }),
       ),
       Effect.withSpan("LibraosGateway.backfillPi"),
+    );
+
+  // Once per state directory, so an agent the person removed is not given back at the next start.
+  const backfillAntigravity: LibraosGateway["Service"]["backfillAntigravity"] = lock
+    .withPermits(1)(
+      Effect.gen(function* () {
+        const marker = path.join(stateDir, "pi-gateway", ".backfilled-libraos-antigravity");
+        if (yield* fs.exists(marker)) return;
+        const key = yield* readKey;
+        // A sign-in still waiting for its agents gets Antigravity with them.
+        if (Option.isSome(key) && antigravityAllowed() && !(yield* fs.exists(agentsPendingFile))) {
+          const current = yield* settings.getSettings;
+          const id = GATEWAY_INSTANCE_IDS.antigravity;
+          const added = gatewayProviderInstances(key.value, [], piDir).find(
+            (entry) => entry.instanceId === id,
+          );
+          if (added !== undefined && current.providerInstances[id] === undefined) {
+            yield* settings.updateProviderInstance({
+              operation: "upsert",
+              instanceId: id,
+              instance: added.instance,
+            });
+          }
+        }
+        yield* fs.makeDirectory(path.dirname(marker), { recursive: true, mode: 0o700 });
+        yield* fs.writeFileString(marker, "");
+      }),
+    )
+    .pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("LibraOS Gateway: could not add the Antigravity agent", { cause }),
+      ),
+      Effect.withSpan("LibraosGateway.backfillAntigravity"),
     );
 
   // Once per state directory, so a person who later types the old name back keeps it.
@@ -937,15 +1399,43 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     Effect.withSpan("LibraosGateway.shortenNames"),
   );
 
+  // The device proof key of libraos/cloud#917; the sign-in stands whatever Console answers.
+  const bindProof = (accessToken: string, fresh: boolean) =>
+    bindProofKey({ consoleUrl: consoleOrigin, accessToken, fresh }).pipe(
+      Effect.tap((binding) =>
+        binding === "bound"
+          ? Effect.void
+          : Effect.logInfo("LibraOS Gateway: the device proof key is not bound", { binding }),
+      ),
+      withSecrets,
+      Effect.provideService(HttpClient.HttpClient, http),
+    );
+
+  // A sign-in kept by a build before the device proof binds its key at the first start.
+  const bindKeptSignIn = Effect.gen(function* () {
+    const kept = yield* readProofKey();
+    if (kept !== null && kept.binding !== "new") return;
+    const session = yield* readDeviceSession();
+    if (session === null || session.consoleUrl !== consoleOrigin) return;
+    const signIn = yield* ownSignInToken(session.consoleUrl, session, null);
+    if (signIn !== null) yield* bindProof(signIn.token, false);
+  }).pipe(
+    withSecrets,
+    Effect.provideService(HttpClient.HttpClient, http),
+    Effect.withSpan("LibraosGateway.bindKeptSignIn"),
+  );
+
   // Agents added by an older build listed the agent's whole catalog; a key changed in Console since the
   // last start shows without waiting for a manual refresh.
   yield* settings.ready.pipe(
     Effect.andThen(shortenNames),
     Effect.andThen(refreshModels),
     Effect.andThen(backfillPi),
+    Effect.andThen(backfillAntigravity),
     Effect.catch((cause) =>
       Effect.logWarning("LibraOS Gateway: startup refresh failed", { cause }),
     ),
+    Effect.andThen(bindKeptSignIn),
     Effect.forkScoped,
   );
 
@@ -1044,12 +1534,40 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       Effect.provideService(Signature.Signature, signature),
     );
 
-  // With the token: make a key and connect it, revoking it again if connecting fails, so a failed
-  // sign-in leaves nothing behind here or in LibraOS.
-  const connectWithToken = Effect.fn("LibraosGateway.connectWithToken")(function* (
-    token: string,
-    account: DeviceAccount,
+  /**
+   * Keeps this computer's sign-in, so a Cloud workspace connects with a sign-in minted from it and
+   * no browser step (libraos/cloud#896). The sign-in stands without it: workspaces then ask for one.
+   */
+  const keepSignIn = Effect.fn("LibraosGateway.keepSignIn")(function* (
+    signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>,
   ) {
+    const { email, tenantId } = signedIn.account;
+    const now = yield* Clock.currentTimeMillis;
+    yield* withSecrets(
+      !tenantId || email === ""
+        ? forgetDeviceSession()
+        : keepDeviceSession({
+            consoleUrl: consoleOrigin,
+            email: email.toLowerCase(),
+            tenantId,
+            accessToken: signedIn.token,
+            refreshToken: signedIn.refreshToken,
+            accessExpiresAt: now + signedIn.expiresInSeconds * 1000,
+          }),
+    ).pipe(
+      Effect.catch(() =>
+        Effect.logInfo("LibraOS Gateway: sign-in kept nothing for connecting Cloud workspaces"),
+      ),
+    );
+    yield* bindProof(signedIn.token, true);
+  });
+
+  // With the token: make a key and connect it, revoking it again if connecting fails, so a failed
+  // sign-in leaves nothing behind here or in LibraOS, and a key connected before stays as it was.
+  const connectWithToken = Effect.fn("LibraosGateway.connectWithToken")(function* (
+    signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>,
+  ) {
+    const { token, account } = signedIn;
     const name = gatewayKeyName(hostname);
     const request = HttpClientRequest.post(`${consoleOrigin}/v1/gateway-keys`).pipe(
       HttpClientRequest.acceptJson,
@@ -1061,9 +1579,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
     const created = parseGatewayKey(answer.body);
     if (created === null) return yield* fail("LibraOS answered with an unreadable Gateway key.");
-    const connected = yield* connectKey(created.key, { keyId: created.id, ...account }).pipe(
+    yield* connectKey(created.key, { keyId: created.id, ...account }, true).pipe(
       Effect.tapError(() => revokeInCloud(token, created.id).pipe(Effect.ignore)),
     );
+    yield* keepSignIn(signedIn);
     // The sign-in stands whatever this answers: without the key, Cloud Workers ask for one.
     yield* turnOnCloudWorkers(token).pipe(
       Effect.catchCause((cause) =>
@@ -1086,7 +1605,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         ),
       );
     }
-    return connected;
+    // Read again after the binding: the status `connectKey` answered came before it.
+    return yield* status;
   });
 
   const turnOnRelay = (token: string) =>
@@ -1122,7 +1642,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     }
     yield* cancelPending;
     const connected = Option.isSome(yield* readKey);
-    if (purpose === "connect" && connected) {
+    if (purpose === "connect" && connected && !(yield* needsSignInAgain(yield* readAccount))) {
       return yield* fail("LibraOS Gateway is already connected. Disconnect it first.");
     }
     if (purpose === "revoke" && (!connected || (yield* readAccount) === null)) {
@@ -1182,15 +1702,15 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
         // Past the token nothing is interrupted, so a Cancel never leaves a key half-connected.
         Effect.uninterruptible,
       );
-    const afterToken = (token: string, account: DeviceAccount) =>
+    const afterToken = (signedIn: Extract<TokenAnswer, { readonly _tag: "Token" }>) =>
       settle(
         purpose === "connect"
-          ? connectWithToken(token, account)
+          ? connectWithToken(signedIn)
           : purpose === "cloud"
-            ? turnOnCloudWorkers(token).pipe(Effect.andThen(status))
+            ? turnOnCloudWorkers(signedIn.token).pipe(Effect.andThen(status))
             : purpose === "relay"
-              ? turnOnRelay(token)
-              : revokeWithToken(token),
+              ? turnOnRelay(signedIn.token)
+              : revokeWithToken(signedIn.token),
       );
     const ended = (message: string) =>
       settle(
@@ -1204,7 +1724,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
 
     const flow = pollForToken(code, expiresAt).pipe(
       Effect.matchEffect({
-        onSuccess: (read) => afterToken(read.token, read.account),
+        onSuccess: afterToken,
         onFailure: (error) => ended(error.message),
       }),
       Effect.onInterrupt(() => Deferred.fail(done, fail(cancelled))),
@@ -1243,7 +1763,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const read = readCreditsAnswer(answer.status, answer.body, consoleOrigin);
     yield* recheckRefusedKey(answer.status, read);
     if ("refusal" in read) return yield* usageFailure(read);
-    return read.credits;
+    return withEnterpriseCredits(read.credits, yield* Ref.get(enterprise));
   }).pipe(Effect.withSpan("LibraosGateway.credits"));
 
   const checkout: LibraosGateway["Service"]["checkout"] = Effect.fn("LibraosGateway.checkout")(
@@ -1262,6 +1782,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   );
 
   const plans: LibraosGateway["Service"]["plans"] = Effect.gen(function* () {
+    // Before the key: an answer for a key replaced meanwhile is not kept for the new one.
+    const revision = yield* Ref.get(keyRevision);
     const key = yield* readKey;
     if (Option.isNone(key)) return null;
     const request = HttpClientRequest.get(`${consoleOrigin}/v1/plans`).pipe(
@@ -1271,7 +1793,16 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const read = readPlansAnswer(answer.status, answer.body, consoleOrigin);
     yield* recheckRefusedKey(answer.status, read);
     if ("refusal" in read) return yield* usageFailure(read);
-    return read.plans;
+    // A plan changed in Console reaches the balance at once and the agents' lists without waiting
+    // for the next start.
+    const changed = yield* lock.withPermits(1)(
+      Effect.gen(function* () {
+        if ((yield* Ref.get(keyRevision)) !== revision) return false;
+        return yield* keepEnterprise(read.enterprise);
+      }),
+    );
+    if (changed) yield* refreshWith(revision);
+    return withEnterprisePlans(read.plans, read.enterprise);
   }).pipe(Effect.withSpan("LibraosGateway.plans"));
 
   const planCheckout: LibraosGateway["Service"]["planCheckout"] = Effect.fn(
@@ -1376,7 +1907,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       return answer;
     },
   );
-  const teams = consoleTeamsClient(teamSend);
+  const teams = consoleTeamsClient(teamSend, consoleOrigin);
   const needsKey = Effect.fn("LibraosGateway.teamWrite")(function* <A>(
     effect: Effect.Effect<A, LibraosGatewayError>,
     what: string,
@@ -1410,6 +1941,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   )(function* (billingOnly, confirmExtraSeat) {
     return yield* needsKey(teams.setBillingOnly(billingOnly, confirmExtraSeat), "change your seat");
   });
+  const teamSetInviteByLink: LibraosGateway["Service"]["teamSetInviteByLink"] = Effect.fn(
+    "LibraosGateway.teamSetInviteByLink",
+  )(function* (inviteByLink) {
+    return yield* needsKey(teams.setInviteByLink(inviteByLink), "change how invites are sent");
+  });
   const newTeam: LibraosGateway["Service"]["newTeam"] = Effect.fn("LibraosGateway.newTeam")(
     function* (name) {
       return yield* needsKey(teams.newTeam(name), "open a team");
@@ -1437,6 +1973,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     keyRevision: Ref.get(keyRevision),
     refreshModels,
     backfillPi,
+    backfillAntigravity,
     shortenNames,
     signInStart,
     signInWait,
@@ -1450,14 +1987,27 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     planResets,
     teamUsage,
     usePlanReset,
-    teamAccounts: teams.accounts.pipe(Effect.withSpan("LibraosGateway.teamAccounts")),
-    teamsSummary: teams.summary.pipe(Effect.withSpan("LibraosGateway.teamsSummary")),
+    teamAccounts: Effect.all([teams.accounts, Ref.get(enterprise)]).pipe(
+      Effect.map(([answer, on]) =>
+        answer === null
+          ? null
+          : { ...answer, accounts: withEnterpriseAccount(answer.accounts, on) },
+      ),
+      Effect.withSpan("LibraosGateway.teamAccounts"),
+    ),
+    teamsSummary: Effect.all([teams.summary, Ref.get(enterprise)]).pipe(
+      Effect.map(([answer, on]) =>
+        answer === null ? null : { ...answer, rows: withEnterpriseAccount(answer.rows, on) },
+      ),
+      Effect.withSpan("LibraosGateway.teamsSummary"),
+    ),
     team: teams.team.pipe(Effect.withSpan("LibraosGateway.team")),
     teamInvite,
     teamRevokeInvite,
     teamRemoveMember,
     teamSetMemberLimit,
     teamSetBillingOnly,
+    teamSetInviteByLink,
     switchTeam,
     newTeam,
     subscribeKeyChanges: PubSub.subscribe(keyChanges),

@@ -6,9 +6,12 @@ import {
   type ProviderReplayTranscript,
   type ProviderReplayEntry as ProviderReplayEntryType,
 } from "@t3tools/contracts";
+import * as ByteSize from "effect/ByteSize";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
@@ -362,12 +365,49 @@ function makePiReplaySpawner(
   );
 }
 
+/** The recorder renames the session files live Pi wrote to this folder, which no replay host has. */
+const RECORDED_SESSION_DIR = "/pi-sessions/";
+
+const recordedSessionFileInfo: FileSystem.File.Info = {
+  type: "File",
+  mtime: Option.none(),
+  atime: Option.none(),
+  birthtime: Option.none(),
+  dev: 0n,
+  ino: Option.none(),
+  mode: 0o600,
+  nlink: Option.none(),
+  uid: Option.none(),
+  gid: Option.none(),
+  rdev: Option.none(),
+  size: ByteSize.bytes(1),
+  blksize: Option.none(),
+  blocks: Option.none(),
+};
+
+/** A resume refuses a missing session file, so stat reports the recorded ones as saved; their reads still miss. */
+const layerRecordedSessionFiles = Layer.effect(
+  FileSystem.FileSystem,
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    return FileSystem.FileSystem.of({
+      ...fileSystem,
+      stat: (path) =>
+        path.startsWith(RECORDED_SESSION_DIR)
+          ? Effect.succeed(recordedSessionFileInfo)
+          : fileSystem.stat(path),
+    });
+  }),
+);
+
 export function layer<E, R>(input: {
   readonly scenario: string;
   readonly spawner: Layer.Layer<ChildProcessSpawner.ChildProcessSpawner, E, R>;
   readonly binaryPath: string;
   readonly launchArgs: string;
   readonly environment?: ResolvedProviderInstanceEnvironment;
+  /** Replay has no Pi to write session files; the recorder leaves this off and uses the real disk. */
+  readonly recordedSessionFiles?: boolean;
 }) {
   return ProviderAdapterRegistry.layerFromAdaptersEffect(
     PiAdapterV2Driver.create({
@@ -383,6 +423,7 @@ export function layer<E, R>(input: {
     }).pipe(Effect.map((adapter) => [adapter])),
   ).pipe(
     Layer.provide(input.spawner),
+    Layer.provide(input.recordedSessionFiles === true ? layerRecordedSessionFiles : Layer.empty),
     Layer.provide(
       Layer.mergeAll(
         TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
@@ -420,6 +461,7 @@ export const PiOrchestratorReplayHarness: OrchestratorV2ProviderReplayHarness<
       scenario: transcript.scenario,
       binaryPath: "pi",
       launchArgs: metadataString(transcript, "launchArgs"),
+      recordedSessionFiles: true,
       spawner: Layer.effect(
         ChildProcessSpawner.ChildProcessSpawner,
         Effect.gen(function* () {

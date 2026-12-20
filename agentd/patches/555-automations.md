@@ -1,21 +1,27 @@
-# Automations on LibraOS Engine schedules (libraos/next#555), read side
+# Automations on LibraOS Engine schedules (libraos/next#555)
 
-- `packages/contracts/src/rpc.ts`: declare `agentd.schedules` (Engine's `schedule list`) and `agentd.scheduleAction` (disable only).
+- `packages/contracts/src/rpc.ts`: declare `agentd.schedules` (Engine's `schedule list`) and `agentd.scheduleAction` (enable, disable, run, remove).
 - `packages/contracts/src/index.ts`: export `agentdSchedules.ts`.
-- `packages/contracts/src/clientRpcPermissions.ts`: `agentd.scheduleAction` needs the operate scope, as stopping a task does.
+- `packages/contracts/src/clientRpcPermissions.ts`: `agentd.scheduleAction` needs the operate scope, as starting a task does.
 - `apps/server/src/auth/RpcAuthorization.ts`: `agentd.schedules` is a read.
 - `apps/server/src/observability/RpcInstrumentation.ts`: count both methods under `agentd`.
 - `apps/server/src/ws.ts`: route both methods to the agentd bridge.
 - `packages/client-runtime/package.json`: export `agentd/automations`.
+- `packages/shared/package.json`: export `agentdScheduleDraft` and the `testing/agentdSchedules` fixture.
+- `packages/shared/src/toolOutput.ts`: read a `schedule_draft` answer into the compact tool output, and `agentdScheduleDraftFromToolItem`.
+- `packages/client-runtime/src/work-log/threadFeed.ts`, `threadFeed.test.ts`: a `schedule_draft` item stands alone in the mobile feed, as the draft's card.
+- `apps/web/src/session-logic.ts`, `session-logic.test.ts`, `apps/web/src/components/chat/MessagesTimeline.logic.ts`, `apps/web/src/components/chat/MessagesTimeline.tsx`: the draft card's timeline row on web.
+- `apps/mobile/src/features/threads/ThreadFeed.tsx`: the draft card in the phone's thread.
+- `apps/mobile/src/Stack.tsx`: the phone's task screen, which an automation's last run opens.
 - `apps/web/src/components/settings/settingsSearch.ts`, `apps/web/src/components/settings/SettingsSidebarNav.tsx`, `apps/web/src/routeTree.gen.ts`: the Settings → Automations page, its search entry and icon.
-- `apps/web/src/components/CommandPalette.tsx`: an "Open Automations" action.
+- `apps/web/src/components/CommandPalette.tsx`: an "Open Automations" action, found by "run now" too.
 - `apps/{web,mobile}/src/i18n/translations/*.json`: the new copy.
 - `pnpm-workspace.yaml`: let `@astrojs/mdx` take `markdown-satteri` 0.4. A resolve without the lockfile, as check:changed runs for a changed `package.json`, picks mdx 8.2, which asks for 0.5. The lockfile still holds 8.1.6.
 
-Next keeps no copy of a schedule: Settings and the phone read `schedule list` each time. The only action is Disable, a person's click through the guarded `agentd.scheduleAction`; the contract and the server accept no other action, so no client turns an automation on through Next. A turned-off row shows the terminal command that turns it on (`libraos-engine schedule enable NAME`, with `--repo DIR` for a file schedule), where Engine shows the definition it would run. Enable, Run now, Delete and the chat draft card come in a later change.
+Next keeps no copy of a schedule: Settings, the phone and the chat card read `schedule list` each time. Every action is a person's click through the guarded `agentd.scheduleAction`; no MCP tool of this server reaches it, and the server neither sets nor clears the environment by which Engine refuses enable and run to an agent's session.
 
-Disable names its schedule with `--source engine|file`, and a file schedule's with `--repo`. An Engine before libraos/core#1999 knows neither `list --json` nor `--source`: the server retries a refused `list --json` without the flag, and a file schedule's Disable without `--source` (never an Engine schedule's, which could hit a same-named file one). An Engine without `schedule list` at all gets the newer-Engine notice.
+Enable is offered only for a definition shown whole. `readAgentdScheduleDefinition` and `canEnableAgentdSchedule` (packages/shared) know every field of Engine's definition; a field they don't know means no Enable, and the row shows the terminal command instead. The server decides by the same functions again before it runs `schedule enable`. Enable and Delete (and the card's Discard) send the key and the digest the person saw; a digest that is not Engine's any more comes back `stale`, nothing changes, and the client reloads the list and says the automation changed.
 
-"Where" follows Engine's `clock`: a cloud automation "Starts when this computer is on" until Engine reports `clock: cloud` (libraos/cloud#850), then "Runs while this computer is off". `ScheduledRunsNote` says the same once a cloud automation is listed, both ways in a mixed list.
+Engine refuses cloud schedules for now, so a cloud draft is shown and not offered: automations run on this computer, only while it is on. "Where" still follows Engine's `clock` for when cloud ones come (libraos/cloud#850).
 
-A last run links to `/agentd#agentd-task-<id>`, which now opens that task on the LibraOS Engine page.
+An Engine before libraos/core#1999 knows neither `list --json` nor `--source`: the server retries a refused `list --json` without the flag, and a file schedule's action without `--source` (never an Engine schedule's, which could hit a same-named file one). An Engine without `schedule list` gets the newer-Engine notice; one without `schedule add` lists, and says chat drafting needs a newer Engine.

@@ -15,8 +15,10 @@ import {
   automationStateInWords,
   cronInWords,
   cronShape,
+  cronSkippedMonthsNote,
   dueTimeInWords,
   intervalMessage,
+  scheduleActionInput,
 } from "./automations.ts";
 
 // A failed assertion must not leave later tests in another language.
@@ -179,8 +181,16 @@ describe("dueTimeInWords", () => {
 describe("automationEnableCommand", () => {
   it("names a file schedule's checkout, quoted when it needs it", () => {
     expect(automationEnableCommand({ name: "deps", source: "engine", repo: null })).toBe(
-      "libraos-engine schedule enable deps",
+      "libraos-engine schedule enable deps --source engine",
     );
+    expect(
+      automationEnableCommand({
+        name: "deps",
+        source: "engine",
+        repo: null,
+        digest: "3298b4d4aa70",
+      }),
+    ).toBe("libraos-engine schedule enable deps --source engine --digest 3298b4d4aa70");
     expect(automationEnableCommand({ name: "deps", source: "file", repo: "/work/app" })).toBe(
       "libraos-engine schedule enable deps --repo /work/app",
     );
@@ -189,7 +199,7 @@ describe("automationEnableCommand", () => {
     );
     // Engine's names can't hold these, but a pasted command must stay one literal argument anyway.
     expect(automationEnableCommand({ name: "a b;rm x", source: "engine", repo: null })).toBe(
-      "libraos-engine schedule enable 'a b;rm x'",
+      "libraos-engine schedule enable 'a b;rm x' --source engine",
     );
   });
 });
@@ -228,5 +238,68 @@ describe("German schedule words", () => {
     await setLocale("de");
     expect(cronInWords("0 9 * * 1-5", m, "de")).toBe("Montags bis freitags um 9:00");
     expect(cronInWords("0 9 * 1 *", m, "de")).toBe("Jeden Tag im Januar um 9:00");
+  });
+});
+
+describe("scheduleActionInput", () => {
+  const engine = {
+    name: "weekday-deps",
+    source: "engine",
+    repo: null,
+    digest: "3298b4d4aa70",
+    definition: [{ key: "budget", value: "30m" }],
+  } as const;
+
+  it("sends the digest shown with Enable and Delete, and none with Disable or Run now", () => {
+    for (const action of ["enable", "remove"] as const)
+      expect(scheduleActionInput(action, engine)).toEqual({
+        name: "weekday-deps",
+        action,
+        source: "engine",
+        digest: "3298b4d4aa70",
+      });
+    for (const action of ["disable", "run"] as const)
+      expect(scheduleActionInput(action, engine)).toEqual({
+        name: "weekday-deps",
+        action,
+        source: "engine",
+      });
+  });
+
+  it("sends no Enable or Delete for an Engine schedule listed without a digest", () => {
+    const unpinned = { ...engine, digest: null };
+    expect(scheduleActionInput("enable", unpinned)).toBeNull();
+    expect(scheduleActionInput("remove", unpinned)).toBeNull();
+    expect(scheduleActionInput("disable", unpinned)).not.toBeNull();
+  });
+
+  it("sends no Enable for a schedule whose definition wasn't read whole", () => {
+    const unread = { ...engine, definition: null };
+    expect(scheduleActionInput("enable", unread)).toBeNull();
+    expect(scheduleActionInput("remove", unread)).not.toBeNull();
+  });
+
+  it("names a file schedule's checkout", () => {
+    expect(
+      scheduleActionInput("enable", {
+        name: "nightly",
+        source: "file",
+        repo: "/srv/app",
+        digest: null,
+        definition: [],
+      }),
+    ).toEqual({ name: "nightly", action: "enable", source: "file", repo: "/srv/app" });
+  });
+});
+
+describe("cronSkippedMonthsNote", () => {
+  it("says months without the day are skipped, and only when one is", () => {
+    expect(cronSkippedMonthsNote("0 8 31 * *")).toBe("Months without day 31 are skipped.");
+    expect(cronSkippedMonthsNote("0 8 30 * *")).toBe("Months without day 30 are skipped.");
+    expect(cronSkippedMonthsNote("0 8 29 * *")).toBe("Months without day 29 are skipped.");
+    expect(cronSkippedMonthsNote("0 8 31 1,3,5 *")).toBeNull();
+    expect(cronSkippedMonthsNote("0 8 31 4 *")).toBe("Months without day 31 are skipped.");
+    expect(cronSkippedMonthsNote("0 8 28 * *")).toBeNull();
+    expect(cronSkippedMonthsNote("0 9 * * 1-5")).toBeNull();
   });
 });

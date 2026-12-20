@@ -49,3 +49,20 @@ The WSL probe passed on a distro profile's `T3CODE_HOME` but not its `LIBRAOS_NE
 - `apps/desktop/src/updates/DesktopUpdates.ts` — the disabled message names `LIBRAOS_NEXT_DISABLE_AUTO_UPDATE` (or the old name).
 - `apps/desktop/src/updates/DesktopUpdates.test.ts` — the message names the new variable.
 - `docs/internals/08_product-analytics.md` — `LIBRAOS_NEXT_TELEMETRY_ENABLED` beside the old name.
+
+## Round 5: the desktop's home-owner message
+
+When another server holds the desktop's home, the message said to "set a separate T3CODE_HOME". It names `LIBRAOS_NEXT_HOME` now; each locale keeps its translation, carried to the new catalog keys with the variable name replaced.
+
+- `apps/desktop/src/backend/DesktopHomeOwner.ts` — the five owner messages name `LIBRAOS_NEXT_HOME`.
+- `apps/desktop/src/backend/DesktopHomeOwner.test.ts` — every owner message names `LIBRAOS_NEXT_HOME` and not `T3CODE_HOME`.
+- `apps/desktop/src/i18n/translations/*.json` — the new keys, translations carried over.
+
+## Round 5: server messages
+
+Three server messages still told people to set a `T3CODE_` variable. They name the `LIBRAOS_NEXT_` spelling now, which the server reads first; the old name keeps working. `lnext up` and `service install` still write `T3CODE_LAN` to a new `service.env`, so a server older than 0.3.0, which reads only the old name, still honours the file after a downgrade.
+
+- `apps/server/src/policy/managedLimits.ts`, `apps/server/src/policy/managedLimits.test.ts` — "set `LIBRAOS_NEXT_HOST=127.0.0.1` in its service.env".
+- `apps/server/src/cli/automaticPort.ts` — "set `LIBRAOS_NEXT_PORT`".
+- `apps/server/src/preview/PreviewBrowserHost.ts`, `apps/server/src/preview/PreviewBrowserHost.test.ts` — the root sandbox message names `LIBRAOS_NEXT_SERVER_BROWSER_SANDBOX`.
+- `docs/user/background-service.md` — the `service.env` example uses the `LIBRAOS_NEXT_` names.

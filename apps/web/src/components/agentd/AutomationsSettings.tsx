@@ -2,6 +2,7 @@ import {
   automationEnableCommand,
   automationStateInWords,
 } from "@t3tools/client-runtime/agentd/automations";
+import { canEnableAgentdSchedule } from "@t3tools/shared/agentdScheduleDraft";
 import type { AgentdSchedule, EnvironmentId } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { useAtomValue } from "@effect/atom-react";
@@ -13,7 +14,15 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { Button } from "../ui/button";
 import { SettingsPageContainer, SettingsSection } from "../settings/settingsLayout";
 import { AgentdLoading, AgentdReadError, AgentdTimestamp } from "./AgentdPageReads";
-import { AutomationWhen, AutomationWhere, useScheduleDisable } from "./AutomationParts";
+import {
+  AutomationDefinition,
+  AutomationEnableCommand,
+  AutomationGoal,
+  AutomationWhen,
+  AutomationWhere,
+  NewerEngineNeeded,
+  useScheduleAction,
+} from "./AutomationParts";
 import { agentdTaskAnchor } from "./backgroundTasks.logic";
 import { useAgentdState } from "./WorkerReadiness";
 
@@ -59,13 +68,13 @@ export function AutomationsSettings() {
   } else {
     body = (
       <div className="space-y-3">
+        {data.canDraft ? null : <NewerEngineNeeded />}
         <ChangeNotAllowed environmentId={environmentId} />
         {data.schedules.length === 0 ? (
           <p className="text-muted-foreground">
             <T>
-              No automations yet. Add one with <code>libraos-engine schedule</code> in a terminal,
-              or as a <code>[schedules.NAME]</code> table in a repository’s{" "}
-              <code>.agentd/tasks.toml</code>.
+              No automations yet. Ask an agent in chat to set one up, such as “every weekday at 9,
+              review the open pull requests”.
             </T>
           </p>
         ) : (
@@ -91,8 +100,8 @@ export function AutomationsSettings() {
         title={gt`Automations`}
         description={
           <T>
-            Tasks LibraOS Engine starts on a schedule. You can turn one off here; turning one on is
-            done in a terminal.
+            Tasks LibraOS Engine starts on a schedule. An agent drafts one in chat; only you turn it
+            on.
           </T>
         }
       >
@@ -107,13 +116,10 @@ function ChangeNotAllowed({ environmentId }: { readonly environmentId: Environme
   if (allowed) return null;
   return (
     <p className="text-xs text-muted-foreground">
-      <T>Only someone who can run tasks here can turn automations off.</T>
+      <T>Only someone who can run tasks here can turn automations on or off.</T>
     </p>
   );
 }
-
-// Longer than this, a goal shows its first lines with a way to read the rest.
-const LONG_GOAL = 200;
 
 function AutomationRow({
   environmentId,
@@ -125,12 +131,22 @@ function AutomationRow({
   readonly refresh: () => void;
 }) {
   const resolve = useMessages();
-  const action = useScheduleDisable(environmentId, refresh);
-  const [goalOpen, setGoalOpen] = useState(false);
+  const action = useScheduleAction(environmentId, refresh);
+  // Bound to the definition the person read: a refresh that changes it asks again.
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [started, setStarted] = useState(false);
+  const busy = action.pending !== null;
   const fromFile = schedule.source === "file";
   const lastRun = schedule.lastRun;
-  const goal = schedule.goal;
-  const longGoal = goal !== null && (goal.length > LONG_GOAL || goal.split("\n").length > 2);
+  const definition = definitionKey(schedule);
+  const confirming = confirmingDelete === definition;
+  const canEnable = canEnableAgentdSchedule(schedule);
+
+  const runNow = async () => {
+    setStarted(false);
+    const result = await action.run("run", schedule);
+    if (result?.kind === "done") setStarted(true);
+  };
 
   return (
     <li
@@ -144,25 +160,8 @@ function AutomationRow({
           {automationStateInWords(schedule.state, resolve)}
         </p>
       </div>
-      {goal ? (
-        <div>
-          <p
-            className={`wrap-anywhere whitespace-pre-wrap ${longGoal && !goalOpen ? "line-clamp-2" : ""}`}
-            data-automation-goal=""
-          >
-            {goal}
-          </p>
-          {longGoal ? (
-            <button
-              type="button"
-              className="text-xs text-muted-foreground underline"
-              aria-expanded={goalOpen}
-              onClick={() => setGoalOpen((open) => !open)}
-            >
-              {goalOpen ? <T>Show less</T> : <T>Show the whole goal</T>}
-            </button>
-          ) : null}
-        </div>
+      {schedule.goal ? (
+        <AutomationGoal goal={schedule.goal} whole={action.allowed && canEnable} />
       ) : null}
       <div className="space-y-0.5 text-xs">
         <AutomationWhen
@@ -171,6 +170,7 @@ function AutomationRow({
           next={schedule.enabled && schedule.nextDue ? [schedule.nextDue] : []}
         />
         <AutomationWhere where={schedule.where} clock={schedule.clock} />
+        <AutomationDefinition fields={schedule.definition} />
         {lastRun ? (
           <p className="text-muted-foreground">
             <T>Last run:</T> {lastRun.state} · <AgentdTimestamp value={lastRun.at} />
@@ -205,26 +205,88 @@ function AutomationRow({
         {schedule.problem ? (
           <p className="wrap-anywhere text-destructive-foreground">{schedule.problem}</p>
         ) : null}
-        {schedule.enabled ? null : (
-          <p className="text-muted-foreground" data-automation-enable-command="">
-            <T>Turn it on in a terminal:</T>{" "}
-            <code className="wrap-anywhere select-all font-mono text-foreground">
-              {automationEnableCommand(schedule)}
-            </code>
-          </p>
-        )}
+        {!schedule.enabled && !(action.allowed && canEnable) ? (
+          <AutomationEnableCommand command={automationEnableCommand(schedule)} />
+        ) : null}
       </div>
-      {action.allowed && schedule.enabled ? (
+      {action.allowed ? (
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            disabled={action.pending}
-            onClick={() => void action.disable(schedule)}
-          >
-            {action.pending ? <T>Disabling…</T> : <T>Disable</T>}
-          </Button>
+          {schedule.enabled ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void action.run("disable", schedule)}
+            >
+              {action.pending === "disable" ? <T>Disabling…</T> : <T>Disable</T>}
+            </Button>
+          ) : canEnable ? (
+            <Button
+              type="button"
+              size="xs"
+              disabled={busy}
+              onClick={() => void action.run("enable", schedule)}
+            >
+              {action.pending === "enable" ? <T>Enabling…</T> : <T>Enable</T>}
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground" data-automation-not-shown="">
+              <T>Part of this automation can’t be shown here, so turn it on in a terminal.</T>
+            </span>
+          )}
+          {/* Engine refuses `schedule run` until the schedule is enabled. */}
+          {schedule.enabled ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void runNow()}
+            >
+              {action.pending === "run" ? <T>Starting…</T> : <T>Run now</T>}
+            </Button>
+          ) : null}
+          {fromFile ? null : confirming ? (
+            <>
+              <span className="text-xs">
+                <T>Delete this automation?</T>
+              </span>
+              <Button
+                type="button"
+                size="xs"
+                variant="destructive"
+                disabled={busy}
+                onClick={() => void action.run("remove", schedule)}
+              >
+                {action.pending === "remove" ? <T>Deleting…</T> : <T>Delete</T>}
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirmingDelete(null)}
+              >
+                <T>Cancel</T>
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => setConfirmingDelete(definition)}
+            >
+              <T>Delete</T>
+            </Button>
+          )}
+          {started ? (
+            <span role="status" className="text-xs text-muted-foreground">
+              <T>Started. Its run shows here shortly.</T>
+            </span>
+          ) : null}
         </div>
       ) : null}
       {action.error ? (
@@ -234,4 +296,15 @@ function AutomationRow({
       ) : null}
     </li>
   );
+}
+
+function definitionKey(schedule: AgentdSchedule): string {
+  return JSON.stringify([
+    schedule.digest,
+    schedule.definition,
+    schedule.cron,
+    schedule.timezone,
+    schedule.goal,
+    schedule.where,
+  ]);
 }

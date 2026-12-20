@@ -77,6 +77,7 @@ import { codexSkillSwitch } from "../../agentd/codexSkillSwitch.ts";
 import { makeCodexCliAuth } from "../CodexCliAuth.ts";
 import { codexUsageReader } from "./codexUsage.ts";
 import * as CodexInstallation from "../CodexInstallation.ts";
+import { makeGatewayCodex } from "../../gateway/gatewayCodex.ts";
 import * as CodexManagedTokenBroker from "../CodexManagedTokenBroker.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
@@ -204,9 +205,15 @@ export const CodexDriver: ProviderDriver<
     const installation = yield* CodexInstallation.CodexInstallation;
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
     const currentCatalog = modelCatalog.current(DRIVER_KIND);
-    const processEnv = yield* withVendorCliInstallPath(
-      yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
-    );
+    const gatewayCodex = yield* makeGatewayCodex({
+      instanceId,
+      enabled,
+      config,
+      environment: yield* withVendorCliInstallPath(
+        yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
+      ),
+    });
+    const processEnv = gatewayCodex.environment;
     const environmentHome = processEnv.CODEX_HOME;
     const homeConfig =
       !config.homePath.trim() && environmentHome?.trim()
@@ -269,6 +276,7 @@ export const CodexDriver: ProviderDriver<
     const resolveMaintenance: typeof resolveInstallation = (options) =>
       resolveInstallation(options).pipe(
         Effect.map((capabilities) => withCodexNativeLatestVersion(capabilities, httpClient)),
+        Effect.flatMap(gatewayCodex.maintenance),
       );
 
     const orchestrationAdapter = yield* createCodexAdapterV2(
@@ -286,6 +294,7 @@ export const CodexDriver: ProviderDriver<
           Effect.map((value) => value.models),
         ),
         compatibility: installation.compatibility,
+        environment: processEnv,
       },
     ).pipe(
       Effect.mapError(
@@ -314,7 +323,7 @@ export const CodexDriver: ProviderDriver<
             processEnv,
             undefined,
             gatewayKeyModels,
-          ),
+          ).pipe(Effect.flatMap(gatewayCodex.explain)),
           currentCatalog,
           (draft, catalog) =>
             stampIdentity(applyCodexModelCatalog(draft, catalog, effectiveConfig)),
@@ -506,6 +515,7 @@ export const CodexDriver: ProviderDriver<
         return authChanges(replaced).pipe(Stream.as(undefined), Stream.ignoreCause({ log: true }));
       }),
     );
+    yield* gatewayCodex.setUp(snapshot.refresh.pipe(Effect.ignoreCause({ log: true })));
     if (effectiveConfig.enabled) {
       yield* homeChanges.pipe(
         Stream.debounce(Duration.millis(250)),

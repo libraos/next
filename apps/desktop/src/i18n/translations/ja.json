@@ -43,38 +43,38 @@
   "cdfdc0abb6b43c99": "今回の起動では Windows バックエンドを使用し、次回アプリの起動時に WSL を再試行します。",
   "1d2cdba7f33a334f": "WSL バックエンドを起動できませんでした",
   "998520433c51fde6": "LibraOS Next を開けるように Windows バックエンドに切り替えます。WSL ディストリビューションを修正したら、設定 > 共有とアクセスで WSL バックエンドを再度有効にしてください。",
-  "f8ed430c977ad400": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "d909dcfc7831263b": [
+  "7cc726a2461dd420": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
+  "306e0c926d194f96": [
     "The LibraOS Next background service is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "d8758cae81417868": [
+  "aa1ba2c777792884": [
     "The LibraOS Next background service is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "e119d606e6bca373": [
+  "9e4a62634a559587": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "9c59ece9931d4598": [
+  "7183f7e00f378fdc": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
   "90ccaf218f2b1927": "画面収録を設定",
   "bec9cd92b8557fb9": "アクセシビリティを設定",
@@ -205,9 +205,8 @@
   "d0e24bc088b596e9": "参照…",
   "823f1de841139edb": "信頼できるコードのみを使用してください。",
   "bcc8af7701664bbc": "このフロントエンドと今後の変更は、接続済みの環境にアクセスし、あなたの権限でコマンドを実行できます。",
-  "913be9aaf7c9ef7c": "ご自身の責任でご使用ください。T3 Tools の責任には制限があります。",
+  "7749fa29e4ec4139": "ご自身の責任でご使用ください。LibraOS の責任には制限があります。",
   "5b9857a9cd0e7a6f": "利用規約",
-  "da5fddb339325f89": "カスタムフロントエンドガイド",
   "cb27bf7770f47446": "信頼して使用",
   "248cca9d2ff58753": "カスタムフロントエンドを利用できません",
   "8d0e24a49eef1cd1": "開発サーバーを確認してから、もう一度お試しください。",

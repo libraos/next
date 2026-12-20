@@ -31,6 +31,10 @@ import {
   ProviderTurnAnalytics,
   type ProviderTurnAnalyticsContext,
 } from "../telemetry/ProviderUsageAnalytics.ts";
+import {
+  withAgentNotAllowedFailure,
+  withAgentNotAllowedSession,
+} from "../agentd/agentNotAllowedFailure.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
@@ -532,7 +536,7 @@ export const layer: Layer.Layer<
               return [
                 yield* makeDomainEvent(input, {
                   type: "provider-session.updated",
-                  payload: input.event.providerSession,
+                  payload: withAgentNotAllowedSession(input.event.providerSession),
                 }),
               ];
             case "provider_thread.updated": {
@@ -702,7 +706,7 @@ export const layer: Layer.Layer<
               const occurredAt = yield* DateTime.now;
               const reported = (yield* agentScope.oomKilled(input.threadId))
                 ? { ...input.event.failure, message: "Killed: out of memory.", code: "oom_kill" }
-                : input.event.failure;
+                : withAgentNotAllowedFailure(input.providerInstanceId, input.event.failure);
               // A proxied CLI can drop the reset time; the hub still knows when its pool refills.
               const endpoint =
                 reported.class === "usage_limit" && reported.resetAt == null

@@ -24,6 +24,8 @@ import {
 } from "../../cloud/environmentKeys.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import { bindingProof, recordBinding } from "../../gateway/deviceProofKey.ts";
+import { insideGateway, keepHandedGatewayKey } from "../../gateway/handedGatewayKey.ts";
 import { forgetLibraosRelay } from "./libraosRelay.ts";
 import {
   adoptWorkspaceHost,
@@ -33,8 +35,9 @@ import {
 } from "./workspaceHost.ts";
 
 // `lnext relay workspace …`: what the computer that runs LibraOS Engine has run inside a cloud
-// workspace, through `workspace exec`, to make the workspace's server its own relay host. Each
-// prints one JSON line. The host token reaches `adopt` on stdin only.
+// workspace, through `workspace exec`, to make the workspace's server its own relay host and give
+// it LibraOS models. Each prints one JSON line. The host token reaches `adopt`, and the Gateway key
+// `gateway`, on stdin only.
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const printJson = (value: unknown) => Console.log(encodeJson(value));
@@ -75,7 +78,7 @@ const identityCommand = Command.make("identity", authLocationFlags).pipe(
           environmentId: yield* identity.getEnvironmentId,
           environmentKey: keys.publicKey,
         });
-        yield* printJson(answer);
+        yield* printJson({ ...answer, gateway: yield* insideGateway(stateDir) });
       }),
     ),
   ),
@@ -119,6 +122,61 @@ const adoptCommand = Command.make("adopt", authLocationFlags).pipe(
           Effect.mapError(userError),
         );
         yield* printJson({ adopted: true, hostId: adopted.hostId });
+      }),
+    ),
+  ),
+);
+
+const gatewayCommand = Command.make("gateway", authLocationFlags).pipe(
+  Command.withDescription(
+    "Keep the LibraOS Gateway key given as JSON on stdin ({key}), unless one of the person's is connected.",
+  ),
+  Command.withHandler((flags) =>
+    run(flags, (stateDir) =>
+      Effect.gen(function* () {
+        const raw = yield* Stdio.Stdio.pipe(
+          Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+        );
+        const gateway = yield* keepHandedGatewayKey({ stateDir, raw }).pipe(
+          Effect.mapError(userError),
+        );
+        yield* printJson({ gateway });
+      }),
+    ),
+  ),
+);
+
+const ProofKeyStep = Schema.Union([
+  Schema.Struct({ consoleUrl: Schema.String }),
+  Schema.Struct({ binding: Schema.Literals(["bound", "taken"]) }),
+]);
+const decodeProofKeyStep = Schema.decodeUnknownEffect(Schema.fromJsonString(ProofKeyStep));
+
+// The workspace's own sign-in stays on the computer that connected it, so binding the key this
+// server keeps takes two steps there: a proof made here, and Console's answer kept here.
+const proofKeyCommand = Command.make("proof-key", authLocationFlags).pipe(
+  Command.withDescription(
+    "Given {consoleUrl} on stdin, print a proof for binding this server's device proof key; given {binding}, keep Console's answer.",
+  ),
+  Command.withHandler((flags) =>
+    run(flags, () =>
+      Effect.gen(function* () {
+        const raw = yield* Stdio.Stdio.pipe(
+          Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+        );
+        const step = yield* decodeProofKeyStep(raw.trim()).pipe(
+          Effect.mapError(() =>
+            userError({ message: "The proof key step on stdin is unreadable." }),
+          ),
+        );
+        if ("binding" in step) {
+          yield* recordBinding(step.binding);
+          return yield* printJson({ binding: step.binding });
+        }
+        // Each key handed in is a sign-in's, which may not be the one the key was bound to.
+        yield* printJson(
+          yield* bindingProof({ consoleUrl: step.consoleUrl, fresh: false, again: true }),
+        );
       }),
     ),
   ),
@@ -171,6 +229,8 @@ export const workspaceHostCommand = Command.make("workspace").pipe(
     identityCommand,
     renewCommand,
     adoptCommand,
+    gatewayCommand,
+    proofKeyCommand,
     pairCommand,
     forgetCommand,
   ]),

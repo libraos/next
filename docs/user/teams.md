@@ -23,6 +23,15 @@ Switching replaces the key this computer uses: chats and local LibraOS Engine ta
 - **Your own account not on Team** (another plan, and nobody else in it) has nothing to manage. Settings → Teams offers **Upgrade to Team** in LibraOS Console, which makes this account the team with a seat for you.
 - **New team** opens a separate team that you manage and pay for, without a seat in it. It asks for a name, shows the price, and opens the checkout in your browser. Once it is paid, LibraOS Next switches to the new Team and opens Invite.
 
+## Generating invite links
+
+An owner can turn on **Generate invite links** under the seats in Settings → Teams (or on the Team page in LibraOS Console). Invites then give you a link to share instead of an email: after you invite people, you get a link for each address, with **Copy** and **Copy all** (one line per person: the address, a tab, the link). A link works once, for 7 days.
+
+- Each link is shown once, and anyone who has it can join as that person. Share it only with them.
+- Lost a link? Invite the address again: you get a new link and the old one stops working. Pending invites sent as links are marked **Link**.
+- Someone whose address is new to LibraOS joins straight from the link. If the address already has a LibraOS account or is in another team, LibraOS still emails them a confirmation before they join.
+- Turning the setting on or off doesn't change invites already sent. Members and Viewers don't see it.
+
 ## Who can open a team
 
-Only Team plan users can open a new team: you need to be using your own account, and it must be on Team with its payments up to date. For anyone else, New team doesn't appear in the account menu or in Settings → Teams. Switch to your own account, or upgrade it to Team, first. Teams you already manage keep working whatever your own plan is.
+Only Team and Enterprise plan users can open a new team: you need to be using your own account, and it must be on Team or Enterprise with its payments up to date. For anyone else, New team doesn't appear in the account menu or in Settings → Teams. Switch to your own account, or upgrade it to Team, first. Teams you already manage keep working whatever your own plan is.

@@ -104,8 +104,20 @@ export const LibraosTeamInvite = Schema.Struct({
   role: LibraosTeamInviteRole,
   /** RFC 3339. */
   expiresAt: Schema.String,
+  /** Not emailed: the owner sends its link themselves (libraos/cloud#886). */
+  byLink: Schema.Boolean,
 });
 export type LibraosTeamInvite = typeof LibraosTeamInvite.Type;
+
+/**
+ * An invite just sent. A link-mode invite carries its join link, which Console answers only here
+ * and only once: the app shows it to the owner and keeps it nowhere.
+ */
+export const LibraosTeamSentInvite = Schema.Struct({
+  ...LibraosTeamInvite.fields,
+  inviteUrl: Schema.NullOr(Schema.String),
+});
+export type LibraosTeamSentInvite = typeof LibraosTeamSentInvite.Type;
 
 export const LibraosTeamSeats = Schema.Struct({
   /** Seats taken: the owner's (unless billing only) and the Members'. Viewers take none. */
@@ -127,6 +139,11 @@ export const LibraosTeam = Schema.Struct({
   seats: LibraosTeamSeats,
   people: Schema.Array(LibraosTeamPerson),
   invites: Schema.Array(LibraosTeamInvite),
+  /**
+   * The owner sends invite links themselves and LibraOS emails none (libraos/cloud#886); absent
+   * from a Console that does not have the setting.
+   */
+  inviteByLink: Schema.optionalKey(Schema.Boolean),
 });
 export type LibraosTeam = typeof LibraosTeam.Type;
 
@@ -166,7 +183,7 @@ export type LibraosTeamInviteEffect = typeof LibraosTeamInviteEffect.Type;
 export const LibraosTeamInviteResult = Schema.Struct({
   effect: LibraosTeamInviteEffect,
   /** Empty for a dry run. */
-  sent: Schema.Array(LibraosTeamInvite),
+  sent: Schema.Array(LibraosTeamSentInvite),
   refused: Schema.Array(Schema.Struct({ email: Schema.String, ...LibraosTeamRefusal.fields })),
 });
 export type LibraosTeamInviteResult = typeof LibraosTeamInviteResult.Type;
@@ -199,6 +216,13 @@ export type LibraosTeamBillingOnlyInput = typeof LibraosTeamBillingOnlyInput.Typ
 
 export const LibraosTeamBillingOnlyResult = Schema.Struct({ billingOnly: Schema.Boolean });
 export type LibraosTeamBillingOnlyResult = typeof LibraosTeamBillingOnlyResult.Type;
+
+/** "I'll send invite links myself": owner only, each Team its own. */
+export const LibraosTeamInviteByLinkInput = Schema.Struct({ inviteByLink: Schema.Boolean });
+export type LibraosTeamInviteByLinkInput = typeof LibraosTeamInviteByLinkInput.Type;
+
+export const LibraosTeamInviteByLinkResult = Schema.Struct({ inviteByLink: Schema.Boolean });
+export type LibraosTeamInviteByLinkResult = typeof LibraosTeamInviteByLinkResult.Type;
 
 export const LibraosTeamSwitchInput = Schema.Struct({
   accountId: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),

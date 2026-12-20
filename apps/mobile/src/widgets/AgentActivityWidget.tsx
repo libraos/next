@@ -112,12 +112,16 @@ export function AgentActivityWidget(
   ];
 
   // The template image ignores frame/foregroundStyle applied to itself; size
-  // and tint it through a container the resizable image fills.
+  // and tint it through a container the resizable image fills. The N fills its
+  // viewBox, so 0.77 of `height` matches the label's cap height.
   const renderLogo = (height: number) => (
     <HStack
-      modifiers={[frame({ width: height * 1.5, height }), foregroundStyle(primaryForeground)]}
+      modifiers={[
+        frame({ width: height * 0.77, height: height * 0.77 }),
+        foregroundStyle(primaryForeground),
+      ]}
     >
-      <Image assetName="T3Mark" modifiers={[resizable()]} />
+      <Image assetName="NextMark" modifiers={[resizable()]} />
     </HStack>
   );
 

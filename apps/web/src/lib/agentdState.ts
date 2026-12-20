@@ -380,7 +380,7 @@ export function useAgentdWorkspaces(target: EnvironmentId | null) {
   );
 }
 
-export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
+export function useAgentdWorkspaceDefaults(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null

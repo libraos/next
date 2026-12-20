@@ -27,7 +27,6 @@ reworded message gets a new key and is judged again. What it lists today:
   product profile.
 - Translations that still say T3 Connect where the English already says "hosted relay": to be translated again.
 - `apps/mobile-nitro` copy about the T3 team and T3 account: that client does not ship (see `agentd/UPSTREAM.md`).
-- Desktop's custom-frontend notice "T3 Tools’ liability is limited": legal wording, left for the owner.
 
 Two T3 Connect sentences a person can reach in our builds now name our relay: a route paired over the relay
 "is removed when you sign out of LibraOS or switch accounts", and pairing directly "keeps working without the
@@ -38,7 +37,6 @@ relay". Source strings outside catalogs (literal names, server messages) are not
 - The `t3` command, `T3CODE_*` variables, `t3code.*` storage keys and telemetry attributes, the `t3code://` and
   `t3-thread://` link schemes, the `t3-code` theme id and the `hermes mcp login t3code` server name are unchanged.
 - `T3_PROJECT_FILE_SCHEMA_URL` (`https://t3.codes/schema/t3.json`) is an id written into users' t3.json files.
-- The rebase committer email `noreply@t3.codes`.
 
 ## Windows
 
@@ -289,7 +287,7 @@ The current per-file lines for the 2026-12-02 sync are in [the sync record](sync
 - `packages/source-control-forgejo/src/server/ForgejoPullRequestProvider.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/source-control-gitcafe/src/server/GitCafePullRequestProvider.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/source-control-github/src/server/GitHubAppSignIn.ts`: product name in sentences (messages, errors, labels or comments).
-- `packages/source-control-github/src/server/githubStackRebase.ts`: rebase committer name is AgentD Desktop (email `noreply@t3.codes` kept, see below).
+- `packages/source-control-github/src/server/githubStackRebase.ts`: rebase committer name is AgentD Desktop (the email is ours since [884](884-remaining-t3-names.md)).
 - `packages/source-control-github/src/shared/definition.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/ssh/src/auth.ts`: product name in sentences (messages, errors, labels or comments).
 - `packages/ssh/src/tunnel.ts`: remote launch script messages say AgentD Desktop server.

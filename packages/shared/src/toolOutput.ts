@@ -12,6 +12,14 @@ import {
   type AgentdHandoffOffer,
 } from "./agentdHandoffOffer.ts";
 import {
+  isAgentdScheduleDraftAnswer,
+  isAgentdScheduleDraftCall,
+  isAgentdScheduleDraftTool,
+  isAgentdToolsMoreTool,
+  readAgentdScheduleDraft,
+  type AgentdScheduleDraft,
+} from "./agentdScheduleDraft.ts";
+import {
   HTML_RENDER_TOOL_NAME,
   readHtmlRenderReference,
   type HtmlRenderReference,
@@ -70,6 +78,7 @@ interface CompactToolOutput {
   checks?: Array<{ rerun: boolean }>;
   sentMessage?: string;
   agentdHandoff?: AgentdHandoffOffer;
+  agentdScheduleDraft?: AgentdScheduleDraft;
 }
 
 function readResult(value: unknown, budget: ResultReadBudget, depth = 0): ResultEnvelope {
@@ -207,6 +216,11 @@ export function compactDynamicToolOutput(
         ? readAgentdHandoffOffer(data)
         : undefined;
     if (agentdHandoff !== undefined) output.agentdHandoff = agentdHandoff;
+    const agentdScheduleDraft =
+      !result.failed && isAgentdScheduleDraftTool(toolName)
+        ? readAgentdScheduleDraft(data)
+        : undefined;
+    if (agentdScheduleDraft !== undefined) output.agentdScheduleDraft = agentdScheduleDraft;
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -254,6 +268,11 @@ export function compactDynamicToolOutput(
   if (isAgentdOfferWrapperTool(toolName)) {
     const agentdHandoff = wrappedAgentdHandoff(value);
     if (agentdHandoff !== undefined) output.agentdHandoff = agentdHandoff;
+    // Kept only for the reader to check against the call's input: see agentdScheduleDraftFromToolItem.
+    const agentdScheduleDraft = isAgentdToolsMoreTool(toolName)
+      ? wrappedAgentdScheduleDraft(value)
+      : undefined;
+    if (agentdScheduleDraft !== undefined) output.agentdScheduleDraft = agentdScheduleDraft;
   }
   const oversized = () => encoder.encode(JSON.stringify(output)).byteLength > MAX_METADATA_BYTES;
   if (oversized()) {
@@ -291,6 +310,29 @@ function wrappedAgentdHandoff(value: unknown): AgentdHandoffOffer | undefined {
     const data = result.failed || budget.exceeded ? undefined : result.data;
     if (data !== undefined && (Predicate.isObject(data.agentdHandoff) || isAgentdOfferAnswer(data)))
       return readAgentdHandoffOffer(data);
+  }
+  return undefined;
+}
+
+function wrappedAgentdScheduleDraft(value: unknown): AgentdScheduleDraft | undefined {
+  if (Predicate.isObject(value) && (value.isError === true || value.error != null))
+    return undefined;
+  for (const block of outputBlocks(value).slice(0, MAX_CONTENT_BLOCKS)) {
+    const text = Predicate.isObject(block) ? block.text : block;
+    if (typeof text === "string" && !text.includes("cron")) continue;
+    const budget: ResultReadBudget = {
+      remainingBytes: MAX_PARSED_BYTES,
+      remainingNodes: MAX_ENVELOPE_NODES,
+      exceeded: false,
+    };
+    const result = readResult(text ?? block, budget);
+    const data = result.failed || budget.exceeded ? undefined : result.data;
+    const draft =
+      data !== undefined &&
+      (Predicate.isObject(data.agentdScheduleDraft) || isAgentdScheduleDraftAnswer(data))
+        ? readAgentdScheduleDraft(data)
+        : undefined;
+    if (draft !== undefined) return draft;
   }
   return undefined;
 }
@@ -335,6 +377,19 @@ export function agentdHandoffFromToolItem(item: {
   if (!isAgentdHandoffOfferTool(item.toolName) && !isAgentdOfferWrapperTool(item.toolName))
     return undefined;
   return compactDynamicToolOutput(item.output, item.toolName)?.agentdHandoff;
+}
+
+/**
+ * The schedule a thread's agent drafted through LibraOS Engine's MCP, from raw or wire output.
+ * Which tool ran is read from the call itself, never from what its result looks like.
+ */
+export function agentdScheduleDraftFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly input?: unknown;
+  readonly output?: unknown;
+}): AgentdScheduleDraft | undefined {
+  if (!isAgentdScheduleDraftCall(item.toolName, item.input)) return undefined;
+  return compactDynamicToolOutput(item.output, item.toolName)?.agentdScheduleDraft;
 }
 
 /** The thread-owned file `preview_recording_stop` stored for the agent. */

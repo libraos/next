@@ -69,6 +69,8 @@ vi.mock("./attachmentDownload", () => ({
   shareLocalAttachment: state.shareLocal,
 }));
 vi.mock("./saveToMediaLibrary", () => ({
+  androidMediaLibraryFolder: (video: boolean) =>
+    video ? "Movies/LibraOS Next" : "Pictures/LibraOS Next",
   mediaLibraryKind: (mimeType: string) =>
     mimeType === "image/png" ? "image" : mimeType === "video/mp4" ? "video" : null,
   saveToMediaLibrary: state.saveImage,

@@ -55,6 +55,7 @@ import { ThreadGuestPendingMessage, useThreadGuestShare } from "./ThreadGuestSha
 import { LinkRequestCard } from "./LinkRequestCard";
 import { FeedbackRequestCard } from "./FeedbackRequestCard";
 import { HandoffRequestCard } from "./HandoffRequestCard";
+import { ScheduleDraftCard } from "../engine/ScheduleDraftCard";
 import { SecretRequestCard } from "./SecretRequestCard";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import {
@@ -275,6 +276,7 @@ import {
   isContextHandoffActivityGroup,
   isLinkRequestActivityGroup,
   isFeedbackRequestActivityGroup,
+  agentdScheduleDraftOfActivityGroup,
   isHandoffRequestActivityGroup,
   isSecretRequestActivityGroup,
   type ThreadFeedEntry,
@@ -2359,6 +2361,18 @@ function renderFeedEntry(
         environmentId={props.environmentId}
         projectedItem={entry.activities[0]!.projectedItem}
         iconColor={iconSubtleColor}
+      />
+    );
+  }
+
+  const scheduleDraft =
+    entry.type === "activity-group" ? agentdScheduleDraftOfActivityGroup(entry) : undefined;
+  if (scheduleDraft !== undefined) {
+    return (
+      <ScheduleDraftCard
+        environmentId={props.environmentId}
+        threadId={props.threadId}
+        draft={scheduleDraft}
       />
     );
   }

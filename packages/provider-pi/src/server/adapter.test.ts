@@ -52,6 +52,7 @@ import { toolOutputImages, compactDynamicToolOutput } from "@t3tools/shared/tool
 import {
   makePiAdapterV2,
   PiAdapterV2Driver,
+  PiSessionFileMissingError,
   PI_PROVIDER,
   type PiAdapterV2Options,
 } from "./adapter.ts";
@@ -72,6 +73,7 @@ const decodeUserInputQuestions = Schema.decodeUnknownSync(
 );
 
 const isProviderProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
+const isPiSessionFileMissingError = Schema.is(PiSessionFileMissingError);
 const decodeJsonLine = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown));
 const encodeJsonLine = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 
@@ -231,6 +233,7 @@ const PI_COMPACTING_PROMPT_ERROR =
 
 const makeFakePiWithResponses = Effect.fnUntraced(function* (
   override?: (request: PiRpcRecord, response: PiRpcRecord) => Effect.Effect<PiRpcRecord>,
+  initialSessionFile = FAKE_SESSION_FILE,
 ) {
   const stdout = yield* Queue.unbounded<Uint8Array, Cause.Done>();
   const requests = yield* Queue.unbounded<PiRpcRecord>();
@@ -250,7 +253,7 @@ const makeFakePiWithResponses = Effect.fnUntraced(function* (
   let failFork = false;
   let vetoNewSession = false;
   let deferredLifecycle: string | undefined;
-  let sessionFile = FAKE_SESSION_FILE;
+  let sessionFile = initialSessionFile;
   let sessionGeneration = 0;
   let models: ReadonlyArray<unknown> = [];
   let isStreaming: boolean | null = null;
@@ -552,6 +555,17 @@ const makeFakePiWithResponses = Effect.fnUntraced(function* (
 });
 
 const makeFakePi: Effect.Effect<FakePi> = makeFakePiWithResponses();
+
+/** The adapter resumes only a session file Pi saved; the fake's own paths are not on disk. */
+const savedSessionFile = Effect.fnUntraced(function* (name = "saved.jsonl") {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const file = `${yield* fileSystem.makeTempDirectoryScoped()}/${name}`;
+  yield* fileSystem.writeFileString(
+    file,
+    `${JSON.stringify({ type: "session", version: 3, id: "saved" })}\n`,
+  );
+  return file;
+});
 
 const makeAdapter = Effect.fnUntraced(function* (
   fake: FakePi,
@@ -1546,13 +1560,14 @@ describe("PiAdapterV2", () => {
     "resumes a persisted session at spawn without replacing it or clearing model selection",
     () =>
       Effect.gen(function* () {
-        const original = yield* openRuntime(yield* makeFakePi);
+        const saved = yield* savedSessionFile();
+        const original = yield* openRuntime(yield* makeFakePiWithResponses(undefined, saved));
         const persisted = yield* original.runtime.ensureThread({
           threadId: THREAD_ID,
           modelSelection: modelSelection("default"),
           runtimePolicy,
         });
-        const fake = yield* makeFakePi;
+        const fake = yield* makeFakePiWithResponses(undefined, saved);
         const { runtime, takeEvent } = yield* openRuntime(
           fake,
           "default",
@@ -1560,11 +1575,11 @@ describe("PiAdapterV2", () => {
           SESSION_ID,
           undefined,
           undefined,
-          FAKE_SESSION_FILE,
+          saved,
         );
         const args = fake.lastSpawn().args;
         assert.include(args, "--session");
-        assert.equal(args[args.indexOf("--session") + 1], FAKE_SESSION_FILE);
+        assert.equal(args[args.indexOf("--session") + 1], saved);
         assert.notInclude(args, "--no-session");
         assert.notInclude(args, "--no-extensions");
         assert.include(args, "--extension");
@@ -1583,7 +1598,7 @@ describe("PiAdapterV2", () => {
         yield* Deferred.await(reading);
         yield* TestClock.adjust(Duration.millis(16_820));
         yield* fake.resolveDeferredState({
-          ...recordedIdleState(FAKE_SESSION_FILE.replace("/--workspace--/", "/--workspace--/./")),
+          ...recordedIdleState(saved.replace("/saved.jsonl", "/./saved.jsonl")),
         });
         const providerThread = yield* Fiber.join(registering);
         assert.equal(providerThread.id, persisted.id);
@@ -1607,7 +1622,8 @@ describe("PiAdapterV2", () => {
 
   it.effect("respawns without the session when Pi exits on an unusable spawn session", () =>
     Effect.gen(function* () {
-      const original = yield* openRuntime(yield* makeFakePi);
+      const saved = yield* savedSessionFile();
+      const original = yield* openRuntime(yield* makeFakePiWithResponses(undefined, saved));
       const persisted = yield* original.runtime.ensureThread({
         threadId: THREAD_ID,
         modelSelection: modelSelection("default"),
@@ -1616,7 +1632,7 @@ describe("PiAdapterV2", () => {
       // A cleared ref takes the new_session path, which must also run the recovery.
       for (const providerThread of [persisted, { ...persisted, nativeThreadRef: null }]) {
         const failed = yield* makeFakePi;
-        const replacement = yield* makeFakePi;
+        const replacement = yield* makeFakePiWithResponses(undefined, saved);
         // The transport fails stdin and events together; awaiting this orders registration after both.
         const transportDown = yield* Deferred.make<void>();
         let spawnCount = 0;
@@ -1651,7 +1667,7 @@ describe("PiAdapterV2", () => {
           SESSION_ID,
           undefined,
           undefined,
-          FAKE_SESSION_FILE,
+          saved,
         );
         assert.include(failed.lastSpawn().args, "--session");
         yield* Deferred.await(transportDown);
@@ -1663,10 +1679,10 @@ describe("PiAdapterV2", () => {
         const switched = replacement.allRequests().find((r) => r.type === "switch_session");
         if (providerThread.nativeThreadRef === null) {
           assert.isUndefined(switched);
-          assert.notEqual(resumed.nativeThreadRef?.nativeId, FAKE_SESSION_FILE);
+          assert.notEqual(resumed.nativeThreadRef?.nativeId, saved);
         } else {
-          assert.equal(switched?.sessionPath, FAKE_SESSION_FILE);
-          assert.equal(resumed.nativeThreadRef?.nativeId, FAKE_SESSION_FILE);
+          assert.equal(switched?.sessionPath, saved);
+          assert.equal(resumed.nativeThreadRef?.nativeId, saved);
         }
         yield* startTurn(runtime, resumed);
         yield* replacement.takeRequest("prompt");
@@ -1745,7 +1761,7 @@ describe("PiAdapterV2", () => {
 
   it.effect("creates a distinct native session after a failed resume", () =>
     Effect.gen(function* () {
-      const fake = yield* makeFakePi;
+      const fake = yield* makeFakePiWithResponses(undefined, yield* savedSessionFile());
       const { runtime } = yield* openRuntime(fake);
       const providerThread = yield* runtime.ensureThread({
         threadId: THREAD_ID,
@@ -1774,6 +1790,64 @@ describe("PiAdapterV2", () => {
       yield* startTurn(runtime, replacement, "default");
       yield* fake.takeRequest("prompt");
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
+  // Pi opens a missing or empty path as a new empty session under that name, which lost a
+  // thread's whole context silently. The failed resume sends the turn to the orchestrator's
+  // fresh session with the thread's history.
+  it.effect.each(["missing", "empty"] as const)(
+    "fails the resume of a saved session file that is %s instead of opening it empty",
+    (gap) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const file = yield* savedSessionFile();
+        if (gap === "missing") yield* fileSystem.remove(file);
+        else yield* fileSystem.writeFileString(file, "");
+        const fake = yield* makeFakePi;
+        const { runtime } = yield* openRuntime(
+          fake,
+          "default",
+          THREAD_ID,
+          SESSION_ID,
+          undefined,
+          undefined,
+          file,
+        );
+        assert.notInclude(fake.lastSpawn().args, "--session");
+
+        const now = yield* DateTime.now;
+        const providerThread: OrchestrationV2ProviderThread = {
+          id: ProviderThreadId.make("provider-thread-saved"),
+          driver: PI_PROVIDER,
+          providerInstanceId: PI_INSTANCE_ID,
+          providerSessionId: SESSION_ID,
+          appThreadId: THREAD_ID,
+          ownerNodeId: null,
+          nativeThreadRef: { driver: PI_PROVIDER, nativeId: file, strength: "strong" },
+          nativeConversationHeadRef: null,
+          status: "idle",
+          firstRunOrdinal: 1,
+          lastRunOrdinal: 12,
+          handoffIds: [],
+          forkedFrom: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        const error = yield* runtime.resumeThread({ providerThread }).pipe(Effect.flip);
+        assert.isTrue(isPiSessionFileMissingError(error.cause));
+        assert.deepInclude(error.cause, { sessionFile: file, empty: gap === "empty" });
+        assert.isFalse(fake.allRequests().some((request) => request.type === "switch_session"));
+
+        const replacement = yield* runtime.ensureThread({
+          threadId: THREAD_ID,
+          modelSelection: modelSelection("default"),
+          runtimePolicy,
+          existingProviderThread: { ...providerThread, nativeThreadRef: null },
+        });
+        assert.equal(replacement.id, providerThread.id);
+        assert.notEqual(replacement.nativeThreadRef?.nativeId, file);
+        assert.isTrue(fake.allRequests().some((request) => request.type === "new_session"));
+      }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
 
   it.effect("budgets legacy native history with Pi's selected model capacity", () =>
@@ -2179,7 +2253,7 @@ describe("PiAdapterV2", () => {
     Effect.gen(function* () {
       const fake = yield* makeFakePi;
       const forkFake = yield* makeFakePi;
-      const forkFile = "/fake/forked.jsonl";
+      const forkFile = yield* savedSessionFile("forked.jsonl");
       const { runtime, takeEvent } = yield* openRuntime(
         fake,
         "default",
@@ -3859,7 +3933,7 @@ describe("PiAdapterV2", () => {
 
   it.effect("rolls back a persisted thread on a fresh runtime after its session was released", () =>
     Effect.gen(function* () {
-      const previousFake = yield* makeFakePi;
+      const previousFake = yield* makeFakePiWithResponses(undefined, yield* savedSessionFile());
       const { runtime: previousRuntime } = yield* openRuntime(previousFake);
       const providerThread = yield* previousRuntime.ensureThread({
         threadId: THREAD_ID,

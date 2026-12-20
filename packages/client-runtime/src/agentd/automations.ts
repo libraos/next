@@ -1,6 +1,11 @@
 // @effect-diagnostics globalDate:off - Formats Engine's times for display in React, outside an Effect runtime.
 import { mFallback, msg, part as gtPart, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
+import type {
+  AgentdSchedule,
+  AgentdScheduleAction,
+  AgentdScheduleActionInput,
+} from "@t3tools/contracts";
 
 // Words for LibraOS Engine's automations (its schedules), shared by web and mobile so both say the
 // same. Times are formatted in the host's locale and time zone, as the rest of the app does.
@@ -252,6 +257,23 @@ export function cronInWords(cron: string, resolve: M = mFallback, locale?: strin
   }
 }
 
+// The most days each month can have; February's 29 only in a leap year.
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/**
+ * Cron skips a month without the day (31 April, 29 February outside a leap year): said beside the
+ * schedule, so "On day 31" isn't read as "the last day". Null when every month it runs in has it.
+ */
+export function cronSkippedMonthsNote(cron: string, resolve: M = mFallback): string | null {
+  const shape = cronShape(cron);
+  if (shape === null || shape.kind !== "monthly" || shape.day < 29) return null;
+  const months = shape.months ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const short = months.some(
+    (month) => (MONTH_DAYS[month - 1] ?? 31) < shape.day || (month === 2 && shape.day === 29),
+  );
+  return short ? resolve(msg`Months without day ${{ day: shape.day }} are skipped.`) : null;
+}
+
 /** One due time in this device's time zone; Engine's text is not checked to be a time. */
 export function dueTimeInWords(at: string, locale?: string, resolve: M = mFallback): string {
   const time = new Date(at);
@@ -321,16 +343,43 @@ export function automationStateInWords(state: string, resolve: M = mFallback): s
   }
 }
 
-/** The terminal command that turns a schedule on; a file schedule names its checkout. */
+/**
+ * The terminal command that turns a schedule on: a file schedule names its checkout, an Engine one
+ * the digest of the definition listed.
+ */
 export function automationEnableCommand(schedule: {
   readonly name: string;
   readonly source: "file" | "engine";
   readonly repo: string | null;
+  readonly digest?: string | null;
 }): string {
-  const repo = schedule.source === "file" && schedule.repo !== null ? schedule.repo : null;
-  return `libraos-engine schedule enable ${shellWord(schedule.name)}${repo === null ? "" : ` --repo ${shellWord(repo)}`}`;
+  const base = `libraos-engine schedule enable ${shellWord(schedule.name)}`;
+  if (schedule.source === "engine")
+    return `${base} --source engine${schedule.digest ? ` --digest ${shellWord(schedule.digest)}` : ""}`;
+  return schedule.repo === null ? base : `${base} --repo ${shellWord(schedule.repo)}`;
 }
 
 function shellWord(value: string): string {
   return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", `'\\''`)}'`;
+}
+
+/**
+ * What web and mobile send for a person's click. Enable and remove carry the digest of the
+ * definition shown, so Engine changes nothing if it changed since; an Engine schedule without
+ * one gets no such action (null), nor Enable one whose definition wasn't read whole.
+ */
+export function scheduleActionInput(
+  action: AgentdScheduleAction,
+  schedule: Pick<AgentdSchedule, "name" | "repo" | "source" | "digest" | "definition">,
+): AgentdScheduleActionInput | null {
+  const pinned = action === "enable" || action === "remove";
+  if (pinned && schedule.source === "engine" && schedule.digest === null) return null;
+  if (action === "enable" && schedule.definition === null) return null;
+  return {
+    name: schedule.name,
+    action,
+    source: schedule.source,
+    ...(schedule.repo === null ? {} : { repo: schedule.repo }),
+    ...(pinned && schedule.digest !== null ? { digest: schedule.digest } : {}),
+  };
 }

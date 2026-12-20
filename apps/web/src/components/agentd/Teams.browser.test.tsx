@@ -6,6 +6,8 @@ import {
   type LibraosGatewayPlans,
   type LibraosTeam,
   type LibraosTeamAccount,
+  type LibraosTeamInvite,
+  type LibraosTeamInviteByLinkInput,
   type LibraosTeamInviteInput,
   type LibraosTeamInviteResult,
   type LibraosTeamMemberLimitInput,
@@ -20,6 +22,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
 import { AppRoot } from "~/AppRoot";
+// The _chat layout loads ChatView lazily; importing it here keeps its first transform out of the
+// first test's timeout.
+import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { libraosTeamQueries } from "~/lib/libraosGatewayState";
 import { getRouter } from "~/router";
@@ -94,6 +99,8 @@ const account = (
   ...extra,
 });
 
+const JOIN_URL = "https://console.libraos.com/team/join?token=tok_";
+
 /** A fake Console with the team API: the person's accounts, All teams, one Team and its changes. */
 function fakeConsole(
   list: ReadonlyArray<LibraosTeamAccount>,
@@ -102,6 +109,7 @@ function fakeConsole(
     alone = false,
     canOpenTeam,
     refuseNewTeam = false,
+    inviteByLink,
   }: {
     /** The account in use has only its owner in it. */
     readonly alone?: boolean;
@@ -109,6 +117,8 @@ function fakeConsole(
     readonly canOpenTeam?: boolean;
     /** Console refuses New team (libraos/cloud#877) whatever All teams said. */
     readonly refuseNewTeam?: boolean;
+    /** The Team's "Generate invite links" (libraos/cloud#886); left out as an older Console does. */
+    readonly inviteByLink?: boolean;
   } = {},
 ) {
   const state = {
@@ -118,6 +128,9 @@ function fakeConsole(
     invites: [] as LibraosTeamInviteInput[],
     limitChanges: [] as LibraosTeamMemberLimitInput[],
     newTeams: [] as string[],
+    inviteByLink,
+    inviteByLinkChanges: [] as LibraosTeamInviteByLinkInput[],
+    pending: [] as LibraosTeamInvite[],
   };
   const current = () => state.accounts.find((a) => a.current)!;
   const summary = (): LibraosTeamsSummary => {
@@ -193,7 +206,8 @@ function fakeConsole(
               },
             ]),
       ],
-      invites: [],
+      invites: state.pending,
+      ...(state.inviteByLink === undefined ? {} : { inviteByLink: state.inviteByLink }),
     };
   };
   const answers = [
@@ -265,14 +279,29 @@ function fakeConsole(
           },
           sent: input.dryRun
             ? []
-            : input.emails.map((email, i) => ({
-                id: `inv_${i}`,
-                email,
-                role: input.role,
-                expiresAt: "2027-01-01T00:00:00Z",
-              })),
+            : input.emails.map((email, i) => {
+                const invite = {
+                  id: `inv_${state.pending.length}`,
+                  email,
+                  role: input.role,
+                  expiresAt: "2027-01-01T00:00:00Z",
+                  byLink: state.inviteByLink === true,
+                };
+                state.pending = [...state.pending, invite];
+                return {
+                  ...invite,
+                  inviteUrl: invite.byLink ? `${JOIN_URL}${i}${email.split("@")[0]}` : null,
+                };
+              }),
           refused: [],
         };
+      }),
+    ),
+    answerRpc(WS_METHODS.libraosGatewayTeamSetInviteByLink, (input: LibraosTeamInviteByLinkInput) =>
+      Effect.sync(() => {
+        state.inviteByLinkChanges.push(input);
+        state.inviteByLink = input.inviteByLink;
+        return { inviteByLink: input.inviteByLink };
       }),
     ),
     answerRpc(WS_METHODS.libraosGatewayNewTeam, (input: { readonly name: string }) =>
@@ -563,6 +592,103 @@ it("Invite prices the seats before sending, and a Viewer is free", async () => {
       confirmExtraSeat: false,
     },
   ]);
+});
+
+it("the owner sets Generate invite links; a Viewer, a Member and an older Console see no setting", async () => {
+  using _environment = installFakeEnvironment([]);
+  {
+    // A Console from before the setting.
+    using _console = fakeConsole(portfolio(2), "acc_0");
+    await using _app = await openApp("/settings/team?view=team");
+    await expectText(page.getByTestId("team-seats"), "3 of 3 seats used");
+    await expect.element(page.getByTestId("your-seat")).toBeVisible();
+    expect(page.getByTestId("invite-by-link").query()).toBeNull();
+  }
+  {
+    using _console = fakeConsole(portfolio(3), "acc_view", { inviteByLink: true });
+    await using _app = await openApp("/settings/team?view=team");
+    await expectText(page.getByTestId("team-heading"), "Viewed 1 · Your role: Viewer");
+    await expectText(page.getByTestId("team-people"), "ann@example.com");
+    expect(page.getByTestId("invite-by-link").query()).toBeNull();
+  }
+  {
+    using _console = fakeConsole(
+      [account("acc_seat", "Seat team", "member", "member")],
+      "acc_seat",
+      { inviteByLink: true },
+    );
+    await using _app = await openApp("/settings/team?view=team");
+    await expectText(page.getByTestId("team-heading"), "Seat team · Your role: Member");
+    expect(page.getByTestId("invite-by-link").query()).toBeNull();
+  }
+  using console = fakeConsole(portfolio(2), "acc_0", { inviteByLink: false });
+  await using _app = await openApp("/settings/team?view=team");
+  const setting = page.getByRole("checkbox", { name: "Generate invite links" });
+  await expect.element(setting).not.toBeChecked();
+  await expectText(
+    page.getByTestId("invite-by-link"),
+    "Invites give you a link to share instead of an email.",
+  );
+  expect(page.getByTestId("invite-links-warning").query()).toBeNull();
+  await setting.click();
+  await expect.element(setting).toBeChecked();
+  await expect
+    .poll(() => page.getByTestId("invite-links-warning").query()?.textContent)
+    .toBe(
+      "Each link is shown once, and anyone who has it can join as that person. Share it only with them.",
+    );
+  expect(console.inviteByLinkChanges).toEqual([{ inviteByLink: true }]);
+  await setting.click();
+  await expect.element(setting).not.toBeChecked();
+  expect(console.inviteByLinkChanges).toEqual([{ inviteByLink: true }, { inviteByLink: false }]);
+  expect(page.getByTestId("invite-links-warning").query()).toBeNull();
+});
+
+it("inviting with links on shows each link once, with Copy and Copy all, and keeps none", async () => {
+  using _environment = installFakeEnvironment([]);
+  using console = fakeConsole(portfolio(2), "acc_0", { inviteByLink: true });
+  using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  await using _app = await openApp("/settings/team?view=team&invite=1");
+  const form = page.getByRole("dialog", { name: "Invite people to Portfolio 01" });
+  await expectText(form, "You get a link for each person. A link works once, for 7 days.");
+  await form.getByTestId("invite-role-viewer").click();
+  await form.getByRole("textbox", { name: "Email addresses" }).fill("a@x.com, b@x.com");
+  await form.getByRole("button", { name: "Generate 2 invite links" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Invite links for Portfolio 01" });
+  await expect.element(dialog).toBeVisible();
+  await expectText(
+    dialog.getByTestId("invite-links-warning"),
+    "Each link is shown once, and anyone who has it can join as that person. Share it only with them.",
+  );
+  const rows = dialog.getByTestId("invite-link");
+  await expect
+    .poll(() => rows.all().map((row) => row.element().textContent))
+    .toEqual([`a@x.comCopy${JOIN_URL}0a`, `b@x.comCopy${JOIN_URL}1b`]);
+  // Links are not "Invited": nobody was told anything yet.
+  expect(page.getByText("Invited 2 people to Portfolio 01").query()).toBeNull();
+
+  await dialog.getByRole("button", { name: "Copy the link for b@x.com" }).click();
+  await expect.poll(() => write.mock.calls.at(-1)?.[0]).toBe(`${JOIN_URL}1b`);
+  await dialog.getByRole("button", { name: "Copy all" }).click();
+  await expect
+    .poll(() => write.mock.calls.at(-1)?.[0])
+    .toBe(`a@x.com\t${JOIN_URL}0a\nb@x.com\t${JOIN_URL}1b`);
+
+  // The pending invites say they went as links.
+  const pending = page.getByTestId("team-people").getByText("Link", { exact: true });
+  await expect.poll(() => pending.all().length).toBe(2);
+
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  // Nothing keeps a link: not the page, not storage.
+  expect(document.body.textContent).not.toContain("tok_");
+  for (const storage of [localStorage, sessionStorage]) {
+    for (let i = 0; i < storage.length; i++) {
+      expect(storage.getItem(storage.key(i)!) ?? "").not.toContain("tok_");
+    }
+  }
+  expect(console.invites.filter((invite) => !invite.dryRun)).toHaveLength(1);
 });
 
 it("a Viewer sees the team with one banner line and no controls", async () => {

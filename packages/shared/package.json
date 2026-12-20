@@ -204,6 +204,10 @@
       "types": "./src/agentdHandoffOffer.ts",
       "import": "./src/agentdHandoffOffer.ts"
     },
+    "./agentdScheduleDraft": {
+      "types": "./src/agentdScheduleDraft.ts",
+      "import": "./src/agentdScheduleDraft.ts"
+    },
     "./toolOutput": {
       "types": "./src/toolOutput.ts",
       "import": "./src/toolOutput.ts"
@@ -471,6 +475,10 @@
     "./testing/gitRepositoryEnv": {
       "types": "./src/testing/gitRepositoryEnv.ts",
       "import": "./src/testing/gitRepositoryEnv.ts"
+    },
+    "./testing/agentdSchedules": {
+      "types": "./src/testing/agentdSchedules.ts",
+      "import": "./src/testing/agentdSchedules.ts"
     },
     "./testing/longTempDir": {
       "types": "./src/testing/longTempDir.ts",

@@ -9,6 +9,7 @@ import { RELAY_SUBPROTOCOL, relayTokenProtocol } from "@t3tools/relay-session/ro
 import { SecureSession } from "@t3tools/relay-session/session";
 import type * as Undici from "undici";
 
+import { verifyDpopProof } from "@t3tools/shared/dpop";
 import { loadUndici } from "../../outboundHttp.ts";
 import { WebSocketServer, type WebSocket as WsSocket } from "ws";
 
@@ -24,8 +25,20 @@ export const TEST_SIGN_IN_TOKEN = "device-sign-in-token";
 /** The refresh token the sign-in answers with, which the Console trades for a new access token. */
 export const TEST_REFRESH_TOKEN = "device-refresh-token";
 export const TEST_USER_CODE = "BCDF-GHJK";
+/** The first Gateway key a workspace's sign-in makes here; later ones add a suffix. */
+export const TEST_WORKSPACE_GATEWAY_KEY = "lk_test-workspace-gateway-key";
 export const TEST_ACCOUNT_EMAIL = "person@example.test";
 export const TEST_ACCOUNT_TENANT_ID = "tenant-test";
+/** This computer's own sign-in (agentd-desktop), which a token exchange mints workspace ones from. */
+export const TEST_DESKTOP_SIGN_IN_TOKEN = "desktop-sign-in-token";
+export const TEST_DESKTOP_REFRESH_TOKEN = "desktop-refresh-token";
+/** The first workspace sign-in a token exchange mints here; later ones add a suffix. */
+export const TEST_MINTED_SIGN_IN_TOKEN = "minted-sign-in-token";
+export const TEST_MINTED_REFRESH_TOKEN = "minted-refresh-token";
+/** The person's own Cloud workspace, by its Console id. */
+export const TEST_CONSOLE_WORKSPACE_ID = "cws_0123456789abcdef";
+const TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange";
+const ACCESS_TOKEN_TYPE = "urn:ietf:params:oauth:token-type:access_token";
 
 export interface DeviceConnection {
   readonly mux: Multiplexer;
@@ -128,12 +141,24 @@ export const startTestRelay = async () => {
   };
   const hosts: Array<Host> = [];
   // Device sign-ins by access token; the first is TEST_SIGN_IN_TOKEN, later ones add a suffix.
-  type SignIn = { session: string; signedOut: boolean; refreshRevoked: boolean };
+  // `minted`: made by a token exchange, which mints none itself.
+  type SignIn = { session: string; signedOut: boolean; refreshRevoked: boolean; minted?: boolean };
   // The first approval answers TEST_SIGN_IN_TOKEN, which tests may also use without approving.
   const signIns = new Map<string, SignIn>([
     [TEST_SIGN_IN_TOKEN, { session: "s1", signedOut: false, refreshRevoked: false }],
+    [TEST_DESKTOP_SIGN_IN_TOKEN, { session: "desktop", signedOut: false, refreshRevoked: false }],
   ]);
-  const refreshTokens = new Map<string, string>([[TEST_REFRESH_TOKEN, TEST_SIGN_IN_TOKEN]]);
+  const refreshTokens = new Map<string, string>([
+    [TEST_REFRESH_TOKEN, TEST_SIGN_IN_TOKEN],
+    [TEST_DESKTOP_REFRESH_TOKEN, TEST_DESKTOP_SIGN_IN_TOKEN],
+  ]);
+  // POST /oauth/token (libraos/cloud#899): off answers 404, as a Console before it does.
+  let tokenExchange = false;
+  // What the next exchanges answer instead of minting, one each.
+  const exchangeAnswers: Array<{ status: number; body: unknown }> = [];
+  // Each exchange's form, as sent.
+  const exchanges: Array<Record<string, string>> = [];
+  let mints = 0;
   let approvals = 0;
   let initialRefreshToken = TEST_REFRESH_TOKEN;
   let signOuts = 0;
@@ -161,6 +186,23 @@ export const startTestRelay = async () => {
   let environmentsAnswer: Record<string, unknown> | undefined;
   // The person's plans don't include remote access: every socket closes with 4405.
   let notAllowed = false;
+  // Gateway keys made with a device sign-in, as POST /v1/gateway-keys does; null, as a Console
+  // that makes none for it, leaves the route unanswered.
+  type GatewayKey = {
+    id: string;
+    key: string;
+    name: string;
+    deviceName: string;
+    session: string;
+    revoked: boolean;
+  };
+  let gatewayKeys: Array<GatewayKey> | null = null;
+  // Device proof keys bound to a sign-in (cloud#917): the first one wins.
+  const proofKeys: Array<{ readonly session: string; readonly thumbprint: string }> = [];
+  // The status the next key deletions answer instead of revoking, as a Console that refuses them.
+  const keyDeleteAnswers: Array<number> = [];
+  // By key id: the status every deletion of that key answers instead of revoking it.
+  const keyRefusals = new Map<string, number>();
   let nextId = 0;
   const id = () => `id${String((nextId += 1))}`;
   // The Console answers each registration a new host id and token, as when a computer registers
@@ -276,6 +318,53 @@ export const startTestRelay = async () => {
         workspace: "Personal",
       });
     }
+    // The token exchange: a sign-in of its own for one of the person's workspaces, from this
+    // computer's own sign-in, answered as an approved device code is.
+    if (request.method === "POST" && request.url === "/oauth/token") {
+      const form = new URLSearchParams(await body(request));
+      exchanges.push(Object.fromEntries(form));
+      const scripted = exchangeAnswers.shift();
+      if (scripted !== undefined) return json(response, scripted.status, scripted.body);
+      if (!tokenExchange) return json(response, 404, { error: "not_found" });
+      if (form.get("grant_type") !== TOKEN_EXCHANGE_GRANT)
+        return json(response, 400, { error: "unsupported_grant_type" });
+      if (
+        form.get("client_id") !== "agentd-desktop" ||
+        form.get("subject_token_type") !== ACCESS_TOKEN_TYPE ||
+        form.getAll("audience").length !== 1
+      )
+        return json(response, 400, { error: "invalid_request" });
+      const subject = signIns.get(form.get("subject_token") ?? "");
+      if (subject === undefined || subject.signedOut || subject.minted === true)
+        return json(response, 400, { error: "invalid_grant" });
+      if (form.get("audience") !== TEST_CONSOLE_WORKSPACE_ID)
+        return json(response, 400, { error: "invalid_target" });
+      mints += 1;
+      const n = mints === 1 ? "" : `-${String(mints)}`;
+      const accessToken = `${TEST_MINTED_SIGN_IN_TOKEN}${n}`;
+      const refreshToken = `${TEST_MINTED_REFRESH_TOKEN}${n}`;
+      signIns.set(accessToken, {
+        session: `m${String(mints)}`,
+        signedOut: false,
+        refreshRevoked: false,
+        minted: true,
+      });
+      refreshTokens.set(refreshToken, accessToken);
+      response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      return response.end(
+        JSON.stringify({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          token_type: "Bearer",
+          issued_token_type: ACCESS_TOKEN_TYPE,
+          expires_in: 86400,
+          tenant_id: TEST_ACCOUNT_TENANT_ID,
+          workspace: "Personal",
+          email: TEST_ACCOUNT_EMAIL,
+          workspace_id: TEST_CONSOLE_WORKSPACE_ID,
+        }),
+      );
+    }
     // Signing a device out revokes the host it registered, as on the Console's Devices page.
     if (request.method === "POST" && request.url === "/v1/device/sign-out") {
       // A sign-in already out is answered 204 again, as the Console does; an unknown token is 401.
@@ -380,6 +469,61 @@ export const startTestRelay = async () => {
         JSON.stringify({ host_id: made.id, host_token: made.token, name: "computer" }),
       );
     }
+    if (
+      gatewayKeys !== null &&
+      request.method === "POST" &&
+      request.url === "/v1/device/proof-key"
+    ) {
+      const signIn = signInOf(request);
+      if (signIn === undefined) return json(response, 401, { error: "unauthorized" });
+      const proof = verifyDpopProof({
+        proof: request.headers.dpop as string | undefined,
+        method: "POST",
+        url: `http://127.0.0.1:${String((server.address() as NodeNet.AddressInfo).port)}/v1/device/proof-key`,
+        // The fake checks the key, method, URL and signature, not the clock.
+        nowEpochSeconds: 0,
+        maxAgeSeconds: Number.MAX_SAFE_INTEGER,
+      });
+      if (!proof.ok) return json(response, 400, { error: "invalid_dpop" });
+      const bound = proofKeys.find((each) => each.session === signIn.session);
+      if (bound !== undefined && bound.thumbprint !== proof.thumbprint)
+        return json(response, 409, { error: "proof_key_bound" });
+      if (bound === undefined)
+        proofKeys.push({ session: signIn.session, thumbprint: proof.thumbprint });
+      return json(response, 200, { bound: true });
+    }
+    if (gatewayKeys !== null && request.url?.startsWith("/v1/gateway-keys")) {
+      const signIn = signInOf(request);
+      if (signIn === undefined) return json(response, 401, { error: "unauthorized" });
+      if (request.method === "POST" && request.url === "/v1/gateway-keys") {
+        const spec = JSON.parse(await body(request)) as { name: string; device_name: string };
+        const n = gatewayKeys.length === 0 ? "" : `-${String(gatewayKeys.length + 1)}`;
+        const made: GatewayKey = {
+          id: `gk${String(gatewayKeys.length + 1)}`,
+          key: `${TEST_WORKSPACE_GATEWAY_KEY}${n}`,
+          name: spec.name,
+          deviceName: spec.device_name,
+          session: signIn.session,
+          revoked: false,
+        };
+        gatewayKeys.push(made);
+        // Console's hint: the key's first characters, which its API keys page shows.
+        const hint = made.key.slice(0, 9);
+        return json(response, 201, { id: made.id, key: made.key, hint, name: made.name });
+      }
+      const match = /^\/v1\/gateway-keys\/([^/]+)$/.exec(request.url);
+      const found = gatewayKeys.find(
+        (each) => each.id === decodeURIComponent(match?.[1] ?? "") && !each.revoked,
+      );
+      if (request.method === "DELETE" && match !== null) {
+        const refused =
+          keyRefusals.get(decodeURIComponent(match[1] ?? "")) ?? keyDeleteAnswers.shift();
+        if (refused !== undefined) return json(response, refused, { error: "refused" });
+        if (found === undefined) return json(response, 404, { error: "not_found" });
+        found.revoked = true;
+        return response.writeHead(204).end();
+      }
+    }
     const host = activeHost(bearer(request));
     if (host === undefined) return response.writeHead(401).end();
     if (request.method === "POST" && request.url === "/relay/v1/devices") {
@@ -467,7 +611,27 @@ export const startTestRelay = async () => {
     /** Whether the workspace's host is revoked (or none was registered), and sign-outs done. */
     hostRevoked: () => workspaceHost()?.revoked !== false,
     signOuts: () => signOuts,
+    /** Makes POST /v1/gateway-keys answer a key for a signed-in device, as Console does. */
+    makeGatewayKeys: () => void (gatewayKeys ??= []),
+    /** Each Gateway key made, with the request that named it, and whether it was revoked. */
+    gatewayKeys: () => [...(gatewayKeys ?? [])],
+    /** Each sign-in's bound device proof key, by its RFC 7638 thumbprint. */
+    proofKeys: () => [...proofKeys],
+    /** The next key deletions answer these statuses, one each, and revoke nothing. */
+    refuseGatewayKeyDeletes: (...statuses: ReadonlyArray<number>) =>
+      void keyDeleteAnswers.push(...statuses),
+    /** Every deletion of this key answers `status` and revokes nothing. */
+    refuseGatewayKeyDelete: (id: string, status: number) => void keyRefusals.set(id, status),
     rotateRefreshTokens: (on: boolean) => void (refreshRotates = on),
+    /** Answers POST /oauth/token, minting a workspace's sign-in, as Console with cloud#899 does. */
+    exchangeTokens: (on: boolean) => void (tokenExchange = on),
+    /** The next exchanges answer these, one each, and mint nothing. */
+    answerExchanges: (...answers: ReadonlyArray<{ status: number; body: unknown }>) =>
+      void exchangeAnswers.push(...answers),
+    /** Each token exchange's form fields, as sent. */
+    exchanges,
+    /** Whether the sign-in with this access token is signed out. */
+    signedOut: (accessToken: string) => signIns.get(accessToken)?.signedOut === true,
     refreshTrades: () => refreshTrades,
     /** The account's active computers. */
     activeHosts: () =>
