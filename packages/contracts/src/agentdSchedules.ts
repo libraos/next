@@ -11,6 +11,16 @@ export const AgentdScheduleName = Schema.String.check(
 );
 export type AgentdScheduleName = typeof AgentdScheduleName.Type;
 
+/**
+ * A definition's short digest: Engine's, whose `enable --digest` enables only the one the person
+ * read, or for a task file's schedule the server's own, checked by the server alone.
+ */
+export const AgentdScheduleDigest = Schema.String.check(Schema.isPattern(/^[0-9a-f]{6,64}$/));
+
+/** One field of a schedule's definition, under Engine's own name (`precheck`, `accept`, …). */
+export const AgentdScheduleField = Schema.Struct({ key: Schema.String, value: Schema.String });
+export type AgentdScheduleField = typeof AgentdScheduleField.Type;
+
 export const AgentdScheduleRun = Schema.Struct({
   handoff: Schema.NullOr(AgentdHandoffId),
   /** The run's task state, or why it was skipped (`skipped_missed`, …), in Engine's words. */
@@ -43,6 +53,16 @@ export const AgentdSchedule = Schema.Struct({
   repo: Schema.NullOr(Schema.String),
   /** Why its runs are skipped, in Engine's words. */
   problem: Schema.NullOr(Schema.String),
+  /**
+   * The definition as listed: Engine's for its own schedule, this server's for a file one read
+   * whole; null from an Engine without digests or a file definition not read whole.
+   */
+  digest: Schema.NullOr(AgentdScheduleDigest),
+  /**
+   * The rest of what Enable approves, beyond the fields above; null when Engine listed no
+   * definition or one this app can't show all of, so an Engine schedule offers no Enable.
+   */
+  definition: Schema.NullOr(Schema.Array(AgentdScheduleField)),
 });
 export type AgentdSchedule = typeof AgentdSchedule.Type;
 
@@ -50,6 +70,8 @@ export const AgentdSchedules = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("listed"),
     schedules: Schema.Array(AgentdSchedule),
+    /** Engine has `schedule add`, which an agent's `schedule_draft` needs. */
+    canDraft: Schema.Boolean,
   }),
   /** An Engine without `schedule list`. */
   Schema.Struct({ state: Schema.Literal("engine-too-old") }),
@@ -59,11 +81,8 @@ export const AgentdSchedules = Schema.Union([
 ]);
 export type AgentdSchedules = typeof AgentdSchedules.Type;
 
-/**
- * Disable only: turning an automation on, running or removing one is done at a terminal for now,
- * where Engine shows the definition it would run.
- */
-export const AgentdScheduleAction = Schema.Literal("disable");
+/** Each one a person's click; Engine refuses enable and run to an agent session. */
+export const AgentdScheduleAction = Schema.Literals(["enable", "disable", "run", "remove"]);
 export type AgentdScheduleAction = typeof AgentdScheduleAction.Type;
 
 export const AgentdScheduleActionInput = Schema.Struct({
@@ -73,6 +92,8 @@ export const AgentdScheduleActionInput = Schema.Struct({
   repo: Schema.optionalKey(Schema.String),
   /** Which schedule, when a task file and Engine both have the name. */
   source: Schema.optionalKey(AgentdScheduleSource),
+  /** With enable or remove: the definition the person read; nothing is done if it changed since. */
+  digest: Schema.optionalKey(AgentdScheduleDigest),
 });
 export type AgentdScheduleActionInput = typeof AgentdScheduleActionInput.Type;
 
@@ -81,6 +102,8 @@ export const AgentdScheduleActionResult = Schema.Union([
     kind: Schema.Literal("done"),
     nextDue: Schema.NullOr(Schema.String),
   }),
+  /** The digest sent is not Engine's any more: nothing changed; the client lists it again. */
+  Schema.Struct({ kind: Schema.Literal("stale"), message: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("error"), message: Schema.String }),
 ]);
 export type AgentdScheduleActionResult = typeof AgentdScheduleActionResult.Type;

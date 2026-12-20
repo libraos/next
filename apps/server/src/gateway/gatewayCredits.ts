@@ -336,18 +336,68 @@ function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
   };
 }
 
-export type PlansAnswer = { readonly plans: LibraosGatewayPlans | null } | UsageRefusal;
+export type PlansAnswer =
+  | {
+      readonly plans: LibraosGatewayPlans | null;
+      /** The account, or a member's team, is on Enterprise; older Consoles never say so. */
+      readonly enterprise: boolean;
+    }
+  | UsageRefusal;
 
 export function readPlansAnswer(
   status: number,
   body: unknown,
   origin: string = LIBRAOS_CLOUD_ORIGIN,
 ): PlansAnswer {
-  if (status >= 200 && status < 300) return { plans: parsePlans(body, origin) };
-  if (status === 404 || status === 501) return { plans: null };
+  if (status >= 200 && status < 300)
+    return {
+      plans: parsePlans(body, origin),
+      enterprise: isRecord(body) && body.enterprise === true,
+    };
+  if (status === 404 || status === 501) return { plans: null, enterprise: false };
   return (
     missingBudgetScope(status, body) ?? { refusal: cloudRefusal(status, body, "read the plans") }
   );
+}
+
+/** What the app names the plan of an account Console's plans say is on Enterprise. */
+const ENTERPRISE_PLAN_NAME = "Enterprise";
+
+/** The plans with the account's own named Enterprise, when it is on it; the others as sold. */
+export function withEnterprisePlans(
+  plans: LibraosGatewayPlans | null,
+  enterprise: boolean,
+): LibraosGatewayPlans | null {
+  if (plans === null || !enterprise) return plans;
+  const current =
+    plans.plans.find((plan) => plan.id === plans.current) ??
+    plans.plans.find((plan) => plan.state === "current");
+  return {
+    ...plans,
+    plans: plans.plans.map((plan) =>
+      plan === current ? { ...plan, name: ENTERPRISE_PLAN_NAME } : plan,
+    ),
+  };
+}
+
+/** The balance with its plan named Enterprise, the owner's or a member's, when it is on it. */
+export function withEnterpriseCredits(
+  credits: LibraosGatewayCredits | null,
+  enterprise: boolean,
+): LibraosGatewayCredits | null {
+  if (credits === null || credits.plan === null || !enterprise) return credits;
+  return "member" in credits
+    ? { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } }
+    : { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } };
+}
+
+/** The current account's row named Enterprise, when it is on it; other accounts as Console says. */
+export function withEnterpriseAccount<
+  A extends { readonly current: boolean; readonly plan: string },
+>(rows: ReadonlyArray<A>, enterprise: boolean): ReadonlyArray<A> {
+  return enterprise
+    ? rows.map((row) => (row.current ? { ...row, plan: ENTERPRISE_PLAN_NAME } : row))
+    : rows;
 }
 
 const isTime = (value: unknown): value is string =>

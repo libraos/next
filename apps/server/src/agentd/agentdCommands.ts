@@ -75,6 +75,12 @@ function scheduleName(value: string): string {
   return value;
 }
 
+function scheduleDigest(value: string): string {
+  if (!/^[0-9a-f]{6,64}$/.test(value))
+    throw new AgentdArgumentError({ message: "not a LibraOS Engine automation digest" });
+  return value;
+}
+
 const APP_SESSION = "agentd-new";
 
 const AGE_RECIPIENT = /^age1[02-9ac-hj-np-z]{58}$/;
@@ -538,16 +544,27 @@ export const agentdArgs = {
   ],
   schedules: () => ["schedule", "list", "--json"],
   schedulesBare: () => ["schedule", "list"],
-  // No --force or session: Engine holds a person's click to its rules, as at a terminal.
-  scheduleDisable: (
+  scheduleHelp: () => ["schedule", "--help"],
+  // No --force or session: Engine holds a person's click to its rules on who enables, as at a
+  // terminal, and refuses enable and run to an agent session.
+  // `--digest` pins enable to the definition the person read (libraos/core#1999).
+  scheduleAction: (
+    action: "enable" | "disable" | "run" | "remove",
     name: string,
-    which: { readonly repo?: string | undefined; readonly source?: "file" | "engine" | undefined },
+    which: {
+      readonly repo?: string | undefined;
+      readonly source?: "file" | "engine" | undefined;
+      readonly digest?: string | undefined;
+    },
   ) => [
     "schedule",
-    "disable",
+    action,
     scheduleName(name),
     ...(which.repo === undefined ? [] : ["--repo", absolute(which.repo)]),
     ...(which.source === undefined ? [] : ["--source", which.source]),
+    ...((action !== "enable" && action !== "remove") || which.digest === undefined
+      ? []
+      : ["--digest", scheduleDigest(which.digest)]),
   ],
   enrolWorker: (server: string) => [
     "worker",

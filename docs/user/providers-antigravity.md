@@ -29,6 +29,8 @@ Choose **Sign-in method** in the Antigravity instance settings:
 
 API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Google env vars do not override the instance's configured method.
 
+Signing in to LibraOS adds **Antigravity · LibraOS**: a separate instance that uses your LibraOS key as its Gemini API key and sends requests to LibraOS Gateway. It keeps its own profile, so your Google-account instance and `~/.gemini` stay as they are. If your LibraOS plan does not allow a model in Antigravity, the turn stops with LibraOS's message saying which agent to use.
+
 ## Models, planning, and goals
 
 - Models (including Claude and GPT when included in your plan) and thinking levels come from your Antigravity account.

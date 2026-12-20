@@ -46,7 +46,15 @@ export function parseDeviceCode(
 }
 
 export type TokenAnswer =
-  | { readonly _tag: "Token"; readonly token: string; readonly account: DeviceAccount }
+  | {
+      readonly _tag: "Token";
+      readonly token: string;
+      readonly account: DeviceAccount;
+      /** Empty when Console gave none. */
+      readonly refreshToken: string;
+      /** Console's `expires_in`, or an hour when it named none. */
+      readonly expiresInSeconds: number;
+    }
   | { readonly _tag: "Pending" }
   | { readonly _tag: "SlowDown" }
   | {
@@ -61,6 +69,7 @@ export function readTokenAnswer(status: number, body: unknown): TokenAnswer {
     const token = text(body.access_token);
     if (token) {
       const tenantId = text(body.tenant_id);
+      const expires = Number(body.expires_in);
       return {
         _tag: "Token",
         token,
@@ -69,6 +78,8 @@ export function readTokenAnswer(status: number, body: unknown): TokenAnswer {
           workspace: text(body.workspace),
           ...(tenantId === "" ? {} : { tenantId }),
         },
+        refreshToken: text(body.refresh_token),
+        expiresInSeconds: Number.isFinite(expires) && expires > 0 ? expires : 3600,
       };
     }
   }

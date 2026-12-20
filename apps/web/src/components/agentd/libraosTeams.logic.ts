@@ -3,6 +3,7 @@ import type {
   LibraosTeamAccount,
   LibraosTeamGroup,
   LibraosTeamInviteRole,
+  LibraosTeamSentInvite,
   LibraosTeamSummaryRow,
   LibraosTeamsSummary,
 } from "@t3tools/contracts";
@@ -64,7 +65,8 @@ export const showsTeamSpend = (row: Pick<LibraosTeamSummaryRow, "role">): boolea
 
 /**
  * Whether the person may open a new team: Console's `can_open_team` on All teams (libraos/cloud#877),
- * else its rule read from the account in use: their own, as its owner, on Team and paid up.
+ * else its rule read from the account in use: their own, as its owner, on Team and paid up. The app
+ * names a Team account on Enterprise so (cloud#903), and Enterprise keeps Team's features.
  */
 export function canOpenTeam(
   current: Pick<LibraosTeamAccount, "group" | "role" | "plan" | "status"> | null,
@@ -75,7 +77,7 @@ export function canOpenTeam(
     current !== null &&
     current.group === "own" &&
     current.role === "owner" &&
-    /\bteams?\b/i.test(current.plan) &&
+    /\b(teams?|enterprise)\b/i.test(current.plan) &&
     current.status !== "payment_failed"
   );
 }
@@ -146,9 +148,15 @@ export const looksLikeEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.te
 export function inviteButtonLabel(
   role: LibraosTeamInviteRole,
   addresses: number,
+  byLink: boolean,
   resolve: MessageResolver = m,
 ): string {
   const count = Math.max(addresses, 1);
+  if (byLink) {
+    return resolve(
+      msg`${plural({ count }, { "=1": "Generate invite link", other: part`Generate ${{ count }} invite links` })}`,
+    );
+  }
   return role === "viewer"
     ? resolve(
         msg`${plural({ count }, { "=1": "Invite as Viewer", other: part`Invite ${{ count }} as Viewers` })}`,
@@ -156,6 +164,17 @@ export function inviteButtonLabel(
     : resolve(
         msg`${plural({ count }, { "=1": "Invite as Member", other: part`Invite ${{ count }} as Members` })}`,
       );
+}
+
+/** Copy all in the links view: one "email<TAB>link" line for each invite that has its link. */
+export function inviteLinksText(
+  invites: ReadonlyArray<Pick<LibraosTeamSentInvite, "email" | "inviteUrl">>,
+): string {
+  return invites
+    .flatMap((invite) =>
+      invite.inviteUrl === null ? [] : [`${invite.email}\t${invite.inviteUrl}`],
+    )
+    .join("\n");
 }
 
 /** Who to welcome to All teams on their first sign-in with 2+ Teams: once per email, per browser. */

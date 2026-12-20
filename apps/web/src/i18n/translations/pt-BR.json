@@ -2767,6 +2767,7 @@
   "43930b29acfca6f4": ["De segunda a sexta às ", ["time"]],
   "86d9a1a2f5d2a841": ["Toda semana: ", ["days"], ", às ", ["time"]],
   "a902cb225bf9509a": ["No dia ", ["day"], " de todo mês às ", ["time"]],
+  "2fd85db867bb9ef3": ["Meses sem o dia ", ["day"], " são pulados."],
   "9c2b4531b541e1d6": "Desconhecido",
   "b33170f529f000d0": "Este computador",
   "4a0d961c6042952b": "Só executa com este computador ligado",
@@ -3610,20 +3611,20 @@
   "bc5b3e98befaf0e5": ["O ambiente ", ["environmentId"], " está offline."],
   "a73d2c3ed489108b": ["O ambiente ", ["environmentId"], " está bloqueado."],
   "c1600e511e771dce": ["O ambiente ", ["environmentId"], " não está conectado."],
-  "90164b8a5bf68c9f": [
-    "Não foi possível confirmar que o servidor voltou em t3@",
+  "fe4e9f42fe2b589a": [
+    "Não foi possível confirmar que o servidor voltou em LibraOS Next ",
     ["version"],
     ". Reconecte para verificar o resultado da atualização."
   ],
-  "0c081aa150cccda2": [
-    "A atualização t3@",
+  "5b4529e93367a817": [
+    "A atualização LibraOS Next ",
     ["version"],
     " terminou antes de o servidor aceitar a reinicialização."
   ],
   "a21dc78925a16ea3": "O app para desktop voltou sem instalar a atualização preparada.",
-  "a39fc2719a7760d6": ["A atualização t3@", ["version"], " foi aplicada."],
-  "94a4108f41bb9fa7": ["A atualização t3@", ["version"], " foi revertida."],
-  "b0e78051d0f50f7d": ["A atualização t3@", ["version"], " falhou."],
+  "5dcb7d15751ad236": ["A atualização LibraOS Next ", ["version"], " foi aplicada."],
+  "1b0155a2cc7e039a": ["A atualização LibraOS Next ", ["version"], " foi revertida."],
+  "5214e4349dda1442": ["A atualização LibraOS Next ", ["version"], " falhou."],
   "271334d88b8554f9": "Falha ao atualizar o servidor.",
   "65a0c52354e19a48": [
     "Esta build ",
@@ -6810,6 +6811,9 @@
   "730483f0d07d3c11": "O editor de mensagens está ocupado; tente novamente quando estiver pronto.",
   "271a3606de81e9f3": "Mensagens de apps precisam de uma thread iniciada.",
   "94dd8557c6472b2a": "Não foi possível enviar a mensagem do app.",
+  "811db0999f1f2784": "O modelo escolhido não está disponível no seu workspace na nuvem agora, então sua mensagem não foi enviada. Escolha um modelo e envie de novo.",
+  "6ecb8179f1887b69": "O modelo escolhido não está disponível nessa máquina agora, então sua mensagem não foi enviada. Escolha um modelo e envie de novo.",
+  "6526628c1a28d2a6": "O rascunho mudou enquanto esta mensagem era preparada. Revise e envie novamente.",
   "a3bf0c85c10be78d": "Chats paralelos não podem iniciar chats paralelos.",
   "809d0e3585ae77f9": "Threads de subagentes não podem iniciar chats paralelos.",
   "2bf8fbd744403f7e": "Os chats paralelos ainda não estão prontos. Tente novamente em instantes.",
@@ -8017,7 +8021,7 @@
   "ec8df24926ead85a": ["Falha ao atualizar ", ["serverLabel"]],
   "29a18fcd5f9d57b0": [["serverLabel"], " atualizado"],
   "4b827101f8a6eebf": ["App para desktop reaberto na versão ", ["version"], "."],
-  "a3bb3a0a88263cca": ["Reconectado em t3@", ["version"], "."],
+  "2059cdd50370a9ee": ["Reconectado em LibraOS Next ", ["version"], "."],
   "90d7f42565532a9d": "A API da área de transferência não está disponível ao copiar o comando de atualização.",
   "a44c52a5872e5f6a": "Falha ao copiar o comando de atualização para a área de transferência.",
   "d301890d58e8e79d": "A API da área de transferência não está disponível ao copiar o comando de reinicialização.",
@@ -9846,6 +9850,7 @@
   "8a79f8db0d916279": "por dia",
   "6cba79f204fdf554": "por mês",
   "0eadf4cab66aa627": "Período do limite de gastos",
+  "4ee1cceb9fb99425": "Abrir API keys",
   "3a43ee90ccebf99b": "Workspaces na nuvem",
   "10b711843f7b186a": "Um workspace é uma máquina na nuvem que continua rodando enquanto este computador está desligado. O LibraOS o executa para sua conta.",
   "3e94ae32ede4b5ab": "Um workspace é uma máquina na nuvem com o LibraOS Engine dentro. Ele continua em execução quando este computador dorme e é cobrado por hora até o limite de gastos dele.",
@@ -9905,6 +9910,7 @@
   "76e1e3b9349e773e": "Salvar",
   "4d82b54adad6e8b5": "Reativando…",
   "765971c9e3d64be8": "Reativar",
+  "1f77d00d79f9e9b1": "Fazendo checkout…",
   "235f25266f14adb6": "Removendo…",
   "9af647509bb61e63": "Remover",
   "165b1e80e7911320": "Abrindo…",
@@ -9979,13 +9985,6 @@
   "d52442a6b1b7240e": "Aceite primeiro o contrato do LibraOS Engine: configure o LibraOS Engine nesta página.",
   "6c3f12e5d1616aea": "Não há mais espaço no seu orçamento para executar um workspace.",
   "f1d54b1ff3c1ab27": "O LibraOS Engine informa que não é possível abrir um workspace agora.",
-  "c855d10e2547086a": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " removido. O gateway confirmou que não guarda mais nada dele."
-  ],
   "5715e209d9b5b718": [
     {
       "i": 1,
@@ -9993,32 +9992,74 @@
     },
     " foi removido deste computador, mas o gateway não confirmou. Ele pode ainda estar rodando e sendo cobrado: verifique sua conta LibraOS."
   ],
-  "eae3265424e3edb6": [
+  "513e39e9f2646f8d": [
     {
       "i": 1,
       "v": "v"
     },
-    " ainda não foi baixado em ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ": o GitHub chegou depois que o LibraOS Engine o abriu, tarde demais para cloná-lo. Uma tarefa não pode começar lá até que ele esteja."
+    " removido."
   ],
-  "ecff00acea2d078c": [
+  "c855d10e2547086a": [
     {
       "i": 1,
       "v": "v"
     },
-    " ainda não foi baixado em ",
+    " removido. O gateway confirmou que não guarda mais nada dele."
+  ],
+  "53bebceb0f55e804": [
+    "Fazendo checkout de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " em ",
     {
       "i": 2,
       "v": "v"
     },
-    ": o GitHub não está conectado lá dentro, então o LibraOS Engine não conseguiu cloná-lo. Uma tarefa não pode começar lá até que ele esteja."
+    "…"
   ],
-  "dd6ec662d45578d0": "Execute isto no Terminal: ele clona o repositório se ainda não estiver lá e o prepara para que um worker possa começar nele. Pode ser executado de novo com segurança.",
-  "87824d4e3aab3b39": "Configure o GitHub em Credenciais ou execute gh auth login no Terminal. Depois execute isto no Terminal: ele clona o repositório se ainda não estiver lá e o prepara para que um worker possa começar nele. Pode ser executado de novo com segurança.",
+  "2ab9c8ba978b5875": [
+    "O checkout de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " está pronto."
+  ],
+  "985b6148683a2e32": [
+    "O checkout de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    " ainda não foi feito: o GitHub não está conectado lá dentro. Configure o GitHub em Credenciais e o checkout será feito logo em seguida. Se você entrar com gh auth login no Terminal, escolha Fazer checkout."
+  ],
+  "221f3e47244b9200": "Fazer checkout",
+  "d949ed6cb56b5a0f": [
+    "Não foi possível fazer checkout de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " em ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    "."
+  ],
+  "bf7f42266fcd808b": "Ou execute isto no Terminal do workspace:",
   "9709e617524e1931": ["Ambiente: ", ["names"]],
   "48bd180a89e8984d": ["Não é dado aos agentes até que estes sejam definidos: ", ["names"]],
   "e90a538c9d3133c3": "Salvo; digite para substituir",
@@ -10234,6 +10275,22 @@
   "f0b1e0b1a8bcb0e6": "O LibraOS Engine pede que você leia isto antes de permitir:",
   "f3f106894260ac32": "Suas próprias sessões de IA neste computador poderão consultá-lo, iniciar e acompanhar tarefas, executar comandos dentro dele que podem ler as chaves que você colocou lá, encaminhar as portas dele e salvá-lo ou reativá-lo; removê-lo, o limite de gastos e as credenciais continuam sendo só seus.",
   "8edfbcfa6415dec8": "Permitir",
+  "e08d2dacf63fa6a4": [
+    "O LibraOS não revogou a chave “",
+    ["key"],
+    "” que o workspace ",
+    ["name"],
+    " recebeu, então ela ainda funciona. Revogue-a na página API keys do LibraOS Console."
+  ],
+  "fdb64a83fb77867f": [
+    "O LibraOS não revogou a chave “",
+    ["key"],
+    "” (",
+    ["hint"],
+    "…) que o workspace ",
+    ["name"],
+    " recebeu, então ela ainda funciona. Revogue-a na página API keys do LibraOS Console."
+  ],
   "0d7affe57a8e1541": [
     "Uma conexão anterior do workspace ",
     {
@@ -10273,6 +10330,15 @@
   ],
   "9ec433045537acfc": "Verificar novamente",
   "187070fd9940163c": "Já foi removido",
+  "6a138815fdc8494f": [
+    "Ela está na conta do LibraOS ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "."
+  ],
+  "fa0b4ca8a27f8b75": "Já foi revogada",
   "4ecbe85f7c82f1e3": "Verificar",
   "cf7c73410315c8c6": "Limpar",
   "8f5e3aa9a5952dd7": "Elas ficam dentro do workspace ao salvar e reativar, até você limpá-las. Depois de salvas, nunca são mostradas de novo.",
@@ -10329,6 +10395,13 @@
     "O LibraOS não confirmou que o workspace ",
     ["name"],
     " foi removido, e este computador não pode mais perguntar. Remova-o em My computers no LibraOS."
+  ],
+  "e8a6a33b13794157": [
+    "O LibraOS não confirmou que o workspace ",
+    ["name"],
+    " foi removido, e este computador não pode mais perguntar. Remova-o em My computers no LibraOS e revogue a chave “",
+    ["key"],
+    "” na página API keys do LibraOS Console."
   ],
   "4a05e9d44ba38a27": [
     "O servidor do espaço de trabalho ",
@@ -10415,8 +10488,15 @@
   "b88f69793bb36a15": "O conector não foi desconectado.",
   "78a1a02732fc74e8": "Sair",
   "90f46dbf8782cfde": "Conectar",
+  "dc6ec0aa3573761c": "O LibraOS Engine não informou qual versão desta automação ele guarda.",
   "c8db2d6780f2d851": "O LibraOS Engine não concluiu isso.",
+  "2058c9070cf85d5b": "Esta automação mudou desde que você a leu, então nada foi feito. Ela está assim agora.",
   "85e95b3c2484d9ba": "Próxima:",
+  "43c5fbd02c6f330a": "Mostrar menos",
+  "7b56780d0f1aba76": "Mostrar o objetivo completo",
+  "89b0ae11d790b024": "Ative em um terminal:",
+  "b6a0bc34287b7355": "Parte desta automação não pode ser mostrada aqui, então ela não pode ser ativada aqui. Atualize o LibraOS Next e o LibraOS Engine.",
+  "ad55501e4ca61918": "Configurar uma automação no chat exige um LibraOS Engine mais recente. Atualize o LibraOS Engine e peça de novo.",
   "78807d2cfb173b59": "Automações",
   "149340cad6356255": [
     "O LibraOS Engine não está configurado aqui. Configure em",
@@ -10430,31 +10510,9 @@
   ],
   "bcee1e8118d8699d": "Este servidor do LibraOS Next ainda não consegue listar automações. Atualize-o.",
   "82aa8c373d833050": "As automações precisam de um LibraOS Engine mais recente. Atualize o LibraOS Engine.",
-  "30b329be6cf2a8e7": [
-    "Ainda não há automações. Adicione uma com ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "libraos-engine schedule"
-    },
-    " em um terminal, ou como uma tabela ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": "[schedules.NAME]"
-    },
-    " no ",
-    {
-      "t": "code",
-      "i": 3,
-      "c": ".agentd/tasks.toml"
-    },
-    " de um repositório."
-  ],
-  "61007c6dc154f71e": "Tarefas que o LibraOS Engine inicia em uma programação. Aqui você pode desativar uma; ativar é feito em um terminal.",
-  "d25cf51f3d92eeb6": "Só quem pode executar tarefas aqui pode desativar automações.",
-  "43c5fbd02c6f330a": "Mostrar menos",
-  "7b56780d0f1aba76": "Mostrar o objetivo completo",
+  "6a307950b443d786": "Ainda não há automações. Peça a um agente no chat para configurar uma, como “de segunda a sexta às 9, revise os pull requests abertos”.",
+  "729b7b895ec94313": "Tarefas que o LibraOS Engine inicia em um horário programado. Um agente cria o rascunho no chat; só você a ativa.",
+  "e559de8bfac45634": "Só quem pode executar tarefas aqui pode ativar ou desativar automações.",
   "4c8b302794a21450": "Última execução:",
   "00e78e9bfdca0955": "Abrir a tarefa",
   "5ec9123a56c8be78": [
@@ -10485,9 +10543,16 @@
     },
     ": altere ou remova nesse arquivo."
   ],
-  "89b0ae11d790b024": "Ative em um terminal:",
   "aa482c7725ea10a9": "Desativando…",
   "ab5a2a5731282a75": "Desativar",
+  "d82173b642e9bcbe": "Ativando…",
+  "df0b13d74a5eae90": "Ativar",
+  "c247d9b9f596d99a": "Parte desta automação não pode ser mostrada aqui, então ative-a em um terminal.",
+  "3fe420ed9b5bdb75": "Executar agora",
+  "6960d15c0a52016d": "Excluir esta automação?",
+  "8d01ed931a4c5812": "Excluindo…",
+  "aba29e77e52bca46": "Excluir",
+  "8b62073e0fd551a9": "Iniciada. A execução aparece aqui em instantes.",
   "4b19bb5fa21c743e": [
     "Running ",
     {
@@ -10654,6 +10719,37 @@
   "d7f5f1d85b52e771": "Nenhum repositório corresponde. Digite OWNER/REPO para usar um que não está na lista.",
   "0710072fc281dfe0": "este checkout",
   "41a6050b8761132d": "Nenhum dos repositórios em que sua conta do GitHub pode fazer push tem o LibraOS GitHub App.",
+  "5d95e2d4702b082e": "Run threads in the cloud",
+  "b72b4855e6011ed8": "Threads you start on Cloud run in your own cloud workspace, which your phone and other computers can open too.",
+  "636578810532047c": "LibraOS hasn’t said what the workspace costs while it runs yet.",
+  "78fd7e3c50ae5e42": [
+    "The workspace costs ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " an hour while it runs."
+  ],
+  "c6948a2922c16cde": "Models are billed separately.",
+  "fb3f6d469ba5a982": "When it sits idle, the workspace is saved. A saved workspace costs nothing.",
+  "479800462c852707": [
+    "Limit a day (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "026248e1c71a0197": [
+    "Limit a month (",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ")"
+  ],
+  "03bec96ab63af96c": "At a limit the workspace is saved and its disk is kept.",
+  "72dcb4f559c637c5": "Use Cloud",
   "58b8e6c620d793de": ["Para em US$ ", ["cap"]],
   "0e7882a6f6020000": [
     "Normalmente US$ ",
@@ -11045,6 +11141,7 @@
   "65a8417f9e91e3ab": "Uma conta para workers na nuvem que continuam trabalhando enquanto este computador está desligado, para todos os seus computadores e seu celular, e para modelos sem nenhum agente para instalar.",
   "03aab5d990a5f6e9": "Os modelos do LibraOS Gateway estão indisponíveis: o Gateway rejeitou esta chave. O Cloud Workers e seus dispositivos não a usam.",
   "9af077129d854e44": "Reconectar",
+  "be620e458bdbe1fb": "Esta conta não usa os modelos da LibraOS",
   "8986ec26c716fe1b": "O proprietário da sua equipe pode aumentar seu limite.",
   "11e933db41d6cdc5": "Créditos esgotados. Compre créditos para usar o LibraOS Gateway.",
   "1c528b5b00db717f": [["available"], " disponíveis"],
@@ -11058,6 +11155,8 @@
   "212450db5ed91c10": "Conectado com uma chave de API",
   "0a74d2b60fcb697e": "Abrir o LibraOS Console",
   "5e06a7900d90677f": "Planos",
+  "13241d7d02e3bd9a": "Entre no LibraOS de novo para manter a tarifa do seu plano nos agentes do LibraOS.",
+  "32111e0efc4c768e": "Entrar novamente",
   "649a904f532be2fa": [
     "Conectado como",
     " ",
@@ -11083,6 +11182,23 @@
       }
     },
     " · membro da equipe de ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "05b602abdcbb11ab": [
+    "Conectado como",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " · Observador de ",
     {
       "i": 3,
       "v": "v"
@@ -11341,6 +11457,8 @@
   ],
   "4e3c011efa63174f": ["Usar ", ["suggested"]],
   "079a0da47fea549a": "Quantos workers podem rodar nesta máquina ao mesmo tempo.",
+  "c369e673dccb5779": ["Workspace ", ["workspace"]],
+  "855baaae6d164bfa": ["Workspace ", ["workspace"], " · ", ["hostname"]],
   "ca4c9a2f87404e30": "Máquinas",
   "6f07262f55e55748": "Conectado",
   "c5e19e2d69c5207f": "Conectando",
@@ -11513,6 +11631,8 @@
   "9bef49e4dda4870b": "Executar na nuvem",
   "25d7a2ef0703a41a": "Continuar no chat",
   "5771ed9dc77641e2": "Os valores destacados aparecem aqui restaurados. O agente viu apenas marcadores.",
+  "9d05421baf6e6d4b": "Local",
+  "8de09bc242a2fdb1": "Outras máquinas",
   "4162feee1ec4f2fe": "Run tasks on",
   "aaa480f4e04acaa4": "Cloud Workers primeiro, pagos com créditos (senão, esta máquina)",
   "f6b0dbca5f75622f": "Cloud Workers primeiro (senão, esta máquina)",
@@ -11533,6 +11653,62 @@
   "d511fe43a99fd62a": "Os Cloud Workers desta máquina usam outra conta LibraOS, definida como Esta máquina, então as tarefas que você entrega com Hand to a worker rodam aqui.",
   "7af00a32ca27332c": "Where Hand to a worker starts a task. You can change it for each task.",
   "d9913a13e0133224": "Os Cloud Workers precisam do LibraOS Engine configurado e da sua conta LibraOS vinculada em Cloud Workers, abaixo.",
+  "81593443aa16858e": ["Alterar a automação ", ["name"], ": "],
+  "354a9c921dbc833b": ["Descartar ", ["name"], "?"],
+  "14d21bff5addf5b7": "Rascunho de automação",
+  "8dd91c2d17198e18": ["verificação: ", ["check"]],
+  "bc67f00fee4e1d27": "sem verificação",
+  "6dd352add5f748bc": ["Cada execução: até ", ["budget"]],
+  "2fb0b3569a27c200": ["Limite de gastos: ", ["cap"]],
+  "767abfb2fb162594": "Descartada. Ela não vai executar.",
+  "c9061f25eb8e6178": [
+    "Não foi possível ler o LibraOS Engine, então este rascunho não pode ser ativado nem descartado aqui:",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "42a1b6ba51763fdc": "Este servidor do LibraOS Next ainda não consegue ativar automações. Atualize-o.",
+  "4d4a96e568c27fc8": "Este rascunho não está mais no LibraOS Engine.",
+  "c1d7c21d57556df4": [
+    "Este rascunho mudou desde então, e o mais novo está ativado. Encontre-o em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Configurações → Automações"
+    },
+    "."
+  ],
+  "e80810daa30af812": [
+    "Este rascunho mudou desde então. Ative o mais novo neste chat ou em ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Configurações → Automações"
+    },
+    "."
+  ],
+  "2872fcc2d2abb8ae": "Este cartão não corresponde à automação que o LibraOS Engine guarda, então ela não pode ser ativada nem descartada aqui. Leia-a em Automações.",
+  "e443b8f61709de26": [
+    "Ativada. Ela executa no horário programado; encontre-a em",
+    " ",
+    {
+      "t": "Link",
+      "i": 1,
+      "c": "Configurações → Automações"
+    },
+    "."
+  ],
+  "585daee784b251da": "Automações na nuvem ainda não estão disponíveis. Peça ao agente para executar esta neste computador.",
+  "3487ba236dc29fdb": "Parte deste rascunho é longa demais para mostrar aqui, então ele não pode ser ativado por este cartão. Peça ao agente um mais curto.",
+  "b8136a8f322ecd6c": "O LibraOS Engine não informou qual versão deste rascunho ele guarda, então ele não pode ser ativado por este cartão. Atualize o LibraOS Engine.",
+  "df4647a07cd613da": "Editar no chat",
+  "7fd417b1e69528f2": "Descartando…",
+  "d35ba2a8a07ec36e": "Descartar",
+  "60e09e9e4b38a57e": "O LibraOS Engine apaga este rascunho. Para tê-lo de novo, peça ao agente.",
+  "f19438c3b169020f": "Só quem pode executar tarefas nesta conversa pode ativar a automação.",
+  "2d4595e24e4002a1": "Rascunho de automação",
   "8ccb3cb7da73a12c": [
     "Execuções agendadas e acionadas podem chegar enquanto este computador está desligado ou em repouso. As que este computador inicia esperam até ele estar ligado; o trabalho passado aos ",
     {
@@ -11591,7 +11767,6 @@
   "7c6c8fba08df7b9a": "Running. The agent reads this command's output when it finishes.",
   "24f3a93ea2355f59": "Membro",
   "4501644623791441": "Proprietário",
-  "be620e458bdbe1fb": "Esta conta não usa os modelos da LibraOS",
   "1552f7393b4b62ec": ["Conectado ao LibraOS como ", ["email"]],
   "94b8db48b59edc9e": "Chave de API do LibraOS",
   "97c5fb4fce420cda": "Não conectado",
@@ -11916,7 +12091,11 @@
     ]
   ],
   "a0d102aaea527449": "Observador",
+  "d0b1fad7763a3326": "Concluído",
+  "4204f940bba67ecc": ["Links de convite para ", ["team"]],
+  "59fb144719504357": "O LibraOS não enviou nenhum e-mail. Copie cada link e envie você mesmo para a pessoa certa.",
   "03ffc0ed034787d3": ["Convidar pessoas para ", ["team"]],
+  "ec1527fff91d08fe": "Você recebe um link para cada pessoa. Um link funciona uma vez, por 7 dias.",
   "35fe138ef795b4b4": "Cada endereço recebe um e-mail para entrar.",
   "3e9ac22d45bf0c15": "Endereços de e-mail",
   "47e5fe22287f87d7": "ann@example.com, bob@example.com",
@@ -11924,13 +12103,23 @@
   "ba8341d11497781a": "Função",
   "18e3154ca66feae1": "Não sobrou nenhuma vaga, e esta equipe não pode adicionar mais. Convide as pessoas como Observadores ou remova alguém primeiro.",
   "494c9c25cb23dabd": ["Convidar e pagar +", ["price"], "/mês"],
+  "6f183c0e9a2ed5c7": "Cada link é mostrado uma só vez, e qualquer pessoa que o tenha pode entrar como essa pessoa. Compartilhe só com ela.",
+  "d0d0809c8e5e7590": "Gerar links de convite",
+  "0b789ed74619ca76": "Os convites geram um link para você compartilhar, em vez de um e-mail.",
+  "ca0144a127682446": "Copiar tudo",
+  "326206464d91db5a": ["Copiar o link de ", ["email"]],
+  "dc14ed35808b1153": "Copiar",
+  "b0060e1cfbf2b769": "Nenhum link voltou para este endereço. Convide-o de novo para receber um.",
   "394a951013b2c44a": "Equipes",
   "bf1eaad21319e24e": "Equipe",
   "840a921c1dfe7650": "Uso por membro",
   "a3fd17dd42a508b2": "Alterar limites no Console",
   "db5a7962c082b478": ["O uso é redefinido em ", ["date"], "."],
   "82e51b23022c7c0d": "Proprietário",
+  "63298d1acb2ff845": ["Usou ", ["used"], " da cota da equipe"],
   "cc84de5aae856d4e": "Sem limite",
+  "465325e298bb07ab": ["Limite padrão da equipe: ", ["limit"], " da cota (", ["taken"], " usado)"],
+  "447213151ef05025": ["Limite: ", ["limit"], " da cota (", ["taken"], " usado)"],
   "04d961935bbe099a": [["reserved"], " reservado por tarefas em execução"],
   "861d1beadcb26b25": "Sua equipe e o uso de cada pessoa são lidos da sua conta LibraOS.",
   "16dba3f9130ac924": [
@@ -11948,6 +12137,19 @@
   "c82df907479856a9": "Precisa de atenção primeiro",
   "1a9e2a909657b5d2": "Nome",
   "1249a77a4b024e42": "Gasto",
+  "611d1f25d49f500a": [
+    [
+      "teams",
+      "plural",
+      {
+        "one": [["teams"], " equipe"],
+        "other": [["teams"], " equipes"]
+      }
+    ],
+    " · ",
+    ["spend"],
+    " cobrados dos créditos este mês"
+  ],
   "6d57d44e56da252c": [
     [
       "count",
@@ -11963,6 +12165,7 @@
   "64164d8c68b01d8a": "Sua função",
   "35e926f7b7c1f2d3": "Vagas",
   "7cbb077c92b90863": "Membros",
+  "985c28f21504ff5c": "Cobrado dos créditos",
   "67a3ce4fde4e03a4": "Esta semana",
   "a7692c566897bab9": "Status",
   "23934a3fe1c10824": [["used"], "/", ["included"]],
@@ -11977,6 +12180,8 @@
       }
     ]
   ],
+  "98266d9fd4f88c51": [["team"], " · Sua função: ", ["role"]],
+  "79a5773774b28fd4": "Você pode ver o uso desta equipe. Só o proprietário pode fazer alterações.",
   "53ba1c122f10444e": "Sua conta não está no plano Team.",
   "18ce413b6be9adda": "Esta conta passa a ser a equipe: você ocupa uma vaga e usa os modelos da LibraOS com as pessoas que convidar.",
   "dcf9f8a013e1c63c": "Fazer upgrade para Team",
@@ -12031,10 +12236,15 @@
   "c3f6d952631d6204": "Ocupar e adicionar uma vaga",
   "9322350663ff1535": "Pessoas",
   "b7b1b0268a31a133": ["Convidado como ", ["role"]],
+  "08dcffc5d9165649": "Enviado como link, não por e-mail. Para substituir um link perdido, convide este endereço de novo: o link antigo deixa de funcionar.",
+  "0012a3a43cbe09b7": "Link",
   "9e33b34ac6ebf0aa": ["Remover ", ["email"], " da equipe?"],
   "6e89d8e3d83595b4": "As chaves dessa pessoa param de funcionar aqui. Você pode convidá-la de novo mais tarde.",
   "795f6b613f378165": "Remover",
   "01d1a74f02dd5210": "Digite um número inteiro de 1 a 100, ou deixe vazio para não ter limite.",
+  "354c6799afe87d70": [["spend"], " em Cloud Workers este mês"],
+  "b76391e2a545dc95": ["Limite padrão da equipe: ", ["limit"], " da cota"],
+  "c956517048e1d592": ["Limite: ", ["limit"], " da cota"],
   "43db15d5c63e69c0": ["Alterar o limite de ", ["email"]],
   "0fe0808c62af5ee5": "Alterar limite",
   "9445b2df2ffcd342": "Limite (% da cota)",
@@ -12163,6 +12373,40 @@
   "e1aac73355e4d669": [["agents"], " pronto, nada para instalar"],
   "cb40d61b9a423492": "Conectado",
   "0c07e47ace20797b": "Os agentes que você já usa mantêm o próprio login e a própria cobrança.",
+  "30374b5a10c4dc3e": "As notificações precisam de um navegador compatível com HTTPS ou do app para desktop.",
+  "ea07e36b254f050d": "Permita notificações nas configurações do navegador ou do sistema e tente de novo.",
+  "02d05fb70ffacf50": "Conectar um agente",
+  "9800775652b65f03": "Necessário para iniciar conversas. Instale um dos agentes acima ou entre na conta.",
+  "4c616e37129808a0": "Escolher um agente padrão",
+  "772e0a65bfbb4980": "Opcional. Novas conversas começam com este agente e modelo. Até você escolher, o app usa um que esteja pronto.",
+  "5e3a2c6e89eb7fcf": "O LibraOS Gateway recusou a chave deste computador. Entre de novo para usar os modelos dele.",
+  "d7d41cf9426c1c21": "Opcional. Workers na nuvem, seus outros computadores e seu celular, e modelos sem agente para instalar.",
+  "14d7b0b6aec92340": "Conectar ferramentas",
+  "37ada80cd3bc82cd": "Opcional. Servidores MCP dão aos seus agentes acesso a serviços como o GitHub ou seus documentos. Concluído quando um estiver ativado, aqui ou nas configurações do próprio agente; para um agente que não consegue listá-los, marque como concluído.",
+  "d5f6d83bb5dd082f": "Escolher skills",
+  "c7ad8207644e1866": "Opcional. Skills ensinam tarefas repetíveis aos agentes. Fica concluído quando um agente tem uma skill que você adicionou; para skills que ele não consegue listar, marque como concluído.",
+  "62a827437ac8f8f7": "Permitir notificações",
+  "c653ecffc33812e9": "As notificações estão ativadas nas Configurações, mas o navegador ou o sistema as bloqueia. Permita-as lá e tente de novo.",
+  "7e3fef979bd9d377": "Opcional. O sistema avisa quando uma conversa termina ou precisa da sua aprovação.",
+  "b8a943b0468f12ef": "Etapas de configuração",
+  "c748d716efa74c00": [["done"], " de ", ["total"], " concluídas"],
+  "fd9af881360fed66": ["Desfazer concluído: ", ["step"]],
+  "62ec87460b02b398": ["Desfazer pulo: ", ["step"]],
+  "9f9682e3c4698ffd": ["Marcar como concluído: ", ["step"]],
+  "58ee086f41e14cff": ["Pular: ", ["step"]],
+  "67fe425d98078aad": "Mostrar agentes",
+  "2c36dba689b63548": "Escolher",
+  "a258d9d94411f349": "Entrar",
+  "eb576a5feda7b535": "Abrir",
+  "79875df2dece7bc5": "Permitir",
+  "7a5b4b46e4b78927": "Etapas de configuração",
+  "315fe2fe99bc91dd": "Concluído",
+  "25a8f83a4da7b1f9": "Desfazer",
+  "a23e6374fb322af0": "Pulado",
+  "de711d1f3d36a2f1": "Desfazer",
+  "36bdbd8d7704976c": "Marcar como concluído",
+  "360e97f018388a1d": "Pular",
+  "9344cace8843de13": "Só um agente é necessário. Volte a estas etapas quando quiser em Configurações → Sobre → Página de boas-vindas.",
   "2e749625d000abef": "O Claude Code verifica as regras de comandos por meio do seu hook de permissões.",
   "8d9ae05aaa6a001b": "O Codex oferece sandbox. As regras de comandos podem ser apenas orientações; não é possível responder a solicitações nativas de permissão.",
   "9e27fe723b501015": "O opencode oferece regras de negação. O LibraOS Engine recusa regras que exigem perguntar e regras de comandos que não consegue aplicar.",
@@ -12235,12 +12479,26 @@
   "e39a57514be028e9": "Revisar",
   "8536c096408c9e01": "Alterar",
   "3613879d62ba2c8f": "Workers em segundo plano: prontos",
+  "623e61cd133f851e": "Faltam Skills do LibraOS Engine no seu workspace na nuvem. Os workers iniciam mesmo assim.",
+  "defa26e58105346d": "Workers em segundo plano: a configuração falhou",
+  "cabaa66f2aaa3590": [
+    "Uma verificação do LibraOS Engine está falhando no seu workspace na nuvem: ",
+    ["check"],
+    "."
+  ],
+  "449ca92a259bb404": "O LibraOS Engine do seu workspace na nuvem não respondeu.",
+  "e1da71771ab58b92": "Atualize em um minuto ou abra a página do LibraOS Engine para ver as verificações.",
+  "03f62ef385860c9f": "Workers em segundo plano: configuração necessária",
+  "d4a82b2e66c6f181": "O LibraOS Engine do seu workspace na nuvem ainda não está configurado.",
+  "5e4283d603f9c75e": "Os workers do seu workspace na nuvem ainda não têm um modelo para rodar.",
+  "7e1b79b619ea3e28": "Eles podem rodar com a sua chave do LibraOS, a mesma que os chats deste workspace usam.",
+  "26db0e2d662484f6": "Este projeto não é um repositório Git.",
+  "70903cd825a106ba": "Os workers fazem commit do trabalho em um branch, então precisam de um projeto no Git.",
   "81bec8a007245a51": [
     "Faltam Skills do LibraOS Engine: ",
     ["skills"],
     ". Os workers iniciam mesmo assim."
   ],
-  "defa26e58105346d": "Workers em segundo plano: a configuração falhou",
   "d5bdc7c836cee95c": [
     "A verificação ",
     ["check"],
@@ -12249,7 +12507,6 @@
   ],
   "abaf399c7f1d78c1": "O LibraOS Engine não respondeu.",
   "e42d729a787f77b9": "Abra a página do LibraOS Engine para ver as verificações e Reparar.",
-  "03f62ef385860c9f": "Workers em segundo plano: configuração necessária",
   "e770adab0519e670": "O LibraOS Engine não está instalado.",
   "0993b314c1341976": "Abra a página do LibraOS Engine para ver como instalá-lo.",
   "2b2f36f23f190bb4": "O LibraOS Engine não está configurado.",
@@ -12261,7 +12518,6 @@
   "d830839e80502cb7": [["worker"], " não está conectado: ", ["detail"]],
   "86e4d729cfa87fe5": [["worker"], " não está conectado."],
   "3d58cbce06cec186": "Entre no ambiente:",
-  "26db0e2d662484f6": "Este projeto não é um repositório Git.",
   "12fca50cb4cc9e56": "Os workers fazem commit do trabalho em um branch. Execute isto na pasta do projeto e depois faça um primeiro commit:",
   "cd9eede73bd05b67": ["Corrigido: a verificação ", ["check"], " do LibraOS Engine agora passa."],
   "a2ad46c2116f4433": [
@@ -12281,6 +12537,9 @@
     "."
   ],
   "fff98e6e49894e27": "Corrigir manualmente",
+  "d8d1e00ce476e7ee": "Configure-os no app LibraOS Next do computador que conectou este workspace.",
+  "3dba9ab961c62714": "Configurando workers…",
+  "66d17a7133bf40aa": "Configurar workers com sua chave do LibraOS",
   "91da9ae63a2721e1": "Para adicioná-los, execute isto no ambiente:",
   "5a42afbd6757501c": "Workers",
   "df4eb23898bdb6ab": "Suggest workers",
@@ -12430,6 +12689,32 @@
   "07e49d096a18edd6": "Result unavailable",
   "a43ce9b855a093c0": "Needs work",
   "c58a61e49d99399e": "Not verified: no check ran",
+  "7fd9e35ccc47e108": [
+    "O LibraOS não deu a ",
+    ["machine"],
+    " uma chave para os modelos. Tente novamente ou escolha outro modelo."
+  ],
+  "904a4b510284c8d3": [
+    ["machine"],
+    " roda um LibraOS Next antigo demais para receber uma chave do LibraOS. Conecte-o de novo em Máquinas para atualizá-lo."
+  ],
+  "a1fb2382a20d36cd": [
+    ["machine"],
+    " tem sua chave do LibraOS, mas os modelos LibraOS ainda não apareceram. Tente novamente em instantes."
+  ],
+  "c9ba260cee73a6f8": ["Preparando os modelos LibraOS em ", ["machine"], "…"],
+  "3504d060eb23356d": "Sua mensagem está na fila e será enviada com o modelo escolhido assim que eles estiverem prontos.",
+  "157366c2383f6609": "Seu workspace na nuvem recebe a própria chave do LibraOS, revogada quando você o desconecta.",
+  "f0d735689baa980b": ["Não foi possível preparar os modelos LibraOS em ", ["machine"]],
+  "f106a16003188a9d": [
+    ["provider"],
+    " não está conectado em ",
+    ["machine"],
+    ", seu workspace na nuvem. Uma assinatura faz login em cada máquina, então faça login lá também ou escolha um modelo LibraOS."
+  ],
+  "d8e90bdc36644028": ["Entrar em ", ["machine"]],
+  "cf90ee426e291357": "Abrir Máquinas",
+  "dc2a6d999d0f1c18": "Cloud",
   "d6fdebed98611422": "Cloud Workers não está configurado",
   "965b03380415b554": "não foi possível verificar sua conta LibraOS",
   "6044d1ef168c17da": "Run tasks on está definido como esta máquina",
@@ -12451,6 +12736,61 @@
   "6a384b5e5f26662d": "Cloud Worker",
   "ec952eab19260d6e": "créditos",
   "2813f630e041e436": "cota do plano",
+  "48777e8009838922": [
+    ["folder"],
+    " has uncommitted changes there, so branch ",
+    ["branch"],
+    " wasn’t checked out. Commit or stash them, then retry."
+  ],
+  "4307a08e2c63d5fc": ["Branch ", ["branch"], " couldn’t be checked out there: ", ["reason"]],
+  "d15324f768b3e25e": "O clone começou, mas o projeto não apareceu.",
+  "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
+  "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
+  "3654deb98c8922f1": "Connecting was interrupted.",
+  "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "3f7b6120d6dcbc76": [
+    "Seu workspace na nuvem despertou, mas ",
+    ["machine"],
+    " não respondeu. Desperte-o de novo ou conecte-o novamente em Máquinas."
+  ],
+  "3fd866cfc5bf5e05": "Seu workspace na nuvem roda um LibraOS Next antigo demais para receber uma chave do LibraOS. Conecte-o de novo em Máquinas para atualizá-lo.",
+  "9f3003b6e419db64": "Os workers do seu workspace na nuvem não receberam a chave do LibraOS. Tente de novo em um minuto.",
+  "14a4081f7a59632d": "O LibraOS Engine não conseguiu saber se os workers do seu workspace na nuvem têm um modelo. Tente de novo em um minuto.",
+  "cbec718baa50ee24": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Gerar link de convite",
+        "other": ["Gerar ", ["count"], " links de convite"]
+      }
+    ]
+  ],
+  "e80e6e52e91e9ae2": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Convidar como Observador",
+        "other": ["Convidar ", ["count"], " como Observadores"]
+      }
+    ]
+  ],
+  "8326a91884727ec4": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Convidar como Membro",
+        "other": ["Convidar ", ["count"], " como Membros"]
+      }
+    ]
+  ],
+  "62e8625206223cb0": "This project has no Git remote to clone there",
+  "305cbba21d3aac90": "Still loading",
+  "be7fc7ca331b40fa": "This app can’t add projects there",
   "6b1d568c4146fa7c": "Workspaces na nuvem…",
   "25e35141eeef1108": "Adicionar conexão SSH…",
   "05eab1e31706fa5e": "Seu limite no plano da sua equipe foi atingido. Peça ao proprietário da sua equipe para aumentá-lo.",
@@ -12509,8 +12849,6 @@
   "9dc7d4462be0ac0b": "your Claude plan",
   "2d9c6820fc3f5728": ["seu gateway ", ["name"]],
   "0c77d16224a4eecc": "your API key",
-  "8dd91c2d17198e18": ["check: ", ["check"]],
-  "bc67f00fee4e1d27": "no check",
   "c3d8479879fa77ef": "No dollar limit: the budget names only minutes.",
   "c9b62d965aad3c9b": [
     "Budget up to ",
@@ -12572,6 +12910,7 @@
   "4184b4a52ce4d67a": "Corrigindo falhas da verificação",
   "12c4d12bbe17daba": "Enviando",
   "dc75e09d4c1baa84": "Finalizando",
+  "ec6399b7a884696a": "No plano Enterprise, este modelo só funciona no agente correspondente. Escolha-o lá ou escolha outro modelo.",
   "c4ff9f68eb2cf5e7": ["Seu limite: ", ["limit"], " da cota mensal, ", ["used"], " usado"],
   "1a49576e884d661d": [
     "Seu limite: ",
@@ -12592,7 +12931,43 @@
   "94c83d48eec2526e": "Falha no pagamento",
   "a945a6b908426a80": "Limite atingido",
   "e1bcdbdf8a2b48ae": "Excedente ativado",
+  "a2ba193e74ee5e1b": "esta máquina",
+  "c879ae46294a7c76": "o modelo escolhido",
+  "26957a438aefdd24": ["Os modelos LibraOS ainda não estão em ", ["machine"]],
+  "b7c7a16518210dbc": [["provider"], " não está em ", ["machine"]],
+  "b8f9d64eba18e520": [
+    "Esta conversa mantém ",
+    ["model"],
+    " e não vai trocar de provedor. Um workspace na nuvem recebe os modelos LibraOS ao se conectar, então tente de novo em instantes. Em outra máquina, conecte o LibraOS nas Configurações dela ou escolha outro modelo."
+  ],
+  "50b8db2de8f3c663": [
+    "Esta conversa mantém ",
+    ["model"],
+    " e não vai trocar de provedor. Adicione ",
+    ["provider"],
+    " nas Configurações dessa máquina e tente de novo, ou escolha outro modelo."
+  ],
   "5e616378a03aae32": "Esta chave do LibraOS não consegue ler o uso. Saia e entre de novo, ou conecte uma chave com o escopo budget.",
+  "b77e8702ae6a3191": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando seu workspace estiver pronto.",
+  "78c8d375ef65b5fe": "Sua mensagem não foi enviada. Escolha Tentar novamente e pressione Enviar de novo quando o projeto estiver lá.",
+  "4b2e2c429dd822d1": "Couldn’t start the thread in your cloud workspace",
+  "bc26c4b5200957cf": "Couldn’t add the project to that machine",
+  "fbe485d1377b7658": "Starting your cloud workspace…",
+  "3af34625500d885e": "Opening a cloud workspace for you…",
+  "c22a47a304e78099": "Waking your cloud workspace…",
+  "001d7b345dcb71fb": "Connecting your cloud workspace…",
+  "70ff05093fcbb0aa": "Waiting for you to approve the workspace’s sign-in…",
+  "d51ccf7b343ea52b": "Getting the project ready there…",
+  "d709f5b9ca38b7d9": "Enviando…",
+  "0a839ec20c1432b9": "Despertando…",
+  "99f5ea777019f38e": "Sua mensagem está na fila e será enviada assim que seu workspace voltar.",
+  "cfe2de7c7895b250": "Seus arquivos são mantidos.",
+  "4eaba0efde358cf3": "Não foi possível despertar seu workspace na nuvem",
+  "06c29b1d3ace7508": "Nada foi enviado. Escolha Despertar e pressione Enviar de novo quando seu workspace voltar.",
+  "3e2ada040b4a2890": "Salvo ao atingir o limite de gastos",
+  "d146dd35471a9cf6": "Salvo por inatividade",
+  "7aa41efecac55c1a": "Seus arquivos são mantidos. Envie uma mensagem ou clique em Despertar para continuar.",
+  "5c3e33c17a1c7cf2": "Despertar",
   "6299380f954608f7": "Não foi possível acessar este ambiente. Tente novamente.",
   "697606d455431465": "Este link de login está incompleto",
   "f3232d0fa98c4014": "Feche esta página e inicie o login novamente pelo seu agente.",
@@ -12815,6 +13190,7 @@
   "ed9c6eb7c5321dcf": "Anexe novamente o arquivo interrompido ou remova-o",
   "9c1fd8d1616cfe23": "Anexe novamente os arquivos interrompidos ou remova-os",
   "2221248c726b52db": "Selecione pelo menos um modelo.",
+  "0ee33e9d3f5c7974": "Esta máquina não tem o provedor do modelo escolhido. Tente de novo ou escolha outro modelo.",
   "971b21465081ce11": "Enviando quando estiver pronto",
   "80391d61ed9e0839": "Retomar thread",
   "c15fea239e040477": "Abrir o editor de mensagens para compactar e enviar",
@@ -13916,7 +14292,6 @@
   "768f1e16f55ea307": "pausada",
   "ac242b57dbfa5259": "Gerenciar tarefas agendadas",
   "d93c0db04f4c8e46": "Editar automação",
-  "3fe420ed9b5bdb75": "Executar agora",
   "8fb82cd39825c13e": [
     "Não foi possível carregar as automações: ",
     {
@@ -14600,7 +14975,6 @@
   "f10b3c4292c41962": "Despertar agora",
   "ed41217140d59b44": "Adiar até a renovação",
   "114274f13a0c0d40": "Este contexto não está mais disponível.",
-  "d709f5b9ca38b7d9": "Enviando…",
   "2209c5cc5fccb393": ["Vídeo anexado, ", ["label"], ", ", ["size"]],
   "a9a8ae7460482f89": ["Arquivo anexado, ", ["label"], ", ", ["size"]],
   "1856db128592c098": ["Elemento do navegador, ", ["label"]],
@@ -14967,7 +15341,6 @@
   "bae08e8a0a01c39a": "Envie uma mensagem antes de enviar feedback.",
   "7d90f8c7db46c3e9": "Escolha um projeto primeiro",
   "b9d6cc05ed639b3c": "Este rascunho não aponta mais para um projeto disponível.",
-  "6526628c1a28d2a6": "O rascunho mudou enquanto esta mensagem era preparada. Revise e envie novamente.",
   "513b28420718a6d7": "Selecione um branch base antes de enviar no modo Novo worktree.",
   "6a9c2e98a1163321": "Tente novamente ou remova os uploads com falha antes de enviar.",
   "95954cda3130bded": "Envie o feedback da aprovação sem anexos nem contexto adicional.",
@@ -17149,7 +17522,6 @@
   ],
   "4b20f4873b1cf837": "Nenhuma das suas máquinas pode iniciar uma thread sem projeto agora.",
   "62ce785929d09ef4": "Esta máquina não pode clonar a partir de um link. Atualize o LibraOS Next nela ou clone o repositório pela paleta de comandos.",
-  "d15324f768b3e25e": "O clone começou, mas o projeto não apareceu.",
   "59be9c259fa76f57": ["Clonando ", ["repository"]],
   "1fe57bd1a1dcff23": "Abra este link de novo quando o clone terminar.",
   "83ab911c96bdbe78": "Abrindo o link...",
@@ -21635,7 +22007,6 @@
   "c58ba8b3cb30b7ea": "Importar projetos e suas threads",
   "8e312c92e9aaa529": "Escolha um projeto para gerenciar o nome, o ícone, os checkouts e as ações dele.",
   "067beea7d8f6e2c9": "Mostrar todos os ambientes",
-  "eb576a5feda7b535": "Abrir",
   "e134599f9e75ef5e": "Matiz da cor de destaque",
   "340fc68974240080": "Cor de destaque hexadecimal personalizada",
   "85d7a63aefd8fb99": ["Alterar a cor de destaque de ", ["provider"]],
@@ -25216,7 +25587,6 @@
   "fcd14f3717170dae": "Desafixar",
   "8e800a9dfe7f9487": "Concluir",
   "dd46b84dfd8849bd": "Reabrir",
-  "5c3e33c17a1c7cf2": "Despertar",
   "f8fec76a8dea38d4": "Rascunho não enviado",
   "b0b811c800c8af57": "Desafixar thread",
   "4851fe12e61ec84b": "Dispensar notificação de despertar",
@@ -26687,64 +27057,5 @@
   "8a7fde7c3ead39fc": "Guia de revisão pronto",
   "6d7f7e9d1c304fbf": "O guia de revisão falhou",
   "3c0251c48f1b09b1": "Abrir guia",
-  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão",
-  "05b602abdcbb11ab": [
-    "Conectado como",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " · Observador de ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "63298d1acb2ff845": ["Usou ", ["used"], " da cota da equipe"],
-  "465325e298bb07ab": ["Limite padrão da equipe: ", ["limit"], " da cota (", ["taken"], " usado)"],
-  "447213151ef05025": ["Limite: ", ["limit"], " da cota (", ["taken"], " usado)"],
-  "611d1f25d49f500a": [
-    [
-      "teams",
-      "plural",
-      {
-        "one": [["teams"], " equipe"],
-        "other": [["teams"], " equipes"]
-      }
-    ],
-    " · ",
-    ["spend"],
-    " cobrados dos créditos este mês"
-  ],
-  "985c28f21504ff5c": "Cobrado dos créditos",
-  "98266d9fd4f88c51": [["team"], " · Sua função: ", ["role"]],
-  "79a5773774b28fd4": "Você pode ver o uso desta equipe. Só o proprietário pode fazer alterações.",
-  "354c6799afe87d70": [["spend"], " em Cloud Workers este mês"],
-  "b76391e2a545dc95": ["Limite padrão da equipe: ", ["limit"], " da cota"],
-  "c956517048e1d592": ["Limite: ", ["limit"], " da cota"],
-  "e80e6e52e91e9ae2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Convidar como Observador",
-        "other": ["Convidar ", ["count"], " como Observadores"]
-      }
-    ]
-  ],
-  "8326a91884727ec4": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Convidar como Membro",
-        "other": ["Convidar ", ["count"], " como Membros"]
-      }
-    ]
-  ]
+  "f105ebba00bd4f07": "Não foi possível iniciar um guia de revisão"
 }

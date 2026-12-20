@@ -12,32 +12,45 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 type Query = { data: unknown; failure: unknown; refresh: () => void };
 
-const { Children, Section, queries, allowed, readDenied, presses, sent, dialogAlert } = vi.hoisted(
-  () => {
-    const Children = ({ children }: { children?: ReactNode }) => <>{children}</>;
-    const Section = ({ title, children }: { title: string; children?: ReactNode }) => (
-      <section>
-        <h2>{title}</h2>
-        {children}
-      </section>
-    );
-    return {
-      Children,
-      Section,
-      queries: new Map<string, Query>(),
-      allowed: new Set<string>(),
-      readDenied: { current: false },
-      presses: new Map<string, Array<() => void>>(),
-      sent: [] as Array<unknown>,
-      dialogAlert: vi.fn(),
-    };
-  },
-);
+const {
+  Children,
+  Section,
+  queries,
+  allowed,
+  readDenied,
+  presses,
+  sent,
+  dialogAlert,
+  dialogConfirm,
+  navigate,
+  answer,
+} = vi.hoisted(() => {
+  const Children = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  const Section = ({ title, children }: { title: string; children?: ReactNode }) => (
+    <section>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  );
+  return {
+    Children,
+    Section,
+    queries: new Map<string, Query>(),
+    allowed: new Set<string>(),
+    readDenied: { current: false },
+    presses: new Map<string, Array<() => void>>(),
+    sent: [] as Array<unknown>,
+    dialogAlert: vi.fn(),
+    dialogConfirm: vi.fn(),
+    navigate: vi.fn(),
+    answer: { current: { kind: "done", nextDue: null } as unknown },
+  };
+});
 
 vi.mock("react-native", () => ({ View: Children }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@effect/atom-react", () => ({ useAtomValue: (key: string) => allowed.has(key) }));
-vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
+vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate }) }));
 vi.mock("../../i18n/formattingLocale", () => ({ useFormattingLocale: () => "en-US" }));
 vi.mock("../../state/session", () => ({
   useEnvironmentScopeDenied: () => readDenied.current,
@@ -63,16 +76,28 @@ vi.mock("../../state/query", () => ({
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => async (value: unknown) => {
     sent.push(value);
-    return { _tag: "Success", value: { kind: "done", nextDue: null } };
+    return { _tag: "Success", value: answer.current };
   },
 }));
 vi.mock("../../components/ui/AppActivityIndicator", () => ({
   AppActivityIndicator: () => <progress />,
 }));
 vi.mock("../../components/ui/AppText", () => ({
-  AppText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  AppText: ({
+    children,
+    onPress,
+    numberOfLines,
+  }: {
+    children?: ReactNode;
+    onPress?: () => void;
+    numberOfLines?: number;
+  }) => {
+    if (onPress !== undefined && typeof children === "string")
+      presses.set(children, [...(presses.get(children) ?? []), onPress]);
+    return <span data-lines={numberOfLines}>{children}</span>;
+  },
 }));
-vi.mock("../../components/ui/Dialog", () => ({ confirm: vi.fn(), alert: dialogAlert }));
+vi.mock("../../components/ui/Dialog", () => ({ confirm: dialogConfirm, alert: dialogAlert }));
 vi.mock("../../components/ui/ListActionRow", () => ({
   ListActionRow: ({ label, onPress }: { label: string; onPress?: () => void }) => {
     if (onPress !== undefined) presses.set(label, [...(presses.get(label) ?? []), onPress]);
@@ -90,6 +115,9 @@ vi.mock("../../components/ui/ListRowLayout", () => ({
 vi.mock("../../components/ui/ListSection", () => ({ ListSection: Section }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: Children }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: Children }));
+
+import { ENGINE_SCHEDULE_LIST } from "@t3tools/shared/testing/agentdSchedules";
+import { readAgentdScheduleDefinition } from "@t3tools/shared/agentdScheduleDraft";
 
 import { EngineRouteScreen } from "./EngineRouteScreen";
 
@@ -120,6 +148,9 @@ describe("EngineRouteScreen", () => {
     presses.clear();
     sent.length = 0;
     dialogAlert.mockClear();
+    dialogConfirm.mockClear();
+    navigate.mockClear();
+    answer.current = { kind: "done", nextDue: null };
     readDenied.current = false;
     queries.set("workspaces", answered({ state: "listed", workspaces: [] }));
     queries.set("schedules", answered({ state: "listed", schedules: [] }));
@@ -245,7 +276,30 @@ describe("EngineRouteScreen", () => {
       goal: "Review the open pull requests",
       repo: null as string | null,
       problem: null,
+      digest: "3f2a9c0d1e4b" as string | null,
+      definition: [] as Array<{ key: string; value: string }> | null,
     });
+
+    // Engine's real list, as the server hands it on (agentdSchedules.ts reads it the same way).
+    const fromEngine = () =>
+      ENGINE_SCHEDULE_LIST.schedules.map((row) => {
+        const engine = row.source === "engine";
+        const read = readAgentdScheduleDefinition(
+          engine ? { ...row.definition, repo: row.dir } : row.definition,
+          new Set(["name", "goal", "cron", "timezone", "where"]),
+        );
+        return {
+          ...schedule(row.name, false, "local"),
+          where: "local",
+          source: row.source,
+          goal: row.definition.goal,
+          cron: row.cron,
+          timezone: row.timezone,
+          repo: engine ? null : row.dir,
+          digest: engine ? row.digest : null,
+          definition: read.problem === undefined ? [...read.fields] : null,
+        };
+      });
 
     beforeEach(() => {
       queries.set("status", answered(status(true)));
@@ -274,30 +328,112 @@ describe("EngineRouteScreen", () => {
       expect(html).toContain("Last run: done");
       expect(html).toContain("<button>Open its task</button>");
       expect(html).toContain("From .agentd/tasks.toml");
-      expect(html).toContain("libraos-engine schedule enable digest --repo /work/app");
-      expect(html).not.toContain("libraos-engine schedule enable reviews");
+      expect(html).not.toContain("libraos-engine schedule enable");
       expect(html.match(/<button>Disable<\/button>/g)).toHaveLength(1);
-      expect(html).not.toContain("<button>Enable</button>");
+      expect(html.match(/<button>Run now<\/button>/g)).toHaveLength(1);
+      expect(html.match(/<button>Enable<\/button>/g)).toHaveLength(1);
+      // Only an Engine automation can be deleted here; a task file's is edited in its file.
+      expect(html.match(/<button>Delete<\/button>/g)).toHaveLength(1);
     });
 
-    it("sends disable with the row's identity, then refreshes", async () => {
+    it("sends disable and run now with the row's identity, then refreshes", async () => {
       allowed.add("canSchedule");
       const listed = answered({
         state: "listed",
-        schedules: [schedule("reviews", true, "local"), schedule("digest", false, "cloud")],
+        schedules: [schedule("reviews", true, "local")],
       });
       queries.set("schedules", listed);
       render();
-      expect(presses.get("Enable")).toBeUndefined();
-      await presses.get("Disable")?.[0]?.();
+      presses.get("Run now")?.[0]?.();
       await vi.waitFor(() => expect(sent).toHaveLength(1));
+      presses.get("Disable")?.[0]?.();
+      await vi.waitFor(() => expect(sent).toHaveLength(2));
       expect(sent).toEqual([
+        { environmentId, input: { name: "reviews", action: "run", source: "engine" } },
         { environmentId, input: { name: "reviews", action: "disable", source: "engine" } },
       ]);
-      expect(listed.refresh).toHaveBeenCalledTimes(1);
+      expect(listed.refresh).toHaveBeenCalledTimes(2);
     });
 
-    it("opens the last run's task when its link is tapped", () => {
+    it("enables Engine's own list with the digest shown, and deletes only after confirming", async () => {
+      allowed.add("canSchedule");
+      queries.set("schedules", answered({ state: "listed", schedules: fromEngine() }));
+      const html = render();
+      expect(html).toContain("check: go test ./...");
+      // month-end runs on day 31.
+      expect(html).toContain("Months without day 31 are skipped.");
+      expect(html).toContain("max_spend: $5");
+      expect(html.match(/<button>Enable<\/button>/g)).toHaveLength(3);
+      expect(html.match(/<button>Delete<\/button>/g)).toHaveLength(2);
+      const [nightly, monthEnd, weekday] = presses.get("Enable") ?? [];
+      weekday?.();
+      await vi.waitFor(() => expect(sent).toHaveLength(1));
+      monthEnd?.();
+      await vi.waitFor(() => expect(sent).toHaveLength(2));
+      nightly?.();
+      await vi.waitFor(() => expect(sent).toHaveLength(3));
+      presses.get("Delete")?.[1]?.();
+      expect(sent).toHaveLength(3);
+      expect(dialogConfirm).toHaveBeenCalledTimes(1);
+      dialogConfirm.mock.calls[0]?.[0].onConfirm();
+      await vi.waitFor(() => expect(sent).toHaveLength(4));
+      expect(sent.map((value) => (value as { input: unknown }).input)).toEqual([
+        { name: "weekday-deps", action: "enable", source: "engine", digest: "3298b4d4aa70" },
+        { name: "month-end", action: "enable", source: "engine", digest: "8731162be551" },
+        { name: "nightly", action: "enable", source: "file", repo: "/srv/deps-app" },
+        { name: "weekday-deps", action: "remove", source: "engine", digest: "3298b4d4aa70" },
+      ]);
+    });
+
+    it("says the automation changed when Engine refuses a stale digest, and reloads", async () => {
+      allowed.add("canSchedule");
+      const listed = answered({
+        state: "listed",
+        schedules: [schedule("reviews", false, "local")],
+      });
+      queries.set("schedules", listed);
+      answer.current = { kind: "stale", message: "conflict" };
+      render();
+      presses.get("Enable")?.[0]?.();
+      await vi.waitFor(() => expect(listed.refresh).toHaveBeenCalledTimes(1));
+      expect(sent).toHaveLength(1);
+    });
+
+    it("shows the whole goal beside Enable, and folds it elsewhere", () => {
+      allowed.add("canSchedule");
+      const goal = Array.from({ length: 8 }, (_, index) => `Step ${index + 1}`).join("\n");
+      const row = (name: string, enabled: boolean) => ({
+        ...schedule(name, enabled, "local"),
+        goal,
+      });
+      queries.set(
+        "schedules",
+        answered({ state: "listed", schedules: [row("offered", false), row("on", true)] }),
+      );
+      const html = render();
+      expect(html.match(/<button>Enable<\/button>/g)).toHaveLength(1);
+      const shown = [...html.matchAll(/<span( data-lines="\d+")?>Step 1/g)].map((m) => m[1]);
+      // Each goal is laid out twice: once unseen to count its lines, once shown.
+      expect(shown).toEqual([undefined, undefined, undefined, ' data-lines="3"']);
+    });
+
+    it("shows the terminal command instead of Enable for a definition it can't show whole", () => {
+      allowed.add("canSchedule");
+      queries.set(
+        "schedules",
+        answered({
+          state: "listed",
+          schedules: [{ ...schedule("reviews", false, "local"), definition: null }],
+        }),
+      );
+      const html = render();
+      expect(html).not.toContain("<button>Enable</button>");
+      expect(html).toContain(
+        "libraos-engine schedule enable reviews --source engine --digest 3f2a9c0d1e4b",
+      );
+    });
+
+    it("opens the last run's task on its own screen when its link is tapped", () => {
       queries.set(
         "tasks",
         answered([
@@ -331,9 +467,11 @@ describe("EngineRouteScreen", () => {
       );
       render();
       presses.get("Open its task")?.[0]?.();
-      expect(dialogAlert).toHaveBeenCalledTimes(1);
-      expect(dialogAlert.mock.calls[0]?.[0]).toBe("Review the open pull requests");
-      expect(dialogAlert.mock.calls[0]?.[1]).toContain("hof-c357b80b83");
+      expect(navigate).toHaveBeenCalledWith("SettingsEngineTask", {
+        environmentId,
+        id: "hof-c357b80b83",
+      });
+      expect(dialogAlert).not.toHaveBeenCalled();
     });
 
     it("offers no Disable to a connection that may not change automations", () => {

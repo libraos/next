@@ -27,13 +27,15 @@ const cloud = (name: string, clock: "local" | "cloud"): AgentdSchedule => ({
   goal: null,
   repo: null,
   problem: null,
+  digest: null,
+  definition: null,
 });
 
 it.each([
   ["started here first", [cloud("a", "local"), cloud("b", "cloud")]],
   ["cloud clock first", [cloud("b", "cloud"), cloud("a", "local")]],
 ])("tells both clocks apart in a mixed list (%s)", async (_order, schedules) => {
-  state.list = { state: "listed", schedules };
+  state.list = { state: "listed", canDraft: true, schedules };
   await using screen = await render(<ScheduledRunsNote />);
   await expect
     .element(screen.getByText(/on the cloud clock run while this computer is off; the others/))
@@ -43,7 +45,7 @@ it.each([
 });
 
 it("says a cloud automation started here needs the computer on", async () => {
-  state.list = { state: "listed", schedules: [cloud("a", "local")] };
+  state.list = { state: "listed", canDraft: true, schedules: [cloud("a", "local")] };
   await using screen = await render(<ScheduledRunsNote />);
   await expect
     .element(screen.getByText(/start when this computer is on, then run in the cloud/))

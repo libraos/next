@@ -25,11 +25,13 @@ import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-de
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   agentdHandoffFromToolItem,
+  agentdScheduleDraftFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
 } from "@t3tools/shared/toolOutput";
 import type { AgentdHandoffOffer } from "@t3tools/shared/agentdHandoffOffer";
+import type { AgentdScheduleDraft } from "@t3tools/shared/agentdScheduleDraft";
 import {
   contextCompactionLabel,
   workEntryIndicatesToolFailure,
@@ -141,6 +143,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly offer: AgentdHandoffOffer;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "agentd-schedule";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly draft: AgentdScheduleDraft;
     }
   | {
       readonly id: string;
@@ -820,6 +829,23 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         historyOrdinal: item.ordinal,
         runId: item.runId,
         offer: agentdHandoff,
+        ...attemptMetadata,
+      });
+    }
+
+    // agentd: the agent's schedule_draft is followed by the draft's card, to enable or discard.
+    const agentdSchedule =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? agentdScheduleDraftFromToolItem(item)
+        : undefined;
+    if (agentdSchedule !== undefined) {
+      entries.push({
+        id: `agentd-schedule:${item.id}`,
+        kind: "agentd-schedule",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        draft: agentdSchedule,
         ...attemptMetadata,
       });
     }

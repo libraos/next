@@ -80,6 +80,7 @@ import { truncate } from "@t3tools/shared/String";
 import type { HtmlRenderReference } from "@t3tools/shared/htmlRender";
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
+  agentdScheduleDraftFromToolItem,
   compactDynamicToolOutput,
   htmlRenderFromToolItem,
   sentMessageFromToolItem,
@@ -472,6 +473,15 @@ export function isHandoffRequestActivityGroup(entry: ThreadFeedActivityGroup): b
   );
 }
 
+/** agentd: an agent's `schedule_draft`, which the feed shows as the draft's card. */
+export function agentdScheduleDraftOfActivityGroup(entry: ThreadFeedActivityGroup) {
+  if (entry.activities.length !== 1) return undefined;
+  const item = entry.activities[0]?.projectedItem.item;
+  return item?.type === "dynamic_tool" && item.status === "completed"
+    ? agentdScheduleDraftFromToolItem(item)
+    : undefined;
+}
+
 export function isLinkRequestActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return (
     entry.activities.length === 1 && entry.activities[0]?.projectedItem.item.type === "link_request"
@@ -515,6 +525,10 @@ function itemIsToolLike(item: OrchestrationV2TurnItem): boolean {
 
 function itemIsProminent(item: OrchestrationV2TurnItem): boolean {
   return (
+    // agentd: a schedule draft stands alone, as its card.
+    (item.type === "dynamic_tool" &&
+      item.status === "completed" &&
+      agentdScheduleDraftFromToolItem(item) !== undefined) ||
     item.type === "fork" ||
     item.type === "thread_created" ||
     item.type === "system_notice" ||

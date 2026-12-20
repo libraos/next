@@ -1,25 +1,28 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import {
   automationEnableCommand,
   automationPlace,
   automationPlaceInWords,
   automationStateInWords,
   cronInWords,
+  cronSkippedMonthsNote,
   dueTimeInWords,
 } from "@t3tools/client-runtime/agentd/automations";
 import {
+  AgentdHandoffId,
   AuthOrchestrationReadScope,
   type AgentdSchedule,
   type EnvironmentId,
 } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { canEnableAgentdSchedule } from "@t3tools/shared/agentdScheduleDraft";
+import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { View, type TextLayoutEvent } from "react-native";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
-import * as Dialog from "../../components/ui/Dialog";
 import { AppText as Text } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
@@ -27,49 +30,23 @@ import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { agentdEnvironment } from "../../state/agentd";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import { useAtomCommand } from "../../state/use-atom-command";
-import type { EngineTaskItem } from "./engineScreen";
+import { scheduleKey, useScheduleAction } from "./useScheduleAction";
 
-/** Automations on the LibraOS Engine screen: Engine's schedules, turned off from the phone. */
-export function EngineAutomations({
-  environmentId,
-  tasks,
-}: {
-  readonly environmentId: EnvironmentId;
-  /** The screen's task list, which a last run's link opens its task from. */
-  readonly tasks: ReadonlyArray<EngineTaskItem>;
-}) {
+const isHandoffId = Schema.is(AgentdHandoffId);
+
+// A goal taking more lines than this is folded, with a way to read the rest.
+const GOAL_LINES = 3;
+
+/** Automations on the LibraOS Engine screen: Engine's schedules, acted on from the phone. */
+export function EngineAutomations({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  const navigation = useNavigation();
   const readDenied = useEnvironmentScopeDenied(environmentId, AuthOrchestrationReadScope);
   const list = useEnvironmentQuery(
     readDenied ? null : agentdEnvironment.schedules({ environmentId, input: {} }),
   );
-  const canAct = useAtomValue(agentdEnvironment.scheduleAction.permissionAtom(environmentId));
-  const send = useAtomCommand(agentdEnvironment.scheduleAction, { reportFailure: false });
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<{ readonly key: string; readonly text: string } | null>(null);
+  const action = useScheduleAction(environmentId, list.refresh);
   const data = list.data;
-
-  async function disable(schedule: AgentdSchedule) {
-    if (busy !== null || !schedule.enabled) return;
-    const key = rowKey(schedule);
-    setBusy(key);
-    setError(null);
-    const result = await send({
-      environmentId,
-      input: {
-        name: schedule.name,
-        action: "disable",
-        source: schedule.source,
-        ...(schedule.repo === null ? {} : { repo: schedule.repo }),
-      },
-    });
-    setBusy(null);
-    if (!AsyncResult.isSuccess(result))
-      setError({ key, text: gt`LibraOS Engine didn’t finish the command.` });
-    else if (result.value.kind === "error") setError({ key, text: result.value.message });
-    list.refresh();
-  }
 
   let message: string | null = null;
   if (readDenied) message = gt`This connection can’t read LibraOS Engine.`;
@@ -81,13 +58,15 @@ export function EngineAutomations({
   else if (data === null && list.failure !== null)
     message = gt`Couldn’t read automations from LibraOS Engine.`;
   else if (data?.state === "listed" && data.schedules.length === 0)
-    message = gt`No automations yet. Add one on your computer with libraos-engine schedule.`;
+    message = gt`No automations yet. Ask an agent in chat to set one up.`;
 
   return (
     <ListSection
       title={gt`Automations`}
       footer={
-        canAct ? undefined : gt`Only someone who can run tasks here can turn automations off.`
+        action.allowed
+          ? undefined
+          : gt`Only someone who can run tasks here can turn automations on or off.`
       }
     >
       {message !== null ? (
@@ -104,48 +83,51 @@ export function EngineAutomations({
           <AppActivityIndicator />
         </View>
       ) : (
-        data.schedules.map((schedule) => (
-          <AutomationRow
-            key={rowKey(schedule)}
-            schedule={schedule}
-            canAct={canAct}
-            busy={busy === rowKey(schedule)}
-            disabled={busy !== null}
-            error={error?.key === rowKey(schedule) ? error.text : null}
-            onDisable={() => void disable(schedule)}
-            onOpenTask={(id) => {
-              const task = tasks.find((candidate) => candidate.id === id);
-              Dialog.alert(task?.title ?? id, task ? `${task.detail}\n${id}` : id);
-            }}
-          />
-        ))
+        data.schedules.map((schedule) => {
+          const key = scheduleKey(schedule);
+          return (
+            <AutomationRow
+              key={key}
+              schedule={schedule}
+              canAct={action.allowed}
+              pending={action.pending?.key === key ? action.pending.action : null}
+              disabled={action.pending !== null}
+              error={action.error?.key === key ? action.error.text : null}
+              onAct={(which) => action.run(which, schedule)}
+              onOpenTask={(id) => navigation.navigate("SettingsEngineTask", { environmentId, id })}
+            />
+          );
+        })
       )}
     </ListSection>
   );
 }
 
-function rowKey(schedule: AgentdSchedule) {
-  return `${schedule.source}:${schedule.repo ?? ""}:${schedule.name}`;
-}
-
 function AutomationRow(props: {
   readonly schedule: AgentdSchedule;
   readonly canAct: boolean;
-  readonly busy: boolean;
+  readonly pending: "enable" | "disable" | "run" | "remove" | null;
   readonly disabled: boolean;
   readonly error: string | null;
-  readonly onDisable: () => void;
-  readonly onOpenTask: (id: string) => void;
+  readonly onAct: (action: "enable" | "disable" | "run" | "remove") => Promise<unknown>;
+  readonly onOpenTask: (id: AgentdHandoffId) => void;
 }) {
   const { schedule } = props;
   const lastRun = schedule.lastRun;
   const gt = useGT();
   const resolve = useMessages();
   const locale = useFormattingLocale();
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalLines, setGoalLines] = useState(0);
+  const [started, setStarted] = useState(false);
+  const canEnable = canEnableAgentdSchedule(schedule);
+  // Enable approves the whole goal, so beside it the goal is never folded.
+  const goalWhole = goalOpen || (props.canAct && canEnable);
   const place = automationPlaceInWords(automationPlace(schedule.where, schedule.clock), resolve);
   const lines = [
-    schedule.goal,
     schedule.cron ? cronInWords(schedule.cron, resolve, locale) : null,
+    schedule.timezone,
+    schedule.cron ? cronSkippedMonthsNote(schedule.cron, resolve) : null,
     `${place.label}: ${place.detail}`,
     schedule.enabled && schedule.nextDue
       ? gt`Next: ${{ time: dueTimeInWords(schedule.nextDue, locale, resolve) }}`
@@ -153,8 +135,20 @@ function AutomationRow(props: {
     lastRun === null
       ? null
       : gt`Last run: ${{ state: lastRun.state ?? "" }} · ${{ time: lastRun.at === null ? "" : dueTimeInWords(lastRun.at, locale, resolve) }}`,
-    schedule.source === "file" ? gt`From .agentd/tasks.toml: change it in that file.` : null,
+    schedule.source === "file"
+      ? gt`From .agentd/tasks.toml: change or remove it in that file.`
+      : null,
   ].filter((line) => line !== null && line !== "");
+
+  const remove = () =>
+    Dialog.confirm({
+      title: gt`Delete ${{ name: schedule.name }}?`,
+      message: gt`LibraOS Engine deletes this automation. To have it again, ask an agent in chat.`,
+      confirmText: gt({ context: "verb: delete an automation" })`Delete`,
+      destructive: true,
+      onConfirm: () => void props.onAct("remove"),
+    });
+
   return (
     <View testID={`engine-automation-${schedule.name}`}>
       <ListRowLayout
@@ -162,9 +156,46 @@ function AutomationRow(props: {
         description={automationStateInWords(schedule.state, resolve)}
       />
       <View className="gap-1 px-4 pb-3">
+        {schedule.goal ? (
+          <>
+            {/* Laid out unclamped and unseen, to count the lines the goal takes. */}
+            <Text
+              aria-hidden
+              pointerEvents="none"
+              className="absolute inset-x-4 text-base opacity-0"
+              onTextLayout={(event: TextLayoutEvent) =>
+                setGoalLines(event.nativeEvent.lines.length)
+              }
+            >
+              {schedule.goal}
+            </Text>
+            <Text
+              selectable
+              testID={`engine-automation-goal-${schedule.name}`}
+              numberOfLines={goalWhole ? undefined : GOAL_LINES}
+              className="text-base text-foreground"
+            >
+              {schedule.goal}
+            </Text>
+            {goalLines > GOAL_LINES && !(props.canAct && canEnable) ? (
+              <Text
+                accessibilityRole="button"
+                className="text-sm text-primary-text"
+                onPress={() => setGoalOpen((open) => !open)}
+              >
+                {goalOpen ? gt`Show less` : gt`Show the whole goal`}
+              </Text>
+            ) : null}
+          </>
+        ) : null}
         {lines.map((line) => (
           <Text key={line} selectable className="text-sm text-foreground-muted">
             {line}
+          </Text>
+        ))}
+        {(schedule.definition ?? []).map((field) => (
+          <Text key={field.key} selectable className="font-mono text-sm text-foreground-muted">
+            {`${field.key}: ${field.value}`}
           </Text>
         ))}
         {schedule.problem === null ? null : (
@@ -172,7 +203,7 @@ function AutomationRow(props: {
             {schedule.problem}
           </Text>
         )}
-        {schedule.enabled ? null : (
+        {schedule.enabled || (props.canAct && canEnable) ? null : (
           <View testID={`engine-automation-enable-${schedule.name}`}>
             <Text selectable className="text-sm text-foreground-muted">
               {gt`Turn it on in a terminal on your computer:`}
@@ -182,27 +213,65 @@ function AutomationRow(props: {
             </Text>
           </View>
         )}
+        {started ? (
+          <Text accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
+            {gt`Started. Its run shows here shortly.`}
+          </Text>
+        ) : null}
         {props.error === null ? null : (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
             {props.error}
           </Text>
         )}
       </View>
-      {lastRun?.handoff ? (
+      {lastRun?.handoff && isHandoffId(lastRun.handoff) ? (
         <ListActionRow
           icon="arrow.up.right"
           label={gt`Open its task`}
           testID={`engine-automation-task-${schedule.name}`}
-          onPress={() => props.onOpenTask(lastRun.handoff ?? "")}
+          onPress={() => props.onOpenTask(lastRun.handoff as AgentdHandoffId)}
         />
       ) : null}
       {props.canAct && schedule.enabled ? (
+        <>
+          <ListActionRow
+            icon="play.fill"
+            label={gt({ context: "verb: start an automation's run now" })`Run now`}
+            loading={props.pending === "run"}
+            disabled={props.disabled}
+            onPress={() => {
+              setStarted(false);
+              void props.onAct("run").then((result) => {
+                if ((result as { kind?: string } | null)?.kind === "done") setStarted(true);
+              });
+            }}
+          />
+          <ListActionRow
+            icon="pause.fill"
+            label={gt({ context: "verb: turn an automation off" })`Disable`}
+            loading={props.pending === "disable"}
+            disabled={props.disabled}
+            onPress={() => void props.onAct("disable")}
+          />
+        </>
+      ) : null}
+      {props.canAct && canEnable ? (
         <ListActionRow
-          icon="pause.fill"
-          label={gt({ context: "verb: turn an automation off" })`Disable`}
-          loading={props.busy}
+          icon="play.fill"
+          label={gt({ context: "verb: turn an automation on" })`Enable`}
+          loading={props.pending === "enable"}
           disabled={props.disabled}
-          onPress={props.onDisable}
+          onPress={() => void props.onAct("enable")}
+        />
+      ) : null}
+      {props.canAct && schedule.source === "engine" ? (
+        <ListActionRow
+          icon="trash"
+          tone="danger"
+          label={gt({ context: "verb: delete an automation" })`Delete`}
+          loading={props.pending === "remove"}
+          disabled={props.disabled}
+          onPress={remove}
         />
       ) : null}
     </View>
