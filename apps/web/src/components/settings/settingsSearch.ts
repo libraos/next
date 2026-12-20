@@ -1106,7 +1106,17 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Welcome page"),
     to: "/settings/about",
     primaryEnvironmentOnly: true,
-    searchTerms: [msg("onboarding setup first run getting started agents import projects")],
+    searchTerms: [
+      msg(
+        "onboarding setup first run getting started agents import projects field role connectors",
+      ),
+    ],
+  },
+  {
+    id: "welcome-role",
+    title: msg("Your field"),
+    to: "/settings/about",
+    searchTerms: [msg("role field work legal finance sales operations engineer recommendations")],
   },
   {
     id: "privacy-policy",

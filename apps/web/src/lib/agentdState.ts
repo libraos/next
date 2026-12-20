@@ -188,6 +188,7 @@ export function useAgentdCommands() {
     setTeamNode: useAtomCommand(agentdEnvironment.setTeamNode),
     cloudConfigure: useAtomCommand(agentdEnvironment.cloudConfigure),
     cloudKeyFileFix: useAtomCommand(agentdEnvironment.cloudKeyFileFix),
+    cloudPlanSetup: useAtomCommand(agentdEnvironment.cloudPlanSetup, { reportFailure: false }),
     repairServices: useAtomCommand(agentdEnvironment.repairServices),
     setWorkerGateway: useAtomCommand(agentdEnvironment.setWorkerGateway, { reportFailure: false }),
     workerProviderAction: useAtomCommand(agentdEnvironment.workerProviderAction, {
@@ -383,7 +384,7 @@ export function useAgentdWorkspaces(target: EnvironmentId | null) {
   );
 }
 
-export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
+export function useAgentdWorkspaceDefaults(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null

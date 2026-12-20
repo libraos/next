@@ -10668,6 +10668,10 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": inga konton rapporterades."],
+  "3ec170d86237fb63": [
+    ["agent"],
+    ": Användningsgränser är inte tillgängliga. Den här agenten rapporterar dem inte."
+  ],
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " kvar · går ut om ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " kvar"],
@@ -10866,11 +10870,18 @@
   "06e3ce911dc8cc02": "Modellen är avstängd för det här projektet",
   "daa3a3fe99993cdb": "Slå på den igen från webben eller skrivbordet, eller välj en annan modell.",
   "95893f3af79e8bf9": ["Modellen för ", ["provider"], " är inte tillgänglig"],
-  "6695d29034c6fe27": "Din LibraOS Gateway-nyckel tillåter inte längre den här modellen. Välj en annan modell.",
   "26192bf14d0bf04d": [
     "Konfigurera ",
     ["provider"],
     " på webben eller skrivbordet, eller välj en annan modell."
+  ],
+  "6695d29034c6fe27": "Din LibraOS Gateway-nyckel tillåter inte längre den här modellen. Välj en annan modell.",
+  "03eee480631582b4": [
+    "I Enterprise-planen körs den här modellen i ",
+    ["agent"],
+    ". Starta en ny tråd i ",
+    ["agent"],
+    "."
   ],
   "76dd7a460d949bda": "Servern returnerade ingen PDF. Kontrollera anslutningen och försök igen.",
   "aba2fe3ecdb4e1ed": [

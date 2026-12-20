@@ -1215,6 +1215,32 @@ it.layer(
       );
     });
 
+    it("keeps Antigravity · LibraOS's discovered models through its passive start-up probe", () => {
+      const previousProvider = {
+        instanceId: ProviderInstanceId.make("libraosAntigravity"),
+        driver: ProviderDriverKind.make("antigravity"),
+        status: "ready",
+        enabled: true,
+        installed: true,
+        auth: { status: "authenticated" },
+        checkedAt: "2026-12-18T00:00:00.000Z",
+        version: "1.6.1",
+        models: [{ slug: "gemini-b", name: "Gemini B", isCustom: false, capabilities: null }],
+        slashCommands: [],
+        skills: [],
+      } as const satisfies ServerProvider;
+      // agy's catalog is its own, not the Gateway key's list: a health check lists no models.
+      assert.deepStrictEqual(
+        ProviderRegistry.mergeProviderSnapshot(previousProvider, {
+          ...previousProvider,
+          status: "warning",
+          auth: { status: "unknown" },
+          models: [],
+        }).models,
+        previousProvider.models,
+      );
+    });
+
     it("does not bring back a model the LibraOS Gateway key no longer allows", () => {
       for (const [instanceId, driver, status, endpoint] of [
         ["libraosCodex", "codex", "warning", undefined],

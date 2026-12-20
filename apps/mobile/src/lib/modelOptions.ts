@@ -15,7 +15,9 @@ import type {
 } from "@t3tools/contracts";
 import {
   isEndpointDecidedModel,
-  isLibraosGatewayInstanceId,
+  listsGatewayCatalog,
+  libraosEnterpriseAgent,
+  libraosEnterpriseRefuses,
   libraosGatewayOrigin,
   isManagedDriverAllowed,
   isProviderDriverKind,
@@ -224,11 +226,24 @@ function isDroppedGatewayModel(
 ): boolean {
   return (
     provider !== undefined &&
-    (isLibraosGatewayInstanceId(selection.instanceId) ||
+    (listsGatewayCatalog(selection.instanceId) ||
       provider.auth.endpoint === libraosGatewayOrigin() ||
       isEndpointDecidedModel(provider.auth, selection.model)) &&
     !provider.models.some((model) => model.slug === selection.model)
   );
+}
+
+/** The LibraOS agent that still lists a model this one dropped, as the Enterprise split does. */
+function enterpriseMatchingAgent(
+  config: T3ServerConfig | null | undefined,
+  selection: ModelSelection,
+) {
+  if (!libraosEnterpriseRefuses(selection.instanceId, selection.model)) return undefined;
+  const agent = libraosEnterpriseAgent(selection.model);
+  // Pi and opencode name a Gateway model under their `libraos` provider.
+  const model = selection.model.trim().replace(/^libraos\//, "");
+  const matching = config?.providers.find((candidate) => candidate.instanceId === agent);
+  return matching?.models.some((candidate) => candidate.slug === model) ? matching : undefined;
 }
 
 /** Require explicit projectId or null so omissions cannot bypass project provider disablement. */
@@ -294,21 +309,31 @@ export function describeUnavailableModelSelection(
       detail: m(msg("Turn it back on from web or desktop, or choose another model.")),
     };
   }
-  return isDroppedGatewayModel(provider, selection)
-    ? {
-        title: m(
-          msg`${{ provider: provider?.displayName ?? selection.instanceId }} model unavailable`,
-        ),
-        detail: m(
-          msg("Your LibraOS Gateway key no longer allows this model. Choose another model."),
-        ),
-      }
-    : {
-        title: m(msg`${{ provider: "Antigravity" }} model unavailable`),
-        detail: m(
-          msg`Set up ${{ provider: "Antigravity" }} on web or desktop, or choose another model.`,
-        ),
-      };
+  if (!isDroppedGatewayModel(provider, selection)) {
+    return {
+      title: m(msg`${{ provider: "Antigravity" }} model unavailable`),
+      detail: m(
+        msg`Set up ${{ provider: "Antigravity" }} on web or desktop, or choose another model.`,
+      ),
+    };
+  }
+  const title = m(
+    msg`${{ provider: provider?.displayName ?? selection.instanceId }} model unavailable`,
+  );
+  const matching = enterpriseMatchingAgent(config, selection);
+  if (matching === undefined) {
+    return {
+      title,
+      detail: m(msg("Your LibraOS Gateway key no longer allows this model. Choose another model.")),
+    };
+  }
+  const agent = providerDisplayLabel(matching);
+  return {
+    title,
+    detail: m(
+      msg`On the Enterprise plan, this model runs in ${{ agent }}. Start a new thread in ${{ agent }}.`,
+    ),
+  };
 }
 
 export function resolveSelectableModelSelection(

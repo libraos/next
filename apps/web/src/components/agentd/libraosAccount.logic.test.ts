@@ -288,4 +288,18 @@ describe("libraosReadyAgents", () => {
       libraosReadyAgents([pi, agent("claudeAgent", "claudeAgent")], undefined, nameOf),
     ).toEqual({ gateway: ["Pi · LibraOS"], othersReady: true });
   });
+
+  it("names only the bundled Pi when asked for the chat setup", () => {
+    const pi = agent(LIBRAOS_GATEWAY_INSTANCE_IDS.pi, "pi", { displayName: "Pi · LibraOS" });
+    const claude = agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", {
+      displayName: "Claude Code · LibraOS",
+    });
+    expect(libraosReadyAgents([claude, pi], undefined, nameOf).gateway).toEqual([
+      "Claude Code · LibraOS",
+      "Pi · LibraOS",
+    ]);
+    expect(libraosReadyAgents([claude, pi], undefined, nameOf, true).gateway).toEqual([
+      "Pi · LibraOS",
+    ]);
+  });
 });

@@ -27,6 +27,8 @@ function answerOf(result: AtomCommandResult<Answer, unknown>, failed: string): A
 }
 
 /** What's set inside a running workspace, and setting it: git identity, GitHub, a model key. */
+export type CredentialChange = Exclude<AgentdWorkspaceCredentialInput["action"], "check">;
+
 export function AgentdWorkspaceCredentials({
   environmentId,
   name,
@@ -35,7 +37,7 @@ export function AgentdWorkspaceCredentials({
   readonly environmentId: EnvironmentId;
   readonly name: string;
   /** An item was set, copied or cleared inside, as its check afterwards confirms. */
-  readonly onUpdated?: ((item: Item) => void) | undefined;
+  readonly onUpdated?: ((item: Item, action: CredentialChange) => void) | undefined;
 }) {
   const gt = useGT();
   const run = useAtomCommand(agentdEnvironment.workspaceCredential, { reportFailure: false });
@@ -72,7 +74,7 @@ export function AgentdWorkspaceCredentials({
       );
     show(item, answer);
     setBusy((now) => ({ ...now, [item]: false }));
-    if (action !== "check" && answer.kind === "state") onUpdated?.(item);
+    if (action !== "check" && answer.kind === "state") onUpdated?.(item, action);
   }
 
   function show(item: Item, answer: Answer) {

@@ -16,5 +16,27 @@ export type WelcomeImportSelection = typeof WelcomeImportSelection.Type;
 
 export const StoredWelcomeImportSelection = Schema.NullOr(WelcomeImportSelection);
 
+export const WELCOME_ROLES = [
+  "legal",
+  "finance",
+  "sales",
+  "operations",
+  "engineer",
+  "other",
+] as const;
+
+/**
+ * The person's field, asked first on the Welcome page, or `skipped`. Null until answered. It only
+ * picks what setup recommends: `engineer` gets the coding agents and projects setup, every other
+ * answer the LibraOS sign-in and connectors, with nothing to install. Kept on this device.
+ */
+export const WelcomeRole = Schema.NullOr(Schema.Literals([...WELCOME_ROLES, "skipped"]));
+export type WelcomeRole = typeof WelcomeRole.Type;
+
+export const WELCOME_ROLE_KEY = "t3code:welcome-role";
+
+/** Whether developer tools are optional extras for this field rather than missing setup. */
+export const developerToolsOptional = (role: WelcomeRole) => role !== null && role !== "engineer";
+
 export const welcomeImportSelectionKey = (environmentId: EnvironmentId) =>
   `t3code:welcome-import-selection:${environmentId}`;

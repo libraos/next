@@ -286,6 +286,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
         note: NullableString,
         result: NullableString,
         reason: NullableString,
+        /** A byok job on the person's own endpoint: its origin only, never the path or key (core#1966). */
+        model_endpoint: NullableString,
         progress_latest: Schema.optionalKey(Schema.NullOr(AgentdProgressEventJson)),
       }),
     ),
@@ -673,6 +675,8 @@ export const AgentdTask = Schema.Struct({
       modelAccess: Schema.NullOr(AgentdCloudModelAccess),
       /** The plan a subscription job bills; null for other model access. */
       plan: Schema.optionalKey(Schema.NullOr(AgentdCloudPlan)),
+      /** The origin of the person's own endpoint a byok job sends its turns to; absent for official keys. */
+      endpoint: Schema.optionalKey(Schema.String),
       workerUsd: Schema.NullOr(Schema.Number),
       inferenceUsd: Schema.NullOr(Schema.Number),
       totalUsd: Schema.NullOr(Schema.Number),
@@ -1089,6 +1093,10 @@ export const AgentdWorkspace = Schema.Struct({
   /** Whether the person's own AI sessions may drive it; absent from an Engine without the switch. */
   agentAccess: Schema.optionalKey(Schema.Boolean),
   openedBy: Schema.optionalKey(Schema.Literals(["person", "agent"])),
+  /** The machine this computer connected it as, while it keeps that connection's registration. */
+  environmentId: Schema.optionalKey(Schema.String),
+  /** A LibraOS Cloud workspace's Console id (`cws_…`), which Console names it by. */
+  consoleId: Schema.optionalKey(Schema.String),
 });
 export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 
@@ -1133,6 +1141,8 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "sign_in_needed",
   /** The workspace's sign-in ran out before LibraOS confirmed its removal: My computers can. */
   "revoke_stuck",
+  /** LibraOS didn't revoke the Gateway key a workspace was given: Console's API keys page can. */
+  "gateway_key_left",
   "failed",
 ]);
 export type AgentdWorkspaceErrorCode = typeof AgentdWorkspaceErrorCode.Type;
@@ -1244,11 +1254,13 @@ export type AgentdWorkspaceLimit = typeof AgentdWorkspaceLimit.Type;
 
 export const AgentdWorkspaceActionInput = Schema.Struct({
   name: AgentdWorkspaceName,
-  /** `stop` saves the workspace and keeps its disk. */
-  action: Schema.Literals(["open", "stop", "wake", "rm"]),
+  /** `stop` saves the workspace and keeps its disk; `checkout` clones `repo` inside if missing. */
+  action: Schema.Literals(["open", "stop", "wake", "rm", "checkout"]),
   /** With `open`, from the form; without it Engine uses its own configured limit. */
   limit: Schema.optionalKey(AgentdWorkspaceLimit),
-  /** With `open`: the GitHub repository Engine checks out inside (`--repo OWNER/REPO`). */
+  /** With `open`: a limit per day and one per month together, as Run on → Cloud confirms them. */
+  limits: Schema.optionalKey(Schema.Array(AgentdWorkspaceLimit)),
+  /** With `open` and `checkout`: the GitHub repository checked out inside (OWNER/REPO). */
   repo: Schema.optionalKey(AgentdGitHubRepository),
   /**
    * With `open`: the person ticked bringing this computer's GitHub sign-in in. It is copied only
@@ -1284,6 +1296,17 @@ export const AgentdWorkspaceFilled = Schema.Struct({
 });
 export type AgentdWorkspaceFilled = typeof AgentdWorkspaceFilled.Type;
 
+/**
+ * A LibraOS Gateway key a workspace was given that LibraOS didn't revoke and this computer no longer
+ * can: the person revokes it on Console's API keys page. Keys of one workspace share `keyName`;
+ * `hint`, the key's first characters, tells them apart there.
+ */
+export const AgentdWorkspaceGatewayKeyLeft = Schema.Struct({
+  keyName: Schema.String,
+  hint: Schema.optionalKey(Schema.String),
+});
+export type AgentdWorkspaceGatewayKeyLeft = typeof AgentdWorkspaceGatewayKeyLeft.Type;
+
 export const AgentdWorkspaceActionResult = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("workspace"),
@@ -1291,6 +1314,13 @@ export const AgentdWorkspaceActionResult = Schema.Union([
     /** Open's and wake's `to_set`, less what was filled in; absent from an Engine without it. */
     toSet: Schema.optionalKey(Schema.Array(AgentdWorkspaceToSet)),
     filled: Schema.optionalKey(Schema.Array(AgentdWorkspaceFilled)),
+    /** The clone Engine's open skipped for want of GitHub, run once the sign-in was brought in. */
+    checkout: Schema.optionalKey(Schema.Struct({ error: Schema.NullOr(AgentdWorkspaceError) })),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("checked_out"),
+    name: AgentdWorkspaceName,
+    repo: AgentdGitHubRepository,
   }),
   Schema.Struct({
     kind: Schema.Literal("removed"),
@@ -1298,6 +1328,8 @@ export const AgentdWorkspaceActionResult = Schema.Union([
     /** False: the gateway did not confirm, so the workspace may still run and be billed. */
     gatewayConfirmed: Schema.Boolean,
     remains: Schema.Array(AgentdWorkspaceRemains),
+    /** The workspace's Gateway keys that still work, whatever the gateway confirmed. */
+    gatewayKeysLeft: Schema.optionalKey(Schema.Array(AgentdWorkspaceGatewayKeyLeft)),
   }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
@@ -1420,8 +1452,11 @@ export type AgentdWorkspaceRelayRoute = typeof AgentdWorkspaceRelayRoute.Type;
 export const AgentdWorkspaceMachineInput = Schema.Union([
   Schema.Struct({
     name: AgentdWorkspaceName,
-    /** `await` finishes a connect that answered `signIn`, once the code is approved. */
-    action: Schema.Literals(["connect", "await", "disconnect", "status"]),
+    /**
+     * `await` finishes a connect that answered `signIn`, once the code is approved. `gateway` gives
+     * a connected workspace's server its LibraOS Gateway key when it has none (core#2078).
+     */
+    action: Schema.Literals(["connect", "await", "disconnect", "status", "gateway"]),
   }),
   /**
    * The relay routes of removed or disconnected workspaces whose removal LibraOS confirmed, kept
@@ -1433,7 +1468,8 @@ export const AgentdWorkspaceMachineInput = Schema.Union([
   }),
   /**
    * Removed workspaces whose remote access only My computers can end, kept across restarts until
-   * the person or the account's list says the host is gone (`done`, by `key`).
+   * the person or the account's list says the host is gone (`done`, by `key`), and the Gateway keys
+   * workspaces were given that only Console's API keys page can revoke, until the person says so.
    */
   Schema.Struct({
     action: Schema.Literal("cleanup"),
@@ -1464,6 +1500,8 @@ export const AgentdWorkspaceMachine = Schema.Union([
   /**
    * `environmentId` while this computer holds the workspace's relay registration, else null.
    * `disconnecting`: a Disconnect still trying (`retrying`), or one only My computers can finish.
+   * `gatewayKeyLeft`, here and on a Disconnect's answers: the name of the Gateway key the workspace
+   * was given that LibraOS didn't revoke, which the person revokes on Console's API keys page.
    */
   Schema.Struct({
     kind: Schema.Literal("status"),
@@ -1471,6 +1509,7 @@ export const AgentdWorkspaceMachine = Schema.Union([
     environmentId: Schema.NullOr(Schema.String),
     relayHostId: Schema.optionalKey(Schema.String),
     disconnecting: Schema.optionalKey(Schema.Literals(["retrying", "stuck"])),
+    gatewayKeyLeft: Schema.optionalKey(Schema.String),
   }),
   /** Stopped inside; LibraOS hasn't confirmed the host's removal yet, and this computer retries. */
   Schema.Struct({
@@ -1478,6 +1517,7 @@ export const AgentdWorkspaceMachine = Schema.Union([
     name: AgentdWorkspaceName,
     environmentId: Schema.String,
     relayHostId: Schema.optionalKey(Schema.String),
+    gatewayKeyLeft: Schema.optionalKey(Schema.String),
   }),
   /** The confirmed workspace relay route the client may remove. */
   Schema.Struct({
@@ -1485,6 +1525,19 @@ export const AgentdWorkspaceMachine = Schema.Union([
     name: AgentdWorkspaceName,
     environmentId: Schema.NullOr(Schema.String),
     relayHostId: Schema.optionalKey(Schema.String),
+    gatewayKeyLeft: Schema.optionalKey(Schema.String),
+  }),
+  /**
+   * What `gateway` found: the server has a key (`present`), got one and started again with the
+   * agents (`given`), LibraOS made none (`refused`), or its server is too old to take one.
+   * `workers`: LibraOS Engine inside had a model key or sign-in for its workers (`ready`), now runs
+   * them on the workspace's LibraOS key (`set`), couldn't take it (`failed`), or couldn't say.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("gateway"),
+    name: AgentdWorkspaceName,
+    gateway: Schema.Literals(["present", "given", "refused", "old_server"]),
+    workers: Schema.optionalKey(Schema.Literals(["ready", "set", "failed", "unknown"])),
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({
@@ -1505,6 +1558,20 @@ export const AgentdWorkspaceMachine = Schema.Union([
           Schema.Struct({ id: Schema.String, consoleUrl: Schema.String }),
         ),
       }),
+    ),
+    gatewayKeys: Schema.optionalKey(
+      Schema.Array(
+        Schema.Struct({
+          ...AgentdWorkspaceGatewayKeyLeft.fields,
+          key: Schema.String,
+          /** The workspace it was given to. */
+          name: Schema.String,
+          /** The Console and account whose API keys page lists it. */
+          account: Schema.optionalKey(
+            Schema.Struct({ id: Schema.String, consoleUrl: Schema.String }),
+          ),
+        }),
+      ),
     ),
   }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
@@ -1610,10 +1677,32 @@ export type AgentdCloudPlanState = typeof AgentdCloudPlanState.Type;
 export const AgentdCloudSubscription = Schema.Struct({
   claude: AgentdCloudPlanState,
   codex: AgentdCloudPlanState,
-  /** Setting a plan up is not offered on this host (Windows); a configured one still runs. */
+  /**
+   * A server from before `planSetup` offers no setup on Windows; a configured plan still runs.
+   * A client that sees `planSetup` reads this as false.
+   */
   setupUnavailable: Schema.Boolean,
+  /** The server takes `agentd.cloudPlanSetup`: it saves a pasted Claude token or uses `codexSignIn`. */
+  planSetup: Schema.optionalKey(Schema.Boolean),
+  /** Codex's own auth.json on this host, found while the ChatGPT plan isn't set up; agentd checks it. */
+  codexSignIn: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type AgentdCloudSubscription = typeof AgentdCloudSubscription.Type;
+
+/**
+ * Sets a plan up through agentd. Claude: the token from `claude setup-token`, saved to a file only
+ * this user can read. ChatGPT: the auth.json the server found itself, never a path the caller names.
+ */
+export const AgentdCloudPlanSetupInput = Schema.Union([
+  Schema.Struct({
+    plan: Schema.Literal("claude"),
+    token: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
+  }),
+  Schema.Struct({ plan: Schema.Literal("codex") }),
+]);
+export type AgentdCloudPlanSetupInput = typeof AgentdCloudPlanSetupInput.Type;
+export const AgentdCloudPlanSetupResult = Schema.Struct({});
+export type AgentdCloudPlanSetupResult = typeof AgentdCloudPlanSetupResult.Type;
 export const AgentdCloudPlanWindowName = Schema.Literals(["5h", "7d", "month"]);
 
 /** The plan's allowance and any separate worker minutes, as `agentd cloud balance` reports them. */

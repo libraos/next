@@ -4,10 +4,17 @@ import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-const { registry, phaseAtom, configAtom, runAttachmentUploadCycle } = vi.hoisted(() => ({
+import {
+  addPastedTextAttachment,
+  readDraftAttachments,
+  restoreDraftAttachments,
+  uploadAttachmentsForSend,
+} from "./composerAttachments.ts";
+
+const { registry, phaseAtoms, configAtoms, runAttachmentUploadCycle } = vi.hoisted(() => ({
   registry: { current: undefined as unknown },
-  phaseAtom: { current: undefined as unknown },
-  configAtom: { current: undefined as unknown },
+  phaseAtoms: new Map<string, unknown>(),
+  configAtoms: new Map<string, unknown>(),
   runAttachmentUploadCycle: vi.fn(),
 }));
 
@@ -26,7 +33,7 @@ vi.mock("./registry.ts", () => ({
   },
 }));
 vi.mock("./environments.ts", () => ({
-  environmentPresentations: { connectionPhaseAtom: () => phaseAtom.current },
+  environmentPresentations: { connectionPhaseAtom: (id: string) => phaseAtoms.get(id) },
 }));
 vi.mock("./server.ts", () => ({
   environmentSession: {
@@ -34,7 +41,7 @@ vi.mock("./server.ts", () => ({
     preparedConnectionValueAtom: () => Atom.make(Option.some({ httpBaseUrl: "http://host" })),
   },
   readEnvironmentScope: () => true,
-  serverEnvironment: { configValueAtom: () => configAtom.current },
+  serverEnvironment: { configValueAtom: (id: string) => configAtoms.get(id) },
   sessionHasScope: () => true,
 }));
 vi.mock("@t3tools/client-runtime/state/attachments", async (importOriginal) => ({
@@ -43,21 +50,24 @@ vi.mock("@t3tools/client-runtime/state/attachments", async (importOriginal) => (
   runAttachmentUploadCycle,
 }));
 
-it("uploads a picked attachment once, after its environment has reconnected", async () => {
+// The module is imported statically: importing it inside a test counted its cold transform
+// against the test timeout. Its upload queue subscribes to the first registry, so the tests
+// share one and keep apart by environment and draft key.
+const atoms = AtomRegistry.make();
+registry.current = atoms;
+runAttachmentUploadCycle.mockReturnValue(
+  Effect.succeed({ status: "uploaded", attachmentId: "uploaded" }),
+);
+
+it("uploads a picked attachment once, after its environment has reconnected", () => {
   const phase = Atom.make<"reconnecting" | "connected">("reconnecting").pipe(Atom.keepAlive);
   const serverConfig = { environment: { capabilities: {} } };
   const config = Atom.make<typeof serverConfig | null>(serverConfig).pipe(Atom.keepAlive);
-  const atoms = AtomRegistry.make();
-  registry.current = atoms;
-  phaseAtom.current = phase;
-  configAtom.current = config;
-  runAttachmentUploadCycle.mockReturnValue(
-    Effect.succeed({ status: "uploaded", attachmentId: "uploaded" }),
-  );
-  const { restoreDraftAttachments } = await import("./composerAttachments.ts");
+  phaseAtoms.set("reconnect", phase);
+  configAtoms.set("reconnect", config);
 
   // Android drops the socket while a system picker covers the app; the pick lands before it is back.
-  restoreDraftAttachments("draft", EnvironmentId.make("env"), [
+  restoreDraftAttachments("reconnect", EnvironmentId.make("reconnect"), [
     {
       id: "attachment",
       kind: "image",
@@ -83,23 +93,16 @@ it("uploads a picked attachment once, after its environment has reconnected", as
 });
 
 it("sends a folded paste as pasted text, and a picked file without a source", async () => {
-  vi.resetModules();
   const serverConfig = {
     environment: { capabilities: { fileAttachments: { maxUploadBytes: 1_000_000 } } },
   };
-  registry.current = AtomRegistry.make();
-  phaseAtom.current = Atom.make("reconnecting").pipe(Atom.keepAlive);
-  configAtom.current = Atom.make(serverConfig).pipe(Atom.keepAlive);
-  runAttachmentUploadCycle.mockReturnValue(
-    Effect.succeed({ status: "uploaded", attachmentId: "uploaded" }),
-  );
-  const { addPastedTextAttachment, readDraftAttachments, uploadAttachmentsForSend } =
-    await import("./composerAttachments.ts");
-  const environmentId = EnvironmentId.make("env");
+  phaseAtoms.set("paste", Atom.make("reconnecting").pipe(Atom.keepAlive));
+  configAtoms.set("paste", Atom.make(serverConfig).pipe(Atom.keepAlive));
+  const environmentId = EnvironmentId.make("paste");
 
-  await addPastedTextAttachment({ key: "draft", environmentId, text: "a long paste" });
+  await addPastedTextAttachment({ key: "paste", environmentId, text: "a long paste" });
   const result = await uploadAttachmentsForSend(environmentId, [
-    ...readDraftAttachments("draft"),
+    ...readDraftAttachments("paste"),
     {
       id: "picked",
       kind: "file",

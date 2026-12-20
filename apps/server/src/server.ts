@@ -238,6 +238,7 @@ import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as ThreadTaskWakes from "./agentd/threadTaskWakes.ts";
+import * as WorkspaceTurnHolds from "./agentd/WorkspaceTurnHolds.ts";
 import * as CloudHandoffRule from "./agentd/cloudHandoffRule.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
@@ -251,6 +252,7 @@ import * as GatewayMcp from "./agentd/GatewayMcp.ts";
 import * as AgentdCustomizeSkills from "./agentd/AgentdCustomizeSkills.ts";
 import * as PlaceholderCleanup from "./agentd/placeholderCleanup.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
+import * as LibraosModelRelay from "./gateway/libraosModelRelay.ts";
 import { applyDevLibraosOrigins } from "./gateway/consoleOrigin.ts";
 import * as GatewayKeyRestart from "./gateway/gatewayKeyRestart.ts";
 import * as GatewayCodexDefault from "./gateway/gatewayCodexDefault.ts";
@@ -899,6 +901,12 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       yield* (yield* OrchestrationMilestones.OrchestrationMilestones).start();
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
+  // agentd: inside a LibraOS Cloud workspace, a running turn keeps the workspace in use.
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* WorkspaceTurnHolds.WorkspaceTurnHolds).start();
+    }),
+  ).pipe(Layer.provide(WorkspaceTurnHolds.layer), Layer.provide(ProcessRunner.layer)),
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   GatewayKeyRestart.layer,
@@ -938,8 +946,14 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     ),
   ),
   // One gate for the server, below hydration so the Claude adapter sees it: layers memoize by
-  // reference, so the runtime layer shares it.
-  Layer.provideMerge(ProviderInstallationGate.layer),
+  // reference, so the runtime layer shares it. The LibraOS model relay is below hydration too, so
+  // the LibraOS agents start with its address (libraos/cloud#917).
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ProviderInstallationGate.layer,
+      LibraosModelRelay.layer.pipe(Layer.provide(ServerSecretStore.layer)),
+    ),
+  ),
   // Provider hydration builds the Claude runner, which reports agents to the same scanner the
   // terminal and preview layers share.
   Layer.provideMerge(layerPortScanner),

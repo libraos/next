@@ -4870,7 +4870,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudGitHubWait]: (input) => agentd.cloudGitHubWait(input),
         [WS_METHODS.agentdCloudRepos]: (input) => agentd.cloudRepos(input),
         [WS_METHODS.agentdCloudEstimate]: (input) => agentd.cloudEstimate(input),
-        [WS_METHODS.agentdWorkspaces]: (_input) => agentd.workspaces(),
+        [WS_METHODS.agentdWorkspaces]: (_input) => workspaceSessions.list(),
         [WS_METHODS.agentdWorkspaceTasks]: (_input) => agentd.workspaceTasks(),
         [WS_METHODS.agentdWorkspaceTask]: (input) => agentd.workspaceTask(input),
         [WS_METHODS.agentdWorkspaceDefaults]: (_input) => agentd.workspaceDefaults(),
@@ -4905,6 +4905,7 @@ export const layerWsRpc = (
         [WS_METHODS.agentdCloudReview]: (input) =>
           agentd.cloudReview(input, currentSession.scopes.includes(AuthFilesystemReadScope)),
         [WS_METHODS.agentdCloudConfigure]: (input) => agentd.cloudConfigure(input),
+        [WS_METHODS.agentdCloudPlanSetup]: (input) => agentd.cloudPlanSetup(input),
         [WS_METHODS.agentdCloudKeyFile]: (input) => agentd.cloudKeyFile(input, false),
         [WS_METHODS.agentdCloudKeyFileFix]: (input) => agentd.cloudKeyFile(input, true),
         [WS_METHODS.agentdRepairServices]: (input) => agentd.repairServices(input),

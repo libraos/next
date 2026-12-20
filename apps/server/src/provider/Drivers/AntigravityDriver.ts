@@ -57,6 +57,7 @@ import { brokenRuntimeError } from "../providerCompatibility.ts";
 import * as AntigravityUsage from "./AntigravityUsage.ts";
 import {
   antigravityAuthConfigIssue,
+  antigravityGatewayKeyIssue,
   antigravityAuthLabel,
   antigravityAuthUsesBrowser,
   buildAntigravityAcpSpawnInput,
@@ -419,10 +420,12 @@ export const AntigravityDriver: ProviderDriver<
       gcpProject: settings.gcpProject,
       gcpLocation: settings.gcpLocation,
     };
-    const authConfigIssue = antigravityAuthConfigIssue(auth);
     const processEnvironment = yield* withVendorCliInstallPath(
       yield* mergeProviderInstanceEnvironment(environment),
     );
+    const authConfigIssue =
+      antigravityAuthConfigIssue(auth) ??
+      antigravityGatewayKeyIssue(auth, processEnvironment, instanceId);
     const hostPlatform = yield* HostProcess.Platform;
     const userHome = resolveAntigravityUserHome(
       hostPlatform,

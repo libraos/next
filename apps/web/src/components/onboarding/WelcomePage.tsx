@@ -72,8 +72,10 @@ import {
 } from "../../onboarding/welcomePage.logic";
 import {
   StoredWelcomeImportSelection,
+  WELCOME_ROLE_KEY,
   type WelcomeImportSelection,
   welcomeImportSelectionKey,
+  WelcomeRole,
 } from "../../onboarding/welcomeState";
 import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
@@ -109,6 +111,8 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { WelcomeLibraosRow } from "../agentd/WelcomeLibraosRow";
+import { WelcomeChatSetup, WelcomeRoleQuestion } from "../agentd/WelcomeSetupPath";
+import { WelcomeSetupSteps } from "../agentd/WelcomeSetupSteps";
 import { ConnectEndpointScreen } from "./ConnectEndpointScreen";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -135,6 +139,7 @@ export function WelcomePage({
   environmentId,
   onDone,
   reviewProjects = false,
+  setupInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
@@ -160,6 +165,15 @@ export function WelcomePage({
   const [scanRequested, setScanRequested] = useState(
     () => storedSelection !== null || reviewProjects,
   );
+  const [role, setRole] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  // Asking again replaces the question with the coding setup only until a field is picked.
+  const [askingRole, setAskingRole] = useState(false);
+  // A field picked on this page wins over the shortcuts below for the rest of the visit.
+  const [roleChosen, setRoleChosen] = useState(false);
+  // An agent's Set up or a project import shortcut asks for the coding setup whatever the field;
+  // saved project picks alone do not, so they survive a field change untouched.
+  const codingShortcut = !roleChosen && (reviewProjects || setupInstanceId !== undefined);
+  const path = askingRole ? null : codingShortcut || role === "engineer" ? "code" : role;
   const scans = useProjectScans(scanRequested ? [environmentId] : []);
   // The page keeps its own copy, so a failed write (a full quota) cannot undo a choice.
   const [importSelection, setImportSelectionState] = useState(storedSelection);
@@ -167,7 +181,13 @@ export function WelcomePage({
     setImportSelectionState(next);
     storeSelection(next);
   };
+  const chooseRole = (next: NonNullable<WelcomeRole>) => {
+    setAskingRole(false);
+    setRoleChosen(true);
+    setRole(next);
+  };
   const [isImporting, setIsImporting] = useState(false);
+  const [chatFinishing, setChatFinishing] = useState(false);
   // True from Start until the landing; leaving earlier would drop the import or the landing.
   const holdPageRef = useRef(false);
   useBlocker({
@@ -314,6 +334,34 @@ export function WelcomePage({
                   />
                 ) : screen === "team" ? (
                   <JoinTeamScreen />
+                ) : path !== "code" ? (
+                  <>
+                    <h1 className="mb-7 text-center text-3xl font-semibold tracking-tight text-foreground">
+                      <T>Welcome to LibraOS Next</T>
+                    </h1>
+                    {path === null ? (
+                      <WelcomeRoleQuestion onChoose={chooseRole} />
+                    ) : (
+                      <WelcomeChatSetup
+                        environmentId={environmentId}
+                        role={path}
+                        gatewayLink={<Link to="." search={{ screen: "gateway" }} hash={true} />}
+                        busy={chatFinishing}
+                        onContinue={() => {
+                          setChatFinishing(true);
+                          void finish().then(async (finished) => {
+                            setChatFinishing(false);
+                            if (finished) {
+                              await navigate({ to: "/plugins", search: { pane: "connectors" } });
+                            }
+                          });
+                        }}
+                        onSkip={() => void finish()}
+                        onChangeRole={() => setAskingRole(true)}
+                      />
+                    )}
+                    <TelemetryNotice environmentId={environmentId} />
+                  </>
                 ) : (
                   <>
                     <h1 className="mb-7 text-center text-3xl font-semibold tracking-tight text-foreground">
@@ -362,7 +410,19 @@ export function WelcomePage({
                       >
                         <T>Use an API key or custom gateway</T>
                       </Link>
+                      <button
+                        type="button"
+                        className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        onClick={() => setAskingRole(true)}
+                      >
+                        <T>Change your field</T>
+                      </button>
                     </div>
+                    <WelcomeSetupSteps
+                      environmentId={environmentId}
+                      agentReady={agentReady}
+                      agentsId={agentsId}
+                    />
                     <div className="mt-7 flex justify-center">
                       <Button
                         ref={continueRef}
