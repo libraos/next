@@ -59,6 +59,9 @@ import {
 import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
+import { type RunOnEntry, useRunOnEntries } from "./agentd/runOnEntries";
+import { RunOnChoices } from "./agentd/RunOnMenu";
+import { setRunOnTarget, useRunOnStore } from "./agentd/cloudRun";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
@@ -189,7 +192,8 @@ interface RunContextSelectorProps {
   previousWorktreeBranch: string | null;
   onUsePreviousWorktree: () => void;
   addTargets: readonly AddProjectTarget[];
-  onAddToMachine: (environmentId: EnvironmentId) => void;
+  onAddToMachine: (environmentId: EnvironmentId | null) => void;
+  entries: readonly RunOnEntry[];
 }
 
 const RunContextSelector = memo(function RunContextSelector({
@@ -214,6 +218,7 @@ const RunContextSelector = memo(function RunContextSelector({
   onUsePreviousWorktree,
   addTargets,
   onAddToMachine,
+  entries,
 }: RunContextSelectorProps) {
   const gt = useGT();
   const m = useMessages();
@@ -229,6 +234,7 @@ const RunContextSelector = memo(function RunContextSelector({
   );
   const activeEnvironment =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
+  const chosenEntry = entries.find((entry) => entry.target?.selected);
   // A folder no worktree can come from runs threads in place, whatever mode was requested.
   const forceNewWorktree = offersWorkspaceModes && requestedForceNewWorktree;
   const effectiveEnvMode = offersWorkspaceModes ? requestedEnvMode : "local";
@@ -247,7 +253,9 @@ const RunContextSelector = memo(function RunContextSelector({
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = displayMode === "panel";
   const workspaceModesLocked = envModeLocked || !offersWorkspaceModes;
-  const isLocked = envLocked || (workspaceModesLocked && (!isPanel || !showEnvironmentPicker));
+  const isLocked =
+    envLocked ||
+    (workspaceModesLocked && (!isPanel || (!showEnvironmentPicker && entries.length === 0)));
   const workspacePath =
     forceNewWorktree || (effectiveEnvMode === "worktree" && !activeWorktreePath)
       ? null
@@ -274,9 +282,15 @@ const RunContextSelector = memo(function RunContextSelector({
   const environmentIcon = (
     <SharedTooltipTrigger
       render={<span className="inline-flex shrink-0" />}
-      label={autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+      label={chosenEntry?.label ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
     >
-      {autoEnvironmentLabel ? (
+      {chosenEntry ? (
+        chosenEntry.machine ? (
+          <EnvironmentMachineIcon kind={chosenEntry.machine} className="size-3 shrink-0" />
+        ) : (
+          <chosenEntry.icon className="size-3 shrink-0" aria-hidden="true" />
+        )
+      ) : autoEnvironmentLabel ? (
         <ScaleIcon
           className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3 shrink-0"}
           aria-hidden="true"
@@ -297,7 +311,8 @@ const RunContextSelector = memo(function RunContextSelector({
     <>
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
-        {autoEnvironmentLabel ??
+        {chosenEntry?.label ??
+          autoEnvironmentLabel ??
           (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
@@ -354,7 +369,7 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         data-composer-context-control
         data-composer-shortcut={[
-          showEnvironmentPicker && !envLocked ? "composer.host" : "",
+          (showEnvironmentPicker || entries.length > 0) && !envLocked ? "composer.host" : "",
           !workspaceModesLocked ? "composer.workspace" : "",
         ].join(" ")}
       >
@@ -381,8 +396,23 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
-        {availableEnvironments &&
-        ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
+        {availableEnvironments && entries.length > 0 ? (
+          <>
+            <RunOnChoices
+              environmentId={environmentId}
+              environments={orderedEnvironments}
+              entries={entries}
+              autoEnvironmentLabel={autoEnvironmentLabel}
+              onAutoEnvironment={onAutoEnvironment}
+              onEnvironmentChange={onEnvironmentChange}
+              onAddToMachine={addTargets.length > 0 ? () => onAddToMachine(null) : undefined}
+              disabled={envLocked}
+              {...(!isPanel ? { floatingProps: composerFloatingLayerProps } : {})}
+            />
+            {offersWorkspaceModes ? <MenuSeparator /> : null}
+          </>
+        ) : availableEnvironments &&
+          ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
           <>
             <MenuGroup>
               <MenuGroupLabel>
@@ -777,6 +807,35 @@ export const BranchToolbar = memo(function BranchToolbar({
     activeEnvironment: activeEnvironmentOption,
     canPickEnvironment: hasMultipleEnvironments,
   });
+  const runOnDraftId = draftId !== undefined && !isServerThread && !envLocked ? draftId : null;
+  const entries = useRunOnEntries(
+    runOnDraftId,
+    activeProject,
+    availableEnvironments,
+    environmentId,
+  );
+  // Picking a machine that has the project, or Auto, leaves Cloud or a machine to add it to.
+  // Read from the store, not the rows: a pick clears the target even when its row is gone.
+  const targetChosen = useRunOnStore(
+    (state) => runOnDraftId !== null && state.targets[runOnDraftId] !== undefined,
+  );
+  const leaveTarget = () => {
+    if (runOnDraftId !== null) setRunOnTarget(runOnDraftId, null);
+  };
+  const pickEnvironment = targetChosen
+    ? (id: EnvironmentId) => {
+        leaveTarget();
+        onEnvironmentChange?.(id);
+      }
+    : onEnvironmentChange;
+  const pickAuto =
+    targetChosen && onAutoEnvironment
+      ? () => {
+          leaveTarget();
+          onAutoEnvironment();
+        }
+      : onAutoEnvironment;
+  const showRunOn = showEnvironmentIndicator || entries.length > 0;
   const [attachStrip, labelsOverflow] = useLabelsOverflow();
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
@@ -800,14 +859,14 @@ export const BranchToolbar = memo(function BranchToolbar({
             forceNewWorktree={forceNewWorktree}
             offersWorkspaceModes={showGitControls}
             autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
+            onAutoEnvironment={pickAuto}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
-            showEnvironmentPicker={showEnvironmentPicker}
+            showEnvironmentPicker={showEnvironmentPicker || targetChosen}
             showEnvironmentIndicator={activeEnvironmentOption !== null}
-            onEnvironmentChange={onEnvironmentChange}
+            onEnvironmentChange={pickEnvironment}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
@@ -816,6 +875,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             onUsePreviousWorktree={onUsePreviousWorktree}
             addTargets={addTargets}
             onAddToMachine={onAddToMachine}
+            entries={entries}
           />
         ) : null}
         {panelSection !== "workspace" ? (
@@ -852,14 +912,14 @@ export const BranchToolbar = memo(function BranchToolbar({
             forceNewWorktree={forceNewWorktree}
             offersWorkspaceModes={showGitControls}
             autoEnvironmentLabel={autoEnvironmentLabel}
-            onAutoEnvironment={onAutoEnvironment}
+            onAutoEnvironment={pickAuto}
             envLocked={envLocked}
             envModeLocked={envModeLocked}
             environmentId={environmentId}
             availableEnvironments={availableEnvironments}
-            showEnvironmentPicker={showEnvironmentPicker}
-            showEnvironmentIndicator={showEnvironmentIndicator}
-            onEnvironmentChange={onEnvironmentChange}
+            showEnvironmentPicker={showEnvironmentPicker || targetChosen}
+            showEnvironmentIndicator={showEnvironmentIndicator || targetChosen}
+            onEnvironmentChange={pickEnvironment}
             effectiveEnvMode={effectiveEnvMode}
             activeWorktreePath={activeWorktreePath}
             onEnvModeChange={onEnvModeChange}
@@ -868,10 +928,11 @@ export const BranchToolbar = memo(function BranchToolbar({
             onUsePreviousWorktree={onUsePreviousWorktree}
             addTargets={addTargets}
             onAddToMachine={onAddToMachine}
+            entries={entries}
           />
         </div>
       ) : null}
-      {showGitControls || showEnvironmentIndicator ? (
+      {showGitControls || showRunOn ? (
         <div
           className={cn(
             "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
@@ -879,16 +940,19 @@ export const BranchToolbar = memo(function BranchToolbar({
             "flex-1",
           )}
         >
-          {showEnvironmentIndicator && availableEnvironments && (
+          {showRunOn && availableEnvironments && (
             <>
               <BranchToolbarEnvironmentSelector
                 autoEnvironmentLabel={autoEnvironmentLabel}
-                onAutoEnvironment={onAutoEnvironment}
+                onAutoEnvironment={pickAuto}
                 envLocked={envLocked}
                 environmentId={environmentId}
                 availableEnvironments={availableEnvironments}
-                {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
+                {...(showEnvironmentPicker || targetChosen
+                  ? { onEnvironmentChange: pickEnvironment }
+                  : {})}
                 {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
+                entries={entries}
               />
               {showGitControls ? (
                 <Separator

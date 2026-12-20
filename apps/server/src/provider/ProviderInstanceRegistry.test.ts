@@ -361,6 +361,30 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  // A credential read at launch (LibraOS Gateway's key) changes nothing in the config.
+  it.effect("retires the adapter on a rebuild of an unchanged config", () =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("account-a");
+      const entry = {
+        driver: CodexDriver.driverKind,
+        enabled: false,
+        displayName: "Account A",
+        config: makeCodexConfig({}),
+      };
+      const { registry, mutator } = yield* makeProviderInstanceRegistry({
+        drivers: [CodexDriver],
+        configMap: { [instanceId]: entry },
+      });
+      const before = yield* registry.getInstance(instanceId);
+      const retiredFiber = yield* before!.orchestrationAdapter.retired!.pipe(
+        Effect.forkChild({ startImmediately: true }),
+      );
+      yield* mutator.rebuild([instanceId]);
+      yield* Fiber.join(retiredFiber);
+      expect(yield* registry.getInstance(instanceId)).not.toBe(before);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("lists a blocked driver's instances as unavailable without running them", () =>
     Effect.gen(function* () {
       const instanceId = ProviderInstanceId.make("codex");

@@ -1,10 +1,24 @@
-import { T, useGT } from "gt-react";
-import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import {
+  isMcpAuthorizationAddress,
+  mcpSignInCopy,
+  mcpSignInFailure,
+} from "@t3tools/client-runtime/state/threads";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { T, useGT, useMessages } from "gt-react";
+import { CheckIcon, ChevronDownIcon, ClockIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
+import { isWebUrl } from "../../browser/webUrl";
+import { browserClientOs } from "../../connection/clientMetadata";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { ensureLocalApi } from "../../localApi";
+import { clientHostEnvironmentAtom } from "../../state/clientHostEnvironment";
+import { threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   Dialog,
   DialogDescription,
@@ -17,70 +31,203 @@ import {
 import { Input } from "../ui/input";
 import { toastManager } from "../ui/toast";
 
-/** A step's outcome: the page to approve on (null: already signed in), or why it failed. */
-export type McpSignInStep<A> =
+type McpSignInStep<A> =
   | { readonly ok: true; readonly value: A }
   | { readonly ok: false; readonly message: string };
 
+type StartedSignIn = {
+  readonly authorizationUrl: string | null;
+  readonly attemptId?: string;
+  readonly listening?: boolean;
+};
+
 type SignIn =
   | { readonly phase: "starting" }
-  | { readonly phase: "ready" | "finishing"; readonly url: string }
-  | { readonly phase: "failed"; readonly url: string | null; readonly message: string };
+  | { readonly phase: "ready" | "finishing"; readonly url: string; readonly listening: boolean }
+  | { readonly phase: "ended"; readonly message: string; readonly detail?: string };
 
-/**
- * The paste-back sign-in for an MCP server: the user approves in a browser, then pastes the
- * address it lands on, which is often a localhost page on another machine. Callers decide who
- * signs in, the agent or T3.
- */
 export function useMcpSignInDialog(options: {
+  readonly environmentId: EnvironmentId;
   readonly server: string;
-  readonly start: () => Promise<McpSignInStep<string | null>>;
+  readonly threadId?: ThreadId;
+  readonly openOnStart?: boolean;
+  readonly start: () => Promise<McpSignInStep<StartedSignIn>>;
   readonly complete: (callbackUrl: string) => Promise<McpSignInStep<unknown>>;
+  readonly onSignedIn?: () => void;
 }) {
-  const { server } = options;
+  const { environmentId, server, threadId } = options;
   const gt = useGT();
+  const m = useMessages();
   const formId = useId();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
+  const local = useAtomValue(clientHostEnvironmentAtom(environmentId));
+  const touch = useMediaQuery("(pointer: coarse)");
+  const clientOs = browserClientOs(navigator);
+  const phone = touch || clientOs === "iOS" || clientOs === "Android";
+  const watch = useAtomCommand(threadEnvironment.watchMcpSignIn, {
+    reportFailure: false,
+    reportDefect: false,
+  });
   const [signIn, setSignIn] = useState<SignIn | null>(null);
   const [callbackUrl, setCallbackUrl] = useState("");
-  // Counts attempts, so a result that lands after a close or a restart changes nothing.
-  const attempt = useRef(0);
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const currentAttempt = useRef<AbortController | null>(null);
+  const startingTab = useRef<Window | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stop watching and release any reserved tab when the dialog unmounts
+  useEffect(() => {
+    return () => {
+      currentAttempt.current?.abort();
+      startingTab.current?.close();
+    };
+  }, []);
 
   const close = () => {
-    attempt.current += 1;
+    currentAttempt.current?.abort();
+    currentAttempt.current = null;
+    startingTab.current?.close();
+    startingTab.current = null;
     setSignIn(null);
+    setCallbackUrl("");
   };
   const done = () => {
     close();
     toastManager.add({ type: "success", title: gt`Signed in to ${{ server }}` });
+    options.onSignedIn?.();
+  };
+  const openPage = async (url: string, signal: AbortSignal | undefined) => {
+    try {
+      await ensureLocalApi().shell.openExternal(url);
+    } catch {
+      if (!signal?.aborted) setError(gt`Could not open the sign-in page.`);
+    }
   };
   const begin = async () => {
-    const current = ++attempt.current;
+    currentAttempt.current?.abort();
+    const controller = new AbortController();
+    currentAttempt.current = controller;
+    const { signal } = controller;
+    const desktop = window.desktopBridge !== undefined;
+    startingTab.current?.close();
+    // Reserve a tab before browsers block opens after the sign-in RPC.
+    const tab = options.openOnStart && !desktop ? window.open("about:blank", "_blank") : null;
+    if (tab !== null) tab.opener = null;
+    startingTab.current = tab;
     setSignIn({ phase: "starting" });
     setCallbackUrl("");
+    setPasteOpen(false);
+    setError(null);
+
     const result = await options.start();
-    if (current !== attempt.current) return;
+    if (signal.aborted) return;
+    startingTab.current = null;
     if (!result.ok) {
-      setSignIn({ phase: "failed", url: null, message: result.message });
-    } else if (result.value === null) {
-      done();
-    } else {
-      setSignIn({ phase: "ready", url: result.value });
+      tab?.close();
+      setSignIn({ phase: "ended", message: result.message });
+      return;
     }
-  };
-  const finish = async (url: string) => {
-    if (callbackUrl.trim().length === 0) return;
-    const current = attempt.current;
-    setSignIn({ phase: "finishing", url });
-    const result = await options.complete(callbackUrl.trim());
-    if (current !== attempt.current) return;
-    if (!result.ok) {
-      setSignIn({ phase: "failed", url, message: result.message });
-    } else {
+    const { authorizationUrl: url, attemptId, listening } = result.value;
+    if (url === null) {
+      tab?.close();
       done();
+      return;
     }
+    if (!isWebUrl(url)) {
+      tab?.close();
+      setSignIn({ phase: "ended", message: gt`Could not open the sign-in page.` });
+      return;
+    }
+    setSignIn({ phase: "ready", url, listening: listening === true && attemptId !== undefined });
+    if (tab !== null && !tab.closed) tab.location.replace(url);
+    else if (options.openOnStart && desktop) void openPage(url, signal);
+    if (attemptId === undefined) return;
+
+    const terminal = await watch(
+      {
+        environmentId,
+        input: { attemptId },
+        ...(threadId === undefined ? {} : { thread: { threadId, server } }),
+      },
+      { signal },
+    );
+    if (signal.aborted) return;
+    const progress = terminal._tag === "Success" ? terminal.value : undefined;
+    if (progress === undefined) {
+      setSignIn((current) =>
+        current?.phase === "ready" || current?.phase === "finishing"
+          ? { ...current, listening: false }
+          : current,
+      );
+      return;
+    }
+    if (progress.state === "signed-in") {
+      done();
+      return;
+    }
+    controller.abort();
+    setError(null);
+    setSignIn({
+      phase: "ended",
+      message: m(mcpSignInFailure(progress)),
+      ...(progress.state === "failed" && progress.detail ? { detail: progress.detail } : {}),
+    });
   };
-  const url = signIn !== null && signIn.phase !== "starting" ? signIn.url : null;
+  const finish = async () => {
+    if (signIn?.phase !== "ready") return;
+    const pasted = callbackUrl.trim();
+    if (pasted.length === 0) return;
+    if (isMcpAuthorizationAddress(pasted, signIn.url)) {
+      setError(m(mcpSignInCopy.authorizationAddress));
+      return;
+    }
+    const signal = currentAttempt.current?.signal;
+    setSignIn({ ...signIn, phase: "finishing" });
+    setError(null);
+    const result = await options.complete(pasted);
+    if (signal?.aborted) return;
+    if (result.ok) {
+      done();
+      return;
+    }
+    setSignIn((current) =>
+      current?.phase === "finishing" ? { ...current, phase: "ready" } : current,
+    );
+    setError(result.message);
+  };
+
+  const active = signIn?.phase === "ready" || signIn?.phase === "finishing" ? signIn : null;
+  const automatic = active?.listening === true && local && !phone;
+  const pasteVisible = active !== null && (!automatic || pasteOpen);
+  const pasteForm = active && (
+    <form
+      id={formId}
+      className="grid gap-3 py-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void finish();
+      }}
+    >
+      <p id={`${formId}-instructions`} className="text-sm text-muted-foreground">
+        {m(mcpSignInCopy.instructions)}
+      </p>
+      <label className="grid gap-1.5 text-sm">
+        {m(mcpSignInCopy.callbackLabel)}
+        <Input
+          inputMode="url"
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby={`${formId}-instructions`}
+          value={callbackUrl}
+          maxLength={16_384}
+          disabled={active.phase === "finishing"}
+          onChange={(event) => {
+            setCallbackUrl(event.target.value);
+            setError(null);
+          }}
+        />
+      </label>
+    </form>
+  );
 
   const dialog = (
     <Dialog
@@ -89,81 +236,95 @@ export function useMcpSignInDialog(options: {
         if (!open) close();
       }}
     >
-      <DialogPopup className="max-w-lg">
+      <DialogPopup>
         <DialogHeader>
           <DialogTitle>{gt`Sign in to ${{ server }}`}</DialogTitle>
-          <DialogDescription>
-            <T>
-              Approve access in your browser. It then opens a page that may not load: copy that
-              page's address and paste it here.
-            </T>
-          </DialogDescription>
+          {active !== null && (
+            <DialogDescription>
+              {automatic ? (
+                <T>Approve access in your browser. This window closes when sign-in finishes.</T>
+              ) : (
+                <T>Approve access in your browser, then return here to finish.</T>
+              )}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <DialogPanel>
-          {signIn?.phase === "starting" ? (
-            <p className="text-sm text-muted-foreground">
-              <T>Starting the sign-in…</T>
-            </p>
-          ) : null}
-          {url !== null ? (
-            <form
-              id={formId}
-              className="grid gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void finish(url);
-              }}
-            >
-              <div className="flex flex-wrap gap-2">
+          <p
+            role="status"
+            className="flex items-center gap-2 text-sm text-muted-foreground empty:hidden"
+          >
+            {signIn?.phase === "starting" ? <T>Starting the sign-in…</T> : null}
+            {active !== null && (
+              <>
+                <ClockIcon aria-hidden className="size-4 shrink-0" />
+                {m(active.phase === "finishing" ? mcpSignInCopy.finishing : mcpSignInCopy.waiting)}
+              </>
+            )}
+          </p>
+          {active !== null && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
-                  variant="outline"
+                  variant={pasteVisible ? "outline" : "default"}
                   size="sm"
-                  onClick={() => void ensureLocalApi().shell.openExternal(url)}
+                  onClick={() => void openPage(active.url, currentAttempt.current?.signal)}
                 >
                   <ExternalLinkIcon aria-hidden />
                   <T>Open sign-in page</T>
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => copyToClipboard(url)}>
+                <Button variant="ghost" size="sm" onClick={() => copyToClipboard(active.url)}>
                   {isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
                   <T>Copy link</T>
                 </Button>
               </div>
-              <label className="grid gap-1.5 text-sm">
-                <T>Address of the page your browser opened</T>
-                <Input
-                  // Browsers can hide `http://`, which the environment adds back.
-                  inputMode="url"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={callbackUrl}
-                  maxLength={16_384}
-                  disabled={signIn?.phase === "finishing"}
-                  onChange={(event) => setCallbackUrl(event.target.value)}
-                />
-              </label>
-            </form>
-          ) : null}
-          {signIn?.phase === "failed" ? (
-            <p role="alert" className="mt-3 text-sm text-destructive-foreground">
-              {signIn.message}
+              {automatic ? (
+                <Collapsible open={pasteOpen} onOpenChange={setPasteOpen}>
+                  <CollapsibleTrigger className="group inline-flex items-center gap-2 rounded-sm py-1 text-start text-sm text-foreground underline-offset-4 hover:underline">
+                    <ChevronDownIcon
+                      aria-hidden
+                      className="size-4 shrink-0 -rotate-90 group-data-panel-open:rotate-0 rtl:rotate-90"
+                    />
+                    <T>Page didn’t open after approval?</T>
+                  </CollapsibleTrigger>
+                  <CollapsiblePanel animate={false}>{pasteForm}</CollapsiblePanel>
+                </Collapsible>
+              ) : (
+                pasteForm
+              )}
+            </>
+          )}
+          {(active !== null || signIn?.phase === "starting") && (
+            <p className="text-xs text-muted-foreground">{m(mcpSignInCopy.continuing)}</p>
+          )}
+          {signIn?.phase === "ended" ? (
+            <div role="alert" className="space-y-1 text-sm text-destructive-foreground">
+              <p className="font-medium">{signIn.message}</p>
+              {signIn.detail && <p>{signIn.detail}</p>}
+            </div>
+          ) : error !== null ? (
+            <p role="alert" className="text-sm text-destructive-foreground">
+              {error}
             </p>
           ) : null}
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button variant="outline" onClick={close}>
-            <T>Cancel</T>
+            <T>Close</T>
           </Button>
-          {url === null && signIn?.phase === "failed" ? (
-            <Button onClick={() => void begin()}>
+          {signIn?.phase === "ended" || (pasteVisible && error !== null) ? (
+            <Button
+              variant={signIn?.phase === "ended" ? "default" : "outline"}
+              onClick={() => void begin()}
+            >
               <T>Try again</T>
             </Button>
-          ) : (
+          ) : null}
+          {pasteVisible && (
             <Button
               type="submit"
               form={formId}
-              disabled={
-                url === null || signIn?.phase === "finishing" || callbackUrl.trim().length === 0
-              }
+              disabled={active.phase !== "ready" || callbackUrl.trim().length === 0}
             >
               <T>Finish sign-in</T>
             </Button>

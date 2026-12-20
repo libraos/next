@@ -77,7 +77,7 @@ const connectUnavailableCommand = Command.make("connect", {
 export const makeCli = ({ cloudEnabled = hasCloudPublicConfig } = {}) =>
   Command.make("lnext", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` and the earlier names `agentd-next` and `t3` run this same command.",
+      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` and the earlier names `agentd-next` and `t3` run this same command. Environment variables are named `LIBRAOS_NEXT_*`; the earlier `T3CODE_*` names still work.",
     ),
     Command.withHandler(runDefaultServerCommand),
     Command.withSubcommands([

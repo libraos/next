@@ -3,6 +3,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import {
   AgentdCommandError,
   type AgentdBlockingTask,
+  type AgentdProviderRefusal,
   type AgentdStartTaskResult,
   type AgentdWorkerTool,
   type EnvironmentId,
@@ -25,6 +26,7 @@ import {
 import { Button } from "../ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { BlockedTaskStart } from "./BlockedTaskStart";
+import { ProviderRefusedStart, providerRefusalOf } from "./ProviderRefusedStart";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { TASK_WORKERS } from "./startTask.logic";
 import { WorkerCapabilityNote } from "./WorkerCapabilityNote";
@@ -53,14 +55,20 @@ export function StartQueuedTaskMenu({
     worker: AgentdWorkerTool;
     blocking: AgentdBlockingTask;
   } | null>(null);
+  const [providerRefused, setProviderRefused] = useState<{
+    worker: AgentdWorkerTool;
+    refusal: AgentdProviderRefusal;
+  } | null>(null);
   const [folder, setFolder] = useState<string | null>(null);
   if (!canStart) return null;
 
   const handleResult = (worker: AgentdWorkerTool, result: AgentdStartTaskResult) => {
     const blocking = force ? undefined : result.blocking;
+    const refusal = result.started ? null : (result.providerRefusal ?? null);
     setConflict(blocking ? { worker, blocking } : null);
+    setProviderRefused(refusal === null ? null : { worker, refusal });
     setError(
-      result.started || blocking
+      result.started || blocking || refusal !== null
         ? null
         : (result.note ?? gt`LibraOS Engine could not start the task.`),
     );
@@ -81,7 +89,10 @@ export function StartQueuedTaskMenu({
     setPending(false);
     if (result._tag === "Failure") {
       const failure = squashAtomCommandFailure(result);
-      if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
+      const providerRefusal = providerRefusalOf(failure);
+      if (providerRefusal !== null) {
+        setProviderRefused({ worker, refusal: providerRefusal });
+      } else if (isCommandError(failure) && failure.untrustedFolder !== undefined) {
         setFolder(failure.untrustedFolder);
       } else {
         const refusal = isCommandError(failure) ? failure.queuedStartRefusal : undefined;
@@ -136,11 +147,12 @@ export function StartQueuedTaskMenu({
         onCancel={() => setFolder(null)}
       />
       <AlertDialog
-        open={error !== null || conflict !== null}
+        open={error !== null || conflict !== null || providerRefused !== null}
         onOpenChange={(open) => {
           if (open) return;
           setError(null);
           setConflict(null);
+          setProviderRefused(null);
         }}
       >
         <AlertDialogPopup>
@@ -149,6 +161,16 @@ export function StartQueuedTaskMenu({
               <T>Couldn&apos;t start task</T>
             </AlertDialogTitle>
             {error === null ? null : <AlertDialogDescription>{error}</AlertDialogDescription>}
+            {providerRefused === null ? null : (
+              <ProviderRefusedStart
+                environmentId={environmentId}
+                taskId={id}
+                worker={providerRefused.worker}
+                refusal={providerRefused.refusal}
+                {...(force ? { parked: true as const } : {})}
+                onResult={(result) => handleResult(providerRefused.worker, result)}
+              />
+            )}
             {conflict === null ? null : (
               <BlockedTaskStart
                 environmentId={environmentId}

@@ -9,9 +9,13 @@ import {
 } from "react";
 import {
   ArchiveIcon,
+  CircleUserRoundIcon,
+  UsersRoundIcon,
+  CloudIcon,
   FlaskConicalIcon,
   BotIcon,
   PlugIcon,
+  PuzzleIcon,
   createLucideIcon,
   CalendarClockIcon,
   FileDiffIcon,
@@ -67,7 +71,6 @@ import {
 } from "./settingsSearch";
 import {
   useAvailableSettingsSearchItems,
-  useHasMcpGatewayEnvironment,
   useHasSecretProvidersEnvironment,
 } from "./useAvailableSettingsSearchItems";
 import { handleSettingsSectionKeyDown } from "./settingsSectionNavigation";
@@ -99,6 +102,8 @@ const T3ConnectSidebarAvatar = lazy(() =>
 const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
+  "/settings/account": CircleUserRoundIcon,
+  "/settings/team": UsersRoundIcon,
   "/settings/general": Settings2Icon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
@@ -110,6 +115,8 @@ const SETTINGS_SECTION_ICONS: Readonly<
   "/settings/snap-shot": SnapShotIcon,
   "/settings/providers": BotIcon,
   "/settings/workers": WorkflowIcon,
+  "/settings/automations": CalendarClockIcon,
+  "/settings/workspaces": CloudIcon,
   "/settings/tools": PlugIcon,
   "/settings/threads": MessagesSquareIcon,
   "/settings/browser": GlobeIcon,
@@ -157,10 +164,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const [activeResultIndex, setActiveResultIndex] = useState(0);
   const [scrollActiveResult, setScrollActiveResult] = useState(true);
   const searchableItems = useAvailableSettingsSearchItems();
-  const navGroups = settingsNavGroups(
-    useHasSecretProvidersEnvironment(),
-    useHasMcpGatewayEnvironment(),
-  );
+  const navGroups = settingsNavGroups(useHasSecretProvidersEnvironment());
   const results = searchSettings(query, searchableItems, m);
   const isSearching = query.trim().length > 0;
   const hasResults = results.length > 0;
@@ -463,6 +467,21 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                               </SidebarMenuItem>
                             );
                           })}
+                          {group.paths.includes("/settings/tools") ? (
+                            <SidebarMenuItem>
+                              <SidebarMenuButton
+                                data-settings-section="/plugins"
+                                render={<Link to="/plugins" />}
+                              >
+                                <PuzzleIcon />
+                                <span
+                                  className={cn("truncate", !compactSearchOpen && "max-md:sr-only")}
+                                >
+                                  {gt`Customize`}
+                                </span>
+                              </SidebarMenuButton>
+                            </SidebarMenuItem>
+                          ) : null}
                         </SidebarMenu>
                       </div>
                     </div>

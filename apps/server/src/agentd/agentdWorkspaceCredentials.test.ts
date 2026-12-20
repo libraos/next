@@ -392,6 +392,90 @@ describe("fillAfterOpen", () => {
   );
 });
 
+const CHECKOUT =
+  "test -d src/app || gh repo clone example/app src/app && libraos-engine workspace setup --repo src/app";
+const withRepo = (toSet: ReadonlyArray<AgentdWorkspaceToSet>) =>
+  ({
+    ...opened(toSet),
+    workspace: { ...OPENED, repo: "example/app" },
+  }) satisfies AgentdWorkspaceActionResult;
+
+describe("checking the repository out", () => {
+  it.effect("follows a GitHub sign-in brought in after the open skipped the clone", () =>
+    Effect.gen(function* () {
+      const { calls, credentials } = fakeRunner({
+        ...HERE_ANSWERS,
+        "/opt/engine workspace set": out({ set: { state: "set" } }),
+        "/opt/engine workspace exec": out("Cloning into 'src/app'...\n"),
+      });
+      const result = yield* credentials.fillAfterOpen(withRepo([TO_SET.github]), true);
+      expect(result).toMatchObject({ checkout: { error: null } });
+      expect(calls.at(-1)).toEqual({
+        command: "/opt/engine",
+        args: ["workspace", "exec", "dev", "--", "sh", "-c", CHECKOUT],
+        stdin: undefined,
+      });
+    }),
+  );
+
+  it.effect("keeps the open when it fails, with the end of what the workspace said", () =>
+    Effect.gen(function* () {
+      const { credentials } = fakeRunner({
+        ...HERE_ANSWERS,
+        "/opt/engine workspace set": out({ set: { state: "set" } }),
+        "/opt/engine workspace exec": out("", 1, "Cloning into 'src/app'...\nNot Found\n"),
+      });
+      const result = yield* credentials.fillAfterOpen(withRepo([TO_SET.github]), true);
+      expect(result).toMatchObject({
+        kind: "workspace",
+        checkout: { error: { code: "failed", message: "Cloning into 'src/app'...\nNot Found" } },
+      });
+    }),
+  );
+
+  it.effect("runs nothing without a repository, or when GitHub could not be brought in", () =>
+    Effect.gen(function* () {
+      const brought = fakeRunner({
+        ...HERE_ANSWERS,
+        "/opt/engine workspace set": out({ set: { state: "set" } }),
+      });
+      const none = yield* brought.credentials.fillAfterOpen(opened([TO_SET.github]), true);
+      const refused = fakeRunner(HERE_ANSWERS);
+      const failed = yield* refused.credentials.fillAfterOpen(withRepo([TO_SET.github]), true);
+      expect(none).not.toHaveProperty("checkout");
+      expect(failed).not.toHaveProperty("checkout");
+      expect([...brought.calls, ...refused.calls].some((call) => call.args[1] === "exec")).toBe(
+        false,
+      );
+    }),
+  );
+
+  it.effect("runs on its own, as a retry or after GitHub was set later", () =>
+    Effect.gen(function* () {
+      const done = fakeRunner({ "/opt/engine workspace exec": out("") });
+      expect(yield* done.credentials.checkout("dev", "example/app")).toEqual({
+        kind: "checked_out",
+        name: "dev",
+        repo: "example/app",
+      });
+      const failed = fakeRunner({ "/opt/engine workspace exec": out("", 1) });
+      expect(yield* failed.credentials.checkout("dev", "example/app")).toMatchObject({
+        kind: "error",
+        error: { code: "failed" },
+      });
+    }),
+  );
+
+  it.effect("refuses anything but OWNER/REPO, which reaches a shell inside", () =>
+    Effect.gen(function* () {
+      const { calls, credentials } = fakeRunner({});
+      const answer = yield* credentials.checkout("dev", "example/app;id");
+      expect(answer).toMatchObject({ kind: "error", error: { code: "invalid_value" } });
+      expect(calls).toEqual([]);
+    }),
+  );
+});
+
 describe("here", () => {
   it.effect("reads this computer's git identity and GitHub account together", () =>
     Effect.gen(function* () {

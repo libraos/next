@@ -40,7 +40,7 @@ import { useQuietThreadShell } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { mobileProductProfile } from "../agentd/productProfile";
 import { serverEnvironment } from "../../state/server";
-import { assetImageSource } from "../../lib/assetImageSource";
+import { useAssetImageSource } from "../../lib/assetImageSource";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { beginQueuedRunEdit, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
@@ -545,6 +545,7 @@ function QueueAttachmentThumbnail(props: {
 }) {
   const resource = queueAttachmentResource(props.attachment);
   const url = useAssetUrl(props.environmentId, resource);
+  const imageSource = useAssetImageSource(props.environmentId, resource, url);
   const gt = useGT();
   return (
     // Its own press target, so tapping an image previews it instead of editing the message.
@@ -555,11 +556,11 @@ function QueueAttachmentThumbnail(props: {
       onPress={props.onPress}
       className="active:opacity-70"
     >
-      {url === null ? (
+      {imageSource === null ? (
         <View className="h-6 w-6 rounded bg-subtle" />
       ) : (
         <Image
-          source={assetImageSource(props.environmentId, resource, url)}
+          source={imageSource}
           cachePolicy="memory-disk"
           contentFit="cover"
           style={{ width: 24, height: 24, borderRadius: 4 }}

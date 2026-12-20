@@ -20,6 +20,12 @@ final class HybridT3Platform: HybridT3PlatformSpec {
     os_signpost(.event, log: Self.launchLog, name: "Live thread shell submitted")
   }
 
+  func announceAccessibility(message: String) throws {
+    DispatchQueue.main.async {
+      UIAccessibility.post(notification: .announcement, argument: message)
+    }
+  }
+
   func takePrefetchedGetSync(url: String) throws -> PrefetchedHttpResponse? {
     T3StartupPrefetch.shared.takeIfReady(url: url)
   }

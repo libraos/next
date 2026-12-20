@@ -1,7 +1,7 @@
 {
   "f63aaf38addff379": "Échec du démarrage de LibraOS Next",
   "b4978c6c81557ef8": "This LibraOS Next home is unavailable",
-  "64e0499bb84f2dbc": "Saisissez l’URL racine d’un serveur de développement T3 Code actif sur cet appareil, votre réseau local ou votre tailnet.",
+  "9604c019872ad1df": "Saisissez l’URL racine d’un serveur de développement LibraOS Next actif sur cet appareil, votre réseau local ou votre tailnet.",
   "be9c862bf6362cf6": "Saisissez le chemin complet du dossier de compilation contenant index.html.",
   "2fcf62b16083c240": "Impossible d’enregistrer le choix de l’interface",
   "e65bbe9fcd576a10": "OK",
@@ -45,38 +45,38 @@
   "cdfdc0abb6b43c99": "LibraOS Next utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "998520433c51fde6": "Retour au backend Windows pour que LibraOS Next puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
-  "f8ed430c977ad400": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "d909dcfc7831263b": [
+  "7cc726a2461dd420": "Another LibraOS Next server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `lnext update`. If the older launcher cannot update, run `lnext service uninstall` and optionally reinstall with `lnext service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's data directory to each command. Then reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server.",
+  "306e0c926d194f96": [
     "The LibraOS Next background service is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "d8758cae81417868": [
+  "aa1ba2c777792884": [
     "The LibraOS Next background service is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `lnext service uninstall`, passing `--base-dir` with this LibraOS Next home, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "e119d606e6bca373": [
+  "9e4a62634a559587": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
-  "9c59ece9931d4598": [
+  "7183f7e00f378fdc": [
     "Another LibraOS Next server (for example `lnext serve`, or one started over SSH) is using this LibraOS Next home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a LibraOS Next app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen LibraOS Next. You can also set a separate LIBRAOS_NEXT_HOME and pair with the running server."
   ],
   "90ccaf218f2b1927": "Configurer l’enregistrement de l’écran",
   "bec9cd92b8557fb9": "Configurer l’accessibilité",
@@ -203,14 +203,13 @@
   "212f81a832f97856": "Tout ramener au premier plan",
   "b6cdad5a66a21f36": "Aide",
   "cfbdf75fdb0c8102": "Interface personnalisée",
-  "a2177e063575e325": "T3 Code chargera cette interface au démarrage. Revenez à l’originale via Affichage.",
+  "cea9780935d21fea": "LibraOS Next chargera cette interface au démarrage. Revenez à l’originale via Affichage.",
   "8186594f19285dea": "URL du serveur de développement ou dossier de compilation",
   "d0e24bc088b596e9": "Parcourir…",
   "823f1de841139edb": "N’utilisez que du code de confiance.",
   "bcc8af7701664bbc": "Cette interface et ses futures modifications peuvent accéder à vos environnements connectés et exécuter des commandes avec vos droits.",
-  "913be9aaf7c9ef7c": "Utilisation à vos risques et périls. La responsabilité de T3 Tools est limitée.",
+  "7749fa29e4ec4139": "Utilisation à vos risques et périls. La responsabilité de LibraOS est limitée.",
   "5b9857a9cd0e7a6f": "Conditions d’utilisation",
-  "da5fddb339325f89": "Guide des interfaces personnalisées",
   "cb27bf7770f47446": "Faire confiance et utiliser",
   "248cca9d2ff58753": "Frontend personnalisé indisponible",
   "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",

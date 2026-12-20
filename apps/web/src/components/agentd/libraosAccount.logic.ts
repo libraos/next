@@ -7,6 +7,7 @@ import {
   type LibraosGatewayOwnerCredits,
   type LibraosGatewayPlans,
   type LibraosGatewayStatus,
+  type LibraosTeamAccount,
   type ServerProvider,
 } from "@t3tools/contracts";
 
@@ -109,20 +110,24 @@ export type LibraosSignedInAs =
   /** A pasted key: Console never told the app whose it is. */
   | { readonly kind: "apiKey" }
   | { readonly kind: "owner"; readonly email: string; readonly workspace: string | null }
-  | { readonly kind: "member"; readonly email: string; readonly owner: string | null };
+  | { readonly kind: "member"; readonly email: string; readonly owner: string | null }
+  /** Views a Team: no seat, no models, no limit of their own. */
+  | { readonly kind: "viewer"; readonly email: string; readonly team: string };
 
 /**
  * Whose key is connected: the account a sign-in made it for, a team member's with their team's
- * owner; null for a sign-in whose answer named no email. A workspace that only repeats the email
- * is not shown twice.
+ * owner, a Viewer's with the Team they view (Console's teams, when read); null for a sign-in whose
+ * answer named no email. A workspace that only repeats the email is not shown twice.
  */
 export function libraosSignedInAs(
   account: LibraosGatewayAccount | null,
   credits: LibraosGatewayCredits | null | undefined,
+  team: Pick<LibraosTeamAccount, "role" | "name"> | null = null,
 ): LibraosSignedInAs | null {
   if (account === null) return { kind: "apiKey" };
   const email = account.email.trim();
   if (email === "") return null;
+  if (team?.role === "viewer") return { kind: "viewer", email, team: team.name };
   const member = libraosMemberCredits(credits);
   if (member !== null) return { kind: "member", email, owner: libraosTeamOwner(member.admin) };
   return { kind: "owner", email, workspace: libraosWorkspace(account) };

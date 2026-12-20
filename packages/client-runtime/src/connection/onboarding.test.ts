@@ -664,6 +664,30 @@ describe("connection onboarding", () => {
     }),
   );
 
+  it.effect("keeps an existing environment's routes when pairing requires a known address", () =>
+    Effect.gen(function* () {
+      const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
+      yield* Effect.gen(function* () {
+        const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+        const onboarding = yield* Onboarding.ConnectionOnboarding;
+        const before = yield* registerSwitchedOffEnvironment;
+        const error = yield* onboarding
+          .registerPairing({
+            host: "other.example.test",
+            pairingCode: "pairing-token",
+            expectedEnvironmentId: PAIRED_ENVIRONMENT_ID,
+            knownAddressOnly: true,
+          })
+          .pipe(Effect.flip);
+        expect(error).toMatchObject({ reason: "configuration" });
+        expect(yield* SubscriptionRef.get(registry.entries)).toEqual(before);
+      }).pipe(Effect.provide(layerPairingOnboarding(undefined, calls)));
+      expect(calls.map(({ url }) => url)).toEqual([
+        "https://other.example.test/.well-known/t3/environment",
+      ]);
+    }),
+  );
+
   it.effect("updates a bearer address while preserving the name, credential and identity", () =>
     Effect.gen(function* () {
       const environmentId = EnvironmentId.make("environment-paired");

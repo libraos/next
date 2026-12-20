@@ -5,6 +5,19 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 
+import type { EnvironmentQueryView } from "../state/query";
+
+export function gatewayUsageQuery<A, E>(query: EnvironmentQueryView<A, E>) {
+  const { failure } = query;
+  const missingScope =
+    typeof failure === "object" &&
+    failure !== null &&
+    "reason" in failure &&
+    failure.reason === "missing_scope";
+  // A failed query can carry the last successful read, possibly from a different key.
+  return { ...query, missingScope, data: missingScope ? null : query.data };
+}
+
 /** A key the Gateway refuses cannot pay for a worker, though it is still stored. */
 export function isLibraosGatewayUsable(
   status: Pick<LibraosGatewayStatus, "connected" | "refusal"> | null | undefined,

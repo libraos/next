@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
   AgentdCloudSetup,
+  type AgentdCloudTaskInput,
   AgentdStartTaskInput,
   AgentdRetryStartInput,
   AgentdWorkerTool,
@@ -1436,6 +1437,128 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect(
+    "names a missing provider binding, and Start again dispatches the same task once bound",
+    () =>
+      Effect.gen(function* () {
+        const calls: string[] = [];
+        let bound = false;
+        const refusal =
+          "error: dispatch refused: provider gateway for a codex worker needs dispatch.codex_base_url, which is not set: bind it in Settings > Worker providers (an owner, signed in to the dash or the app), or at your own terminal: libraos-engine config set dispatch.codex_base_url URL --key-file FILE, or offer with --provider direct";
+        const held = {
+          id: "hof-0e3d000002",
+          state: "offered",
+          to_session: "any",
+          start_tool: "codex",
+          origin: { dir: "/work/app" },
+        };
+        const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+          const line = input.args.join(" ");
+          calls.push(line);
+          if (input.args[0] === "new") return Effect.succeed(output(`{"handoff":"${held.id}"}`));
+          switch (line) {
+            case `handoff dispatch ${held.id} --tool codex`:
+              return Effect.succeed(bound ? output("{}") : { ...output("", 1), stderr: refusal });
+            case `handoff show ${held.id} --json`:
+              return Effect.succeed(output(JSON.stringify(held)));
+            default:
+              return Effect.die(`unexpected agentd ${line}`);
+          }
+        });
+        const started = yield* bridge.startTask({
+          goal: "Fix the login form",
+          accept: [],
+          check: null,
+          worker: "codex",
+          budget: "30m",
+          cwd: "/work/app",
+          issue: null,
+        });
+        expect(started).toEqual({
+          id: held.id,
+          started: false,
+          note: refusal,
+          providerRefusal: { tool: "codex", problem: "unbound" },
+        });
+
+        // Bound and approved in Settings: the held task is dispatched as it was, not offered again.
+        bound = true;
+        calls.length = 0;
+        expect(
+          yield* bridge.retryStart({ id: held.id, worker: "codex", action: "queued" }),
+        ).toEqual({ id: held.id, started: true, note: null });
+        expect(calls).toEqual([
+          `handoff show ${held.id} --json`,
+          `handoff dispatch ${held.id} --tool codex`,
+        ]);
+      }),
+  );
+
+  it.effect("reads worker providers from Engine, and shows none on an Engine without them", () =>
+    Effect.gen(function* () {
+      let answer = output(
+        JSON.stringify({
+          tools: [
+            {
+              tool: "codex",
+              base_url: "https://gw.example.com/v1",
+              key_file: "/keys/codex",
+              usable: true,
+              requests: [],
+            },
+          ],
+        }),
+      );
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) =>
+        input.args.join(" ") === "provider status --json"
+          ? Effect.succeed(answer)
+          : Effect.die(`unexpected agentd ${input.args.join(" ")}`),
+      );
+      expect(yield* bridge.workerProviders).toEqual({
+        supported: true,
+        tools: [
+          {
+            tool: "codex",
+            origin: "https://gw.example.com",
+            hasKeyFile: true,
+            usable: true,
+            keyProblem: null,
+            requests: [],
+          },
+        ],
+      });
+      answer = { ...output("", 2), stderr: "error: unknown command provider" };
+      expect(yield* bridge.workerProviders).toEqual({ supported: false, tools: [] });
+    }),
+  );
+
+  it.effect("names a missing provider binding when Engine refuses the offer itself", () =>
+    Effect.gen(function* () {
+      const refusal =
+        "error: provider gateway for a pi worker needs dispatch.pi_base_url, which is not set: bind it in Settings > Worker providers";
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) =>
+        input.args[0] === "new"
+          ? Effect.succeed({ ...output("", 1), stderr: refusal })
+          : Effect.die(`unexpected agentd ${input.args.join(" ")}`),
+      );
+      const failure = yield* Effect.flip(
+        bridge.startTask({
+          goal: "Fix the login form",
+          accept: [],
+          check: null,
+          worker: "pi",
+          budget: "30m",
+          cwd: "/work/app",
+          issue: null,
+        }),
+      );
+      expect(failure).toMatchObject({
+        message: refusal,
+        providerRefusal: { tool: "pi", problem: "unbound" },
+      });
+    }),
+  );
+
   it.effect("follows a task's progress after the last step it has, until the task ends", () =>
     Effect.gen(function* () {
       const step = (seq: number, phase: string, text: string) => ({
@@ -2514,6 +2637,31 @@ describe("AgentdBridge", () => {
         }
       });
       const setup = bridge.cloudSetup({ cwd: null, includeBalance: true });
+      // A key without the budget scope: the Job API withholds the balance, the key still works.
+      const withheld = output(
+        JSON.stringify({
+          available_usd: null,
+          held_usd: null,
+          route: { setting: "auto", available_now_usd: "10000.00" },
+        }),
+      );
+      const scopeless = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) =>
+        input.args.slice(0, 2).join(" ") === "cloud balance"
+          ? Effect.succeed(withheld)
+          : input.args[0] === "version"
+            ? Effect.succeed(output("agentd v0.1.36"))
+            : Effect.succeed(output("usage: agentd handoff offer [--cloud]")),
+      );
+      expect(
+        yield* encodeCloudSetup(yield* scopeless.cloudSetup({ cwd: null, includeBalance: true })),
+      ).toMatchObject({
+        accountRead: true,
+        balanceUsd: null,
+        balanceText: null,
+        plan: null,
+        problem: null,
+        routeSetting: "auto",
+      });
       const expected = {
         usedPercent: 12.5,
         reservedPercent: 3,
@@ -2620,6 +2768,7 @@ describe("AgentdBridge", () => {
         setupUrl: null,
         subscription: null,
         project: "fork-owner/its-fork",
+        accountRead: true,
         balanceUsd: 12.75,
         balanceText: null,
         plan: null,
@@ -3217,7 +3366,7 @@ describe("AgentdBridge", () => {
     }),
   );
 
-  it.effect("runs a byok cloud task on the person's own endpoint, with one model key", () =>
+  it.effect("runs a cloud task on a custom gateway's endpoint and key file, never the key", () =>
     Effect.gen(function* () {
       const runs: Array<ProcessRunner.ProcessRunInput> = [];
       let help =
@@ -3231,10 +3380,8 @@ describe("AgentdBridge", () => {
         switch (input.args.slice(0, 2).join(" ")) {
           case "version":
             return Effect.succeed(
-              output(help.includes("model-endpoint") ? "agentd v0.2.40" : "agentd v0.2.39"),
+              output(help.includes("--model-endpoint") ? "agentd v0.1.36" : "agentd v0.1.35"),
             );
-          case "help cloud":
-            return Effect.succeed(output("usage: agentd cloud sync | balance"));
           case "remote get-url":
             return Effect.succeed(output("git@github.com:acme/app.git"));
           case "session join":
@@ -3249,67 +3396,57 @@ describe("AgentdBridge", () => {
             return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
         }
       });
-      const platform = yield* HostProcess.Platform;
-      const path = yield* Effect.provide(Path.Path, NodeServices.layer);
-      const cwd = platform === "win32" ? "C:\\work\\app" : "/work/app";
-      const keyFile = path.join(cwd, "private", "gateway.key");
+      const cwd = "/work/app";
       const endpoint = {
-        modelEndpoint: "https://openrouter.ai/api/v1",
-        modelFormat: "openai",
-        modelKeyFile: keyFile,
+        url: "https://gateway.example.com/v1",
+        format: "both",
+        keyFile: "/home/me/.t3/secrets/custom-gateway-key-acme.bin",
       } as const;
-      const task = (goal: string, cloud: Record<string, string>) =>
-        bridge.startTask({
-          cwd,
-          goal,
-          accept: [],
-          check: null,
-          cloud: { budget: "$3", modelAccess: "byok", ...cloud },
-        });
+      const task = (goal: string, cloud: Partial<AgentdCloudTaskInput["cloud"]>) =>
+        bridge.startTask(
+          {
+            cwd,
+            goal,
+            accept: [],
+            check: null,
+            cloud: { budget: "$3", modelAccess: "byok", gateway: "acme", ...cloud },
+          },
+          endpoint,
+        );
       const offers = () =>
-        runs.filter(({ args }) => args.includes("--cloud") && !args.includes("--help"));
-      const credentialFlags = () =>
-        offers().map(({ args }) =>
-          args.filter(
-            (arg, i) =>
-              /^--(?:model-[a-z-]+|[a-z]+-key-file)$/.test(args[i - 1] ?? "") ||
-              /^--(?:model-[a-z-]+|[a-z]+-key-file)$/.test(arg),
-          ),
-        );
+        runs
+          .filter(({ args }) => args.includes("--cloud") && !args.includes("--help"))
+          .map(({ args }) => args);
 
-      yield* task("On my own gateway", endpoint);
-      expect(credentialFlags()).toEqual([
-        [
-          "--model-access",
-          "byok",
-          "--model-endpoint",
-          "https://openrouter.ai/api/v1",
-          "--model-format",
-          "openai",
-          "--model-key-file",
-          keyFile,
-        ],
+      yield* task("On the gateway", {});
+      const offered = offers()[0] ?? [];
+      const at = offered.indexOf("--model-access");
+      expect(offered.slice(at, at + 8)).toEqual([
+        "--model-access",
+        "byok",
+        "--model-endpoint",
+        "https://gateway.example.com/v1",
+        "--model-format",
+        "both",
+        "--model-key-file",
+        "/home/me/.t3/secrets/custom-gateway-key-acme.bin",
       ]);
-      // Refused before anything is submitted: a half-given endpoint, plain http, two credentials.
-      const refused = [
-        task("No key file", { modelEndpoint: endpoint.modelEndpoint, modelFormat: "openai" }),
-        task("Plain http", { ...endpoint, modelEndpoint: "http://openrouter.ai/api/v1" }),
-        task("Relative key file", { ...endpoint, modelKeyFile: "gateway.key" }),
-      ];
-      for (const attempt of refused)
-        expect((yield* Effect.flip(attempt)).message).toBe(
-          "Enter your endpoint’s https URL, what it serves and the absolute path of its key file on the selected machine.",
-        );
+      expect(offered).not.toContain("--anthropic-key-file");
+      expect(offered).not.toContain("--openai-key-file");
+      // The gateway is the job's one credential: no key files or other model access beside it.
       expect(
-        (yield* Effect.flip(task("Two keys", { ...endpoint, openaiKeyFile: keyFile }))).message,
+        (yield* Effect.flip(task("Beside a key file", { anthropicKeyFile: "/home/me/a.key" })))
+          .message,
       ).toBe(
-        "A cloud task takes one model key: your endpoint’s or your provider key files, not both.",
+        "A cloud task on your own gateway uses the gateway’s key alone, with no other model access or key files.",
       );
-      // An Engine without --model-endpoint would run the job on something else: refused here.
-      help =
-        "usage: agentd handoff offer [--cloud] [--model-access console|byok|subscription] [--anthropic-key-file F] [--openai-key-file F]";
-      expect((yield* Effect.flip(task("Older Engine", endpoint))).message).toBe(
-        "This version of LibraOS Engine can’t run Cloud Workers on your own endpoint. Run libraos-engine upgrade, then try again.",
+      expect((yield* Effect.flip(task("On LibraOS", { modelAccess: "libraos" }))).message).toBe(
+        "A cloud task on your own gateway uses the gateway’s key alone, with no other model access or key files.",
+      );
+      // An Engine before --model-endpoint says it needs a newer one; nothing is offered.
+      help = "usage: agentd handoff offer [--cloud] [--model-access console|byok|subscription]";
+      expect((yield* Effect.flip(task("Too old", {}))).message).toBe(
+        "This version of LibraOS Engine can’t run a cloud task on your own gateway. It needs LibraOS Engine v0.1.36 or later: run libraos-engine upgrade, then try again.",
       );
       expect(offers()).toHaveLength(1);
     }),
@@ -4560,6 +4697,23 @@ describe("AgentdBridge cloud-first routing", () => {
       // The account's setting decides: no --where is sent, and no --no-start that skips routing.
       expect(routed).not.toContain("--where");
       expect((yield* bridge.cloudSetup({ cwd: null, includeBalance: false })).routing).toBe(true);
+    }),
+  );
+
+  it.effect("names a missing provider binding when Engine cancels an automatic task", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const refusal =
+        "error: the worker did not start, so handoff hof-555ddd was cancelled (agentd handoff show hof-555ddd has its text): provider gateway for a codex worker needs dispatch.codex_base_url, which is not set: bind it in Settings > Worker providers";
+      const bridge = yield* makeBridge(
+        { AGENTD_BIN: process.execPath },
+        engine(calls, { routed: { ...output("", 1), stderr: refusal } }),
+      );
+      const failure = yield* Effect.flip(bridge.startTask(yield* decodeStartTask(routedInput)));
+      expect(failure).toMatchObject({
+        message: refusal,
+        providerRefusal: { tool: "codex", problem: "unbound" },
+      });
     }),
   );
 

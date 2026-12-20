@@ -96,6 +96,14 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     Log.i(STARTUP_TAG, "phase=Live thread shell submitted t=${SystemClock.elapsedRealtime()}")
   }
 
+  @Suppress("DEPRECATION")
+  override fun announceAccessibility(message: String) {
+    mainHandler.post {
+      val activity = runCatching { AndroidHost.activity }.getOrNull() ?: return@post
+      activity.window.decorView.announceForAccessibility(message)
+    }
+  }
+
   override fun takePrefetchedGetSync(url: String): PrefetchedHttpResponse? =
     AndroidStartupPrefetch.takeIfReady(url)
 

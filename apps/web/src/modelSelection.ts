@@ -4,7 +4,7 @@ import {
   defaultInstanceIdForDriver,
   isEndpointDecidedModel,
   isLibraosGatewayInstanceId,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   type ModelSelection,
   type ProjectId,
   ProviderDriverKind,
@@ -84,7 +84,7 @@ export function listsGatewayModels(
   provider: Pick<ServerProvider, "auth"> | undefined,
 ): boolean {
   return (
-    isLibraosGatewayInstanceId(instanceId) || provider?.auth.endpoint === LIBRAOS_GATEWAY_ORIGIN
+    isLibraosGatewayInstanceId(instanceId) || provider?.auth.endpoint === libraosGatewayOrigin()
   );
 }
 

@@ -135,7 +135,7 @@
   "e5d6452f7cc33d19": "Spara bild",
   "206e7ded56e57bd0": "Sparat i Bilder",
   "5d9ec13a4496fad2": "Kunde inte spara bilden",
-  "3b4425712658dc07": "Tillåt T3 Code att lägga till bilder i Inställningar.",
+  "9ccb9f0ce3d495c2": "Tillåt LibraOS Next att lägga till bilder i Inställningar.",
   "2d73953823ca7484": [["position"], " av ", ["total"]],
   "222febaf80bd2401": "Inaktuell",
   "8f29268b15b0a3c9": "Misslyckades",
@@ -277,12 +277,12 @@
     ["reason"],
     " Du kan fortfarande använda den strömmade webbläsaren för den här fliken."
   ],
-  "dfeb121b3d5b58c6": ["Uppdatera T3 Code på ", ["environment"]],
+  "bf2f4d759855109b": ["Uppdatera LibraOS Next på ", ["environment"]],
   "75468727bc97f171": ["Inte ansluten till ", ["environment"]],
   "ef0966762e0bc8a2": ["Kan inte nå ", ["host"]],
-  "af5b12bdf2165f3d": [
+  "f7c3b225848fc261": [
     ["environment"],
-    " kör en version av T3 Code som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök sedan igen."
+    " kör en version av LibraOS Next som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök igen."
   ],
   "e0024a2eaf9b5531": [
     "Sidor på localhost i ",
@@ -339,13 +339,13 @@
       }
     ]
   ],
-  "dc169b011b0738a6": [
+  "7b9a03075114335f": [
     ["device"],
     " anslöt via ",
     ["product"],
-    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i T3 Code på den datorn."
+    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i LibraOS Next på den datorn."
   ],
-  "c8b9648b261cadc6": [
+  "554d14c4564e8b08": [
     [
       "count",
       "plural",
@@ -356,15 +356,15 @@
     ],
     " anslöt via ",
     ["product"],
-    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i T3 Code på den datorn."
+    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i LibraOS Next på den datorn."
   ],
-  "264a434905bff2fe": [
+  "d9314d7b010a3c63": [
     ["device"],
     " anslöt via ",
     ["product"],
-    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i T3 Code på varje dator."
+    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i LibraOS Next på varje dator."
   ],
-  "6d9f3fb9c7f97392": [
+  "c8894ac5c0cd8936": [
     [
       "count",
       "plural",
@@ -375,7 +375,7 @@
     ],
     " anslöt via ",
     ["product"],
-    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i T3 Code på varje dator."
+    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i LibraOS Next på varje dator."
   ],
   "1b724aa461039271": "Neka",
   "24cb27df6ff1c9fc": "Godkänn",
@@ -631,9 +631,9 @@
   "20de429f218cecde": [["name"], " är överbelastad"],
   "cc68f10e6c5a1150": "Agenterna väntar hela tiden medan systemet frigör minne och kan sluta svara. Att stoppa den största agenten hjälper resten.",
   "86bfd4007360f1b2": "Agenterna misslyckas när disken är full. Ta bort worktrees du inte längre behöver.",
-  "54088d2b7b56b87b": [
+  "e60126e5c503d670": [
     ["free"],
-    " kvar där T3 Code sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
+    " kvar där LibraOS Next sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
   ],
   "79c1175191d93fb9": "Arbetet väntar på en ledig processor större delen av tiden, så agenter och byggen går långsamt.",
   "a6932d527b6e3772": "Arbetet väntar på läsningar och skrivningar till disken större delen av tiden, så agenterna går långsamt.",
@@ -1061,7 +1061,7 @@
   "06f372b474ad4cc7": "Miljön är offline",
   "d499607681259951": "Anslut igen för att läsa in ärenden.",
   "9d4dd7d1d3c2c1bf": "Ärenden är inte tillgängliga",
-  "129754340233135d": "Uppdatera miljöns T3 Code-server för att bläddra bland ärenden.",
+  "b9c752fc64e90490": "Uppdatera miljöns LibraOS Next-server för att bläddra bland ärenden.",
   "a20baba0c6f9c47f": "Anslut en miljö",
   "6302509a41c43566": "Lägg till en miljö i Inställningar för att bläddra bland dess ärenden.",
   "ee07a37a7d4fa36f": "Nästa sida misslyckades.",
@@ -1111,6 +1111,9 @@
   "bad8d825cfbc6c4c": "Auto",
   "782f53e41d8cb118": "Full åtkomst",
   "c64ab020a8d1c210": "Modell",
+  "ce99757e34a5c625": "Prenumeration",
+  "e1a304bf7c2b8eb1": "API-nyckel",
+  "a4f71f9177c883e4": "Din inloggning",
   "aaefb2f83f151149": "Standard",
   "0487e070e5500e83": "Äldre",
   "7c8d8879807f87f4": "Visa färre",
@@ -2590,7 +2593,7 @@
   "67b629d0f2dcabdb": "När jag ber om det",
   "0c642bfe7530bfda": "När du ber om det visas en kort rapport som du kan godkänna och skicka.",
   "7649181bd2173f19": "Automatisk",
-  "1c3550ca6f3e631a": "Agenter rapporterar även problem med T3 Code som de själva stöter på.",
+  "f892186c565a989b": "Agenter rapporterar även problem med LibraOS Next som de själva stöter på.",
   "6274c9c302ffafc6": "Sidofält",
   "305873990baf4738": "Gruppera trådar i sidofältet i projektmappar. Fästa trådar ligger överst, och Snoozade och Klara ligger under mapparna.",
   "ccc1e5c173b087a2": "Enkelt sidofält (gruppera per projekt)",
@@ -3447,7 +3450,6 @@
   ],
   "5928d1f8829c3c4f": "Kunde inte läsa in modeller · Försök igen",
   "34cee2928e7ad757": "Läser in transkriberingsmodeller…",
-  "e1a304bf7c2b8eb1": "API-nyckel",
   "4e4c434d64935a3a": "Värde",
   "428d92940f992eef": "API key entered · Tap to edit",
   "d4865d642a47cb99": "Replace saved API key",
@@ -3804,9 +3806,9 @@
   "6daa393b3e71011c": ["Kunde inte läsa in appen ", ["server"]],
   "a50f9d3f970dd4f7": "Appen kan inte visas.",
   "247271111f0b1553": ["Logga in på ", ["server"]],
-  "73d44d409110de05": "Inloggningen kunde inte fortsätta. Försök igen.",
+  "03266c0790a8be16": ["Inloggad på ", ["server"]],
   "46537f0d9f731ba8": "Kunde inte öppna inloggningssidan.",
-  "26b95e1b582381ed": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
+  "825e172cc6ede551": "Förbereder inloggningen…",
   "08ace06c89b1257e": "Slutför inloggningen",
   "da64789fe051c23a": "Fil",
   "59663bc2895bd020": "Tråden hittades inte",
@@ -3834,7 +3836,7 @@
   "6d49600afc9dede2": "Inga meddelanden väntar i kön.",
   "509a461bc24d0107": "Bilagor",
   "7ac271fd763812bc": "Köat meddelande",
-  "202218c66cf95127": "Skickat av T3 Code",
+  "793da8aabe5e5028": "Skickat av LibraOS Next",
   "79dc8f0e03d92a29": "Redigeras",
   "a4a5a4c55a65e00d": ["Åtgärder för köat meddelande ", ["number"]],
   "30acc752519ca54c": "Skicka nu",
@@ -4935,6 +4937,15 @@
   "961568ec31c542e9": [["first"], " och ", ["second"]],
   "ece098da718ddc46": [["first"], " och ", ["last"]],
   "4a6cef2560bb9a7d": [["first"], ", ", ["rest"]],
+  "a56e3e20dab4c59a": "Godkänn åtkomsten och kopiera adressen till sidan som öppnas i webbläsaren. Den börjar med http://127.0.0.1. Klistra in den nedan.",
+  "55da00df0dbbf59c": "Adress efter godkännande",
+  "64693157191fd75c": "Godkänn först åtkomsten på inloggningssidan. Klistra sedan in adressen till sidan du skickas till. Den börjar med http://127.0.0.1.",
+  "69659a3fa46c14fe": "Väntar på godkännande i webbläsaren…",
+  "c0c61fa8c91af55f": "Slutför inloggningen…",
+  "83539dbd653bb165": "Inloggningsförsöket fortsätter efter att du stänger det här fönstret.",
+  "8a12d2f274fdde93": "Inloggningen nekades.",
+  "dfa1215519decf8a": "Inloggningsförsöket har löpt ut.",
+  "9ba66f2a14778651": "Inloggningen misslyckades.",
   "6853c0a9f8970396": "Delegerar till underagenter på egen hand och kostar därför mer",
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " på"],
@@ -7339,6 +7350,68 @@
   "cf640d931f079bd3": "Logga in på LibraOS för att nå dina datorer.",
   "24dfca6468943dba": "Det gick inte att nå LibraOS. Kontrollera anslutningen och försök igen.",
   "f80d16ee5937d0cd": "LibraOS kunde inte starta en inloggning. Försök igen om en stund.",
+  "4985b4457f392613": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Varje minut",
+        "other": ["Med ", ["count"], " minuters mellanrum"]
+      }
+    ]
+  ],
+  "c76706455dc25d78": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Varje timme vid minut ", ["minute"]],
+        "other": ["Med ", ["count"], " timmars mellanrum vid minut ", ["minute"]]
+      }
+    ]
+  ],
+  "183402731118d359": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Varje minut i ", ["months"]],
+        "other": ["Med ", ["count"], " minuters mellanrum i ", ["months"]]
+      }
+    ]
+  ],
+  "394fc5c3738ac30d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Varje timme vid minut ", ["minute"], " i ", ["months"]],
+        "other": ["Med ", ["count"], " timmars mellanrum vid minut ", ["minute"], " i ", ["months"]]
+      }
+    ]
+  ],
+  "49c1ce369aafedd3": ["Enligt schemat ", ["cron"]],
+  "ecf4b14b120e526d": ["Varje dag i ", ["months"], " kl. ", ["time"]],
+  "9cdb84133fe30f83": ["Måndag till fredag i ", ["months"], " kl. ", ["time"]],
+  "c3cc84b177f54d48": ["Var ", ["days"], " i ", ["months"], " kl. ", ["time"]],
+  "d2d6520c5ad182c0": ["Den ", ["day"], " ", ["months"], " kl. ", ["time"]],
+  "eb08ecdb00b8a2eb": ["Varje dag kl. ", ["time"]],
+  "43930b29acfca6f4": ["Måndag till fredag kl. ", ["time"]],
+  "86d9a1a2f5d2a841": ["Var ", ["days"], " kl. ", ["time"]],
+  "a902cb225bf9509a": ["Den ", ["day"], " varje månad kl. ", ["time"]],
+  "2fd85db867bb9ef3": ["Månader utan dag ", ["day"], " hoppas över."],
+  "9c2b4531b541e1d6": "Okänd",
+  "b33170f529f000d0": "Den här datorn",
+  "4a0d961c6042952b": "Körs bara medan den här datorn är på",
+  "fb613b2de704aefe": "Moln",
+  "70efb03945625a66": "Startar när den här datorn är på",
+  "b4d8a71b4cf5c5e4": "Körs även när den här datorn är av",
+  "11fb7979a1dd7046": "På",
+  "81ff05863c824ea5": "Av",
+  "53426ea02fd3edbd": "Körs",
+  "d9a52cb58892d43e": "Pausad: utgiftsgränsen är nådd",
+  "8cd90ec5aa2727a5": "Pausad: den behöver aktiveras igen",
+  "ae29f5ce57135414": "Pausad: Cloud Workers går inte att nå",
   "b153ba11b13829e6": [
     "Godkänn den här enheten på ",
     ["host"],
@@ -8121,20 +8194,20 @@
   "bc5b3e98befaf0e5": ["Miljön ", ["environmentId"], " är offline."],
   "a73d2c3ed489108b": ["Miljön ", ["environmentId"], " är blockerad."],
   "c1600e511e771dce": ["Miljön ", ["environmentId"], " är inte ansluten."],
-  "90164b8a5bf68c9f": [
-    "Kunde inte bekräfta att servern startade igen på t3@",
+  "fe4e9f42fe2b589a": [
+    "Kunde inte bekräfta att servern startade igen på LibraOS Next ",
     ["version"],
     ". Anslut igen för att kontrollera resultatet av uppdateringen."
   ],
-  "0c081aa150cccda2": [
-    "Uppdateringen till t3@",
+  "5b4529e93367a817": [
+    "Uppdateringen till LibraOS Next ",
     ["version"],
     " avslutades innan servern godkände omstarten."
   ],
   "a21dc78925a16ea3": "Skrivbordsappen startade igen utan att installera den förberedda uppdateringen.",
-  "a39fc2719a7760d6": ["Uppdateringen till t3@", ["version"], " genomfördes."],
-  "94a4108f41bb9fa7": ["Uppdateringen till t3@", ["version"], " återställdes."],
-  "b0e78051d0f50f7d": ["Uppdateringen till t3@", ["version"], " misslyckades."],
+  "5dcb7d15751ad236": ["Uppdateringen till LibraOS Next ", ["version"], " genomfördes."],
+  "1b0155a2cc7e039a": ["Uppdateringen till LibraOS Next ", ["version"], " återställdes."],
+  "5214e4349dda1442": ["Uppdateringen till LibraOS Next ", ["version"], " misslyckades."],
   "271334d88b8554f9": "Serveruppdateringen misslyckades.",
   "65a0c52354e19a48": [
     "Den här ",
@@ -10391,10 +10464,10 @@
   "1fd7c0cb1d18a70e": "Den här länken pekar på en pull request som LibraOS Next inte kan läsa.",
   "7e2a2a42f64ae9aa": "Den här länken har ingen prompt.",
   "2a155246d7273fde": "Den här länken pekar på ett repo som LibraOS Next inte kan läsa.",
-  "f6dd82054d2c8b75": [
+  "674e03e553451b3d": [
     "När du stoppar skickar ",
     ["environment"],
-    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. T3 begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
+    " inspelningen till OpenRouter. OpenRouter väljer vem som kör din modell. LibraOS Next begär att ingen data sparas; ditt OpenRouter-konto kan tillåta lagring av säkerhetsskäl."
   ],
   "3dddfb8a85fbfab9": [
     "När du stoppar skickar ",
@@ -10628,6 +10701,7 @@
   "83f1507db48c66df": "återställs nu",
   "39adbae8d6cc5a6e": ["om ", ["duration"]],
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
+  "7bf80b0f25115d02": "Uppgift",
   "816a5b426cba009e": "Arkiv",
   "16da8b4d8924a6a2": "Chatt",
   "a2c3bbdba86926f3": "LibraOS-konto",
@@ -10792,11 +10866,18 @@
   "06e3ce911dc8cc02": "Modellen är avstängd för det här projektet",
   "daa3a3fe99993cdb": "Slå på den igen från webben eller skrivbordet, eller välj en annan modell.",
   "95893f3af79e8bf9": ["Modellen för ", ["provider"], " är inte tillgänglig"],
-  "6695d29034c6fe27": "Din LibraOS Gateway-nyckel tillåter inte längre den här modellen. Välj en annan modell.",
   "26192bf14d0bf04d": [
     "Konfigurera ",
     ["provider"],
     " på webben eller skrivbordet, eller välj en annan modell."
+  ],
+  "6695d29034c6fe27": "Din LibraOS Gateway-nyckel tillåter inte längre den här modellen. Välj en annan modell.",
+  "03eee480631582b4": [
+    "I Enterprise-planen körs den här modellen i ",
+    ["agent"],
+    ". Starta en ny tråd i ",
+    ["agent"],
+    "."
   ],
   "76dd7a460d949bda": "Servern returnerade ingen PDF. Kontrollera anslutningen och försök igen.",
   "aba2fe3ecdb4e1ed": [
@@ -11298,11 +11379,6 @@
   "f85063dff043ecce": ["Adress ", ["url"], ". Visa webbläsarens kontroller"],
   "c2e9b932ea44799a": "Avsluta bild-i-bild",
   "ae2afe28c1d8d481": "Bild-i-bild",
-  "bf2f4d759855109b": ["Uppdatera LibraOS Next på ", ["environment"]],
-  "f7c3b225848fc261": [
-    ["environment"],
-    " kör en version av LibraOS Next som inte kan öppna sina localhost-sidor på den här enheten. Uppdatera den där och försök igen."
-  ],
   "ca6caf15eddf0fb3": "Uppladdningen nekades.",
   "1e1462aa94650d01": "Kunde inte spara nedladdningen",
   "e0dba26c06830eb7": "Välj filer",
@@ -11374,44 +11450,6 @@
   "607d719bf7cd6933": ["Aktivera ", ["environment"]],
   "a35685d9ad9de747": "Läser in länkade molnmiljöer.",
   "91ca3ba7b2f9d6b6": "Inga ytterligare länkade molnmiljöer.",
-  "7b9a03075114335f": [
-    ["device"],
-    " anslöt via ",
-    ["product"],
-    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i LibraOS Next på den datorn."
-  ],
-  "554d14c4564e8b08": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " enhet"],
-        "other": [["count"], " enheter"]
-      }
-    ],
-    " anslöt via ",
-    ["product"],
-    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i LibraOS Next på den datorn."
-  ],
-  "d9314d7b010a3c63": [
-    ["device"],
-    " anslöt via ",
-    ["product"],
-    ". Om det inte var du, ta bort den under Inställningar → Åtkomst i LibraOS Next på varje dator."
-  ],
-  "c8894ac5c0cd8936": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " enhet"],
-        "other": [["count"], " enheter"]
-      }
-    ],
-    " anslöt via ",
-    ["product"],
-    ". Om det inte var du, ta bort dem under Inställningar → Åtkomst i LibraOS Next på varje dator."
-  ],
   "30da3cd3e5597bc9": "Vad du kan prova",
   "561f8e3097bf9636": ["Fäll ihop detaljer för ", ["environment"]],
   "e3bd74271920fc48": ["Fäll ut detaljer för ", ["environment"]],
@@ -11550,6 +11588,26 @@
   "1dd993097b000338": "Kunde inte visa diffen",
   "9f5803fbf9c4c9f2": "Försök läsa in diff-vyn igen.",
   "6303d25312581389": "Försök med diffen igen",
+  "941d97cd30fb60e9": "Den här anslutningen kan inte läsa LibraOS Engine.",
+  "b5e1d24c67ee4ace": "LibraOS Next på den här datorn kan inte lista automatiseringar än. Uppdatera den.",
+  "6a8124ba8b98039f": "Automatiseringar kräver en nyare LibraOS Engine. Uppdatera LibraOS Engine.",
+  "979a3302cf4a6bf6": "Kunde inte läsa automatiseringar från LibraOS Engine.",
+  "1b039f691e43a5e7": "Inga automatiseringar än. Be en agent i chatten att skapa en.",
+  "78807d2cfb173b59": "Automatiseringar",
+  "bf3b342fa3bef005": "Bara den som får köra uppgifter här kan slå på eller av automatiseringar.",
+  "e1491e5aac31af7e": ["Nästa: ", ["time"]],
+  "8916498a80a9625a": ["Senaste körning: ", ["state"], " · ", ["time"]],
+  "6b82f77180f6539b": "Från .agentd/tasks.toml: ändra eller ta bort den i den filen.",
+  "54cc409f4767ddae": ["Ta bort ", ["name"], "?"],
+  "2c0d5c16f7bce9e0": "LibraOS Engine tar bort den här automatiseringen. För att få den igen, be en agent i chatten.",
+  "68a60737d5cf0718": "Ta bort",
+  "7fa71921d9b414d1": "Visa hela målet",
+  "a743074ea6f564b8": "Slå på den i en terminal på din dator:",
+  "f459f1a81052824a": "Startad. Körningen visas här inom kort.",
+  "b9ac48e1864cb850": "Öppna dess uppgift",
+  "609a2218792d0099": "Kör nu",
+  "bde7b6c93d288f0e": "Inaktivera",
+  "d5cd69a7fd631be9": "Aktivera",
   "fcd9df5ef50dccf0": "Inga uppgifter än",
   "688fefe633059e3b": "Godkännanden",
   "b5fc41a870889c58": "Värdbaserad kunskapsbas",
@@ -11558,6 +11616,14 @@
   "9365343721e022da": "Stoppa",
   "862c3a3d7cf1649b": "Det gick inte att stoppa uppgiften.",
   "8ce8de303ddd34bc": "Stopp begärt",
+  "cc83e78e8a28b219": "Det gick inte att läsa den här uppgiften från LibraOS Engine.",
+  "6522807e51cb29f1": "Status",
+  "b725d5af5e6ac805": "Worker",
+  "901353009dc6d345": "Kontroll",
+  "bc67f00fee4e1d27": "ingen kontroll",
+  "bd5324bc98d86ec6": "Budget",
+  "8bcb2174415df170": "Resultat",
+  "2336aeedb9bb9c14": "Obs",
   "562f55db46891945": "LibraOS Engine slutförde inte kommandot.",
   "209ad3228229dad1": ["Spara arbetsytan ", ["name"], "?"],
   "eb5bbfdba54d8c28": "Stoppar maskinen och behåller dess disk. Väck den för att fortsätta.",
@@ -11565,6 +11631,30 @@
   "327681699b706e04": "Arbetsytor",
   "2ec3f1febc3ad7c2": "Öppna",
   "98b3a7167174f473": "Väck",
+  "7a4f912472279370": "Kasserad. Den kommer inte att köras.",
+  "94a873a0a28701f4": "LibraOS Next på den här datorn kan inte slå på automatiseringar än. Uppdatera det.",
+  "8df8dba363eb58a7": [
+    "Det gick inte att läsa LibraOS Engine, så det här utkastet kan inte slås på eller kasseras här: ",
+    ["reason"]
+  ],
+  "c9d4ccf9ef6b0bcb": "Att skapa en automatisering i chatten kräver en nyare LibraOS Engine. Uppdatera LibraOS Engine och fråga igen.",
+  "7f68ccde237ae827": "Det här utkastet finns inte längre i LibraOS Engine.",
+  "34d07c8858b9e496": "Det här utkastet har ändrats sedan dess. Slå på det nyare i den här chatten eller under Automatiseringar.",
+  "d5dbe955bae9a05e": "Det här kortet stämmer inte med automatiseringen som LibraOS Engine sparar, så den kan varken slås på eller kasseras här. Läs den under Automatiseringar.",
+  "026c339a435dd600": "På. Den körs enligt schemat.",
+  "cf691bd6ea4a3955": "Molnautomatiseringar är inte tillgängliga än. Be agenten att låta den här köras på den här datorn.",
+  "20da2feace75803e": "En del av den här automatiseringen kan inte visas här, så den kan inte slås på här.",
+  "7f9be6e1e0830c3b": "LibraOS Engine angav inte vilken version av utkastet det sparar, så det kan inte slås på från det här kortet.",
+  "354a9c921dbc833b": ["Kassera ", ["name"], "?"],
+  "37b8c47dcbb6d8cc": "LibraOS Engine tar bort det här utkastet. Be agenten om du vill ha det igen.",
+  "77c01cebbb9ed520": "Kasta",
+  "8dd91c2d17198e18": ["kontroll: ", ["check"]],
+  "6dd352add5f748bc": ["Varje körning: upp till ", ["budget"]],
+  "2fb0b3569a27c200": ["Utgiftsgräns: ", ["cap"]],
+  "14d21bff5addf5b7": "Automatiseringsutkast",
+  "daafbf7a980df160": "Automatiseringsutkast",
+  "9d6ef878ed6e822f": "Redigera i chatten",
+  "81593443aa16858e": ["Ändra automatiseringen ", ["name"], ": "],
   "d3287679a6193a80": "Körs",
   "26ea1bc60a71e117": "Väntar på dig",
   "88c006afe247d287": "Erbjudna",
@@ -11619,6 +11709,8 @@
     ". Lägg till den på sidan API-nycklar i Console."
   ],
   "984bfdca346a813b": [["product"], " kunde inte läsa den värdbaserade kunskapsbasen."],
+  "dc6ec0aa3573761c": "LibraOS Engine angav inte vilken version av den här automatiseringen den har.",
+  "2058c9070cf85d5b": "Den här automatiseringen har ändrats sedan du läste den, så inget gjordes. Så här ser den ut nu.",
   "bd1faca9b555c13a": "Skapar",
   "ff379dff39a814c8": "Startar",
   "71fabbfb4d5a6e3a": "Körs",
@@ -11737,10 +11829,6 @@
     }
   ],
   "da26d922c7e1895b": ["Tvångsstoppa ", ["name"]],
-  "e60126e5c503d670": [
-    ["free"],
-    " kvar där LibraOS Next sparar sina data och worktrees. Agenterna misslyckas när det är fullt. Ta bort worktrees du inte längre behöver."
-  ],
   "c4664e872a13bbbb": "Filtrera trådar efter miljö",
   "52df2c66071357de": "Filtrera trådar efter projekt",
   "e0b74d6b4e32d3af": "Återställ trådfilter",
@@ -11802,7 +11890,6 @@
   "6fe4f3dc8564a2e4": "Läser in fler ärenden",
   "916ef61df1b2381a": "Försök läsa in fler ärenden igen",
   "ceb3277ddbff1866": "Läs in fler ärenden",
-  "b9c752fc64e90490": "Uppdatera miljöns LibraOS Next-server för att bläddra bland ärenden.",
   "c0a2d58ea50122a3": "Ärendehanteraren nekade.",
   "f101ed3586e8039c": "Stäng kommandopaletten",
   "fc080539514cc277": "Sök kommandon, projekt och trådar",
@@ -12335,7 +12422,7 @@
   "7b7075fbefa09a51": ["Ta bort rutten ", ["route"]],
   "8b2c656056276495": "Hittad automatiskt",
   "e5b172ccc7d67441": "Parkopplad direkt",
-  "58e50732a57c3e94": "Tas bort när du loggar ut från T3 Connect eller byter konto.",
+  "27247ca1d816a065": "Tas bort när du loggar ut från LibraOS eller byter konto.",
   "3d4be11b053efa4a": ["Rutt ", ["position"], " av ", ["count"]],
   "ebecc712208e02ad": [["address"], " · hittad automatiskt"],
   "5a6ecd53c23f1ef1": [["address"], " · parkopplad direkt"],
@@ -12406,7 +12493,7 @@
   "06159fe223ae0433": "Hoppa över kodblock",
   "95be9183d2878d55": "Stoppa förhandsvisningen",
   "92d17671e6a4dff8": "Spela upp förhandsvisning",
-  "184c28e16922152d": "Det här är T3 Code. Agentens svar är redo att läsas upp.",
+  "3dbccec4272b083c": "Det här är LibraOS Next. Agentens svar är redo att läsas upp.",
   "8ed56457c94b3078": "Körs på den valda miljön, så svar läses upp utan att lämna den.",
   "635dac88b4f0e978": ["Avbryt nedladdningen av ", ["name"]],
   "f3df412f1662e110": [["percent"], " % nedladdat"],
@@ -12526,7 +12613,13 @@
   "93e4cb5e21ff0d3c": ["Flytta upp ", ["tab"]],
   "4f64e3b547e31a00": ["Flytta ned ", ["tab"]],
   "23a5550362cf1ab2": ["Aviseringar kommer medan ", ["product"], " är öppet."],
-  "2e6a07a7d9171845": ["Aviseringar kräver ", ["product"], " i den här appversionen."],
+  "e39ff25073710a4c": "Slå på eller av aviseringar från dina datorer på sidan för ditt LibraOS-konto.",
+  "707efc4d8ddae748": [
+    "Logga in på ditt LibraOS-konto för att få aviseringar när ",
+    ["product"],
+    " är stängd. Tills dess kommer de bara medan appen är öppen."
+  ],
+  "f06736f577b23af6": "Logga in på LibraOS",
   "ef321515d35aa916": "Installera en nyare appversion för att aktivera aviseringar",
   "a4003c18149ab034": "Agentaviseringar är inte tillgängliga på den här plattformen.",
   "d54834c9ff78cc32": "Kunde inte stänga av uppdateringar av agentaktivitet.",
@@ -12694,7 +12787,6 @@
   "2c1b72057929c0eb": ["Ta bort ", ["item"]],
   "77047002ac470dc7": "On a Mac, clone new worktrees from a checkout cached in the LibraOS Next home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
   "22a18840ed2b93cd": "Agenter skickar ingen återkoppling till LibraOS Next-teamet.",
-  "f892186c565a989b": "Agenter rapporterar även problem med LibraOS Next som de själva stöter på.",
   "c8c52fccfab3ed12": "Inaktiva dagar",
   "bd1801b4c1402c9f": "Standardvärdena för automatisk markering som klar skiljer sig åt",
   "a39859173ceced06": "Fäll in arbetande och övervakande trådar i avsnittet Arbetar. De återvänder överst i listan när de behöver dig. När detta är på sorteras aktiva trådar efter tid och kan inte flyttas.",
@@ -13009,8 +13101,7 @@
       "v": "v"
     }
   ],
-  "22061afc7cad5f74": "Adressen till sidan som webbläsaren öppnade",
-  "8aecbd38f1facf71": "Godkänn åtkomsten i webbläsaren. Den öppnar sedan en sida som kanske inte laddas: kopiera sidans adress och klistra in den här.",
+  "2281dc87b05d4a4c": "Förbereder inloggningen…",
   "4740c38b2edd194d": "Endast läsning. De här subagenterna kan inte ta emot meddelanden.",
   "5a0125dd9241cdec": "Läser in…",
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
@@ -13240,7 +13331,6 @@
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
-  "793da8aabe5e5028": "Skickat av LibraOS Next",
   "c37f986818531665": "Redigera väntande meddelande",
   "de5331276861cb54": "Kopiera meddelande",
   "afe99176d9110617": "Forka från det här svaret",
@@ -13884,7 +13974,6 @@
   "174b19f6aab1b13f": "Inloggningen godkändes inte.",
   "adaecc6c9109dcb7": "Den här enheten loggades ut från ditt LibraOS-konto. Logga in igen.",
   "821e6fcdec84ff7e": "LibraOS kunde inte slutföra inloggningen. Försök igen.",
-  "f06736f577b23af6": "Logga in på LibraOS",
   "a053db9b0952e00b": "Öppna LibraOS igen",
   "10455d86a7958f3d": "Dina datorer",
   "3afd82f38c67ae75": "Alla dina datorer finns i appen",

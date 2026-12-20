@@ -192,3 +192,28 @@ it("connected with no balance from Console, says only that it is connected", asy
   await using _screen = await mount({ connected: true, refusal: null }, null);
   await expect.element(page.getByText("Connected", { exact: true })).toBeVisible();
 });
+
+it("for a team member shows their limit, else the plan, never who pays", async () => {
+  const member = (memberLimit: { limitPercent: number; usedPercent: number } | null) =>
+    ({
+      member: true,
+      admin: { name: null, email: "owner@example.com" },
+      plan: {
+        name: "Team",
+        memberLimit: memberLimit === null ? null : { ...memberLimit, resetsAt: null },
+      },
+    }) satisfies LibraosGatewayCredits;
+  {
+    await using screen = await mount({ connected: true, refusal: null }, member(null));
+    await expect.element(page.getByText("Plan: Team", { exact: true })).toBeVisible();
+    expect(screen.container.textContent).not.toMatch(/paid by|owner@example\.com/i);
+  }
+  await using screen = await mount(
+    { connected: true, refusal: null },
+    member({ limitPercent: 25, usedPercent: 40 }),
+  );
+  await expect
+    .element(page.getByText("Your limit: 25% of the monthly allowance, 40% used", { exact: true }))
+    .toBeVisible();
+  expect(screen.container.textContent).not.toMatch(/paid by|Plan: Team/i);
+});

@@ -2,9 +2,15 @@ name: Mobile
 
 # Every run checks the release build for upstream endpoints and runs the UI tests on both
 # platforms. A mobile-v* tag or a manual run then signs the build and uploads it to TestFlight and
-# Play's internal track. Nothing here publishes to either store's production track.
+# Play's internal track; a manual run with release unticked stops at the checks and UI tests.
+# Nothing here publishes to either store's production track.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Sign and upload to TestFlight and Play internal testing
+        type: boolean
+        default: true
   # The UI tests run on a pull request only when it changes the app itself; a change elsewhere in
   # packages/ gets the bundle check on its pull request and the UI tests here, once a day on main.
   schedule:
@@ -205,7 +211,7 @@ jobs:
   ios-release:
     name: iOS to TestFlight
     needs: check
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/mobile-v')
+    if: github.event_name == 'workflow_dispatch' && inputs.release || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v')
     runs-on: macos-26
     timeout-minutes: 90
     environment: mobile-signing
@@ -328,7 +334,7 @@ jobs:
   android-release:
     name: Android to Play internal testing
     needs: check
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/mobile-v')
+    if: github.event_name == 'workflow_dispatch' && inputs.release || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/mobile-v')
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: mobile-signing

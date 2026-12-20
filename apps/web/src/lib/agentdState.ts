@@ -139,6 +139,15 @@ export function useAgentdWorkerGateway(target: EnvironmentId | null) {
   );
 }
 
+/** Engine's worker provider bindings and pending requests, endpoints as origins. */
+export function useAgentdWorkerProviders(target: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.workerProviders({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
 /** The environment's `agentd init` run: its phase and output. */
 export function useAgentdSetup(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
@@ -178,6 +187,9 @@ export function useAgentdCommands() {
     cloudKeyFileFix: useAtomCommand(agentdEnvironment.cloudKeyFileFix),
     repairServices: useAtomCommand(agentdEnvironment.repairServices),
     setWorkerGateway: useAtomCommand(agentdEnvironment.setWorkerGateway, { reportFailure: false }),
+    workerProviderAction: useAtomCommand(agentdEnvironment.workerProviderAction, {
+      reportFailure: false,
+    }),
     lowerPermissionMode: useAtomCommand(agentdEnvironment.lowerPermissionMode, {
       reportFailure: false,
     }),
@@ -368,7 +380,7 @@ export function useAgentdWorkspaces(target: EnvironmentId | null) {
   );
 }
 
-export function useAgentdWorkspaceDefaults(target: EnvironmentId) {
+export function useAgentdWorkspaceDefaults(target: EnvironmentId | null) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null
@@ -382,6 +394,15 @@ export function useAgentdWorkspaceTasks(target: EnvironmentId) {
   const environmentId = useAgentdEnvironment(target);
   return useEnvironmentQuery(
     environmentId === null ? null : agentdEnvironment.workspaceTasks({ environmentId, input: {} }),
+    useMessages(),
+  );
+}
+
+/** Engine's schedules, file and Engine-kept, and whether Engine can draft one. */
+export function useAgentdSchedules(target?: EnvironmentId | null) {
+  const environmentId = useAgentdEnvironment(target);
+  return useEnvironmentQuery(
+    environmentId === null ? null : agentdEnvironment.schedules({ environmentId, input: {} }),
     useMessages(),
   );
 }

@@ -127,6 +127,7 @@ function PairingForm({
   const handleHostChange = (value: string) => {
     const pairing = parsePairingUrl(value);
     if (pairing.code) {
+      setSourcePairingUrl(value);
       setHostInput(pairing.host);
       setCodeInput(pairing.code);
     } else {

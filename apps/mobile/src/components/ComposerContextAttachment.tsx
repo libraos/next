@@ -17,7 +17,7 @@ import {
   useLocalAttachmentPreview,
 } from "../lib/localAttachmentPreview";
 import { downloadAndShareAttachment } from "../lib/attachmentDownload";
-import { assetImageSource } from "../lib/assetImageSource";
+import { useAssetImageSource } from "../lib/assetImageSource";
 import { useAssetUrlState, useRefreshAssetUrl } from "../state/assets";
 import { AppText as Text } from "./ui/AppText";
 import { FilePreviewModal } from "./ui/FilePreviewModal";
@@ -58,6 +58,11 @@ export function ComposerContextAttachment(props: {
   const uri = local
     ? localPreview.uri
     : (inlineUri ?? (asset._tag === "Success" ? asset.url : null));
+  const imageSource = useAssetImageSource(
+    remoteEnvironmentId,
+    resource,
+    record.kind === "image" ? uri : null,
+  );
   const share = async () => {
     if (shareRequest.current) return;
     setSharing(true);
@@ -96,18 +101,14 @@ export function ComposerContextAttachment(props: {
   };
   return (
     <View className="gap-3">
-      {record.kind === "image" && uri ? (
+      {record.kind === "image" && imageSource ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={gt`Preview ${{ name: record.name }}`}
           onPress={() => setPreviewOpen(true)}
         >
           <Image
-            source={
-              remoteEnvironmentId === null
-                ? { uri }
-                : assetImageSource(remoteEnvironmentId, resource, uri)
-            }
+            source={imageSource}
             style={{ width: "100%", height: 280 }}
             contentFit="contain"
             accessibilityLabel={record.name}

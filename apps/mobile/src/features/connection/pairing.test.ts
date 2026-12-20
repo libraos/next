@@ -83,6 +83,14 @@ describe("pairingUrlToSubmit", () => {
     );
   });
 
+  it("keeps a hosted link whose address the form shows in another spelling", () => {
+    const hosted =
+      "https://app.example.com/pair?host=Box.Example.com%2Ft3#token=pairing-token&relay=https%3A%2F%2Frelay.example.com";
+    const { host, code } = parsePairingUrl(hosted);
+    expect(host).toBe("Box.Example.com/t3");
+    expect(pairingUrlToSubmit(hosted, host, code)).toBe(hosted);
+  });
+
   it("builds the link from the fields once either was edited", () => {
     expect(pairingUrlToSubmit(scanned, "https://other.example.com", "pairing-token")).toBe(
       "https://other.example.com/#token=pairing-token",

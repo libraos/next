@@ -856,6 +856,21 @@ describe("describeUpdateErrorCause", () => {
   });
 });
 
+describe("DesktopUpdates turned off by a variable", () => {
+  it.effect("names the LIBRAOS_NEXT_ spelling of the variable", () => {
+    const harness = makeHarness({ env: { T3CODE_DISABLE_AUTO_UPDATE: "true" } });
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const updates = yield* DesktopUpdates.DesktopUpdates;
+        yield* updates.configure;
+        const reason = Option.getOrUndefined(yield* updates.disabledReason);
+        assert.include(reason, "LIBRAOS_NEXT_DISABLE_AUTO_UPDATE");
+      }),
+    ).pipe(Effect.provide(harness.layer));
+  });
+});
+
 describe("DesktopUpdates under a managed policy", () => {
   const message = "Example Corp manages LibraOS Next updates.";
   const managed = (

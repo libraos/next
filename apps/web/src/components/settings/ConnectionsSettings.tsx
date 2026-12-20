@@ -157,6 +157,7 @@ import {
   LocalEnvironmentMcpUrlRow,
   SavedBackendListRow,
 } from "./SavedEnvironmentRows";
+import { addSshRequestedAtom } from "../agentd/runOnEntries";
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 import { AccountComputers } from "../agentd/account/AccountComputers";
 import {
@@ -378,6 +379,7 @@ function ConnectionsSettingsContent({
   const [savedBackendError, setSavedBackendError] = useState<string | null>(null);
   // Set by a read-only linked thread whose machine this client is about to pair with.
   const [addPrefill, setAddPrefill] = useAtom(addEnvironmentPrefillAtom);
+  const [addSshRequested, setAddSshRequested] = useAtom(addSshRequestedAtom);
   const handleAddBackendDialogOpenChange = (open: boolean) => {
     setAddBackendDialogOpen(open);
     if (open) {
@@ -385,6 +387,7 @@ function ConnectionsSettingsContent({
     } else {
       setSavedBackendError(null);
       setAddPrefill(null);
+      setAddSshRequested(false);
     }
   };
   const openAddRoute = (target: EnvironmentPresentation) => {
@@ -1885,8 +1888,9 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             ) : null}
             {/* Actions on several machines at once, such as linking several, go here. */}
             <AddEnvironmentDialog
-              key={addPrefill?.environmentId ?? "any"}
-              open={addBackendDialogOpen || addPrefill !== null}
+              key={addPrefill?.environmentId ?? (addSshRequested ? "ssh" : "any")}
+              open={addBackendDialogOpen || addPrefill !== null || addSshRequested}
+              initialMode={addSshRequested ? "ssh" : "remote"}
               prefill={addPrefill}
               routeTarget={routeTarget}
               error={savedBackendError}

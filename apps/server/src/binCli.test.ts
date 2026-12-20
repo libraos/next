@@ -84,3 +84,25 @@ it.effect("help offers no hosted relay command, flag or example", () =>
     }
   }),
 );
+
+it.live("--version names the command, as the full CLI does", () =>
+  Effect.gen(function* () {
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const binEntry = NodeURL.fileURLToPath(new URL("./bin.ts", import.meta.url));
+    const child = yield* spawner.spawn(
+      ChildProcess.make(process.execPath, [binEntry, "--version"], { env: { NO_COLOR: "1" } }),
+    );
+    const stdout = yield* child.stdout.pipe(Stream.decodeText(), Stream.mkString);
+    assert.strictEqual(stdout, `lnext v${packageJson.version}\n`);
+    assert.strictEqual(yield* helpText(["--version"]), "lnext v0.0.0");
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+it.effect("help names the LibraOS Next environment variables", () =>
+  Effect.gen(function* () {
+    const root = yield* helpText(["--help"]);
+    assert.include(root, "(equivalent to LIBRAOS_NEXT_HOME)");
+    assert.include(root, "(equivalent to LIBRAOS_NEXT_LAN)");
+    assert.notMatch(root, /equivalent to T3CODE_/u);
+  }),
+);

@@ -1,7 +1,7 @@
 import {
   LIBRAOS_CLOUD_ORIGIN,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
-  LIBRAOS_GATEWAY_ORIGIN,
+  libraosGatewayOrigin,
   libraosCreditsRefusal,
 } from "@t3tools/contracts";
 
@@ -26,7 +26,7 @@ export function claudeBillingFailureMessage(input: {
 }): string {
   const cliText = input.cliText.trim().split(/\r?\n/)[0] ?? "";
   const endpoint = URL.parse(input.baseUrl?.trim() ?? "");
-  if (endpoint?.origin === LIBRAOS_GATEWAY_ORIGIN) {
+  if (endpoint?.origin === libraosGatewayOrigin()) {
     // The Gateway's own refusals keep wording the Buy credits card matches.
     const refusal = libraosCreditsRefusal(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, cliText);
     if (refusal === "out-of-credits") {

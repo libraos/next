@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   runAtomCommand: vi.fn(),
   readAtom: vi.fn(),
   upload: vi.fn(),
+  relayFetch: vi.fn(),
+  readBytes: vi.fn(),
   writeFile: vi.fn(),
   deleteFile: vi.fn(),
   readBase64: vi.fn(),
@@ -80,6 +82,10 @@ vi.mock("../state/session", () => ({
   },
 }));
 
+vi.mock("../features/agentd/relay/relayTransport", () => ({
+  relayAwareFetch: mocks.relayFetch,
+}));
+
 // Cuts the expo-crypto -> react-native import chain out of the test graph.
 vi.mock("./uuid", () => ({
   uuidv4: () => "uuid",
@@ -103,6 +109,10 @@ vi.mock("expo-file-system", () => ({
 
     async base64() {
       return mocks.readBase64(this.uri);
+    }
+
+    async arrayBuffer() {
+      return mocks.readBytes(this.uri);
     }
 
     upload(url: string, options: unknown) {
@@ -215,6 +225,10 @@ describe("prepareTurnAttachments", () => {
         : { _tag: "Success", value: undefined },
     );
     mocks.upload.mockResolvedValue({ status: 204, body: "", headers: {} });
+    mocks.relayFetch.mockReset();
+    mocks.relayFetch.mockResolvedValue(new Response(null, { status: 204 }));
+    mocks.readBytes.mockReset();
+    mocks.readBytes.mockResolvedValue(Uint8Array.of(1, 2, 3).buffer);
   });
 
   it.effect("does not mint or transfer attachments without task operation access", () =>
@@ -340,6 +354,51 @@ describe("prepareTurnAttachments", () => {
         uploadedAttachmentId: MINTED_ID,
         uploadEnvironmentId: environmentId,
       });
+    }),
+  );
+
+  it.effect("carries the bytes through the relay when the environment is reached by relay", () =>
+    Effect.gen(function* () {
+      mocks.readAtom.mockReturnValue(Option.some({ httpBaseUrl: "https://host-1.relay.invalid/" }));
+      const progress: Array<number> = [];
+      const prepared = yield* prepare({
+        environmentId,
+        attachments: [fileBackedImage, file],
+        supportsImageUploads: true,
+        onUploadProgress: (_, value) => progress.push(value),
+      });
+
+      expect(mocks.upload).not.toHaveBeenCalled();
+      expect(mocks.readBytes.mock.calls).toEqual([[fileBackedImage.fileUri], [file.fileUri]]);
+      expect(mocks.relayFetch).toHaveBeenCalledTimes(2);
+      expect(mocks.relayFetch).toHaveBeenCalledWith(
+        "https://host-1.relay.invalid/api/attachments/upload/signed",
+        expect.objectContaining({
+          method: "POST",
+          headers: { "Content-Type": "image/png" },
+          body: Uint8Array.of(1, 2, 3),
+        }),
+      );
+      expect(mocks.relayFetch.mock.calls[1]?.[1]).toMatchObject({
+        headers: { "Content-Type": "application/pdf" },
+      });
+      expect(progress).toEqual([1, 1]);
+      expect(prepared.status).toBe("ready");
+      if (prepared.status !== "ready") return;
+      expect(prepared.pendingAttachmentIds).toEqual([MINTED_ID, MINTED_ID]);
+    }),
+  );
+
+  it.effect("deletes the minted upload when the relay refuses the bytes", () =>
+    Effect.gen(function* () {
+      mocks.readAtom.mockReturnValue(Option.some({ httpBaseUrl: "https://host-1.relay.invalid/" }));
+      mocks.relayFetch.mockResolvedValue(new Response("nope", { status: 500 }));
+
+      const error = yield* Effect.flip(prepare({ environmentId, attachments: [file] }));
+
+      expect(error.message).toContain("(500)");
+      expect(mocks.upload).not.toHaveBeenCalled();
+      expect(removeCallsFor(MINTED_ID)).toBe(1);
     }),
   );
 

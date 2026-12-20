@@ -212,5 +212,9 @@ describe("resolveProviderProbeTimeoutMs", () => {
     expect(
       resolveProviderProbeTimeoutMs(provider, 25000, { T3CODE_OTHER_PROBE_TIMEOUT_MS: "60000" }),
     ).toBe(25000);
+    const libraosKey = `LIBRAOS_NEXT_${provider.toUpperCase()}_PROBE_TIMEOUT_MS`;
+    expect(
+      resolveProviderProbeTimeoutMs(provider, 25000, { [libraosKey]: "70000", [key]: "60000" }),
+    ).toBe(70000);
   });
 });

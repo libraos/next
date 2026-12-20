@@ -41,7 +41,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle LibraOS Next for you (for example, "give LibraOS Next a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
+An agent running on the same machine as the server in **Full access** mode can restyle LibraOS Next for you (for example, "give LibraOS Next a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. The agent's theme tool is off by default: it is offered only on a server with `"enableAgentOrchestrationTools": true` in its `userdata/settings.json` (`~/.agentd-desktop/userdata/settings.json` by default).
 
 ## Environment themes
 
@@ -80,7 +80,7 @@ Include an optional `css` string for [custom CSS](#custom-css). Write updates at
 
 ### Background image
 
-Place a JPEG, PNG, or WebP file (up to 16 MB) next to a published theme file with the same base name (e.g. `nightfall.jpg` beside `nightfall.json`), or ask an agent to set one. Reference it in the theme's CSS:
+Place a JPEG, PNG, or WebP file (up to 16 MB) next to a published theme file with the same base name (e.g. `nightfall.jpg` beside `nightfall.json`), or [ask an agent](#ask-an-agent) to set one. Reference it in the theme's CSS:
 
 ```css
 [data-workspace-area="conversation"] {

@@ -9,7 +9,7 @@ Click **Set up** next to Claude Code on the Welcome page, or open Claude Code in
 - Sign-in happens at claude.ai in your browser. LibraOS Next never asks for your Claude password.
 - **Another device**: claude.ai shows a code after you sign in. Paste it into LibraOS Next.
 - **Sign-in method**: Choose **Claude subscription** or **Anthropic Console**.
-- You can still run `claude auth login` yourself, or choose **Do it in a terminal instead**. See [provider setup](./install.md#providers).
+- You can still run `claude auth login` yourself. See [provider setup](./install.md#providers).
 
 ## Multiple accounts and presets
 
@@ -51,6 +51,14 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 
 To use the [Claude in Chrome extension](https://code.claude.com/docs/en/chrome) in LibraOS Next threads, add `--chrome` to **Launch arguments** in the Claude instance settings (applies to new sessions). Requires a direct Anthropic `/login` plan—not supported with API keys, `setup-token`, Bedrock/Vertex, or WSL.
 
+## LibraOS Gateway
+
+Signing in to LibraOS, or pasting a LibraOS key, adds a **Claude Code · LibraOS** agent that sends Claude Code's requests through LibraOS Gateway (`https://api.libraos.com`). Its model picker lists only the models your key allows. Signing out or disconnecting LibraOS Gateway removes the agent and the key.
+
+- **Which key Claude sends**: While LibraOS Next holds a LibraOS key, any Claude instance whose `ANTHROPIC_BASE_URL` is LibraOS Gateway sends that key, even if its variables or Claude's own `settings.json` name another one. Chat, the model picker and status checks all use it, so the picker shows what chat can run. To send another key there, disconnect LibraOS Gateway first.
+- **Settings your organization manages win**: If Claude's managed settings name a key, Claude sends that key. If they choose another endpoint, Claude goes there without your LibraOS key.
+- **No models, or chat refused**: When managed settings run a policy helper, or settings your organization's server sent set an endpoint or key, LibraOS Next can't tell where Claude will send requests. It then sends LibraOS Gateway no key, and the agent lists no models. Use a Claude instance with its own config directory, or ask your administrator.
+
 ## OpenRouter and local routers
 
 Create a separate Claude instance with its own config directory (e.g. `~/.claude_openrouter`, after running `/logout` if it had a cached Anthropic login) and set **Environment variables**:
@@ -62,7 +70,5 @@ Create a separate Claude instance with its own config directory (e.g. `~/.claude
 | `ANTHROPIC_API_KEY`    | Explicitly empty                         |
 
 Add unlisted OpenRouter models via **Add custom model** in the instance settings. See the [OpenRouter Claude Code guide](https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration) or [Claude Code Router](https://github.com/musistudio/claude-code-router) for local router setup.
-
-While LibraOS Next holds a LibraOS key (from signing in, or one you pasted), any Claude instance whose `ANTHROPIC_BASE_URL` is LibraOS Gateway (`https://api.libraos.com`) sends that key, even if its variables or Claude's own `settings.json` name another one. To send another key there, disconnect LibraOS Gateway in LibraOS Next first.
 
 A Claude instance whose `ANTHROPIC_BASE_URL` points anywhere other than Anthropic's API or LibraOS Gateway shows a **Third-party** badge on its models in the model picker and a **Third-party endpoint** badge in its settings. The badge only says where requests go: LibraOS Next does not yet check that the endpoint really serves Claude, and a relay can serve another model under a Claude name.

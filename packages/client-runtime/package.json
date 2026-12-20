@@ -452,6 +452,14 @@
       "types": "./src/state/shell.ts",
       "default": "./src/state/shell.ts"
     },
+    "./agentd/automations": {
+      "types": "./src/agentd/automations.ts",
+      "default": "./src/agentd/automations.ts"
+    },
+    "./agentd/model-names": {
+      "types": "./src/agentd/modelNames.ts",
+      "default": "./src/agentd/modelNames.ts"
+    },
     "./agentd/workspaces": {
       "types": "./src/agentd/workspaces.ts",
       "default": "./src/agentd/workspaces.ts"

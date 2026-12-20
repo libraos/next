@@ -99,6 +99,7 @@ vi.mock("../hooks/useHandleNewThread", () => ({
 }));
 vi.mock("../hooks/useOpenPanelPullRequestUrl", () => ({ useOpenPanelPullRequestUrl: () => null }));
 vi.mock("../connection/useDesktopLocalBootstraps", () => ({ useDesktopLocalBootstraps: () => [] }));
+vi.mock("./agentd/useSwitchTeamPaletteItem", () => ({ useSwitchTeamPaletteItem: () => null }));
 vi.mock("../lib/libraosGatewayState", async (original) => ({
   ...(await original<typeof import("../lib/libraosGatewayState")>()),
   useLibraosCredits: () => ({ data: null }),

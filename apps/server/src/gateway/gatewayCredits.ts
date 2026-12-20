@@ -8,6 +8,15 @@ import {
   type LibraosGatewayMemberLimit,
   type LibraosGatewayPlan,
   type LibraosGatewayPlans,
+  type LibraosPlanReset,
+  type LibraosPlanResetPast,
+  type LibraosPlanResetRefusal,
+  type LibraosPlanResetUseResult,
+  type LibraosPlanResets,
+  type LibraosPlanUsage,
+  type LibraosTeamMemberUsage,
+  type LibraosTeamUsage,
+  LibraosPlanResetKind,
 } from "@t3tools/contracts";
 
 import * as Schema from "effect/Schema";
@@ -16,6 +25,7 @@ import { consoleCreditsUrl, consolePageUrl } from "./consoleOrigin.ts";
 import { cloudRefusal, cloudSaid } from "./deviceSignIn.ts";
 
 const isRouteReason = Schema.is(LibraosCloudRouteReason);
+const isResetKind = Schema.is(LibraosPlanResetKind);
 
 // Console's balance, plans and checkout answers for the connected key. Read here so the service only
 // moves bytes. A Console without these endpoints answers 404, and a deployment without credits or
@@ -86,6 +96,33 @@ function parseMemberLimit(value: unknown): LibraosGatewayMemberLimit | null {
   };
 }
 
+const WINDOW_NAMES = ["5h", "7d", "month"] as const;
+const instant = (value: unknown) =>
+  typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
+const share = (value: unknown) => (isAmount(value) && value >= 0 ? value : null);
+
+/** The plan's use Console sends with its name; nothing when it sent none (no running plan). */
+function parsePlanUsage(plan: Record<string, unknown>): { usage?: LibraosPlanUsage } {
+  const windows = (Array.isArray(plan.windows) ? plan.windows : []).flatMap((entry) => {
+    if (!isRecord(entry)) return [];
+    const name = WINDOW_NAMES.find((known) => known === entry.name);
+    const usedPercent = share(entry.used_percent);
+    if (name === undefined || usedPercent === null) return [];
+    const reserved = share(entry.reserved_percent);
+    return [
+      {
+        name,
+        usedPercent,
+        reservedPercent: reserved !== null && reserved > 0 ? reserved : null,
+        resetsAt: instant(entry.resets_at),
+      },
+    ];
+  });
+  const usedPercent = share(plan.used_percent);
+  if (usedPercent === null && windows.length === 0) return {};
+  return { usage: { usedPercent, windows, resetsAt: instant(plan.resets_at) } };
+}
+
 /** A team member's answer: the team pays, so it carries no amount and no purchase page. */
 function parseMemberCredits(
   body: Record<string, unknown>,
@@ -98,7 +135,11 @@ function parseMemberCredits(
     admin: { name: adminText(admin.name), email: adminText(admin.email) },
     plan:
       isRecord(plan) && typeof plan.name === "string" && plan.name.trim() !== ""
-        ? { name: plan.name.trim(), memberLimit: parseMemberLimit(plan.member_limit) }
+        ? {
+            name: plan.name.trim(),
+            memberLimit: parseMemberLimit(plan.member_limit),
+            ...parsePlanUsage(plan),
+          }
         : null,
     route: parseCloudRoute(body.route, origin, true),
   };
@@ -120,27 +161,12 @@ function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | nu
     creditsUrl: consolePageUrl(body.credits_url, origin) ?? consoleCreditsUrl(origin),
     plan:
       isRecord(plan) && typeof plan.name === "string"
-        ? { name: plan.name, overage: plan.overage === true }
+        ? { name: plan.name, overage: plan.overage === true, ...parsePlanUsage(plan) }
         : null,
     route: parseCloudRoute(body.route, origin),
   };
 }
 
-export type CreditsAnswer =
-  | { readonly credits: LibraosGatewayCredits | null }
-  | { readonly refusal: string };
-
-export function readCreditsAnswer(
-  status: number,
-  body: unknown,
-  origin: string = LIBRAOS_CLOUD_ORIGIN,
-): CreditsAnswer {
-  if (status >= 200 && status < 300) return { credits: parseCredits(body, origin) };
-  if (status === 404 || status === 501) return { credits: null };
-  return { refusal: cloudRefusal(status, body, "read the balance") };
-}
-
-/** PATCH /v1/account/settings: a team member's 403 says the owner decides. */
 // Console's refusal code: `error.code` (missing_scope), else `error.type` (owner_only).
 function refusalCode(body: unknown): string | null {
   if (!isRecord(body)) return null;
@@ -149,6 +175,40 @@ function refusalCode(body: unknown): string | null {
   return typeof code === "string" && /^[\w.-]{1,64}$/.test(code) ? code : null;
 }
 
+/** A usage read refused; `missingScope`: the key lacks the `budget` scope every usage read needs. */
+export interface UsageRefusal {
+  readonly refusal: string;
+  readonly missingScope?: true;
+}
+
+const MISSING_BUDGET_SCOPE =
+  "This LibraOS key can't read usage. Sign out and sign in again, or connect a key that has the budget scope.";
+
+/** Console's 403 missing_scope for the `budget` scope (an answer naming no scope is taken as it). */
+function missingBudgetScope(status: number, body: unknown): UsageRefusal | null {
+  if (status !== 403 || refusalCode(body) !== "missing_scope") return null;
+  const error = isRecord(body) && isRecord(body.error) ? body.error : body;
+  const scope = isRecord(error) ? error.scope : undefined;
+  return scope === undefined || scope === "budget"
+    ? { refusal: MISSING_BUDGET_SCOPE, missingScope: true }
+    : null;
+}
+
+export type CreditsAnswer = { readonly credits: LibraosGatewayCredits | null } | UsageRefusal;
+
+export function readCreditsAnswer(
+  status: number,
+  body: unknown,
+  origin: string = LIBRAOS_CLOUD_ORIGIN,
+): CreditsAnswer {
+  if (status >= 200 && status < 300) return { credits: parseCredits(body, origin) };
+  if (status === 404 || status === 501) return { credits: null };
+  return (
+    missingBudgetScope(status, body) ?? { refusal: cloudRefusal(status, body, "read the balance") }
+  );
+}
+
+/** PATCH /v1/account/settings: a team member's 403 says the owner decides. */
 export function readCloudRouteAnswer(status: number, body: unknown): { readonly refusal?: string } {
   if (status >= 200 && status < 300) return {};
   if (status === 403) {
@@ -277,15 +337,183 @@ function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
 }
 
 export type PlansAnswer =
-  | { readonly plans: LibraosGatewayPlans | null }
-  | { readonly refusal: string };
+  | {
+      readonly plans: LibraosGatewayPlans | null;
+      /** The account, or a member's team, is on Enterprise; older Consoles never say so. */
+      readonly enterprise: boolean;
+    }
+  | UsageRefusal;
 
 export function readPlansAnswer(
   status: number,
   body: unknown,
   origin: string = LIBRAOS_CLOUD_ORIGIN,
 ): PlansAnswer {
-  if (status >= 200 && status < 300) return { plans: parsePlans(body, origin) };
-  if (status === 404 || status === 501) return { plans: null };
-  return { refusal: cloudRefusal(status, body, "read the plans") };
+  if (status >= 200 && status < 300)
+    return {
+      plans: parsePlans(body, origin),
+      enterprise: isRecord(body) && body.enterprise === true,
+    };
+  if (status === 404 || status === 501) return { plans: null, enterprise: false };
+  return (
+    missingBudgetScope(status, body) ?? { refusal: cloudRefusal(status, body, "read the plans") }
+  );
+}
+
+/** What the app names the plan of an account Console's plans say is on Enterprise. */
+const ENTERPRISE_PLAN_NAME = "Enterprise";
+
+/** The plans with the account's own named Enterprise, when it is on it; the others as sold. */
+export function withEnterprisePlans(
+  plans: LibraosGatewayPlans | null,
+  enterprise: boolean,
+): LibraosGatewayPlans | null {
+  if (plans === null || !enterprise) return plans;
+  const current =
+    plans.plans.find((plan) => plan.id === plans.current) ??
+    plans.plans.find((plan) => plan.state === "current");
+  return {
+    ...plans,
+    plans: plans.plans.map((plan) =>
+      plan === current ? { ...plan, name: ENTERPRISE_PLAN_NAME } : plan,
+    ),
+  };
+}
+
+/** The balance with its plan named Enterprise, the owner's or a member's, when it is on it. */
+export function withEnterpriseCredits(
+  credits: LibraosGatewayCredits | null,
+  enterprise: boolean,
+): LibraosGatewayCredits | null {
+  if (credits === null || credits.plan === null || !enterprise) return credits;
+  return "member" in credits
+    ? { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } }
+    : { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } };
+}
+
+/** The current account's row named Enterprise, when it is on it; other accounts as Console says. */
+export function withEnterpriseAccount<
+  A extends { readonly current: boolean; readonly plan: string },
+>(rows: ReadonlyArray<A>, enterprise: boolean): ReadonlyArray<A> {
+  return enterprise
+    ? rows.map((row) => (row.current ? { ...row, plan: ENTERPRISE_PLAN_NAME } : row))
+    : rows;
+}
+
+const isTime = (value: unknown): value is string =>
+  typeof value === "string" && !Number.isNaN(Date.parse(value));
+const grantId = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() !== "" && value.length <= 200 ? value : null;
+
+// A grant this app cannot read (a kind it does not know) is left out rather than failing the list.
+function parseReset(value: unknown): LibraosPlanReset | null {
+  if (!isRecord(value)) return null;
+  const id = grantId(value.id);
+  if (id === null || !isResetKind(value.kind) || !isTime(value.expires_at)) return null;
+  return { id, kind: value.kind, expiresAt: value.expires_at };
+}
+
+function parseResetPast(value: unknown): LibraosPlanResetPast | null {
+  if (!isRecord(value)) return null;
+  const { kind, state, at } = value;
+  const id = grantId(value.id);
+  if (id === null || !isResetKind(kind) || !isTime(at)) return null;
+  if (state !== "used" && state !== "expired" && state !== "revoked") return null;
+  return { id, kind, state, at };
+}
+
+function parsePlanResets(body: unknown): LibraosPlanResets | null {
+  if (!isRecord(body)) return null;
+  const list = <A>(value: unknown, parse: (item: unknown) => A | null): A[] =>
+    Array.isArray(value) ? value.flatMap((item) => parse(item) ?? []) : [];
+  return {
+    canUse: body.can_use === true,
+    available: list(body.available, parseReset),
+    history: list(body.history, parseResetPast),
+  };
+}
+
+export type PlanResetsAnswer = { readonly resets: LibraosPlanResets | null } | UsageRefusal;
+
+/** GET /v1/plan/resets: a Console from before resets answers 404, and the app shows none. */
+export function readPlanResetsAnswer(status: number, body: unknown): PlanResetsAnswer {
+  if (status >= 200 && status < 300) return { resets: parsePlanResets(body) };
+  if (status === 404 || status === 501) return { resets: null };
+  return (
+    missingBudgetScope(status, body) ?? {
+      refusal: cloudRefusal(status, body, "read the usage limit resets"),
+    }
+  );
+}
+
+function parseTeamMember(value: unknown): LibraosTeamMemberUsage | null {
+  if (!isRecord(value) || typeof value.email !== "string" || value.email.trim() === "") return null;
+  const used = share(value.used_percent);
+  if (used === null) return null;
+  const reserved = share(value.reserved_percent);
+  const limit = share(value.limit_percent);
+  return {
+    email: value.email.trim(),
+    owner: value.owner === true,
+    usedPercent: used,
+    reservedPercent: reserved !== null && reserved > 0 ? reserved : null,
+    limitPercent: limit !== null && limit > 0 ? limit : null,
+    limitUsedPercent: limit !== null && limit > 0 ? share(value.limit_used_percent) : null,
+    limitDefault: value.limit_default === true,
+  };
+}
+
+export type TeamUsageAnswer = { readonly team: LibraosTeamUsage | null } | UsageRefusal;
+
+/**
+ * GET /v1/plan/members: a Console from before it answers 404, and a team member's key 403
+ * owner_only, as the team's use is its owner's to see. Both show nothing. A key without the
+ * `budget` scope (403 missing_scope) is no sign of a member: it fails as such.
+ */
+export function readTeamUsageAnswer(status: number, body: unknown): TeamUsageAnswer {
+  if (status >= 200 && status < 300) {
+    if (!isRecord(body)) return { team: null };
+    const members = Array.isArray(body.members) ? body.members : [];
+    return {
+      team: {
+        resetsAt: instant(body.resets_at),
+        members: members.flatMap((member) => parseTeamMember(member) ?? []),
+      },
+    };
+  }
+  if (status === 404 || status === 501) return { team: null };
+  if (status === 403 && refusalCode(body) === "owner_only") return { team: null };
+  return (
+    missingBudgetScope(status, body) ?? {
+      refusal: cloudRefusal(status, body, "read your team's use"),
+    }
+  );
+}
+
+const RESET_REFUSALS: ReadonlyArray<LibraosPlanResetRefusal> = [
+  "used",
+  "expired",
+  "revoked",
+  "nothing_to_reset",
+  "month_used_up",
+  "owner_only",
+  "no_plan",
+];
+
+/**
+ * POST /v1/plan/resets/{id}/use: Console's refusals come back as their code, which the app words
+ * in the person's language; anything else fails with Console's message.
+ */
+export function readPlanResetUseAnswer(
+  status: number,
+  body: unknown,
+): LibraosPlanResetUseResult | { readonly refusal: string } {
+  if (status >= 200 && status < 300) return { used: true };
+  const code = refusalCode(body);
+  const known = RESET_REFUSALS.find((refusal) => refusal === code);
+  if (known !== undefined && (status === 402 || status === 403 || status === 409))
+    return { refused: known };
+  if (status === 404) return { refused: "unknown" };
+  if (status === 402) return { refused: "no_plan" };
+  return { refusal: cloudRefusal(status, body, "use the reset") };
 }

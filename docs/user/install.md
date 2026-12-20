@@ -24,7 +24,8 @@ in its name so that updates replace it in place.
 
 From 0.2.0 the app checks for a new release at launch and regularly after (see
 [Updating LibraOS Next](./updating.md)), and asks before installing it (Settings → About also has **Check for Updates**). On
-Windows and Linux it downloads and installs the update; on macOS it opens the
+Windows and Linux it downloads and installs the update. On macOS it does the same
+from 0.4.0; versions up to 0.3.1 open the
 release page, and you install the new version by hand. 0.1.10-agentd.8 and
 earlier do not check: install 0.2.0 by hand once.
 
@@ -111,7 +112,7 @@ sudo apt install ./LibraOS-Next-<version>-amd64.deb
 
 The desktop app includes the `lnext` command-line tool. `libraos-next` (the
 longer name, `libraos-next.cmd` on Windows) and the earlier names `agentd-next`
-and `lnext` are installed beside it and run the same command, so scripts that use
+and `t3` are installed beside it and run the same command, so scripts that use
 them need no change. An update adds `lnext` beside a command installed before
 it the next time the app starts. A
 new install sets it up on first launch; after an update, or any time, choose
@@ -197,6 +198,11 @@ to that environment's machine, even when you connect from another computer.
 
 Provider CLIs must be on the server's `PATH`. If LibraOS Next cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.
+The desktop app carries its own Codex for [gateways](./welcome-page.md#api-keys-and-gateways),
+used when none is on `PATH`.
+
+The Windows app also carries Git, used when the machine has none. It is set up in the background the
+first time the app starts, and a Git you install yourself is used instead.
 Cursor's executable is `cursor-agent`, although its login command is
 `agent login`. Codex connected through ChatGPT and Antigravity can use their
 managed runtimes without a `PATH` entry.
@@ -243,34 +249,35 @@ allow more time in the LibraOS Next server's environment. For example, give Code
 Claude readiness checks 60 seconds:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 lnext serve
+LIBRAOS_NEXT_CODEX_PROBE_TIMEOUT_MS=60000 LIBRAOS_NEXT_CLAUDE_PROBE_TIMEOUT_MS=60000 lnext serve
 ```
 
 For a remote environment, set these on the machine running the LibraOS Next server.
 Keep them in your launcher or service configuration to retain them across
 updates, then restart the server. For systemd, add
-`Environment=T3CODE_CODEX_PROBE_TIMEOUT_MS=60000` under `[Service]` in a service
+`Environment=LIBRAOS_NEXT_CODEX_PROBE_TIMEOUT_MS=60000` under `[Service]` in a service
 override, reload systemd, and restart the service. Provider instances can also
 set their own overrides in Settings → Providers.
 
 Each variable extends that provider's readiness-probe deadlines; a phase whose
 default is already longer keeps its default. Providers with several phases can
 take longer than one deadline in total. Values must be whole milliseconds no
-greater than 2147483647; unset or invalid values keep the defaults.
+greater than 2147483647; unset or invalid values keep the defaults. The earlier
+`T3CODE_` spellings of these names still work.
 
-| Provider            | Environment variable                   |
-| ------------------- | -------------------------------------- |
-| Codex               | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
-| Claude              | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
-| Cursor              | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
-| Antigravity         | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
-| Grok                | `T3CODE_GROK_PROBE_TIMEOUT_MS`         |
-| Kiro                | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
-| fx                  | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
-| Pi                  | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
-| Muse Code           | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
-| OpenCode            | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
-| ACP Registry agents | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+| Provider            | Environment variable                         |
+| ------------------- | -------------------------------------------- |
+| Codex               | `LIBRAOS_NEXT_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude              | `LIBRAOS_NEXT_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Cursor              | `LIBRAOS_NEXT_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity         | `LIBRAOS_NEXT_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Grok                | `LIBRAOS_NEXT_GROK_PROBE_TIMEOUT_MS`         |
+| Kiro                | `LIBRAOS_NEXT_KIRO_PROBE_TIMEOUT_MS`         |
+| fx                  | `LIBRAOS_NEXT_FX_PROBE_TIMEOUT_MS`           |
+| Pi                  | `LIBRAOS_NEXT_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code           | `LIBRAOS_NEXT_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode            | `LIBRAOS_NEXT_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry agents | `LIBRAOS_NEXT_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 Longer deadlines also take longer to report a stalled check. These overrides
 cover readiness and discovery, including OpenCode server startup. Usage and

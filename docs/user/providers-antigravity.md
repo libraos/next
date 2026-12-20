@@ -4,7 +4,7 @@ LibraOS Next runs Google's official Antigravity ACP agent on your selected envir
 
 ## Set up Antigravity
 
-Click **Set up** next to Antigravity on the Welcome page. It turns Antigravity on, installs Google's Antigravity CLI, then starts Google sign-in. If Google's installer fails or your platform has none, LibraOS Next downloads its managed runtime instead.
+On the Welcome page, open **More agents**, turn Antigravity on, then click **Set up** next to it to finish in Settings. Installing there runs Google's Antigravity CLI installer; if it fails or your platform has none, LibraOS Next downloads its managed runtime instead.
 
 To set it up from Settings:
 
@@ -28,6 +28,8 @@ Choose **Sign-in method** in the Antigravity instance settings:
 | **Agent Platform / Vertex AI** | API key, or GCP project + location with Application Default Credentials |
 
 API keys are stored outside `settings.json`, and ambient `GEMINI_API_KEY` / Google env vars do not override the instance's configured method.
+
+Signing in to LibraOS adds **Antigravity · LibraOS**: a separate instance that uses your LibraOS key as its Gemini API key and sends requests to LibraOS Gateway. It keeps its own profile, so your Google-account instance and `~/.gemini` stay as they are. If your LibraOS plan does not allow a model in Antigravity, the turn stops with LibraOS's message saying which agent to use.
 
 ## Models, planning, and goals
 

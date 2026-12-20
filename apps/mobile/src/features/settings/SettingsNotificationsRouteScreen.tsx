@@ -26,6 +26,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { m as resolveMessage } from "../../i18n/messages";
 
 import { AppText as Text } from "../../components/ui/AppText";
+import { ListRow } from "../../components/ui/ListRow";
+import { consoleAccountStateAtom } from "../agentd/account/consoleAccount";
 import {
   createEnvironmentCommand,
   isAtomCommandInterrupted,
@@ -57,11 +59,7 @@ import {
   updateLinkedEnvironmentLiveActivityPreference,
 } from "../cloud/linkEnvironment";
 import { refreshManagedRelayEnvironments } from "../cloud/managedRelayState";
-import {
-  hasCloudPublicConfig,
-  resolveCloudPublicConfig,
-  resolveRelayClerkTokenOptions,
-} from "../cloud/publicConfig";
+import { hasCloudPublicConfig, resolveRelayClerkTokenOptions } from "../cloud/publicConfig";
 import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -193,18 +191,26 @@ function useNotificationsReady(): boolean {
 
 export function SettingsNotificationsRouteScreen() {
   const gt = useGT();
+  const navigation = useNavigation();
+  const account = useAtomValue(consoleAccountStateAtom);
   if (!hasCloudPublicConfig()) {
     return (
       <SettingsScreen title={gt`Notifications`}>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerClassName="px-5 pt-4"
+          contentContainerClassName="gap-4 px-5 pt-4"
         >
           <Text className="text-base text-foreground-muted">
-            {resolveCloudPublicConfig().relay.url === null
+            {!supportsAgentAwarenessPush()
               ? gt`Notifications arrive while ${{ product: "LibraOS Next" }} is open.`
-              : gt`Notifications require ${{ product: "Hosted relay" }} in this app build.`}
+              : account._tag === "SignedIn"
+                ? gt`Turn notifications from your computers on or off on your LibraOS account page.`
+                : gt`Sign in to your LibraOS account to get notifications when ${{ product: "LibraOS Next" }} is closed. Until then, they arrive while it is open.`}
           </Text>
+          <ListRow
+            label={account._tag === "SignedIn" ? account.email : gt`Sign in to LibraOS`}
+            onPress={() => navigation.navigate("SettingsAccount")}
+          />
         </ScrollView>
       </SettingsScreen>
     );

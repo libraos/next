@@ -1,6 +1,6 @@
 # Customize
 
-**Customize** in the sidebar has three panes: **Plugins** (see [Plugin catalogues](plugin-catalogues.md)), **Connectors** and **Skills**. Connectors and Skills show your agents' own MCP servers and skills and change them in each agent's own configuration, so the agent's CLI sees the same thing. LibraOS Next keeps no copy.
+**Customize**, in **Settings** under **Agents**, has three panes: **Plugins** (see [Plugin catalogues](plugin-catalogues.md)), **Connectors** and **Skills**. Connectors and Skills show your agents' own MCP servers and skills and change them in each agent's own configuration, so the agent's CLI sees the same thing. LibraOS Next keeps no copy.
 
 Both panes need maintain access to the environment.
 

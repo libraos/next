@@ -21,6 +21,9 @@ import {
   releaseAudioSession,
 } from "../../lib/audioSession";
 import { usePlaybackAudioPlayer } from "../voice-input/usePlaybackAudioPlayer";
+import { isRelayAssetUrl } from "../agentd/relay/relayAssets";
+import { downloadRelayCopy } from "../agentd/relay/useRelayFileCopy";
+import type { AttachmentPreviewFile } from "../../lib/attachmentDownload";
 
 type PreviewProps = {
   readonly source: FilePreviewSource;
@@ -254,7 +257,28 @@ function VisibleFilePreview(
     "environmentId" in source ? source.environmentId : null,
     "resource" in source ? source.resource : null,
   );
-  const resolveUri = () => ("uri" in source ? Promise.resolve(source.uri) : refresh());
+  const relayCopy = useRef<AttachmentPreviewFile | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- deletes the relay audio copy when the preview unmounts
+  useEffect(
+    () => () => {
+      relayCopy.current?.dispose();
+      relayCopy.current = null;
+    },
+    [],
+  );
+  const resolveUri = async () => {
+    const uri = "uri" in source ? source.uri : await refresh();
+    if (uri === null || !isRelayAssetUrl(uri)) return uri;
+    // expo-audio cannot resolve relay addresses, so it plays a copy downloaded through the relay.
+    if (relayCopy.current) return relayCopy.current.uri;
+    const copy = await downloadRelayCopy(
+      uri,
+      new AbortController().signal,
+      source.mimeType ?? "audio/mpeg",
+    ).catch(() => null);
+    relayCopy.current = copy;
+    return copy?.uri ?? null;
+  };
   return <InlineAudio {...props} resolveUri={resolveUri} />;
 }
 

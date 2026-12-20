@@ -3,7 +3,10 @@ import {
   deriveEffectiveComposerModelState,
   useComposerDraftModelState,
 } from "../../composerDraftStore";
-import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
+import {
+  draftModelSelectionApplies,
+  hasExplicitComposerModelSelection,
+} from "../../lib/chatThreadActions";
 import {
   type ModelSelection,
   type ProjectId,
@@ -68,9 +71,19 @@ export function useComposerProviderModel(
     ],
     lockedProvider,
     lockedInstanceId,
+    chosen:
+      draftModelSelectionApplies(draftModelState, threadStarted) &&
+      hasExplicitComposerModelSelection(draftModelState),
   });
+  // A choice this machine lacks stays shown, and unsendable, rather than another provider's model.
+  const missingSelection =
+    selection.missingInstanceId === undefined
+      ? undefined
+      : draftModelState.modelSelectionByProvider[selection.missingInstanceId];
   const selectedInstanceId =
-    selection.selectedProviderEntry?.instanceId ?? NO_PROVIDER_MODEL_SELECTION.instanceId;
+    selection.selectedProviderEntry?.instanceId ??
+    selection.missingInstanceId ??
+    NO_PROVIDER_MODEL_SELECTION.instanceId;
   const selectedProvider: ProviderDriverKind =
     selection.selectedProviderEntry?.driverKind ?? selection.requestedDriverKind;
   const modelState = deriveEffectiveComposerModelState({
@@ -85,9 +98,10 @@ export function useComposerProviderModel(
     settings,
   });
   const selectedProviderModels = selection.selectedProviderEntry?.models ?? NO_PROVIDER_MODELS;
+  const selectedModel = missingSelection?.model ?? modelState.selectedModel;
   const composerProviderState = getComposerProviderState({
     provider: selectedProvider,
-    model: modelState.selectedModel,
+    model: selectedModel,
     models: selectedProviderModels,
     promptInjectionState,
     modelOptions: modelState.modelOptions?.[selectedInstanceId],
@@ -99,7 +113,7 @@ export function useComposerProviderModel(
     selectedProvider,
     selectedProviderModels,
     composerModelOptions: modelState.modelOptions,
-    selectedModel: modelState.selectedModel,
+    selectedModel,
     composerProviderState,
   };
 }

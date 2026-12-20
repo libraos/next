@@ -1,0 +1,161 @@
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { ModelSelection } from "@t3tools/contracts";
+import { CircleAlertIcon } from "lucide-react";
+import { T, useGT, Var } from "gt-react";
+import { useEffect } from "react";
+
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import type { DraftId } from "../../composerDraftStore";
+import { usePrimaryEnvironmentId } from "../../state/environments";
+import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
+import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
+import {
+  type CloudRunProgress,
+  finishRunOn,
+  holdRunOnSend,
+  type RunOnEnd,
+  type RunOnSent,
+  startRunOn,
+  useRunOnStore,
+} from "./cloudRun";
+import type { ModelSelections, SendsTo } from "./cloudWake";
+
+const NONE = undefined;
+
+/**
+ * Sending a draft whose Run on is Cloud, or a machine without the project, first gets that ready,
+ * with a progress line in the composer; the draft then goes out as usual, to the models it was
+ * sent to (`selections`, `sendsTo`, as the wake's queue checks them). `ready` says the composer can
+ * send now; `send` sends the draft as it stands; `changed`, why it waits for another Send.
+ */
+export function useRunOnSend(input: {
+  readonly draftId: DraftId | null;
+  readonly project: EnvironmentProject | null;
+  readonly selections: ModelSelections;
+  readonly sendsTo: SendsTo;
+  readonly ready: boolean;
+  readonly send: () => void;
+  readonly changed: (end: Exclude<RunOnEnd, "ready">) => void;
+}): {
+  /** Takes the Send when a target must get ready first; `selection` is the model it sends with. */
+  readonly intercept: (selection: ModelSelection | null) => boolean;
+  readonly bannerItem: ComposerBannerStackItem | null;
+} {
+  const { draftId, project, selections, sendsTo, ready, send, changed } = input;
+  const gt = useGT();
+  const engine = usePrimaryEnvironmentId();
+  const pending = useRunOnStore((state) => (draftId === null ? NONE : state.targets[draftId]));
+  const progress = useRunOnStore((state) => (draftId === null ? NONE : state.progress[draftId]));
+  const resend = useRunOnStore((state) => state.resend);
+  const sending = draftId !== null && resend === draftId;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the held draft once it points at the machine that now has the project and the composer can send
+  useEffect(() => {
+    if (draftId === null || !sending || !ready) return;
+    const end = finishRunOn(draftId, {
+      choice: appAtomRegistry.get(selections),
+      models: sendsTo(),
+    });
+    if (end === "ready") send();
+    else changed(end);
+  }, [changed, draftId, ready, selections, send, sending, sendsTo]);
+
+  // Retry (send null) only gets the target ready: a new Send goes out from there (core#2082).
+  const start = (send: RunOnSent | null) => {
+    if (draftId !== null && project !== null)
+      void startRunOn({ draftId, engine, source: project, send });
+  };
+  const intercept = (selection: ModelSelection | null) => {
+    if (draftId === null || project === null) return false;
+    const send = {
+      selection,
+      sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() },
+    };
+    if (progress !== undefined && progress.error === undefined) {
+      holdRunOnSend(draftId, send);
+      return true;
+    }
+    if (pending === undefined) return false;
+    start(send);
+    return true;
+  };
+
+  if (draftId === null || progress === undefined) return { intercept, bannerItem: null };
+  const failed = progress.error;
+  return {
+    intercept,
+    bannerItem: {
+      id: "run-on-progress",
+      variant: failed ? "error" : "info",
+      icon: failed ? (
+        <CircleAlertIcon className="size-4" aria-hidden="true" />
+      ) : (
+        <Spinner size="xs" aria-hidden="true" />
+      ),
+      title: <span aria-live="polite">{stepTitle(progress, pending?.kind === "cloud", gt)}</span>,
+      ...(failed
+        ? {
+            description: `${failed} ${
+              pending?.kind === "cloud"
+                ? gt`Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.`
+                : gt`Your message wasn’t sent. Choose Retry, then press Send again once the project is there.`
+            }`,
+          }
+        : progress.userCode
+          ? {
+              description: (
+                <T>
+                  Approve the workspace’s sign-in in your browser. Check that it shows{" "}
+                  <span className="font-mono">
+                    <Var>{progress.userCode}</Var>
+                  </span>
+                  .
+                </T>
+              ),
+            }
+          : {}),
+      ...(failed
+        ? {
+            actions: (
+              <Button
+                size="xs"
+                variant="outline"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => start(null)}
+              >
+                <T>Retry</T>
+              </Button>
+            ),
+          }
+        : {}),
+    },
+  };
+}
+
+function stepTitle(
+  progress: CloudRunProgress,
+  cloud: boolean,
+  gt: ReturnType<typeof useGT>,
+): string {
+  if (progress.error !== undefined)
+    return cloud
+      ? gt`Couldn’t start the thread in your cloud workspace`
+      : gt`Couldn’t add the project to that machine`;
+  switch (progress.step) {
+    case "workspace":
+      return gt`Starting your cloud workspace…`;
+    case "open":
+      return gt`Opening a cloud workspace for you…`;
+    case "wake":
+      return gt`Waking your cloud workspace…`;
+    case "connect":
+      return gt`Connecting your cloud workspace…`;
+    case "approve":
+      return gt`Waiting for you to approve the workspace’s sign-in…`;
+    case "project":
+      return gt`Getting the project ready there…`;
+    case "send":
+      return gt`Sending…`;
+  }
+}

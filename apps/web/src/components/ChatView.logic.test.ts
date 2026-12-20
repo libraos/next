@@ -367,6 +367,56 @@ describe("resolveComposerProviderSelection", () => {
     ).toBe("Sign in to Antigravity in provider settings before sending.");
   });
 
+  it("keeps a new thread's choice this machine has no instance for, and falls back to nothing", () => {
+    // As a draft moved to a cloud workspace without the LibraOS Gateway agents (core#2069).
+    const missing = ProviderInstanceId.make("libraosClaude");
+    const selection = resolveComposerProviderSelection({
+      entries: [
+        entry("codex", "codex", { status: "error", auth: { status: "unauthenticated" } }),
+        entry("opencode", "opencode", { status: "warning" }),
+        entry("claudeAgent"),
+      ],
+      candidateInstanceIds: [missing, ProviderInstanceId.make("opencode")],
+      lockedProvider: null,
+      lockedInstanceId: null,
+      chosen: true,
+    });
+
+    expect(selection.selectedProviderEntry).toBeUndefined();
+    expect(selection.missingInstanceId).toBe(missing);
+    expect(selection.unavailableProviderInstanceId).toBe(missing);
+  });
+
+  it("names no missing instance while the machine's providers are unknown, for a started thread, or for a model nobody chose", () => {
+    const missing = ProviderInstanceId.make("libraosClaude");
+    const unknown = resolveComposerProviderSelection({
+      entries: [],
+      candidateInstanceIds: [missing],
+      lockedProvider: null,
+      lockedInstanceId: null,
+      chosen: true,
+    });
+    expect(unknown.missingInstanceId).toBeUndefined();
+    const started = resolveComposerProviderSelection({
+      entries: [entry("claudeAgent")],
+      candidateInstanceIds: [missing],
+      lockedProvider: ProviderDriverKind.make("claudeAgent"),
+      lockedInstanceId: missing,
+      chosen: true,
+    });
+    expect(started.missingInstanceId).toBeUndefined();
+    expect(started.selectedProviderEntry?.instanceId).toBe("claudeAgent");
+    // A remembered model this machine lacks gives way to the machine's own default.
+    const remembered = resolveComposerProviderSelection({
+      entries: [entry("claudeAgent")],
+      candidateInstanceIds: [missing],
+      lockedProvider: null,
+      lockedInstanceId: null,
+    });
+    expect(remembered.missingInstanceId).toBeUndefined();
+    expect(remembered.selectedProviderEntry?.instanceId).toBe("claudeAgent");
+  });
+
   it("does not continue an existing Antigravity thread in another profile after deletion", () => {
     const missingInstanceId = ProviderInstanceId.make("google_work");
     const selection = resolveComposerProviderSelection({

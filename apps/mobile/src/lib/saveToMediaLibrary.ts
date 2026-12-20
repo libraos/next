@@ -22,7 +22,13 @@ export function mediaLibraryKind(mimeType: string): "image" | "video" | null {
   return null;
 }
 
-/** Adds a local image or video to Photos on iOS, or to Pictures or Movies/T3 Code on Android. */
+/** The Android folder `saveToMediaLibrary` writes to; T3NativeControlsModule.kt names the same one. */
+export function androidMediaLibraryFolder(video: boolean): string {
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- folder paths on the device
+  return video ? "Movies/LibraOS Next" : "Pictures/LibraOS Next";
+}
+
+/** Adds a local image or video to Photos on iOS, or to Pictures or Movies/LibraOS Next on Android. */
 export function saveToMediaLibrary(uri: string, mimeType: string, name: string): Promise<void> {
   return requireNativeModule<{
     saveToMediaLibrary(uri: string, mimeType: string, name: string): Promise<void>;

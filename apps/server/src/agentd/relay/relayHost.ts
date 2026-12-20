@@ -12,7 +12,9 @@ import {
   SecureSession,
   SessionCloseCode,
 } from "@t3tools/relay-session/session";
-import { WebSocket } from "undici";
+import type * as Undici from "undici";
+
+import { loadUndici } from "../../outboundHttp.ts";
 
 import { forwardHttpStream, forwardWsStream, type LoopbackTarget } from "./loopbackForward.ts";
 import { RELAY_SUBPROTOCOL, relayAuthHeaders, relayEndpoint } from "./relayApi.ts";
@@ -32,6 +34,10 @@ import {
   writeRelayConfig,
   writeRelayHostStatus,
 } from "./relayStore.ts";
+
+// undici stays outside the CLI bundle, and a single-executable loads it from disk only with require.
+const { WebSocket } = loadUndici();
+type WebSocket = Undici.WebSocket;
 
 export type RelayHostLog = (
   level: "info" | "warn",

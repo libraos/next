@@ -3,6 +3,7 @@ import {
   AgentdCloudKeyFile,
   AgentdGitHubRepository,
   chmodPrivateCommand,
+  customGatewayIdOfInstance,
   EnvironmentAuthorizationError,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type AgentdCloudPlan,
@@ -13,7 +14,6 @@ import {
   type EnvironmentId,
   type ExecutionEnvironmentPlatformOs,
   type ProviderInstanceId,
-  customGatewayIdOfInstance,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import * as Schema from "effect/Schema";
@@ -22,6 +22,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { AgentdWorkspace } from "@t3tools/contracts";
 
 import { useClientSettings } from "~/hooks/useSettings";
+import { useCustomGateways } from "~/lib/customGatewayState";
 import {
   agentdEnvironment,
   useAgentdCloudKeyFile,
@@ -60,10 +61,12 @@ import {
   cloudGitHubProblem,
   cloudJobTool,
   cloudPlanProblem,
+  type CloudModelChoice,
   defaultCloudPlan,
   entryCloudRoute,
-  entryGateway,
   entryModelAccess,
+  gatewayCloudProblem,
+  type GatewayCloudProblem,
   goalAsksBeyondCloudReach,
   keyFileProblem,
   type KeyFileProblem,
@@ -74,7 +77,6 @@ import { useWorkerDefaults } from "./workerSettings";
 import { defaultTaskWhere, type TaskWhere } from "./cloudRouting.logic";
 import { useCloudRouting } from "./useCloudRouting";
 import { useModelBilling } from "./ModelBillingLine";
-import { useCustomGateways } from "~/lib/customGatewayState";
 
 const validBudget = Schema.is(AgentdCloudBudget);
 const validPath = Schema.is(AgentdCloudKeyFile);
@@ -82,7 +84,7 @@ const isRepository = Schema.is(AgentdGitHubRepository);
 const isAuthorizationError = Schema.is(EnvironmentAuthorizationError);
 type CloudInput = AgentdCloudTaskInput["cloud"];
 type KeyPath = string | null;
-type KeyField = "anthropic" | "openai" | "endpoint" | "claude" | "codex";
+type KeyField = "anthropic" | "openai" | "claude" | "codex";
 
 /** The path a field holds: "" when empty, null when it isn't a path (or is the key itself). */
 function keyPath(value: string): KeyPath {
@@ -130,10 +132,15 @@ export function useStartTaskCloud(
       : [];
   const [chosenWorkspace, chooseWorkspace] = useState<string | null>(null);
   const workspace = workspaces.find((entry) => entry.name === chosenWorkspace) ?? null;
-  const where =
+  const selectedWhere =
     workspace !== null
       ? "local"
-      : (chosenWhere ?? defaultTaskWhere(routing.mode, workerDefaults.runTasksOn));
+      : (chosenWhere ??
+        defaultTaskWhere(routing.mode, workerDefaults.runTasksOn, undefined, routing.missingScope));
+  const checkingPlacement =
+    routing.checkingCredits &&
+    (selectedWhere === "auto" || (selectedWhere === "cloud" && chosenWhere === null));
+  const where = checkingPlacement ? "local" : selectedWhere;
   const auto = routing.mode === "routing" && where === "auto";
   const requested = where === "cloud";
   const setWhere = (next: TaskWhere) => {
@@ -159,7 +166,7 @@ export function useStartTaskCloud(
     true,
   );
   const setup = requested ? (billing.data ?? availability.data) : availability.data;
-  const [chosenAccess, setModelAccess] = useState<CloudInput["modelAccess"] | null>(null);
+  const [chosenAccess, setModelAccess] = useState<CloudModelChoice | null>(null);
   const [enteredDollars, setDollars] = useState<string | null>(null);
   const [enteredMinutes, setMinutes] = useState<string | null>(null);
   // Each field keeps its own text: switching model access or plan never moves a path to another.
@@ -175,29 +182,41 @@ export function useStartTaskCloud(
   const claudeFile = keyPath(keyText("claude"));
   const codexFile = keyPath(keyText("codex"));
   const [chosenPlan, setPlan] = useState<AgentdCloudPlan | null>(null);
-  // Signed in: agentd read the LibraOS account's balance with its cloud key.
+  // Signed in: agentd read the LibraOS account with its cloud key, whether or not it gave a
+  // balance (a key without the budget scope reads none); an older server says so by the balance.
   const signedIn =
     billing.data != null &&
     billing.data.problem !== "setup" &&
-    (billing.data.balanceUsd !== null || billing.data.balanceText !== null);
+    (billing.data.accountRead === true ||
+      billing.data.balanceUsd !== null ||
+      billing.data.balanceText !== null);
   const sessionProvider =
     useEnvironmentProviders()
       .get(environmentId)
       ?.find((provider) => provider.instanceId === modelInstanceId) ?? null;
-  const gateways = useCustomGateways(
-    modelInstanceId != null && customGatewayIdOfInstance(modelInstanceId) !== null
-      ? environmentId
-      : null,
-  ).data?.gateways;
-  const gateway = entryGateway(modelInstanceId, gateways ?? []);
-  const entryRoute = entryCloudRoute(useModelBilling(environmentId, sessionProvider));
-  // A custom gateway's entry goes to the cloud as the person's own endpoint, when it can reach it.
-  const sessionRoute = gateway?.reachable ? ("byok" as const) : entryRoute;
-  const [providerKeys, setProviderKeys] = useState(false);
-  const endpoint = gateway?.reachable && !providerKeys ? gateway : null;
-  const endpointKey = keyPath(keyText("endpoint"));
-  // Subscription is only ever the person's own choice, never the filled-in default.
-  const modelAccess = chosenAccess ?? entryModelAccess(sessionRoute, signedIn, gatewayConnected);
+  const sessionGatewayId =
+    modelInstanceId == null ? null : customGatewayIdOfInstance(modelInstanceId);
+  const sessionRoute = entryCloudRoute(
+    useModelBilling(environmentId, sessionProvider),
+    sessionGatewayId !== null,
+  );
+  // Subscription is only ever the person's own choice, never the filled-in default. "gateway" is
+  // offered only while the session is on a custom gateway.
+  const choice =
+    (chosenAccess === "gateway" && sessionGatewayId === null ? null : chosenAccess) ??
+    entryModelAccess(sessionRoute, signedIn, gatewayConnected);
+  const modelAccess = choice === "gateway" ? "byok" : choice;
+  const gateways = useCustomGateways(requested && sessionGatewayId !== null ? environmentId : null);
+  const sessionGateway =
+    sessionGatewayId === null
+      ? null
+      : (gateways.data?.gateways.find((gateway) => gateway.id === sessionGatewayId) ?? null);
+  // A list this connection can't read leaves the server to refuse; it checks the same rules.
+  const gatewayProblem: GatewayCloudProblem | null =
+    choice === "gateway" && gateways.data != null ? gatewayCloudProblem(sessionGateway) : null;
+  const gatewayReady =
+    choice === "gateway" &&
+    (gateways.error !== null || (gateways.data != null && gatewayProblem === null));
   const subscription = billing.data?.subscription ?? null;
   const plan = chosenPlan ?? defaultCloudPlan(subscription);
   const planFile = plan === "codex" ? codexFile : claudeFile;
@@ -213,16 +232,12 @@ export function useStartTaskCloud(
   const minutes = enteredMinutes ?? String(filled.minutes);
   const budget = `${minutes === "" ? "" : `${minutes}m,`}$${dollars}`;
   const budgetValid = validBudget(budget);
-  const byok = modelAccess === "byok" && requested;
+  const byok = choice === "byok" && requested;
   const anthropicCheck = useAgentdCloudKeyFile(
     byok && anthropicKey ? anthropicKey : null,
     environmentId,
   );
   const openaiCheck = useAgentdCloudKeyFile(byok && openaiKey ? openaiKey : null, environmentId);
-  const endpointCheck = useAgentdCloudKeyFile(
-    byok && endpoint !== null && endpointKey ? endpointKey : null,
-    environmentId,
-  );
   const verdict = (check: typeof anthropicCheck) =>
     check.data ??
     (check.error === null
@@ -234,15 +249,14 @@ export function useStartTaskCloud(
   const keyProblems = {
     anthropic: anthropicKey ? keyFileProblem("anthropic", verdict(anthropicCheck)) : null,
     openai: openaiKey ? keyFileProblem("openai", verdict(openaiCheck)) : null,
-    endpoint: endpointKey ? keyFileProblem("endpoint", verdict(endpointCheck)) : null,
   };
   const keysValid =
-    modelAccess === "subscription"
-      ? planFile !== null && planProblem === null
-      : modelAccess !== "byok" ||
-        (endpoint !== null
-          ? Boolean(endpointKey) && passes(keyProblems.endpoint)
-          : anthropicKey !== null &&
+    choice === "gateway"
+      ? gatewayReady
+      : modelAccess === "subscription"
+        ? planFile !== null && planProblem === null
+        : modelAccess !== "byok" ||
+          (anthropicKey !== null &&
             openaiKey !== null &&
             Boolean(anthropicKey || openaiKey) &&
             passes(keyProblems.anthropic) &&
@@ -329,18 +343,11 @@ export function useStartTaskCloud(
       ? {
           budget,
           modelAccess,
-          ...(modelAccess !== "byok"
-            ? {}
-            : endpoint !== null && endpointKey
-              ? {
-                  modelEndpoint: endpoint.url,
-                  modelFormat: endpoint.format,
-                  modelKeyFile: endpointKey,
-                }
-              : {
-                  ...(anthropicKey ? { anthropicKeyFile: anthropicKey } : {}),
-                  ...(openaiKey ? { openaiKeyFile: openaiKey } : {}),
-                }),
+          ...(choice === "byok" && anthropicKey ? { anthropicKeyFile: anthropicKey } : {}),
+          ...(choice === "byok" && openaiKey ? { openaiKeyFile: openaiKey } : {}),
+          ...(choice === "gateway" && sessionGatewayId !== null
+            ? { gateway: sessionGatewayId }
+            : {}),
           ...(modelAccess === "subscription" ? { plan } : {}),
           // Typed or chosen, even as the origin, it is pinned: the server re-reads the origin. An
           // outdated server would drop it, so it gets none.
@@ -363,13 +370,13 @@ export function useStartTaskCloud(
   const refreshKeyFiles = () => {
     anthropicCheck.refresh();
     openaiCheck.refresh();
-    endpointCheck.refresh();
   };
   const tool = cloudJobTool({
     modelAccess,
     plan,
-    anthropicKey: endpoint !== null ? endpoint.format !== "openai" : Boolean(anthropicKey),
-    openaiKey: endpoint !== null ? endpoint.format !== "anthropic" : Boolean(openaiKey),
+    anthropicKey: choice === "byok" && Boolean(anthropicKey),
+    openaiKey: choice === "byok" && Boolean(openaiKey),
+    gatewayFormat: choice === "gateway" ? (sessionGateway?.format ?? null) : null,
   });
   const remember = (submitted: CloudInput) => rememberCloudKeyFiles(environmentId, submitted);
   const setRepository = (next: string) => {
@@ -408,6 +415,7 @@ export function useStartTaskCloud(
     enabled,
     waiting,
     signedIn,
+    checkingPlacement,
     checkingBalance,
     github,
     githubProblem,
@@ -428,11 +436,13 @@ export function useStartTaskCloud(
     refreshGitHub,
     setRequested,
     modelAccess,
+    choice,
     setModelAccess,
     sessionRoute,
-    gateway,
-    endpoint,
-    setProviderKeys,
+    sessionGatewayId,
+    sessionGateway,
+    gatewayName: sessionGateway?.name ?? null,
+    gatewayProblem,
     tool,
     dollars,
     setDollars,
@@ -756,10 +766,12 @@ export function StartTaskCloud({
           style: "currency",
           currency: "USD",
         }).format(setup.balanceUsd);
+  const gatewayName = cloud.gatewayName ?? gt`this session’s gateway`;
   const modelAccessItems = {
     libraos: "LibraOS",
     byok: gt`Your API key`,
     subscription: gt`Your subscription`,
+    gateway: gt`Your gateway (${{ name: gatewayName }})`,
   };
   const subscriptionChoice = modelAccessChoices(cloud.subscription)[2];
   const libraosApp = isLibraosJobApi(setup.setupUrl);
@@ -981,11 +993,16 @@ export function StartTaskCloud({
               <T>Model access</T>
             </Label>
             <Select
-              value={modelAccess}
+              value={cloud.choice}
               items={modelAccessItems}
               disabled={disabled}
               onValueChange={(value) => {
-                if (value === "libraos" || value === "byok" || value === "subscription") {
+                if (
+                  value === "libraos" ||
+                  value === "byok" ||
+                  value === "subscription" ||
+                  value === "gateway"
+                ) {
                   cloud.setModelAccess(value);
                 }
               }}
@@ -1005,6 +1022,9 @@ export function StartTaskCloud({
                     <T>Your subscription</T>
                   )}
                 </SelectItem>
+                {cloud.sessionGatewayId === null ? null : (
+                  <SelectItem value="gateway">{modelAccessItems.gateway}</SelectItem>
+                )}
               </SelectPopup>
             </Select>
           </div>
@@ -1016,7 +1036,9 @@ export function StartTaskCloud({
               </T>
             </p>
           ) : null}
-          {modelAccess === "subscription" ? (
+          {cloud.choice === "gateway" ? (
+            <GatewayAccess cloud={cloud} name={gatewayName} />
+          ) : modelAccess === "subscription" ? (
             <SubscriptionPlan cloud={cloud} disabled={disabled} />
           ) : modelAccess === "byok" ? (
             <ByokKeyFiles cloud={cloud} disabled={disabled} />
@@ -1028,6 +1050,46 @@ export function StartTaskCloud({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** Why a cloud worker can't use the session's gateway, said before anything is sent. */
+function gatewayRefusal(
+  gt: ReturnType<typeof useGT>,
+  problem: GatewayCloudProblem,
+  name: string,
+): string {
+  const reasons = {
+    "not-https": gt`${{ name }} doesn’t use https, so a cloud worker can’t send its key to it. Choose other model access, or run the task on this computer.`,
+    port: gt`${{ name }} isn’t on port 443, the only port a cloud worker can reach. Choose other model access, or run the task on this computer.`,
+    credentials: gt`${{ name }}’s URL holds a user name, password or query, which a cloud worker can’t carry. Remove it in Providers, or choose other model access.`,
+    private: gt`${{ name }} is on a private network, which a cloud worker can’t reach. Choose other model access, or run the task on this computer.`,
+    "no-key": gt`${{ name }} has no key saved. Add its key in Providers, or choose other model access.`,
+    missing: gt`This session’s gateway is no longer in Providers. Choose other model access.`,
+  } satisfies Record<GatewayCloudProblem, string>;
+  return reasons[problem];
+}
+
+/** The session's custom gateway as a cloud task's model access, or why a Cloud Worker can't use it. */
+function GatewayAccess({
+  cloud,
+  name,
+}: {
+  readonly cloud: ReturnType<typeof useStartTaskCloud>;
+  readonly name: string;
+}) {
+  const gt = useGT();
+  const problem = cloud.gatewayProblem;
+  if (problem === null)
+    return (
+      <p data-gateway-access="ready" className="text-xs text-muted-foreground">
+        {gt`The cloud worker uses ${{ name }} with its key from this computer, kept in memory only for this task. LibraOS bills worker time; your gateway bills inference.`}
+      </p>
+    );
+  return (
+    <p role="alert" data-gateway-access={problem} className="text-xs">
+      {gatewayRefusal(gt, problem, name)}
+    </p>
   );
 }
 
@@ -1063,59 +1125,9 @@ function ByokKeyFiles({
       ? bridge.pickFiles
       : undefined;
   const home = KEY_FILE_HOME[environment?.serverConfig?.environment.platform.os ?? "unknown"];
-  const { gateway, endpoint } = cloud;
-
-  if (endpoint !== null)
-    return (
-      <>
-        <div id={id} className="space-y-1 text-xs text-muted-foreground" data-cloud-endpoint>
-          <p>
-            <T>
-              This session runs on your gateway <Var>{endpoint.name}</Var> (
-              <Var>{endpoint.url}</Var>), so the Cloud Worker sends its turns there with the key in
-              the file below. Nothing is stored in the cloud.
-            </T>
-          </p>
-          <p>
-            <T>Save the gateway’s key on its own line in a text file, then choose that file.</T>
-          </p>
-        </div>
-        <ByokKeyFile
-          field="endpoint"
-          label={<T>Gateway key file path</T>}
-          placeholder={home + "gateway.key"}
-          helpId={id}
-          disabled={disabled}
-          cloud={cloud}
-          pickFiles={pickFiles}
-        />
-        <Button
-          variant="link"
-          size="xs"
-          disabled={disabled}
-          onClick={() => cloud.setProviderKeys(true)}
-        >
-          <T>Use Anthropic or OpenAI key files instead</T>
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          <T>
-            Worker time is billed to LibraOS credits. Your gateway bills inference separately; it
-            isn’t covered by this dollar cap.
-          </T>
-        </p>
-      </>
-    );
 
   return (
     <>
-      {gateway !== null && !gateway.reachable ? (
-        <p className="text-xs text-muted-foreground" data-cloud-endpoint="unreachable">
-          <T>
-            This session’s gateway <Var>{gateway.name}</Var> isn’t a public https address, so a
-            Cloud Worker can’t reach it. Choose key files below, or LibraOS.
-          </T>
-        </p>
-      ) : null}
       <div id={id} className="space-y-1 text-xs text-muted-foreground">
         <p>
           <T>
@@ -1164,7 +1176,7 @@ function ByokKeyFile({
   cloud,
   pickFiles,
 }: {
-  readonly field: "anthropic" | "openai" | "endpoint";
+  readonly field: "anthropic" | "openai";
   readonly label: ReactNode;
   readonly placeholder: string;
   readonly helpId: string;
@@ -1352,7 +1364,6 @@ function SubscriptionPlan({
   const [differentFile, setDifferentFile] = useState<Record<KeyField, boolean>>({
     anthropic: false,
     openai: false,
-    endpoint: false,
     claude: false,
     codex: false,
   });
