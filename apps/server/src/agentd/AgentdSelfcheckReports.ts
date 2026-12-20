@@ -44,7 +44,7 @@ const commandError = (message: string) => new AgentdCommandError({ message, notS
 
 export const SENT_FILE = "agentd-selfcheck-sent.json";
 
-export const make = Effect.fn("AgentdSelfcheckReports.make")(function* () {
+const make = Effect.fn("AgentdSelfcheckReports.make")(function* () {
   const bridge = yield* AgentdBridge;
   const settings = yield* ServerSettings.ServerSettingsService;
   const config = yield* ServerConfig.ServerConfig;
