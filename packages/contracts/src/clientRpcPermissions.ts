@@ -120,6 +120,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdBackupCreate]: AuthFilesystemReadScope,
   // Cloud setup writes agentd's account key and [cloud] settings on this host.
   [WS_METHODS.agentdCloudConfigure]: AuthEnvironmentMaintainScope,
+  // Plan setup writes a token file and agentd's [cloud] credential settings on this host.
+  [WS_METHODS.agentdCloudPlanSetup]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAction]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: AuthEnvironmentMaintainScope,

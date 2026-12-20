@@ -81,6 +81,7 @@ const mount = (
   status: Status,
   credits: LibraosGatewayCredits | null = null,
   providers: ServerProvider[] = [],
+  chatOnly = false,
 ) => {
   state.gateway =
     status === "checking"
@@ -107,6 +108,7 @@ const mount = (
         <WelcomeLibraosRow
           environmentId={environmentId}
           gatewayLink={<a href="/welcome?screen=gateway" />}
+          chatOnly={chatOnly}
         />
       </ul>
     </RegistryContext.Provider>,
@@ -172,6 +174,22 @@ it("connected, says the Gateway's Pi is ready with nothing to install, and the b
   await expect
     .element(page.getByRole("link", { name: "Manage: LibraOS" }))
     .toHaveAttribute("href", "/welcome?screen=gateway");
+});
+
+it("on the chat setup names only the bundled Pi, never a coding agent", async () => {
+  await using _screen = await mount(
+    { connected: true, refusal: null },
+    balance(5),
+    [
+      gatewayPi,
+      agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude Code · LibraOS"),
+      agent("claudeAgent", "claudeAgent", "Claude Code"),
+    ],
+    true,
+  );
+  await expect.element(page.getByText("Pi · LibraOS ready, nothing to install")).toBeVisible();
+  await expect.element(page.getByText(/Claude/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/Agents you already use/)).not.toBeInTheDocument();
 });
 
 it("at zero says the credits are used up, with Buy credits for the owner", async () => {

@@ -506,6 +506,8 @@ import {
   AgentdCloudEstimateInput,
   AgentdCloudConfigureInput,
   AgentdCloudConfigured,
+  AgentdCloudPlanSetupInput,
+  AgentdCloudPlanSetupResult,
   AgentdCloudKeyFileCheck,
   AgentdServicesRepairResult,
   AgentdServicesRepairInput,
@@ -1034,6 +1036,7 @@ export const WS_METHODS = {
   agentdScheduleAction: "agentd.scheduleAction",
   agentdCloudReview: "agentd.cloudReview",
   agentdCloudConfigure: "agentd.cloudConfigure",
+  agentdCloudPlanSetup: "agentd.cloudPlanSetup",
   agentdCloudKeyFile: "agentd.cloudKeyFile",
   agentdCloudKeyFileFix: "agentd.cloudKeyFileFix",
   agentdRepairServices: "agentd.repairServices",
@@ -3288,6 +3291,12 @@ const WsAgentdCloudConfigureRpc = Rpc.make(WS_METHODS.agentdCloudConfigure, {
   error: AgentdRpcError,
 });
 
+const WsAgentdCloudPlanSetupRpc = Rpc.make(WS_METHODS.agentdCloudPlanSetup, {
+  payload: AgentdCloudPlanSetupInput,
+  success: AgentdCloudPlanSetupResult,
+  error: AgentdRpcError,
+});
+
 const WsAgentdCloudKeyFileRpc = Rpc.make(WS_METHODS.agentdCloudKeyFile, {
   payload: AgentdCloudKeyFileInput,
   success: AgentdCloudKeyFileCheck,
@@ -4211,6 +4220,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdScheduleActionRpc,
   WsAgentdCloudReviewRpc,
   WsAgentdCloudConfigureRpc,
+  WsAgentdCloudPlanSetupRpc,
   WsAgentdCloudKeyFileRpc,
   WsAgentdCloudKeyFileFixRpc,
   WsAgentdRepairServicesRpc,
