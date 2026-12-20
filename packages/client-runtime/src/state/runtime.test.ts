@@ -26,6 +26,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { TestClock } from "effect/testing";
 
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -50,6 +51,7 @@ import {
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
   squashAtomCommandFailure,
+  rereadQuery,
   type QueryAnswerHandler,
 } from "./runtime.ts";
 
@@ -187,6 +189,26 @@ const mountEnvironmentQuery = Effect.fn("TestEnvironmentQuery.mount")(function* 
   );
   return registry;
 });
+
+it.effect("rereadQuery waits for the answer fetched now, not the cached one", () =>
+  Effect.gen(function* () {
+    const answers = yield* Queue.unbounded<string>();
+    const harness = yield* makeEnvironmentQueryHarness(Queue.take(answers));
+    const registry = yield* mountEnvironmentQuery(harness.atom);
+    yield* Queue.offer(answers, "cached");
+    expect(yield* readEnvironmentQuery(registry, harness.atom)).toBe("cached");
+
+    const fresh = yield* rereadQuery(registry, harness.atom).pipe(Effect.forkChild);
+    yield* Effect.yieldNow;
+    expect(fresh.pollUnsafe()).toBeUndefined();
+    yield* Queue.offer(answers, "fresh");
+    expect(yield* Fiber.join(fresh)).toBe("fresh");
+
+    const late = yield* rereadQuery(registry, harness.atom).pipe(Effect.forkChild);
+    yield* TestClock.adjust("10 seconds");
+    expect(yield* Fiber.join(late)).toBeNull();
+  }),
+);
 
 it.effect("keeps complete review metadata visible while a refresh is held", () =>
   Effect.gen(function* () {

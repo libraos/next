@@ -8,7 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { use, useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { useAgentdSchedules } from "~/lib/agentdState";
+import { readAgentdSchedulesNow, useAgentdSchedules } from "~/lib/agentdState";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import {
   AlertDialog,
@@ -106,6 +106,18 @@ export function ScheduleDraftCard({
 
   const discard = async () => {
     setConfirmingDiscard(false);
+    // Turned on elsewhere since this list was read, it is no draft any more: enabling keeps its
+    // digest, so Engine would remove it. Only Engine's list read now shows that.
+    const now = await readAgentdSchedulesNow(environmentId);
+    const off =
+      now?.state === "listed" &&
+      now.schedules.some(
+        (row) => row.source === "engine" && row.name === draft.name && !row.enabled,
+      );
+    if (!off) {
+      list.refresh();
+      return;
+    }
     const result = await action.run("remove", target);
     if (result?.kind === "done") setDiscarded(true);
   };

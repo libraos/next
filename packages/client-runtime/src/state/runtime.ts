@@ -20,6 +20,7 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import type * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
@@ -643,6 +644,23 @@ const isStale = (result: AsyncResult.AsyncResult<unknown, unknown>, staleTimeMs:
   // oxlint-disable-next-line effecttsgo/global-date -- `AsyncResult` timestamps come from `Date.now`.
   return Date.now() - success.timestamp >= staleTimeMs;
 };
+
+/**
+ * A query's answer fetched again now, never its cached one: for a check right before an action
+ * that the cache could have gone stale for. Null when the answer fails or doesn't come in time.
+ */
+export const rereadQuery = <A, E>(
+  registry: AtomRegistry.AtomRegistry,
+  atom: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
+  timeout: Duration.Input = "10 seconds",
+): Effect.Effect<A | null> =>
+  Effect.suspend(() => {
+    registry.refresh(atom);
+    return AtomRegistry.getResult(registry, atom, { suspendOnWaiting: true }).pipe(
+      Effect.timeout(timeout),
+      Effect.orElseSucceed(() => null),
+    );
+  });
 
 /**
  * Stale-while-revalidate on every mount. `Atom.swr` checks only when its node builds, which an idle
