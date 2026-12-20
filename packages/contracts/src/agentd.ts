@@ -286,6 +286,8 @@ export const AgentdHandoffShowJson = Schema.Struct({
         note: NullableString,
         result: NullableString,
         reason: NullableString,
+        /** A byok job on the person's own endpoint: its origin only, never the path or key (core#1966). */
+        model_endpoint: NullableString,
         progress_latest: Schema.optionalKey(Schema.NullOr(AgentdProgressEventJson)),
       }),
     ),
@@ -673,6 +675,8 @@ export const AgentdTask = Schema.Struct({
       modelAccess: Schema.NullOr(AgentdCloudModelAccess),
       /** The plan a subscription job bills; null for other model access. */
       plan: Schema.optionalKey(Schema.NullOr(AgentdCloudPlan)),
+      /** The origin of the person's own endpoint a byok job sends its turns to; absent for official keys. */
+      endpoint: Schema.optionalKey(Schema.String),
       workerUsd: Schema.NullOr(Schema.Number),
       inferenceUsd: Schema.NullOr(Schema.Number),
       totalUsd: Schema.NullOr(Schema.Number),

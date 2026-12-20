@@ -108,6 +108,35 @@ describe("a cloud job's cost page", () => {
   });
 });
 
+describe("a cloud job's own endpoint", () => {
+  it("decodes a response from an Engine that has no model_endpoint, and names none", () => {
+    const show = decodeShow(
+      `{"id":"hof-c357b80b83","state":"claimed","cloud":{"state":"running"},"body":{"model_access":"byok"}}`,
+    );
+    expect(agentdTask(show, null).cloud).not.toHaveProperty("endpoint");
+  });
+
+  it("keeps an https origin and nothing else", () => {
+    const named = (endpoint: string | null) =>
+      agentdTask(
+        decodeShow(
+          JSON.stringify({
+            id: "hof-c357b80b83",
+            state: "claimed",
+            cloud: { state: "running", model_endpoint: endpoint },
+            body: { model_access: "byok" },
+          }),
+        ),
+        null,
+      ).cloud;
+    expect(named("https://gw.example.com/v1?k=1")).toMatchObject({
+      endpoint: "https://gw.example.com",
+    });
+    expect(named(null)).not.toHaveProperty("endpoint");
+    expect(named("http://gw.example.com")).not.toHaveProperty("endpoint");
+  });
+});
+
 describe("a task's progress and changes", () => {
   it("reads Engine's latest step and change summary from handoff show", () => {
     const task = agentdTask(decodeShow(CLOUD_SHOW_JSON), null);

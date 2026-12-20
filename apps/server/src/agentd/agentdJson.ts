@@ -55,6 +55,16 @@ function webUrl(value: string | null | undefined): string | null {
   }
 }
 
+function endpointOrigin(value: string | null | undefined): string | null {
+  if (!value || value.length > 2000) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 // doctor's `${tool}-mcp` check fails alike for "never registered" and for this; only the detail
 // tells them apart. The command is Go-quoted, so a Windows path carries escaped backslashes.
 const STALE_COMMAND = /^server \S+ runs "(?:[^"\\]|\\.)*", which is not there$/;
@@ -330,6 +340,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     .map((message) => (message ? cloudGitHubRefusal(message) : null))
     .find((reason) => reason !== null);
   const costUrl = webUrl(show.cloud?.cost_url);
+  const endpoint = modelAccess === "byok" ? endpointOrigin(show.cloud?.model_endpoint) : null;
   const progress = progressEvent(show.cloud?.progress_latest);
   const changes = taskChanges(show.worker_changes);
   const pickup = queuePickup(show, viewer);
@@ -442,6 +453,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
                 : nonEmpty(show.body?.codex_auth_file) !== null
                   ? "codex"
                   : "claude",
+            ...(endpoint === null ? {} : { endpoint }),
             workerUsd: show.cloud?.worker_usd ?? null,
             inferenceUsd: show.cloud?.inference_usd ?? null,
             totalUsd: show.cloud?.total_usd ?? null,
