@@ -80,6 +80,12 @@ export function TaskDraftCard({
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
   const [providerRefusal, setProviderRefusal] = useState<AgentdProviderRefusal | null>(null);
 
+  // The flag beside the check says a refusal of that check; any other error stays visible.
+  const checkFlagged =
+    plan.unavailableCheck !== null &&
+    startedId === null &&
+    unavailableCheckOf(result)?.command === plan.unavailableCheck.command;
+
   function settle(outcome: TaskStartOutcome) {
     setBlocking(outcome.kind === "offered" ? (outcome.task.blocking ?? null) : null);
     setProviderRefusal(
@@ -124,8 +130,6 @@ export function TaskDraftCard({
         return;
       case "failed":
         setReplaceSubmission(outcome.replaceSubmission);
-        // The check's flag says it beside the check, the whole refusal in its details.
-        if (unavailableCheckOf(outcome.error) !== null) return;
         setResult(
           outcome.replaceSubmission !== null
             ? replaceQuestion(gt)
@@ -222,7 +226,7 @@ export function TaskDraftCard({
             onConnected={cloud.refreshGitHub}
           />
         </OfferedCloudTask>
-      ) : result !== null ? (
+      ) : result !== null && !checkFlagged ? (
         <OfferedCloudTask environmentId={threadRef.environmentId} taskId={offered}>
           <p role="status" className="wrap-anywhere whitespace-pre-wrap text-xs">
             {result}

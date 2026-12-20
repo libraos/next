@@ -568,6 +568,9 @@ it("reads the check program Engine refused for a local worker, and the one it wo
   expect(checkProgramName("cd app && vp run check:changed")).toBe("vp");
   expect(checkProgramName("CI=1 pnpm test")).toBe("pnpm");
   expect(checkProgramName("$HOME/bin/check")).toBe("");
+  // Shell syntax is not a program to look up.
+  expect(checkProgramName("! true")).toBe("");
+  expect(checkProgramName("if true; then true; fi")).toBe("");
 });
 
 it("offers each subscription plan only when agentd can run it and has its credential", () => {

@@ -1876,6 +1876,27 @@ export const AgentdTaskDefaults = Schema.Struct({
 });
 export type AgentdTaskDefaults = typeof AgentdTaskDefaults.Type;
 
+// Shell syntax that opens a command rather than naming a program: no lookup answers for these.
+const SHELL_WORDS = new Set([
+  "!",
+  "if",
+  "then",
+  "else",
+  "elif",
+  "fi",
+  "for",
+  "while",
+  "until",
+  "do",
+  "done",
+  "case",
+  "esac",
+  "select",
+  "function",
+  "time",
+  "coproc",
+]);
+
 /**
  * The first program a shell check runs, past a leading `cd DIR &&` and assignments, as Engine's
  * dispatch reads it (dispatchCheckCommand); empty when the shell would have to expand it first.
@@ -1888,6 +1909,7 @@ export function checkProgramName(check: string): string {
     words = words.slice(1);
   }
   const name = words[0] ?? "";
+  if (SHELL_WORDS.has(name)) return "";
   return /[|&;()<>`$"'\\*?[\]{}~]/.test(name) && name !== "[" ? "" : name;
 }
 
@@ -1896,11 +1918,15 @@ export const AgentdCheckProgramInput = Schema.Struct({
   check: Schema.String.check(Schema.isMaxLength(8192)),
 });
 export type AgentdCheckProgramInput = typeof AgentdCheckProgramInput.Type;
-/** The check's first program a local worker can't run, as Engine's dispatch would refuse it. */
+/**
+ * What the lookup of the check's first program found, as Engine's dispatch would: "available" when
+ * it runs, else why a local worker can't run it. Null when the lookup can't tell (Windows, a
+ * program the shell expands, a folder outside the app's projects, a failed lookup).
+ */
 export const AgentdCheckProgram = Schema.NullOr(
   Schema.Struct({
     command: Schema.String,
-    kind: Schema.Literals(["on-path", "file"]),
+    kind: Schema.Literals(["on-path", "file", "available"]),
     /** Engine's wording, the PATH searched included. */
     message: Schema.String,
   }),

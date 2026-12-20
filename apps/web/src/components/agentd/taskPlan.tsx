@@ -605,10 +605,16 @@ export function useTaskPlan({
   const probedCheck = useDebouncedValue(program === "" ? "" : validation.input.check.trim(), 300);
   const probed = useAgentdCheckProgram(checkHere ? cwd : null, probedCheck, environmentId).data;
   // The probe answers before any Start; Engine's own refusal covers what the probe can't tell.
-  const unavailableCheck =
+  // A completed probe of this program overrides what Engine refused earlier: a fixed PATH shows.
+  const probedHere = probed?.command === program ? probed : null;
+  const unavailableCheck: UnavailableCheck | null =
     checkKey === null
       ? null
-      : ((probed?.command === program ? probed : null) ?? knownUnavailable[checkKey] ?? null);
+      : probedHere !== null
+        ? probedHere.kind === "available"
+          ? null
+          : { command: probedHere.command, kind: probedHere.kind, message: probedHere.message }
+        : (knownUnavailable[checkKey] ?? null);
 
   const readyBesideCheck =
     canStart &&

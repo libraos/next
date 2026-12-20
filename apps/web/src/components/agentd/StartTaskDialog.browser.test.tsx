@@ -1885,6 +1885,39 @@ it("flags a check its local worker can't run beside the check, and starts withou
   });
 });
 
+it("lets a probe that finds the check's program override an earlier refusal, and shows the refusal itself", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const refusal = `error: check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (/usr/bin:/bin); add its directory there`;
+  state.probes["vp run check:changed"] = { command: "vp", kind: "available", message: "" };
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-123abc", started: true, note: null }));
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  // No flag renders, so the refusal is not hidden; the fixed PATH leaves Start open.
+  await expect.element(card.getByText(refusal, { exact: true })).toBeVisible();
+  expect(card.getByRole("alert").query()).toBeNull();
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+});
+
 it("flags a check its local worker can't run before the first Start", async () => {
   setup("feature/export", false);
   state.defaults = { estimate, check: null };

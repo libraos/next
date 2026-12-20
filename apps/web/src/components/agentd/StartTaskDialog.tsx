@@ -288,7 +288,6 @@ function StartTaskDialog({
   // second job beside the one that may still run.
   const replaceSubmission =
     replace !== null && sameRepository(replace.repository, cloud.repository) ? replace.id : null;
-  const shownError = replace !== null && replaceSubmission === null ? null : startError;
   const plan = useTaskPlan({
     threadRef,
     cwd,
@@ -297,6 +296,14 @@ function StartTaskDialog({
     defaults,
     cloud,
   });
+  // The flag beside the check says a refusal of that check; any other error, or one of a check
+  // not shown, or a flag that isn't rendered, stays visible.
+  const checkFlagged =
+    plan.unavailableCheck !== null &&
+    offeredId === null &&
+    unavailableCheckOf(startError)?.command === plan.unavailableCheck.command;
+  const shownError =
+    (replace !== null && replaceSubmission === null) || checkFlagged ? null : startError;
   const { canStart, filled, validation, worker, starting } = plan;
   const goalReason =
     validation.goal === "required"
@@ -423,8 +430,6 @@ function StartTaskDialog({
             : { id: outcome.replaceSubmission, repository: cloud.repository },
         );
         setPrivateFile(outcome.privateFile ?? null);
-        // The check's flag says it beside the check, the whole refusal in its details.
-        if (unavailableCheckOf(outcome.error) !== null) return;
         setStartError(
           outcome.replaceSubmission !== null
             ? replaceQuestion(gt)

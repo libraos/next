@@ -278,8 +278,11 @@ export class AgentdBridge extends Context.Service<
     readonly gitIdentity: (
       input: AgentdGitIdentityInput,
     ) => Effect.Effect<AgentdGitIdentity, AgentdError>;
-    /** The check's program a local worker started here can't run, before Engine is asked. */
-    readonly checkProgram: (input: AgentdCheckProgramInput) => Effect.Effect<AgentdCheckProgram>;
+    /** Whether a local worker started here can run the check's program, before Engine is asked; only for a folder of the app's projects. */
+    readonly checkProgram: (
+      input: AgentdCheckProgramInput,
+      projectRoots: ReadonlyArray<string>,
+    ) => Effect.Effect<AgentdCheckProgram>;
     /** `git config --global user.name` and `user.email`, for every repository of this user. */
     readonly setGitIdentity: (input: AgentdSetGitIdentityInput) => Effect.Effect<{}, AgentdError>;
     readonly taskOthers: (
@@ -1387,8 +1390,8 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         ),
       );
 
-  const checkProgram = (input: AgentdCheckProgramInput) =>
-    probeCheckProgram(input).pipe(
+  const checkProgram = (input: AgentdCheckProgramInput, projectRoots: ReadonlyArray<string>) =>
+    probeCheckProgram(input, projectRoots).pipe(
       Effect.provideService(FileSystem.FileSystem, fs),
       Effect.provideService(Path.Path, pathService),
     );

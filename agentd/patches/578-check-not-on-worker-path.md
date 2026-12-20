@@ -11,10 +11,10 @@ not probed: their worker runs elsewhere. Mobile has no task-draft Start, so it i
 
 New files: `apps/server/src/agentd/checkProgram.ts`, `apps/server/src/agentd/checkProgram.test.ts`.
 
-- `packages/contracts/src/agentd.ts` — append the probe's input and answer, and `checkProgramName`, the program Engine looks up, shared by server and web.
+- `packages/contracts/src/agentd.ts` — append the probe's input and answer (available, or why not), and `checkProgramName`, the program Engine looks up (empty for shell syntax), shared by server and web.
 - `packages/contracts/src/rpc.ts` — register the probe RPC.
 - `packages/client-runtime/src/state/agentd.ts` — append the probe's query atom family.
 - `apps/server/src/auth/RpcAuthorization.ts` — the probe is a read, like the Git identity read.
 - `apps/server/src/observability/RpcInstrumentation.ts` — attribute the probe to AgentD.
-- `apps/server/src/ws.ts` — route the probe to the Engine bridge.
+- `apps/server/src/ws.ts` — route the probe to the Engine bridge with the app's project folders, the only folders it probes.
 - `apps/web/src/i18n/translations/*.json` — the flag's text in every language.
