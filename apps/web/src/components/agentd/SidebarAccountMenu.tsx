@@ -48,7 +48,7 @@ import { useLibraosTeamWords } from "./useLibraosTeamWords";
 /**
  * The sidebar footer's account button: the LibraOS account's initials and a short name. Its menu
  * names the account, then its owner's Plans, Settings and the app's other pages, then Sign out
- * while a key is connected, or Sign in while none is, with each agent's own account between.
+ * while a key is connected, or Sign in while none is, with each agent's sign-in status between.
  * Customize is in Settings, and LibraOS Engine opens from its own status row above the button.
  */
 export function SidebarAccountMenu() {
