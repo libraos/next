@@ -16,6 +16,26 @@ If LibraOS Next cannot read your saved settings, it shows **Could not read setti
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
+## Your field
+
+The page first asks **What is your field?**: Legal, Finance and accounting,
+Sales and marketing, Operations, Engineer or developer, or Other. Your field
+only picks what setup recommends; it never limits what you can use later.
+
+- **Engineer or developer** shows the agents and projects described below.
+- Every other field, **Other** and **Skip** keep setup to two steps with nothing
+  to install: sign in to LibraOS, which gives you models through the LibraOS
+  Gateway, then **Continue to Connectors** to add the apps you use, such as a
+  case or document system, and sign in to them in your browser. Coding agents,
+  projects and terminals are not shown, and the sidebar lists background workers
+  as optional instead of asking you to set them up.
+
+Your field is kept on this device. To change it, pick another under **Your
+field** in **Settings → About**, or open the Welcome page again from there and
+choose **Change your field**. Setting up an agent
+from a chat, or importing projects from **Settings → Projects**, always opens
+the agents and projects setup.
+
 ## Agents
 
 The first row is **LibraOS**: one account for cloud workers that keep going
