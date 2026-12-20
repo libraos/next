@@ -1,5 +1,9 @@
+// @effect-diagnostics-next-line nodeBuiltinImport:off -- A sync digest keeps reading a list a plain function.
+import * as NodeCrypto from "node:crypto";
+
 import {
   AgentdHandoffId,
+  AgentdScheduleDigest,
   AgentdScheduleName,
   type AgentdError,
   type AgentdSchedule,
@@ -8,6 +12,10 @@ import {
   type AgentdScheduleRun,
   type AgentdSchedules,
 } from "@t3tools/contracts";
+import {
+  canEnableAgentdSchedule,
+  readAgentdScheduleDefinition,
+} from "@t3tools/shared/agentdScheduleDraft";
 import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -16,14 +24,24 @@ import type { ProcessRunner } from "../processRunner.ts";
 import { agentdArgs, AgentdArgumentError } from "./agentdCommands.ts";
 import { record, text, UNSUPPORTED, type Output } from "./agentdWorkspaces.ts";
 
-// Automations are Engine's schedules: read with `schedule list` each time. The only action here is
-// `schedule disable`; turning one on is done at a terminal. Nothing about them is kept here.
+// Automations are Engine's schedules: read with `schedule list` each time, acted on with
+// `schedule enable|disable|run|remove`. Nothing about them is kept here.
 
 const isName = Schema.is(AgentdScheduleName);
 const isHandoff = Schema.is(AgentdHandoffId);
 const isArgumentError = Schema.is(AgentdArgumentError);
+const isDigest = Schema.is(AgentdScheduleDigest);
 
+// `schedule --help` names `add` once Engine keeps schedules an agent can draft (libraos/core#1999).
 const REJECTS_SOURCE = /\bflag provided but not defined:\s*-{1,2}source\b/i;
+
+// Engine's words for a digest that no longer matches (`conflict: … is now D1, not D2`).
+const STALE = /\bconflict:.*\bnot [0-9a-f]{6,64}\b|\bchanged since it was read\b/i;
+
+const HAS_ADD = /\|\s*add\b|^\s*(?:usage:\s*\S+\s+schedule\s+)?add\b|\bschedule add\b/m;
+
+export const scheduleCanDraft = (help: Output): boolean =>
+  HAS_ADD.test(help.stdout) || HAS_ADD.test(help.stderr);
 
 /** The whole of stdout as one JSON value, or else its last line that is JSON. */
 function answerOf(stdout: string): unknown {
@@ -60,6 +78,15 @@ function lastRunOf(raw: Record<string, unknown>): AgentdScheduleRun | null {
   };
 }
 
+// What a row lays out itself; each other field of the definition shows under its own name.
+const ROW_FIELDS = new Set(["name", "goal", "cron", "timezone", "where"]);
+// As much of a goal as a row or a draft card shows; Enable never approves more than was shown.
+const MAX_GOAL = 1_000;
+
+// Engine pins no file schedule's definition, so this server pins what its row shows; never sent on.
+const fileDigest = (shown: ReadonlyArray<unknown>): string =>
+  NodeCrypto.createHash("sha256").update(JSON.stringify(shown)).digest("hex");
+
 export function scheduleOf(value: unknown): AgentdSchedule | null {
   const raw = record(value);
   if (raw === null) return null;
@@ -70,27 +97,60 @@ export function scheduleOf(value: unknown): AgentdSchedule | null {
   const where = (raw.where ?? definition.where) === "cloud" ? "cloud" : "local";
   const enabled = typeof raw.enabled === "boolean" ? raw.enabled : raw.state === "enabled";
   const repo = text(raw.repo) ?? text(raw.dir);
+  const listed = record(raw.definition);
+  // An Engine schedule's checkout is part of what it runs; a file schedule's row names its own.
+  const read =
+    listed === null
+      ? null
+      : readAgentdScheduleDefinition(
+          source === "engine" ? { ...listed, repo: raw.dir ?? listed.repo ?? null } : listed,
+          ROW_FIELDS,
+        );
+  const fullGoal = [definition.goal, raw.goal].find((goal) => typeof goal === "string") ?? "";
+  const goal = (fullGoal as string).trim();
+  const whole =
+    goal.length <= MAX_GOAL &&
+    [raw.where, definition.where].every((place) =>
+      [undefined, null, "", "local", "cloud"].includes(place as string | null | undefined),
+    );
+  const problem = text(raw.problem);
+  // Off, a file schedule with a problem is listed as it was last enabled; Enable would take the
+  // file as it is now, which the list does not give.
+  const outdated = source === "file" && !enabled && problem !== null;
+  const shown =
+    read === null || read.problem !== undefined || !whole || outdated ? null : read.fields;
+  const cron = text(raw.cron) ?? text(definition.cron);
+  const timezone = text(raw.timezone) ?? text(definition.timezone);
   return {
     name,
     source,
     where,
     state: text(raw.state) ?? (enabled ? "enabled" : "disabled"),
     enabled,
-    cron: text(raw.cron) ?? text(definition.cron),
-    timezone: text(raw.timezone) ?? text(definition.timezone),
+    cron,
+    timezone,
     nextDue: stamp(raw.next_due) ?? stamp(raw.next_run),
     lastRun: lastRunOf(raw),
     clock: raw.clock === "cloud" ? "cloud" : "local",
     owner: text(raw.owner) ?? text(raw.enabled_by),
-    goal: text(raw.goal) ?? text(definition.goal),
+    goal: goal === "" ? null : goal.slice(0, MAX_GOAL),
     repo: source === "file" ? repo : null,
-    problem: text(raw.problem),
+    problem,
+    digest:
+      source === "file"
+        ? shown === null
+          ? null
+          : fileDigest([name, goal, cron, timezone, where, repo, shown])
+        : typeof raw.digest === "string" && isDigest(raw.digest)
+          ? raw.digest
+          : null,
+    definition: shown,
   };
 }
 
 const LIST_FAILED = "LibraOS Engine couldn’t list your automations.";
 
-export function schedulesOf(list: Output): AgentdSchedules {
+export function schedulesOf(list: Output, help: Output): AgentdSchedules {
   if (list.code !== 0 && UNSUPPORTED.test(list.stderr)) return { state: "engine-too-old" };
   const answer = answerOf(list.stdout);
   const rows = Array.isArray(answer) ? answer : record(answer)?.schedules;
@@ -101,6 +161,7 @@ export function schedulesOf(list: Output): AgentdSchedules {
   return {
     state: "listed",
     schedules: rows.map(scheduleOf).filter((schedule) => schedule !== null),
+    canDraft: scheduleCanDraft(help),
   };
 }
 
@@ -115,24 +176,77 @@ function lastLine(output: string): string | null {
 
 const ACTION_FAILED = "LibraOS Engine didn’t finish the command.";
 
+// Engine refuses enable, disable and run when this server runs inside an agent's session or worker
+// (`schedule.enable is a person's: an agent session or worker cannot do it, …`).
+const PERSON_ONLY = /\bis a person's\b/i;
+const PERSON_ONLY_REFUSED =
+  "Nothing was changed. LibraOS Engine lets only a person turn automations on or off or run them, and this LibraOS Next server was started by an agent. Do it in LibraOS Next started by you, or at your own terminal.";
+
 export function scheduleActionOf(output: Output): AgentdScheduleActionResult {
   const answer = record(answerOf(output.stdout));
   if (output.code !== 0) {
     if (UNSUPPORTED.test(output.stderr) || UNSUPPORTED.test(output.stdout))
       return {
         kind: "error",
-        message: "This LibraOS Engine can’t turn off an automation. Update LibraOS Engine.",
+        message: "This LibraOS Engine can’t do that to an automation. Update LibraOS Engine.",
       };
+    const message =
+      text(record(answer?.error)?.message) ??
+      lastLine(output.stderr) ??
+      lastLine(output.stdout) ??
+      ACTION_FAILED;
+    // Engine's refusal of a digest that is not its definition's any more: nothing was changed.
+    if (STALE.test(message)) return { kind: "stale", message };
+    if (PERSON_ONLY.test(message)) return { kind: "error", message: PERSON_ONLY_REFUSED };
+    return { kind: "error", message };
+  }
+  return { kind: "done", nextDue: stamp(answer?.next_due) ?? stamp(answer?.next_run) };
+}
+
+/** The listed schedule an action names. */
+const listedFor = (
+  listed: Extract<AgentdSchedules, { state: "listed" }>,
+  input: AgentdScheduleActionInput,
+): AgentdSchedule | undefined =>
+  listed.schedules.find(
+    (candidate) =>
+      candidate.name === input.name &&
+      (input.source === "file" || input.repo !== undefined
+        ? candidate.source === "file" && (input.repo === undefined || candidate.repo === input.repo)
+        : candidate.source === "engine"),
+  );
+
+/**
+ * Why a schedule may not be enabled at this digest: it changed since the person read it, or its
+ * definition has a field the shared reader can't show. Engine checks an Engine schedule's again.
+ */
+function enableRefusal(
+  listed: AgentdSchedules,
+  input: AgentdScheduleActionInput,
+): AgentdScheduleActionResult | null {
+  const name = input.name;
+  const stale = {
+    kind: "stale",
+    message: `Automation ${name} changed since you read it.`,
+  } as const;
+  if (listed.state !== "listed")
     return {
       kind: "error",
       message:
-        text(record(answer?.error)?.message) ??
-        lastLine(output.stderr) ??
-        lastLine(output.stdout) ??
-        ACTION_FAILED,
+        listed.state === "failed"
+          ? `Nothing was enabled: ${listed.message}`
+          : "Nothing was enabled: this LibraOS Engine can’t list its automations. Update LibraOS Engine.",
     };
-  }
-  return { kind: "done", nextDue: stamp(answer?.next_due) ?? stamp(answer?.next_run) };
+  const schedule = listedFor(listed, input);
+  if (schedule === undefined || schedule.digest !== (input.digest ?? null)) return stale;
+  // Enabling a file schedule again would take its file as it is now, so one already on is left.
+  if (schedule.enabled) return schedule.source === "file" ? stale : null;
+  if (!canEnableAgentdSchedule(schedule))
+    return {
+      kind: "error",
+      message: `Part of automation ${name} can’t be shown here, so it can’t be enabled here.`,
+    };
+  return null;
 }
 
 export const makeSchedules = ({
@@ -151,43 +265,105 @@ export const makeSchedules = ({
       Effect.orElseSucceed((): Output => ({ stdout: "", stderr: "", code: null })),
     );
   });
+  const list = Effect.fn("AgentdSchedules.list")(function* () {
+    const [listed, help] = yield* Effect.all(
+      [
+        engine(agentdArgs.schedules(), "30 seconds"),
+        engine(agentdArgs.scheduleHelp(), "15 seconds"),
+      ],
+      { concurrency: "unbounded" },
+    );
+    // An Engine before `schedule list --json` prints the same JSON without the flag.
+    const read =
+      listed.code !== 0 && UNSUPPORTED.test(listed.stderr)
+        ? yield* engine(agentdArgs.schedulesBare(), "30 seconds")
+        : listed;
+    return schedulesOf(read, help);
+  });
+  const send = Effect.fn("AgentdSchedules.send")(function* (
+    input: AgentdScheduleActionInput,
+    action: AgentdScheduleActionInput["action"],
+  ) {
+    const argvOf = (which: Parameters<typeof agentdArgs.scheduleAction>[2]) => {
+      try {
+        return agentdArgs.scheduleAction(action, input.name, which);
+      } catch (error) {
+        if (isArgumentError(error)) return error;
+        throw error;
+      }
+    };
+    const fromFile = input.source === "file" || input.repo !== undefined;
+    // A file schedule's digest is this server's own: Engine knows none for it.
+    const argv = argvOf(fromFile ? { repo: input.repo, source: input.source } : input);
+    if (isArgumentError(argv))
+      return { kind: "error", message: argv.message } satisfies AgentdScheduleActionResult;
+    const output = yield* engine(argv, "1 minute");
+    // An Engine without Engine-kept schedules has only file ones and knows no --source. Only a
+    // file schedule is retried unscoped: an Engine one could hit a same-named file.
+    const older =
+      output.code !== 0 && REJECTS_SOURCE.test(output.stderr) && input.source === "file";
+    const plain = older ? argvOf({ repo: input.repo }) : null;
+    if (plain === null || isArgumentError(plain)) return scheduleActionOf(output);
+    return scheduleActionOf(yield* engine(plain, "1 minute"));
+  });
+  /**
+   * Engine reads the file itself, after it was checked here, so its list is read back: it gives what
+   * was enabled, and anything else than the person read is turned off again. A lost answer or a
+   * client that left does not skip that.
+   */
+  const enableFile = Effect.fn("AgentdSchedules.enableFile")(function* (
+    input: AgentdScheduleActionInput,
+  ) {
+    const result = yield* send(input, "enable");
+    const first = yield* list();
+    const after = first.state === "listed" ? first : yield* list();
+    if (after.state === "listed") {
+      const row = listedFor(after, input);
+      if (result.kind !== "done" && !row?.enabled) return result;
+      if (row !== undefined && row.digest === input.digest)
+        return result.kind === "done"
+          ? result
+          : ({ kind: "done", nextDue: row.nextDue } satisfies AgentdScheduleActionResult);
+    }
+    const off = yield* send(input, "disable");
+    if (off.kind !== "done")
+      return {
+        kind: "error",
+        message: `Automation ${input.name} may be on with a definition you haven’t read. Disable it: turning it off again failed: ${off.message}`,
+      } satisfies AgentdScheduleActionResult;
+    if (after.state !== "listed")
+      return {
+        kind: "error",
+        message: `LibraOS Engine didn’t say what it enabled, so automation ${input.name} was turned off again. Try again.`,
+      } satisfies AgentdScheduleActionResult;
+    return {
+      kind: "stale",
+      message: `Automation ${input.name} changed since you read it.`,
+    } satisfies AgentdScheduleActionResult;
+  }, Effect.uninterruptible);
   return {
-    list: Effect.fn("AgentdSchedules.list")(function* () {
-      const listed = yield* engine(agentdArgs.schedules(), "30 seconds");
-      // An Engine before `schedule list --json` prints the same JSON without the flag.
-      const list =
-        listed.code !== 0 && UNSUPPORTED.test(listed.stderr)
-          ? yield* engine(agentdArgs.schedulesBare(), "30 seconds")
-          : listed;
-      return schedulesOf(list);
-    }),
-    /** A person's click only, and only Disable: no client can turn an automation on through it. */
+    list,
+    /** A person's click only: no agent or MCP tool reaches this. */
     act: Effect.fn("AgentdSchedules.act")(function* (input: AgentdScheduleActionInput) {
-      // The contract allows only disable; this holds even for a caller that skips decoding.
-      if ((input.action as string) !== "disable")
+      if (input.action === "remove" && (input.source === "file" || input.repo !== undefined))
         return {
           kind: "error",
-          message: "Only Disable is done from LibraOS Next. Use libraos-engine in a terminal.",
+          message: "A schedule from .agentd/tasks.toml is removed by editing that file.",
         } satisfies AgentdScheduleActionResult;
-      const argvOf = (which: Parameters<typeof agentdArgs.scheduleDisable>[1]) => {
-        try {
-          return agentdArgs.scheduleDisable(input.name, which);
-        } catch (error) {
-          if (isArgumentError(error)) return error;
-          throw error;
-        }
-      };
-      const argv = argvOf(input);
-      if (isArgumentError(argv))
-        return { kind: "error", message: argv.message } satisfies AgentdScheduleActionResult;
-      const output = yield* engine(argv, "1 minute");
-      // An Engine without Engine-kept schedules has only file ones and knows no --source. Only a
-      // file schedule is retried unscoped: an Engine one could hit a same-named file one.
-      const older =
-        output.code !== 0 && REJECTS_SOURCE.test(output.stderr) && input.source === "file";
-      const plain = older ? argvOf({ repo: input.repo }) : null;
-      if (plain === null || isArgumentError(plain)) return scheduleActionOf(output);
-      return scheduleActionOf(yield* engine(plain, "1 minute"));
+      const fromFile = input.source === "file" || input.repo !== undefined;
+      // Enable and remove act only on the definition the person confirmed.
+      if ((input.action === "enable" || input.action === "remove") && !fromFile)
+        if (input.digest === undefined)
+          return {
+            kind: "error",
+            message: "LibraOS Engine didn’t say which version of this automation it keeps.",
+          } satisfies AgentdScheduleActionResult;
+      if (input.action === "enable") {
+        const refusal = enableRefusal(yield* list(), input);
+        if (refusal !== null) return refusal;
+      }
+      if (input.action === "enable" && fromFile) return yield* enableFile(input);
+      return yield* send(input, input.action);
     }),
   };
 };

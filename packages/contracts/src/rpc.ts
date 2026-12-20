@@ -605,6 +605,8 @@ import {
   LibraosTeamBillingOnlyInput,
   LibraosTeamBillingOnlyResult,
   LibraosTeamIdInput,
+  LibraosTeamInviteByLinkInput,
+  LibraosTeamInviteByLinkResult,
   LibraosTeamInviteInput,
   LibraosTeamInviteResult,
   LibraosTeamMemberLimitInput,
@@ -1111,6 +1113,7 @@ export const WS_METHODS = {
   libraosGatewayTeamRemoveMember: "libraosGateway.teamRemoveMember",
   libraosGatewayTeamSetMemberLimit: "libraosGateway.teamSetMemberLimit",
   libraosGatewayTeamSetBillingOnly: "libraosGateway.teamSetBillingOnly",
+  libraosGatewayTeamSetInviteByLink: "libraosGateway.teamSetInviteByLink",
   libraosGatewaySwitchTeam: "libraosGateway.switchTeam",
   libraosGatewayNewTeam: "libraosGateway.newTeam",
   relayHostStatus: "relayHost.status",
@@ -3869,6 +3872,15 @@ const WsLibraosGatewayTeamSetBillingOnlyRpc = Rpc.make(
   },
 );
 
+const WsLibraosGatewayTeamSetInviteByLinkRpc = Rpc.make(
+  WS_METHODS.libraosGatewayTeamSetInviteByLink,
+  {
+    payload: LibraosTeamInviteByLinkInput,
+    success: LibraosTeamInviteByLinkResult,
+    error: LibraosGatewayRpcError,
+  },
+);
+
 // Replaces the connected key with one for the chosen account; Console revokes the old one.
 const WsLibraosGatewaySwitchTeamRpc = Rpc.make(WS_METHODS.libraosGatewaySwitchTeam, {
   payload: LibraosTeamSwitchInput,
@@ -4263,6 +4275,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsLibraosGatewayTeamRemoveMemberRpc,
   WsLibraosGatewayTeamSetMemberLimitRpc,
   WsLibraosGatewayTeamSetBillingOnlyRpc,
+  WsLibraosGatewayTeamSetInviteByLinkRpc,
   WsLibraosGatewaySwitchTeamRpc,
   WsLibraosGatewayNewTeamRpc,
   WsRelayHostStatusRpc,

@@ -1,6 +1,20 @@
 {
   "customNotices": [
     {
+      "bundles": ["desktop"],
+      "license": "Apache-2.0",
+      "name": "OpenAI Codex",
+      "noticeFile": "agentd/third-party/codex/LICENSE",
+      "sourceUrl": "https://github.com/openai/codex"
+    },
+    {
+      "bundles": ["desktop"],
+      "license": "GPL-2.0-only",
+      "name": "Git for Windows (Windows app only)",
+      "noticeFile": "agentd/third-party/git-for-windows/LICENSE",
+      "sourceUrl": "https://github.com/git-for-windows/git/tree/v2.56.1.windows.2"
+    },
+    {
       "bundles": ["desktop", "mobile"],
       "license": "MIT",
       "name": "Apple Speech engine (adapted from @react-native-ai/apple)",

@@ -83,6 +83,10 @@ import {
   agentdHandoffOffersEqual,
   type AgentdHandoffOffer,
 } from "@t3tools/shared/agentdHandoffOffer";
+import {
+  agentdScheduleDraftsEqual,
+  type AgentdScheduleDraft,
+} from "@t3tools/shared/agentdScheduleDraft";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -105,7 +109,8 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
     entry.kind === "html-render" ||
     entry.kind === "mcp-app" ||
     entry.kind === "sent-message" ||
-    entry.kind === "agentd-task"
+    entry.kind === "agentd-task" ||
+    entry.kind === "agentd-schedule"
   ) {
     return entry.runId;
   }
@@ -741,6 +746,12 @@ type MessagesTimelineRowContent =
       offer: AgentdHandoffOffer;
     }
   | {
+      kind: "agentd-schedule";
+      id: string;
+      createdAt: string;
+      draft: AgentdScheduleDraft;
+    }
+  | {
       kind: "mcp-app";
       id: string;
       createdAt: string;
@@ -929,6 +940,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       entry.kind === "agentd-task" ||
+      entry.kind === "agentd-schedule" ||
       timelineEntryIsPersistentResourceCard(entry) ||
       liveSubagentEntryIds.has(entry.id) ||
       (entry.kind === "work" && entry.entry.itemType === "system_notice")
@@ -2495,6 +2507,17 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "agentd-schedule") {
+      nextRows.push({
+        kind: "agentd-schedule",
+        id: timelineEntry.id,
+        historyEndOrdinal: timelineEntry.historyOrdinal,
+        createdAt: timelineEntry.createdAt,
+        draft: timelineEntry.draft,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "mcp-app") {
       nextRows.push({
         kind: "mcp-app",
@@ -3141,6 +3164,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "agentd-task": {
       const bt = b as typeof a;
       return a.createdAt === bt.createdAt && agentdHandoffOffersEqual(a.offer, bt.offer);
+    }
+
+    case "agentd-schedule": {
+      const bs = b as typeof a;
+      return a.createdAt === bs.createdAt && agentdScheduleDraftsEqual(a.draft, bs.draft);
     }
 
     case "mcp-app": {

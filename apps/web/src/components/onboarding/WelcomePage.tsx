@@ -112,6 +112,7 @@ import { formatRelativeTime } from "../../timestampFormat";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { WelcomeLibraosRow } from "../agentd/WelcomeLibraosRow";
 import { WelcomeChatSetup, WelcomeRoleQuestion } from "../agentd/WelcomeSetupPath";
+import { WelcomeSetupSteps } from "../agentd/WelcomeSetupSteps";
 import { ConnectEndpointScreen } from "./ConnectEndpointScreen";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -417,6 +418,11 @@ export function WelcomePage({
                         <T>Change your field</T>
                       </button>
                     </div>
+                    <WelcomeSetupSteps
+                      environmentId={environmentId}
+                      agentReady={agentReady}
+                      agentsId={agentsId}
+                    />
                     <div className="mt-7 flex justify-center">
                       <Button
                         ref={continueRef}

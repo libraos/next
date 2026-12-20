@@ -161,6 +161,7 @@ export function useLibraosTeamCommands(environmentId: EnvironmentId | null) {
   const removeMember = useAtomCommand(libraosTeamCommands.teamRemoveMember, options);
   const setMemberLimit = useAtomCommand(libraosTeamCommands.teamSetMemberLimit, options);
   const setBillingOnly = useAtomCommand(libraosTeamCommands.teamSetBillingOnly, options);
+  const setInviteByLink = useAtomCommand(libraosTeamCommands.teamSetInviteByLink, options);
   const run = async <A>(
     call: (environmentId: EnvironmentId) => Promise<AtomCommandResult<A, unknown>>,
   ): Promise<{ readonly value: A } | { readonly error: string; readonly code: string | null }> => {
@@ -181,6 +182,8 @@ export function useLibraosTeamCommands(environmentId: EnvironmentId | null) {
       run((id) => setMemberLimit({ environmentId: id, input: { id: personId, limitPercent } })),
     setBillingOnly: (billingOnly: boolean, confirmExtraSeat: boolean) =>
       run((id) => setBillingOnly({ environmentId: id, input: { billingOnly, confirmExtraSeat } })),
+    setInviteByLink: (inviteByLink: boolean) =>
+      run((id) => setInviteByLink({ environmentId: id, input: { inviteByLink } })),
   };
 }
 

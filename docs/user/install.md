@@ -198,6 +198,11 @@ to that environment's machine, even when you connect from another computer.
 
 Provider CLIs must be on the server's `PATH`. If LibraOS Next cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.
+The desktop app carries its own Codex for [gateways](./welcome-page.md#api-keys-and-gateways),
+used when none is on `PATH`.
+
+The Windows app also carries Git, used when the machine has none. It is set up in the background the
+first time the app starts, and a Git you install yourself is used instead.
 Cursor's executable is `cursor-agent`, although its login command is
 `agent login`. Codex connected through ChatGPT and Antigravity can use their
 managed runtimes without a `PATH` entry.

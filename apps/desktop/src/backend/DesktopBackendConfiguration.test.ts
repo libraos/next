@@ -697,6 +697,41 @@ describe("DesktopBackendConfiguration", () => {
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  it.effect("points the backend at the Codex and Git archives only when the app carries them", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-desktop-backend-config-test-",
+      });
+      const codex = path.join(baseDir, "codex", "codex-package.tar.gz");
+      const git = path.join(baseDir, "git", "portable-git.7z");
+      const resolved = Effect.gen(function* () {
+        const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
+        const { env } = yield* configuration.resolvePrimary;
+        return [env.LIBRAOS_NEXT_CODEX_ARCHIVE, env.LIBRAOS_NEXT_GIT_ARCHIVE];
+      }).pipe(
+        Effect.provide(
+          layerBackendConfiguration().pipe(
+            Layer.provideMerge(layerServerExposure),
+            Layer.provideMerge(DesktopAppSettings.layerTest()),
+            Layer.provideMerge(DesktopWslServerTree.layerTest()),
+            Layer.provideMerge(DesktopWslEnvironment.layerTest()),
+            Layer.provideMerge(
+              layerEnvironment(baseDir, { isPackaged: true, resourcesPath: baseDir }),
+            ),
+          ),
+        ),
+      );
+      assert.deepEqual(yield* resolved, [undefined, undefined]);
+      for (const archive of [codex, git]) {
+        yield* fileSystem.makeDirectory(path.dirname(archive), { recursive: true });
+        yield* fileSystem.writeFileString(archive, "packed");
+      }
+      assert.deepEqual(yield* resolved, [codex, git]);
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
   it("resolvePrimaryLabel is runSync-safe against the real WSL availability probe", async () => {
     // oxlint-disable-next-line t3code/no-manual-effect-runtime-in-tests -- This test intentionally replicates the sync IPC handler's runSync path to catch a regression to async-only resolution; it.effect would mask it.
     const runtime = ManagedRuntime.make(

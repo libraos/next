@@ -20,7 +20,10 @@ import { summarizeToolGroup } from "./presentation.ts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { ENGINE_SCHEDULE_DRAFT } from "@t3tools/shared/testing/agentdSchedules";
+
 import {
+  agentdScheduleDraftOfActivityGroup,
   buildThreadFeed,
   createWorkRowCopyCoordinator,
   formatItemCopyText,
@@ -76,6 +79,35 @@ it("shows a captured MCP app for a failed deferred write", () => {
     { type: "activity-group" },
     { type: "mcp-app", app: mcpApp },
   ]);
+});
+
+it("stands an agent's schedule_draft alone as its card; text that only names it is no draft", () => {
+  const draft: OrchestrationV2TurnItem = {
+    ...base("draft", "2026-12-17T00:00:00.000Z", 1),
+    type: "dynamic_tool",
+    toolName: "mcp__agentd__schedule_draft",
+    input: { name: "weekday-deps" },
+    output: [{ type: "text", text: JSON.stringify(ENGINE_SCHEDULE_DRAFT) }],
+  };
+  // The same answer printed by a shell or said by the agent draws no card.
+  const echoed: OrchestrationV2TurnItem = {
+    ...base("echo", "2026-12-17T00:00:01.000Z", 2),
+    type: "dynamic_tool",
+    toolName: "bash",
+    input: { command: "cat draft.json" },
+    output: [{ type: "text", text: JSON.stringify(ENGINE_SCHEDULE_DRAFT) }],
+  };
+  const groups = buildThreadFeed([projected(draft, 0), projected(echoed, 1)]).flatMap((entry) =>
+    entry.type === "activity-group" ? [entry] : [],
+  );
+  expect(groups).toHaveLength(2);
+  expect(agentdScheduleDraftOfActivityGroup(groups[0]!)).toMatchObject({
+    name: "weekday-deps",
+    digest: "3298b4d4aa70",
+    next: ["2026-12-17T08:00:00Z", "2026-12-18T08:00:00Z", "2026-12-21T08:00:00Z"],
+  });
+  expect(groups[0]!.activities[0]?.prominent).toBe(true);
+  expect(agentdScheduleDraftOfActivityGroup(groups[1]!)).toBeUndefined();
 });
 
 it("keeps an MCP app call's tool activity beside its app card", () => {

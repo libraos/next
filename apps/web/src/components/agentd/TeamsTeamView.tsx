@@ -15,6 +15,7 @@ import { useLibraosTeam, useLibraosTeamCommands } from "../../lib/libraosTeamsSt
 import { cn } from "../../lib/utils";
 import { SettingsSection } from "../settings/settingsLayout";
 import { Alert, AlertDescription } from "../ui/alert";
+import { Badge } from "../ui/badge";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -32,6 +33,7 @@ import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import { isPersonalAccount, managesTeam } from "./libraosTeams.logic";
 import { TeamInviteDialog } from "./TeamInviteDialog";
+import { InviteByLinkSetting } from "./TeamInviteLinks";
 import { useLibraosTeamWords } from "./useLibraosTeamWords";
 
 /**
@@ -108,6 +110,10 @@ export function TeamsTeamView({
         </Alert>
       ) : null}
       <SeatsCard team={data} owner={owner} onInvite={() => onInviteOpenChange(true)} />
+      {/* A Console without the setting (before libraos/cloud#886) has nothing to show here. */}
+      {owner && data.inviteByLink !== undefined ? (
+        <InviteByLinkSetting environmentId={environmentId} saved={data.inviteByLink} />
+      ) : null}
       {owner ? <YourSeatCard environmentId={environmentId} account={account} team={data} /> : null}
       <PeopleList
         environmentId={environmentId}
@@ -119,6 +125,7 @@ export function TeamsTeamView({
         <TeamInviteDialog
           environmentId={environmentId}
           team={account.name}
+          byLink={data.inviteByLink === true}
           open={inviteOpen}
           onOpenChange={onInviteOpenChange}
         />
@@ -336,6 +343,16 @@ function PeopleList({
               <span className="ms-2 text-xs">
                 {gt`Invited as ${{ role: words.roleOf(invite.role) }}`}
               </span>
+              {owner && invite.byLink ? (
+                <Badge
+                  className="ms-2"
+                  variant="outline"
+                  size="sm"
+                  title={gt`Sent as a link, not by email. To replace a lost link, invite this address again: the old link stops working.`}
+                >
+                  {gt({ context: "marks an invite sent as a link instead of by email" })`Link`}
+                </Badge>
+              ) : null}
             </span>
             {owner ? (
               <Button size="xs" variant="ghost" onClick={() => void revoke(invite.id)}>

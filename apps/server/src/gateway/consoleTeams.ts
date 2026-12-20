@@ -1,4 +1,5 @@
 import {
+  LIBRAOS_CLOUD_ORIGIN,
   LibraosGatewayError,
   type LibraosNewTeam,
   type LibraosTeam,
@@ -7,6 +8,7 @@ import {
   type LibraosTeamBillingOnlyResult,
   type LibraosTeamGroup,
   type LibraosTeamInvite,
+  type LibraosTeamInviteByLinkResult,
   type LibraosTeamInviteEffect,
   type LibraosTeamInviteInput,
   type LibraosTeamInviteResult,
@@ -14,6 +16,7 @@ import {
   type LibraosTeamPerson,
   type LibraosTeamRole,
   type LibraosTeamSeats,
+  type LibraosTeamSentInvite,
   type LibraosTeamStatus,
   type LibraosTeamSummaryRow,
   type LibraosTeamsSummary,
@@ -21,6 +24,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
+import { consolePageUrl } from "./consoleOrigin.ts";
 import { cloudRefusal, cloudSaid } from "./deviceSignIn.ts";
 
 // Console's team API for Next's key (libraos/cloud#864): the person's accounts, All teams, the
@@ -173,6 +177,17 @@ function parseInvite(value: unknown): LibraosTeamInvite | null {
     email,
     role: ROLES[text(value.role)] === "viewer" ? "viewer" : "member",
     expiresAt: text(value.expires_at),
+    byLink: value.by_link === true,
+  };
+}
+
+/** A sent invite; a link-mode one carries its join link, a page of Console's (libraos/cloud#886). */
+function parseSentInvite(value: unknown, origin: string): LibraosTeamSentInvite | null {
+  const invite = parseInvite(value);
+  if (invite === null || !isRecord(value)) return null;
+  return {
+    ...invite,
+    inviteUrl: invite.byLink ? consolePageUrl(value.invite_url, origin) : null,
   };
 }
 
@@ -199,12 +214,14 @@ function readTeamAnswer(status: number, body: unknown): TeamAnswer {
     if (account === null) return { team: null };
     const list = <A>(value: unknown, parse: (item: unknown) => A | null): A[] =>
       Array.isArray(value) ? value.flatMap((item) => parse(item) ?? []) : [];
+    const inviteByLink = isRecord(body.account) ? body.account.invite_by_link : undefined;
     return {
       team: {
         account,
         seats: parseSeats(body.seats),
         people: list(body.people, parsePerson),
         invites: list(body.invites, parseInvite),
+        ...(typeof inviteByLink === "boolean" ? { inviteByLink } : {}),
       },
     };
   }
@@ -237,11 +254,12 @@ function readInviteAnswer(
   status: number,
   body: unknown,
   input: LibraosTeamInviteInput,
+  origin: string,
 ): LibraosTeamInviteResult | LibraosGatewayError {
   if (!ok(status)) return teamFailure(status, body, "send the invites");
   const answer = isRecord(body) ? body : {};
   const sent = Array.isArray(answer.invites)
-    ? answer.invites.flatMap((invite) => parseInvite(invite) ?? [])
+    ? answer.invites.flatMap((invite) => parseSentInvite(invite, origin) ?? [])
     : [];
   const refused = Array.isArray(answer.refused)
     ? answer.refused.flatMap((entry) =>
@@ -315,8 +333,11 @@ const failIfError = <A>(read: A | LibraosGatewayError): Effect.Effect<A, Libraos
   isGatewayError(read) ? Effect.fail(read) : Effect.succeed(read as A);
 const path = (prefix: string, id: string) => `${prefix}/${encodeURIComponent(id)}`;
 
-/** The team API over `send`; LibraosGateway sends with the connected key. */
-export function consoleTeamsClient(send: ConsoleSend) {
+/**
+ * The team API over `send`; LibraosGateway sends with the connected key to Console at `origin`,
+ * whose own http:// links a development Console answers are accepted with its https ones.
+ */
+export function consoleTeamsClient(send: ConsoleSend, origin: string = LIBRAOS_CLOUD_ORIGIN) {
   const write = (method: "POST" | "PATCH" | "DELETE", route: string, body: unknown, what: string) =>
     send(method, route, body).pipe(
       Effect.flatMap((answer) =>
@@ -352,7 +373,7 @@ export function consoleTeamsClient(send: ConsoleSend) {
         dry_run: input.dryRun,
         confirm_extra_seat: input.confirmExtraSeat,
       }).pipe(
-        Effect.map((answer) => readInviteAnswer(answer.status, answer.body, input)),
+        Effect.map((answer) => readInviteAnswer(answer.status, answer.body, input, origin)),
         Effect.flatMap(failIfError),
       ),
     revokeInvite: (id: string) =>
@@ -388,6 +409,21 @@ export function consoleTeamsClient(send: ConsoleSend) {
             isRecord(body) && typeof body.billing_only === "boolean"
               ? body.billing_only
               : billingOnly,
+        })),
+      ),
+    // Same route and refusals as billing_only: owner only, a Member or Viewer refused.
+    setInviteByLink: (inviteByLink: boolean) =>
+      write(
+        "PATCH",
+        "/v1/account/settings",
+        { invite_by_link: inviteByLink },
+        "change how invites are sent",
+      ).pipe(
+        Effect.map((body): LibraosTeamInviteByLinkResult => ({
+          inviteByLink:
+            isRecord(body) && typeof body.invite_by_link === "boolean"
+              ? body.invite_by_link
+              : inviteByLink,
         })),
       ),
     switchTo: (accountId: string) =>

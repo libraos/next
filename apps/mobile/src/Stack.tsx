@@ -83,6 +83,7 @@ import {
 import { McpAppFullscreenScreen } from "./features/threads/McpAppFullscreenScreen";
 import { ConnectionsRouteScreen } from "./features/connection/ConnectionsRouteScreen";
 import { EngineRouteScreen } from "./features/engine/EngineRouteScreen";
+import { EngineTaskRouteScreen } from "./features/engine/EngineTaskScreen";
 import { ConnectionsNewRouteScreen } from "./features/connection/ConnectionsNewRouteScreen";
 import { AddProjectDestinationRoute } from "./features/projects/AddProjectDestinationRoute";
 import {
@@ -181,6 +182,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsEnvironments: msg("Environments"),
   SettingsEnvironmentDetail: msg("Environment"),
   SettingsEngine: "LibraOS Engine",
+  SettingsEngineTask: msg("Task"),
   SettingsEnvironmentNewThreads: msg("Threads"),
   SettingsEnvironmentSourceControl: msg("Source control & issues"),
   SettingsSourceControlProvider: msg({
@@ -269,6 +271,11 @@ const SETTINGS_SCREENS = {
   SettingsEngine: createNativeStackScreen({
     screen: EngineRouteScreen,
     linking: "settings/engine/:environmentId",
+    options: settingsPage(),
+  }),
+  SettingsEngineTask: createNativeStackScreen({
+    screen: EngineTaskRouteScreen,
+    linking: "settings/engine/:environmentId/task/:id",
     options: settingsPage(),
   }),
   // Old links to New threads and Agent behavior open Threads, which absorbed them.

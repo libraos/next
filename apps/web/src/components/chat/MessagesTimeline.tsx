@@ -150,6 +150,7 @@ import {
   McpAppTimelineRow,
 } from "./TimelineAssistantRows";
 import { ThreadTaskTimelineRow } from "../agentd/ThreadTaskCard";
+import { ScheduleDraftTimelineRow } from "../agentd/ScheduleDraftCard";
 import { V2EventTimelineRow } from "./TimelineV2EventRow";
 import { startTimelinePositionRestore } from "./useTimelinePositionRestore";
 import {
@@ -1980,6 +1981,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "sent-message" ||
                   row.kind === "mcp-app" ||
                   row.kind === "agentd-task" ||
+                  row.kind === "agentd-schedule" ||
                   row.kind === "viewed-images"
                 ? "pb-2"
                 : "pb-4",
@@ -2033,6 +2035,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "agentd-task" ? <ThreadTaskTimelineRow row={row} /> : null}
+      {row.kind === "agentd-schedule" ? <ScheduleDraftTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}

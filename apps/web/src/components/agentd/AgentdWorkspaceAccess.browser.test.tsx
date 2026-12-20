@@ -33,8 +33,16 @@ vi.mock("~/lib/agentdState", async () => {
       workspacePorts: {},
       workspaceMachine: { permissionAtom: () => allowed },
     },
+    useAgentdWorkspaces: () => ({ data: undefined }),
   };
 });
+// Signed out of LibraOS, so the routes cleanup asks Engine about no workspaces.
+vi.mock(import("~/lib/libraosGatewayState"), async (original) => ({
+  ...(await original()),
+  useLibraosGateway: (() => ({ environmentId: null, data: undefined })) as never,
+}));
+// The routes cleanup also mounts the LibraOS key keeper; its cases are in ChatView.cloudGateway.
+vi.mock("./cloudGateway", () => ({ CloudGatewayKeeper: () => null }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
 vi.mock("~/connection/onboarding", () => ({ connectPairing: {} }));
 vi.mock("~/connection/catalog", () => ({ environmentCatalog: { removeRoute: {} } }));
@@ -431,6 +439,41 @@ it("offers Disconnect for a saved workspace, shows Disconnecting until LibraOS c
   await vi.advanceTimersByTimeAsync(10_000);
   await expect.element(page.getByRole("button", { name: /Disconnect/ })).not.toBeInTheDocument();
   expect(fake.run).toHaveBeenCalledWith(REMOVED_ROUTE);
+});
+
+it("says which key to revoke in Console when Disconnect left the workspace's key working", async () => {
+  using _bridge = desktop();
+  const key = "LibraOS Next in workspace dev";
+  setup([
+    {
+      kind: "disconnected",
+      name: "dev",
+      environmentId: "env-ws",
+      relayHostId: RELAY_HOST_ID,
+      gatewayKeyLeft: key,
+    },
+  ]);
+  let status: Record<string, unknown> = { environmentId: "env-ws", relayHostId: RELAY_HOST_ID };
+  withStatus(() => status);
+  await using screen = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  // The workspace is disconnected all the same; the key is named until it is revoked.
+  await expect.element(page.getByRole("button", { name: "Connect as machine" })).toBeVisible();
+  expect(fake.run).toHaveBeenCalledWith(REMOVED_ROUTE);
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent(
+      `LibraOS didn’t revoke the key “${key}” that workspace dev was given, so it still works. Revoke it on the API keys page in LibraOS Console. Open API keys`,
+    );
+  await expect
+    .element(page.getByRole("link", { name: "Open API keys" }))
+    .toHaveAttribute("href", expect.stringMatching(/\/api-keys$/));
+
+  // The row read again later, as after a restart of this app, still says so.
+  status = { environmentId: null, gatewayKeyLeft: key };
+  await screen.unmount();
+  await using _again = await render(<AgentdWorkspaceAccess environmentId={here} name="dev" />);
+  await expect.element(page.getByRole("link", { name: "Open API keys" })).toBeVisible();
 });
 
 it("removes a confirmed workspace's relay route the server kept while the app was closed", async () => {

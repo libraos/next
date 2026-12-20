@@ -4,14 +4,23 @@ import * as Effect from "effect/Effect";
 
 import { type ConsoleSend, consoleTeamsClient } from "./consoleTeams.ts";
 
+const isInviteByLink = (body: unknown): body is { invite_by_link: boolean } =>
+  typeof body === "object" && body !== null && "invite_by_link" in body;
+
 // A fake Console with the team API of libraos/cloud#864, as its handlers answer: an investor who
 // manages Acme (billing only), has a seat nowhere and views Beta, with Acme's people and invites.
 function fakeConsole(
-  options: { readonly flatSeats?: boolean; readonly canOpenTeam?: boolean } = {},
+  options: {
+    readonly flatSeats?: boolean;
+    readonly canOpenTeam?: boolean;
+    /** The Team's invite_by_link (libraos/cloud#886); left out as an older Console does. */
+    readonly inviteByLink?: boolean;
+  } = {},
 ) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   const limits = new Map<string, number>([["m_ann", 20]]);
   let billingOnly = true;
+  let inviteByLink = options.inviteByLink;
   const account = (id: string, name: string, role: string, kind: string) => ({
     account_id: id,
     name,
@@ -71,7 +80,11 @@ function fakeConsole(
         return {
           status: 200,
           body: {
-            account: { ...accounts[1], current: true },
+            account: {
+              ...accounts[1],
+              current: true,
+              ...(inviteByLink === undefined ? {} : { invite_by_link: inviteByLink }),
+            },
             seats: {
               used: 1,
               included: options.flatSeats === false ? undefined : 3,
@@ -97,6 +110,17 @@ function fakeConsole(
                 role: "observer",
                 expires_at: "2027-01-01T00:00:00Z",
               },
+              ...(inviteByLink === undefined
+                ? []
+                : [
+                    {
+                      id: "inv_9",
+                      email: "dee@example.com",
+                      role: "member",
+                      expires_at: "2027-01-01T00:00:00Z",
+                      by_link: true,
+                    },
+                  ]),
             ],
           },
         };
@@ -124,6 +148,14 @@ function fakeConsole(
                       email,
                       role: "observer",
                       expires_at: "2027-01-01T00:00:00Z",
+                      ...(inviteByLink === true
+                        ? {
+                            by_link: true,
+                            invite_url: email.startsWith("http")
+                              ? "http://evil.example/join/x"
+                              : `https://console.libraos.com/team/join?token=tok_${i}`,
+                          }
+                        : { by_link: false }),
                     })),
                     refused: [],
                   }),
@@ -162,6 +194,11 @@ function fakeConsole(
       }
       if (method === "DELETE" && path === "/v1/team/invites/inv_1") {
         return { status: 200, body: { revoked: "inv_1" } };
+      }
+      if (method === "PATCH" && path === "/v1/account/settings" && isInviteByLink(body)) {
+        if (inviteByLink === undefined) return refuse(400, "invalid_setting", "Unknown setting.");
+        inviteByLink = body.invite_by_link;
+        return { status: 200, body: { invite_by_link: inviteByLink } };
       }
       if (method === "PATCH" && path === "/v1/account/settings") {
         const input = body as { billing_only: boolean; confirm_extra_seat: boolean };
@@ -479,6 +516,101 @@ it.effect("opens a new team at Stripe's checkout, or says why not", () =>
       notOnTeam.message,
       "New teams are part of Team. Upgrade your account to Team, then open the team.",
     );
+  }),
+);
+
+it.effect(
+  "Generate invite links: read from the account, changed by its owner, absent before it",
+  () =>
+    Effect.gen(function* () {
+      // A Console from before libraos/cloud#886 says nothing, and its invites are all emailed.
+      const older = yield* fakeConsole().client.team;
+      assert.notProperty(older, "inviteByLink");
+      assert.isFalse(older?.invites[0]?.byLink);
+
+      const { client, calls } = fakeConsole({ inviteByLink: false });
+      const team = yield* client.team;
+      assert.isFalse(team?.inviteByLink);
+      assert.deepStrictEqual(
+        team?.invites.map((invite) => [invite.email, invite.byLink]),
+        [
+          ["cy@example.com", false],
+          ["dee@example.com", true],
+        ],
+      );
+      assert.deepStrictEqual(yield* client.setInviteByLink(true), { inviteByLink: true });
+      assert.deepStrictEqual(calls.at(-1), {
+        method: "PATCH",
+        path: "/v1/account/settings",
+        body: { invite_by_link: true },
+      });
+      assert.isTrue((yield* client.team)?.inviteByLink);
+
+      // Refused as billing_only is: Console's code and words for a Member or Viewer.
+      const viewer = consoleTeamsClient(() =>
+        Effect.succeed({
+          status: 403,
+          body: { code: "viewer_read_only", message: "You're a Viewer.", action: "" },
+        }),
+      );
+      const refused = yield* Effect.flip(viewer.setInviteByLink(true));
+      assert.strictEqual(refused.code, "viewer_read_only");
+      assert.strictEqual(refused.message, "You're a Viewer.");
+    }),
+);
+
+it.effect("a link-mode invite carries its join link once; an emailed one carries none", () =>
+  Effect.gen(function* () {
+    const invite = (emails: string[]) => ({
+      emails,
+      role: "viewer" as const,
+      dryRun: false,
+      confirmExtraSeat: false,
+    });
+    const linked = yield* fakeConsole({ inviteByLink: true }).client.invite(
+      invite(["a@x.com", "b@x.com"]),
+    );
+    assert.deepStrictEqual(
+      linked.sent.map((sent) => [sent.email, sent.byLink, sent.inviteUrl]),
+      [
+        ["a@x.com", true, "https://console.libraos.com/team/join?token=tok_0"],
+        ["b@x.com", true, "https://console.libraos.com/team/join?token=tok_1"],
+      ],
+    );
+    // A link that is neither https nor the Console's own is not passed on.
+    const odd = yield* fakeConsole({ inviteByLink: true }).client.invite(invite(["http@x.com"]));
+    assert.deepStrictEqual(
+      odd.sent.map((sent) => [sent.byLink, sent.inviteUrl]),
+      [[true, null]],
+    );
+    const emailed = yield* fakeConsole({ inviteByLink: false }).client.invite(invite(["c@x.com"]));
+    assert.deepStrictEqual(
+      emailed.sent.map((sent) => [sent.byLink, sent.inviteUrl]),
+      [[false, null]],
+    );
+
+    // A development Console on this machine answers its own http:// links.
+    const local = consoleTeamsClient(
+      () =>
+        Effect.succeed({
+          status: 200,
+          body: {
+            effect: {},
+            invites: [
+              {
+                id: "inv_1",
+                email: "d@x.com",
+                role: "member",
+                by_link: true,
+                invite_url: "http://localhost:8080/team/join?token=tok_d",
+              },
+            ],
+          },
+        }),
+      "http://localhost:8080",
+    );
+    const sent = yield* local.invite({ ...invite(["d@x.com"]), role: "member" });
+    assert.strictEqual(sent.sent[0]?.inviteUrl, "http://localhost:8080/team/join?token=tok_d");
   }),
 );
 

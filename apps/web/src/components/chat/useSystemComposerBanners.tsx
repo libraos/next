@@ -16,6 +16,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
 import { RelayRefusalHeadline } from "../agentd/relay/RelayRefusalHeadline";
+import { type CloudMachine, useReplacesUnavailableBanner, wakeIfSaved } from "../agentd/cloudWake";
 import { isDesktopLocalConnectionTarget } from "../../connection/desktopLocal";
 import {
   useEnvironmentDisconnectDelay,
@@ -53,6 +54,8 @@ interface SystemComposerBannersInput {
   readonly hasMultipleRegisteredEnvironments: boolean;
   readonly automaticEnvironment: boolean;
   readonly autoUpdateEnvironments: ReadonlyArray<EnvironmentPresentation>;
+  /** The offline machine's Cloud workspace: a saved one has its own banner, and Retry wakes it. */
+  readonly cloudMachine: CloudMachine | null;
 }
 
 /**
@@ -69,6 +72,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     hasMultipleRegisteredEnvironments,
     automaticEnvironment,
     autoUpdateEnvironments,
+    cloudMachine,
   } = input;
   const gt = useGT();
   const messages = useMessages();
@@ -90,7 +94,10 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     activeReconnectingEnvironmentId,
     ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
   );
+  const cloudBannerShown = useReplacesUnavailableBanner(cloudMachine);
   const handleReconnectActiveEnvironment = async (environmentId: EnvironmentId) => {
+    // A Cloud workspace's machine retries as any other, and is woken once the gateway says saved.
+    if (cloudMachine?.environmentId === environmentId) void wakeIfSaved(cloudMachine);
     // A retry does nothing while the environment is switched off.
     const result =
       activeEnvironment?.entry.enabled === false
@@ -199,7 +206,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     const showUnavailableBanner =
       activeEnvironmentUnavailableState !== null &&
       unavailableConnection !== null &&
-      !suppressUnavailableBanner;
+      !suppressUnavailableBanner &&
+      !cloudBannerShown;
     if (showUnavailableBanner) {
       items.push({
         id: `environment-unavailable:${activeEnvironmentUnavailableState.environmentId}`,

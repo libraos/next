@@ -4,8 +4,7 @@ import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";
 import { m } from "../i18n/messages.ts";
 
 export const PICKER_ORIGIN = "https://frontend-picker.invalid";
-export const GUIDE = "https://t3.codes/docs/custom-frontends";
-export const TERMS = "https://t3.codes/terms-of-service#liability";
+export const TERMS = "https://libraos.com/terms";
 
 const escapeHtml = (value: string) =>
   value.replace(
@@ -51,7 +50,7 @@ export function pickerHtml(source: string, error?: string) {
 ${styles}
 form:not([hidden]) { display: grid; gap: 20px; padding: 22px 24px; }
 header p { margin-top: 3px; color: var(--muted); }
-.field, .source, footer, .actions, footer a { display: flex; align-items: center; gap: 8px; }
+.field, .source, footer, .actions { display: flex; align-items: center; gap: 8px; }
 .field { justify-content: space-between; margin-bottom: 7px; }
 label, strong { font-weight: 600; }
 code { color: var(--muted); font: 12px var(--mono); white-space: nowrap; }
@@ -61,7 +60,7 @@ input { flex: 1; min-width: 0; padding: 0 10px; font-family: var(--mono); }
 input[aria-invalid="true"] { --accent: light-dark(#dc2626, #f87171); border-color: var(--accent); }
 input::placeholder { color: var(--muted); }
 input:focus { outline: none; border-color: var(--accent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
-button svg, footer a { color: var(--muted); }
+button svg { color: var(--muted); }
 aside {
   display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 12px 14px;
   border: 1px solid #f59e0b45; border-radius: 12px;
@@ -71,8 +70,6 @@ aside svg { margin-top: 1px; }
 aside p { margin-top: 4px; color: light-dark(#75451a, #e6bf80); }
 aside a { white-space: nowrap; }
 footer { flex-wrap: wrap; justify-content: end; row-gap: 14px; }
-footer a { gap: 6px; margin-right: auto; text-decoration: none; }
-footer a:hover { color: var(--text); text-decoration: underline; }
 </style></head><body>
 <form action="${PICKER_ORIGIN}/use">
 <header>
@@ -98,14 +95,10 @@ ${error ? `<p class="error" id="error" role="alert">${escapeHtml(error)}</p>` : 
 <div>
 <strong>${escapeHtml(m(msg("Only use code you trust.")))}</strong>
 <p>${escapeHtml(m(msg("This frontend and future edits can access your connected environments and run commands with your permissions.")))}</p>
-<p>${escapeHtml(m(msg("Use at your own risk. T3 Tools’ liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>
+<p>${escapeHtml(m(msg("Use at your own risk. LibraOS’s liability is limited.")))} <a href="${TERMS}">${escapeHtml(m(msg("Terms of Service")))}</a></p>
 </div>
 </aside>
 <footer>
-<a href="${GUIDE}">
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
-${escapeHtml(m(msg("Custom frontend guide")))}
-</a>
 <div class="actions">
 <button type="submit" form="cancel">${escapeHtml(m(msg("Cancel")))}</button>
 <button class="primary" type="submit">${escapeHtml(m(msg("Trust and Use")))}</button>

@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { act, render } from "../../../test/render";
@@ -49,6 +50,9 @@ const state = vi.hoisted(() => ({
   libraosView: null as unknown,
   libraosConnected: false,
   navigate: vi.fn(),
+  libraosGateway: { connected: false, refusal: null as string | null },
+  notificationMode: "off" as "off" | "notifications",
+  agentConnectors: null as unknown,
 }));
 
 vi.mock(import("@t3tools/client-runtime/state/session"), async (original) => {
@@ -90,7 +94,7 @@ vi.mock(import("../../lib/libraosGatewayState"), async (original) => ({
   ...(await original()),
   useLibraosGateway: (() => ({
     environmentId: "primary",
-    data: { connected: false, refusal: null, signIn: null, models: [], account: null },
+    data: { ...state.libraosGateway, signIn: null, models: [], account: null },
     error: null,
     isPending: false,
     isSuccess: true,
@@ -119,6 +123,31 @@ vi.mock(import("@tanstack/react-router"), async (original) => {
         return navigate(options);
       };
     }) as never,
+  };
+});
+vi.mock(import("../../lib/agentdState"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    agentdEnvironment: {
+      ...actual.agentdEnvironment,
+      connectorAdd: {
+        ...actual.agentdEnvironment.connectorAdd,
+        permissionAtom: (() => Atom.make(true)) as never,
+      },
+    },
+    useAgentdConnectors: (() => ({ data: state.agentConnectors })) as never,
+  };
+});
+vi.mock(import("../../hooks/useSettings"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useClientSettings: ((selector?: (settings: unknown) => unknown) =>
+      actual.useClientSettings((settings) => {
+        const merged = { ...settings, notificationMode: state.notificationMode };
+        return selector ? selector(merged) : merged;
+      })) as never,
   };
 });
 vi.mock(import("../../state/entities"), async (original) => {
@@ -198,6 +227,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 }));
 
 import { WELCOME_ROLE_KEY, welcomeImportSelectionKey } from "../../onboarding/welcomeState";
+import { setupStepChoicesKey } from "../agentd/setupSteps.logic";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { WelcomePage } from "./WelcomePage";
 
@@ -368,6 +398,9 @@ function setup() {
   const now = vi.spyOn(Date, "now").mockReturnValue(NOW);
   state.libraosStart.mockClear();
   state.libraosView = null;
+  state.libraosGateway = { connected: false, refusal: null };
+  state.notificationMode = "off";
+  state.agentConnectors = null;
   state.sessions.clear();
   for (const id of [primaryId]) {
     state.sessions.set(
@@ -921,4 +954,269 @@ it("offers a new code once a sign-in code expired", async () => {
     .toHaveTextContent("The sign-in code expired before it was approved.");
   await screen.getByRole("button", { name: "Get a new code" }).click();
   expect(state.libraosStart).toHaveBeenCalledOnce();
+});
+
+it("lists the setup steps, only the agent required, and lets an optional step be skipped and brought back", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  await using screen = await mountWelcome({ findProjects: false });
+  const steps = screen.getByRole("region", { name: "Setup steps" });
+  await expect.element(steps.getByText("1 of 6 done")).toBeVisible();
+  const agent = steps.getByRole("listitem", { name: "Connect an agent" });
+  await expect.element(agent.getByText("Done", { exact: true })).toBeVisible();
+  expect(agent.getByRole("button", { name: "Skip: Connect an agent" }).all()).toHaveLength(0);
+
+  const libraos = steps.getByRole("listitem", { name: "Sign in to LibraOS" });
+  await expect.element(libraos.getByText(/^Optional\./u)).toBeVisible();
+  await libraos.getByRole("button", { name: "Skip: Sign in to LibraOS" }).click();
+  await expect.element(libraos.getByText("Skipped", { exact: true })).toBeVisible();
+  await libraos.getByRole("button", { name: "Undo skip: Sign in to LibraOS" }).click();
+  await expect
+    .element(libraos.getByRole("button", { name: "Skip: Sign in to LibraOS" }))
+    .toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("keeps a step to do while its setup is not real: rejected key, blocked notifications, a pane only opened", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.libraosGateway = { connected: true, refusal: "key revoked" };
+  state.notificationMode = "notifications";
+  using _permission = vi.spyOn(Notification, "permission", "get").mockReturnValue("denied");
+  await using screen = await mountWelcome({ findProjects: false });
+  const steps = screen.getByRole("region", { name: "Setup steps" });
+  await expect.element(steps.getByText("1 of 6 done")).toBeVisible();
+
+  const libraos = steps.getByRole("listitem", { name: "Sign in to LibraOS" });
+  await expect.element(libraos.getByText(/rejected this computer's key/u)).toBeVisible();
+  await expect.element(libraos.getByRole("link", { name: "Sign in" })).toBeVisible();
+
+  const notifications = steps.getByRole("listitem", { name: "Allow notifications" });
+  await expect.element(notifications.getByText(/blocks them/u)).toBeVisible();
+  await expect.element(notifications.getByRole("button", { name: "Allow" })).toBeVisible();
+
+  const skills = steps.getByRole("listitem", { name: "Choose skills" });
+  const open = skills.getByRole("link", { name: "Open" });
+  open.element().addEventListener("click", (event) => event.preventDefault(), { once: true });
+  await open.click();
+  expect(skills.element().dataset.status).toBe("todo");
+  await skills.getByRole("button", { name: "Mark done: Choose skills" }).click();
+  await expect.element(skills.getByText("Done", { exact: true })).toBeVisible();
+  await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
+  await skills.getByRole("button", { name: "Undo done: Choose skills" }).click();
+  await expect
+    .element(skills.getByRole("button", { name: "Mark done: Choose skills" }))
+    .toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("reads a chosen default agent and a switched-on connector from this computer's settings", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    environment: { platform: { os: "darwin" } },
+    settings: {
+      providerInstances: {},
+      defaultModelSelection: { instanceId: "claudeAgent", model: "claude-sonnet-4-6" },
+      mcpServers: {
+        off: { enabled: false, transport: { type: "http", url: "https://off.example" } },
+      },
+    },
+  });
+  await using screen = await mountWelcome({ findProjects: false });
+  const steps = screen.getByRole("region", { name: "Setup steps" });
+  const defaultAgent = steps.getByRole("listitem", { name: "Choose a default agent" });
+  await expect.element(defaultAgent.getByText("Done", { exact: true })).toBeVisible();
+  const connectors = steps.getByRole("listitem", { name: "Connect tools" });
+  expect(connectors.element().dataset.status).toBe("todo");
+  await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
+
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    environment: { platform: { os: "darwin" } },
+    settings: {
+      providerInstances: {},
+      defaultModelSelection: null,
+      mcpServers: {
+        docs: { enabled: true, transport: { type: "http", url: "https://docs.example" } },
+      },
+    },
+  });
+  await expect.element(connectors.getByText("Done", { exact: true })).toBeVisible();
+  expect(connectors.getByRole("button", { name: "Undo done: Connect tools" }).all()).toHaveLength(
+    0,
+  );
+  await expect
+    .element(defaultAgent.getByRole("link", { name: "Choose" }))
+    .toHaveAttribute("href", "/settings/general#default-model");
+  await expect.element(steps.getByText("2 of 6 done")).toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("reads connectors from the agents' own settings, not a gateway's or an administrator's", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  const connector = (name: string, scope: string, enabled = true) => ({
+    name,
+    transport: "http",
+    url: `https://${name}.example`,
+    envNames: [],
+    headerNames: [],
+    scope,
+    enabled,
+    toggle: "user",
+    removable: scope === "user",
+  });
+  state.agentConnectors = {
+    agents: [
+      {
+        instanceId: "claudeAgent",
+        supported: true,
+        connectors: [
+          connector("libraos", "gateway"),
+          connector("policy", "managed"),
+          connector("github", "user", false),
+        ],
+      },
+    ],
+  };
+  await using screen = await mountWelcome({ findProjects: false });
+  const connectors = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Connect tools" });
+  await expect
+    .element(connectors.getByRole("button", { name: "Mark done: Connect tools" }))
+    .toBeVisible();
+  expect(connectors.element().dataset.status).toBe("todo");
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("counts a connector switched on in an agent's own settings as done, with no Undo", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.agentConnectors = {
+    agents: [
+      {
+        instanceId: "claudeAgent",
+        supported: true,
+        connectors: [
+          {
+            name: "github",
+            transport: "stdio",
+            command: "github-mcp",
+            envNames: [],
+            headerNames: [],
+            scope: "user",
+            enabled: true,
+            toggle: "user",
+            removable: true,
+          },
+        ],
+      },
+    ],
+  };
+  await using screen = await mountWelcome({ findProjects: false });
+  const connectors = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Connect tools" });
+  await expect.element(connectors.getByText("Done", { exact: true })).toBeVisible();
+  expect(connectors.getByRole("button", { name: "Undo done: Connect tools" }).all()).toHaveLength(
+    0,
+  );
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("reads skills from the agents: a skill someone added is done, the ones an agent ships are not", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  const providers = state.providers as Atom.Writable<ReadonlyArray<ServerProvider>>;
+  const skill = (name: string, scope: string) => ({
+    name,
+    path: `/skills/${name}/SKILL.md`,
+    scope,
+    enabled: true,
+  });
+  appAtomRegistry.set(providers, [{ ...readyClaude, skills: [skill("imagegen", "system")] }]);
+  await using screen = await mountWelcome({ findProjects: false });
+  const skills = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Choose skills" });
+  await expect
+    .element(skills.getByRole("button", { name: "Mark done: Choose skills" }))
+    .toBeVisible();
+  expect(skills.element().dataset.status).toBe("todo");
+
+  appAtomRegistry.set(providers, [{ ...readyClaude, skills: [skill("release", "user")] }]);
+  await expect.element(skills.getByText("Done", { exact: true })).toBeVisible();
+  expect(skills.getByRole("button", { name: "Undo done: Choose skills" }).all()).toHaveLength(0);
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("drops a refused request's message once notifications are allowed in settings and the window comes back", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.notificationMode = "notifications";
+  let permission: NotificationPermission = "denied";
+  using _permission = vi
+    .spyOn(Notification, "permission", "get")
+    .mockImplementation(() => permission);
+  using _request = vi.spyOn(Notification, "requestPermission").mockResolvedValue("denied");
+  await using screen = await mountWelcome({ findProjects: false });
+  const notifications = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Allow notifications" });
+  await notifications.getByRole("button", { name: "Allow" }).click();
+  await expect.element(notifications.getByText(/then try again/u)).toBeVisible();
+
+  permission = "granted";
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect.element(notifications.getByText("Done", { exact: true })).toBeVisible();
+  expect(notifications.getByText(/try again/u).all()).toHaveLength(0);
+  await expect.element(notifications.getByText(/^Optional\./u)).toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("marks notifications done as soon as the permission request is granted, with the mode already on", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  state.notificationMode = "notifications";
+  let permission: NotificationPermission = "default";
+  using _permission = vi
+    .spyOn(Notification, "permission", "get")
+    .mockImplementation(() => permission);
+  using _request = vi.spyOn(Notification, "requestPermission").mockImplementation(async () => {
+    permission = "granted";
+    return permission;
+  });
+  await using screen = await mountWelcome({ findProjects: false });
+  const notifications = screen
+    .getByRole("region", { name: "Setup steps" })
+    .getByRole("listitem", { name: "Allow notifications" });
+  expect(notifications.element().dataset.status).toBe("todo");
+  await notifications.getByRole("button", { name: "Allow" }).click();
+  await expect.element(notifications.getByText("Done", { exact: true })).toBeVisible();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+});
+
+it("keeps every step's explanation readable on a phone-width screen, its buttons below it", async () => {
+  using _now = setup();
+  localStorage.removeItem(setupStepChoicesKey(primaryId));
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(360, 800);
+  try {
+    await using screen = await mountWelcome({ findProjects: false });
+    const steps = screen.getByRole("region", { name: "Setup steps" });
+    const connectors = steps.getByRole("listitem", { name: "Connect tools" });
+    await expect.element(connectors.getByRole("link", { name: "Open" })).toBeVisible();
+    const explanation = connectors.getByText(/^Optional\. MCP servers/u).element();
+    expect(explanation.getBoundingClientRect().width).toBeGreaterThan(200);
+    const open = connectors.getByRole("link", { name: "Open" }).element();
+    expect(open.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      explanation.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+    localStorage.removeItem(setupStepChoicesKey(primaryId));
+  }
 });

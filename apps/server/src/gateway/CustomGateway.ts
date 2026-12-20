@@ -40,7 +40,7 @@ import {
 import {
   backfillPiOnce,
   choosePiFirstRunDefault,
-  clearPiDefault,
+  clearFirstRunDefault,
   hadPiGatewayAgent,
   piGatewayAgentDir,
   removePiGatewayAgentDir,
@@ -292,7 +292,7 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
       Effect.uninterruptible,
     );
     if (addPi) {
-      yield* withFiles(choosePiFirstRunDefault(settings, piId)).pipe(
+      yield* withFiles(choosePiFirstRunDefault(settings, piId, stateDir)).pipe(
         Effect.catch((cause) =>
           Effect.logWarning("Custom gateway: could not make Pi the default agent", { cause }),
         ),
@@ -405,7 +405,7 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
             Effect.uninterruptible,
           );
           if (withPi) {
-            yield* withFiles(choosePiFirstRunDefault(settings, ids.pi)).pipe(
+            yield* withFiles(choosePiFirstRunDefault(settings, ids.pi, stateDir)).pipe(
               Effect.catch((cause) =>
                 Effect.logWarning("Custom gateway: could not make Pi the default agent", { cause }),
               ),
@@ -504,9 +504,9 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
           yield* withFiles(removePiGatewayAgentDir(piDirOf(id))).pipe(
             Effect.catch(storageFailure("remove the Pi agent's directory")),
           );
-          yield* clearPiDefault(settings, customGatewayInstanceIds(id).pi).pipe(
-            Effect.catch(storageFailure("clear the default agent")),
-          );
+          yield* withFiles(
+            clearFirstRunDefault(settings, customGatewayInstanceIds(id), stateDir),
+          ).pipe(Effect.catch(storageFailure("clear the default agent")));
           const stored = (yield* readSettings).customGateways;
           yield* settings
             .updateSettings({ customGateways: stored.filter((entry) => entry.id !== id) })
@@ -588,7 +588,7 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
                   instance: accentColor === undefined ? instance : { ...instance, accentColor },
                 });
               }
-              yield* choosePiFirstRunDefault(settings, ids.pi);
+              yield* choosePiFirstRunDefault(settings, ids.pi, stateDir);
             }
             return true;
           }),
