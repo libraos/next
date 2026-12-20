@@ -7,6 +7,8 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -296,7 +298,8 @@ describe("EngineRouteScreen", () => {
           cron: row.cron,
           timezone: row.timezone,
           repo: engine ? null : row.dir,
-          digest: engine ? row.digest : null,
+          // The server works out a task file's digest itself (fileDigest in agentdSchedules.ts).
+          digest: engine ? row.digest : "f11e5c4ed0a1",
           definition: read.problem === undefined ? [...read.fields] : null,
         };
       });
@@ -380,7 +383,13 @@ describe("EngineRouteScreen", () => {
       expect(sent.map((value) => (value as { input: unknown }).input)).toEqual([
         { name: "weekday-deps", action: "enable", source: "engine", digest: "3298b4d4aa70" },
         { name: "month-end", action: "enable", source: "engine", digest: "8731162be551" },
-        { name: "nightly", action: "enable", source: "file", repo: "/srv/deps-app" },
+        {
+          name: "nightly",
+          action: "enable",
+          source: "file",
+          repo: "/srv/deps-app",
+          digest: "f11e5c4ed0a1",
+        },
         { name: "weekday-deps", action: "remove", source: "engine", digest: "3298b4d4aa70" },
       ]);
     });
@@ -393,10 +402,18 @@ describe("EngineRouteScreen", () => {
       });
       queries.set("schedules", listed);
       answer.current = { kind: "stale", message: "conflict" };
-      render();
-      presses.get("Enable")?.[0]?.();
-      await vi.waitFor(() => expect(listed.refresh).toHaveBeenCalledTimes(1));
+      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+      const container = document.createElement("div");
+      const root = createRoot(container);
+      using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+      act(() => root.render(<EngineRouteScreen route={{ params: { environmentId } }} />));
+      await act(async () => presses.get("Enable")?.at(-1)?.());
+      expect(listed.refresh).toHaveBeenCalledTimes(1);
       expect(sent).toHaveLength(1);
+      expect(container.textContent).toContain(
+        "This automation changed since you read it, so nothing was done. Here it is as it is now.",
+      );
+      expect(container.textContent).not.toContain("conflict");
     });
 
     it("shows the whole goal beside Enable, and folds it elsewhere", () => {
