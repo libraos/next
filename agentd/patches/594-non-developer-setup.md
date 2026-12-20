@@ -25,12 +25,13 @@ the LibraOS row (ours, `WelcomeLibraosRow.tsx`) names only the bundled Pi once s
 "Claude Code · LibraOS", and drops the line about agents already in use. For every field but engineering (and once a
 field is chosen), the sidebar's background workers row (ours, `AgentdIndicator.tsx`) says
 Optional with a grey dot instead of a Setup required warning while the Engine is not installed
-or set up; a failing check still shows as failing.
+or set up; a failing check still shows as failing. On those fields the LibraOS Engine page (ours,
+`AgentdPageReads.tsx`) says the Engine is optional, with Set up LibraOS Engine, instead of the
+not set up warning, Checks failed and the failing checks' commands, while it is not set up.
 
 Still open for #594: per-field presets (recommended connectors such as Casebook for Legal, skills
 and templates) and the "Based on your role we picked these" list; a new chat on the bundled Pi with the connected app's tools attached; hiding
-developer-only items (projects, Git) and the remaining doctor warnings on the plain path (the
-Engine page and Workers settings still say Setup required);
+developer-only items (projects, Git) on the plain path;
 explaining a coding-agent or Git need when a non-developer opens such a feature; mobile. Not
 verified on Windows: the page itself is web UI with no platform branch, but a clean Windows run
 from sign-in to a tool result in chat was not done.

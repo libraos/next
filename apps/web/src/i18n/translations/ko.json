@@ -9214,8 +9214,12 @@
   "b0e36fd2b8644e96": "제거하고 데이터 삭제",
   "ee5915052adddc3d": "Couldn't read LibraOS Engine",
   "5a0125dd9241cdec": "불러오는 중…",
+  "ec015eed4b735f1f": "설정 안 됨",
   "7fec02fafc537109": "Checks passed",
   "1c83f2488ecfb7e2": "Checks failed",
+  "45280ca21e1ce99d": "LibraOS Engine은 선택 사항입니다",
+  "187a904a9a605d24": "백그라운드 워커로 코딩 작업을 실행합니다. 채팅과 연결된 앱은 이것 없이도 작동합니다. 워커가 필요할 때만 설정하세요.",
+  "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "bb8ff647af64d83a": "LibraOS Engine is not set up",
   "290669943840b23f": [
     "Run ",
@@ -9226,7 +9230,6 @@
     },
     " on this environment."
   ],
-  "bbf0dcbf0d35994e": "Set up LibraOS Engine",
   "aeb3e97bdc42aa73": "Team",
   "a804d8c3337bb790": "Not joined",
   "cfb6d3ce9fc10c8d": "Connect to an Engine team server",
@@ -10094,6 +10097,18 @@
     },
     "에 푸시할 수 있음"
   ],
+  "5a72a1dd695b8603": "LibraOS Engine이 응답하지 않았습니다.",
+  "a54a71199cbe659c": "출력된 토큰을 붙여넣으세요",
+  "1cbeb8aee923dfd2": "LibraOS Next가 해당 컴퓨터에 본인만 읽을 수 있는 파일로 저장하고 LibraOS Engine이 이를 사용하도록 설정합니다.",
+  "2e7ab1edaa6ccacf": [
+    "Codex가 해당 컴퓨터에 로그인 정보를 저장해 두었습니다: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". LibraOS Engine이 ChatGPT 로그인인지 확인합니다."
+  ],
+  "6e6af05d928e7ba9": "이 로그인 사용",
   "0c7c1017a94f8be0": [["repository"], " 사용"],
   "bf88b3089c0156f9": "GitHub 저장소 검색 중…",
   "9dd9d8836616a77f": "GitHub 저장소를 검색할 수 없습니다.",
@@ -11285,6 +11300,7 @@
   "0dbadade61a0ef52": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your ChatGPT plan.",
   "ef7c37be80fefd83": "Needs a newer LibraOS Engine. Run libraos-engine upgrade to use your Claude plan.",
   "2f0f13a3d4ae6ec1": "Setting up a subscription from this app isn’t available on Windows yet: LibraOS Engine can’t keep the sign-in file private there.",
+  "cc4f98ed225b411e": "ChatGPT 요금제가 Cloud Workers용으로 설정되지 않았습니다.",
   "26d7ef6f29db2664": "LibraOS Engine can’t use your ChatGPT sign-in. Sign in again in a terminal:",
   "75191ad4c65ff49d": "Your ChatGPT plan isn’t set up for Cloud Workers. Sign in in a terminal:",
   "6f96d6861970cb51": "Your Claude token is missing, expired or not valid. Make a new one in a terminal:",
@@ -25785,18 +25801,5 @@
   "8a7fde7c3ead39fc": "검토 가이드 준비됨",
   "6d7f7e9d1c304fbf": "검토 가이드 실패",
   "3c0251c48f1b09b1": "가이드 열기",
-  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다",
-  "5a72a1dd695b8603": "LibraOS Engine이 응답하지 않았습니다.",
-  "a54a71199cbe659c": "출력된 토큰을 붙여넣으세요",
-  "1cbeb8aee923dfd2": "LibraOS Next가 해당 컴퓨터에 본인만 읽을 수 있는 파일로 저장하고 LibraOS Engine이 이를 사용하도록 설정합니다.",
-  "2e7ab1edaa6ccacf": [
-    "Codex가 해당 컴퓨터에 로그인 정보를 저장해 두었습니다: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". LibraOS Engine이 ChatGPT 로그인인지 확인합니다."
-  ],
-  "6e6af05d928e7ba9": "이 로그인 사용",
-  "cc4f98ed225b411e": "ChatGPT 요금제가 Cloud Workers용으로 설정되지 않았습니다."
+  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다"
 }
