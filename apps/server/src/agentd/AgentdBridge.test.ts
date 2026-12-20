@@ -476,9 +476,9 @@ describe("AgentdBridge", () => {
       });
       const runner: ProcessRunner.ProcessRunner["Service"]["run"] = (input) => {
         calls.push(input.args);
-        return input.args[0] === "selfcheck"
-          ? Effect.succeed(output(selfcheck))
-          : Effect.die(`unexpected agentd ${input.args.join(" ")}`);
+        if (input.args[0] === "selfcheck") return Effect.succeed(output(selfcheck));
+        if (input.args[0] === "feedback") return Effect.succeed(output("sent\n"));
+        return Effect.die(`unexpected agentd ${input.args.join(" ")}`);
       };
 
       const tracked = yield* makeBridge(
@@ -497,6 +497,13 @@ describe("AgentdBridge", () => {
       expect(view?.summary.problems.map((p) => p.fingerprint)).toEqual(["sc-0123456789ab"]);
       expect(view?.report).toContain('"fingerprint": "sc-0123456789ab"');
       expect(view?.report).not.toContain("alice");
+
+      calls.length = 0;
+      const refused = yield* Effect.flip(bridge.sendSelfcheckReport("my token is ghp_x"));
+      expect(refused.message).toContain("not a self-check report");
+      expect(calls).toEqual([]);
+      yield* bridge.sendSelfcheckReport(view!.report);
+      expect(calls).toEqual([["feedback", "--category", "bug", view!.report]]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

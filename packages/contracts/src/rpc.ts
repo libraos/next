@@ -521,6 +521,9 @@ import {
   AgentdGitIdentity,
   AgentdGitIdentityInput,
   AgentdSetGitIdentityInput,
+  AgentdSelfcheck,
+  AgentdSelfcheckSendInput,
+  AgentdSelfcheckSent,
   AgentdCloudTaskInput,
   AgentdTaskOther,
   AgentdTaskOthersInput,
@@ -1043,6 +1046,8 @@ export const WS_METHODS = {
   agentdGitIdentity: "agentd.gitIdentity",
   agentdCheckProgram: "agentd.checkProgram",
   agentdSetGitIdentity: "agentd.setGitIdentity",
+  agentdSelfcheck: "agentd.selfcheck",
+  agentdSelfcheckSend: "agentd.selfcheckSend",
   agentdTaskOthers: "agentd.taskOthers",
   agentdSubscribeTeamNode: "agentd.subscribeTeamNode",
   agentdSetTeamNode: "agentd.setTeamNode",
@@ -3343,6 +3348,18 @@ const WsAgentdSetGitIdentityRpc = Rpc.make(WS_METHODS.agentdSetGitIdentity, {
   error: AgentdRpcError,
 });
 
+const WsAgentdSelfcheckRpc = Rpc.make(WS_METHODS.agentdSelfcheck, {
+  payload: Schema.Struct({}),
+  success: AgentdSelfcheck,
+  error: AgentdRpcError,
+});
+
+const WsAgentdSelfcheckSendRpc = Rpc.make(WS_METHODS.agentdSelfcheckSend, {
+  payload: AgentdSelfcheckSendInput,
+  success: AgentdSelfcheckSent,
+  error: AgentdRpcError,
+});
+
 const WsAgentdTaskOthersRpc = Rpc.make(WS_METHODS.agentdTaskOthers, {
   payload: AgentdTaskOthersInput,
   success: Schema.Array(AgentdTaskOther),
@@ -4220,6 +4237,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentdGitIdentityRpc,
   WsAgentdCheckProgramRpc,
   WsAgentdSetGitIdentityRpc,
+  WsAgentdSelfcheckRpc,
+  WsAgentdSelfcheckSendRpc,
   WsAgentdTaskOthersRpc,
   WsAgentdSubscribeTeamNodeRpc,
   WsAgentdSetTeamNodeRpc,

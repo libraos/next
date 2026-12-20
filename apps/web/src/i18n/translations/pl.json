@@ -28799,5 +28799,25 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "8f6aae5fde1722bc": "Raport nie został wysłany",
+  "334522341b07f78e": "Raport wysłany. Dziękujemy.",
+  "f9b941a90d917fa9": "Powtarzające się problemy",
+  "7a80a7cd49e0f7dd": "Wyszukuj powtarzające się problemy",
+  "bdef441b250015e3": [["count"], "×"],
+  "ad8f94e89558ceaa": "Wyszukuj powtarzające się problemy",
+  "ba8f1f3921375a56": "Grupuje błędy z dzienników tej aplikacji i zapisów LibraOS Engine na tym komputerze, bez nazw, ścieżek i tokenów. Nic nie opuszcza komputera, dopóki nie przejrzysz raportu i nie klikniesz Wyślij.",
+  "a692a9b19071c2ff": "Brak powtarzających się problemów w ciągu ostatnich siedmiu dni.",
+  "d1a225ef2c39b538": "Ukryj raport",
+  "097e8f297700f5ec": "Przejrzyj raport",
+  "edcf78d2f2113618": "Dokładnie to wysyła przycisk Wyślij, z kontem LibraOS tego komputera, aby zespół mógł policzyć ten sam problem na wielu komputerach.",
+  "cbee0973d1710fbd": "Ten komputer wysłał już dzisiejsze raporty.",
+  "7130e8d7c9bb623a": [
+    "Pozostałe raporty na dziś: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d47c5c65ae5ee25f": "To połączenie nie może wysyłać raportów z tego komputera."
 }

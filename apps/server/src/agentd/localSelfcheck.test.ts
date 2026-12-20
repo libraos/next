@@ -8,6 +8,7 @@ import {
   REPORTS_PER_DAY,
   buildSelfcheckReport,
   readLocalSelfcheck,
+  readSelfcheckReport,
   reportsLeftToday,
   scrubSample,
   selfcheckAllowed,
@@ -151,7 +152,8 @@ describe("buildSelfcheckReport", () => {
         samples: ["spawn <cmd> ENOENT"],
       },
     ]);
-    expect(text).toBe(`${JSON.stringify(report, null, 2)}\n`);
+    // No trailing newline: agentd trims feedback text, and the shown text must be the sent one.
+    expect(text).toBe(JSON.stringify(report, null, 2));
     expect(text).not.toContain("title");
     expect(text).not.toContain("ledger");
     expect(text).not.toContain("2026-12-01T00:00:00Z");
@@ -177,6 +179,8 @@ describe("buildSelfcheckReport", () => {
     };
     const { report, text } = buildSelfcheckReport(summary, "dev build");
     expect(report.release).toBe("unknown");
+    expect(report.since).toBe("unknown");
+    expect(report.until).toBe("unknown");
     expect(report.app).toBe("unknown");
     expect(report.problems[0]?.kind).toBe("other");
     expect(report.problems[0]?.versions).toEqual(["0.6.0", "unknown"]);
@@ -206,6 +210,61 @@ describe("buildSelfcheckReport", () => {
   });
 });
 
+describe("agentdArgs.selfcheckSend", () => {
+  it("sends the report as feedback text, never as a flag", () => {
+    expect(agentdArgs.selfcheckSend('{"selfcheck": 1}')).toEqual([
+      "feedback",
+      "--category",
+      "bug",
+      '{"selfcheck": 1}',
+    ]);
+    expect(() => agentdArgs.selfcheckSend("--with-doctor")).toThrow();
+  });
+});
+
+describe("readSelfcheckReport", () => {
+  const { report, text } = buildSelfcheckReport(readLocalSelfcheck(OUTPUT)!, "0.6.0");
+  const first = report.problems[0]!;
+  const edited = (change: Record<string, unknown>) =>
+    JSON.stringify({ ...report, ...change }, null, 2);
+  const withProblem = (change: Record<string, unknown>) =>
+    edited({ problems: [{ ...first, ...change }] });
+
+  it("reads back the text buildSelfcheckReport wrote", () => {
+    expect(readSelfcheckReport(text)).toEqual(report);
+  });
+
+  it("refuses text a report may not carry", () => {
+    for (const bad of [
+      "",
+      "free text with alice@example.com",
+      `${text}\n`,
+      JSON.stringify(report),
+      edited({ note: "hi" }),
+      edited({ release: "/home/alice" }),
+      edited({ since: "last week in acme" }),
+      edited({ omitted: -1 }),
+      edited({ problems: [first, first] }),
+      edited({
+        problems: Array.from({ length: REPORT_MAX_PROBLEMS + 1 }, (_, i) => ({
+          ...first,
+          fingerprint: `sc-${i.toString(16).padStart(12, "0")}`,
+        })),
+      }),
+      withProblem({ title: "x" }),
+      withProblem({ fingerprint: "acme-app" }),
+      withProblem({ kind: "Repo Acme" }),
+      withProblem({ count: 0 }),
+      withProblem({ versions: ["alice"] }),
+      withProblem({ samples: ["see /home/alice/acme/x.ts"] }),
+      withProblem({ samples: ["a", "b", "c", "d"] }),
+      withProblem({ samples: ["x".repeat(6000)] }),
+    ]) {
+      expect(readSelfcheckReport(bad)).toBeNull();
+    }
+  });
+});
+
 describe("reportsLeftToday", () => {
   it("allows a few reports a day", () => {
     const now = Date.UTC(2026, 11, 3);
@@ -219,5 +278,12 @@ describe("reportsLeftToday", () => {
         now,
       ),
     ).toBe(0);
+  });
+
+  it("counts a send up to a day ahead, so turning the clock back does not free the cap", () => {
+    const now = Date.UTC(2026, 11, 3);
+    const hour = 60 * 60 * 1000;
+    expect(reportsLeftToday([now + hour], now)).toBe(REPORTS_PER_DAY - 1);
+    expect(reportsLeftToday([now + 400 * 24 * hour, Number.NaN], now)).toBe(REPORTS_PER_DAY);
   });
 });

@@ -1542,6 +1542,8 @@ export const ServerSettings = Schema.Struct({
   agentdDefaultBudget: AgentdDefaultBudget.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_AGENTD_BUDGET)),
   ),
+  /** AgentD: the local self-check of recurring problems; off, nothing is collected for a report. */
+  agentdSelfcheck: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Holds an OS sleep inhibitor while any run is active; closing a laptop lid still sleeps it. */
   keepAwakeWhileAgentsWork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** New the hosted relay device keys wait for approval from someone already trusted here. */
@@ -2292,6 +2294,7 @@ export const ServerSettingsPatch = Schema.Struct({
   continueWhileWorkRemains: Schema.optionalKey(Schema.Boolean),
   maxAutomaticContinuations: Schema.optionalKey(AutomaticContinuationLimit),
   agentdDefaultBudget: Schema.optionalKey(AgentdDefaultBudget),
+  agentdSelfcheck: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),
   requireConnectDeviceApproval: Schema.optionalKey(Schema.Boolean),
   enableAgentBrowserAccess: Schema.optionalKey(Schema.Boolean),

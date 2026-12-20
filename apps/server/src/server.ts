@@ -241,6 +241,7 @@ import * as ThreadTaskWakes from "./agentd/threadTaskWakes.ts";
 import * as WorkspaceTurnHolds from "./agentd/WorkspaceTurnHolds.ts";
 import * as CloudHandoffRule from "./agentd/cloudHandoffRule.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
+import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdWorkerProviders from "./agentd/AgentdWorkerProviders.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
@@ -399,6 +400,7 @@ const layerResourceDiagnostics = Layer.mergeAll(
 
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
+  AgentdSelfcheckReports.layer.pipe(Layer.provide(layerServerSettings)),
   // The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
   AgentdWorkspaceSessions.layer.pipe(Layer.provide(ServerSecretStore.layer)),
   AgentdWorkerProviders.layer,

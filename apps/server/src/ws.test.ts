@@ -160,6 +160,7 @@ import * as PreviewManager from "./preview/Manager.ts";
 import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
+import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdWorkerProviders from "./agentd/AgentdWorkerProviders.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
@@ -1669,6 +1670,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(AgentdBridge.AgentdBridge)({}),
   Layer.mock(ThreadTasks.ThreadTasks)({}),
   Layer.mock(AgentdTeamNode.AgentdTeamNode)({}),
+  Layer.mock(AgentdSelfcheckReports.AgentdSelfcheckReports)({}),
   Layer.mock(AgentdWorkspaceSessions.AgentdWorkspaceSessions)({}),
   Layer.mock(AgentdWorkerProviders.AgentdWorkerProviders)({}),
   Layer.mock(AgentdInit.AgentdInit)({}),

@@ -27200,5 +27200,25 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "8f6aae5fde1722bc": "Der Bericht wurde nicht gesendet",
+  "334522341b07f78e": "Bericht gesendet. Danke.",
+  "f9b941a90d917fa9": "Wiederkehrende Probleme",
+  "7a80a7cd49e0f7dd": "Nach wiederkehrenden Problemen suchen",
+  "bdef441b250015e3": [["count"], "×"],
+  "ad8f94e89558ceaa": "Nach wiederkehrenden Problemen suchen",
+  "ba8f1f3921375a56": "Fasst die Fehler in den Protokollen dieser App und in den Einträgen von LibraOS Engine auf diesem Computer zusammen, ohne Namen, Pfade und Tokens. Nichts verlässt den Computer, bevor Sie einen Bericht prüfen und auf „Senden“ klicken.",
+  "a692a9b19071c2ff": "Keine wiederkehrenden Probleme in den letzten sieben Tagen.",
+  "d1a225ef2c39b538": "Bericht ausblenden",
+  "097e8f297700f5ec": "Bericht prüfen",
+  "edcf78d2f2113618": "Genau das sendet „Senden“, mit dem LibraOS-Konto dieses Computers, damit das Team dasselbe Problem über mehrere Computer hinweg zählen kann.",
+  "cbee0973d1710fbd": "Dieser Computer hat seine Berichte für heute gesendet.",
+  "7130e8d7c9bb623a": [
+    "Heute verbleibende Berichte: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d47c5c65ae5ee25f": "Über diese Verbindung können von diesem Computer keine Berichte gesendet werden."
 }
