@@ -291,6 +291,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.agentdGitIdentity]: AuthOrchestrationReadScope,
   // Runs agentd's read-only local self-check over this machine's ledger and the app's logs.
   [WS_METHODS.agentdSelfcheck]: AuthDiagnosticsReadScope,
+  [WS_METHODS.agentdCheckProgram]: AuthOrchestrationReadScope,
   [WS_METHODS.agentdTaskOthers]: AuthOrchestrationReadScope,
   // Using the app declares the person busy, so the team server leases this node nothing.
   [WS_METHODS.agentdSubscribeTeamNode]: AuthOrchestrationReadScope,

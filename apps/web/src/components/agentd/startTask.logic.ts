@@ -612,6 +612,36 @@ export function taskMissingInputs(input: {
   return missing;
 }
 
+// Engine's check probe before it offers or dispatches a local task (dispatchCheckCommand in
+// agentd): a program not on the PATH the worker inherits, or a path to a file it can't execute.
+const CHECK_NOT_ON_PATH =
+  /check command ".*": "([^"]+)" is not a command on PATH, which the worker/;
+const CHECK_NOT_EXECUTABLE = /check command ".*": (\S+) is not executable/;
+
+export interface UnavailableCheck {
+  /** The check's first program, as Engine named it. */
+  readonly command: string;
+  /** on-path: not found on the worker's PATH; file: a path that is not an executable file. */
+  readonly kind: "on-path" | "file";
+  /** Engine's whole refusal, the PATH it searched included, for the details. */
+  readonly message: string;
+}
+
+/** The check program a local worker can't run, from Engine's refusal; null for any other error. */
+export function unavailableCheckOf(error: unknown): UnavailableCheck | null {
+  const message =
+    typeof error === "string"
+      ? error
+      : error instanceof Error ||
+          (typeof error === "object" && error !== null && "message" in error)
+        ? String((error as { readonly message: unknown }).message)
+        : "";
+  const onPath = CHECK_NOT_ON_PATH.exec(message);
+  if (onPath) return { command: onPath[1]!, kind: "on-path", message: message.trim() };
+  const file = CHECK_NOT_EXECUTABLE.exec(message);
+  return file ? { command: file[1]!, kind: "file", message: message.trim() } : null;
+}
+
 /**
  * The first meaningful line of agentd's refusal, without its `error:` prefix, for one plain line;
  * the whole text when no line says anything.

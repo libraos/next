@@ -12898,6 +12898,16 @@
   "fd6da7c7ce51cb47": "No se pudo contactar con LibraOS Engine para comprobar Cloud Workers.",
   "ffd5d229a33df2a3": "El archivo del campo de clave de OpenAI contiene una clave de Anthropic, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",
   "a33fbb8baa2525a7": "El archivo del campo de clave de Anthropic contiene una clave de OpenAI, así que no se envió nada. Pon cada archivo de clave en el campo de su propio proveedor.",
+  "553e0aba12b4d318": [
+    "La comprobación ejecuta ",
+    ["command"],
+    ", que no es un archivo ejecutable. El comando de comprobación debe estar disponible para el worker en esta máquina. Edita la comprobación o inicia sin ella."
+  ],
+  "cd7c123fc2da2d92": [
+    "La comprobación ejecuta ",
+    ["command"],
+    ", que el worker de esta máquina no encuentra en su PATH. El comando de comprobación debe estar disponible para el worker en esta máquina. Edita la comprobación o inicia sin ella."
+  ],
   "d07abf927fb38ca3": [
     "The ",
     ["count"],
@@ -12925,6 +12935,8 @@
     ["limit"],
     " LibraOS Engine stores whole. Shorten them to fit: each keeps its full text in the goal, which the worker reads first."
   ],
+  "e48debaf9ebfb259": "Editar comprobación",
+  "6169e160dac078f2": "Iniciar sin comprobación",
   "697a6f02afa05ee1": "Shorten to fit",
   "eb0b45db731e5a81": "Trim to fit",
   "b59142fa2ff99ce3": ["Se ejecuta en el espacio de trabajo ", ["name"], "."],
@@ -13972,6 +13984,16 @@
   "3cd02de4e4cc8443": "Añadir a favoritos",
   "5c07d8f2e865bc06": "No disponible",
   "d0caab10e0d663f5": ["Modelo ", ["label"]],
+  "015eaa8f62dd3890": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aviso de configuración"],
+        "other": [["count"], " avisos de configuración"]
+      }
+    ]
+  ],
   "fb5da2e7b41533ea": ["Configurar ", ["provider"]],
   "b89a621d9a9fe022": "Abrir la configuración del proveedor",
   "5fcbf9508d96001a": [["source"], " necesita ", ["agent"], ", que no está instalado."],

@@ -20,7 +20,7 @@ import {
   useStartTaskGitHubRefusal,
 } from "./StartTaskCloud";
 import { OfferedCloudTask, openStartTaskDialog, replaceQuestion } from "./StartTaskDialog";
-import type { TaskFields } from "./startTask.logic";
+import { type TaskFields, unavailableCheckOf } from "./startTask.logic";
 import { startedPlacement } from "./taskStarted";
 import {
   TaskAcceptRepair,
@@ -29,6 +29,7 @@ import {
   type TaskStartRoute,
   useTaskDefaults,
   useTaskDirectory,
+  UnavailableCheckNotice,
   useTaskPlan,
 } from "./taskPlan";
 
@@ -78,6 +79,12 @@ export function TaskDraftCard({
   } | null>(null);
   const [blocking, setBlocking] = useState<AgentdBlockingTask | null>(null);
   const [providerRefusal, setProviderRefusal] = useState<AgentdProviderRefusal | null>(null);
+
+  // The flag beside the check says a refusal of that check; any other error stays visible.
+  const checkFlagged =
+    plan.unavailableCheck !== null &&
+    startedId === null &&
+    unavailableCheckOf(result)?.command === plan.unavailableCheck.command;
 
   function settle(outcome: TaskStartOutcome) {
     setBlocking(outcome.kind === "offered" ? (outcome.task.blocking ?? null) : null);
@@ -174,6 +181,15 @@ export function TaskDraftCard({
       {githubRefusal.reason === null && startedId === null ? (
         <StartTaskGitHubAccess cloud={cloud} />
       ) : null}
+      {plan.unavailableCheck !== null && startedId === null ? (
+        <UnavailableCheckNotice
+          check={plan.unavailableCheck}
+          starting={plan.starting}
+          canStartWithoutCheck={plan.readyWithoutCheck}
+          onEdit={() => openStartTaskDialog(threadRef, plan.editable)}
+          onStartWithoutCheck={() => void start(null, false, { noCheck: true })}
+        />
+      ) : null}
       <ClaudeTrustDialog
         folder={untrusted?.folder ?? null}
         onTrust={() => void start(null, true, untrusted?.route)}
@@ -210,7 +226,7 @@ export function TaskDraftCard({
             onConnected={cloud.refreshGitHub}
           />
         </OfferedCloudTask>
-      ) : result !== null ? (
+      ) : result !== null && !checkFlagged ? (
         <OfferedCloudTask environmentId={threadRef.environmentId} taskId={offered}>
           <p role="status" className="wrap-anywhere whitespace-pre-wrap text-xs">
             {result}
