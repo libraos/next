@@ -6137,6 +6137,7 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": nenhuma conta informada."],
+  "3ec170d86237fb63": [["agent"], ": Limites de uso indisponíveis. Este agente não os informa."],
   "b8b564f4038a8c82": [["days"], "d ", ["hours"], "h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " restantes · expira em ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " restantes"],

@@ -6098,6 +6098,10 @@
     "."
   ],
   "ae26cde57e70ff51": [["source"], ": inga konton rapporterades."],
+  "3ec170d86237fb63": [
+    ["agent"],
+    ": Användningsgränser är inte tillgängliga. Den här agenten rapporterar dem inte."
+  ],
   "b8b564f4038a8c82": [["days"], " d ", ["hours"], " h"],
   "f721d8b0131c9d36": [["label"], " · ", ["count"], " kvar · går ut om ", ["expires"]],
   "14ee7ef93475b6cf": [["label"], " · ", ["count"], " kvar"],
