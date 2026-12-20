@@ -15,7 +15,7 @@ Upstream files:
 
 - `apps/server/src/mcp/McpHttpServer.ts` — Register the media toolkit with its service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/AgentContextBudget.test.ts` — Mock `CustomGateway` for the tool list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/provider/agentContextBudget.json` — Tool list grows by the six tools (needs the agent-context-increase label). This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/provider/agentContextBudget.json` — Tool list grows by the six tools (needs the agent-context-increase label). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/index.ts` — Export the new contract. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/shared/src/t3McpToolPresentation.ts` — Labels for the six tools and a `media` summary action. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/t3ToolSummary.ts` — Summary line for the `media` action. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

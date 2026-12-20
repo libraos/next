@@ -591,4 +591,4 @@ The i18n catalogs (`apps/{web,mobile,desktop}/src/i18n/translations/*.json`) wer
 - `scripts/build-desktop-artifact.test.ts` — product name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `scripts/build-desktop-artifact.ts` — artifactName `AgentD-Next-${version}-${arch}.${ext}` (AppImage too), product name and macOS usage strings; appId, package and executable names unchanged. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `scripts/lib/tagged-source-version.ts` — product name. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
-- `apps/server/src/provider/agentContextBudget.json` — measured context sizes after the shorter name. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/provider/agentContextBudget.json` — measured context sizes after the shorter name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

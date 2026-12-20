@@ -3020,31 +3020,33 @@ const readClaudeAppendSystemPromptFile = Effect.fnUntraced(function* (input: {
     );
 });
 
-export const CLAUDE_T3_MCP_TOOL_WILDCARD = "mcp__t3-code__*";
+const claudeAppMcpToolPrefix = `mcp__${APP_MCP_SERVER_NAME}__`;
+
+export const CLAUDE_T3_MCP_TOOL_WILDCARD = `${claudeAppMcpToolPrefix}*`;
 
 // Keep in sync with OrchestratorToolkit Tool.Readonly annotations; ClaudeAdapter.test.ts checks this.
 export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
-  "mcp__t3-code__orchestrator_capabilities",
-  "mcp__t3-code__list_scheduled_tasks",
-  "mcp__t3-code__t3_background_wait",
-  "mcp__t3-code__t3_thread_list",
-  "mcp__t3-code__t3_thread_wait",
-  "mcp__t3-code__t3_worktree_status",
-  "mcp__t3-code__t3_worktree_list",
-  "mcp__t3-code__t3_project_list",
-  "mcp__t3-code__t3_project_read",
-  "mcp__t3-code__t3_thread_search",
-  "mcp__t3-code__t3_preview_list",
-  "mcp__t3-code__t3_environment_read",
-  "mcp__t3-code__t3_environment_links",
-  "mcp__t3-code__t3_mcp_servers_read",
-  "mcp__t3-code__t3_theme_read",
-  "mcp__t3-code__t3_widget_list",
-  "mcp__t3-code__html_preview",
-  "mcp__t3-code__html_render",
-  "mcp__t3-code__send_to_user",
-  "mcp__t3-code__t3_submit_output",
-];
+  "orchestrator_capabilities",
+  "list_scheduled_tasks",
+  "background_wait",
+  "thread_list",
+  "thread_wait",
+  "worktree_status",
+  "worktree_list",
+  "project_list",
+  "project_read",
+  "thread_search",
+  "preview_list",
+  "environment_read",
+  "environment_links",
+  "mcp_servers_read",
+  "theme_read",
+  "t3_widget_list",
+  "html_preview",
+  "html_render",
+  "send_to_user",
+  "submit_output",
+].map((name) => `${claudeAppMcpToolPrefix}${name}`);
 
 // The name this adapter registers T3's MCP server under, and so the one Claude gives for it.
 const CLAUDE_T3_MCP_SERVER = APP_MCP_SERVER_NAME;
@@ -15038,8 +15040,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           ) {
             return acceptance;
           }
-          // Full access approves these without a card, as the Codex adapter does.
-          if (context.input.runtimePolicy.runtimeMode === "full-access") {
+          // The app records its own requests only when a person must answer.
+          if (
+            ownRequest === undefined &&
+            context.input.runtimePolicy.runtimeMode === "full-access"
+          ) {
             return acceptance;
           }
           // The CLI waits on this answer, so a turn held for its prompt echo

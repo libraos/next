@@ -378,8 +378,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       assert.deepStrictEqual(release.publish, [
         {
           provider: "github",
-          owner: "pingdotgg",
-          repo: "t3code",
+          owner: "libraos",
+          repo: "next",
           releaseType: "release",
         },
       ]);
@@ -397,6 +397,27 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
       assert.notProperty(signedRelease.extraMetadata, "agentdUpdateInstall");
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "libraos/next" } }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("omits the upstream update feed in a release build", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.8.0",
+        true,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.isNull(config.publish);
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
@@ -497,7 +518,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }).pipe(
       Effect.provide(
         ConfigProvider.layer(
-          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "pingdotgg/t3code" } }),
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "libraos/next" } }),
         ),
       ),
     ),

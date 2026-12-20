@@ -28,4 +28,4 @@ New files: `apps/server/src/orchestration-v2/AutoContinuationReactor.ts` (+ test
 - `packages/provider-core/src/server/runtimeInstructions.test.ts` — assert the status line is asked for.
 - `apps/server/src/orchestration-v2/Orchestrator.ts` — copy the field onto runs, refuse a continuation that is stale or changes provider or model, let it carry its notice, and add `noteRunSystemNotice` for the "not continued" note. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/server.ts` — start the reactor, with the plugin service its before-send check reads. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/provider/agentContextBudget.json` — the measured size with the status-line instructions. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/provider/agentContextBudget.json` — the measured size with the status-line instructions. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

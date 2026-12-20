@@ -238,7 +238,7 @@ const clerkPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 const buildNumber = repoEnv.T3CODE_MOBILE_BUILD_NUMBER?.trim() || undefined;
 
 const microphonePermission =
-  "Allow T3 Code to use your microphone for voice input and video recording.";
+  "Allow LibraOS Next to use your microphone for voice input and video recording.";
 
 const config: ExpoConfig = {
   name: variant.appName,

@@ -7,7 +7,7 @@ The SSH runner reuses a remote host's `t3` only when its version line matches ex
 ## Files
 
 - `agentd/patches/537-cli-version-env-names.md` — this file. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/binCli.test.ts` — `--version` prints `lnext v…` on the fast path and through Effect; help names `LIBRAOS_NEXT_HOME` and `LIBRAOS_NEXT_LAN`, no `T3CODE_` variable. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/binCli.test.ts` — `--version` prints `lnext v…` on the fast path and through Effect; help names `LIBRAOS_NEXT_HOME` and `LIBRAOS_NEXT_LAN`, no `T3CODE_` variable. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/binCli.ts` — root help says variables are `LIBRAOS_NEXT_*` and the `T3CODE_*` names still work. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cli/config.ts` — `--base-dir`, `--lan` and `--log-websocket-events` name their `LIBRAOS_NEXT_` variables. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cliVersion.ts` — the fast `--version` prints `lnext`, as Effect's does.

@@ -169,7 +169,7 @@ Upstream T3 Code names still showed to agents (tool names), in the CLI, in T3 Co
 - `apps/server/src/auth/RpcAuthorization.test.ts` — hosted relay wording / no t3.chat or app.t3.codes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/auth/SessionStore.ts` — "AgentD Desktop" for "T3 Code". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/auth/mcpOAuthHttp.ts` — hosted relay wording / no t3.chat or app.t3.codes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/binCli.test.ts` — app tool names without `t3_`. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/binCli.test.ts` — app tool names without `t3_`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/binCli.ts` — hosted relay wording / no t3.chat or app.t3.codes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cli/app.ts` — visible text without T3. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cli/auth.ts` — hosted relay wording / no t3.chat or app.t3.codes.

@@ -45,7 +45,7 @@ Not run on Windows.
 
 ## Files
 
-- `apps/server/src/provider/agentContextBudget.json`: the MCP tool list grew by 21 bytes with the longer name. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/provider/agentContextBudget.json`: the MCP tool list grew by 21 bytes with the longer name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 - `apps/desktop/src/backend/DesktopHomeOwner.ts`: commands shown to the user read `agentd-desktop …` instead of `t3 …`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/src/wsl/DesktopWslBackend.ts`: commands shown to the user read `agentd-desktop …` instead of `t3 …`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

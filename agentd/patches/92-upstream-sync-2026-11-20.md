@@ -28,7 +28,7 @@ Merges upstream T3 Code `badd5f6d18` (2026-11-19, "fix(relay): parse Hermes stac
   - `McpHttpServer.test.ts`: took upstream's forge-aware test and put back our browser-only token case and tool search layer (#6). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   - Replay tests and the eight Muse fixtures: upstream's new text (`resume it with SendMessage`, pull request tool guidance), with every `T3 Code` made `AgentD Next` as before.
   - `CloudLink.test.ts`, `AntigravityAcpSupport.test.ts`, `CodexAdapterV2.test.ts`: renamed again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-  - `agentContextBudget.json`: set to the values measured after the merge. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+  - `agentContextBudget.json`: set to the values measured after the merge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - **Docs and marketing.**
   - `remote-access.md`, `providers-fx.md`, `providers-antigravity.md`, `permission-modes.md`, `welcome-page.md`, `orchestrator-mcp-server.md`: upstream's new text with our names and without T3 Connect paragraphs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   - `install.md` and `CONTRIBUTING.md`: ours, because we removed what upstream reworded (AUR/Nix; the model rule, #87).

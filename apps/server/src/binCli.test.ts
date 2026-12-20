@@ -33,6 +33,18 @@ it.effect("root help stubs describe each subcommand like the subcommand itself",
   }),
 );
 
+it.effect("root help uses the LibraOS CLI names and hides the hosted relay", () =>
+  Effect.gen(function* () {
+    const cli = yield* makeCli({ args: ["--help"] });
+    assert.include(cli.description ?? "", "`lnext up`");
+    assert.notInclude(cli.description ?? "", "`t3`");
+    assert.notInclude(cli.description ?? "", "T3CODE_");
+    const commands = cli.subcommands.flatMap((group) => group.commands);
+    assert.isTrue(commands.some((command) => command.name === "connect" && command.unlisted));
+    assert.isTrue(commands.some((command) => command.name === "relay" && !command.unlisted));
+  }),
+);
+
 it.effect("makeCli eagerly loads real subcommands for --wizard=true", () =>
   Effect.gen(function* () {
     const cli = yield* makeCli({ args: ["--wizard=true"] });

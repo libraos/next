@@ -17,7 +17,7 @@ removing it would fight every upstream sync.
 - `apps/mobile/eas.json`: no `channel` or `environment` of upstream's EAS project, no App Store
   app id, no pinned TestFlight version.
 - `apps/web/public/.well-known/apple-app-site-association.json`: our team and ids.
-- `apps/web/public/.well-known/assetlinks.json`: empty; no hosted web app exists and the Play. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/web/public/.well-known/assetlinks.json`: empty until a fork deployment supplies its own Android app link association. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   signing fingerprint is not known yet.
 - `apps/mobile/src/features/settings/lib/legal-document-url.ts`: the Legal page opens this build's
   telemetry notice, as web's privacy link does, instead of upstream's marketing site.

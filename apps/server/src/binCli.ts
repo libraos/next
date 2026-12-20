@@ -399,7 +399,7 @@ async function buildCli({
 
   return Command.make("lnext", { ...sharedServerCommandFlags }).pipe(
     Command.withDescription(
-      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` and the earlier names `agentd-next` and `t3` run this same command. Environment variables are named `LIBRAOS_NEXT_*`; the earlier `T3CODE_*` names still work.",
+      "Run LibraOS Next in this terminal and open it in your browser. To use it from your other devices, run `lnext up`. `libraos-next` runs this same command. Environment variables are named `LIBRAOS_NEXT_*`.",
     ),
     Command.withHandler((flags) =>
       Effect.promise(() => import("./cli/serverCommand.ts")).pipe(

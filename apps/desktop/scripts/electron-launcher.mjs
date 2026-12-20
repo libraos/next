@@ -15,9 +15,12 @@ const devBundleIdSuffix = NodePath.basename(repoRoot)
   .replaceAll(/[^a-z0-9]+/g, "");
 const APP_DISPLAY_NAME = isDevelopment ? "LibraOS Next (Dev)" : "LibraOS Next";
 const APP_BUNDLE_ID = isDevelopment
-  ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
-  : "com.t3tools.t3code";
-const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+  ? `com.libraos.next.dev.${devBundleIdSuffix || "local"}`
+  : "com.libraos.next";
+// AgentD Next's scheme still opens the app.
+const APP_PROTOCOL_SCHEMES = isDevelopment
+  ? ["libraos-next-dev", "agentd-desktop-dev"]
+  : ["libraos-next", "agentd-desktop"];
 const LAUNCHER_VERSION = 22;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,

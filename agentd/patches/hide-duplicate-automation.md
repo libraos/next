@@ -23,7 +23,7 @@ The shared product profile disables scheduled tasks and app-managed delegation w
 - `apps/server/src/orchestration-v2/runtimeLayer.ts`: Supply the profile-selected schedule service without changing the shared workflow scheduler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/AgentContextBudget.test.ts`: Exclude tools the shipped profile does not advertise from the measured budget. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/provider/CodexDeveloperInstructions.test.ts`: Verify separate Engine, native subagent, and thread guidance.
-- `apps/server/src/provider/agentContextBudget.json`: Record the smaller provider prompt and tool catalog budgets. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/provider/agentContextBudget.json`: Record the smaller provider prompt and tool catalog budgets. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/scheduledTasks/ScheduledTaskService.interval.test.ts`: Verify that an existing due schedule and pending webhook delivery remain unchanged. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/MessagesTimeline.browser.test.tsx`: Verify that an old prompt stays readable without exposing the saved schedule. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx`: Verify that the shipped profile hides the schedule link from queues. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

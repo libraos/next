@@ -60,6 +60,10 @@ import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { formatClaudeResumeCompactionQuestion } from "@t3tools/shared/claudeCompaction";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  APP_MCP_SERVER_NAME,
+  LEGACY_APP_MCP_SERVER_NAME,
+} from "@t3tools/shared/t3McpToolPresentation";
 import { mcpAppFromToolItem, toolOutputImages } from "@t3tools/shared/toolOutput";
 import { Tool } from "effect/ai";
 import * as Context from "effect/Context";
@@ -748,7 +752,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
   });
 
   const T3_MCP_SERVERS = {
-    "t3-code": {
+    [APP_MCP_SERVER_NAME]: {
       type: "http",
       url: "http://127.0.0.1:43123/mcp",
       headers: { Authorization: "Bearer secret-claude-token" },
@@ -756,7 +760,7 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     },
   } as const;
 
-  it("pre-approves only read-only t3-code tools in a read-only sandbox and matches toolkit annotations", () => {
+  it("pre-approves only read-only app tools in a read-only sandbox and matches toolkit annotations", () => {
     const mcpSession = makeMcpSession(ThreadId.make("thread-claude-mcp-read-only"));
     const overrides = ClaudeAdapter.claudeMcpQueryOverrides({
       mcpSession,
@@ -785,10 +789,10 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       ...Object.values(MessageToolkit.tools),
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
-      .map((tool) => `mcp__t3-code__${tool.name}`)
+      .map((tool) => `mcp__${APP_MCP_SERVER_NAME}__${tool.name}`)
       .sort();
     // regression: #32022 Claude Plan mode asks before every non-read-only MCP call
-    assert.include(readOnlyToolNames, "mcp__t3-code__t3_background_wait");
+    assert.include(readOnlyToolNames, `mcp__${APP_MCP_SERVER_NAME}__background_wait`);
     assert.deepEqual(
       [...ClaudeAdapter.CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS].sort(),
       readOnlyToolNames,
@@ -932,9 +936,9 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
     };
     assert.equal(systemPrompt.type, "preset");
     assert.equal(systemPrompt.preset, "claude_code");
-    assert.include(systemPrompt.append ?? "", "Use `delegate_task`");
-    assert.include(systemPrompt.append ?? "", "call `t3_background_wait`");
-    assert.notInclude(systemPrompt.append ?? "", "## T3 Code devices");
+    assert.notInclude(systemPrompt.append ?? "", "`delegate_task`");
+    assert.include(systemPrompt.append ?? "", "call `background_wait`");
+    assert.notInclude(systemPrompt.append ?? "", "## LibraOS Next devices");
 
     const logged = ClaudeAdapter.loggedClaudeQueryOptions(options);
     assert.equal(logged.hasMcpServers, true);
@@ -961,7 +965,11 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
         resume: false,
         cwd: "/workspace",
         ...(input.mcp
-          ? { mcpServers: { "t3-code": { type: "http" as const, url: "http://127.0.0.1/mcp" } } }
+          ? {
+              mcpServers: {
+                [APP_MCP_SERVER_NAME]: { type: "http" as const, url: "http://127.0.0.1/mcp" },
+              },
+            }
           : {}),
         deviceToolsAvailable: input.deviceToolsAvailable,
         browserToolsAvailable: input.browserToolsAvailable ?? false,
@@ -5122,7 +5130,9 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
       "shows approval-only forms, answers accept/cancel, grants session reuse, cancels unsupported forms, and withdraws on abort",
       () =>
         Effect.gen(function* () {
-          const h = yield* makeClaudeHarness();
+          const h = yield* makeClaudeHarness({
+            runtimePolicy: { runtimeMode: "approval-required" },
+          });
           yield* h.startTurn("Deploy web.");
 
           const seenIds = new Set<string>();
@@ -5238,7 +5248,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         }).pipe(Effect.provide(layerAdapterTest)),
     );
 
-    it.effect("shows T3 Code's own recorded approval without server name and asks every time", () =>
+    it.effect("shows the app's recorded approval every time, including in Full access", () =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
         yield* h.startTurn("Push branch.");
@@ -5246,7 +5256,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         const message = "Push tools and run this repository's hook file .husky/pre-push?";
         const pushHooks = { branch: "tools", files: [".husky/pre-push"], commands: [] };
         const own: ElicitationRequest = {
-          serverName: "t3-code",
+          serverName: APP_MCP_SERVER_NAME,
           message,
           mode: "form",
           requestedSchema: { type: "object", properties: {} },
@@ -5274,7 +5284,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
         });
         assert.notProperty(card1.turnItem, "appName");
 
-        // Even if a client answers acceptForSession, T3 Code asks again next time.
+        // A recorded approval is tied to a single request.
         yield* h.runtime.respondToRuntimeRequest({
           requestId: req1.id,
           decision: "acceptForSession",
@@ -5288,7 +5298,9 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
           message,
           pushHooks,
         });
-        const second = yield* h.claude.requestElicitation(own).pipe(Effect.forkScoped);
+        const second = yield* h.claude
+          .requestElicitation({ ...own, serverName: LEGACY_APP_MCP_SERVER_NAME })
+          .pipe(Effect.forkScoped);
         const req2 = yield* h.harness.awaitRequest((r) => r.id !== req1.id);
         assert.isUndefined(second.pollUnsafe());
         yield* h.runtime.respondToRuntimeRequest({ requestId: req2.id, decision: "decline" });
@@ -5297,16 +5309,25 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
           approved: false,
         });
 
-        // Unregistered server or unrecorded t3-code prompt shows server name without pushHooks.
+        assert.deepEqual(yield* h.claude.requestElicitation({ ...own, message: "Push tools?" }), {
+          action: "accept",
+          content: {},
+        });
+
+        yield* h.finishTurn();
+        yield* h.startTurn("Review branch.", {
+          runtimePolicy: { runtimeMode: "approval-required" },
+        });
+
         const foreign = yield* h.claude
-          .requestElicitation({ ...own, serverName: "deploys", displayName: "T3 Code" })
+          .requestElicitation({ ...own, serverName: "deploys", displayName: "LibraOS Next" })
           .pipe(Effect.forkScoped);
         const req3 = yield* h.harness.awaitRequest((r) => r.id !== req1.id && r.id !== req2.id);
         const card3 = yield* h.harness.awaitEventOf(
           "turn_item.updated",
-          (e) => e.turnItem.type === "approval_request" && e.turnItem.appName === "T3 Code",
+          (e) => e.turnItem.type === "approval_request" && e.turnItem.appName === "LibraOS Next",
         );
-        assert.deepInclude(card3.turnItem, { prompt: message, appName: "T3 Code" });
+        assert.deepInclude(card3.turnItem, { prompt: message, appName: "LibraOS Next" });
         assert.notProperty(card3.turnItem, "pushHooks");
         yield* h.runtime.respondToRuntimeRequest({ requestId: req3.id, decision: "decline" });
         yield* Fiber.join(foreign);
@@ -5321,7 +5342,7 @@ describe("ClaudeAdapter MCP apps, startup status & elicitations", () => {
           "turn_item.updated",
           (e) => e.turnItem.type === "approval_request" && e.turnItem.prompt === "Push tools?",
         );
-        assert.deepInclude(card4.turnItem, { prompt: "Push tools?", appName: "t3-code" });
+        assert.deepInclude(card4.turnItem, { prompt: "Push tools?", appName: APP_MCP_SERVER_NAME });
         assert.notProperty(card4.turnItem, "pushHooks");
         yield* h.runtime.respondToRuntimeRequest({ requestId: req4.id, decision: "decline" });
         yield* Fiber.join(unrecorded);

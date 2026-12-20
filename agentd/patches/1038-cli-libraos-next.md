@@ -18,7 +18,7 @@ The desktop's own command is now `libraos-next` (`libraos-next.cmd` on Windows),
 - `apps/server/src/agentd/commandEnvAliases.test.ts` — new: the new variable name first.
 - `apps/server/src/agentd/commandEnvAliases.ts` — new: copies `LIBRAOS_NEXT_<NAME>` over `T3CODE_<NAME>`.
 - `apps/server/src/bin.ts` — applies the variable aliases first. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
-- `apps/server/src/binCli.test.ts` — every bin name finds the same home through `LIBRAOS_NEXT_HOME`. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/binCli.test.ts` — every bin name finds the same home through `LIBRAOS_NEXT_HOME`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/binCli.ts` — command `libraos-next`; help names the aliases. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cli/app.test.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cli/app.ts` — CLI command `libraos-next`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -18,7 +18,7 @@ Linked threads and the environments map, structured run output (`submit_output` 
 - **Deleted files upstream changed.** `.github/VOUCHED.td` and the `agent-context-budget`, `mobile-showcase-screenshots` and `release-desktop` workflows stay deleted.
 - **Tests.** Upstream's new tests are renamed the same way: `mcp__agentd-next__` in `evals/mcp-tool-use/run.test.ts` and `ProviderSessionManager.test.ts`, `agentd-desktop.service` in `bootService.test.ts`. `openPullRequestLink.browser.test.tsx` is ours again: upstream's new case opens a pull request from the Issues page, which the product profile hides. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - **Translation catalogs.** Web and mobile: both sides merged, then regenerated. The three sentences renamed in this sync are translated in all nine locales.
-- **`agentContextBudget.json`.** Set to the values measured after the merge. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- **`agentContextBudget.json`.** Set to the values measured after the merge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Left as upstream's
 
