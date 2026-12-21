@@ -428,6 +428,7 @@ const AGENT_LABELS = [
   ["codex", "Codex"],
   ["opencode", "opencode"],
   ["pi", "Pi"],
+  ["antigravity", "Antigravity"],
 ] as const;
 const secret = (name: string, value: string) => ({ name, value, sensitive: true });
 const plain = (name: string, value: string) => ({ name, value, sensitive: false });
@@ -578,6 +579,7 @@ export const customGatewayInstanceIds = (id: string) => ({
   codex: ProviderInstanceId.make(`gw-${id}-codex`),
   opencode: ProviderInstanceId.make(`gw-${id}-opencode`),
   pi: ProviderInstanceId.make(`gw-${id}-pi`),
+  antigravity: ProviderInstanceId.make(`gw-${id}-antigravity`),
 });
 
 /** The URL as entered without trailing slashes. */
@@ -608,7 +610,8 @@ function customShape(gateway: Omit<CustomGatewayInput, "key">, hasKey: boolean):
     ),
     // Pi's anthropic-messages API would serve the other format; untested, so not offered yet.
     pi: gateway.format !== "anthropic",
-    geminiBase: null,
+    // A gateway in both formats is taken to serve Gemini's own API at its origin (`/v1beta`) too.
+    geminiBase: customGatewayAgentsOf(gateway.format).includes("antigravity") ? origin : null,
     renamable: true,
     claudeEnvironment: [],
     claudeSendsConnectedKey: false,

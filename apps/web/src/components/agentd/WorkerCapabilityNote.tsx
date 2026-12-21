@@ -6,7 +6,12 @@ export function WorkerCapabilityNote({ worker }: { readonly worker: AgentdWorker
   const capabilities = AGENTD_WORKER_CAPABILITIES[worker];
   return (
     <span className="block text-muted-foreground text-xs">
-      {capabilities.permissionBridge ? (
+      {worker === "antigravity" ? (
+        <T>
+          Antigravity runs Gemini models through a gateway and has no sandbox. LibraOS Engine
+          refuses what a block rule covers and refuses ask rules.
+        </T>
+      ) : capabilities.permissionBridge ? (
         <T>Claude Code checks command rules through its permission hook.</T>
       ) : capabilities.sandbox ? (
         <T>

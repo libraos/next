@@ -41,9 +41,12 @@ export class AgentdTeamNode extends Context.Service<
 
 const ACTIVE_MINUTES = 10;
 const SIGNAL_EVERY = Duration.minutes(1);
-const TOOLS = AgentdWorkerTool.literals;
+// Antigravity runs only through Engine's own gateway proxy (worker-acp), never as a bare command.
+type NodeTool = Exclude<AgentdWorkerTool, "antigravity">;
+const TOOLS: ReadonlyArray<NodeTool> = ["claude", "codex", "opencode", "pi"];
+const isNodeTool = (tool: AgentdWorkerTool): tool is NodeTool => tool !== "antigravity";
 // Run by agentd with sh in the leased worktree; agentd sets AGENTD_JOB_GOAL.
-const NODE_COMMANDS: Record<AgentdWorkerTool, string> = {
+const NODE_COMMANDS: Record<NodeTool, string> = {
   claude:
     'claude -p "$AGENTD_JOB_GOAL" --dangerously-skip-permissions --disallowedTools WebFetch WebSearch',
   codex: 'codex exec --full-auto "$AGENTD_JOB_GOAL"',
@@ -51,7 +54,7 @@ const NODE_COMMANDS: Record<AgentdWorkerTool, string> = {
   pi: 'pi -p --no-session "$AGENTD_JOB_GOAL"',
 };
 
-function teamNodeArgs(tool: AgentdWorkerTool, repo: string): ReadonlyArray<string> {
+function teamNodeArgs(tool: NodeTool, repo: string): ReadonlyArray<string> {
   return [
     "worker",
     "--kind",
@@ -154,7 +157,7 @@ const make = Effect.fn("AgentdTeamNode.make")(function* () {
     );
 
   // One run of the worker: resolves when it exits, with the last thing it said.
-  const runOnce = (tool: AgentdWorkerTool, repo: string) =>
+  const runOnce = (tool: NodeTool, repo: string) =>
     Effect.scoped(
       Effect.gen(function* () {
         const binary = yield* bridge.binary;
@@ -200,10 +203,7 @@ const make = Effect.fn("AgentdTeamNode.make")(function* () {
 
   // Restarts the worker with backoff until interrupted; interrupting closes its scope, which
   // ends the child it spawned (and only that one).
-  const supervise = Effect.fn("AgentdTeamNode.supervise")(function* (
-    tool: AgentdWorkerTool,
-    repo: string,
-  ) {
+  const supervise = Effect.fn("AgentdTeamNode.supervise")(function* (tool: NodeTool, repo: string) {
     let failures = 0;
     while (true) {
       const started = yield* Clock.currentTimeMillis;
@@ -225,7 +225,7 @@ const make = Effect.fn("AgentdTeamNode.make")(function* () {
     }
   });
 
-  const start = (tool: AgentdWorkerTool, repo: string) =>
+  const start = (tool: NodeTool, repo: string) =>
     FiberHandle.run(runner, supervise(tool, repo)).pipe(Effect.asVoid);
 
   const stop = FiberHandle.clear(runner).pipe(
@@ -234,7 +234,8 @@ const make = Effect.fn("AgentdTeamNode.make")(function* () {
     ),
   );
 
-  if (kept.on && kept.tool !== null && kept.repo !== null) yield* start(kept.tool, kept.repo);
+  if (kept.on && kept.tool !== null && isNodeTool(kept.tool) && kept.repo !== null)
+    yield* start(kept.tool, kept.repo);
 
   const set = Effect.fn("AgentdTeamNode.set")(function* (input: AgentdTeamNodeInput) {
     return yield* lock.withPermit(
@@ -246,7 +247,8 @@ const make = Effect.fn("AgentdTeamNode.make")(function* () {
           yield* SubscriptionRef.update(node, (n) => ({ ...n, on: false }));
           return yield* withTools(yield* SubscriptionRef.get(node));
         }
-        if (!(yield* installedTools).includes(input.tool)) {
+        const tool = input.tool;
+        if (!isNodeTool(tool) || !(yield* installedTools).includes(tool)) {
           return yield* commandError(`${input.tool} is not installed on this environment.`);
         }
         const isDirectory = yield* fs.stat(input.repo).pipe(
@@ -270,7 +272,7 @@ const make = Effect.fn("AgentdTeamNode.make")(function* () {
           repo: input.repo,
         }));
         lastSignal = null;
-        yield* start(input.tool, input.repo);
+        yield* start(tool, input.repo);
         return yield* withTools(yield* SubscriptionRef.get(node));
       }),
     );

@@ -23,6 +23,7 @@ const AGENT_LABELS: Record<CustomGatewayAgent, string> = {
   codex: "Codex",
   opencode: "opencode",
   pi: "Pi",
+  antigravity: "Antigravity",
 };
 
 const MEDIA_KIND_LABELS: Record<CustomGatewayMediaKind, string | Msg> = {

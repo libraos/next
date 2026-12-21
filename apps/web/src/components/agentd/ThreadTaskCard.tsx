@@ -521,7 +521,11 @@ function FixButton({
 }
 
 const isWorker = (value: string | null): value is AgentdWorkerTool =>
-  value === "claude" || value === "codex" || value === "opencode" || value === "pi";
+  value === "claude" ||
+  value === "codex" ||
+  value === "opencode" ||
+  value === "pi" ||
+  value === "antigravity";
 
 /**
  * Retry, or Trust this repository: a refused untrusted folder asks before Claude Code may work

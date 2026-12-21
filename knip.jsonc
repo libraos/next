@@ -132,6 +132,8 @@
       // named subcomponents even before they have callers; the file audit still
       // reports an entire component module when nothing imports it.
       "ignoreIssues": { "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"] },
+      // gt generate here scans shared and client-runtime, whose `msg` comes from gt-i18n.
+      "ignoreDependencies": ["gt-i18n"],
     },
     "apps/docs": {
       // The blume CLI loads its config and component overrides by file name.

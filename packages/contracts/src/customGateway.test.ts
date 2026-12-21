@@ -9,7 +9,9 @@ import {
   customGatewayCloudProblem,
   customGatewayIdOfInstance,
   defaultGatewayName,
+  customGatewayWorkerUrl,
   isGatewayInstanceId,
+  listsGatewayCatalog,
 } from "./customGateway.ts";
 
 const decodeGatewaySetting = Schema.decodeUnknownSync(CustomGatewaySetting);
@@ -70,9 +72,12 @@ describe("gateway instance ids", () => {
     for (const id of ["libraosClaude", "libraosCodex", "libraosOpencode", "libraosPi"]) {
       expect(isGatewayInstanceId(id)).toBe(true);
     }
-    for (const agent of ["claude", "codex", "opencode", "pi"]) {
+    for (const agent of ["claude", "codex", "opencode", "pi", "antigravity"]) {
       expect(customGatewayIdOfInstance(`gw-a1-${agent}`)).toBe("a1");
     }
+    // A gateway's Antigravity lists agy's own catalog, not the gateway's model list.
+    expect(listsGatewayCatalog("gw-a1-antigravity")).toBe(false);
+    expect(listsGatewayCatalog("gw-a1-pi")).toBe(true);
     for (const id of ["pi", "codex", "gw-a1-cursor", "gw-A1-pi"]) {
       expect(isGatewayInstanceId(id)).toBe(false);
     }
@@ -87,7 +92,17 @@ describe("gateway instance ids", () => {
     }
     expect(customGatewayAgentsOf("openai")).toEqual(["codex", "opencode", "pi"]);
     expect(customGatewayAgentsOf("anthropic")).toEqual(["claude", "opencode"]);
-    expect(customGatewayAgentsOf("both")).toEqual(["claude", "codex", "opencode", "pi"]);
+    // Only a gateway in both formats is taken to serve Gemini, so only it offers Antigravity.
+    expect(customGatewayAgentsOf("both")).toEqual([
+      "claude",
+      "codex",
+      "opencode",
+      "pi",
+      "antigravity",
+    ]);
+    expect(customGatewayWorkerUrl("antigravity", "https://40.49.6.2:18643/v1/")).toBe(
+      "https://40.49.6.2:18643",
+    );
     expect(decodeGatewaySaveInput({ extendId: "a1" })).toEqual({ extendId: "a1" });
   });
 });

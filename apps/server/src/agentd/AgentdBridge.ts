@@ -780,7 +780,7 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
             .exists(pathService.join(directory, skill, "SKILL.md"))
             .pipe(Effect.orElseSucceed(() => false)),
         ),
-        (found) => !found.includes(true),
+        (found) => found.length > 0 && !found.includes(true),
       ),
     );
 
@@ -1670,19 +1670,20 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
           Effect.map((stdout) => stdout.trim()),
           Effect.orElseSucceed(() => ""),
         );
-      const [help, claude, codex, opencode, pi] = yield* Effect.all(
+      const [help, claude, codex, opencode, pi, antigravity] = yield* Effect.all(
         [
           read(agentdArgs.configHelp()),
           read(agentdArgs.workerModel("claude")),
           read(agentdArgs.workerModel("codex")),
           read(agentdArgs.workerModel("opencode")),
           read(agentdArgs.workerModel("pi")),
+          read(agentdArgs.workerModel("antigravity")),
         ],
         { concurrency: 4 },
       );
       return {
         supported: help.includes("dispatch.claude_base_url"),
-        models: { claude, codex, opencode, pi },
+        models: { claude, codex, opencode, pi, antigravity },
       };
     }).pipe(Effect.withSpan("AgentdBridge.workerGateway")),
     // An Engine before `provider status` refuses the command: nothing to show, not a failure.

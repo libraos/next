@@ -22,6 +22,7 @@ const TOOLS = [
   "codex",
   "opencode",
   "pi",
+  "antigravity",
 ] as const satisfies ReadonlyArray<AgentdWorkerTool>;
 
 /** Settings → Workers: the gateway and model each tool's workers on this machine use. */

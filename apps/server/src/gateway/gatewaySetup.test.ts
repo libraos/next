@@ -283,12 +283,50 @@ describe("gatewaySetup", () => {
     expect(entry?.instance.environment?.map(({ name }) => name)).toEqual([
       "GOOGLE_GEMINI_BASE_URL",
     ]);
-    // A custom gateway speaks OpenAI's or Anthropic's API only, so it gets no Antigravity.
+    // A custom gateway in one format speaks OpenAI's or Anthropic's API only: no Antigravity.
     for (const format of ["openai", "anthropic"] as const) {
       expect(
         customGatewayInstances({ ...customGateway, format }).map(({ instance }) => instance.driver),
       ).not.toContain("antigravity");
     }
+  });
+
+  it("gives a gateway in both formats Antigravity at its origin, the key only as a secret setting", () => {
+    for (const url of ["https://40.49.6.2:18643", "https://40.49.6.2:18643/v1/"]) {
+      const entry = customGatewayInstances({ ...customGateway, url, format: "both" }).find(
+        ({ instanceId }) => instanceId === "gw-a1-antigravity",
+      );
+      expect(entry?.instance).toEqual({
+        driver: "antigravity",
+        displayName: "Antigravity · My GW",
+        enabled: true,
+        // agy adds /v1beta itself; no HOME or GEMINI_HOME, so ~/.gemini stays the person's.
+        environment: [
+          { name: "GOOGLE_GEMINI_BASE_URL", value: "https://40.49.6.2:18643", sensitive: false },
+        ],
+        config: { authMethod: "gemini-api-key", apiKey: "k1" },
+      });
+    }
+    // Without a key there is nothing for agy to send, so no Antigravity.
+    expect(
+      customGatewayInstances({ ...customGateway, format: "both", key: null }).map(
+        ({ instanceId }) => instanceId,
+      ),
+    ).not.toContain("gw-a1-antigravity");
+    const current = Object.fromEntries(
+      customGatewayInstances({ ...customGateway, format: "both" }).map(
+        ({ instanceId, instance }) => [instanceId, instance],
+      ),
+    );
+    const renamed = withCustomGateway(
+      current,
+      { ...customGateway, format: "both", name: "Work" },
+      null,
+    );
+    expect(renamed[ProviderInstanceId.make("gw-a1-antigravity")]).toMatchObject({
+      ...current[ProviderInstanceId.make("gw-a1-antigravity")],
+      displayName: "Antigravity · Work",
+    });
   });
 
   it("shortens the old default names of the Gateway's agents, never a name the person chose", () => {
@@ -643,6 +681,7 @@ describe("gatewaySetup", () => {
         "gw-a1-codex",
         "gw-a1-opencode",
         "gw-a1-pi",
+        "gw-a1-antigravity",
       ]);
       const [claude, codex] = entries;
       expect(claude?.instance.displayName).toBe("Claude Code · My GW");

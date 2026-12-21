@@ -38,6 +38,7 @@ export const TASK_WORKERS = {
   codex: "Codex",
   opencode: "opencode",
   pi: "Pi",
+  antigravity: "Antigravity",
 } satisfies Record<AgentdWorkerTool, string>;
 
 /** The Engine worker that runs the same tool as one of Next's agents, or none. */
@@ -48,6 +49,7 @@ export function workerOfDriver(driver: string): AgentdWorkerTool | null {
     case "codex":
     case "opencode":
     case "pi":
+    case "antigravity":
       return driver;
     default:
       return null;
@@ -330,6 +332,12 @@ export function localBudget(
     ? `${budget.minutes}m`
     : `${budget.minutes}m,$${budgetDollars(budget.dollars)}`;
 }
+
+/** Engine prices no Gemini model, so it refuses an Antigravity worker's dollar limit at Start. */
+export const workerDollarBudgets = (
+  worker: AgentdWorkerTool | null,
+  dollarBudgets: boolean | null,
+): boolean | null => (worker === "antigravity" ? false : dollarBudgets);
 
 /** The minutes of an agentd budget such as `30m,$5`; null when it names none. */
 export function budgetMinutes(budget: string | null | undefined): number | null {
