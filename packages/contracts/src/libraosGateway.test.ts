@@ -1,8 +1,14 @@
 import { describe, expect, it } from "@effect/vitest";
 
+import * as Schema from "effect/Schema";
+
 import {
+  LibraosGatewayCredits,
+  LibraosGatewayPlans,
   libraosAgentNotAllowedMessage,
+  libraosCompanyGateway,
   libraosCreditsRefusal,
+  libraosModelUseOnGatewayMessage,
   parseLibraosConsoleOrigin,
 } from "./libraosGateway.ts";
 
@@ -119,6 +125,59 @@ describe("libraosAgentNotAllowedMessage", () => {
     expect(libraosAgentNotAllowedMessage("libraosClaude", "API Error: 403 Forbidden")).toBeNull();
     expect(libraosAgentNotAllowedMessage("claudeAgent", said)).toBeNull();
     expect(libraosAgentNotAllowedMessage("libraosPi", null)).toBeNull();
+  });
+});
+
+describe("libraosModelUseOnGatewayMessage", () => {
+  const owner =
+    "Your Enterprise plan's model use is on your company gateway: https://gateway.example.com.";
+  const member = owner.replace("Your Enterprise", "Your team's Enterprise");
+
+  it("shows Cloud's message as it came, from any agent, a member's too", () => {
+    const body = (message: string) =>
+      JSON.stringify({ error: { type: "model_use_on_gateway", message } });
+    expect(libraosModelUseOnGatewayMessage(`API Error: 403 ${body(owner)}`)).toBe(owner);
+    expect(
+      libraosModelUseOnGatewayMessage(`unexpected status 403 Forbidden: ${body(member)}`),
+    ).toBe(member);
+    expect(libraosModelUseOnGatewayMessage(member)).toBe(member);
+    expect(libraosModelUseOnGatewayMessage("403 model_use_on_gateway")).toBe(
+      "Model use for your team is on your company gateway.",
+    );
+  });
+
+  it("is no credits or plan refusal, and leaves other errors alone", () => {
+    expect(libraosCreditsRefusal("libraosClaude", `API Error: 403 ${owner}`)).toBeNull();
+    expect(libraosModelUseOnGatewayMessage("API Error: 403 Forbidden")).toBeNull();
+    expect(libraosModelUseOnGatewayMessage(MESSAGE)).toBeNull();
+    expect(libraosModelUseOnGatewayMessage(null)).toBeNull();
+  });
+});
+
+describe("the company gateway on the balance and the plans", () => {
+  const gateway = { url: "https://gateway.example.com", message: "Model use for your team…" };
+  const owner = {
+    availableUsd: 0,
+    heldUsd: 0,
+    enforced: true,
+    amountsUsd: [],
+    creditsUrl: "https://console.example.com/credits",
+    plan: null,
+  };
+  const member = { member: true, admin: { name: null, email: null }, plan: null };
+  const plans = { plans: [], current: "team", manageUrl: "https://console.example.com/plans" };
+
+  it("decodes with and without it, from a server of either age", () => {
+    const credits = Schema.decodeUnknownSync(LibraosGatewayCredits);
+    expect(libraosCompanyGateway(credits({ ...owner, gateway }))).toEqual(gateway);
+    expect(libraosCompanyGateway(credits({ ...member, gateway }))).toEqual(gateway);
+    expect(libraosCompanyGateway(credits(owner))).toBeNull();
+    expect(libraosCompanyGateway(credits(member))).toBeNull();
+    const plan = Schema.decodeUnknownSync(LibraosGatewayPlans);
+    expect(
+      libraosCompanyGateway(null, plan({ ...plans, gateway: { url: null, message: "m" } })),
+    ).toEqual({ url: null, message: "m" });
+    expect(libraosCompanyGateway(null, plan(plans))).toBeNull();
   });
 });
 

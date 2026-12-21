@@ -165,6 +165,12 @@ const MEMBER_LIMIT = /\bmember_limit\b|\bYour limit on your team's plan\b/i;
 const PLAN_LIMIT =
   /\bplan_limit_reached\b|\bplan['’]s usage limit is reached\b|\bUse credits after the plan limit\b/i;
 
+// An Enterprise team whose plan includes no LibraOS model use runs its models on its company
+// gateway; with its overage switch off, LibraOS refuses its key's model calls (403
+// `model_use_on_gateway`). Cloud's words are matched too, for agents that keep only those.
+const MODEL_USE_ON_GATEWAY = /\bmodel_use_on_gateway\b|\bmodel use is on your company gateway\b/i;
+const CLOUD_GATEWAY_WORDS = /\bYour (?:team's )?Enterprise plan's model use is on [^"\n;]*/;
+
 export type LibraosCreditsRefusal = "out-of-credits" | "plan-limit" | "member-limit";
 
 /** The Gateway refused a team member at their own limit, whatever agent words the refusal. */
@@ -179,6 +185,7 @@ export function libraosCreditsRefusal(
   error: string | null | undefined,
 ): LibraosCreditsRefusal | null {
   if (error == null || instanceId == null || !isLibraosGatewayInstanceId(instanceId)) return null;
+  if (MODEL_USE_ON_GATEWAY.test(error)) return null;
   if (OUT_OF_CREDITS.test(error)) return "out-of-credits";
   if (isLibraosMemberLimitError(error)) return "member-limit";
   if (isLibraosPlanLimitError(error)) return "plan-limit";
@@ -218,6 +225,32 @@ export function libraosAgentNotAllowedMessage(
       : (CONSOLE_WORDS.exec(text)?.[0].trim() ?? text);
   return `${message} ${LIBRAOS_MATCHING_AGENT_HINT}`;
 }
+
+/**
+ * What a call LibraOS refused as `model_use_on_gateway` says: Cloud's message as it came, from
+ * any agent or job (Cloud's own line when only the code came through); null for any other error.
+ * A final refusal, never a credits or plan limit.
+ */
+export function libraosModelUseOnGatewayMessage(error: string | null | undefined): string | null {
+  if (error == null || !MODEL_USE_ON_GATEWAY.test(error)) return null;
+  return (
+    CLOUD_GATEWAY_WORDS.exec(error)?.[0].trim() ??
+    "Model use for your team is on your company gateway."
+  );
+}
+
+/**
+ * Cloud's `gateway` field in its plans and credits answers: the account, or a member's team, is
+ * on Enterprise with no LibraOS model use, so its models run on its company gateway. Clients show
+ * the message instead of the plan's use, limits and resets, and offer no credits or upgrade.
+ */
+export const LibraosCompanyGateway = Schema.Struct({
+  /** The company gateway's https address, when Cloud names one. */
+  url: Schema.NullOr(Schema.String),
+  /** Cloud's one line, shown as it is. */
+  message: Schema.String,
+});
+export type LibraosCompanyGateway = typeof LibraosCompanyGateway.Type;
 
 /** The model is one of a sub-provider whose list the key it sends to its endpoint decides. */
 export const isEndpointDecidedModel = (
@@ -415,6 +448,8 @@ export const LibraosGatewayOwnerCredits = Schema.Struct({
   ),
   /** Absent from an older server, null from a Console that does not route tasks yet. */
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
+  /** The account's models run on its company gateway; absent otherwise or from an older server. */
+  gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
 export type LibraosGatewayOwnerCredits = typeof LibraosGatewayOwnerCredits.Type;
 
@@ -448,6 +483,8 @@ export const LibraosGatewayMemberCredits = Schema.Struct({
     }),
   ),
   route: Schema.optionalKey(Schema.NullOr(LibraosCloudRoute)),
+  /** The team's models run on its company gateway; absent otherwise or from an older server. */
+  gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
 export type LibraosGatewayMemberCredits = typeof LibraosGatewayMemberCredits.Type;
 
@@ -462,6 +499,12 @@ export type LibraosGatewayCredits = typeof LibraosGatewayCredits.Type;
 export const libraosOwnerCredits = (
   credits: LibraosGatewayCredits | null | undefined,
 ): LibraosGatewayOwnerCredits | null => (credits == null || "member" in credits ? null : credits);
+
+/** Where the account's, or a member's team's, models run instead of LibraOS; null when on LibraOS. */
+export const libraosCompanyGateway = (
+  credits: LibraosGatewayCredits | null | undefined,
+  plans?: LibraosGatewayPlans | null | undefined,
+): LibraosCompanyGateway | null => credits?.gateway ?? plans?.gateway ?? null;
 
 /** A team member's answer, or null for the owner's. */
 export const libraosMemberCredits = (
@@ -567,6 +610,8 @@ export const LibraosGatewayPlans = Schema.Struct({
   current: Schema.NullOr(Schema.String),
   /** Console's page for changing or cancelling a plan; the app never does either. */
   manageUrl: Schema.String,
+  /** The account's models run on its company gateway; absent otherwise or from an older server. */
+  gateway: Schema.optionalKey(LibraosCompanyGateway),
 });
 export type LibraosGatewayPlans = typeof LibraosGatewayPlans.Type;
 

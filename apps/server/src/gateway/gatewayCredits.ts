@@ -2,6 +2,7 @@ import {
   LIBRAOS_CLOUD_ORIGIN,
   LibraosCloudRouteReason,
   type LibraosCloudRoute,
+  type LibraosCompanyGateway,
   type LibraosGatewayCheckout,
   type LibraosGatewayCredits,
   type LibraosGatewayMemberCredits,
@@ -85,6 +86,25 @@ function parseCloudRoute(
   };
 }
 
+/**
+ * Cloud's `gateway` field: the account's, or a member's team's, models run on its company gateway
+ * (libraos/cloud#938). Nothing when absent, or when it says the plan includes LibraOS model use.
+ */
+function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway } {
+  if (!isRecord(value) || value.model_use_included === true) return {};
+  const url = httpsUrl(value.url);
+  const said =
+    typeof value.message === "string" && value.message.trim() !== "" && value.message.length <= 500
+      ? value.message.trim()
+      : null;
+  const message =
+    said ??
+    (url === null
+      ? "Model use for your team is on your company gateway."
+      : `Model use for your team is on your company gateway: ${url}`);
+  return { gateway: { url, message } };
+}
+
 function parseMemberLimit(value: unknown): LibraosGatewayMemberLimit | null {
   if (!isRecord(value)) return null;
   const { limit_percent: limit, used_percent: used, resets_at: resetsAt } = value;
@@ -142,6 +162,7 @@ function parseMemberCredits(
           }
         : null,
     route: parseCloudRoute(body.route, origin, true),
+    ...parseCompanyGateway(body.gateway),
   };
 }
 
@@ -164,6 +185,7 @@ function parseCredits(body: unknown, origin: string): LibraosGatewayCredits | nu
         ? { name: plan.name, overage: plan.overage === true, ...parsePlanUsage(plan) }
         : null,
     route: parseCloudRoute(body.route, origin),
+    ...parseCompanyGateway(body.gateway),
   };
 }
 
@@ -333,6 +355,7 @@ function parsePlans(body: unknown, origin: string): LibraosGatewayPlans | null {
     plans,
     current,
     manageUrl: consolePageUrl(body.manage_url, origin) ?? consoleCreditsUrl(origin),
+    ...parseCompanyGateway(body.gateway),
   };
 }
 
