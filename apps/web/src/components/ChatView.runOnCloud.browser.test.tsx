@@ -1083,6 +1083,17 @@ it("a saved workspace whose machine said this connection cannot change threads k
 const GPT = { instance: "codex", model: "gpt-5.5" } as const;
 const FABLE = { instance: "libraosClaude", model: "claude-fable-5-2" } as const;
 
+/** A model's row in the open picker, which opens on the agent in use: this presses the model's. */
+async function pickerOption(name: "Fable 5.2" | "GPT-5.5") {
+  await page
+    .getByRole("toolbar", { name: "Agents" })
+    .getByRole("button", { name: name === "Fable 5.2" ? "LibraOS Gateway" : "Codex", exact: true })
+    .click();
+  return page
+    .getByRole("option", { name: name === "Fable 5.2" ? /Fable 5\.2/ : /GPT-5\.5/ })
+    .first();
+}
+
 // A LibraOS agent on this computer and the build box; the workspace gets it with its key.
 const LIBRAOS_CLAUDE = {
   ...CLAUDE_PROVIDER,
@@ -1351,10 +1362,7 @@ it.each([
 
     // Shift-click adds a second model to the one the Send went to.
     await userEvent.click(document.querySelector("[data-chat-provider-model-picker]")!);
-    await page
-      .getByRole("option", { name: models ? /GPT-5\.5/ : /Fable 5\.2/ })
-      .first()
-      .click({ modifiers: ["Shift"] });
+    await (await pickerOption(models ? "GPT-5.5" : "Fable 5.2")).click({ modifiers: ["Shift"] });
     await userEvent.keyboard("{Escape}");
 
     await workspaceReady(app);
@@ -1412,10 +1420,7 @@ it.each([
     }
     if ("picked" in input) {
       await userEvent.click(document.querySelector("[data-chat-provider-model-picker]")!);
-      await page
-        .getByRole("option", { name: /Fable 5\.2/ })
-        .first()
-        .click();
+      await (await pickerOption("Fable 5.2")).click();
       await userEvent.keyboard("{Escape}");
     }
     if ("cloud" in input) await pickCloud(app.opened);
@@ -1568,10 +1573,7 @@ it.each([
     expect(useCloudWakeStore.getState().queued).toEqual({});
     if (added !== null || picked !== null) {
       await userEvent.click(picker());
-      await page
-        .getByRole("option", { name: /Fable 5\.2/ })
-        .first()
-        .click(added === null ? {} : { modifiers: ["Shift"] });
+      await (await pickerOption("Fable 5.2")).click(added === null ? {} : { modifiers: ["Shift"] });
       await userEvent.keyboard("{Escape}");
     }
     // The workspace lists the provider but not ready yet, as a server does while it loads it.
@@ -1747,10 +1749,7 @@ it.each([
     if (now !== sentWith) {
       // With the failure still shown, the person picks another model and rewrites the message.
       await userEvent.click(picker());
-      await page
-        .getByRole("option", { name: now === FABLE ? /Fable 5\.2/ : /GPT-5\.5/ })
-        .first()
-        .click();
+      await (await pickerOption(now === FABLE ? "Fable 5.2" : "GPT-5.5")).click();
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => pickerShows(now));
       text = "New prompt for the visible model";
