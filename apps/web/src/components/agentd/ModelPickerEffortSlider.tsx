@@ -18,6 +18,9 @@ export function ModelPickerEffortSlider(props: {
   levels: ReadonlyArray<{ readonly id: string; readonly description?: string | undefined }>;
   /** The level in use; -1 when none of them is, which shows no thumb. */
   index: number;
+  /** The value goes past the last level, as an Ultrathink prompt does: the thumb shows there, and
+   * choosing that level still applies it. */
+  pastLast?: boolean | undefined;
   /** What the level in use is called, for screen readers. */
   valueText: string;
   label: string;
@@ -27,12 +30,12 @@ export function ModelPickerEffortSlider(props: {
 }) {
   const count = props.levels.length;
   const last = Math.max(count - 1, 1);
-  const selected = props.index >= 0 && props.index < count;
-  const position = selected ? props.index : -1;
+  const selected = props.pastLast || (props.index >= 0 && props.index < count);
+  const position = props.pastLast ? count - 1 : selected ? props.index : -1;
   const disabled = props.disabledReason != null;
   const pick = (index: number) => {
     const next = Math.min(count - 1, Math.max(0, index));
-    if (!disabled && next !== props.index) props.onChange(next);
+    if (!disabled && index < count && (next !== position || props.pastLast)) props.onChange(next);
   };
   const levelAt = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();

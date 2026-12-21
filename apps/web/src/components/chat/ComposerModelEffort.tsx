@@ -264,7 +264,8 @@ function EffortSliderControl(props: { descriptor: SelectDescriptor; traits: Trai
         }))}
         // An Ultrathink prompt goes past the levels, so it shows at the top; another value the
         // slider does not offer selects no level.
-        index={current ? index : ultrathink ? levels.length - 1 : -1}
+        index={index}
+        pastLast={!current && ultrathink}
         valueText={valueText}
         label={descriptor.label}
         disabledReason={locked ? messages(ULTRATHINK_IN_BODY_NOTE) : null}
@@ -445,7 +446,11 @@ function SpeedControl(props: {
   const label = gt({ context: "response speed" })`Fast`;
   if (speedSelect) {
     const choices = selectableProviderOptionChoices(speedSelect);
-    if (choices.length > 2) {
+    if (choices.length < 2) return null;
+    // By id: a configured Fast is the tier the server marks as default, and it is still Fast.
+    const fast = choices.find((choice) => serviceTierSpeed(choice) !== null);
+    const standard = choices.find((choice) => serviceTierSpeed(choice) === null);
+    if (choices.length > 2 || !fast || !standard) {
       const value = traits.selectValue(speedSelect);
       const speed = serviceTierSpeed(choices.find((choice) => choice.id === value));
       return (
@@ -456,9 +461,6 @@ function SpeedControl(props: {
         />
       );
     }
-    const standard = choices.find((choice) => choice.isDefault) ?? choices[0];
-    const fast = choices.find((choice) => choice !== standard);
-    if (!standard || !fast) return null;
     return (
       <OptionToggle
         pressed={traits.selectValue(speedSelect) === fast.id}

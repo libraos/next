@@ -123,11 +123,24 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
                 Stream.map(lease.session.subscribeServerConfig(), (event) =>
                   event.type === "snapshot" ? { ...event, config: own(event.config) } : event,
                 );
+              // A machine without the Gateway's agents has no key: its Gateway reads signed out.
+              const noKey = () =>
+                Effect.succeed({
+                  connected: false,
+                  models: [],
+                  agentd: null,
+                  refusal: null,
+                  account: null,
+                  signIn: null,
+                  notice: null,
+                });
               const client = new Proxy(lease.session.client, {
                 get: (original, key) =>
                   key === WS_METHODS.subscribeServerConfig
                     ? subscribeServerConfig
-                    : Reflect.get(original, key),
+                    : key === WS_METHODS.libraosGatewayStatus && hidden.includes("libraosClaude")
+                      ? noKey
+                      : Reflect.get(original, key),
               });
               return {
                 ...lease,
@@ -477,9 +490,13 @@ it("offers this computer's LibraOS models on a Cloud workspace without them; Sen
   expect(cloud.launches).toHaveLength(0);
 
   // The picker offers this computer's LibraOS models beside the workspace's own, and Codex's tab
-  // says the workspace needs its own sign-in for a subscription.
+  // says the workspace needs its own sign-in for a subscription. The workspace's Gateway reads
+  // signed out until its key comes, but the person is signed in here: no sign-in is asked.
   await userEvent.click(document.querySelector("[data-chat-provider-model-picker]")!);
   await expect.element(page.getByRole("option", { name: /Fable 5\.2/ }).first()).toBeVisible();
+  expect(document.querySelector("[data-model-picker-content] [data-libraos-account-needed]")).toBe(
+    null,
+  );
   await page
     .getByRole("toolbar", { name: "Agents" })
     .getByRole("button", { name: "Codex", exact: true })
