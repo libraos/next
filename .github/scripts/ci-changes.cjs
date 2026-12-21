@@ -151,7 +151,7 @@ function decide(files, packages, full) {
     const owners = ownersOf(file, roots);
     if (owners === null) {
       everything = true;
-      console.error(`Runs everything: ${file}`);
+      console.error(`Runs everything: ${JSON.stringify(file)}`);
     } else {
       for (const owner of owners) affected.add(owner);
     }
@@ -205,23 +205,145 @@ function decide(files, packages, full) {
   };
 }
 
-function main() {
-  const args = process.argv.slice(2);
-  const pathsIndex = args.indexOf("--paths");
-  // NUL-separated (`git diff -z`): newline-separated output quotes unusual paths.
-  const files =
-    pathsIndex === -1
-      ? null
-      : fs
-          .readFileSync(args[pathsIndex + 1], "utf8")
-          .split("\0")
-          .filter(Boolean);
-  const { affected, outputs } = decide(files, readWorkspace(), args.includes("--full"));
+const FULL_TESTS_LABEL = "full-tests";
+const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|astro)$/;
+const MOBILE_UI = /^(apps\/mobile\/|scripts\/mobile-|pnpm-lock\.yaml$)/;
+// Dependencies and the workspace reach every package, but no test sits beside them.
+const DEPENDENCIES =
+  /^(pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json|\.pnpmfile\.cjs)$|^patches\//;
 
-  console.error(`Affected packages: ${affected.join(", ") || "none"}`);
-  for (const [key, value] of Object.entries(outputs)) console.log(`${key}=${value}`);
+// Tier 1 (a pull request) runs the tests beside the change; tier 2 runs every suite. In doubt,
+// tier 2: an unreadable change, a dependency change (no test sits beside it), and a change under
+// .github/ (its own copy of this selection must not choose less). A push to a branch is tier 1
+// too: main's whole suite runs at night.
+function decideTier({ event, ref = "", labels = [], files }) {
+  const branchPush = event === "push" && ref.startsWith("refs/heads/");
+  if (event !== "pull_request" && !branchPush) return { tier: 2, reason: `${event} ${ref}`.trim() };
+  if (labels.includes(FULL_TESTS_LABEL)) return { tier: 2, reason: `labeled ${FULL_TESTS_LABEL}` };
+  if (files === null) return { tier: 2, reason: "the change could not be read" };
+  const ci = files.find((file) => file.startsWith(".github/"));
+  if (ci) return { tier: 2, reason: `changes CI: ${JSON.stringify(ci)}` };
+  const dependency = files.find((file) => DEPENDENCIES.test(file));
+  if (dependency) return { tier: 2, reason: `changes dependencies: ${JSON.stringify(dependency)}` };
+  return { tier: 1, reason: branchPush ? `push to ${ref}` : "pull request" };
 }
 
-module.exports = { readWorkspace, decide };
+// The changed test files and the ones beside a changed source file (foo.ts -> foo.test.ts,
+// foo.browser.test.tsx), as scripts/check-changed.ts selects them. `tracked` is every file in
+// the checkout; a deleted file selects nothing.
+function besideTests(files, tracked) {
+  const present = new Set(tracked);
+  const selected = new Set();
+  for (const file of files) {
+    if (!present.has(file) || !CODE_FILE.test(file)) continue;
+    if (TEST_FILE.test(file)) {
+      selected.add(file);
+      continue;
+    }
+    const prefix = file.replace(CODE_FILE, ".");
+    for (const candidate of tracked) {
+      if (
+        candidate.startsWith(prefix) &&
+        !candidate.slice(prefix.length).includes("/") &&
+        TEST_FILE.test(candidate)
+      ) {
+        selected.add(candidate);
+      }
+    }
+  }
+  // node:test files under .github/scripts run with `node --test`, not vitest.
+  const tests = [...selected].sort();
+  return {
+    vitest: tests.filter((file) => !file.startsWith(".github/")),
+    node: tests.filter((file) => file.startsWith(".github/")),
+  };
+}
+
+// What each tier runs: tier 2 every suite, tier 1 the tests beside the change and the mobile
+// UI tests when the change touches the app. The node:test files under .github/scripts run in
+// tier 2 and whenever .github/scripts changes.
+function selectJobs({ event, ref, labels, files, tracked }) {
+  const { tier, reason } = decideTier({ event, ref, labels, files });
+  if (tier === 2 || files === null) {
+    return { tier, reason, full_tests: true, changed_tests: [], mobile_ui: true, ci_scripts: true };
+  }
+  const { vitest } = besideTests(files, tracked);
+  return {
+    tier,
+    reason,
+    full_tests: false,
+    changed_tests: vitest,
+    mobile_ui: files.some((file) => MOBILE_UI.test(file)),
+    ci_scripts: files.some((file) => file.startsWith(".github/scripts/")),
+  };
+}
+
+// Every workflow output, under a fixed key with a checked value. A path can hold any byte but
+// NUL, a line break included, so paths leave only as one JSON line: printed raw, a file name could
+// write its own `key=value` record into $GITHUB_OUTPUT.
+const PACKAGE_LIST = /^(?:[@\w./-]+(?: [@\w./-]+)*)?$/;
+const OUTPUTS = {
+  tier: (value) => (value === 1 || value === 2 ? String(value) : undefined),
+  changed_tests: (value) =>
+    Array.isArray(value) && value.every((file) => typeof file === "string")
+      ? JSON.stringify(value)
+      : undefined,
+  test_packages: (value) =>
+    typeof value === "string" && PACKAGE_LIST.test(value) ? value : undefined,
+};
+const BOOLEAN_OUTPUTS = [
+  "full_tests",
+  "mobile_ui",
+  "ci_scripts",
+  "build",
+  "desktop_launch",
+  "test",
+  "test_web",
+  "test_server",
+  "rust",
+  "release_smoke",
+  "mobile_native",
+];
+for (const key of BOOLEAN_OUTPUTS) {
+  OUTPUTS[key] = (value) => (typeof value === "boolean" ? String(value) : undefined);
+}
+
+function formatOutputs(values) {
+  return Object.entries(OUTPUTS).map(([key, format]) => {
+    const value = format(values[key]);
+    if (value === undefined || /[\r\n]/.test(value)) {
+      throw new Error(`Invalid CI output ${key}: ${JSON.stringify(values[key])}`);
+    }
+    return `${key}=${value}`;
+  });
+}
+
+// NUL-separated (`git diff -z`, `git ls-files -z`): newline-separated output quotes unusual paths.
+const readPaths = (file) => fs.readFileSync(file, "utf8").split("\0").filter(Boolean);
+
+function main() {
+  const args = process.argv.slice(2);
+  const option = (name) => {
+    const index = args.indexOf(name);
+    return index === -1 ? undefined : args[index + 1];
+  };
+  const pathsFile = option("--paths");
+  const files = pathsFile === undefined ? null : readPaths(pathsFile);
+  const trackedFile = option("--tracked");
+  const { reason, ...jobs } = selectJobs({
+    event: option("--event") ?? "workflow_dispatch",
+    ref: option("--ref"),
+    labels: (option("--labels") ?? "").split(",").filter(Boolean),
+    files,
+    tracked: trackedFile === undefined ? [] : readPaths(trackedFile),
+  });
+  console.error(`Tier ${jobs.tier}: ${reason}`);
+  const { affected, outputs } = decide(files, readWorkspace(), jobs.tier === 2);
+  console.error(`Affected packages: ${affected.join(", ") || "none"}`);
+  for (const line of formatOutputs({ ...jobs, ...outputs })) console.log(line);
+}
+
+module.exports = { readWorkspace, decide, besideTests, selectJobs, formatOutputs };
 
 if (require.main === module) main();
