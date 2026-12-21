@@ -10,10 +10,10 @@ The model picker and Claude's capability probe now take the same key decision as
 
 ## Upstream files changed
 
-- `apps/server/src/provider/ClaudeProvider.ts` — The picker's endpoint key comes from `readClaudeKeySettings`/`withClaudeLaunchKey`; the capability probe takes the connected key and writes flag settings that carry it to a private file.
-- `apps/server/src/provider/Drivers/ClaudeDriver.ts` — Passes the connected key to the machine, usage and workspace probes.
-- `apps/server/src/provider/ClaudeCapabilitiesProbe.test.ts` — The probe's launch key, its private settings file, and another endpoint.
-- `apps/server/src/provider/ProviderRegistry.test.ts` — The picker asks with a `--settings` key, honours `--setting-sources`, and fails closed on cached server-managed settings.
-- `apps/server/src/server.ts` — Adds `GatewayKeyRestart.layer`, which rebuilds the Gateway Claude instance when the connected key is replaced.
-- `apps/server/src/provider/ProviderInstanceRegistry.test.ts` — A rebuild of an unchanged config retires the adapter.
-- `docs/user/providers-claude.md` — A LibraOS Gateway section, out from under OpenRouter.
+- `apps/server/src/provider/ClaudeProvider.ts` — The picker's endpoint key comes from `readClaudeKeySettings`/`withClaudeLaunchKey`; the capability probe takes the connected key and writes flag settings that carry it to a private file. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/ClaudeDriver.ts` — Passes the connected key to the machine, usage and workspace probes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ClaudeCapabilitiesProbe.test.ts` — The probe's launch key, its private settings file, and another endpoint. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ProviderRegistry.test.ts` — The picker asks with a `--settings` key, honours `--setting-sources`, and fails closed on cached server-managed settings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — Adds `GatewayKeyRestart.layer`, which rebuilds the Gateway Claude instance when the connected key is replaced. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ProviderInstanceRegistry.test.ts` — A rebuild of an unchanged config retires the adapter. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/providers-claude.md` — A LibraOS Gateway section, out from under OpenRouter. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

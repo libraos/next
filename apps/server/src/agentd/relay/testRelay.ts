@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - an in-process relay on real sockets, for tests.
+// oxlint-disable effecttsgo/node-builtin-import -- an in-process relay on real sockets, for tests.
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";
 

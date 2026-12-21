@@ -10,7 +10,7 @@ Ported from agentd-desktop's fixes in 3e330b8347, 7b08be6500, efa6bdc049, 7ef27a
 Files:
 
 - `apps/server/src/agentd/agentdCloud.ts`: reserve, reconcile and retry cloud offers; project reservation refusal; GitHub origin forms; one-line refusals.
-- `apps/server/src/agentd/agentdCloudSubmissions.ts` (new): submission fingerprint, ids, marker and the reading of reservation pins and `find` hits.
+- `apps/server/src/agentd/agentdCloudSubmissions.ts` (new): submission fingerprint, ids, marker and the reading of reservation pins and `find` hits. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/cloudFailure.ts` (new): one-line reasons for refusals and failed jobs.
 - `apps/server/src/agentd/agentdCommands.ts`: fixed argument lists for the pin, find and `--idem`/`--state` offer commands.
 - `apps/server/src/agentd/agentdJson.ts`: task notes take the failure reason for the job's state.

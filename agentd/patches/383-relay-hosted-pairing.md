@@ -15,10 +15,10 @@ Our code: `apps/server/src/agentd/relay/relayPairing.ts`,
 
 ## Upstream files changed
 
-- `apps/server/src/cli/pair.ts`: passes `T3CODE_HOSTED_APP_URL`, when set, to the relay pairing link.
+- `apps/server/src/cli/pair.ts`: passes `T3CODE_HOSTED_APP_URL`, when set, to the relay pairing link. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/pairingUrls.ts`: a hosted link for a plain http endpoint when the link carries a relay route.
 - `apps/web/src/components/settings/pairingUrls.test.ts`: tests that.
-- `apps/web/src/components/settings/ConnectionsSettings.logic.ts`: an advertised endpoint's link opens the hosted app when it carries a relay route.
-- `apps/web/src/components/settings/ConnectionsSettings.logic.test.ts`: tests that.
-- `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`: tells both helpers whether the link carries a relay route.
-- `docs/user/remote-access.md`: relay links open the hosted web app; See plans on Not allowed.
+- `apps/web/src/components/settings/ConnectionsSettings.logic.ts`: an advertised endpoint's link opens the hosted app when it carries a relay route. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ConnectionsSettings.logic.test.ts`: tests that. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`: tells both helpers whether the link carries a relay route. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/remote-access.md`: relay links open the hosted web app; See plans on Not allowed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -1,18 +1,18 @@
 # A running cloud workspace as a machine
 
-- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceMachine`.
+- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceMachine`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/agentd.ts`: include the revoked relay host ID, the desktop's `routes` action for confirmed removal, and the `cleanup` action that identifies the registered Console, account and host for a fresh removal check.
-- `packages/contracts/src/clientRpcPermissions.ts`: it needs the maintain scope, like the workspace's other actions: it installs and starts a server inside and signs it in.
-- `packages/ssh/src/tunnel.ts`: share the runner setup and stop script builders with workspace inspection and shutdown.
-- `apps/server/src/ws.ts`: route the method to the workspace sessions service and identify the local desktop session that started the sign-in; workspace actions go through that service too, so Remove revokes a connected workspace's host first.
-- `apps/web/src/routes/__root.tsx`: one import and one `<AgentdWorkspaceRoutesCleanup />`, which removes confirmed workspace relay routes on the primary desktop.
+- `packages/contracts/src/clientRpcPermissions.ts`: it needs the maintain scope, like the workspace's other actions: it installs and starts a server inside and signs it in. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/ssh/src/tunnel.ts`: share the runner setup and stop script builders with workspace inspection and shutdown. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: route the method to the workspace sessions service and identify the local desktop session that started the sign-in; workspace actions go through that service too, so Remove revokes a connected workspace's host first. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/routes/__root.tsx`: one import and one `<AgentdWorkspaceRoutesCleanup />`, which removes confirmed workspace relay routes on the primary desktop. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/AgentdPageWorkspaces.tsx`: keep relay controls on rows managed by this Engine, and one `<AgentdWorkspaceCleanupNotice />` under the list for removed workspaces that need My computers.
-- `packages/client-runtime/src/connection/onboarding.ts`: check the expected environment ID and its saved address together for workspace pairing.
-- `packages/client-runtime/src/connection/onboarding.test.ts`: cover pairing that reports a saved ID from a different address.
-- `apps/server/src/server.ts`: give the workspace sessions service the secret store, which keeps each workspace's sign-in.
-- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
-- `apps/server/vite.config.ts`: the server build carries the release source and the archive hashes, as the desktop build does since #500.
-- `apps/web/src/i18n/translations/*.json`: translate the workspace buttons, approval, disconnect, and manual cleanup text.
+- `packages/client-runtime/src/connection/onboarding.ts`: check the expected environment ID and its saved address together for workspace pairing. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/connection/onboarding.test.ts`: cover pairing that reports a saved ID from a different address. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/server.ts`: give the workspace sessions service the secret store, which keeps each workspace's sign-in. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/vite.config.ts`: the server build carries the release source and the archive hashes, as the desktop build does since #500. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: translate the workspace buttons, approval, disconnect, and manual cleanup text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/cloud/environmentKeys.ts`: a way to forget the signing key pair, for a copied workspace's new identity.
 - `packages/contracts/src/libraosGateway.ts`: the gateway error names a 409 `too_many_computers` or `environment_in_use` from turning on remote access, so Settings → Phone says why and links to My computers; beside main's `missing_scope`.
 - `apps/server/src/gateway/LibraosGateway.ts`: carry the relay refusal and preserve the Console's tenant ID on desktop sign-in.

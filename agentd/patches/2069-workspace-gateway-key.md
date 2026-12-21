@@ -7,16 +7,16 @@ A new thread whose chosen model's provider instance the machine lacks keeps that
 Ours (no upstream counterpart):
 
 - `apps/server/src/gateway/handedGatewayKey.ts` — keeping a handed key inside, with the markers that tell it from the person's own.
-- `apps/server/src/agentd/AgentdWorkspaceSessions.ts`, `workspaceRelay.ts`, `agentdWorkspaceMachine.ts`, `relay/workspaceHostCli.ts`, `relay/workspaceHost.ts`, `relay/testRelay.ts` (+ tests) — make, hand in and revoke the workspace's key.
+- `apps/server/src/agentd/AgentdWorkspaceSessions.ts`, `workspaceRelay.ts`, `agentdWorkspaceMachine.ts`, `relay/workspaceHostCli.ts`, `relay/workspaceHost.ts`, `relay/testRelay.ts` (+ tests) — make, hand in and revoke the workspace's key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/gateway/LibraosGateway.ts` (+ test) — a key connected or removed here drops the handed marker.
-- `apps/web/src/components/agentd/useMissingProviderBanner.tsx`, `cloudRun.ts`, `useRunOnSend.tsx` — the banner, and the sent model carried through Run on.
+- `apps/web/src/components/agentd/useMissingProviderBanner.tsx`, `cloudRun.ts`, `useRunOnSend.tsx` — the banner, and the sent model carried through Run on. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/AgentdWorkspaceMachine.tsx`, `AgentdWorkspaceAccess.tsx` (+ test), `packages/contracts/src/agentd.ts` — `gatewayKeyLeft` on Disconnect's answers and status, and the `gateway_key_left` error with its API keys link.
 
 Upstream files changed:
 
-- `apps/web/src/components/ChatView.logic.ts` (+ test) — `resolveComposerProviderSelection` names a chosen instance the machine lacks and selects no other in its place.
+- `apps/web/src/components/ChatView.logic.ts` (+ test) — `resolveComposerProviderSelection` names a chosen instance the machine lacks and selects no other in its place. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/useComposerProviderModel.ts` — passes whether the draft's model was chosen, and keeps a missing choice's model shown.
-- `apps/web/src/components/chat/ChatComposer.tsx` — a missing choice blocks the send with its reason and keeps the model picker instead of "No provider available".
-- `apps/web/src/components/ChatView.tsx` — the missing-provider banner in the composer stack; a Run on send waits while the choice is missing; Run on is told the model sent with.
-- `apps/web/src/components/ChatView.runOnCloud.browser.test.tsx` — a workspace without the chosen provider keeps the model and sends nothing.
-- `apps/web/src/i18n/translations/*.json` — the banner's, the send block's and the key left by a Disconnect's copy in every locale.
+- `apps/web/src/components/chat/ChatComposer.tsx` — a missing choice blocks the send with its reason and keeps the model picker instead of "No provider available". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatView.tsx` — the missing-provider banner in the composer stack; a Run on send waits while the choice is missing; Run on is told the model sent with. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatView.runOnCloud.browser.test.tsx` — a workspace without the chosen provider keeps the model and sends nothing. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — the banner's, the send block's and the key left by a Disconnect's copy in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

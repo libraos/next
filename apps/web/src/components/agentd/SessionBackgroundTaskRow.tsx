@@ -60,7 +60,7 @@ export function SessionBackgroundTaskRow(props: {
     >
       {command ? (
         <div className="font-mono wrap-anywhere whitespace-pre-wrap select-text">
-          <ShellCommandBlock command={command} />
+          <ShellCommandBlock command={command}>{null}</ShellCommandBlock>
         </div>
       ) : null}
       {waitedOn.map((row) =>

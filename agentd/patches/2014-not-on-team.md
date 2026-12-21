@@ -5,9 +5,9 @@ The person's own account on a plan that is not Team or Enterprise, with nobody e
 Ours (no upstream counterpart):
 
 - `apps/web/src/components/agentd/libraosTeams.logic.ts` (+ test) — `isPersonalAccount`.
-- `apps/web/src/components/agentd/TeamsTeamView.tsx`, `TeamSettings.tsx` (+ `Teams.browser.test.tsx`) — The not-on-Team card and the seat plural.
+- `apps/web/src/components/agentd/TeamsTeamView.tsx`, `TeamSettings.tsx` (+ `Teams.browser.test.tsx`) — The not-on-Team card and the seat plural. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/teams.md` — The not-on-Team choices.
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/*.json` — The new strings in every locale.
+- `apps/web/src/i18n/translations/*.json` — The new strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

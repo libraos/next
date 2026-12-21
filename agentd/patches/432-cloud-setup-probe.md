@@ -9,14 +9,14 @@ lookup or account read that times out asks for Retry and is not kept, and a conf
 keeps its balance and routing meanwhile. An Engine that answers without the setup form is pointed to
 `libraos-core cloud setup` in a terminal.
 
-- `apps/web/src/i18n/translations/de.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/en.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/es.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/fr.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/ja.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/ko.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/pl.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/pt-BR.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/ru.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/sv.json` — the terminal setup and update LibraOS Next text.
-- `apps/web/src/i18n/translations/zh.json` — the terminal setup and update LibraOS Next text.
+- `apps/web/src/i18n/translations/de.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pl.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` — the terminal setup and update LibraOS Next text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

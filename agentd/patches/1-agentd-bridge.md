@@ -6,18 +6,18 @@ New files (not upstream): `packages/contracts/src/agentd.ts`, `apps/server/src/a
 
 Upstream files changed:
 
-- `packages/contracts/src/index.ts`: re-export `agentd.ts`.
-- `packages/contracts/src/rpc.ts`: the `agentd.*` method names, their RPC definitions and their entries in `WsRpcGroup`.
-- `packages/contracts/src/clientRpcPermissions.ts`: scopes for the four mutating methods (start and stop a task, connect an agent, join a team).
-- `apps/server/src/auth/RpcAuthorization.ts`: orchestration-read scope for the seven read methods.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the `agentd` trace aggregate for every method.
-- `apps/server/src/ws.ts`: one handler line per method, each calling `AgentdBridge`.
-- `apps/server/src/server.ts`: build `AgentdBridge.layer` beside `layerResourceDiagnostics`.
-- `apps/server/src/ws.test.ts`: mock `AgentdBridge` like the other services, so the RPC test layer builds (not in the task's file list; one import and one line).
-- `packages/client-runtime/src/rpc/client.ts`: the two `agentd` streams in the subscription tag list.
-- `packages/client-runtime/package.json`: export `./state/agentd` (not in the task's file list; four lines, like every other state module).
-- `apps/web/src/lib/backgroundActivityReporter.ts`, `apps/mobile/src/connection/background-activity-scopes.ts`: a visible client watching the task list reports the `diagnostics` scope, so the server re-reads agentd only while someone looks.
-- `knip.jsonc`: `apps/web/src/lib/agentdState.ts` as an entry until the agentd screens import it (not in the task's file list; drop the line when they do).
+- `packages/contracts/src/index.ts`: re-export `agentd.ts`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts`: the `agentd.*` method names, their RPC definitions and their entries in `WsRpcGroup`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: scopes for the four mutating methods (start and stop a task, connect an agent, join a team). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: orchestration-read scope for the seven read methods. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the `agentd` trace aggregate for every method. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: one handler line per method, each calling `AgentdBridge`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: build `AgentdBridge.layer` beside `layerResourceDiagnostics`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts`: mock `AgentdBridge` like the other services, so the RPC test layer builds (not in the task's file list; one import and one line). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/rpc/client.ts`: the two `agentd` streams in the subscription tag list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/package.json`: export `./state/agentd` (not in the task's file list; four lines, like every other state module). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/lib/backgroundActivityReporter.ts`, `apps/mobile/src/connection/background-activity-scopes.ts`: a visible client watching the task list reports the `diagnostics` scope, so the server re-reads agentd only while someone looks. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `knip.jsonc`: `apps/web/src/lib/agentdState.ts` as an entry until the agentd screens import it (not in the task's file list; drop the line when they do). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Windows and Linux:
 

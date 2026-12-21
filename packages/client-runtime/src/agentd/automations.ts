@@ -1,5 +1,5 @@
-// @effect-diagnostics globalDate:off - Formats Engine's times for display in React, outside an Effect runtime.
-import { mFallback, msg, part as gtPart, plural } from "gt-i18n";
+// oxlint-disable effecttsgo/global-date -- Formats Engine's times for display in React, outside an Effect runtime.
+import { mSource, msg, part as gtPart, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 import type {
   AgentdSchedule,
@@ -218,7 +218,7 @@ function monthNames(months: ReadonlyArray<number>, locale: string | undefined): 
 }
 
 /** The cron line in words, at the schedule's own clock time; the caller shows its time zone. */
-export function cronInWords(cron: string, resolve: M = mFallback, locale?: string): string {
+export function cronInWords(cron: string, resolve: M = mSource, locale?: string): string {
   const shape = cronShape(cron);
   if (shape === null) return resolve(msg`On the schedule ${{ cron }}`);
   if (shape.kind === "every-minutes" || shape.kind === "every-hours")
@@ -264,7 +264,7 @@ const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
  * Cron skips a month without the day (31 April, 29 February outside a leap year): said beside the
  * schedule, so "On day 31" isn't read as "the last day". Null when every month it runs in has it.
  */
-export function cronSkippedMonthsNote(cron: string, resolve: M = mFallback): string | null {
+export function cronSkippedMonthsNote(cron: string, resolve: M = mSource): string | null {
   const shape = cronShape(cron);
   if (shape === null || shape.kind !== "monthly" || shape.day < 29) return null;
   const months = shape.months ?? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -275,7 +275,7 @@ export function cronSkippedMonthsNote(cron: string, resolve: M = mFallback): str
 }
 
 /** One due time in this device's time zone; Engine's text is not checked to be a time. */
-export function dueTimeInWords(at: string, locale?: string, resolve: M = mFallback): string {
+export function dueTimeInWords(at: string, locale?: string, resolve: M = mSource): string {
   const time = new Date(at);
   if (Number.isNaN(time.getTime()))
     return resolve(msg({ context: "a due time that can't be read" })`Unknown`);
@@ -302,7 +302,7 @@ export const automationPlace = (
 
 export function automationPlaceInWords(
   place: AutomationPlace,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly label: string; readonly detail: string } {
   switch (place) {
     case "local":
@@ -324,7 +324,7 @@ export function automationPlaceInWords(
 }
 
 /** Engine's state word for a schedule, in the person's language where it is a known one. */
-export function automationStateInWords(state: string, resolve: M = mFallback): string {
+export function automationStateInWords(state: string, resolve: M = mSource): string {
   switch (state) {
     case "enabled":
       return resolve(msg({ context: "an automation's state" })`On`);

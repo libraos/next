@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Effect's Crypto has no P-256 key generation or ES256 signing.
+// oxlint-disable effecttsgo/node-builtin-import -- Effect's Crypto has no P-256 key generation or ES256 signing.
 import * as NodeCrypto from "node:crypto";
 
 import {

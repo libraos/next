@@ -1,5 +1,13 @@
-import type { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  AuthSettingsWriteScope,
+  type EnvironmentId,
+  type ProviderThreadId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { writeAgentMcpServerOff } from "@t3tools/client-runtime/state/server";
+import { isT3McpServer } from "@t3tools/shared/agentTools";
 import {
   isMcpAuthorizationAddress,
   mcpSignInCopy,
@@ -21,6 +29,8 @@ import { Button } from "../../components/ui/Button";
 import { Sheet } from "../../components/ui/Sheet";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 
@@ -42,19 +52,46 @@ export function McpSignInSheet(props: {
   const insets = useSafeAreaInsets();
   const { environmentId, target } = props;
   const { server } = target;
-  const start = useAtomCommand(threadEnvironment.mcpSignInStart, quiet);
-  const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, quiet);
   const watch = useAtomCommand(threadEnvironment.watchMcpSignIn, quiet);
+  const start = useAtomCommand(threadEnvironment.mcpSignInStart, {
+    label: "start MCP sign-in",
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const complete = useAtomCommand(threadEnvironment.mcpSignInComplete, {
+    label: "finish MCP sign-in",
+    reportFailure: false,
+    reportDefect: false,
+  });
+  const canDismiss = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
+  const dismissedServers = settings?.dismissedMcpSignIns;
+  // A server T3 gives agents is switched in Settings; the agent's own one is turned off.
+  // Codex config overrides split keys on every dot, so a dotted name cannot be turned off there.
+  const ownServer = settings != null && !isT3McpServer(settings, server) && !server.includes(".");
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "stop MCP sign-in notices",
+    reportFailure: false,
+    reportDefect: false,
+  });
   const [url, setUrl] = useState<string | null>(null);
   const [callbackUrl, setCallbackUrl] = useState("");
-  const [busy, setBusy] = useState<"starting" | "finishing" | null>(null);
+  const [busy, setBusy] = useState<"starting" | "finishing" | "updating" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const attempt = useRef<AbortController | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- release the sign-in watch if navigation removes the sheet
-  useEffect(() => () => attempt.current?.abort(), []);
+  const closed = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the pending connector sign-in request when the sheet unmounts
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+      attempt.current?.abort();
+    };
+  }, []);
 
   const close = () => {
+    closed.current = true;
     attempt.current?.abort();
     props.onClose();
   };
@@ -237,7 +274,53 @@ export function McpSignInSheet(props: {
             fullWidth
           />
         )}
-        <Button label={gt`Close`} tone="secondary" onPress={close} fullWidth />
+        {canDismiss && settings != null && ownServer ? (
+          <Button
+            label={gt`Turn off`}
+            accessibilityLabel={gt`Turn off ${{ server }} for agents in LibraOS Next`}
+            tone="secondary"
+            disabled={busy !== null}
+            onPress={async () => {
+              setBusy("updating");
+              setError(null);
+              const result = await writeAgentMcpServerOff(
+                props.environmentId,
+                settings.disabledAgentMcpServers,
+                { server, off: true },
+                (disabledAgentMcpServers) =>
+                  updateSettings({
+                    environmentId: props.environmentId,
+                    input: { patch: { disabledAgentMcpServers } },
+                  }),
+              );
+              if (closed.current) return;
+              setBusy(null);
+              if (result._tag === "Success") close();
+              else fail(result);
+            }}
+            fullWidth
+          />
+        ) : canDismiss && dismissedServers !== undefined && !dismissedServers.includes(server) ? (
+          <Button
+            label={gt`Don't ask again`}
+            tone="secondary"
+            disabled={busy !== null}
+            onPress={async () => {
+              setBusy("updating");
+              setError(null);
+              const result = await updateSettings({
+                environmentId: props.environmentId,
+                input: { patch: { dismissedMcpSignIns: [...dismissedServers, server] } },
+              });
+              if (closed.current) return;
+              setBusy(null);
+              if (result._tag === "Success") close();
+              else fail(result);
+            }}
+            fullWidth
+          />
+        ) : null}
+        <Button label={gt`Cancel`} tone="secondary" onPress={close} fullWidth />
       </ScrollView>
     </Sheet>
   );

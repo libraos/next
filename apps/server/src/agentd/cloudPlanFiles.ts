@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a random file name, as submissions use.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a random file name, as submissions use.
 import * as NodeCrypto from "node:crypto";
 
 import { AgentdCommandError } from "@t3tools/contracts";

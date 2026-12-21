@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A sync digest keeps reading a list a plain function.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest keeps reading a list a plain function.
 import * as NodeCrypto from "node:crypto";
 
 import {

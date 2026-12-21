@@ -6,18 +6,18 @@ New files (ours): `packages/contracts/src/libraosGateway.ts`, `apps/server/src/g
 
 ## Upstream files changed
 
-- `packages/contracts/src/index.ts` — Export the Gateway contracts.
-- `packages/contracts/src/rpc.ts` — Add the `libraosGateway.status`, `.connect` and `.disconnect` RPCs to the WebSocket group.
-- `packages/contracts/src/clientRpcPermissions.ts` — Connect and disconnect need the environment-maintain scope, as agentd setup does.
-- `apps/server/src/auth/RpcAuthorization.ts` — Reading the Gateway status needs the read scope.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Name the three RPCs' span group.
-- `apps/server/src/server.ts` — Build the Gateway service beside agentd's, with the settings and secret store it writes.
-- `apps/server/src/ws.ts` — Route the three RPCs to the Gateway service.
-- `apps/server/src/ws.test.ts` — Mock the new service in the shared test layer.
+- `packages/contracts/src/index.ts` — Export the Gateway contracts. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts` — Add the `libraosGateway.status`, `.connect` and `.disconnect` RPCs to the WebSocket group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Connect and disconnect need the environment-maintain scope, as agentd setup does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts` — Reading the Gateway status needs the read scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Name the three RPCs' span group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — Build the Gateway service beside agentd's, with the settings and secret store it writes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Route the three RPCs to the Gateway service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts` — Mock the new service in the shared test layer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx` — Enable the Gateway option and add its connect / connected / disconnect panel.
-- `apps/web/src/components/onboarding/WelcomePage.tsx` — Pass the welcome environment to the chooser.
-- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — Pass the Providers environment to the chooser.
-- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — The Gateway option is enabled now and opens the key field.
+- `apps/web/src/components/onboarding/WelcomePage.tsx` — Pass the welcome environment to the chooser. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — Pass the Providers environment to the chooser. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — The Gateway option is enabled now and opens the key field. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 No provider adapter changed: upstream provider instances already carry per-instance environment variables (sensitive ones in the server's secret store), launch arguments and custom models, which is all a Gateway session needs:
 

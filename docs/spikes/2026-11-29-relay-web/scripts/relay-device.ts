@@ -1,10 +1,15 @@
+/// <reference types="node" />
+// oxlint-disable effecttsgo/global-console -- Prints the relay smoke test results directly from a standalone Node script.
 // A device (what the phone app does) reaching a host only through libraos-relay.1.
 // Usage: node relay-device.ts '<pairing url with relay route>'
 // Opens the Noise tunnel with the link's one-time code, then GETs the host's environment
 // descriptor and pairs (POST /api/auth/bootstrap) through the tunnel.
 import * as NodeModule from "node:module";
 
-import { openRelayTunnel } from "../../../../packages/relay-session/src/device.ts";
+import {
+  openRelayTunnel,
+  type DeviceSocket,
+} from "../../../../packages/relay-session/src/device.ts";
 import { generateKeyPair } from "../../../../packages/relay-session/src/noise.ts";
 import {
   readRelayRouteFromUrl,
@@ -15,7 +20,12 @@ import { getPairingTokenFromUrl } from "../../../../packages/shared/src/remote.t
 const require = NodeModule.createRequire(
   new URL("../../../../apps/server/package.json", import.meta.url),
 );
-const { WebSocket } = require("undici") as typeof import("undici");
+const { WebSocket } = require("undici") as {
+  readonly WebSocket: new (
+    url: string,
+    options: { readonly protocols: string[]; readonly headers: Readonly<Record<string, string>> },
+  ) => DeviceSocket;
+};
 
 const link = process.argv[2]!;
 const route = readRelayRouteFromUrl(link);
@@ -28,7 +38,7 @@ const tunnel = await openRelayTunnel({
   deviceKeys: generateKeyPair(),
   ...(pairingCode ? { pairingCode } : {}),
   connect: (url, protocols, { headers }) =>
-    new WebSocket(url, { protocols: [...protocols], headers }) as never,
+    new WebSocket(url, { protocols: [...protocols], headers }),
 });
 console.log("tunnel open:", tunnel.isOpen());
 

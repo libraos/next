@@ -17,12 +17,12 @@ variable. Before shipping, smoke-test that installer's picker against the deploy
 New files: `apps/server/src/agentd/agentdCloudRepos.ts`,
 `apps/web/src/components/agentd/CloudRepositoryPicker.tsx`.
 
-- `apps/server/src/auth/RpcAuthorization.ts` — the repository list is a read, like the GitHub check.
-- `apps/server/src/auth/RpcAuthorization.test.ts` — verify the list's read scope.
-- `apps/server/src/observability/RpcInstrumentation.ts` — attribute the repository list to AgentD.
-- `apps/server/src/ws.ts` — route the repository list to the Engine bridge.
+- `apps/server/src/auth/RpcAuthorization.ts` — the repository list is a read, like the GitHub check. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.test.ts` — verify the list's read scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — attribute the repository list to AgentD. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — route the repository list to the Engine bridge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/agentd.ts` — the list's wire shape and `cloud.project` on a cloud task.
-- `packages/contracts/src/rpc.ts` — register the repository list RPC.
+- `packages/contracts/src/rpc.ts` — register the repository list RPC. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts` — the list's query atom family.
-- `apps/web/src/i18n/translations/*.json` — the picker's text in every language.
+- `apps/web/src/i18n/translations/*.json` — the picker's text in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` — choosing the repository for a cloud task.

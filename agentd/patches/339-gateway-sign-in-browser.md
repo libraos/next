@@ -9,4 +9,4 @@ Ours (no upstream counterpart):
 Upstream files changed:
 
 - `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx` — The waiting view: one line of what to do, a Continue in browser / Open LibraOS again button, the code as a check.
-- `apps/web/src/i18n/translations/*.json` — The waiting view's strings in every locale.
+- `apps/web/src/i18n/translations/*.json` — The waiting view's strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

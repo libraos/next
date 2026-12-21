@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a phone's relay transport against the test relay and a real relay host.
+// oxlint-disable effecttsgo/node-builtin-import -- a phone's relay transport against the test relay and a real relay host.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";

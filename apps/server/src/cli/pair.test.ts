@@ -1,4 +1,11 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises Node HTTP and filesystem boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises Node HTTP and filesystem boundaries.
+import { startTestRelay } from "../agentd/relay/testRelay.ts";
+import { writeRelayConfig } from "../agentd/relay/relayStore.ts";
+import { TEST_HOST_TOKEN } from "../agentd/relay/testRelay.ts";
+import { TEST_HOST_ID } from "../agentd/relay/testRelay.ts";
+import { readRelayRouteFromUrl } from "@t3tools/relay-session/route";
+import { setRelayRouteOnUrl } from "@t3tools/relay-session/route";
+import { hostedRelayPairingUrl } from "@t3tools/relay-session/route";
 import * as NodeHttp from "node:http";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -22,17 +29,8 @@ import { FetchHttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
 
-import {
-  hostedRelayPairingUrl,
-  readRelayRouteFromUrl,
-  setRelayRouteOnUrl,
-} from "@t3tools/relay-session/route";
-
-import { writeRelayConfig } from "../agentd/relay/relayStore.ts";
-import { startTestRelay, TEST_HOST_ID, TEST_HOST_TOKEN } from "../agentd/relay/testRelay.ts";
-import { cli } from "../binCli.ts";
+import { runCliWith } from "../binCli.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
   SERVICE_LAUNCHER_PROTOCOL,
@@ -51,7 +49,12 @@ import { ServePortOccupiedError } from "./pair.ts";
 import packageJson from "../../package.json" with { type: "json" };
 import { buildPairingAppLink } from "@t3tools/shared/remote";
 
-const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
+const layerCliRuntime = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+);
 
 const baseState = {
   version: 1,
@@ -61,7 +64,7 @@ const baseState = {
   startedAt: "2026-06-20T00:00:00.000Z",
 } as const satisfies PersistedServerRuntimeState;
 
-const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
+const runCli = (args: ReadonlyArray<string>) => runCliWith(args, { version: "0.0.0" });
 
 const provideCliTestLayers = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.provide(effect, Layer.mergeAll(layerCliRuntime, TestConsole.layer));
@@ -294,7 +297,11 @@ describe("libraos-next pair", () => {
         assert.include(output, `Pairing with pair-test (${origin})`);
         assert.include(output, `Pairing URL: ${origin}/pair#token=`);
         assert.isTrue(output.includes("█") || output.includes("▀") || output.includes("▄"));
-        assert.include(output, "only reachable from this machine");
+        const { command: upCommand } = yield* resolveHostCliCommand("up", ["--base-dir", baseDir]);
+        assert.include(
+          output,
+          `only reachable from this machine. To reach it from your other devices, run \`${upCommand}\``,
+        );
 
         const token = /#token=([A-Z2-9]+)/.exec(output)?.[1];
         assert.isString(token);

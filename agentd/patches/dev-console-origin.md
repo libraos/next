@@ -18,6 +18,6 @@ Our code is `apps/server/src/gateway/consoleOrigin.ts` and
 
 ## Upstream files changed
 
-- `apps/server/vite.config.ts`: defines `__LIBRAOS_PACKED_BUILD__` in the packed server, which then ignores the override.
+- `apps/server/vite.config.ts`: defines `__LIBRAOS_PACKED_BUILD__` in the packed server, which then ignores the override. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/vite-env.d.ts`: the type of `VITE_LIBRAOS_DEV_CONSOLE_ORIGIN`.
 - `docs/README.md`: links the new runbook.

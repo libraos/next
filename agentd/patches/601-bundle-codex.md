@@ -15,14 +15,14 @@ Ours: `apps/server/src/gateway/{gatewayCodex,gatewayCodexDefault,firstRunChoice}
 
 ## Upstream files changed
 
-- `apps/server/src/provider/CodexInstallation.ts` — pins read from JSON, install from the shipped archive, `agentBinDirectory`.
-- `apps/server/src/provider/CodexInstallation.test.ts` — the shipped archive: installs offline, altered is refused, kept through an update.
-- `apps/server/src/provider/Drivers/CodexDriver.ts` — a gateway's Codex gets the environment, status text and first setup from `gatewayCodex.ts`.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — the driver can pass the environment it already built, so threads run the Codex that was checked.
-- `apps/server/src/provider/providerInstallation.ts` — Install on a gateway's Codex uses the shipped archive, not OpenAI's script.
-- `apps/server/src/server.ts` — one layer: Codex takes the first-run default.
-- `packages/provider-core/src/server/instanceEnvironment.ts` — `appendPathDirectories`, split out of `withVendorCliInstallPath`.
-- `apps/desktop/src/backend/DesktopBackendConfiguration.ts` and its test — `LIBRAOS_NEXT_CODEX_ARCHIVE` for the backend when the app carries the archive.
-- `scripts/build-desktop-artifact.ts` and its test — `stageCodex` puts the pinned archive in `resources/codex`; the build fails when it is missing or altered. The Windows file limit goes up by one.
-- `third-party-licenses.config.json` — Codex's licence in the app's list.
+- `apps/server/src/provider/CodexInstallation.ts` — pins read from JSON, install from the shipped archive, `agentBinDirectory`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/CodexInstallation.test.ts` — the shipped archive: installs offline, altered is refused, kept through an update. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/CodexDriver.ts` — a gateway's Codex gets the environment, status text and first setup from `gatewayCodex.ts`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — the driver can pass the environment it already built, so threads run the Codex that was checked. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/provider/providerInstallation.ts` — Install on a gateway's Codex uses the shipped archive, not OpenAI's script. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — one layer: Codex takes the first-run default. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/provider-core/src/server/instanceEnvironment.ts` — `appendPathDirectories`, split out of `withVendorCliInstallPath`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/backend/DesktopBackendConfiguration.ts` and its test — `LIBRAOS_NEXT_CODEX_ARCHIVE` for the backend when the app carries the archive. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `scripts/build-desktop-artifact.ts` and its test — `stageCodex` puts the pinned archive in `resources/codex`; the build fails when it is missing or altered. The Windows file limit goes up by one. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `third-party-licenses.config.json` — Codex's licence in the app's list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md`, `docs/user/install.md` — the shipped Codex.

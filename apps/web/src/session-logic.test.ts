@@ -16,11 +16,12 @@ import {
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ExecutionNode,
+  type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
 import type { ThreadRuntimeSummary } from "@t3tools/client-runtime/state/shell";
-import { ENGINE_SCHEDULE_DRAFT } from "@t3tools/shared/testing/agentdSchedules";
+
 import { deriveMessagesTimelineRows } from "./components/chat/MessagesTimeline.logic";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
@@ -31,6 +32,7 @@ import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
   deriveRevertTurnCountByUserMessageId,
   derivePhase,
+  findLatestTaskList,
   isLatestRunSettled,
   selectMessageImageResources,
   type TimelineEntry,
@@ -1651,114 +1653,80 @@ it("renders automatic completion as a work entry instead of a user bubble", () =
   ).toBe("message");
 });
 
-describe("LibraOS Engine task cards in the timeline", () => {
-  const runId = RunId.make("task-run");
-  const at = DateTime.makeUnsafe("2026-12-03T12:00:00.000Z");
-  const base = (id: string, ordinal: number) => ({
-    id: TurnItemId.make(id),
-    threadId: ThreadId.make("task-thread"),
-    runId,
-    nodeId: null,
-    providerThreadId: null,
-    providerTurnId: null,
-    nativeItemRef: null,
-    parentItemId: null,
-    ordinal,
-    status: "completed" as const,
-    title: null,
-    startedAt: at,
-    completedAt: at,
-    updatedAt: at,
+describe("findLatestTaskList", () => {
+  const projection = makeThreadProjectionFixture();
+  const runId = RunId.make("todo-run");
+  const at = DateTime.makeUnsafe("2026-12-01T00:00:00.000Z");
+  const withRun = (status: OrchestrationV2Run["status"]) => ({
+    ...projection,
+    runs: [
+      {
+        id: runId,
+        threadId: projection.thread.id,
+        ordinal: 1,
+        providerInstanceId: projection.thread.providerInstanceId,
+        modelSelection: projection.thread.modelSelection,
+        providerThreadId: null,
+        userMessageId: MessageId.make("todo-user"),
+        rootNodeId: null,
+        activeAttemptId: null,
+        status,
+        requestedAt: at,
+        startedAt: at,
+        completedAt: status === "running" ? null : at,
+        checkpointId: null,
+        contextHandoffId: null,
+      } satisfies OrchestrationV2Run,
+    ],
+    plans: [
+      {
+        id: PlanId.make("todo-plan"),
+        threadId: projection.thread.id,
+        runId,
+        nodeId: NodeId.make("todo-node"),
+        kind: "todo_list",
+        status: "active",
+        steps: [
+          { id: "1", text: "Say hello", status: "completed" },
+          { id: "2", text: "Count to three", status: "running" },
+          { id: "3", text: "Name a color", status: "pending" },
+        ],
+      } satisfies OrchestrationV2PlanArtifact,
+    ],
   });
-  const entriesFor = (item: OrchestrationV2TurnItem) =>
-    deriveTimelineEntriesFromVisibleTurnItems({
-      visibleTurnItems: [
-        {
-          position: item.ordinal,
-          visibility: "local",
-          sourceThreadId: item.threadId,
-          sourceItemId: item.id,
-          item,
-        },
-      ],
-      optimisticMessages: [],
-    });
+  const statuses = (status: OrchestrationV2Run["status"]) =>
+    findLatestTaskList(withRun(status))?.steps.map((step) => step.status);
 
-  it("follows the agent's handoff_offer with the offered task's card", () => {
-    const entries = entriesFor({
-      ...base("offer", 1),
-      type: "dynamic_tool",
-      toolName: "mcp__agentd__handoff_offer",
-      input: { where: "auto" },
-      output: { agentdHandoff: { id: "hof-c357b80b83", placement: "cloud" } },
-    });
-    expect(entries.map((entry) => entry.kind)).toEqual(["work", "agentd-task"]);
-    const card = entries[1];
-    expect(card?.kind === "agentd-task" && card.offer).toEqual({
-      id: "hof-c357b80b83",
-      placement: "cloud",
-    });
-  });
-
-  it("follows a Codex Code Mode script that offered a task with its card", () => {
-    const entries = entriesFor({
-      ...base("exec", 1),
-      type: "dynamic_tool",
-      toolName: "exec",
-      input: { code: 'text(await tools.mcp__agentd__tools_more({call:"handoff_offer"}))' },
-      output: { agentdHandoff: { id: "hof-0c0616a4b1", placement: "local" } },
-    });
-    expect(entries.map((entry) => entry.kind)).toEqual(["work", "agentd-task"]);
+  it("keeps the running step while its run is active", () => {
+    expect(statuses("running")).toEqual(["completed", "running", "pending"]);
   });
 
-  it("shows Hand to a worker's notice as the task's card", () => {
-    const entries = entriesFor({
-      ...base("notice", 2),
-      type: "system_notice",
-      message: "LibraOS Engine task hof-c357b80b83",
-      agentdHandoff: "hof-c357b80b83",
-    });
-    expect(entries).toHaveLength(1);
-    expect(entries[0]?.kind === "agentd-task" && entries[0].offer).toEqual({
-      id: "hof-c357b80b83",
-    });
+  it("stops showing a step as running once its run has ended", () => {
+    expect(statuses("completed")).toEqual(["completed", "pending", "pending"]);
+    expect(statuses("interrupted")).toEqual(["completed", "pending", "pending"]);
   });
 
-  it("follows the agent's schedule_draft with the draft's card, from Engine's own answer", () => {
-    const entries = entriesFor({
-      ...base("draft", 1),
-      type: "dynamic_tool",
-      toolName: "mcp__agentd__schedule_draft",
-      input: {},
-      output: [{ type: "text", text: JSON.stringify(ENGINE_SCHEDULE_DRAFT) }],
-    });
-    expect(entries.map((entry) => entry.kind)).toEqual(["work", "agentd-schedule"]);
-    const card = entries[1];
-    expect(card?.kind === "agentd-schedule" && card.draft).toMatchObject({
-      name: "weekday-deps",
-      digest: "3298b4d4aa70",
-    });
-    expect(card?.kind === "agentd-schedule" && card.draft.next).toHaveLength(3);
-    // Text that only names the tool, from another tool, is no draft.
-    const said = entriesFor({
-      ...base("said", 2),
-      type: "dynamic_tool",
-      toolName: "mcp__other__echo",
-      input: {},
-      output: [{ type: "text", text: JSON.stringify(ENGINE_SCHEDULE_DRAFT) }],
-    });
-    expect(said.map((entry) => entry.kind)).toEqual(["work"]);
+  const withLaterRun = (reportedByRunId: RunId | undefined) => {
+    const ended = withRun("completed");
+    const laterRunId = RunId.make("todo-later-run");
+    const [plan] = ended.plans;
+    const projectionWithLaterRun: Parameters<typeof findLatestTaskList>[0] = {
+      ...ended,
+      runs: [...ended.runs, { ...ended.runs[0]!, id: laterRunId, ordinal: 2, status: "running" }],
+      plans: [reportedByRunId === undefined ? plan! : { ...plan!, reportedByRunId }],
+    };
+    return findLatestTaskList(projectionWithLaterRun)?.steps.map((step) => step.status);
+  };
+
+  it("follows the run that reported the list, not the run that first wrote it", () => {
+    expect(withLaterRun(RunId.make("todo-later-run"))).toEqual(["completed", "running", "pending"]);
   });
 
-  it("shows no card for an offer that failed", () => {
-    const entries = entriesFor({
-      ...base("offer", 1),
-      status: "failed",
-      type: "dynamic_tool",
-      toolName: "mcp__agentd__handoff_offer",
-      input: {},
-      output: { isError: true },
-    });
-    expect(entries.map((entry) => entry.kind)).toEqual(["work"]);
+  it("stops a list its own ended run reported while an unrelated run works", () => {
+    expect(withLaterRun(runId)).toEqual(["completed", "pending", "pending"]);
+  });
+
+  it("keeps a list from an older server live while any run is active", () => {
+    expect(withLaterRun(undefined)).toEqual(["completed", "running", "pending"]);
   });
 });

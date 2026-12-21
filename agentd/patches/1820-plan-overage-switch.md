@@ -23,18 +23,18 @@ Ours (no upstream counterpart):
 - `apps/web/src/components/agentd/libraosCredits.logic.ts` (+ test) — `libraosPlanLimitUntil`, the until time in the refused turn's text.
 - `apps/web/src/components/agentd/LibraosCreditsThreadError.tsx` (+ browser test) — The owner's plan-limit banner.
 - `apps/web/src/components/agentd/LibraosAccountCard.tsx` (+ browser test) — The switch on the LibraOS card.
-- `apps/web/src/components/agentd/LibraosPlanLimitChat.browser.test.tsx` — Through the chat route: a Claude Code turn stopped at the plan's limit gets the banner, the owner turns credits on and the run resumes.
+- `apps/web/src/components/agentd/LibraosPlanLimitChat.browser.test.tsx` — Through the chat route: a Claude Code turn stopped at the plan's limit gets the banner, the owner turns credits on and the run resumes. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Upstream files changed:
 
-- `packages/contracts/src/rpc.ts` — `libraosGateway.setPlanOverage`.
-- `packages/contracts/src/clientRpcPermissions.ts` — Needs `environment:maintain`, as a checkout does: it lets the host's key spend credits.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Counted under `libraosGateway`.
-- `apps/server/src/ws.ts` — Handler.
+- `packages/contracts/src/rpc.ts` — `libraosGateway.setPlanOverage`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Needs `environment:maintain`, as a checkout does: it lets the host's key spend credits. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Counted under `libraosGateway`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ChatBannerLane.tsx` — Passes the refused turn's text to the credits banner, for the until time.
-- `apps/web/src/components/ChatView.tsx` — A Gateway credit refusal that an agent classed as a usage limit (a 429 that keeps the Gateway's type or words, as Claude Code's and opencode's do) shows the credits banner, not the generic usage-limit notice; the failing run's instance is read before that choice.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` (+ test) — Keeps the Gateway's words for a plan-limit 429, as for a member's limit, instead of Claude's fixed rate-limit text.
-- `apps/web/src/i18n/translations/*.json` — New strings in all locales; the old plan-limit copy removed.
+- `apps/web/src/components/ChatView.tsx` — A Gateway credit refusal that an agent classed as a usage limit (a 429 that keeps the Gateway's type or words, as Claude Code's and opencode's do) shows the credits banner, not the generic usage-limit notice; the failing run's instance is read before that choice. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` (+ test) — Keeps the Gateway's words for a plan-limit 429, as for a member's limit, instead of Claude's fixed rate-limit text. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/web/src/i18n/translations/*.json` — New strings in all locales; the old plan-limit copy removed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — The plan-limit card and where the setting lives.
 
 Mobile shows no LibraOS credits or banner, so nothing changes there. A plan-limit run is resumable

@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Windows path rules on any host.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Windows path rules on any host.
 import * as NodePath from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

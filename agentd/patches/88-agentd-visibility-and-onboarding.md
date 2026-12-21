@@ -13,7 +13,7 @@ AgentD shows where people already look, and onboarding names its two ways in: yo
 
 Files:
 
-- `packages/contracts/src/settings.ts`: four client settings and their patch keys, `AgentdRunTasksOn`, `AgentdDefaultBudget` (upstream file, appended fields).
+- `packages/contracts/src/settings.ts`: four client settings and their patch keys, `AgentdRunTasksOn`, `AgentdDefaultBudget` (upstream file, appended fields). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/agentdVisibility.logic.ts` (new): indicator state, offer signal and rules, first-task rule, budget parsing.
 - `apps/web/src/components/agentd/agentdVisibility.logic.test.ts` (new): indicator state mapping, offer show and hide rules.
 - `apps/web/src/components/agentd/AgentdIndicator.tsx` (new): the sidebar row, its popover and the shared status lines.
@@ -27,14 +27,14 @@ Files:
 - `apps/web/src/components/agentd/AgentdSetupDialog.tsx`: benefits first, agreement folded.
 - `apps/web/src/routes/_chat.settings.workers.tsx` (new): the route.
 - `apps/web/src/routeTree.gen.ts`: regenerated for the route (upstream file, generated).
-- `apps/web/src/components/settings/settingsSearch.ts`: the Workers path, label, nav entry, search item and scope (upstream file, a few lines).
-- `apps/web/src/components/settings/SettingsSidebarNav.tsx`: its icon (upstream file, two lines).
-- `apps/web/src/components/sidebar/SidebarChrome.tsx`: mounts the indicator (upstream file, two lines).
-- `apps/web/src/components/ChatView.tsx`: mounts the nudges above the composer and notes a send while a turn runs (upstream file, a few lines).
+- `apps/web/src/components/settings/settingsSearch.ts`: the Workers path, label, nav entry, search item and scope (upstream file, a few lines). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SettingsSidebarNav.tsx`: its icon (upstream file, two lines). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx`: mounts the indicator (upstream file, two lines). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatView.tsx`: mounts the nudges above the composer and notes a send while a turn runs (upstream file, a few lines). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx`: the destination beside the heading.
-- `apps/web/src/components/onboarding/WelcomePage.tsx`: the cards, agent switches, heading line, Projects card under the agents, its "(optional)" title; the Gateway row is removed (upstream file).
-- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx`: the Gateway link is now the LibraOS account card's.
-- `apps/web/src/i18n/translations/*.json`: new strings; zh translated, other locales in English until translated.
+- `apps/web/src/components/onboarding/WelcomePage.tsx`: the cards, agent switches, heading line, Projects card under the agents, its "(optional)" title; the Gateway row is removed (upstream file). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx`: the Gateway link is now the LibraOS account card's. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: new strings; zh translated, other locales in English until translated. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not verified:
 

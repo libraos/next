@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the generated host runner in a shell with fake host commands.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the generated host runner in a shell with fake host commands.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

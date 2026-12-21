@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- model calls stream through node:http and undici both ways, unbuffered.
+// oxlint-disable effecttsgo/node-builtin-import -- model calls stream through node:http and undici both ways, unbuffered.
 import * as NodeHttp from "node:http";
 
 import { libraosGatewayOrigin } from "@t3tools/contracts";

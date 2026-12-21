@@ -9,19 +9,19 @@ Time limit: 60 minutes. The redaction plugin's setup downloads about 2 GB (58 s 
 Ours (no upstream counterpart):
 
 - `packages/contracts/src/agentdPlugins.ts`: the listing's `setup` (description, status, progress, reason), the remove input's `deleteData`, the `setup` error reason.
-- `apps/server/src/agentd/pluginCatalog.ts` (covered by `AgentdPlugins.test.ts`): the manifest's `setup`, the setup record and when it counts.
+- `apps/server/src/agentd/pluginCatalog.ts` (covered by `AgentdPlugins.test.ts`): the manifest's `setup`, the setup record and when it counts. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdPlugins.ts` (+ test): running setup, its state in the listing, the enable gate, the send gate, remove with the data folder.
-- `apps/server/src/agentd/redactPlugin.test.ts`: the redaction manifest declares setup.
+- `apps/server/src/agentd/redactPlugin.test.ts`: the redaction manifest declares setup. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `agentd/plugins/redact/agentd-plugin.json`, `setup_env.py`, `redact.py`, `README.md`: declare setup; setup prints one flushed `Step N of 4: …` line per step and download percentages on stdout and sends pip's output to stderr; the block reason points at Set up again.
 - `packages/client-runtime/src/state/agentd.ts`, `apps/web/src/lib/agentdState.ts`: the setup command.
 - `apps/web/src/components/agentd/AgentdPagePlugins.tsx`: Needs setup, Setting up, Setup failed and Ready badges, the sentence, progress, the reason, Set up / Set up again, and the remove dialog.
 
 Upstream files:
 
-- `packages/contracts/src/rpc.ts`: the `agentd.pluginsSetup` RPC; remove takes the new input.
-- `packages/contracts/src/clientRpcPermissions.ts`: setup needs environment maintain, as install does.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the setup method counts as `agentd`.
-- `apps/server/src/ws.ts`: the setup handler.
-- `apps/web/src/i18n/translations/*.json`: the new text in every locale.
+- `packages/contracts/src/rpc.ts`: the `agentd.pluginsSetup` RPC; remove takes the new input. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: setup needs environment maintain, as install does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the setup method counts as `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: the setup handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the new text in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done: `libraos/plugins` needs `setup` added to `plugins/redact/agentd-plugin.json` and a new catalogue entry (new commit sha) before installed copies get it. Mobile does not list plugins, so it has no setup state or button yet. A setup's child processes are stopped with it on timeout only as far as the process runner stops a process tree.

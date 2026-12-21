@@ -88,6 +88,7 @@ export const adoptWorkspaceHost = Effect.fn("WorkspaceHost.adopt")(function* (in
 }) {
   const grant = yield* decodeGrant(input.grant.trim()).pipe(
     Effect.mapError(
+      // oxlint-disable-next-line t3code/require-error-cause -- Decode errors can include the relay registration token.
       () => new WorkspaceHostError({ message: "The relay registration on stdin is unreadable." }),
     ),
   );

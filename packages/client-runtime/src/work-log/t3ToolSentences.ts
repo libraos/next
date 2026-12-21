@@ -1991,4 +1991,38 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
         )}`,
     },
   ],
+  [
+    "Write\nWriting\nWrote\nLibraOS feedback",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Writing LibraOS feedback",
+            completed: "Wrote LibraOS feedback",
+            failed: "Failed to write LibraOS feedback",
+            declined: "Declined to write LibraOS feedback",
+            stopped: "Stopped writing LibraOS feedback",
+            other: "Writing LibraOS feedback",
+          },
+        )}`,
+    },
+  ],
+  [
+    "Search\nSearching\nSearched\nLibraOS Next tools",
+    {
+      detail: ({ status }: { status: string }) =>
+        msg`${select(
+          { status },
+          {
+            inProgress: "Searching LibraOS Next tools",
+            completed: "Searched LibraOS Next tools",
+            failed: "Failed to search LibraOS Next tools",
+            declined: "Declined to search LibraOS Next tools",
+            stopped: "Stopped searching LibraOS Next tools",
+            other: "Searching LibraOS Next tools",
+          },
+        )}`,
+    },
+  ],
 ]);

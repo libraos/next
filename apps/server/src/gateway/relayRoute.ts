@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Effect's Crypto has no constant-time compare.
+// oxlint-disable effecttsgo/node-builtin-import -- Effect's Crypto has no constant-time compare.
 import * as NodeCrypto from "node:crypto";
 
 import { libraosGatewayOrigin } from "@t3tools/contracts";

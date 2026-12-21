@@ -9,38 +9,38 @@
 - **misleading**: upstream's hosted services or release process. Same top line, and dropped from
   `docs/README.md`'s index.
 
-In a sync, an upstream page new to these folders needs a row here; `scripts/agentd-docs-sorting.test.ts`
-fails until it has one. Take upstream's version of an upstream-only or misleading page and keep its
+The updated `scripts/agentd-docs-sorting.test.ts` requires a row here for each new upstream page in these folders.
+Take upstream's version of an upstream-only or misleading page and keep its
 top line.
 
-| Page                                           | Class         |
-| ---------------------------------------------- | ------------- |
-| `docs/operations/00_development.md`            | applies       |
-| `docs/operations/01_devcontainer.md`           | applies       |
-| `docs/operations/02_connect-setup.md`          | misleading    |
-| `docs/operations/03_release.md`                | misleading    |
-| `docs/operations/04_observability.md`          | upstream-only |
-| `docs/operations/05_relay-observability.md`    | misleading    |
-| `docs/operations/06_local-libraos-console.md`  | applies       |
-| `docs/internals/00_glossary.md`                | applies       |
-| `docs/internals/01_architecture.md`            | applies       |
-| `docs/internals/02_effect-services.md`         | applies       |
-| `docs/internals/03_providers.md`               | applies       |
-| `docs/internals/04_environment-auth.md`        | applies       |
-| `docs/internals/05_remote.md`                  | applies       |
-| `docs/internals/06_t3-connect.md`              | misleading    |
-| `docs/internals/07_server-updates.md`          | applies       |
-| `docs/internals/08_product-analytics.md`       | applies       |
-| `docs/internals/09_connection-runtime.md`      | applies       |
-| `docs/internals/10_web-ui.md`                  | applies       |
-| `docs/internals/11_mobile-layout.md`           | upstream-only |
-| `docs/internals/12_mobile-navigation.md`       | upstream-only |
-| `docs/internals/13_mobile-development.md`      | upstream-only |
-| `docs/internals/14_i18n.md`                    | applies       |
-| `docs/internals/15_testing.md`                 | applies       |
-| `docs/internals/16_performance-regressions.md` | applies       |
-| `docs/internals/17_scripts.md`                 | applies       |
-| `docs/internals/adding-a-provider.md`          | applies       |
+| Page                                           | Class         | December sync                                                                  |
+| ---------------------------------------------- | ------------- | ------------------------------------------------------------------------------ |
+| `docs/operations/00_development.md`            | applies       | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/operations/01_devcontainer.md`           | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/operations/02_connect-setup.md`          | misleading    |                                                                                |
+| `docs/operations/03_release.md`                | misleading    | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/operations/04_observability.md`          | upstream-only | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/operations/05_relay-observability.md`    | misleading    | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/operations/06_local-libraos-console.md`  | applies       |                                                                                |
+| `docs/internals/00_glossary.md`                | applies       |                                                                                |
+| `docs/internals/01_architecture.md`            | applies       | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/internals/02_effect-services.md`         | applies       |                                                                                |
+| `docs/internals/03_providers.md`               | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/internals/04_environment-auth.md`        | applies       | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/internals/05_remote.md`                  | applies       |                                                                                |
+| `docs/internals/06_t3-connect.md`              | misleading    |                                                                                |
+| `docs/internals/07_server-updates.md`          | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/internals/08_product-analytics.md`       | applies       |                                                                                |
+| `docs/internals/09_connection-runtime.md`      | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/internals/10_web-ui.md`                  | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/internals/11_mobile-layout.md`           | upstream-only |                                                                                |
+| `docs/internals/12_mobile-navigation.md`       | upstream-only |                                                                                |
+| `docs/internals/13_mobile-development.md`      | upstream-only |                                                                                |
+| `docs/internals/14_i18n.md`                    | applies       | See [the December 20 sync](sync-2026-12-20.md) for the updated implementation. |
+| `docs/internals/15_testing.md`                 | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/internals/16_performance-regressions.md` | applies       | This file matches upstream in [the December 20 sync](sync-2026-12-20.md).      |
+| `docs/internals/17_scripts.md`                 | applies       |                                                                                |
+| `docs/internals/adding-a-provider.md`          | applies       |                                                                                |
 
 Why some pages are where they are:
 
@@ -58,7 +58,7 @@ Why some pages are where they are:
 - `docs/README.md`: titled for LibraOS Next; the four misleading pages are out of the index; one
   sentence points here.
 - The seven upstream-only and misleading pages above: one line added under the title.
-- `docs/operations/00_development.md`, `docs/internals/00_glossary.md`, `01_architecture.md`,
+- `docs/operations/00_development.md` and the internal guides `docs/internals/00_glossary.md`, `01_architecture.md`,
   `08_product-analytics.md` (also: no analytics unless an endpoint is configured), and the other
   applies pages: product name, clone URL and data folder paths.
 

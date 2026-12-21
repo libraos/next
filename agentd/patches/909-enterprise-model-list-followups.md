@@ -21,8 +21,8 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/server/src/orchestration-v2/ProviderEventIngestor.ts` — a session update's last error passes through `withAgentNotAllowedSession` before it is stored (one call, beside the 903 hook).
-- `apps/mobile/src/lib/modelOptions.ts` (+ test) — a Claude or GPT model the Enterprise split moved off a LibraOS agent, that its own agent still lists, says to start a new thread there instead of blaming the key.
-- `apps/mobile/src/i18n/translations/*.json` — the new mobile message.
-- `apps/web/src/components/chat/ChatComposer.tsx` — a new draft whose LibraOS model Enterprise refuses can't send until another model is chosen (one hook call joined to the provider send-block reason).
-- `apps/web/src/i18n/translations/*.json` — the new web message.
+- `apps/server/src/orchestration-v2/ProviderEventIngestor.ts` — a session update's last error passes through `withAgentNotAllowedSession` before it is stored (one call, beside the 903 hook). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/lib/modelOptions.ts` (+ test) — a Claude or GPT model the Enterprise split moved off a LibraOS agent, that its own agent still lists, says to start a new thread there instead of blaming the key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/i18n/translations/*.json` — the new mobile message. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/ChatComposer.tsx` — a new draft whose LibraOS model Enterprise refuses can't send until another model is chosen (one hook call joined to the provider send-block reason). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — the new web message. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

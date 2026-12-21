@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the archive is hashed as Codex's is.
+// oxlint-disable effecttsgo/node-builtin-import -- the archive is hashed as Codex's is.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { CommandResolutionCache, resolveCommandPath, setWindowsPath } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";

@@ -10,15 +10,15 @@ Ported from agentd-desktop's `readCloudBranchPatch` and `taskPullRequest` (2241c
 Files:
 
 - `apps/server/src/agentd/agentdCloudReview.ts` (new): reviewable branch, fetch and diff into temporary refs, one-line fetch reasons, pull request link.
-- `apps/server/src/agentd/agentdCloudReview.test.ts` (new): the two reference cases (legacy-Git review that leaves the checkout unchanged; compare link escaping and a long log), branch gone, origin mismatch or no git, not finished or bad branch name, access/fetch wording, existing PR.
+- `apps/server/src/agentd/agentdCloudReview.test.ts` (new): the two reference cases (legacy-Git review that leaves the checkout unchanged; compare link escaping and a long log), branch gone, origin mismatch or no git, not finished or bad branch name, access/fetch wording, existing PR. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/agentdCloud.ts`: export `GITHUB_PROJECT` and the origin lookup for the review.
 - `apps/server/src/agentd/agentdJson.ts`: `cloud.pullRequest` on the task read.
 - `apps/server/src/agentd/AgentdBridge.ts`: append `cloudReview`.
-- `apps/server/src/ws.ts`: append the thin `agentd.cloudReview` handler.
-- `apps/server/src/auth/RpcAuthorization.ts`: append the review under the orchestration read scope; it only adds and deletes its own refs.
-- `apps/server/src/observability/RpcInstrumentation.ts`: append the review to the AgentD group.
+- `apps/server/src/ws.ts`: append the thin `agentd.cloudReview` handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: append the review under the orchestration read scope; it only adds and deletes its own refs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: append the review to the AgentD group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/agentd.ts`: `prs` on `handoff show`, `cloud.pullRequest` on the task, the review input and result.
-- `packages/contracts/src/rpc.ts`: append the review RPC.
+- `packages/contracts/src/rpc.ts`: append the review RPC. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts`: append the review query atom.
 - `apps/web/src/components/agentd/CloudTaskReview.tsx` (new): Review changes dialog and Open pull request.
 - `apps/web/src/components/agentd/backgroundTasks.logic.ts`: `cloudReviewCheckout`, which picks a git project whose origin is the task's repository.

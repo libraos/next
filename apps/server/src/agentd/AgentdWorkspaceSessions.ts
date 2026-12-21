@@ -16,7 +16,7 @@ import { PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { RemoteT3RunnerOptions } from "@t3tools/ssh/tunnel";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
-// @effect-diagnostics nodeBuiltinImport:off - reads this computer's own environment id file.
+// oxlint-disable effecttsgo/node-builtin-import -- reads this computer's own environment id file.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 
