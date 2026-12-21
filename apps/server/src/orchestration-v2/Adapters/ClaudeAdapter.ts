@@ -1,6 +1,7 @@
 import { NodeChildExecutablePath } from "@t3tools/shared/nodeChildExecutable";
 import * as Layer from "effect/Layer";
 import * as DocumentText from "../../provider/DocumentText.ts";
+import { isFinalGatewayRefusal } from "../../agentd/finalGatewayRefusal.ts";
 import {
   compactDynamicToolOutput,
   mcpToolResultOutput,
@@ -13464,6 +13465,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           }
 
           if (message.type === "system" && message.subtype === "api_retry") {
+            // agentd: a gateway's key is refused for the session, so the turn fails on the first try.
+            if (isFinalGatewayRefusal(adapterOptions.instanceId, message.error_status, "")) {
+              if (context.retryBudgetFailure !== undefined) return;
+              yield* failStalledTurn(
+                context,
+                { ...providerFailureFromApiRetry(message), retryable: false },
+                Effect.map(Ref.get(activeTurn), (active) => active === context),
+              ).pipe(Effect.forkIn(sessionScope));
+              return;
+            }
             const updatedAt = yield* DateTime.now;
             const previous = (yield* Ref.get(providerRetries)).get(context.providerTurnId);
             const retry: OrchestrationV2ProviderRetry = {
