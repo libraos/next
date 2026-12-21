@@ -2,11 +2,13 @@ name: CI
 
 # Tests are tiered (#650). Tier 1, a pull request or a push to main: checks, typecheck, web build and
 # the test files beside the change, as `vp run check:changed` selects them. Tier 2, the nightly
-# schedule, a v* tag, workflow_dispatch, the `full-tests` label or a change under .github/: every
-# unit test shard. .github/scripts/ci-changes.cjs decides, from the base branch's copy on a PR.
+# schedule, a v* tag, workflow_dispatch, the `full-tests` label, a dependency change or a change
+# under .github/: every unit test shard. .github/scripts/ci-changes.cjs decides, from the base
+# branch's copy on a PR.
+# No `labeled` trigger: GitHub cannot filter it by label name, so every label would start a run of
+# skipped checks. The full-tests label is read when the PR is opened, reopened or pushed to.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
   push:
     branches:
       - main
@@ -19,9 +21,8 @@ on:
 permissions:
   contents: read
 
-# A label other than full-tests gets its own group and runs nothing, so it cancels no run.
 concurrency:
-  group: ci-${{ github.event.action == 'labeled' && github.event.label.name != 'full-tests' && github.run_id || github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # setup-vp installs Vite+ and the Node.js version in package.json `engines`;
@@ -31,12 +32,12 @@ jobs:
   # packages and their dependents. Pushes to main run everything; an unreadable diff runs everything.
   changes:
     name: Changes
-    if: ${{ (github.event.action != 'labeled' || github.event.label.name == 'full-tests') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       tier: ${{ steps.detect.outputs.tier }}
       changed_tests: ${{ steps.detect.outputs.changed_tests }}
+      ci_scripts: ${{ steps.detect.outputs.ci_scripts }}
       typecheck: ${{ steps.detect.outputs.typecheck }}
       build: ${{ steps.detect.outputs.build }}
       test: ${{ steps.detect.outputs.test }}
@@ -63,7 +64,6 @@ jobs:
 
   check:
     name: Format, lint and i18n
-    if: ${{ (github.event.action != 'labeled' || github.event.label.name == 'full-tests') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -142,7 +142,7 @@ jobs:
   test_changed:
     name: Unit tests (changed)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tier == '1' && needs.changes.outputs.changed_tests != '' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tier == '1' && needs.changes.outputs.changed_tests != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -178,9 +178,24 @@ jobs:
         env:
           CHANGED_TESTS: ${{ needs.changes.outputs.changed_tests }}
         # From the repo root, the root vite.config.ts hands each file to its package's config.
+        # A JSON array of paths, which can hold spaces or line breaks; passed on NUL-separated.
         run: |
-          read -ra files <<< "$CHANGED_TESTS"
+          mapfile -d '' files < <(node -e 'for (const file of JSON.parse(process.argv[1])) process.stdout.write(file + "\0")' "$CHANGED_TESTS")
           vp test run --passWithNoTests "${files[@]}"
+
+  # The node:test files of the CI's own scripts: in tier 2, and whenever .github/scripts changes.
+  test_ci_scripts:
+    name: CI script tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ci_scripts == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test
+        run: node --test .github/scripts/*.test.cjs
 
   # Server test files run one at a time (fileParallelism: false), so its shards go to separate
   # runners; weightedShardSequencer.ts splits files by recorded duration.
@@ -286,12 +301,14 @@ jobs:
       - name: Check the web app's startup chunk budget
         run: node apps/web/scripts/verify-eager-chunks.ts
 
-  # A failing tier-2 run on main opens or updates one issue naming the failing jobs and the
-  # commits merged since the last green nightly.
+  # A tier-2 run on main with a failed, cancelled or timed-out job opens or updates one issue
+  # naming those jobs and the commits merged since the last green nightly. failure() alone misses
+  # a shard cancelled at its time limit.
   nightly_issue:
     name: Report a failing nightly
-    needs: [check, typecheck, test_web, test_server, test_other, build_web]
-    if: ${{ failure() && github.event_name == 'schedule' }}
+    needs:
+      [changes, check, typecheck, test_web, test_server, test_other, test_ci_scripts, build_web]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

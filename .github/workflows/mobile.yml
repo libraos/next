@@ -12,22 +12,21 @@ on:
         type: boolean
         default: true
   # Tiered as ci.yml (#650). On a pull request the bundle check runs when it changes apps/mobile or
-  # packages/, and the UI tests when it changes the app itself, .github/, or carries the
-  # `full-tests` label. The nightly schedule and a mobile-v* tag run everything.
+  # packages/, and the UI tests when it changes the app itself. A change under .github/, to the
+  # dependencies or the workspace, an unreadable diff and the `full-tests` label run both, as do
+  # the nightly schedule and a mobile-v* tag. No `labeled` trigger, as in ci.yml.
   schedule:
     - cron: "0 7 * * *"
   push:
     tags:
       - "mobile-v*"
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
 
-# A label other than full-tests gets its own group and runs nothing, so it cancels no run.
 concurrency:
-  group: mobile-${{ github.event.action == 'labeled' && github.event.label.name != 'full-tests' && github.run_id || github.event.pull_request.number || github.ref }}
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -42,7 +41,6 @@ env:
 jobs:
   changes:
     name: What the change touches
-    if: ${{ (github.event.action != 'labeled' || github.event.label.name == 'full-tests') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -59,21 +57,32 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
+        # NUL-separated and without rename detection, as .github/actions/ci-changes reads it: a
+        # move lists both its old and new path, and a file name git would quote arrives as is.
         run: |
-          if [ "$EVENT" != pull_request ] || [ "$FULL" = true ]; then
+          set -uo pipefail
+          everything() {
+            echo "$*"
             echo bundle=true >> "$GITHUB_OUTPUT"; echo ui=true >> "$GITHUB_OUTPUT"; exit 0
+          }
+          [ "$EVENT" = pull_request ] || everything "Not a pull request: running everything."
+          [ "$FULL" != true ] || everything "Labeled full-tests: running everything."
+          git diff --name-only --no-renames -z "$BASE...$HEAD" > "$RUNNER_TEMP/changed-paths" \
+            || everything "Could not read the change: running everything."
+          matches() { grep -qzE "$1" "$RUNNER_TEMP/changed-paths"; }
+          if matches '^(\.github/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.pnpmfile\.cjs$|patches/)'; then
+            everything "The change touches CI or the dependencies: running everything."
           fi
-          git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed-paths"
-          if grep -qE '^(apps/mobile/|packages/|scripts/mobile-|\.github/)' "$RUNNER_TEMP/changed-paths"; then
+          if matches '^(apps/mobile/|packages/|scripts/mobile-)'; then
             echo bundle=true >> "$GITHUB_OUTPUT"
           else
             echo bundle=false >> "$GITHUB_OUTPUT"
           fi
-          if grep -qE '^(apps/mobile/|scripts/mobile-|\.github/|pnpm-lock\.yaml$)' "$RUNNER_TEMP/changed-paths"; then
+          if matches '^(apps/mobile/|scripts/mobile-)'; then
             echo ui=true >> "$GITHUB_OUTPUT"
           else
             echo ui=false >> "$GITHUB_OUTPUT"
-            echo "UI tests skipped: the change does not touch apps/mobile; they run nightly on main, or add the full-tests label." >> "$GITHUB_STEP_SUMMARY"
+            echo "UI tests skipped: the change does not touch apps/mobile; they run nightly on main, or add the full-tests label and push." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   check:
@@ -219,10 +228,11 @@ jobs:
             ${{ runner.temp }}/ui-ios/host/server.log
           if-no-files-found: warn
 
+  # Also on a cancelled job: a UI suite cancelled at its time limit is not a failure().
   nightly_issue:
     name: Report a failing nightly
-    needs: [check, ui-android, ui-ios]
-    if: ${{ failure() && github.event_name == 'schedule' }}
+    needs: [changes, check, ui-android, ui-ios]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

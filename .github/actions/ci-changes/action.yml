@@ -9,6 +9,8 @@ outputs:
     value: ${{ steps.detect.outputs.changed_tests }}
   mobile_ui:
     value: ${{ steps.detect.outputs.mobile_ui }}
+  ci_scripts:
+    value: ${{ steps.detect.outputs.ci_scripts }}
   build:
     value: ${{ steps.detect.outputs.build }}
   desktop_launch:
@@ -43,11 +45,15 @@ runs:
         script=.github/scripts/ci-changes.cjs
         tier=(--event "$EVENT_NAME" --ref "$REF" --labels "$LABELS")
 
+        # The script prints only fixed keys with checked values; paths leave as one JSON line.
+        # It writes nothing to $GITHUB_OUTPUT unless it succeeds.
         decide() {
-          node "$script" "${tier[@]}" "$@" | tee -a "$GITHUB_OUTPUT"
-          exit "${PIPESTATUS[0]}"
+          node "$script" "${tier[@]}" "$@" > "$RUNNER_TEMP/ci-outputs" || exit 1
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/ci-outputs"
+          exit 0
         }
 
+        # No --paths is tier 2: every job.
         fail_open() {
           echo "$* Running every job."
           decide
@@ -64,15 +70,18 @@ runs:
           # code. Beside the PR's copy: the script finds the workspace from its own folder.
           script=.github/scripts/ci-changes.base.cjs
           if ! git show "$base:.github/scripts/ci-changes.cjs" > "$script" \
-            || ! grep -q selectJobs "$script"; then
+            || ! grep -q formatOutputs "$script"; then
             echo "The base branch has no tier selection. Running every job."
-            printf '%s\n' tier=2 full_tests=true changed_tests= mobile_ui=true \
+            printf '%s\n' tier=2 full_tests=true 'changed_tests=[]' mobile_ui=true ci_scripts=true \
               build=true desktop_launch=true test=true test_packages= test_web=true \
               test_server=true rust=true release_smoke=true mobile_native=true \
               | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
-        elif [[ "$EVENT_NAME" == push && -n "$BEFORE_SHA" && ! "$BEFORE_SHA" =~ ^0+$ ]]; then
+        elif [[ "$EVENT_NAME" == push && "$REF" == refs/heads/* ]]; then
+          # A new branch or a force push has no before commit to diff against.
+          [[ -n "$BEFORE_SHA" && ! "$BEFORE_SHA" =~ ^0+$ ]] \
+            || fail_open "No commit before the push."
           base=$BEFORE_SHA
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$base" \
             || fail_open "Could not fetch ${base}."
@@ -86,5 +95,6 @@ runs:
         # git from fetching file contents to score renames.
         git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/changed-paths" \
           || fail_open "Could not diff against ${base}."
-        git ls-files -z > "$RUNNER_TEMP/tracked-paths"
+        git ls-files -z > "$RUNNER_TEMP/tracked-paths" \
+          || fail_open "Could not list the tracked files."
         decide --paths "$RUNNER_TEMP/changed-paths" --tracked "$RUNNER_TEMP/tracked-paths"

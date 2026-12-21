@@ -15,16 +15,31 @@ async function lastGreenNightly({ github, context, workflow }) {
   return data.workflow_runs[0];
 }
 
+// A job cancelled at its time limit concludes `cancelled`, not `failure`; it is a red nightly too.
+const BAD = new Set(["failure", "cancelled", "timed_out"]);
+
+// Names and commit subjects are shown as text: a code span renders no link, mention, issue
+// reference or HTML. Its fence is one backtick longer than any run inside.
+function text(value) {
+  const plain = String(value ?? "").replace(/[\r\n]+/g, " ");
+  if (plain.trim() === "") return "(empty)";
+  const longest = Math.max(0, ...(plain.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const pad = /^[` ]|[` ]$/.test(plain) ? " " : "";
+  return `${fence}${pad}${plain}${pad}${fence}`;
+}
+
 function issueBody({ run, failing, commits, green }) {
   const lines = [
-    `The nightly ${run.name} run ${run.html_url} failed on ${run.head_sha.slice(0, 12)}.`,
+    `The nightly ${text(run.name)} run ${run.html_url} failed on ${run.head_sha.slice(0, 12)}.`,
     "",
-    "## Failing jobs",
+    "## Failed, cancelled or timed-out jobs",
     "",
     ...failing.map((job) => {
-      const steps = (job.steps ?? []).filter((step) => step.conclusion === "failure");
-      const where = steps.length > 0 ? ` (step: ${steps.map((step) => step.name).join(", ")})` : "";
-      return `- [${job.name}](${job.html_url})${where}`;
+      const steps = (job.steps ?? []).filter((step) => BAD.has(step.conclusion));
+      const where =
+        steps.length > 0 ? ` (step: ${steps.map((step) => text(step.name)).join(", ")})` : "";
+      return `- [${text(job.name)}](${job.html_url}) ${job.conclusion}${where}`;
     }),
     "",
     green
@@ -33,7 +48,7 @@ function issueBody({ run, failing, commits, green }) {
     "",
     ...(commits.length > 0
       ? commits.map(
-          (commit) => `- ${commit.sha.slice(0, 12)} ${commit.commit.message.split("\n")[0]}`,
+          (commit) => `- ${commit.sha.slice(0, 12)} ${text(commit.commit.message.split("\n")[0])}`,
         )
       : ["- none"]),
     "",
@@ -54,15 +69,22 @@ async function reportFailingNightly({ github, context, workflow = WORKFLOW }) {
     run_id: runId,
     per_page: 100,
   });
-  const failing = jobs.filter((job) => job.conclusion === "failure");
+  const failing = jobs.filter((job) => BAD.has(job.conclusion));
   const green = await lastGreenNightly({ github, context, workflow });
-  let commits = [];
+  let commits;
   if (green) {
     const { data } = await github.rest.repos.compareCommitsWithBasehead({
       ...context.repo,
       basehead: `${green.head_sha}...${run.head_sha}`,
     });
     commits = data.commits;
+  } else {
+    const { data } = await github.rest.repos.listCommits({
+      ...context.repo,
+      sha: run.head_sha,
+      per_page: 10,
+    });
+    commits = data;
   }
   const body = issueBody({ run, failing, commits, green });
 
@@ -108,4 +130,4 @@ async function assertNightlyPassed({ github, context, sha }) {
   }
 }
 
-module.exports = { TITLE, reportFailingNightly, assertNightlyPassed };
+module.exports = { TITLE, issueBody, reportFailingNightly, assertNightlyPassed };
