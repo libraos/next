@@ -1,25 +1,41 @@
 import {
   libraosAgentNotAllowedMessage,
+  libraosModelUseOnGatewayMessage,
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderSession,
 } from "@t3tools/contracts";
 
 /**
- * A LibraOS Gateway agent's turn the Enterprise plan refused for its model's family: Console's
- * message and what to do, as a refusal no retry or reset lifts (never a usage limit or a key
- * problem). Any other failure comes back as it is.
+ * LibraOS's final refusals of a turn, as words and a code: an Enterprise plan's model from the
+ * wrong LibraOS agent (`agent_not_allowed`), or any agent's call with a LibraOS key whose team's
+ * model use is on its company gateway (`model_use_on_gateway`). Null for any other error.
+ */
+function finalRefusal(
+  instanceId: string,
+  error: string | null | undefined,
+): { readonly message: string; readonly code: string } | null {
+  const notAllowed = libraosAgentNotAllowedMessage(instanceId, error);
+  if (notAllowed !== null) return { message: notAllowed, code: "agent_not_allowed" };
+  const onGateway = libraosModelUseOnGatewayMessage(error);
+  return onGateway === null ? null : { message: onGateway, code: "model_use_on_gateway" };
+}
+
+/**
+ * A turn LibraOS refused for good: Console's message (and, for `agent_not_allowed`, what to do),
+ * as a refusal no retry or reset lifts (never a usage limit, credits or a key problem). Any other
+ * failure comes back as it is.
  */
 export function withAgentNotAllowedFailure(
   instanceId: string,
   failure: OrchestrationV2ProviderFailure,
 ): OrchestrationV2ProviderFailure {
-  const message = libraosAgentNotAllowedMessage(instanceId, failure.message);
-  if (message === null) return failure;
+  const refusal = finalRefusal(instanceId, failure.message);
+  if (refusal === null) return failure;
   return {
     ...failure,
     class: "permission_error",
-    message,
-    code: "agent_not_allowed",
+    message: refusal.message,
+    code: refusal.code,
     retryable: false,
     resetAt: null,
   };
@@ -33,7 +49,7 @@ export function withAgentNotAllowedFailure(
 export function withAgentNotAllowedSession<
   Session extends Pick<OrchestrationV2ProviderSession, "providerInstanceId" | "lastError">,
 >(session: Session): Session {
-  const lastError = libraosAgentNotAllowedMessage(session.providerInstanceId, session.lastError);
+  const lastError = finalRefusal(session.providerInstanceId, session.lastError)?.message ?? null;
   return lastError === null || lastError === session.lastError
     ? session
     : { ...session, lastError };

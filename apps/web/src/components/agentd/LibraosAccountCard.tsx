@@ -1,4 +1,5 @@
 import {
+  libraosCompanyGateway,
   libraosOwnerCredits,
   type EnvironmentId,
   type LibraosGatewayOwnerCredits,
@@ -22,6 +23,7 @@ import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
+import { LibraosCompanyGatewayLine } from "./LibraosCompanyGatewayLine";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import {
@@ -64,6 +66,7 @@ export function LibraosAccountCard({
   const creditsSetting = searchableSetting("libraos-credits");
   const plansSetting = searchableSetting("libraos-plans");
   const connection = libraosConnection(gateway);
+  const companyGateway = libraosCompanyGateway(credits.data, plans.data);
   const plan = libraosPlan(credits.data, plans);
   const balance = libraosBalance(credits, plan.kind === "named" || plan.kind === "active");
   const retryReads = () => {
@@ -130,6 +133,12 @@ export function LibraosAccountCard({
         line = [member?.plan ?? null, gt`This account doesn't use LibraOS models`]
           .filter((part) => part !== null)
           .join(" · ");
+        actions = null;
+        break;
+      }
+      if (companyGateway !== null) {
+        // Its models run on the company gateway: no balance, limits, resets or offers to show.
+        line = <LibraosCompanyGatewayLine gateway={companyGateway} />;
         actions = null;
         break;
       }
@@ -253,7 +262,10 @@ export function LibraosAccountCard({
       {overageOwner === null ? null : (
         <PlanOverageSwitch environmentId={environmentId} credits={overageOwner} />
       )}
-      {connection.kind === "connected" && !credits.missingScope && !viewer ? (
+      {connection.kind === "connected" &&
+      !credits.missingScope &&
+      !viewer &&
+      companyGateway === null ? (
         <LibraosPlanResets
           environmentId={environmentId}
           hasPlan={credits.data !== null && credits.data.plan !== null}

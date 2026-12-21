@@ -660,6 +660,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     readonly attachmentsDir?: string;
     readonly runtimePolicy?: Partial<ProviderAdapter.ProviderAdapterRuntimePolicy>;
     readonly ensureThread?: boolean;
+    readonly instanceId?: ProviderInstanceId;
   } = {},
 ) {
   const scenario = options.scenario ?? "codex-test";
@@ -675,7 +676,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
     ? { ...baseServerConfig, attachmentsDir: options.attachmentsDir }
     : baseServerConfig;
   const adapter = yield* CodexAdapter.makeCodexAdapter({
-    instanceId: CODEX_DEFAULT_INSTANCE_ID,
+    instanceId: options.instanceId ?? CODEX_DEFAULT_INSTANCE_ID,
     settings: DEFAULT_CODEX_SETTINGS,
     environment: {},
     clientFactory: {
@@ -3998,6 +3999,83 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       assert.equal(retryItems[2]?.id, retryItems[0]?.id);
       assert.equal(retryItems[2]?.status, "completed");
       assert.equal(retryItems[2]?.title, "Provider recovered");
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each([
+    {
+      name: "libraos-model-use-on-gateway",
+      instanceId: "libraosCodex",
+      status: 403,
+      details: `unexpected status 403 Forbidden: ${JSON.stringify({ error: { type: "model_use_on_gateway", message: "Your Enterprise plan's model use is on your company gateway: https://gateway.example.com." } })}`,
+    },
+    {
+      name: "custom-endpoint-401",
+      instanceId: "gw-company-codex",
+      status: 401,
+      details: "unexpected status 401 Unauthorized: invalid key",
+    },
+  ])("fails a gateway's refusal on the first try, not after Codex's retries ($name)", (testCase) =>
+    Effect.gen(function* () {
+      const { harness, thread } = yield* openCodexHarness({
+        scenario: `gateway-refusal-${testCase.name}`,
+        instanceId: ProviderInstanceId.make(testCase.instanceId),
+        client: {
+          onTurnStart: ({ threadId, turnId, controller }) =>
+            controller.emitError({
+              threadId,
+              turnId,
+              willRetry: true,
+              message: "Reconnecting... 1/5",
+              additionalDetails: testCase.details,
+              codexErrorInfo: {
+                responseStreamConnectionFailed: { httpStatusCode: testCase.status },
+              },
+            }),
+          onTurnInterrupt: ({ threadId, turnId, controller }) =>
+            controller.completeTurn({ threadId, turnId, status: "interrupted" }),
+        },
+      });
+      const turn = yield* thread.startTurn("Continue.");
+      // No retry budget passes: the turn ends with the refusal itself.
+      const terminal = yield* turn.awaitTerminal();
+      assert.equal(terminal.status, "failed");
+      if (terminal.status !== "failed") return;
+      assert.equal(terminal.failure.retryable, false);
+      assert.include(terminal.failure.message, testCase.details.slice(0, 32));
+      assert.isUndefined(terminal.retry);
+      assert.isEmpty(
+        harness
+          .eventsOf("turn_item.updated")
+          .filter((event) => event.turnItem.type === "error" && event.turnItem.retry !== undefined),
+      );
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect("keeps retrying a 403 on the agent's own sign-in", () =>
+    Effect.gen(function* () {
+      const { harness, thread } = yield* openCodexHarness({
+        scenario: "own-sign-in-403",
+        client: {
+          onTurnStart: ({ threadId, turnId, controller }) =>
+            Effect.gen(function* () {
+              yield* controller.emitError({
+                threadId,
+                turnId,
+                willRetry: true,
+                message: "Reconnecting... 1/5",
+                additionalDetails: "unexpected status 403 Forbidden",
+                codexErrorInfo: { responseStreamConnectionFailed: { httpStatusCode: 403 } },
+              });
+              yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+            }),
+        },
+      });
+      yield* thread.turn("Continue.");
+      const retried = harness
+        .eventsOf("turn_item.updated")
+        .filter((event) => event.turnItem.type === "error" && event.turnItem.retry !== undefined);
+      assert.equal(retried[0]?.turnItem.status, "running");
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { libraosCreditsRefusal, ProviderInstanceId } from "@t3tools/contracts";
 import { threadErrorSummary } from "@t3tools/shared/orchestrationV2ThreadError";
 
 import {
@@ -59,6 +59,52 @@ describe("withAgentNotAllowedFailure", () => {
     const elsewhere = { ...failure, message: said };
     expect(withAgentNotAllowedFailure("claudeAgent", elsewhere)).toBe(elsewhere);
   });
+});
+
+describe("model_use_on_gateway", () => {
+  const cloud =
+    "Your team's Enterprise plan's model use is on your company gateway: https://gateway.example.com.";
+  const body = JSON.stringify({ error: { type: "model_use_on_gateway", message: cloud } });
+
+  it.each([
+    // Codex keeps the status and the body.
+    ["libraosCodex", `unexpected status 403 Forbidden: ${body}`],
+    // Claude Code keeps the API error and the body.
+    ["libraosClaude", `API Error: 403 ${body}`],
+    // An agent that keeps only Cloud's words.
+    ["libraosOpencode", cloud],
+    // A Custom endpoint or an agent's own key can be a LibraOS key too.
+    ["gw-company-codex", `unexpected status 403 Forbidden: ${body}`],
+  ] as const)(
+    "%s fails for good with Cloud's message: no retry, reset, credits or limit",
+    (instanceId, raw) => {
+      const failure = withAgentNotAllowedFailure(instanceId, {
+        class: "usage_limit",
+        message: raw,
+        code: "responseStreamConnectionFailed",
+        retryable: true,
+        resetAt: "2026-12-22T00:00:00.000Z",
+      });
+      expect(failure).toEqual({
+        class: "permission_error",
+        message: cloud,
+        code: "model_use_on_gateway",
+        retryable: false,
+        resetAt: null,
+      });
+      expect(libraosCreditsRefusal(instanceId, raw)).toBeNull();
+      const session = withAgentNotAllowedSession({
+        providerInstanceId: ProviderInstanceId.make(instanceId),
+        lastError: raw,
+      });
+      const summary = threadErrorSummary(failure, session.lastError);
+      expect([summary.lastErrorCode, summary.lastErrorClass, summary.lastError]).toEqual([
+        "model_use_on_gateway",
+        "permission_error",
+        cloud,
+      ]);
+    },
+  );
 });
 
 describe("withAgentNotAllowedSession", () => {

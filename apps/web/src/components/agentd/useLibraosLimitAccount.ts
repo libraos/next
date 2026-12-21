@@ -1,5 +1,5 @@
 import type { LibraosSignInFacts } from "@t3tools/client-runtime/providerSubProviders";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId, libraosCompanyGateway } from "@t3tools/contracts";
 import {
   type LibraosReading,
   type LimitAccount,
@@ -39,6 +39,8 @@ export function useLibraosLimitAccount(
   // The account is Console's: its own answer for the connected key needs no Engine. Engine's
   // reading adds worker minutes where it has them, and stands in for a Console without the use.
   const credits = useLibraosCredits();
+  // A team on its company gateway has no LibraOS allowance: the balance row says where it is.
+  if (libraosCompanyGateway(credits.data) !== null) return null;
   const reading = consoleLibraosReading(credits.data, credits.dataUpdatedAt, engine.reading);
   const environmentId = credits.environmentId ?? engine.environmentId;
   const label = environmentId === null ? null : environmentLabel(environmentId);
@@ -58,8 +60,15 @@ export function useLibraosSignInFacts(
 ): LibraosSignInFacts {
   const { reading, settled } = useLibraosReading(target, enabled);
   const gateway = useLibraosGateway(target, enabled).data;
+  // Neither plan nor credits pay a team on its company gateway: no route to name.
+  const onCompanyGateway = libraosCompanyGateway(useLibraosCredits(target, enabled).data) !== null;
   return {
-    plan: settled ? (reading?.plan ? libraosPlanAllowance(reading.plan) !== null : false) : null,
+    plan:
+      settled && !onCompanyGateway
+        ? reading?.plan
+          ? libraosPlanAllowance(reading.plan) !== null
+          : false
+        : null,
     keyFromSignIn: gateway?.connected ? gateway.account !== null : null,
   };
 }

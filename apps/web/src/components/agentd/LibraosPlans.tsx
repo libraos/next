@@ -1,4 +1,5 @@
 import {
+  libraosCompanyGateway,
   libraosMemberCredits,
   type EnvironmentId,
   type LibraosGatewayPlan,
@@ -241,7 +242,12 @@ export function LibraosPlansUsageSection() {
   const gt = useGT();
   const plans = useLibraosPlans();
   const credits = useLibraosCredits();
-  if (!plans.connected || credits.missingScope || libraosMemberCredits(credits.data) !== null)
+  if (
+    !plans.connected ||
+    credits.missingScope ||
+    libraosMemberCredits(credits.data) !== null ||
+    libraosCompanyGateway(credits.data, plans.data) !== null
+  )
     return null;
   return (
     <section

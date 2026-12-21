@@ -148,6 +148,12 @@ GPT ones, **Codex · LibraOS** the other way round, and **opencode · LibraOS** 
 in another agent before the plan changed stops with LibraOS's message: start a
 new thread in the matching agent.
 
+When your Enterprise team's models run on your company gateway instead of
+LibraOS, Settings and Usage show that line, with the gateway's address, in place
+of plan use and credits. Use the gateway's models (add it in Providers as a
+Custom endpoint); a LibraOS agent's turn, or a task sent to Cloud Workers, stops
+at once with the same message.
+
 The desktop app also ships Codex, so **Codex · LibraOS** needs no install. The
 first time you connect a gateway, LibraOS Next sets it up, which takes up to a
 minute and no download; your own `codex` is used instead when one is on your

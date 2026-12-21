@@ -557,6 +557,33 @@ it("shows no resets from a Console without them, or for an account with no plan 
   expect(screen.getByText("Usage limit resets").query()).toBeNull();
 });
 
+it.each([
+  ["an owner", balance({ plan: null })],
+  ["a member", { ...member(40), plan: null }],
+])(
+  "for %s whose team is on its company gateway, says Cloud's line instead of the plan: no Buy credits, Plans, switch or resets",
+  async (_who, credits) => {
+    const gateway = {
+      url: "https://gateway.example.com",
+      message: "Model use for your team is on your company gateway: https://gateway.example.com",
+    };
+    setup(true, { ...credits, gateway });
+    state.resets = { ...state.resets, data: { canUse: true, available: grants, history: [] } };
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect
+      .element(screen.getByRole("status"))
+      .toHaveTextContent(
+        "Model use for your team is on your company gateway: https://gateway.example.com",
+      );
+    await expect
+      .element(screen.getByRole("link", { name: "https://gateway.example.com" }))
+      .toHaveAttribute("href", "https://gateway.example.com");
+    expect(screen.getByRole("button").all()).toHaveLength(0);
+    expect(screen.getByRole("switch").all()).toHaveLength(0);
+    expect(screen.getByText(/available|Usage limit resets|used up/).all()).toHaveLength(0);
+  },
+);
+
 it("for a Viewer says whose team they view and that it uses no models: no limit, no resets", async () => {
   setup(true, member(40), null, null, { email: "vi@example.com", workspace: "Viewed team" });
   state.team = {

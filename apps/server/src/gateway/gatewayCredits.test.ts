@@ -269,6 +269,62 @@ describe("Console purchases for a team member", () => {
   });
 });
 
+describe("an Enterprise team on its company gateway (libraos/cloud#938)", () => {
+  const LINE = "Model use for your team is on your company gateway: https://gateway.example.com";
+  const GATEWAY = { model_use_included: false, url: "https://gateway.example.com", message: LINE };
+
+  it("reads the gateway field from the owner's and a member's balance, plan null", () => {
+    const owner = readCreditsAnswer(200, { ...BALANCE, plan: null, gateway: GATEWAY }, ORIGIN);
+    expect("credits" in owner && owner.credits).toMatchObject({
+      plan: null,
+      gateway: { url: "https://gateway.example.com", message: LINE },
+    });
+    const member = readCreditsAnswer(
+      200,
+      { member: true, admin: { email: "owner@example.com" }, plan: null, gateway: GATEWAY },
+      ORIGIN,
+    );
+    expect("credits" in member && member.credits).toMatchObject({
+      member: true,
+      gateway: { url: "https://gateway.example.com", message: LINE },
+    });
+  });
+
+  it("reads it from the plans answer beside Enterprise", () => {
+    const read = readPlansAnswer(
+      200,
+      { current: "team", plans: [], manage_url: "/plans", enterprise: true, gateway: GATEWAY },
+      ORIGIN,
+    );
+    expect(read).toMatchObject({
+      enterprise: true,
+      plans: { current: "team", gateway: { url: "https://gateway.example.com", message: LINE } },
+    });
+  });
+
+  it("parses without it, and keeps only a message and an https address of it", () => {
+    const without = readCreditsAnswer(200, BALANCE, ORIGIN);
+    expect("credits" in without && without.credits).not.toHaveProperty("gateway");
+    const included = readCreditsAnswer(
+      200,
+      { ...BALANCE, gateway: { ...GATEWAY, model_use_included: true } },
+      ORIGIN,
+    );
+    expect("credits" in included && included.credits).not.toHaveProperty("gateway");
+    const odd = readCreditsAnswer(
+      200,
+      { ...BALANCE, gateway: { url: "http://gateway.example.com", extra: 1 } },
+      ORIGIN,
+    );
+    expect("credits" in odd && odd.credits && odd.credits.gateway).toEqual({
+      url: null,
+      message: "Model use for your team is on your company gateway.",
+    });
+    const plans = readPlansAnswer(200, { current: null, plans: [], gateway: "yes" }, ORIGIN);
+    expect("plans" in plans && plans.plans).not.toHaveProperty("gateway");
+  });
+});
+
 describe("the Enterprise plan's name", () => {
   const plan = (id: string, name: string, state: "available" | "current") => ({
     id,

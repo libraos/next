@@ -146,6 +146,7 @@ import {
   resolveAttachmentPath,
   resolveAttachmentPathById,
 } from "../../attachmentStore.ts";
+import { isFinalGatewayRefusal } from "../../agentd/finalGatewayRefusal.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as WindowsProcessEnvironment from "../../process/windowsProcessEnvironment.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
@@ -1573,6 +1574,8 @@ interface ActiveCodexTurnContext extends CodexSteerState {
 
 interface ActiveCodexProviderRetry {
   readonly context?: ActiveCodexTurnContext;
+  /** agentd: a gateway's 401/403 or LibraOS's final refusal, which fails now, not after retries. */
+  readonly final?: true;
   readonly nativeMessage: string;
   readonly nativeCode: string | null;
   readonly nativeDetails?: string;
@@ -6473,6 +6476,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               ...(payload.error.codexErrorInfo === undefined
                 ? {}
                 : { errorInfo: payload.error.codexErrorInfo }),
+              ...(isFinalGatewayRefusal(
+                adapterOptions.instanceId,
+                codexErrorHttpStatus(payload.error.codexErrorInfo),
+                `${payload.error.message}\n${additionalDetails ?? ""}`,
+              )
+                ? { final: true }
+                : {}),
               retry,
               failure,
               startedAt: previous?.startedAt ?? updatedAt,
@@ -6484,6 +6494,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return updated;
             });
             yield* watchProviderRetry(context, state);
+            // The turn fails at once with the refusal, so no retry row shows.
+            if (state.final) return;
             yield* emitProviderEvent({
               type: "turn_item.updated",
               driver: CODEX_PROVIDER,
@@ -7858,7 +7870,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                         }),
                       }
                     : failure,
-                ...(input.providerRetry === undefined
+                ...(input.providerRetry === undefined || input.providerRetry.final
                   ? {}
                   : {
                       retry: input.providerRetry.retry,
@@ -8629,7 +8641,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         const watchProviderRetry = Effect.fn("CodexAdapter.watchProviderRetry")(
           function* (context: ActiveCodexTurnContext, state: ActiveCodexProviderRetry) {
             // Both retry notices and replacement turns keep the original deadline.
-            yield* Effect.sleep(retryRemainingMs(state, yield* DateTime.now));
+            if (!state.final) yield* Effect.sleep(retryRemainingMs(state, yield* DateTime.now));
             const generic429 =
               state.failure.class === "transport_error" &&
               state.failure.code === state.nativeCode &&

@@ -39,6 +39,7 @@ import {
   type OrchestrationV2PendingBackgroundTask,
   OrchestrationV2ProviderThread,
   ProviderDriverKind,
+  ProviderInstanceId,
   ProviderSessionId,
   ProviderTurnId,
   RunAttemptId,
@@ -184,6 +185,7 @@ const wakeTurnInit = F.init();
 const wakeResult = F.result({ result: WAKE_ASSISTANT_TEXT, origin: { kind: "task-notification" } });
 
 interface ClaudeHarnessOptions {
+  readonly instanceId?: ClaudeAdapter.ClaudeAdapterOptions["instanceId"];
   readonly settings?: ClaudeSettings;
   readonly environment?: NodeJS.ProcessEnv;
   readonly modelCatalog?: Effect.Effect<ClaudeModelCatalog>;
@@ -253,7 +255,7 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
   const continuationRequests: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
   const continuationChanges = yield* PubSub.unbounded<void>();
   const adapter = yield* ClaudeAdapter.makeClaudeAdapter({
-    instanceId: ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
+    instanceId: options.instanceId ?? ClaudeAdapter.CLAUDE_DEFAULT_INSTANCE_ID,
     settings: options.settings ?? DEFAULT_CLAUDE_SETTINGS,
     environment: options.environment ?? {},
     attachmentsDir,
@@ -6910,6 +6912,29 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         assert.equal(terminal.failure.code, "api_error_503");
         assert.equal(terminal.retry?.attempt, response === "late-retry" ? 2 : 1);
         assert.isTrue(yield* Deferred.isDone(closeRequested));
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect.each(["libraosClaude", "gw-company-claude"])(
+    "fails a gateway's 401 on the first try, not after the CLI's retries: %s",
+    (instanceId) =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness({ instanceId: ProviderInstanceId.make(instanceId) });
+        yield* h.startTurn("Summarize the repo.");
+        yield* h.claude.emit(
+          F.apiRetry({ attempt: 1, errorStatus: 401, error: "authentication_failed" }),
+        );
+        const terminal = yield* h.awaitTerminal(1);
+        assert.equal(terminal.status, "failed");
+        if (terminal.status !== "failed") return;
+        assert.equal(terminal.failure.code, "api_error_401");
+        assert.equal(terminal.failure.retryable, false);
+        assert.isUndefined(terminal.retry);
+        assert.isEmpty(
+          h.harness
+            .eventsOf("turn_item.updated")
+            .filter((e) => e.turnItem.type === "error" && e.turnItem.status === "running"),
+        );
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
