@@ -106,6 +106,35 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+  it.effect("installs a release published before the archives were renamed", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-pinned-legacy-" });
+      const legacyName = `t3-${version}-linux-x64.tar.gz`;
+      const requests: string[] = [];
+      yield* ensurePinnedRuntimeInstalled({
+        baseDir,
+        version,
+        fs,
+        path,
+        platform: "linux",
+        arch: "x64",
+        httpClient: releaseHttpClient(
+          `${yield* archiveHex(archiveBytes)}  ${legacyName}\n`,
+          requests,
+        ),
+        releaseBaseUrl: "https://releases.example/download",
+        runner: extractingRunner(fs, path),
+        validate: () => Effect.void,
+      });
+      assert.deepEqual(requests, [
+        `https://releases.example/download/v${version}/SHA256SUMS`,
+        `https://releases.example/download/v${version}/${legacyName}`,
+      ]);
+    }),
+  );
+
   it.effect.each([
     { name: "body fails after the host answered", first: "body fails", honorsRange: true },
     {
