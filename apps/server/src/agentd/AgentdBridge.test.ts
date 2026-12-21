@@ -466,6 +466,7 @@ describe("AgentdBridge", () => {
           codex: "worker-model",
           opencode: "worker-model",
           pi: "worker-model",
+          antigravity: "worker-model",
         },
       });
       for (const worker of AgentdWorkerTool.literals) {

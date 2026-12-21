@@ -19,3 +19,4 @@ Ours (no upstream counterpart):
 Upstream files changed:
 
 - `apps/server/src/provider/antigravityAuthSupport.ts` (+ test) — `antigravityGatewayKeyIssue` also refuses a custom gateway's key when no `GOOGLE_GEMINI_BASE_URL` is set.
+- `knip.jsonc` — `apps/web` ignores `gt-i18n`. Since b77f46b no web file imports it, but `gt generate` there scans shared code that does. Without this, `check:changed` fails on any code change.

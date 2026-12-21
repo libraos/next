@@ -8,7 +8,7 @@ import {
   workerGatewayRecordText,
 } from "./workerGatewaySetting.ts";
 
-const gateway = (format: "openai" | "anthropic", hasKey = true): CustomGatewaySummary => ({
+const gateway = (format: CustomGatewaySummary["format"], hasKey = true): CustomGatewaySummary => ({
   id: "gw1",
   name: "Team GW",
   url: "https://gw.example/v1/",
@@ -72,6 +72,10 @@ describe("workerGatewayChoice", () => {
     expect(
       workerGatewayChoice({ tool: "pi", gateway: pick }, [gateway("openai")], keyFile),
     ).toEqual({ url: "https://gw.example/v1", keyFile: "/secrets/gw1.bin", model: "m-large" });
+    // Engine's antigravity_base_url is Gemini's own base: the origin, no /v1.
+    expect(
+      workerGatewayChoice({ tool: "antigravity", gateway: pick }, [gateway("both")], keyFile),
+    ).toEqual({ url: "https://gw.example", keyFile: "/secrets/gw1.bin", model: "m-large" });
   });
 
   it("refuses a gateway of the wrong format, a model it does not offer, and one that is gone", () => {
@@ -94,6 +98,13 @@ describe("workerGatewayChoice", () => {
     expect(
       refused(workerGatewayChoice({ tool: "pi", gateway: pick }, [gateway("anthropic")], keyFile)),
     ).toBe(true);
+    for (const format of ["openai", "anthropic"] as const) {
+      expect(
+        refused(
+          workerGatewayChoice({ tool: "antigravity", gateway: pick }, [gateway(format)], keyFile),
+        ),
+      ).toBe(true);
+    }
   });
 
   it("keeps older gateway choices when reading a record without Pi", () => {
@@ -103,6 +114,7 @@ describe("workerGatewayChoice", () => {
       codex: null,
       opencode: "gw2",
       pi: null,
+      antigravity: null,
     });
     const chosen = { ...readWorkerGatewayRecord(old), pi: "gw3" };
     expect(readWorkerGatewayRecord(workerGatewayRecordText(chosen))).toEqual(chosen);
@@ -111,6 +123,7 @@ describe("workerGatewayChoice", () => {
       codex: null,
       opencode: null,
       pi: null,
+      antigravity: null,
     });
   });
 });
