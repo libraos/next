@@ -26,195 +26,195 @@ Part of the LibraOS rebrand (libraos/agentd-core#1038). The app is now called Li
 
 The i18n catalogs (`apps/{web,mobile,desktop}/src/i18n/translations/*.json`) were regenerated as above. Files under `apps/web/src/components/agentd/` are ours and not listed. Every other file:
 
-- `apps/desktop/src/app/DesktopApp.ts` — app name LibraOS Next.
-- `apps/desktop/src/app/DesktopStartupRecovery.ts` — app name LibraOS Next.
-- `apps/desktop/src/backend/DesktopBackendPool.ts` — app name LibraOS Next.
-- `apps/desktop/src/backend/DesktopHomeOwner.ts` — app name LibraOS Next; command libraos-next.
-- `apps/desktop/src/preview/BrowserSession.ts` — app name LibraOS Next.
-- `apps/desktop/src/window/DesktopApplicationMenu.ts` — app name LibraOS Next.
-- `apps/desktop/src/wsl/DesktopWslBackend.test.ts` — app name LibraOS Next.
-- `apps/desktop/src/wsl/DesktopWslBackend.ts` — app name LibraOS Next; command libraos-next.
-- `apps/mobile/app.config.ts` — app name LibraOS Next.
-- `apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt` — app name LibraOS Next.
+- `apps/desktop/src/app/DesktopApp.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/app/DesktopStartupRecovery.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/backend/DesktopBackendPool.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/backend/DesktopHomeOwner.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/preview/BrowserSession.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/window/DesktopApplicationMenu.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/wsl/DesktopWslBackend.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/wsl/DesktopWslBackend.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/app.config.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/modules/t3-native-controls/android/src/main/java/expo/modules/t3nativecontrols/T3NativeControlsModule.kt` — app name LibraOS Next.
 - `apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift` — app name LibraOS Next.
 - `apps/mobile/modules/t3-native-controls/ios/T3NativeImageViewer.swift` — app name LibraOS Next.
 - `apps/mobile/src/components/AgentdMark.tsx` — app name LibraOS Next.
 - `apps/mobile/src/components/BrandMark.tsx` — app name LibraOS Next.
 - `apps/mobile/src/components/CompactBrandTitle.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/agent-awareness/remoteRegistration.ts` — app name LibraOS Next.
-- `apps/mobile/src/features/browser/LocalPreviewRouteScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx` — command libraos-next.
+- `apps/mobile/src/features/agent-awareness/remoteRegistration.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/browser/LocalPreviewRouteScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/connection/ConnectionsNewRouteScreen.tsx` — command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/features/diagnostics/SettingsDiagnosticsRouteScreen.tsx` — app name LibraOS Next.
 - `apps/mobile/src/features/diagnostics/crash-log-model.ts` — app name LibraOS Next.
-- `apps/mobile/src/features/home/HomeRouteScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/issues/IssuesScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/layout/workspace/ListSearchToolbar.android.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/layout/workspace/WorkspaceListHeader.android.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/pull-requests/pullRequestAgentTasks.ts` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/OutdatedServerUpdateSection.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/ThreadSettingsSections.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/settings/VoiceModelSection.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/showcase/showcaseAgentActivity.ts` — app name LibraOS Next.
-- `apps/mobile/src/features/threads/ThreadComposer.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/threads/ThreadFeed.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/threads/ThreadQueueControl.tsx` — app name LibraOS Next.
-- `apps/mobile/src/features/voice-input/voiceDestination.ts` — app name LibraOS Next.
+- `apps/mobile/src/features/home/HomeRouteScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/issues/IssuesScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/layout/workspace/ListSearchToolbar.android.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/layout/workspace/WorkspaceListHeader.android.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/layout/workspace/WorkspaceRootScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/pull-requests/pullRequestAgentTasks.ts` — app name LibraOS Next. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/mobile/src/features/settings/OutdatedServerUpdateSection.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/settings/SettingsEnvironmentDetailRouteScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/settings/SettingsNotificationsRouteScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/settings/SettingsScheduledTasksRouteScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/settings/SettingsVoiceRouteScreen.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/settings/ThreadSettingsSections.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/settings/VoiceModelSection.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/showcase/showcaseAgentActivity.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/threads/ThreadComposer.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/threads/ThreadFeed.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/threads/ThreadQueueControl.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/voice-input/voiceDestination.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/lib/authClientMetadata.ts` — app name LibraOS Next.
 - `apps/mobile/src/lib/mobileTheme.ts` — app name LibraOS Next.
-- `apps/mobile/src/state/use-thread-composer-state.ts` — app name LibraOS Next.
+- `apps/mobile/src/state/use-thread-composer-state.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/widgets/AgentActivityWidget.tsx` — app name LibraOS Next.
 - `apps/mobile/src/widgets/SubscriptionUsage.android.tsx` — app name LibraOS Next.
 - `apps/mobile/src/widgets/SubscriptionUsage.tsx` — app name LibraOS Next.
-- `apps/mobile/src/widgets/agentActivityWidgetTimeline.ts` — app name LibraOS Next.
-- `apps/mobile/src/widgets/subscriptionUsageSnapshot.ts` — app name LibraOS Next.
-- `apps/web/index.html` — app name LibraOS Next.
+- `apps/mobile/src/widgets/agentActivityWidgetTimeline.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/widgets/subscriptionUsageSnapshot.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/index.html` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/public/manifest.webmanifest` — app name LibraOS Next.
 - `apps/web/src/authBootstrap.test.ts` — app name LibraOS Next.
 - `apps/web/src/branding.ts` — app name LibraOS Next.
-- `apps/web/src/cloud/linkEnvironment.ts` — app name LibraOS Next.
-- `apps/web/src/components/ChatView.tsx` — app name LibraOS Next.
-- `apps/web/src/components/CommandPalette.logic.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/CommandPalette.tsx` — app name LibraOS Next; component name LibraOS Core.
-- `apps/web/src/components/EnvironmentContextChip.tsx` — app name LibraOS Next.
+- `apps/web/src/cloud/linkEnvironment.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatView.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/CommandPalette.logic.test.ts` — app name LibraOS Next. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/web/src/components/CommandPalette.tsx` — app name LibraOS Next; component name LibraOS Core. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/EnvironmentContextChip.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/HostedEmptyState.tsx` — app name LibraOS Next; command libraos-next.
-- `apps/web/src/components/RightPanelTabs.tsx` — app name LibraOS Next.
-- `apps/web/src/components/ServerUpdateAction.tsx` — app name LibraOS Next.
+- `apps/web/src/components/RightPanelTabs.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ServerUpdateAction.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/T3Wordmark.tsx` — wordmark reads LibraOS + Next, without the redundant "by LibraOS".
-- `apps/web/src/components/auth/ConnectAgentSurface.tsx` — app name LibraOS Next.
-- `apps/web/src/components/chat/McpAppFrame.tsx` — app name LibraOS Next.
-- `apps/web/src/components/chat/MessagesTimeline.browser.test.tsx` — app name LibraOS Next.
-- `apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx` — app name LibraOS Next.
-- `apps/web/src/components/chat/QueuedRunsControl.tsx` — app name LibraOS Next.
-- `apps/web/src/components/chat/RightPanelSurfaceContent.tsx` — app name LibraOS Next.
+- `apps/web/src/components/auth/ConnectAgentSurface.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/McpAppFrame.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.browser.test.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/QueuedRunsControl.browser.test.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/QueuedRunsControl.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/RightPanelSurfaceContent.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ThreadActivityAnnouncer.browser.test.tsx` — app name LibraOS Next.
 - `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx` — component name LibraOS Core.
-- `apps/web/src/components/chat/ThreadDetailsBackgroundTasks.tsx` — component name LibraOS Core.
-- `apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx` — component name LibraOS Core.
-- `apps/web/src/components/chat/TimelineUserMessageRow.tsx` — app name LibraOS Next.
+- `apps/web/src/components/chat/ThreadDetailsBackgroundTasks.tsx` — component name LibraOS Core. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx` — component name LibraOS Core. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/TimelineUserMessageRow.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/TriageDraftHero.tsx` — app name LibraOS Next.
-- `apps/web/src/components/chat/composerPromptHistory.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/chat/threadDetailsItems.ts` — component name LibraOS Core.
+- `apps/web/src/components/chat/composerPromptHistory.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/threadDetailsItems.ts` — component name LibraOS Core. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/turnDetailAnnouncement.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/chat/useSystemComposerBanners.tsx` — app name LibraOS Next.
-- `apps/web/src/components/clerk/MobileClientsUserProfilePage.logic.ts` — app name LibraOS Next.
+- `apps/web/src/components/chat/useSystemComposerBanners.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/clerk/MobileClientsUserProfilePage.logic.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx` — app name LibraOS Next.
 - `apps/web/src/components/cloud/ConnectCliAuthSurface.tsx` — command libraos-next.
-- `apps/web/src/components/cloud/RelayClientInstallDialog.tsx` — app name LibraOS Next.
-- `apps/web/src/components/desktop/SshPasswordPromptDialog.tsx` — app name LibraOS Next.
-- `apps/web/src/components/desktopUpdate.logic.ts` — app name LibraOS Next.
-- `apps/web/src/components/issue/IssuesPage.tsx` — app name LibraOS Next.
-- `apps/web/src/components/mcp/UseInAnotherAppDialog.tsx` — app name LibraOS Next; command libraos-next.
+- `apps/web/src/components/cloud/RelayClientInstallDialog.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/desktop/SshPasswordPromptDialog.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/desktopUpdate.logic.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/issue/IssuesPage.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/mcp/UseInAnotherAppDialog.tsx` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/mcp/mcpApps.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/mcp/mcpApps.ts` — app name LibraOS Next in the add-connector links (and their `%20`-encoded form).
+- `apps/web/src/components/mcp/mcpApps.ts` — app name LibraOS Next in the add-connector links (and their `%20`-encoded form). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/mcp/mcpGate.test.ts` — app name LibraOS Next.
 - `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx` — component name LibraOS Core.
-- `apps/web/src/components/onboarding/FirstRunGate.tsx` — app name LibraOS Next.
+- `apps/web/src/components/onboarding/FirstRunGate.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/onboarding/JoinTeamScreen.browser.test.tsx` — component name LibraOS Core.
 - `apps/web/src/components/onboarding/JoinTeamScreen.tsx` — component name LibraOS Core.
-- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — app name LibraOS Next.
-- `apps/web/src/components/onboarding/WelcomePage.tsx` — app name LibraOS Next; command libraos-next.
+- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/onboarding/WelcomePage.tsx` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/preview/PreviewPanel.tsx` — app name LibraOS Next.
-- `apps/web/src/components/preview/PreviewView.tsx` — app name LibraOS Next.
-- `apps/web/src/components/promptLinks/HostedPromptLinkLanding.tsx` — app name LibraOS Next.
-- `apps/web/src/components/promptLinks/NewThreadLinkView.tsx` — app name LibraOS Next.
-- `apps/web/src/components/promptLinks/linkedPrompt.ts` — app name LibraOS Next.
-- `apps/web/src/components/pullRequest/PullRequestsPage.tsx` — app name LibraOS Next.
+- `apps/web/src/components/preview/PreviewView.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/promptLinks/HostedPromptLinkLanding.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/promptLinks/NewThreadLinkView.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/promptLinks/linkedPrompt.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/pullRequest/PullRequestsPage.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/AcpRegistrySearchStep.browser.test.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/AcpSessionManagementSection.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/AddEnvironmentDialog.tsx` — command libraos-next.
-- `apps/web/src/components/settings/BranchNamingSettings.tsx` — branch prefix example.
-- `apps/web/src/components/settings/BrowserImportWizard.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/CaptureShortcutConfig.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/ChatGptWelcomeCoordinator.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/CliCommandSettingsRow.tsx` — app name LibraOS Next; command libraos-next, with `agentd-next` and `t3` as aliases.
-- `apps/web/src/components/settings/CodexSetupSection.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/ConnectionsSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/DatabaseStorageNotice.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/DiagnosticsSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/IntegrationsSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/KeybindingsSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/LabsSettingsPanel.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx` — app name LibraOS Next; command libraos-next.
-- `apps/web/src/components/settings/LocalEnvironmentSetting.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/MultipleAccountsNote.tsx` — app name LibraOS Next.
+- `apps/web/src/components/settings/AcpSessionManagementSection.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/AddEnvironmentDialog.tsx` — command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/BranchNamingSettings.tsx` — branch prefix example. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/BrowserImportWizard.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/CaptureShortcutConfig.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ChatGptWelcomeCoordinator.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/CliCommandSettingsRow.tsx` — app name LibraOS Next; command libraos-next, with `agentd-next` and `t3` as aliases. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/CodexSetupSection.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ConnectionsSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/DatabaseStorageNotice.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/DiagnosticsSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/IntegrationsSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/KeybindingsSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/LabsSettingsPanel.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/LinkedEnvironmentsSettings.tsx` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/LocalEnvironmentSetting.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/MultipleAccountsNote.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/NotificationSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/ProjectSettingsPanel.logic.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/ProviderSettingsForm.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/ResourceTelemetryDiagnostics.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/SavedEnvironmentRows.tsx` — app name LibraOS Next; command libraos-next.
-- `apps/web/src/components/settings/ScheduledTasksSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/SecretsSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/SettingsPanels.logic.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/SettingsPanels.tsx` — app name LibraOS Next.
+- `apps/web/src/components/settings/ProjectSettingsPanel.logic.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ProviderSettingsForm.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ResourceTelemetryDiagnostics.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SavedEnvironmentRows.tsx` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ScheduledTasksSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SecretsSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SettingsPanels.logic.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SettingsPanels.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/SnapShotSettings.logic.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/SnapShotSettings.tsx` — app name LibraOS Next.
+- `apps/web/src/components/settings/SnapShotSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/SnapShotSetupDialog.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/StorageSettings.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/ThemeImportDialog.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/UpdateTrackSwitchDialog.tsx` — app name LibraOS Next.
-- `apps/web/src/components/settings/providerStatus.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/scheduledTasksSettings.logic.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/scopedSettings.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/scopedSettings.ts` — app name LibraOS Next.
+- `apps/web/src/components/settings/StorageSettings.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ThemeImportDialog.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/UpdateTrackSwitchDialog.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/providerStatus.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/scheduledTasksSettings.logic.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/scopedSettings.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/scopedSettings.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/settings/settingsScope.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/settingsScopeNavigation.test.ts` — app name LibraOS Next.
-- `apps/web/src/components/settings/settingsSearch.ts` — app name LibraOS Next; command libraos-next.
-- `apps/web/src/components/sidebar/SidebarChrome.tsx` — component name LibraOS Core.
+- `apps/web/src/components/settings/settingsScopeNavigation.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/settingsSearch.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — component name LibraOS Core. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/sidebar/SidebarFolderDrop.tsx` — app name LibraOS Next.
-- `apps/web/src/components/sidebar/SidebarUpdatePill.browser.test.tsx` — app name LibraOS Next.
-- `apps/web/src/components/sidebar/updateEverything.logic.test.ts` — app name LibraOS Next; command libraos-next.
-- `apps/web/src/components/sidebar/updateEverything.logic.ts` — command libraos-next.
-- `apps/web/src/components/sidebar/updateEverythingRun.tsx` — app name LibraOS Next.
+- `apps/web/src/components/sidebar/SidebarUpdatePill.browser.test.tsx` — app name LibraOS Next. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/web/src/components/sidebar/updateEverything.logic.test.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/updateEverything.logic.ts` — command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/updateEverythingRun.tsx` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/connection/clientMetadata.ts` — app name LibraOS Next.
-- `apps/web/src/connection/platform.ts` — app name LibraOS Next.
+- `apps/web/src/connection/platform.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/desktopAppActivation.ts` — app name LibraOS Next.
-- `apps/web/src/hooks/useOpenLocalWorkspace.ts` — app name LibraOS Next.
-- `apps/web/src/hooks/useStartTriage.ts` — app name LibraOS Next.
-- `apps/web/src/lib/assistantTextSelection.test.ts` — app name LibraOS Next.
-- `apps/web/src/lib/bootError.test.ts` — command libraos-next.
-- `apps/web/src/lib/bootError.ts` — app name LibraOS Next; command libraos-next.
-- `apps/web/src/shortcuts/chatRouteCommands.ts` — app name LibraOS Next.
-- `apps/web/src/state/desktopCliCommand.ts` — command libraos-next.
+- `apps/web/src/hooks/useOpenLocalWorkspace.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/hooks/useStartTriage.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/lib/assistantTextSelection.test.ts` — app name LibraOS Next. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/web/src/lib/bootError.test.ts` — command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/lib/bootError.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/shortcuts/chatRouteCommands.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/state/desktopCliCommand.ts` — command libraos-next. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 - `apps/web/src/versionSkew.test.ts` — app name LibraOS Next.
-- `apps/web/src/versionSkew.ts` — app name LibraOS Next.
+- `apps/web/src/versionSkew.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `oxlint-plugin-t3code/rules/no-untranslated-copy.ts` — brand allowlist names LibraOS Next and LibraOS Core instead of AgentD Next and AgentD.
-- `packages/client-runtime/src/authorization/layer.test.ts` — app name LibraOS Next.
+- `packages/client-runtime/src/authorization/layer.test.ts` — app name LibraOS Next. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
 - `packages/client-runtime/src/connection/compatibility.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/connection/diagnosis.test.ts` — app name LibraOS Next; command libraos-next.
-- `packages/client-runtime/src/connection/diagnosis.ts` — app name LibraOS Next; command libraos-next.
-- `packages/client-runtime/src/connection/hostFreeze.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/connection/onboarding.test.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/connection/outdatedHostUpdate.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/connection/resolver.test.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/contractLabels.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/relay/errorPresentation.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/state/device.ts` — app name LibraOS Next.
+- `packages/client-runtime/src/connection/diagnosis.test.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/connection/diagnosis.ts` — app name LibraOS Next; command libraos-next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/connection/hostFreeze.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/connection/onboarding.test.ts` — app name LibraOS Next. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
+- `packages/client-runtime/src/connection/outdatedHostUpdate.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/connection/resolver.test.ts` — app name LibraOS Next. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
+- `packages/client-runtime/src/contractLabels.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/relay/errorPresentation.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/state/device.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/peerPairingCode.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/state/projectGrouping.test.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/state/projectRemoval.ts` — app name LibraOS Next.
+- `packages/client-runtime/src/state/projectGrouping.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/state/projectRemoval.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/pullRequestDiffHttp.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/state/threadRequests.ts` — app name LibraOS Next.
+- `packages/client-runtime/src/state/threadRequests.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/userMessage.test.ts` — app name LibraOS Next.
-- `packages/client-runtime/src/work-log/t3ToolSentences.ts` — app name LibraOS Next.
-- `packages/shared/src/codexAuthCallback.ts` — app name LibraOS Next.
+- `packages/client-runtime/src/work-log/t3ToolSentences.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/codexAuthCallback.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/shared/src/codexAuthHandoff.ts` — app name LibraOS Next.
 - `packages/shared/src/managedPolicyFile.test.ts` — app name LibraOS Next.
-- `packages/shared/src/managedPolicyFile.ts` — app name LibraOS Next.
-- `packages/shared/src/markdownPipeline.test.ts` — app name LibraOS Next.
+- `packages/shared/src/managedPolicyFile.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/markdownPipeline.test.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/shared/src/nodeRuntime.test.ts` — app name LibraOS Next.
-- `packages/shared/src/otelEnvironment.ts` — app name LibraOS Next.
-- `packages/shared/src/promptLinks.ts` — app name LibraOS Next.
-- `packages/shared/src/promptLinksCopy.ts` — app name LibraOS Next.
-- `packages/shared/src/relayClient.ts` — app name LibraOS Next.
+- `packages/shared/src/otelEnvironment.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/promptLinks.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/promptLinksCopy.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/relayClient.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/shared/src/t3McpToolPresentation.test.ts` — app name LibraOS Next.
-- `packages/shared/src/t3McpToolPresentation.ts` — app name LibraOS Next.
-- `packages/shared/src/t3McpToolPresentationCopy.ts` — app name LibraOS Next.
+- `packages/shared/src/t3McpToolPresentation.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/t3McpToolPresentationCopy.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/shared/src/themeCss.ts` — app name LibraOS Next.
-- `packages/shared/src/usageLimits.ts` — app name LibraOS Next.
+- `packages/shared/src/usageLimits.ts` — app name LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

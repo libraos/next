@@ -27,17 +27,17 @@ New files: `apps/web/src/components/agentd/RemainingWorkOffer.tsx`,
 `apps/web/src/components/agentd/LocalWorkerLimitRow.tsx`.
 
 - `packages/contracts/src/agentd.ts` — `cpuCount` on the status, `AgentdSetMaxWorkersInput`.
-- `packages/contracts/src/rpc.ts` — the `agentd.setMaxWorkers` method.
-- `packages/contracts/src/clientRpcPermissions.ts` — it needs the environment maintain scope.
+- `packages/contracts/src/rpc.ts` — the `agentd.setMaxWorkers` method. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — it needs the environment maintain scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts` — the command, refreshing the status after it.
 - `apps/server/src/agentd/agentdCommands.ts` — `config set dispatch.max_workers N`.
 - `apps/server/src/agentd/AgentdBridge.ts` (+ test) — `setMaxWorkers`, and the CPU count on the status.
-- `apps/server/src/ws.ts`, `apps/server/src/observability/RpcInstrumentation.ts` — route and label the method.
-- `apps/server/src/auth/RpcAuthorization.test.ts` — assert its scope.
+- `apps/server/src/ws.ts`, `apps/server/src/observability/RpcInstrumentation.ts` — route and label the method. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.test.ts` — assert its scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/lib/agentdState.ts` — expose the command.
 - `apps/web/src/components/agentd/agentdVisibility.logic.ts` (+ test) — when the offer shows, the suggested limit, and reading a typed limit.
 - `apps/web/src/components/agentd/StartTaskDialog.tsx`, `StartTaskCloud.tsx` — open Hand to a worker set to run locally or in the cloud, with the check left to the suggestion.
 - `apps/web/src/components/agentd/WorkersSettings.tsx` — the limit row.
-- `apps/web/src/components/chat/TimelineAssistantRows.tsx` — the offer under the turn's final message.
-- `apps/web/src/i18n/translations/*.json` — the new text in every language.
+- `apps/web/src/components/chat/TimelineAssistantRows.tsx` — the offer under the turn's final message. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — the new text in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` — the offer and the limit, in a sentence each.

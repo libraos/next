@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a local server on real sockets behind the test relay.
+// oxlint-disable effecttsgo/node-builtin-import -- a local server on real sockets behind the test relay.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Uses temporary connector manifests and local HTTP callbacks.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp from "node:http";
 
@@ -154,7 +154,7 @@ const withService = <A, E>(
   }).pipe(
     Effect.provideService(HostProcess.Environment, { PATH: "" }),
     Effect.scoped,
-    Effect.provide(NodeServices.layer),
+    Effect.provide(Layer.merge(NodeServices.layer, FetchHttpClient.layer)),
   );
 
 const ours = (agents: ReadonlyArray<AgentdCustomizeAgentConnectors>) =>

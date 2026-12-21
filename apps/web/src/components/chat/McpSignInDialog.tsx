@@ -46,7 +46,7 @@ type SignIn =
   | { readonly phase: "ready" | "finishing"; readonly url: string; readonly listening: boolean }
   | { readonly phase: "ended"; readonly message: string; readonly detail?: string };
 
-export function useMcpSignInDialog(options: {
+type SignInOptions = {
   readonly environmentId: EnvironmentId;
   readonly server: string;
   readonly threadId?: ThreadId;
@@ -54,13 +54,17 @@ export function useMcpSignInDialog(options: {
   readonly start: () => Promise<McpSignInStep<StartedSignIn>>;
   readonly complete: (callbackUrl: string) => Promise<McpSignInStep<unknown>>;
   readonly onSignedIn?: () => void;
-}) {
-  const { environmentId, server, threadId } = options;
+};
+
+export function useMcpSignInDialog(currentOptions: SignInOptions | null) {
+  const [activeOptions, setActiveOptions] = useState<SignInOptions | null>(null);
+  const options = activeOptions ?? currentOptions;
+  const { environmentId, server = "" } = options ?? {};
   const gt = useGT();
   const m = useMessages();
   const formId = useId();
   const { copyToClipboard, isCopied } = useCopyToClipboard();
-  const local = useAtomValue(clientHostEnvironmentAtom(environmentId));
+  const local = useAtomValue(clientHostEnvironmentAtom(environmentId ?? null));
   const touch = useMediaQuery("(pointer: coarse)");
   const clientOs = browserClientOs(navigator);
   const phone = touch || clientOs === "iOS" || clientOs === "Android";
@@ -88,12 +92,13 @@ export function useMcpSignInDialog(options: {
     startingTab.current?.close();
     startingTab.current = null;
     setSignIn(null);
+    setActiveOptions(null);
     setCallbackUrl("");
   };
   const done = () => {
     close();
     toastManager.add({ type: "success", title: gt`Signed in to ${{ server }}` });
-    options.onSignedIn?.();
+    options?.onSignedIn?.();
   };
   const openPage = async (url: string, signal: AbortSignal | undefined) => {
     try {
@@ -103,6 +108,9 @@ export function useMcpSignInDialog(options: {
     }
   };
   const begin = async () => {
+    if (options === null) return;
+    const { environmentId, server, threadId } = options;
+    setActiveOptions(options);
     currentAttempt.current?.abort();
     const controller = new AbortController();
     currentAttempt.current = controller;
@@ -173,7 +181,7 @@ export function useMcpSignInDialog(options: {
     });
   };
   const finish = async () => {
-    if (signIn?.phase !== "ready") return;
+    if (options === null || signIn?.phase !== "ready") return;
     const pasted = callbackUrl.trim();
     if (pasted.length === 0) return;
     if (isMcpAuthorizationAddress(pasted, signIn.url)) {

@@ -11,11 +11,11 @@ Our files:
 
 Upstream files:
 
-- `packages/contracts/src/settings.ts`: `agentWorkPanelsEnabled` in client settings (default true) and the patch schema.
-- `apps/web/src/rightPanelStore.ts`: `agentWorkPanelsDismissed` per thread, set when a user action closes the panel and kept through migration; `openForAgentWork`, an automatic open that respects it.
-- `apps/web/src/rightPanelStore.test.ts`: a close stops agent opens across a reload; three full-state expectations now include the flag.
-- `apps/web/src/components/ChatView.tsx`: one `useAgentWorkPanels` call, Code threads only.
-- `apps/web/src/components/settings/SettingsPanels.tsx`: the switch under Chat > Activity, plus reset and changed-settings entries.
-- `apps/web/src/components/settings/settingsSearch.ts`: the search entry.
-- `apps/web/src/i18n/translations/*.json`: four new strings, in English and Chinese.
+- `packages/contracts/src/settings.ts`: `agentWorkPanelsEnabled` in client settings (default true) and the patch schema. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/rightPanelStore.ts`: `agentWorkPanelsDismissed` per thread, set when a user action closes the panel and kept through migration; `openForAgentWork`, an automatic open that respects it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/rightPanelStore.test.ts`: a close stops agent opens across a reload; three full-state expectations now include the flag. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatView.tsx`: one `useAgentWorkPanels` call, Code threads only. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SettingsPanels.tsx`: the switch under Chat > Activity, plus reset and changed-settings entries. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/settingsSearch.ts`: the search entry. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: four new strings, in English and Chinese. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/default-browser.md`: a short section on the behaviour and the setting.

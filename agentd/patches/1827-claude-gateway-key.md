@@ -14,13 +14,13 @@ Ours: `apps/server/src/gateway/claudeGatewayKey.ts` (which key Claude sends, wha
 
 ## Upstream files changed
 
-- `apps/server/src/provider/ClaudeProvider.ts` — The status check takes the connected key and asks the Gateway with the key `claudeEndpointKey` picks.
-- `apps/server/src/provider/Drivers/ClaudeDriver.ts` — Reads the connected key at each probe and launch, for the status check, the adapter and text generation.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — `connectedGatewayKey` option. A launch at the Gateway sends that key (process env, plus flag-settings env when a settings file names another key), with flag settings that carry it in a private file closed with the process; a launch elsewhere drops the key its env holds for the Gateway.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — The launch cases, with a harness option for the key, the SDK's spawn arguments and a managed endpoint.
-- `apps/server/src/textGeneration/ClaudeTextGeneration.ts` — The same for text generation, reading project, local and managed settings as Claude does. An override that carries the key goes in the temporary settings file, not on the command line.
-- `apps/server/src/textGeneration/ClaudeTextGeneration.test.ts` — That case, and endpoints a workspace's local settings or managed settings choose.
-- `apps/server/src/textGeneration/testing/ClaudeTextGeneration.fixture.mjs` — Logs the key variables the fake CLI got.
-- `apps/server/src/provider/ProviderRegistry.test.ts` — The status check of a signed-in Gateway Claude whose settings name the Cloud Workers key.
-- `apps/server/src/provider/Drivers/ClaudeSkills.ts` — Exports `resolveClaudeConfigDirPath`, so the key decision finds the Claude home from the launch's directory as Claude does.
-- `docs/user/providers-claude.md` — A Claude instance at LibraOS Gateway sends the connected key.
+- `apps/server/src/provider/ClaudeProvider.ts` — The status check takes the connected key and asks the Gateway with the key `claudeEndpointKey` picks. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/ClaudeDriver.ts` — Reads the connected key at each probe and launch, for the status check, the adapter and text generation. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — `connectedGatewayKey` option. A launch at the Gateway sends that key (process env, plus flag-settings env when a settings file names another key), with flag settings that carry it in a private file closed with the process; a launch elsewhere drops the key its env holds for the Gateway. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — The launch cases, with a harness option for the key, the SDK's spawn arguments and a managed endpoint. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/textGeneration/ClaudeTextGeneration.ts` — The same for text generation, reading project, local and managed settings as Claude does. An override that carries the key goes in the temporary settings file, not on the command line. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/textGeneration/ClaudeTextGeneration.test.ts` — That case, and endpoints a workspace's local settings or managed settings choose. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/textGeneration/testing/ClaudeTextGeneration.fixture.mjs` — Logs the key variables the fake CLI got. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ProviderRegistry.test.ts` — The status check of a signed-in Gateway Claude whose settings name the Cloud Workers key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/Drivers/ClaudeSkills.ts` — Exports `resolveClaudeConfigDirPath`, so the key decision finds the Claude home from the launch's directory as Claude does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/providers-claude.md` — A Claude instance at LibraOS Gateway sends the connected key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

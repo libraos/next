@@ -61,7 +61,7 @@ jobs:
       - name: Format
         run: vp run fmt:check
       - name: Lint
-        run: vp run lint
+        run: vp run check
       - name: Check i18n catalogs
         run: vp run i18n:check
 
@@ -80,7 +80,7 @@ jobs:
           node-version-file: package.json
           cache: true
       - name: Typecheck
-        run: vp run typecheck
+        run: vp run check
 
   test_web:
     name: Unit tests (web ${{ matrix.shard }}/2)
@@ -223,3 +223,5 @@ jobs:
           cache: true
       - name: Build web client
         run: vp run --filter @t3tools/web build
+      - name: Check the web app's startup chunk budget
+        run: node apps/web/scripts/verify-eager-chunks.ts

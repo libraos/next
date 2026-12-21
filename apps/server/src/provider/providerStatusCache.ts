@@ -1,5 +1,5 @@
 import {
-  isGatewayInstanceId,
+  listsGatewayCatalog,
   type ProviderInstanceId,
   type ServerProvider,
   ServerProvider as ServerProviderSchema,
@@ -79,19 +79,26 @@ export const hydrateCachedProvider = (input: {
 
   if (
     !input.fallbackProvider.enabled ||
-    input.cachedProvider.enabled !== input.fallbackProvider.enabled
+    input.cachedProvider.enabled !== input.fallbackProvider.enabled ||
+    input.cachedProvider.auth.subscriptionSharing !==
+      input.fallbackProvider.auth.subscriptionSharing
   ) {
     return input.fallbackProvider;
   }
 
   const { message: _fallbackMessage, ...fallbackWithoutMessage } = input.fallbackProvider;
+  const models = mergeProviderModels(
+    input.fallbackProvider.models,
+    input.cachedProvider.models,
+    listsGatewayCatalog(input.fallbackProvider.instanceId),
+  );
   const hydratedProvider: ServerProvider = {
     ...fallbackWithoutMessage,
-    models: mergeProviderModels(
-      input.fallbackProvider.models,
-      input.cachedProvider.models,
-      isGatewayInstanceId(input.fallbackProvider.instanceId),
-    ),
+    models: input.fallbackProvider.auth.subscriptionSharing
+      ? models.map((model) =>
+          model.supportsAudioInput ? { ...model, supportsAudioInput: false } : model,
+        )
+      : models,
     installed: input.cachedProvider.installed,
     version: input.cachedProvider.version,
     status: input.cachedProvider.status,

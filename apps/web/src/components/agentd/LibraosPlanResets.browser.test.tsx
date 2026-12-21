@@ -33,11 +33,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 const credits: LibraosGatewayCredits = {
   availableUsd: 44.48,
   heldUsd: 0,

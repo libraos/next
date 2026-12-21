@@ -9,26 +9,26 @@ hash, so no migration number is taken from upstream's sequence.
 
 - `apps/server/src/workspace/LayoutCommandApprovals.ts` — hash the command with the repository files it names (inside the project root only), and list those files.
 - `apps/server/src/workspace/LayoutCommandApprovalWrites.ts` — record the approval with the hashes of those files, read from the project's folder.
-- `apps/server/src/workspace/TaskFolders.ts` — pass the project root to the approval check, and return the covered files with each layout command.
-- `apps/server/src/workspace/TaskFolders.testkit.ts` — keep the new `repositoryFiles` method in the wrapped approvals service.
-- `apps/server/src/workspace/TaskFolders.test.ts` — a changed or removed script asks again for create and remove; approving again runs it; a change while waiting for the turn is refused.
-- `apps/server/src/ws.test.ts` — the mocked layout command carries the new `files` field.
+- `apps/server/src/workspace/TaskFolders.ts` — pass the project root to the approval check, and return the covered files with each layout command. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/workspace/TaskFolders.testkit.ts` — keep the new `repositoryFiles` method in the wrapped approvals service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/workspace/TaskFolders.test.ts` — a changed or removed script asks again for create and remove; approving again runs it; a change while waiting for the turn is refused. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts` — the mocked layout command carries the new `files` field. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/workspaceFolders.ts` — `files` on a layout command, defaulting to none from an older server.
-- `apps/web/src/components/WorktreeLayoutApprovalDialogHost.tsx` — list the files the approval covers.
+- `apps/web/src/components/WorktreeLayoutApprovalDialogHost.tsx` — list the files the approval covers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/WorktreeLayoutApprovalDialogHost.browser.test.tsx` — the dialog names the covered files.
 - `apps/web/src/components/settings/ProjectWorktreeLayoutSettings.tsx` — list the files each approval covers.
 - `apps/web/src/worktreeLayoutApproval.test.ts` — fixtures carry the new `files` field.
-- `apps/web/src/i18n/translations/de.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/en.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/es.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/fr.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/ja.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/ko.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/pt-BR.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/ru.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/sv.json` — the sentence before the covered files.
-- `apps/web/src/i18n/translations/zh.json` — the sentence before the covered files.
-- `docs/user/multi-repo-projects.md` — an approval now covers the files the command names; drop the line saying it did not.
+- `apps/web/src/i18n/translations/de.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` — the sentence before the covered files. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/multi-repo-projects.md` — an approval now covers the files the command names; drop the line saying it did not. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Ours, not upstream's: `apps/server/src/workspace/LayoutCommandApprovals.test.ts` and
 `apps/web/src/components/agentd/WorktreeLayoutCommandFiles.tsx`.

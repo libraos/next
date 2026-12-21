@@ -1,4 +1,4 @@
-import { useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   AuthSourceControlWriteScope,
@@ -16,6 +16,7 @@ import { useAgentdWorkspaceDefaults, useAgentdWorkspaces } from "../../lib/agent
 import { useLibraosGateway } from "../../lib/libraosGatewayState";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentsDenyingScope } from "../../state/session";
+import { cloudMachinesAtom } from "./cloudMachines";
 import { chooseCloud, setRunOnTarget, useRunOnStore } from "./cloudRun";
 
 /**
@@ -29,6 +30,14 @@ export interface RunOnEntry {
   readonly icon: LucideIcon;
   /** Drawn with the machine's own icon, like the machines above it. */
   readonly machine?: EnvironmentMachineKind;
+  /**
+   * The saved environment it stands for, listed only as this entry: a machine to add the project
+   * to, or Cloud's own workspace. `selects`: choosing it picks that environment, which is
+   * connected and has the project, instead of `open`.
+   */
+  readonly environment?: { readonly id: EnvironmentId; readonly selects: boolean };
+  /** This computer's machine, Local in the menu. */
+  readonly local?: boolean;
   readonly open: () => void;
   /** `blocked`: why it can't be chosen now, shown beside it. */
   readonly target?: {
@@ -48,11 +57,13 @@ const NO_MACHINES: readonly { readonly environmentId: EnvironmentId }[] = [];
  * `draftId` is null for a started thread, which stays on its machine. Every other machine is
  * listed, a connected workspace too: choosing one adds the project there on send, and one that
  * can't take it says why. `projectMachines` already have the project and are listed above.
+ * `current` is the machine the draft is on: Cloud reads chosen while it is Cloud's workspace.
  */
 export function useRunOnEntries(
   draftId: DraftId | null,
   project: EnvironmentProject | null = null,
   projectMachines: readonly { readonly environmentId: EnvironmentId }[] = NO_MACHINES,
+  current: EnvironmentId | null = null,
 ): readonly RunOnEntry[] {
   const gt = useGT();
   const navigate = useNavigate();
@@ -69,6 +80,7 @@ export function useRunOnEntries(
   const { environments } = useEnvironments();
   // A session not read yet (a relay still connecting) is no refusal; only the host's answer is.
   const cannotClone = useEnvironmentsDenyingScope(environments, AuthSourceControlWriteScope);
+  const cloudMachines = useAtomValue(cloudMachinesAtom);
   if (draftId === null) return NONE;
   const hasProject = new Set([
     project?.environmentId,
@@ -83,17 +95,40 @@ export function useRunOnEntries(
   // A chosen target stays listed and shown while its row would otherwise go (a failed workspace
   // list, the project now there): Send goes to it, so the menu must say so.
   const cloudAccount = account ?? (chosen?.kind === "cloud" ? chosen.account : null);
-  if ((canOpen || chosen?.kind === "cloud") && cloudAccount !== null)
+  // Cloud's workspace already a machine here: Cloud is that machine, never listed twice.
+  const cloudMachine = environments.find(
+    (machine) => cloudMachines.get(machine.environmentId)?.cloud,
+  );
+  const cloudReady =
+    cloudMachine !== undefined &&
+    cloudMachine.connection.phase === "connected" &&
+    hasProject.has(cloudMachine.environmentId);
+  if (((canOpen || chosen?.kind === "cloud") && cloudAccount !== null) || cloudReady)
     entries.push({
       id: "cloud",
       label: gt`Cloud`,
       icon: CloudIcon,
-      open: () => chooseCloud(draftId, cloudAccount),
-      target: { selected: chosen?.kind === "cloud", first: true },
+      ...(cloudMachine === undefined
+        ? {}
+        : { environment: { id: cloudMachine.environmentId, selects: cloudReady } }),
+      // Not ready (saved, or without the project): the steps wake it and bring the project.
+      open: () => {
+        if (cloudAccount !== null) chooseCloud(draftId, cloudAccount);
+      },
+      target: {
+        selected:
+          chosen?.kind === "cloud" ||
+          (chosen === undefined &&
+            cloudMachine !== undefined &&
+            current === cloudMachine.environmentId),
+        first: true,
+      },
     });
+  const cloudListed = entries.length > 0;
   for (const machine of environments) {
     const chosenHere = chosen?.kind === "machine" && chosen.environmentId === machine.environmentId;
     if (hasProject.has(machine.environmentId) && !chosenHere) continue;
+    if (cloudListed && machine === cloudMachine && !chosenHere) continue;
     const blocked = !hasRemote
       ? gt`This project has no Git remote to clone there`
       : machine.connection.phase !== "connected"
@@ -108,6 +143,8 @@ export function useRunOnEntries(
       label: machine.label,
       icon: ServerIcon,
       machine: resolveEnvironmentMachineKind(machine.serverConfig),
+      environment: { id: machine.environmentId, selects: false },
+      ...(machine.environmentId === primary ? { local: true } : {}),
       open: () =>
         setRunOnTarget(draftId, { kind: "machine", environmentId: machine.environmentId }),
       target: {

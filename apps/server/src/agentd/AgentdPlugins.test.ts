@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the scripted hook reads its file as a hook process would.
+// oxlint-disable effecttsgo/node-builtin-import -- the scripted hook reads its file as a hook process would.
 import * as NodeFS from "node:fs";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -29,8 +29,8 @@ import { createPendingAttachmentId, resolveAttachmentPath } from "../attachmentS
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
-import * as ClaudeAdapterV2 from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
-import * as CodexAdapterV2 from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import * as ClaudeAdapter from "../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import * as CodexAdapter from "../orchestration-v2/Adapters/CodexAdapter.ts";
 import * as AgentdGitHubConnection from "./agentdGitHubConnection.ts";
 import * as AgentdPlugins from "./AgentdPlugins.ts";
 import { PLUGIN_CATALOG_BASE } from "./pluginCatalog.ts";
@@ -1417,12 +1417,12 @@ it.effect("attaches a plugin's MCP servers to Claude and Codex launches only whe
       browserToolsAvailable: true,
     };
     const launches = (pluginMcpServers: typeof servers) => ({
-      claude: ClaudeAdapterV2.claudeMcpQueryOverrides({
+      claude: ClaudeAdapter.claudeMcpQueryOverrides({
         mcpSession,
         readOnlySandbox: false,
         pluginMcpServers,
       }).mcpServers,
-      codex: CodexAdapterV2.codexThreadRuntimeParams({
+      codex: CodexAdapter.codexThreadRuntimeParams({
         threadId: THREAD,
         mcpSession,
         pluginMcpServers,

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- One stat, read by spawn sites that carry no FileSystem.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- One stat, read by spawn sites that carry no FileSystem.
 import * as NodeFS from "node:fs";
 
 import * as HostProcess from "./HostProcess.ts";

@@ -7,30 +7,30 @@ upstream behaviour (orchestration, worktree, pull-requests, issues, plus preview
 
 ## Upstream files changed
 
-- `packages/contracts/src/settings.ts` — one `ServerSettings` field, default off. Not added to
+- `packages/contracts/src/settings.ts` — one `ServerSettings` field, default off. Not added to. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `ServerSettingsPatch` (outside this task's lines), so it is set in `settings.json` for now.
-- `apps/server/src/orchestration-v2/ProviderSessionManager.ts` — reads the setting in
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts` — reads the setting in. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `prepareMcpSession`, builds the capability set (`agentMcpCapabilities`), skips injection
   (revokes and clears the thread's MCP session) when the set is empty, and reissues a cached
   credential when the setting flips.
 - `apps/server/src/mcp/McpSessionRegistry.ts` (not owned, 4 lines) — `issue` always added the
   four task capabilities; new `taskTools: false` request flag leaves them out. Default unchanged.
-- `apps/server/src/mcp/McpHttpServer.ts` (not owned, ~20 lines) — tool calls were already
+- `apps/server/src/mcp/McpHttpServer.ts` (not owned, ~20 lines) — tool calls were already. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   refused without the capability, but `tools/list` still advertised every tool. A thread
   credential without `orchestration` now lists only the preview, device and HTML tools (and
   `tool_search` for deferring clients). Client (OAuth) credentials are unaffected.
-- Tests: `ProviderSessionManager.test.ts` (off/on capability sets, browser-only, device-only,
+- Tests: `ProviderSessionManager.test.ts` (off/on capability sets, browser-only, device-only, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   none → no injection; existing browser/device tests pinned to the setting on),
-  `McpHttpServer.test.ts` (a preview-only thread credential lists none of the PR tools).
+  `McpHttpServer.test.ts` (a preview-only thread credential lists none of the PR tools). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Adapters start without the injection; the agent's own MCP servers still load
 
 Confirmed by reading the code (no adapter change needed):
 
-- Claude (`ClaudeAdapterV2.ts`, `claudeMcpQueryOverrides`): with no MCP session it returns no
+- Claude (`ClaudeAdapterV2.ts`, `claudeMcpQueryOverrides`): with no MCP session it returns no. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
   `mcpServers` override, so the SDK keeps the servers from `settingSources`
   (`user`, `project`, `local`; `project`, `local` with a custom home).
-- Codex (`CodexAdapterV2.ts`, `codexThreadRuntimeParams`): the per-thread config adds only the
+- Codex (`CodexAdapterV2.ts`, `codexThreadRuntimeParams`): the per-thread config adds only the. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
   `mcp_servers.t3-code*` keys when a session exists; without it nothing is overridden, so
   `~/.codex/config.toml` and launch-argument servers load as before.
 - opencode (`provider-opencode/src/server/adapter.ts`): `client.mcp.add("t3-code")` runs only

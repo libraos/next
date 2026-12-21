@@ -5,12 +5,13 @@ import {
   cronSkippedMonthsNote,
   dueTimeInWords,
 } from "@t3tools/client-runtime/agentd/automations";
+import { rereadQuery } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   agentdScheduleDraftMatches,
   type AgentdScheduleDraft,
 } from "@t3tools/shared/agentdScheduleDraft";
-import { AsyncResult } from "effect/reactivity";
+import * as Effect from "effect/Effect";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -25,6 +26,10 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { useEnvironmentQuery } from "../../state/query";
 import { getComposerDraftSnapshot, setComposerDraftText } from "../../state/use-composer-drafts";
 import { useScheduleAction } from "./useScheduleAction";
+
+/** Engine's list read again now, or null when it can't be read in time. */
+const readSchedulesAgain = (atom: ReturnType<typeof agentdEnvironment.schedules>) =>
+  Effect.runPromise(rereadQuery(appAtomRegistry, atom));
 
 /**
  * The automation a thread's agent drafted with Engine's `schedule_draft`, on the phone. Engine keeps
@@ -114,21 +119,25 @@ export function ScheduleDraftCard(props: {
       message: gt`LibraOS Engine deletes this draft. To have it again, ask the agent.`,
       confirmText: gt({ context: "button: delete an automation draft" })`Discard`,
       destructive: true,
-      onConfirm: () => {
-        // Turned on while this question was open, it is no draft any more: the card says so.
-        const now = AsyncResult.getOrElse(appAtomRegistry.get(schedules), () => null);
-        const on =
+      onConfirm: async () => {
+        // Turned on elsewhere while this question was open, it is no draft any more: enabling keeps
+        // its digest, so Engine would remove it. The cached list can't show that; Engine's can.
+        const now = await readSchedulesAgain(schedules);
+        const off =
           now?.state === "listed" &&
           now.schedules.some(
-            (row) => row.source === "engine" && row.name === draft.name && row.enabled,
+            (row) => row.source === "engine" && row.name === draft.name && !row.enabled,
           );
-        if (on) return;
-        void action.run("remove", target).then((result) => {
-          if (result?.kind === "done") setDiscarded(true);
-        });
+        if (!off) {
+          list.refresh();
+          return;
+        }
+        const result = await action.run("remove", target);
+        if (result?.kind === "done") setDiscarded(true);
       },
     });
 
+  const skippedMonths = draft.cron ? cronSkippedMonthsNote(draft.cron, resolve) : null;
   const what = [
     draft.project,
     draft.worker,
@@ -166,10 +175,8 @@ export function ScheduleDraftCard(props: {
           {draft.timezone ? ` · ${draft.timezone}` : ""}
         </Text>
       ) : null}
-      {draft.cron && cronSkippedMonthsNote(draft.cron, resolve) ? (
-        <Text className="text-sm text-foreground-muted">
-          {cronSkippedMonthsNote(draft.cron, resolve)}
-        </Text>
+      {skippedMonths ? (
+        <Text className="text-sm text-foreground-muted">{skippedMonths}</Text>
       ) : null}
       {draft.next && draft.next.length > 0 ? (
         <Text className="text-sm text-foreground-muted">

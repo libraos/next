@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A one-shot CI check; synchronous Node APIs keep it small.
+// oxlint-disable effecttsgo/node-builtin-import -- A one-shot CI check; synchronous Node APIs keep it small.
 // Fails when a GT catalog message names upstream's product (#528). Run by `vp run i18n:check`, so it
 // runs in CI's i18n step and in `vp run check:changed`. The allowlist keys are catalog keys: a changed
 // English message gets a new key and has to be judged again.

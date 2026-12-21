@@ -23,6 +23,7 @@ it.effect.each([
       const userDataPath = yield* resolveUserDataPath({
         appDataDirectory: directory,
         isDevelopment,
+        platform: "linux",
       });
       assert.equal(userDataPath, path.join(directory, profile));
       assert.isFalse(yield* fs.exists(userDataPath));

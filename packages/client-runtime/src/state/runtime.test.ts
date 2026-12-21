@@ -26,6 +26,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import { TestClock } from "effect/testing";
 
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -43,11 +44,14 @@ import { createPreviewEnvironmentAtoms } from "./preview.ts";
 import type { QueryPersistence } from "./queryPersistence.ts";
 import { createTerminalEnvironmentAtoms } from "./terminal.ts";
 import {
+  atomCommandFailureMessage,
   createAtomCommandScheduler,
   createEnvironmentQueryAtomFamily,
   selectEnvironmentQueryData,
   createEnvironmentSubscriptionAtomFamily,
   createRuntimeCommand,
+  squashAtomCommandFailure,
+  rereadQuery,
   type QueryAnswerHandler,
 } from "./runtime.ts";
 
@@ -185,6 +189,26 @@ const mountEnvironmentQuery = Effect.fn("TestEnvironmentQuery.mount")(function* 
   );
   return registry;
 });
+
+it.effect("rereadQuery waits for the answer fetched now, not the cached one", () =>
+  Effect.gen(function* () {
+    const answers = yield* Queue.unbounded<string>();
+    const harness = yield* makeEnvironmentQueryHarness(Queue.take(answers));
+    const registry = yield* mountEnvironmentQuery(harness.atom);
+    yield* Queue.offer(answers, "cached");
+    expect(yield* readEnvironmentQuery(registry, harness.atom)).toBe("cached");
+
+    const fresh = yield* rereadQuery(registry, harness.atom).pipe(Effect.forkChild);
+    yield* Effect.yieldNow;
+    expect(fresh.pollUnsafe()).toBeUndefined();
+    yield* Queue.offer(answers, "fresh");
+    expect(yield* Fiber.join(fresh)).toBe("fresh");
+
+    const late = yield* rereadQuery(registry, harness.atom).pipe(Effect.forkChild);
+    yield* TestClock.adjust("10 seconds");
+    expect(yield* Fiber.join(late)).toBeNull();
+  }),
+);
 
 it.effect("keeps complete review metadata visible while a refresh is held", () =>
   Effect.gen(function* () {
@@ -2491,4 +2515,21 @@ describe("persisted environment queries", () => {
         expect(yield* Queue.take(saves)).toBe("updated");
       }),
   );
+});
+
+describe("atomCommandFailureMessage", () => {
+  class RefusedError extends Schema.TaggedError<RefusedError>()("RefusedError", {
+    message: Schema.String,
+  }) {}
+
+  it("shows a tagged error's message without its class name", () => {
+    const cause = Cause.fail(new RefusedError({ message: "The peer refused." }));
+
+    expect(String(squashAtomCommandFailure({ cause }))).toBe("RefusedError: The peer refused.");
+    expect(atomCommandFailureMessage({ cause })).toBe("The peer refused.");
+  });
+
+  it("falls back to the error's text when it has no message", () => {
+    expect(atomCommandFailureMessage({ cause: Cause.fail(42) })).toBe("42");
+  });
 });

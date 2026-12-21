@@ -1,13 +1,13 @@
 # 100: tests that cannot run on Windows say so
 
-Issue #100: on a Windows VM, `infra/task-cache/src/runHook.test.ts` failed because one of its cases runs
+Issue #100: on a Windows VM, `infra/task-cache/src/runHook.test.ts` failed because one of its cases runs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 bash. That case tests the POSIX shell setup: that the installer leaves `~/.profile` alone and that the CI
 env file works when bash sources it through `BASH_ENV`. Windows has no such setup, so the case is skipped
 there, with the reason written above it. Linux and macOS run it as before.
 
 Upstream files changed:
 
-- `infra/task-cache/src/runHook.test.ts`: "installs without masking .profile and configures CI through
+- `infra/task-cache/src/runHook.test.ts`: "installs without masking .profile and configures CI through. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   bash" runs through `itPosix`, which is `it.skipIf(process.platform === "win32")`. I used a named alias
   instead of wrapping the call, so the body keeps its indentation and the diff against upstream is three
   added lines.

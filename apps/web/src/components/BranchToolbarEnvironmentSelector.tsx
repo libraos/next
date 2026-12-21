@@ -17,6 +17,7 @@ import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { ADD_TO_MACHINE_LABEL_CLASS, type EnvironmentOption } from "./BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectPinButton } from "./ProjectPinButton";
+import { RunOnMenu } from "./agentd/RunOnMenu";
 import type { RunOnEntry } from "./agentd/runOnEntries";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import {
@@ -29,6 +30,7 @@ import {
   SelectValue,
 } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { textDirection } from "~/textDirection";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -38,42 +40,27 @@ interface BranchToolbarEnvironmentSelectorProps {
   availableEnvironments: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   onAddToMachine?: (() => void) | undefined;
+  /** A new thread's other places to run: the menu takes Run on's own shape. */
   entries?: readonly RunOnEntry[];
 }
 
 // Action values cannot collide with server-minted environment IDs.
 const AUTO_VALUE = "action:auto";
 const ADD_MACHINE_VALUE = "action:add-machine";
-const NO_ENTRIES: readonly RunOnEntry[] = [];
-const entryValue = (entry: RunOnEntry) => `action:${entry.id}`;
 const environmentValue = (id: EnvironmentId) => `env:${id}`;
 
-function EntryIcon({ entry }: { readonly entry: RunOnEntry }) {
-  return entry.machine ? (
-    <EnvironmentMachineIcon kind={entry.machine} className="size-3 shrink-0" />
+export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector(
+  props: BranchToolbarEnvironmentSelectorProps,
+) {
+  const { entries, availableEnvironments, envLocked, ...rest } = props;
+  return entries && entries.length > 0 && !envLocked ? (
+    <RunOnMenu {...rest} environments={availableEnvironments} entries={entries} />
   ) : (
-    <entry.icon aria-hidden="true" className="size-3 shrink-0" />
+    <EnvironmentSelect {...props} />
   );
-}
+});
 
-function EntryItem({ entry }: { readonly entry: RunOnEntry }) {
-  const blocked = entry.target?.blocked;
-  return (
-    <SelectItem value={entryValue(entry)} disabled={blocked !== undefined}>
-      <span className="flex min-w-0 items-center gap-1.5">
-        <EntryIcon entry={entry} />
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate">{entry.label}</span>
-          {blocked === undefined ? null : (
-            <span className="text-muted-foreground text-xs">{blocked}</span>
-          )}
-        </span>
-      </span>
-    </SelectItem>
-  );
-}
-
-export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvironmentSelector({
+function EnvironmentSelect({
   autoEnvironmentLabel,
   onAutoEnvironment,
   envLocked,
@@ -81,7 +68,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   availableEnvironments,
   onEnvironmentChange,
   onAddToMachine,
-  entries = NO_ENTRIES,
 }: BranchToolbarEnvironmentSelectorProps) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -97,10 +83,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
   );
   const activeEnvironment =
     availableEnvironments.find((env) => env.environmentId === environmentId) ?? null;
-  const chosenEntry = entries.find((entry) => entry.target?.selected);
-  const firstTargets = entries.filter((entry) => entry.target?.first);
-  const laterTargets = entries.filter((entry) => entry.target && !entry.target.first);
-  const links = entries.filter((entry) => !entry.target);
 
   const environmentItems = [
     ...(onAutoEnvironment
@@ -111,15 +93,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
       label: env.label,
     })),
     ...(onAddToMachine ? [{ value: ADD_MACHINE_VALUE, label: gt`Add to another machine` }] : []),
-    ...entries.map((entry) => ({ value: entryValue(entry), label: entry.label })),
   ];
 
   // Match the xs control's height and padding: the composer strip has no min-height,
   // and its glass seam assumes that height even when this label is the only control.
-  if (
-    envLocked ||
-    (onEnvironmentChange === undefined && onAddToMachine === undefined && entries.length === 0)
-  ) {
+  if (envLocked || (onEnvironmentChange === undefined && onAddToMachine === undefined)) {
     const lockedRow = (
       <span
         className="inline-flex h-7 min-w-0 max-w-full items-center gap-1.5 border border-transparent px-1.75 font-normal text-muted-foreground/70 text-sm sm:h-6 sm:text-xs"
@@ -129,7 +107,11 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           kind={activeEnvironment?.machine ?? "server"}
           className="size-3 shrink-0"
         />
-        <ComposerContextLabel>{activeEnvironment?.label ?? gt`Run on`}</ComposerContextLabel>
+        <ComposerContextLabel>
+          <span dir={activeEnvironment ? textDirection(activeEnvironment.label) : undefined}>
+            {activeEnvironment?.label ?? gt`Run on`}
+          </span>
+        </ComposerContextLabel>
       </span>
     );
     return (
@@ -137,18 +119,13 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
     );
   }
 
+  const triggerLabel = autoEnvironmentLabel ?? activeEnvironment?.label;
   return (
     <Select
       modal={false}
       open={open}
       onOpenChange={setOpen}
-      value={
-        chosenEntry
-          ? entryValue(chosenEntry)
-          : autoEnvironmentLabel
-            ? AUTO_VALUE
-            : environmentValue(environmentId)
-      }
+      value={autoEnvironmentLabel ? AUTO_VALUE : environmentValue(environmentId)}
       onValueChange={(value) => {
         if (value === ADD_MACHINE_VALUE) {
           onAddToMachine?.();
@@ -156,8 +133,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           onAutoEnvironment?.();
         } else if (value?.startsWith("env:")) {
           onEnvironmentChange?.(value.slice(4) as EnvironmentId);
-        } else {
-          entries.find((entry) => entryValue(entry) === value)?.open();
         }
       }}
       items={environmentItems}
@@ -174,14 +149,12 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
         }
         label={
           <>
-            {chosenEntry?.label ?? autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
+            {autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`}
             {shortcutLabel ? ` · ${shortcutLabel}` : null}
           </>
         }
       >
-        {chosenEntry ? (
-          <EntryIcon entry={chosenEntry} />
-        ) : autoEnvironmentLabel ? (
+        {autoEnvironmentLabel ? (
           <ScaleIcon className="size-3 shrink-0" aria-hidden="true" />
         ) : (
           <EnvironmentMachineIcon
@@ -190,7 +163,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           />
         )}
         <ComposerContextLabel>
-          <SelectValue />
+          <span dir={triggerLabel ? textDirection(triggerLabel) : undefined}>
+            <SelectValue />
+          </span>
         </ComposerContextLabel>
       </SharedTooltipTrigger>
       <SelectPopup
@@ -210,9 +185,6 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           <SelectGroupLabel>
             <T>Run on</T>
           </SelectGroupLabel>
-          {firstTargets.map((entry) => (
-            <EntryItem key={entry.id} entry={entry} />
-          ))}
           {onAutoEnvironment && (
             <SelectItem
               value={AUTO_VALUE}
@@ -244,7 +216,9 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                 >
                   <span className="flex w-full min-w-0 items-center gap-1.5">
                     <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{env.label}</span>
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
+                      {env.label}
+                    </span>
                     <ProjectPinButton
                       name={env.label}
                       pinned={env.pinned === true}
@@ -264,15 +238,8 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
               </span>
             </SelectItem>
           ) : null}
-          {laterTargets.map((entry) => (
-            <EntryItem key={entry.id} entry={entry} />
-          ))}
-          {links.length > 0 ? <SelectSeparator /> : null}
-          {links.map((entry) => (
-            <EntryItem key={entry.id} entry={entry} />
-          ))}
         </SelectGroup>
       </SelectPopup>
     </Select>
   );
-});
+}

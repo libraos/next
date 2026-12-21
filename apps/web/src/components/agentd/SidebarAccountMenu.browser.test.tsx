@@ -1,8 +1,16 @@
-import type {
-  LibraosGatewayAccount,
-  LibraosGatewayCredits,
-  LibraosGatewayPlans,
+import { RegistryContext } from "@effect/atom-react";
+import {
+  AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type LibraosGatewayAccount,
+  type LibraosGatewayCredits,
+  type LibraosGatewayPlans,
+  type ServerProvider,
 } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -38,6 +46,10 @@ const state = vi.hoisted(() => {
     openPage: vi.fn((_url: string) => {}),
     disconnect: vi.fn(),
     signInStart: vi.fn(),
+    gatewayError: null as string | null,
+    providersAtom: null as unknown,
+    /** The scopes each environment's session grants; any other environment grants none. */
+    grants: {} as Record<string, ReadonlyArray<string>>,
   };
 });
 
@@ -45,7 +57,7 @@ vi.mock("../../lib/libraosGatewayState", async () => {
   const { useSyncExternalStore } = await import("react");
   const useLibraosGateway = () => {
     const gateway = useSyncExternalStore(state.store.subscribe, () => state.store.gateway);
-    return { ...gateway, error: null };
+    return { ...gateway, error: state.gatewayError };
   };
   return {
     openLibraosSignInPage: state.openPage,
@@ -81,6 +93,25 @@ vi.mock("../../lib/libraosTeamsState", () => ({
 vi.mock("../../state/environments", () => ({
   usePullRequestsSupported: () => state.pullRequestsSupported,
   useIssuesSupported: () => state.issuesSupported,
+  useEnvironment: () => ({ label: "Studio Mac" }),
+}));
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  const providers = Atom.make<ReadonlyArray<ServerProvider>>([]).pipe(Atom.keepAlive);
+  state.providersAtom = providers;
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providersValueAtom: () => providers,
+      configValueAtom: () => Atom.make(null),
+    },
+  } as typeof actual;
+});
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: ((environmentId: string | null, scope: string) =>
+    environmentId !== null && (state.grants[environmentId] ?? []).includes(scope)) as never,
 }));
 
 import {
@@ -91,7 +122,35 @@ import {
   SidebarTrigger,
 } from "../ui/sidebar";
 import { TooltipProvider } from "../ui/tooltip";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { SidebarAccountMenu } from "./SidebarAccountMenu";
+
+const agent = (
+  instanceId: string,
+  driver: string,
+  displayName: string,
+  auth: ServerProvider["auth"],
+): ServerProvider => ({
+  instanceId: ProviderInstanceId.make(instanceId),
+  driver: ProviderDriverKind.make(driver),
+  displayName,
+  enabled: true,
+  installed: true,
+  version: "1.0.0",
+  status: auth.status === "authenticated" ? "ready" : "error",
+  auth,
+  setup: { canAuthenticate: true, canInstall: true },
+  checkedAt: "2026-12-15T00:00:00.000Z",
+  models: [],
+  slashCommands: [],
+  skills: [],
+});
+
+const setAgents = (providers: ServerProvider[]) =>
+  appAtomRegistry.set(
+    state.providersAtom as Atom.Writable<ReadonlyArray<ServerProvider>>,
+    providers,
+  );
 
 const ownerCredits: LibraosGatewayCredits = {
   availableUsd: 12.34,
@@ -129,9 +188,10 @@ function signOut() {
   state.plans = { data: null, error: null, isSuccess: true };
 }
 
-/** Each test starts wide, with nothing hidden, every permission and no calls recorded. */
+/** Each test starts wide, with nothing hidden, every permission, no Teams and no calls recorded. */
 async function reset() {
   await page.viewport(1280, 800);
+  teams.accounts = null;
   localStorage.removeItem("t3code.hiddenNavigationEntries");
   state.canChange = true;
   state.pullRequestsSupported = true;
@@ -139,22 +199,27 @@ async function reset() {
   state.openPage.mockClear();
   state.disconnect.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
   state.signInStart.mockReset().mockResolvedValue(undefined);
+  state.gatewayError = null;
+  state.grants = { "env-1": [AuthOrchestrationReadScope, AuthProvidersManageScope] };
+  setAgents([]);
 }
 
 function Footer() {
   return (
-    <TooltipProvider>
-      <SidebarProvider>
-        <SidebarTrigger />
-        <Sidebar collapsible="offcanvas">
-          <SidebarFooter>
-            <SidebarMenu className="flex-row items-center">
-              <SidebarAccountMenu />
-            </SidebarMenu>
-          </SidebarFooter>
-        </Sidebar>
-      </SidebarProvider>
-    </TooltipProvider>
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <TooltipProvider>
+        <SidebarProvider>
+          <SidebarTrigger />
+          <Sidebar collapsible="offcanvas">
+            <SidebarFooter>
+              <SidebarMenu className="flex-row items-center">
+                <SidebarAccountMenu />
+              </SidebarMenu>
+            </SidebarFooter>
+          </Sidebar>
+        </SidebarProvider>
+      </TooltipProvider>
+    </RegistryContext.Provider>
   );
 }
 
@@ -270,14 +335,10 @@ it("signed out: says so, and keeps Settings and the pages in the menu", async ()
     .element(page.getByRole("button", { name: "Not signed in to LibraOS" }))
     .toBeVisible();
   await button().click();
-  expect(menuItemNames()).toEqual([
-    "Settings",
-    "Pull requests",
-    "Issues",
-    "Usage",
-    "Machines",
-    "Sign in to LibraOS",
-  ]);
+  // The click returns before the menu's items are drawn.
+  await expect
+    .poll(menuItemNames)
+    .toEqual(["Settings", "Pull requests", "Issues", "Usage", "Machines", "Sign in to LibraOS"]);
   expect(page.getByText(/@/).all()).toHaveLength(0);
 });
 
@@ -371,6 +432,12 @@ it("works from the keyboard alone", async () => {
 it("in a narrow window, opens from the sidebar sheet and closes it on the way to a page", async () => {
   await reset();
   await page.viewport(390, 844);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada@claude.example",
+    }),
+  ]);
   signIn(
     { email: "ada@example.com", workspace: "A workspace with a very long name indeed" },
     ownerCredits,
@@ -385,6 +452,8 @@ it("in a narrow window, opens from the sidebar sheet and closes it on the way to
   await expect.element(heading()).toHaveTextContent("ada@example.com");
   const popup = (heading().element() as HTMLElement).closest('[role="menu"]')!;
   expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+  // Agent accounts stay in Settings on a phone, as in the mobile apps.
+  expect(page.getByText("Agent accounts", { exact: true }).all()).toHaveLength(0);
   await item("Settings").click();
   expect(screen.router?.state.location.pathname).toBe("/settings/account");
   // The sheet stays mounted while closed, so its window shortcuts keep working.
@@ -408,9 +477,7 @@ it("speaks Chinese in a zh session", async () => {
   await expect.element(item("机器")).toBeVisible();
   await expect.element(item("退出登录")).toBeVisible();
   await expect.element(item("设置")).toBeVisible();
-  for (const name of ["PR", "Issue", "用量", "机器"]) {
-    await expect.element(item(name)).toBeVisible();
-  }
+  await expect.poll(menuItemNames).toEqual(expect.arrayContaining(["PR", "问题", "用量", "机器"]));
 });
 
 it("names the Team and the role in Chinese, and that a billing-only account uses no models", async () => {
@@ -450,7 +517,6 @@ it("names the Team and the role in Chinese, and that a billing-only account uses
   // Viewing Beta: a new team is opened from the person's own account.
   expect(item("新建团队").all()).toHaveLength(0);
   expect(item("邀请成员").all()).toHaveLength(0);
-  teams.accounts = null;
 });
 
 it("never says who pays for a member's models (core#2010)", async () => {
@@ -475,4 +541,91 @@ it("never says who pays for a member's models (core#2010)", async () => {
   await expect.element(menu.getByText("Your team")).toBeVisible();
   expect(menu.getByText(/billed to|paid by|pays/i).all()).toHaveLength(0);
   expect(menu.getByText("This account doesn't use LibraOS models").all()).toHaveLength(0);
+});
+
+const ACCOUNT_ACTIONS = /^(sign in|sign out|change account|show emails|hide emails)$/i;
+
+it("lists each agent's status by kind, and no account, name or action", async () => {
+  await reset();
+  // env-2's grant is one the menu must not consult.
+  state.grants = {
+    "env-1": [AuthOrchestrationReadScope],
+    "env-2": [AuthOrchestrationReadScope, AuthProvidersManageScope],
+  };
+  signIn({ email: "ada@example.com", workspace: "" }, ownerCredits);
+  setAgents([
+    agent("claudeAgent", "claudeAgent", "Claude Code", {
+      status: "authenticated",
+      email: "ada.lovelace@claude.example",
+    }),
+    agent("codex", "codex", "Codex", { status: "unauthenticated" }),
+    agent("opencode", "opencode", "OpenCode", { status: "unknown" }),
+    // Codex with a cached ChatGPT login while a configured endpoint's key is what it sends.
+    agent("codexHub", "codex", "Codex Hub", {
+      status: "authenticated",
+      email: "cached@chatgpt.example",
+      endpoint: "https://hub.example.com",
+    }),
+    agent("claudeKey", "claudeAgent", "Claude Key", {
+      status: "authenticated",
+      type: "apiKey",
+      label: "Claude API Key",
+    }),
+    // The Add ChatGPT account dialog saves the typed account name as the display name.
+    agent("codex_alice", "codex", "ChatGPT - alice@example.com", { status: "authenticated" }),
+    // Runs on the LibraOS account, which the menu already names.
+    agent(LIBRAOS_GATEWAY_INSTANCE_IDS.claude, "claudeAgent", "Claude · LibraOS", {
+      status: "authenticated",
+    }),
+  ]);
+  await using screen = await render(<Footer />);
+  await button().click();
+  await expect.element(page.getByText("Agent accounts", { exact: true })).toBeVisible();
+  for (const [name, status] of [
+    ["Claude 1", "Signed in"],
+    ["Codex 1", "Signed out"],
+    ["OpenCode", "Sign-in status unknown"],
+    ["Codex 2", "Uses a configured key or endpoint"],
+    ["Claude 2", "Uses a configured key or endpoint"],
+    ["Codex 3", "Signed in"],
+  ]) {
+    const row = item(`${name}: ${status}`);
+    await expect.element(row).toHaveTextContent(`${name}${status}`);
+    await expect.element(row).toHaveAttribute("aria-disabled", "true");
+  }
+  expect(page.getByText("Claude · LibraOS").all()).toHaveLength(0);
+
+  const group = (
+    page.getByText("Agent accounts", { exact: true }).element() as HTMLElement
+  ).closest('[role="group"]') as HTMLElement;
+  const menu = group.closest('[role="menu"]') as HTMLElement;
+  const ariaLabels = [...menu.querySelectorAll("[aria-label]")]
+    .map((element) => element.getAttribute("aria-label"))
+    .join("\n");
+  for (const text of [menu.textContent ?? "", ariaLabels]) {
+    expect(text).not.toContain("alice@example.com");
+    expect(text).not.toContain("ChatGPT");
+    expect(text).not.toContain("Codex Hub");
+  }
+  expect(group.textContent).not.toMatch(/@/);
+  expect(group.textContent).not.toContain("Claude API Key");
+  const actions = [...group.querySelectorAll('[role="menuitem"]')].filter((element) =>
+    ACCOUNT_ACTIONS.test(element.textContent?.trim() ?? ""),
+  );
+  expect(actions).toHaveLength(0);
+
+  await item("Manage agent accounts in Settings").click();
+  expect(screen.router?.state.location.pathname).toBe("/settings/providers");
+  expect(screen.router?.state.location.search).toMatchObject({ environmentId: "env-1" });
+});
+
+it("keeps the agents' status reachable when the Gateway check fails", async () => {
+  await reset();
+  state.gatewayError = "The environment request failed.";
+  state.store.set("env-1", null);
+  setAgents([agent("codex", "codex", "Codex", { status: "authenticated" })]);
+  await using _screen = await render(<Footer />);
+  await button().click();
+  await expect.element(item("Codex: Signed in")).toBeVisible();
+  await expect.element(item("Manage agent accounts in Settings")).toBeVisible();
 });

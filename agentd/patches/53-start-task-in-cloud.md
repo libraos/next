@@ -11,9 +11,9 @@ Windows uses the existing process runner and resolver, including their Windows e
 - `apps/server/src/agentd/agentdCloud.ts` — Resolve capability and origin, read balance, submit offers and map cloud refusals to safe messages.
 - `apps/server/src/agentd/agentdCommands.ts` — Append fixed argument lists for cloud commands.
 - `apps/server/src/agentd/agentdJson.ts` — Project agentd’s cloud state, model access, costs and safe refusal notes into task reads.
-- `apps/server/src/auth/RpcAuthorization.ts` — Append the existing orchestration read scope for the setup read; Start and Stop retain their operate scope.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Append the setup read to the AgentD telemetry group.
-- `apps/server/src/ws.ts` — Append the thin cloud setup RPC handler.
+- `apps/server/src/auth/RpcAuthorization.ts` — Append the existing orchestration read scope for the setup read; Start and Stop retain their operate scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Append the setup read to the AgentD telemetry group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Append the thin cloud setup RPC handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/AgentdBackgroundTaskRow.tsx` — Show cloud state, billing and branch and share the summary and Stop with the AgentD page.
 - `apps/web/src/components/agentd/AgentdPageWorkers.tsx` — Show cloud task details and Stop in the existing Cloud Workers section.
 - `apps/web/src/components/agentd/BackgroundTasksPane.browser.test.tsx` — Check that finished cloud work shows the reported costs and explains BYOK billing.
@@ -23,4 +23,4 @@ Windows uses the existing process runner and resolver, including their Windows e
 - `apps/web/src/lib/agentdState.ts` — Append the environment-specific cloud setup hook.
 - `packages/client-runtime/src/state/agentd.ts` — Append the cloud setup read to the AgentD query atoms.
 - `packages/contracts/src/agentd.ts` — Append cloud settings and wire fields without exposing credentials or raw task bodies.
-- `packages/contracts/src/rpc.ts` — Append the cloud setup RPC and accept the cloud input on the existing Start RPC.
+- `packages/contracts/src/rpc.ts` — Append the cloud setup RPC and accept the cloud input on the existing Start RPC. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

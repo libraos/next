@@ -44,6 +44,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
 import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
 import { LibraosNoModelsNotice, useLibraosNoModels } from "../agentd/LibraosNoModels";
+import { useCloudSignInNotes } from "../agentd/cloudGateway";
 import { useLibraosSignInFacts } from "../agentd/useLibraosLimitAccount";
 import { barColor } from "../usage/UsageLimits";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
@@ -65,6 +66,7 @@ import {
 } from "../ui/combobox";
 import { ModelEsque } from "./providerIconUtils";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
+import { useOwnerWindow } from "../../lib/ownerWindow";
 import { registerModelPickerContent } from "../../modelPickerVisibility";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import {
@@ -85,6 +87,7 @@ import { InlineButton } from "../ui/button";
 import { Badge } from "../ui/badge";
 import {
   isProviderInstancePickerReady,
+  resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
@@ -187,6 +190,7 @@ const SOURCE_FOLD_ABOVE = 10;
 const SOURCE_FOLDED_ROWS = 8;
 // With more sources than this, only the thread's own opens; each other is one row.
 const SOURCES_ALL_OPEN = 2;
+const MODEL_PICKER_NOTICES_SECTION = "setup-notices";
 
 function ModelListSeparator() {
   return <div className="h-0.5" />;
@@ -220,6 +224,8 @@ function ModelPickerProviderNotices({
   emptyLabel,
   onRequestClose,
   onOpenProviderSetup,
+  expanded,
+  onToggleExpanded,
 }: {
   environmentId: EnvironmentId | null;
   setupEntries: ReadonlyArray<ProviderInstanceEntry>;
@@ -236,78 +242,124 @@ function ModelPickerProviderNotices({
   }>;
   onRequestClose: (() => void) | undefined;
   onOpenProviderSetup: ((instanceId: ProviderInstanceId) => void) | undefined;
+  expanded: boolean;
+  onToggleExpanded: () => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const cloudSignInNote = useCloudSignInNotes(environmentId);
+  const count = setupEntries.length + missingAgentSources.length + updateRequiredNotices.length;
+  const emptyNotice =
+    setupEntries.length > 0 ? null : (
+      <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
+    );
+  if (count === 0) return emptyNotice;
+  // Folded, the notices are one row, so agents that are not set up leave the model list its room.
+  const toggle = (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      data-model-picker-notices-toggle=""
+      className="flex w-full shrink-0 items-center gap-1.5 border-t border-border/70 px-3 py-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
+      onClick={onToggleExpanded}
+    >
+      <ChevronRightIcon
+        className={cn("size-3.5 shrink-0 transition-transform", expanded && "rotate-90")}
+      />
+      <span className="min-w-0 flex-1 truncate">
+        {gt`${plural(
+          { count },
+          {
+            one: part`${{ count }} setup notice`,
+            other: part`${{ count }} setup notices`,
+          },
+        )}`}
+      </span>
+    </button>
+  );
+  if (!expanded) {
+    return (
+      <>
+        {emptyNotice}
+        {toggle}
+      </>
+    );
+  }
   return (
     <>
-      {setupEntries.length > 0 ? (
-        <div className="max-h-44 shrink-0 overflow-y-auto border-t border-border/70 p-2">
-          {setupEntries.map((entry) => (
-            <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
-              <p className="line-clamp-3 text-muted-foreground">
-                {getProviderStatusMessage(entry.snapshot, messages)}
-              </p>
-              <InlineButton
-                className="mt-1"
-                onClick={() => {
-                  onRequestClose?.();
-                  onOpenProviderSetup?.(entry.instanceId);
-                }}
-              >
-                {setupEntries.length > 1
-                  ? gt`Set up ${{ provider: entry.displayName }}`
-                  : gt`Open provider setup`}
-              </InlineButton>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <ComboboxEmpty className="empty:h-0">{emptyLabel}</ComboboxEmpty>
-      )}
-      {missingAgentSources.map(({ instanceId, source, agent }) => (
-        <p
-          key={instanceId}
-          data-model-source-needs-agent={source}
-          className="shrink-0 border-t border-border/70 px-3 py-2 text-xs leading-snug text-muted-foreground"
-        >
-          {gt`${{ source }} needs ${{ agent }}, which is not installed.`}{" "}
-          <InlineButton
-            onClick={() => {
-              onRequestClose?.();
-              // The welcome page installs agents, on the computer its hash names.
-              void navigate({
-                to: "/welcome",
-                ...(environmentId ? { hash: `agents:${environmentId}` } : {}),
-              });
-            }}
+      {emptyNotice}
+      {toggle}
+      <div className="max-h-36 shrink-0 overflow-y-auto">
+        {setupEntries.length > 0 ? (
+          <div className="p-2 pt-0">
+            {setupEntries.map((entry) => {
+              const cloud = cloudSignInNote?.(entry) ?? null;
+              return (
+                <div key={entry.instanceId} className="px-1 py-1.5 text-xs leading-snug">
+                  <p className="line-clamp-3 text-muted-foreground">
+                    {cloud?.note ?? getProviderStatusMessage(entry.snapshot, messages)}
+                  </p>
+                  <InlineButton
+                    className="mt-1"
+                    onClick={() => {
+                      onRequestClose?.();
+                      onOpenProviderSetup?.(entry.instanceId);
+                    }}
+                  >
+                    {cloud?.action ??
+                      (setupEntries.length > 1
+                        ? gt`Set up ${{ provider: entry.displayName }}`
+                        : gt`Open provider setup`)}
+                  </InlineButton>
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+        {missingAgentSources.map(({ instanceId, source, agent }) => (
+          <p
+            key={instanceId}
+            data-model-source-needs-agent={source}
+            className="border-t border-border/70 px-3 py-2 text-xs leading-snug text-muted-foreground first:border-t-0"
           >
-            {gt`Install ${{ agent }}`}
-          </InlineButton>
-        </p>
-      ))}
-      {updateRequiredNotices.map(({ instanceId, notice, canUpdateInSettings }) => (
-        <p
-          key={instanceId}
-          className="shrink-0 border-t border-border/70 px-3 py-2 text-xs leading-snug text-muted-foreground"
-        >
-          {notice}
-          {canUpdateInSettings ? (
-            <>
-              {" "}
-              <InlineButton
-                onClick={() => {
-                  onRequestClose?.();
-                  void navigate({ to: "/settings/providers" });
-                }}
-              >
-                <T>Provider settings</T>
-              </InlineButton>
-            </>
-          ) : null}
-        </p>
-      ))}
+            {gt`${{ source }} needs ${{ agent }}, which is not installed.`}{" "}
+            <InlineButton
+              onClick={() => {
+                onRequestClose?.();
+                // The welcome page installs agents, on the computer its hash names.
+                void navigate({
+                  to: "/welcome",
+                  ...(environmentId ? { hash: `agents:${environmentId}` } : {}),
+                });
+              }}
+            >
+              {gt`Install ${{ agent }}`}
+            </InlineButton>
+          </p>
+        ))}
+        {updateRequiredNotices.map(({ instanceId, notice, canUpdateInSettings }) => (
+          <p
+            key={instanceId}
+            className="border-t border-border/70 px-3 py-2 text-xs leading-snug text-muted-foreground first:border-t-0"
+          >
+            {notice}
+            {canUpdateInSettings ? (
+              <>
+                {" "}
+                <InlineButton
+                  onClick={() => {
+                    onRequestClose?.();
+                    void navigate({ to: "/settings/providers" });
+                  }}
+                >
+                  <T>Provider settings</T>
+                </InlineButton>
+              </>
+            ) : null}
+          </p>
+        ))}
+      </div>
     </>
   );
 }
@@ -323,6 +375,7 @@ function ModelPickerList({
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
 }) {
+  const gt = useGT();
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
   const updateScrollFades = () => {
@@ -340,7 +393,7 @@ function ModelPickerList({
         itemKeys.length > 0 ? "flex-1" : "h-0",
       )}
     >
-      <ComboboxListVirtualized>
+      <ComboboxListVirtualized aria-label={gt`Models`}>
         <LegendList<string>
           ref={scrollRef}
           data={itemKeys}
@@ -370,15 +423,16 @@ function ModelPickerList({
 
 // Capture gives picker shortcuts priority over the composer.
 function WindowKeyDownListener({ onKeyDown }: { onKeyDown: (event: KeyboardEvent) => void }) {
+  const view = useOwnerWindow();
   const handleKeyDown = useEffectEvent(onKeyDown);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for the picker's lifetime
   useEffect(() => {
     const listener = (event: KeyboardEvent) => handleKeyDown(event);
-    window.addEventListener("keydown", listener, true);
+    view.addEventListener("keydown", listener, true);
     return () => {
-      window.removeEventListener("keydown", listener, true);
+      view.removeEventListener("keydown", listener, true);
     };
-  }, []);
+  }, [view]);
   return null;
 }
 
@@ -426,8 +480,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const [searchQuery, setSearchQuery] = useState("");
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
+  const view = useOwnerWindow();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
-  useLayoutEffect(() => registerModelPickerContent(), []);
+  useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
   const highlightedModelKeyRef = useRef<string | null>(null);
   const { favorites } = useEnvironmentModelPreferences(props.environmentId);
   const configAtom = serverEnvironment.configValueAtom(props.environmentId);
@@ -525,6 +580,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           (key) => parseModelPickerLegacySectionKey(key) === null,
         ),
       ]),
+  );
+  const [noticesExpandedChoice, setNoticesExpandedChoice] = useState<boolean | null>(() =>
+    storedExpandedSections.has(MODEL_PICKER_NOTICES_SECTION) ? true : null,
   );
   const serverKeybindings = useAtomValue(primaryServerKeybindingsAtom);
   const keybindings = providedKeybindings ?? serverKeybindings;
@@ -914,6 +972,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         ]
       : [];
   });
+  // Folded unless the user opened them, or no model is listed and they explain why.
+  const noticesExpanded = noticesExpandedChoice ?? layout.keys.length === 0;
+  const toggleNotices = () => {
+    writeModelPickerSectionExpanded(
+      props.environmentId,
+      MODEL_PICKER_NOTICES_SECTION,
+      !noticesExpanded,
+    );
+    setNoticesExpandedChoice(!noticesExpanded);
+  };
 
   const modelJumpModelKeys = layout.mainRows
     .filter((row) => !getModelDisabledReason?.(row.model.instanceId, row.model.slug))
@@ -940,10 +1008,19 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       .filter((entry) => shouldShowInstanceBadge(entry, instanceEntries))
       .map((entry) => entry.instanceId),
   );
+  const badgeTextByInstanceId = new Map(
+    instanceEntries
+      .filter((entry) => badgedInstanceIds.has(entry.instanceId))
+      .map(
+        (entry) =>
+          [entry.instanceId, resolveProviderInstanceInitials(entry, instanceEntries)] as const,
+      ),
+  );
   const modelListExtraData = {
     layout,
     expandedVariantsKey,
     badgedInstanceIds,
+    badgeTextByInstanceId,
     favoritesSet,
     modelJumpLabelByKey,
     activeModelKey,
@@ -956,7 +1033,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       event.repeat ||
       event.isComposing ||
       event.keyCode === 229 ||
-      isCommandPaletteOpen()
+      isCommandPaletteOpen(view)
     ) {
       return;
     }
@@ -1271,6 +1348,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                         : modelKey === activeModelKey
                     }
                     showInstanceBadge={badgedInstanceIds.has(model.instanceId)}
+                    providerBadgeText={badgeTextByInstanceId.get(model.instanceId)}
                     showNewBadge={model.badge === "new"}
                     unavailable={model.isUnavailable === true}
                     jumpLabel={isVariant ? null : (modelJumpLabelByKey.get(modelKey) ?? null)}
@@ -1290,6 +1368,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               }
               onRequestClose={onRequestClose}
               onOpenProviderSetup={onOpenProviderSetup}
+              expanded={noticesExpanded}
+              onToggleExpanded={toggleNotices}
             />
             {libraosNoModels !== null &&
             instanceEntries.some((entry) => isLibraosGatewayInstanceId(entry.instanceId)) ? (

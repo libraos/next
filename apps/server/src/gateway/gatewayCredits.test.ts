@@ -9,6 +9,9 @@ import {
   readPlanResetsAnswer,
   readTeamUsageAnswer,
   readPlansAnswer,
+  withEnterpriseAccount,
+  withEnterpriseCredits,
+  withEnterprisePlans,
 } from "./gatewayCredits.ts";
 
 const ORIGIN = "https://console.libraos.com";
@@ -247,7 +250,74 @@ describe("Console purchases for a team member", () => {
         },
         ORIGIN,
       ),
-    ).toEqual({ plans: null });
+    ).toEqual({ plans: null, enterprise: false });
+  });
+
+  it("reads Enterprise from the top of the answer, a member's too, and nothing else as it", () => {
+    const owner = { current: "team", plans: [], manage_url: "/plans", enterprise: true };
+    const read = readPlansAnswer(200, owner, ORIGIN);
+    expect("enterprise" in read && read.enterprise).toBe(true);
+    expect(readPlansAnswer(200, { member: true, plans: [], enterprise: true }, ORIGIN)).toEqual({
+      plans: null,
+      enterprise: true,
+    });
+    for (const enterprise of [undefined, false, "true", 1]) {
+      const other = readPlansAnswer(200, { ...owner, enterprise }, ORIGIN);
+      expect("enterprise" in other && other.enterprise).toBe(false);
+    }
+    expect(readPlansAnswer(404, null, ORIGIN)).toEqual({ plans: null, enterprise: false });
+  });
+});
+
+describe("the Enterprise plan's name", () => {
+  const plan = (id: string, name: string, state: "available" | "current") => ({
+    id,
+    name,
+    price_usd: 99,
+    interval: "month",
+    state,
+  });
+  const read = (enterprise?: boolean) => {
+    const answer = readPlansAnswer(
+      200,
+      {
+        current: "team",
+        plans: [plan("pro", "Pro", "available"), plan("team", "Team", "current")],
+        ...(enterprise === undefined ? {} : { enterprise }),
+      },
+      ORIGIN,
+    );
+    return "enterprise" in answer ? withEnterprisePlans(answer.plans, answer.enterprise) : null;
+  };
+
+  it("names the account's own plan Enterprise when Console says it is, and leaves the rest", () => {
+    expect(read(true)?.plans.map((row) => row.name)).toEqual(["Pro", "Enterprise"]);
+    expect(read()?.plans.map((row) => row.name)).toEqual(["Pro", "Team"]);
+    expect(read(false)?.plans.map((row) => row.name)).toEqual(["Pro", "Team"]);
+    expect(withEnterprisePlans(null, true)).toBeNull();
+  });
+
+  it("names the balance's plan, an owner's or a member's, and the current account's row", () => {
+    const owner = readCreditsAnswer(200, { ...BALANCE, plan: { name: "Team" } }, ORIGIN);
+    const member = readCreditsAnswer(200, { member: true, plan: { name: "Team" } }, ORIGIN);
+    for (const answer of [owner, member]) {
+      const credits = "credits" in answer ? answer.credits : null;
+      expect(withEnterpriseCredits(credits, true)?.plan?.name).toBe("Enterprise");
+      expect(withEnterpriseCredits(credits, false)).toBe(credits);
+    }
+    const none = readCreditsAnswer(200, BALANCE, ORIGIN);
+    const noPlan = "credits" in none ? none.credits : null;
+    expect(withEnterpriseCredits(noPlan, true)?.plan).toBeNull();
+
+    const rows = [
+      { current: false, plan: "Team" },
+      { current: true, plan: "Team" },
+    ];
+    expect(withEnterpriseAccount(rows, true).map((row) => row.plan)).toEqual([
+      "Team",
+      "Enterprise",
+    ]);
+    expect(withEnterpriseAccount(rows, false)).toBe(rows);
   });
 });
 

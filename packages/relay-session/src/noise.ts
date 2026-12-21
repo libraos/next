@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off - plain errors keep this package free of Effect for React Native.
+// oxlint-disable effecttsgo/extends-native-error -- plain errors keep this package free of Effect for React Native.
 // Noise_XK_25519_ChaChaPoly_BLAKE2s (Noise revision 34). Pure JavaScript, so it runs on Node and React Native.
 import { chacha20poly1305 } from "@noble/ciphers/chacha";
 import { x25519 } from "@noble/curves/ed25519";

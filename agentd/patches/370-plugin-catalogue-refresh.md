@@ -17,10 +17,10 @@ Ours (no upstream counterpart):
 
 Upstream files:
 
-- `packages/contracts/src/rpc.ts`: `agentd.pluginsRefresh`.
-- `packages/contracts/src/clientRpcPermissions.ts`: it needs environment maintain, as adding a source does, since it makes the server fetch.
-- `apps/server/src/observability/RpcInstrumentation.ts`: it counts as `agentd`.
-- `apps/server/src/ws.ts`: its handler.
-- `apps/web/src/i18n/translations/*.json`: the three new strings in every locale.
+- `packages/contracts/src/rpc.ts`: `agentd.pluginsRefresh`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: it needs environment maintain, as adding a source does, since it makes the server fetch. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: it counts as `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: its handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the three new strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done: mobile does not list plugins, so it has no control. Reading every catalogue is sequential, as the listing already was.

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a workspace's server behind the in-repo test relay, which stands in for the Console, on real sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- a workspace's server behind the in-repo test relay, which stands in for the Console, on real sockets.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";

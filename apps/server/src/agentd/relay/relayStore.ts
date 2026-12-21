@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - shared by the CLI and the relay host's socket callbacks, outside Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- shared by the CLI and the relay host's socket callbacks, outside Effect.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

@@ -4,6 +4,8 @@ import {
   EnvironmentId,
   ProjectId,
 } from "@t3tools/contracts";
+import type { Atom } from "effect/reactivity";
+import { useState } from "react";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -27,6 +29,19 @@ vi.mock("~/lib/agentdState", () => ({
     data: target ? mocks.defaults : null,
   }),
 }));
+vi.mock("./cloudMachines", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const { environmentCatalog } = await import("~/connection/catalog");
+  return {
+    cloudMachinesAtom: Atom.make<ReadonlyMap<string, { workspace: string; cloud: boolean }>>(
+      new Map(),
+    ),
+    labelledCatalogValueAtom: environmentCatalog.catalogValueAtom,
+    markCloudMachine: () => {},
+    forgetCloudMachine: () => {},
+    noteCloudMachine: () => {},
+  };
+});
 vi.mock("~/lib/libraosGatewayState", () => ({
   openLibraosSignInPage: () => {},
   useLibraosGateway: (target: string | null) => ({
@@ -38,7 +53,9 @@ import "~/index.css";
 import { act, render, stubGlobal } from "../../../test/render";
 import type { DraftId } from "../../composerDraftStore";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
+import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbarEnvironmentSelector } from "../BranchToolbarEnvironmentSelector";
+import { cloudMachinesAtom } from "./cloudMachines";
 import { CloudRunConfirmHost } from "./CloudRunConfirm";
 import { readCloudAccount, setRunOnTarget, useRunOnStore } from "./cloudRun";
 import { addSshRequestedAtom, useRunOnEntries } from "./runOnEntries";
@@ -46,46 +63,69 @@ import { addSshRequestedAtom, useRunOnEntries } from "./runOnEntries";
 const HERE = EnvironmentId.make("env-here");
 const DRAFT = "draft-1" as DraftId;
 
-/** A new thread on the only machine: nothing to switch to. */
-function OneMachine({
+const LAPTOP: EnvironmentOption = {
+  environmentId: HERE,
+  projectId: ProjectId.make("project"),
+  label: "This laptop",
+  machine: "laptop",
+  isPrimary: true,
+};
+
+/** A new thread on the only machine with the project, unless `machines` says more have it. */
+function NewThread({
   enabled = true,
   project = null,
+  machines = [LAPTOP],
 }: {
   readonly enabled?: boolean;
   readonly project?: Parameters<typeof useRunOnEntries>[1];
+  readonly machines?: readonly EnvironmentOption[];
 }) {
+  const [environmentId, setEnvironmentId] = useState(HERE);
   return (
     <>
       <BranchToolbarEnvironmentSelector
         envLocked={false}
-        environmentId={HERE}
-        availableEnvironments={[
-          {
-            environmentId: HERE,
-            projectId: ProjectId.make("project"),
-            label: "This laptop",
-            machine: "laptop",
-            isPrimary: true,
-          },
-        ]}
-        entries={useRunOnEntries(enabled ? DRAFT : null, project)}
+        environmentId={environmentId}
+        availableEnvironments={machines}
+        {...(machines.length > 1 ? { onEnvironmentChange: setEnvironmentId } : {})}
+        entries={useRunOnEntries(enabled ? DRAFT : null, project, machines, environmentId)}
       />
       <CloudRunConfirmHost />
     </>
   );
 }
 
-const show = (enabled?: boolean, project?: Parameters<typeof useRunOnEntries>[1]) =>
+const show = (
+  enabled?: boolean,
+  project?: Parameters<typeof useRunOnEntries>[1],
+  machines?: readonly EnvironmentOption[],
+) =>
   render(
     <AppAtomRegistryProvider>
-      <OneMachine {...(enabled === undefined ? {} : { enabled })} project={project ?? null} />
+      <NewThread
+        {...(enabled === undefined ? {} : { enabled })}
+        project={project ?? null}
+        {...(machines === undefined ? {} : { machines })}
+      />
     </AppAtomRegistryProvider>,
   );
+/** The open menus' rows, the submenu's after the menu's. */
 const options = () =>
-  page
-    .getByRole("option")
-    .elements()
-    .map((element) => element.textContent?.trim());
+  Array.from(document.querySelectorAll('[role="menuitemradio"], [role="menuitem"]'), (element) =>
+    element.textContent?.trim(),
+  );
+const runOn = () => page.getByRole("button", { name: "Run on" });
+const choice = (name: string | RegExp) =>
+  page.getByRole("menuitemradio", { name, exact: typeof name === "string" });
+const otherMachines = () => page.getByRole("menuitem", { name: /^Other machines/ });
+/** Closes the menu with its submenu open, which covers the menu in this small frame, and opens it. */
+async function reopen() {
+  await userEvent.keyboard("{Escape}");
+  if (document.querySelector('[role="menu"]')) await userEvent.keyboard("{Escape}");
+  await expect.poll(() => document.querySelector('[role="menu"]')).toBeNull();
+  await runOn().click();
+}
 
 /** LibraOS Engine here lists workspaces (none yet) and can open one for the signed-in account. */
 function cloudOffered(pricePerHour: number | null) {
@@ -113,51 +153,57 @@ function cloudOffered(pricePerHour: number | null) {
   });
 }
 
-it("offers cloud workspaces and SSH on the only machine, and keeps the machine", async () => {
+it("offers Local, and cloud workspaces and SSH under Other machines, and keeps the machine", async () => {
   using _bridge = stubGlobal("desktopBridge", {});
   await using screen = await show();
-  const trigger = screen.getByRole("combobox", { name: "Run on" });
+  const trigger = runOn();
 
   await trigger.click();
-  await expect.poll(options).toEqual(["This laptop", "Cloud workspaces…", "Add SSH connection…"]);
-  await page.getByRole("option", { name: "Cloud workspaces…" }).click();
+  await expect.poll(options).toEqual(["LocalThis laptop", "Other machines"]);
+  await expect.element(choice(/^Local/)).toHaveAttribute("aria-checked", "true");
+  await otherMachines().click();
+  await expect
+    .poll(options)
+    .toEqual(["LocalThis laptop", "Other machines", "Cloud workspaces…", "Add SSH connection…"]);
+  await page.getByRole("menuitem", { name: "Cloud workspaces…" }).click();
   await expect.poll(() => screen.router?.state.location.pathname).toBe("/machines");
   expect(screen.router?.state.location.hash).toBe("agentd-workspaces");
   await expect.element(trigger).toHaveTextContent("This laptop");
 
   // By keyboard too.
   await trigger.click();
-  await expect.element(page.getByRole("option", { name: "This laptop" })).toHaveFocus();
+  await expect.element(choice(/^Local/)).toBeVisible();
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowRight}");
+  await expect.element(page.getByRole("menuitem", { name: "Add SSH connection…" })).toBeVisible();
   await userEvent.keyboard("{End}{Enter}");
   await expect.poll(() => screen.router?.state.location.pathname).toBe("/settings/connections");
   expect(appAtomRegistry.get(addSshRequestedAtom)).toBe(true);
   await expect.element(trigger).toHaveTextContent("This laptop");
 });
 
-it("offers no SSH in a browser", async () => {
-  await using screen = await show();
-  await screen.getByRole("combobox", { name: "Run on" }).click();
-  await expect.poll(options).toEqual(["This laptop", "Cloud workspaces…"]);
+it("offers no SSH in a browser, where this machine is named, not Local", async () => {
+  await using _screen = await show();
+  await runOn().click();
+  await otherMachines().click();
+  await expect.poll(options).toEqual(["This laptop", "Other machines", "Cloud workspaces…"]);
 });
 
 it("has no menu for a started thread, or with nothing to offer", async () => {
   using _bridge = stubGlobal("desktopBridge", {});
   await using started = await show(false);
   await expect.element(started.getByText("This laptop")).toBeVisible();
-  expect(started.getByRole("combobox").elements()).toHaveLength(0);
+  expect(started.getByRole("button").elements()).toHaveLength(0);
 });
 
 it("offers Cloud first, confirms its price and limits once, and selects it in place", async () => {
   using _bridge = stubGlobal("desktopBridge", {});
   cloudOffered(0.15);
   await using screen = await show();
-  const trigger = screen.getByRole("combobox", { name: "Run on" });
+  const trigger = runOn();
 
   await trigger.click();
-  await expect
-    .poll(options)
-    .toEqual(["Cloud", "This laptop", "Cloud workspaces…", "Add SSH connection…"]);
-  await page.getByRole("option", { name: "Cloud", exact: true }).click();
+  await expect.poll(options).toEqual(["Cloud", "LocalThis laptop", "Other machines"]);
+  await choice("Cloud").click();
 
   const dialog = page.getByRole("dialog");
   await expect
@@ -185,19 +231,22 @@ it("offers Cloud first, confirms its price and limits once, and selects it in pl
   await act(() => setRunOnTarget(DRAFT, null));
   await expect.element(trigger).toHaveTextContent("This laptop");
   await trigger.click();
-  await page.getByRole("option", { name: "Cloud", exact: true }).click();
+  await expect.element(choice("Cloud")).toHaveAttribute("aria-checked", "false");
+  await choice("Cloud").click();
   await expect.element(trigger).toHaveTextContent("Cloud");
   expect(page.getByRole("dialog").elements()).toHaveLength(0);
+  await trigger.click();
+  await expect.element(choice("Cloud")).toHaveAttribute("aria-checked", "true");
 });
 
 it("says plainly when the price isn't known, and Cancel leaves the machine chosen", async () => {
   using _bridge = stubGlobal("desktopBridge", {});
   cloudOffered(null);
-  await using screen = await show();
-  const trigger = screen.getByRole("combobox", { name: "Run on" });
+  await using _screen = await show();
+  const trigger = runOn();
 
   await trigger.click();
-  await page.getByRole("option", { name: "Cloud", exact: true }).click();
+  await choice("Cloud").click();
   await expect
     .element(page.getByText("LibraOS hasn’t said what the workspace costs while it runs yet."))
     .toBeVisible();
@@ -215,10 +264,10 @@ const machine = (id: string, label: string, phase: string) => ({
   serverConfig: { environment: { platform: { machine: "server" } }, settings: {} },
 });
 
-it("lists every other machine, and says why one can't take the project", async () => {
+it("lists every other machine under Other machines, and says why one can't take it", async () => {
   mocks.environments = [
     machine("env-here", "This laptop", "connected"),
-    machine("env-box", "Cloud box", "connected"),
+    machine("env-box", "Build box", "connected"),
     machine("env-old", "Old laptop", "offline"),
   ];
   onTestFinished(() => {
@@ -230,36 +279,148 @@ it("lists every other machine, and says why one can't take the project", async (
     repositoryIdentity: { locator: { remoteUrl: "https://github.com/example/app.git" } },
   } as never;
   await using screen = await show(true, repository);
-  const trigger = screen.getByRole("combobox", { name: "Run on" });
+  const trigger = runOn();
 
   await trigger.click();
+  await otherMachines().click();
   await expect
     .poll(options)
-    .toEqual(["This laptop", "Cloud box", "Old laptopNot connected", "Cloud workspaces…"]);
-  await expect
-    .element(page.getByRole("option", { name: /Old laptop/ }))
-    .toHaveAttribute("aria-disabled", "true");
-  await page.getByRole("option", { name: "Cloud box" }).click();
-  await expect.element(trigger).toHaveTextContent("Cloud box");
+    .toEqual([
+      "This laptop",
+      "Other machines",
+      "Build box",
+      "Old laptopNot connected",
+      "Cloud workspaces…",
+    ]);
+  await expect.element(choice(/Old laptop/)).toHaveAttribute("aria-disabled", "true");
+  await choice("Build box").click();
+  await expect.element(trigger).toHaveTextContent("Build box");
   expect(useRunOnStore.getState().targets[DRAFT]).toEqual({
     kind: "machine",
     environmentId: "env-box",
   });
   expect(screen.router?.state.location.pathname).toBe("/");
+  // The submenu says what was picked in it.
+  await trigger.click();
+  await expect.element(otherMachines()).toHaveTextContent("Other machinesBuild box");
 });
 
 it("says a project with no Git remote can't be cloned on another machine", async () => {
-  mocks.environments = [machine("env-box", "Cloud box", "connected")];
+  mocks.environments = [machine("env-box", "Build box", "connected")];
   onTestFinished(() => {
     mocks.environments = [];
   });
-  await using screen = await show(true, { environmentId: HERE, repositoryIdentity: null } as never);
-  await screen.getByRole("combobox", { name: "Run on" }).click();
+  await using _screen = await show(true, {
+    environmentId: HERE,
+    repositoryIdentity: null,
+  } as never);
+  await runOn().click();
+  await otherMachines().click();
   await expect
     .poll(options)
     .toEqual([
       "This laptop",
-      "Cloud boxThis project has no Git remote to clone there",
+      "Other machines",
+      "Build boxThis project has no Git remote to clone there",
       "Cloud workspaces…",
     ]);
+});
+
+const CLOUD = EnvironmentId.make("env-cloud");
+// Writable in this file's stand-in for the module.
+const machinesHere = cloudMachinesAtom as unknown as Atom.Writable<
+  ReadonlyMap<EnvironmentId, { readonly workspace: string; readonly cloud: boolean }>
+>;
+const cloudMachine: EnvironmentOption = {
+  environmentId: CLOUD,
+  projectId: ProjectId.make("project-there"),
+  label: "Cloud",
+  machine: "server",
+  isPrimary: false,
+};
+
+/** The person's Cloud workspace, connected here as a machine that has the project. */
+function cloudConnected(phase = "connected") {
+  mocks.environments = [
+    machine("env-here", "This laptop", "connected"),
+    machine("env-cloud", "Cloud", phase),
+    machine("env-ssh", "devbox", "connected"),
+  ];
+  appAtomRegistry.set(machinesHere, new Map([[CLOUD, { workspace: "cloud", cloud: true }]]));
+  onTestFinished(() => {
+    mocks.environments = [];
+    appAtomRegistry.set(machinesHere, new Map());
+  });
+}
+
+it("lists a connected Cloud workspace once, as Cloud, and choosing it selects that machine", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  cloudConnected();
+  const repository = {
+    environmentId: HERE,
+    repositoryIdentity: { locator: { remoteUrl: "https://github.com/example/app.git" } },
+  } as never;
+  const ssh: EnvironmentOption = {
+    environmentId: EnvironmentId.make("env-ssh"),
+    projectId: ProjectId.make("project-ssh"),
+    label: "devbox",
+    machine: "server",
+    isPrimary: false,
+  };
+  await using _screen = await show(true, repository, [LAPTOP, cloudMachine, ssh]);
+  const trigger = runOn();
+
+  await trigger.click();
+  await expect.poll(options).toEqual(["Cloud", "LocalThis laptop", "Other machines"]);
+  await otherMachines().click();
+  // The SSH machine stays as it was; the workspace is not there a second time.
+  await expect
+    .poll(options)
+    .toEqual([
+      "Cloud",
+      "LocalThis laptop",
+      "Other machines",
+      "devbox",
+      "Cloud workspaces…",
+      "Add SSH connection…",
+    ]);
+  await reopen();
+  await choice("Cloud").click();
+  // No price to confirm and no steps to run: the draft is now on that machine.
+  expect(page.getByRole("dialog").elements()).toHaveLength(0);
+  expect(useRunOnStore.getState().targets).toEqual({});
+  await expect.element(trigger).toHaveTextContent("Cloud");
+  await trigger.click();
+  await expect.element(choice("Cloud")).toHaveAttribute("aria-checked", "true");
+  await expect.element(choice(/^Local/)).toHaveAttribute("aria-checked", "false");
+});
+
+it("wakes a saved Cloud workspace through Cloud's steps, still listing it once", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  cloudOffered(0.15);
+  cloudConnected("offline");
+  localStorage.setItem(
+    "libraos:run-on-cloud:v1",
+    JSON.stringify({ "me@example.com": { perDay: 2, perMonth: 20 } }),
+  );
+  await using _screen = await show(true, null, [LAPTOP, cloudMachine]);
+
+  await runOn().click();
+  await otherMachines().click();
+  await expect
+    .poll(options)
+    .toEqual([
+      "Cloud",
+      "LocalThis laptop",
+      "Other machines",
+      "devboxThis project has no Git remote to clone there",
+      "Cloud workspaces…",
+      "Add SSH connection…",
+    ]);
+  await reopen();
+  await choice("Cloud").click();
+  expect(useRunOnStore.getState().targets[DRAFT]).toEqual({
+    kind: "cloud",
+    account: "me@example.com",
+  });
 });

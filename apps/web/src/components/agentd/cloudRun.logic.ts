@@ -19,7 +19,18 @@ export interface CloudLimits {
 }
 
 export const DEFAULT_CLOUD_LIMITS: CloudLimits = { perDay: 2, perMonth: 20 };
-const CLOUD_WORKSPACE_NAME = "cloud";
+
+/** What each LibraOS account confirmed for Cloud, and the workspace it last ran on. */
+export const CloudAccounts = Schema.Record(
+  Schema.String,
+  Schema.Struct({
+    perDay: Schema.Number,
+    perMonth: Schema.Number,
+    workspace: Schema.optionalKey(Schema.String),
+  }),
+);
+export const CLOUD_ACCOUNTS_KEY = "libraos:run-on-cloud:v1";
+export const CLOUD_WORKSPACE_NAME = "cloud";
 
 export type CloudRunStep = "workspace" | "open" | "wake" | "connect" | "approve" | "project";
 

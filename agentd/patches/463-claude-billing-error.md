@@ -16,6 +16,6 @@ Ours: `apps/server/src/agentd/claudeBillingFailure.ts` (+ test).
 
 ## Upstream files changed
 
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — Keeps a root `billing_error`'s text and gives the result that message, not retryable, ahead of the login hint and the usage limit.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — A Gateway upstream credit error and the Gateway's own 402 name their account and are not retryable; the 402 as Claude Code really labels it keeps the Buy credits card.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — Keeps a root `billing_error`'s text and gives the result that message, not retryable, ahead of the login hint and the usage limit. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts` — A Gateway upstream credit error and the Gateway's own 402 name their account and are not retryable; the 402 as Claude Code really labels it keeps the Buy credits card. The paths were removed in [the December 20 sync](sync-2026-12-20.md).
 - `docs/user/welcome-page.md` — Says which billing message is the LibraOS balance and what to do for the others.

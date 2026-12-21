@@ -1,9 +1,11 @@
+import { useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationReadScope, resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { environmentCatalog } from "~/connection/catalog";
 import { useAgentdWorkspaces } from "../../lib/agentdState";
 import { cn } from "../../lib/utils";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
@@ -13,6 +15,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Button } from "../ui/button";
 import { AgentdSection } from "./AgentdPageReads";
 import { AgentdPageWorkspaces } from "./AgentdPageWorkspaces";
+import { cloudMachinesAtom } from "./cloudMachines";
 import { workerReadiness } from "./agentdVisibility.logic";
 import { machineRows, type MachineRow } from "./machines.logic";
 import { useAgentdState } from "./WorkerReadiness";
@@ -44,10 +47,13 @@ function PhaseLabel({ phase }: { readonly phase: MachineRow["phase"] }) {
 function Row({
   row,
   note,
+  details,
   children,
 }: {
   readonly row: MachineRow;
   readonly note: ReactNode;
+  /** What support asks for and the label hides, such as a Cloud workspace's own name. */
+  readonly details?: string | undefined;
   readonly children: ReactNode;
 }) {
   return (
@@ -56,6 +62,9 @@ function Row({
         <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[row.tone])} />
         <EnvironmentMachineIcon kind={row.kind} className="size-4 shrink-0 text-muted-foreground" />
         <span className="truncate font-medium">{row.label}</span>
+        {details === undefined ? null : (
+          <span className="truncate text-muted-foreground text-xs">{details}</span>
+        )}
         <span className="truncate text-muted-foreground">{note}</span>
       </div>
       {children}
@@ -87,6 +96,17 @@ export function MachinesPage() {
   const primary = usePrimaryEnvironmentId();
   const canRead = useEnvironmentScope(primary, AuthOrchestrationReadScope);
   const { environments } = useEnvironments();
+  // A Cloud workspace's machine reads Cloud everywhere else; here it also says which it is.
+  const cloudMachines = useAtomValue(cloudMachinesAtom);
+  const reported = useAtomValue(environmentCatalog.catalogValueAtom).entries;
+  const details = (environmentId: MachineRow["environmentId"]) => {
+    const workspace = cloudMachines.get(environmentId)?.workspace;
+    if (workspace === undefined) return undefined;
+    const hostname = reported.get(environmentId)?.target.label;
+    return hostname === undefined || hostname === workspace
+      ? gt`Workspace ${{ workspace }}`
+      : gt`Workspace ${{ workspace }} · ${{ hostname }}`;
+  };
   const rows = machineRows(
     environments.map((environment) => ({
       environmentId: environment.environmentId,
@@ -130,6 +150,7 @@ export function MachinesPage() {
                   <Row
                     key={row.environmentId}
                     row={row}
+                    details={details(row.environmentId)}
                     note={
                       row.here && row.phase === "connected" ? (
                         <EngineNote environmentId={row.environmentId} />

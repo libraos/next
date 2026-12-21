@@ -20,9 +20,9 @@ import {
 } from "./relayStore.ts";
 
 // A cloud workspace's server as its own relay host (libraos/core#1941). The computer that runs
-// LibraOS Engine signs the workspace in and registers it with the workspace's public keys; the
-// server inside only ever receives that one host's token, on stdin, and keeps it as a computer
-// that turned on remote access does. No account token or key enters the workspace.
+// LibraOS Engine registers it with the workspace's public keys and hands in only that host's
+// token, on stdin. No account token enters the workspace; the only key that does is a Gateway
+// key made for it (handedGatewayKey.ts).
 
 /** What the computer registering the workspace needs from inside: public keys only. */
 export const workspaceHostIdentity = Effect.fn("WorkspaceHost.identity")(function* (input: {
@@ -88,6 +88,7 @@ export const adoptWorkspaceHost = Effect.fn("WorkspaceHost.adopt")(function* (in
 }) {
   const grant = yield* decodeGrant(input.grant.trim()).pipe(
     Effect.mapError(
+      // oxlint-disable-next-line t3code/require-error-cause -- Decode errors can include the relay registration token.
       () => new WorkspaceHostError({ message: "The relay registration on stdin is unreadable." }),
     ),
   );

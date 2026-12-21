@@ -98,14 +98,40 @@ sessions**.
 
 ## Run a new thread in the cloud
 
-In the LibraOS Next app, a new thread's **Run on** menu starts with **Cloud**. Pick it, type, and
+In the LibraOS Next app, a new thread's **Run on** menu has **Cloud**, **Local** (this computer)
+and **Other machines**. Pick **Cloud**, type, and
 send: Next opens your cloud workspace (or wakes it if it is saved), connects it as a machine, puts
 the project there at the branch you chose, and starts the thread in it. A line above the message
-box says what it is doing, and if a step fails it says why with **Retry**; your message is kept.
-If you edit the message or pick something else in **Run on** meanwhile, nothing goes to the cloud
-until you send again.
-The first connection asks you to approve the workspace's sign-in in your browser, which opens by
-itself.
+box says what it is doing, and if a step fails it says why with **Retry**; your message stays in
+the box, unsent. **Retry** only gets the workspace ready again: once it is, press **Send** again, and
+the message goes as the box shows it then, with the model chosen then. If you edit the message,
+change its models or pick something else in **Run on** while it gets ready, nothing goes to the
+cloud until you send again. The same holds if the model you chose isn't ready on the workspace once
+it is up: your message never goes to another model instead.
+The first connection signs the workspace in to your LibraOS account with no step of yours. When
+LibraOS can't do that (for example, this app's sign-in is from an older version), it asks you to
+approve the workspace's sign-in in your browser, which opens by itself.
+
+The thread runs with the model you chose in the message box. Connecting gives the workspace its own
+LibraOS key, so LibraOS models work there with no step of yours. Background workers in the
+workspace run on the same key, unless they already have a key or a Claude or ChatGPT sign-in of
+yours there; if they still can't run, the **Background workers** line in the sidebar says so and
+offers **Set up workers with your LibraOS key**. A workspace that has no key (one
+connected with an older Next, or whose key was revoked) gets one when Next reaches it again: on
+**Wake**, or when it comes back after the connection dropped. On a Cloud workspace the model picker
+always lists the LibraOS models this computer has; if the workspace doesn't have them yet, sending
+gets it its key first, then sends with the model you chose. If you move a new thread to another
+machine in **Run on** or change its models meanwhile, the message stays in the box until you send
+it again.
+The key is named "LibraOS Next in
+workspace" and the workspace's name on the **API keys** page in LibraOS Console, where you can
+revoke it. **Disconnect** and **Remove** revoke it too. If LibraOS refuses, the app names the key,
+with the first characters the API keys page shows beside it, for you to revoke there, and keeps
+naming it, even after it restarts, until you choose **It’s revoked**. If the workspace (or any machine you move a new thread to) doesn't have
+the model you chose, the message box says what is missing, with **Retry**, and sends nothing. It
+never switches to another model by itself, so choose another one there if you want to go on without
+waiting. A Claude or ChatGPT subscription signs in on each machine, so the model picker says when
+the cloud workspace needs that sign-in and opens it there.
 
 The first time you pick **Cloud**, Next shows what the workspace costs an hour while it runs, that
 models are billed separately, and the daily and monthly limits ($2 and $20 unless you change
@@ -116,10 +142,15 @@ GitHub sign-in there; if the checkout fails, the line says why and **Retry** tri
 checkout already there is kept, and your branch is checked out in it only when it has no
 uncommitted changes.
 
-The menu also lists your other machines, a connected workspace among them, even when the project
-isn't on them yet: pick one and the project is cloned there when you send. A machine that can't
-take the project says why, such as **Not connected**. **Cloud workspaces…** at the end opens
-**Machines**, where you manage workspaces.
+Once your workspace is connected, it shows as **Cloud** everywhere in the app, and picking **Cloud**
+runs the thread on it right away when the project is already there. **Machines** still shows the
+workspace's name and its own host name, for support. With more than one workspace, the one
+**Cloud** uses shows as **Cloud** and the others by their names.
+
+**Other machines** lists your other machines, even when the project isn't on them yet: pick one
+and the project is cloned there when you send. A machine that can't take the project says why,
+such as **Not connected**. **Cloud workspaces…** at its end opens **Machines**, where you manage
+workspaces.
 
 ## Start a task in a workspace
 
@@ -138,9 +169,10 @@ workspace: the list then shows what the workspace last reported, and says so.
 
 **Connect as machine**, on a running workspace's row in the desktop app, starts LibraOS Next inside
 the workspace and adds it as one of your machines. Sign in to LibraOS in this app first: the
-workspace joins the same account. The first time, your browser opens to approve the workspace's own
-LibraOS sign-in: check that it shows the same code as the app, and approve it with the account this
-computer is signed in to. After that, every phone and computer signed in to your LibraOS account
+workspace joins the same account, signed in by the app with no step of yours. If LibraOS can't sign
+it in that way, your browser opens to approve the workspace's own LibraOS sign-in: check that it
+shows the same code as the app, and approve it with the account this computer is signed in to.
+After that, every phone and computer signed in to your LibraOS account
 lists the workspace and opens it, even with this computer closed. A saved workspace shows as offline
 there until you wake it: **Wake** in this app starts LibraOS Next inside again. If it was woken some
 other way, or LibraOS Next inside stopped, its row offers **Reconnect**, which starts it again with no
@@ -152,7 +184,8 @@ says so and links to My computers in LibraOS, where you can remove one.
 A workspace whose home was copied from another computer (this one included) gets a new identity of
 its own when you connect it, so the other computer and the phones paired with it keep working.
 
-**Disconnect** removes the workspace from your account's machines, signs it out, and stops LibraOS
+**Disconnect** removes the workspace from your account's machines, revokes the LibraOS key it was
+given (and takes it out of its workers' settings while it runs), signs it out, and stops LibraOS
 Next inside. Its disk and work stay. It shows on a saved workspace too, so you can remove one you
 can't wake. The button says **Disconnecting…** until LibraOS confirms the removal; the app keeps
 asking, even after it restarts, and then removes the workspace from this app's machines. If it can
@@ -180,7 +213,17 @@ setting itself.
   saves a workspace that is left idle for 30 minutes, and one that reaches its spending limit.
   While an agent's turn runs in one of the workspace's threads, the workspace is in use, even with
   this computer closed, so it isn't saved midway. A turn waiting for your answer to an approval or
-  a question doesn't count. Your next message to a saved workspace wakes it.
+  a question doesn't count. In the LibraOS Next app, a thread whose workspace is saved says
+  **Saved while idle** instead of reconnecting. Send a message, or choose **Wake** (or **Retry
+  now**): your message waits as queued and goes out once the workspace is back. If the wake is
+  refused, for example at the spending limit, the line says why and your message stays in the box,
+  unsent: choose **Wake** again, and press **Send** again once the workspace is back. If you edit
+  the message, change its models, or move a new thread to another machine or project or pick
+  something else in **Run on** meanwhile, the message stays in the box and goes nowhere until you
+  send it again. The same holds if the workspace doesn't let this connection change threads, or if
+  the model you chose isn't ready on the workspace when it is back: it never goes to another model
+  instead.
+  The phone app doesn't wake a workspace yet: wake it from the computer first.
 - **Wake**, on a saved workspace's row, starts it again, and a workspace connected as a machine
   becomes reachable again.
 - **Remove**, on the row, asks first. "Its machine and disk are deleted, with any work not pushed.

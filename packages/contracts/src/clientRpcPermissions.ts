@@ -38,6 +38,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.serverReclaimDatabaseSpace]: AuthEnvironmentMaintainScope,
   [WS_METHODS.serverCheckOtlpEndpoint]: AuthSettingsWriteScope,
   [WS_METHODS.serverCheckSecretSource]: AuthSettingsWriteScope,
+  // The agent's commands can read the stored key, as they can read what a sent message names.
+  [WS_METHODS.secretsStorePasted]: AuthOrchestrationOperateScope,
   // Listing models spends the stored API key, so only those who can choose a model may.
   [WS_METHODS.serverListTextGeneratorModels]: AuthSettingsWriteScope,
   [WS_METHODS.serverRefreshProviders]: AuthOrchestrationReadScope,
@@ -91,6 +93,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksUpsert]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksSetEnabled]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.homeWidgetsDelete]: AuthOrchestrationOperateScope,
+  [WS_METHODS.homeWidgetsApplyEdits]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   // agentd tasks start and stop agent workers on this host, as threads do.
@@ -110,6 +114,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdAnswerApproval]: AuthOrchestrationOperateScope,
   // Setting the Git identity writes the global Git config of the user the server runs as.
   [WS_METHODS.agentdSetGitIdentity]: AuthEnvironmentMaintainScope,
+  // A self-check report leaves the machine with this install's credential.
+  [WS_METHODS.agentdSelfcheckSend]: AuthEnvironmentMaintainScope,
   // Connecting an agent edits its config on this host; joining a team links the host to a server.
   [WS_METHODS.agentdConnectAgent]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdJoinTeam]: AuthEnvironmentMaintainScope,
@@ -118,6 +124,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdBackupCreate]: AuthFilesystemReadScope,
   // Cloud setup writes agentd's account key and [cloud] settings on this host.
   [WS_METHODS.agentdCloudConfigure]: AuthEnvironmentMaintainScope,
+  // Plan setup writes a token file and agentd's [cloud] credential settings on this host.
+  [WS_METHODS.agentdCloudPlanSetup]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAction]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccess]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdWorkspaceAgentAccessDisclosure]: AuthEnvironmentMaintainScope,

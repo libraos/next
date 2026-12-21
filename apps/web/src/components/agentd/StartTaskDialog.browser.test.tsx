@@ -13,6 +13,7 @@ import {
   type AgentdCloudSetup,
   type AgentdWorkspace,
   type AgentdStartTaskResult,
+  type AgentdCheckProgram,
   type AgentdTaskDefaults,
   type AgentdTaskOther,
   type CustomGatewaySummary,
@@ -82,6 +83,7 @@ const state = vi.hoisted(() => ({
   // Paths this connection may not check: it lacks filesystem read.
   keyFilesDenied: new Set<string>(),
   fixKeyFile: vi.fn(),
+  planSetup: vi.fn(),
   tasks: vi.fn(),
   // The synced task list, as its subscription last answered.
   rows: [] as Array<{
@@ -94,6 +96,9 @@ const state = vi.hoisted(() => ({
   // The thread is a draft not yet on the server.
   draft: false,
   identity: { name: "", email: "" },
+  // The server's probe of a check's program, by check; absent for one it can run.
+  probes: {} as Record<string, AgentdCheckProgram>,
+  probesAsked: [] as Array<{ cwd: string | null; check: string }>,
   setGitIdentity: vi.fn(),
   // Console's balance with its route block; null reads as no Console balance.
   credits: null as LibraosGatewayCredits | null,
@@ -142,6 +147,7 @@ vi.mock("~/lib/agentdState", async () => {
       cloudGitHubConnect: { permissionAtom: () => allowed, label: "github-connect" },
       cloudGitHubWait: { label: "github-wait" },
       cloudKeyFileFix: { permissionAtom: () => allowed },
+      cloudPlanSetup: { permissionAtom: () => allowed },
       setGitIdentity: { permissionAtom: () => allowed },
       connectAgent: { permissionAtom: () => allowed },
     },
@@ -165,6 +171,10 @@ vi.mock("~/lib/agentdState", async () => {
       error: null,
     }),
     useAgentdTaskDefaults: () => ({ data: state.defaults }),
+    useAgentdCheckProgram: (cwd: string | null, check: string) => {
+      if (cwd !== null && check !== "") state.probesAsked.push({ cwd, check });
+      return { data: cwd === null || check === "" ? null : (state.probes[check] ?? null) };
+    },
     useAgentdGitIdentity: (cwd: string | null) => {
       // A refresh reads the identity again, as the real query does.
       const [, refresh] = useReducer((n: number) => n + 1, 0);
@@ -226,6 +236,7 @@ vi.mock("~/lib/agentdState", async () => {
     },
     useAgentdCommands: () => ({
       cloudKeyFileFix: state.fixKeyFile,
+      cloudPlanSetup: state.planSetup,
       retryStart: state.retryStart,
       setGitIdentity: state.setGitIdentity,
     }),
@@ -357,6 +368,7 @@ function setup(
   state.keyFiles = {};
   state.keyFilesDenied = new Set();
   state.fixKeyFile.mockReset();
+  state.planSetup.mockReset();
   state.tasks.mockReset();
   state.rows = [];
   state.rowListeners.clear();
@@ -364,6 +376,8 @@ function setup(
   state.maxWorkers = null;
   state.draft = false;
   state.identity = { name: "Ada Lovelace", email: "ada@example.com" };
+  state.probes = {};
+  state.probesAsked = [];
   state.credits = null;
   state.creditsPending = false;
   state.connectionPending = false;
@@ -1822,6 +1836,126 @@ it("renders a drafted task as a card that starts it or opens the dialog with its
   });
 });
 
+it("flags a check its local worker can't run beside the check, and starts without it on request", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const path = "/usr/bin:/bin:/Users/me/.local/bin";
+  const refusal = `error: check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (${path}); add its directory there`;
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-123abc", started: true, note: null }));
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  const flag = card.getByRole("alert");
+  await expect
+    .element(flag.getByText(/The check runs vp, which the worker on this machine can’t find/))
+    .toBeVisible();
+  // The PATH stays in the details, not in the sentence.
+  await expect.element(flag.getByText(path, { exact: false })).not.toBeVisible();
+  await expect.element(card.getByText(refusal, { exact: true })).not.toBeVisible();
+
+  // Edit opens the dialog with the draft kept, the flag beside its check.
+  await card.getByRole("button", { name: "Edit check" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByLabelText("Check command")).toHaveValue("vp run check:changed");
+  await expect.element(dialog.getByLabelText("Goal")).toHaveValue("Fix export");
+  await expect.element(dialog.getByText(/The check runs vp/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await card.getByRole("button", { name: "Start without a check" }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+  expect(state.start).toHaveBeenCalledTimes(2);
+  expect(state.start.mock.calls[1]?.[0]?.input).toMatchObject({
+    goal: "Fix export",
+    accept: ["Keeps the row order"],
+    check: null,
+    worker: "opencode",
+  });
+});
+
+it("lets a probe that finds the check's program override an earlier refusal, and shows the refusal itself", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const refusal = `error: check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (/usr/bin:/bin); add its directory there`;
+  state.probes["vp run check:changed"] = { command: "vp", kind: "available", message: "" };
+  state.start
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValueOnce(AsyncResult.success({ id: "hof-123abc", started: true, note: null }));
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  // No flag renders, so the refusal is not hidden; the fixed PATH leaves Start open.
+  await expect.element(card.getByText(refusal, { exact: true })).toBeVisible();
+  expect(card.getByRole("alert").query()).toBeNull();
+  await card.getByRole("button", { name: "Start", exact: true }).click();
+  await expect.element(card.getByText("Task hof-123abc is in Background tasks.")).toBeVisible();
+});
+
+it("flags a check its local worker can't run before the first Start", async () => {
+  setup("feature/export", false);
+  state.defaults = { estimate, check: null };
+  const path = "/usr/bin:/bin:/Users/me/.local/bin";
+  state.probes["vp run check:changed"] = {
+    command: "vp",
+    kind: "on-path",
+    message: `check command "vp run check:changed": "vp" is not a command on PATH, which the worker inherits (${path}); add its directory there`,
+  };
+  const fields = { ...drafted, check: "vp run check:changed" };
+  await using _screen = await render(
+    <AppAtomRegistryProvider>
+      <ToastProvider>
+        <TaskDraftCard threadRef={threadRef} fields={fields} />
+        <StartTaskDialogHost />
+      </ToastProvider>
+    </AppAtomRegistryProvider>,
+  );
+  if (page.getByRole("dialog").query() !== null) {
+    await page.getByRole("button", { name: "Cancel" }).click();
+  }
+  const card = page.getByRole("region", { name: "Drafted task" });
+  const flag = card.getByRole("alert");
+  await expect
+    .element(flag.getByText(/The check runs vp, which the worker on this machine can’t find/))
+    .toBeVisible();
+  await expect.element(flag.getByText(path, { exact: false })).not.toBeVisible();
+  expect(state.start).not.toHaveBeenCalled();
+  expect(state.probesAsked).toContainEqual({
+    cwd: "/repo/worktrees/export",
+    check: "vp run check:changed",
+  });
+});
+
 it("repairs a drafted task whose criteria agentd can't store whole, and sends it only on Start", async () => {
   setup("feature/export", false);
   state.defaults = { estimate, check: null };
@@ -2997,6 +3131,70 @@ it("says how to set up a plan with no credential, and starts with a chosen file"
         codexAuthFile: "/home/me/.codex/auth.json",
       },
     },
+  });
+});
+
+it("sets a plan up from the dialog: a pasted Claude token sent once, a ChatGPT sign-in found", async () => {
+  setup("feature/export");
+  const auth = "C:\\Users\\me\\.codex\\auth.json";
+  const token = `sk-ant-oat01-${"a".repeat(40)}`;
+  state.cloud = cloudReady({
+    subscription: {
+      claude: plan({ configured: false, valid: null }),
+      codex: plan({ configured: false, valid: null }),
+      // A Windows server that sets plans up.
+      setupUnavailable: true,
+      planSetup: true,
+      codexSignIn: auth,
+    },
+  });
+  const refusal = "error: cloud.claude_token_file must hold the token from claude setup-token";
+  state.planSetup
+    .mockResolvedValueOnce(
+      AsyncResult.failure(
+        Cause.fail(new AgentdCommandError({ message: refusal, notSetUp: false })),
+      ),
+    )
+    .mockResolvedValue(AsyncResult.success({}));
+  await using _screen = await renderDialog();
+  await page.getByRole("checkbox", { name: "Run in the cloud" }).click();
+  await page.getByRole("combobox", { name: "Model access" }).click();
+  await page.getByRole("option", { name: "Your subscription" }).click();
+  await expect.element(page.getByText(/claude setup-token$/)).toBeVisible();
+  await expect.element(page.getByText(/isn’t available on Windows/)).not.toBeInTheDocument();
+  const paste = page.getByLabelText("Paste the token it prints");
+  await expect.element(paste).toHaveAttribute("type", "password");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect.element(save).toBeDisabled();
+  await userEvent.fill(paste, token);
+  await save.click();
+  // Cleared once sent, whatever agentd answers; its refusal is shown as said.
+  await expect.element(paste).toHaveValue("");
+  await expect.element(page.getByText(refusal)).toBeVisible();
+  expect(state.cloudRefresh).not.toHaveBeenCalled();
+  await userEvent.fill(paste, token);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(paste).toHaveValue("");
+  expect(state.planSetup).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: { plan: "claude", token },
+  });
+  await expect.poll(() => state.cloudRefresh.mock.calls.length).toBeGreaterThan(0);
+  await expect.element(page.getByText(token)).not.toBeInTheDocument();
+
+  // ChatGPT: the sign-in Codex saved is offered in place of codex login, its path never sent.
+  await page.getByRole("combobox", { name: "Plan" }).click();
+  await page.getByRole("option", { name: "ChatGPT (Codex)" }).click();
+  await expect
+    .element(page.getByText(/^Codex has a sign-in saved on that machine, in /))
+    .toHaveTextContent(
+      `Codex has a sign-in saved on that machine, in ${auth}. LibraOS Engine checks that it’s a ChatGPT sign-in.`,
+    );
+  await expect.element(page.getByText(/codex login$/)).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Use this sign-in" }).click();
+  expect(state.planSetup).toHaveBeenLastCalledWith({
+    environmentId: thread.environmentId,
+    input: { plan: "codex" },
   });
 });
 

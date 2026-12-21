@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - streams requests to this server with node:http, driven by mux callbacks.
+// oxlint-disable effecttsgo/node-builtin-import -- streams requests to this server with node:http, driven by mux callbacks.
 import * as NodeHttp from "node:http";
 
 import type { Headers, HttpOpen, WsOpen } from "@t3tools/relay-session/frames";

@@ -10,26 +10,26 @@ Ours (no upstream counterpart):
 
 - `agentd/plugins/redact/redact.py` (+ tests), `README.md`: the map in and out.
 - `packages/contracts/src/agentdPlugins.ts`: the map, its input, and the review's placeholders.
-- `apps/server/src/agentd/pluginCatalog.ts` (+ test): the map in the hook's stdin, merged from its answer, and its file format.
+- `apps/server/src/agentd/pluginCatalog.ts` (+ test): the map in the hook's stdin, merged from its answer, and its file format. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdPlugins.ts` (+ test): the per-thread file, stored on confirm.
 - `apps/server/src/agentd/placeholderCleanup.ts` (+ test): deletes a thread's map with the thread.
-- `apps/server/src/agentd/redactPlugin.test.ts`: two sends of the real plugin keep a placeholder.
+- `apps/server/src/agentd/redactPlugin.test.ts`: two sends of the real plugin keep a placeholder. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts`, `apps/web/src/lib/agentdState.ts`: the map query.
 - `apps/web/src/components/agentd/restorePlaceholders.logic.ts` (+ test), `RestoredPlaceholders.tsx`: restoring text, and the rendered Markdown tree (upstream renders Markdown with Words, not remark, so restoring is a pass over the sanitized tree).
 - `apps/web/src/components/agentd/BeforeSendControls.tsx` (+ browser test): new placeholders in the review; the map is read again after confirm.
 
 Upstream files:
 
-- `packages/contracts/src/rpc.ts`: the `agentd.placeholders` RPC.
-- `apps/server/src/auth/RpcAuthorization.ts`: it needs orchestration read.
-- `apps/server/src/observability/RpcInstrumentation.ts`: it counts as `agentd`.
-- `apps/server/src/ws.ts`: its handler.
-- `apps/server/src/server.ts`: start the cleanup with the shared plugin service.
-- `apps/web/src/components/chat/TimelineAssistantRows.tsx`: assistant and sent-message rows render restored values and the note; copy gives restored text.
-- `apps/web/src/markdown/wordsHast.ts`: `MarkdownExtensions.placeholders`, restored after `sanitizeChatHast`, so the sanitizer needs no exception for the marked span.
-- `apps/web/src/components/ChatMarkdown.tsx`: a streaming reply with only placeholders to restore still re-renders just its last block.
-- `apps/web/src/components/chat/TimelineUserMessageRow.tsx`: the user's message renders restored values.
-- `apps/web/src/index.css`: the highlight of a restored value.
-- `apps/web/src/i18n/translations/*.json`: the new text in every locale.
+- `packages/contracts/src/rpc.ts`: the `agentd.placeholders` RPC. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: it needs orchestration read. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: it counts as `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: its handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: start the cleanup with the shared plugin service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/TimelineAssistantRows.tsx`: assistant and sent-message rows render restored values and the note; copy gives restored text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/markdown/wordsHast.ts`: `MarkdownExtensions.placeholders`, restored after `sanitizeChatHast`, so the sanitizer needs no exception for the marked span. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ChatMarkdown.tsx`: a streaming reply with only placeholders to restore still re-renders just its last block. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/TimelineUserMessageRow.tsx`: the user's message renders restored values. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/index.css`: the highlight of a restored value. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the new text in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done: mobile shows replies with placeholders (it has no review dialog either, see 196). Files the agent writes keep their placeholders. Find in thread searches the text as stored, with placeholders. A map written by another client is read again when it is older than 30 seconds and the thread is shown.

@@ -2,8 +2,8 @@
 
 Upstream files changed:
 
-- Version: patch 144 replaced the `x.y.z-agentd.N` scheme with our own `x.y.z` in `apps/desktop/package.json`; `scripts/lib/tagged-source-version.ts` and the packager's version lines are upstream's again.
-- `scripts/linux-glibc.ts` (not in the task's list, one argument): `readelf` gets `-wN` so binutils 2.38 (Ubuntu 22.04) does not print split-debug warnings for Electron's `libvulkan.so.1`, which the check counted as a failure; the version information it reads is the same.
+- Version: patch 144 replaced the `x.y.z-agentd.N` scheme with our own `x.y.z` in `apps/desktop/package.json`; `scripts/lib/tagged-source-version.ts` and the packager's version lines are upstream's again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `scripts/linux-glibc.ts` (not in the task's list, one argument): `readelf` gets `-wN` so binutils 2.38 (Ubuntu 22.04) does not print split-debug warnings for Electron's `libvulkan.so.1`, which the check counted as a failure; the version information it reads is the same. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 New, ours: `agentd/scripts/build-desktop.sh linux|win` and `agentd/design/build.md` (commands, contents, sizes).
 

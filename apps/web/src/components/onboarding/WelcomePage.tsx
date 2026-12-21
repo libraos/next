@@ -29,7 +29,9 @@ import {
   withProviderUsageAccess,
 } from "@t3tools/contracts";
 import { Link, useBlocker, useLocation, useNavigate } from "@tanstack/react-router";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { Atom } from "effect/reactivity";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -72,17 +74,20 @@ import {
 } from "../../onboarding/welcomePage.logic";
 import {
   StoredWelcomeImportSelection,
+  WELCOME_ROLE_KEY,
   type WelcomeImportSelection,
   welcomeImportSelectionKey,
+  WelcomeRole,
 } from "../../onboarding/welcomeState";
 import { newProjectId, randomUUID } from "../../lib/utils";
 import { agentSessionImport } from "../../state/agentSessions";
 import { readProjects, useProjects, waitForProject } from "../../state/entities";
-import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
 import { managedTelemetryOffMessage, useManagedPolicy } from "../../state/managedPolicy";
+
 import { useProjectScans } from "../../onboarding/useProjectScans";
 import { projectEnvironment } from "../../state/projects";
-import { serverEnvironment } from "../../state/server";
+import { environmentProvidersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import {
   readEnvironmentScope,
   useEnvironmentScope,
@@ -109,6 +114,8 @@ import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../timestampFormat";
 import { LibraosSignInGate } from "../agentd/LibraosSignIn";
 import { WelcomeLibraosRow } from "../agentd/WelcomeLibraosRow";
+import { WelcomeChatSetup, WelcomeRoleQuestion } from "../agentd/WelcomeSetupPath";
+import { WelcomeSetupSteps } from "../agentd/WelcomeSetupSteps";
 import { ConnectEndpointScreen } from "./ConnectEndpointScreen";
 import { JoinTeamScreen } from "./JoinTeamScreen";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -134,15 +141,19 @@ const MISSING_PROJECT_REASONS = [
 export function WelcomePage({
   environmentId,
   onDone,
+  onCancel,
   reviewProjects = false,
+  setupInstanceId,
 }: {
   readonly environmentId: EnvironmentId;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
+  // Leaves without importing or finishing setup, such as back to Settings.
+  readonly onCancel?: (() => void) | undefined;
   readonly reviewProjects?: boolean;
   // The agent a chat banner's Set up asked for; it is listed here with the others.
   readonly setupInstanceId?: ProviderInstanceId | undefined;
 }) {
-  const { environments } = useEnvironments();
+  const environments = useEnvironmentIdentities();
   const gt = useGT();
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
@@ -160,6 +171,15 @@ export function WelcomePage({
   const [scanRequested, setScanRequested] = useState(
     () => storedSelection !== null || reviewProjects,
   );
+  const [role, setRole] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  // Asking again replaces the question with the coding setup only until a field is picked.
+  const [askingRole, setAskingRole] = useState(false);
+  // A field picked on this page wins over the shortcuts below for the rest of the visit.
+  const [roleChosen, setRoleChosen] = useState(false);
+  // An agent's Set up or a project import shortcut asks for the coding setup whatever the field;
+  // saved project picks alone do not, so they survive a field change untouched.
+  const codingShortcut = !roleChosen && (reviewProjects || setupInstanceId !== undefined);
+  const path = askingRole ? null : codingShortcut || role === "engineer" ? "code" : role;
   const scans = useProjectScans(scanRequested ? [environmentId] : []);
   // The page keeps its own copy, so a failed write (a full quota) cannot undo a choice.
   const [importSelection, setImportSelectionState] = useState(storedSelection);
@@ -167,7 +187,13 @@ export function WelcomePage({
     setImportSelectionState(next);
     storeSelection(next);
   };
+  const chooseRole = (next: NonNullable<WelcomeRole>) => {
+    setAskingRole(false);
+    setRoleChosen(true);
+    setRole(next);
+  };
   const [isImporting, setIsImporting] = useState(false);
+  const [chatFinishing, setChatFinishing] = useState(false);
   // True from Start until the landing; leaving earlier would drop the import or the landing.
   const holdPageRef = useRef(false);
   useBlocker({
@@ -282,6 +308,22 @@ export function WelcomePage({
     projectImport.setSelectedKeys(new Set(selected.map((candidate) => candidate.key)));
     void projectImport.runImport(selected);
   };
+  const cancelable = onCancel !== undefined;
+  const leaveImportReview = () => {
+    if (isImporting || holdPageRef.current) return;
+    onCancel?.();
+  };
+  const cancel = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+    leaveImportReview();
+  });
+  // On window so popups and the sign-in terminal, which handle Escape on document, go first.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for Escape anywhere on the page, including with nothing focused
+  useEffect(() => {
+    if (!cancelable) return;
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [cancelable]);
 
   return (
     <SidebarInset
@@ -314,6 +356,34 @@ export function WelcomePage({
                   />
                 ) : screen === "team" ? (
                   <JoinTeamScreen />
+                ) : path !== "code" ? (
+                  <>
+                    <h1 className="mb-7 text-center text-3xl font-semibold tracking-tight text-foreground">
+                      <T>Welcome to LibraOS Next</T>
+                    </h1>
+                    {path === null ? (
+                      <WelcomeRoleQuestion onChoose={chooseRole} />
+                    ) : (
+                      <WelcomeChatSetup
+                        environmentId={environmentId}
+                        role={path}
+                        gatewayLink={<Link to="." search={{ screen: "gateway" }} hash={true} />}
+                        busy={chatFinishing}
+                        onContinue={() => {
+                          setChatFinishing(true);
+                          void finish().then(async (finished) => {
+                            setChatFinishing(false);
+                            if (finished) {
+                              await navigate({ to: "/plugins", search: { pane: "connectors" } });
+                            }
+                          });
+                        }}
+                        onSkip={() => void finish()}
+                        onChangeRole={() => setAskingRole(true)}
+                      />
+                    )}
+                    <TelemetryNotice environmentId={environmentId} />
+                  </>
                 ) : (
                   <>
                     <h1 className="mb-7 text-center text-3xl font-semibold tracking-tight text-foreground">
@@ -362,8 +432,25 @@ export function WelcomePage({
                       >
                         <T>Use an API key or custom gateway</T>
                       </Link>
+                      <button
+                        type="button"
+                        className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        onClick={() => setAskingRole(true)}
+                      >
+                        <T>Change your field</T>
+                      </button>
                     </div>
-                    <div className="mt-7 flex justify-center">
+                    <WelcomeSetupSteps
+                      environmentId={environmentId}
+                      agentReady={agentReady}
+                      agentsId={agentsId}
+                    />
+                    <div className="mt-7 flex justify-center gap-2">
+                      {cancelable ? (
+                        <Button variant="ghost" disabled={isImporting} onClick={leaveImportReview}>
+                          <T>Back</T>
+                        </Button>
+                      ) : null}
                       <Button
                         ref={continueRef}
                         disabled={!agentReady || isImporting}
@@ -473,9 +560,44 @@ interface AgentTerminalSession {
   readonly keybindings: ServerConfig["keybindings"];
 }
 
+/**
+ * What the setup terminal types for an agent: the vendor's install script, or the CLI's sign-in
+ * once installed. Null when the agent has no such command.
+ */
+type WelcomeServerConfig = Pick<
+  ServerConfig,
+  "environment" | "managedPolicy" | "settings" | "cwd" | "keybindings"
+>;
+
+const welcomeServerConfigAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get): WelcomeServerConfig | null => {
+    const config = get(serverEnvironment.configValueAtom(environmentId));
+    if (config === null) return null;
+    const previous = Option.getOrNull(get.self<WelcomeServerConfig | null>());
+    if (
+      previous !== null &&
+      previous.environment === config.environment &&
+      previous.managedPolicy === config.managedPolicy &&
+      previous.settings === config.settings &&
+      previous.cwd === config.cwd &&
+      previous.keybindings === config.keybindings
+    ) {
+      return previous;
+    }
+    return {
+      environment: config.environment,
+      settings: config.settings,
+      cwd: config.cwd,
+      keybindings: config.keybindings,
+      ...(config.managedPolicy !== undefined ? { managedPolicy: config.managedPolicy } : {}),
+    };
+  }).pipe(Atom.withLabel(`web-welcome-server-config:${environmentId}`)),
+);
+
+// Shared by the page (to enable Start) and the agents section, so both agree on what is ready.
 function useWelcomeAgents(environmentId: EnvironmentId) {
-  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
-  const serverConfig = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const providers = useAtomValue(environmentProvidersIgnoringCheckedAtAtom(environmentId));
+  const serverConfig = useAtomValue(welcomeServerConfigAtom(environmentId));
   const managedPolicy = serverConfig?.managedPolicy;
   const isAllowed = (driver: ProviderDriverKind) => isManagedDriverAllowed(managedPolicy, driver);
   const { firstClass, found, available, readyCount } = groupWelcomeAgents(
@@ -1053,7 +1175,7 @@ function ProjectsSection({
                 variant="ghost"
                 size="xs"
                 disabled={selected.length === 0}
-                onClick={() => setSelectedKeys(new Set())}
+                onClick={() => setSelectedKeys(new Set(), { optedOut: true })}
               >
                 <T>Select none</T>
               </Button>
@@ -1754,6 +1876,7 @@ function ImportCandidateList({
   readonly selectedKeys: ReadonlySet<string>;
   readonly onSelectionChange: (next: ReadonlySet<string>) => void;
 }) {
+  const otherLabelId = useId();
   const { repositories, other } = groupOnboardingProjects(candidates);
   const setKeys = (keys: ReadonlyArray<string>, checked: boolean) => {
     const next = new Set(selectedKeys);
@@ -1780,6 +1903,7 @@ function ImportCandidateList({
         <Collapsible>
           <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
             <Checkbox
+              aria-labelledby={otherLabelId}
               checked={otherSelected === other.length}
               indeterminate={otherSelected > 0 && otherSelected < other.length}
               onCheckedChange={(checked) =>
@@ -1791,7 +1915,7 @@ function ImportCandidateList({
             />
             <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-1.5 text-left">
               <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
-              <span className="truncate text-sm text-muted-foreground">
+              <span id={otherLabelId} className="truncate text-sm text-muted-foreground">
                 <T>Other folders</T>
               </span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
@@ -1851,6 +1975,7 @@ function ImportRepositoryGroup({
     <Collapsible defaultOpen>
       <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/40">
         <Checkbox
+          aria-label={group.label}
           checked={selectedCount === keys.length}
           indeterminate={selectedCount > 0 && selectedCount < keys.length}
           onCheckedChange={(checked) => onToggle(keys, checked === true)}
@@ -1949,7 +2074,7 @@ const IMPORT_SOURCE_NAMES: Record<AgentSessionSource, string> = {
 };
 // The scan reads only agents that are turned on, so name only those.
 function useImportSourcesLabel(environmentId: EnvironmentId) {
-  const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
+  const providers = useAtomValue(environmentProvidersIgnoringCheckedAtAtom(environmentId));
   const sources = AgentSessionSource.literals.filter((source) =>
     providers?.some((provider) => provider.enabled && provider.driver === source),
   );

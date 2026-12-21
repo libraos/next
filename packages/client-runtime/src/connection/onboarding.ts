@@ -83,7 +83,7 @@ export interface SshConnectionInput {
 
 export interface DirectPairingInput {
   readonly environmentId: EnvironmentId;
-  /** A route T3 Connect found (`isRelayLearnedRoute`). */
+  /** A route hosted relay found (`isRelayLearnedRoute`). */
   readonly routeId: string;
 }
 
@@ -116,9 +116,9 @@ export class ConnectionOnboarding extends Context.Service<
       ConnectionAttemptError | Persistence.ConnectionPersistenceError
     >;
     /**
-     * Pairs this device with an address T3 Connect found, using a code the host mints over the
+     * Pairs this device with an address hosted relay found, using a code the host mints over the
      * live Connect session and binds to this device's key. The host lists the new session like
-     * any paired device; a T3 Connect sign-out removes it from this device.
+     * any paired device; a hosted relay sign-out removes it from this device.
      */
     readonly pairDirectly: (
       input: DirectPairingInput,
@@ -173,7 +173,7 @@ function differentMachineError(label: string) {
   });
 }
 
-export const preparePairingRegistration = Effect.fn(
+const preparePairingRegistration = Effect.fn(
   "clientRuntime.connection.onboarding.preparePairingRegistration",
 )(function* (
   input: PairingConnectionInput,

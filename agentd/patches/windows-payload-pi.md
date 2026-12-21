@@ -9,8 +9,8 @@ or are dropped, along with ffi-rs's ia32 addon, which never loads on an x64 or a
 
 ## Upstream files changed
 
-- `scripts/build-desktop-artifact.ts`: the sidecar unpacks only `.dll` and `.exe` plus PE `.node`
+- `scripts/build-desktop-artifact.ts`: the sidecar unpacks only `.dll` and `.exe` plus PE `.node`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   files. The other-architecture `prebuilds/win32-*` ignore covers every package, not only node-pty.
   The sidecar and the app both leave out `@yuuang/ffi-rs-win32-ia32-msvc`.
-- `scripts/build-desktop-artifact.test.ts`: the architecture packing test covers Pi's prebuilds,
+- `scripts/build-desktop-artifact.test.ts`: the architecture packing test covers Pi's prebuilds, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   the WebAssembly `.so` and the ia32 addon.

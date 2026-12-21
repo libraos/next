@@ -5,14 +5,14 @@
 - `apps/server/src/provider/ModelManifest.ts`: no hourly fetch from `raw.githubusercontent.com/pingdotgg`; the bundled manifest is used unless `T3CODE_MODEL_MANIFEST_URL` is set.
 - `apps/server/src/provider/ModelManifest.test.ts`: fetch tests set the URL; one row asserts no fetch without it.
 - `apps/web/src/components/GitHubStarPrompt.tsx`, `GitHubStarPrompt.test.ts`: removed the star prompt (it called the server to check and star `pingdotgg/t3code`).
-- `apps/web/src/components/chat/useComposerSend.ts`: removed the call to the star prompt (2 lines). The `checkStarred`/`star` RPCs stay so this patch stays small.
-- `apps/web/package.json`, `pnpm-lock.yaml`: drop `canvas-confetti` and its types, used only by the removed star prompt.
+- `apps/web/src/components/chat/useComposerSend.ts`: removed the call to the star prompt (2 lines). The `checkStarred`/`star` RPCs stay so this patch stays small. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/package.json`, `pnpm-lock.yaml`: drop `canvas-confetti` and its types, used only by the removed star prompt. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/triage/triagePrompt.ts`: no default upstream repository. `T3CODE_TRIAGE_REPOSITORY` names it; the context file's Repo line says "none configured" otherwise, and the playbook tells the agent to stay local then.
 - `.github/triage/PLAYBOOK.md`: kept byte-identical to the playbook in `triagePrompt.ts`, which a test requires (outside Owns; generated from the TS text).
-- `apps/server/src/triage/TriageService.ts`: the source clone uses the configured repository and runs no git without one.
-- `apps/server/src/triage/triageSession.ts`: passes the configured repository into the context file (1 line plus import; outside Owns, needed because `t3 triage` in `cli/` writes the same file).
-- `apps/server/src/triage/TriageService.test.ts`: tests set a repository; one case asserts no git and "none configured" without it.
-- `apps/server/src/cloud/publicConfig.ts`: unchanged. Relay tracing resolves to `null` unless URL, dataset and token are all set (build defines in `apps/server/vite.config.ts` default to `""`), so nothing is sent when they are unset. Same for the relay URL and Clerk keys.
+- `apps/server/src/triage/TriageService.ts`: the source clone uses the configured repository and runs no git without one. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/triage/triageSession.ts`: passes the configured repository into the context file (1 line plus import; outside Owns, needed because `t3 triage` in `cli/` writes the same file). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/triage/TriageService.test.ts`: tests set a repository; one case asserts no git and "none configured" without it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cloud/publicConfig.ts`: unchanged. Relay tracing resolves to `null` unless URL, dataset and token are all set (build defines in `apps/server/vite.config.ts` default to `""`), so nothing is sent when they are unset. Same for the relay URL and Clerk keys. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/telemetry.md`, `docs/user/faq.md`, `docs/internals/product-analytics.md`, `docs/internals/model-manifest.md`: say analytics and the remote manifest are off unless configured.
 - `agentd/design/outbound.md`: new, the outbound endpoints that remain.
 

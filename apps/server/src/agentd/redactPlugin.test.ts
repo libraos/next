@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs the plugin's Python hook as the host would.
+// oxlint-disable effecttsgo/node-builtin-import -- runs the plugin's Python hook as the host would.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

@@ -3,9 +3,9 @@
 Upstream files changed:
 
 - `apps/web/src/routeTree.gen.ts` — regenerate the route tree with `/agentd`.
-- `apps/web/src/components/sidebar/mainAppLocation.ts` — treat AgentD like the Usage modal and preserve its return location.
-- `apps/web/src/components/sidebar/SidebarChrome.tsx` — add AgentD to the sidebar footer.
-- `apps/web/src/components/CommandPalette.tsx` — add the searchable Open AgentD action.
+- `apps/web/src/components/sidebar/mainAppLocation.ts` — treat AgentD like the Usage modal and preserve its return location. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — add AgentD to the sidebar footer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/CommandPalette.tsx` — add the searchable Open AgentD action. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 New fork files: `apps/web/src/routes/_chat.agentd.tsx` and the `AgentdPage*` files under `apps/web/src/components/agentd/`.
 

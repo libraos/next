@@ -21,12 +21,12 @@ read neither. The summary leaves out the local default's dollars on that path.
 New files: `apps/server/src/agentd/agentdCloudEstimate.ts`,
 `apps/web/src/components/agentd/CloudTaskCost.tsx`.
 
-- `apps/server/src/auth/RpcAuthorization.ts` — the estimate is a read, like the repository list.
-- `apps/server/src/auth/RpcAuthorization.test.ts` — verify the estimate's read scope.
-- `apps/server/src/observability/RpcInstrumentation.ts` — attribute the estimate to AgentD.
-- `apps/server/src/ws.ts` — route the estimate to the Engine bridge.
+- `apps/server/src/auth/RpcAuthorization.ts` — the estimate is a read, like the repository list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.test.ts` — verify the estimate's read scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — attribute the estimate to AgentD. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — route the estimate to the Engine bridge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/agentd.ts` — the estimate's wire shape, and `cost_url` / `costUrl` on a cloud job.
-- `packages/contracts/src/rpc.ts` — register the estimate RPC.
+- `packages/contracts/src/rpc.ts` — register the estimate RPC. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts` — the estimate's query atom family.
-- `apps/web/src/i18n/translations/*.json` — the new copy in every language.
+- `apps/web/src/i18n/translations/*.json` — the new copy in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` — the cap and estimate before a cloud Start, and View cost.

@@ -34,17 +34,17 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `packages/contracts/src/rpc.ts` — The four `agentd.hostedKnowledge*` methods, their RPCs and their entries in `WsRpcGroup`.
-- `packages/contracts/src/index.ts` — Exports the new contracts file.
-- `packages/contracts/src/clientRpcPermissions.ts` — Preview, connect and disconnect need maintain access.
-- `apps/server/src/auth/RpcAuthorization.ts` — The status needs read access.
-- `apps/server/src/observability/RpcInstrumentation.ts` — The four methods counted under `agentd`.
-- `apps/server/src/ws.ts` — Their handlers.
-- `apps/server/src/ws.test.ts` — A mock of the new service in the test layer.
-- `apps/server/src/server.ts` — The HostedKnowledge layer in the agentd layers.
-- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — The row below the LibraOS card.
-- `apps/web/src/i18n/translations/*.json` — 38 new strings (`vp run i18n:generate`), English values in every locale.
-- `apps/mobile/src/i18n/translations/*.json` — 10 new phone strings (`vp run i18n:generate`), English values in every locale.
+- `packages/contracts/src/rpc.ts` — The four `agentd.hostedKnowledge*` methods, their RPCs and their entries in `WsRpcGroup`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/index.ts` — Exports the new contracts file. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Preview, connect and disconnect need maintain access. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts` — The status needs read access. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — The four methods counted under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Their handlers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts` — A mock of the new service in the test layer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — The HostedKnowledge layer in the agentd layers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/ProviderSettingsPanel.tsx` — The row below the LibraOS card. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — 38 new strings (`vp run i18n:generate`), English values in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/i18n/translations/*.json` — 10 new phone strings (`vp run i18n:generate`), English values in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md`, `docs/user/customize.md` — The hosted knowledge base and where it is.
 
 Not done:

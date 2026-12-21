@@ -1,10 +1,10 @@
 # Workspace UI fixes from the end-to-end test (libraos/core#1834)
 
-- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceTask`, one workspace task's details.
-- `apps/server/src/ws.ts`: route the method to the agentd bridge, and tell `AgentdWorkspaceSessions` whether the session is this computer's desktop app (`desktop-bootstrap`), the only client given the dash's one-time link.
-- `apps/server/src/auth/RpcAuthorization.ts`: `agentd.workspaceTask` is a read, like `agentd.workspaceTasks`.
-- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
-- `apps/web/src/i18n/translations/*.json`: the copy below.
+- `packages/contracts/src/rpc.ts`: declare `agentd.workspaceTask`, one workspace task's details. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: route the method to the agentd bridge, and tell `AgentdWorkspaceSessions` whether the session is this computer's desktop app (`desktop-bootstrap`), the only client given the dash's one-time link. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: `agentd.workspaceTask` is a read, like `agentd.workspaceTasks`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the copy below. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Only checks of this machine's Engine itself (binary, config, ledger) stop a task bound for a workspace or Cloud Workers, chosen or as Automatic predicts it; its worker tools, sign-ins and limits are for local workers. A blocked Start names what it waits for beside the button, a failing check by its own text, never its id. With Run on set to a workspace, the dialog leaves out this machine's model prices, local worker count and sign-in hints, and Run on shows Cloud Workers disabled, with the reason, until they are set up here.
 

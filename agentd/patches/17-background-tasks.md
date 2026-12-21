@@ -1,10 +1,10 @@
 # 17: Background tasks pane
 
-- `apps/web/src/components/agentd/BackgroundTasksPane.tsx` — show the scoped environment's agentd task counts, session commands, and distinct list states in the existing tab.
-- `apps/web/src/components/agentd/BackgroundTaskCard.tsx` — share an expandable row layout for agentd and session work.
+- `apps/web/src/components/agentd/BackgroundTasksPane.tsx` — show the scoped environment's agentd task counts, session commands, and distinct list states in the existing tab. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/agentd/BackgroundTaskCard.tsx` — share an expandable row layout for agentd and session work. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/AgentdBackgroundTaskRow.tsx` — show detail fields, elapsed time and verdict, and gate Stop on confirmation and the destination environment's permission.
 - `apps/web/src/components/agentd/AgentdTaskOutput.tsx` — subscribe on expansion and follow the log tail without interrupting someone reading earlier output.
-- `apps/web/src/components/agentd/SessionBackgroundTaskRow.tsx` — show the session's own work first and reuse the existing command output view.
+- `apps/web/src/components/agentd/SessionBackgroundTaskRow.tsx` — show the session's own work first and reuse the existing command output view. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/backgroundTasks.logic.ts` — classify the CLI's rows and translate its worker states and check verdicts into short labels.
 - `apps/web/src/components/agentd/backgroundTasks.logic.test.ts` — cover lifecycle and verdict wording against hand-written cases.
 - `apps/web/src/components/agentd/BackgroundTasksPane.browser.test.tsx` — exercise details, streaming output layout and the real confirmation dialog with bridge fixtures.

@@ -65,7 +65,8 @@ export const showsTeamSpend = (row: Pick<LibraosTeamSummaryRow, "role">): boolea
 
 /**
  * Whether the person may open a new team: Console's `can_open_team` on All teams (libraos/cloud#877),
- * else its rule read from the account in use: their own, as its owner, on Team and paid up.
+ * else its rule read from the account in use: their own, as its owner, on Team and paid up. The app
+ * names a Team account on Enterprise so (cloud#903), and Enterprise keeps Team's features.
  */
 export function canOpenTeam(
   current: Pick<LibraosTeamAccount, "group" | "role" | "plan" | "status"> | null,
@@ -76,7 +77,7 @@ export function canOpenTeam(
     current !== null &&
     current.group === "own" &&
     current.role === "owner" &&
-    /\bteams?\b/i.test(current.plan) &&
+    /\b(teams?|enterprise)\b/i.test(current.plan) &&
     current.status !== "payment_failed"
   );
 }

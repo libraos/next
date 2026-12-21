@@ -13,8 +13,11 @@ Windows payload is 106 files and the limit is 108.
 The `v0.7.0` tag build after the 2026-12-09 sync failed the same way with 143 files: only
 `resources/server-compile-cache` grew, from 40 entries in `v0.6.4` to 76. The limit is now 145.
 
+The first preview after the 2026-12-20 sync failed the same way with 342 files: only
+`resources/server-compile-cache` grew, to 268 entries. The limit is now 360.
+
 ## Upstream files changed
 
-- `scripts/build-desktop-artifact.ts`: the app's `files` leave out `apps/desktop/{resources,prod-resources}/resource-monitor`;
-  the Windows file limit is 145, with a comment naming the compile cache entries.
-- `scripts/build-desktop-artifact.test.ts`: a test that the resource monitor ships only as an extra resource.
+- `scripts/build-desktop-artifact.ts`: the app's `files` leave out `apps/desktop/{resources,prod-resources}/resource-monitor`; See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  the Windows file limit is 360, with a comment naming the compile cache entries.
+- `scripts/build-desktop-artifact.test.ts`: a test that the resource monitor ships only as an extra resource. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

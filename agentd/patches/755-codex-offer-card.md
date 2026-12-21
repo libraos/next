@@ -8,11 +8,11 @@ Codex CLI runs in Code Mode: each tool call is a line of a JavaScript `exec` scr
 
 ## Upstream files changed
 
-- `packages/shared/src/toolOutput.ts`: keep the offer a `tools_more` call or a Code Mode script carries on the compacted output; `agentdHandoffFromToolItem` reads those tools too.
-- `apps/server/src/server.ts`: give `ThreadTasks` the project store, for a thread's folder.
-- `apps/web/src/components/chat/MessagesTimeline.logic.ts`: mark an assistant reply `handedOff` when its turn has a task card.
-- `apps/web/src/components/chat/TimelineAssistantRows.tsx`: no work-left offer under a reply marked `handedOff`.
-- `apps/web/src/components/chat/MessagesTimeline.logic.test.ts`, `apps/web/src/session-logic.test.ts`: the mark, and a script's card.
+- `packages/shared/src/toolOutput.ts`: keep the offer a `tools_more` call or a Code Mode script carries on the compacted output; `agentdHandoffFromToolItem` reads those tools too. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: give `ThreadTasks` the project store, for a thread's folder. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.logic.ts`: mark an assistant reply `handedOff` when its turn has a task card. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/TimelineAssistantRows.tsx`: no work-left offer under a reply marked `handedOff`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.logic.test.ts`, `apps/web/src/session-logic.test.ts`: the mark, and a script's card. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md`: a card can be missing while two sessions work in one folder.
 
 Ours: `packages/shared/src/agentdHandoffOffer.ts` (and test), `packages/contracts/src/agentd.ts` (`from` and `origin` on a list row), `apps/server/src/agentd/AgentdBridge.ts` (`recentHandoffs`), `apps/server/src/agentd/ThreadTasks.ts` (and tests).

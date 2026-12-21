@@ -17,6 +17,8 @@ const unavailable = () =>
 const noTasks = { tasks: [] };
 const layerDisabled = Layer.succeed(ScheduledTaskService.ScheduledTaskService, {
   list: Effect.fn("ScheduledTaskProfile.list")(() => Effect.succeed(noTasks)),
+  find: Effect.fn("ScheduledTaskProfile.find")(() => Effect.succeed(null)),
+  findSettled: Effect.fn("ScheduledTaskProfile.findSettled")(() => Effect.succeed(null)),
   subscribeList: () => Stream.succeed(noTasks),
   upsert: unavailable,
   setEnabled: unavailable,

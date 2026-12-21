@@ -526,9 +526,22 @@ function RefusalText({ error }: { readonly error: AgentdWorkspaceError }): React
     case "too_many_computers":
     case "revoke_stuck":
       return <WithComputersLink message={error.message} />;
+    case "gateway_key_left":
+      return <WithApiKeysLink message={error.message} />;
     default:
       return error.message;
   }
+}
+
+/** LibraOS Console's page for revoking a key, after the reason it is needed. */
+function WithApiKeysLink({ message }: { readonly message: string }) {
+  const gt = useGT();
+  return (
+    <>
+      {message}{" "}
+      <ExternalLink href={libraosConsoleUrl("/api-keys")}>{gt`Open API keys`}</ExternalLink>
+    </>
+  );
 }
 
 /** LibraOS's own page for removing a computer, after the reason it is needed. */

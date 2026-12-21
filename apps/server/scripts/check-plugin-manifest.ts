@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a command-line check that reads a folder's files.
+// oxlint-disable effecttsgo/node-builtin-import -- a command-line check that reads a folder's files.
 // The body of scripts/check-plugin-manifest.ts: the parser the app uses on install, over a folder.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

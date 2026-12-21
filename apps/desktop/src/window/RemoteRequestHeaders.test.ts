@@ -9,6 +9,7 @@ const packagedPolicy: MainWindowRequestHeaderPolicy = {
   desktopOrigin: "t3code://app",
   mainWebContentsId: 42,
   clerkFrontendApiHostname: "clerk.t3.codes",
+  preserveOriginFor: ["https://console.libraos.com"],
   isDevelopment: false,
 };
 
@@ -68,6 +69,36 @@ describe("RemoteRequestHeaders", () => {
       });
       assert.isUndefined(headers);
     }
+  });
+
+  it("keeps Origin for the LibraOS Console, which sends CORS headers only when Origin is present", () => {
+    const requestHeaders = {
+      Origin: "t3code://app",
+      "Sec-Fetch-Mode": "cors",
+      "Content-Type": "application/x-www-form-urlencoded",
+    };
+    for (const url of [
+      "https://console.libraos.com/v1/device/code",
+      "https://Console.LibraOS.com./v1/device/token",
+    ]) {
+      assert.isUndefined(
+        stripDesktopOriginHeaders(packagedPolicy, {
+          url,
+          webContentsId: 42,
+          frame: { parent: null },
+          requestHeaders,
+        }),
+      );
+    }
+    assert.deepEqual(
+      stripDesktopOriginHeaders(packagedPolicy, {
+        url: "https://console.libraos.com.evil.example/v1/device/code",
+        webContentsId: 42,
+        frame: { parent: null },
+        requestHeaders,
+      }),
+      { "Content-Type": "application/x-www-form-urlencoded" },
+    );
   });
 
   it("never touches sandboxed iframes (Origin: null), subframes, or other webContents", () => {

@@ -18,7 +18,7 @@ Ours (no upstream counterpart):
 - `packages/contracts/src/agentd.ts` — `cloud.gateway` on a cloud task's input.
 - `apps/server/src/agentd/agentdCommands.ts` — the `--model-endpoint` flags in place of the key-file flags.
 - `apps/server/src/agentd/agentdCloud.ts`, `AgentdBridge.ts` (+ test) — the endpoint feature check, the newer-Engine message and the gateway's refusals.
-- `apps/server/src/agentd/agentdCloudSubmissions.ts` — the gateway in the fingerprint.
+- `apps/server/src/agentd/agentdCloudSubmissions.ts` — the gateway in the fingerprint. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/workerGatewaySetting.ts` (+ test) — `cloudGatewayReader`: the gateway's endpoint and key file, or why a cloud task can't use it.
 - `apps/server/src/agentd/cloudFailure.ts` (+ test) — Engine's endpoint refusals in plain words.
 - `apps/web/src/components/agentd/startTask.logic.ts` (+ test), `StartTaskCloud.tsx`, `taskPlan.tsx` (+ `StartTaskDialog.browser.test.tsx`) — **Your gateway** in Model access, its refusals, and the Start problem.
@@ -36,13 +36,13 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/server/src/ws.ts` — `agentdStartTask` resolves the task's custom gateway and hands its endpoint to the bridge.
-- `apps/web/src/components/workflows/WorkflowDefinitionEditor.tsx` — shows `ScheduledRunsNote` under the files' heading.
-- `apps/web/src/i18n/translations/*.json` — 18 new strings (`vp run i18n:generate`), translated in every locale; six replaced ones dropped. Part 1: 11 more for **Your gateway**, translated in every locale.
+- `apps/server/src/ws.ts` — `agentdStartTask` resolves the task's custom gateway and hands its endpoint to the bridge. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/workflows/WorkflowDefinitionEditor.tsx` — shows `ScheduledRunsNote` under the files' heading. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — 18 new strings (`vp run i18n:generate`), translated in every locale; six replaced ones dropped. Part 1: 11 more for **Your gateway**, translated in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — the LibraOS row describes the account; a rejected key affects only the Gateway's models.
-- `docs/user/remote-access.md` — Phone page when signed out and when no code can be made.
+- `docs/user/remote-access.md` — Phone page when signed out and when no code can be made. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` — Cloud Workers and workspaces ask for the account when signed out; a custom gateway's session starts its cloud task on **Your gateway**.
-- `docs/user/workflows.md` — triggered runs start only while this computer is on.
+- `docs/user/workflows.md` — triggered runs start only while this computer is on. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Surfaces:
 

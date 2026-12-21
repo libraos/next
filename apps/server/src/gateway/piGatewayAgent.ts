@@ -13,7 +13,7 @@ import {
   readFirstRunChoice,
   writeFirstRunChoice,
 } from "./firstRunChoice.ts";
-import { piGatewayFiles, type PiGatewayTarget } from "./gatewaySetup.ts";
+import { piGatewayFiles, type PiGatewayTarget, pointPiGatewayModels } from "./gatewaySetup.ts";
 
 // A gateway's Pi agent reads its models.json and settings.json from a directory the server owns,
 // one per instance, so neither ~/.pi nor the user's own Pi instance is touched.
@@ -41,6 +41,23 @@ export const writePiGatewayAgentDir = Effect.fn("PiGatewayAgent.write")(function
       .pipe(Effect.andThen(fs.rename(`${file}.tmp`, file)));
   yield* replace(path.join(dir, "models.json"), files.models);
   yield* replace(settingsFile, files.settings);
+});
+
+/** Points the gateway's provider in models.json at `target.base`, when it names another. */
+export const pointPiGatewayAgentDir = Effect.fn("PiGatewayAgent.point")(function* (
+  dir: string,
+  target: PiGatewayTarget,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(dir, "models.json");
+  const current = yield* fs.readFileString(file).pipe(Effect.option);
+  if (Option.isNone(current)) return;
+  const pointed = pointPiGatewayModels(current.value, target);
+  if (pointed === undefined) return;
+  yield* fs
+    .writeFileString(`${file}.tmp`, pointed, { mode: 0o600 })
+    .pipe(Effect.andThen(fs.rename(`${file}.tmp`, file)));
 });
 
 export const removePiGatewayAgentDir = Effect.fn("PiGatewayAgent.remove")(function* (dir: string) {

@@ -18,6 +18,6 @@ Engine's search fails.
 Release review of next#412: a repository still being typed in the field stays in view and holds
 Start when the list comes back, until Enter, leaving it or **Use** commits it.
 
-- `apps/web/src/i18n/translations/*.json` — the picker's new text in every language.
+- `apps/web/src/i18n/translations/*.json` — the picker's new text in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts` — a server without the list RPC reads as outdated.
 - `docs/user/workers.md` — typing a repository, checkouts without a GitHub origin, the check.

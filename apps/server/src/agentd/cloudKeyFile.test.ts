@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- mkfifo once, for a named pipe fixture.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- mkfifo once, for a named pipe fixture.
 import * as NodeChildProcess from "node:child_process";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";

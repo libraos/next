@@ -4,7 +4,7 @@ import type {
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
 } from "@t3tools/contracts";
-import { mFallback, msg, plural, part, type Msg, num } from "gt-i18n";
+import { mSource, msg, plural, part, type Msg, num } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -14,6 +14,7 @@ import {
   type LibraosCopy,
   type LimitPresentations,
   providersWithLimits,
+  providersWithoutUsageData,
   type ResetCreditChoice,
   resetCountdown,
   unshownFailedHubAccounts,
@@ -41,7 +42,7 @@ const CURSOR_USAGE_WINDOW_COPY: Readonly<
 };
 
 /** English unless a resolver is given; numbers are grouped for the resolver's locale. */
-export function libraosCopy(resolve: M = mFallback): LibraosCopy {
+export function libraosCopy(resolve: M = mSource): LibraosCopy {
   return {
     windowLabel: resolve(msg({ context: "LibraOS monthly plan allowance" })`Worker minutes`),
     minutesLeft: (left, included) =>
@@ -52,7 +53,7 @@ export function libraosCopy(resolve: M = mFallback): LibraosCopy {
 }
 
 /** @public */
-export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M = mFallback) {
+export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M = mSource) {
   const details = cursorUsageWindowDetailsBase(id, pool);
   const copy = CURSOR_USAGE_WINDOW_COPY[id];
   if (!details || !copy) return details;
@@ -64,10 +65,7 @@ export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M
 }
 
 /** @public */
-export function collectExternalUsageLinks(
-  presentations: LimitPresentations,
-  resolve: M = mFallback,
-) {
+export function collectExternalUsageLinks(presentations: LimitPresentations, resolve: M = mSource) {
   return collectExternalUsageLinksWith(presentations, (provider, environment) =>
     resolve(msg`${{ provider }} on ${{ environment }}`),
   );
@@ -76,7 +74,7 @@ export function collectExternalUsageLinks(
 /** @public */
 export function limitsNotice(
   limits: ServerProviderUsageLimits,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (limits.needsUsageAccess) {
     return resolve(msg("Allow usage access to show this agent's limits."));
@@ -93,7 +91,7 @@ export function limitsNotice(
 /** @public */
 export function collectLimitNotices(
   presentations: LimitPresentations,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): readonly string[] {
   const label = (environmentLabel: string, subject: string) =>
     presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
@@ -143,15 +141,28 @@ export function collectLimitNotices(
   return [...notices];
 }
 
+/** @public One line per signed-in agent that reports no usage limits; nothing is estimated for it. */
+export function collectUnavailableUsageNotes(
+  presentations: LimitPresentations,
+  resolve: M = mSource,
+): readonly string[] {
+  const notes = providersWithoutUsageData(presentations).map(({ environmentLabel, name }) => {
+    const agent = presentations.size > 1 ? `${environmentLabel} · ${name}` : name;
+    return resolve(msg`${{ agent }}: Usage limits unavailable. This agent does not report them.`);
+  });
+  return [...new Set(notes)];
+}
+
 /** @public */
-export function formatDuration(ms: number, resolve: M = mFallback): string {
+export function formatDuration(ms: number, resolve: M = mSource): string {
   const remaining = Math.max(0, ms);
   const days = Math.floor(remaining / DAY);
   const hours = Math.floor((remaining % DAY) / HOUR);
   const minutes = Math.floor((remaining % HOUR) / MINUTE);
   if (days > 0) return resolve(msg`${{ days }}d ${{ hours }}h`);
   if (hours > 0) return resolve(msg`${{ hours }}h ${{ minutes }}m`);
-  return resolve(msg`${{ minutes }}m`);
+  // Time still left under a minute counts as a minute, so a countdown never reads "0m" early.
+  return resolve(msg`${{ minutes: remaining > 0 ? Math.max(1, minutes) : 0 }}m`);
 }
 
 /** @public */
@@ -160,7 +171,7 @@ export function resetCreditChoices(
   input: ProviderConsumeResetCreditInput,
   now: number,
   compact = false,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<ResetCreditChoice> {
   const expiresIn = (at: string | undefined) =>
     at ? formatDuration(Date.parse(at) - now, resolve) : null;
@@ -234,7 +245,7 @@ export function resetCreditChoices(
 export function formatResetsIn(
   window: ServerProviderUsageWindow,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   style: "full" | "in" | "refill" = "full",
 ): string | null {
   const countdown = resetCountdown(window, now);

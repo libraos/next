@@ -21,6 +21,7 @@ import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { agentdEnvironment } from "../../lib/agentdState";
 import { openLibraosSignInPage } from "../../lib/libraosGatewayState";
+import { markCloudMachine } from "./cloudMachines";
 
 export type WorkspaceRoute = ReturnType<typeof workspaceRoute>;
 
@@ -106,6 +107,8 @@ export async function connectWorkspaceMachine(input: {
       error: answer?.kind === "error" ? answer.error : unansweredWorkspaceError(),
     };
   const registered = EnvironmentId.make(answer.environmentId);
+  // Before pairing, so the new machine is named for its workspace from its first render.
+  markCloudMachine(registered, input.name);
   const route = workspaceRoute(
     answer.environmentId,
     readRelayRouteFromUrl(answer.pairingUrl)?.hostId,

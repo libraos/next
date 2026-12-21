@@ -11,7 +11,7 @@ Files:
 - `apps/web/src/components/agentd/agentdVisibility.logic.test.ts`: when the step shows and when it does not.
 - `apps/web/src/components/agentd/AgentdSetupDialog.tsx`: the link step, `openAgentdLinkDialog`.
 - `apps/web/src/components/agentd/AgentdIndicator.tsx`: "Link account" in the shared status lines.
-- `apps/web/src/i18n/translations/*.json`: new strings; zh translated, other locales in English until translated.
+- `apps/web/src/i18n/translations/*.json`: new strings; zh translated, other locales in English until translated. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not verified:
 

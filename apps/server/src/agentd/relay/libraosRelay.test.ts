@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a computer signed in to LibraOS, the test relay standing in for the Console, and a browser, on real sockets.
+// oxlint-disable effecttsgo/node-builtin-import -- a computer signed in to LibraOS, the test relay standing in for the Console, and a browser, on real sockets.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";

@@ -11,21 +11,21 @@ Ours (no upstream counterpart):
 - `apps/web/src/lib/customGatewayState.ts`, `apps/web/src/components/onboarding/CustomGatewayForm.tsx`, `CustomGatewayList.tsx` — Form and "Your gateways" list.
 - `apps/web/src/lib/libraosGatewayState.ts` — Export `useGatewayEnvironment` so both gateways resolve the same environment.
 - `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx` — Enable Custom endpoint; open the form and show the list.
-- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — Custom endpoint is now enabled and opens the form.
+- `apps/web/src/components/onboarding/WelcomePage.import.browser.test.tsx` — Custom endpoint is now enabled and opens the form. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Upstream files:
 
-- `packages/contracts/src/settings.ts` — `customGateways` server setting (default `[]`); patch field kept out of `ClientServerSettingsPatch` and counted as a provider change.
-- `packages/contracts/src/rpc.ts` — Five `customGateway.*` WS methods.
-- `packages/contracts/src/clientRpcPermissions.ts` — Add/rename/remove/refresh need `environment:maintain`, as the LibraOS Gateway connect does.
-- `packages/contracts/src/index.ts` — Export the new contract.
-- `apps/server/src/auth/RpcAuthorization.ts` — `customGateway.list` needs `orchestration:read`, as `libraosGateway.status` does.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Span group for the new methods.
-- `apps/server/src/ws.ts` — Handlers; a provider Refresh on a `gw-<id>-*` instance also refreshes that gateway's models.
-- `apps/server/src/ws.test.ts` — Mock the new service in the RPC layer.
-- `apps/server/src/server.ts` — Provide the CustomGateway layer.
-- `apps/server/src/provider/ProviderRegistry.ts`, `apps/server/src/provider/providerStatusCache.ts` — Treat custom gateway instances like LibraOS Gateway ones: a model missing from the gateway's list is gone, not kept from cache.
-- `apps/web/src/i18n/translations/*.json` — New strings in every locale.
+- `packages/contracts/src/settings.ts` — `customGateways` server setting (default `[]`); patch field kept out of `ClientServerSettingsPatch` and counted as a provider change. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts` — Five `customGateway.*` WS methods. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Add/rename/remove/refresh need `environment:maintain`, as the LibraOS Gateway connect does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/index.ts` — Export the new contract. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts` — `customGateway.list` needs `orchestration:read`, as `libraosGateway.status` does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Span group for the new methods. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Handlers; a provider Refresh on a `gw-<id>-*` instance also refreshes that gateway's models. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts` — Mock the new service in the RPC layer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — Provide the CustomGateway layer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/provider/ProviderRegistry.ts`, `apps/server/src/provider/providerStatusCache.ts` — Treat custom gateway instances like LibraOS Gateway ones: a model missing from the gateway's list is gone, not kept from cache. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — New strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Keys: kept in the server secret store and in instance variables marked `sensitive`; clients see only `hasKey`. Error text from the gateway is redacted of the key itself and of `sk-`/`lk-`/Bearer shapes. No key means no key variable, no Codex `env_key` and no opencode `apiKey`. An Anthropic-format gateway needs a key: without one, Claude Code would send the person's own Claude login to it.
 

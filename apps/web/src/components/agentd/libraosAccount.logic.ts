@@ -1,5 +1,6 @@
 import {
   isLibraosGatewayInstanceId,
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
   libraosMemberCredits,
   type LibraosGatewayAccount,
   type LibraosGatewayCredits,
@@ -163,19 +164,22 @@ export function libraosPlansList(plans: Read<LibraosGatewayPlans>): LibraosPlans
 
 /**
  * The built-in Gateway's agents that are ready, by name, and whether any other agent is: those keep
- * their own sign-in and billing.
+ * their own sign-in and billing. `bundledOnly` names only the bundled Pi, for setup that must not
+ * mention a coding agent.
  */
 export function libraosReadyAgents(
   providers: ReadonlyArray<ServerProvider> | null | undefined,
   settings: Parameters<typeof welcomeAgentState>[1],
   nameOf: (provider: ServerProvider) => string,
+  bundledOnly = false,
 ) {
   const gateway: string[] = [];
   let othersReady = false;
   for (const provider of providers ?? []) {
     if (welcomeAgentState(provider, settings) !== "ready") continue;
-    if (isLibraosGatewayInstanceId(provider.instanceId)) gateway.push(nameOf(provider));
-    else othersReady = true;
+    if (!isLibraosGatewayInstanceId(provider.instanceId)) othersReady = true;
+    else if (!bundledOnly || provider.instanceId === LIBRAOS_GATEWAY_INSTANCE_IDS.pi)
+      gateway.push(nameOf(provider));
   }
   return { gateway: gateway.toSorted((a, b) => a.localeCompare(b)), othersReady };
 }

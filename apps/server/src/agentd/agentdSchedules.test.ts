@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Reads the MCP toolkits' sources to show none reaches the schedule action.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the MCP toolkits' sources to show none reaches the schedule action.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeFS from "node:fs";
 
@@ -298,10 +298,43 @@ describe("scheduleActionOf", () => {
         ok(`warning: ledger migrated\n${JSON.stringify({ next_due: "2026-12-16T08:00:00Z" })}`),
       ),
     ).toEqual({ kind: "done", nextDue: "2026-12-16T08:00:00Z" });
-    expect(scheduleActionOf(ok("", "error: no Engine schedule deps-weekly\n", 1))).toEqual({
+    expect(scheduleActionOf(ok("", "error: the ledger is locked\n", 1))).toEqual({
       kind: "error",
-      message: "no Engine schedule deps-weekly",
+      message: "the ledger is locked",
     });
+  });
+
+  it("says Engine's known refusals in plain words with a next step", () => {
+    // Engine's words (internal/agentd/schedule_engine.go, libraos/core#1999).
+    const said = (stderr: string) => {
+      const result = scheduleActionOf(ok("", `error: ${stderr}\n`, 1));
+      return result.kind === "error" ? result.message : result.kind;
+    };
+    expect(said("no Engine schedule deps-weekly")).toMatch(/^LibraOS Engine no longer has this/);
+    expect(
+      said(
+        "Engine schedule deps-weekly has a run still open (handoff hof-0123456789); one run at a time",
+      ),
+    ).toMatch(/has a run still going\. Wait for it to finish/);
+    expect(said("Engine schedule deps-weekly is enabled already; nothing was changed")).toMatch(
+      /is on already/,
+    );
+    expect(said("Engine schedule deps-weekly is not enabled; an owner enables it first")).toMatch(
+      /is off, so it can’t run now\. Enable it first/,
+    );
+    expect(
+      said('Engine schedule deps-weekly: cron "0 0 31 2 *" never fires; nothing was enabled'),
+    ).toMatch(/never comes round/);
+    expect(said("only an owner may enable, change or disable a schedule; ana is not one")).toMatch(
+      /only an owner of this project/,
+    );
+    for (const raw of ["no Engine schedule", "hof-0123456789", "cron", "ana is not one"])
+      for (const stderr of [
+        "no Engine schedule deps-weekly",
+        "Engine schedule deps-weekly has a run still open (handoff hof-0123456789); one run at a time",
+        "only an owner may enable, change or disable a schedule; ana is not one",
+      ])
+        expect(said(stderr)).not.toContain(raw);
   });
 
   it("says in plain words that Engine lets only a person enable, disable or run", () => {
@@ -777,6 +810,17 @@ describe("makeSchedules", () => {
         canDraft: false,
         schedules: [{ name: "nightly", source: "file", repo: "/home/ana/app" }],
       });
+      expect(calls).toContainEqual(["schedule", "list"]);
+    }),
+  );
+
+  it.effect("says an Engine without schedule list is too old", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const schedules = runner(calls, () =>
+        ok("", 'error: unknown subcommand "schedule"\nusage: …', 2),
+      );
+      expect(yield* schedules.list()).toEqual({ state: "engine-too-old" });
       expect(calls).toContainEqual(["schedule", "list"]);
     }),
   );

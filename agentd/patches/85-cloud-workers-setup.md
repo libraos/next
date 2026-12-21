@@ -12,16 +12,16 @@ libraos/agentd-core#935 part 2 and #952, with #954's ChatGPT plan. Ported in beh
 Files:
 
 - `packages/contracts/src/agentd.ts`: `subscription` in `AgentdCloudModelAccess`, `AgentdCloudPlan`, plan and files on the cloud input, `canConfigure` and `subscription` on the probe, a nullable probe `cwd`, `cloud.plan` on the task, `AgentdCloudConfigureInput` and `AgentdCloudConfigured`.
-- `packages/contracts/src/rpc.ts`: append `agentd.cloudConfigure` (upstream file).
-- `packages/contracts/src/clientRpcPermissions.ts`: its maintain scope (upstream file, one line).
+- `packages/contracts/src/rpc.ts`: append `agentd.cloudConfigure` (upstream file). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: its maintain scope (upstream file, one line). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/agentdCommands.ts`: `help cloud`, `cloud setup --key-file - --json`, `cloud subscription --json`, the three `config get` keys, the subscription flags on the offer.
 - `apps/server/src/agentd/agentdCloud.ts`: offer-help features, the `cloud setup` check, plan state, `cloudConfigure`, subscription checks and the named plan at submit.
-- `apps/server/src/agentd/agentdCloudSubmissions.ts`: plan and file in a subscription offer's fingerprint (LibraOS and BYOK digests unchanged).
+- `apps/server/src/agentd/agentdCloudSubmissions.ts`: plan and file in a subscription offer's fingerprint (LibraOS and BYOK digests unchanged). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/agentdJson.ts`: subscription and its plan on the task read.
 - `apps/server/src/agentd/cloudFailure.ts`: the reasons above.
 - `apps/server/src/agentd/AgentdBridge.ts`: pass the platform; append `cloudConfigure`.
-- `apps/server/src/ws.ts`: the thin handler (upstream file, one line).
-- `apps/server/src/observability/RpcInstrumentation.ts`: its span group (upstream file, one line).
+- `apps/server/src/ws.ts`: the thin handler (upstream file, one line). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: its span group (upstream file, one line). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdBridge.test.ts`: subscription argv for both plans, the plan state from either query, too old an agentd, the key on stdin only with its refusals and redaction, the plan on the task read.
 - `apps/server/src/agentd/cloudFailure.test.ts`: the ChatGPT rows and the new refusals.
 - `packages/client-runtime/src/state/agentd.ts`: the `cloudConfigure` command.
@@ -33,7 +33,7 @@ Files:
 - `apps/web/src/components/agentd/startTask.logic.ts` and its test: `cloudPlanProblem`, `defaultCloudPlan`, `modelAccessChoices`, the subscription problem.
 - `apps/web/src/components/agentd/AgentdBackgroundTaskRow.tsx`: the plan on cloud rows.
 - `apps/web/src/components/agentd/StartTaskDialog.browser.test.tsx`: paste, refusal and balance; the upgrade case; subscription with and without credentials; agentd too old for subscription and for ChatGPT.
-- `apps/web/src/i18n/translations/*.json`: regenerated; zh filled.
+- `apps/web/src/i18n/translations/*.json`: regenerated; zh filled. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not verified:
 

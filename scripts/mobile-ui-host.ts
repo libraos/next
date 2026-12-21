@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalFetch:off - a CLI that owns a server subprocess.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers, effecttsgo/global-fetch -- a CLI that owns a server subprocess.
 /**
  * The computer the mobile UI tests pair with: a scratch server with no LibraOS Engine.
  *   start --bind <addr> [--device-host <host>] [--base-dir <dir>]: one JSON line, then serves
