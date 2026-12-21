@@ -43,12 +43,6 @@ import {
 
 const scheduler = createAtomCommandScheduler();
 
-const status = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
-  label: "environment-data:libraos-gateway:status",
-  tag: WS_METHODS.libraosGatewayStatus,
-  staleTimeMs: 60_000,
-});
-
 const gatewayAgentsChecked = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
     libraosGatewayAgentsChecked(get(serverEnvironment.providersValueAtom(environmentId))),
@@ -56,14 +50,16 @@ const gatewayAgentsChecked = Atom.family((environmentId: EnvironmentId) =>
 );
 
 // A provider refresh can find the key refused or its models changed; the card and the picker
-// must not disagree until the status goes stale.
-const liveStatus = Atom.family((environmentId: EnvironmentId) => {
-  const query = status({ environmentId, input: {} });
-  return Atom.make((get) => {
-    get.subscribe(gatewayAgentsChecked(environmentId), () => get.refresh(query));
-    return get(query);
-  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:live-status:${environmentId}`));
+// must not disagree until the status goes stale. A refresh from a subscription in a reader's
+// builder rebuilt the reader inside the listener loop, which then ran forever.
+const status = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
+  label: "environment-data:libraos-gateway:status",
+  tag: WS_METHODS.libraosGatewayStatus,
+  staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => gatewayAgentsChecked(environmentId),
 });
+
+const liveStatus = (environmentId: EnvironmentId) => status({ environmentId, input: {} });
 
 const gatewayEnterprise = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
