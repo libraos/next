@@ -17,4 +17,5 @@ Upstream files changed:
 - `apps/server/src/provider/acp/AntigravityAcpSupport.ts` (+ test) — `offered`: a model the provider offers that agy does not list is set as an unlisted value.
 - `apps/server/src/orchestration-v2/Adapters/AntigravityAdapter.ts` — passes the snapshot's models as `offered`.
 - `packages/client-runtime/src/modelSearch.ts` (+ test) — a raw id's readable name is searched with the name's weight.
+- `apps/mobile/src/lib/modelOptions.ts` (+ test) — a custom gateway's Antigravity, now a gateway list, still accepts agy's default alias.
 - `apps/web/src/components/chat/ProviderModelPicker.browser.test.tsx` — a company gateway's Claude model offers only Claude Code from its Codex, and search finds it by its readable name.

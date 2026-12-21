@@ -596,8 +596,8 @@ describe("synchronized mobile model visibility", () => {
     });
   });
 
-  it("accepts Antigravity · LibraOS's default alias, as agy's own catalog names it", () => {
-    const instanceId = ProviderInstanceId.make("libraosAntigravity");
+  it.each(["libraosAntigravity", "gw-co-antigravity"])("accepts %s's default alias", (id) => {
+    const instanceId = ProviderInstanceId.make(id);
     const saved = { instanceId, model: "antigravity-default" };
     const gateway = {
       settings: {
