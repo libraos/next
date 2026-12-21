@@ -136,7 +136,7 @@ jobs:
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
-            release/LibraOS-Next-x86_64.AppImage
+            release/LibraOS-Next-*.AppImage
             release/LibraOS-Next-${{ needs.prepare.outputs.version }}-*.deb
             release/LibraOS-Next-*.blockmap
             release/latest*.yml
@@ -210,9 +210,14 @@ jobs:
           "release/LibraOS-Next-$VERSION-${{ matrix.arch }}.dmg"
           "release/LibraOS-Next-$VERSION-${{ matrix.arch }}.zip" 3NP2A75X35
       # electron-builder names both macOS arches' manifest latest-mac.yml; the release job merges them.
+      # A preview build has no manifest (it must never feed the updater); a release without one
+      # fails in SHA256SUMS.
       - name: Name the macOS x64 updater manifest
         if: matrix.arch == 'x64'
-        run: mv release/latest-mac.yml release/latest-mac-x64.yml
+        run: |
+          if [ -f release/latest-mac.yml ]; then
+            mv release/latest-mac.yml release/latest-mac-x64.yml
+          fi
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -331,6 +336,7 @@ jobs:
           merge-multiple: true
       # The updater reads one latest-mac.yml and picks the file for its arch.
       - name: Merge the macOS updater manifests
+        if: ${{ !contains(needs.prepare.outputs.version, '-preview.') }}
         run: |
           node scripts/merge-update-manifests.ts --platform mac \
             dist/latest-mac.yml dist/latest-mac-x64.yml dist/latest-mac.yml
@@ -340,13 +346,24 @@ jobs:
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           cd dist
-          for f in LibraOS-Next-x86_64.AppImage "LibraOS-Next-$VERSION-amd64.deb" \
+          # A preview build has no updater manifests and must not get any; without a feed its
+          # AppImage carries the version.
+          manifests="latest.yml latest-linux.yml latest-mac.yml"
+          appimage=LibraOS-Next-x86_64.AppImage
+          case "$VERSION" in *-preview.*)
+            manifests=
+            appimage="LibraOS-Next-$VERSION-x64.AppImage"
+            if ls latest*.yml >/dev/null 2>&1; then
+              echo "::error::a preview build has updater manifests"; ls -l; exit 1
+            fi ;;
+          esac
+          for f in "$appimage" "LibraOS-Next-$VERSION-amd64.deb" \
             "LibraOS-Next-$VERSION-x64.exe" "LibraOS-Next-$VERSION-arm64.dmg" \
             "LibraOS-Next-$VERSION-x64.dmg" "LibraOS-Next-$VERSION-arm64.zip" \
-            "LibraOS-Next-$VERSION-x64.zip" latest.yml latest-linux.yml latest-mac.yml; do
+            "LibraOS-Next-$VERSION-x64.zip" $manifests; do
             test -s "$f" || { echo "::error::missing $f"; ls -l; exit 1; }
           done
-          for m in latest.yml latest-linux.yml latest-mac.yml; do
+          for m in $manifests; do
             grep -Eq "^version: '?$VERSION'?\$" "$m" || { echo "::error::$m is not $VERSION"; cat "$m"; exit 1; }
           done
           for key in linux-x64 linux-arm64 darwin-arm64; do
@@ -363,7 +380,7 @@ jobs:
           grep ' t3-' SHA256SUMS | diff - cli-SHA256SUMS ||
             { echo "::error::the archives are not the ones the installers were built with"; exit 1; }
           rm cli-SHA256SUMS
-          cat SHA256SUMS latest-mac.yml
+          cat SHA256SUMS $manifests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-files

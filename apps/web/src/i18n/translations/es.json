@@ -27786,5 +27786,25 @@
         "other": [["count"], " avisos de configuración"]
       }
     ]
-  ]
+  ],
+  "8f6aae5fde1722bc": "El informe no se envió",
+  "334522341b07f78e": "Informe enviado. Gracias.",
+  "f9b941a90d917fa9": "Problemas recurrentes",
+  "7a80a7cd49e0f7dd": "Buscar problemas recurrentes",
+  "bdef441b250015e3": [["count"], "×"],
+  "ad8f94e89558ceaa": "Buscar problemas recurrentes",
+  "ba8f1f3921375a56": "Agrupa los errores de los registros de esta app y de los registros de LibraOS Engine en este equipo, sin nombres, rutas ni tokens. Nada sale del equipo hasta que revisas un informe y haces clic en Enviar.",
+  "a692a9b19071c2ff": "No hay problemas recurrentes en los últimos siete días.",
+  "d1a225ef2c39b538": "Ocultar informe",
+  "097e8f297700f5ec": "Revisar informe",
+  "edcf78d2f2113618": "Esto es exactamente lo que envía Enviar, con la cuenta de LibraOS de este equipo, para que el equipo pueda contar el mismo problema en varios equipos.",
+  "cbee0973d1710fbd": "Este equipo ya envió sus informes de hoy.",
+  "7130e8d7c9bb623a": [
+    "Informes restantes hoy: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d47c5c65ae5ee25f": "Esta conexión no puede enviar informes desde este equipo."
 }

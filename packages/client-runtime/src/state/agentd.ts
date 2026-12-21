@@ -513,6 +513,18 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdSetGitIdentity,
       scheduler,
     }),
+    // Read on demand: it runs agentd's local self-check over this machine's ledger and logs.
+    selfcheck: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:agentd:selfcheck",
+      tag: WS_METHODS.agentdSelfcheck,
+      idleTtlMs: 0,
+      staleTimeMs: 0,
+    }),
+    selfcheckSend: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:selfcheck-send",
+      tag: WS_METHODS.agentdSelfcheckSend,
+      scheduler,
+    }),
     taskOthers: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:agentd:task-others",
       tag: WS_METHODS.agentdTaskOthers,

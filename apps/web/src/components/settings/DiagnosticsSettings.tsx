@@ -59,6 +59,7 @@ import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { TelemetryExportSettings } from "./TelemetryExportSettings";
+import { AgentdSelfcheckSection } from "../agentd/AgentdSelfcheck";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 function RelativeTimeNoWrap(props: { value: DateTime.Utc }) {
@@ -1190,6 +1191,8 @@ function DiagnosticsSettingsBody() {
           </div>
         ) : null}
       </SettingsSection>
+
+      {environmentId !== null ? <AgentdSelfcheckSection environmentId={environmentId} /> : null}
 
       <SettingsSection title={gt`Latest Failures`}>
         {data && data.latestFailures.length > 0 ? (

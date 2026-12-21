@@ -315,6 +315,7 @@ import * as AgentdBridge from "./agentd/AgentdBridge.ts";
 import * as ThreadTasks from "./agentd/ThreadTasks.ts";
 import { agentdBackupsDir } from "./agentd/agentdBackup.ts";
 import * as AgentdTeamNode from "./agentd/AgentdTeamNode.ts";
+import * as AgentdSelfcheckReports from "./agentd/AgentdSelfcheckReports.ts";
 import * as AgentdWorkspaceSessions from "./agentd/AgentdWorkspaceSessions.ts";
 import * as AgentdWorkerProviders from "./agentd/AgentdWorkerProviders.ts";
 import * as AgentdInit from "./agentd/agentdInit.ts";
@@ -3436,6 +3437,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
       const agentd = yield* AgentdBridge.AgentdBridge;
       const threadTasks = yield* ThreadTasks.ThreadTasks;
       const teamNode = yield* AgentdTeamNode.AgentdTeamNode;
+      const selfcheckReports = yield* AgentdSelfcheckReports.AgentdSelfcheckReports;
       const workspaceSessions = yield* AgentdWorkspaceSessions.AgentdWorkspaceSessions;
       const workerProviders = yield* AgentdWorkerProviders.AgentdWorkerProviders;
       const agentdInit = yield* AgentdInit.AgentdInit;
@@ -3571,6 +3573,8 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
             Effect.flatMap((roots) => agentd.checkProgram(input, roots)),
           ),
         [WS_METHODS.agentdSetGitIdentity]: (input) => agentd.setGitIdentity(input),
+        [WS_METHODS.agentdSelfcheck]: (_input) => selfcheckReports.view,
+        [WS_METHODS.agentdSelfcheckSend]: (input) => selfcheckReports.send(input),
         [WS_METHODS.agentdTaskOthers]: (input) => agentd.taskOthers(input),
         [WS_METHODS.agentdSubscribeTeamNode]: (_input) => teamNode.subscribe,
         [WS_METHODS.agentdSetTeamNode]: (input) => teamNode.set(input),

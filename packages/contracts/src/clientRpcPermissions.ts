@@ -114,6 +114,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdAnswerApproval]: AuthOrchestrationOperateScope,
   // Setting the Git identity writes the global Git config of the user the server runs as.
   [WS_METHODS.agentdSetGitIdentity]: AuthEnvironmentMaintainScope,
+  // A self-check report leaves the machine with this install's credential.
+  [WS_METHODS.agentdSelfcheckSend]: AuthEnvironmentMaintainScope,
   // Connecting an agent edits its config on this host; joining a team links the host to a server.
   [WS_METHODS.agentdConnectAgent]: AuthEnvironmentMaintainScope,
   [WS_METHODS.agentdJoinTeam]: AuthEnvironmentMaintainScope,

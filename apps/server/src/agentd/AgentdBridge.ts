@@ -314,6 +314,11 @@ export class AgentdBridge extends Context.Service<
       enabled: boolean,
     ) => Effect.Effect<LocalSelfcheckView | null, AgentdError>;
     /**
+     * Sends a self-check report the person was shown and chose to send, byte for byte; refused
+     * unless it is one `buildSelfcheckReport` could have written. The caller keeps the daily cap.
+     */
+    readonly sendSelfcheckReport: (report: string) => Effect.Effect<void, AgentdError>;
+    /**
      * `cloud connect`: with dryRun the plan, else the connection, as agentd's JSON. agentd sends
      * the key from its own key file; url null takes the address agentd already has.
      */
@@ -1613,6 +1618,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
         summary,
         report: LocalSelfcheck.buildSelfcheckReport(summary, packageJson.version).text,
       };
+    }),
+    sendSelfcheckReport: Effect.fn("AgentdBridge.sendSelfcheckReport")(function* (report) {
+      if (LocalSelfcheck.readSelfcheckReport(report) === null) {
+        return yield* commandError("That is not a self-check report this app wrote.");
+      }
+      yield* run(yield* args(() => agentdArgs.selfcheckSend(report)));
     }),
     knowledgeConnect: Effect.fn("AgentdBridge.knowledgeConnect")(function* (url, dryRun) {
       const argv = yield* args(() => agentdArgs.knowledgeConnect(url, dryRun));

@@ -27482,5 +27482,25 @@
         "other": [["count"], " setup notices"]
       }
     ]
-  ]
+  ],
+  "8f6aae5fde1722bc": "The report was not sent",
+  "334522341b07f78e": "Report sent. Thank you.",
+  "f9b941a90d917fa9": "Recurring problems",
+  "7a80a7cd49e0f7dd": "Check for recurring problems",
+  "bdef441b250015e3": [["count"], "×"],
+  "ad8f94e89558ceaa": "Check for recurring problems",
+  "ba8f1f3921375a56": "Groups the errors in this app's logs and LibraOS Engine's records on this computer, with names, paths and tokens removed. Nothing leaves the computer unless you review a report and click Send.",
+  "a692a9b19071c2ff": "No recurring problems in the last seven days.",
+  "d1a225ef2c39b538": "Hide report",
+  "097e8f297700f5ec": "Review report",
+  "edcf78d2f2113618": "This is exactly what Send sends, with this computer's LibraOS account, so the team can count the same problem across computers.",
+  "cbee0973d1710fbd": "This computer has sent its reports for today.",
+  "7130e8d7c9bb623a": [
+    "Reports left today: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "d47c5c65ae5ee25f": "This connection cannot send reports from this computer."
 }
