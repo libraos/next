@@ -1699,24 +1699,36 @@ it.each([
   await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
 });
 
-it("disables a gateway agent a model is blocked on, and says why", async () => {
-  const onChange = vi.fn();
-  await using _screen = await render(
-    gatewayPicker(libraosGatewayAgents(), {
-      footer: emptyFooter(),
-      onInstanceModelChange: onChange,
-      getModelDisabledReason: (instanceId) =>
-        instanceId === "libraosPi" ? "This model is unavailable on Office." : null,
-    }),
-  );
-  await page.getByRole("button", { name: "Choose model" }).click();
-  const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
-  await gemini.hover();
-  const pi = gemini.getByRole("button", { name: "Pi", exact: true });
-  await expect.element(pi).toBeDisabled();
-  expect(pi.element().getAttribute("title")).toBe("This model is unavailable on Office.");
-  expect(onChange).not.toHaveBeenCalled();
-});
+it.each([false, true])(
+  "disables a gateway agent a model is blocked on, says why where it is pressed, and picks nothing (docked: %s)",
+  async (docked) => {
+    await using _viewport = await viewportWidth(1024);
+    const reason = "This model is unavailable on Office.";
+    const onChange = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(libraosGatewayAgents(), {
+        ...(docked ? { footer: emptyFooter() } : {}),
+        onInstanceModelChange: onChange,
+        getModelDisabledReason: (instanceId) => (instanceId === "libraosPi" ? reason : null),
+      }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
+    await gemini.hover();
+    await animationsSettled();
+    const pi = gemini.getByRole("button", { name: "Pi", exact: true });
+    await expect.element(pi).toBeDisabled();
+    // Pressed where it is drawn: the disabled button takes no pointer, so what lies under it does.
+    const box = pi.element().getBoundingClientRect();
+    const row = gemini.element().getBoundingClientRect();
+    const position = { x: box.x + box.width / 2 - row.x, y: box.y + box.height / 2 - row.y };
+    await gemini.click({ position });
+    expect(onChange).not.toHaveBeenCalled();
+    await gemini.hover({ position: { x: 16, y: row.height / 2 } });
+    await gemini.hover({ position });
+    await expect.element(page.getByText(reason, { exact: true })).toBeVisible();
+  },
+);
 
 it.each([
   [1024, 4],

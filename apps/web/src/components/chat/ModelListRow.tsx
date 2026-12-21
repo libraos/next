@@ -309,38 +309,53 @@ export const ModelListRow = memo(function ModelListRow(props: {
                   event.stopPropagation();
                 },
               };
-              return source.agent ? (
-                <SharedTooltipTrigger
-                  key={source.instanceId}
-                  render={
-                    <Button size="icon-xs" aria-label={source.label} {...choice}>
-                      <ProviderInstanceIcon
-                        driverKind={source.agent.driverKind}
-                        displayName={source.agent.displayName}
-                        className="size-3.5"
-                        iconClassName="size-3.5"
-                      />
-                    </Button>
-                  }
-                  label={source.label}
-                  align="center"
-                />
+              const button = source.agent ? (
+                <Button size="icon-xs" aria-label={source.label} {...choice}>
+                  <ProviderInstanceIcon
+                    driverKind={source.agent.driverKind}
+                    displayName={source.agent.displayName}
+                    className="size-3.5"
+                    iconClassName="size-3.5"
+                  />
+                </Button>
               ) : (
+                <Button size="xs" aria-label={source.label} {...choice}>
+                  <SourceDot color={source.color} />
+                  <span aria-hidden="true" className={cn(!compactChoices && "sm:hidden")}>
+                    {providerInstanceInitials(source.label)}
+                  </span>
+                  {compactChoices ? null : (
+                    <span className="max-w-24 truncate max-sm:hidden">{source.label}</span>
+                  )}
+                </Button>
+              );
+              if (!source.disabledReason) {
+                return (
+                  <SharedTooltipTrigger
+                    key={source.instanceId}
+                    render={button}
+                    label={source.label}
+                    align="center"
+                  />
+                );
+              }
+              // A disabled button takes no pointer, so a press would reach the row and pick the
+              // row's own agent; this wrapper takes the press and says why it is blocked.
+              return (
                 <SharedTooltipTrigger
                   key={source.instanceId}
                   render={
-                    <Button size="xs" aria-label={source.label} {...choice}>
-                      <SourceDot color={source.color} />
-                      <span aria-hidden="true" className={cn(!compactChoices && "sm:hidden")}>
-                        {providerInstanceInitials(source.label)}
-                      </span>
-                      {compactChoices ? null : (
-                        <span className="max-w-24 truncate max-sm:hidden">{source.label}</span>
-                      )}
-                    </Button>
+                    <span
+                      className="inline-flex cursor-not-allowed"
+                      data-model-source-blocked={source.label}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {button}
+                    </span>
                   }
-                  label={source.label}
+                  label={source.disabledReason}
                   align="center"
+                  disabled={false}
                 />
               );
             })}
