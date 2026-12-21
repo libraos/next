@@ -152,6 +152,7 @@ type ProbeError = EffectAcpErrors.AcpError | ProviderSetupError;
 const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
   options: {
     readonly auth?: { readonly type: string; readonly label: string };
+    readonly gatewayModels?: ReadonlyArray<{ readonly slug: string; readonly name?: string }>;
     readonly enabled?: boolean;
     readonly safe?: boolean;
     readonly probeUsage?: Effect.Effect<ServerProviderUsageLimits>;
@@ -173,6 +174,7 @@ const makeHarness = Effect.fn("makeAntigravityProviderHarness")(function* (
     {
       stampIdentity: (snapshot) => Effect.succeed({ ...snapshot, instanceId, driver }),
       ...(options.auth ? { auth: options.auth } : {}),
+      ...(options.gatewayModels ? { gatewayModels: options.gatewayModels } : {}),
       ...(options.probeUsage ? { probeUsage: options.probeUsage } : {}),
       ...(options.readAccountEmail ? { readAccountEmail: options.readAccountEmail } : {}),
       usageAccess: options.usageAccess ?? Effect.succeed(true),
@@ -336,6 +338,34 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         });
         expect(yield* Ref.get(harness.probeCalls)).toBe(1);
       }
+    }),
+  );
+
+  it.effect("a gateway's Antigravity lists the gateway's Gemini models, its key connected", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeHarness({
+        auth: { type: "gemini-api-key", label: "Gemini API key" },
+        gatewayModels: [{ slug: "gemini-3.8-flash-low" }, { slug: "gemini-9-flash-lite" }],
+      });
+      yield* harness.initialize;
+      const ready = yield* harness.provider.snapshot.getSnapshot;
+      expect(ready).toMatchObject({
+        installed: true,
+        status: "ready",
+        auth: { status: "authenticated", type: "gemini-api-key" },
+      });
+      expect(ready.message).toBeUndefined();
+      expect(ready.models.map((model) => [model.slug, model.isDefault === true])).toEqual([
+        ["gemini-3.8-flash-low", true],
+        ["gemini-9-flash-lite", false],
+      ]);
+      // A session's own list adds nothing the gateway does not serve; a shared model keeps agy's name.
+      yield* harness.provider.onSessionStarted(started);
+      const listed = (yield* harness.provider.snapshot.getSnapshot).models;
+      expect(listed.map((model) => [model.slug, model.name])).toEqual([
+        ["gemini-3.8-flash-low", "Gemini 3.8 Flash (Low)"],
+        ["gemini-9-flash-lite", "gemini-9-flash-lite"],
+      ]);
     }),
   );
 

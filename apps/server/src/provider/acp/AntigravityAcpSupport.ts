@@ -340,6 +340,8 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
     >;
     readonly model: string | null | undefined;
     readonly defaultModel?: string | undefined;
+    /** Models the provider offers that agy may not list, such as a gateway's Gemini models. */
+    readonly offered?: ReadonlyArray<string> | undefined;
     readonly mapError: (cause: EffectAcpErrors.AcpError) => E;
   }): Effect.fn.Return<string | undefined, E> {
     const configOptions = yield* input.runtime.getConfigOptions;
@@ -361,6 +363,12 @@ export const applyAntigravityAcpModelSelection = Effect.fn("applyAntigravityAcpM
         .setConfigOption("model", resolved, { allowUnlistedValue: true })
         .pipe(Effect.mapError(input.mapError));
       return legacyFamily;
+    }
+    if (!listed.includes(resolved) && input.offered?.includes(resolved)) {
+      yield* input.runtime
+        .setConfigOption("model", resolved, { allowUnlistedValue: true })
+        .pipe(Effect.mapError(input.mapError));
+      return resolved;
     }
     if (!listed.includes(resolved)) {
       return yield* Effect.fail(

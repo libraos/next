@@ -6,6 +6,12 @@ import { ProviderInstanceId } from "@t3tools/contracts";
 import {
   codexGatewayLaunchArgs,
   customGatewayInstances,
+  customGatewayModelAgents,
+  parseCodingAgents,
+  parseGatewayMediaModels,
+  parseGatewayModels,
+  parseGeminiEndpoints,
+  parseGeminiModels,
   gatewayProviderInstances,
   GATEWAY_INSTANCE_IDS,
   gatewayRefusal,
@@ -762,6 +768,183 @@ describe("gatewaySetup", () => {
   it("an Anthropic-format gateway gets no Pi agent", () => {
     const entries = customGatewayInstances({ ...customGateway, format: "anthropic" });
     expect(entries.map(({ instanceId }) => instanceId)).not.toContain("gw-a1-pi");
+  });
+});
+
+// Shaped like a Computing Gateway's answers, with invented models.
+const CHAT = { "/v1/chat/completions": "yes", "/v1/messages": "yes", "/v1/responses": "unknown" };
+const GEMINI_ONLY = {
+  "/v1/chat/completions": "no",
+  "/v1/messages": "no",
+  "/v1/responses": "no",
+  "/v1beta/models/{model}:generateContent": "yes",
+};
+const computingModels = {
+  object: "list",
+  data: [
+    { id: "acme/rerank-v2", type: "chat", endpoints: CHAT },
+    { id: "acme/Text-Embedding-8B", type: "chat", endpoints: CHAT },
+    { id: "acme/coder-35b", type: "chat", endpoints: CHAT },
+    { id: "claude-sonnet-9-1", type: "chat", endpoints: CHAT },
+    { id: "gpt-9.2-sol", type: "chat", endpoints: CHAT },
+    { id: "gemini-9-flash", type: "chat", endpoints: GEMINI_ONLY },
+  ],
+};
+const heldTo = (model: string, held: ReadonlyArray<string>) => ({
+  model,
+  subscription_login: held.length > 0 ? "yes" : "no",
+  subscription_held_to: held,
+  coding_agent_rule: "no",
+  coding_agent_rule_held_to: [],
+});
+const computingAgents = {
+  subscription_logins: "allowed",
+  coding_agent_rule: { enabled: false, setting_read: true },
+  coding_agents: ["antigravity", "claude_code", "codex", "cursor", "opencode", "pi"],
+  models: [
+    heldTo("acme/coder-35b", []),
+    heldTo("claude-sonnet-9-1", ["claude_code"]),
+    heldTo("gpt-9.2-sol", ["codex"]),
+    { ...heldTo("gemini-9-flash", []), unavailable: true },
+  ],
+};
+
+describe("a gateway's models by agent", () => {
+  it("leaves embedding and reranker models out of chat, whatever type the gateway gives them", () => {
+    expect(parseGatewayModels(computingModels)?.map((model) => model.id)).toEqual([
+      "acme/coder-35b",
+      "claude-sonnet-9-1",
+      "gpt-9.2-sol",
+      "gemini-9-flash",
+    ]);
+    expect(parseGatewayMediaModels(computingModels)).toEqual([
+      { id: "acme/rerank-v2", kind: "other" },
+      { id: "acme/Text-Embedding-8B", kind: "other" },
+    ]);
+    // Engine's `chat` wins over the id: false hides a model, true keeps one.
+    const engine = {
+      data: [
+        { id: "acme/plain", chat: false },
+        { id: "acme/bge-small", chat: true },
+        { id: "acme/bge-large" },
+      ],
+    };
+    expect(parseGatewayModels(engine)).toEqual([{ id: "acme/bge-small" }]);
+  });
+
+  it("reads which agents hold each model, and which models only Gemini's own API serves", () => {
+    expect(parseCodingAgents(computingAgents)).toEqual(
+      new Map([
+        ["claude-sonnet-9-1", ["claude"]],
+        ["gpt-9.2-sol", ["codex"]],
+      ]),
+    );
+    expect(parseGeminiEndpoints(computingModels)).toEqual(
+      new Map([["gemini-9-flash", { only: true }]]),
+    );
+    // The rule's agents count only while it is on; both kinds held, an agent must be in both.
+    const ruled = {
+      coding_agent_rule: { enabled: true },
+      models: [
+        { model: "a", subscription_held_to: [], coding_agent_rule_held_to: ["codex", "pi"] },
+        {
+          model: "b",
+          subscription_login: "may",
+          subscription_held_to: ["codex"],
+          coding_agent_rule_held_to: ["codex", "pi"],
+        },
+        { model: "c", subscription_login: "yes", subscription_held_to: [] },
+      ],
+    };
+    expect(parseCodingAgents(ruled)).toEqual(
+      new Map([
+        ["a", ["codex", "pi"]],
+        ["b", ["codex"]],
+        ["c", []],
+      ]),
+    );
+    expect(
+      parseCodingAgents({ ...ruled, coding_agent_rule: { enabled: false } })?.get("a"),
+    ).toBeUndefined();
+    expect(parseCodingAgents({ data: [] })).toBeNull();
+    expect(
+      parseGeminiModels({
+        models: [
+          {
+            name: "models/gemini-9-flash",
+            baseModelId: "gemini-9-flash",
+            supportedGenerationMethods: ["generateContent", "countTokens"],
+          },
+          { name: "models/text-embedding-9", supportedGenerationMethods: ["embedContent"] },
+        ],
+      }),
+    ).toEqual(["gemini-9-flash"]);
+  });
+
+  it("offers a held model only with its agents and a Gemini-native one only with Antigravity", () => {
+    const models = parseGatewayModels(computingModels) ?? [];
+    const modelAgents = customGatewayModelAgents(
+      models,
+      parseCodingAgents(computingAgents),
+      parseGeminiEndpoints(computingModels),
+    );
+    expect(modelAgents).toEqual({
+      "claude-sonnet-9-1": ["claude"],
+      "gpt-9.2-sol": ["codex"],
+      "gemini-9-flash": ["antigravity"],
+    });
+    const entries = customGatewayInstances({
+      ...customGateway,
+      format: "both",
+      models,
+      modelAgents,
+    });
+    const listed = (agent: string) => {
+      const entry = entries.find(({ instanceId }) => instanceId === `gw-a1-${agent}`);
+      return readCustomModelEntries(
+        (entry?.instance.config as { customModels?: unknown } | undefined)?.customModels,
+      ).map((model) => model.slug);
+    };
+    expect(listed("claude")).toEqual(["acme/coder-35b", "claude-sonnet-9-1"]);
+    expect(listed("codex")).toEqual(["acme/coder-35b", "gpt-9.2-sol"]);
+    expect(listed("pi")).toEqual(["gw_a1/acme/coder-35b"]);
+    expect(listed("antigravity")).toEqual(["gemini-9-flash"]);
+    expect(Object.keys(opencodeConfigOf(entries).provider.gw_a1.models)).toEqual([
+      "acme/coder-35b",
+    ]);
+    // The gateway's whole list is read back from its agents' shares.
+    const current = Object.fromEntries(
+      entries.map(({ instanceId, instance }) => [instanceId, instance]),
+    );
+    expect(customGatewayModels(current, "a1")?.map((model) => model.id)).toEqual([
+      "acme/coder-35b",
+      "gpt-9.2-sol",
+      "claude-sonnet-9-1",
+      "gemini-9-flash",
+    ]);
+    // A refresh that drops the Gemini model leaves Antigravity on agy's own list.
+    const refreshed = withCustomGateway(
+      current,
+      { ...customGateway, format: "both", modelAgents },
+      models.filter((model) => model.id !== "gemini-9-flash"),
+    );
+    expect(refreshed[ProviderInstanceId.make("gw-a1-antigravity")]?.config).not.toHaveProperty(
+      "customModels",
+    );
+  });
+
+  it("gives every agent but Antigravity every model when the gateway says nothing", () => {
+    const models = [{ id: "acme/coder-35b" }, { id: "claude-sonnet-9-1" }];
+    expect(customGatewayModelAgents(models, null, new Map())).toBeUndefined();
+    const entries = customGatewayInstances({ ...customGateway, format: "both", models });
+    for (const agent of ["claude", "codex"]) {
+      const entry = entries.find(({ instanceId }) => instanceId === `gw-a1-${agent}`);
+      expect(entry?.instance.config).toMatchObject({
+        customModels: [{ slug: "acme/coder-35b" }, { slug: "claude-sonnet-9-1" }],
+      });
+    }
+    const antigravity = entries.find(({ instanceId }) => instanceId === "gw-a1-antigravity");
+    expect(antigravity?.instance.config).not.toHaveProperty("customModels");
   });
 });
 

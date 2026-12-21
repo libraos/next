@@ -1,6 +1,10 @@
 import {
+  CUSTOM_GATEWAY_DEFAULT_AGENTS,
+  type CustomGatewayAgent,
   customGatewayAgentsOf,
+  customGatewayOffers,
   type CustomGatewayFormat,
+  type CustomGatewaySetting,
   type CustomModelSetting,
   LIBRAOS_GATEWAY_INSTANCE_IDS,
   libraosGatewayOrigin,
@@ -54,15 +58,16 @@ export function readGatewayKey(raw: string): { key: string } | { problem: string
   return { key };
 }
 
-const ModelList = Schema.Struct({
-  data: Schema.Array(
-    Schema.Struct({
-      id: Schema.String,
-      name: Schema.optional(Schema.NullOr(Schema.String)),
-      type: Schema.optional(Schema.NullOr(Schema.String)),
-    }),
-  ),
+const ListedModel = Schema.Struct({
+  id: Schema.String,
+  name: Schema.optional(Schema.NullOr(Schema.String)),
+  type: Schema.optional(Schema.NullOr(Schema.String)),
+  /** Engine's answer when it knows; false for an embedding or reranker model. */
+  chat: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  /** Computing Gateway: which client paths serve the model, "yes", "no" or "unknown". */
+  endpoints: Schema.optional(Schema.NullOr(Schema.Record(Schema.String, Schema.Unknown))),
 });
+const ModelList = Schema.Struct({ data: Schema.Array(ListedModel) });
 // Models a gateway marks as making media or vectors; an agent cannot chat with them.
 const NOT_CHAT_TYPES: ReadonlyMap<string, CustomGatewayMediaKind> = new Map([
   ["video", "video"],
@@ -72,15 +77,24 @@ const NOT_CHAT_TYPES: ReadonlyMap<string, CustomGatewayMediaKind> = new Map([
   ["embeddings", "other"],
   ["rerank", "other"],
 ]);
+// Gateways list embedding and reranker models as chat ones, so when nothing says otherwise the id decides.
+const VECTOR_MODEL_ID = /embed|rerank|(?:^|\/)bge-/i;
 const ErrorBody = Schema.Struct({ error: Schema.Struct({ message: Schema.String }) });
 const decodeModelList = Schema.decodeUnknownOption(ModelList);
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
+
+function notChatKind(model: typeof ListedModel.Type): CustomGatewayMediaKind | undefined {
+  const kind = NOT_CHAT_TYPES.get(model.type ?? "");
+  if (kind !== undefined) return kind;
+  if (model.chat === false) return "other";
+  return model.chat !== true && VECTOR_MODEL_ID.test(model.id) ? "other" : undefined;
+}
 
 export function parseGatewayModels(body: unknown): ReadonlyArray<LibraosGatewayModel> | null {
   const list = decodeModelList(body);
   if (Option.isNone(list)) return null;
   return list.value.data
-    .filter((model) => model.id.trim() !== "" && !NOT_CHAT_TYPES.has(model.type ?? ""))
+    .filter((model) => model.id.trim() !== "" && notChatKind(model) === undefined)
     .map((model) => (model.name ? { id: model.id, name: model.name } : { id: model.id }));
 }
 
@@ -89,9 +103,132 @@ export function parseGatewayMediaModels(body: unknown): ReadonlyArray<CustomGate
   const list = decodeModelList(body);
   if (Option.isNone(list)) return [];
   return list.value.data.flatMap((model) => {
-    const kind = NOT_CHAT_TYPES.get(model.type ?? "");
+    const kind = notChatKind(model);
     return kind === undefined || model.id.trim() === "" ? [] : [{ id: model.id, kind }];
   });
+}
+
+const GEMINI_PATH = /^\/v1beta\//;
+
+/**
+ * The chat models a Computing Gateway serves on Gemini's own API (`/v1beta`), by its `endpoints`;
+ * `only` when no other path serves them. Empty for a list without `endpoints`.
+ */
+export function parseGeminiEndpoints(
+  body: unknown,
+): ReadonlyMap<string, { readonly only: boolean }> {
+  const list = decodeModelList(body);
+  const gemini = new Map<string, { readonly only: boolean }>();
+  if (Option.isNone(list)) return gemini;
+  for (const model of list.value.data) {
+    const served = Object.entries(model.endpoints ?? {}).filter(([, value]) => value === "yes");
+    if (!served.some(([path]) => GEMINI_PATH.test(path))) continue;
+    gemini.set(model.id, { only: served.every(([path]) => GEMINI_PATH.test(path)) });
+  }
+  return gemini;
+}
+
+const GeminiModelList = Schema.Struct({
+  models: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      baseModelId: Schema.optional(Schema.NullOr(Schema.String)),
+      supportedGenerationMethods: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+    }),
+  ),
+});
+const decodeGeminiModelList = Schema.decodeUnknownOption(GeminiModelList);
+
+/** The ids of Gemini's own model list (`GET /v1beta/models`) that generate content; null if unreadable. */
+export function parseGeminiModels(body: unknown): ReadonlyArray<string> | null {
+  const list = decodeGeminiModelList(body);
+  if (Option.isNone(list)) return null;
+  return list.value.models.flatMap((model) => {
+    const methods = model.supportedGenerationMethods;
+    if (methods && !methods.some((method) => /generateContent$/i.test(method))) return [];
+    const id = model.baseModelId?.trim() || model.name.replace(/^models\//, "").trim();
+    return id === "" || VECTOR_MODEL_ID.test(id) ? [] : [id];
+  });
+}
+
+const CodingAgents = Schema.Struct({
+  coding_agent_rule: Schema.optional(
+    Schema.NullOr(Schema.Struct({ enabled: Schema.optional(Schema.NullOr(Schema.Boolean)) })),
+  ),
+  models: Schema.Array(
+    Schema.Struct({
+      model: Schema.String,
+      subscription_login: Schema.optional(Schema.NullOr(Schema.String)),
+      subscription_held_to: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+      coding_agent_rule_held_to: Schema.optional(Schema.NullOr(Schema.Array(Schema.String))),
+    }),
+  ),
+});
+const decodeCodingAgents = Schema.decodeUnknownOption(CodingAgents);
+
+// The gateway's names for the coding agents (`coding_agents`); it also names some this app has not.
+const GATEWAY_AGENT_NAMES: ReadonlyMap<string, CustomGatewayAgent> = new Map([
+  ["claude_code", "claude"],
+  ["codex", "codex"],
+  ["opencode", "opencode"],
+  ["pi", "pi"],
+  ["antigravity", "antigravity"],
+]);
+
+/**
+ * The agents a Computing Gateway holds each model to (`GET /v1/coding-agents`): the subscription
+ * login's, or the coding agent rule's while it is on, both when both hold it. A model no rule holds
+ * is not named. Null when the answer is unreadable.
+ */
+export function parseCodingAgents(
+  body: unknown,
+): ReadonlyMap<string, ReadonlyArray<CustomGatewayAgent>> | null {
+  const answer = decodeCodingAgents(body);
+  if (Option.isNone(answer)) return null;
+  const ruleOn = answer.value.coding_agent_rule?.enabled === true;
+  const held = new Map<string, ReadonlyArray<CustomGatewayAgent>>();
+  for (const model of answer.value.models) {
+    const lists = [
+      model.subscription_held_to ?? [],
+      ruleOn ? (model.coding_agent_rule_held_to ?? []) : [],
+    ].filter((list) => list.length > 0);
+    const login = model.subscription_login;
+    // A subscription login held to no agent serves no client.
+    if (lists.length === 0 && login !== "yes") continue;
+    const names = lists.length === 0 ? [] : lists.reduce((a, b) => a.filter((n) => b.includes(n)));
+    held.set(
+      model.model,
+      names.flatMap((name) => GATEWAY_AGENT_NAMES.get(name) ?? []),
+    );
+  }
+  return held;
+}
+
+/**
+ * Which agents each of a gateway's models goes to, where that is not every agent but Antigravity:
+ * `held` from `parseCodingAgents`; `gemini`, the models its Gemini API serves (`only` there).
+ * Undefined when the gateway said neither, so each agent offers every model as before.
+ */
+export function customGatewayModelAgents(
+  models: ReadonlyArray<LibraosGatewayModel>,
+  held: ReadonlyMap<string, ReadonlyArray<CustomGatewayAgent>> | null,
+  gemini: ReadonlyMap<string, { readonly only: boolean }>,
+): Record<string, ReadonlyArray<CustomGatewayAgent>> | undefined {
+  if (held === null && gemini.size === 0) return undefined;
+  const agents: Record<string, ReadonlyArray<CustomGatewayAgent>> = {};
+  for (const { id } of models) {
+    const native = gemini.get(id);
+    // The coding agents read covers the OpenAI and Anthropic formats, never Gemini's own API.
+    const others = (held?.get(id) ?? (native?.only ? [] : undefined))?.filter(
+      (agent) => agent !== "antigravity",
+    );
+    if (native !== undefined) {
+      agents[id] = [...(others ?? CUSTOM_GATEWAY_DEFAULT_AGENTS), "antigravity"];
+    } else if (others !== undefined) {
+      agents[id] = others;
+    }
+  }
+  return agents;
 }
 
 const REFUSAL_LIMIT = 200;
@@ -252,6 +389,8 @@ interface GatewayShape extends PiGatewayTarget {
   readonly pi: boolean;
   /** Antigravity's `GOOGLE_GEMINI_BASE_URL`: the gateway serves Gemini's own API there. */
   readonly geminiBase: string | null;
+  /** Antigravity lists the gateway's Gemini models (`split(…, "antigravity")`), else agy's own. */
+  readonly listsGeminiModels: boolean;
   /** A rename rewrites the provider name inside opencode's config. */
   readonly renamable: boolean;
   /** Variables set to "1" for Claude Code, added to agents connected before they existed. */
@@ -286,6 +425,7 @@ const LIBRAOS_SHAPE: GatewayShape = {
   get geminiBase() {
     return libraosGatewayOrigin();
   },
+  listsGeminiModels: false,
   renamable: false,
   claudeEnvironment: CLAUDE_CODE_KEEP_MODEL,
   claudeSendsConnectedKey: true,
@@ -441,11 +581,27 @@ type GatewayInstances = ReadonlyArray<{
 /** Each agent's share of a gateway's models; all of them when unsplit. */
 type AgentSplit = (
   models: ReadonlyArray<LibraosGatewayModel>,
-  agent: ListedAgent,
+  agent: ListedAgent | "antigravity",
 ) => ReadonlyArray<LibraosGatewayModel>;
 const unsplit: AgentSplit = (models) => models;
 const splitFor = (enterprise: boolean): AgentSplit =>
-  enterprise ? enterpriseAgentModels : unsplit;
+  enterprise ? (models, agent) => enterpriseAgentModels(models, agent as ListedAgent) : unsplit;
+
+/**
+ * A custom gateway's models for each agent, by the agents the gateway holds them to. A gateway
+ * that said nothing gives Antigravity none, so it keeps agy's own list.
+ */
+export const customGatewaySplit =
+  (modelAgents: CustomGatewaySetting["modelAgents"]): AgentSplit =>
+  (models, agent) =>
+    modelAgents === undefined
+      ? agent === "antigravity"
+        ? []
+        : models
+      : models.filter((model) => customGatewayOffers(modelAgents, model.id, agent));
+
+const listedModels = (models: ReadonlyArray<LibraosGatewayModel>) =>
+  models.map((model) => ({ slug: model.id, ...(model.name ? { name: model.name } : {}) }));
 
 function shapeInstances(
   shape: GatewayShape,
@@ -519,7 +675,12 @@ function shapeInstances(
       ? [
           {
             instanceId: shape.ids.antigravity,
-            instance: antigravityGatewayInstance(shape.agentSuffix, shape.geminiBase, key),
+            instance: antigravityGatewayInstance(
+              shape.agentSuffix,
+              shape.geminiBase,
+              key,
+              shape.listsGeminiModels ? split(models, "antigravity") : [],
+            ),
           },
         ]
       : []),
@@ -534,6 +695,7 @@ function antigravityGatewayInstance(
   agentSuffix: string,
   geminiBase: string,
   key: string,
+  models: ReadonlyArray<LibraosGatewayModel>,
 ): ProviderInstanceConfig {
   return {
     driver: ProviderDriverKind.make("antigravity"),
@@ -541,7 +703,11 @@ function antigravityGatewayInstance(
     enabled: true,
     environment: [plain(GEMINI_BASE_URL_ENV, geminiBase)],
     // The key is a secret setting: the settings file and clients get a reference, never the key.
-    config: { authMethod: "gemini-api-key", apiKey: key },
+    config: {
+      authMethod: "gemini-api-key",
+      apiKey: key,
+      ...(models.length > 0 ? { customModels: listedModels(models) } : {}),
+    },
   };
 }
 
@@ -591,6 +757,7 @@ export interface CustomGatewayInput {
   readonly url: string;
   readonly format: CustomGatewayFormat;
   readonly key: string | null;
+  readonly modelAgents?: CustomGatewaySetting["modelAgents"];
 }
 
 function customShape(gateway: Omit<CustomGatewayInput, "key">, hasKey: boolean): GatewayShape {
@@ -612,12 +779,12 @@ function customShape(gateway: Omit<CustomGatewayInput, "key">, hasKey: boolean):
     pi: gateway.format !== "anthropic",
     // A gateway in both formats is taken to serve Gemini's own API at its origin (`/v1beta`) too.
     geminiBase: customGatewayAgentsOf(gateway.format).includes("antigravity") ? origin : null,
+    listsGeminiModels: true,
     renamable: true,
     claudeEnvironment: [],
     claudeSendsConnectedKey: false,
     // A custom gateway's ids are what its agents ask for, as given.
-    agentModels: (models) =>
-      models.map((model) => ({ slug: model.id, ...(model.name ? { name: model.name } : {}) })),
+    agentModels: listedModels,
   };
 }
 
@@ -663,7 +830,8 @@ export function extendCustomGatewayInstances(
   addPi: boolean,
 ): ProviderInstanceConfigMap {
   const shape = customShape(gateway, gateway.key !== null);
-  const instances = shapeInstances(shape, gateway.key, gateway.models, gateway.piAgentDir);
+  const split = customGatewaySplit(gateway.modelAgents);
+  const instances = shapeInstances(shape, gateway.key, gateway.models, gateway.piAgentDir, split);
   const next: Record<string, ProviderInstanceConfig> = { ...current };
   const accentColor =
     Object.values(shape.ids).flatMap((id) => current[id]?.accentColor ?? [])[0] ??
@@ -683,7 +851,7 @@ export function extendCustomGatewayInstances(
       const config = patchOpencodeGatewayConfig(
         shape,
         typeof inline === "string" ? inline : undefined,
-        gateway.models,
+        split(gateway.models, "opencode"),
         true,
       );
       next[instanceId] = {
@@ -729,6 +897,7 @@ export const customGatewayInstances = (
     gateway.key,
     gateway.models,
     gateway.piAgentDir,
+    customGatewaySplit(gateway.modelAgents),
   );
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -936,41 +1105,46 @@ function opencodeConfigModels(
   }
 }
 
-/** The model list a custom gateway's agents have now, null without any agent. */
+/**
+ * The model list a custom gateway's agents have now, null without any agent. Each agent may list
+ * only its share (`modelAgents`), so the list joins theirs.
+ */
 export function customGatewayModels(
   current: ProviderInstanceConfigMap,
   id: string,
 ): ReadonlyArray<LibraosGatewayModel> | null {
   const ids = customGatewayInstanceIds(id);
-  for (const instanceId of [ids.codex, ids.claude]) {
+  const lists: Array<ReadonlyArray<LibraosGatewayModel>> = [];
+  const listed = (instanceId: ProviderInstanceId, prefix = "") => {
     const config = current[instanceId]?.config;
-    if (!isRecord(config) || !Array.isArray(config.customModels)) continue;
-    return config.customModels.flatMap((model: unknown) =>
-      isRecord(model) && typeof model.slug === "string"
-        ? [{ id: model.slug, ...(typeof model.name === "string" ? { name: model.name } : {}) }]
-        : [],
+    if (!isRecord(config) || !Array.isArray(config.customModels)) return;
+    lists.push(
+      config.customModels.flatMap((model: unknown) =>
+        isRecord(model) && typeof model.slug === "string" && model.slug.startsWith(prefix)
+          ? [
+              {
+                id: model.slug.slice(prefix.length),
+                ...(typeof model.name === "string" ? { name: model.name } : {}),
+              },
+            ]
+          : [],
+      ),
     );
-  }
+  };
+  listed(ids.codex);
+  listed(ids.claude);
   // Pi's slugs carry its provider id in front of the gateway's.
-  const pi = current[ids.pi]?.config;
-  if (isRecord(pi) && Array.isArray(pi.customModels)) {
-    const prefix = `gw_${id}/`;
-    return pi.customModels.flatMap((model: unknown) =>
-      isRecord(model) && typeof model.slug === "string" && model.slug.startsWith(prefix)
-        ? [
-            {
-              id: model.slug.slice(prefix.length),
-              ...(typeof model.name === "string" ? { name: model.name } : {}),
-            },
-          ]
-        : [],
-    );
-  }
-  // A gateway with opencode alone keeps its list in opencode's inline config.
+  listed(ids.pi, `gw_${id}/`);
+  // opencode keeps its list in its inline config.
   const inline = current[ids.opencode]?.environment?.find(
     (variable) => variable.name === OPENCODE_CONFIG_ENV,
   )?.value;
-  return typeof inline === "string" ? opencodeConfigModels(inline, `gw_${id}`) : null;
+  const opencode = typeof inline === "string" ? opencodeConfigModels(inline, `gw_${id}`) : null;
+  if (opencode !== null) lists.push(opencode);
+  listed(ids.antigravity);
+  if (lists.length === 0) return null;
+  const seen = new Set<string>();
+  return lists.flat().filter((model) => !seen.has(model.id) && seen.add(model.id));
 }
 
 /** A custom gateway's agents given its current name and model list, `current` when unchanged. */
@@ -1005,7 +1179,8 @@ export function withCustomGateway(
     };
   }
   const list = models ?? customGatewayModels(current, gateway.id);
-  const next = withShapeModels(shape, named, list, list);
+  const split = customGatewaySplit(gateway.modelAgents);
+  const next = withShapeModels(shape, named, list, list, split);
   return JSON.stringify(next) === JSON.stringify(current) ? current : next;
 }
 
@@ -1104,6 +1279,19 @@ function withShapeModels(
       ...pi,
       config: { ...config, customModels: piGatewayModels(shape, split(models, "pi")) },
     });
+  }
+  const antigravityId = shape.ids.antigravity;
+  const antigravity = antigravityId === undefined ? undefined : current[antigravityId];
+  if (shape.listsGeminiModels && antigravityId !== undefined && antigravity !== undefined) {
+    const config = isRecord(antigravity.config) ? antigravity.config : {};
+    const gemini = models === null ? null : split(models, "antigravity");
+    if (gemini !== null) {
+      const { customModels: _listed, ...rest } = config;
+      set(antigravityId, {
+        ...antigravity,
+        config: gemini.length > 0 ? { ...rest, customModels: listedModels(gemini) } : rest,
+      });
+    }
   }
   return changed ? next : current;
 }

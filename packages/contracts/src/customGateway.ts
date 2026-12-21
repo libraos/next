@@ -34,13 +34,12 @@ export const isGatewayInstanceId = (instanceId: string): boolean =>
   isLibraosGatewayInstanceId(instanceId) || customGatewayIdOfInstance(instanceId) !== null;
 
 /**
- * The instance's models are a gateway's list, so a model missing from it was taken away.
- * A gateway's Antigravity lists agy's own catalog, discovered at runtime and kept like any agy's.
+ * The instance's models are a gateway's list, so a model missing from it was taken away. Antigravity
+ * · LibraOS lists agy's own catalog, discovered at runtime and kept like any agy's; a custom
+ * gateway's Antigravity lists the gateway's Gemini models.
  */
 export const listsGatewayCatalog = (instanceId: string): boolean =>
-  isGatewayInstanceId(instanceId) &&
-  instanceId !== LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity &&
-  !instanceId.endsWith("-antigravity");
+  isGatewayInstanceId(instanceId) && instanceId !== LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity;
 
 export const CustomGatewayAgent = Schema.Literals([
   "claude",
@@ -144,8 +143,29 @@ export const CustomGatewaySetting = Schema.Struct({
   hiddenModels: Schema.optional(Schema.Array(Schema.String)),
   /** Models its last list marked as video, image, audio or vectors, which stay out of chat. */
   mediaModels: Schema.optional(Schema.Array(CustomGatewayMediaModel)),
+  /**
+   * The agents a model may be used from, as the gateway last said (`GET /v1/coding-agents`, Gemini's
+   * own API); a model not named goes to every agent but Antigravity. Absent on a gateway saved
+   * before this was read.
+   */
+  modelAgents: Schema.optional(Schema.Record(Schema.String, Schema.Array(CustomGatewayAgent))),
 });
 export type CustomGatewaySetting = typeof CustomGatewaySetting.Type;
+
+/** The agents a model is offered with when the gateway names none for it. */
+export const CUSTOM_GATEWAY_DEFAULT_AGENTS: ReadonlyArray<CustomGatewayAgent> = [
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+];
+
+/** Whether a gateway offers `model` with `agent`, by its `modelAgents`. */
+export const customGatewayOffers = (
+  modelAgents: CustomGatewaySetting["modelAgents"],
+  model: string,
+  agent: CustomGatewayAgent,
+): boolean => (modelAgents?.[model] ?? CUSTOM_GATEWAY_DEFAULT_AGENTS).includes(agent);
 
 export const CustomGatewaySummary = Schema.Struct({
   id: Schema.String,

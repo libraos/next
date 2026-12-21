@@ -338,6 +338,20 @@ describe("applyAntigravityAcpModelSelection", () => {
         expect(selections).toEqual([]);
       }),
   );
+
+  it.effect("sends a model the provider offers that agy does not list, as a gateway's", () =>
+    Effect.gen(function* () {
+      const { runtime, selections } = makeModelRuntime();
+      const model = yield* applyAntigravityAcpModelSelection({
+        runtime,
+        model: "gemini-9-flash-lite",
+        offered: ["gemini-9-flash-lite"],
+        mapError: (cause) => cause,
+      });
+      expect(model).toBe("gemini-9-flash-lite");
+      expect(selections).toEqual(["model=gemini-9-flash-lite (unlisted)"]);
+    }),
+  );
 });
 
 const imageAttachment = {

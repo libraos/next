@@ -75,8 +75,9 @@ describe("gateway instance ids", () => {
     for (const agent of ["claude", "codex", "opencode", "pi", "antigravity"]) {
       expect(customGatewayIdOfInstance(`gw-a1-${agent}`)).toBe("a1");
     }
-    // A gateway's Antigravity lists agy's own catalog, not the gateway's model list.
-    expect(listsGatewayCatalog("gw-a1-antigravity")).toBe(false);
+    // A custom gateway's Antigravity lists the gateway's Gemini models; LibraOS's lists agy's own.
+    expect(listsGatewayCatalog("gw-a1-antigravity")).toBe(true);
+    expect(listsGatewayCatalog("libraosAntigravity")).toBe(false);
     expect(listsGatewayCatalog("gw-a1-pi")).toBe(true);
     for (const id of ["pi", "codex", "gw-a1-cursor", "gw-A1-pi"]) {
       expect(isGatewayInstanceId(id)).toBe(false);
