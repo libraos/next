@@ -1489,6 +1489,18 @@ it("finds a gateway model by the agent a search names, and runs it there", async
   }
 });
 
+it("runs a search naming Claude Code whole on Claude Code, not on Codex", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    gatewayPicker(libraosGatewayAgents(), { onInstanceModelChange: onChange }),
+  );
+  await page.getByRole("button", { name: "Choose model" }).click();
+  await page.getByRole("combobox").fill("Claude Code Opus");
+  await vi.waitFor(() => expect(rowNames()[0]).toBe("Claude Opus 5.5"));
+  await page.getByRole("option", { name: /^Claude Opus 5\.5/ }).click();
+  expect(onChange).toHaveBeenCalledExactlyOnceWith("libraosClaude", "claude-opus-5-5");
+});
+
 it.each([
   ["en", 1024],
   ["de", 360],
@@ -1537,38 +1549,56 @@ const pressable = (element: Element) => {
   return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
 };
 
-it("finds a model by its id on the agent that can run it, not on one this computer lacks", async () => {
-  const entries = deriveProviderInstanceEntries([
-    provider("libraosClaude", "claudeAgent", {
-      displayName: "Claude Code · LibraOS",
-      installed: false,
-      status: "error",
-      auth: { status: "unknown" },
-      models: [
-        gatewayModel("claude-opus-5-5", "Claude Opus 5.5"),
-        gatewayModel("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
-      ],
-    }),
-    provider("libraosCodex", "codex", {
-      displayName: "Codex · LibraOS",
-      models: [gatewayModel("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic")],
-    }),
-  ]);
-  const onChange = vi.fn();
-  await using _screen = await render(
-    gatewayPicker(entries, {
-      activeInstanceId: entries[1]!.instanceId,
-      model: "anthropic/claude-opus-5-5",
-      onInstanceModelChange: onChange,
-    }),
-  );
-  await page.getByRole("button", { name: "Choose model" }).click();
-  await page.getByRole("combobox").fill("claude-opus-5-5");
-  await vi.waitFor(() => expect(rowNames()).toEqual(["Claude Opus 5.5"]));
-  expect(page.getByRole("option").element().getAttribute("aria-disabled")).not.toBe("true");
-  await userEvent.keyboard("{Enter}");
-  expect(onChange).toHaveBeenLastCalledWith("libraosCodex", "anthropic/claude-opus-5-5");
-});
+it.each([
+  ["claude-opus-5-5", true],
+  // The Gateway's name, which every one of its agents carries, names none of them.
+  ["LibraOS claude-opus-5-5", true],
+  ["LibraOS Opus", true],
+  ["Codex claude-opus-5-5", true],
+  // Named whole, the missing agent is what the search asks for.
+  ["Claude Code claude-opus-5-5", false],
+  ["Claude Code Opus", false],
+] as const)(
+  "searching %s on a computer without Claude Code runs on Codex unless it names Claude Code: %s",
+  async (query, onCodex) => {
+    const entries = deriveProviderInstanceEntries([
+      provider("libraosClaude", "claudeAgent", {
+        displayName: "Claude Code · LibraOS",
+        installed: false,
+        status: "error",
+        auth: { status: "unknown" },
+        models: [
+          gatewayModel("claude-opus-5-5", "Claude Opus 5.5"),
+          gatewayModel("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
+        ],
+      }),
+      provider("libraosCodex", "codex", {
+        displayName: "Codex · LibraOS",
+        models: [gatewayModel("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic")],
+      }),
+    ]);
+    const onChange = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(entries, {
+        activeInstanceId: entries[1]!.instanceId,
+        model: "anthropic/claude-opus-5-5",
+        onInstanceModelChange: onChange,
+      }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    await page.getByRole("combobox").fill(query);
+    await vi.waitFor(() => expect(rowNames()).toEqual(["Claude Opus 5.5"]));
+    expect(page.getByRole("option").element().getAttribute("aria-disabled") === "true").toBe(
+      !onCodex,
+    );
+    await userEvent.keyboard("{Enter}");
+    if (onCodex) {
+      expect(onChange).toHaveBeenCalledExactlyOnceWith("libraosCodex", "anthropic/claude-opus-5-5");
+    } else {
+      expect(onChange).not.toHaveBeenCalled();
+    }
+  },
+);
 
 it.each([
   ["agent", "libraosClaude", "openai/gpt-5.5"],
@@ -1699,24 +1729,73 @@ it.each([
   await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
 });
 
-it("disables a gateway agent a model is blocked on, and says why", async () => {
-  const onChange = vi.fn();
-  await using _screen = await render(
-    gatewayPicker(libraosGatewayAgents(), {
-      footer: emptyFooter(),
-      onInstanceModelChange: onChange,
-      getModelDisabledReason: (instanceId) =>
-        instanceId === "libraosPi" ? "This model is unavailable on Office." : null,
-    }),
-  );
-  await page.getByRole("button", { name: "Choose model" }).click();
-  const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
-  await gemini.hover();
-  const pi = gemini.getByRole("button", { name: "Pi", exact: true });
-  await expect.element(pi).toBeDisabled();
-  expect(pi.element().getAttribute("title")).toBe("This model is unavailable on Office.");
-  expect(onChange).not.toHaveBeenCalled();
-});
+it.each([false, true])(
+  "disables a gateway agent a model is blocked on, says why where it is pressed, and picks nothing (docked: %s)",
+  async (docked) => {
+    await using _viewport = await viewportWidth(1024);
+    const reason = "This model is unavailable on Office.";
+    const onChange = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(libraosGatewayAgents(), {
+        ...(docked ? { footer: emptyFooter() } : {}),
+        onInstanceModelChange: onChange,
+        getModelDisabledReason: (instanceId) => (instanceId === "libraosPi" ? reason : null),
+      }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
+    await gemini.hover();
+    await animationsSettled();
+    const pi = gemini.getByRole("button", { name: "Pi", exact: true });
+    await expect.element(pi).toBeDisabled();
+    // Pressed where it is drawn: the disabled button takes no pointer, so what lies under it does.
+    const box = pi.element().getBoundingClientRect();
+    const row = gemini.element().getBoundingClientRect();
+    const position = { x: box.x + box.width / 2 - row.x, y: box.y + box.height / 2 - row.y };
+    await gemini.click({ position });
+    expect(onChange).not.toHaveBeenCalled();
+    await gemini.hover({ position: { x: 16, y: row.height / 2 } });
+    await gemini.hover({ position });
+    await expect.element(page.getByText(reason, { exact: true })).toBeVisible();
+  },
+);
+
+it.each([
+  { blocked: ["libraosOpencode"], runsOn: "libraosPi" },
+  { blocked: ["libraosOpencode", "libraosPi", "libraosCodex", "libraosClaude"], runsOn: null },
+] as const)(
+  "runs a gateway model where no selected environment blocks it, or says why ($runsOn)",
+  async ({ blocked, runsOn }) => {
+    const reason = "This model is unavailable on Office.";
+    const onChange = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(libraosGatewayAgents(), {
+        onInstanceModelChange: onChange,
+        getModelDisabledReason: (instanceId, slug) =>
+          (blocked as readonly string[]).includes(instanceId) && slug.includes("gemini")
+            ? reason
+            : null,
+      }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
+    // OpenCode runs Google's models first; blocked, the next agent the row can be picked on does.
+    await vi.waitFor(() =>
+      expect(
+        gemini.element().querySelector("[data-model-agent]")?.getAttribute("data-model-agent"),
+      ).toBe(runsOn === null ? "opencode" : "pi"),
+    );
+    await page.getByRole("combobox").fill("Gemini 3 Pro");
+    await vi.waitFor(() => expect(rowNames()).toEqual(["Gemini 3 Pro"]));
+    await userEvent.keyboard("{Enter}");
+    if (runsOn === null) {
+      expect(gemini.element().getAttribute("aria-disabled")).toBe("true");
+      expect(onChange).not.toHaveBeenCalled();
+    } else {
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(runsOn, "libraos/google/gemini-3-pro");
+    }
+  },
+);
 
 it.each([
   [1024, 4],

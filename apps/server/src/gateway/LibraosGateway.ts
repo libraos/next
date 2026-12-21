@@ -800,9 +800,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     };
   }).pipe(Effect.withSpan("LibraosGateway.status"));
 
-  // Antigravity · LibraOS is optional: a policy that leaves its driver out keeps the other agents.
+  // A policy can leave out any of the Gateway's drivers: the sign-in keeps the agents it allows.
   const antigravityAllowed = () =>
     policy.providers.isDriverAllowed(ProviderDriverKind.make("antigravity"));
+  const piAllowed = () => policy.providers.isDriverAllowed(ProviderDriverKind.make("pi"));
 
   // It holds the key itself, unlike the other agents, so a new key reaches it before its models.
   // One that cannot take the new key is switched off rather than left on another account's key.
@@ -837,26 +838,38 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     key: string,
     list: ReadonlyArray<LibraosGatewayModel>,
   ) {
+    const split = yield* Ref.get(enterprise);
+    const agents = gatewayProviderInstances(key, list, piDir, split).filter(({ instance }) =>
+      policy.providers.isDriverAllowed(instance.driver),
+    );
+    if (agents.length === 0) {
+      const organization = policy.document?.organization ?? "Your organization";
+      return yield* fail(
+        `${organization}'s policy allows none of the LibraOS Gateway agents on this host.`,
+      );
+    }
     // Known before the agents are written, so a client the new agents wake reads them.
     yield* Ref.set(models, list);
     yield* Ref.set(modelsUnavailable, null);
     yield* Ref.set(refusal, null);
-    const split = yield* Ref.get(enterprise);
     // Before the instance, so its first probe already reads the Gateway's models.
-    yield* withFiles(
-      writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split)),
-    ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
-    for (const { instanceId, instance } of gatewayProviderInstances(key, list, piDir, split)) {
-      if (instanceId === GATEWAY_INSTANCE_IDS.antigravity && !antigravityAllowed()) continue;
+    if (piAllowed()) {
+      yield* withFiles(
+        writePiGatewayAgentDir(piDir, LIBRAOS_PI_TARGET, libraosPiModels(list, split)),
+      ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
+    }
+    for (const { instanceId, instance } of agents) {
       yield* settings
         .updateProviderInstance({ operation: "upsert", instanceId, instance })
         .pipe(Effect.catch(storageFailure("add the LibraOS Gateway agents")));
     }
-    yield* withFiles(choosePiFirstRunDefault(settings, GATEWAY_INSTANCE_IDS.pi, stateDir)).pipe(
-      Effect.catch((cause) =>
-        Effect.logWarning("LibraOS Gateway: could not make Pi the default agent", { cause }),
-      ),
-    );
+    if (piAllowed()) {
+      yield* withFiles(choosePiFirstRunDefault(settings, GATEWAY_INSTANCE_IDS.pi, stateDir)).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("LibraOS Gateway: could not make Pi the default agent", { cause }),
+        ),
+      );
+    }
     yield* fs
       .remove(agentsPendingFile, { force: true })
       .pipe(Effect.catch(storageFailure("clear the LibraOS Gateway agents' pending state")));
@@ -1317,7 +1330,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           "libraos",
           Effect.gen(function* () {
             const key = yield* readKey;
-            if (Option.isNone(key)) return true;
+            if (Option.isNone(key) || !piAllowed()) return true;
             const list = yield* Ref.get(models);
             if (list === null) return false;
             // A sign-in still waiting for its agents gets Pi with them.

@@ -158,4 +158,21 @@ describe("rankModelPickerSearch", () => {
       ]),
     ).toEqual(["Alpha", "Beta"]);
   });
+
+  it("takes an agent's name of several words whole, so Claude Code does not read as Codex", () => {
+    const opus = { name: "Claude Opus 5.5", subProvider: "anthropic" };
+    const agents = [
+      { ...opus, driverKind: "codex", providerDisplayName: "Codex · LibraOS" },
+      { ...opus, driverKind: "claudeAgent", providerDisplayName: "Claude Code · LibraOS" },
+    ];
+    const agentsFor = (query: string) =>
+      rankModelPickerSearch(agents, query, (model) => model).map(
+        (model) => model.providerDisplayName,
+      );
+    expect(agentsFor("Claude Code Opus")[0]).toBe("Claude Code · LibraOS");
+    expect(agentsFor("claude code")[0]).toBe("Claude Code · LibraOS");
+    // Short of the whole name, "code" still starts "codex".
+    expect(agentsFor("Claude Cod Opus")[0]).toBe("Codex · LibraOS");
+    expect(agentsFor("code opus")[0]).toBe("Codex · LibraOS");
+  });
 });
