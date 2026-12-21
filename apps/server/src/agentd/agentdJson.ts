@@ -26,7 +26,13 @@ import { cloudPullRequest } from "./agentdCloudReview.ts";
 import { CLOUD_REASONS, cloudGitHubRefusal } from "./cloudFailure.ts";
 import { uploadedResult } from "./uploadedResult.ts";
 
-const AGENT_TOOLS: ReadonlyArray<AgentdWorkerTool> = ["claude", "codex", "opencode", "pi"];
+const AGENT_TOOLS: ReadonlyArray<AgentdWorkerTool> = [
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+  "antigravity",
+];
 const WORKER_TOOLS = new Set<string>(AGENT_TOOLS);
 
 // agentd names a session after its tool: "codex-615065aa16".

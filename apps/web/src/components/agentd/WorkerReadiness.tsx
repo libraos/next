@@ -139,6 +139,13 @@ export function useWorkerReadinessText(readiness: WorkerReadiness, cloud = false
               fix: gt`Choose one in a terminal on the environment:`,
               command: "libraos-engine config set dispatch.default_tool claude",
             };
+          if (readiness.worker === "antigravity")
+            return {
+              label,
+              reason: gt`Antigravity has no gateway: ${{ detail: readiness.check?.detail ?? readiness.check?.status ?? "" }}`,
+              fix: gt`Choose a gateway for Antigravity in Settings → Workers, or run:`,
+              command: readiness.check?.fix ?? null,
+            };
           if (readiness.worker === "pi")
             return {
               label,

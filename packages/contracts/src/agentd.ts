@@ -9,7 +9,13 @@ import { CustomGatewayId } from "./customGateway.ts";
 export const AgentdHandoffId = Schema.String.check(Schema.isPattern(/^hof-[0-9a-f]{6,32}$/));
 export type AgentdHandoffId = typeof AgentdHandoffId.Type;
 
-export const AgentdWorkerTool = Schema.Literals(["claude", "codex", "opencode", "pi"]);
+export const AgentdWorkerTool = Schema.Literals([
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+  "antigravity",
+]);
 export type AgentdWorkerTool = typeof AgentdWorkerTool.Type;
 
 // Engine's worker-tools.md: capabilities describe enforcement, not whether a tool is installed.
@@ -18,6 +24,8 @@ export const AGENTD_WORKER_CAPABILITIES = {
   codex: { sandbox: true, commandRules: "advisory", permissionBridge: false },
   opencode: { sandbox: false, commandRules: "deny", permissionBridge: false },
   pi: { sandbox: false, commandRules: "none", permissionBridge: false },
+  // Engine's workertool_antigravity.go: worker-acp refuses what a block rule covers, agy has no sandbox.
+  antigravity: { sandbox: false, commandRules: "deny", permissionBridge: false },
 } as const satisfies Record<
   AgentdWorkerTool,
   { readonly sandbox: boolean; readonly commandRules: string; readonly permissionBridge: boolean }

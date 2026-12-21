@@ -660,5 +660,6 @@ it("names the Engine worker for each of Next's agents that Engine runs, and none
   expect(workerOfDriver("codex")).toBe("codex");
   expect(workerOfDriver("opencode")).toBe("opencode");
   expect(workerOfDriver("pi")).toBe("pi");
+  expect(workerOfDriver("antigravity")).toBe("antigravity");
   for (const other of ["cursor", "grok", "constructor"]) expect(workerOfDriver(other)).toBeNull();
 });

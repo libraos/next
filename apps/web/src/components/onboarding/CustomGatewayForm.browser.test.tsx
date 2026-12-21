@@ -93,6 +93,46 @@ it("adds both formats with one URL and key", async () => {
     models: ["model"],
     hiddenModels: [],
     mediaModels: [],
+    agents: ["claude", "codex", "opencode", "pi", "antigravity"],
+  };
+  list.mockReset();
+  add.mockReset().mockResolvedValueOnce(AsyncResult.success({ kind: "added", gateway }));
+  const environmentId = EnvironmentId.make("test");
+  await using screen = await render(<CustomGatewayForm environmentId={environmentId} />);
+  await screen.getByLabelText("Endpoint URL").fill(gateway.url);
+  // One format alone serves no Gemini, so Antigravity is off until Both.
+  for (const format of ["OpenAI", "Anthropic"]) {
+    await screen.getByRole("radio", { name: format, exact: true }).click();
+    await expect.element(screen.getByRole("checkbox", { name: "Antigravity" })).toBeDisabled();
+    await expect.element(screen.getByRole("checkbox", { name: "Antigravity" })).not.toBeChecked();
+  }
+  await screen.getByRole("radio", { name: "Both", exact: true }).click();
+  await expect.element(screen.getByRole("checkbox", { name: "Claude Code" })).toBeChecked();
+  await expect.element(screen.getByRole("checkbox", { name: "Codex" })).toBeChecked();
+  await expect.element(screen.getByRole("checkbox", { name: "Antigravity" })).toBeChecked();
+  await screen.getByLabelText("Key", { exact: true }).fill("original-key");
+  await screen.getByRole("button", { name: "Add gateway" }).click();
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    environmentId,
+    input: { url: gateway.url, format: "both", key: "original-key", agents: gateway.agents },
+  });
+  await expect
+    .element(screen.getByText("Work is used by Claude Code, Codex, opencode, Pi, Antigravity."))
+    .toBeVisible();
+  await expect.element(screen.getByRole("button", { name: /Also use/ })).not.toBeInTheDocument();
+});
+
+it("leaves Antigravity out of a gateway in both formats when it is unchecked", async () => {
+  const gateway: CustomGatewaySummary = {
+    id: "work",
+    name: "Work",
+    url: "https://gateway.example.com",
+    format: "both",
+    hasKey: true,
+    modelCount: 1,
+    models: ["model"],
+    hiddenModels: [],
+    mediaModels: [],
     agents: ["claude", "codex", "opencode", "pi"],
   };
   list.mockReset();
@@ -101,18 +141,13 @@ it("adds both formats with one URL and key", async () => {
   await using screen = await render(<CustomGatewayForm environmentId={environmentId} />);
   await screen.getByLabelText("Endpoint URL").fill(gateway.url);
   await screen.getByRole("radio", { name: "Both", exact: true }).click();
-  await expect.element(screen.getByRole("checkbox", { name: "Claude Code" })).toBeChecked();
-  await expect.element(screen.getByRole("checkbox", { name: "Codex" })).toBeChecked();
+  await screen.getByRole("checkbox", { name: "Antigravity" }).click();
   await screen.getByLabelText("Key", { exact: true }).fill("original-key");
   await screen.getByRole("button", { name: "Add gateway" }).click();
   expect(add).toHaveBeenCalledExactlyOnceWith({
     environmentId,
     input: { url: gateway.url, format: "both", key: "original-key", agents: gateway.agents },
   });
-  await expect
-    .element(screen.getByText("Work is used by Claude Code, Codex, opencode, Pi."))
-    .toBeVisible();
-  await expect.element(screen.getByRole("button", { name: /Also use/ })).not.toBeInTheDocument();
 });
 
 it("clears an extension prompt when the saved gateway is removed", async () => {

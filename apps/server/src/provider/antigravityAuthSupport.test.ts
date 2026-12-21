@@ -129,6 +129,20 @@ describe("Antigravity process environment", () => {
     );
   });
 
+  it("sends a custom gateway's key only with the gateway's base URL, never to Google", () => {
+    const auth = {
+      authMethod: "gemini-api-key",
+      apiKey: "gateway-key",
+      gcpProject: "",
+      gcpLocation: "",
+    } as const;
+    const id = ProviderInstanceId.make("gw-a1-antigravity");
+    expect(antigravityGatewayKeyIssue(auth, {}, id)).toContain("GOOGLE_GEMINI_BASE_URL");
+    expect(
+      antigravityGatewayKeyIssue(auth, { GOOGLE_GEMINI_BASE_URL: "https://40.49.6.2:18643" }, id),
+    ).toBeNull();
+  });
+
   it("passes only the configured method's credential and keeps the GCP pair out of the environment", () => {
     const baseEnv = { PATH: "/usr/bin", GOOGLE_API_KEY: "ambient-key" };
     const spawnFor = (auth: AntigravityAuthConfig) =>

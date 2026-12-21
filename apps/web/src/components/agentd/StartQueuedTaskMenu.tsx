@@ -134,7 +134,9 @@ export function StartQueuedTaskMenu({
               <MenuItem key={worker} onClick={() => void start(worker)}>
                 <div className="max-w-xs space-y-1">
                   <span>{TASK_WORKERS[worker]}</span>
-                  {worker === "pi" ? <WorkerCapabilityNote worker={worker} /> : null}
+                  {worker === "pi" || worker === "antigravity" ? (
+                    <WorkerCapabilityNote worker={worker} />
+                  ) : null}
                 </div>
               </MenuItem>
             ))}

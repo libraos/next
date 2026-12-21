@@ -1,4 +1,4 @@
-import { LIBRAOS_GATEWAY_INSTANCE_IDS } from "@t3tools/contracts";
+import { customGatewayIdOfInstance, LIBRAOS_GATEWAY_INSTANCE_IDS } from "@t3tools/contracts";
 import { libraosGatewayOrigin } from "@t3tools/contracts";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Windows directory junctions need Node's symlink type argument.
 import * as NodeFSP from "node:fs/promises";
@@ -143,10 +143,17 @@ export function antigravityGatewayKeyIssue(
   environment: NodeJS.ProcessEnv,
   instanceId?: ProviderInstanceId,
 ): string | null {
+  if (auth.authMethod !== "gemini-api-key" || !auth.apiKey) return null;
+  const base = URL.parse(environmentValue(environment, GEMINI_BASE_URL_ENV) ?? "");
+  // A custom gateway's key is for that gateway: with no base URL agy would send it to Google.
+  if (instanceId !== undefined && customGatewayIdOfInstance(instanceId) !== null) {
+    return base === null
+      ? `This gateway's key is sent only to the gateway; set ${GEMINI_BASE_URL_ENV} to its URL, or remove and add the gateway again.`
+      : null;
+  }
   const libraosKey =
     instanceId === LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity || auth.apiKey.startsWith("lk_");
-  if (!libraosKey || auth.authMethod !== "gemini-api-key" || !auth.apiKey) return null;
-  const base = URL.parse(environmentValue(environment, GEMINI_BASE_URL_ENV) ?? "");
+  if (!libraosKey) return null;
   return throughRelay(base?.origin) === libraosGatewayOrigin()
     ? null
     : `A LibraOS key is sent only to the LibraOS Gateway; set ${GEMINI_BASE_URL_ENV} to ${libraosGatewayOrigin()}, or sign in to LibraOS again.`;

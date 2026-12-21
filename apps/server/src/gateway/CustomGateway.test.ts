@@ -255,15 +255,60 @@ it.effect("add names the gateway after its url's host", () => {
   }).pipe(Effect.provide(layer));
 });
 
-it.effect("adding both formats reads one model list and saves one gateway with four agents", () => {
+it.effect("adding both formats reads one model list and saves one gateway with five agents", () => {
   const { asked, layer } = setup(served);
   return Effect.gen(function* () {
     const gateways = yield* CustomGateway.CustomGateway;
     const result = yield* gateways.add({ url: `${URL}/v1/`, format: "both", key: "k1" });
     if (result.kind !== "added") return assert.fail(result.message);
-    assert.deepStrictEqual(result.gateway.agents, ["claude", "codex", "opencode", "pi"]);
+    assert.deepStrictEqual(result.gateway.agents, [
+      "claude",
+      "codex",
+      "opencode",
+      "pi",
+      "antigravity",
+    ]);
     assert.deepStrictEqual(asked, [{ url: `${URL}/v1/models`, authorization: "Bearer k1" }]);
     assert.deepStrictEqual(yield* gateways.list, { gateways: [result.gateway] });
+    const settings = yield* ServerSettingsService;
+    const antigravity = instance(
+      yield* settings.getSettings,
+      `gw-${result.gateway.id}-antigravity`,
+    );
+    assert.strictEqual(antigravity?.displayName, `Antigravity · ${HOST}`);
+    assert.deepStrictEqual(antigravity?.environment, [
+      { name: "GOOGLE_GEMINI_BASE_URL", value: URL, sensitive: false },
+    ]);
+    // The key is the secret `apiKey` setting only, never an environment variable.
+    assert.deepInclude(antigravity?.config, { authMethod: "gemini-api-key", apiKey: "k1" });
+    yield* gateways.remove(result.gateway.id);
+    assert.isUndefined(
+      instance(yield* settings.getSettings, `gw-${result.gateway.id}-antigravity`),
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a gateway in both formats leaves Antigravity out when it is unchecked", () => {
+  const { layer } = setup(served);
+  return Effect.gen(function* () {
+    const gateways = yield* CustomGateway.CustomGateway;
+    const result = yield* gateways.add({
+      url: URL,
+      format: "both",
+      key: "k1",
+      agents: ["claude", "codex", "opencode", "pi"],
+    });
+    if (result.kind !== "added") return assert.fail(result.message);
+    assert.deepStrictEqual(result.gateway.agents, ["claude", "codex", "opencode", "pi"]);
+    const instances = Object.keys(
+      (yield* (yield* ServerSettingsService).getSettings).providerInstances,
+    );
+    assert.notInclude(instances, `gw-${result.gateway.id}-antigravity`);
+    // One format alone serves no Gemini: Antigravity asked for there is refused.
+    const refused = yield* gateways
+      .add({ url: URL, format: "openai", key: "k1", agents: ["antigravity"] })
+      .pipe(Effect.flip);
+    assert.strictEqual(refused.message, "Pick at least one agent that works with this format.");
   }).pipe(Effect.provide(layer));
 });
 

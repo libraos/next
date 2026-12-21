@@ -33,6 +33,7 @@ const WORKER_SIGN_IN_CHECK = {
   codex: "codex-login",
   opencode: "opencode-worker",
   pi: "pi",
+  antigravity: "antigravity-gateway",
 } as const satisfies Record<AgentdWorkerTool, string>;
 
 const SIGN_IN_CHECKS = new Set<string>(Object.values(WORKER_SIGN_IN_CHECK));

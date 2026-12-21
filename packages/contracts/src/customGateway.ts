@@ -23,7 +23,7 @@ export function defaultGatewayName(url: string): string {
 const GATEWAY_ID_PATTERN = /^[a-z0-9]{1,16}$/;
 export const CustomGatewayId = Schema.String.check(Schema.isPattern(GATEWAY_ID_PATTERN));
 
-const INSTANCE_ID_PATTERN = /^gw-([a-z0-9]{1,16})-(?:claude|codex|opencode|pi)$/;
+const INSTANCE_ID_PATTERN = /^gw-([a-z0-9]{1,16})-(?:claude|codex|opencode|pi|antigravity)$/;
 
 /** The gateway id of one of a custom gateway's provider instances, else null. */
 export const customGatewayIdOfInstance = (instanceId: string): string | null =>
@@ -35,28 +35,42 @@ export const isGatewayInstanceId = (instanceId: string): boolean =>
 
 /**
  * The instance's models are a gateway's list, so a model missing from it was taken away.
- * Antigravity · LibraOS lists agy's own catalog, discovered at runtime and kept like any agy's.
+ * A gateway's Antigravity lists agy's own catalog, discovered at runtime and kept like any agy's.
  */
 export const listsGatewayCatalog = (instanceId: string): boolean =>
-  isGatewayInstanceId(instanceId) && instanceId !== LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity;
+  isGatewayInstanceId(instanceId) &&
+  instanceId !== LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity &&
+  !instanceId.endsWith("-antigravity");
 
-export const CustomGatewayAgent = Schema.Literals(["claude", "codex", "opencode", "pi"]);
+export const CustomGatewayAgent = Schema.Literals([
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+  "antigravity",
+]);
 export type CustomGatewayAgent = typeof CustomGatewayAgent.Type;
 
-/** The agents that speak a format: opencode speaks both, Pi only OpenAI's here. */
+/**
+ * The agents that speak a format: opencode speaks both, Pi only OpenAI's here. Antigravity needs
+ * Gemini's own API, which only a gateway serving both is taken to serve too (at its origin).
+ */
 export const customGatewayAgentsOf = (
   format: CustomGatewayFormat,
 ): ReadonlyArray<CustomGatewayAgent> =>
   format === "both"
-    ? ["claude", "codex", "opencode", "pi"]
+    ? ["claude", "codex", "opencode", "pi", "antigravity"]
     : format === "anthropic"
       ? ["claude", "opencode"]
       : ["codex", "opencode", "pi"];
 
-/** What agentd's `[dispatch] TOOL_base_url` takes for a gateway: Claude Code an origin, the others `/v1`. */
+/**
+ * What agentd's `[dispatch] TOOL_base_url` takes for a gateway: Claude Code and Antigravity (Gemini's
+ * own API) an origin, the others `/v1`.
+ */
 export function customGatewayWorkerUrl(agent: CustomGatewayAgent, url: string): string {
   const origin = url.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
-  return agent === "claude" ? origin : `${origin}/v1`;
+  return agent === "claude" || agent === "antigravity" ? origin : `${origin}/v1`;
 }
 
 /**

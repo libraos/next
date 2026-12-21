@@ -354,6 +354,52 @@ describe("AgentdBridge", () => {
     }),
   );
 
+  it.effect("hands a task to an Antigravity worker with --worker antigravity", () =>
+    Effect.gen(function* () {
+      const calls: Array<ReadonlyArray<string>> = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, (input) => {
+        calls.push(input.args);
+        return Effect.succeed({
+          stdout: input.args[0] === "new" ? JSON.stringify({ handoff: "hof-a9a9a9" }) : "started",
+          stderr: "",
+          code: 0,
+          timedOut: false,
+          stdoutTruncated: false,
+          stderrTruncated: false,
+        } as never);
+      });
+      const input = yield* decodeStartTask({
+        goal: "Summarise the release notes",
+        accept: [],
+        check: null,
+        worker: "antigravity",
+        budget: "20m",
+        cwd: "/work/app",
+        issue: null,
+      });
+      expect(yield* bridge.startTask(input)).toEqual({
+        id: "hof-a9a9a9",
+        started: true,
+        note: null,
+      });
+      expect(calls).toEqual([
+        [
+          "new",
+          "Summarise the release notes",
+          "--no-check",
+          "--worker",
+          "antigravity",
+          "--budget",
+          "20m",
+          "--cwd",
+          "/work/app",
+          "--no-start",
+        ],
+        ["handoff", "dispatch", "hof-a9a9a9", "--tool", "antigravity"],
+      ]);
+    }),
+  );
+
   it.effect("rejects unsupported Pi options before offering, dispatching or releasing a task", () =>
     Effect.gen(function* () {
       const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, () =>

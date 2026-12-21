@@ -64,7 +64,13 @@ export function readWorkerGatewayRecord(text: string): AgentdWorkerGateway["chos
   }
   const entries = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const id = (tool: string) => (typeof entries[tool] === "string" ? entries[tool] : null);
-  return { claude: id("claude"), codex: id("codex"), opencode: id("opencode"), pi: id("pi") };
+  return {
+    claude: id("claude"),
+    codex: id("codex"),
+    opencode: id("opencode"),
+    pi: id("pi"),
+    antigravity: id("antigravity"),
+  };
 }
 
 export const workerGatewayRecordText = (chosen: AgentdWorkerGateway["chosen"]): string =>

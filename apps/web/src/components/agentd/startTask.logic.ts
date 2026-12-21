@@ -38,6 +38,7 @@ export const TASK_WORKERS = {
   codex: "Codex",
   opencode: "opencode",
   pi: "Pi",
+  antigravity: "Antigravity",
 } satisfies Record<AgentdWorkerTool, string>;
 
 /** The Engine worker that runs the same tool as one of Next's agents, or none. */
@@ -48,6 +49,7 @@ export function workerOfDriver(driver: string): AgentdWorkerTool | null {
     case "codex":
     case "opencode":
     case "pi":
+    case "antigravity":
       return driver;
     default:
       return null;
