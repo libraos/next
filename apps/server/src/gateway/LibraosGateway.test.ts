@@ -1586,6 +1586,62 @@ it.effect("a policy that leaves out Antigravity keeps the sign-in and the other 
   }).pipe(Effect.provide(layer));
 });
 
+it.effect.each([
+  { allowed: ["antigravity"], piDefault: false },
+  { allowed: ["codex"], piDefault: false },
+  { allowed: ["pi"], piDefault: true },
+  { allowed: ["claudeAgent", "codex", "opencode", "pi", "antigravity"], piDefault: true },
+  { allowed: ["kiro"], piDefault: false },
+])(
+  "a first sign-in under a policy allowing $allowed adds only those agents",
+  ({ allowed, piDefault }) => {
+    const { secrets, cloud, layer } = setup({
+      realSettings: true,
+      policy: {
+        schemaVersion: 1,
+        organization: "Example Corp",
+        limits: {
+          providers: {
+            allowedDrivers: [
+              ProviderDriverKind.make(allowed[0]!),
+              ...allowed.slice(1).map((driver) => ProviderDriverKind.make(driver)),
+            ],
+          },
+        },
+      },
+    });
+    return Effect.gen(function* () {
+      const exit = yield* signIn();
+      const settings = yield* (yield* ServerSettingsService).getSettings;
+      const added = Object.entries(settings.providerInstances)
+        .filter(([id]) => GATEWAY_INSTANCES.includes(id))
+        .map(([, instance]) => instance.driver);
+      const status = yield* (yield* LibraosGateway.LibraosGateway).status;
+      if (allowed.includes("kiro")) {
+        // None of its agents allowed: the sign-in fails saying so, its key revoked and none kept.
+        assert.include(
+          failureText(exit),
+          "Example Corp's policy allows none of the LibraOS Gateway",
+        );
+        assert.isFalse(status.connected);
+        assert.deepStrictEqual(added, []);
+        assert.isFalse(secrets.has("libraos-gateway-key"));
+        assert.isDefined(
+          cloud.find((r) => r.method === "DELETE" && r.url === "/v1/gateway-keys/key_1"),
+        );
+        return;
+      }
+      assert.isTrue(Exit.isSuccess(exit), failureText(exit));
+      assert.isTrue(status.connected);
+      assert.deepStrictEqual(added.toSorted(), allowed.toSorted());
+      assert.deepStrictEqual(
+        settings.defaultModelSelection,
+        piDefault ? { instanceId: GATEWAY_INSTANCE_IDS.pi, model: "default" } : null,
+      );
+    }).pipe(Effect.provide(layer));
+  },
+);
+
 it.effect("a refresh adds the agents of a sign-in the Gateway did not answer", () => {
   const { gatewayState, layer } = setup();
   gatewayState.now = "down";
