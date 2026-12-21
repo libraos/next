@@ -1388,6 +1388,51 @@ it.each([1024, 360])(
   },
 );
 
+it("offers a company gateway's Claude model only with Claude Code, from its Codex too", async () => {
+  // Each agent lists only the models the gateway lets it use (gatewaySetup.ts).
+  const entries = deriveProviderInstanceEntries([
+    provider("gw-co-claude", "claudeAgent", {
+      displayName: "Claude Code · Company gateway",
+      models: ["acme/coder-35b", "claude-haiku-5-5"].map((slug) => gatewayModel(slug, slug)),
+    }),
+    provider("gw-co-codex", "codex", {
+      displayName: "Codex · Company gateway",
+      models: ["acme/coder-35b", "gpt-9.2-sol"].map((slug) => gatewayModel(slug, slug)),
+    }),
+  ]);
+  const onChange = vi.fn();
+  await using _screen = await render(
+    gatewayPicker(entries, {
+      activeInstanceId: ProviderInstanceId.make("gw-co-codex"),
+      model: "gpt-9.2-sol",
+      onInstanceModelChange: onChange,
+    }),
+  );
+  const trigger = page.getByRole("button", { name: "Choose model" });
+  await trigger.click();
+  const choicesOf = async (row: ReturnType<typeof page.getByRole>) => {
+    await row.hover();
+    await animationsSettled();
+    return [...row.element().querySelectorAll<HTMLElement>("[data-model-source-choice]")].map(
+      (choice) => choice.dataset.modelSourceChoice,
+    );
+  };
+  expect(
+    (await choicesOf(page.getByRole("option", { name: /^acme\/coder-35b/ }))).toSorted(),
+  ).toEqual(["Claude Code", "Codex"]);
+  const haiku = page.getByRole("option", { name: /^Claude Haiku 5\.5/ });
+  expect(await choicesOf(haiku)).not.toContain("Codex");
+  await haiku.click();
+  expect(onChange).toHaveBeenLastCalledWith("gw-co-claude", "claude-haiku-5-5");
+  // Search finds it by the name the row shows, its words in any order.
+  for (const query of ["Haiku 5.5", "Claude Haiku", "5.5 haiku"]) {
+    await trigger.click();
+    await page.getByRole("combobox").fill(query);
+    await vi.waitFor(() => expect(rowNames()).toEqual(["Claude Haiku 5.5"]));
+    await userEvent.keyboard("{Escape}");
+  }
+});
+
 it("keeps a custom gateway's bare and maker-qualified ids apart, each sending its own", async () => {
   const entries = deriveProviderInstanceEntries([
     provider("gw-acme-codex", "codex", {

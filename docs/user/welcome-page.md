@@ -268,6 +268,15 @@ After saving one format, use the action below the form to add the other format
 to the same gateway. In the model picker, look for the gateway name to select
 the instance that uses it.
 
+When the gateway says which agents may use a model, each model is offered only
+with those agents: a model held to Claude Code shows only under Claude Code, one
+held to Codex only under Codex, and a Gemini model served only on Gemini's own
+API only under Antigravity. Antigravity then lists the gateway's Gemini models
+and is ready to use with the gateway's key, without a separate **Connect**.
+Embedding and reranker models are not offered for chat. A gateway added with an
+older version is read again once when the app starts; Settings → Providers →
+**Refresh provider status** reads it again at any time.
+
 When LibraOS Gateway or a custom gateway offers tools, such as making an image
 from text, new Claude Code, Codex and opencode threads can call them. The app
 looks for them when you add the gateway or refresh its models; a gateway with

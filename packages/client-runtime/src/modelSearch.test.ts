@@ -175,4 +175,42 @@ describe("rankModelPickerSearch", () => {
     expect(agentsFor("Claude Cod Opus")[0]).toBe("Codex · LibraOS");
     expect(agentsFor("code opus")[0]).toBe("Codex · LibraOS");
   });
+
+  it("finds a gateway's raw id by the name the picker shows, its words in any order", () => {
+    const models = [
+      {
+        driverKind: "claudeAgent",
+        providerDisplayName: "Claude Code · LibraOS",
+        name: "Claude Haiku 5.5",
+        slug: "claude-haiku-5-5",
+      },
+      {
+        driverKind: "claudeAgent",
+        providerDisplayName: "Claude Code · LibraOS",
+        name: "Claude Sonnet 5.5",
+        slug: "claude-sonnet-5-5",
+      },
+      ...["claude-haiku-5-5", "claude-sonnet-5-5", "acme/coder-35b"].map((name) => ({
+        driverKind: "claudeAgent",
+        providerDisplayName: "Claude Code · Company gateway",
+        name,
+        slug: name,
+      })),
+    ];
+    const found = (query: string) =>
+      rankModelPickerSearch(models, query, (model) => model)
+        .map((model) => `${model.name} @ ${model.providerDisplayName}`)
+        .toSorted();
+    for (const query of ["Haiku 5.5", "Claude Haiku", "5.5 haiku", "claude-haiku-5-5"]) {
+      expect(found(query)).toEqual([
+        "Claude Haiku 5.5 @ Claude Code · LibraOS",
+        "claude-haiku-5-5 @ Claude Code · Company gateway",
+      ]);
+    }
+    expect(found("Sonnet 5.5")).toEqual([
+      "Claude Sonnet 5.5 @ Claude Code · LibraOS",
+      "claude-sonnet-5-5 @ Claude Code · Company gateway",
+    ]);
+    expect(found("35b")).toEqual(["acme/coder-35b @ Claude Code · Company gateway"]);
+  });
 });
