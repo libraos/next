@@ -347,7 +347,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
                   render={
                     <span
                       className="inline-flex cursor-not-allowed"
-                      data-model-source-blocked={source.label}
                       onClick={(event) => event.stopPropagation()}
                     >
                       {button}
