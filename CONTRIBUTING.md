@@ -56,8 +56,9 @@ CI's tests are tiered. A pull request runs tier 1: format, lint, i18n, typecheck
 and the tests beside the files it changes (the same selection as `check:changed`), plus the mobile UI
 tests when it changes `apps/mobile`. Tier 2, every test suite including the browser and mobile UI
 tests, runs each night on `main`, on a release tag, by hand, and on a pull request that has the
-`full-tests` label or changes `.github/` or the dependencies. The label takes effect on the next push
-(or close and reopen the pull request). A failing nightly opens an issue naming the day's merges,
+`full-tests` label or changes `.github/` or the dependencies. Adding the label to a pull request from this
+repository starts the full run at once; on a pull request from a fork the label takes effect on the
+next push (or close and reopen the pull request). A failing nightly opens an issue naming the day's merges,
 and a release is built only from a commit whose nightly passed. You do not need to run the full
 suites yourself. The
 [development runbook](docs/operations/development.md#first-checkout) explains how to set up a checkout

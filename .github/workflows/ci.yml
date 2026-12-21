@@ -6,7 +6,9 @@ name: CI
 # under .github/: every unit test shard. .github/scripts/ci-changes.cjs decides, from the base
 # branch's copy on a PR.
 # No `labeled` trigger: GitHub cannot filter it by label name, so every label would start a run of
-# skipped checks. The full-tests label is read when the PR is opened, reopened or pushed to.
+# skipped checks. The full-tests label is read when the PR is opened, reopened or pushed to; for a
+# pull request from this repository, adding the label also starts this workflow by workflow_dispatch
+# (full-tests-label.yml). A fork pull request's label is read at its next push or reopen.
 on:
   pull_request:
   push:
@@ -195,7 +197,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test
-        run: node --test .github/scripts/*.test.cjs
+        run: node --test .github/scripts/*.test.cjs .github/scripts/*.test.mjs
 
   # Server test files run one at a time (fileParallelism: false), so its shards go to separate
   # runners; weightedShardSequencer.ts splits files by recorded duration.

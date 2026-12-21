@@ -154,6 +154,12 @@ test("node:test files under .github are not handed to vitest", () => {
   );
 });
 
+test("a .test.mjs under .github/scripts is a node test, not a vitest one", () => {
+  const tracked = [".github/scripts/asc-next-build-number.test.mjs"];
+  assert.deepEqual(besideTests([tracked[0]], tracked), { vitest: [], node: tracked });
+  assert.equal(pr([tracked[0]]).ci_scripts, true);
+});
+
 test("a change to .github/scripts runs the CI script tests", () => {
   assert.equal(pr([".github/scripts/nightly-issue.test.cjs"]).ci_scripts, true);
   assert.equal(pr(["packages/shared/src/git.ts"]).ci_scripts, false);

@@ -1,0 +1,31 @@
+name: Full tests label
+
+# Adding the `full-tests` label to an open pull request starts every suite of CI and Mobile on the
+# pull request's branch (#650). ci.yml and mobile.yml have no `labeled` trigger: GitHub cannot
+# filter that event by label name, so each of those workflows would run on every label. Both run
+# every suite on workflow_dispatch. A fork's branch is not in this repository and a token with
+# only `actions: write` cannot dispatch on it, so a fork pull request's label is read at its next
+# push or reopen.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    name: Start the full run
+    if: ${{ github.event.label.name == 'full-tests' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run CI and Mobile on the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -eu
+          gh workflow run ci.yml --ref "$BRANCH"
+          gh workflow run mobile.yml --ref "$BRANCH"

@@ -9,6 +9,7 @@ and on a push to main.
 - `.github/scripts/ci-changes.cjs`: picks the tier and lists the tests beside the change (`selectJobs`); prints only fixed output keys with checked values, the test list as one JSON line (`formatOutputs`), so a file name with a line break cannot write its own output.
 - `.github/actions/ci-changes/action.yml`: passes event, ref and labels; on a PR runs the base branch's copy of the script; writes outputs only when the script succeeds.
 - `.github/workflows/ci.yml`: nightly, tag and manual triggers; no `labeled` trigger; shards only in tier 2; a `Unit tests (changed)` job for tier 1; a `CI script tests` job for the node:test files (tier 2 and any `.github/scripts` change); a nightly with a failed, cancelled or timed-out job reports an issue.
+- `.github/workflows/full-tests-label.yml`: new. On `pull_request` `labeled`, one job runs only for the label `full-tests` on a pull request whose head is in this repository; `actions: write` only; it starts `ci.yml` and `mobile.yml` by `workflow_dispatch` on the head branch (`gh workflow run FILE --ref "$BRANCH"`, the branch passed through an env variable, no `github.event` value in the script). Both workflows run every suite on `workflow_dispatch` (`ci-changes` treats any event but a pull request or a branch push as tier 2; Mobile's `changes` job runs everything when the event is not a pull request). A fork pull request's label is read at its next push or reopen, as before.
 - `.github/workflows/mobile.yml`: no `labeled` trigger; reads the diff NUL-separated without renames, as the CI action does; `.github/`, dependency changes, an unreadable diff and the `full-tests` label run everything; a nightly with a failed or cancelled job reports an issue.
 - `.github/workflows/release.yml`: a tag builds only from a commit with a passing nightly or manual full run.
 - `scripts/check-changed.ts`: its header and summary say the full suites run nightly.
@@ -16,7 +17,9 @@ and on a push to main.
 
 Why no `labeled` trigger: GitHub cannot filter that event by label name, so any label (`bug`)
 started a second run for the same revision whose checks all skipped under the usual names. The
-`full-tests` label is read when the pull request is opened, reopened or pushed to.
+`full-tests` label is read when the pull request is opened, reopened or pushed to. For a pull
+request from this repository, `full-tests-label.yml` also starts the full run when the label is
+added; for a fork pull request the label is read at the next push or reopen.
 
 Why `Unit tests (web 1/2)` was cancelled on #642 and #649: both first attempts ran exactly 30
 minutes, the job's `timeout-minutes`, sitting in `apps/web/src/components/ChatView.cloudGateway.browser.test.tsx`,
