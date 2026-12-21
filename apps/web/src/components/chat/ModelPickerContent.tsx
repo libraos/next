@@ -12,6 +12,7 @@ import {
   isLibraosGatewayInstanceId,
   isManagedDriverAllowed,
   isProviderDriverOffered,
+  LIBRAOS_GATEWAY_DRIVERS,
 } from "@t3tools/contracts";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { useAtomValue } from "@effect/atom-react";
@@ -48,6 +49,7 @@ import { claudeThirdPartyEndpointHost } from "../agentd/claudeEndpoint.logic";
 import { LibraosNoModelsNotice, useLibraosNoModels } from "../agentd/LibraosNoModels";
 import { LibraosAccountNeeded, useLibraosSignedOut } from "../agentd/LibraosSignIn";
 import { useCloudSignInNotes } from "../agentd/cloudGateway";
+import { useCloudWorkspaceMachine } from "../agentd/cloudWorkers";
 import { useLibraosSignInFacts } from "../agentd/useLibraosLimitAccount";
 import { barColor } from "../usage/UsageLimits";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
@@ -59,7 +61,11 @@ import {
   parseModelPickerLegacySectionKey,
   parseModelPickerModelKey,
 } from "./modelPickerKeys";
-import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
+import {
+  type ModelPickerSearchableModel,
+  rankModelPickerSearch,
+  scoreModelPickerSearch,
+} from "@t3tools/client-runtime/model-search";
 import {
   Combobox,
   ComboboxEmpty,
@@ -220,7 +226,7 @@ const LEADING_MAKERS = ["anthropic", "openai", "google", "gemini"];
 const VENDOR_HEADER_KEY_PREFIX = "vendor:";
 const VENDOR_FOLD_KEY_PREFIX = "vendor-fold:";
 // The agents the LibraOS Gateway runs its models on.
-const LIBRAOS_GATEWAY_DRIVERS = ["claudeAgent", "codex", "opencode", "pi"].map((driver) =>
+const LIBRAOS_GATEWAY_DRIVER_KINDS = Object.values(LIBRAOS_GATEWAY_DRIVERS).map((driver) =>
   ProviderDriverKind.make(driver),
 );
 const MODEL_PICKER_NOTICES_SECTION = "setup-notices";
@@ -422,8 +428,9 @@ function ModelPickerList({
   return (
     <div
       className={cn(
-        "relative min-h-0 overflow-hidden pr-px",
-        itemKeys.length > 0 ? "flex-1" : "h-0",
+        "relative overflow-hidden pr-px",
+        // A model in view whatever notices crowd the column.
+        itemKeys.length > 0 ? "min-h-12 flex-1" : "h-0 min-h-0",
       )}
     >
       <ComboboxListVirtualized aria-label={gt`Models`}>
@@ -545,7 +552,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   );
   // agentd: the account in use may have no LibraOS models (billing only, or viewed).
   const libraosNoModels = useLibraosNoModels(props.environmentId);
-  const libraosSignedOut = useLibraosSignedOut(props.environmentId);
+  // A Cloud workspace without its own key yet lists this computer's Gateway agents, whose sign-in
+  // is this computer's.
+  const cloudMachine = useCloudWorkspaceMachine(props.environmentId);
+  const engineSignedOut = useLibraosSignedOut(cloudMachine?.engine ?? null);
+  const libraosSignedOut =
+    useLibraosSignedOut(props.environmentId) && (cloudMachine === null || engineSignedOut);
   const noLibraosModels = (instanceId: ProviderInstanceId) =>
     libraosNoModels !== null && isLibraosGatewayInstanceId(instanceId);
   const isUnconfiguredDefault = (entry: ProviderInstanceEntry) =>
@@ -702,8 +714,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return resolvedModel;
   };
 
-  const pickSource = (instanceId: ProviderInstanceId, slug: string) => {
-    handleModelSelect(slug, instanceId);
+  const pickSource = (instanceId: ProviderInstanceId, slug: string, additive: boolean) => {
+    handleModelSelect(slug, instanceId, additive);
   };
 
   const modelJumpShortcutContext = {
@@ -856,6 +868,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const rows = (() => {
     const isActive = (model: ModelPickerItem) =>
       modelPickerModelKey(model.instanceId, model.slug) === activeModelKey;
+    const isChosen = (model: ModelPickerItem) =>
+      selectedModelKeySet.has(modelPickerModelKey(model.instanceId, model.slug));
     const listedByInstance = new Map<ProviderInstanceId, Set<string>>();
     for (const model of flatModels) {
       const listed = listedByInstance.get(model.instanceId) ?? new Set<string>();
@@ -892,7 +906,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         (variant) => variant.instanceId === model.instanceId,
       );
       if (group && sameAgent !== undefined && sameAgent >= 0) {
-        if (isActive(model)) group.variants[sameAgent] = model;
+        if (isActive(model) || isChosen(model)) group.variants[sameAgent] = model;
       } else if (group) group.variants.push(model);
       else byKey.set(key, { variants: [model], listed: [model], maker });
     }
@@ -911,6 +925,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           maker,
           model:
             runnable.find(isActive) ??
+            runnable.find(isChosen) ??
             (inGateway
               ? // Whichever agent the thread is on, a gateway's model runs on its maker's agent.
                 runnable.toSorted(
@@ -977,7 +992,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     {
       showLibraos:
         lockedProvider === null &&
-        LIBRAOS_GATEWAY_DRIVERS.some((driver) => isManagedDriverAllowed(managedPolicy, driver)),
+        LIBRAOS_GATEWAY_DRIVER_KINDS.some((driver) =>
+          isManagedDriverAllowed(managedPolicy, driver),
+        ),
     },
   );
   const runnableAgentKeys = new Set(rows.map((row) => agentKeyOf(row.model.instanceId)));
@@ -1040,23 +1057,36 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         })),
       );
       const seen = new Set<string>();
+      const searchable = ({ row, model }: (typeof candidates)[number]) => {
+        const subProvider = row.inGateway ? (row.maker ?? undefined) : model.subProvider;
+        return {
+          name: model.name,
+          slug: model.slug,
+          ...(model.shortName ? { shortName: model.shortName } : {}),
+          ...(subProvider ? { subProvider } : {}),
+          driverKind: model.driverKind,
+          providerDisplayName: model.instanceDisplayName,
+          isFavorite: row.inGateway ? isFavoriteRow(row) : isFavoriteModel(model),
+        } satisfies ModelPickerSearchableModel;
+      };
+      // The query names the agent when the match needs its name.
+      const namesAgent = (candidate: (typeof candidates)[number]) => {
+        const model = searchable(candidate);
+        return (
+          scoreModelPickerSearch(model, searchQuery) !==
+          scoreModelPickerSearch({ ...model, driverKind: "", providerDisplayName: "" }, searchQuery)
+        );
+      };
       addRows(
-        rankModelPickerSearch(candidates, searchQuery, ({ row, model }) => {
-          const subProvider = row.inGateway ? (row.maker ?? undefined) : model.subProvider;
-          return {
-            name: model.name,
-            slug: model.slug,
-            ...(model.shortName ? { shortName: model.shortName } : {}),
-            ...(subProvider ? { subProvider } : {}),
-            driverKind: model.driverKind,
-            providerDisplayName: model.instanceDisplayName,
-            isFavorite: row.inGateway ? isFavoriteRow(row) : isFavoriteModel(model),
-          };
-        }).flatMap(({ row, model }) => {
+        rankModelPickerSearch(candidates, searchQuery, searchable).flatMap((candidate) => {
+          const { row, model } = candidate;
           if (seen.has(row.variantsKey)) return [];
           seen.add(row.variantsKey);
           const variant = row.variants.find((v) => v.instanceId === model.instanceId) ?? row.model;
-          return [{ ...row, model: variant }];
+          // A hit on an agent this computer lacks runs where the tab would, unless the query named it.
+          const runs =
+            variant.needsAgent !== undefined && !namesAgent(candidate) ? row.model : variant;
+          return [{ ...row, model: runs }];
         }),
       );
       return { keys, mainRows, rowByKey, foldByKey, subProviderSectionByKey, vendorHeaderByKey };
@@ -1522,14 +1552,19 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 />
               ) : null}
               <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-                {tabUpdateRequiredEntries.map((entry) => (
-                  <ModelPickerUpdateNotice
-                    key={entry.instanceId}
-                    environmentId={props.environmentId}
-                    source={entry.snapshot}
-                    onRequestClose={onRequestClose}
-                  />
-                ))}
+                {tabUpdateRequiredEntries.length > 0 ? (
+                  // Several sign-ins' notices scroll, so the models that run keep their room below.
+                  <div className="min-h-0 shrink overflow-y-auto">
+                    {tabUpdateRequiredEntries.map((entry) => (
+                      <ModelPickerUpdateNotice
+                        key={entry.instanceId}
+                        environmentId={props.environmentId}
+                        source={entry.snapshot}
+                        onRequestClose={onRequestClose}
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 <ModelPickerList
                   listRef={modelListRef}
                   itemKeys={filteredItemKeys}
@@ -1625,12 +1660,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     const { row, model, isVariant } = listed;
                     const sourceColorOf = (variant: ModelPickerItem) =>
                       variant.instanceAccentColor ?? barColor(variant.driverKind);
-                    const disabledReason =
-                      getModelDisabledReason?.(model.instanceId, model.slug) ??
-                      needsAgentReason(model) ??
-                      (noLibraosModels(model.instanceId)
+                    const disabledReasonOf = (variant: ModelPickerItem) =>
+                      getModelDisabledReason?.(variant.instanceId, variant.slug) ??
+                      needsAgentReason(variant) ??
+                      (noLibraosModels(variant.instanceId)
                         ? gt({ context: "a model the account in use can't use" })`Unavailable`
                         : null);
+                    const disabledReason = disabledReasonOf(model);
                     const labelOf = (variant: ModelPickerItem) => {
                       const missing = missingAgentByInstanceId.get(variant.instanceId);
                       if (missing)
@@ -1693,7 +1729,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                                 slug: variant.slug,
                                 label: labelOf(variant),
                                 color: sourceColorOf(variant),
-                                disabledReason: needsAgentReason(variant),
+                                disabledReason: disabledReasonOf(variant),
                                 ...(row.inGateway
                                   ? {
                                       agent: {

@@ -118,6 +118,15 @@ export const LIBRAOS_GATEWAY_INSTANCE_IDS = {
   antigravity: "libraosAntigravity",
 } as const;
 
+/** The driver of each agent the Gateway sets up, by the names of its instance ids. */
+export const LIBRAOS_GATEWAY_DRIVERS = {
+  claude: "claudeAgent",
+  codex: "codex",
+  opencode: "opencode",
+  pi: "pi",
+  antigravity: "antigravity",
+} as const satisfies Record<keyof typeof LIBRAOS_GATEWAY_INSTANCE_IDS, string>;
+
 export const isLibraosGatewayInstanceId = (instanceId: string): boolean =>
   Object.values(LIBRAOS_GATEWAY_INSTANCE_IDS).some((id) => id === instanceId);
 

@@ -1520,3 +1520,269 @@ it.each([
     );
   },
 );
+
+const emptyFooter = () => (
+  <ComposerPickerFooter
+    traits={null}
+    environmentId={null}
+    runtimeMode="full-access"
+    runtimeModeOptions={runtimeModeOptions.map((mode) => resolveRuntimeModeOption(mode))}
+    onRuntimeModeChange={() => {}}
+  />
+);
+
+/** Whether the pointer at the middle of `element` lands on it, not on whatever covers or clips it. */
+const pressable = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+};
+
+it("finds a model by its id on the agent that can run it, not on one this computer lacks", async () => {
+  const entries = deriveProviderInstanceEntries([
+    provider("libraosClaude", "claudeAgent", {
+      displayName: "Claude Code · LibraOS",
+      installed: false,
+      status: "error",
+      auth: { status: "unknown" },
+      models: [
+        gatewayModel("claude-opus-5-5", "Claude Opus 5.5"),
+        gatewayModel("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic"),
+      ],
+    }),
+    provider("libraosCodex", "codex", {
+      displayName: "Codex · LibraOS",
+      models: [gatewayModel("anthropic/claude-opus-5-5", "Claude Opus 5.5", "anthropic")],
+    }),
+  ]);
+  const onChange = vi.fn();
+  await using _screen = await render(
+    gatewayPicker(entries, {
+      activeInstanceId: entries[1]!.instanceId,
+      model: "anthropic/claude-opus-5-5",
+      onInstanceModelChange: onChange,
+    }),
+  );
+  await page.getByRole("button", { name: "Choose model" }).click();
+  await page.getByRole("combobox").fill("claude-opus-5-5");
+  await vi.waitFor(() => expect(rowNames()).toEqual(["Claude Opus 5.5"]));
+  expect(page.getByRole("option").element().getAttribute("aria-disabled")).not.toBe("true");
+  await userEvent.keyboard("{Enter}");
+  expect(onChange).toHaveBeenLastCalledWith("libraosCodex", "anthropic/claude-opus-5-5");
+});
+
+it.each([
+  ["agent", "libraosClaude", "openai/gpt-5.5"],
+  ["name", "libraosCodex", "gpt-5.5"],
+] as const)(
+  "adds a gateway model to the models chosen with Shift and its %s",
+  async (target, instanceId, slug) => {
+    const onChange = vi.fn();
+    const onToggle = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(libraosGatewayAgents(), {
+        footer: emptyFooter(),
+        selectedModels: [
+          { instanceId: ProviderInstanceId.make("libraosClaude"), model: "claude-opus-5-5" },
+          {
+            instanceId: ProviderInstanceId.make("libraosOpencode"),
+            model: "libraos/google/gemini-3-pro",
+          },
+        ],
+        onInstanceModelChange: onChange,
+        onToggleModel: onToggle,
+      }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    const gpt = page.getByRole("option", { name: /^GPT-5\.5/ });
+    await gpt.hover();
+    await userEvent.keyboard("{Shift>}");
+    try {
+      if (target === "agent") {
+        await gpt.getByRole("button", { name: "Claude Code", exact: true }).click();
+      } else {
+        await gpt.click({ position: { x: 16, y: 16 } });
+      }
+    } finally {
+      await userEvent.keyboard("{/Shift}");
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onToggle).toHaveBeenCalledExactlyOnceWith(instanceId, slug);
+  },
+);
+
+it("keeps a model chosen on another of a gateway's agents shown there, before and after a search", async () => {
+  await using _screen = await render(
+    gatewayPicker(libraosGatewayAgents(), {
+      footer: emptyFooter(),
+      selectedModels: [
+        { instanceId: ProviderInstanceId.make("libraosClaude"), model: "claude-opus-5-5" },
+        { instanceId: ProviderInstanceId.make("libraosPi"), model: "libraos/google/gemini-3-pro" },
+      ],
+      onToggleModel: vi.fn(),
+    }),
+  );
+  await page.getByRole("button", { name: "Choose model" }).click();
+  const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
+  const agent = () =>
+    gemini.element().querySelector("[data-model-agent]")?.getAttribute("data-model-agent");
+  await expect.element(gemini).toHaveAttribute("aria-selected", "true");
+  expect(agent()).toBe("pi");
+  await page.getByRole("combobox").fill("Pi Gemini");
+  await vi.waitFor(() => expect(rowNames()).toEqual(["Gemini 3 Pro"]));
+  await expect.element(gemini).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("combobox").fill("");
+  await vi.waitFor(() => expect(rowNames()).toHaveLength(3));
+  await expect.element(gemini).toHaveAttribute("aria-selected", "true");
+  expect(agent()).toBe("pi");
+});
+
+it.each([true, false])(
+  "leaves an agent's runnable model in view under two sign-ins' update notices (footer: %s)",
+  async (withFooter) => {
+    await using _viewport = await viewportWidth(1024);
+    const updateRequiredModels = [
+      ["opus-5-5", "Opus 5.5", 280],
+      ["sonnet-5-5", "Sonnet 5.5", 284],
+      ["fable-5-2", "Fable 5.2", 321],
+      ["haiku-5-5", "Haiku 5.5", 293],
+    ].map(([id, label, version]) => ({
+      slug: `claude-${id}`,
+      name: `Claude ${label}`,
+      minVersion: `2.1.${version}`,
+    }));
+    const entries = deriveProviderInstanceEntries(
+      ["claudeAgent", "claude-work"].map((id, index) =>
+        provider(id, "claudeAgent", {
+          version: "2.1.273",
+          displayName: index ? "Claude Work" : "Claude Code",
+          models: [{ ...gatewayModel("claude-opus-4-8", "Claude Opus 4.8"), isLegacy: true }],
+          updateRequiredModels,
+        }),
+      ),
+    );
+    await using _screen = await render(
+      gatewayPicker(entries, withFooter ? { footer: emptyFooter() } : {}),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll("[data-model-update-required]")).toHaveLength(8),
+    );
+    await animationsSettled();
+    expect(pressable(page.getByRole("option", { name: /^Claude Opus 4\.8/ }).element())).toBe(true);
+  },
+);
+
+it.each([
+  ["antigravity", true],
+  ["codex", true],
+  ["kiro", false],
+])("offers LibraOS sign-in under a profile that allows only %s: %s", async (driver, offered) => {
+  using stack = new DisposableStack();
+  const registry = pickerRegistry(stack, true, [driver]);
+  libraosSignedOut.current = true;
+  stack.defer(() => {
+    libraosSignedOut.current = false;
+  });
+  const entries = deriveProviderInstanceEntries([
+    provider(driver, driver, { models: [gatewayModel("my-model", "Personal model")] }),
+  ]);
+  await using _screen = await render(
+    <RegistryContext.Provider value={registry}>
+      {gatewayPicker(entries, { environmentId })}
+    </RegistryContext.Provider>,
+  );
+  await page.getByRole("button", { name: "Choose model" }).click();
+  await vi.waitFor(() => expect(rowNames()).toEqual(["Personal model"]));
+  expect(railAgents().includes("LibraOS Gateway")).toBe(offered);
+  if (!offered) return;
+  await page.getByRole("button", { name: "LibraOS Gateway", exact: true }).click();
+  await expect.element(page.getByText("This needs a LibraOS account")).toBeVisible();
+});
+
+it("disables a gateway agent a model is blocked on, and says why", async () => {
+  const onChange = vi.fn();
+  await using _screen = await render(
+    gatewayPicker(libraosGatewayAgents(), {
+      footer: emptyFooter(),
+      onInstanceModelChange: onChange,
+      getModelDisabledReason: (instanceId) =>
+        instanceId === "libraosPi" ? "This model is unavailable on Office." : null,
+    }),
+  );
+  await page.getByRole("button", { name: "Choose model" }).click();
+  const gemini = page.getByRole("option", { name: /^Gemini 3 Pro/ });
+  await gemini.hover();
+  const pi = gemini.getByRole("button", { name: "Pi", exact: true });
+  await expect.element(pi).toBeDisabled();
+  expect(pi.element().getAttribute("title")).toBe("This model is unavailable on Office.");
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it.each([
+  [1024, 4],
+  [360, 4],
+  [360, 2],
+])(
+  "offers each personal sign-in of a model where the pointer can press it, at %i px with %i",
+  async (width, count) => {
+    await using _viewport = await viewportWidth(width);
+    const names = [
+      "Main Codex account",
+      "Work Codex account",
+      "Research Codex account",
+      "Weekend Codex account",
+    ].slice(0, count);
+    const entries = deriveProviderInstanceEntries(
+      names.map((name, index) =>
+        provider(index ? `codex_${index}` : "codex", "codex", {
+          displayName: name,
+          models: [gatewayModel("gpt-5.5", "GPT-5.5")],
+          auth: { status: "authenticated", type: "chatgpt", label: "ChatGPT" },
+        }),
+      ),
+    );
+    const onChange = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(entries, { footer: emptyFooter(), onInstanceModelChange: onChange }),
+    );
+    await page.getByRole("button", { name: "Choose model" }).click();
+    const gpt = page.getByRole("option", { name: /^GPT-5\.5/ });
+    await gpt.hover();
+    await animationsSettled();
+    const choices = [...gpt.element().querySelectorAll<HTMLElement>("[data-model-source-choice]")];
+    expect(choices.map((choice) => choice.dataset.modelSourceChoice)).toEqual(names);
+    const popup = pickerContent().getBoundingClientRect();
+    for (const choice of choices) {
+      const box = choice.getBoundingClientRect();
+      const name = choice.dataset.modelSourceChoice;
+      expect(pressable(choice), name).toBe(true);
+      expect(box.right, name).toBeLessThanOrEqual(Math.min(popup.right, window.innerWidth));
+    }
+    await gpt.getByRole("button", { name: names.at(-1)!, exact: true }).click();
+    expect(onChange).toHaveBeenLastCalledWith(entries.at(-1)!.instanceId, "gpt-5.5");
+  },
+);
+
+it("keeps a custom Codex gateway's id that starts with the gateway's own prefix as given", async () => {
+  const entries = deriveProviderInstanceEntries([
+    provider("gw-abc12345-codex", "codex", {
+      displayName: "Codex · Team",
+      models: [
+        gatewayModel("chat-small", "Direct"),
+        gatewayModel("gw_abc12345/chat-small", "Nested"),
+      ],
+    }),
+  ]);
+  const onChange = vi.fn();
+  await using _screen = await render(gatewayPicker(entries, { onInstanceModelChange: onChange }));
+  const trigger = page.getByRole("button", { name: "Choose model" });
+  await trigger.click();
+  await vi.waitFor(() => expect(rowNames()).toEqual(["Direct", "Nested"]));
+  await page.getByRole("option", { name: /^Direct/ }).click();
+  expect(onChange).toHaveBeenLastCalledWith("gw-abc12345-codex", "chat-small");
+  await trigger.click();
+  await page.getByRole("combobox").fill("Nested");
+  await vi.waitFor(() => expect(rowNames()).toEqual(["Nested"]));
+  await page.getByRole("option", { name: /^Nested/ }).click();
+  expect(onChange).toHaveBeenLastCalledWith("gw-abc12345-codex", "gw_abc12345/chat-small");
+});

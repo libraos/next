@@ -21,7 +21,7 @@ import { PortalContainerContext } from "../ui/portal-container";
 import { ComposerPickerFooter, describeComposerEffort } from "./ComposerModelEffort";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { resolveRuntimeModeOption, runtimeModeOptions } from "./runtimeModeConfig";
-import type { TraitsSelectionInput } from "./TraitsPicker";
+import { readPromptUltrathink, type TraitsSelectionInput } from "./TraitsPicker";
 
 const libraosSignIn = vi.hoisted(() => ({
   current: { plan: false as boolean | null, keyFromSignIn: true as boolean | null },
@@ -302,6 +302,146 @@ it.each([
   await expect.element(page.getByText(billing.fast)).toBeVisible();
 });
 
+/** Codex with a configured service tier, which the server marks as the default. */
+function CodexTierFooter(props: {
+  configured: "default" | "priority";
+  onTier: (tier: unknown) => void;
+}) {
+  const [options, setOptions] = useState<ReadonlyArray<ProviderOptionSelection>>([]);
+  return (
+    <ComposerPickerFooter
+      traits={{
+        provider: ProviderDriverKind.make("codex"),
+        instanceId: ProviderInstanceId.make("codex"),
+        models: [
+          {
+            slug: "gpt-5.5",
+            name: "GPT-5.5",
+            isCustom: false,
+            capabilities: createModelCapabilities({
+              optionDescriptors: [
+                {
+                  id: "serviceTier",
+                  label: "Service Tier",
+                  type: "select",
+                  currentValue: props.configured,
+                  options: [
+                    { id: "default", label: "Standard", isDefault: props.configured === "default" },
+                    { id: "priority", label: "Fast", isDefault: props.configured === "priority" },
+                  ],
+                },
+              ],
+            }),
+          },
+        ],
+        model: "gpt-5.5",
+        modelOptions: options,
+        onModelOptionsChange: (next) => {
+          setOptions(next ?? []);
+          props.onTier(next?.find((option) => option.id === "serviceTier")?.value);
+        },
+      }}
+      environmentId={null}
+      runtimeMode="full-access"
+      runtimeModeOptions={[]}
+      onRuntimeModeChange={() => {}}
+    />
+  );
+}
+
+it.each(["default", "priority"] as const)(
+  "knows Codex's Fast tier by its id when %s is configured",
+  async (configured) => {
+    const tiers: unknown[] = [];
+    await using screen = await render(
+      <CodexTierFooter configured={configured} onTier={(tier) => tiers.push(tier)} />,
+      { router: false }, // no routes involved
+    );
+    const fast = screen.getByRole("button", { name: "Fast" });
+    const startsFast = configured === "priority";
+    await expect.element(fast).toHaveAttribute("aria-pressed", String(startsFast));
+    await fast.hover();
+    await expect.element(page.getByText(/Same model with faster output/)).toBeVisible();
+    await userEvent.click(fast);
+    await expect.element(fast).toHaveAttribute("aria-pressed", String(!startsFast));
+    await userEvent.click(fast);
+    await expect.element(fast).toHaveAttribute("aria-pressed", String(startsFast));
+    expect(tiers).toEqual(startsFast ? ["default", "priority"] : ["priority", "default"]);
+  },
+);
+
+/** Claude Code's effort, with the prompt an Ultrathink prefix can own. */
+function UltrathinkFooter(props: { prompt: string }) {
+  const [options, setOptions] = useState<ReadonlyArray<ProviderOptionSelection>>([]);
+  const [prompt, setPrompt] = useState(props.prompt);
+  return (
+    <>
+      <ComposerPickerFooter
+        traits={{
+          provider: ProviderDriverKind.make("claudeAgent"),
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          models: [
+            {
+              slug: "claude-opus-5-5",
+              name: "Claude Opus 5.5",
+              isCustom: false,
+              capabilities: createModelCapabilities({
+                optionDescriptors: [
+                  {
+                    id: "effort",
+                    label: "Effort",
+                    type: "select",
+                    currentValue: "high",
+                    promptInjectedValues: ["ultrathink"],
+                    options: [
+                      { id: "low", label: "Low" },
+                      { id: "high", label: "High" },
+                      { id: "max", label: "Max" },
+                      { id: "ultrathink", label: "Ultrathink" },
+                    ],
+                  },
+                ],
+              }),
+            },
+          ],
+          model: "claude-opus-5-5",
+          modelOptions: options,
+          onModelOptionsChange: (next) => setOptions(next ?? []),
+          promptUltrathink: readPromptUltrathink(prompt),
+          onPromptEdit: (edit) => setPrompt(edit),
+        }}
+        environmentId={null}
+        runtimeMode="full-access"
+        runtimeModeOptions={[]}
+        onRuntimeModeChange={() => {}}
+      />
+      <output>{prompt}</output>
+    </>
+  );
+}
+
+it.each(["End", "a press on its last stop"])(
+  "goes from an Ultrathink prompt straight to Max with %s",
+  async (way) => {
+    await using screen = await render(<UltrathinkFooter prompt="Ultrathink: hello" />, {
+      router: false, // no routes involved
+    });
+    const slider = screen.getByRole("slider", { name: "Effort" });
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "Ultrathink");
+    if (way === "End") {
+      slider.element().focus();
+      await userEvent.keyboard("{End}");
+    } else {
+      const { width, height } = slider.element().getBoundingClientRect();
+      await userEvent.click(slider, { position: { x: width - 4, y: height / 2 } });
+    }
+    await expect
+      .element(screen.getByRole("status").getByText("hello", { exact: true }))
+      .toBeVisible();
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "Max");
+  },
+);
+
 function EffortFooter(props: {
   descriptor: Partial<Extract<ProviderOptionDescriptor, { type: "select" }>>;
   model: string;
@@ -515,10 +655,26 @@ it.each(["en", "de"])(
     );
     await screen.getByRole("button", { name: "Choose model" }).click();
     await expect.element(page.getByRole("slider")).toBeVisible();
+    // The popup scales in from its starting style; measured mid-way it looks narrower than where
+    // it settles.
+    await vi.waitFor(() => {
+      expect(document.querySelector("[data-starting-style]")).toBeNull();
+      const running = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getTiming().iterations !== Infinity,
+        );
+      expect(running).toEqual([]);
+    });
     const popup = document
       .querySelector("[data-model-picker-effort]")!
       .parentElement!.getBoundingClientRect();
+    expect(popup.left).toBeGreaterThanOrEqual(0);
     expect(popup.right).toBeLessThanOrEqual(360);
+    const list = document.querySelector("[data-model-picker-content]")!.getBoundingClientRect();
+    expect(list.right).toBeLessThanOrEqual(popup.right);
     const controls = [
       ...document.querySelectorAll<HTMLElement>(
         "[data-model-picker-effort] :is([data-effort-row], [data-composer-permissions-trigger])",

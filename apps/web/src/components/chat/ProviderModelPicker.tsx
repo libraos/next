@@ -530,7 +530,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       >
         {docked ? (
           // Short windows shrink the list and keep the footer; the footer wraps at the list's width.
-          <div className="flex max-h-(--available-height) w-screen max-w-110 flex-col">
+          // Narrow ones keep it inside the positioner's collision padding, list included.
+          <div className="flex max-h-(--available-height) w-[min(--spacing(110),var(--available-width,100vw))] flex-col [&>[data-model-picker-content]]:w-full">
             {picker}
             <div data-model-picker-effort className="contents">
               {props.footer}

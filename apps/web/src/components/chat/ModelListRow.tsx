@@ -1,4 +1,5 @@
 import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
+import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
 import { T, useGT } from "gt-react";
 import { memo, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { CheckIcon, ChevronDownIcon, StarIcon } from "lucide-react";
@@ -151,7 +152,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   billedThroughLibraos?: boolean | undefined;
   /** Every source of a model that has several, this row's included; shown while the row is pointed at. */
   sources?: ReadonlyArray<ModelRowSource> | undefined;
-  onPickSource?: (instanceId: ProviderInstanceId, slug: string) => void;
+  /** `additive` with Shift held: the model joins the models chosen instead of replacing them. */
+  onPickSource?: (instanceId: ProviderInstanceId, slug: string, additive: boolean) => void;
   /** Given when the model has other sources: lists them under this row. */
   onToggleVariants?: () => void;
   variantsExpanded?: boolean;
@@ -174,7 +176,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
   });
   const showSource = props.showSource === true;
   // A gateway's agents read as their icons alone, so all four fit beside the name at phone width.
+  // Sign-ins' labels fit two at a time from `sm` up; otherwise each reads as its initials.
   const agentChoices = props.sources?.every((source) => source.agent !== undefined) === true;
+  const compactChoices = agentChoices || (props.sources?.length ?? 0) > 2;
   // A lone sign-in needs no badge; per-token and foreign-key billing always say so.
   const showBilling =
     props.billingRoute != null &&
@@ -281,7 +285,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
           "flex min-w-0 shrink-[99999] items-center gap-1.5 empty:hidden",
           props.sourceAtRest === false && onHover,
           // The name gives way to the agents while they are offered, never the other way round.
-          agentChoices && "group-hover:shrink-0",
+          compactChoices ? "group-hover:shrink-0" : "max-sm:group-hover:shrink-0",
         )}
       >
         {showSource && props.sources && !props.disabledReason ? (
@@ -299,7 +303,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
                 title: source.disabledReason ?? undefined,
                 onClick: (event: MouseEvent) => {
                   event.stopPropagation();
-                  props.onPickSource?.(source.instanceId, source.slug);
+                  props.onPickSource?.(source.instanceId, source.slug, event.shiftKey);
                 },
                 onKeyDown: (event: KeyboardEvent) => {
                   event.stopPropagation();
@@ -322,15 +326,22 @@ export const ModelListRow = memo(function ModelListRow(props: {
                   align="center"
                 />
               ) : (
-                <Button key={source.instanceId} size="xs" {...choice}>
-                  <SourceDot color={source.color} />
-                  <span
-                    className="max-w-24 truncate"
-                    onPointerEnter={titleWhenCutOff(source.label)}
-                  >
-                    {source.label}
-                  </span>
-                </Button>
+                <SharedTooltipTrigger
+                  key={source.instanceId}
+                  render={
+                    <Button size="xs" aria-label={source.label} {...choice}>
+                      <SourceDot color={source.color} />
+                      <span aria-hidden="true" className={cn(!compactChoices && "sm:hidden")}>
+                        {providerInstanceInitials(source.label)}
+                      </span>
+                      {compactChoices ? null : (
+                        <span className="max-w-24 truncate max-sm:hidden">{source.label}</span>
+                      )}
+                    </Button>
+                  }
+                  label={source.label}
+                  align="center"
+                />
               );
             })}
           </span>

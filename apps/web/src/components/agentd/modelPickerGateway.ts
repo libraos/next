@@ -1,7 +1,11 @@
 import { customGatewayIdOfInstance, isLibraosGatewayInstanceId } from "@t3tools/contracts";
 
-/** The provider id a gateway's opencode and Pi put in front of its model ids (gatewaySetup.ts). */
-function gatewayProviderId(instanceId: string): string | null {
+/**
+ * The provider id a gateway's opencode and Pi put in front of its model ids (gatewaySetup.ts). Its
+ * Claude Code and Codex send ids as listed, so a custom gateway's own `gw_…/` id stays whole there.
+ */
+function gatewayProviderId(instanceId: string, driverKind: string): string | null {
+  if (driverKind !== "opencode" && driverKind !== "pi") return null;
   if (isLibraosGatewayInstanceId(instanceId)) return "libraos";
   const gatewayId = customGatewayIdOfInstance(instanceId);
   return gatewayId === null ? null : `gw_${gatewayId}`;
@@ -27,7 +31,7 @@ export function gatewayModelName(
   gatewayName: string | null,
   listed: ReadonlySet<string>,
 ): { readonly maker: string | null; readonly id: string } {
-  const providerId = gatewayProviderId(model.instanceId);
+  const providerId = gatewayProviderId(model.instanceId, model.driverKind);
   const id =
     providerId !== null && model.slug.toLowerCase().startsWith(`${providerId}/`)
       ? model.slug.slice(providerId.length + 1)
