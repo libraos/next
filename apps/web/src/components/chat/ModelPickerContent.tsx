@@ -62,6 +62,7 @@ import {
   parseModelPickerModelKey,
 } from "./modelPickerKeys";
 import {
+  modelPickerAgentPhrases,
   type ModelPickerSearchableModel,
   rankModelPickerSearch,
   scoreModelPickerSearch,
@@ -683,6 +684,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   );
   const needsAgentReason = (model: ModelPickerItem) =>
     model.needsAgent === undefined ? null : gt`Needs ${{ agent: model.needsAgent }}`;
+  // What selecting it checks: installed, allowed in every selected environment, usable by the account.
+  const canPick = (model: ModelPickerItem) =>
+    model.needsAgent === undefined &&
+    !getModelDisabledReason?.(model.instanceId, model.slug) &&
+    !noLibraosModels(model.instanceId);
 
   const handleModelSelect = (
     modelSlug: string,
@@ -915,6 +921,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       const runnable = variants.filter((variant) => variant.needsAgent === undefined);
       if (runnable.length === 0) return [];
       const inGateway = isGatewayAgentKey(agentKeyOf(variants[0]!.instanceId));
+      // Whichever agent the thread is on, a gateway's model runs on its maker's agent.
+      const preferred = inGateway
+        ? runnable.toSorted(
+            (a, b) => gatewayAgentRank(maker, a.driverKind) - gatewayAgentRank(maker, b.driverKind),
+          )
+        : runnable.toSorted(
+            (a, b) =>
+              Number(b.instanceId === props.activeInstanceId) -
+              Number(a.instanceId === props.activeInstanceId),
+          );
       return [
         {
           variantsKey,
@@ -923,17 +939,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           listed,
           inGateway,
           maker,
+          // Unless a selection chose it, the row runs where it can be picked; with none, it shows why.
           model:
             runnable.find(isActive) ??
             runnable.find(isChosen) ??
-            (inGateway
-              ? // Whichever agent the thread is on, a gateway's model runs on its maker's agent.
-                runnable.toSorted(
-                  (a, b) =>
-                    gatewayAgentRank(maker, a.driverKind) - gatewayAgentRank(maker, b.driverKind),
-                )[0]!
-              : (runnable.find((variant) => variant.instanceId === props.activeInstanceId) ??
-                runnable[0]!)),
+            (preferred.length > 1 ? preferred.find(canPick) : undefined) ??
+            preferred[0]!,
         },
       ];
     });
@@ -1069,25 +1080,35 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           isFavorite: row.inGateway ? isFavoriteRow(row) : isFavoriteModel(model),
         } satisfies ModelPickerSearchableModel;
       };
-      // The query names the agent when the match needs its name.
+      const agentPhrases = modelPickerAgentPhrases(
+        new Set(candidates.map(({ model }) => model.instanceDisplayName)),
+      );
+      const scoreOf = (model: ModelPickerSearchableModel) =>
+        scoreModelPickerSearch(model, searchQuery, agentPhrases) ?? Number.POSITIVE_INFINITY;
+      // The query names the agent when it matches better there than on the agent the row runs
+      // on; a gateway's name, which all its agents share, names none of them.
       const namesAgent = (candidate: (typeof candidates)[number]) => {
         const model = searchable(candidate);
+        const { driverKind, instanceDisplayName } = candidate.row.model;
         return (
-          scoreModelPickerSearch(model, searchQuery) !==
-          scoreModelPickerSearch({ ...model, driverKind: "", providerDisplayName: "" }, searchQuery)
+          scoreOf(model) <
+          scoreOf({ ...model, driverKind, providerDisplayName: instanceDisplayName })
         );
       };
       addRows(
-        rankModelPickerSearch(candidates, searchQuery, searchable).flatMap((candidate) => {
-          const { row, model } = candidate;
-          if (seen.has(row.variantsKey)) return [];
-          seen.add(row.variantsKey);
-          const variant = row.variants.find((v) => v.instanceId === model.instanceId) ?? row.model;
-          // A hit on an agent this computer lacks runs where the tab would, unless the query named it.
-          const runs =
-            variant.needsAgent !== undefined && !namesAgent(candidate) ? row.model : variant;
-          return [{ ...row, model: runs }];
-        }),
+        rankModelPickerSearch(candidates, searchQuery, searchable, agentPhrases).flatMap(
+          (candidate) => {
+            const { row, model } = candidate;
+            if (seen.has(row.variantsKey)) return [];
+            seen.add(row.variantsKey);
+            const variant =
+              row.variants.find((v) => v.instanceId === model.instanceId) ?? row.model;
+            // A hit on an agent that can't be picked runs where the tab would, unless the query
+            // named that agent.
+            const runs = !canPick(variant) && !namesAgent(candidate) ? row.model : variant;
+            return [{ ...row, model: runs }];
+          },
+        ),
       );
       return { keys, mainRows, rowByKey, foldByKey, subProviderSectionByKey, vendorHeaderByKey };
     }
