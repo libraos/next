@@ -50,6 +50,7 @@ import {
   budgetDollarCap,
   budgetMinutes,
   localBudget,
+  workerDollarBudgets,
   prepareTaskFields,
   repairTaskAccept,
   trimTaskAccept,
@@ -216,7 +217,16 @@ export function useTaskPlan({
 
   const estimate = defaults?.estimate ?? null;
   // This machine's model prices say nothing of a workspace's Engine, which holds its own budget.
-  const localPrices = status.data?.dollarBudgets ?? null;
+  // In a workspace the worker follows the agent Settings starts sessions with, not Engine's default.
+  const settingsWorker = useSettingsWorker(environmentId, taskThread?.projectId ?? null);
+  const workerFromSettings =
+    inWorkspace !== null && fields.worker === null && settingsWorker !== null;
+  const worker =
+    fields.worker ??
+    (workerFromSettings ? settingsWorker : null) ??
+    status.data?.defaultWorker ??
+    null;
+  const localPrices = workerDollarBudgets(worker, status.data?.dollarBudgets ?? null);
   const dollarBudgets = inWorkspace === null ? localPrices : null;
   const maxWorkers = status.data?.maxWorkers ?? null;
   const local = autoBudget({
@@ -237,15 +247,6 @@ export function useTaskPlan({
   // What an edit starts from: the budget stays as typed, so the default stays a default.
   const editable: TaskFields = { ...filled, budget: fields.budget };
   const validation = prepareTaskFields(filled, { dollarBudgets });
-  // In a workspace the worker follows the agent Settings starts sessions with, not Engine's default.
-  const settingsWorker = useSettingsWorker(environmentId, taskThread?.projectId ?? null);
-  const workerFromSettings =
-    inWorkspace !== null && filled.worker === null && settingsWorker !== null;
-  const worker =
-    filled.worker ??
-    (workerFromSettings ? settingsWorker : null) ??
-    status.data?.defaultWorker ??
-    null;
   const branch = git.data && inWorkspace === null ? taskBranchProblem(git.data) : null;
   // Where Engine would place an automatic task, shown before Start; Engine decides at Start.
   const route = cloud.routing.route;

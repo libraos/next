@@ -333,6 +333,12 @@ export function localBudget(
     : `${budget.minutes}m,$${budgetDollars(budget.dollars)}`;
 }
 
+/** Engine prices no Gemini model, so it refuses an Antigravity worker's dollar limit at Start. */
+export const workerDollarBudgets = (
+  worker: AgentdWorkerTool | null,
+  dollarBudgets: boolean | null,
+): boolean | null => (worker === "antigravity" ? false : dollarBudgets);
+
 /** The minutes of an agentd budget such as `30m,$5`; null when it names none. */
 export function budgetMinutes(budget: string | null | undefined): number | null {
   const match = /^(\d{1,4})m(?:,|$)/.exec(budget ?? "");

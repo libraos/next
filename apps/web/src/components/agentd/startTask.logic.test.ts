@@ -17,6 +17,7 @@ import {
   cloudOfferEnded,
   cloudOfferStarted,
   localBudget,
+  workerDollarBudgets,
   cloudPlanProblem,
   conversationTaskDraft,
   defaultCloudPlan,
@@ -374,6 +375,10 @@ it("fills the budget from agentd's estimate, capped by the cloud balance", () =>
   expect(localBudget({ minutes: 60, dollars: 5 }, true)).toBe("60m,$5");
   expect(localBudget({ minutes: 60, dollars: 5 }, null)).toBe("60m,$5");
   expect(localBudget({ minutes: 45, dollars: 2.5 }, false)).toBe("45m");
+  // Engine has no Gemini prices: an Antigravity worker's dollar limit is refused at Start.
+  expect(workerDollarBudgets("antigravity", true)).toBe(false);
+  expect(workerDollarBudgets("claude", true)).toBe(true);
+  expect(workerDollarBudgets(null, null)).toBeNull();
   expect(budgetMinutes("45m,$5")).toBe(45);
   expect(budgetMinutes("$5")).toBeNull();
 });
