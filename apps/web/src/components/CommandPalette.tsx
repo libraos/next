@@ -53,6 +53,7 @@ import {
   type DesktopWslState,
   type EnvironmentId,
   type FilesystemBrowseResult,
+  libraosCompanyGateway,
   libraosMemberCredits,
   SourceControlProviderKind,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
@@ -599,8 +600,11 @@ function OpenCommandPaletteDialog(props: {
   const issuesSupported = useIssuesSupported();
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
-  // agentd: a team member's LibraOS key buys nothing; only the team's owner does.
-  const libraosMember = libraosMemberCredits(useLibraosCredits().data) !== null;
+  // agentd: a team member's LibraOS key buys nothing; only the team's owner does. Nor does a team
+  // whose models run on its company gateway.
+  const libraosCredits = useLibraosCredits().data;
+  const libraosBuysNothing =
+    libraosMemberCredits(libraosCredits) !== null || libraosCompanyGateway(libraosCredits) !== null;
   const switchTeamItem = useSwitchTeamPaletteItem();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
@@ -2192,7 +2196,7 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-  if (!libraosMember)
+  if (!libraosBuysNothing)
     actionItems.push({
       kind: "action",
       value: "action:buy-libraos-credits",
@@ -2213,7 +2217,7 @@ function OpenCommandPaletteDialog(props: {
       },
     });
 
-  if (!libraosMember)
+  if (!libraosBuysNothing)
     actionItems.push({
       kind: "action",
       value: "action:see-libraos-plans",

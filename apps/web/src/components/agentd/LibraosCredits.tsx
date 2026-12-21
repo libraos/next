@@ -1,4 +1,4 @@
-import { libraosOwnerCredits, type EnvironmentId } from "@t3tools/contracts";
+import { libraosCompanyGateway, libraosOwnerCredits, type EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useId } from "react";
@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { libraosBalance } from "./libraosAccount.logic";
+import { LibraosCompanyGatewayLine } from "./LibraosCompanyGatewayLine";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { formatCreditsUsd, isLowLibraosBalance } from "./libraosCredits.logic";
 import { useLibraosMemberLines } from "./useLibraosMemberLines";
@@ -50,7 +51,15 @@ export function LibraosCreditsPanel({
   const member = useLibraosMemberLines(credits.data);
   const missingScope = useMissingUsageScopeLine();
   const money = (amount: number) => formatCreditsUsd(amount, locale);
+  const gateway = libraosCompanyGateway(credits.data);
 
+  if (gateway !== null) {
+    return (
+      <p className="text-sm text-muted-foreground" role="status">
+        <LibraosCompanyGatewayLine gateway={gateway} />
+      </p>
+    );
+  }
   if (member !== null) {
     return (
       <div className="space-y-1 text-sm" role="status">
@@ -167,6 +176,8 @@ export function BuyLibraosCreditsButton({
   const gt = useGT();
   const credits = useLibraosCredits(environmentId);
   if (credits.data !== null && "member" in credits.data) return null;
+  // A team on its company gateway buys no LibraOS credits for its models.
+  if (libraosCompanyGateway(credits.data) !== null) return null;
   const owner = libraosOwnerCredits(credits.data);
   if (owner === null || owner.amountsUsd.length === 0) {
     return (
@@ -219,6 +230,22 @@ export function LibraosCreditsUsageRow() {
         </p>
         <p role="status" className="text-xs text-warning-foreground">
           {missingScope}
+        </p>
+      </section>
+    );
+  }
+  const gateway = libraosCompanyGateway(credits.data);
+  if (gateway !== null) {
+    return (
+      <section
+        aria-label={gt`LibraOS Gateway balance`}
+        className="space-y-0.5 rounded-lg border border-border px-4 py-3 text-sm"
+      >
+        <p className="font-medium text-foreground">
+          <T>LibraOS Gateway</T>
+        </p>
+        <p role="status" className="text-xs text-muted-foreground">
+          <LibraosCompanyGatewayLine gateway={gateway} />
         </p>
       </section>
     );

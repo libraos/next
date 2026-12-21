@@ -160,3 +160,43 @@ it("on Usage, a key without the budget scope says in one line it can't read usag
     );
   expect(screen.getByText(/HTTP 403/).all()).toHaveLength(0);
 });
+
+it.each([
+  ["owner", balance({ amountsUsd: [10, 20] })],
+  ["member", { member: true as const, admin: { name: null, email: null }, plan: null }],
+])(
+  "on Usage, a team on its company gateway (%s) sees Cloud's line, not bars or credits to buy",
+  async (_who, credits) => {
+    const gateway = {
+      url: "https://gateway.example.com",
+      message: "Model use for your team is on your company gateway: https://gateway.example.com",
+    };
+    setup({ data: { ...credits, gateway } });
+    await using screen = await render(<LibraosCreditsUsageRow />);
+    await expect
+      .element(screen.getByRole("status"))
+      .toHaveTextContent(
+        "Model use for your team is on your company gateway: https://gateway.example.com",
+      );
+    await expect
+      .element(screen.getByRole("link", { name: "https://gateway.example.com" }))
+      .toHaveAttribute("href", "https://gateway.example.com");
+    expect(screen.getByRole("button", { name: "Buy credits" }).all()).toHaveLength(0);
+    expect(screen.getByText(/available/).all()).toHaveLength(0);
+  },
+);
+
+it("in the credits panel, a team on its company gateway is offered no amounts", async () => {
+  setup({
+    data: {
+      ...balance(),
+      gateway: { url: null, message: "Model use for your team is on your company gateway." },
+    },
+  });
+  await using screen = await render(<LibraosCreditsPanel environmentId={environmentId} />);
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent("Model use for your team is on your company gateway.");
+  expect(screen.getByRole("button", { name: "Buy $10" }).all()).toHaveLength(0);
+  expect(screen.getByRole("link", { name: "Manage billing" }).all()).toHaveLength(0);
+});

@@ -367,11 +367,11 @@ export function useLibraosGatewayCommands(environmentId: EnvironmentId | null) {
 
 /**
  * The connected key's balance (null data while none is connected, or Console has no balance to
- * give), read again when the window regains focus; never on a timer. `missingScope`: the key may
- * not read usage at all.
+ * give), read again when the window regains focus; never on a timer, and only while `enabled`.
+ * `missingScope`: the key may not read usage at all.
  */
-export function useLibraosCredits(target?: EnvironmentId | null) {
-  const gateway = useLibraosGateway(target);
+export function useLibraosCredits(target?: EnvironmentId | null, enabled = true) {
+  const gateway = useLibraosGateway(target, enabled);
   const environmentId = gateway.environmentId;
   const connected = gateway.data?.connected === true;
   const registry = useContext(RegistryContext);
