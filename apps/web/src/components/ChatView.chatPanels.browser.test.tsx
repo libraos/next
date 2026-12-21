@@ -65,8 +65,9 @@ it("a chat shows the conversation only, a project session shows its panels", asy
   const terminalToggle = page.getByRole("button", { name: "Toggle terminal drawer" });
   const terminal = page.getByRole("region", { name: "Terminal", exact: true });
   const panel = page.getByRole("region", { name: /^Workspace panel/ });
+  const details = page.getByRole("region", { name: "Thread details", exact: true });
   await expect.element(composer).toBeVisible();
-  for (const hidden of [toggle, terminalToggle]) {
+  for (const hidden of [toggle, terminalToggle, details]) {
     await expect.element(hidden).not.toBeInTheDocument();
   }
   await userEvent.click(composer);
@@ -105,6 +106,7 @@ it("a chat shows the conversation only, a project session shows its panels", asy
   );
   await expect.element(toggle).toBeVisible();
   await expect.element(terminalToggle).toBeVisible();
+  await expect.element(details).toBeVisible();
   await userEvent.click(page.getByRole("textbox", { name: `Message ${codeThread.title}` }));
   await userEvent.keyboard("{ControlOrMeta>}j{/ControlOrMeta}");
   await expect.element(terminal).toBeVisible();
