@@ -1,13 +1,13 @@
 # 158 Try a worker stays until put away
 
-- `packages/contracts/src/settings.ts` rewords the `agentdFirstTaskShown` comment: it now records Never show again, not the first showing.
-- `apps/web/src/i18n/translations/de.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/en.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/es.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/fr.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/ja.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/ko.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/pt-BR.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/ru.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/sv.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
-- `apps/web/src/i18n/translations/zh.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again.
+- `packages/contracts/src/settings.ts` rewords the `agentdFirstTaskShown` comment: it now records Never show again, not the first showing. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/de.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` replaces the Try a worker text with the background-work copy and its example, and adds Hide for now and Never show again. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

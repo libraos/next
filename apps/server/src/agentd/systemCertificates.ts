@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Node's TLS trust store is process-global and the fresh read is a child process.
+// oxlint-disable effecttsgo/node-builtin-import -- Node's TLS trust store is process-global and the fresh read is a child process.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeTls from "node:tls";
 import * as NodeURL from "node:url";

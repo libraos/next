@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Builds real git repositories, as Pull to local runs git.
+// oxlint-disable effecttsgo/node-builtin-import -- Builds real git repositories, as Pull to local runs git.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

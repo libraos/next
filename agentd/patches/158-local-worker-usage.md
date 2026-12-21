@@ -14,13 +14,13 @@ Shared files:
 - `apps/web/src/components/agentd/StartTaskDialog.tsx`: the usage line.
 - `apps/web/src/components/agentd/StartTaskCloud.tsx`: the location copy beside Run in the cloud, and alone when agentd has no Cloud Workers.
 - `apps/web/src/components/agentd/StartTaskDialog.browser.test.tsx`: the usage line, its absence without a limit or with the cloud chosen, and the copy for each choice and without Cloud Workers.
-- `apps/web/src/i18n/translations/de.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/en.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/es.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/fr.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/ja.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/ko.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/pt-BR.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/ru.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/sv.json` adds the usage line and the two location lines.
-- `apps/web/src/i18n/translations/zh.json` adds the usage line and the two location lines.
+- `apps/web/src/i18n/translations/de.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` adds the usage line and the two location lines. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

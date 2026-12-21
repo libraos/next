@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - one test serves a real certificate this computer does not trust.
+// oxlint-disable effecttsgo/node-builtin-import -- one test serves a real certificate this computer does not trust.
 import * as NodeHttps from "node:https";
 import type * as NodeNet from "node:net";
 

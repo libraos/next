@@ -48,12 +48,12 @@ Ours (no upstream counterpart):
 
 Upstream files:
 
-- `packages/contracts/src/settings.ts` — `agentdAllowancePromptWindow` and `agentdCloudChecklistDone` client settings; Run tasks on's comment says when it still applies.
-- `packages/contracts/src/rpc.ts` — `libraosGateway.setCloudRoute`, `agentd.continueTask`, `agentd.setCloudModelSource`.
-- `packages/contracts/src/clientRpcPermissions.ts` — Run tasks on and the model source need `environment:maintain`; continuing a task `orchestration:operate`, as starting one does.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Span groups for the new methods.
-- `apps/server/src/ws.ts` — Handlers.
-- `apps/web/src/i18n/translations/*.json` — New strings.
+- `packages/contracts/src/settings.ts` — `agentdAllowancePromptWindow` and `agentdCloudChecklistDone` client settings; Run tasks on's comment says when it still applies. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts` — `libraosGateway.setCloudRoute`, `agentd.continueTask`, `agentd.setCloudModelSource`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Run tasks on and the model source need `environment:maintain`; continuing a task `orchestration:operate`, as starting one does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Span groups for the new methods. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Handlers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — New strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Mobile has no Hand to a worker, so nothing changes there. Not done here (libraos/core#1520): the
 Engine dash, `new --where cloud`, untracked files, Codex subscription auto-placement.

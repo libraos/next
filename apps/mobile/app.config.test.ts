@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
+import androidAssetLinks from "../web/public/.well-known/assetlinks.json";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
@@ -42,6 +43,7 @@ it.each([
   // Neither the hosted relay's sign-in domain nor a hosted web app is linked by default.
   expect(config.ios?.associatedDomains).toBeUndefined();
   expect(config.android?.intentFilters).toEqual([]);
+  expect(androidAssetLinks).toEqual([]);
   expect(config.ios?.appleTeamId).toBe("3NP2A75X35");
   // Nothing of upstream's EAS project, update feed, trace endpoint or sign-in reaches a build.
   expect(config.owner).toBeUndefined();
@@ -50,6 +52,7 @@ it.each([
   expect(config.extra?.eas?.projectId).toBe("00000000-0000-0000-0000-000000000000");
   expect(config.extra?.observability?.tracesUrl).toBeNull();
   expect(JSON.stringify(config.plugins)).not.toContain("@clerk/expo");
+  expect(JSON.stringify(config.plugins)).toContain("Allow LibraOS Next to use your microphone");
 });
 
 it("links copied thread URLs of a hosted web app only when HOSTED_APP_HOST names one", async () => {

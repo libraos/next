@@ -9,7 +9,7 @@ models to decline pull requests and linked upstream's discussions. `docs/user` n
 - `CONTRIBUTING.md`: rewritten for this repository: issues, pull requests and the template, the checks
   from AGENTS.md, where AGENTS.md and agentd/UPSTREAM.md are, the fork and the MIT licence. The
   `one-problem` and `verification` anchors stay, since AGENTS.md links the first.
-- `docs/user/*.md`: "T3 Code" as the product is "AgentD Next" ("a" became "an"). Bold UI labels and
+- `docs/user/*.md`: "T3 Code" as the product is "AgentD Next" ("a" became "an"). Bold UI labels and. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   quoted messages use what the app shows today, "AgentD Desktop" (patches 24, 67, 85). Unchanged:
   environment variables (`T3CODE_*`), commands (`t3 ...`), paths, URLs, and upstream install names
   (`T3 Code (Alpha)`, `T3 Code (Beta).app`).
@@ -30,10 +30,10 @@ The pages the first pass skipped, for upstream-only services, are now done, and
 - `t3-connect-troubleshooting.md` was kept here for the relay diagnostics' links; it was later deleted with those links (`233-remove-t3-connect-troubleshooting.md`).
 - Deleted, only about upstream services: `guest-links.md` (needs
   the hosted relay's address), `mobile-notifications.md` (push through the hosted relay). Links to
-  them in `docs/README.md`, `docs/internals/environment-auth.md`, `remote-access.md` and
-  `background-service.md` are removed.
-- `remote-access.md`, `outside-agents.md`, `prompt-links.md`, `background-service.md`,
-  `managed-policy.md`, `project-settings.md`, `composer.md`, `default-browser.md`,
+  them in `docs/README.md`, `docs/internals/environment-auth.md`, `remote-access.md` and. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `background-service.md` are removed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `remote-access.md`, `outside-agents.md`, `prompt-links.md`, `background-service.md`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `managed-policy.md`, `project-settings.md`, `composer.md`, `default-browser.md`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `appearance.md`, `devices.md`, `providers-acp.md`: T3 Connect, T3 Chat, app.t3.codes and hosted
   sign-in paragraphs are removed, or replaced by one line saying the service is not part of AgentD
   Next where a reader would look for it. Prompt and thread links show the `agentd-desktop://` and

@@ -11,11 +11,11 @@ Follow-ups to cloud-first routing found in an end-to-end run.
 
 ## Upstream files changed
 
-- `apps/server/src/orchestration-v2/ProviderContinuationService.ts`: drop a wake `ThreadTaskWakes` absorbs (read optionally), as it drops one for an archived thread.
-- `apps/server/src/orchestration-v2/ProviderContinuationService.test.ts`: the absorbed wake, and the wakes that still continue.
-- `apps/server/src/server.ts`: one `ThreadTaskWakes` for the runtime and `ThreadTasks`.
+- `apps/server/src/orchestration-v2/ProviderContinuationService.ts`: drop a wake `ThreadTaskWakes` absorbs (read optionally), as it drops one for an archived thread. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/ProviderContinuationService.test.ts`: the absorbed wake, and the wakes that still continue. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/server.ts`: one `ThreadTaskWakes` for the runtime and `ThreadTasks`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
-- `apps/web/src/i18n/translations/*.json`: the GitHub App copy in every language.
+- `apps/web/src/i18n/translations/*.json`: the GitHub App copy in every language. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md`: Starting…, Trust this repository, and the sign-in that can't change Run tasks on.
 
 Ours: `packages/contracts/src/agentd.ts` (`startProblem`, `confirmTrust`), `packages/shared/src/agentdHandoffOffer.ts` (`githubRefusal`, and test), `apps/server/src/agentd/agentdJson.ts`, `claudeTrust.ts`, `AgentdBridge.ts`, `ThreadTasks.ts` (and tests), `threadTaskWakes.ts`, `apps/server/src/gateway/gatewayCredits.ts` (and test), `apps/web/src/components/agentd/ThreadTaskCard.tsx` (and browser test), `threadTaskCard.logic.ts`, `cloudRouting.logic.ts` (and tests).

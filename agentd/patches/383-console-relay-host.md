@@ -34,17 +34,17 @@ code is `apps/server/src/agentd/relay/libraosRelay.ts`, `apps/web/src/components
 
 ## Upstream files changed
 
-- `packages/contracts/src/rpc.ts`: the `relayHost.disconnect` method.
-- `packages/contracts/src/clientRpcPermissions.ts`: `relayHost.disconnect` needs the access-write scope.
+- `packages/contracts/src/rpc.ts`: the `relayHost.disconnect` method. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: `relayHost.disconnect` needs the access-write scope. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/auth.ts`: `AuthPairingRelayRoute.libraos`, so the client can link a route to the hosted app.
-- `apps/server/src/ws.ts`: the `relayHost.disconnect` handler.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the new method's metrics group.
-- `apps/server/src/cli/pair.ts`: prints the hosted `/pair` link for a LibraOS relay route when the build has a hosted app.
-- `apps/server/src/cli/pair.test.ts`: the link `pair` prints for a LibraOS relay, with and without a hosted app.
-- `apps/server/vite.config.ts`: `__T3CODE_BUILD_HOSTED_APP_URL__` from the web build's `VITE_HOSTED_APP_URL`.
-- `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`: shares the hosted `/pair` link for a LibraOS relay route.
-- `apps/web/src/components/auth/PairingRouteSurface.tsx`: the plan message when the relay refused the link's computer as not allowed.
+- `apps/server/src/ws.ts`: the `relayHost.disconnect` handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the new method's metrics group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/pair.ts`: prints the hosted `/pair` link for a LibraOS relay route when the build has a hosted app. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/pair.test.ts`: the link `pair` prints for a LibraOS relay, with and without a hosted app. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/vite.config.ts`: `__T3CODE_BUILD_HOSTED_APP_URL__` from the web build's `VITE_HOSTED_APP_URL`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/AuthorizedClientsSettings.tsx`: shares the hosted `/pair` link for a LibraOS relay route. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/auth/PairingRouteSurface.tsx`: the plan message when the relay refused the link's computer as not allowed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/auth/PairingRouteSurface.browser.test.tsx`: a test of that message, and partial mocks.
-- `apps/web/src/i18n/translations/*.json`: the new strings, in every locale.
-- `apps/web/src/components/chat/useSystemComposerBanners.tsx`: the plan message in the unavailable-environment banner when the relay refused this browser as not allowed.
-- `docs/user/remote-access.md`: turning remote access on with LibraOS.
+- `apps/web/src/i18n/translations/*.json`: the new strings, in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/useSystemComposerBanners.tsx`: the plan message in the unavailable-environment banner when the relay refused this browser as not allowed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/remote-access.md`: turning remote access on with LibraOS. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

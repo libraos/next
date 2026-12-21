@@ -10,13 +10,13 @@ Ours (no upstream counterpart):
 
 - `agentd/plugins/redact/extract.py` (new), `redact.py`, `setup_env.py`, `agentd-plugin.json`, `README.md`, `tests/documents.py` (new), `tests/test_redact.py`: reading, redacting and replacing files; what is lost.
 - `packages/contracts/src/agentdPlugins.ts`: `replacedFiles` on the review.
-- `apps/server/src/agentd/pluginCatalog.ts` (+ test): `attachmentFiles`, the richer unshown entries, replacements in a rewrite, `replacementName`.
+- `apps/server/src/agentd/pluginCatalog.ts` (+ test): `attachmentFiles`, the richer unshown entries, replacements in a rewrite, `replacementName`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdPlugins.ts` (+ test): paths for hooks that read files, `replacedFiles`, the replacement upload at confirm.
-- `apps/server/src/agentd/redactPlugin.test.ts`: the real plugin with a Word document, a text PDF and a scanned PDF.
+- `apps/server/src/agentd/redactPlugin.test.ts`: the real plugin with a Word document, a text PDF and a scanned PDF. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/agentd/BeforeSendControls.tsx` (+ browser test): a replaced file's text says which file it stands for and what is left out.
 
 Upstream files:
 
-- `apps/web/src/i18n/translations/*.json`: the new text in every locale.
+- `apps/web/src/i18n/translations/*.json`: the new text in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done: the catalogue in `libraos/plugins` still lists the redaction plugin at 1.0.0; it needs the 1.1.0 entry (new commit sha) before installed copies get file support. Mobile has no review dialog (see 196), so a send from mobile with a Word or PDF file is stopped there as any rewrite is. No OCR.

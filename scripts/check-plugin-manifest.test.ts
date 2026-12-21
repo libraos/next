@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs the script as the catalogue will.
+// oxlint-disable effecttsgo/node-builtin-import -- runs the script as the catalogue will.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

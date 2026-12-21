@@ -39,7 +39,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { projectEnvironment } from "../../state/projects";
 import { environmentShell } from "../../state/shell";
 import { vcsEnvironment } from "../../state/vcs";
-import { projectSubdirectory } from "../AddProjectToMachineDialog";
+import { projectSubdirectory } from "@t3tools/client-runtime/operations/projects";
 import { carryFanoutSelections } from "../chat/useDraftEnvironmentRouting";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import {

@@ -8,13 +8,13 @@ A cloud task's card showed only where it ran, its state, time and cost until it 
 
 ## Upstream files changed
 
-- `packages/contracts/src/rpc.ts`: the `agentd.subscribeTaskProgress` stream.
-- `packages/client-runtime/src/rpc/client.ts`: list it as a subscription.
-- `apps/server/src/ws.ts`: route it to the bridge; tell the cloud review whether the session holds `filesystem:read`.
-- `apps/server/src/ws.test.ts`: only a session with `filesystem:read` has the review read the checkout.
-- `apps/server/src/auth/RpcAuthorization.ts`: read scope, as for the task's output; a note that the review's checkout read also takes `filesystem:read`.
-- `apps/server/src/observability/RpcInstrumentation.ts`: count it under agentd.
-- `apps/web/src/i18n/translations/*.json`: the card's and dialog's new copy.
+- `packages/contracts/src/rpc.ts`: the `agentd.subscribeTaskProgress` stream. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/rpc/client.ts`: list it as a subscription. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: route it to the bridge; tell the cloud review whether the session holds `filesystem:read`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts`: only a session with `filesystem:read` has the review read the checkout. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: read scope, as for the task's output; a note that the review's checkout read also takes `filesystem:read`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count it under agentd. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the card's and dialog's new copy. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md`: the progress line, Show progress and the changes line.
 
 Ours: `packages/contracts/src/agentd.ts` (progress and changes on `handoff show`, `handoff progress`, the review's source), `packages/client-runtime/src/state/agentd.ts` (`liveTask`, `taskProgress`), `apps/web/src/lib/agentdState.ts`, `apps/server/src/agentd/` (`AgentdBridge.ts`, `agentdJson.ts`, `agentdCommands.ts`, `agentdCloudReview.ts`, and tests), `apps/web/src/components/agentd/` (`ThreadTaskCard.tsx`, `threadTaskCard.logic.ts`, `CloudTaskReview.tsx`, and tests).

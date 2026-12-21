@@ -19,4 +19,4 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/server/src/orchestration-v2/ProviderEventIngestor.ts` — a failed turn's failure passes through `withAgentNotAllowedFailure` before it is stored (one call).
+- `apps/server/src/orchestration-v2/ProviderEventIngestor.ts` — a failed turn's failure passes through `withAgentNotAllowedFailure` before it is stored (one call). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

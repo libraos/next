@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalFetch:off - the relay is node:http; these tests call it as agents do, over real sockets.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- the relay is node:http; these tests call it as agents do, over real sockets.
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 

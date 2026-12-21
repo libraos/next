@@ -4,14 +4,14 @@ This environment as an opt-in team node. The server runs one `agentd worker --ki
 
 Upstream files changed:
 
-- `packages/contracts/src/rpc.ts`: three RPCs at the end of the agentd list (subscribe to the node, set it, foreground).
-- `packages/contracts/src/clientRpcPermissions.ts`: setting the node needs maintain scope, as joining a team does.
-- `packages/client-runtime/src/rpc/client.ts`: the node subscription in the subscription tag list.
-- `apps/server/src/auth/RpcAuthorization.ts`: read scope for the node subscription and the busy signal.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the three RPCs under `agentd`.
-- `apps/server/src/server.ts`: provide `AgentdTeamNode` beside `AgentdBridge` in `layerAgentd`.
-- `apps/server/src/ws.ts`: the three handlers, each one service call.
-- `apps/server/src/ws.test.ts`: a mock for the new service, as for `AgentdBridge`.
+- `packages/contracts/src/rpc.ts`: three RPCs at the end of the agentd list (subscribe to the node, set it, foreground). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: setting the node needs maintain scope, as joining a team does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/rpc/client.ts`: the node subscription in the subscription tag list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: read scope for the node subscription and the busy signal. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the three RPCs under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: provide `AgentdTeamNode` beside `AgentdBridge` in `layerAgentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: the three handlers, each one service call. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.test.ts`: a mock for the new service, as for `AgentdBridge`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/routes/_chat.tsx`: mount the app-wide busy signal (renders nothing).
 
 New fork files: `apps/server/src/agentd/AgentdTeamNode.ts` (the child, its state, the busy signal), its test, and `apps/web/src/components/agentd/AgentdTeamNodeSwitch.tsx` (the switch and the busy signal).

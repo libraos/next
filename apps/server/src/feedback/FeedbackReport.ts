@@ -50,10 +50,16 @@ export const FeedbackReport = Schema.Struct({
   trace: Schema.NullOr(FeedbackTrace),
 });
 
-/** What `feedback` answers: the report, with only the size of what its trace attached. */
+export const automaticFeedbackNote = (sent: boolean) =>
+  sent
+    ? "Queued metadata for delivery, including kind and subject. The report text (expected, actual, workaround), threadId, id and createdAt stayed local. No conversation was sent."
+    : "Saved locally. Nothing was sent.";
+
+/** The local report and delivery status for automatic feedback. */
 export const FeedbackSubmitResult = Schema.Struct({
   ...reportFields,
   ...storedFields,
+  note: Schema.optionalKey(Schema.String),
   trace: Schema.NullOr(FeedbackTrace.mapFields(Struct.omit(["entries"]))),
 });
 
@@ -68,7 +74,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
 export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in LibraOS Next under Settings > Labs, then try again.";
+  "Agent feedback is off. Turn it on in LibraOS Next under Settings > Maintenance, then try again.";
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",
@@ -129,7 +135,7 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `t3 feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "t3 feedback cli";
 
-/** Listed `lnext` command paths a report may name. */
+/** Listed `t3` command paths a report may name. */
 const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext",
   "lnext help",
@@ -161,7 +167,10 @@ const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext environment link",
   "lnext environment list",
   "lnext environment unlink",
+  "lnext mcp",
+  "lnext mcp url",
   "lnext browser",
+  "lnext browser open",
   "lnext browser setup",
   "lnext project",
   "lnext project add",
@@ -172,6 +181,11 @@ const CLI_COMMAND_SUBJECTS: ReadonlyArray<string> = [
   "lnext thread start",
   "lnext thread send",
   "lnext thread show",
+  "lnext thread configure",
+  "lnext usage",
+  "lnext usage limits",
+  "lnext usage tokens",
+  "lnext usage cost",
   "lnext feedback",
   "lnext feedback list",
   "lnext workflow",
@@ -228,14 +242,15 @@ export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
-// Codex also registers `agentd-next-direct` for AgentD tools it keeps out of Code Mode.
-const T3_PREFIX =
-  /^(?:mcp__(?:agentd[-_]?next|t3[-_]?code)(?:[-_]direct)?__|(?:agentd[-_]?next|t3[-_]?code)(?:[-_]direct)?[.:/])/iu;
+const APP_TOOL_PREFIX =
+  /^(?:mcp[-_]{1,2})?(?:agentd[-_]next|t3[-_]?code)(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered AgentD tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {
-  const tool = resolveT3McpToolId(name) ?? name.replace(T3_PREFIX, "");
+  const tool = resolveT3McpToolId(name) ?? name.replace(APP_TOOL_PREFIX, "");
   if (toolNames.includes(tool)) return tool;
+  const currentTool = tool.replace(/^t3_/, "");
+  if (currentTool !== tool && toolNames.includes(currentTool)) return currentTool;
   // OpenCode 2 prefixes tools with `agentd-next-<thread>_`, underscores and all: the longest name wins.
   if (!/^(?:agentd-next|t3-code)-/iu.test(name)) return undefined;
   return toolNames

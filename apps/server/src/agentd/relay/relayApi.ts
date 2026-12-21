@@ -1,4 +1,4 @@
-// @effect-diagnostics extendsNativeError:off globalFetch:off - plain async helpers, shared with the relay host's socket code.
+// oxlint-disable effecttsgo/extends-native-error, effecttsgo/global-fetch -- plain async helpers, shared with the relay host's socket code.
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 
 import type { RelayConfig } from "./relayStore.ts";

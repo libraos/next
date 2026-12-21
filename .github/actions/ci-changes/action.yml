@@ -9,8 +9,6 @@ outputs:
     value: ${{ steps.detect.outputs.changed_tests }}
   mobile_ui:
     value: ${{ steps.detect.outputs.mobile_ui }}
-  typecheck:
-    value: ${{ steps.detect.outputs.typecheck }}
   build:
     value: ${{ steps.detect.outputs.build }}
   desktop_launch:
@@ -68,7 +66,7 @@ runs:
           if ! git show "$base:.github/scripts/ci-changes.cjs" > "$script" \
             || ! grep -q selectJobs "$script"; then
             echo "The base branch has no tier selection. Running every job."
-            printf '%s\n' tier=2 full_tests=true changed_tests= mobile_ui=true typecheck=true \
+            printf '%s\n' tier=2 full_tests=true changed_tests= mobile_ui=true \
               build=true desktop_launch=true test=true test_packages= test_web=true \
               test_server=true rust=true release_smoke=true mobile_native=true \
               | tee -a "$GITHUB_OUTPUT"
@@ -86,7 +84,7 @@ runs:
         # --no-renames lists a rename as its old and new path: renaming a file out
         # of a package changes that package just like editing it. It also keeps
         # git from fetching file contents to score renames.
-        git diff --name-only --no-renames "$base" HEAD > "$RUNNER_TEMP/changed-paths" \
+        git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/changed-paths" \
           || fail_open "Could not diff against ${base}."
-        git ls-files > "$RUNNER_TEMP/tracked-paths"
+        git ls-files -z > "$RUNNER_TEMP/tracked-paths"
         decide --paths "$RUNNER_TEMP/changed-paths" --tracked "$RUNNER_TEMP/tracked-paths"

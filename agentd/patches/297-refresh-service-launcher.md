@@ -4,7 +4,7 @@ Since Engine v0.1.22 agentd's Windows tasks run `ROOT\services\agentd-service.ex
 
 New, ours:
 
-- `packages/shared/src/agentdTasks.ts`: reading agentd's task definitions (moved from `apps/server/src/agentd/agentdServices.ts` so the desktop app reads them the same way), with `taskLauncher` (a task whose Command is its root's `services\agentd-service.exe`, and the agentd it runs as its first argument), `rootTaskDefinition` and `launcherEmbedded` (Windows releases embed the launcher byte for byte).
+- `packages/shared/src/agentdTasks.ts`: reading agentd's task definitions (moved from `apps/server/src/agentd/agentdServices.ts` so the desktop app reads them the same way), with `taskLauncher` (a task whose Command is its root's `services\agentd-service.exe`, and the agentd it runs as its first argument), `rootTaskDefinition` and `launcherEmbedded` (Windows releases embed the launcher byte for byte). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/desktop/src/backend/agentdInstall.ts`: on Windows, when the pass installs or replaces agentd.exe and every task of this root (AGENTD_ROOT, else agentd's default) runs this app's agentd (the placed copy or the bundled one, directly or through the launcher), that agentd's `install` runs once and its result goes into the install record as `services`. Nothing runs for an unchanged or kept agentd, on macOS or Linux, or when a task runs another agentd or can't be read.
 - `apps/server/src/agentd/agentdServices.ts`: a launcher task's program is the agentd behind it; the install pass's copy counts as this app's; a launcher that this app's agentd doesn't carry is reported (`launcher`), with Repair running the install of the agentd those tasks run.
 - `apps/server/src/agentd/AgentdBridge.ts`: passes the install pass's copy, and checks the services again on a status read once a new install pass is recorded, so a refresh that failed after the start check is shown.
@@ -14,14 +14,14 @@ New, ours:
 
 Upstream files changed:
 
-- `packages/shared/package.json` — Exports `./agentdTasks`.
-- `apps/web/src/i18n/translations/de.json` — The new web strings.
-- `apps/web/src/i18n/translations/en.json` — The new web strings.
-- `apps/web/src/i18n/translations/es.json` — The new web strings.
-- `apps/web/src/i18n/translations/fr.json` — The new web strings.
-- `apps/web/src/i18n/translations/ja.json` — The new web strings.
-- `apps/web/src/i18n/translations/ko.json` — The new web strings.
-- `apps/web/src/i18n/translations/pt-BR.json` — The new web strings.
-- `apps/web/src/i18n/translations/ru.json` — The new web strings.
-- `apps/web/src/i18n/translations/sv.json` — The new web strings.
-- `apps/web/src/i18n/translations/zh.json` — The new web strings.
+- `packages/shared/package.json` — Exports `./agentdTasks`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/de.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` — The new web strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

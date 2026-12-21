@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A sync digest keeps argv building a plain function.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest keeps argv building a plain function.
 import * as NodeCrypto from "node:crypto";
 
 import type { AgentdCloudTaskInput } from "@t3tools/contracts";

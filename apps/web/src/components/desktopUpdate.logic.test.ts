@@ -2,9 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { DesktopUpdateState } from "@t3tools/contracts";
 
 import {
-  getDesktopUpdateActionLabel,
   getDesktopUpdateButtonTooltip,
-  getDesktopUpdateOfferDescription,
   getDesktopUpdateReleaseHistoryUrl,
   getDesktopUpdateReleaseUrl,
   getDesktopUpdateActionError,
@@ -32,40 +30,15 @@ const baseState: DesktopUpdateState = {
 };
 
 describe("desktop update button state", () => {
-  it("names the offered version on the button and in the description", () => {
-    const available: DesktopUpdateState = {
-      ...baseState,
-      status: "available",
-      availableVersion: "0.5.2",
+  it("explains a restart refused because the downloaded version changed", () => {
+    const result = {
+      accepted: false,
+      completed: false,
+      state: { ...baseState, status: "downloaded" as const, downloadedVersion: "1.2.0" },
     };
-    expect(getDesktopUpdateActionLabel(available)).toBe("Download 0.5.2");
-    expect(getDesktopUpdateOfferDescription(available)).toBe("Version 0.5.2 is available.");
-
-    const downloaded: DesktopUpdateState = {
-      ...available,
-      status: "downloaded",
-      downloadedVersion: "0.5.2",
-      downloadPercent: 100,
-    };
-    expect(getDesktopUpdateActionLabel(downloaded)).toBe("Install 0.5.2");
-    expect(getDesktopUpdateOfferDescription(downloaded)).toBe("Version 0.5.2 is available.");
-
-    // A failed download offers the same release again.
-    const failedDownload: DesktopUpdateState = {
-      ...baseState,
-      status: "error",
-      availableVersion: "0.5.2",
-      errorContext: "download",
-    };
-    expect(getDesktopUpdateActionLabel(failedDownload)).toBe("Download 0.5.2");
-  });
-
-  it("offers nothing to name while up to date or checking", () => {
-    for (const status of ["up-to-date", "checking", "downloading"] as const) {
-      const state: DesktopUpdateState = { ...baseState, status, availableVersion: "0.5.2" };
-      expect(getDesktopUpdateActionLabel(state)).toBeNull();
-      expect(getDesktopUpdateOfferDescription(state)).toBeNull();
-    }
+    expect(getDesktopUpdateActionError(result, "1.1.0")).toContain("1.2.0");
+    expect(getDesktopUpdateActionError(result, "1.2.0")).toBeNull();
+    expect(getDesktopUpdateActionError(result)).toBeNull();
   });
 
   it("keeps retry action available after a download error", () => {

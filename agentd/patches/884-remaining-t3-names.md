@@ -20,12 +20,12 @@ The compatibility names (`t3.json`, the `t3` command alias, the `t3code` MCP ser
 
 - `apps/desktop/src/window/DesktopFrontendPages.ts` — LibraOS’s liability, libraos.com terms, no upstream guide link or its styles.
 - `apps/desktop/src/window/DesktopFrontendPicker.ts` — only the terms link opens in the browser.
-- `apps/mobile/src/features/read-aloud/playback.ts` — Now Playing title LibraOS Next.
-- `apps/mobile/src/features/threads/useFileChipShare.ts` — toast folder from `androidMediaLibraryFolder`.
-- `apps/mobile/src/lib/mediaActions.test.ts` — the module mock provides `androidMediaLibraryFolder`.
+- `apps/mobile/src/features/read-aloud/playback.ts` — Now Playing title LibraOS Next. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/threads/useFileChipShare.ts` — toast folder from `androidMediaLibraryFolder`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/lib/mediaActions.test.ts` — the module mock provides `androidMediaLibraryFolder`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/mobile/src/lib/saveToMediaLibrary.ts` — `androidMediaLibraryFolder` names the LibraOS Next folders.
-- `apps/mobile/src/state/mediaActions.ts` — toast folder from `androidMediaLibraryFolder`.
-- `apps/web/src/components/ServerUpdateAction.tsx` — "Reconnected on LibraOS Next <version>".
-- `packages/client-runtime/src/state/server.ts` — update outcome errors name LibraOS Next <version>.
-- `packages/source-control-github/src/server/githubStackRebase.ts` — committer email `noreply@libraos.com`.
+- `apps/mobile/src/state/mediaActions.ts` — toast folder from `androidMediaLibraryFolder`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/ServerUpdateAction.tsx` — "Reconnected on LibraOS Next <version>". See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/state/server.ts` — update outcome errors name LibraOS Next <version>. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/source-control-github/src/server/githubStackRebase.ts` — committer email `noreply@libraos.com`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/{web,mobile,desktop}/src/i18n/translations/*.json` — regenerated, translations carried over.

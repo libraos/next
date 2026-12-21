@@ -44,11 +44,6 @@ vi.mock(
   },
 );
 
-vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
-  ...(await original()),
-  trackRpcRequestSent: () => {},
-}));
-
 const LIBRAOS_CLAUDE = ProviderInstanceId.make("libraosClaude");
 const MODEL = "anthropic/claude-sonnet-5-5";
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");

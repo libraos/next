@@ -10,7 +10,7 @@ On a Cloud workspace the **Background workers** panel (the sidebar row and its s
 
 Ours (no upstream counterpart):
 
-- `apps/server/src/agentd/AgentdWorkspaceSessions.ts` (+ test), `agentdWorkspaceMachine.ts`, `workspaceRelay.ts`, `relay/testRelay.ts` — the workers' check, set and clear around the key; `workersKey`, `oldGatewayKeyIds` and `gatewayKeyHints` in the record; the keys left.
+- `apps/server/src/agentd/AgentdWorkspaceSessions.ts` (+ test), `agentdWorkspaceMachine.ts`, `workspaceRelay.ts`, `relay/testRelay.ts` — the workers' check, set and clear around the key; `workersKey`, `oldGatewayKeyIds` and `gatewayKeyHints` in the record; the keys left. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/agentd.ts` — `workers` on the `gateway` answer; `gatewayKeysLeft` on Remove's, `gatewayKeys` on `cleanup`'s.
 - `apps/web/src/components/agentd/AgentdWorkspaceCleanupNotice.tsx`, `AgentdPageWorkspaces.tsx` (+ browser test) — the keys left, on Remove's outcome and in the cleanup notice.
 - `apps/web/src/components/agentd/cloudWorkers.tsx` (new) — which machine is a Cloud workspace (moved from `cloudGateway.tsx`), and the "Set up workers" step.
@@ -19,4 +19,4 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/*.json` — the new copy in every locale.
+- `apps/web/src/i18n/translations/*.json` — the new copy in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

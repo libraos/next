@@ -21,17 +21,17 @@ Our code: `apps/server/src/agentd/relay/{relayDevices,relayAuthHooks,relayHostRp
 
 ## Upstream files changed
 
-- `apps/server/src/auth/http.ts`: links a session to its relay key after a pairing-code exchange; revoking a session, other sessions or a pairing link revokes the relay key or code too.
-- `apps/server/src/ws.ts`: the `relayHost.status` and `relayHost.revokeDevice` handlers.
-- `apps/server/src/auth/RpcAuthorization.ts`: `relayHost.status` needs `access:read`.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the two relay methods' aggregate.
-- `apps/server/src/cli/pair.ts`: the relay pairing code records its pairing link.
-- `packages/contracts/src/rpc.ts`: the two relay RPCs.
-- `packages/contracts/src/index.ts`: exports the relay host schemas.
-- `packages/contracts/src/clientRpcPermissions.ts`: `relayHost.revokeDevice` needs `access:write`.
+- `apps/server/src/auth/http.ts`: links a session to its relay key after a pairing-code exchange; revoking a session, other sessions or a pairing link revokes the relay key or code too. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: the `relayHost.status` and `relayHost.revokeDevice` handlers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: `relayHost.status` needs `access:read`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the two relay methods' aggregate. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/pair.ts`: the relay pairing code records its pairing link. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts`: the two relay RPCs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/index.ts`: exports the relay host schemas. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: `relayHost.revokeDevice` needs `access:write`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/routes/_chat.settings.relay.tsx`: new route for the page.
 - `apps/web/src/routeTree.gen.ts`: regenerated for that route.
-- `apps/web/src/components/settings/settingsSearch.ts`: the Relay page in the Connections group and in search.
-- `apps/web/src/components/settings/SettingsSidebarNav.tsx`: its icon.
-- `apps/web/src/i18n/translations/*.json`: the page's copy.
-- `docs/user/remote-access.md`: Settings → Relay, and revoking a sign-in revokes its relay key.
+- `apps/web/src/components/settings/settingsSearch.ts`: the Relay page in the Connections group and in search. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/settings/SettingsSidebarNav.tsx`: its icon. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the page's copy. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `docs/user/remote-access.md`: Settings → Relay, and revoking a sign-in revokes its relay key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

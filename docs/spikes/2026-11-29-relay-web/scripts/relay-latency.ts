@@ -1,10 +1,15 @@
+/// <reference types="node" />
+// oxlint-disable effecttsgo/global-console, effecttsgo/global-fetch -- This standalone benchmark prints results and compares the relay with Node's direct HTTP transport.
 // A phone-style device through libraos-relay.1, timed: tunnel open, then round trips of
 // GET /.well-known/t3/environment via the relay and direct.
 // Usage: <pairing url on stdin> node relay-latency.ts <direct-host-url> [samples]
 // The link comes on stdin, never argv: it carries a relay device token.
 import * as NodeModule from "node:module";
 
-import { openRelayTunnel } from "../../../../packages/relay-session/src/device.ts";
+import {
+  openRelayTunnel,
+  type DeviceSocket,
+} from "../../../../packages/relay-session/src/device.ts";
 import { generateKeyPair } from "../../../../packages/relay-session/src/noise.ts";
 import {
   readRelayRouteFromUrl,
@@ -15,7 +20,12 @@ import { getPairingTokenFromUrl } from "../../../../packages/shared/src/remote.t
 const require = NodeModule.createRequire(
   new URL("../../../../apps/server/package.json", import.meta.url),
 );
-const { WebSocket } = require("undici") as typeof import("undici");
+const { WebSocket } = require("undici") as {
+  readonly WebSocket: new (
+    url: string,
+    options: { readonly protocols: string[]; readonly headers: Readonly<Record<string, string>> },
+  ) => DeviceSocket;
+};
 
 const direct = process.argv[2]!;
 const samples = Number(process.argv[3] ?? 10);
@@ -34,7 +44,7 @@ const tunnel = await openRelayTunnel({
   deviceKeys: generateKeyPair(),
   ...(pairingCode ? { pairingCode } : {}),
   connect: (url, protocols, { headers }) =>
-    new WebSocket(url, { protocols: [...protocols], headers }) as never,
+    new WebSocket(url, { protocols: [...protocols], headers }),
 });
 console.log("tunnel open:", tunnel.isOpen(), "in", ms(opening), "ms");
 

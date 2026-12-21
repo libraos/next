@@ -11,21 +11,21 @@ Under **Run tasks on → Cloud Workers first**, the chat agent hands code change
 
 ## Upstream files changed
 
-- `packages/shared/src/toolOutput.ts`: keep the handoff an agentd `handoff_offer` names on the compacted tool output; `agentdHandoffFromToolItem`.
-- `packages/shared/package.json`: export `agentdHandoffOffer` and `agentdThreadTask`.
-- `packages/contracts/src/orchestrationV2.ts`: optional `agentdHandoff` on `system_notice`, in the domain and JSON schemas.
-- `packages/contracts/src/rpc.ts`: the `agentd.linkThreadTask` and `agentd.pullTaskBranch` RPCs.
-- `packages/contracts/src/clientRpcPermissions.ts`: both need the orchestration-operate scope, as starting a task does.
-- `apps/server/src/observability/RpcInstrumentation.ts`: name the two RPCs' span group.
-- `apps/server/src/orchestration-v2/Orchestrator.ts`: `noteRunSystemNotice` can carry `agentdHandoff`.
-- `apps/server/src/server.ts`: start `ThreadTasks` beside the automatic continuation.
-- `apps/server/src/ws.ts`: route the two RPCs to `ThreadTasks`.
-- `apps/web/src/session-logic.ts`: an `agentd-task` timeline entry after a `handoff_offer` tool call and for a notice carrying `agentdHandoff`.
-- `apps/web/src/components/chat/MessagesTimeline.logic.ts`: the `agentd-task` row kind (run id, kept through attempt folds, equality).
-- `apps/web/src/components/chat/MessagesTimeline.tsx`: render the row as the task card.
-- `apps/web/src/session-logic.test.ts`: the two ways a card enters the timeline, and none for a failed offer.
+- `packages/shared/src/toolOutput.ts`: keep the handoff an agentd `handoff_offer` names on the compacted tool output; `agentdHandoffFromToolItem`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/package.json`: export `agentdHandoffOffer` and `agentdThreadTask`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/orchestrationV2.ts`: optional `agentdHandoff` on `system_notice`, in the domain and JSON schemas. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts`: the `agentd.linkThreadTask` and `agentd.pullTaskBranch` RPCs. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: both need the orchestration-operate scope, as starting a task does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: name the two RPCs' span group. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Orchestrator.ts`: `noteRunSystemNotice` can carry `agentdHandoff`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts`: start `ThreadTasks` beside the automatic continuation. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: route the two RPCs to `ThreadTasks`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/session-logic.ts`: an `agentd-task` timeline entry after a `handoff_offer` tool call and for a notice carrying `agentdHandoff`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.logic.ts`: the `agentd-task` row kind (run id, kept through attempt folds, equality). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/MessagesTimeline.tsx`: render the row as the task card. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/session-logic.test.ts`: the two ways a card enters the timeline, and none for a failed offer. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
-Ours: `packages/shared/src/agentdHandoffOffer.ts`, `packages/shared/src/agentdThreadTask.ts` (and tests), `packages/contracts/src/agentd.ts` (link and pull inputs), `packages/contracts/src/libraosGateway.ts` (route block `member`, `admin`, `member_limit`), `packages/client-runtime/src/state/agentd.ts`, `apps/server/src/agentd/ThreadTasks.ts` (and tests), `apps/server/src/gateway/gatewayCredits.ts` (and test), `apps/web/src/components/agentd/ThreadTaskCard.tsx` (and browser test), `threadTaskCard.logic.ts` (and test), `RunTasksOnSetting.tsx`, `cloudRouting.logic.ts` (`member_limit`), `taskPlan.tsx` (links a task started from a thread; no allowance money prompt for a member), `StartTaskDialog.browser.test.tsx`, `AgentdBackgroundTaskRow.tsx` (Stop can read Cancel), `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx` (names the account's Run tasks on under routing), `apps/web/src/lib/agentdState.ts`, `apps/web/src/i18n/translations/*.json` (regenerated, zh filled), `docs/user/workers.md`.
+Ours: `packages/shared/src/agentdHandoffOffer.ts`, `packages/shared/src/agentdThreadTask.ts` (and tests), `packages/contracts/src/agentd.ts` (link and pull inputs), `packages/contracts/src/libraosGateway.ts` (route block `member`, `admin`, `member_limit`), `packages/client-runtime/src/state/agentd.ts`, `apps/server/src/agentd/ThreadTasks.ts` (and tests), `apps/server/src/gateway/gatewayCredits.ts` (and test), `apps/web/src/components/agentd/ThreadTaskCard.tsx` (and browser test), `threadTaskCard.logic.ts` (and test), `RunTasksOnSetting.tsx`, `cloudRouting.logic.ts` (`member_limit`), `taskPlan.tsx` (links a task started from a thread; no allowance money prompt for a member), `StartTaskDialog.browser.test.tsx`, `AgentdBackgroundTaskRow.tsx` (Stop can read Cancel), `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx` (names the account's Run tasks on under routing), `apps/web/src/lib/agentdState.ts`, `apps/web/src/i18n/translations/*.json` (regenerated, zh filled), `docs/user/workers.md`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Not done here
 

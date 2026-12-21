@@ -23,15 +23,15 @@ Custom Codex models keep their fixed Low to Extra High presets: we cannot know w
 
 Upstream files changed:
 
-- `apps/server/src/provider/CodexProvider.ts`: a description for the `ultra` effort option, and
+- `apps/server/src/provider/CodexProvider.ts`: a description for the `ultra` effort option, and. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `managedCodexModelCapabilities`, which removes service tiers (moved here) and Ultra for managed Codex.
-- `apps/server/src/provider/Drivers/CodexManagedProvider.ts`: uses `managedCodexModelCapabilities`.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: `codexSelectedReasoningEffort` and
+- `apps/server/src/provider/Drivers/CodexManagedProvider.ts`: uses `managedCodexModelCapabilities`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: `codexSelectedReasoningEffort` and. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
   `codexThreadStartEffort`; Ultra goes into the `thread/start` config; managed Codex never sends it.
-- `packages/client-runtime/src/modelTraits.ts`: `providerOptionDescription` translates the
+- `packages/client-runtime/src/modelTraits.ts`: `providerOptionDescription` translates the. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   server's English Ultra description.
-- `apps/web/src/components/chat/ComposerModelEffort.tsx`, `apps/web/src/components/chat/TraitsPicker.tsx`,
-  `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`: show option descriptions through it.
-- `apps/web/src/components/chat/EffortGlyph.tsx`: `ultra` joins the named levels.
+- `apps/web/src/components/chat/ComposerModelEffort.tsx`, `apps/web/src/components/chat/TraitsPicker.tsx`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `apps/mobile/src/features/threads/ThreadSettingsSheet.tsx`: show option descriptions through it. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/EffortGlyph.tsx`: `ultra` joins the named levels. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/{web,mobile}/src/i18n/translations/*.json`: the new description in every language.
-- Tests: `CodexProvider.test.ts`, `CodexAdapterV2.test.ts`, `EffortGlyph.test.ts`.
+- Tests: `CodexProvider.test.ts`, `CodexAdapterV2.test.ts`, `EffortGlyph.test.ts`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

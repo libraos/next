@@ -1,7 +1,7 @@
 # 13: one CI workflow of our own
 
-**The new `.github/workflows/ci.yml` has not run.** GitHub Actions is off for this repository. I checked
-the workflow by parsing it as YAML, by finding each command in the repository (`package.json` scripts,
+**The new `.github/workflows/ci.yml` has not run.** GitHub Actions is off for this repository. I checked. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+the workflow by parsing it as YAML, by finding each command in the repository (`package.json` scripts, This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 `apps/desktop` `ensure:electron`, and the playwright CLIs under `apps/web` and `apps/server`), and by
 resolving each pinned action SHA to its release tag. It runs on pull requests and pushes to `main`, on
 `ubuntu-latest`, with `permissions: contents: read` and no secrets. Its jobs: format (`fmt:check`), lint,
@@ -11,16 +11,16 @@ upstream's private task cache.
 
 ## Changed
 
-- `.github/workflows/ci.yml`: rewritten. Upstream's version ran on Blacksmith runners and read the
+- `.github/workflows/ci.yml`: rewritten. Upstream's version ran on Blacksmith runners and read the. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `T3_TASK_CACHE_READ_TOKEN` secret.
 
-- `knip.jsonc`: the four scripts only those workflows ran (`mirror-play-apk.cjs`, `resolve-nightly-release.ts`,
-  `smoke-cli-archive.ts`, `apps/web/scripts/verify-built-boot.ts`) are entries, kept for upstream merges.
-- `scripts/build-desktop-artifact.test.ts`: removed the case that read `desktop-macos-preview-publish.yml`.
+- `knip.jsonc`: the four scripts only those workflows ran (`mirror-play-apk.cjs`, `resolve-nightly-release.ts`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `smoke-cli-archive.ts`, `apps/web/scripts/verify-built-boot.ts`) are entries, kept for upstream merges. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
+- `scripts/build-desktop-artifact.test.ts`: removed the case that read `desktop-macos-preview-publish.yml`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Deleted workflows
 
-- `agent-context-budget.yml`: failed a PR that raised `agentContextBudget.json` above main's value.
+- `agent-context-budget.yml`: failed a PR that raised `agentContextBudget.json` above main's value. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 - `deploy-relay.yml`: deployed the T3 Connect relay (Alchemy, Cloudflare, PlanetScale) on every push to main.
 - `desktop-macos-preview.yml`: built the JS bundle of a PR for a macOS preview app, without secrets.
 - `desktop-macos-preview-publish.yml`: packaged, signed, notarized and published that macOS preview.
@@ -57,10 +57,10 @@ upstream's private task cache.
 
 ## Kept
 
-- `scripts/`: `scripts/check-changed.ts` imports `ci-changes.cjs`, and `knip.jsonc` names scripts there.
+- `scripts/`: `scripts/check-changed.ts` imports `ci-changes.cjs`, and `knip.jsonc` names scripts there. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   Most of the rest served only the deleted workflows. Removing them would mean changing files outside
   `.github/`, so they stay.
-- `triage/PLAYBOOK.md`: `apps/server/src/triage/triagePrompt.test.ts` checks it byte for byte.
+- `triage/PLAYBOOK.md`: `apps/server/src/triage/triagePrompt.test.ts` checks it byte for byte. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
 - `readme/hero.webp`: `README.md` shows it. `pull_request_template.md`: names no upstream person.
 - No `CODEOWNERS` or `FUNDING.yml` existed.
 
@@ -68,5 +68,5 @@ upstream's private task cache.
 
 - `CONTRIBUTING.md` and `.agents/skills/contribution-triage/SKILL.md` link `VOUCHED.td`,
   `TRIAGE_EXEMPTIONS.td` and `pr-limits.yml`.
-- `docs/operations/development.md`, `docs/operations/release.md` and `infra/relay/README.md` describe
+- `docs/operations/development.md`, `docs/operations/release.md` and `infra/relay/README.md` describe. This file matches upstream in [the December 20 sync](sync-2026-12-20.md).
   the deleted workflows.

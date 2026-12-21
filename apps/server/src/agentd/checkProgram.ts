@@ -1,6 +1,6 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- X_OK: Effect's access has no execute test.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- X_OK: Effect's access has no execute test.
 import * as NodeFS from "node:fs";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- access(2) for the account this server runs as.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- access(2) for the account this server runs as.
 import * as NodeFSP from "node:fs/promises";
 
 import { type AgentdCheckProgram, checkProgramName } from "@t3tools/contracts";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the test relay stands in for the Console on a real socket.
+// oxlint-disable effecttsgo/node-builtin-import -- the test relay stands in for the Console on a real socket.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

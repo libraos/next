@@ -1,10 +1,12 @@
 import {
-  suggestMcpServerName,
+  isSuggestedMcpServerName,
   type AgentMcpServer,
   type AgentMcpServerSource,
   type McpGatewayServer,
   type McpServerConfig,
   type McpServerTransport,
+  type ProjectId,
+  type ServerSettings,
 } from "@t3tools/contracts";
 import { fileDisplayName } from "@t3tools/shared/path";
 
@@ -42,7 +44,23 @@ export function configOf(
   return Object.hasOwn(configs, name) ? configs[name] : undefined;
 }
 
-/** A legacy server's Labs restriction still belongs with the servers that need sign-in. */
+/** A project's own servers. An entry without a transport only switches the environment's server. */
+export function projectMcpServerConfigs(
+  settings: Pick<ServerSettings, "projectSettingsOverrides"> | null,
+  projectId: ProjectId,
+): Readonly<Record<string, McpServerConfig>> {
+  return Object.fromEntries(
+    Object.entries(settings?.projectSettingsOverrides[projectId]?.mcpServers ?? {}).flatMap(
+      ([name, { enabled, transport }]) =>
+        transport === undefined ? [] : [[name, { enabled, transport }]],
+    ),
+  );
+}
+
+/**
+ * The Labs gateway being off is stated once for the section, so rows still group by whether T3
+ * holds a sign-in or can sign in once the gateway is on.
+ */
 export function classifyMcpServerGroup(server: McpGatewayServer): McpServerGroup {
   if (server.signIn === "signed-in") return "signed-in";
   const unavailable = server.unavailable === "labs-off" ? undefined : server.unavailable;
@@ -182,11 +200,9 @@ export function isAgentMcpServerInT3(
 ): boolean {
   const transport = server.transport;
   if (transport === undefined) return false;
-  const base = suggestMcpServerName(server.name, new Set());
   return Object.entries(configs).some(
     ([name, config]) =>
-      (name === base ||
-        (name.startsWith(`${base}-`) && /^\d+$/.test(name.slice(base.length + 1)))) &&
+      isSuggestedMcpServerName(server.name, name) &&
       sameAddress(transport, config.transport) &&
       sameVariables(transport, config.transport),
   );

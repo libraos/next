@@ -101,7 +101,7 @@ const greetRelay = (relayUrl: string, token: string) =>
       socket.close();
       resolve(outcome);
     };
-    // @effect-diagnostics-next-line globalTimers:off -- bounds a socket callback wait, outside Effect.
+    // oxlint-disable-next-line effecttsgo/global-timers -- bounds a socket callback wait, outside Effect.
     const timer = setTimeout(
       () => finish(opened ? { kind: "silent" } : { kind: "unreachable", detail: "timed out" }),
       HELLO_TIMEOUT_MS,
