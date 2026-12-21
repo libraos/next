@@ -35,6 +35,7 @@ export function AutomationWhen({
 }) {
   const resolve = useMessages();
   const locale = useLocale();
+  const skippedMonths = cron ? cronSkippedMonthsNote(cron, resolve) : null;
   return (
     <div className="space-y-0.5">
       {cron ? (
@@ -43,9 +44,7 @@ export function AutomationWhen({
           {timezone ? <span className="text-muted-foreground"> · {timezone}</span> : null}
         </p>
       ) : null}
-      {cron && cronSkippedMonthsNote(cron, resolve) ? (
-        <p className="text-muted-foreground">{cronSkippedMonthsNote(cron, resolve)}</p>
-      ) : null}
+      {skippedMonths ? <p className="text-muted-foreground">{skippedMonths}</p> : null}
       {next.length > 0 ? (
         <p className="text-muted-foreground">
           <T>Next:</T> {next.map((at) => dueTimeInWords(at, locale, resolve)).join(" · ")}

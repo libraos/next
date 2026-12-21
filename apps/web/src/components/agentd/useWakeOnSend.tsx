@@ -12,8 +12,11 @@ import {
   dropQueuedSend,
   finishQueuedSend,
   isSavedMachine,
+  type ModelSelections,
+  type QueuedSendEnd,
   queueSendOnWake,
   replacesUnavailableBanner,
+  type SendsTo,
   useCloudWakeStore,
   wakeCloudMachine,
 } from "./cloudWake";
@@ -21,21 +24,23 @@ import {
 /**
  * A thread whose machine is a saved Cloud workspace: its own banner, with Wake, in place of the
  * reconnecting one, and a Send that wakes the workspace and goes out once it is back. `ready`
- * says the composer can send now; `changed` says the draft was edited meanwhile.
+ * says the composer can send now; `changed`, why a queued Send did not go out.
  */
 export function useWakeOnSend(input: {
   readonly machine: CloudMachine | null;
   readonly draftTarget: ComposerThreadTarget;
+  readonly selections: ModelSelections;
+  readonly sendsTo: SendsTo;
   readonly ready: boolean;
   readonly send: () => void;
-  readonly changed: () => void;
+  readonly changed: (end: Exclude<QueuedSendEnd, "ready">) => void;
 }): {
   /** Send wakes the machine, so the composer keeps Send on while it is offline. */
   readonly sendWakes: boolean;
   readonly intercept: () => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
-  const { machine, draftTarget, ready, send, changed } = input;
+  const { machine, draftTarget, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
   const key = composerTargetKey(draftTarget);
   const queued = useCloudWakeStore((state) => state.queued[key]);
@@ -47,14 +52,15 @@ export function useWakeOnSend(input: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the queued draft once its machine answers again and the composer can send
   useEffect(() => {
     if (!back || !ready) return;
-    if (finishQueuedSend(key)) send();
-    else changed();
+    const end = finishQueuedSend(key);
+    if (end === "ready") send();
+    else changed(end);
   }, [back, changed, key, ready, send]);
 
   const saved = isSavedMachine(machine);
   const intercept = () => {
     if (queued !== undefined) return true;
-    return saved && queueSendOnWake(draftTarget, machine);
+    return saved && queueSendOnWake(draftTarget, selections, sendsTo, machine);
   };
   if (!replacesUnavailableBanner(machine, wake))
     return { sendWakes: false, intercept, bannerItem: null };
@@ -110,7 +116,7 @@ export function useWakeOnSend(input: {
         group: "environment",
         icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
         title: gt`Couldn’t wake your cloud workspace`,
-        description: wake.error,
+        description: `${wake.error} ${gt`Nothing was sent. Choose Wake, then press Send again once your workspace is back.`}`,
         actions: wakeButton,
         dismissLabel: gt`Dismiss`,
         onDismiss: () => clearWakeError(machine.environmentId),

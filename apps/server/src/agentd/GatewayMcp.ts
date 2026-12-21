@@ -340,6 +340,9 @@ const make = Effect.gen(function* () {
       yield* update((state) =>
         withGatewayMcpEnabled(state, target.id, input.enabled, input.projectId),
       ).pipe(
+        Effect.tapError((error) =>
+          Effect.logDebug("Gateway MCP setting write failed", { tag: error._tag }),
+        ),
         Effect.mapError(() => new GatewayMcpError({ message: "The switch couldn’t be saved." })),
       );
     },

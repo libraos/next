@@ -30,12 +30,12 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `packages/contracts/src/rpc.ts` — `libraosGateway.planResets` and `libraosGateway.usePlanReset`.
-- `packages/contracts/src/clientRpcPermissions.ts` — Using a reset needs `environment:maintain`, as a checkout does.
-- `apps/server/src/auth/RpcAuthorization.ts` — The resets read with orchestration read, like the balance.
-- `apps/server/src/observability/RpcInstrumentation.ts` — Both counted under `libraosGateway`.
-- `apps/server/src/ws.ts` — Handlers.
-- `apps/web/src/i18n/translations/*.json` — New strings in every locale.
+- `packages/contracts/src/rpc.ts` — `libraosGateway.planResets` and `libraosGateway.usePlanReset`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts` — Using a reset needs `environment:maintain`, as a checkout does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts` — The resets read with orchestration read, like the balance. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts` — Both counted under `libraosGateway`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts` — Handlers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — New strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/welcome-page.md` — What a reset does, where it shows, and who may use one.
 
 Providers: a reset is the LibraOS plan's, not an agent's, so it holds the same for Claude Code,

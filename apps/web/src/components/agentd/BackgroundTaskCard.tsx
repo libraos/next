@@ -1,4 +1,4 @@
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { CheckIcon, ChevronRightIcon, CopyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -48,9 +48,10 @@ export function TaskDetail(props: { readonly label: ReactNode; readonly children
 /** A branch as one token: cut in the middle to fit, the whole name on hover and copy. */
 export function TaskBranch({ branch }: { readonly branch: string }) {
   const gt = useGT();
+  const m = useMessages();
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
-    onError: (error) => showAnchoredCopyErrorToast(ref, error),
+    onError: (error) => showAnchoredCopyErrorToast(ref, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
   });
   return (

@@ -44,6 +44,8 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
+import { libraosConsoleUrl } from "./libraosConsole";
+import { ExternalLink } from "./LibraosCredits";
 import { LibraosAccountNeeded, useLibraosSignedOut } from "./LibraosSignIn";
 import {
   AgentdSavedWorkspaceMachine,
@@ -53,7 +55,7 @@ import {
   WorkspacesOffText,
 } from "./AgentdWorkspaceAccess";
 import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
-import { AgentdWorkspaceCleanupNotice } from "./AgentdWorkspaceCleanupNotice";
+import { AgentdWorkspaceCleanupNotice, GatewayKeyLeftText } from "./AgentdWorkspaceCleanupNotice";
 import type { CredentialChange } from "./AgentdWorkspaceCredentials";
 import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
 import { useModalReturnDirectory } from "./taskPlan";
@@ -908,24 +910,43 @@ function CantOpen({ reason }: { readonly reason: WorkspaceDefaults["reason"] }) 
 }
 
 function WorkspaceOutcome({ outcome: { action, result: outcome } }: { readonly outcome: Outcome }) {
+  const gt = useGT();
   if (outcome.kind === "error") return <WorkspaceError error={outcome.error} />;
   // Shown on the workspace's card once the list has it.
   if (outcome.kind === "workspace") return <OpenedNotes opened={{ action, result: outcome }} />;
   // Its CheckoutNote says it.
   if (outcome.kind === "checked_out") return null;
+  const keysLeft = outcome.gatewayKeysLeft ?? [];
   return (
-    <p role="status">
-      {outcome.gatewayConfirmed ? (
-        <T>
-          Removed <Var>{outcome.name}</Var>. The gateway confirmed it holds nothing more of it.
-        </T>
-      ) : (
-        <T>
-          Removed <Var>{outcome.name}</Var> from this computer, but the gateway didn’t confirm. It
-          may still be running and billed: check your LibraOS account.
-        </T>
-      )}
-    </p>
+    <div role="status" className="space-y-1">
+      <p>
+        {!outcome.gatewayConfirmed ? (
+          <T>
+            Removed <Var>{outcome.name}</Var> from this computer, but the gateway didn’t confirm. It
+            may still be running and billed: check your LibraOS account.
+          </T>
+        ) : keysLeft.length > 0 ? (
+          <T>
+            Removed <Var>{outcome.name}</Var>.
+          </T>
+        ) : (
+          <T>
+            Removed <Var>{outcome.name}</Var>. The gateway confirmed it holds nothing more of it.
+          </T>
+        )}
+      </p>
+      {keysLeft.map((left, index) => (
+        <p
+          key={`${left.keyName} ${left.hint ?? index}`}
+          className="flex flex-wrap items-center gap-x-2 text-destructive"
+        >
+          <span className="min-w-0 wrap-anywhere">
+            <GatewayKeyLeftText workspace={outcome.name} left={left} />
+          </span>
+          <ExternalLink href={libraosConsoleUrl("/api-keys")}>{gt`Open API keys`}</ExternalLink>
+        </p>
+      ))}
+    </div>
   );
 }
 

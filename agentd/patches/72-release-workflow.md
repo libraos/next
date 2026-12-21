@@ -5,10 +5,10 @@ only the first real run can show is listed at the end.
 
 Upstream files changed:
 
-- `scripts/build-desktop-artifact.ts` (one expression in the `mac` config): an unsigned macOS build gets
+- `scripts/build-desktop-artifact.ts` (one expression in the `mac` config): an unsigned macOS build gets. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `identity: "-"`, `hardenedRuntime: false` and `notarize: false`, so electron-builder signs it ad-hoc and
   never notarizes. Signed builds are unchanged (they still go through `scripts/sign-macos.ts`).
-- `scripts/build-desktop-artifact.test.ts`: the existing macOS config case also asserts those three values
+- `scripts/build-desktop-artifact.test.ts`: the existing macOS config case also asserts those three values. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   for unsigned builds and no `identity` for signed ones.
 
 New or ours: `.github/workflows/release.yml`; `agentd/scripts/build-desktop.sh` (`mac [arm64|x64]`,
@@ -28,7 +28,7 @@ ID); electron-builder warns about exactly that combination. `notarize: false` ma
 ## Workflow
 
 - Triggers: tag `vX.Y.Z` and `workflow_dispatch` (input `agentd_release`). The tag must equal
-  `apps/desktop/package.json`'s version, or the run fails at once (patch 144; before it, `v*-agentd.*`).
+  `apps/desktop/package.json`'s version, or the run fails at once (patch 144; before it, `v*-agentd.*`). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `prepare` resolves the version and one agentd release for all builds (input, else the `AGENTD_RELEASE`
   repository variable, else the latest of libraos/libraos-core).
 - `build` matrix: `ubuntu-latest` linux x64, `windows-latest` win x64, `macos-14` mac arm64,
@@ -40,7 +40,7 @@ ID); electron-builder warns about exactly that combination. `notarize: false` ma
 - `release` (tag pushes only, the one job with `contents: write`) checks `SHA256SUMS` and runs
   `gh release create --draft --verify-tag` with notes on unsigned macOS and Windows and the agentd version.
 - No `pull_request_target`, no secrets beyond `GITHUB_TOKEN`, actions pinned by SHA (the same pins as
-  `ci.yml` and upstream's old release workflow).
+  `ci.yml` and upstream's old release workflow). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Windows
 
@@ -67,10 +67,10 @@ installer installs and the app starts.
 - That `macos-15-intel` is available to this repository, and the arm64 and x64 `.dmg` build there.
 - That electron-builder ad-hoc signs (log line `identityName=-`) and the `.dmg` opens with right-click →
   Open on Apple Silicon and Intel, not "damaged".
-- That `setup-vp` installs dependencies on Windows and macOS as it does on Linux in `ci.yml`.
+- That `setup-vp` installs dependencies on Windows and macOS as it does on Linux in `ci.yml`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - That `gh release download` from libraos/libraos-core works with this repository's `GITHUB_TOKEN`, and
   `gh release create --draft` makes the draft with all eight files.
 - That Windows Git Bash runs `build-desktop.sh` end to end (path handling, `ls` of the output).
 - `.github/workflows/release.yml`: the Linux build runs on `ubuntu-24.04`, not `ubuntu-latest` (now 26.04 with glibc 2.42, above the 2.39 ceiling the build enforces).
 - `.github/workflows/release.yml`: macOS arm64 builds on `macos-15`; GitHub no longer runs `macos-14` jobs.
-- `scripts/build-desktop-artifact.ts`: the Windows payload file limit is 100, not 80; the bundled agentd, its Skills and our resources bring the payload to 93 files. The limit still catches a node_modules tree packed in by mistake (thousands of files).
+- `scripts/build-desktop-artifact.ts`: the Windows payload file limit is 100, not 80; the bundled agentd, its Skills and our resources bring the payload to 93 files. The limit still catches a node_modules tree packed in by mistake (thousands of files). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

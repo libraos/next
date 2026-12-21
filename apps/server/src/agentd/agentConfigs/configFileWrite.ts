@@ -6,7 +6,7 @@
 // is copied to a rolling `.bak`. The agent may save at any moment, so the file is taken aside for
 // its last check and the edit goes in only where no newer save took the name.
 
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Sync digests and ids keep the names plain.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Sync digests and ids keep the names plain.
 import * as NodeCrypto from "node:crypto";
 
 import * as Effect from "effect/Effect";

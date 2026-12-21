@@ -16,6 +16,26 @@ If LibraOS Next cannot read your saved settings, it shows **Could not read setti
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
 
+## Your field
+
+The page first asks **What is your field?**: Legal, Finance and accounting,
+Sales and marketing, Operations, Engineer or developer, or Other. Your field
+only picks what setup recommends; it never limits what you can use later.
+
+- **Engineer or developer** shows the agents and projects described below.
+- Every other field, **Other** and **Skip** keep setup to two steps with nothing
+  to install: sign in to LibraOS, which gives you models through the LibraOS
+  Gateway, then **Continue to Connectors** to add the apps you use, such as a
+  case or document system, and sign in to them in your browser. Coding agents,
+  projects and terminals are not shown, and the sidebar lists background workers
+  as optional instead of asking you to set them up.
+
+Your field is kept on this device. To change it, pick another under **Your
+field** in **Settings → About**, or open the Welcome page again from there and
+choose **Change your field**. Setting up an agent
+from a chat, or importing projects from **Settings → Projects**, always opens
+the agents and projects setup.
+
 ## Agents
 
 The first row is **LibraOS**: one account for cloud workers that keep going
@@ -55,6 +75,31 @@ terminal metadata while the terminal process can use them.
 If no agent is ready, **Skip for now** finishes setup without one; connect an
 agent later in **Settings → Providers**.
 
+## Setup steps
+
+Below the agents, **Setup steps** shows what is done and what is left. Only
+an agent is required; the other steps are optional and each says what it adds:
+
+- **Choose a default agent** opens **Settings → General** at **Model**, the
+  agent and model new threads start with. Until you choose, the app picks one
+  that is ready.
+- **Sign in to LibraOS** opens the LibraOS Gateway screen. It stays open while
+  the Gateway rejects this computer's key, so you can sign in again.
+- **Connect tools** and **Choose skills** open **Customize** on Connectors or
+  Skills. **Connect tools** is done once a connector you or your project added
+  is switched on, for every agent or in an agent's own settings (a gateway's
+  tools do not count), and **Choose skills** once an agent has a skill you or
+  your project added (the skills an agent ships with do not count). For an agent
+  that cannot list its connectors or skills, select **Mark done** when you have
+  what you need; **Undo** takes it back.
+- **Allow notifications** asks your system for permission and turns on
+  **Thread notifications**. If your browser or system blocks notifications
+  later, the step shows as not done again.
+
+**Skip** sets an optional step aside, and **Undo** brings it back. The steps are
+kept for each computer, so open the Welcome page again from **Settings → About**
+to finish them later.
+
 ## API keys and gateways
 
 **Use an API key or custom gateway**, below the agents, lets you choose **LibraOS Gateway** and the agent to
@@ -72,8 +117,16 @@ catalog-named row then runs that route. Claude Code leaves out the few ids
 it would run as another model, such as `best`, `default` or a name ending in
 `[1m]`; Codex still lists them.
 
-The **LibraOS** card at the top of **Settings → Providers** shows which account
+The **LibraOS** card at the top of **Settings → Account** shows which account
 is signed in, or that a pasted API key is connected.
+
+The account entry at the bottom left of the sidebar shows the same LibraOS
+account and has **Sign out**. Its **Agent accounts** list shows whether each
+coding agent you sign in to yourself, such as Claude Code or Codex, is signed
+in, signed out, or uses an API key or endpoint you configured for it, even when
+LibraOS cannot be reached. To sign an agent in or out, or change its account,
+choose **Manage agent accounts in Settings**. In a phone-sized window, use
+**Settings → Providers** directly.
 
 Connecting adds agents named **Claude Code · LibraOS**, **Codex · LibraOS**,
 **opencode · LibraOS** and **Pi · LibraOS**. Pi needs nothing else installed:
@@ -81,6 +134,12 @@ LibraOS Next ships Pi and uses it when no `pi` is on your `PATH` (your own
 install wins). This Pi keeps its own settings, so your `~/.pi` stays as it is.
 If no default model is chosen yet and neither Claude Code, Codex nor opencode
 is installed, it becomes the default.
+
+Signing in to LibraOS also adds **Antigravity · LibraOS**, which runs Gemini
+models through LibraOS with your LibraOS key. It needs Antigravity installed
+(see [Antigravity](providers-antigravity.md)) and lists Antigravity's own
+models. Your own Antigravity, its Google sign-in and `~/.gemini` are not
+changed.
 
 On the **Enterprise** plan, LibraOS runs Claude models only in Claude Code and
 GPT models only in Codex. So **Claude Code · LibraOS** lists Claude models but no
@@ -130,7 +189,7 @@ tokens.
 ### LibraOS credits
 
 Gateway use is paid from your LibraOS credits. While the Gateway is connected, its
-panel, the **LibraOS** card at the top of **Settings → Providers** and the
+panel, the **LibraOS** card at the top of **Settings → Account** and the
 **Usage** page show the balance. To get there from anywhere,
 search Settings for "credits" or run **Buy LibraOS credits** from the command
 palette.
@@ -158,7 +217,7 @@ credits does not help while **Use credits after the plan limit** is off: press
 **Use credits to keep going**, confirm, and the agent continues on your credits
 (or send a message, for an agent that cannot resume). With no credits left, buy
 some as well. Turn the setting off or on again on the LibraOS card in
-**Settings → Providers**. On a team, only the owner can change it.
+**Settings → Account**. On a team, only the owner can change it.
 
 LibraOS sometimes gives a plan **usage limit resets**. They show on the LibraOS
 card under **Usage limit resets**, each with its expiry date. **Use reset**
@@ -228,8 +287,8 @@ it in your browser and offers to sign in to LibraOS.
 
 ### Hosted knowledge base
 
-With LibraOS connected and [LibraOS Engine](workers.md) set up, **Hosted knowledge base**, below the
-**LibraOS** card in **Settings → Providers** and at the top of **Customize → Connectors**, keeps a
+With LibraOS connected and [LibraOS Engine](workers.md) set up, **Hosted knowledge base**, in
+**Settings → Providers** and at the top of **Customize → Connectors**, keeps a
 copy of LibraOS Engine's records in your LibraOS workspace. Search and ask then find them from any
 agent connected to LibraOS Engine (Claude Code, Codex, opencode or Pi) and from your other machines.
 

@@ -1,5 +1,8 @@
 import type { ToolActivityIcon, ToolActivitySource } from "@t3tools/contracts";
-import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
+import {
+  isT3McpServerName,
+  resolveT3McpToolDefinition,
+} from "@t3tools/shared/t3McpToolPresentation";
 
 // LibraOS Engine registers its MCP server as `agentd`; the server and tool names stay (libraos/core#1220).
 const KNOWN_MCP_SERVER_NAMES = new Map([
@@ -50,7 +53,8 @@ export function mcpToolPresentation(input: {
   const title =
     normalizeMcpText(input.title) ??
     (server && tool ? normalizeMcpText(tool.replace(/[_-]+/gu, " ")) : undefined);
-  if (!server) return title ? { title } : {};
+  // T3's own tools are never a third-party integration, even ones the summary registry lacks.
+  if (!server || isT3McpServerName(server)) return title ? { title } : {};
   const name =
     KNOWN_MCP_SERVER_NAMES.get(server.toLowerCase()) ??
     normalizeMcpText(input.serverDisplayName) ??

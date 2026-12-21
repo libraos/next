@@ -11,10 +11,10 @@ Ours (no upstream counterpart):
 - `apps/server/src/gateway/deviceSession.ts` — this computer's kept sign-in and its lock.
 - `apps/server/src/gateway/deviceSignIn.ts` — a token answer carries its refresh token and lifetime.
 - `apps/server/src/gateway/LibraosGateway.ts` (+ test) — sign-in keeps it; sign-out and a pasted key drop it.
-- `apps/server/src/agentd/workspaceRelay.ts` — the refresh trade and the exchange.
-- `apps/server/src/agentd/AgentdWorkspaceSessions.ts` (+ test) — Connect tries the exchange before the device code.
+- `apps/server/src/agentd/workspaceRelay.ts` — the refresh trade and the exchange. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/agentd/AgentdWorkspaceSessions.ts` (+ test) — Connect tries the exchange before the device code. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/agentdWorkspaces.ts` (+ test), `packages/contracts/src/agentd.ts` — a workspace's `consoleId` from Engine's list.
-- `apps/server/src/agentd/relay/testRelay.ts` — the test Console mints workspace sign-ins.
+- `apps/server/src/agentd/relay/testRelay.ts` — the test Console mints workspace sign-ins. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workspaces.md` — the first connection needs no step of the person's.
 
 Upstream files changed: none.

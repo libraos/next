@@ -21,29 +21,29 @@ The engine LibraOS Next bundles and talks to (agentd) is now called LibraOS Engi
 - `AGENTD_*` environment variables (no `LIBRAOS_CORE_*` variable appears in this app's code), paths, `agentd-watchdog.timer` and other unit names, `mcp__agentd__*` tool names, storage keys and atom labels: renaming them would break existing installs.
 - Repository URLs: they already point at `github.com/libraos/engine`.
 - The search terms `libraos core` and `agentd`, so someone searching an old name still finds the Workers page.
-- Outside this patch's scope: `.github/workflows/release.yml` release notes, `scripts/build-desktop-artifact.ts` build logs and `agentd/scripts/build-desktop.sh`; `agentd/design/next-agentd-names.md` and `agentd/UPSTREAM.md` were renamed in `248-engine-command-names.md`. Earlier patch notes (`1038-*.md`) record the earlier rename and stay as they are.
+- Outside this patch's scope: `.github/workflows/release.yml` release notes, `scripts/build-desktop-artifact.ts` build logs and `agentd/scripts/build-desktop.sh`; `agentd/design/next-agentd-names.md` and `agentd/UPSTREAM.md` were renamed in `248-engine-command-names.md`. Earlier patch notes (`1038-*.md`) record the earlier rename and stay as they are. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - The agreement itself comes from the engine and is not edited here. `AgreementMarkdown.test.tsx` only shapes a sample after it; its sample sentence says LibraOS Engine.
 
 ## Files
 
-The web catalogs (`apps/web/src/i18n/translations/*.json`) were regenerated as above. Files under `apps/web/src/components/agentd/` and `apps/server/src/agentd/` are ours and not listed. Every other file:
+The web catalogs (`apps/web/src/i18n/translations/*.json`) were regenerated as above. Files under `apps/web/src/components/agentd/` and `apps/server/src/agentd/` are ours and not listed. Every other file: See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 - `README.md` — engine name LibraOS Engine; earlier-names sentence.
 - `apps/desktop/src/backend/agentdBinary.ts` — engine name in a comment.
 - `apps/server/src/gateway/LibraosGateway.ts` — engine name LibraOS Engine.
-- `apps/web/src/components/CommandPalette.tsx` — engine name LibraOS Engine.
+- `apps/web/src/components/CommandPalette.tsx` — engine name LibraOS Engine. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/chat/ThreadDetailsAgentdWorkers.tsx` — engine name LibraOS Engine.
-- `apps/web/src/components/chat/ThreadDetailsBackgroundTasks.tsx` — engine name LibraOS Engine.
-- `apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx` — engine name LibraOS Engine.
-- `apps/web/src/components/chat/threadDetailsItems.ts` — engine name LibraOS Engine.
+- `apps/web/src/components/chat/ThreadDetailsBackgroundTasks.tsx` — engine name LibraOS Engine. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx` — engine name LibraOS Engine. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/chat/threadDetailsItems.ts` — engine name LibraOS Engine. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/web/src/components/onboarding/ConnectEndpointScreen.tsx` — engine name LibraOS Engine.
 - `apps/web/src/components/onboarding/JoinTeamScreen.browser.test.tsx` — engine name LibraOS Engine.
 - `apps/web/src/components/onboarding/JoinTeamScreen.tsx` — engine name LibraOS Engine.
-- `apps/web/src/components/settings/settingsSearch.ts` — search terms add `libraos engine`.
-- `apps/web/src/components/sidebar/SidebarChrome.tsx` — engine name LibraOS Engine.
+- `apps/web/src/components/settings/settingsSearch.ts` — search terms add `libraos engine`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/sidebar/SidebarChrome.tsx` — engine name LibraOS Engine. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/faq.md` — engine name LibraOS Engine.
 - `docs/user/install.md` — engine name LibraOS Engine; repair paragraph names the earlier names.
 - `docs/user/welcome-page.md` — engine name LibraOS Engine.
 - `docs/user/workers.md` — engine name LibraOS Engine.
 - `oxlint-plugin-t3code/rules/no-untranslated-copy.ts` — brand list names LibraOS Engine.
-- `packages/client-runtime/src/providerSkills.ts` — engine name in a comment.
+- `packages/client-runtime/src/providerSkills.ts` — engine name in a comment. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

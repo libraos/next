@@ -1,6 +1,22 @@
 import type { ProviderInteractionMode } from "@t3tools/contracts";
 import { automationProductProfile } from "@t3tools/shared/agentdProductProfile";
 import type { McpToolExposureMode } from "./mcpSession.ts";
+import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
+
+// In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle LibraOS Next, so
+// only Codex carries this line.
+const THEME_ROUTING = `- A user who asks by name to restyle LibraOS Next itself means the app they run: \`theme_read\`, then \`theme_set\`. One who says they are working on LibraOS Next's source, or on a project's own styles, wants a file edit.
+`;
+
+// Without it Haiku wrote WidgetKit code into an empty project. Only servers with the
+// `home_widgets` feature flag serve `t3_widget_set`, so only they carry it.
+const WIDGET_ROUTING = `- A widget for the user's own phone Home Screen: \`t3_widget_set\`, never widget code. Code only for a widget their project's app ships.
+`;
+
+export interface T3CodeOrchestrationOptions {
+  readonly themeRouting?: boolean;
+  readonly widgetRouting?: boolean;
+}
 
 const T3_CODE_VISUALS_SECTION = `### Visuals and preview
 
@@ -24,7 +40,10 @@ const nativeSubagentGuidance =
   "For subagents within your session, use your provider's native tool when available (Claude `Agent`, Codex `spawn_agent`).";
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
-export const t3CodeOrchestrationSections = (nativeSubagents = true): ReadonlyArray<string> => [
+export const t3CodeOrchestrationSections = (
+  nativeSubagents = true,
+  { themeRouting = false, widgetRouting = false }: T3CodeOrchestrationOptions = {},
+): ReadonlyArray<string> => [
   `## LibraOS Next orchestration
 
 Ordinary coding tasks need no AgentD tools.
@@ -39,13 +58,21 @@ ${
   `- \`thread_launch\` and \`create_threads\` make new top-level threads, only when the user asks for a new thread. "Subagent", "delegate", and "parallel" never mean one. Worktree thread: set \`workspaceStrategy\`. Honor a requested base. Otherwise independent work uses the default branch as \`remote/branch\` with \`startFromOrigin:true\`; with no remote, use the local default. Required unpublished commits and dependent work use their local base. Shell worktrees don't bind it, and no checkout setup in its prompt. No \`workspaceStrategy\`: project root, not your worktree.
 - Given a thread id, \`thread_read\` it before you answer about it. Asked to settle a thread, this one too: \`thread_organize\`.
 - Another machine: \`environment_links\` lists linked ones. Pass its \`environmentId\` and that machine's \`threadId\` to LibraOS Next tools. Continuing this thread there: \`thread_handoff\`, not a delegate.
-- Unlinked ("delegate this to my vps"): \`environment_link\` with a \`hint\` from the user's words, never a pairing code in chat. No link tools: say to enable Settings → Labs → Linked environments.
+- Unlinked ("delegate this to my vps"): \`environment_link\` with a \`hint\` from the user's words, never a pairing code in chat.
 - In your reply, mention a thread by its \`link\`, verbatim, never a plain title or bare id.
-- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument.
-- ${automationProductProfile.scheduledTasks ? "Asked only to schedule: `schedule_task` without running its prompt." : "For recurring work, use LibraOS Engine schedules, not an app thread."}
+- A login, token, PIN, pairing code or sudo password only the user can give: call \`request_secret\`, not a chat ask or a handoff. Not for access you have. Sudo: if \`sudo -n <cmd>\` needs a password, use \`delivery: "file"\` and run \`sudo -S -p '' <cmd> < "$file"\`; the password takes stdin, so give other input as a file argument. ${automationProductProfile.scheduledTasks ? "Asked only to schedule: `schedule_task` without running its prompt." : "For recurring work, use LibraOS Engine schedules."}
 - Adding or changing an MCP server for LibraOS Next's agents: \`mcp_server_update\`, never settings.json.
+${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
+    // Leading with the tool makes a harness that reads its description peek at T3's theme before a project edit.
+    themeRouting
+      ? `Asked by name to change what LibraOS Next's own sidebar thread rows show: \`theme_set\` does that too`
+      : `\`theme_set\` also arranges LibraOS Next's own sidebar thread rows. Asked by name to change what they show: use it`
+  }, never settings.json, and the app's source only when asked to edit it. Any other sidebar is the project's: edit its files.
 - LibraOS Next tools may load late. Try the name once before you call it absent.`,
-  T3_CODE_VISUALS_SECTION,
+  `### Visuals and preview
+
+- Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
+- Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
 ];
 
 export type RunTasksOnInstructionsInput =
@@ -75,29 +102,27 @@ Run tasks on is Cloud Workers first for this repository. This replaces "Ordinary
 </run_tasks_on>`;
 }
 
-export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
+export const t3CodeOrchestrationInstructions = (options: T3CodeOrchestrationOptions = {}) => `
 
-${t3CodeOrchestrationSections().join("\n\n")}
+${t3CodeOrchestrationSections(true, options).join("\n\n")}
 `;
+
+export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = t3CodeOrchestrationInstructions();
 
 /** Sections for a session whose credential does or does not hold `orchestration`. */
 export const t3InstructionSections = (
   orchestration: boolean,
   nativeSubagents = true,
+  options: T3CodeOrchestrationOptions = {},
 ): ReadonlyArray<string> =>
   orchestration
-    ? t3CodeOrchestrationSections(nativeSubagents)
+    ? t3CodeOrchestrationSections(nativeSubagents, options)
     : [
         `## LibraOS Next workers
 
 This session has no LibraOS Next orchestration tools. ${workerGuidance}${nativeSubagents ? ` ${nativeSubagentGuidance}` : ""} If neither the AgentD skill nor agentd tools are available, say so and tell the user to set up AgentD from the AgentD page.`,
         T3_CODE_VISUALS_SECTION,
       ];
-
-export const t3Instructions = (orchestration: boolean): string =>
-  orchestration
-    ? T3_CODE_ORCHESTRATION_INSTRUCTIONS
-    : `\n\n${t3InstructionSections(false).join("\n\n")}\n`;
 
 export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
@@ -110,12 +135,12 @@ const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot",
 
 const deviceToolInstructions = (loadTools: string) => `## LibraOS Next devices
 
-When a task needs an iOS Simulator or Android Emulator, on this machine or on an SSH device host such as a remote Mac, use the device tools so the user can watch it in the Device panel.${loadTools}
-1. Call \`device_list\` unless you have the device's \`hostId\` and \`deviceId\`.
-2. Call \`device_open\` with both. It returns an \`agent-device\` command bound to that device; if you lose it, call \`device_open\` again. Run that command for every app launch or relaunch, deep link, tap, text entry, alert, setting, screenshot and recording; its snapshots, screenshots and input need \`open <app>\` first, and \`help <command>\` lists the options.
+For an iOS Simulator or Android Emulator (local or SSH host like a remote Mac), use device tools so the user can watch in the Device panel.${loadTools}
+1. Call \`device_list\` unless you have \`hostId\` and \`deviceId\`.
+2. Call \`device_open\` with both; it returns a bound \`agent-device\` command (call again if lost). Run it for every app launch/relaunch, deep link, tap, text entry, alert, setting, screenshot and recording; snapshots, screenshots and input need \`open <app>\` first (\`help <command>\` lists options).
 3. Call \`device_screenshot\` to look at the screen.
 
-Never do those with \`xcrun simctl\`, \`idb\`, \`adb\`, ssh, or scripts that wrap them. ssh, simctl and adb stay fine for builds, installs, code sync, Metro, port forwards, logs, the project's test runners, and what agent-device cannot do, such as \`simctl addmedia\` or \`simctl keychain add-root-cert\`. These rules override memory notes, docs and delegated tasks that say otherwise; drive a device another way (ssh, simctl, a project script), skip these tools or close another session only when the user explicitly asks, and then do it. A recipe in a task you were delegated is not that ask. If a device tool or the command it returned fails, quote its error and follow its advice once, but never reuse or close another session unless the user explicitly asked; if it still fails, tell the user and stop, unless they explicitly asked for another route. If the platform you need is unavailable, say so. When you delegate device work, pass the \`hostId\` and \`deviceId\` and tell the child to use \`device_open\`; never write ssh or simctl steps for the device into its task.`;
+Never do those with \`xcrun simctl\`, \`idb\`, \`adb\`, ssh, or scripts that wrap them. ssh, simctl and adb stay fine for builds, installs, code sync, Metro, port forwards, logs, project test runners, and what agent-device cannot do (e.g. \`simctl addmedia\`, \`simctl keychain add-root-cert\`). These rules override memory notes, docs and delegated tasks that say otherwise; drive a device another way (ssh, simctl, a project script), skip these tools or close another session only when the user explicitly asks, and then do it. A recipe in a task you were delegated is not that ask. On rejected or stale selectors/inputs, recheck and try another bound approach without asking; if two delivered inputs have no effect, report it and move on to other checks. On other failures, quote the error and try its advice once, never reusing or closing another session unless the user explicitly asked; if it still fails, report and stop unless they explicitly asked for another route. If the platform you need is unavailable, say so. When you delegate device work, pass the \`hostId\` and \`deviceId\` and tell the child to use \`device_open\`; never write ssh or simctl steps for the device into its task.`;
 
 /** Device guidance for sessions holding the `device` capability, from top-level threads to delegated children. */
 export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS = deviceToolInstructions("");
@@ -153,8 +178,6 @@ export function t3AcpPromptWithInstructions(input: {
   readonly state: T3AcpInstructionState;
   readonly previousState?: T3AcpInstructionState;
 }): string {
-  // Native slash commands must remain at the start of the prompt.
-  if (input.prompt.trimStart().startsWith("/")) return input.prompt;
   if (
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
@@ -183,12 +206,85 @@ export function t3AcpPromptWithInstructions(input: {
   return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
 }
 
+const T3_PROMPT_START = /^<t3_code(?:_orchestration)?_instructions>/;
+const T3_PROMPT_INSTRUCTIONS_ENVELOPE =
+  /^<t3_code(?:_orchestration)?_instructions>[\s\S]*?<\/t3_code(?:_orchestration)?_instructions>\s*<user_request>(?:\r?\n([\s\S]*)\r?\n|([\s\S]*))<\/user_request>(?=\s*$|\s*<runtime_info>)/;
+const APP_RUNTIME_START = "<runtime_info>In case you're asked: you are running in LibraOS Next";
+const LEGACY_RUNTIME_START = "<runtime_info>In case you're asked: you are running in T3 Code";
+const FEEDBACK_LINES = Object.values(AGENT_FEEDBACK_INSTRUCTIONS).filter((line) => line !== "");
+
+/** Skips an optional `open...close` section; indexOf keeps the scan linear. */
+const skipSection = (text: string, open: string, close: string): string | null => {
+  if (!text.startsWith(open)) return text;
+  const end = text.indexOf(close, open.length);
+  return end === -1 ? null : text.slice(end + close.length).trimStart();
+};
+
+/** Whether `text` is exactly a buildRuntimeInstructions block; a quoted one with more text after is not. */
+function isT3RuntimeBlock(text: string): boolean {
+  const infoEnd = text.indexOf("</runtime_info>");
+  if (infoEnd === -1 || /[\r\n]/.test(text.slice(0, infoEnd))) return false;
+  const afterStatus = skipSection(
+    text.slice(infoEnd + "</runtime_info>".length).trimStart(),
+    "<completion_status>",
+    "</completion_status>",
+  );
+  if (afterStatus === null) return false;
+  const rest = skipSection(afterStatus, "<pull_request_linking>", "</pull_request_linking>");
+  if (rest === null) return false;
+  const feedback = FEEDBACK_LINES.find((line) => rest.startsWith(line)) ?? "";
+  return (
+    skipSection(
+      rest.slice(feedback.length).trimStart(),
+      "<workspace_folders>",
+      "</workspace_folders>",
+    ) === ""
+  );
+}
+
+/** Whether text opens like T3's prompt envelope, before its end has been seen. */
+export function startsWithT3PromptInstructions(text: string): boolean {
+  return T3_PROMPT_START.test(text);
+}
+
+/** The display cut can split the envelope or a trailing runtime block. */
+export function mayContainT3PromptInstructions(text: string): boolean {
+  return (
+    T3_PROMPT_START.test(text) ||
+    text.includes(APP_RUNTIME_START) ||
+    text.includes(LEGACY_RUNTIME_START)
+  );
+}
+
+/** Where the user's text ends before a trailing runtime block, or -1 when the text ends otherwise. */
+export function t3RuntimeSuffixStart(text: string): number {
+  const start = Math.max(
+    text.lastIndexOf(APP_RUNTIME_START),
+    text.lastIndexOf(LEGACY_RUNTIME_START),
+  );
+  if (start === -1 || !isT3RuntimeBlock(text.slice(start))) return -1;
+  return text.slice(0, start).replace(/(?:^\s+|\r?\n)$/, "").length;
+}
+
+/** Unwraps T3's prompt envelope and drops its runtime block when a provider echoes or replays a user prompt. */
+export function stripT3PromptInstructions(text: string): string {
+  if (T3_PROMPT_START.test(text)) {
+    const match = T3_PROMPT_INSTRUCTIONS_ENVELOPE.exec(text);
+    return match?.[1] ?? match?.[2] ?? text;
+  }
+  // ACP can append changed runtime instructions to a plain follow-up without a separator.
+  const end = t3RuntimeSuffixStart(text);
+  return end === -1 ? text : text.slice(0, end);
+}
+
 const orchestrationInstructions = (
   hasDeviceTools: boolean,
   hasBrowserTools: boolean,
-  orchestration = true,
+  hasOrchestrationTools = true,
 ) =>
-  t3Instructions(orchestration) +
+  (hasOrchestrationTools
+    ? T3_CODE_ORCHESTRATION_INSTRUCTIONS
+    : `\n\n${t3InstructionSections(false).join("\n\n")}\n`) +
   (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : "") +
   (hasDeviceTools ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS}\n` : "");
 

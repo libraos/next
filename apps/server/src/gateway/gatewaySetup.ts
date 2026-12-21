@@ -16,6 +16,8 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { libraosAgentOrigin } from "./relayRoute.ts";
+
 // What a connected Gateway key turns into: one provider instance per agent whose environment and
 // arguments reach api.libraos.com for that instance's sessions alone. Choosing the instance in the
 // model picker is choosing the Gateway; the agent's own instance keeps its own login and config.
@@ -26,6 +28,8 @@ const KEY_SHAPE = /^lk_[A-Za-z0-9_-]{8,512}$/;
 const KEY_ENV = "LIBRAOS_API_KEY";
 const PROVIDER_ID = "libraos";
 const OPENCODE_CONFIG_ENV = "OPENCODE_CONFIG_CONTENT";
+/** Where Antigravity's CLI sends Gemini API requests instead of Google's. */
+const GEMINI_BASE_URL_ENV = "GOOGLE_GEMINI_BASE_URL";
 const DISPLAY_SUFFIX = "LibraOS Gateway";
 /** The Gateway agents' names end in this; builds before 0.5.1 used `DISPLAY_SUFFIX`. */
 const AGENT_SUFFIX = "LibraOS";
@@ -37,6 +41,7 @@ export const GATEWAY_INSTANCE_IDS = {
   codex: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.codex),
   opencode: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.opencode),
   pi: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.pi),
+  antigravity: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.antigravity),
 } as const;
 
 /** A trimmed key of the shape Console issues, or why it is not one. */
@@ -184,7 +189,8 @@ export function gatewayAgentModels(models: ReadonlyArray<LibraosGatewayModel>, f
 type ListedAgent = GatewayAgent | "opencode" | "pi";
 
 // On the Enterprise plan the Gateway serves each of these families only from its vendor's agent
-// (403 agent_not_allowed otherwise). Gemini joins once Antigravity · LibraOS ships.
+// (403 agent_not_allowed otherwise). Gemini is not bound yet: Console serves it from any agent
+// until its Gemini-native route (cloud#901) ships. Antigravity · LibraOS lists agy's own catalog.
 const ENTERPRISE_FAMILY_AGENTS: ReadonlyMap<string, ListedAgent> = new Map([
   ["anthropic", "claude"],
   ["openai", "codex"],
@@ -225,7 +231,9 @@ type GatewayAgent = "claude" | "codex";
 
 /** Where a gateway's instances point and how they authenticate; one per gateway. */
 interface GatewayShape extends PiGatewayTarget {
-  readonly ids: Readonly<Record<GatewayAgent | "opencode" | "pi", ProviderInstanceId>>;
+  readonly ids: Readonly<Record<GatewayAgent | "opencode" | "pi", ProviderInstanceId>> & {
+    readonly antigravity?: ProviderInstanceId;
+  };
   /** The provider id in Codex's and opencode's config. */
   readonly providerId: string;
   readonly name: string;
@@ -242,6 +250,8 @@ interface GatewayShape extends PiGatewayTarget {
   readonly agents: ReadonlyArray<GatewayAgent>;
   /** Pi speaks the gateway's format (OpenAI's). */
   readonly pi: boolean;
+  /** Antigravity's `GOOGLE_GEMINI_BASE_URL`: the gateway serves Gemini's own API there. */
+  readonly geminiBase: string | null;
   /** A rename rewrites the provider name inside opencode's config. */
   readonly renamable: boolean;
   /** Variables set to "1" for Claude Code, added to agents connected before they existed. */
@@ -273,6 +283,9 @@ const LIBRAOS_SHAPE: GatewayShape = {
   opencodeNpm: "@ai-sdk/openai-compatible",
   agents: ["claude", "codex"],
   pi: true,
+  get geminiBase() {
+    return libraosGatewayOrigin();
+  },
   renamable: false,
   claudeEnvironment: CLAUDE_CODE_KEEP_MODEL,
   claudeSendsConnectedKey: true,
@@ -386,10 +399,26 @@ export function piGatewayFiles(
   };
 }
 
+/** models.json with the gateway's provider at `target.base`; undefined when it is already. */
+export function pointPiGatewayModels(current: string, target: PiGatewayTarget): string | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(current);
+  } catch {
+    return undefined;
+  }
+  const providers = isRecord(parsed) ? parsed.providers : undefined;
+  const provider = isRecord(providers) ? providers[target.providerId] : undefined;
+  if (!isRecord(provider) || provider.baseUrl === target.base) return undefined;
+  provider.baseUrl = target.base;
+  return `${JSON.stringify(parsed, null, 2)}\n`;
+}
+
 export const LIBRAOS_PI_TARGET: PiGatewayTarget = {
   providerId: PROVIDER_ID,
+  // Pi reads its base URL from models.json alone, so the file names the relay while it runs.
   get base() {
-    return `${libraosGatewayOrigin()}/v1`;
+    return `${libraosAgentOrigin()}/v1`;
   },
   keyEnv: KEY_ENV,
 };
@@ -399,6 +428,7 @@ const AGENT_LABELS = [
   ["codex", "Codex"],
   ["opencode", "opencode"],
   ["pi", "Pi"],
+  ["antigravity", "Antigravity"],
 ] as const;
 const secret = (name: string, value: string) => ({ name, value, sensitive: true });
 const plain = (name: string, value: string) => ({ name, value, sensitive: false });
@@ -485,7 +515,34 @@ function shapeInstances(
           },
         ]
       : []),
+    ...(shape.geminiBase !== null && shape.ids.antigravity !== undefined && key !== null
+      ? [
+          {
+            instanceId: shape.ids.antigravity,
+            instance: antigravityGatewayInstance(shape.agentSuffix, shape.geminiBase, key),
+          },
+        ]
+      : []),
   ];
+}
+
+/**
+ * agy 1.6.1 with a Gemini API key sends `GOOGLE_GEMINI_BASE_URL`/v1beta/… with no `modelProvider`
+ * setting or separate HOME; the instance's own GEMINI_HOME keeps ~/.gemini untouched.
+ */
+function antigravityGatewayInstance(
+  agentSuffix: string,
+  geminiBase: string,
+  key: string,
+): ProviderInstanceConfig {
+  return {
+    driver: ProviderDriverKind.make("antigravity"),
+    displayName: `Antigravity · ${agentSuffix}`,
+    enabled: true,
+    environment: [plain(GEMINI_BASE_URL_ENV, geminiBase)],
+    // The key is a secret setting: the settings file and clients get a reference, never the key.
+    config: { authMethod: "gemini-api-key", apiKey: key },
+  };
 }
 
 /**
@@ -522,6 +579,7 @@ export const customGatewayInstanceIds = (id: string) => ({
   codex: ProviderInstanceId.make(`gw-${id}-codex`),
   opencode: ProviderInstanceId.make(`gw-${id}-opencode`),
   pi: ProviderInstanceId.make(`gw-${id}-pi`),
+  antigravity: ProviderInstanceId.make(`gw-${id}-antigravity`),
 });
 
 /** The URL as entered without trailing slashes. */
@@ -552,6 +610,8 @@ function customShape(gateway: Omit<CustomGatewayInput, "key">, hasKey: boolean):
     ),
     // Pi's anthropic-messages API would serve the other format; untested, so not offered yet.
     pi: gateway.format !== "anthropic",
+    // A gateway in both formats is taken to serve Gemini's own API at its origin (`/v1beta`) too.
+    geminiBase: customGatewayAgentsOf(gateway.format).includes("antigravity") ? origin : null,
     renamable: true,
     claudeEnvironment: [],
     claudeSendsConnectedKey: false,

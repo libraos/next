@@ -118,11 +118,56 @@ export function gatewayKeyCommand(name: string, handed: { key: string }) {
   };
 }
 
+/**
+ * One step of binding the inside server's device proof key (cloud#917), on stdin as the key is:
+ * `{consoleUrl}` asks for a proof, `{binding}` hands in Console's answer. Its last line is
+ * `{binding, proof?}`.
+ */
+export function proofKeyCommand(
+  name: string,
+  step: { readonly consoleUrl: string } | { readonly binding: "bound" | "taken" },
+) {
+  return {
+    args: exec(name, ["sh", "-s"]),
+    stdin: `set -eu\n${insideCli(name, "proof-key")} <<'LIBRAOS_PROOF_KEY'\n${JSON.stringify(step)}\nLIBRAOS_PROOF_KEY\n`,
+  };
+}
+
+/** The proof the inside server made for binding its key, or null when it needs none or failed. */
+export function bindingProofOf(output: Output): string | null {
+  const answer = output.code === 0 ? lastJson(output.stdout) : undefined;
+  return answer?.binding === "new" && typeof answer.proof === "string" && answer.proof !== ""
+    ? answer.proof
+    : null;
+}
+
 /** What the inside server did with the key: `stored`, `kept` (the person's own stays), or null. */
 export function gatewayKeptOf(output: Output): "stored" | "kept" | null {
   const gateway = output.code === 0 ? lastJson(output.stdout)?.gateway : undefined;
   return gateway === "stored" || gateway === "kept" ? gateway : null;
 }
+
+/**
+ * LibraOS Engine's own way to give the workers inside a model key (core#2083): `workspace set NAME
+ * model-key`, run on this computer, with the key on its stdin only. Engine keeps it in a mode-600
+ * file inside and names it for the Claude and Codex workers there, at LibraOS's model API.
+ */
+export const workersKeyCommand = (name: string, key: string) => ({
+  args: ["workspace", "set", name, "model-key", "--json"],
+  stdin: `${key}\n`,
+});
+
+/** Takes out that file and the settings naming it; a model route of the person's own stays. */
+export const workersKeyClearCommand = (name: string) => ({
+  args: ["workspace", "set", name, "model-key", "--clear", "--json"],
+  stdin: "",
+});
+
+/** Whether the workers inside have a model: a usable key file, or a Claude or Codex sign-in. */
+export const workersModelCommand = (name: string) => ({
+  args: ["workspace", "check", name, "model-key", "--json"],
+  stdin: "",
+});
 
 /** A one-time pairing code and a link that carries the relay route; its last line is that JSON. */
 export function pairingCommand(name: string) {

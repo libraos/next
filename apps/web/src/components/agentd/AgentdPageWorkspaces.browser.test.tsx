@@ -15,6 +15,7 @@ import { fakeTimers, render, stubGlobal } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 type Leftovers = Extract<AgentdWorkspaceMachine, { kind: "cleanup" }>["workspaces"];
+type KeysLeft = NonNullable<Extract<AgentdWorkspaceMachine, { kind: "cleanup" }>["gatewayKeys"]>;
 
 const fake = vi.hoisted(() => {
   const listeners = new Set<() => void>();
@@ -51,6 +52,7 @@ const fake = vi.hoisted(() => {
     /** The workspace relay registration the server reports for a card's status read. */
     registered: null as string | null,
     leftovers: [] as Leftovers,
+    keysLeft: [] as KeysLeft,
   };
   return fake;
 });
@@ -194,6 +196,7 @@ function setup(
   workspaces: AgentdWorkspace[] = [],
   project: string | null = null,
   leftovers: Leftovers = [],
+  keysLeft: KeysLeft = [],
 ) {
   fake.defaults = defaults;
   fake.workspaces = workspaces;
@@ -218,6 +221,7 @@ function setup(
   fake.listRefreshed.mockReset();
   fake.readComputers.mockReset().mockResolvedValue({ _tag: "Failure" });
   fake.leftovers = leftovers;
+  fake.keysLeft = keysLeft;
   fake.machineRun
     .mockReset()
     .mockImplementation(
@@ -228,7 +232,15 @@ function setup(
             value: { kind: "status", name: input.name, environmentId: fake.registered },
           };
         fake.leftovers = fake.leftovers.filter((each) => !input.done?.includes(each.key));
-        return { _tag: "Success", value: { kind: "cleanup", workspaces: fake.leftovers } };
+        fake.keysLeft = fake.keysLeft.filter((each) => !input.done?.includes(each.key));
+        return {
+          _tag: "Success",
+          value: {
+            kind: "cleanup",
+            workspaces: fake.leftovers,
+            ...(fake.keysLeft.length === 0 ? {} : { gatewayKeys: fake.keysLeft }),
+          },
+        };
       },
     );
   return render(
@@ -861,6 +873,68 @@ it("drops the notice on a fresh account list only for the missing host on that C
   await expect.element(screen.getByText(/connection of workspace other-tenant/)).toBeVisible();
   await expect.element(screen.getByText(/connection of workspace other-console/)).toBeVisible();
   expect(cleanupCalls()).toContainEqual({ action: "cleanup", done: [LEFTOVER.key] });
+});
+
+const KEY_LEFT = {
+  key: "gateway-key:key_1",
+  name: "docs",
+  keyName: "LibraOS Next in workspace docs",
+  hint: "lk_Ab3x9Q",
+  account: LEFTOVER.account,
+};
+
+it("says Remove left a key that still works, by the name and first characters Console shows", async () => {
+  using _timers = fakeTimers();
+  await using screen = await setup(READ, [SAVED]);
+  fake.run.mockResolvedValue({
+    _tag: "Success",
+    value: {
+      kind: "removed",
+      name: SAVED.name,
+      gatewayConfirmed: true,
+      remains: [],
+      gatewayKeysLeft: [{ keyName: KEY_LEFT.keyName, hint: KEY_LEFT.hint }],
+    },
+  });
+  await screen.getByRole("button", { name: "Remove", exact: true }).click();
+  await screen
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
+  const outcome = screen.getByRole("status").filter({ hasText: /Removed docs/ });
+  await expect
+    .element(
+      outcome.getByText(/didn’t revoke the key “LibraOS Next in workspace docs” \(lk_Ab3x9Q…\)/),
+    )
+    .toBeVisible();
+  await expect.element(outcome.getByRole("link", { name: "Open API keys" })).toBeVisible();
+  await expect.element(outcome.getByText(/holds nothing more/)).not.toBeInTheDocument();
+  // The page keeps naming it, also after a restart, until the person says it is revoked.
+  fake.keysLeft = [KEY_LEFT];
+  fake.list([]);
+  const notice = screen
+    .getByRole("alert")
+    .filter({ hasText: /“LibraOS Next in workspace docs” \(lk_Ab3x9Q…\)/ });
+  await expect.element(notice).toBeVisible();
+  await expect
+    .element(notice.getByRole("link", { name: "Open API keys" }))
+    .toHaveAttribute("href", expect.stringContaining("/api-keys"));
+  await notice.getByRole("button", { name: "It’s revoked" }).click();
+  await expect.element(notice).not.toBeInTheDocument();
+  expect(cleanupCalls().at(-1)).toEqual({ action: "cleanup", done: [KEY_LEFT.key] });
+});
+
+it("names the account a key left is on when it isn't the one signed in", async () => {
+  await using screen = await setup(
+    READ,
+    [],
+    null,
+    [],
+    [{ ...KEY_LEFT, account: { ...KEY_LEFT.account, id: "tenant-b:bo@example.com" } }],
+  );
+  await expect
+    .element(screen.getByText(/It’s on the LibraOS account bo@example.com/))
+    .toBeVisible();
 });
 
 const accessSent = () => fake.accessRun.mock.calls.map(([{ input }]) => input);

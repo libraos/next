@@ -18,7 +18,7 @@ Install the `lnext` CLI first ([Command line](./install.md#the-lnext-command)), 
 | Remove service, launcher, and downloads | `lnext uninstall` (keeps `~/.agentd-desktop/userdata` and `service.env`) |
 
 - Pairing codes are never written to logs; run `lnext pair` or `lnext up` on the host to connect a device.
-- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly`, or downgrade with `--allow-downgrade`.
+- `lnext update` asks before restarting (pass `--yes` in scripts). Pin a version with `lnext update 0.0.42`, switch tracks with `--channel nightly` (no nightly builds are published at present), or downgrade with `--allow-downgrade`.
 
 ## Local network access
 
@@ -56,7 +56,8 @@ It previews system changes, asks for confirmation and `sudo`, and optionally pro
 When the host is in trouble, the sidebar (or a pill at the bottom of the thread
 list on mobile) says so: **Low on memory** (this can happen before
 memory runs out), **Almost out of disk space** (where LibraOS Next keeps its data and
-worktrees), or **Machine overloaded** (work waiting for a CPU or for the disk).
+worktrees), **Machine overloaded** (work waiting for a CPU), or **Disk I/O waits**
+(some tasks are waiting for disk reads or writes).
 A machine that is merely busy shows nothing. With several machines in trouble,
 one notice covers them all. On Linux the warning names the agents using the most
 memory or CPU, and you can force stop one there to free the machine for the

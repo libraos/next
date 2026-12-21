@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - builds the digest the release pin has.
+// oxlint-disable effecttsgo/node-builtin-import -- builds the digest the release pin has.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";

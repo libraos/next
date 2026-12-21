@@ -26,7 +26,13 @@ import { cloudPullRequest } from "./agentdCloudReview.ts";
 import { CLOUD_REASONS, cloudGitHubRefusal } from "./cloudFailure.ts";
 import { uploadedResult } from "./uploadedResult.ts";
 
-const AGENT_TOOLS: ReadonlyArray<AgentdWorkerTool> = ["claude", "codex", "opencode", "pi"];
+const AGENT_TOOLS: ReadonlyArray<AgentdWorkerTool> = [
+  "claude",
+  "codex",
+  "opencode",
+  "pi",
+  "antigravity",
+];
 const WORKER_TOOLS = new Set<string>(AGENT_TOOLS);
 
 // agentd names a session after its tool: "codex-615065aa16".
@@ -50,6 +56,16 @@ function webUrl(value: string | null | undefined): string | null {
   try {
     const url = new URL(value);
     return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function endpointOrigin(value: string | null | undefined): string | null {
+  if (!value || value.length > 2000) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.origin : null;
   } catch {
     return null;
   }
@@ -330,6 +346,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
     .map((message) => (message ? cloudGitHubRefusal(message) : null))
     .find((reason) => reason !== null);
   const costUrl = webUrl(show.cloud?.cost_url);
+  const endpoint = modelAccess === "byok" ? endpointOrigin(show.cloud?.model_endpoint) : null;
   const progress = progressEvent(show.cloud?.progress_latest);
   const changes = taskChanges(show.worker_changes);
   const pickup = queuePickup(show, viewer);
@@ -442,6 +459,7 @@ export function agentdTask(show: AgentdHandoffShowJson, viewer: string | null): 
                 : nonEmpty(show.body?.codex_auth_file) !== null
                   ? "codex"
                   : "claude",
+            ...(endpoint === null ? {} : { endpoint }),
             workerUsd: show.cloud?.worker_usd ?? null,
             inferenceUsd: show.cloud?.inference_usd ?? null,
             totalUsd: show.cloud?.total_usd ?? null,

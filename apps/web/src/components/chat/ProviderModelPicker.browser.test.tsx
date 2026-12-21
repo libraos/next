@@ -6,7 +6,7 @@ import {
   ServerConfig,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import { Atom, AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { type ComponentProps, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -107,13 +107,22 @@ function pickerRegistry(
           },
         }),
   });
-  const configAtom = serverEnvironment.configValueAtom(environmentId);
-  const registry = stack.adopt(
-    AtomRegistry.make({ initialValues: [[configAtom, config, { skipInitialRun: true }]] }),
-    (registry) => registry.dispose(),
+  const configAtom = Atom.make<ServerConfig | null>(config);
+  const readConfig = serverEnvironment.configValueAtom;
+  stack.use(
+    vi
+      .spyOn(serverEnvironment, "configValueAtom")
+      .mockImplementation((id) => (id === environmentId ? configAtom : readConfig(id))),
   );
-  stack.defer(registry.mount(configAtom));
-  return registry;
+  // The settings atom reads the config through the runtime's own family, which the spy misses.
+  const settingsAtom = Atom.make((get) => get(configAtom)?.settings ?? null);
+  const readSettings = serverEnvironment.settingsValueAtom;
+  stack.use(
+    vi
+      .spyOn(serverEnvironment, "settingsValueAtom")
+      .mockImplementation((id) => (id === environmentId ? settingsAtom : readSettings(id))),
+  );
+  return stack.adopt(AtomRegistry.make(), (registry) => registry.dispose());
 }
 
 function provider(
@@ -374,6 +383,7 @@ it("shows a gateway source whose agent is not installed as needing it, with an i
   expect(page.getByRole("option", { name: /claude-only/ }).query()).toBeNull();
   // The gateway's tab says which of its agents this computer lacks.
   expect(railAgents()).toEqual(["LibraOS Gateway", "Work GW"]);
+  await page.getByRole("button", { name: "1 setup notice", exact: true }).click();
   await expect
     .element(page.getByText("Work GW needs Claude Code, which is not installed.", { exact: false }))
     .toBeVisible();
@@ -413,6 +423,65 @@ it("offers an agent's sources of a shared model when pointed at, and other agent
   await page.getByRole("button", { name: "Codex", exact: true }).click();
   await page.getByRole("option", { name: /shared/ }).hover();
   await vi.waitFor(() => expect(hoverChoices()).toHaveLength(2));
+});
+
+it("folds setup notices of sign-ins that are not set up into one row the user can open", async () => {
+  localStorage.clear();
+  using stack = new DisposableStack();
+  stack.defer(() => localStorage.clear());
+  const registry = pickerRegistry(stack, false);
+  // An agent's notices show in its own tab, so these are the open agent's other sign-ins.
+  const notInstalled = (id: string, displayName: string, message: string) =>
+    provider(id, "codex", {
+      displayName,
+      installed: false,
+      status: "error",
+      auth: { status: "unknown" },
+      message,
+      setup: { canAuthenticate: false, canInstall: true },
+    });
+  const entries = deriveProviderInstanceEntries([
+    provider("codex", "codex", {
+      models: [{ slug: "chat-small", name: "chat-small", isCustom: false, capabilities: {} }],
+    }),
+    notInstalled("codex_team", "Codex Team", "Codex CLI was not found on PATH."),
+    notInstalled("codex_work", "Codex Work", "Could not start Codex CLI."),
+  ]);
+  const onOpenProviderSetup = vi.fn();
+  const renderPicker = () => (
+    <RegistryContext.Provider value={registry}>
+      <ProviderModelPicker
+        environmentId={environmentId}
+        activeInstanceId={ProviderInstanceId.make("codex")}
+        model="chat-small"
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={new Map(entries.map((entry) => [entry.instanceId, entry.models]))}
+        triggerAriaLabel="Choose model"
+        onInstanceModelChange={vi.fn()}
+        onOpenProviderSetup={onOpenProviderSetup}
+      />
+    </RegistryContext.Provider>
+  );
+  {
+    await using screen = await render(renderPicker());
+    await screen.getByRole("button", { name: "Choose model" }).click();
+    await expect.element(page.getByRole("option", { name: /chat-small/ })).toBeVisible();
+    const toggle = page.getByRole("button", { name: "2 setup notices", exact: true });
+    await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(page.getByText("Could not start Codex CLI.").query()).toBeNull();
+    await toggle.click();
+    await expect.element(page.getByText("Could not start Codex CLI.")).toBeVisible();
+    await toggle.click();
+    expect(page.getByText("Could not start Codex CLI.").query()).toBeNull();
+    await toggle.click();
+  }
+  // Opened, they stay open on the next open of the picker, with setup one click away.
+  await using screen = await render(renderPicker());
+  await screen.getByRole("button", { name: "Choose model" }).click();
+  await expect.element(page.getByText("Codex CLI was not found on PATH.")).toBeVisible();
+  await page.getByRole("button", { name: "Set up Codex Work", exact: true }).click();
+  expect(onOpenProviderSetup).toHaveBeenCalledWith(ProviderInstanceId.make("codex_work"));
 });
 
 it("folds every source but the thread's past two, and keeps one the user opened open", async () => {

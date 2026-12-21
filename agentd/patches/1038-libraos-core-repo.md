@@ -6,4 +6,4 @@ Upstream files changed:
 
 - `.github/workflows/release.yml`: the bundled Core release is looked up in `libraos/libraos-core`.
 - `README.md`, `docs/user/{faq,workers}.md`: LibraOS Core links point at `libraos/libraos-core`.
-- `scripts/build-desktop-artifact.ts`: the `gh release download -R libraos/libraos-core` hint.
+- `scripts/build-desktop-artifact.ts`: the `gh release download -R libraos/libraos-core` hint. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

@@ -5,10 +5,10 @@ A before-send plugin in `agentd/plugins/redact/`, to be published in the `librao
 Ours (no upstream counterpart):
 
 - `agentd/plugins/redact/`: manifest, hook, detection and rules, setup script, Python tests, user README.
-- `apps/server/src/agentd/pluginCatalog.ts`: the hook's stdin also lists `unshownAttachments` (id and name), so a hook can stop a send whose attachments it cannot read.
+- `apps/server/src/agentd/pluginCatalog.ts`: the hook's stdin also lists `unshownAttachments` (id and name), so a hook can stop a send whose attachments it cannot read. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdPlugins.ts` (+ test): passes those attachments to every hook.
-- `apps/server/src/agentd/pluginCatalog.ts`, `AgentdPlugins.ts` (+ tests): on Windows a hook or setup declared as `python3` falls back to `py -3`, then `python`, when `python3` is not on PATH or is only the Store alias stub.
-- `apps/server/src/agentd/redactPlugin.test.ts`: the plugin's output parsed by `parseHookOutput`.
+- `apps/server/src/agentd/pluginCatalog.ts`, `AgentdPlugins.ts` (+ tests): on Windows a hook or setup declared as `python3` falls back to `py -3`, then `python`, when `python3` is not on PATH or is only the Store alias stub. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/agentd/redactPlugin.test.ts`: the plugin's output parsed by `parseHookOutput`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Upstream files: none.
 

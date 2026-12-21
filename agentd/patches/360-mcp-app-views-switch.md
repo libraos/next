@@ -27,17 +27,17 @@ The UI does this, not the server: an earlier view's asset is still served while 
 
 ## Upstream files changed
 
-- `packages/contracts/src/settings.ts`: one `ServerSettings` field, default on, and the same key
+- `packages/contracts/src/settings.ts`: one `ServerSettings` field, default on, and the same key. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   in `ServerSettingsPatch` so the switch can write it (settings scope, as other settings).
-- `apps/server/src/http.ts`: the asset route refuses an MCP app asset while views are off (one
+- `apps/server/src/http.ts`: the asset route refuses an MCP app asset while views are off (one. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   import, one condition).
-- `apps/web/src/components/chat/TimelineAssistantRows.tsx`: `McpAppTimelineRow` wraps the frame
+- `apps/web/src/components/chat/TimelineAssistantRows.tsx`: `McpAppTimelineRow` wraps the frame. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   in `McpAppViewGate` and passes it the thread and the view's server.
-- `apps/web/src/i18n/translations/*.json`: the new strings.
-- `apps/mobile/src/features/threads/ThreadFeed.tsx`, `McpAppFullscreenScreen.tsx`: `ThreadMcpApp`
+- `apps/web/src/i18n/translations/*.json`: the new strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/features/threads/ThreadFeed.tsx`, `McpAppFullscreenScreen.tsx`: `ThreadMcpApp`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   wrapped in `McpAppViewGate`.
-- `apps/mobile/vite.config.ts`: the gate's test in the react test list.
-- `apps/mobile/src/i18n/translations/*.json`: the line, same key and text as web.
+- `apps/mobile/vite.config.ts`: the gate's test in the react test list. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/mobile/src/i18n/translations/*.json`: the line, same key and text as web. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Open
 

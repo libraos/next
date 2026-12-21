@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "./ui/select";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { textDirection } from "~/textDirection";
 
 interface BranchToolbarEnvironmentSelectorProps {
   autoEnvironmentLabel?: string | undefined;
@@ -106,7 +107,11 @@ function EnvironmentSelect({
           kind={activeEnvironment?.machine ?? "server"}
           className="size-3 shrink-0"
         />
-        <ComposerContextLabel>{activeEnvironment?.label ?? gt`Run on`}</ComposerContextLabel>
+        <ComposerContextLabel>
+          <span dir={activeEnvironment ? textDirection(activeEnvironment.label) : undefined}>
+            {activeEnvironment?.label ?? gt`Run on`}
+          </span>
+        </ComposerContextLabel>
       </span>
     );
     return (
@@ -114,6 +119,7 @@ function EnvironmentSelect({
     );
   }
 
+  const triggerLabel = autoEnvironmentLabel ?? activeEnvironment?.label;
   return (
     <Select
       modal={false}
@@ -157,7 +163,9 @@ function EnvironmentSelect({
           />
         )}
         <ComposerContextLabel>
-          <SelectValue />
+          <span dir={triggerLabel ? textDirection(triggerLabel) : undefined}>
+            <SelectValue />
+          </span>
         </ComposerContextLabel>
       </SharedTooltipTrigger>
       <SelectPopup
@@ -208,7 +216,9 @@ function EnvironmentSelect({
                 >
                   <span className="flex w-full min-w-0 items-center gap-1.5">
                     <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">{env.label}</span>
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
+                      {env.label}
+                    </span>
                     <ProjectPinButton
                       name={env.label}
                       pinned={env.pinned === true}

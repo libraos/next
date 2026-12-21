@@ -8,6 +8,12 @@ import type { EnvironmentQueryView } from "../../state/query";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import {
+  developerToolsOptional,
+  WELCOME_ROLE_KEY,
+  WelcomeRole,
+} from "../../onboarding/welcomeState";
 import { AgentdApprovalAnswer } from "./AgentdApprovalAnswer";
 import { AgentdInstallStatus } from "./AgentdInstallStatus";
 
@@ -77,16 +83,44 @@ export function AgentdStatusDetails({
   /** Shown under the team server once this environment is joined to one. */
   team?: ReactNode;
 }) {
-  const checks = status.checks.filter((check) => check.status !== "pass");
+  const [role] = useLocalStorage(WELCOME_ROLE_KEY, null, WelcomeRole);
+  // Setup never offered the Engine to this field: not set up is a choice, not failing checks.
+  const optional = !status.setUp && developerToolsOptional(role);
+  const checks = optional ? [] : status.checks.filter((check) => check.status !== "pass");
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant={status.ok ? "success" : "error"}>
-          {status.ok ? <T>Checks passed</T> : <T>Checks failed</T>}
-        </Badge>
+        {optional ? (
+          <Badge variant="secondary">
+            <T>Not set up</T>
+          </Badge>
+        ) : (
+          <Badge variant={status.ok ? "success" : "error"}>
+            {status.ok ? <T>Checks passed</T> : <T>Checks failed</T>}
+          </Badge>
+        )}
         <span className="break-all text-sm text-muted-foreground">{status.version}</span>
       </div>
-      {!status.setUp ? (
+      {optional ? (
+        <Alert variant="info">
+          <AlertTitle>
+            <T>LibraOS Engine is optional</T>
+          </AlertTitle>
+          <AlertDescription>
+            <p>
+              <T>
+                It runs coding tasks with background workers. Chats and connected apps work without
+                it. Set it up only if you want workers.
+              </T>
+            </p>
+            {onSetUp ? (
+              <Button className="mt-2" size="sm" variant="outline" onClick={onSetUp}>
+                <T>Set up LibraOS Engine</T>
+              </Button>
+            ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : !status.setUp ? (
         <Alert variant="warning">
           <AlertTitle>
             <T>LibraOS Engine is not set up</T>

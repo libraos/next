@@ -13,12 +13,12 @@ New, ours:
 
 Upstream files changed (fewest lines):
 
-- `packages/contracts/src/rpc.ts`: `agentd.permissionMode` and `agentd.lowerPermissionMode` with their RPCs; `agentd.setupStart` takes `AgentdSetupStartInput`.
-- `packages/contracts/src/clientRpcPermissions.ts`: `agentd.lowerPermissionMode` needs `AuthEnvironmentMaintainScope` (it writes agentd's config on the host).
-- `apps/server/src/auth/RpcAuthorization.ts`: read scope for `agentd.permissionMode`.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the two methods under `agentd`.
-- `apps/server/src/ws.ts`: `agentd.setupStart` passes its input; two handlers, each one service call.
-- `apps/web/src/i18n/translations/*.json`: the new strings, translated in every locale.
+- `packages/contracts/src/rpc.ts`: `agentd.permissionMode` and `agentd.lowerPermissionMode` with their RPCs; `agentd.setupStart` takes `AgentdSetupStartInput`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: `agentd.lowerPermissionMode` needs `AuthEnvironmentMaintainScope` (it writes agentd's config on the host). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: read scope for `agentd.permissionMode`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the two methods under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: `agentd.setupStart` passes its input; two handlers, each one service call. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the new strings, translated in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Shared files (entries added, fewest lines):
 

@@ -16,10 +16,10 @@ Ours (no upstream counterpart):
 - `apps/web/src/components/agentd/libraosTeams.logic.ts` (+ test) — `showsAllTeams`, `showsTeamSpend`, `inviteButtonLabel`.
 - `apps/web/src/components/agentd/libraosAccount.logic.ts` (+ test) — `libraosSignedInAs` names a Viewer and the Team they view.
 - `apps/web/src/components/agentd/LibraosAccountCard.tsx` (+ browser test) — The Viewer's Account card.
-- `apps/web/src/components/agentd/TeamsTeamView.tsx`, `TeamsAllTeams.tsx`, `TeamInviteDialog.tsx`, `TeamSettings.tsx`, `SidebarTeamsMenu.tsx` (+ `Teams.browser.test.tsx`, `TeamSettings.browser.test.tsx`) — Items 2–8.
+- `apps/web/src/components/agentd/TeamsTeamView.tsx`, `TeamsAllTeams.tsx`, `TeamInviteDialog.tsx`, `TeamSettings.tsx`, `SidebarTeamsMenu.tsx` (+ `Teams.browser.test.tsx`, `TeamSettings.browser.test.tsx`) — Items 2–8. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/contracts/src/libraosTeams.ts` — Comments: which amount each `spendUsd` is.
 - `docs/user/teams.md` — What All teams and the Team view show, and the Viewer's Account.
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/*.json` — The new strings in every locale.
+- `apps/web/src/i18n/translations/*.json` — The new strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

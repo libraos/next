@@ -10,5 +10,5 @@ Files (all ours unless marked):
 - `apps/web/src/components/agentd/WorkerReadinessNotice.browser.test.tsx` (new): panel states against a fake engine.
 - `apps/web/src/components/agentd/StartTaskDialog.browser.test.tsx`: its agentd mock gains `connectAgent`.
 - `apps/web/src/lib/agentdState.ts`: `connectAgent` reports its failure in place, not as a toast.
-- `apps/web/src/i18n/translations/*.json` (upstream): the new strings in every locale.
+- `apps/web/src/i18n/translations/*.json` (upstream): the new strings in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` (ours): the Fix line.

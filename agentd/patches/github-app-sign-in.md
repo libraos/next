@@ -15,14 +15,14 @@ sets an id.
 
 ## Upstream files changed
 
-- `packages/shared/src/FeatureFlags.ts`: `LIBRAOS_NEXT_GITHUB_APP_CLIENT_ID` and the order above;
+- `packages/shared/src/FeatureFlags.ts`: `LIBRAOS_NEXT_GITHUB_APP_CLIENT_ID` and the order above; See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   an explicitly empty flag now counts as set.
-- `packages/shared/src/FeatureFlags.test.ts`: the default, an empty flag or variable keeping
+- `packages/shared/src/FeatureFlags.test.ts`: the default, an empty flag or variable keeping. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   sign-in off, and the variable overriding the default through the layer.
-- `packages/source-control-github/src/shared/definition.ts`: the install link goes to
+- `packages/source-control-github/src/shared/definition.ts`: the install link goes to. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   `apps/libraos-next` instead of upstream's app.
 - `packages/source-control-github/src/shared/definition.test.ts`: checks the install link.
 - `packages/source-control-github/src/server/GitHubAppSignIn.test.ts`: the no-client-id case also
   runs with an empty id.
-- `docs/user/source-control.md`: how sign-in works and who can use it (a libraos member with access
+- `docs/user/source-control.md`: how sign-in works and who can use it (a libraos member with access. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   to the repository).

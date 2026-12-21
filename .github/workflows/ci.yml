@@ -1,10 +1,24 @@
 name: CI
 
+# Tests are tiered (#650). Tier 1, a pull request or a push to main: checks, typecheck, web build and
+# the test files beside the change, as `vp run check:changed` selects them. Tier 2, the nightly
+# schedule, a v* tag, workflow_dispatch, the `full-tests` label, a dependency change or a change
+# under .github/: every unit test shard. .github/scripts/ci-changes.cjs decides, from the base
+# branch's copy on a PR.
+# No `labeled` trigger: GitHub cannot filter it by label name, so every label would start a run of
+# skipped checks. The full-tests label is read when the PR is opened, reopened or pushed to; for a
+# pull request from this repository, adding the label also starts this workflow by workflow_dispatch
+# (full-tests-label.yml). A fork pull request's label is read at its next push or reopen.
 on:
   pull_request:
   push:
     branches:
       - main
+    tags:
+      - "v*"
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,6 +37,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      tier: ${{ steps.detect.outputs.tier }}
+      changed_tests: ${{ steps.detect.outputs.changed_tests }}
+      ci_scripts: ${{ steps.detect.outputs.ci_scripts }}
       typecheck: ${{ steps.detect.outputs.typecheck }}
       build: ${{ steps.detect.outputs.build }}
       test: ${{ steps.detect.outputs.test }}
@@ -34,6 +51,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+          # Tier 1 lists the test files beside the change, so every path is in the index.
           sparse-checkout: |
             /pnpm-workspace.yaml
             /.github/scripts/ci-changes.cjs
@@ -61,14 +79,14 @@ jobs:
       - name: Format
         run: vp run fmt:check
       - name: Lint
-        run: vp run lint
+        run: vp run check
       - name: Check i18n catalogs
         run: vp run i18n:check
 
   typecheck:
     name: Typecheck
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.typecheck != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.typecheck != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -80,12 +98,12 @@ jobs:
           node-version-file: package.json
           cache: true
       - name: Typecheck
-        run: vp run typecheck
+        run: vp run check
 
   test_web:
     name: Unit tests (web ${{ matrix.shard }}/2)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test_web != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tier != '1' && needs.changes.outputs.test_web != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -122,12 +140,71 @@ jobs:
       - name: Test
         run: vp run --filter @t3tools/web test --shard ${{ matrix.shard }}/2
 
+  # Tier 1: only the test files beside the change. Browser tests among them need Chromium.
+  test_changed:
+    name: Unit tests (changed)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tier == '1' && needs.changes.outputs.changed_tests != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install libsecret
+        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./apps/web/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Chromium
+        id: chromium_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+      - name: Install Chromium
+        if: steps.chromium_cache.outputs.cache-hit != 'true'
+        run: node apps/web/node_modules/playwright/cli.js install --only-shell chromium
+      - name: Install missing Chromium system libraries
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep '=> not found'; then
+            node apps/web/node_modules/playwright/cli.js install-deps chromium
+          fi
+      - name: Test
+        env:
+          CHANGED_TESTS: ${{ needs.changes.outputs.changed_tests }}
+        # From the repo root, the root vite.config.ts hands each file to its package's config.
+        # A JSON array of paths, which can hold spaces or line breaks; passed on NUL-separated.
+        run: |
+          mapfile -d '' files < <(node -e 'for (const file of JSON.parse(process.argv[1])) process.stdout.write(file + "\0")' "$CHANGED_TESTS")
+          vp test run --passWithNoTests "${files[@]}"
+
+  # The node:test files of the CI's own scripts: in tier 2, and whenever .github/scripts changes.
+  test_ci_scripts:
+    name: CI script tests
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ci_scripts == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test
+        run: node --test .github/scripts/*.test.cjs .github/scripts/*.test.mjs
+
   # Server test files run one at a time (fileParallelism: false), so its shards go to separate
   # runners; weightedShardSequencer.ts splits files by recorded duration.
   test_server:
     name: Unit tests (server ${{ matrix.shard }}/6)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test_server != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tier != '1' && needs.changes.outputs.test_server != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -175,7 +252,7 @@ jobs:
   test_other:
     name: Unit tests (other)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.tier != '1' && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -210,7 +287,7 @@ jobs:
   build_web:
     name: Web build
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.build != 'false' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.build != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -223,3 +300,30 @@ jobs:
           cache: true
       - name: Build web client
         run: vp run --filter @t3tools/web build
+      - name: Check the web app's startup chunk budget
+        run: node apps/web/scripts/verify-eager-chunks.ts
+
+  # A tier-2 run on main with a failed, cancelled or timed-out job opens or updates one issue
+  # naming those jobs and the commits merged since the last green nightly. failure() alone misses
+  # a shard cancelled at its time limit.
+  nightly_issue:
+    name: Report a failing nightly
+    needs:
+      [changes, check, typecheck, test_web, test_server, test_other, test_ci_scripts, build_web]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/nightly-issue.cjs
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const { reportFailingNightly } = require("./.github/scripts/nightly-issue.cjs");
+            await reportFailingNightly({ github, context });

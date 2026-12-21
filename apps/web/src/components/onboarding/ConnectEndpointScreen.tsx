@@ -32,9 +32,9 @@ import { CustomGatewayForm, type EndpointPreset } from "./CustomGatewayForm";
 import { CustomGatewayList } from "./CustomGatewayList";
 
 const agents = ["Claude Code", "Codex", "opencode"] as const;
-type Agent = (typeof agents)[number] | "Pi";
-// A gateway also gets a Pi agent, which needs nothing installed.
-const gatewayAgents: readonly Agent[] = [...agents, "Pi"];
+type Agent = (typeof agents)[number] | "Pi" | "Antigravity";
+// A gateway also gets a Pi agent, which needs nothing installed, and Antigravity for Gemini.
+const gatewayAgents: readonly Agent[] = [...agents, "Pi", "Antigravity"];
 
 const endpoints: ReadonlyArray<{
   readonly id: string;
@@ -131,7 +131,7 @@ export function ConnectEndpointScreen({
           const detail = isGateway
             ? gt`Requires a LibraOS account.`
             : isCustom
-              ? gt`A gateway in OpenAI or Anthropic format.`
+              ? gt`A gateway in OpenAI or Anthropic format, or both with Gemini for Antigravity.`
               : endpoint.id === "ollama"
                 ? gt`Ollama running on this environment, or another host.`
                 : null;
@@ -391,6 +391,16 @@ function GatewayConnectPanel({
               <Var>{status.modelsUnavailable}</Var>
             </T>
           </p>
+        ) : null}
+        {status.signInAgain ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="status" className="text-muted-foreground">
+              <T>Sign in to LibraOS again to keep your plan's rate in LibraOS agents.</T>
+            </p>
+            <Button size="sm" disabled={!canChange} onClick={() => void signIn.start()}>
+              <T>Sign in again</T>
+            </Button>
+          </div>
         ) : null}
         {status.refusal ? null : <LibraosCreditsPanel environmentId={environmentId} />}
         {status.refusal ? null : <LibraosPlansPanel environmentId={environmentId} />}

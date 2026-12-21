@@ -11,7 +11,7 @@ One "Background workers" state, Ready / Setup required / Setup failed, in the si
 Files (all ours unless marked):
 
 - `packages/contracts/src/agentd.ts`: `AgentdStatus.missingSkills` (optional; shared file, one field).
-- `apps/server/src/agentd/skillCatalog.ts`: `AGENTD_SKILLS`, `workerSkillsDirectories`.
+- `apps/server/src/agentd/skillCatalog.ts`: `AGENTD_SKILLS`, `workerSkillsDirectories`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/skillCatalog.test.ts`: the opencode folders.
 - `apps/server/src/agentd/AgentdBridge.ts`: `status` adds `missingSkills` for the default worker.
 - `apps/server/src/agentd/AgentdBridge.test.ts`: the status test has one of the two Skills in a scratch home.
@@ -21,7 +21,7 @@ Files (all ours unless marked):
 - `apps/web/src/components/agentd/AgentdIndicator.tsx`: the row shows readiness and always opens the popover.
 - `apps/web/src/components/agentd/taskPlan.tsx`: the readiness check before Start.
 - `apps/web/src/components/agentd/WorkersSettings.tsx`, `AgentdThreadNudges.tsx`: import `useAgentdState` from its new file.
-- `apps/web/src/i18n/translations/*.json`: new strings in every locale; the four "LibraOS Engine: …" indicator labels are gone.
+- `apps/web/src/i18n/translations/*.json`: new strings in every locale; the four "LibraOS Engine: …" indicator labels are gone. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md`: the Background workers line.
 
 Not verified:

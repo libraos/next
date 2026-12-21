@@ -10,15 +10,15 @@ New files (not upstream): `apps/server/src/agentd/agentdBackup.ts`, and on the p
 
 Upstream files changed:
 
-- `packages/contracts/src/assets.ts`: the `agentd-backup` asset resource and its file name pattern.
-- `packages/contracts/src/rpc.ts`: the `agentd.backupCreate` method, its RPC and its entry in `WsRpcGroup`.
-- `packages/contracts/src/clientRpcPermissions.ts`: `filesystem:read` for `agentd.backupCreate`, since a backup is the whole ledger encrypted to a key the caller chooses.
-- `apps/server/src/auth/RpcAuthorization.ts`: `filesystem:read` for an `agentd-backup` asset URL.
-- `apps/server/src/assets/AssetAccess.ts`: the `agentd-backup` claim, signed by name and served as a download only while that file is in the backups folder and matches the pattern.
-- `apps/server/src/ws.ts`: the handler (bridge, then signed URL) and `agentd-backup` among the assets signed without a thread.
-- `apps/server/src/observability/RpcInstrumentation.ts`: the `agentd` trace aggregate for the method.
-- `packages/client-runtime/src/state/assets.ts`: an `agentd-backup` asset needs file access, as other host files do.
+- `packages/contracts/src/assets.ts`: the `agentd-backup` asset resource and its file name pattern. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/rpc.ts`: the `agentd.backupCreate` method, its RPC and its entry in `WsRpcGroup`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: `filesystem:read` for `agentd.backupCreate`, since a backup is the whole ledger encrypted to a key the caller chooses. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/auth/RpcAuthorization.ts`: `filesystem:read` for an `agentd-backup` asset URL. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/assets/AssetAccess.ts`: the `agentd-backup` claim, signed by name and served as a download only while that file is in the backups folder and matches the pattern. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: the handler (bridge, then signed URL) and `agentd-backup` among the assets signed without a thread. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: the `agentd` trace aggregate for the method. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/client-runtime/src/state/assets.ts`: an `agentd-backup` asset needs file access, as other host files do. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `packages/client-runtime/src/state/agentd.ts`: the `backupCreate` command.
-- `apps/mobile/package.json`, `pnpm-lock.yaml`: `@noble/curves` and `@noble/hashes` for the phone, the catalog versions `packages/shared` already uses.
+- `apps/mobile/package.json`, `pnpm-lock.yaml`: `@noble/curves` and `@noble/hashes` for the phone, the catalog versions `packages/shared` already uses. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not in this change: the phone's screen (showing the private key once to write down, Back up now, backing up when due on opening), restore onto a new computer, and translations. The phone modules are tested in unit tests only, not on a device. Verified on Linux with agentd built from agentd-core#1008; not verified on Windows or macOS.

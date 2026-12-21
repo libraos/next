@@ -14,7 +14,7 @@ default, switched for every project or per project, and removed with the gateway
 
 Ours (no upstream counterpart):
 
-- `apps/server/src/agentd/GatewayMcp.ts` (+ test) — Probe, `<state>/gateway-mcp.json` (endpoints and switches, no key), servers for a project, Connectors rows' data.
+- `apps/server/src/agentd/GatewayMcp.ts` (+ test) — Probe, `<state>/gateway-mcp.json` (endpoints and switches, no key), servers for a project, Connectors rows' data. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdConnectors.ts` (+ test) — Gateway rows for Claude Code, Codex and opencode; scope `gateway` switches through GatewayMcp and cannot be removed.
 - `apps/server/src/gateway/CustomGateway.ts` (+ test) — Probe on add, when a key is added and on model refresh; forget on remove.
 - `apps/server/src/gateway/LibraosGateway.ts` — Probe on connect and model refresh; forget on disconnect.
@@ -23,14 +23,14 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `packages/provider-core/src/server/mcpSession.ts` — `gatewayMcpServers` on the session config and `launchMcpServers`, gateway and plugin servers together for the agents handed servers.
-- `apps/server/src/orchestration-v2/ProviderSessionManager.ts` — Fills `gatewayMcpServers` for the thread's project alongside settings MCP and plugins; an empty built-in app capability set still carries the launch configuration.
-- `apps/server/src/orchestration-v2/ProviderSessionManager.test.ts` — A GatewayMcp layer option and two tests: a launch gets its project's gateway servers, none without the service.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — Gateway servers go into the query's `mcpServers` as `http`; Claude still skips plugins' remote servers.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — Thread start, resume and fork read `launchMcpServers`.
-- `packages/provider-opencode/src/server/v2/adapter.ts` — The folder's added servers come from `launchMcpServers`.
-- `apps/server/src/server.ts` — One GatewayMcp layer for the gateways, Connectors and thread launches.
-- `apps/web/src/i18n/translations/*.json` — Three new strings.
+- `packages/provider-core/src/server/mcpSession.ts` — `gatewayMcpServers` on the session config and `launchMcpServers`, gateway and plugin servers together for the agents handed servers. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts` — Fills `gatewayMcpServers` for the thread's project alongside settings MCP and plugins; an empty built-in app capability set still carries the launch configuration. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/ProviderSessionManager.test.ts` — A GatewayMcp layer option and two tests: a launch gets its project's gateway servers, none without the service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts` — Gateway servers go into the query's `mcpServers` as `http`; Claude still skips plugins' remote servers. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts` — Thread start, resume and fork read `launchMcpServers`. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `packages/provider-opencode/src/server/v2/adapter.ts` — The folder's added servers come from `launchMcpServers`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/server.ts` — One GatewayMcp layer for the gateways, Connectors and thread launches. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json` — Three new strings. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/customize.md`, `docs/user/welcome-page.md` — Gateway tools and their connector.
 
 Not done:

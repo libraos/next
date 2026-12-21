@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- A sync digest keeps reading a list a plain function.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest keeps reading a list a plain function.
 import * as NodeCrypto from "node:crypto";
 
 import {
@@ -182,6 +182,54 @@ const PERSON_ONLY = /\bis a person's\b/i;
 const PERSON_ONLY_REFUSED =
   "Nothing was changed. LibraOS Engine lets only a person turn automations on or off or run them, and this LibraOS Next server was started by an agent. Do it in LibraOS Next started by you, or at your own terminal.";
 
+// Engine's other refusals of enable, disable, run and remove (internal/agentd/schedule_engine.go),
+// in the words a person reads; the raw text goes to the server log.
+const PLAIN_REFUSALS: ReadonlyArray<readonly [RegExp, string]> = [
+  [
+    /\bhas a run still open\b/i,
+    "Nothing was changed: this automation has a run still going. Wait for it to finish or stop its task, then try again.",
+  ],
+  [/\bis enabled already\b/i, "This automation is on already. Reload to see it as it is now."],
+  [
+    /\bis not enabled\b|\bno (?:Engine )?schedule \S+ (?:is|has been) enabled\b/i,
+    "This automation is off, so it can’t run now. Enable it first.",
+  ],
+  [
+    /\bno Engine schedule\b|\bno schedule\b/i,
+    "LibraOS Engine no longer has this automation. It may have been deleted elsewhere; reload the list.",
+  ],
+  [
+    /\bonly an owner may\b/i,
+    "Nothing was changed: only an owner of this project can turn its automations on or off.",
+  ],
+  [
+    /\bcron "[^"]*" never fires\b/i,
+    "Nothing was enabled: this automation’s schedule never comes round. Ask the agent to change when it runs.",
+  ],
+  [
+    /\bhas no commit to enable\b/i,
+    "Nothing was enabled: its checkout has no commit yet. Commit, then try again.",
+  ],
+  [
+    /\bcommitted at HEAD has no \[schedules\./i,
+    "Nothing was enabled: the committed .agentd/tasks.toml doesn’t have this automation. Commit the file, then try again.",
+  ],
+  [
+    /\btime zone "[^"]*" cannot be loaded\b/i,
+    "Nothing was enabled: this computer doesn’t know the automation’s time zone. Ask the agent to use another one.",
+  ],
+];
+
+/** Engine's own words for why a command failed, as it said them. */
+function scheduleRefusalText(output: Output): string | null {
+  if (output.code === 0) return null;
+  return (
+    text(record(record(answerOf(output.stdout))?.error)?.message) ??
+    lastLine(output.stderr) ??
+    lastLine(output.stdout)
+  );
+}
+
 export function scheduleActionOf(output: Output): AgentdScheduleActionResult {
   const answer = record(answerOf(output.stdout));
   if (output.code !== 0) {
@@ -190,15 +238,12 @@ export function scheduleActionOf(output: Output): AgentdScheduleActionResult {
         kind: "error",
         message: "This LibraOS Engine can’t do that to an automation. Update LibraOS Engine.",
       };
-    const message =
-      text(record(answer?.error)?.message) ??
-      lastLine(output.stderr) ??
-      lastLine(output.stdout) ??
-      ACTION_FAILED;
+    const message = scheduleRefusalText(output) ?? ACTION_FAILED;
     // Engine's refusal of a digest that is not its definition's any more: nothing was changed.
     if (STALE.test(message)) return { kind: "stale", message };
     if (PERSON_ONLY.test(message)) return { kind: "error", message: PERSON_ONLY_REFUSED };
-    return { kind: "error", message };
+    const plain = PLAIN_REFUSALS.find(([said]) => said.test(message))?.[1];
+    return { kind: "error", message: plain ?? message };
   }
   return { kind: "done", nextDue: stamp(answer?.next_due) ?? stamp(answer?.next_run) };
 }
@@ -303,8 +348,16 @@ export const makeSchedules = ({
     const older =
       output.code !== 0 && REJECTS_SOURCE.test(output.stderr) && input.source === "file";
     const plain = older ? argvOf({ repo: input.repo }) : null;
-    if (plain === null || isArgumentError(plain)) return scheduleActionOf(output);
-    return scheduleActionOf(yield* engine(plain, "1 minute"));
+    const answer =
+      plain === null || isArgumentError(plain) ? output : yield* engine(plain, "1 minute");
+    const said = scheduleRefusalText(answer);
+    if (said !== null)
+      yield* Effect.logWarning("LibraOS Engine refused a schedule action", {
+        name: input.name,
+        action,
+        said,
+      });
+    return scheduleActionOf(answer);
   });
   /**
    * Engine reads the file itself, after it was checked here, so its list is read back: it gives what

@@ -934,6 +934,40 @@ it("links a cloud job's cost page beside its cap, and nothing for a job Engine n
   expect(screen.getByText("Cap US$5").query()).toBeNull();
 });
 
+it("names the gateway a cloud task on the person's own endpoint sends its turns to", async () => {
+  setup();
+  bridge.useAgentdTask.mockImplementation((id) =>
+    answer(
+      id === finished.id
+        ? taskDetails(finished, {
+            cloud: {
+              state: "completed",
+              modelAccess: "byok",
+              endpoint: "https://openrouter.ai",
+              workerUsd: 0.42,
+              inferenceUsd: 0,
+              totalUsd: 0.42,
+            },
+          })
+        : taskDetails(running, { runsOn: "team" }),
+    ),
+  );
+  await using screen = await render(<BackgroundTasksPane threadRef={threadRef} />);
+  const finishedRow = screen.getByRole("button", { name: /Check the widget/ });
+  await expect
+    .element(finishedRow.filter({ hasText: /Completed.*Your gateway https:\/\/openrouter\.ai/ }))
+    .toBeVisible();
+  const finishedItem = screen.getByRole("listitem").filter({ hasText: "Check the widget" });
+  await expect
+    .element(
+      finishedItem
+        .getByRole("definition")
+        .filter({ hasText: /^Billed by your gateway https:\/\/openrouter\.ai$/ }),
+    )
+    .toBeVisible();
+  expect(finishedRow.filter({ hasText: "Your API key" }).query()).toBeNull();
+});
+
 it("explains a cloud task the GitHub App couldn't reach its repository for, with the install page", async () => {
   setup();
   const failed = { ...finished, cloudState: "failed_verification" };

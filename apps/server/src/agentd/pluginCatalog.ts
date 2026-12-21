@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - paths for another OS, and a file name's hash.
+// oxlint-disable effecttsgo/node-builtin-import -- paths for another OS, and a file name's hash.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 

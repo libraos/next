@@ -161,6 +161,25 @@ describe("mobile model options", () => {
     );
   });
 
+  it("names two accounts of one provider apart when the server gives both the driver's name", () => {
+    const config = {
+      providers: ["antigravity", "antigravity_2"].map((instanceId) => ({
+        instanceId,
+        driver: "antigravity",
+        displayName: "Antigravity",
+        enabled: true,
+        installed: true,
+        availability: "available",
+        auth: { status: "authenticated" },
+        models: [{ slug: "gemini", name: "Gemini", capabilities: null }],
+      })),
+    } as unknown as ServerConfig;
+    const groups = groupByProvider(buildModelOptions(config, null, undefined, null));
+
+    expect(groups.map((group) => group.providerLabel)).toEqual(["Antigravity", "Antigravity 2"]);
+    expect(groups.map((group) => group.models[0]?.providerBadge?.showBadge)).toEqual([true, true]);
+  });
+
   it("keeps accounts in the continuation group and excludes other providers", () => {
     const config = {
       providers: [
@@ -575,6 +594,31 @@ describe("synchronized mobile model visibility", () => {
       isHidden: true,
       selection: saved,
     });
+  });
+
+  it("accepts Antigravity · LibraOS's default alias, as agy's own catalog names it", () => {
+    const instanceId = ProviderInstanceId.make("libraosAntigravity");
+    const saved = { instanceId, model: "antigravity-default" };
+    const gateway = {
+      settings: {
+        ...DEFAULT_SERVER_SETTINGS,
+        providerInstances: { [instanceId]: { driver: "antigravity", enabled: true } },
+      },
+      providers: [
+        {
+          instanceId,
+          driver: "antigravity",
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          models: [{ ...models[1], isDefault: true, aliases: [saved.model] }],
+        },
+      ],
+    } as unknown as ServerConfig;
+
+    expect(isModelSelectionUnavailable(gateway, saved, null)).toBe(false);
+    expect(isModelSelectionUnavailable(gateway, { instanceId, model: "gone" }, null)).toBe(true);
   });
 
   describe("managed provider policy", () => {

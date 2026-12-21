@@ -1,4 +1,9 @@
-import { MessageId, ProviderInstanceId, type AgentdCloudGitHubCheck } from "@t3tools/contracts";
+import {
+  checkProgramName,
+  MessageId,
+  ProviderInstanceId,
+  type AgentdCloudGitHubCheck,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 
@@ -12,6 +17,7 @@ import {
   cloudOfferEnded,
   cloudOfferStarted,
   localBudget,
+  workerDollarBudgets,
   cloudPlanProblem,
   conversationTaskDraft,
   defaultCloudPlan,
@@ -21,6 +27,7 @@ import {
   gatewayCloudProblem,
   keyFileProblem,
   refusalLine,
+  unavailableCheckOf,
   rememberKeyFiles,
   modelAccessChoices,
   EMPTY_TASK_FIELDS,
@@ -368,6 +375,10 @@ it("fills the budget from agentd's estimate, capped by the cloud balance", () =>
   expect(localBudget({ minutes: 60, dollars: 5 }, true)).toBe("60m,$5");
   expect(localBudget({ minutes: 60, dollars: 5 }, null)).toBe("60m,$5");
   expect(localBudget({ minutes: 45, dollars: 2.5 }, false)).toBe("45m");
+  // Engine has no Gemini prices: an Antigravity worker's dollar limit is refused at Start.
+  expect(workerDollarBudgets("antigravity", true)).toBe(false);
+  expect(workerDollarBudgets("claude", true)).toBe(true);
+  expect(workerDollarBudgets(null, null)).toBeNull();
   expect(budgetMinutes("45m,$5")).toBe(45);
   expect(budgetMinutes("$5")).toBeNull();
 });
@@ -547,6 +558,26 @@ it("reduces agentd's refusal to its first meaningful line", () => {
   expect(refusalLine("agentd: error: no such handoff\r\nmore")).toBe("no such handoff");
 });
 
+it("reads the check program Engine refused for a local worker, and the one it would probe", () => {
+  const message =
+    'error: check command "cd app && vp run check:changed": "vp" is not a command on PATH, which the worker inherits (/usr/bin:/bin); add its directory there';
+  expect(unavailableCheckOf(new Error(message))).toEqual({
+    command: "vp",
+    kind: "on-path",
+    message,
+  });
+  expect(unavailableCheckOf('check command "./ci.sh": ./ci.sh is not executable')?.kind).toBe(
+    "file",
+  );
+  expect(unavailableCheckOf("dispatch refused: already has handoff hof-abc123")).toBeNull();
+  expect(checkProgramName("cd app && vp run check:changed")).toBe("vp");
+  expect(checkProgramName("CI=1 pnpm test")).toBe("pnpm");
+  expect(checkProgramName("$HOME/bin/check")).toBe("");
+  // Shell syntax is not a program to look up.
+  expect(checkProgramName("! true")).toBe("");
+  expect(checkProgramName("if true; then true; fi")).toBe("");
+});
+
 it("offers each subscription plan only when agentd can run it and has its credential", () => {
   const plan = (
     state: Partial<{ supported: boolean; configured: boolean; valid: boolean | null }>,
@@ -573,6 +604,10 @@ it("offers each subscription plan only when agentd can run it and has its creden
     "invalid",
   );
   expect(cloudPlanProblem({ ...unset, setupUnavailable: true }, "claude", false)).toBe("windows");
+  // A server that sets plans up does so on Windows too.
+  expect(
+    cloudPlanProblem({ ...unset, setupUnavailable: true, planSetup: true }, "claude", false),
+  ).toBe("not-set-up");
   // An agentd too old for ChatGPT refuses it even with a file chosen.
   const claudeOnly = { ...both, codex: plan({ supported: false, configured: false }) };
   expect(cloudPlanProblem(claudeOnly, "codex", true)).toBe("agentd");
@@ -630,5 +665,6 @@ it("names the Engine worker for each of Next's agents that Engine runs, and none
   expect(workerOfDriver("codex")).toBe("codex");
   expect(workerOfDriver("opencode")).toBe("opencode");
   expect(workerOfDriver("pi")).toBe("pi");
+  expect(workerOfDriver("antigravity")).toBe("antigravity");
   for (const other of ["cursor", "grok", "constructor"]) expect(workerOfDriver(other)).toBeNull();
 });

@@ -44,19 +44,19 @@ may also be left by a test build; delete them only if T3 Code is not installed.
 
 ## Upstream files changed
 
-- `apps/server/src/cloud/bootService.ts`: unit, launchd label and Windows task folder from `OS_NAME` / `LAUNCHD_SERVICE_LABEL`.
-- `apps/server/src/serviceLauncher.ts`: Windows task folder and scheduled task name `agentd-desktop-<DOMAIN>-<USER>`.
-- `apps/server/src/cli/update.ts`: the cgroup check looks for our unit file.
-- `apps/server/src/process/agentScope.ts`: agent slices and scopes use `agentd-desktop`, so memory limits set on them never touch T3 Code's.
-- `apps/server/src/cliCompileCache.ts`, `apps/desktop/src/compileCache.ts`: compile cache folder `agentd-desktop` (literal: loads before anything else).
-- `apps/desktop/src/snapShot/GnomeCaptureSetup.ts`, `HyprlandSnapShot.ts`, `KdeSnapShot.ts`: data folders under `agentd-desktop`; KDE desktop file id renamed.
-- `packages/shared/src/desktopAppControl.ts`: app control socket folder and Windows pipe name.
+- `apps/server/src/cloud/bootService.ts`: unit, launchd label and Windows task folder from `OS_NAME` / `LAUNCHD_SERVICE_LABEL`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/serviceLauncher.ts`: Windows task folder and scheduled task name `agentd-desktop-<DOMAIN>-<USER>`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cli/update.ts`: the cgroup check looks for our unit file. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/process/agentScope.ts`: agent slices and scopes use `agentd-desktop`, so memory limits set on them never touch T3 Code's. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/cliCompileCache.ts`, `apps/desktop/src/compileCache.ts`: compile cache folder `agentd-desktop` (literal: loads before anything else). See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/desktop/src/snapShot/GnomeCaptureSetup.ts`, `HyprlandSnapShot.ts`, `KdeSnapShot.ts`: data folders under `agentd-desktop`; KDE desktop file id renamed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/shared/src/desktopAppControl.ts`: app control socket folder and Windows pipe name. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - Tests updated for the new names: `cloud/bootService`, `serviceLauncher`, `process/agentScope`, `cli/update`, `cliCompileCache`, shared `desktopAppControl` (the darwin long-path case shortened to fit the longer folder name), desktop `GnomeCaptureSetup`.
-- `apps/server/src/cli/update.test.ts`: two managed-policy expectations still said "T3 Code" after #24 renamed that sentence; they fail on main and run in `check:changed` now that the file changed.
+- `apps/server/src/cli/update.test.ts`: two managed-policy expectations still said "T3 Code" after #24 renamed that sentence; they fail on main and run in `check:changed` now that the file changed. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 ## Not changed
 
-- The sentence in `bootService.ts` telling Linux users to run `systemctl --user status t3code.service` when the service is not running: a user-visible sentence, #67's. It should name `agentd-desktop.service`.
+- The sentence in `bootService.ts` telling Linux users to run `systemctl --user status t3code.service` when the service is not running: a user-visible sentence, #67's. It should name `agentd-desktop.service`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - D-Bus interface `com.t3tools.SnapShot` and path `/com/t3tools/SnapShot` (Niri capture): the bus name a user's Niri config calls is `<app id>.SnapShot`, already `ai.libraos.agentd-desktop.SnapShot`, so it cannot meet T3 Code's. The interface name is not installed anywhere on its own.
 - The KDE helper marker `X-T3Code-Capture-Helper=true` and executable `t3-kde-snap-shot`: inside our own file and folder, not a name the OS looks up.
 - Managed policy locations (`SOFTWARE\Policies\T3Tools\T3Code`, `/Library/Managed Preferences/com.t3tools.t3code.plist`, the ADMX namespace): an administrator creates them, the app only reads them; renaming changes the admin contract and is a separate decision.

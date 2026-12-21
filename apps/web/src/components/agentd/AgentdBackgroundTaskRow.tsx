@@ -588,7 +588,13 @@ export function AgentdCloudTaskSummary({
         </span>
       ) : cloud?.modelAccess === "byok" ? (
         <span>
-          <T>Your API key</T>
+          {cloud.endpoint === undefined ? (
+            <T>Your API key</T>
+          ) : (
+            <T>
+              Your gateway <Var>{cloud.endpoint}</Var>
+            </T>
+          )}
         </span>
       ) : cloud?.modelAccess === "libraos" ? (
         <span>LibraOS</span>
@@ -624,7 +630,13 @@ export function AgentdCloudTaskDetails({
         </TaskDetail>
       ) : cloud?.modelAccess === "byok" ? (
         <TaskDetail label={<T>Inference</T>}>
-          <T>Billed by your provider</T>
+          {cloud.endpoint === undefined ? (
+            <T>Billed by your provider</T>
+          ) : (
+            <T>
+              Billed by your gateway <Var>{cloud.endpoint}</Var>
+            </T>
+          )}
         </TaskDetail>
       ) : cloud?.inferenceUsd != null ? (
         <TaskDetail label={<T>Inference</T>}>{usd.format(cloud.inferenceUsd)}</TaskDetail>

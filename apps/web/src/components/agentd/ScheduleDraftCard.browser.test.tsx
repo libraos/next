@@ -20,6 +20,8 @@ import { ScheduleDraftCard } from "./ScheduleDraftCard";
 
 const state = vi.hoisted(() => ({
   list: null as AgentdSchedules | null,
+  // What Engine lists when read again before a Discard; null keeps `list`.
+  fresh: null as AgentdSchedules | null,
   listError: null as string | null,
   refreshed: 0,
   sent: [] as Array<unknown>,
@@ -31,6 +33,7 @@ vi.mock("../../lib/agentdState", async () => {
   const allowed = Atom.make(true);
   return {
     agentdEnvironment: { scheduleAction: { permissionAtom: () => allowed } },
+    readAgentdSchedulesNow: async () => state.fresh ?? state.list,
     useAgentdSchedules: () => ({
       data: state.list,
       error: state.listError,
@@ -142,7 +145,12 @@ it("shows Engine's own draft answer whole, and Enable sends its key and digest",
   const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
   const days = (fromEngine.next ?? []).map((at) => day.format(new Date(at)));
   expect(days).toHaveLength(3);
-  for (const shown of days) expect(next.replace(/\s/g, " ")).toContain(shown);
+  const shown = next
+    .replace(/\s/g, " ")
+    .replace(/^Next: */, "")
+    .split(" · ");
+  expect(shown).toHaveLength(days.length);
+  shown.forEach((time, index) => expect(time).toContain(days[index]));
   await expect
     .element(screen.getByText("Runs only while this computer is on", { exact: false }))
     .toBeVisible();
@@ -247,6 +255,20 @@ it("discards only after the person confirms", async () => {
         input: { name: "pr-review", action: "remove", source: "engine", digest: "3f2a9c0d1e4b" },
       },
     ]);
+});
+
+it("reads Engine again before discarding: one turned on elsewhere is kept", async () => {
+  state.list = listed(false);
+  state.sent = [];
+  await using screen = await show(draft());
+  await screen.getByRole("button", { name: "Discard" }).click();
+  // The card's list still says off; Engine's says on, under the same digest.
+  state.fresh = listed(true);
+  const refreshed = state.refreshed;
+  await screen.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect.poll(() => state.refreshed).toBeGreaterThan(refreshed);
+  state.fresh = null;
+  expect(state.sent).toEqual([]);
 });
 
 it("Edit in chat puts a change request in this thread's composer and sends nothing", async () => {

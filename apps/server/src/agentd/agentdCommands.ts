@@ -231,6 +231,8 @@ export const agentdArgs = {
     /^\d{1,3}[dhm]$/.test(since) ? since : "7d",
     ...logs.flatMap((log) => ["--log", absolute(log)]),
   ],
+  /** The self-check report the person chose to send, as feedback with this install's credential. */
+  selfcheckSend: (report: string) => ["feedback", "--category", "bug", text("report", report)],
   defaultWorker: () => ["config", "get", "dispatch.default_tool"],
   maxWorkers: () => ["config", "get", "dispatch.max_workers"],
   setMaxWorkers: (max: number) => ["config", "set", "dispatch.max_workers", String(max)],
@@ -362,6 +364,13 @@ export const agentdArgs = {
     "set",
     "cloud.model_access",
     source === "subscription" || source === "byok" ? source : "console",
+  ],
+  // agentd checks the file (its owner, mode and what it holds) before it points at it.
+  setCloudPlanFile: (plan: "claude" | "codex", file: string) => [
+    "config",
+    "set",
+    plan === "codex" ? "cloud.codex_auth_file" : "cloud.claude_token_file",
+    absolute(file),
   ],
   // force starts past an open task holding the directory or issue, after the person chose to.
   dispatch: (id: string, worker: AgentdWorkerTool, force: boolean, queuedCwd?: string) => [

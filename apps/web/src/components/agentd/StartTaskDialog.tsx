@@ -68,6 +68,7 @@ import {
   TASK_TEXT_LIMIT,
   TASK_WORKERS,
   type TaskFields,
+  unavailableCheckOf,
 } from "./startTask.logic";
 import {
   TaskPlanSummary,
@@ -76,6 +77,7 @@ import {
   useTaskDirectory,
   TaskAcceptRepair,
   type TaskStartRoute,
+  UnavailableCheckNotice,
   useTaskPlan,
 } from "./taskPlan";
 import { startedPlacement } from "./taskStarted";
@@ -286,7 +288,6 @@ function StartTaskDialog({
   // second job beside the one that may still run.
   const replaceSubmission =
     replace !== null && sameRepository(replace.repository, cloud.repository) ? replace.id : null;
-  const shownError = replace !== null && replaceSubmission === null ? null : startError;
   const plan = useTaskPlan({
     threadRef,
     cwd,
@@ -295,6 +296,14 @@ function StartTaskDialog({
     defaults,
     cloud,
   });
+  // The flag beside the check says a refusal of that check; any other error, or one of a check
+  // not shown, or a flag that isn't rendered, stays visible.
+  const checkFlagged =
+    plan.unavailableCheck !== null &&
+    offeredId === null &&
+    unavailableCheckOf(startError)?.command === plan.unavailableCheck.command;
+  const shownError =
+    (replace !== null && replaceSubmission === null) || checkFlagged ? null : startError;
   const { canStart, filled, validation, worker, starting } = plan;
   const goalReason =
     validation.goal === "required"
@@ -330,6 +339,7 @@ function StartTaskDialog({
     editing ||
     goalReason !== null ||
     checkReason !== null ||
+    plan.unavailableCheck !== null ||
     budgetReason !== null ||
     acceptReason !== null ||
     issueReason !== null ||
@@ -454,7 +464,7 @@ function StartTaskDialog({
     trustClaudeFolder = false,
     route: TaskStartRoute = {},
   ) {
-    if (disabled) return;
+    if (route.noCheck === true ? !plan.readyWithoutCheck || drafting : disabled) return;
     setStartError(null);
     setReplace(null);
     githubRefusal.clear();
@@ -642,6 +652,15 @@ function StartTaskDialog({
                   value={filled.check}
                   onChange={(event) => updateField("check", event.target.value)}
                 />
+                {plan.unavailableCheck !== null && offeredId === null ? (
+                  <UnavailableCheckNotice
+                    check={plan.unavailableCheck}
+                    starting={starting}
+                    canStartWithoutCheck={plan.readyWithoutCheck && !drafting}
+                    onEdit={() => document.getElementById(checkProps.id)?.focus()}
+                    onStartWithoutCheck={() => submit(null, false, { noCheck: true })}
+                  />
+                ) : null}
               </TaskField>
               <StartTaskCloud
                 cloud={cloud}

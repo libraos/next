@@ -8,13 +8,16 @@ import {
 } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
+import { OwnerWindowContext } from "../../lib/ownerWindow";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
+import { PortalContainerContext } from "../ui/portal-container";
 import { ComposerPickerFooter, describeComposerEffort } from "./ComposerModelEffort";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { resolveRuntimeModeOption, runtimeModeOptions } from "./runtimeModeConfig";
@@ -149,6 +152,45 @@ it("slides an agent's reasoning and keeps its other options as chips", async () 
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
 });
 
+it("moves the effort level with arrow keys in a thread pop-out", async () => {
+  const popoutWindow = window.open("about:blank", "", "popup,width=480,height=320");
+  if (popoutWindow === null) throw new Error("expected pop-out window to open");
+  using _popout = { [Symbol.dispose]: () => popoutWindow.close() };
+  await using _screen = await render(
+    createPortal(
+      <OwnerWindowContext value={popoutWindow}>
+        <PortalContainerContext value={popoutWindow.document.body}>
+          <Footer />
+        </PortalContainerContext>
+      </OwnerWindowContext>,
+      popoutWindow.document.body,
+    ),
+    { router: false },
+  );
+
+  const slider = popoutWindow.document.querySelector<HTMLElement>('[role="slider"]');
+  if (slider === null) throw new Error("expected the effort slider");
+  slider.focus();
+  expect(popoutWindow.document.activeElement).toBe(slider);
+
+  const press = (key: string) =>
+    act(async () => {
+      const PopoutKeyboardEvent = (popoutWindow as typeof window).KeyboardEvent;
+      popoutWindow.document.activeElement?.dispatchEvent(
+        new PopoutKeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    });
+
+  await press("ArrowRight");
+  expect(slider.getAttribute("aria-valuetext")).toBe("High");
+  expect(popoutWindow.document.activeElement).toBe(slider);
+
+  await press("ArrowLeft");
+  await press("ArrowLeft");
+  expect(slider.getAttribute("aria-valuetext")).toBe("Low");
+  expect(popoutWindow.document.activeElement).toBe(slider);
+});
+
 const speedModel: ServerProviderModel = {
   slug: "claude-opus-5-5",
   name: "Claude Opus 5.5",
@@ -181,7 +223,6 @@ function renderSpeedFooter(provider: Pick<ServerProvider, "instanceId" | "auth">
     { router: false }, // no routes involved
   );
 }
-
 it("explains Fast and Ultracode where they are toggled", async () => {
   await using screen = await renderSpeedFooter({
     instanceId: ProviderInstanceId.make("claudeAgent"),

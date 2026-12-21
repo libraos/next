@@ -1,10 +1,10 @@
 # Workspace ports: see what listens inside and forward a port
 
-- `packages/contracts/src/rpc.ts`: declare `agentd.workspacePorts`.
-- `packages/contracts/src/clientRpcPermissions.ts`: it needs the terminal scope, like the workspace's terminal and dash.
-- `apps/server/src/ws.ts`: route the method to the workspace sessions service.
-- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`.
-- `apps/web/src/i18n/translations/*.json`: the panel's copy.
+- `packages/contracts/src/rpc.ts`: declare `agentd.workspacePorts`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: it needs the terminal scope, like the workspace's terminal and dash. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: route the method to the workspace sessions service. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: count the method under `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the panel's copy. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 A running workspace's card gains Ports. Opening the panel, and its Refresh, run `workspace ports NAME --json` once: each read connects to the workspace, which counts as use, so nothing reads it on a timer. Forward runs `workspace forward NAME PORT --json` and holds the process until Stop forwarding, the workspace stops, or the server exits; the row then shows the local address Engine chose and Open. Forwards outlive the panel and are listed again when it reopens.
 

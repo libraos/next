@@ -21,15 +21,15 @@ Ours (no upstream counterpart):
 
 Upstream files changed:
 
-- `apps/web/src/i18n/translations/de.json` — German usage scope warning.
-- `apps/web/src/i18n/translations/en.json` — English usage scope warning.
-- `apps/web/src/i18n/translations/es.json` — Spanish usage scope warning.
-- `apps/web/src/i18n/translations/fr.json` — French usage scope warning.
-- `apps/web/src/i18n/translations/ja.json` — Japanese usage scope warning.
-- `apps/web/src/i18n/translations/ko.json` — Korean usage scope warning.
-- `apps/web/src/i18n/translations/pl.json` — Polish usage scope warning.
-- `apps/web/src/i18n/translations/pt-BR.json` — Brazilian Portuguese usage scope warning.
-- `apps/web/src/i18n/translations/ru.json` — Russian usage scope warning.
-- `apps/web/src/i18n/translations/sv.json` — Swedish usage scope warning.
-- `apps/web/src/i18n/translations/zh.json` — Chinese usage scope warning.
+- `apps/web/src/i18n/translations/de.json` — German usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` — English usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` — Spanish usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` — French usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` — Japanese usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` — Korean usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pl.json` — Polish usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` — Brazilian Portuguese usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` — Russian usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` — Swedish usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` — Chinese usage scope warning. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `docs/user/workers.md` — What a key without the budget scope means for where tasks run.

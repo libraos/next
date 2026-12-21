@@ -9,9 +9,9 @@ When a plugin is on for the thread's project (the environment setting with the p
 Ours (no upstream counterpart):
 
 - `packages/contracts/src/agentdPlugins.ts`: the listing's `mcpServers` and `settings`, the settings input.
-- `apps/server/src/agentd/pluginCatalog.ts` (+ test): the manifest's `settings` and `contributes.mcpServers`, strict parsing with reasons (`parsePluginManifest`), settings values, a server's env.
+- `apps/server/src/agentd/pluginCatalog.ts` (+ test): the manifest's `settings` and `contributes.mcpServers`, strict parsing with reasons (`parsePluginManifest`), settings values, a server's env. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/AgentdPlugins.ts` (+ test): `setSettings`, `mcpServers(projectId)`, secret files, the listing's servers and settings, remove clears secrets; the test drives the plugin through both adapters' launch config, greps for a sentinel key and checks the run's home for agent config files.
-- `apps/server/src/agentd/redactPlugin.test.ts`: `hooks` is optional.
+- `apps/server/src/agentd/redactPlugin.test.ts`: `hooks` is optional. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 - `apps/server/src/agentd/__fixtures__/mcp-plugin/agentd-plugin.json`: the outreach mailer's shape.
 - `scripts/check-plugin-manifest.ts` (+ test).
 - `packages/client-runtime/src/state/agentd.ts`, `apps/web/src/lib/agentdState.ts`: the settings command.
@@ -19,15 +19,15 @@ Ours (no upstream counterpart):
 
 Upstream files:
 
-- `packages/contracts/src/rpc.ts`: the `agentd.pluginsSetSettings` RPC.
-- `packages/contracts/src/clientRpcPermissions.ts`: it needs environment maintain, as install does.
-- `apps/server/src/observability/RpcInstrumentation.ts`: it counts as `agentd`.
-- `apps/server/src/ws.ts`: its handler.
-- `packages/provider-core/src/server/mcpSession.ts`: `pluginMcpServers` on the MCP provider session.
-- `apps/server/src/orchestration-v2/ProviderSessionManager.ts`: set it from the project plugin service alongside settings MCP, gateway MCP and disabled skills, even with no built-in app capabilities.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: add the servers to the query's MCP servers.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: add them as thread config overrides; export `codexThreadRuntimeParams` for the test.
-- `knip.jsonc`: the check script is an entry.
-- `apps/web/src/i18n/translations/*.json`: the new text in every locale.
+- `packages/contracts/src/rpc.ts`: the `agentd.pluginsSetSettings` RPC. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/contracts/src/clientRpcPermissions.ts`: it needs environment maintain, as install does. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/observability/RpcInstrumentation.ts`: it counts as `agentd`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/ws.ts`: its handler. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `packages/provider-core/src/server/mcpSession.ts`: `pluginMcpServers` on the MCP provider session. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/ProviderSessionManager.ts`: set it from the project plugin service alongside settings MCP, gateway MCP and disabled skills, even with no built-in app capabilities. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: add the servers to the query's MCP servers. Paths moved to `apps/server/src/orchestration-v2/Adapters/ClaudeAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: add them as thread config overrides; export `codexThreadRuntimeParams` for the test. Paths moved to `apps/server/src/orchestration-v2/Adapters/CodexAdapter.ts` in [the December 20 sync](sync-2026-12-20.md).
+- `knip.jsonc`: the check script is an entry. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/*.json`: the new text in every locale. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done: the servers are listed only once a plugin is installed (install leaves it off, so before it is turned on, but not before install); the catalogue entry would have to carry them. A thread's servers are fixed when its provider thread starts or resumes (Codex) or its query opens (Claude), so turning a plugin on or off reaches a running thread at its next resume or query. Plugin servers remain attached when every built-in app MCP capability is off; that empty capability set grants no built-in tools. Secret settings cannot yet point at an external secret provider reference (1Password); they are typed in. Mobile does not list plugins. A plugin's server runs as the user, like its hooks, so file modes do not keep one plugin's secret from another plugin's code; the catalogue's review is the boundary. Plugin tool calls ask for permission as any MCP tool does under the thread's permission mode. Tested on Linux only.

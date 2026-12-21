@@ -24,6 +24,7 @@ import {
 } from "../../cloud/environmentKeys.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import { bindingProof, recordBinding } from "../../gateway/deviceProofKey.ts";
 import { insideGateway, keepHandedGatewayKey } from "../../gateway/handedGatewayKey.ts";
 import { forgetLibraosRelay } from "./libraosRelay.ts";
 import {
@@ -145,6 +146,42 @@ const gatewayCommand = Command.make("gateway", authLocationFlags).pipe(
   ),
 );
 
+const ProofKeyStep = Schema.Union([
+  Schema.Struct({ consoleUrl: Schema.String }),
+  Schema.Struct({ binding: Schema.Literals(["bound", "taken"]) }),
+]);
+const decodeProofKeyStep = Schema.decodeUnknownEffect(Schema.fromJsonString(ProofKeyStep));
+
+// The workspace's own sign-in stays on the computer that connected it, so binding the key this
+// server keeps takes two steps there: a proof made here, and Console's answer kept here.
+const proofKeyCommand = Command.make("proof-key", authLocationFlags).pipe(
+  Command.withDescription(
+    "Given {consoleUrl} on stdin, print a proof for binding this server's device proof key; given {binding}, keep Console's answer.",
+  ),
+  Command.withHandler((flags) =>
+    run(flags, () =>
+      Effect.gen(function* () {
+        const raw = yield* Stdio.Stdio.pipe(
+          Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+        );
+        const step = yield* decodeProofKeyStep(raw.trim()).pipe(
+          Effect.mapError(() =>
+            userError({ message: "The proof key step on stdin is unreadable." }),
+          ),
+        );
+        if ("binding" in step) {
+          yield* recordBinding(step.binding);
+          return yield* printJson({ binding: step.binding });
+        }
+        // Each key handed in is a sign-in's, which may not be the one the key was bound to.
+        yield* printJson(
+          yield* bindingProof({ consoleUrl: step.consoleUrl, fresh: false, again: true }),
+        );
+      }),
+    ),
+  ),
+);
+
 const pairCommand = Command.make("pair", authLocationFlags).pipe(
   Command.withDescription(
     "Mint a one-time pairing code and a link that carries this host's relay route.",
@@ -193,6 +230,7 @@ export const workspaceHostCommand = Command.make("workspace").pipe(
     renewCommand,
     adoptCommand,
     gatewayCommand,
+    proofKeyCommand,
     pairCommand,
     forgetCommand,
   ]),

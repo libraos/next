@@ -65,7 +65,7 @@ describe("Codex context without orchestration tools", () => {
         .map((entry) => entry.value)
         .join("\n");
 
-    for (const section of t3CodeOrchestrationSections().slice(0, 2)) {
+    for (const section of t3CodeOrchestrationSections(true, { themeRouting: true }).slice(0, 2)) {
       NodeAssert.ok(context(true).includes(section));
       NodeAssert.ok(!context(false).includes(section));
     }

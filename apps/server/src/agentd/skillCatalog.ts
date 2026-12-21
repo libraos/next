@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - paths for another OS, and git's SHA-1 blob ids.
+// oxlint-disable effecttsgo/node-builtin-import -- paths for another OS, and git's SHA-1 blob ids.
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 
@@ -171,8 +171,12 @@ export function skillsDirectory(agent: AgentdSkillAgent, host: HostPaths): strin
 /** The two Skills agentd's own install writes into each worker tool (`install.sh`, the desktop). */
 export const AGENTD_SKILLS = ["agentd", "agentd-setup"] as const;
 
-/** Where a worker tool finds agentd's Skills; opencode also reads Claude Code's and Codex's. */
+/**
+ * Where a worker tool finds agentd's Skills; opencode also reads Claude Code's and Codex's.
+ * Antigravity none: Engine installs nothing into agy, whose worker session names its server.
+ */
 export function workerSkillsDirectories(tool: AgentdWorkerTool, host: HostPaths): string[] {
+  if (tool === "antigravity") return [];
   if (tool !== "opencode") return [skillsDirectory(tool === "pi" ? "codex" : tool, host)];
   const path = pathFor(host.platform);
   const config = host.env["XDG_CONFIG_HOME"]?.trim() || path.join(host.home, ".config");

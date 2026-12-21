@@ -16,7 +16,7 @@ import { PAIRING_CODE_ALPHABET, PAIRING_CODE_LENGTH } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { RemoteT3RunnerOptions } from "@t3tools/ssh/tunnel";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
-// @effect-diagnostics nodeBuiltinImport:off - reads this computer's own environment id file.
+// oxlint-disable effecttsgo/node-builtin-import -- reads this computer's own environment id file.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 
@@ -51,6 +51,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import {
   adoptCommand,
   adoptedOf,
+  bindingProofOf,
   engineMissing,
   execFailureOf,
   forgetCommand,
@@ -63,13 +64,18 @@ import {
   launchedPortOf,
   pairingCommand,
   pairingUrlOf,
+  proofKeyCommand,
   renewCommand,
   renewedOf,
   stopCommand,
   stoppedOf,
+  workersKeyClearCommand,
+  workersKeyCommand,
+  workersModelCommand,
   workspaceNotReady,
   workspaceServerRelease,
 } from "./agentdWorkspaceMachine.ts";
+import { credentialAnswerOf, engineAnswered } from "./agentdWorkspaceCredentials.ts";
 import {
   readRelayRouteFromUrl,
   relayBaseUrl,
@@ -81,6 +87,7 @@ import {
   awaitWorkspaceSignIn,
   createWorkspaceGatewayKey,
   exchangeWorkspaceSignIn,
+  gatewayKeysLeftOf,
   heldGatewayKey,
   type OwnSignIn,
   ownSignInToken,
@@ -98,12 +105,20 @@ import {
   type WorkspaceHostRecord,
   type WorkspaceSignIn,
   updateConfirmedRoutes,
+  updateGatewayKeysLeft,
+  withGatewayKeyHint,
+  withOldGatewayKey,
+  withoutGatewayKey,
   workspaceHostNames,
   workspaceOfKey,
   writeWorkspaceHost,
 } from "./workspaceRelay.ts";
 import { workspaceErrorOf, type Output } from "./agentdWorkspaces.ts";
+import { sendBindingProof } from "../gateway/deviceProofKey.ts";
 import { readGatewayKey } from "../gateway/gatewaySetup.ts";
+
+// A cleanup `done` entry for a Gateway key left; workspace names, and so retired keys, hold no colon.
+const GATEWAY_KEY_DONE = "gateway-key:";
 
 /** Whether two records name one registration; a retry may have traded the retired one's tokens. */
 const sameHost = (a: WorkspaceHostRecord | null, b: WorkspaceHostRecord) =>
@@ -252,6 +267,14 @@ export function withForwards(
     })),
     ...extra,
   ].toSorted((a, b) => a.port - b.port);
+}
+
+type WorkersKey = NonNullable<Extract<AgentdWorkspaceMachine, { kind: "gateway" }>["workers"]>;
+
+/** What reaching a workspace did about its LibraOS key, for its server and its Engine's workers. */
+interface KeptKey {
+  readonly gateway: Extract<AgentdWorkspaceMachine, { kind: "gateway" }>["gateway"] | "signed_out";
+  readonly workers?: WorkersKey;
 }
 
 const failed = (message: string): AgentdWorkspaceSession => ({
@@ -611,19 +634,81 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   });
 
   /**
-   * Gives the server inside a Gateway key of its own, made with the workspace's sign-in (core#2069);
-   * the person's own key stays. Its id is in the record before the key goes in on stdin, so it is
-   * revoked with the host. `signedOut`: the sign-in can make no key any more.
+   * Whether LibraOS Engine inside has a model for its workers (a key file, or a Claude or Codex
+   * sign-in), as its own `workspace check` reads it; `unknown` when Engine couldn't say.
+   */
+  const workersModel = Effect.fn("AgentdWorkspaceSessions.workersModel")(function* (name: string) {
+    const checked = yield* exec(workersModelCommand(name), "2 minutes");
+    const answer = checked === null ? null : credentialAnswerOf(checked);
+    if (answer?.kind !== "state" || answer.state === "unknown") return "unknown" as const;
+    return answer.state === "ready" ? ("ready" as const) : ("missing" as const);
+  });
+
+  /**
+   * Engine inside drops the key file and settings this computer set for its workers, as the key
+   * is revoked; true once it says so. A saved workspace can't be reached: its file keeps the key.
+   */
+  const clearWorkersKey = Effect.fn("AgentdWorkspaceSessions.clearWorkersKey")(function* (
+    name: string,
+  ) {
+    const cleared = yield* exec(workersKeyClearCommand(name), "3 minutes");
+    const answer = cleared === null ? null : credentialAnswerOf(cleared);
+    if (answer?.kind === "state" && answer.state === "cleared") return true;
+    yield* Effect.logInfo("LibraOS Next: LibraOS Engine didn't clear a workspace's workers key", {
+      workspace: name,
+      code: answer?.kind === "error" ? answer.error.code : "unanswered",
+    });
+    return false;
+  });
+
+  /**
+   * The inside server's device proof key, bound to the workspace's own sign-in (cloud#917): the
+   * proof is made inside, Console's answer kept there. Unanswered, its agents go without a proof.
+   */
+  const bindInsideProofKey = Effect.fn("AgentdWorkspaceSessions.bindInsideProofKey")(function* (
+    name: string,
+    consoleUrl: string,
+    accessToken: string,
+  ) {
+    const asked = yield* exec(proofKeyCommand(name, { consoleUrl }), "1 minute");
+    const proof = asked === null ? null : bindingProofOf(asked);
+    if (proof === null) return;
+    const binding = yield* withRelay(sendBindingProof({ consoleUrl, accessToken, proof }));
+    if (binding !== "unanswered") yield* exec(proofKeyCommand(name, { binding }), "1 minute");
+    if (binding !== "bound") {
+      yield* Effect.logInfo("LibraOS Next: a workspace's device proof key is not bound", {
+        workspace: name,
+        binding,
+      });
+    }
+  });
+
+  /**
+   * One Gateway key of the workspace's own (core#2069) for its server and its Engine's workers
+   * (core#2083); the person's own key or sign-in stays. Its id is in the record before the key
+   * goes in on stdin, so it is revoked with the host. `signedOut`: the sign-in can make no key.
+   * `record`: as kept, naming every key Console hasn't confirmed revoked.
    */
   const giveGatewayKey = Effect.fn("AgentdWorkspaceSessions.giveGatewayKey")(function* (
     name: string,
     record: WorkspaceHostRecord,
     accessToken: string,
     inside: InsideIdentity["gateway"],
+    workers: "ready" | "missing" | "unknown",
   ) {
-    const notGiven = (signedOut = false) => ({ record, given: false, signedOut });
-    // An older server inside can't take a key; one with the person's own keeps it.
-    if (inside === null || inside === "own") return notGiven();
+    const toServer = inside === "none" || (inside === "handed" && workers === "missing");
+    // Workers already on this computer's key lose it when the key is replaced, so they follow it.
+    const toWorkers = workers === "missing" || (toServer && record.workersKey === true);
+    const left = workers === "ready" ? ("ready" as const) : ("unknown" as const);
+    const notGiven = (signedOut = false, kept = record) => ({
+      record: kept,
+      given: false,
+      signedOut,
+      workers: toWorkers ? ("failed" as const) : left,
+    });
+    // An older server inside can't take a key.
+    if (inside === null) return { record, given: false, signedOut: false, workers: left };
+    if (!toServer && !toWorkers) return notGiven();
     const made = yield* withRelay(
       createWorkspaceGatewayKey({ consoleUrl: record.consoleUrl, accessToken, name }),
     );
@@ -634,68 +719,118 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       });
       return notGiven(made.kind === "failed" && made.status === 401);
     }
-    const revokeMade = withRelay(
-      revokeWorkspaceGatewayKey({ consoleUrl: record.consoleUrl, accessToken, keyId: made.id }),
-    ).pipe(Effect.ignore);
-    const withKey = { ...record, gatewayKeyId: made.id };
+    const revoke = (keyId: string) =>
+      withRelay(
+        revokeWorkspaceGatewayKey({ consoleUrl: record.consoleUrl, accessToken, keyId }),
+      ).pipe(Effect.orElseSucceed(() => "retry" as const));
+    const write = (next: WorkspaceHostRecord) =>
+      withRelay(writeWorkspaceHost(name, next)).pipe(Effect.ignore);
+    // Taken back: the record as it was, still naming this key until Console confirms it revoked.
+    const takeBack = Effect.fn("AgentdWorkspaceSessions.takeBackGatewayKey")(function* (
+      workersMayHold: boolean,
+    ) {
+      const back =
+        (yield* revoke(made.id)) === "revoked"
+          ? record
+          : withGatewayKeyHint(withOldGatewayKey(record, made.id), made.id, made.hint);
+      const kept = workersMayHold ? { ...back, workersKey: true } : back;
+      yield* write(kept);
+      return kept;
+    });
+    // The key it replaces stays named until Console confirms it revoked, after the new one is in.
+    const withKey = {
+      ...withGatewayKeyHint(withOldGatewayKey(record, record.gatewayKeyId), made.id, made.hint),
+      gatewayKeyId: made.id,
+      ...(toWorkers ? { workersKey: true } : {}),
+    };
     const saved = yield* withRelay(writeWorkspaceHost(name, withKey)).pipe(Effect.result);
-    if (saved._tag === "Failure") {
-      yield* revokeMade;
-      return notGiven();
+    if (saved._tag === "Failure") return notGiven(false, yield* takeBack(false));
+    if (toServer) {
+      const handed = yield* exec(gatewayKeyCommand(name, { key: made.key }), "2 minutes");
+      if (handed === null || gatewayKeptOf(handed) !== "stored")
+        // Whatever the workspace printed stays here: it was handed the key.
+        return notGiven(false, yield* takeBack(false));
     }
-    const handed = yield* exec(gatewayKeyCommand(name, { key: made.key }), "2 minutes");
-    if (handed === null || gatewayKeptOf(handed) !== "stored") {
-      // Whatever the workspace printed stays here: it was handed the key.
-      yield* revokeMade;
-      yield* withRelay(writeWorkspaceHost(name, record)).pipe(Effect.ignore);
-      return notGiven();
+    let next: WorkspaceHostRecord = withKey;
+    let workersGot: WorkersKey = left;
+    if (toWorkers) {
+      const set = yield* exec(workersKeyCommand(name, made.key), "3 minutes");
+      const answer = set === null ? null : credentialAnswerOf(set);
+      if (answer?.kind === "state" && answer.state === "set") workersGot = "set";
+      else {
+        workersGot = "failed";
+        yield* Effect.logInfo(
+          "LibraOS Next: LibraOS Engine didn't take a workspace's workers key",
+          {
+            workspace: name,
+            code: answer?.kind === "error" ? answer.error.code : "unanswered",
+          },
+        );
+        // Without Engine's answer its workers may hold the key all the same.
+        const unsure = set !== null && !engineAnswered(set);
+        if (!toServer) {
+          // Engine takes out a key it may have kept; one it can't stays for Disconnect to clear.
+          const holds = unsure && !(yield* clearWorkersKey(name));
+          return notGiven(false, yield* takeBack(holds));
+        }
+        if (!unsure) {
+          next = { ...withKey, workersKey: record.workersKey === true };
+          yield* write(next);
+        }
+      }
     }
+    if (toServer) yield* bindInsideProofKey(name, record.consoleUrl, accessToken);
     // The server adds the Gateway agents as it starts, so one already running starts again.
-    yield* exec(stopCommand(name), "1 minute");
-    if (record.gatewayKeyId !== undefined && record.gatewayKeyId !== made.id)
-      yield* withRelay(
-        revokeWorkspaceGatewayKey({
-          consoleUrl: record.consoleUrl,
-          accessToken,
-          keyId: record.gatewayKeyId,
-        }),
-      ).pipe(Effect.ignore);
-    return { record: withKey, given: true, signedOut: false };
+    if (toServer) yield* exec(stopCommand(name), "1 minute");
+    // The keys it replaced are out of use now; one Console doesn't confirm goes with the host.
+    const named = next;
+    for (const keyId of named.oldGatewayKeyIds ?? [])
+      if ((yield* revoke(keyId)) === "revoked") next = withoutGatewayKey(next, keyId);
+    if (next !== named) yield* write(next);
+    return { record: next, given: toServer, signedOut: false, workers: workersGot };
   });
 
   /**
-   * A registered workspace whose server has no Gateway key gets one with its kept sign-in, never a
-   * new one: `present` when it has a key (handed earlier, or the person's own), `given` when it got
-   * one and its server is stopped to add the agents, else why not.
+   * A registered workspace whose server, or whose Engine's workers, have no key gets one with its
+   * kept sign-in, never a new one: `present` when the server has a key (handed earlier, or the
+   * person's own), `given` when it got one and is stopped to add the agents, else why not.
    */
   const keepGatewayKey = Effect.fn("AgentdWorkspaceSessions.keepGatewayKey")(function* (
     name: string,
     kept: WorkspaceHostRecord,
     inside: InsideIdentity["gateway"],
   ) {
-    if (inside === "handed" || inside === "own") return "present" as const;
-    if (inside === null) return "old_server" as const;
+    const oldServer: KeptKey = { gateway: "old_server" };
+    if (inside === null) return oldServer;
+    const workers = yield* workersModel(name);
+    const serverHas = inside === "handed" || inside === "own";
+    if (serverHas && workers !== "missing")
+      return {
+        gateway: "present",
+        workers: workers === "ready" ? "ready" : "unknown",
+      } satisfies KeptKey;
+    const notMade = serverHas ? "present" : "refused";
     const give = Effect.fn("AgentdWorkspaceSessions.giveWithKeptSignIn")(function* (
       record: WorkspaceHostRecord,
     ) {
       const token = yield* withRelay(recordToken(name, record)).pipe(
         Effect.orElseSucceed(() => "unreachable" as const),
       );
-      if (token === "expired") return { outcome: "signed_out" as const, record };
-      if (token === "unreachable") return { outcome: "refused" as const, record };
-      const gave = yield* giveGatewayKey(name, token.record, token.token, inside);
-      return {
-        outcome: gave.given ? ("given" as const) : gave.signedOut ? "signed_out" : "refused",
-        record: token.record,
-      } as const;
+      if (token === "expired")
+        return { record, kept: { gateway: "signed_out", workers: "failed" } satisfies KeptKey };
+      if (token === "unreachable")
+        return { record, kept: { gateway: notMade, workers: "failed" } satisfies KeptKey };
+      const gave = yield* giveGatewayKey(name, token.record, token.token, inside, workers);
+      const gateway = gave.given ? "given" : gave.signedOut ? "signed_out" : notMade;
+      return { record: token.record, kept: { gateway, workers: gave.workers } satisfies KeptKey };
     });
     const first = yield* give(kept);
     // Console can refuse a kept bearer before our expiry estimate: its refresh token is tried once.
-    if (first.outcome !== "signed_out" || first.record !== kept || kept.refreshToken === "")
-      return first.outcome;
+    if (first.kept.gateway !== "signed_out" || first.record !== kept || kept.refreshToken === "")
+      return first.kept;
     const stale = { ...kept, accessExpiresAt: 0 };
     yield* withRelay(writeWorkspaceHost(name, stale)).pipe(Effect.ignore);
-    return (yield* give(stale)).outcome;
+    return (yield* give(stale)).kept;
   });
 
   // This computer's own identity: a copied workspace may report it as its own.
@@ -756,7 +891,11 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     const prepared = yield* prepare(name);
     if ("kind" in prepared) return prepared;
     if (!sameRegistration(kept.success, account, prepared)) return signInNeeded;
-    const outcome = yield* keepGatewayKey(name, kept.success, prepared.gateway);
+    const { gateway: outcome, workers } = yield* keepGatewayKey(
+      name,
+      kept.success,
+      prepared.gateway,
+    );
     if (outcome === "signed_out")
       return machineError({
         code: "sign_in_needed",
@@ -766,7 +905,12 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       const failure = yield* launchInside(name);
       if (failure !== null) return failure;
     }
-    return { kind: "gateway", name, gateway: outcome } satisfies AgentdWorkspaceMachine;
+    return {
+      kind: "gateway",
+      name,
+      gateway: outcome,
+      ...(workers === undefined ? {} : { workers }),
+    } satisfies AgentdWorkspaceMachine;
   });
 
   const connect = Effect.fn("AgentdWorkspaceSessions.connect")(function* (
@@ -980,10 +1124,10 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     let before = read.success;
     if (before !== null && before.revoke !== "stuck") {
       const revoked = yield* startRevoke(name, before);
-      if (revoked !== "revoked") {
+      if (revoked.kind !== "revoked") {
         yield* signedOutNow(consoleUrl, token.accessToken);
         return machineError({
-          code: revoked === "stuck" ? "revoke_stuck" : "failed",
+          code: revoked.kind === "stuck" ? "revoke_stuck" : "failed",
           message: `LibraOS hasn’t confirmed removal of the previous connection for workspace ${name}. Finish Disconnect, then connect again.`,
         });
       }
@@ -1023,7 +1167,11 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
             yield* updateConfirmedRoutes({
               add: [{ environmentId: before.environmentId, relayHostId: before.hostId }],
             });
-          if (ownAccount) return;
+          if (ownAccount) {
+            // The new registration's record replaces this one, and with it the keys it names.
+            yield* updateGatewayKeysLeft({ add: gatewayKeysLeftOf(name, before) });
+            return;
+          }
           yield* writeWorkspaceHost(retiredKey(name, NodeCrypto.randomUUID()), before);
           yield* removeWorkspaceHost(name);
         }),
@@ -1156,7 +1304,9 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
           : machineError(execFailureOf(name, "relay", adopted)),
       );
     }
-    current = (yield* giveGatewayKey(name, current, token.accessToken, identity.gateway)).record;
+    const workers = identity.gateway === null ? "unknown" : yield* workersModel(name);
+    current = (yield* giveGatewayKey(name, current, token.accessToken, identity.gateway, workers))
+      .record;
     const launchFailure = yield* launchInside(name);
     if (launchFailure !== null) return yield* giveUp(launchFailure);
     const keptHost = yield* withRelay(
@@ -1186,7 +1336,8 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     );
     // Said on the workspace's row, so only for a disconnected workspace, not a removed one.
     if (workspaceOfKey(name) === name && attempt.kind !== "stuck") {
-      if (attempt.keyLeft !== undefined) keysLeft.set(name, attempt.keyLeft);
+      const keyLeft = attempt.keysLeft?.[0]?.keyName;
+      if (keyLeft !== undefined) keysLeft.set(name, keyLeft);
       else if (attempt.kind === "revoked") keysLeft.delete(name);
     }
     if (attempt.kind === "revoked" || attempt.kind === "stuck") {
@@ -1195,10 +1346,14 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         attempt.kind === "revoked" && record.hostId !== "" && record.environmentId !== ""
           ? [{ environmentId: record.environmentId, relayHostId: record.hostId }]
           : [];
+      // So do the keys LibraOS refused: the record that names them goes with the host.
       const saved = yield* (
         attempt.kind === "revoked"
           ? withRelay(
-              updateConfirmedRoutes({ add: route }).pipe(Effect.andThen(removeWorkspaceHost(name))),
+              updateConfirmedRoutes({ add: route }).pipe(
+                Effect.andThen(updateGatewayKeysLeft({ add: attempt.keysLeft ?? [] })),
+                Effect.andThen(removeWorkspaceHost(name)),
+              ),
             )
           : withRelay(writeWorkspaceHost(name, { ...attempt.record, revoke: "stuck" }))
       ).pipe(Effect.result);
@@ -1255,7 +1410,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
       Effect.onInterrupt(() => retryLater(name, null)),
     );
     if (attempt.kind === "retry") yield* retryLater(name, attempt.afterSeconds);
-    return attempt.kind;
+    return attempt;
   });
 
   /** The first try runs now, so a quick answer is shown at once; retries go on in the background. */
@@ -1265,7 +1420,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     const record = read.success;
     if (record === null) return { kind: "none" } as const;
     if (record.revoke === "stuck") return { kind: "stuck", record } as const;
-    const kind = yield* startRevoke(name, record);
+    const { kind } = yield* startRevoke(name, record);
     return { kind: kind === "retry" ? "retrying" : kind, record } as const;
   });
 
@@ -1282,6 +1437,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     const relayRoute = relayHostId === "" ? {} : { relayHostId };
     const keyLeft = keysLeft.get(name);
     const keyRoute = keyLeft === undefined ? {} : { gatewayKeyLeft: keyLeft };
+    if (revoked.kind !== "none" && revoked.record.workersKey === true) yield* clearWorkersKey(name);
     // A saved workspace keeps its files: its host is revoked, so it never connects again with them.
     const forgotten = yield* exec(forgetCommand(name), "1 minute");
     const stopped = yield* exec(stopCommand(name), "1 minute");
@@ -1345,7 +1501,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     // Once the move starts it must finish, and a cancelled first attempt still needs its retry.
     // The active record is marked first, so a crash after any write leaves nothing that reads as
     // connected; startup drops an active record its retired copy names (`resumeRevocations`).
-    const revoked = yield* Effect.uninterruptibleMask((restore) =>
+    const keysLeft = yield* Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const marked = yield* withRelay(writeWorkspaceHost(name, retired)).pipe(Effect.result);
         if (marked._tag === "Failure") return "unreadable" as const;
@@ -1358,18 +1514,30 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
           ).pipe(Effect.ignore);
           return "unreadable" as const;
         }
-        if (retired.revoke === "stuck") return "stuck" as const;
+        if (retired.revoke === "stuck") return gatewayKeysLeftOf(key, retired);
         // Also outside `restore`: an interruption pending as it starts never runs startRevoke's own.
-        return yield* restore(startRevoke(key, retired)).pipe(
+        const attempt = yield* restore(startRevoke(key, retired)).pipe(
           Effect.onInterrupt(() => retryLater(key, null)),
         );
+        if (attempt.kind === "stuck") return gatewayKeysLeftOf(key, attempt.record);
+        return "keysLeft" in attempt ? (attempt.keysLeft ?? []) : [];
       }),
     );
-    if (revoked === "unreadable") return removeFailed(name);
+    if (keysLeft === "unreadable") return removeFailed(name);
+    if (record.workersKey === true) yield* clearWorkersKey(name);
     yield* exec(forgetCommand(name), "1 minute");
     yield* exec(stopCommand(name), "1 minute");
     // A stuck host's record stays under its retired key: Machines names it (`manualCleanup`).
-    return yield* bridge.workspaceAction(input);
+    const removed = yield* bridge.workspaceAction(input);
+    if (removed.kind !== "removed" || keysLeft.length === 0) return removed;
+    // Engine's own confirmation says nothing of the keys this computer made.
+    return {
+      ...removed,
+      gatewayKeysLeft: keysLeft.map(({ keyName, hint }) => ({
+        keyName,
+        ...(hint === undefined ? {} : { hint }),
+      })),
+    } satisfies AgentdWorkspaceActionResult;
   });
 
   /** The confirmed routes still to remove; `removed` are those the desktop app dropped. */
@@ -1386,8 +1554,9 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   });
 
   /**
-   * Removed workspaces whose host only My computers can end. `done`: the person, or the account's
-   * list, says it is gone; its saved route then goes as a confirmed one.
+   * Removed workspaces whose host only My computers can end, and Gateway keys only the API keys page
+   * can revoke. `done`: the person, or the account's list, says it is gone; a host's saved route
+   * then goes as a confirmed one, and the keys its record names stay listed.
    */
   const manualCleanup = Effect.fn("AgentdWorkspaceSessions.manualCleanup")(function* (
     done: ReadonlyArray<string>,
@@ -1411,6 +1580,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
                 add: [{ environmentId: record.environmentId, relayHostId: record.hostId }],
               }),
             );
+          yield* withRelay(updateGatewayKeysLeft({ add: gatewayKeysLeftOf(key, record) }));
           yield* withRelay(removeWorkspaceHost(key));
           return null;
         }),
@@ -1434,7 +1604,28 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
           : {}),
       });
     }
-    return { kind: "cleanup", workspaces } satisfies AgentdWorkspaceMachine;
+    const left = yield* withRelay(
+      updateGatewayKeysLeft({
+        revoked: done.flatMap((key) =>
+          key.startsWith(GATEWAY_KEY_DONE) ? [key.slice(GATEWAY_KEY_DONE.length)] : [],
+        ),
+      }),
+    ).pipe(Effect.result);
+    if (left._tag === "Failure") return relayFailure(left.failure);
+    const gatewayKeys = left.success.map((key) => ({
+      key: `${GATEWAY_KEY_DONE}${key.id}`,
+      name: key.workspace,
+      keyName: key.keyName,
+      ...(key.hint === undefined ? {} : { hint: key.hint }),
+      ...(key.accountEmail && key.tenantId
+        ? { account: { id: `${key.tenantId}:${key.accountEmail}`, consoleUrl: key.consoleUrl } }
+        : {}),
+    }));
+    return {
+      kind: "cleanup",
+      workspaces,
+      ...(gatewayKeys.length === 0 ? {} : { gatewayKeys }),
+    } satisfies AgentdWorkspaceMachine;
   });
 
   // Revocations a restart cut short go on from where they were. A record that can't be read yet

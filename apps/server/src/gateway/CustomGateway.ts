@@ -101,7 +101,7 @@ function readGatewayUrl(raw: string): string | null {
   }
 }
 
-const ALL_AGENTS = ["claude", "codex", "opencode", "pi"] as const;
+const ALL_AGENTS = ["claude", "codex", "opencode", "pi", "antigravity"] as const;
 
 const agentsOf = (instances: Record<string, unknown>, id: string) => {
   const ids = customGatewayInstanceIds(id);

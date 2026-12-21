@@ -22,7 +22,7 @@ import {
 } from "../../lib/agentdState";
 import { ensureLocalApi } from "../../localApi";
 import { useQuietThreadProjection } from "../../state/entities";
-import { deriveThreadPendingBackgroundTasks } from "../ChatView.logic";
+import { deriveThreadPendingBackgroundTasks } from "@t3tools/client-runtime/state/thread-execution";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./threadDetailsPanelStyles";

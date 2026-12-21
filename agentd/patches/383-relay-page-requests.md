@@ -20,7 +20,7 @@ or any other active type for a frame, goes as a `data:` URL. A `data:` document 
 origin, in the frame and in a tab. A page over 32 MB is not shown through the relay.
 
 The asset URLs are already signed grants, so nothing else is needed for authorization. The relay
-host forwards them to the server on loopback (`loopbackForward.ts`), where the grant is checked as
+host forwards them to the server on loopback (`loopbackForward.ts`), where the grant is checked as. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 on a direct connection.
 
 A Service Worker could catch these requests without changing each element. It was not used: it
@@ -39,15 +39,15 @@ browser" links, and the small app and tool icons, which fall back to a generic i
 
 - `apps/web/src/components/media/AttachmentImage.tsx`: shows a relay address through the hook
   (chat image attachments, the expanded image viewer, file preview images).
-- `apps/web/src/components/chat/ChatMarkdownMedia.tsx`: markdown images, the same way.
-- `apps/web/src/components/media/MediaVideoPlayer.tsx`: video, fetched only once the player would
+- `apps/web/src/components/chat/ChatMarkdownMedia.tsx`: markdown images, the same way. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/media/MediaVideoPlayer.tsx`: video, fetched only once the player would. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   load it.
-- `apps/web/src/components/files/AudioPreview.tsx`: both audio players.
-- `apps/web/src/components/files/BrowserDocumentFrame.tsx`: visual replies, HTML file previews and
+- `apps/web/src/components/files/AudioPreview.tsx`: both audio players. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/components/files/BrowserDocumentFrame.tsx`: visual replies, HTML file previews and. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
   the native PDF frame; a next revision still loading is not shown as a blank page.
 - `apps/web/src/assets/assetFileDownload.ts`, `apps/web/src/components/files/readBinaryPreview.ts`,
-  `readBoundedDocument.ts`, `FontViewer.tsx`, `OfficeViewer.tsx`, `OpenXmlOfficeViewer.tsx`,
-  `LargeTextViewer.tsx`, `AttachmentFilePreview.tsx`, `FilePreviewPanel.tsx`,
-  `apps/web/src/components/media/mediaContent.ts`, `apps/web/src/components/ChatView.logic.ts`,
-  `apps/web/src/components/chat/useComposerContextImport.ts`: read assets with `relayFetch`.
-- `apps/web/src/assets/projectFaviconCache.ts`: project icons load with `relayFetch`.
+  `readBoundedDocument.ts`, `FontViewer.tsx`, `OfficeViewer.tsx`, `OpenXmlOfficeViewer.tsx`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `LargeTextViewer.tsx`, `AttachmentFilePreview.tsx`, `FilePreviewPanel.tsx`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `apps/web/src/components/media/mediaContent.ts`, `apps/web/src/components/ChatView.logic.ts`, See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+  `apps/web/src/components/chat/useComposerContextImport.ts`: read assets with `relayFetch`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/assets/projectFaviconCache.ts`: project icons load with `relayFetch`. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.

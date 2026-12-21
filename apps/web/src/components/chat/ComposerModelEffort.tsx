@@ -4,16 +4,17 @@ import {
   isReasoningControl,
   providerOptionDescription,
   selectableProviderOptionChoices,
+  serviceTierSpeed,
 } from "@t3tools/client-runtime/model-traits";
 import type { ProviderBillingRoute } from "@t3tools/client-runtime/providerSubProviders";
 import type { EnvironmentId, ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
-import { msg, type Msg, useGT, useMessages } from "gt-react";
+import { mSource, msg, type Msg, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, WorkflowIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import {
   Menu,
@@ -121,7 +122,7 @@ export function describeComposerEffort(
   traits: TraitsSelectionInput | null,
   effortDisplay: EffortDisplay,
   size: ComposerControlSize,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { suffix: ReactNode; detail: string | null } {
   if (!traits) return { suffix: null, detail: null };
   const visibility = getTraitsSectionVisibility({ ...traits, resolve });
@@ -185,7 +186,6 @@ export function describeComposerEffort(
               modelSelection,
               traits.reportedModelSelection,
             ) ?? (reasoning.id === "thinking" ? reasoning.label : null));
-  const fast = display.speedLabel === "Fast" || display.speedLabel === "Ultrafast";
   // Agent options such as modes live in the picker; the trigger adds only the context window.
   const contextWindow =
     visibility.contextWindowDescriptor &&
@@ -194,7 +194,7 @@ export function describeComposerEffort(
       modelSelection,
       traits.reportedModelSelection,
     );
-  if (!word && !glyph && !fast && !display.ultracode && !contextWindow)
+  if (!word && !glyph && !display.speedIcon && !display.ultracode && !contextWindow)
     return { suffix: null, detail: display.label };
   return {
     detail: display.label,
@@ -213,7 +213,7 @@ export function describeComposerEffort(
         ) : glyph ? (
           <EffortGlyph count={glyph.count} filled={glyph.filled} size={size} />
         ) : null}
-        {fast ? <FastBolt ultra={display.speedLabel === "Ultrafast"} /> : null}
+        {display.speedIcon ? <FastBolt ultra={display.speedIcon === "ultrafast"} /> : null}
         {display.ultracode ? (
           <WorkflowIcon aria-hidden="true" data-composer-control-icon className="size-3" />
         ) : null}
@@ -447,16 +447,12 @@ function SpeedControl(props: {
     const choices = selectableProviderOptionChoices(speedSelect);
     if (choices.length > 2) {
       const value = traits.selectValue(speedSelect);
-      const speed = choices.find((choice) => choice.id === value)?.label;
+      const speed = serviceTierSpeed(choices.find((choice) => choice.id === value));
       return (
         <OptionMenuChip
           descriptor={speedSelect}
           traits={traits}
-          icon={
-            speed === "Fast" || speed === "Ultrafast" ? (
-              <FastBolt ultra={speed === "Ultrafast"} />
-            ) : null
-          }
+          icon={speed ? <FastBolt ultra={speed === "ultrafast"} /> : null}
         />
       );
     }
@@ -467,7 +463,7 @@ function SpeedControl(props: {
       <OptionToggle
         pressed={traits.selectValue(speedSelect) === fast.id}
         label={fast.label}
-        icon={<FastBolt ultra={fast.label === "Ultrafast"} />}
+        icon={<FastBolt ultra={serviceTierSpeed(fast) === "ultrafast"} />}
         description={fast.description ?? speedDescription(fast.label, props.billingRoute, gt)}
         onPressedChange={(pressed) =>
           traits.changeSelect(speedSelect, pressed ? fast.id : standard.id)

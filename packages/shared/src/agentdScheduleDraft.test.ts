@@ -142,6 +142,10 @@ describe("agentdScheduleDraftFromToolItem", () => {
       expect(agentdScheduleDraftFromToolItem({ toolName, input, output: raw })).toEqual(CARD);
       const wire = compactDynamicToolOutput(raw, toolName);
       expect(agentdScheduleDraftFromToolItem({ toolName, input, output: wire })).toEqual(CARD);
+      // Output the server stored compacted is compacted again when it is read back.
+      const again = compactDynamicToolOutput(wire, toolName);
+      expect(again).toEqual(wire);
+      expect(agentdScheduleDraftFromToolItem({ toolName, input, output: again })).toEqual(CARD);
     }
   });
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the release workflow's PowerShell signature gate against fixture files.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the release workflow's PowerShell signature gate against fixture files.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

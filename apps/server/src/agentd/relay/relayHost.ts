@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off globalDate:off globalRandom:off - socket callbacks outside Effect; relayHostLayer.ts owns the lifetime.
+// oxlint-disable effecttsgo/global-timers, effecttsgo/global-date, effecttsgo/global-random -- socket callbacks outside Effect; relayHostLayer.ts owns the lifetime.
 import { Multiplexer, type MuxStream } from "@t3tools/relay-session/mux";
 import {
   RELAY_ACCOUNT_SESSION_PATH,

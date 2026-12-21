@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the test serves a real TLS gateway and writes a CA file the child process reads.
+// oxlint-disable effecttsgo/node-builtin-import -- the test serves a real TLS gateway and writes a CA file the child process reads.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeHttps from "node:https";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Runs the release workflow's notes script against fixture notes files.
+// oxlint-disable effecttsgo/node-builtin-import -- Runs the release workflow's notes script against fixture notes files.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

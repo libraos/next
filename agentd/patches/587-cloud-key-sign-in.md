@@ -12,15 +12,15 @@ Ours (no upstream counterpart):
 
 Upstream files:
 
-- `apps/web/src/i18n/translations/de.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/en.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/es.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/fr.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/ja.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/ko.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/pt-BR.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/ru.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/sv.json` adds the Turn on Cloud Workers text.
-- `apps/web/src/i18n/translations/zh.json` adds the Turn on Cloud Workers text.
+- `apps/web/src/i18n/translations/de.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/en.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/es.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/fr.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ja.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ko.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/pt-BR.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/ru.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/sv.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
+- `apps/web/src/i18n/translations/zh.json` adds the Turn on Cloud Workers text. See [the December 20 sync](sync-2026-12-20.md) for the updated implementation.
 
 Not done here: Next's own sign-out does not revoke the device's cloud key. Console's `DELETE /v1/cloud-keys/{id}` takes only a token of the device session that made the key, and sign-out signs in afresh (a new session), so the call would answer 404. Signing the device out on Console's LibraOS Next page revokes it.
