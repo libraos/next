@@ -336,12 +336,12 @@ export function execFailureOf(
       `LibraOS Engine couldn’t reach workspace ${name}. Connect again in a minute; if it fails again, stop and wake the workspace.`,
     );
   }
-  if (/has no t3 release source/.test(text))
+  if (/has no (?:LibraOS Next|t3) release source/.test(text))
     return fault(
       "failed",
       `This LibraOS Next build has no server release to install in workspace ${name}. Use a released LibraOS Next, or set ${CLI_RELEASE_BASE_URL_ENV} to a release mirror and restart LibraOS Next, then connect again.`,
     );
-  if (/Could not download t3 |needs curl or wget|t3-archive-needed:/.test(text))
+  if (/Could not download (?:LibraOS Next|t3) |needs curl or wget|t3-archive-needed:/.test(text))
     return fault(
       "failed",
       `Workspace ${name} couldn’t download the LibraOS Next server. Check that the workspace can reach the internet, then connect again.`,

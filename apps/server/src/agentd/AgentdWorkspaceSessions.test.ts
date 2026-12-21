@@ -343,7 +343,7 @@ process.stdin.on("end", () => {
     process.exit(0);
   }
   if (scenario === "mismatch" && stdin.includes("T3_ARCHIVE_VERSION=")) {
-    process.stderr.write("Checksum mismatch for t3-0.7.2-linux-x64.tar.gz: it is not the archive this app was built with, so it was not unpacked.\\n");
+    process.stderr.write("Checksum mismatch for libraos-next-0.7.2-linux-x64.tar.gz: it is not the archive this app was built with, so it was not unpacked.\\n");
     process.exit(1);
   }
   // The inside server's identity: env-ws and HOSTKEY, or what a test (a copied home) wrote.

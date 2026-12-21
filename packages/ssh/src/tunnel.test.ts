@@ -141,14 +141,14 @@ describe("ssh tunnel scripts", () => {
       system: "Darwin",
       machine: "x86_64",
       releaseBaseUrl: MIRROR,
-      refusal: "has no t3 release archive.",
+      refusal: "has no LibraOS Next release archive.",
     },
     {
       host: "Darwin arm64 without a release source",
       system: "Darwin",
       machine: "arm64",
       releaseBaseUrl: null,
-      refusal: "This build has no t3 release source",
+      refusal: "This build has no LibraOS Next release source",
     },
     {
       host: "Darwin arm64",
@@ -267,7 +267,7 @@ describe("ssh tunnel scripts", () => {
           assert.equal(result.stdout, "host t3 serve\n");
         } else {
           assert.notEqual(result.status, 0);
-          assert.include(result.stderr, "has no t3 release archive.");
+          assert.include(result.stderr, "has no LibraOS Next release archive.");
         }
       } finally {
         NodeFS.rmSync(root, { recursive: true, force: true });
@@ -1847,7 +1847,7 @@ describe("SSH launch during desktop update", () => {
         assert.equal(result.status, 1);
         assert.equal(result.now, expectedNow);
         assert.isTrue(result.breakLockExists);
-        assert.include(result.stderr, "A T3 server launch stopped while recovering");
+        assert.include(result.stderr, "A LibraOS Next server launch stopped while recovering");
         assert.include(result.stderr, ".launch.lock.break");
       }),
   );

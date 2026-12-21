@@ -68,7 +68,7 @@ export function cliArchiveChecksumsFor(
 }
 
 export function cliArchiveFileName(version: string, platformKey: CliArchivePlatformKey): string {
-  return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
+  return `libraos-next-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
 /** The release mirror's root without a trailing slash, or "" when none is configured. */

@@ -20,7 +20,7 @@ import { SshLaunchError } from "./errors.ts";
 import * as SshTunnel from "./tunnel.ts";
 
 const VERSION = "1.2.3";
-const ARCHIVE_NAME = `t3-${VERSION}-linux-x64.tar.gz`;
+const ARCHIVE_NAME = `libraos-next-${VERSION}-linux-x64.tar.gz`;
 const MIRROR = "https://mirror-user:mirror-secret@mirror.example/t3";
 const HOST_PATH = process.env.PATH ?? "";
 
@@ -29,7 +29,7 @@ function makeArchive(
   root: string,
   engine: boolean,
 ): { readonly path: string; readonly sha256: string } {
-  const stem = NodePath.join(root, "stage", `t3-${VERSION}-linux-x64`);
+  const stem = NodePath.join(root, "stage", `libraos-next-${VERSION}-linux-x64`);
   NodeFS.mkdirSync(stem, { recursive: true });
   NodeFS.writeFileSync(
     NodePath.join(stem, "t3"),
@@ -48,7 +48,7 @@ function makeArchive(
     path,
     "-C",
     NodePath.join(root, "stage"),
-    `t3-${VERSION}-linux-x64`,
+    `libraos-next-${VERSION}-linux-x64`,
   ]);
   const sha256 = NodeCrypto.createHash("sha256").update(NodeFS.readFileSync(path)).digest("hex");
   return { path, sha256 };
@@ -218,7 +218,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("ssh host archi
         "--version",
       );
       assert.notEqual(result.status, 0);
-      assert.include(result.stderr, "This build has no t3 release source");
+      assert.include(result.stderr, "This build has no LibraOS Next release source");
       assert.notInclude(result.stderr, "t3-archive-needed");
       assert.equal(curlLog(host), "");
     } finally {
@@ -378,7 +378,7 @@ function uploadRig(served: Uint8Array | null, options?: { readonly redirect?: bo
       if (args.includes(".upload-")) return processHandle(0, "", "");
       launches += 1;
       return launches === 1
-        ? processHandle(1, "", "Could not download t3\nt3-archive-needed: linux-x64\n")
+        ? processHandle(1, "", "Could not download LibraOS Next\nt3-archive-needed: linux-x64\n")
         : processHandle(0, '{"remotePort":3774}\n', "");
     }),
   );

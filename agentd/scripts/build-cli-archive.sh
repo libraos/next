@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the server archive the app installs on an SSH host (#500):
-#   release-cli/t3-<version>-<os>-<arch>.tar.gz
+#   release-cli/libraos-next-<version>-<os>-<arch>.tar.gz
 # with the t3 single executable, its web client, the resource monitor and the LibraOS Engine
 # (engine/libraos-engine, which the host launcher names as AGENTD_BIN). <version> is the desktop
 # app's (apps/desktop/package.json): an app installs the archive of its own version, checked
@@ -98,11 +98,11 @@ node scripts/build-cli-archive.ts --platform "$platform" --arch "$arch" --versio
   --resource-monitor-dir "$monitor_dir" --engine "$engine" --output-dir release-cli \
   ${extra[@]+"${extra[@]}"}
 
-archive=release-cli/t3-$version-$key.tar.gz
+archive=release-cli/libraos-next-$version-$key.tar.gz
 test -s "$archive" || { echo "$0: $archive was not written" >&2; ls -l release-cli >&2; exit 1; }
 # The archive carries the engine where the launcher looks for it: byte for byte the release's on
 # Linux; on macOS signed again with the archive's identity, so only its presence is checked.
-packed=$(tar -xzOf "$archive" "t3-$version-$key/engine/libraos-engine" | {
+packed=$(tar -xzOf "$archive" "libraos-next-$version-$key/engine/libraos-engine" | {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi
 } | cut -d' ' -f1)
 if [ "$platform" = linux ] && [ "$packed" != "$actual" ]; then
@@ -113,4 +113,4 @@ node scripts/smoke-cli-archive.ts --archive "$archive" --expect-version "v$versi
 if [ ${#extra[@]} -gt 0 ]; then
   node scripts/build-cli-archive.ts await-notarization --submission-file "$submission"
 fi
-(cd release-cli && { sha256sum "t3-$version-$key.tar.gz" 2>/dev/null || shasum -a 256 "t3-$version-$key.tar.gz"; })
+(cd release-cli && { sha256sum "libraos-next-$version-$key.tar.gz" 2>/dev/null || shasum -a 256 "libraos-next-$version-$key.tar.gz"; })

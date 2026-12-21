@@ -3,8 +3,8 @@ import { describe, expect, it } from "@effect/vitest";
 import { execFailureOf, workspaceServerRelease } from "./agentdWorkspaceMachine.ts";
 
 const SUMS = [
-  `${"b".repeat(64)}  t3-0.7.2-linux-x64.tar.gz`,
-  `${"c".repeat(64)}  t3-0.7.1-linux-arm64.tar.gz`,
+  `${"b".repeat(64)}  libraos-next-0.7.2-linux-x64.tar.gz`,
+  `${"c".repeat(64)}  libraos-next-0.7.1-linux-arm64.tar.gz`,
 ].join("\n");
 
 describe("workspaceServerRelease", () => {
@@ -44,14 +44,19 @@ describe("execFailureOf", () => {
       execFailureOf(
         "dev",
         "launch",
-        failed("Could not download t3 0.7.2 from https://x.test.\nt3-archive-needed: linux-x64"),
+        failed(
+          "Could not download LibraOS Next 0.7.2 from https://x.test.\nt3-archive-needed: linux-x64",
+        ),
       ).message,
     ).toBe(
       "Workspace dev couldn’t download the LibraOS Next server. Check that the workspace can reach the internet, then connect again.",
     );
     expect(
-      execFailureOf("dev", "launch", failed("This build has no t3 release source, so it cannot"))
-        .message,
+      execFailureOf(
+        "dev",
+        "launch",
+        failed("This build has no LibraOS Next release source, so it cannot"),
+      ).message,
     ).toContain("T3CODE_RELEASE_BASE_URL");
     expect(
       execFailureOf(

@@ -1,6 +1,6 @@
 name: Server archives
 
-# The archives the app installs on an SSH host (#500): t3-<version>-<os>-<arch>.tar.gz for
+# The archives the app installs on an SSH host (#500): libraos-next-<version>-<os>-<arch>.tar.gz for
 # linux-x64, linux-arm64 and darwin-arm64, each with the LibraOS Engine inside. release.yml calls
 # this before it builds the installers, so every installer carries the SHA-256 of the archives
 # of its own version. workflow_dispatch, and a pull request that changes how the archives are
@@ -87,7 +87,7 @@ jobs:
         run: |
           set -euo pipefail
           extracted=$(mktemp -d "$RUNNER_TEMP/cli-old-glibc.XXXXXX")
-          tar -xzf release-cli/t3-*.tar.gz -C "$extracted" --strip-components=1
+          tar -xzf release-cli/libraos-next-*.tar.gz -C "$extracted" --strip-components=1
           docker run --rm -v "$extracted:/t3:ro" almalinux:8 sh -euc '
             /t3/t3 --version
             timeout 10 /t3/resource-monitor/linux-${{ matrix.arch }}/t3-resource-monitor </dev/null |
@@ -106,7 +106,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-linux-${{ matrix.arch }}
-          path: release-cli/t3-*.tar.gz
+          path: release-cli/libraos-next-*.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -173,7 +173,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cli-mac-arm64
-          path: release-cli/t3-*.tar.gz
+          path: release-cli/libraos-next-*.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -203,13 +203,13 @@ jobs:
           version=${INPUT_VERSION:-$(node -p 'require("./apps/desktop/package.json").version')}
           cd release-cli
           for key in linux-x64 linux-arm64 darwin-arm64; do
-            test -s "t3-$version-$key.tar.gz" || { echo "::error::missing t3-$version-$key.tar.gz"; ls -l; exit 1; }
+            test -s "libraos-next-$version-$key.tar.gz" || { echo "::error::missing libraos-next-$version-$key.tar.gz"; ls -l; exit 1; }
           done
           test "$(ls | wc -l)" -eq 3 || { echo "::error::unexpected files"; ls -l; exit 1; }
-          sha256sum t3-* > ../cli-SHA256SUMS
+          sha256sum libraos-next-* > ../cli-SHA256SUMS
           # Three lines of 64 hex digits, two spaces and the archive's name: what the app parses.
           for key in linux-x64 linux-arm64 darwin-arm64; do
-            grep -Eq "^[0-9a-f]{64}  t3-$version-$key\.tar\.gz\$" ../cli-SHA256SUMS ||
+            grep -Eq "^[0-9a-f]{64}  libraos-next-$version-$key\.tar\.gz\$" ../cli-SHA256SUMS ||
               { echo "::error::no checksum line for $key"; cat ../cli-SHA256SUMS; exit 1; }
           done
           test "$(wc -l < ../cli-SHA256SUMS)" -eq 3
