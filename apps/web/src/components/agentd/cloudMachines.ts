@@ -1,10 +1,10 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom } from "effect/reactivity";
-import { msg, onLocaleChange } from "gt-react";
+import { msg } from "gt-react";
 
 import { environmentCatalog } from "~/connection/catalog";
-import { m } from "~/i18n/messages";
+import { m, onMessagesChange } from "~/i18n/messages";
 import {
   readLocalStorageValue,
   subscribeLocalStorageKey,
@@ -87,7 +87,7 @@ export const cloudMachinesAtom = Atom.make((get) => {
 
 /** What every view of the environments reads, so each names a Cloud workspace the same way. */
 export const labelledCatalogValueAtom = Atom.make((get) => {
-  get.addFinalizer(onLocaleChange(() => get.refreshSelf()));
+  get.addFinalizer(onMessagesChange(() => get.refreshSelf()));
   return withCloudLabels(
     get(environmentCatalog.catalogValueAtom),
     get(cloudMachinesAtom),
