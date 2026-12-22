@@ -27,7 +27,7 @@ import { AgentdBridge } from "./AgentdBridge.ts";
 import { gatewayOriginOf } from "./agentdWorkspaces.ts";
 
 /** Present while this server is a workspace's on its own gateway; names the gateway when known. */
-export const workspaceModelGatewayFile = (path: Path.Path, stateDir: string) =>
+const workspaceModelGatewayFile = (path: Path.Path, stateDir: string) =>
   path.join(stateDir, "agentd", "workspace-model-gateway");
 
 /** Engine's file for the workspace's key inside, under the home folder. */
@@ -260,7 +260,7 @@ export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
 });
 
 /** One setting of Engine's, as `config get` prints it (a JSON string, or the bare value). */
-export function engineSetting(stdout: string): string | null {
+function engineSetting(stdout: string): string | null {
   const text = stdout.trim();
   let value: unknown = text;
   try {

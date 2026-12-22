@@ -591,7 +591,7 @@ const splitFor = (enterprise: boolean): AgentSplit =>
  * A custom gateway's models for each agent, by the agents the gateway holds them to. A gateway
  * that said nothing gives Antigravity none, so it keeps agy's own list.
  */
-export const customGatewaySplit =
+const customGatewaySplit =
   (modelAgents: CustomGatewaySetting["modelAgents"]): AgentSplit =>
   (models, agent) =>
     modelAgents === undefined
