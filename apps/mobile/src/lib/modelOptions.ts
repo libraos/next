@@ -15,6 +15,7 @@ import type {
   ServerConfig as T3ServerConfig,
 } from "@t3tools/contracts";
 import {
+  ANTIGRAVITY_DEFAULT_MODEL,
   isEndpointDecidedModel,
   listsGatewayCatalog,
   libraosEnterpriseAgent,
@@ -199,7 +200,12 @@ function isDroppedGatewayModel(
     (listsGatewayCatalog(selection.instanceId) ||
       provider.auth.endpoint === libraosGatewayOrigin() ||
       isEndpointDecidedModel(provider.auth, selection.model)) &&
-    !provider.models.some((model) => model.slug === selection.model)
+    !provider.models.some(
+      (model) =>
+        model.slug === selection.model ||
+        // A gateway's Antigravity names its default model by agy's alias too.
+        (selection.model === ANTIGRAVITY_DEFAULT_MODEL && model.aliases?.includes(selection.model)),
+    )
   );
 }
 

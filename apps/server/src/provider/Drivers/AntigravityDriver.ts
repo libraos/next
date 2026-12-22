@@ -2,6 +2,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   AntigravitySettings,
+  listsGatewayCatalog,
   ProviderDriverKind,
   type ProviderInstallState,
   ProviderSetupError,
@@ -20,6 +21,7 @@ import {
 } from "@t3tools/provider-core/server/maintenanceResolver";
 import type { ProviderMaintenanceManagedAction } from "@t3tools/provider-core/server/maintenance";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
+import { readCustomModelEntries } from "@t3tools/shared/model";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   NodeRuntimeUnavailableError,
@@ -1122,6 +1124,10 @@ export const AntigravityDriver: ProviderDriver<
     );
     const provider = yield* makeAntigravityProvider(settings, {
       environment: processEnvironment,
+      // A custom gateway's Antigravity lists the Gemini models the gateway serves.
+      ...(listsGatewayCatalog(instanceId)
+        ? { gatewayModels: readCustomModelEntries(settings.customModels) }
+        : {}),
       stampIdentity: classifyModels,
       resolveMaintenance,
       canInstall: installation.supported && settings.binaryPath.trim() === "",

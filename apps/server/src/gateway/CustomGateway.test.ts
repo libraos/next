@@ -29,7 +29,7 @@ const instance = (settings: ServerSettings, id: string) =>
 
 function setup(
   /** An Error is what fetch throws when the request fails before any answer. */
-  answer: () => Response | Error,
+  answer: (url: string) => Response | Error,
   options: {
     /** Settings beside the user's own agents; the startup backfill then waits for the test. */
     readonly before?: Pick<ServerSettings, "customGateways" | "providerInstances">;
@@ -48,7 +48,7 @@ function setup(
   const http = HttpClient.make((request) =>
     Effect.suspend(() => {
       asked.push({ url: request.url, authorization: request.headers.authorization });
-      const answered = answer();
+      const answered = answer(request.url);
       return answered instanceof Error
         ? Effect.fail(
             new HttpClientError.HttpClientError({
@@ -209,13 +209,16 @@ it.effect("add names the gateway after its url's host", () => {
     assert.strictEqual(result.kind, "added");
     if (result.kind !== "added") return;
     assert.deepInclude(result.gateway, { name: HOST, url: URL, hasKey: true, modelCount: 1 });
-    assert.deepStrictEqual(asked, [{ url: `${URL}/v1/models`, authorization: "Bearer k1" }]);
+    assert.deepStrictEqual(asked, [
+      { url: `${URL}/v1/models`, authorization: "Bearer k1" },
+      { url: `${URL}/v1/coding-agents`, authorization: "Bearer k1" },
+    ]);
     const id = result.gateway.id;
     assert.match(id, /^[a-z0-9]{8}$/);
     assert.strictEqual(new TextDecoder().decode(secrets.get(`custom-gateway-key-${id}`)), "k1");
     const settings = yield* (yield* ServerSettingsService).getSettings;
     assert.deepStrictEqual(settings.customGateways, [
-      { id, name: HOST, url: URL, format: "openai" },
+      { id, name: HOST, url: URL, format: "openai", modelAgents: {} },
     ]);
     const instances = Object.keys(settings.providerInstances);
     assert.include(instances, `gw-${id}-codex`);
@@ -268,7 +271,12 @@ it.effect("adding both formats reads one model list and saves one gateway with f
       "pi",
       "antigravity",
     ]);
-    assert.deepStrictEqual(asked, [{ url: `${URL}/v1/models`, authorization: "Bearer k1" }]);
+    // An endpoint without a coding agents read or a Gemini list gives every agent every model.
+    assert.deepStrictEqual(asked, [
+      { url: `${URL}/v1/models`, authorization: "Bearer k1" },
+      { url: `${URL}/v1/coding-agents`, authorization: "Bearer k1" },
+      { url: `${URL}/v1beta/models`, authorization: undefined },
+    ]);
     assert.deepStrictEqual(yield* gateways.list, { gateways: [result.gateway] });
     const settings = yield* ServerSettingsService;
     const antigravity = instance(
@@ -284,6 +292,75 @@ it.effect("adding both formats reads one model list and saves one gateway with f
     yield* gateways.remove(result.gateway.id);
     assert.isUndefined(
       instance(yield* settings.getSettings, `gw-${result.gateway.id}-antigravity`),
+    );
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a Computing Gateway's models reach only the agents it lets use them", () => {
+  const chat = { "/v1/chat/completions": "yes", "/v1/messages": "yes" };
+  const held = (model: string, agents: ReadonlyArray<string>) => ({
+    model,
+    subscription_login: agents.length > 0 ? "yes" : "no",
+    subscription_held_to: agents,
+    coding_agent_rule: "no",
+    coding_agent_rule_held_to: [],
+  });
+  const { layer } = setup((url) =>
+    url.endsWith("/v1/models")
+      ? Response.json({
+          data: [
+            { id: "acme/coder-35b", type: "chat", endpoints: chat },
+            { id: "acme/embedding-8b", type: "chat", endpoints: chat },
+            { id: "claude-sonnet-9-1", type: "chat", endpoints: chat },
+            { id: "gpt-9.2-sol", type: "chat", endpoints: chat },
+            {
+              id: "gemini-9-flash",
+              type: "chat",
+              endpoints: {
+                "/v1/chat/completions": "no",
+                "/v1beta/models/{model}:generateContent": "yes",
+              },
+            },
+          ],
+        })
+      : url.endsWith("/v1/coding-agents")
+        ? Response.json({
+            coding_agent_rule: { enabled: false, setting_read: true },
+            models: [
+              held("acme/coder-35b", []),
+              held("claude-sonnet-9-1", ["claude_code"]),
+              held("gpt-9.2-sol", ["codex"]),
+            ],
+          })
+        : new Response("not found", { status: 404 }),
+  );
+  return Effect.gen(function* () {
+    const gateways = yield* CustomGateway.CustomGateway;
+    const result = yield* gateways.add({ url: URL, format: "both", key: "k1", name: "GW" });
+    if (result.kind !== "added") return assert.fail(result.message);
+    const id = result.gateway.id;
+    assert.deepStrictEqual(result.gateway.mediaModels, [
+      { id: "acme/embedding-8b", kind: "other" },
+    ]);
+    const settings = yield* (yield* ServerSettingsService).getSettings;
+    assert.deepStrictEqual(settings.customGateways[0]?.modelAgents, {
+      "claude-sonnet-9-1": ["claude"],
+      "gpt-9.2-sol": ["codex"],
+      "gemini-9-flash": ["antigravity"],
+    });
+    const slugs = (agent: string) =>
+      (
+        instance(settings, `gw-${id}-${agent}`)?.config as
+          | { customModels?: ReadonlyArray<{ slug: string }> }
+          | undefined
+      )?.customModels?.map((model) => model.slug);
+    assert.deepStrictEqual(slugs("claude"), ["acme/coder-35b", "claude-sonnet-9-1"]);
+    assert.deepStrictEqual(slugs("codex"), ["acme/coder-35b", "gpt-9.2-sol"]);
+    assert.deepStrictEqual(slugs("antigravity"), ["gemini-9-flash"]);
+    // The list keeps every model its agents share among them.
+    assert.sameMembers(
+      [...(yield* gateways.list).gateways[0]!.models],
+      ["acme/coder-35b", "claude-sonnet-9-1", "gpt-9.2-sol", "gemini-9-flash"],
     );
   }).pipe(Effect.provide(layer));
 });

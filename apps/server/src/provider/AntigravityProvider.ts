@@ -271,6 +271,8 @@ interface AntigravityProviderOptions {
   readonly rememberRuntimeModes?: (modes: ReadonlyArray<RuntimeMode>) => Effect.Effect<void>;
   /** Last saved values, because passive health checks do not open an ACP session to observe slash commands or unversioned overrides. */
   readonly rememberedMetadata?: Pick<ServerProvider, "version" | "slashCommands">;
+  /** A gateway's Gemini models: listed whatever agy lists, and the gateway's key counts as connected. */
+  readonly gatewayModels?: ReadonlyArray<{ readonly slug: string; readonly name?: string }>;
 }
 
 const RUNTIME_MODES_WITHOUT_AUTO = [
@@ -302,6 +304,26 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
   const authUncheckedMessage = usesCredentials
     ? `Antigravity is installed. Connect with ${options.auth.label} to load models.`
     : AUTH_UNCHECKED_MESSAGE;
+  const gatewayModels = options.gatewayModels?.length ? options.gatewayModels : undefined;
+  const listedModels = (
+    session: ReadonlyArray<ServerProviderModel>,
+  ): ReadonlyArray<ServerProviderModel> => {
+    if (gatewayModels === undefined) return session;
+    const models = gatewayModels.map(
+      (model): ServerProviderModel =>
+        session.find((entry) => entry.slug === model.slug) ?? {
+          slug: model.slug,
+          name: model.name ?? model.slug,
+          isCustom: false,
+          capabilities: EMPTY_MODEL_CAPABILITIES,
+        },
+    );
+    if (models.some((model) => model.isDefault)) return models;
+    const [first, ...rest] = models;
+    return first
+      ? [{ ...first, isDefault: true, aliases: [ANTIGRAVITY_DEFAULT_MODEL] }, ...rest]
+      : [];
+  };
   const checkedAt = DateTime.formatIso(yield* DateTime.now);
   const initialDraft = {
     ...buildServerProvider({
@@ -312,13 +334,16 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
       },
       enabled: settings.enabled,
       checkedAt,
-      models: [],
+      models: listedModels([]),
       slashCommands: options.rememberedMetadata?.slashCommands ?? [],
       probe: {
         installed: false,
         version: options.rememberedMetadata?.version ?? null,
         status: "warning",
-        auth: { status: "unknown", ...(options.auth ? { type: options.auth.type } : {}) },
+        auth:
+          gatewayModels && options.auth
+            ? { status: "authenticated", type: options.auth.type, label: options.auth.label }
+            : { status: "unknown", ...(options.auth ? { type: options.auth.type } : {}) },
         message: settings.enabled
           ? "Checking Antigravity availability."
           : "Antigravity is disabled in LibraOS Next settings.",
@@ -538,7 +563,9 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
                 workspaceSnapshots: [],
                 supportsTextGeneration: false,
               }
-            : {}),
+            : draft.models.length === 0
+              ? { models: listedModels([]) }
+              : {}),
           ...(initialized !== undefined
             ? {
                 supportsTextGeneration:
@@ -656,11 +683,13 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
             ...(email && !draft.usageLimits?.needsUsageAccess ? { email } : {}),
           },
           checkedAt: updatedAt,
-          models: buildAntigravityModelsFromSession(started.sessionSetupResult, thinkingLevels, {
-            defaultModel: defaultModelSlug,
-            authoritative,
-            supportsAudioInput,
-          }),
+          models: listedModels(
+            buildAntigravityModelsFromSession(started.sessionSetupResult, thinkingLevels, {
+              defaultModel: defaultModelSlug,
+              authoritative,
+              supportsAudioInput,
+            }),
+          ),
           supportedRuntimeModes,
           supportsTextGeneration,
           ...(isOtherAccount(draft, email) ? { usageLimits: undefined } : {}),
@@ -724,11 +753,13 @@ export const makeAntigravityProvider = Effect.fn("makeAntigravityProvider")(func
     observeThinkingLevels(configOptions, authoritative);
     yield* SubscriptionRef.updateSome(metadata, (state) => {
       if (state.draft.auth.status !== "authenticated") return Option.none();
-      const models = buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
-        defaultModel: defaultModelSlug,
-        authoritative,
-        supportsAudioInput: state.supportsAudioInput,
-      });
+      const models = listedModels(
+        buildAntigravityModelsFromSession({ configOptions }, thinkingLevels, {
+          defaultModel: defaultModelSlug,
+          authoritative,
+          supportsAudioInput: state.supportsAudioInput,
+        }),
+      );
       if (Equal.equals(state.draft.models, models)) return Option.none();
       return Option.some({ ...state, draft: { ...state.draft, models } });
     });

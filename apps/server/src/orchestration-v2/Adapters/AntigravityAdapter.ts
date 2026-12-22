@@ -456,11 +456,13 @@ export function makeAntigravityAcpAdapterFlavor(
       modelSelection,
     }) {
       const defaultModel = yield* options.defaultModel;
+      const offered = options.models ? yield* options.models : undefined;
       return yield* applyAntigravityAcpModelSelection({
         runtime,
         model:
           modelSelection.model === ANTIGRAVITY_DEFAULT_MODEL ? undefined : modelSelection.model,
         defaultModel,
+        offered: offered?.map((model) => model.slug),
         mapError: (cause) => cause,
       });
     }),

@@ -8,6 +8,7 @@ import {
   type LibraosGatewayModel,
   type ProviderInstanceConfigMap,
   customGatewayAgentsOf,
+  customGatewayOffers,
   defaultGatewayName,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -22,7 +23,7 @@ import { FetchHttpClient, HttpClient } from "effect/http";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
-import { askModels } from "./gatewayKeyModels.ts";
+import { askCodingAgents, askGeminiModels, askModels } from "./gatewayKeyModels.ts";
 import { SystemCertificateRefresh } from "../agentd/systemCertificates.ts";
 import { GatewayMcpService } from "../agentd/GatewayMcp.ts";
 import {
@@ -31,6 +32,7 @@ import {
   extendCustomGatewayInstances,
   nextGatewayAccentColor,
   customGatewayKeySecret,
+  customGatewayModelAgents,
   customGatewayModels,
   customPiTarget,
   newCustomGatewayId,
@@ -114,8 +116,10 @@ function summarize(
   hasKey: boolean,
 ): CustomGatewaySummary {
   const models = (customGatewayModels(instances, gateway.id) ?? []).map((model) => model.id);
+  // Which agent offers a model shows in the agents' own lists.
+  const { modelAgents: _agents, ...setting } = gateway;
   return {
-    ...gateway,
+    ...setting,
     hasKey,
     agents: agentsOf(instances, gateway.id),
     modelCount: models.length,
@@ -131,6 +135,11 @@ const sameMedia = (
 ) => JSON.stringify(a ?? []) === JSON.stringify(b ?? []);
 
 const baseOf = (url: string) => `${url.replace(/\/v1$/, "")}/v1`;
+
+const sameAgents = (
+  a: CustomGatewaySetting["modelAgents"],
+  b: CustomGatewaySetting["modelAgents"],
+) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 function typedModels(ids: ReadonlyArray<string>): ReadonlyArray<LibraosGatewayModel> {
   const unique = new Set(ids.map((id) => id.trim()).filter((id) => id !== ""));
@@ -181,7 +190,11 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
     models: ReadonlyArray<LibraosGatewayModel>,
   ) =>
     withFiles(
-      writePiGatewayAgentDir(piDirOf(gateway.id), customPiTarget(gateway, hasKey), models),
+      writePiGatewayAgentDir(
+        piDirOf(gateway.id),
+        customPiTarget(gateway, hasKey),
+        models.filter((model) => customGatewayOffers(gateway.modelAgents, model.id, "pi")),
+      ),
     ).pipe(Effect.catch(storageFailure("write the Pi agent's model list")));
 
   /** Before the agents get `models`, so the Pi agent's next start already reads them. */
@@ -198,6 +211,34 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
     askModels({ base: baseOf(gateway.url), name: gateway.name, key }).pipe(
       Effect.provideService(HttpClient.HttpClient, http),
     );
+  /**
+   * The listed models with the agents each may be used from, where the gateway says (a Computing
+   * Gateway's coding agents and Gemini lists); none of it read, every model goes to every agent.
+   */
+  const readAgents = Effect.fn("CustomGateway.readAgents")(function* (
+    gateway: CustomGatewaySetting,
+    key: string | null,
+    listed: ReadonlyArray<LibraosGatewayModel>,
+    endpoints: ReadonlyMap<string, { readonly only: boolean }>,
+  ) {
+    const held = yield* askCodingAgents({ base: baseOf(gateway.url), key }).pipe(
+      Effect.provideService(HttpClient.HttpClient, http),
+    );
+    const gemini = new Map(endpoints);
+    let models = listed;
+    // A gateway whose list does not say which models Gemini's own API serves may list them there.
+    if (endpoints.size === 0 && customGatewayAgentsOf(gateway.format).includes("antigravity")) {
+      const origin = baseOf(gateway.url).replace(/\/v1$/, "");
+      const native = yield* askGeminiModels({ origin, key }).pipe(
+        Effect.provideService(HttpClient.HttpClient, http),
+      );
+      for (const id of native ?? []) gemini.set(id, { only: true });
+      const missing = (native ?? []).filter((id) => !listed.some((model) => model.id === id));
+      if (missing.length > 0) models = [...listed, ...missing.map((id) => ({ id }))];
+    }
+    // Empty when the gateway said nothing: a gateway saved without it predates this read.
+    return { models, modelAgents: customGatewayModelAgents(models, held, gemini) ?? {} };
+  });
   // A CA installed in the system store since the last read counts without a restart.
   const ask = Effect.fn("CustomGateway.ask")(function* (
     gateway: CustomGatewaySetting,
@@ -334,7 +375,7 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
             format: input.format,
           };
           let models: ReadonlyArray<LibraosGatewayModel>;
-          let gateway = base;
+          let gateway: CustomGatewaySetting = { ...base, modelAgents: {} };
           if (input.models !== undefined) {
             models = typedModels(input.models);
             if (models.length === 0) return yield* fail("Enter at least one model id.");
@@ -352,8 +393,10 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
                 message: `${base.name} lists no models.`,
               } satisfies CustomGatewayAddResult;
             }
-            models = answer.models;
-            if (answer.media.length > 0) gateway = { ...base, mediaModels: answer.media };
+            const read = yield* readAgents(base, key, answer.models, answer.gemini);
+            models = read.models;
+            if (answer.media.length > 0) gateway = { ...gateway, mediaModels: answer.media };
+            gateway = { ...gateway, modelAgents: read.modelAgents };
           }
           const ids = customGatewayInstanceIds(id);
           const withPi = agents.includes("pi");
@@ -415,12 +458,9 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
           return {
             kind: "added",
             gateway: {
-              ...gateway,
-              hasKey: key !== null,
+              ...summarize({}, gateway, key !== null),
               modelCount: models.length,
               models: models.map((model) => model.id),
-              hiddenModels: [],
-              mediaModels: gateway.mediaModels ?? [],
               agents,
             },
           } satisfies CustomGatewayAddResult;
@@ -527,20 +567,29 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
           // Ids typed because the list was unreadable stay until it can be read.
           if (answer.kind !== "models") return yield* fail(answer.message);
           if (answer.models.length === 0) return yield* fail(`${gateway.name} lists no models.`);
+          const read = yield* readAgents(gateway, key, answer.models, answer.gemini);
+          const updated = { ...gateway, modelAgents: read.modelAgents };
           const hidden = gateway.hiddenModels ?? [];
-          const offered = answer.models.filter((model) => !hidden.includes(model.id));
+          const offered = read.models.filter((model) => !hidden.includes(model.id));
           // Every listed model turned off would leave agents with nothing: offer the list again.
-          const models = offered.length > 0 ? offered : answer.models;
-          yield* syncPi(gateway, models);
+          const models = offered.length > 0 ? offered : read.models;
+          yield* syncPi(updated, models);
           yield* settings
-            .updateProviderInstances((current) => withCustomGateway(current, gateway, models))
+            .updateProviderInstances((current) => withCustomGateway(current, updated, models))
             .pipe(Effect.catch(storageFailure("update the gateway's agents")));
-          if (sameMedia(gateway.mediaModels, answer.media)) return;
+          if (
+            sameMedia(gateway.mediaModels, answer.media) &&
+            sameAgents(gateway.modelAgents, read.modelAgents)
+          ) {
+            return;
+          }
           const stored = (yield* readSettings).customGateways;
           yield* settings
             .updateSettings({
               customGateways: stored.map((entry) =>
-                entry.id === id ? { ...entry, mediaModels: answer.media } : entry,
+                entry.id === id
+                  ? { ...entry, mediaModels: answer.media, modelAgents: read.modelAgents }
+                  : entry,
               ),
             })
             .pipe(Effect.catch(storageFailure("save the gateway")));
@@ -602,8 +651,28 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
       Effect.withSpan("CustomGateway.backfillPi"),
     );
 
+  // Gateways added before their agents were read get their split once; one that cannot be read
+  // keeps its lists until a refresh.
+  const readAgentsOnce = withFiles(
+    Effect.gen(function* () {
+      const marker = path.join(stateDir, "pi-gateway", ".read-custom-gateway-agents");
+      if (yield* fs.exists(marker)) return;
+      for (const gateway of (yield* readSettings).customGateways) {
+        if (gateway.modelAgents !== undefined) continue;
+        yield* refreshModels(gateway.id).pipe(Effect.ignore({ log: true }));
+      }
+      yield* fs.makeDirectory(path.dirname(marker), { recursive: true, mode: 0o700 });
+      yield* fs.writeFileString(marker, "");
+    }),
+  ).pipe(
+    Effect.catch((cause) =>
+      Effect.logWarning("Custom gateway: could not read the gateways' agents", { cause }),
+    ),
+  );
+
   yield* settings.ready.pipe(
     Effect.andThen(backfillPi),
+    Effect.andThen(readAgentsOnce),
     Effect.catch((cause) =>
       Effect.logWarning("Custom gateway: startup backfill failed", { cause }),
     ),

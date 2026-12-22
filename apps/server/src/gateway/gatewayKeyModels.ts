@@ -1,4 +1,5 @@
 import {
+  type CustomGatewayAgent,
   type CustomGatewayMediaModel,
   type CustomModelSetting,
   libraosGatewayOrigin,
@@ -26,8 +27,11 @@ import {
   gatewayAgentModels,
   gatewayRefusal,
   isKeyRefusal,
+  parseCodingAgents,
   parseGatewayMediaModels,
   parseGatewayModels,
+  parseGeminiEndpoints,
+  parseGeminiModels,
 } from "./gatewaySetup.ts";
 import { certificateProblem } from "../agentd/systemCertificates.ts";
 import { isRelayToken, throughRelay } from "./relayRoute.ts";
@@ -40,6 +44,8 @@ export type GatewayModelsAnswer =
       readonly models: ReadonlyArray<LibraosGatewayModel>;
       /** Listed models that are not for chat: video, image, audio or vectors. */
       readonly media: ReadonlyArray<CustomGatewayMediaModel>;
+      /** Models the list says Gemini's own API serves, `only` there; empty without `endpoints`. */
+      readonly gemini: ReadonlyMap<string, { readonly only: boolean }>;
     }
   /** 401/403: the key is revoked, deleted or may not list models. */
   | { readonly kind: "refused"; readonly message: string }
@@ -112,7 +118,12 @@ export const askModels = Effect.fn("Gateway.askModels")(function* (gateway: {
             kind: "unavailable",
             message: `${gateway.name} answered with an unreadable model list.`,
           }
-        : { kind: "models", models, media: parseGatewayMediaModels(body) }
+        : {
+            kind: "models",
+            models,
+            media: parseGatewayMediaModels(body),
+            gemini: parseGeminiEndpoints(body),
+          }
     ) satisfies GatewayModelsAnswer;
   });
   // The deadline covers the body too: a gateway that stalls mid-answer must not hold a refresh.
@@ -120,6 +131,56 @@ export const askModels = Effect.fn("Gateway.askModels")(function* (gateway: {
     Effect.timeoutOption(CHECK_TIMEOUT),
     Effect.map(Option.getOrElse(() => unreachable)),
   );
+});
+
+/** A gateway's JSON answer at `url`, or null for any failure: what it adds is a hint. */
+const askHint = Effect.fn("Gateway.askHint")(function* (
+  url: string,
+  key: (request: HttpClientRequest.HttpClientRequest) => HttpClientRequest.HttpClientRequest,
+) {
+  const http = yield* HttpClient.HttpClient;
+  const request = key(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson));
+  return yield* http.execute(request).pipe(
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+    Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+    Effect.flatMap((response) =>
+      response.status >= 200 && response.status < 300 ? response.json : Effect.succeed(null),
+    ),
+    Effect.timeoutOption(CHECK_TIMEOUT),
+    Effect.map(Option.getOrNull),
+    Effect.orElseSucceed((): unknown => null),
+  );
+});
+
+/**
+ * The agents a Computing Gateway holds each of `key`'s models to (`<base>/coding-agents`); null
+ * when it does not say (an older gateway, or another kind of endpoint).
+ */
+export const askCodingAgents = Effect.fn("Gateway.askCodingAgents")(function* (gateway: {
+  readonly base: string;
+  readonly key: string | null;
+}): Effect.fn.Return<
+  ReadonlyMap<string, ReadonlyArray<CustomGatewayAgent>> | null,
+  never,
+  HttpClient.HttpClient
+> {
+  const { key } = gateway;
+  const body = yield* askHint(`${gateway.base}/coding-agents`, (request) =>
+    key === null ? request : HttpClientRequest.bearerToken(request, key),
+  );
+  return body === null ? null : parseCodingAgents(body);
+});
+
+/** The models a gateway serves on Gemini's own API (`<origin>/v1beta/models`); null if it does not say. */
+export const askGeminiModels = Effect.fn("Gateway.askGeminiModels")(function* (gateway: {
+  readonly origin: string;
+  readonly key: string | null;
+}): Effect.fn.Return<ReadonlyArray<string> | null, never, HttpClient.HttpClient> {
+  const { key } = gateway;
+  const body = yield* askHint(`${gateway.origin}/v1beta/models`, (request) =>
+    key === null ? request : HttpClientRequest.setHeader(request, "x-goog-api-key", key),
+  );
+  return body === null ? null : parseGeminiModels(body);
 });
 
 /** Asks LibraOS Gateway which models `key` allows. */

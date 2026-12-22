@@ -1,5 +1,7 @@
 import { normalizeSearchQuery, scoreQueryMatch } from "@t3tools/shared/searchRanking";
 
+import { readableModelName } from "./agentd/modelNames.ts";
+
 // Model names and typed queries can mix precomposed and decomposed accents.
 const normalizeModelSearchText = (value: string) => normalizeSearchQuery(value).normalize("NFC");
 
@@ -16,8 +18,16 @@ export type ModelPickerSearchableModel = {
 const MODEL_PICKER_FAVORITE_SCORE_BOOST = 24;
 const MODEL_PICKER_EXACT_NAME_SCORE = -1000;
 
-// Each field keeps its slot's weight even when an earlier optional field is missing.
+/** The name the picker shows for a raw id (`claude-haiku-5-5` is "Claude Haiku 5.5"), if another. */
+function readableName(model: ModelPickerSearchableModel): string | undefined {
+  const readable = readableModelName(model.name);
+  return readable === model.name ? undefined : readable;
+}
+
+// Each field keeps its slot's weight even when an earlier optional field is missing. A raw id's
+// readable name weighs as the name, so "Haiku 5.5" finds the row the picker shows by that name.
 function getModelPickerSearchFields(model: ModelPickerSearchableModel) {
+  const readable = readableName(model);
   return [
     model.name,
     model.shortName,
@@ -26,9 +36,10 @@ function getModelPickerSearchFields(model: ModelPickerSearchableModel) {
     model.providerDisplayName,
     buildModelPickerSearchText(model),
     model.slug,
-  ].flatMap((value, index) =>
-    value ? [[normalizeModelSearchText(value), index * 10] as const] : [],
-  );
+  ].flatMap((value, index) => [
+    ...(value ? [[normalizeModelSearchText(value), index * 10] as const] : []),
+    ...(index === 0 && readable ? [[normalizeModelSearchText(readable), 0] as const] : []),
+  ]);
 }
 
 function scoreModelPickerSearchToken(
@@ -54,7 +65,14 @@ function normalizeModelName(name: string): string {
 
 function buildModelPickerSearchText(model: ModelPickerSearchableModel): string {
   return normalizeModelSearchText(
-    [model.name, model.shortName, model.subProvider, model.driverKind, model.providerDisplayName]
+    [
+      model.name,
+      readableName(model),
+      model.shortName,
+      model.subProvider,
+      model.driverKind,
+      model.providerDisplayName,
+    ]
       .filter((value): value is string => typeof value === "string" && value.length > 0)
       .join(" "),
   );
@@ -113,6 +131,7 @@ function scoreModelPickerTokens(
   const normalizedQuery = tokens.join(" ");
   if (
     normalizedQuery === normalizeModelName(model.name) ||
+    normalizedQuery === normalizeModelName(readableName(model) ?? "") ||
     normalizedQuery === normalizeModelName(model.shortName ?? "")
   ) {
     return MODEL_PICKER_EXACT_NAME_SCORE;
