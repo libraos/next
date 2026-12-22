@@ -2342,7 +2342,10 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
   hooks: Pick<
     CodexAdapterOptions,
     "onUsageLimits" | "usageLogin" | "resolveRuntime" | "compatibility" | "models"
-  > = {},
+  > & {
+    /** Replaces the environment built here, when the driver already has the one to run in. */
+    readonly environment?: NodeJS.ProcessEnv;
+  } = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
   const continuationRequests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
