@@ -704,35 +704,45 @@ it.for(["listed", "late", "saved"] as const)(
   },
 );
 
-it("a picked LibraOS model goes back to the box on a workspace on its own gateway; one of its models then sends once", async () => {
-  using _environment = workspaceOnOwnGateway({ listed: true });
-  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
-  const draftId = newDraft("own-gateway-picked");
-  await using _app = await mount(draftId);
-  await using machine = await freshCloudMachine(true);
-  await pick(draftId, FABLE);
+it.for(["listed", "late", "saved"] as const)(
+  "a picked LibraOS model goes back to the box on a workspace on its own gateway; one of its models then sends once (%s)",
+  async (when) => {
+    using environment = workspaceOnOwnGateway({ listed: when !== "late" });
+    using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+    cloud.control.ownGateway = true;
+    if (when === "saved") cloud.control.state = "saved";
+    const draftId = newDraft(`own-gateway-picked-${when}`);
+    await using _app = await mount(draftId);
+    await using machine = await freshCloudMachine(true);
+    await pick(draftId, FABLE);
 
-  await pickCloud(draftId);
-  await type("First message");
-  await userEvent.keyboard("{Enter}");
-  await machine.created;
-  await expect.element(page.getByText(NOT_SENT)).toBeVisible();
-  expect(sending()).toEqual([]);
-  expect(composerText()).toContain("First message");
-  expect(pickerLabel()).toContain("claude-fable-5-2");
-  expect(cloud.launches).toHaveLength(0);
+    await pickCloud(draftId);
+    await type("First message");
+    await userEvent.keyboard("{Enter}");
+    await machine.created;
+    if (when === "late") {
+      await expect.element(page.getByText("Waiting for your own gateway’s models…")).toBeVisible();
+      environment.arrive();
+      await act(() => reconnect(CLOUD));
+    }
+    await expect.element(page.getByText(NOT_SENT)).toBeVisible();
+    expect(sending()).toEqual([]);
+    expect(composerText()).toContain("First message");
+    expect(pickerLabel()).toContain("claude-fable-5-2");
+    expect(cloud.launches).toHaveLength(0);
 
-  // Choosing a model there ends the reason and sends nothing on its own; Send then goes out once.
-  await pick(draftId, OWN_DEFAULT);
-  await vi.waitFor(() => expect(page.getByText(NOT_SENT).elements()).toHaveLength(0));
-  expect(cloud.launches).toHaveLength(0);
-  await page.getByRole("button", { name: "Submit message", exact: true }).click();
-  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
-  expect(cloud.launches[0]).toMatchObject({
-    initialMessage: { text: "First message" },
-    modelSelection: OWN_DEFAULT,
-  });
-});
+    // Choosing a model there ends the reason and sends nothing on its own; Send then goes out once.
+    await pick(draftId, OWN_DEFAULT);
+    await vi.waitFor(() => expect(page.getByText(NOT_SENT).elements()).toHaveLength(0));
+    expect(cloud.launches).toHaveLength(0);
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+    expect(cloud.launches[0]).toMatchObject({
+      initialMessage: { text: "First message" },
+      modelSelection: OWN_DEFAULT,
+    });
+  },
+);
 
 it("a queued Send its workspace's own gateway can't take keeps its reason once that gateway's models arrive", async () => {
   using environment = workspaceOnOwnGateway({ listed: false });
