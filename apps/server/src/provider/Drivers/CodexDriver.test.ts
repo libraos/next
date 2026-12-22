@@ -5,7 +5,13 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  LIBRAOS_GATEWAY_INSTANCE_IDS,
+  ProviderInstanceId,
+  ProviderSessionId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
@@ -530,6 +536,62 @@ it.layer(layerTest)("CodexDriver", (it) => {
         "-c",
         "model_auto_compact_token_limit=250000",
       ]);
+    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn), Effect.scoped),
+  );
+
+  // libraos/core#2142: the December 20 upstream sync stopped handing threads this environment.
+  it.effect("runs a gateway's threads with the shipped Codex its status check finds", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-driver-" });
+      const shippedBin = path.join(tempDir, "shipped", "bin");
+      const installation = yield* CodexInstallation.CodexInstallation;
+      const launches: Array<
+        Parameters<CodexAdapterSupport.CodexAppServerClientFactoryShape["open"]>[0]
+      > = [];
+      const instance = yield* CodexDriver.create({
+        instanceId: ProviderInstanceId.make(LIBRAOS_GATEWAY_INSTANCE_IDS.codex),
+        displayName: "Codex · LibraOS",
+        enabled: false,
+        environment: [],
+        config: {
+          ...CodexDriver.defaultConfig(),
+          setupMode: "existing",
+          homePath: path.join(tempDir, "codex home"),
+        },
+      }).pipe(
+        Effect.provideService(CodexInstallation.BundledCodexArchive, "/app/codex.tar.gz"),
+        Effect.provideService(CodexInstallation.CodexInstallation, {
+          ...installation,
+          agentBinDirectory: Effect.succeed(shippedBin),
+        }),
+        Effect.provideService(
+          CodexAdapterSupport.CodexAppServerClientFactory,
+          CodexAdapterSupport.CodexAppServerClientFactory.of({
+            open: (launch) =>
+              Effect.sync(() => launches.push(launch)).pipe(
+                Effect.andThen(Effect.die("The fixture stops after recording the launch")),
+              ),
+          }),
+        ),
+      );
+
+      yield* instance.orchestrationAdapter
+        .openSession({
+          threadId: ThreadId.make("gateway-codex-thread"),
+          providerSessionId: ProviderSessionId.make("gateway-codex-session"),
+          modelSelection: { instanceId: instance.instanceId, model: "gpt-5.4" },
+          runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy.make({
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            cwd: tempDir,
+          }),
+        })
+        .pipe(Effect.scoped, Effect.exit);
+
+      expect(launches).toHaveLength(1);
+      expect(launches[0]!.environment.PATH?.split(pathDelimiter)).toContain(shippedBin);
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn), Effect.scoped),
   );
 

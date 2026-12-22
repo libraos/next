@@ -339,6 +339,8 @@ export const CodexDriver: ProviderDriver<
               Effect.map((value) => value.models),
             ),
             compatibility: installation.compatibility,
+            // Threads run the Codex the status check found, the shipped one included.
+            environment: processEnv,
           },
         ),
     });
