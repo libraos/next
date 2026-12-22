@@ -13,8 +13,8 @@ const environment = (overrides: Record<string, unknown> = {}) =>
   }) as unknown as DesktopEnvironment.DesktopEnvironment["Service"];
 
 const SUMS = [
-  `${"a".repeat(64)}  t3-1.2.3-linux-x64.tar.gz`,
-  `${"b".repeat(64)}  t3-9.9.9-linux-arm64.tar.gz`,
+  `${"a".repeat(64)}  libraos-next-1.2.3-linux-x64.tar.gz`,
+  `${"b".repeat(64)}  libraos-next-9.9.9-linux-arm64.tar.gz`,
 ].join("\n");
 
 describe("resolveDesktopSshCliRunner", () => {

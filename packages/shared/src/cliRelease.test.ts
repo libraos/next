@@ -10,10 +10,10 @@ import {
 describe("cliRelease", () => {
   it("pins only this version's SSH host archives", () => {
     const text = [
-      `${"a".repeat(64)}  t3-1.2.3-linux-x64.tar.gz`,
-      `${"b".repeat(64)}  t3-1.2.3-darwin-arm64.tar.gz`,
-      `${"c".repeat(64)}  t3-1.2.4-linux-arm64.tar.gz`,
-      `${"d".repeat(64)}  t3-1.2.3-win32-x64.zip`,
+      `${"a".repeat(64)}  libraos-next-1.2.3-linux-x64.tar.gz`,
+      `${"b".repeat(64)}  libraos-next-1.2.3-darwin-arm64.tar.gz`,
+      `${"c".repeat(64)}  libraos-next-1.2.4-linux-arm64.tar.gz`,
+      `${"d".repeat(64)}  libraos-next-1.2.3-win32-x64.zip`,
       `${"e".repeat(64)}  LibraOS-1.2.3-arm64.dmg`,
     ].join("\n");
     expect(cliArchiveChecksumsFor("1.2.3", text)).toEqual({
@@ -27,14 +27,14 @@ describe("cliRelease", () => {
   it("parses sha256sum output including binary-mode markers", () => {
     const checksums = parseChecksums(
       [
-        `${"a".repeat(64)}  t3-1.2.3-linux-x64.tar.gz`,
-        `${"B".repeat(64)} *t3-1.2.3-win32-x64.zip`,
+        `${"a".repeat(64)}  libraos-next-1.2.3-linux-x64.tar.gz`,
+        `${"B".repeat(64)} *libraos-next-1.2.3-win32-x64.zip`,
         "not a checksum line",
         "",
       ].join("\n"),
     );
-    expect(checksums.get("t3-1.2.3-linux-x64.tar.gz")).toBe("a".repeat(64));
-    expect(checksums.get("t3-1.2.3-win32-x64.zip")).toBe("b".repeat(64));
+    expect(checksums.get("libraos-next-1.2.3-linux-x64.tar.gz")).toBe("a".repeat(64));
+    expect(checksums.get("libraos-next-1.2.3-win32-x64.zip")).toBe("b".repeat(64));
     expect(checksums.size).toBe(2);
   });
 

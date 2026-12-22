@@ -68,6 +68,14 @@ export function cliArchiveChecksumsFor(
 }
 
 export function cliArchiveFileName(version: string, platformKey: CliArchivePlatformKey): string {
+  return `libraos-next-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
+}
+
+/** The name releases up to 0.9.1 published, for a runtime that installs an earlier version. */
+export function legacyCliArchiveFileName(
+  version: string,
+  platformKey: CliArchivePlatformKey,
+): string {
   return `t3-${version}-${platformKey}.${platformKey.startsWith("win32") ? "zip" : "tar.gz"}`;
 }
 
