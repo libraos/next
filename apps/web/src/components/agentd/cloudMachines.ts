@@ -1,6 +1,7 @@
+import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import { AsyncResult, Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 
 import { environmentCatalog } from "~/connection/catalog";
@@ -10,6 +11,8 @@ import {
   subscribeLocalStorageKey,
   writeLocalStorageValue,
 } from "../../hooks/useLocalStorage";
+import { agentdEnvironment } from "../../lib/agentdEnvironment";
+import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import {
   cloudMachinesOf,
   sameMachines,
@@ -17,7 +20,13 @@ import {
   withMark,
   withoutMark,
 } from "./cloudMachines.logic";
-import { CLOUD_ACCOUNTS_KEY, CloudAccounts } from "./cloudRun.logic";
+import {
+  CLOUD_ACCOUNTS_KEY,
+  CloudAccounts,
+  type CloudWorkspaces,
+  lastUsedThere,
+  workspacePlace,
+} from "./cloudRun.logic";
 
 /**
  * The environment each LibraOS Cloud workspace was connected as here, by environment id, written
@@ -70,16 +79,47 @@ function storedAtom<T, E>(key: string, initial: T, schema: Schema.Codec<T, E>) {
 const marksAtom = storedAtom(CLOUD_MACHINES_KEY, NO_MARKS, CloudMachineMarks);
 const accountsAtom = storedAtom(CLOUD_ACCOUNTS_KEY, {}, CloudAccounts);
 
+// Its own mount of each query: held while the app runs, it would otherwise keep a menu or page
+// that opens later from reading Engine again.
+const MOUNT = "cloud-machines";
+
+/** Engine's workspaces and where new ones open, as it last said; null while either isn't known. */
+const cloudWorkspacesAtom = Atom.make((get): CloudWorkspaces | null => {
+  const engine = get(primaryEnvironmentIdAtom);
+  if (engine === null) return null;
+  const target = { environmentId: engine, input: {} };
+  const listed = AsyncResult.getOrElse(
+    get(agentdEnvironment.workspaces(target, MOUNT)),
+    () => null,
+  );
+  const defaults = AsyncResult.getOrElse(
+    get(agentdEnvironment.workspaceDefaults(target, MOUNT)),
+    () => null,
+  );
+  const place = defaults === null ? null : workspacePlace(defaults);
+  return listed?.state === "listed" && place !== null
+    ? { workspaces: listed.workspaces, place }
+    : null;
+}).pipe(Atom.withLabel("agentd-cloud-workspaces"));
+
 export const cloudMachinesAtom = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
-  const lastUsed = new Set(
-    Object.values(get(accountsAtom)).flatMap((account) => account.workspace ?? []),
-  );
+  const marks = get(marksAtom);
   // The app's own server is where it runs, never a workspace this computer connected.
-  const next = cloudMachinesOf(get(marksAtom), lastUsed, (id) => {
+  const saved = (id: EnvironmentId) => {
     const tag = catalog.entries.get(id)?.target._tag;
     return tag !== undefined && tag !== "PrimaryConnectionTarget";
-  });
+  };
+  // Engine is asked only by an app that has a workspace as a machine.
+  const there = Object.keys(marks).some((id) => saved(EnvironmentId.make(id)))
+    ? get(cloudWorkspacesAtom)
+    : null;
+  const lastUsed = new Set(
+    Object.values(get(accountsAtom)).flatMap(
+      (account) => (there === null ? account.workspace : lastUsedThere(account, there)) ?? [],
+    ),
+  );
+  const next = cloudMachinesOf(marks, lastUsed, saved, there);
   // The catalog changes far more often than which saved machines are workspaces.
   const previous = Option.getOrNull(get.self<typeof next>());
   return previous !== null && sameMachines(previous, next) ? previous : next;

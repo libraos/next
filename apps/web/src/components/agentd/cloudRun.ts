@@ -50,13 +50,16 @@ import {
   type CloudLimits,
   type CloudRunDeps,
   type CloudRunStep,
-  type CloudWorkspace,
   DEFAULT_CLOUD_LIMITS,
   type PlacedProject,
   type RunOnTarget,
+  type UsedWorkspace,
   ensureRunOnTarget,
   githubRepositoryOf,
+  lastUsedThere,
   placeProject,
+  withLastUsed,
+  workspacePlace,
 } from "./cloudRun.logic";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
@@ -85,21 +88,21 @@ export function readCloudAccount(account: string) {
   return getLocalStorageItem(CLOUD_ACCOUNTS_KEY, CloudAccounts)?.[account] ?? null;
 }
 
-function writeCloudAccount(account: string, update: { limits?: CloudLimits; workspace?: string }) {
+function writeCloudAccount(
+  account: string,
+  update: { limits?: CloudLimits; used?: UsedWorkspace },
+) {
   writeLocalStorageValue(
     CLOUD_ACCOUNTS_KEY,
     (accounts) => {
       const previous = accounts[account];
       const limits = update.limits ?? previous;
       if (!limits) return accounts;
-      const workspace = update.workspace ?? previous?.workspace;
+      const next = { ...previous, perDay: limits.perDay, perMonth: limits.perMonth };
+      const { used } = update;
       return {
         ...accounts,
-        [account]: {
-          perDay: limits.perDay,
-          perMonth: limits.perMonth,
-          ...(workspace === undefined ? {} : { workspace }),
-        },
+        [account]: used === undefined ? next : withLastUsed(next, used.name, used.place),
       };
     },
     {},
@@ -475,19 +478,36 @@ function cloudRunDeps(
 ): Omit<CloudRunDeps, "start"> {
   const repo = githubRepositoryOf(remoteUrlOf(source));
   return {
-    listWorkspaces: async (): Promise<readonly CloudWorkspace[]> => {
-      const result = await executeAtomQuery(
-        appAtomRegistry,
-        agentdEnvironment.workspaces({ environmentId: engine, input: {} }),
-        { reportFailure: false, refresh: true },
-      );
+    readWorkspaces: async () => {
+      const target = { environmentId: engine, input: {} };
+      const [result, defaults] = await Promise.all([
+        executeAtomQuery(appAtomRegistry, agentdEnvironment.workspaces(target), {
+          reportFailure: false,
+          refresh: true,
+        }),
+        executeAtomQuery(appAtomRegistry, agentdEnvironment.workspaceDefaults(target), {
+          reportFailure: false,
+          refresh: true,
+        }),
+      ]);
       if (result._tag === "Failure") throw failure(result);
-      if (result.value.state === "listed") return result.value.workspaces;
-      throw new Error(
-        result.value.state === "failed"
-          ? result.value.error.message
-          : m(msg("LibraOS Engine on this computer can’t open cloud workspaces.")),
-      );
+      if (result.value.state !== "listed")
+        throw new Error(
+          result.value.state === "failed"
+            ? result.value.error.message
+            : m(msg("LibraOS Engine on this computer can’t open cloud workspaces.")),
+        );
+      const place = defaults._tag === "Success" ? workspacePlace(defaults.value) : null;
+      // LibraOS Cloud or the person's own gateway: a wrong guess bills the other one (core#2145).
+      if (place === null)
+        throw new Error(
+          m(
+            msg(
+              "LibraOS Engine on this computer couldn’t say where new cloud workspaces open, so none was opened or woken. Check Settings → Workspaces.",
+            ),
+          ),
+        );
+      return { workspaces: result.value.workspaces, place };
     },
     openWorkspace: async (name) => {
       // With GitHub signed in inside, Engine's open checks the repository out too.
@@ -500,6 +520,8 @@ function cloudRunDeps(
           { per: "month", usd: limits.perMonth },
         ],
       });
+      // The list read before it doesn't say yet that it is where Cloud runs now.
+      appAtomRegistry.refresh(agentdEnvironment.workspaces({ environmentId: engine, input: {} }));
       return {
         workspace: answer.workspace,
         checkout:
@@ -601,8 +623,8 @@ export async function startRunOn(input: {
     );
     await ensureRunOnTarget(
       target,
-      // Never used yet: the workspace already shown as Cloud, so Cloud is the machine it names.
-      account?.workspace ?? cloudWorkspace(),
+      // Never used there yet: the workspace already shown as Cloud, so Cloud is the machine it names.
+      (there) => (account === null ? null : lastUsedThere(account, there)) ?? cloudWorkspace(),
       {
         ...deps,
         // A workspace on its own gateway can list that gateway's models after it answers, and a
@@ -625,9 +647,8 @@ export async function startRunOn(input: {
             );
           return projectRef;
         },
-        start: (projectRef, workspace) => {
-          if (target.kind === "cloud" && workspace !== null)
-            writeCloudAccount(target.account, { workspace });
+        start: (projectRef, used) => {
+          if (target.kind === "cloud" && used !== null) writeCloudAccount(target.account, { used });
           if (!current()) return;
           if (draftPlace(draftId) !== pending.place) {
             dropPendingSend(draftId);

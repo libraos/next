@@ -1107,7 +1107,8 @@ export const AgentdWorkspace = Schema.Struct({
   consoleId: Schema.optionalKey(Schema.String),
   /**
    * Opened on the person's own computing gateway, as Engine recorded it at the open; its origin
-   * when Engine names it. Absent for a LibraOS Cloud workspace, or when Engine can't say.
+   * when Engine names it, as it does for one on another gateway than the one set now. Absent for a
+   * LibraOS Cloud workspace, or when Engine can't say.
    */
   ownGateway: Schema.optionalKey(Schema.Struct({ origin: Schema.NullOr(Schema.String) })),
 });
@@ -1191,6 +1192,11 @@ export const AgentdWorkspaceDefaults = Schema.Union([
   Schema.Struct({ state: Schema.Literal("unsupported") }),
   Schema.Struct({
     state: Schema.Literal("read"),
+    /**
+     * Where an open goes, as Engine decides it: LibraOS Cloud, or the gateway `gateway` names. Kept
+     * when it can't open there now. Absent from a server before it.
+     */
+    provider: Schema.optionalKey(Schema.Literals(["cloud", "gateway"])),
     credential: Schema.Literals(["key_file", "account", "none"]),
     /** The gateway the credential is for; null when Engine names none. */
     gateway: Schema.NullOr(Schema.String),

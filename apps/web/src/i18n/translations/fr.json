@@ -9778,6 +9778,7 @@
     ["machine"],
     " utilise ta propre passerelle, dont les modèles n’y sont pas encore apparus. Ils apparaissent une fois que l’espace de travail a sa clé pour la passerelle, qu’il reçoit à son réveil. LibraOS Next continue de vérifier ; réessaie dans un instant."
   ],
+  "7fcf8e319272696a": "LibraOS Engine n’a pas encore indiqué où s’ouvrent les nouveaux espaces de travail",
   "a1fb2382a20d36cd": [
     ["machine"],
     " a sa clé LibraOS, mais ses modèles LibraOS ne sont pas encore apparus. Réessayez dans un instant."
@@ -11401,6 +11402,7 @@
     },
     " disponibles"
   ],
+  "3e82730196f02b48": "Sur votre propre passerelle, l’utilisation des modèles compte dans la limite, en plus du temps machine.",
   "f29da840d94956dd": "À la limite, l’espace de travail est enregistré et son disque est conservé.",
   "55cf90f9052f844e": [
     "Les commits à l’intérieur utilisent ",
@@ -15662,6 +15664,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "LibraOS Engine sur cet ordinateur n’a pas pu indiquer où s’ouvrent les nouveaux espaces de travail cloud ; aucun n’a donc été ouvert ni réactivé. Vérifiez Paramètres → Espaces de travail.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

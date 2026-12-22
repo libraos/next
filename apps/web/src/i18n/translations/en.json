@@ -9555,6 +9555,7 @@
     ["machine"],
     " uses your own gateway, and that gateway’s models haven’t appeared there yet. They appear once the workspace has its key for the gateway, which it gets when it wakes. LibraOS Next keeps checking; retry in a moment."
   ],
+  "7fcf8e319272696a": "LibraOS Engine hasn’t said where new workspaces open",
   "a1fb2382a20d36cd": [
     ["machine"],
     " has its LibraOS key, but its LibraOS models haven’t appeared yet. Retry in a moment."
@@ -11159,6 +11160,7 @@
     },
     " available"
   ],
+  "3e82730196f02b48": "On your own gateway, model use counts towards the limit as well as machine time.",
   "f29da840d94956dd": "At the limit the workspace is saved and its disk is kept.",
   "55cf90f9052f844e": [
     "Commits inside use ",
@@ -15362,6 +15364,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "LibraOS Engine on this computer couldn’t say where new cloud workspaces open, so none was opened or woken. Check Settings → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

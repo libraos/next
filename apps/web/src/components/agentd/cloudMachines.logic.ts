@@ -2,7 +2,12 @@ import type { ConnectionCatalogEntry } from "@t3tools/client-runtime/connection"
 import type { EnvironmentCatalogState } from "@t3tools/client-runtime/state/connections";
 import { EnvironmentId } from "@t3tools/contracts";
 
-import { CLOUD_WORKSPACE_NAME } from "./cloudRun.logic";
+import {
+  CLOUD_WORKSPACE_NAME,
+  type CloudWorkspaces,
+  cloudWorkspaceName,
+  isThere,
+} from "./cloudRun.logic";
 
 type Marks = Readonly<Record<string, string>>;
 
@@ -22,26 +27,39 @@ export interface CloudMachine {
   readonly workspace: string;
   /** The one Run on → Cloud uses, shown as "Cloud"; any other shows its workspace's name. */
   readonly cloud: boolean;
+  /** Engine hasn't said where new workspaces open: `cloud` only names the one used before. */
+  readonly guessed?: true;
 }
 
 /**
  * The saved environments that are Cloud workspaces. Cloud is the one Run on last used, else the
- * only one, else the one named `cloud`, as Run on picks its workspace.
+ * only one, else the one named `cloud`, as Run on picks its workspace: among those where new ones
+ * open now (core#2145), or among all of them while Engine hasn't said (`there` null).
  */
 export function cloudMachinesOf(
   marks: Readonly<Record<string, string>>,
   lastUsed: ReadonlySet<string>,
   saved: (environmentId: EnvironmentId) => boolean,
+  there: CloudWorkspaces | null = null,
 ): ReadonlyMap<EnvironmentId, CloudMachine> {
   const here = Object.entries(marks)
     .map(([id, workspace]) => [EnvironmentId.make(id), workspace] as const)
     .filter(([id]) => saved(id));
+  const at = there === null ? here : here.filter(([, workspace]) => isThere(there, workspace));
+  const named = there === null ? CLOUD_WORKSPACE_NAME : cloudWorkspaceName(there);
   const cloud =
-    here.find(([, workspace]) => lastUsed.has(workspace)) ??
-    (here.length === 1 ? here[0] : undefined) ??
-    here.find(([, workspace]) => workspace === CLOUD_WORKSPACE_NAME);
+    at.find(([, workspace]) => lastUsed.has(workspace)) ??
+    (at.length === 1 ? at[0] : undefined) ??
+    at.find(([, workspace]) => workspace === named);
   return new Map(
-    here.map(([id, workspace]) => [id, { workspace, cloud: id === cloud?.[0] }] as const),
+    here.map(([id, workspace]) => [
+      id,
+      {
+        workspace,
+        cloud: id === cloud?.[0],
+        ...(there === null ? { guessed: true as const } : {}),
+      },
+    ]),
   );
 }
 
@@ -52,7 +70,12 @@ export function sameMachines(
   if (left.size !== right.size) return false;
   for (const [id, machine] of left) {
     const other = right.get(id);
-    if (other?.workspace !== machine.workspace || other.cloud !== machine.cloud) return false;
+    if (
+      other?.workspace !== machine.workspace ||
+      other.cloud !== machine.cloud ||
+      other.guessed !== machine.guessed
+    )
+      return false;
   }
   return true;
 }

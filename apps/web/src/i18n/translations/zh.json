@@ -8886,6 +8886,7 @@
     ["machine"],
     " 使用你自己的网关，但该网关的模型尚未出现在那里。工作区拿到该网关的密钥后模型就会出现，工作区会在被唤醒时拿到密钥。LibraOS Next 会继续检查；请稍后重试。"
   ],
+  "7fcf8e319272696a": "LibraOS Engine 尚未说明新的工作区在哪里打开",
   "a1fb2382a20d36cd": [["machine"], " 已有 LibraOS 密钥，但其 LibraOS 模型尚未出现。请稍后重试。"],
   "c9ba260cee73a6f8": ["正在 ", ["machine"], " 上准备 LibraOS 模型…"],
   "6cce804840b3c272": "正在等待你自己的网关的模型…",
@@ -10426,6 +10427,7 @@
       "v": "v"
     }
   ],
+  "3e82730196f02b48": "在你自己的网关上，除机器时间外，模型用量也计入上限。",
   "f29da840d94956dd": "达到上限时，工作区会被保存，磁盘会保留。",
   "55cf90f9052f844e": [
     "工作区内的提交使用这台电脑的 ",
@@ -14487,6 +14489,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "这台电脑上的 LibraOS Engine 无法说明新的云工作区在哪里打开，因此没有打开或唤醒任何工作区。请检查“设置 → 工作区”。",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

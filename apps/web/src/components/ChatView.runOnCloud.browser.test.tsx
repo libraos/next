@@ -205,6 +205,25 @@ machines.unavailable = () =>
 const HOME = ProjectId.make("project-home");
 const ACCOUNT = "me@example.com";
 
+/** Engine's word that new workspaces open on LibraOS Cloud, as with no gateway of the person's own. */
+const opensOnLibraosCloud = () =>
+  answerRpc(WS_METHODS.agentdWorkspaceDefaults, () =>
+    Effect.succeed({
+      state: "read",
+      provider: "cloud",
+      credential: "account",
+      gateway: "https://console.example.com",
+      agreementAccepted: true,
+      availableUsd: null,
+      pricePerHour: 0.15,
+      limitPerDay: null,
+      limitPerMonth: null,
+      currency: "USD",
+      canOpen: true,
+      reason: null,
+    }),
+  );
+
 /**
  * LibraOS Engine with one running workspace, held here as `machine` (by default this same
  * machine). `connected` holds Engine's answer about that connection, so the Send waits on it.
@@ -254,6 +273,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
       ),
     ),
   );
+  stack.use(opensOnLibraosCloud());
   const machineActions: string[] = [];
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) => {
@@ -851,6 +871,7 @@ function savedCloudWorkspace(machine: EnvironmentId | null) {
       Effect.sync(() => ({ state: "listed", workspaces: [workspace()] })),
     ),
   );
+  stack.use(opensOnLibraosCloud());
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) => {
       control.wakes.push(input);
