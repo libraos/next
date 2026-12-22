@@ -6842,6 +6842,7 @@
   "5fe8a6634a3529f6": "Enviando feedback",
   "67a503b54c93e830": "Carregando mensagens",
   "1d71de619ed453a1": "Preparando o worktree",
+  "9c56cbf99bb32118": "Os modelos da LibraOS não rodam neste workspace. Escolha outro modelo.",
   "14e47f82040ceff1": "A API da área de transferência não está disponível ao copiar o comando.",
   "fe23c9028563a843": "Falha ao copiar o comando para a área de transferência.",
   "53aa3165c34a2082": "Copiar comando",
@@ -9736,6 +9737,8 @@
     " tem sua chave do LibraOS, mas os modelos LibraOS ainda não apareceram. Tente novamente em instantes."
   ],
   "c9ba260cee73a6f8": ["Preparando os modelos LibraOS em ", ["machine"], "…"],
+  "6cce804840b3c272": "Aguardando os modelos do seu próprio gateway…",
+  "d0f400f4d167ad0c": "Sua mensagem está na fila e será enviada com o modelo padrão do seu gateway assim que ele estiver lá.",
   "3504d060eb23356d": "Sua mensagem está na fila e será enviada com o modelo escolhido assim que eles estiverem prontos.",
   "157366c2383f6609": "Seu workspace na nuvem recebe a própria chave do LibraOS, revogada quando você o desconecta.",
   "f0d735689baa980b": ["Não foi possível preparar os modelos LibraOS em ", ["machine"]],
@@ -25180,6 +25183,11 @@
   "a945a6b908426a80": "Limite atingido",
   "e1bcdbdf8a2b48ae": "Excedente ativado",
   "a2ba193e74ee5e1b": "esta máquina",
+  "b10f221842c07d3e": ["Os modelos da LibraOS não rodam em ", ["machine"]],
+  "bc8113185141f629": [
+    ["machine"],
+    " usa seu próprio gateway, então sua mensagem não foi enviada. Escolha um dos modelos desse gateway e envie de novo."
+  ],
   "c879ae46294a7c76": "o modelo escolhido",
   "26957a438aefdd24": ["Os modelos LibraOS ainda não estão em ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " não está em ", ["machine"]],

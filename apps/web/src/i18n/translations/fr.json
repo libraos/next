@@ -6907,6 +6907,7 @@
   "5fe8a6634a3529f6": "Envoi des commentaires",
   "67a503b54c93e830": "Chargement des messages",
   "1d71de619ed453a1": "Préparation du worktree",
+  "9c56cbf99bb32118": "Les modèles LibraOS ne fonctionnent pas dans cet espace de travail. Choisis un autre modèle.",
   "14e47f82040ceff1": "L’API Presse-papiers n’est pas disponible pour copier la commande.",
   "fe23c9028563a843": "Impossible de copier la commande dans le presse-papiers.",
   "53aa3165c34a2082": "Copier la commande",
@@ -9782,6 +9783,8 @@
     " a sa clé LibraOS, mais ses modèles LibraOS ne sont pas encore apparus. Réessayez dans un instant."
   ],
   "c9ba260cee73a6f8": ["Préparation des modèles LibraOS sur ", ["machine"], "…"],
+  "6cce804840b3c272": "En attente des modèles de ta propre passerelle…",
+  "d0f400f4d167ad0c": "Ton message est en file d’attente et partira avec le modèle par défaut de ta passerelle dès qu’il sera là.",
   "3504d060eb23356d": "Votre message est en file d’attente et partira avec le modèle choisi dès qu’ils seront là.",
   "157366c2383f6609": "Votre espace de travail cloud reçoit sa propre clé LibraOS, révoquée quand vous le déconnectez.",
   "f0d735689baa980b": ["Impossible de préparer les modèles LibraOS sur ", ["machine"]],
@@ -25308,6 +25311,11 @@
   "a945a6b908426a80": "Limite atteinte",
   "e1bcdbdf8a2b48ae": "Dépassement activé",
   "a2ba193e74ee5e1b": "cette machine",
+  "b10f221842c07d3e": ["Les modèles LibraOS ne fonctionnent pas sur ", ["machine"]],
+  "bc8113185141f629": [
+    ["machine"],
+    " utilise ta propre passerelle, donc ton message n’a pas été envoyé. Choisis l’un des modèles de cette passerelle, puis renvoie-le."
+  ],
   "c879ae46294a7c76": "le modèle choisi",
   "26957a438aefdd24": ["Les modèles LibraOS ne sont pas encore sur ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " n’est pas sur ", ["machine"]],

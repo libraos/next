@@ -123,10 +123,12 @@ always lists the LibraOS models this computer has; if the workspace doesn't have
 gets it its key first, then sends with the model you chose. If you move a new thread to another
 machine in **Run on** or change its models meanwhile, the message stays in the box until you send
 it again.
-A workspace opened on your own gateway gets no LibraOS key: its models come from that gateway,
-with the key the workspace already has for it, and appear in the model picker under the gateway's
-name; new threads there start on one of them. That key is renewed when the workspace wakes, and
-the models follow it with no step of yours. If they haven't appeared yet, the message box says so;
+A workspace opened on your own gateway gets no LibraOS key: its models come from that gateway, with
+the key the workspace already has for it, and appear in the model picker under the gateway's name;
+new threads there start on one of them. If you chose no model, a thread you send to such a workspace
+uses its default model. If you chose a LibraOS model, your message stays in the box until you choose
+one of that gateway's models and send again. That key is renewed when the workspace wakes, and the
+models follow it with no step of yours. If they haven't appeared yet, the message box says so;
 waking the workspace gives it its key. A workspace connected to your own gateway by an older Next
 moves over the next time it connects or wakes, and the LibraOS key it was given is revoked.
 The key is named "LibraOS Next in

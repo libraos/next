@@ -41,6 +41,8 @@ export function useMissingProviderBanner(input: {
   readonly machine: string | null;
   readonly instanceId: ProviderInstanceId | undefined;
   readonly model: string | null;
+  /** The machine is a workspace on the person's own gateway, and the instance a LibraOS one. */
+  readonly ownGateway: boolean;
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
 }): ComposerBannerStackItem | null {
   const gt = useGT();
@@ -52,6 +54,15 @@ export function useMissingProviderBanner(input: {
   if (environmentId === null || instanceId === undefined) return null;
   const names = chosenProviderNames(instanceId, input.model, input.providersByEnvironment.values());
   const machine = input.machine ?? gt`this machine`;
+  // LibraOS models never come there, so there is nothing to retry (core#2138).
+  if (input.ownGateway)
+    return {
+      id: "missing-provider",
+      variant: "warning",
+      icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
+      title: gt`LibraOS models don’t run on ${{ machine }}`,
+      description: gt`${{ machine }} uses your own gateway, so LibraOS models don’t run there. Choose one of that gateway’s models.`,
+    };
   const model = names.model ?? gt`the chosen model`;
   const retry = () => {
     setRetrying(true);

@@ -15,6 +15,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   type AgentdWorkspaceActionInput,
   EnvironmentId,
+  isLibraosGatewayInstanceId,
   type ModelSelection,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
@@ -33,7 +34,7 @@ import { agentdEnvironment } from "../../lib/agentdState";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { newProjectId } from "../../lib/utils";
 import { readProjects, waitForProject } from "../../state/entities";
-import { readEnvironment } from "../../state/environments";
+import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { environmentPresentations } from "../../state/presentation";
 import { projectEnvironment } from "../../state/projects";
@@ -57,8 +58,16 @@ import {
   githubRepositoryOf,
   placeProject,
 } from "./cloudRun.logic";
+import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import type { QueuedSendEnd } from "./cloudWake";
+import {
+  listsOwnGateway,
+  ownGatewayDefault,
+  ownGatewayModelsLate,
+  pickedModel,
+  waitForOwnGateway,
+} from "./ownGatewayDefault";
 import {
   connectWorkspaceMachine,
   workspaceConnectCommands,
@@ -99,7 +108,7 @@ function writeCloudAccount(account: string, update: { limits?: CloudLimits; work
 }
 
 export interface CloudRunProgress {
-  readonly step: CloudRunStep | "send";
+  readonly step: CloudRunStep | "models" | "send";
   readonly userCode?: string;
   readonly error?: string;
 }
@@ -136,6 +145,8 @@ function setKeyed<K extends "targets" | "progress">(
 export const modelsKey = (models: ReadonlyArray<ModelSelection>) =>
   models.map((each) => `${each.instanceId}\n${each.model}`).join("\n\n");
 
+const isLibraosModel = (model: ModelSelection) => isLibraosGatewayInstanceId(model.instanceId);
+
 /** What a Send goes to: the composer's multiple-model choice, and the models it resolves. */
 export interface SentTo {
   readonly choice: ReadonlyArray<ModelSelection> | null;
@@ -171,7 +182,9 @@ interface PendingSend {
   send: {
     readonly selection: ModelSelection | null;
     /** Checked again before it goes out; null with no model at Send. */
-    readonly sentTo: SentTo | null;
+    sentTo: SentTo | null;
+    /** The person picked its model; else it is a default, which another machine's can replace. */
+    readonly picked: boolean;
     finishWatching: () => "ready" | "edited" | "attachments-cancelled";
   } | null;
   projectRef: ScopedProjectRef | null;
@@ -544,6 +557,7 @@ function watchSend(
     selection: model,
     // With no model at Send, the machine's own default applies there (`start` below).
     sentTo: model === null && sentTo.choice === null ? null : sentTo,
+    picked: pickedModel(draftId, sentTo.choice),
     finishWatching: watchComposerSendEdits(draftId),
   };
 }
@@ -579,17 +593,38 @@ export async function startRunOn(input: {
   try {
     if (target.kind === "cloud" && (engine === null || account === null))
       throw new Error(m(msg("Sign in to LibraOS on this computer to run threads in the cloud.")));
+    const deps = cloudRunDeps(
+      engine ?? source.environmentId,
+      source,
+      account ?? DEFAULT_CLOUD_LIMITS,
+      useComposerDraftStore.getState().getDraftSession(draftId)?.branch ?? null,
+    );
     await ensureRunOnTarget(
       target,
       // Never used yet: the workspace already shown as Cloud, so Cloud is the machine it names.
       account?.workspace ?? cloudWorkspace(),
       {
-        ...cloudRunDeps(
-          engine ?? source.environmentId,
-          source,
-          account ?? DEFAULT_CLOUD_LIMITS,
-          useComposerDraftStore.getState().getDraftSession(draftId)?.branch ?? null,
-        ),
+        ...deps,
+        // A workspace on its own gateway can list that gateway's models after it answers, and a
+        // Send with no model picked, or with one of LibraOS's, needs them (core#2138).
+        ensureProject: async (environmentId, cloud) => {
+          const projectRef = await deps.ensureProject(environmentId, cloud);
+          const listed = listsOwnGateway(environmentId);
+          if (cloud?.ownGateway !== true && !listed) return projectRef;
+          const picked = pending.send?.picked ?? pickedModel(draftId, null);
+          if (picked && !pending.send?.sentTo?.models.some(isLibraosModel)) return projectRef;
+          // It has LibraOS models of its own: a build before core#2138 connected it, and it moves
+          // to its gateway at its next connect or wake, or the person signed in there.
+          if (!listed && hasLibraosGateway(readEnvironmentProviders(environmentId) ?? []))
+            return projectRef;
+          progress({ step: "models" });
+          await waitForOwnGateway(projectRef, picked ? "listed" : "default");
+          if (!listsOwnGateway(environmentId))
+            throw new Error(
+              ownGatewayModelsLate(readEnvironment(environmentId)?.label ?? environmentId),
+            );
+          return projectRef;
+        },
         start: (projectRef, workspace) => {
           if (target.kind === "cloud" && workspace !== null)
             writeCloudAccount(target.account, { workspace });
@@ -615,13 +650,25 @@ export async function startRunOn(input: {
           });
           // The model the person sent with goes along, missing there or not (core#2069). Else
           // (edited meanwhile, Retry, or no model at Send) the person's own pick stays in the
-          // picker, and with none the machine's own default applies (core#2082).
-          if (send?.selection != null && !edited)
+          // picker, and with none the machine's own default applies (core#2082), as it does on a
+          // workspace on its own gateway, which never runs this computer's default (core#2138).
+          const ownDefault =
+            send !== null && !send.picked && listsOwnGateway(projectRef.environmentId);
+          if (send?.selection != null && !edited && !ownDefault)
             drafts.setModelSelection(draftId, send.selection, {
               explicit: true,
               replaceOptions: true,
             });
           else seedDraftModelSelection(draftId, projectRef);
+          if (ownDefault) {
+            const seeded = drafts.getComposerDraft(draftId);
+            const model = seeded?.activeProvider
+              ? seeded.modelSelectionByProvider[seeded.activeProvider]
+              : undefined;
+            // A gateway with no default there leaves the choice, and the Send, to the person.
+            const models = model && ownGatewayDefault(projectRef) !== null ? [model] : [];
+            send.sentTo = { choice: null, models };
+          }
           setKeyed("targets", draftId, null);
           if (send === null) {
             pendingSends.delete(draftId);
@@ -679,5 +726,6 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
   if (sentTo === null) return "ready";
   if (!Equal.equals(sentTo.choice, now.choice)) return "edited";
   if (modelsKey(sentTo.models) === modelsKey(now.models)) return "ready";
+  if (!send.picked && listsOwnGateway(pending.projectRef.environmentId)) return "own-gateway";
   return pending.cloud ? "unavailable" : "unavailable-there";
 }

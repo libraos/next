@@ -6845,6 +6845,7 @@
   "5fe8a6634a3529f6": "Enviando comentarios",
   "67a503b54c93e830": "Cargando mensajes",
   "1d71de619ed453a1": "Preparando el worktree",
+  "9c56cbf99bb32118": "Los modelos de LibraOS no se ejecutan en este espacio de trabajo. Elige otro modelo.",
   "14e47f82040ceff1": "La API del portapapeles no está disponible al copiar el comando.",
   "fe23c9028563a843": "No se pudo copiar el comando al portapapeles.",
   "53aa3165c34a2082": "Copiar comando",
@@ -9706,6 +9707,8 @@
     " tiene su clave de LibraOS, pero sus modelos de LibraOS aún no aparecen. Reintenta en un momento."
   ],
   "c9ba260cee73a6f8": ["Preparando los modelos de LibraOS en ", ["machine"], "…"],
+  "6cce804840b3c272": "Esperando los modelos de tu propio gateway…",
+  "d0f400f4d167ad0c": "Tu mensaje está en cola y se enviará con el modelo predeterminado de tu gateway en cuanto esté allí.",
   "3504d060eb23356d": "Tu mensaje está en cola y se envía con el modelo que elegiste cuando estén listos.",
   "157366c2383f6609": "Tu espacio de trabajo en la nube recibe su propia clave de LibraOS, que se revoca al desconectarlo.",
   "f0d735689baa980b": ["No se pudieron preparar los modelos de LibraOS en ", ["machine"]],
@@ -25159,6 +25162,11 @@
   "a945a6b908426a80": "Límite alcanzado",
   "e1bcdbdf8a2b48ae": "Excedente activo",
   "a2ba193e74ee5e1b": "esta máquina",
+  "b10f221842c07d3e": ["Los modelos de LibraOS no se ejecutan en ", ["machine"]],
+  "bc8113185141f629": [
+    ["machine"],
+    " usa tu propio gateway, así que tu mensaje no se envió. Elige uno de los modelos de ese gateway y vuelve a enviarlo."
+  ],
   "c879ae46294a7c76": "el modelo elegido",
   "26957a438aefdd24": ["Los modelos de LibraOS aún no están en ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " no está en ", ["machine"]],

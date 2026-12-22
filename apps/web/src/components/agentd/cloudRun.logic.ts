@@ -34,7 +34,7 @@ export const CLOUD_WORKSPACE_NAME = "cloud";
 
 export type CloudRunStep = "workspace" | "open" | "wake" | "connect" | "approve" | "project";
 
-export type CloudWorkspace = Pick<AgentdWorkspace, "name" | "state" | "localKey">;
+export type CloudWorkspace = Pick<AgentdWorkspace, "name" | "state" | "localKey" | "ownGateway">;
 
 /** An open's answer: the workspace, and its checkout of the repository when it ran one. */
 export interface OpenedWorkspace {
@@ -47,6 +47,8 @@ export interface OpenedWorkspace {
 export interface CloudCheckout {
   readonly workspace: string;
   readonly checkedOut: boolean;
+  /** It takes its models from the person's own gateway (core#2138). */
+  readonly ownGateway?: boolean;
 }
 
 const isRepository = Schema.is(AgentdGitHubRepository);
@@ -105,6 +107,7 @@ export async function ensureRunOnTarget(
 ): Promise<void> {
   let workspace: string | null = null;
   let checkout: OpenedWorkspace["checkout"] = null;
+  let ownGateway = false;
   let environmentId: EnvironmentId;
   if (target.kind === "machine") environmentId = target.environmentId;
   else {
@@ -116,6 +119,7 @@ export async function ensureRunOnTarget(
     }
     const name = picked.name;
     workspace = name;
+    ownGateway = picked.ownGateway !== undefined;
     if (picked.state === "saved" || picked.state === "saved_at_limit") {
       onStep("wake");
       await deps.wakeWorkspace(name);
@@ -126,7 +130,8 @@ export async function ensureRunOnTarget(
   onStep("project");
   // Retry finds the workspace open and asks for the checkout again.
   if (checkout?.error != null) throw new Error(checkout.error);
-  const cloud = workspace === null ? null : { workspace, checkedOut: checkout !== null };
+  const cloud =
+    workspace === null ? null : { workspace, checkedOut: checkout !== null, ownGateway };
   deps.start(await deps.ensureProject(environmentId, cloud), workspace);
 }
 

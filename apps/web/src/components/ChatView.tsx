@@ -98,10 +98,12 @@ import type { RunOnEnd } from "./agentd/cloudRun";
 import { useRunOnSend } from "./agentd/useRunOnSend";
 import { useCloudMachine } from "./agentd/cloudWake";
 import {
+  returnSend,
   useCloudGatewayProviders,
   useCloudGatewaySettings,
   useGatewayOnSend,
 } from "./agentd/cloudGateway";
+import { ownGatewayLacks } from "./agentd/cloudGateway.logic";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
@@ -3265,8 +3267,12 @@ export default function ChatView(props: ChatViewProps) {
       : null,
     messages,
   );
-  // A draft the composer can send now, on its own: a resend after a switch waits for this.
-  const draftSendReady =
+  // agentd: a workspace on its own gateway never gets these chosen models' providers (core#2138).
+  const ownGatewayLacking = ownGatewayLacks(providerStatuses, [
+    ...(missingInstanceId === undefined ? [] : [missingInstanceId]),
+    ...(multipleModelSelections ?? []).map((selection) => selection.instanceId),
+  ]);
+  const draftSettled =
     isLocalDraftThread &&
     !isSendBusy &&
     !isRevertingCheckpoint &&
@@ -3275,8 +3281,9 @@ export default function ChatView(props: ChatViewProps) {
     !needsLoadBalancing &&
     !activeEnvironmentUnavailable &&
     !activePendingUserInput &&
-    !feedbackUploading &&
-    missingInstanceId === undefined;
+    !feedbackUploading;
+  // A draft the composer can send now, on its own: a resend after a switch waits for this.
+  const draftSendReady = draftSettled && missingInstanceId === undefined;
   const missingProviderBanner = useMissingProviderBanner({
     environmentId: providerEnvironmentId ?? null,
     machine:
@@ -3288,6 +3295,7 @@ export default function ChatView(props: ChatViewProps) {
       composerSelectedModelSelection?.instanceId === missingInstanceId
         ? (composerSelectedModelSelection?.model ?? null)
         : null,
+    ownGateway: ownGatewayLacking === "libraos",
     providersByEnvironment,
   });
   // A held send waits until the host has said what this connection may do; a refusal ends the wait.
@@ -3304,7 +3312,9 @@ export default function ChatView(props: ChatViewProps) {
     noteThreadSend(activeThreadRef, isWorking);
     void onSend();
   };
-  const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") =>
+  const draftChangedWhilePreparing = (end: Exclude<RunOnEnd, "ready"> = "edited") => {
+    if (end === "own-gateway" && providerEnvironmentId !== undefined)
+      return returnSend(composerDraftTarget, providerEnvironmentId, fanoutSelectionsAtom);
     setThreadError(
       activeThread?.id ?? null,
       end === "unavailable"
@@ -3313,6 +3323,7 @@ export default function ChatView(props: ChatViewProps) {
           ? gt`The model you chose isn’t available on that machine right now, so your message wasn’t sent. Choose a model and send again.`
           : gt`Draft changed while preparing this message. Review it and send again.`,
     );
+  };
   // agentd: a queued Send goes only to the models it was sent to, never a fallback (core#2082).
   const composerSendsTo = () => {
     const context = composerRef.current?.getSendContext();
@@ -3328,6 +3339,7 @@ export default function ChatView(props: ChatViewProps) {
         : (environmentById.get(providerEnvironmentId)?.label ?? null),
     borrowed: cloudGateway.borrowed,
     selectedInstanceId: activeProviderInstanceId,
+    lacking: ownGatewayLacking,
     draftTarget: composerDraftTarget,
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
@@ -3347,8 +3359,11 @@ export default function ChatView(props: ChatViewProps) {
     project: activeProject ?? null,
     selections: fanoutSelectionsAtom,
     sendsTo: composerSendsTo,
-    // agentd: as a queued wake, it waits for the host's answer; a refusal ends the wait (core#2082).
-    ready: draftSendReady && (canOperateThread || operateScopeDenied),
+    // agentd: as a queued wake, it waits for the host's answer; a refusal ends the wait (core#2082),
+    // as does a model that never comes there, which sendThroughGateway returns (core#2138).
+    ready:
+      (draftSendReady || (draftSettled && ownGatewayLacking !== null)) &&
+      (canOperateThread || operateScopeDenied),
     send: sendThroughGateway,
     changed: draftChangedWhilePreparing,
   });
@@ -3432,7 +3447,7 @@ export default function ChatView(props: ChatViewProps) {
         : [];
     const runOnItems = [
       runOnSend.bannerItem,
-      missingProviderBanner,
+      gatewayOnSend.explained ? null : missingProviderBanner,
       gatewayOnSend.bannerItem,
       wakeOnSend.bannerItem,
     ].filter((item) => item !== null);
@@ -4750,7 +4765,10 @@ export default function ChatView(props: ChatViewProps) {
                                               ? gt`Messages loading`
                                               : worktreeSetupBlocksSend
                                                 ? gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
+                                                : (projectCloneSendBlockReason ??
+                                                  (ownGatewayLacking === "libraos"
+                                                    ? gt`LibraOS models don’t run on this workspace. Choose another model.`
+                                                    : null))))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}

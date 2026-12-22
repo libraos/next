@@ -11,12 +11,14 @@ import { create } from "zustand";
 import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
+  type ComposerThreadDraftState,
   type ComposerThreadTarget,
   composerDraftHasUserContent,
   composerTargetKey,
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { agentdEnvironment } from "../../lib/agentdState";
+import { hasExplicitComposerModelSelection } from "../../lib/chatThreadActions";
 import {
   readEnvironment,
   readEnvironmentProviders,
@@ -36,14 +38,17 @@ import {
   withGatewayInstances,
 } from "./cloudGateway.logic";
 import { cloudMachinesAtom } from "./cloudMachines";
+import { modelsKey } from "./cloudRun";
 import {
   type ModelSelections,
   type QueuedSendEnd,
   reconnect,
   type SendsTo,
+  unpickedDraftProject,
   watchQueuedSend,
 } from "./cloudWake";
 import { type CloudWorkspaceMachine, useCloudWorkspaceMachine } from "./cloudWorkers";
+import { listsOwnGateway, ownGatewayModelsLate, waitForOwnGateway } from "./ownGatewayDefault";
 import { workspaceConnectCommands } from "./workspaceConnect";
 
 type GatewayMachine = CloudWorkspaceMachine;
@@ -57,11 +62,26 @@ interface CloudGatewayState {
   readonly queued: Readonly<
     Record<string, { readonly environmentId: EnvironmentId; readonly ready: boolean }>
   >;
+  /**
+   * By composer target: a Send that went back to the message box because its workspace is on its
+   * own gateway (core#2138). It says so until another pick than `picked`, a new Send or Dismiss.
+   */
+  readonly returned: Readonly<
+    Record<
+      string,
+      {
+        readonly environmentId: EnvironmentId;
+        readonly picked: string;
+        readonly dismissed: boolean;
+      }
+    >
+  >;
 }
 
 export const useCloudGatewayStore = create<CloudGatewayState>(() => ({
   provisions: {},
   queued: {},
+  returned: {},
 }));
 
 function setKeyed<K extends keyof CloudGatewayState>(
@@ -74,6 +94,34 @@ function setKeyed<K extends keyof CloudGatewayState>(
     return {
       [key]: value === null ? rest : { ...rest, [id]: value },
     } as Partial<CloudGatewayState>;
+  });
+}
+
+/** What the person picked for the draft to run on; the same for any default it shows. */
+function pickKey(
+  draft: ComposerThreadDraftState | null,
+  choice: ReadonlyArray<ModelSelection> | null,
+): string {
+  const picked =
+    draft?.activeProvider && hasExplicitComposerModelSelection(draft)
+      ? draft.modelSelectionByProvider[draft.activeProvider]
+      : undefined;
+  return JSON.stringify([picked && modelsKey([picked]), choice && modelsKey(choice)]);
+}
+
+/** The Send stays in the message box, and the composer says the workspace is on its own gateway. */
+export function returnSend(
+  target: ComposerThreadTarget,
+  environmentId: EnvironmentId,
+  selections: ModelSelections,
+) {
+  setKeyed("returned", composerTargetKey(target), {
+    environmentId,
+    picked: pickKey(
+      useComposerDraftStore.getState().getComposerDraft(target),
+      appAtomRegistry.get(selections),
+    ),
+    dismissed: false,
   });
 }
 
@@ -105,6 +153,8 @@ function waitForGatewayAgents(
 interface Refusal {
   readonly error: string;
   readonly signInNeeded?: boolean;
+  /** The workspace is on the person's own gateway: LibraOS models never come. */
+  readonly ownGateway?: boolean;
 }
 
 /** Asks for the key, then waits for the models: null once they are there, else why not. */
@@ -138,12 +188,9 @@ async function giveGateway(machine: GatewayMachine): Promise<Refusal | null> {
         error: m(
           msg`${{ machine: label }} uses your own gateway, so LibraOS models don’t run there. Choose one of that gateway’s models.`,
         ),
+        ownGateway: true,
       };
-    return {
-      error: m(
-        msg`${{ machine: label }} uses your own gateway, and that gateway’s models haven’t appeared there yet. They appear once the workspace has its key for the gateway, which it gets when it wakes. LibraOS Next keeps checking; retry in a moment.`,
-      ),
-    };
+    return { error: ownGatewayModelsLate(label), ownGateway: true };
   }
   // Its server started again with the agents: reach it now rather than at the next retry.
   if (answer.gateway === "given") await reconnect(environmentId);
@@ -155,14 +202,14 @@ async function giveGateway(machine: GatewayMachine): Promise<Refusal | null> {
   };
 }
 
-const provisions = new Map<EnvironmentId, Promise<string | null>>();
+const provisions = new Map<EnvironmentId, Promise<Refusal | null>>();
 
 /**
  * Gives the workspace's server its LibraOS key through LibraOS Engine, with the sign-in this
  * computer kept, then waits for its LibraOS models. Resolves null once they are there, else with
  * the reason. One at a time per machine; the server makes no second key for one that has one.
  */
-function provisionGateway(machine: GatewayMachine): Promise<string | null> {
+function provisionGateway(machine: GatewayMachine): Promise<Refusal | null> {
   const { environmentId } = machine;
   const under = provisions.get(environmentId);
   if (under !== undefined) return under;
@@ -173,7 +220,7 @@ function provisionGateway(machine: GatewayMachine): Promise<string | null> {
     }))
     .then((refusal) => {
       setKeyed("provisions", environmentId, refusal);
-      return refusal?.error ?? null;
+      return refusal;
     })
     .finally(() => provisions.delete(environmentId));
   provisions.set(environmentId, run);
@@ -245,12 +292,22 @@ function queueSendForGateway(
   dropQueuedSend(key);
   const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
-  setKeyed("queued", key, { environmentId: machine.environmentId, ready: false });
-  void provisionGateway(machine).then((error) => {
-    if (watching.get(key) !== finishWatching) return;
-    if (error === null)
-      setKeyed("queued", key, { environmentId: machine.environmentId, ready: true });
-    else dropQueuedSend(key);
+  const { environmentId } = machine;
+  setKeyed("queued", key, { environmentId, ready: false });
+  const unpicked = unpickedDraftProject(target, selections);
+  void provisionGateway(machine).then(async (refusal) => {
+    const waits = () => watching.get(key) === finishWatching;
+    if (!waits()) return;
+    if (refusal === null) return setKeyed("queued", key, { environmentId, ready: true });
+    // With no model picked, the workspace's own gateway has its default for the Send (core#2138).
+    if (unpicked !== null && listsOwnGateway(environmentId)) {
+      const ready = await waitForOwnGateway(unpicked);
+      if (!waits()) return;
+      if (ready) return setKeyed("queued", key, { environmentId, ready: true });
+    }
+    dropQueuedSend(key);
+    if (refusal.ownGateway === true || listsOwnGateway(environmentId))
+      returnSend(target, environmentId, selections);
   });
   return true;
 }
@@ -258,13 +315,15 @@ function queueSendForGateway(
 /**
  * A composer on a Cloud workspace with one of this computer's LibraOS models chosen that the
  * workspace lacks: Send gets the workspace its key, then goes out with that model, never another.
- * `selectedInstanceId` is the composer's model's provider now; `ready`, that it can send.
+ * `selectedInstanceId` is the composer's model's provider now; `ready`, that it can send;
+ * `lacking`, that the workspace is on its own gateway and never gets a chosen model's provider.
  */
 export function useGatewayOnSend(input: {
   readonly environmentId: EnvironmentId | null;
   readonly label: string | null;
   readonly borrowed: ReadonlySet<string>;
   readonly selectedInstanceId: string | null;
+  readonly lacking: "libraos" | "other" | null;
   readonly draftTarget: ComposerThreadTarget;
   readonly selections: ModelSelections;
   readonly sendsTo: SendsTo;
@@ -274,8 +333,10 @@ export function useGatewayOnSend(input: {
 }): {
   readonly intercept: (selection: ModelSelection | null) => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
+  /** The person was told why the chosen model can't run there, so no other banner says it again. */
+  readonly explained: boolean;
 } {
-  const { borrowed, draftTarget, selections, sendsTo, ready, send, changed } = input;
+  const { borrowed, lacking, draftTarget, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
   const navigate = useNavigate();
   const machine = useCloudWorkspaceMachine(input.environmentId);
@@ -286,6 +347,15 @@ export function useGatewayOnSend(input: {
   );
   const pending = input.selectedInstanceId !== null && borrowed.has(input.selectedInstanceId);
   const back = queued?.ready === true;
+  const choice = useAtomValue(selections);
+  const lastReturned = useCloudGatewayStore((state) => state.returned[key]);
+  const picked = useComposerDraftStore((state) =>
+    lastReturned === undefined ? null : pickKey(state.getComposerDraft(draftTarget), choice),
+  );
+  const returned =
+    lastReturned?.environmentId === input.environmentId && lastReturned?.picked === picked
+      ? lastReturned
+      : undefined;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the queued draft once its machine lists the LibraOS models and the composer can send
   useEffect(() => {
@@ -297,27 +367,59 @@ export function useGatewayOnSend(input: {
 
   const intercept = (selection: ModelSelection | null) => {
     if (queued !== undefined) return true;
+    if (lastReturned !== undefined) setKeyed("returned", key, null);
+    if (lacking !== null) {
+      changed(lacking === "libraos" ? "own-gateway" : "unavailable");
+      return true;
+    }
     if (machine === null || selection === null || !borrowed.has(selection.instanceId)) return false;
     return queueSendForGateway(draftTarget, selections, sendsTo, machine);
   };
-  if (machine === null || (queued === undefined && !pending) || provision === undefined)
-    return { intercept, bannerItem: null };
-  const id = `cloud-gateway:${machine.environmentId}`;
-  const label = input.label ?? machine.name;
-  if (provision.error === null)
+  const explained = returned !== undefined;
+  // While LibraOS models are still offered there, the last try's own banner says what is missing.
+  if (returned !== undefined && queued === undefined && !pending) {
+    const machineName = input.label ?? machine?.name ?? gt`this machine`;
     return {
       intercept,
+      explained,
+      bannerItem: returned.dismissed
+        ? null
+        : {
+            id: "own-gateway-returned",
+            variant: "warning",
+            icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
+            title: gt`LibraOS models don’t run on ${{ machine: machineName }}`,
+            description: gt`${{ machine: machineName }} uses your own gateway, so your message wasn’t sent. Choose one of that gateway’s models, then send again.`,
+            dismissLabel: gt`Dismiss`,
+            onDismiss: () => setKeyed("returned", key, { ...returned, dismissed: true }),
+          },
+    };
+  }
+  if (machine === null || (queued === undefined && !pending) || provision === undefined)
+    return { intercept, explained, bannerItem: null };
+  const id = `cloud-gateway:${machine.environmentId}`;
+  const label = input.label ?? machine.name;
+  if (provision.error === null || queued !== undefined)
+    return {
+      intercept,
+      explained,
       bannerItem: {
         id,
         variant: "info",
         icon: <Spinner size="xs" aria-hidden="true" />,
         title: (
-          <span aria-live="polite">{gt`Getting LibraOS models ready on ${{ machine: label }}…`}</span>
+          <span aria-live="polite">
+            {provision.error === null
+              ? gt`Getting LibraOS models ready on ${{ machine: label }}…`
+              : gt`Waiting for your own gateway’s models…`}
+          </span>
         ),
         description:
-          queued !== undefined
-            ? gt`Your message is queued and sends with the model you chose once they are there.`
-            : gt`Your cloud workspace gets its own LibraOS key, revoked when you disconnect it.`,
+          provision.error !== null
+            ? gt`Your message is queued and sends with your gateway’s default model once it is there.`
+            : queued !== undefined
+              ? gt`Your message is queued and sends with the model you chose once they are there.`
+              : gt`Your cloud workspace gets its own LibraOS key, revoked when you disconnect it.`,
         ...(queued !== undefined
           ? {
               actions: (
@@ -336,6 +438,7 @@ export function useGatewayOnSend(input: {
     };
   return {
     intercept,
+    explained,
     bannerItem: {
       id,
       variant: "error",
@@ -362,7 +465,10 @@ export function useGatewayOnSend(input: {
         </Button>
       ),
       dismissLabel: gt`Dismiss`,
-      onDismiss: () => setKeyed("provisions", machine.environmentId, null),
+      onDismiss: () => {
+        setKeyed("provisions", machine.environmentId, null);
+        setKeyed("returned", key, null);
+      },
     },
   };
 }
