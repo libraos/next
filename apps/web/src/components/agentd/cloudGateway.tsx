@@ -30,6 +30,7 @@ import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import {
   hasLibraosGateway,
+  hasWorkspaceGateway,
   runsAThread,
   withCloudGateway,
   withGatewayInstances,
@@ -78,9 +79,12 @@ function setKeyed<K extends keyof CloudGatewayState>(
 
 const AGENTS_WAIT_MS = 90_000;
 
-/** Resolves true once the machine lists LibraOS Gateway agents, false when it doesn't in time. */
-function waitForGatewayAgents(environmentId: EnvironmentId): Promise<boolean> {
-  const there = () => hasLibraosGateway(readEnvironmentProviders(environmentId) ?? []);
+/** Resolves true once the machine lists the gateway's agents, false when it doesn't in time. */
+function waitForGatewayAgents(
+  environmentId: EnvironmentId,
+  listed: typeof hasLibraosGateway = hasLibraosGateway,
+): Promise<boolean> {
+  const there = () => listed(readEnvironmentProviders(environmentId) ?? []);
   if (there()) return Promise.resolve(true);
   return new Promise((resolve) => {
     const settle = (value: boolean) => {
@@ -126,6 +130,15 @@ async function giveGateway(machine: GatewayMachine): Promise<Refusal | null> {
         msg`${{ machine: label }} runs a LibraOS Next too old to take a LibraOS key. Connect it again from Machines to update it.`,
       ),
     };
+  if (answer.gateway === "workspace") {
+    if (answer.restarted === true) await reconnect(environmentId);
+    if (await waitForGatewayAgents(environmentId, hasWorkspaceGateway)) return null;
+    return {
+      error: m(
+        msg`${{ machine: label }} uses your own gateway, and that gateway’s models haven’t appeared there yet. They appear once the workspace has its key for the gateway, which it gets when it wakes. LibraOS Next keeps checking; retry in a moment.`,
+      ),
+    };
+  }
   // Its server started again with the agents: reach it now rather than at the next retry.
   if (answer.gateway === "given") await reconnect(environmentId);
   if (await waitForGatewayAgents(environmentId)) return null;
@@ -371,7 +384,7 @@ export function CloudGatewayKeeper({ engine }: { readonly engine: EnvironmentId 
       }
       const providers = providersByEnvironment.get(environmentId) ?? [];
       if (asked.current.has(environmentId) || providers.length === 0) continue;
-      if (hasLibraosGateway(providers)) continue;
+      if (hasLibraosGateway(providers) || hasWorkspaceGateway(providers)) continue;
       asked.current.add(environmentId);
       const shell = appAtomRegistry.get(environmentShell.stateValueAtom(environmentId));
       if (runsAThread(Option.getOrNull(shell.snapshot)?.threads ?? [])) continue;

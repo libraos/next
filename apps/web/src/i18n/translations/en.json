@@ -9546,6 +9546,10 @@
     ["machine"],
     " runs a LibraOS Next too old to take a LibraOS key. Connect it again from Machines to update it."
   ],
+  "4d626934e82fdf24": [
+    ["machine"],
+    " uses your own gateway, and that gateway’s models haven’t appeared there yet. They appear once the workspace has its key for the gateway, which it gets when it wakes. LibraOS Next keeps checking; retry in a moment."
+  ],
   "a1fb2382a20d36cd": [
     ["machine"],
     " has its LibraOS key, but its LibraOS models haven’t appeared yet. Retry in a moment."
@@ -15359,6 +15363,7 @@
     ["machine"],
     " didn’t answer. Wake it again, or connect it again from Machines."
   ],
+  "34fd6b7d2b19931c": "Your cloud workspace’s workers get their key for your own gateway when the workspace wakes. Wake it from Machines, then try again.",
   "3fd866cfc5bf5e05": "Your cloud workspace runs a LibraOS Next too old to take a LibraOS key. Connect it again from Machines to update it.",
   "9f3003b6e419db64": "Your cloud workspace’s workers didn’t get the LibraOS key. Try again in a minute.",
   "14a4081f7a59632d": "LibraOS Engine couldn’t tell whether your cloud workspace’s workers have a model. Try again in a minute.",

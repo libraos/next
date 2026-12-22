@@ -54,9 +54,17 @@ async function setUpWorkers(machine: CloudWorkspaceMachine): Promise<CloudWorker
   if (answer?.kind !== "gateway")
     return failed(m(msg("LibraOS Engine didn’t finish the command.")));
   // Its server started again on the new key: reach it now rather than at the next retry.
-  if (answer.gateway === "given")
+  if (answer.gateway === "given" || answer.restarted === true)
     await (await import("./cloudWake")).reconnect(machine.environmentId);
   if (answer.workers === "set" || answer.workers === "ready") return { kind: "done" };
+  if (answer.gateway === "workspace")
+    return failed(
+      m(
+        msg(
+          "Your cloud workspace’s workers get their key for your own gateway when the workspace wakes. Wake it from Machines, then try again.",
+        ),
+      ),
+    );
   if (answer.gateway === "old_server")
     return failed(
       m(

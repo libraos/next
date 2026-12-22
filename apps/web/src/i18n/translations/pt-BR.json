@@ -9723,6 +9723,10 @@
     ["machine"],
     " roda um LibraOS Next antigo demais para receber uma chave do LibraOS. Conecte-o de novo em Máquinas para atualizá-lo."
   ],
+  "4d626934e82fdf24": [
+    ["machine"],
+    " usa seu próprio gateway, e os modelos desse gateway ainda não apareceram lá. Eles aparecem quando o workspace tiver a chave do gateway, que ele recebe ao ser despertado. O LibraOS Next continua verificando; tente de novo em instantes."
+  ],
   "a1fb2382a20d36cd": [
     ["machine"],
     " tem sua chave do LibraOS, mas os modelos LibraOS ainda não apareceram. Tente novamente em instantes."
@@ -15592,6 +15596,7 @@
     ["machine"],
     " não respondeu. Desperte-o de novo ou conecte-o novamente em Máquinas."
   ],
+  "34fd6b7d2b19931c": "Os workers do seu workspace na nuvem recebem a chave do seu próprio gateway quando o workspace desperta. Desperte-o em Máquinas e tente de novo.",
   "3fd866cfc5bf5e05": "Seu workspace na nuvem roda um LibraOS Next antigo demais para receber uma chave do LibraOS. Conecte-o de novo em Máquinas para atualizá-lo.",
   "9f3003b6e419db64": "Os workers do seu workspace na nuvem não receberam a chave do LibraOS. Tente de novo em um minuto.",
   "14a4081f7a59632d": "O LibraOS Engine não conseguiu saber se os workers do seu workspace na nuvem têm um modelo. Tente de novo em um minuto.",

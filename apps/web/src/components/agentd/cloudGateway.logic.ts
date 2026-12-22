@@ -1,4 +1,5 @@
 import {
+  customGatewayIdOfInstance,
   isLibraosGatewayInstanceId,
   libraosEnterpriseRefuses,
   type ServerProvider,
@@ -8,6 +9,10 @@ const NONE: ReadonlySet<string> = new Set();
 
 export const hasLibraosGateway = (providers: ReadonlyArray<ServerProvider>) =>
   providers.some((provider) => isLibraosGatewayInstanceId(provider.instanceId));
+
+/** The server's gateway for a workspace on the person's own gateway (`WORKSPACE_GATEWAY_ID`). */
+export const hasWorkspaceGateway = (providers: ReadonlyArray<ServerProvider>) =>
+  providers.some((provider) => customGatewayIdOfInstance(provider.instanceId) === "workspace");
 
 /**
  * What a Cloud workspace's composer offers (core#2078): its own providers, and while it lacks the
@@ -19,7 +24,9 @@ export function withCloudGateway(
   own: ReadonlyArray<ServerProvider>,
   here: ReadonlyArray<ServerProvider> | undefined,
 ): CloudGatewayProviders {
-  if (here === undefined || own.length === 0 || hasLibraosGateway(own)) return unchanged(own);
+  // A workspace on the person's own gateway takes its models there, never LibraOS's (core#2138).
+  if (here === undefined || own.length === 0 || hasLibraosGateway(own) || hasWorkspaceGateway(own))
+    return unchanged(own);
   // The same lists give the same answer, so a composer reading it each render settles.
   const cached = combined.get(own)?.get(here);
   if (cached !== undefined) return cached;

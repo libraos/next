@@ -9639,6 +9639,10 @@
     ["machine"],
     " kör en LibraOS Next som är för gammal för en LibraOS-nyckel. Anslut den igen från Maskiner för att uppdatera den."
   ],
+  "4d626934e82fdf24": [
+    ["machine"],
+    " använder din egen gateway, och den gatewayens modeller har inte dykt upp där än. De dyker upp när arbetsytan har sin nyckel till gatewayen, som den får när den väcks. LibraOS Next fortsätter att kontrollera; försök igen om en stund."
+  ],
   "a1fb2382a20d36cd": [
     ["machine"],
     " har sin LibraOS-nyckel, men LibraOS-modellerna har inte dykt upp än. Försök igen om en stund."
@@ -15492,6 +15496,7 @@
     ["machine"],
     " svarade inte. Väck den igen eller anslut den på nytt under Maskiner."
   ],
+  "34fd6b7d2b19931c": "Arbetarna i din molnarbetsyta får sin nyckel till din egen gateway när arbetsytan väcks. Väck den under Maskiner och försök sedan igen.",
   "3fd866cfc5bf5e05": "Din molnarbetsyta kör en LibraOS Next som är för gammal för att ta emot en LibraOS-nyckel. Anslut den igen från Maskiner för att uppdatera den.",
   "9f3003b6e419db64": "Workers i din molnarbetsyta fick inte LibraOS-nyckeln. Försök igen om en minut.",
   "14a4081f7a59632d": "LibraOS Engine kunde inte avgöra om workers i din molnarbetsyta har en modell. Försök igen om en minut.",
