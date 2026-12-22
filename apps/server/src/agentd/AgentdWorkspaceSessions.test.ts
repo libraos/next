@@ -375,8 +375,11 @@ process.stdin.on("end", () => {
     if (fs.existsSync("own-gateway")) console.log('{"gateway":"kept"}');
     else { fs.writeFileSync("gateway-key", handed.key); console.log('{"gateway":"stored"}'); }
   } else if (stdin.includes("relay workspace model-gateway")) {
-    fs.writeFileSync("model-gateway", stdin.split("\\n").find((line) => line.startsWith("{")));
-    console.log('{"modelGateway":"on"}');
+    const told = stdin.split("\\n").find((line) => line.startsWith("{"));
+    fs.writeFileSync("model-gateway", told);
+    const held = fs.existsSync("workers-key") ? fs.readFileSync("workers-key", "utf8") : null;
+    const given = (JSON.parse(told).givenKeyHints ?? []).some((hint) => held?.startsWith(hint));
+    console.log(JSON.stringify({ modelGateway: "on", workersKey: held === null ? "none" : given ? "given" : "other" }));
   } else if (stdin.includes("relay workspace proof-key")) {
     // The server's device proof key: a proof made by it for Console's binding route, then the answer.
     const step = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
@@ -1070,7 +1073,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         ]);
         expect(
           JSON.parse(NodeFS.readFileSync(NodePath.join(home, "model-gateway"), "utf8")),
-        ).toEqual({ origin: null });
+        ).toEqual({ origin: null, givenKeyHints: ["lk_test-w"] });
+        expect(NodeFS.existsSync(NodePath.join(home, "workers-key"))).toBe(false);
         expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
           { id: "gk1", revoked: true },
         ]);
@@ -1079,6 +1083,58 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(kept?.oldGatewayKeyIds).toBeUndefined();
         expect(kept?.workersKey).toBeUndefined();
         expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "keeps a workers key the person set after an earlier build gave its own, through a disconnect too (core#2138)",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, home, secrets, onOwnGateway } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(record(secrets)?.workersKey).toBe(true);
+        // Set in Machines, or by Engine's own command: the same file inside, and no word of it here.
+        const workersKey = NodePath.join(home, "workers-key");
+        NodeFS.writeFileSync(workersKey, "lk_person-own-key");
+        onOwnGateway(null);
+        const before = calls().length;
+        expect((yield* run("connect")).kind).toBe("connected");
+        expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(record(secrets)?.workersKey).toBeUndefined();
+        yield* run("disconnect");
+        expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
+        expect(calls().slice(before).map(step)).not.toContain("workers clear");
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([{ left: "the key" }, { left: "only the settings naming it" }])(
+    "clears the workers key it gave at the next connect when Engine left $left at the move (core#2138)",
+    ({ left }) =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, home, secrets, onOwnGateway } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        onOwnGateway(null);
+        const scenario = NodePath.join(home, "scenario");
+        const workersKey = NodePath.join(home, "workers-key");
+        NodeFS.writeFileSync(scenario, "workers_fail");
+        expect((yield* run("connect")).kind).toBe("connected");
+        // The key is revoked all the same; the record still knows it from one the person sets.
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(record(secrets)?.workersKey).toBe(true);
+        NodeFS.rmSync(scenario);
+        if (left !== "the key") NodeFS.rmSync(workersKey);
+        const before = calls().length;
+        expect((yield* run("connect")).kind).toBe("connected");
+        expect(calls().slice(before).map(step)).toContain("workers clear");
+        expect(NodeFS.existsSync(workersKey)).toBe(false);
+        expect(record(secrets)?.workersKey).toBeUndefined();
       }).pipe(Effect.scoped),
   );
 

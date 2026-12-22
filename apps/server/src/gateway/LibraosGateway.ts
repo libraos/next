@@ -935,8 +935,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       }),
     );
 
-  // The key and what it added: the Gateway agents, agentd's key file, the markers, Pi's directory.
-  const removeKey = Effect.fn("LibraosGateway.removeKey")(function* () {
+  // The key and what it added: the Gateway agents, agentd's key file, the markers, and, with
+  // `piDirectory` `remove`, Pi's directory, which holds the sessions its conversations resume from.
+  const removeKey = Effect.fn("LibraosGateway.removeKey")(function* (
+    piDirectory: "remove" | "keep",
+  ) {
     yield* FiberHandle.clear(modelRetry);
     yield* FiberHandle.clear(mcpProbe);
     const current = yield* settings.getSettings.pipe(Effect.catch(storageFailure("read settings")));
@@ -951,9 +954,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));
     yield* fs.remove(agentsPendingFile, { force: true }).pipe(Effect.ignore);
     yield* fs.remove(handedFile, { force: true }).pipe(Effect.ignore);
-    yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
-      Effect.catch(storageFailure("remove the Pi agent's directory")),
-    );
+    if (piDirectory === "remove") {
+      yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
+        Effect.catch(storageFailure("remove the Pi agent's directory")),
+      );
+    }
     yield* withFiles(clearFirstRunDefault(settings, GATEWAY_INSTANCE_IDS, stateDir)).pipe(
       Effect.catch(storageFailure("clear the default agent")),
     );
@@ -973,7 +978,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const removeLocal = Effect.fn("LibraosGateway.removeLocal")(function* (
     lastNotice: string | null,
   ) {
-    yield* removeKey();
+    yield* removeKey("remove");
     yield* secrets
       .remove(ACCOUNT_SECRET_NAME)
       .pipe(Effect.catch(storageFailure("remove the LibraOS account")));
@@ -991,7 +996,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     .withPermits(1)(
       Effect.gen(function* () {
         if (!(yield* fs.exists(handedFile).pipe(Effect.orElseSucceed(() => false)))) return false;
-        yield* removeKey();
+        // No one asked for this, unlike a disconnect: Pi's saved sessions stay.
+        yield* removeKey("keep");
         return true;
       }),
     )

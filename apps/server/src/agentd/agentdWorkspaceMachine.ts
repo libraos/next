@@ -8,6 +8,7 @@ import {
 } from "@t3tools/ssh/tunnel";
 
 import { UNSUPPORTED, type Output } from "./agentdWorkspaces.ts";
+import type { HeldWorkersKey } from "./WorkspaceModelGateway.ts";
 
 declare const __T3CODE_BUILD_RELEASE_BASE_URL__: string | undefined;
 declare const __T3CODE_BUILD_CLI_ARCHIVE_SHA256SUMS__: string | undefined;
@@ -121,17 +122,28 @@ export function gatewayKeyCommand(name: string, handed: { key: string }) {
 /**
  * Tells the inside server its models come from the workspace's own gateway (core#2138), by the
  * key LibraOS Engine inside names for its workers there: no key goes in. `origin`: the gateway
- * Engine says the workspace was opened on, when it says. Its last line is `{"modelGateway":"on"}`.
+ * Engine says the workspace was opened on, when it says. `givenKeyHints`: the first characters of
+ * the keys this computer gave its workers. Its last line is `{"modelGateway":"on","workersKey":…}`.
  */
-export function modelGatewayCommand(name: string, origin: string | null) {
+export function modelGatewayCommand(
+  name: string,
+  told: { readonly origin: string | null; readonly givenKeyHints?: ReadonlyArray<string> },
+) {
   return {
     args: exec(name, ["sh", "-s"]),
-    stdin: `set -eu\n${insideCli(name, "model-gateway")} <<'LIBRAOS_MODEL_GATEWAY'\n${JSON.stringify({ origin })}\nLIBRAOS_MODEL_GATEWAY\n`,
+    stdin: `set -eu\n${insideCli(name, "model-gateway")} <<'LIBRAOS_MODEL_GATEWAY'\n${JSON.stringify(told)}\nLIBRAOS_MODEL_GATEWAY\n`,
   };
 }
 
-export const modelGatewayOnOf = (output: Output) =>
-  output.code === 0 && lastJson(output.stdout)?.modelGateway === "on";
+/** Whose key the workers inside hold (`HeldWorkersKey`); null when the server didn't take its gateway. */
+export function modelGatewayAnswerOf(output: Output): HeldWorkersKey | null {
+  const answer = output.code === 0 ? lastJson(output.stdout) : null;
+  if (answer?.modelGateway !== "on") return null;
+  const { workersKey } = answer;
+  return workersKey === "given" || workersKey === "other" || workersKey === "none"
+    ? workersKey
+    : "unknown";
+}
 
 /**
  * One step of binding the inside server's device proof key (cloud#917), on stdin as the key is:

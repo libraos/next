@@ -149,7 +149,7 @@ const gatewayCommand = Command.make("gateway", authLocationFlags).pipe(
 
 const modelGatewayCommand = Command.make("model-gateway", authLocationFlags).pipe(
   Command.withDescription(
-    "Take the models from the workspace's own gateway, by the key LibraOS Engine here names for its workers; stdin {origin}.",
+    "Take the models from the workspace's own gateway, by the key LibraOS Engine here names for its workers; stdin {origin, givenKeyHints?}.",
   ),
   Command.withHandler((flags) =>
     run(flags, (stateDir) =>
@@ -157,8 +157,10 @@ const modelGatewayCommand = Command.make("model-gateway", authLocationFlags).pip
         const raw = yield* Stdio.Stdio.pipe(
           Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
         );
-        yield* keepWorkspaceModelGateway({ stateDir, raw }).pipe(Effect.mapError(userError));
-        yield* printJson({ modelGateway: "on" });
+        const workersKey = yield* keepWorkspaceModelGateway({ stateDir, raw }).pipe(
+          Effect.mapError(userError),
+        );
+        yield* printJson({ modelGateway: "on", workersKey });
       }),
     ),
   ),

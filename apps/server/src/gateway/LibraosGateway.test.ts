@@ -2218,6 +2218,36 @@ it.effect(
   },
 );
 
+it.effect(
+  "a handed key goes once the workspace's own gateway gives its models, and Pi's saved sessions stay (core#2138)",
+  () => {
+    const { layer, secrets } = setup({ holdStartup: true });
+    return Effect.gen(function* () {
+      const { stateDir } = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const settings = yield* ServerSettingsService;
+      yield* keepHandedGatewayKey({ stateDir, raw: JSON.stringify({ key: GOOD_KEY }) });
+      const gateway = yield* LibraosGateway.make();
+      yield* gateway.refreshModels;
+      const pi = (yield* settings.getSettings).providerInstances[GATEWAY_INSTANCE_IDS.pi];
+      const agentDir = pi?.environment?.find(({ name }) => name === "PI_CODING_AGENT_DIR")?.value;
+      assert.isString(agentDir);
+      // Where Pi keeps the conversations it resumes.
+      const session = path.join(String(agentDir), "sessions", "--home--", "one.jsonl");
+      yield* fs.makeDirectory(path.dirname(session), { recursive: true });
+      yield* fs.writeFileString(session, "a conversation\n");
+
+      assert.isTrue(yield* gateway.dropHandedKey);
+      assert.isFalse(secrets.has("libraos-gateway-key"));
+      assert.strictEqual(yield* insideGateway(stateDir), "none");
+      const remaining = Object.keys((yield* settings.getSettings).providerInstances);
+      for (const id of GATEWAY_INSTANCES) assert.notInclude(remaining, id);
+      assert.strictEqual(yield* fs.readFileString(session), "a conversation\n");
+    }).pipe(Effect.provide(layer));
+  },
+);
+
 it.effect("a pasted key the Gateway does not answer is not kept", () => {
   const { gatewayState, secrets, layer } = setup();
   gatewayState.now = "down";

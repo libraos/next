@@ -32,6 +32,10 @@ const workspaceModelGatewayFile = (path: Path.Path, stateDir: string) =>
 
 /** Engine's file for the workspace's key inside, under the home folder. */
 const WORKSPACE_KEY_FILE = ".config/libraos/workspace-model-key";
+/** Engine's file for a key `workspace set NAME model-key` put in: the person's, or an app's. */
+const SET_KEY_FILE = ".config/libraos/model-key";
+/** Console's hint is `lk_` and six characters; a shorter one could fit another key too. */
+const KEY_HINT_LENGTH = 9;
 
 export class WorkspaceModelGatewayError extends Schema.TaggedError<WorkspaceModelGatewayError>()(
   "WorkspaceModelGatewayError",
@@ -42,12 +46,45 @@ const Marker = Schema.Struct({ origin: Schema.NullOr(Schema.String) });
 const decodeMarker = Schema.decodeUnknownOption(Schema.fromJsonString(Marker));
 const encodeMarker = Schema.encodeSync(Schema.fromJsonString(Marker));
 
-/** Keeps `{"origin": …}` (read from stdin): this server's models come from its own gateway. */
+const decodeTold = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      ...Marker.fields,
+      givenKeyHints: Schema.optionalKey(Schema.Array(Schema.String)),
+    }),
+  ),
+);
+
+/**
+ * Whose key was set for Engine's workers here: `given` by the connecting computer, `other` for any
+ * it can't tell is its own (one the person set later is in the same file), or none.
+ */
+export type HeldWorkersKey = "given" | "other" | "none" | "unknown";
+
+const heldWorkersKey = Effect.fn("WorkspaceModelGateway.heldWorkersKey")(function* (
+  givenKeyHints: ReadonlyArray<string>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = path.join(yield* HostProcess.HomeDirectory, SET_KEY_FILE);
+  return yield* Effect.gen(function* () {
+    if (!(yield* fs.exists(file))) return "none" as const;
+    const key = (yield* fs.readFileString(file)).trim();
+    return givenKeyHints.some((hint) => hint.length >= KEY_HINT_LENGTH && key.startsWith(hint))
+      ? ("given" as const)
+      : ("other" as const);
+  }).pipe(Effect.orElseSucceed(() => "unknown" as const));
+});
+
+/**
+ * Keeps `{"origin": …}` (read from stdin): this server's models come from its own gateway. Says
+ * whose key the workers here hold, by the `givenKeyHints` beside it; the key itself stays here.
+ */
 export const keepWorkspaceModelGateway = Effect.fn("WorkspaceModelGateway.keep")(function* (input: {
   readonly stateDir: string;
   readonly raw: string;
 }) {
-  const decoded = decodeMarker(input.raw.trim());
+  const decoded = decodeTold(input.raw.trim());
   const origin = Option.isSome(decoded) ? decoded.value.origin : undefined;
   if (origin === undefined || (origin !== null && gatewayOriginOf(origin) !== origin))
     return yield* new WorkspaceModelGatewayError({
@@ -67,6 +104,8 @@ export const keepWorkspaceModelGateway = Effect.fn("WorkspaceModelGateway.keep")
         new WorkspaceModelGatewayError({ message: "Could not keep the gateway here.", cause }),
     ),
   );
+  const hints = Option.isSome(decoded) ? decoded.value.givenKeyHints : undefined;
+  return yield* heldWorkersKey(hints ?? []);
 });
 
 /** What Engine inside names for its Claude and Codex workers; null where a setting is unset. */

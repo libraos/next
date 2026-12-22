@@ -64,7 +64,7 @@ import {
   launchCommand,
   launchedPortOf,
   modelGatewayCommand,
-  modelGatewayOnOf,
+  modelGatewayAnswerOf,
   pairingCommand,
   pairingUrlOf,
   proofKeyCommand,
@@ -808,7 +808,8 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
   /**
    * On the person's own gateway (core#2138) the server takes its models by Engine's key inside: no
    * LibraOS key. One an earlier build gave goes (server restarted, workers cleared, key revoked
-   * with `accessToken`, else with the host); the person's own key stays.
+   * with `accessToken`, else with the host); the person's own key stays, and so does one they set
+   * for the workers since, which Engine keeps where it kept ours.
    */
   const useOwnGateway = Effect.fn("AgentdWorkspaceSessions.useOwnGateway")(function* (
     name: string,
@@ -818,16 +819,30 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     accessToken: string | null,
   ) {
     if (inside === null) return { record, kept: { gateway: "old_server" } satisfies KeptKey };
-    const marked = yield* exec(modelGatewayCommand(name, origin), "2 minutes");
-    if (marked === null || !modelGatewayOnOf(marked)) {
+    const marked = yield* exec(
+      modelGatewayCommand(name, {
+        origin,
+        ...(record.workersKey === true
+          ? { givenKeyHints: Object.values(record.gatewayKeyHints ?? {}) }
+          : {}),
+      }),
+      "2 minutes",
+    );
+    const held = marked === null ? null : modelGatewayAnswerOf(marked);
+    if (held === null) {
       yield* Effect.logInfo("LibraOS Next: a workspace's server didn't take its own gateway", {
         workspace: name,
       });
       return { record, kept: { gateway: "workspace", unmarked: true } satisfies KeptKey };
     }
     let next = record;
-    if (record.workersKey === true && (yield* clearWorkersKey(name))) {
-      const { workersKey: _cleared, ...rest } = next;
+    // `none`: an earlier clear may have left Engine's settings naming the file it took out.
+    if (
+      record.workersKey === true &&
+      held !== "unknown" &&
+      (held === "other" || (yield* clearWorkersKey(name)))
+    ) {
+      const { workersKey: _gone, ...rest } = next;
       next = rest;
     }
     if (record.gatewayKeyId !== undefined) {
@@ -842,7 +857,12 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         const revoked = yield* withRelay(
           revokeWorkspaceGatewayKey({ consoleUrl: record.consoleUrl, accessToken, keyId }),
         ).pipe(Effect.orElseSucceed(() => "retry" as const));
-        if (revoked === "revoked") next = withoutGatewayKey(next, keyId);
+        if (revoked !== "revoked") continue;
+        const { gatewayKeyHints } = next;
+        next = withoutGatewayKey(next, keyId);
+        // While the workers may still hold it, its hint tells it from a key the person sets.
+        if (next.workersKey === true && gatewayKeyHints !== undefined)
+          next = { ...next, gatewayKeyHints };
       }
     if (next !== record) yield* withRelay(writeWorkspaceHost(name, next)).pipe(Effect.ignore);
     const workers = yield* workersModel(name);

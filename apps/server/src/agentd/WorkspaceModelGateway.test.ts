@@ -19,6 +19,7 @@ import { LibraosGateway } from "../gateway/LibraosGateway.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import {
   type EngineWorkerRoute,
+  keepWorkspaceModelGateway,
   make,
   WorkspaceModelGateway,
   workspaceDefaultModel,
@@ -71,6 +72,31 @@ describe("workspaceKeyRoute", () => {
       ),
     ).toBeNull();
   });
+});
+
+describe("keepWorkspaceModelGateway", () => {
+  it.effect("tells the workers key an earlier build gave from one the person set since", () =>
+    Effect.gen(function* () {
+      const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "workspace-gateway-"));
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => NodeFS.rmSync(home, { recursive: true, force: true })),
+      );
+      const file = NodePath.join(home, ".config", "libraos", "model-key");
+      NodeFS.mkdirSync(NodePath.dirname(file), { recursive: true });
+      const told = (givenKeyHints?: ReadonlyArray<string>) =>
+        keepWorkspaceModelGateway({
+          stateDir: NodePath.join(home, "t3"),
+          raw: JSON.stringify({ origin: GATEWAY, givenKeyHints }),
+        }).pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      expect(yield* told(["lk_Ab3x9Q"])).toBe("none");
+      NodeFS.writeFileSync(file, "lk_Ab3x9Q-the-rest-of-it\n");
+      expect(yield* told(["lk_zzzzzz", "lk_Ab3x9Q"])).toBe("given");
+      expect(yield* told(["lk_zzzzzz"])).toBe("other");
+      expect(yield* told()).toBe("other");
+      // Too short to name one key: it could be another of the account's.
+      expect(yield* told(["lk_A"])).toBe("other");
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
 });
 
 describe("workspaceDefaultModel", () => {
