@@ -9769,6 +9769,10 @@
     ["machine"],
     " utilise un LibraOS Next trop ancien pour recevoir une clé LibraOS. Reconnectez-le depuis Machines pour le mettre à jour."
   ],
+  "d9f190c60cfcb460": [
+    ["machine"],
+    " utilise ta propre passerelle, donc les modèles LibraOS n’y fonctionnent pas. Choisis l’un des modèles de cette passerelle."
+  ],
   "4d626934e82fdf24": [
     ["machine"],
     " utilise ta propre passerelle, dont les modèles n’y sont pas encore apparus. Ils apparaissent une fois que l’espace de travail a sa clé pour la passerelle, qu’il reçoit à son réveil. LibraOS Next continue de vérifier ; réessaie dans un instant."

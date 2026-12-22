@@ -233,8 +233,12 @@ export const make = Effect.fn("WorkspaceModelGateway.make")(function* (
     let looks = 0;
     while (true) {
       const seen = `${yield* stamp(markerFile)}|${yield* stamp(keyFile)}`;
+      // A key Engine puts in changes the file; a gateway or Engine that didn't answer is asked again.
       const due =
-        seen !== last || (state !== "ready" && state !== "off") || looks >= READ_AGAIN_EVERY;
+        seen !== last ||
+        state === "models_unavailable" ||
+        state === "unknown" ||
+        looks >= READ_AGAIN_EVERY;
       if (due) {
         state = seen.startsWith("none|") ? "off" : yield* sync;
         last = seen;

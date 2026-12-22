@@ -9723,6 +9723,10 @@
     ["machine"],
     " roda um LibraOS Next antigo demais para receber uma chave do LibraOS. Conecte-o de novo em Máquinas para atualizá-lo."
   ],
+  "d9f190c60cfcb460": [
+    ["machine"],
+    " usa seu próprio gateway, então os modelos da LibraOS não rodam lá. Escolha um dos modelos desse gateway."
+  ],
   "4d626934e82fdf24": [
     ["machine"],
     " usa seu próprio gateway, e os modelos desse gateway ainda não apareceram lá. Eles aparecem quando o workspace tiver a chave do gateway, que ele recebe ao ser despertado. O LibraOS Next continua verificando; tente de novo em instantes."

@@ -9639,6 +9639,10 @@
     ["machine"],
     " kör en LibraOS Next som är för gammal för en LibraOS-nyckel. Anslut den igen från Maskiner för att uppdatera den."
   ],
+  "d9f190c60cfcb460": [
+    ["machine"],
+    " använder din egen gateway, så LibraOS-modeller körs inte där. Välj en av den gatewayens modeller."
+  ],
   "4d626934e82fdf24": [
     ["machine"],
     " använder din egen gateway, och den gatewayens modeller har inte dykt upp där än. De dyker upp när arbetsytan har sin nyckel till gatewayen, som den får när den väcks. LibraOS Next fortsätter att kontrollera; försök igen om en stund."

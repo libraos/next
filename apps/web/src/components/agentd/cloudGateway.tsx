@@ -132,7 +132,13 @@ async function giveGateway(machine: GatewayMachine): Promise<Refusal | null> {
     };
   if (answer.gateway === "workspace") {
     if (answer.restarted === true) await reconnect(environmentId);
-    if (await waitForGatewayAgents(environmentId, hasWorkspaceGateway)) return null;
+    // LibraOS models never run there: a Send waiting for them goes back to the message box.
+    if (await waitForGatewayAgents(environmentId, hasWorkspaceGateway))
+      return {
+        error: m(
+          msg`${{ machine: label }} uses your own gateway, so LibraOS models don’t run there. Choose one of that gateway’s models.`,
+        ),
+      };
     return {
       error: m(
         msg`${{ machine: label }} uses your own gateway, and that gateway’s models haven’t appeared there yet. They appear once the workspace has its key for the gateway, which it gets when it wakes. LibraOS Next keeps checking; retry in a moment.`,

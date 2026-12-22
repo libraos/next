@@ -10710,6 +10710,10 @@
     ["machine"],
     " ma zbyt starą wersję LibraOS Next, by przyjąć klucz LibraOS. Połącz go ponownie w Maszynach, aby go zaktualizować."
   ],
+  "d9f190c60cfcb460": [
+    ["machine"],
+    " korzysta z Twojej własnej bramy, więc modele LibraOS tam nie działają. Wybierz jeden z modeli tej bramy."
+  ],
   "4d626934e82fdf24": [
     ["machine"],
     " korzysta z Twojej własnej bramy, której modele jeszcze się tam nie pojawiły. Pojawią się, gdy obszar roboczy dostanie klucz do tej bramy, a dostaje go przy wybudzeniu. LibraOS Next sprawdza dalej; spróbuj ponownie za chwilę."
