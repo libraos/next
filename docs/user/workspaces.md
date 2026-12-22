@@ -100,7 +100,8 @@ sessions**.
 
 In the LibraOS Next app, a new thread's **Run on** menu has **Cloud**, **Local** (this computer)
 and **Other machines**. Pick **Cloud**, type, and
-send: Next opens your cloud workspace (or wakes it if it is saved), connects it as a machine, puts
+send: Next opens your cloud workspace (or wakes it if it is saved) where
+[new workspaces open now](#where-workspaces-run), connects it as a machine, puts
 the project there at the branch you chose, and starts the thread in it. A line above the message
 box says what it is doing, and if a step fails it says why with **Retry**; your message stays in
 the box, unsent. **Retry** only gets the workspace ready again: once it is, press **Send** again, and
@@ -111,6 +112,14 @@ it is up: your message never goes to another model instead.
 The first connection signs the workspace in to your LibraOS account with no step of yours. When
 LibraOS can't do that (for example, this app's sign-in is from an older version), it asks you to
 approve the workspace's sign-in in your browser, which opens by itself.
+
+**Cloud** follows **Settings → Workspaces**. With a gateway of your own set there, it uses only
+workspaces on that gateway, and opens one there when there is none. After **Remove key**, it uses only
+LibraOS Cloud ones. It never wakes, changes or removes a workspace of the other place, and goes back
+to the one it used when you change the setting back. When a workspace elsewhere is already named
+`cloud`, the new one is `cloud-2`. Threads that already run on a workspace stay there. If LibraOS
+Engine can't say where new workspaces open, nothing is opened or woken, and your message stays in the
+box with the reason.
 
 The thread runs with the model you chose in the message box. Connecting gives the workspace its own
 LibraOS key, so LibraOS models work there with no step of yours. Background workers in the
@@ -143,7 +152,7 @@ the cloud workspace needs that sign-in and opens it there.
 
 The first time you pick **Cloud**, Next shows what the workspace costs an hour while it runs, that
 models are billed separately, and the daily and monthly limits ($2 and $20 unless you change
-them). A thread with no repository starts in the workspace's home folder.
+them). On a gateway of your own, it adds that model use counts towards those limits. A thread with no repository starts in the workspace's home folder.
 
 A GitHub repository is checked out in the workspace as [above](#open-a-workspace), so it needs a
 GitHub sign-in there; if the checkout fails, the line says why and **Retry** tries again. A
@@ -153,7 +162,7 @@ uncommitted changes.
 Once your workspace is connected, it shows as **Cloud** everywhere in the app, and picking **Cloud**
 runs the thread on it right away when the project is already there. **Machines** still shows the
 workspace's name and its own host name, for support. With more than one workspace, the one
-**Cloud** uses shows as **Cloud** and the others by their names.
+**Cloud** uses now shows as **Cloud** and the others by their names.
 
 **Other machines** lists your other machines, even when the project isn't on them yet: pick one
 and the project is cloned there when you send. A machine that can't take the project says why,
@@ -247,6 +256,8 @@ setting itself.
 Every price and amount in the section comes from the gateway; the app sets none. Each workspace
 shows the price for an hour while running, the spending today and this month, and the spending
 against the daily or monthly limit.
+
+On a gateway of your own, the limit counts model use as well as machine time, so set it for both.
 
 At the limit, the gateway saves the workspace and keeps its disk. Its state then reads **Saved at
 the spending limit**, and it says to "wake it once the limit allows more, or raise the limit in
