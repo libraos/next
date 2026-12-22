@@ -261,6 +261,19 @@ it("shows the price and the room left, and opens with the default spending limit
   expect(sent()).toEqual([{ name: "dev", action: "open", limit: { per: "day", usd: 20 } }]);
 });
 
+it("says that model use counts towards the limit only on the person's own gateway (core#2146)", async () => {
+  const note = page.getByText(
+    /On your own gateway, model use counts towards the limit as well as machine time\./,
+  );
+  {
+    await using _screen = await setup({ ...READ, provider: "cloud" });
+    await expect.element(page.getByText(/At the limit the workspace is saved/)).toBeVisible();
+    expect(note.elements()).toHaveLength(0);
+  }
+  await using _screen = await setup({ ...READ, provider: "gateway", credential: "key_file" });
+  await expect.element(note).toBeVisible();
+});
+
 it("sends the limit the person typed, and won't open without one", async () => {
   await using _screen = await setup({ ...READ, limitPerDay: null, pricePerHour: null });
   // No price to state: the line says what is known and never ends a sentence twice.

@@ -15,7 +15,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { DEFAULT_CLOUD_LIMITS } from "./cloudRun.logic";
+import { DEFAULT_CLOUD_LIMITS, workspacePlace } from "./cloudRun.logic";
 import { confirmCloud, useRunOnStore } from "./cloudRun";
 
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
@@ -45,6 +45,7 @@ function CloudRunConfirm() {
   const day = amountOf(perDay);
   const month = amountOf(perMonth);
   const price = defaults?.pricePerHour ?? null;
+  const ownGateway = defaults !== null && workspacePlace(defaults)?.kind === "gateway";
 
   return (
     <Dialog
@@ -117,6 +118,13 @@ function CloudRunConfirm() {
               </div>
             </div>
             <p className="text-muted-foreground">
+              {ownGateway ? (
+                <>
+                  <T>
+                    On your own gateway, model use counts towards the limit as well as machine time.
+                  </T>{" "}
+                </>
+              ) : null}
               <T>At a limit the workspace is saved and its disk is kept.</T>
             </p>
           </div>

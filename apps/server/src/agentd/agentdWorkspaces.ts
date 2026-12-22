@@ -108,12 +108,19 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
   };
 }
 
+// Engine's problem with a workspace whose gateway is no longer the one set names both of them.
+const OTHER_GATEWAY = /was started on the computing gateway (\S+), and \[gateway\] url now names /;
+
 /**
  * The person's own gateway a workspace was opened on: a newer Engine's `model_gateway`, else
- * `provider` `gateway` (Engine keeps the provider it opened with). Nothing for LibraOS Cloud.
+ * `provider` `gateway` (Engine keeps the provider it opened with), with the address only when
+ * another gateway is set now. Nothing for LibraOS Cloud.
  */
 function ownGatewayOf(raw: Record<string, unknown>): Pick<AgentdWorkspace, "ownGateway"> {
-  const given = record(raw.model_gateway)?.url ?? raw.model_gateway;
+  const given =
+    record(raw.model_gateway)?.url ??
+    raw.model_gateway ??
+    (typeof raw.problem === "string" ? OTHER_GATEWAY.exec(raw.problem)?.[1] : undefined);
   const named = typeof given === "string" ? gatewayOriginOf(given) : null;
   if (named !== null) return { ownGateway: { origin: named } };
   return raw.provider === "gateway" ? { ownGateway: { origin: null } } : {};
@@ -229,12 +236,15 @@ export function workspaceDefaultsOf(output: Output): AgentdWorkspaceDefaults {
   const answer = lines(output.stdout).find((line) => record(line.credential) !== null);
   if (output.code !== 0 || answer === undefined) return { state: "unsupported" };
   const credential = record(answer.credential)?.state;
+  // Engine names LibraOS Cloud, and leaves the gateway out.
+  const provider = answer.provider ?? "gateway";
   const limit = record(answer.limit);
   const sizes = Array.isArray(answer.sizes) ? answer.sizes.map(record) : [];
   const size = sizes.find((entry) => entry?.name === answer.default_size) ?? sizes[0];
   const currency = answer.currency;
   return {
     state: "read",
+    ...(provider === "cloud" || provider === "gateway" ? { provider } : {}),
     credential: credential === "key_file" || credential === "account" ? credential : "none",
     gateway: text(record(answer.credential)?.gateway),
     agreementAccepted: record(answer.agreement)?.accepted === true,

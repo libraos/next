@@ -7,6 +7,7 @@ import { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { WorkspacePlace } from "./cloudRun.logic";
 import { cloudMachinesOf, withCloudLabels, withMark, withoutMark } from "./cloudMachines.logic";
 
 const CLOUD = EnvironmentId.make("env-cloud");
@@ -32,14 +33,34 @@ describe("which saved machines are Cloud workspaces", () => {
     const saved = () => true;
     const both = { [CLOUD]: "cloud", [SPARE]: "spare" };
     expect([...cloudMachinesOf(both, new Set(), saved)]).toEqual([
-      [CLOUD, { workspace: "cloud", cloud: true }],
-      [SPARE, { workspace: "spare", cloud: false }],
+      [CLOUD, { workspace: "cloud", cloud: true, guessed: true }],
+      [SPARE, { workspace: "spare", cloud: false, guessed: true }],
     ]);
     expect(cloudMachinesOf(both, new Set(["spare"]), saved).get(SPARE)?.cloud).toBe(true);
     expect(cloudMachinesOf({ [SPARE]: "spare" }, new Set(), saved).get(SPARE)?.cloud).toBe(true);
     // A machine removed here is no Cloud, and leaves the other one the only one.
     const onlySpare = cloudMachinesOf(both, new Set(), (id) => id === SPARE);
-    expect([...onlySpare]).toEqual([[SPARE, { workspace: "spare", cloud: true }]]);
+    expect([...onlySpare]).toEqual([[SPARE, { workspace: "spare", cloud: true, guessed: true }]]);
+  });
+
+  it("calls Cloud only one where new workspaces open now, once Engine says where (core#2145)", () => {
+    const listed = (name: string, own: boolean) => ({
+      name,
+      state: "running" as const,
+      localKey: true,
+      ...(own ? { ownGateway: { origin: null } } : {}),
+    });
+    const workspaces = [listed("cloud", false), listed("spare", true)];
+    const both = { [CLOUD]: "cloud", [SPARE]: "spare" };
+    const cloudOf = (place: WorkspacePlace, marks: Readonly<Record<string, string>> = both) =>
+      [...cloudMachinesOf(marks, new Set(["cloud"]), () => true, { workspaces, place }).values()]
+        .filter((machine) => machine.cloud)
+        .map((machine) => machine.workspace);
+    expect(cloudOf({ kind: "cloud" })).toEqual(["cloud"]);
+    expect(cloudOf({ kind: "gateway", origin: "https://gateway.example.com" })).toEqual(["spare"]);
+    // LibraOS Cloud's alone is connected here: Cloud isn't it, so no machine is.
+    const alone = { [CLOUD]: "cloud" };
+    expect(cloudOf({ kind: "gateway", origin: "https://gateway.example.com" }, alone)).toEqual([]);
   });
 });
 

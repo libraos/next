@@ -58,6 +58,7 @@ import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceCleanupNotice, GatewayKeyLeftText } from "./AgentdWorkspaceCleanupNotice";
 import type { CredentialChange } from "./AgentdWorkspaceCredentials";
 import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
+import { workspacePlace } from "./cloudRun.logic";
 import { useModalReturnDirectory } from "./taskPlan";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -760,6 +761,13 @@ function OpenWorkspace({
             </T>
           )}
           {defaults.pricePerHour === null && defaults.availableUsd === null ? null : ". "}
+          {workspacePlace(defaults)?.kind === "gateway" ? (
+            <>
+              <T>
+                On your own gateway, model use counts towards the limit as well as machine time.
+              </T>{" "}
+            </>
+          ) : null}
           <T>At the limit the workspace is saved and its disk is kept.</T>
         </p>
       )}

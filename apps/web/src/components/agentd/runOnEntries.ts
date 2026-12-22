@@ -99,6 +99,9 @@ export function useRunOnEntries(
   const cloudMachine = environments.find(
     (machine) => cloudMachines.get(machine.environmentId)?.cloud,
   );
+  // Engine hasn't said that this is where Cloud runs now, so its steps ask it first (core#2145).
+  const guessed =
+    cloudMachine !== undefined && cloudMachines.get(cloudMachine.environmentId)?.guessed === true;
   const cloudReady =
     cloudMachine !== undefined &&
     cloudMachine.connection.phase === "connected" &&
@@ -110,7 +113,7 @@ export function useRunOnEntries(
       icon: CloudIcon,
       ...(cloudMachine === undefined
         ? {}
-        : { environment: { id: cloudMachine.environmentId, selects: cloudReady } }),
+        : { environment: { id: cloudMachine.environmentId, selects: cloudReady && !guessed } }),
       // Not ready (saved, or without the project): the steps wake it and bring the project.
       open: () => {
         if (cloudAccount !== null) chooseCloud(draftId, cloudAccount);
@@ -122,6 +125,9 @@ export function useRunOnEntries(
             cloudMachine !== undefined &&
             current === cloudMachine.environmentId),
         first: true,
+        ...(guessed && cloudAccount === null
+          ? { blocked: gt`LibraOS Engine hasn’t said where new workspaces open` }
+          : {}),
       },
     });
   const cloudListed = entries.length > 0;

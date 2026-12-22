@@ -1,16 +1,28 @@
-import { EnvironmentId, ProjectId, type ScopedProjectRef } from "@t3tools/contracts";
+import {
+  type AgentdWorkspaceDefaults,
+  EnvironmentId,
+  ProjectId,
+  type ScopedProjectRef,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  type CloudAccount,
+  CloudAccounts,
   type CloudRunDeps,
   type CloudRunStep,
   type CloudWorkspace,
   type OpenedWorkspace,
   type PlaceProjectDeps,
+  type WorkspacePlace,
   ensureRunOnTarget,
   githubRepositoryOf,
+  lastUsedThere,
   pickCloudWorkspace,
   placeProject,
+  withLastUsed,
+  workspacePlace,
 } from "./cloudRun.logic";
 
 const workspace = (name: string, state: CloudWorkspace["state"] = "running", localKey = true) => ({
@@ -18,6 +30,14 @@ const workspace = (name: string, state: CloudWorkspace["state"] = "running", loc
   state,
   localKey,
 });
+const LIBRAOS: WorkspacePlace = { kind: "cloud" };
+const GATEWAY: WorkspacePlace = { kind: "gateway", origin: "https://gateway.example.com" };
+/** One opened on the person's own gateway; Engine names which only once another one is set. */
+const onGateway = (
+  name: string,
+  state: CloudWorkspace["state"] = "running",
+  origin: string | null = null,
+): CloudWorkspace => ({ ...workspace(name, state), ownGateway: { origin } });
 const MACHINE = EnvironmentId.make("env-cloud");
 const THERE: ScopedProjectRef = { environmentId: MACHINE, projectId: ProjectId.make("there") };
 
@@ -26,6 +46,7 @@ function setup(
   listed: readonly CloudWorkspace[],
   fail?: keyof CloudRunDeps,
   opened: OpenedWorkspace["checkout"] = null,
+  place: WorkspacePlace = LIBRAOS,
 ) {
   const calls: string[] = [];
   const steps: CloudRunStep[] = [];
@@ -38,7 +59,7 @@ function setup(
       return value;
     };
   const deps: CloudRunDeps = {
-    listWorkspaces: () => run("listWorkspaces", listed)(),
+    readWorkspaces: () => run("readWorkspaces", { workspaces: listed, place })(),
     openWorkspace: (name) =>
       run("openWorkspace", { workspace: workspace(name), checkout: opened })(name),
     wakeWorkspace: (name) => run("wakeWorkspace", workspace(name))(name),
@@ -56,7 +77,7 @@ function setup(
           : `${environmentId} ${cloud.workspace}${cloud.checkedOut ? " checked-out" : ""}`,
       ),
     start: (projectRef, used) => {
-      calls.push(`start ${used ?? "-"}`);
+      calls.push(`start ${used?.name ?? "-"}`);
       if (fail === "start") throw new Error("start failed");
       draft.projectRef = projectRef;
     },
@@ -66,21 +87,116 @@ function setup(
     steps,
     draft,
     go: (target: Parameters<typeof ensureRunOnTarget>[0], lastUsed: string | null = null) =>
-      ensureRunOnTarget(target, lastUsed, deps, (step) => steps.push(step)),
+      ensureRunOnTarget(
+        target,
+        () => lastUsed,
+        deps,
+        (step) => steps.push(step),
+      ),
   };
 }
 
 const CLOUD = { kind: "cloud", account: "me@example.com" } as const;
 
+describe("where new workspaces open", () => {
+  const read: Extract<AgentdWorkspaceDefaults, { state: "read" }> = {
+    state: "read",
+    provider: "gateway",
+    credential: "key_file",
+    gateway: "https://gateway.example.com",
+    agreementAccepted: true,
+    availableUsd: null,
+    pricePerHour: null,
+    limitPerDay: null,
+    limitPerMonth: null,
+    currency: "USD",
+    canOpen: true,
+    reason: null,
+  };
+
+  it("is the person's own gateway once one is set, else LibraOS Cloud, also while neither opens one", () => {
+    expect(workspacePlace(read)).toEqual(GATEWAY);
+    expect(workspacePlace({ ...read, gateway: "https://GATEWAY.example.com:443/v1" })).toEqual(
+      GATEWAY,
+    );
+    // The gateway refused its key.
+    expect(workspacePlace({ ...read, credential: "none", canOpen: false })).toEqual(GATEWAY);
+    const cloud = { ...read, provider: "cloud", credential: "account" } as const;
+    expect(workspacePlace(cloud)).toEqual(LIBRAOS);
+    expect(workspacePlace({ ...cloud, credential: "none", gateway: null })).toEqual(LIBRAOS);
+  });
+
+  it("is not guessed when LibraOS Engine doesn't say, or names nothing to open one with", () => {
+    expect(workspacePlace({ state: "unsupported" })).toBeNull();
+    expect(workspacePlace({ ...read, credential: "none", gateway: null })).toBeNull();
+    const { provider: _absent, ...older } = read;
+    expect(workspacePlace({ ...older, credential: "none" })).toBeNull();
+    expect(workspacePlace(older)).toEqual(GATEWAY);
+  });
+});
+
 describe("pickCloudWorkspace", () => {
+  const pick = (
+    workspaces: readonly CloudWorkspace[],
+    lastUsed: string | null = null,
+    place: WorkspacePlace = LIBRAOS,
+  ) => pickCloudWorkspace({ workspaces, place }, lastUsed)?.name ?? null;
+
   it("takes the last used, else the only one, else one named cloud", () => {
     const many = [workspace("a"), workspace("b"), workspace("cloud")];
-    expect(pickCloudWorkspace(many, "b")?.name).toBe("b");
-    expect(pickCloudWorkspace(many, "gone")?.name).toBe("cloud");
-    expect(pickCloudWorkspace([workspace("a")], null)?.name).toBe("a");
-    expect(pickCloudWorkspace([workspace("a"), workspace("b")], null)).toBeNull();
+    expect(pick(many, "b")).toBe("b");
+    expect(pick(many, "gone")).toBe("cloud");
+    expect(pick([workspace("a")])).toBe("a");
+    expect(pick([workspace("a"), workspace("b")])).toBeNull();
     // One opened from another computer can't be woken or connected from here.
-    expect(pickCloudWorkspace([workspace("a", "running", false)], "a")).toBeNull();
+    expect(pick([workspace("a", "running", false)], "a")).toBeNull();
+  });
+
+  it("takes one on the own gateway in the same order, never one on LibraOS Cloud (core#2145)", () => {
+    expect(pick([workspace("cloud")], "cloud", GATEWAY)).toBeNull();
+    expect(pick([workspace("cloud"), onGateway("dev")], "cloud", GATEWAY)).toBe("dev");
+    const two = [workspace("cloud"), onGateway("a"), onGateway("b")];
+    expect(pick(two, "b", GATEWAY)).toBe("b");
+    expect(pick(two, null, GATEWAY)).toBeNull();
+    // The one an earlier Send opened beside the LibraOS Cloud one's name.
+    expect(pick([...two, onGateway("cloud-2")], null, GATEWAY)).toBe("cloud-2");
+  });
+
+  it("takes none on another gateway than the one set now", () => {
+    const named = (origin: string) => [onGateway("dev", "running", origin)];
+    expect(pick(named("https://gateway.example.com/v1"), null, GATEWAY)).toBe("dev");
+    expect(pick(named("https://other.example.com"), "dev", GATEWAY)).toBeNull();
+  });
+
+  it("without an own gateway takes none on a gateway", () => {
+    expect(pick([onGateway("cloud")], "cloud")).toBeNull();
+    expect(pick([onGateway("dev"), workspace("a")], "dev")).toBe("a");
+  });
+});
+
+const decodeAccounts = Schema.decodeSync(CloudAccounts);
+
+describe("the workspace an account last used", () => {
+  const workspaces = [workspace("mine"), onGateway("theirs")];
+  const limits = { perDay: 2, perMonth: 20 };
+  const last = (account: CloudAccount, place: WorkspacePlace) =>
+    lastUsedThere(account, { workspaces, place });
+
+  it("is kept for LibraOS Cloud and for each gateway, so switching back returns to it", () => {
+    const cloud = withLastUsed(limits, "mine", LIBRAOS);
+    expect(cloud).toEqual({ ...limits, workspace: "mine" });
+    const both = withLastUsed(cloud, "theirs", GATEWAY);
+    expect(last(both, GATEWAY)).toBe("theirs");
+    expect(last(both, LIBRAOS)).toBe("mine");
+    expect(last(cloud, GATEWAY)).toBeNull();
+  });
+
+  it("reads what an earlier build stored, only where that workspace is", () => {
+    const stored = { "me@example.com": { ...limits, workspace: "theirs" } };
+    const account = decodeAccounts(stored)["me@example.com"]!;
+    expect(account).toEqual({ ...limits, workspace: "theirs" });
+    expect(last(account, GATEWAY)).toBe("theirs");
+    expect(last(account, LIBRAOS)).toBeNull();
   });
 });
 
@@ -89,7 +205,7 @@ describe("ensureRunOnTarget", () => {
     const run = setup([workspace("dev")]);
     await run.go(CLOUD);
     expect(run.calls).toEqual([
-      "listWorkspaces",
+      "readWorkspaces",
       `connectMachine dev`,
       `ensureProject ${MACHINE} dev`,
       "start dev",
@@ -102,7 +218,7 @@ describe("ensureRunOnTarget", () => {
     const none = setup([workspace("a"), workspace("b")]);
     await none.go(CLOUD);
     expect(none.calls.slice(0, 3)).toEqual([
-      "listWorkspaces",
+      "readWorkspaces",
       "openWorkspace cloud",
       "connectMachine cloud",
     ]);
@@ -110,11 +226,50 @@ describe("ensureRunOnTarget", () => {
     const saved = setup([workspace("a", "saved"), workspace("b")]);
     await saved.go(CLOUD, "a");
     expect(saved.calls.slice(0, 3)).toEqual([
-      "listWorkspaces",
+      "readWorkspaces",
       "wakeWorkspace a",
       "connectMachine a",
     ]);
     expect(saved.steps).toContain("wake");
+  });
+
+  it.each([
+    ["an older one named cloud", null],
+    ["the one last used", "cloud"],
+  ])(
+    "with an own gateway set opens one there, leaving LibraOS Cloud's as it is: %s",
+    async (_, lastUsed) => {
+      const run = setup([workspace("cloud", "saved")], undefined, null, GATEWAY);
+      await run.go(CLOUD, lastUsed);
+      expect(run.calls).toEqual([
+        "readWorkspaces",
+        "openWorkspace cloud-2",
+        "connectMachine cloud-2",
+        `ensureProject ${MACHINE} cloud-2`,
+        "start cloud-2",
+      ]);
+    },
+  );
+
+  it("wakes the own gateway's saved one beside LibraOS Cloud's", async () => {
+    const run = setup([workspace("cloud"), onGateway("dev", "saved")], undefined, null, GATEWAY);
+    await run.go(CLOUD, "cloud");
+    expect(run.calls.slice(0, 3)).toEqual([
+      "readWorkspaces",
+      "wakeWorkspace dev",
+      "connectMachine dev",
+    ]);
+  });
+
+  it("opens under a free name while a gateway's workspace, or another computer's, has it", async () => {
+    const listed = [onGateway("cloud"), workspace("cloud-2", "running", false)];
+    const run = setup(listed);
+    await run.go(CLOUD, "cloud");
+    expect(run.calls.slice(0, 3)).toEqual([
+      "readWorkspaces",
+      "openWorkspace cloud-3",
+      "connectMachine cloud-3",
+    ]);
   });
 
   it("tells the project step when the open already checked the repository out", async () => {
@@ -138,7 +293,7 @@ describe("ensureRunOnTarget", () => {
   });
 
   it.each([
-    ["listWorkspaces", [workspace("dev")], "workspace"],
+    ["readWorkspaces", [workspace("dev")], "workspace"],
     ["openWorkspace", [], "open"],
     ["wakeWorkspace", [workspace("dev", "saved")], "wake"],
     ["connectMachine", [workspace("dev")], "approve"],

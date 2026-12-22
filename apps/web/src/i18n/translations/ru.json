@@ -10635,6 +10635,7 @@
     ["machine"],
     " использует ваш собственный шлюз, но его модели там ещё не появились. Они появятся, когда у рабочего пространства будет ключ для этого шлюза, а его оно получает при пробуждении. LibraOS Next продолжает проверять; повторите попытку чуть позже."
   ],
+  "7fcf8e319272696a": "LibraOS Engine ещё не сообщил, где открываются новые рабочие пространства",
   "a1fb2382a20d36cd": [
     "У ",
     ["machine"],
@@ -12291,6 +12292,7 @@
       "v": "v"
     }
   ],
+  "3e82730196f02b48": "На вашем собственном шлюзе в лимит входит не только время работы машины, но и использование моделей.",
   "f29da840d94956dd": "На лимите рабочее пространство сохраняется, а его диск остаётся.",
   "55cf90f9052f844e": [
     "Коммиты внутри используют ",
@@ -16668,6 +16670,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "LibraOS Engine на этом компьютере не смог сообщить, где открываются новые облачные рабочие пространства, поэтому ни одно не было открыто или пробуждено. Проверьте Настройки → Рабочие пространства.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

@@ -9648,6 +9648,7 @@
     ["machine"],
     " använder din egen gateway, och den gatewayens modeller har inte dykt upp där än. De dyker upp när arbetsytan har sin nyckel till gatewayen, som den får när den väcks. LibraOS Next fortsätter att kontrollera; försök igen om en stund."
   ],
+  "7fcf8e319272696a": "LibraOS Engine har inte sagt var nya arbetsytor öppnas än",
   "a1fb2382a20d36cd": [
     ["machine"],
     " har sin LibraOS-nyckel, men LibraOS-modellerna har inte dykt upp än. Försök igen om en stund."
@@ -11265,6 +11266,7 @@
     },
     " tillgängligt"
   ],
+  "3e82730196f02b48": "På din egen gateway räknas även modellanvändning mot gränsen, inte bara maskintid.",
   "f29da840d94956dd": "Vid gränsen sparas arbetsytan och dess disk behålls.",
   "55cf90f9052f844e": [
     "Commits där inne använder ",
@@ -15495,6 +15497,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "LibraOS Engine på den här datorn kunde inte säga var nya molnarbetsytor öppnas, så ingen öppnades eller väcktes. Kontrollera Inställningar → Arbetsytor.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

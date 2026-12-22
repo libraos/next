@@ -85,6 +85,14 @@ describe("workspacesOf", () => {
       origin: "https://gateway.example.com",
     });
     expect(listed({ provider: "cloud", console_id: "cws_0123456789abcdef" })).toBeUndefined();
+    // Without `model_gateway`, only the problem of one on another gateway than the one set now
+    // says which gateway it is on (core#2145).
+    expect(
+      listed({
+        problem:
+          'workspace "dev" was started on the computing gateway https://old.example.com, and [gateway] url now names https://gateway.example.com',
+      }),
+    ).toEqual({ origin: "https://old.example.com" });
   });
 
   it("keeps a figure the gateway did not name as null, never zero", () => {
@@ -594,6 +602,7 @@ describe("workspaceDefaultsOf", () => {
   it("reads the credential, the room left, the default size's price and the default limit", () => {
     expect(workspaceDefaultsOf(out(json(DEFAULTS)))).toEqual({
       state: "read",
+      provider: "gateway",
       credential: "account",
       gateway: "https://gateway.example.com",
       agreementAccepted: true,
@@ -628,6 +637,24 @@ describe("workspaceDefaultsOf", () => {
       canOpen: false,
       reason: "no_credential",
     });
+  });
+
+  it("says a new one opens on LibraOS Cloud, also while Console opens none (core#2145)", () => {
+    const answer = workspaceDefaultsOf(
+      out(
+        json({
+          ...DEFAULTS,
+          provider: "cloud",
+          credential: { state: "none", gateway: null },
+          can_open: false,
+          reason: "workspaces_unavailable",
+        }),
+      ),
+    );
+    expect(answer).toMatchObject({ provider: "cloud", credential: "none" });
+    expect(workspaceDefaultsOf(out(json({ ...DEFAULTS, provider: "moon" })))).not.toHaveProperty(
+      "provider",
+    );
   });
 
   it("passes on the gateway saying it has workspaces turned off", () => {

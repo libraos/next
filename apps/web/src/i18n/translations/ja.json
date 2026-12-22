@@ -9193,6 +9193,7 @@
     ["machine"],
     " はあなた自身のゲートウェイを使っていますが、そのゲートウェイのモデルはまだ表示されていません。ワークスペースがゲートウェイ用のキーを受け取ると表示されます。キーはワークスペースを起こしたときに渡されます。LibraOS Next は確認を続けています。少ししてから再試行してください。"
   ],
+  "7fcf8e319272696a": "新しいワークスペースを開く場所を LibraOS Engine がまだ返していません",
   "a1fb2382a20d36cd": [
     ["machine"],
     " には LibraOS キーがありますが、LibraOS モデルがまだ表示されていません。しばらくしてから再試行してください。"
@@ -10778,6 +10779,7 @@
       "v": "v"
     }
   ],
+  "3e82730196f02b48": "自分のゲートウェイでは、マシンの稼働時間に加えてモデルの利用も上限に含まれます。",
   "f29da840d94956dd": "上限に達するとワークスペースは保存され、ディスクは保持されます。",
   "55cf90f9052f844e": [
     "ワークスペース内のコミットには、このコンピューターの ",
@@ -14943,6 +14945,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "このコンピューターの LibraOS Engine から、新しいクラウドワークスペースを開く場所を確認できなかったため、ワークスペースを開くことも再開することもしていません。設定 → ワークスペースを確認してください。",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

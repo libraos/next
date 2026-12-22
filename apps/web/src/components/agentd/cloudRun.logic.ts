@@ -1,6 +1,7 @@
 import {
   AgentdGitHubRepository,
   type AgentdWorkspace,
+  type AgentdWorkspaceDefaults,
   type EnvironmentId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
@@ -20,21 +21,95 @@ export interface CloudLimits {
 
 export const DEFAULT_CLOUD_LIMITS: CloudLimits = { perDay: 2, perMonth: 20 };
 
-/** What each LibraOS account confirmed for Cloud, and the workspace it last ran on. */
-export const CloudAccounts = Schema.Record(
-  Schema.String,
-  Schema.Struct({
-    perDay: Schema.Number,
-    perMonth: Schema.Number,
-    workspace: Schema.optionalKey(Schema.String),
-  }),
-);
+const CloudAccount = Schema.Struct({
+  perDay: Schema.Number,
+  perMonth: Schema.Number,
+  /** On LibraOS Cloud; a value from before core#2145 can name one on the person's own gateway. */
+  workspace: Schema.optionalKey(Schema.String),
+  /** On each gateway of the person's own, by its origin. */
+  gatewayWorkspaces: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+});
+export type CloudAccount = typeof CloudAccount.Type;
+/** What each LibraOS account confirmed for Cloud, and the workspaces it last ran on. */
+export const CloudAccounts = Schema.Record(Schema.String, CloudAccount);
 export const CLOUD_ACCOUNTS_KEY = "libraos:run-on-cloud:v1";
 export const CLOUD_WORKSPACE_NAME = "cloud";
 
 export type CloudRunStep = "workspace" | "open" | "wake" | "connect" | "approve" | "project";
 
 export type CloudWorkspace = Pick<AgentdWorkspace, "name" | "state" | "localKey" | "ownGateway">;
+
+/** LibraOS Cloud, or a gateway of the person's own; `origin` null when Engine doesn't name it. */
+export type WorkspacePlace =
+  | { readonly kind: "cloud" }
+  | { readonly kind: "gateway"; readonly origin: string | null };
+
+/** Engine's workspaces, and where new ones open now (Settings → Workspaces). */
+export interface CloudWorkspaces {
+  readonly workspaces: readonly CloudWorkspace[];
+  readonly place: WorkspacePlace;
+}
+
+const originOf = (address: string) => {
+  try {
+    return new URL(address).origin;
+  } catch {
+    return address;
+  }
+};
+
+/**
+ * Where new workspaces open now, as Engine decides it. Null when it doesn't say, or names nothing
+ * to open one with: a gateway whose key it can't read looks the same as no gateway.
+ */
+export function workspacePlace(defaults: AgentdWorkspaceDefaults): WorkspacePlace | null {
+  if (defaults.state !== "read") return null;
+  const { credential, gateway } = defaults;
+  // A server from before `provider` says it only by the credential.
+  const provider =
+    defaults.provider ?? { account: "cloud", key_file: "gateway", none: null }[credential];
+  if (provider === "cloud") return { kind: "cloud" };
+  if (provider === null || (gateway === null && credential === "none")) return null;
+  return { kind: "gateway", origin: gateway === null ? null : originOf(gateway) };
+}
+
+/**
+ * Whether a workspace is where new ones open now. One on a gateway Engine doesn't name
+ * (`origin` null) is on the gateway set now: Engine names it once another one is set, and never
+ * sends a key to a gateway a workspace wasn't opened on.
+ */
+function isAt(place: WorkspacePlace, { ownGateway }: Pick<CloudWorkspace, "ownGateway">): boolean {
+  if (place.kind === "cloud") return ownGateway === undefined;
+  if (ownGateway === undefined) return false;
+  const { origin } = ownGateway;
+  return origin === null || place.origin === null || originOf(origin) === place.origin;
+}
+
+/**
+ * Whether this computer's workspace `name` is where new ones open now. One Engine doesn't list
+ * counts as LibraOS Cloud's: nothing says it is on a gateway.
+ */
+export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) =>
+  isAt(place, workspaces.find((each) => each.localKey && each.name === name) ?? {});
+
+/** The workspace the account last used where new ones open now. */
+export function lastUsedThere(account: CloudAccount, there: CloudWorkspaces): string | null {
+  const { place } = there;
+  const own =
+    place.kind === "gateway" ? account.gatewayWorkspaces?.[place.origin ?? ""] : undefined;
+  const used = [own, account.workspace];
+  return used.find((name) => name !== undefined && isThere(there, name)) ?? null;
+}
+
+export function withLastUsed(
+  account: CloudAccount,
+  workspace: string,
+  place: WorkspacePlace,
+): CloudAccount {
+  if (place.kind === "cloud") return { ...account, workspace };
+  const gatewayWorkspaces = { ...account.gatewayWorkspaces, [place.origin ?? ""]: workspace };
+  return { ...account, gatewayWorkspaces };
+}
 
 /** An open's answer: the workspace, and its checkout of the repository when it ran one. */
 export interface OpenedWorkspace {
@@ -59,25 +134,48 @@ export function githubRepositoryOf(remoteUrl: string): string | null {
   return remote?.host === "github.com" && isRepository(remote.path) ? remote.path : null;
 }
 
+/** Only a workspace this computer holds the key of can be woken and connected from here. */
+const reachableThere = ({ workspaces, place }: CloudWorkspaces) =>
+  workspaces.filter((workspace) => workspace.localKey && isAt(place, workspace));
+
 /**
- * The one last used for Cloud, else the only one, else one named "cloud". Only a workspace this
- * computer holds the key of can be woken and connected from here.
+ * The name of the workspace Cloud opens: "cloud", else "cloud-2" and so on while one elsewhere, or
+ * one this computer can't reach, has the name. A Retry finds the one an earlier try opened by it.
+ */
+export function cloudWorkspaceName(there: CloudWorkspaces): string {
+  const taken = new Set(there.workspaces.map((workspace) => workspace.name));
+  for (const { name } of reachableThere(there)) taken.delete(name);
+  let name = CLOUD_WORKSPACE_NAME;
+  for (let next = 2; taken.has(name); next += 1) name = `${CLOUD_WORKSPACE_NAME}-${next}`;
+  return name;
+}
+
+/**
+ * Among the workspaces where new ones open now (core#2145): the one last used for Cloud, else the
+ * only one, else the one named as Cloud names it. Null when Cloud has to open one there.
  */
 export function pickCloudWorkspace(
-  workspaces: readonly CloudWorkspace[],
+  there: CloudWorkspaces,
   lastUsed: string | null,
 ): CloudWorkspace | null {
-  const reachable = workspaces.filter((workspace) => workspace.localKey);
+  const reachable = reachableThere(there);
+  const named = cloudWorkspaceName(there);
   return (
     reachable.find((workspace) => workspace.name === lastUsed) ??
     (reachable.length === 1 ? reachable[0] : undefined) ??
-    reachable.find((workspace) => workspace.name === CLOUD_WORKSPACE_NAME) ??
+    reachable.find((workspace) => workspace.name === named) ??
     null
   );
 }
 
+export interface UsedWorkspace {
+  readonly name: string;
+  readonly place: WorkspacePlace;
+}
+
 export interface CloudRunDeps {
-  readonly listWorkspaces: () => Promise<readonly CloudWorkspace[]>;
+  /** Throws, with the reason, when either can't be read. */
+  readonly readWorkspaces: () => Promise<CloudWorkspaces>;
   readonly openWorkspace: (name: string) => Promise<OpenedWorkspace>;
   readonly wakeWorkspace: (name: string) => Promise<CloudWorkspace>;
   /** Connects it as a machine; `onApprove` names the code a browser approval shows. */
@@ -90,8 +188,8 @@ export interface CloudRunDeps {
     environmentId: EnvironmentId,
     cloud: CloudCheckout | null,
   ) => Promise<ScopedProjectRef>;
-  /** Points the draft at the project there and sends it; `workspace` is the Cloud one used. */
-  readonly start: (projectRef: ScopedProjectRef, workspace: string | null) => void;
+  /** Points the draft at the project there and sends it; `used` is the Cloud workspace used. */
+  readonly start: (projectRef: ScopedProjectRef, used: UsedWorkspace | null) => void;
 }
 
 /**
@@ -101,24 +199,25 @@ export interface CloudRunDeps {
  */
 export async function ensureRunOnTarget(
   target: RunOnTarget,
-  lastUsed: string | null,
+  lastUsed: (there: CloudWorkspaces) => string | null,
   deps: CloudRunDeps,
   onStep: (step: CloudRunStep, userCode?: string) => void,
 ): Promise<void> {
-  let workspace: string | null = null;
+  let used: UsedWorkspace | null = null;
   let checkout: OpenedWorkspace["checkout"] = null;
   let ownGateway = false;
   let environmentId: EnvironmentId;
   if (target.kind === "machine") environmentId = target.environmentId;
   else {
     onStep("workspace");
-    let picked = pickCloudWorkspace(await deps.listWorkspaces(), lastUsed);
+    const there = await deps.readWorkspaces();
+    let picked = pickCloudWorkspace(there, lastUsed(there));
     if (picked === null) {
       onStep("open");
-      ({ workspace: picked, checkout } = await deps.openWorkspace(CLOUD_WORKSPACE_NAME));
+      ({ workspace: picked, checkout } = await deps.openWorkspace(cloudWorkspaceName(there)));
     }
     const name = picked.name;
-    workspace = name;
+    used = { name, place: there.place };
     ownGateway = picked.ownGateway !== undefined;
     if (picked.state === "saved" || picked.state === "saved_at_limit") {
       onStep("wake");
@@ -131,8 +230,8 @@ export async function ensureRunOnTarget(
   // Retry finds the workspace open and asks for the checkout again.
   if (checkout?.error != null) throw new Error(checkout.error);
   const cloud =
-    workspace === null ? null : { workspace, checkedOut: checkout !== null, ownGateway };
-  deps.start(await deps.ensureProject(environmentId, cloud), workspace);
+    used === null ? null : { workspace: used.name, checkedOut: checkout !== null, ownGateway };
+  deps.start(await deps.ensureProject(environmentId, cloud), used);
 }
 
 /** A project now on the machine, and its folder there when known. */

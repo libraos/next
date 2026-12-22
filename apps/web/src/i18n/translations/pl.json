@@ -10719,6 +10719,7 @@
     ["machine"],
     " korzysta z Twojej własnej bramy, której modele jeszcze się tam nie pojawiły. Pojawią się, gdy obszar roboczy dostanie klucz do tej bramy, a dostaje go przy wybudzeniu. LibraOS Next sprawdza dalej; spróbuj ponownie za chwilę."
   ],
+  "7fcf8e319272696a": "LibraOS Engine nie podał jeszcze, gdzie otwierane są nowe przestrzenie robocze",
   "a1fb2382a20d36cd": [
     ["machine"],
     " ma swój klucz LibraOS, ale jego modele LibraOS jeszcze się nie pojawiły. Ponów za chwilę."
@@ -12367,6 +12368,7 @@
     },
     " available"
   ],
+  "3e82730196f02b48": "Na Twojej własnej bramie do limitu wlicza się użycie modeli, a nie tylko czas pracy maszyny.",
   "f29da840d94956dd": "Po osiągnięciu limitu przestrzeń robocza jest zapisywana, a jej dysk zostaje zachowany.",
   "55cf90f9052f844e": [
     "Commity w środku używają ",
@@ -16750,6 +16752,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
+  "f4391f9b7b6b1c14": "LibraOS Engine na tym komputerze nie mógł podać, gdzie otwierane są nowe przestrzenie robocze w chmurze, więc żadna nie została otwarta ani wybudzona. Sprawdź Ustawienia → Przestrzenie robocze.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",

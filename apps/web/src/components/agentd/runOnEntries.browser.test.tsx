@@ -56,6 +56,7 @@ import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry
 import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { BranchToolbarEnvironmentSelector } from "../BranchToolbarEnvironmentSelector";
 import { cloudMachinesAtom } from "./cloudMachines";
+import type { CloudMachine } from "./cloudMachines.logic";
 import { CloudRunConfirmHost } from "./CloudRunConfirm";
 import { readCloudAccount, setRunOnTarget, useRunOnStore } from "./cloudRun";
 import { addSshRequestedAtom, useRunOnEntries } from "./runOnEntries";
@@ -256,6 +257,32 @@ it("says plainly when the price isn't known, and Cancel leaves the machine chose
   expect(readCloudAccount("me@example.com")).toBeNull();
 });
 
+it("says that model use counts towards the limits only on the person's own gateway (core#2146)", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  const note = page.getByText(
+    /On your own gateway, model use counts towards the limit as well as machine time\./,
+  );
+  cloudOffered(0.15);
+  await using _screen = await show();
+  await runOn().click();
+  await choice("Cloud").click();
+  await expect.element(page.getByText(/At a limit the workspace is saved/)).toBeVisible();
+  expect(note.elements()).toHaveLength(0);
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  mocks.defaults = {
+    ...(mocks.defaults as Extract<AgentdWorkspaceDefaults, { state: "read" }>),
+    provider: "gateway",
+    credential: "key_file",
+    gateway: "https://gateway.example.com",
+  };
+  await runOn().click();
+  await choice("Cloud").click();
+  await expect.element(note).toBeVisible();
+  await expect.element(page.getByLabelText("Limit a day (USD)")).toHaveValue("2");
+  await expect.element(page.getByLabelText("Limit a month (USD)")).toHaveValue("20");
+});
+
 /** Another machine saved here, without the project. */
 const machine = (id: string, label: string, phase: string) => ({
   environmentId: EnvironmentId.make(id),
@@ -329,7 +356,7 @@ it("says a project with no Git remote can't be cloned on another machine", async
 const CLOUD = EnvironmentId.make("env-cloud");
 // Writable in this file's stand-in for the module.
 const machinesHere = cloudMachinesAtom as unknown as Atom.Writable<
-  ReadonlyMap<EnvironmentId, { readonly workspace: string; readonly cloud: boolean }>
+  ReadonlyMap<EnvironmentId, CloudMachine>
 >;
 const cloudMachine: EnvironmentOption = {
   environmentId: CLOUD,
@@ -393,6 +420,29 @@ it("lists a connected Cloud workspace once, as Cloud, and choosing it selects th
   await trigger.click();
   await expect.element(choice("Cloud")).toHaveAttribute("aria-checked", "true");
   await expect.element(choice(/^Local/)).toHaveAttribute("aria-checked", "false");
+});
+
+it("asks LibraOS Engine first while it hasn't said where new workspaces open (core#2145)", async () => {
+  using _bridge = stubGlobal("desktopBridge", {});
+  cloudOffered(0.15);
+  cloudConnected();
+  appAtomRegistry.set(
+    machinesHere,
+    new Map([[CLOUD, { workspace: "cloud", cloud: true, guessed: true }]]),
+  );
+  localStorage.setItem(
+    "libraos:run-on-cloud:v1",
+    JSON.stringify({ "me@example.com": { perDay: 2, perMonth: 20 } }),
+  );
+  await using _screen = await show(true, null, [LAPTOP, cloudMachine]);
+
+  await runOn().click();
+  await choice("Cloud").click();
+  // Not the machine itself: Cloud's steps pick the workspace once Engine says.
+  expect(useRunOnStore.getState().targets[DRAFT]).toEqual({
+    kind: "cloud",
+    account: "me@example.com",
+  });
 });
 
 it("wakes a saved Cloud workspace through Cloud's steps, still listing it once", async () => {

@@ -204,9 +204,14 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     ...(control.state === "saved" ? { environmentId: machine } : {}),
   });
   const launches: unknown[] = [];
+  const opensOnGateway = () => control.newOnes === "gateway" || control.ownGateway;
   const control = {
     listFails: false,
     state: "running" as AgentdWorkspace["state"],
+    /** Where new workspaces open: where this one is, the person's own gateway, or not said. */
+    newOnes: "here" as "here" | "gateway" | "unread",
+    /** Engine's other workspaces. */
+    others: [] as AgentdWorkspace[],
     /** Engine's list says the workspace was opened on the person's own gateway (core#2138). */
     ownGateway: false,
     /** What the app's ask for the workspace's LibraOS key answers: `workspace` on its own gateway. */
@@ -234,12 +239,35 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
       Effect.sync(() =>
         control.listFails
           ? { state: "failed", error: { code: "failed", message: "Temporary outage" } }
-          : { state: "listed", workspaces: [workspace()] },
+          : { state: "listed", workspaces: [workspace(), ...control.others] },
+      ),
+    ),
+  );
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaceDefaults, () =>
+      Effect.sync(() =>
+        control.newOnes === "unread"
+          ? { state: "unsupported" }
+          : {
+              state: "read",
+              provider: opensOnGateway() ? "gateway" : "cloud",
+              credential: opensOnGateway() ? "key_file" : "account",
+              gateway: "https://gateway.example.com",
+              agreementAccepted: true,
+              availableUsd: null,
+              pricePerHour: 0.15,
+              limitPerDay: null,
+              limitPerMonth: null,
+              currency: "USD",
+              canOpen: true,
+              reason: null,
+            },
       ),
     ),
   );
   const machineActions: string[] = [];
   const actions: string[] = [];
+  const opens: AgentdWorkspaceActionInput[] = [];
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) => {
       machineActions.push(input.action);
@@ -259,6 +287,14 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
       Effect.sync(() => {
         actions.push(input.action);
+        if (input.action === "open") {
+          const opened = { ...workspace(), name: input.name, state: "running" as const };
+          control.others.push(
+            opensOnGateway() ? { ...opened, ownGateway: { origin: null } } : opened,
+          );
+          opens.push(input);
+          return { kind: "workspace", workspace: control.others.at(-1) };
+        }
         if (input.action === "wake") {
           control.state = "running";
           machines.offline.delete(machine);
@@ -288,7 +324,14 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     // A later test's machine at the same id is no Cloud workspace unless it says so.
     forgetCloudMachine("cloud");
   });
-  return { control, launches, machineActions, actions, [Symbol.dispose]: () => stack.dispose() };
+  return {
+    control,
+    launches,
+    machineActions,
+    actions,
+    opens,
+    [Symbol.dispose]: () => stack.dispose(),
+  };
 }
 
 function newDraft(name: string, projectId = PROJECT_ID, branch: string | null = null) {
@@ -850,4 +893,79 @@ it("with no model picked, a LibraOS default still goes along to a LibraOS Cloud 
   await machine.created;
   await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
   expect(cloud.launches[0]).toMatchObject({ modelSelection: FABLE });
+});
+
+const LIBRAOS_CLOUD = EnvironmentId.make("environment-libraos-cloud");
+
+/** Engine's answers as this test has them now, as Settings reads them after a change. */
+const readEngineAgain = () =>
+  act(() => {
+    const target = { environmentId: ENVIRONMENT_ID, input: {} };
+    appAtomRegistry.refresh(agentdEnvironment.workspaces(target));
+    appAtomRegistry.refresh(agentdEnvironment.workspaceDefaults(target));
+  });
+
+/** What this computer kept of Cloud when it last used LibraOS Cloud's workspace. */
+const rememberLibraosCloud = () => {
+  markCloudMachine(LIBRAOS_CLOUD, "cloud");
+  localStorage.setItem(
+    "libraos:run-on-cloud:v1",
+    JSON.stringify({ [ACCOUNT]: { perDay: 2, perMonth: 20, workspace: "cloud" } }),
+  );
+};
+
+it("with an own gateway set, Run on Cloud opens a workspace there and leaves the remembered LibraOS Cloud one saved (core#2145)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  Object.assign(cloud.control, { newOnes: "gateway", state: "saved" });
+  const draftId = newDraft("own-gateway-beside-libraos-cloud");
+  await using _app = await mount(draftId);
+  await readEngineAgain();
+  await using _old = await addMachine(LIBRAOS_CLOUD, "LibraOS sandbox");
+  rememberLibraosCloud();
+  await using machine = await freshCloudMachine(true);
+  const labels = () => [LIBRAOS_CLOUD, CLOUD].map((id) => readEnvironment(id)?.label);
+  // It was Cloud before the gateway was set; Cloud is no machine here until one opens there.
+  await vi.waitFor(() => expect(labels()[0]).toBe("cloud"));
+
+  await act(() => chooseCloud(draftId, ACCOUNT));
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.opens).toMatchObject([{ name: "cloud-2", action: "open" }]);
+  expect(cloud.actions).not.toContain("wake");
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: OWN_DEFAULT });
+  await vi.waitFor(() => expect(labels()).toEqual(["cloud", "Cloud"]));
+
+  // Removing the gateway's key brings LibraOS Cloud's workspace back as Cloud.
+  cloud.control.newOnes = "here";
+  await readEngineAgain();
+  await vi.waitFor(() => expect(labels()).toEqual(["Cloud", "cloud-2"]));
+});
+
+it("keeps the draft and says why when where new workspaces open can't be read; nothing is woken or opened (core#2145)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  Object.assign(cloud.control, { newOnes: "unread", state: "saved" });
+  const draftId = newDraft("own-gateway-unread");
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+
+  await pickCloud(draftId);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByText(/couldn’t say where new cloud workspaces open.*Settings → Workspaces/))
+    .toBeVisible();
+  expect(composerText()).toBe("First message");
+  expect(cloud.actions).toEqual([]);
+
+  // Retry asks again.
+  cloud.control.newOnes = "gateway";
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.opens).toMatchObject([{ name: "cloud-2" }]));
+  expect(cloud.actions).toEqual(["open"]);
+  expect(cloud.launches).toHaveLength(0);
 });
