@@ -1793,10 +1793,10 @@ describe("SSH launch during desktop update", () => {
           const result = runLauncher(script, {
             archive,
             serverOwner: { machine: "another-boot-pid1@host-a.sqlite", held: false },
-            readyAt: 3_000,
+            readyAt: 1_000,
           });
           assert.deepEqual(result.output, { remotePort: 4888, serverKind: "external" });
-          assert.equal(result.now, 3_000);
+          assert.equal(result.now, 1_000);
         }
       }),
   );
@@ -1814,10 +1814,10 @@ describe("SSH launch during desktop update", () => {
           const result = runLauncher(script, {
             archive,
             serverOwner: { machine: `${machine}@earlier-name.sqlite`, held: true },
-            readyAt: 3_000,
+            readyAt: 1_000,
           });
           assert.deepEqual(result.output, { remotePort: 4888, serverKind: "external" });
-          assert.equal(result.now, 3_000);
+          assert.equal(result.now, 1_000);
         }
       }),
   );
