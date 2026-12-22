@@ -20,8 +20,11 @@ describe("the LibraOS models a Cloud workspace offers (core#2078)", () => {
 
   it("leaves a workspace with its own Gateway agents, any other machine, and one not read yet", () => {
     const own = [OPENCODE, provider("libraosOpencode")];
+    // On the person's own gateway its server lists that gateway's agents, never LibraOS's (core#2138).
+    const ownGateway = [OPENCODE, provider("gw-workspace-claude")];
     for (const [machine, here] of [
       [own, HERE],
+      [ownGateway, HERE],
       [[OPENCODE], undefined],
       [[], HERE],
       [[OPENCODE], [provider("codex")]],

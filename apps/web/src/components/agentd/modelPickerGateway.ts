@@ -53,15 +53,27 @@ export function gatewayModelName(
   return { maker, id };
 }
 
-const MAKER_AGENT: Readonly<Record<string, string>> = { anthropic: "claudeAgent", openai: "codex" };
+const MAKER_AGENT: Readonly<Record<string, string>> = {
+  anthropic: "claudeAgent",
+  openai: "codex",
+  google: "antigravity",
+};
 const OTHER_AGENTS = ["opencode", "pi", "codex"];
+// A company gateway lists its models by bare id (`claude-haiku-5-5`): the family names the maker.
+const BARE_FAMILIES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^claude-/i, "anthropic"],
+  [/^(?:gpt-|o\d|codex)/i, "openai"],
+  [/^gemini-/i, "google"],
+];
 
 /**
- * Which agent runs a gateway model unless the person picked another: its maker's own agent, else
- * OpenCode, Pi, then Codex. Claude Code comes last for another maker's model. Lower runs first.
+ * Which agent runs a gateway model unless the person picked another: its maker's own agent (a bare
+ * id's by its family), else OpenCode, Pi, then Codex. Claude Code comes last for another maker's
+ * model. An agent the gateway refuses the model lists no row for it. Lower runs first.
  */
-export function gatewayAgentRank(maker: string | null, driverKind: string): number {
-  const own = maker === null ? undefined : MAKER_AGENT[maker];
+export function gatewayAgentRank(maker: string | null, driverKind: string, id = ""): number {
+  const family = maker ?? BARE_FAMILIES.find(([pattern]) => pattern.test(id))?.[1] ?? null;
+  const own = family === null ? undefined : MAKER_AGENT[family];
   const order = own === undefined ? OTHER_AGENTS : [own, ...OTHER_AGENTS];
   const rank = order.indexOf(driverKind);
   return rank !== -1 ? rank : driverKind === "claudeAgent" ? order.length + 1 : order.length;

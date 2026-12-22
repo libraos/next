@@ -374,6 +374,12 @@ process.stdin.on("end", () => {
     if (scenario === "gateway_fails") { process.stderr.write("cannot keep " + handed.key + "\\n"); process.exit(1); }
     if (fs.existsSync("own-gateway")) console.log('{"gateway":"kept"}');
     else { fs.writeFileSync("gateway-key", handed.key); console.log('{"gateway":"stored"}'); }
+  } else if (stdin.includes("relay workspace model-gateway")) {
+    const told = stdin.split("\\n").find((line) => line.startsWith("{"));
+    fs.writeFileSync("model-gateway", told);
+    const held = fs.existsSync("workers-key") ? fs.readFileSync("workers-key", "utf8") : null;
+    const given = (JSON.parse(told).givenKeyHints ?? []).some((hint) => held?.startsWith(hint));
+    console.log(JSON.stringify({ modelGateway: "on", workersKey: held === null ? "none" : given ? "given" : "other" }));
   } else if (stdin.includes("relay workspace proof-key")) {
     // The server's device proof key: a proof made by it for Console's binding route, then the answer.
     const step = JSON.parse(stdin.split("\\n").find((line) => line.startsWith("{")));
@@ -449,6 +455,8 @@ describe("AgentdWorkspaceSessions machine", () => {
     readonly consoleId?: string;
     /** This computer's own sign-in, kept as a sign-in on this build keeps it; absent: none kept. */
     readonly deviceSession?: { readonly accessExpiresAt?: number; readonly refreshToken?: string };
+    /** Engine says the workspace was opened on the person's own gateway, at this origin if named. */
+    readonly ownGateway?: string | null;
   }) =>
     Effect.gen(function* () {
       const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agentd-machine-"));
@@ -492,6 +500,7 @@ describe("AgentdWorkspaceSessions machine", () => {
       // Engine's `workspace rm`: what it was asked, and whether it removes the workspace.
       const actions: Array<AgentdWorkspaceActionInput> = [];
       let removes = true;
+      let ownGateway = options.ownGateway;
       const bridge = {
         workspaceAction: (input: AgentdWorkspaceActionInput) =>
           Effect.sync(() => {
@@ -512,6 +521,7 @@ describe("AgentdWorkspaceSessions machine", () => {
                   {
                     ...workspace(options.state ?? "running"),
                     ...(options.consoleId === undefined ? {} : { consoleId: options.consoleId }),
+                    ...(ownGateway === undefined ? {} : { ownGateway: { origin: ownGateway } }),
                   },
                 ],
               }),
@@ -614,6 +624,8 @@ describe("AgentdWorkspaceSessions machine", () => {
           ),
         actions,
         engineRefusesRemove: () => void (removes = false),
+        /** Engine's list says the workspace is on the person's own gateway from now on. */
+        onOwnGateway: (origin: string | null) => void (ownGateway = origin),
         /** Ends the first service and its background retries, as the process ending does. */
         crash: () => Scope.close(firstScope, Exit.void),
         /** Records the store after each write until `stop` is called, which answers them. */
@@ -978,6 +990,166 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(yield* restarted.cleanup()).toMatchObject({
           gatewayKeys: [keyLeftInCleanup("gk1", consoleRelay.url)],
         });
+      }).pipe(Effect.scoped),
+  );
+
+  const OWN_GATEWAY = "https://gateway.example.com";
+
+  it.effect(
+    "a workspace on the person's own gateway takes that gateway's models inside, and LibraOS makes it no key (core#2138)",
+    () =>
+      Effect.gen(function* () {
+        const { run, wake, calls, consoleRelay, home, secrets } = yield* machines({
+          gateway: true,
+          ownGateway: OWN_GATEWAY,
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        // The relay registration and sign-in are as for any workspace; no Console key is made.
+        expect(consoleRelay.registrations).toHaveLength(1);
+        expect(consoleRelay.gatewayKeys()).toEqual([]);
+        expect(consoleRelay.requests.some((request) => request.includes("gateway-keys"))).toBe(
+          false,
+        );
+        expect(calls().map(step)).toEqual([
+          "identity",
+          "adopt",
+          "model",
+          "workers?",
+          "launch",
+          "pair",
+        ]);
+        // The server is told the gateway it was opened on; no key goes in, Engine's stays inside.
+        expect(
+          JSON.parse(NodeFS.readFileSync(NodePath.join(home, "model-gateway"), "utf8")),
+        ).toEqual({ origin: OWN_GATEWAY });
+        expect(NodeFS.existsSync(NodePath.join(home, "gateway-key"))).toBe(false);
+        expect(record(secrets)?.gatewayKeyId).toBeUndefined();
+        // So do a wake and the app's ask, which start nothing again.
+        let before = calls().length;
+        yield* wake();
+        expect(calls().slice(before).map(step)).toEqual([
+          "identity",
+          "model",
+          "workers?",
+          "launch",
+        ]);
+        before = calls().length;
+        expect(yield* run("gateway")).toEqual({
+          kind: "gateway",
+          name: "dev",
+          gateway: "workspace",
+          workers: "ready",
+          restarted: false,
+        });
+        expect(calls().slice(before).map(step)).toEqual(["identity", "model", "workers?"]);
+        expect(consoleRelay.gatewayKeys()).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "moves a workspace an earlier build gave a LibraOS key to its own gateway, and revokes that key (core#2138)",
+    () =>
+      Effect.gen(function* () {
+        // Connected by 0.9.3, which took every workspace for a LibraOS Cloud one.
+        const { run, calls, consoleRelay, home, secrets, onOwnGateway } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk1", workersKey: true });
+        // This build reads Engine's word that the workspace is on the person's own gateway.
+        onOwnGateway(null);
+        const before = calls().length;
+        expect((yield* run("connect")).kind).toBe("connected");
+        // The server restarts to drop the handed key; Engine's workers drop the one set here.
+        expect(calls().slice(before).map(step)).toEqual([
+          "identity",
+          "model",
+          "workers clear",
+          "stop",
+          "workers?",
+          "launch",
+          "pair",
+        ]);
+        expect(
+          JSON.parse(NodeFS.readFileSync(NodePath.join(home, "model-gateway"), "utf8")),
+        ).toEqual({ origin: null, givenKeyHints: ["lk_test-w"] });
+        expect(NodeFS.existsSync(NodePath.join(home, "workers-key"))).toBe(false);
+        expect(consoleRelay.gatewayKeys().map(({ id, revoked }) => ({ id, revoked }))).toEqual([
+          { id: "gk1", revoked: true },
+        ]);
+        const kept = record(secrets);
+        expect(kept?.gatewayKeyId).toBeUndefined();
+        expect(kept?.oldGatewayKeyIds).toBeUndefined();
+        expect(kept?.workersKey).toBeUndefined();
+        expect(consoleRelay.gatewayKeys()).toHaveLength(1);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "keeps a workers key the person set after an earlier build gave its own, through a disconnect too (core#2138)",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, home, secrets, onOwnGateway } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(record(secrets)?.workersKey).toBe(true);
+        // Set in Machines, or by Engine's own command: the same file inside, and no word of it here.
+        const workersKey = NodePath.join(home, "workers-key");
+        NodeFS.writeFileSync(workersKey, "lk_person-own-key");
+        onOwnGateway(null);
+        const before = calls().length;
+        expect((yield* run("connect")).kind).toBe("connected");
+        expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(record(secrets)?.workersKey).toBeUndefined();
+        yield* run("disconnect");
+        expect(NodeFS.readFileSync(workersKey, "utf8")).toBe("lk_person-own-key");
+        expect(calls().slice(before).map(step)).not.toContain("workers clear");
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([{ left: "the key" }, { left: "only the settings naming it" }])(
+    "clears the workers key it gave at the next connect when Engine left $left at the move (core#2138)",
+    ({ left }) =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, home, secrets, onOwnGateway } = yield* machines({
+          gateway: true,
+          workers: "missing",
+        });
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        onOwnGateway(null);
+        const scenario = NodePath.join(home, "scenario");
+        const workersKey = NodePath.join(home, "workers-key");
+        NodeFS.writeFileSync(scenario, "workers_fail");
+        expect((yield* run("connect")).kind).toBe("connected");
+        // The key is revoked all the same; the record still knows it from one the person sets.
+        expect(consoleRelay.gatewayKeys().map((key) => key.revoked)).toEqual([true]);
+        expect(record(secrets)?.workersKey).toBe(true);
+        NodeFS.rmSync(scenario);
+        if (left !== "the key") NodeFS.rmSync(workersKey);
+        const before = calls().length;
+        expect((yield* run("connect")).kind).toBe("connected");
+        expect(calls().slice(before).map(step)).toContain("workers clear");
+        expect(NodeFS.existsSync(workersKey)).toBe(false);
+        expect(record(secrets)?.workersKey).toBeUndefined();
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "keeps the person's own LibraOS key in a workspace on its own gateway (core#2138)",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, consoleRelay, home } = yield* machines({
+          gateway: true,
+          ownGateway: OWN_GATEWAY,
+        });
+        NodeFS.writeFileSync(NodePath.join(home, "own-gateway"), "");
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        expect(calls().map(step)).not.toContain("stop");
+        expect(consoleRelay.gatewayKeys()).toEqual([]);
       }).pipe(Effect.scoped),
   );
 

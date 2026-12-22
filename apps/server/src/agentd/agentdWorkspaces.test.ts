@@ -49,6 +49,7 @@ const DEV_CARD = {
   pricePerHour: 0.42,
   currency: "USD",
   localKey: true,
+  ownGateway: { origin: null },
 };
 
 const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
@@ -68,6 +69,22 @@ describe("workspacesOf", () => {
       state: "listed",
       workspaces: [],
     });
+  });
+
+  it("tells a workspace on the person's own gateway from a LibraOS Cloud one (core#2138)", () => {
+    const listed = (entry: Record<string, unknown>) => {
+      const read = workspacesOf(ok(JSON.stringify({ workspaces: [{ ...DEV, ...entry }] })));
+      return read.state === "listed" ? read.workspaces[0]?.ownGateway : "unread";
+    };
+    // Engine v0.1.40 says only the provider it opened with; a newer one names the gateway too.
+    expect(listed({})).toEqual({ origin: null });
+    expect(listed({ model_gateway: "https://gateway.example.com/v1" })).toEqual({
+      origin: "https://gateway.example.com",
+    });
+    expect(listed({ model_gateway: { url: "https://gateway.example.com" } })).toEqual({
+      origin: "https://gateway.example.com",
+    });
+    expect(listed({ provider: "cloud", console_id: "cws_0123456789abcdef" })).toBeUndefined();
   });
 
   it("keeps a figure the gateway did not name as null, never zero", () => {

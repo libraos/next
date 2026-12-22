@@ -279,6 +279,9 @@ with those agents: a model held to Claude Code shows only under Claude Code, one
 held to Codex only under Codex, and a Gemini model served only on Gemini's own
 API only under Antigravity. Antigravity then lists the gateway's Gemini models
 and is ready to use with the gateway's key, without a separate **Connect**.
+Picking a model in the gateway's tab runs it on its maker's agent when that
+agent may use it: Claude models on Claude Code, GPT models on Codex, and Gemini
+models on Antigravity; point at the model to choose another of its agents.
 Embedding and reranker models are not offered for chat. A gateway added with an
 older version is read again once when the app starts; Settings → Providers →
 **Refresh provider status** reads it again at any time.

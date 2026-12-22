@@ -9773,6 +9773,14 @@
     ["machine"],
     " läuft mit einem LibraOS Next, das zu alt für einen LibraOS-Schlüssel ist. Verbinde es unter Maschinen erneut, um es zu aktualisieren."
   ],
+  "d9f190c60cfcb460": [
+    ["machine"],
+    " nutzt dein eigenes Gateway, daher laufen LibraOS-Modelle dort nicht. Wähle eines der Modelle dieses Gateways."
+  ],
+  "4d626934e82fdf24": [
+    ["machine"],
+    " nutzt dein eigenes Gateway, dessen Modelle dort noch nicht erschienen sind. Sie erscheinen, sobald der Workspace seinen Schlüssel für das Gateway hat, den er beim Aufwecken bekommt. LibraOS Next prüft weiter; versuche es gleich noch einmal."
+  ],
   "a1fb2382a20d36cd": [
     ["machine"],
     " hat seinen LibraOS-Schlüssel, aber seine LibraOS-Modelle sind noch nicht da. Versuche es gleich noch einmal."
@@ -15689,6 +15697,7 @@
     ["machine"],
     " hat nicht geantwortet. Wecke ihn erneut auf oder verbinde ihn unter Maschinen neu."
   ],
+  "34fd6b7d2b19931c": "Die Worker deines Cloud-Workspaces bekommen ihren Schlüssel für dein eigenes Gateway, wenn der Workspace aufwacht. Wecke ihn unter Maschinen auf und versuche es dann erneut.",
   "3fd866cfc5bf5e05": "In deinem Cloud-Workspace läuft ein LibraOS Next, das zu alt für einen LibraOS-Schlüssel ist. Verbinde ihn unter Maschinen erneut, um es zu aktualisieren.",
   "9f3003b6e419db64": "Die Worker deines Cloud-Workspaces haben den LibraOS-Schlüssel nicht bekommen. Versuche es in einer Minute erneut.",
   "14a4081f7a59632d": "LibraOS Engine konnte nicht feststellen, ob die Worker deines Cloud-Workspaces ein Modell haben. Versuche es in einer Minute erneut.",

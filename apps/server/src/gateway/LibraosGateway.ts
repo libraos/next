@@ -234,6 +234,11 @@ export class LibraosGateway extends Context.Service<
     readonly newTeam: (name: string) => Effect.Effect<LibraosNewTeam, LibraosGatewayError>;
     /** Signals each time a connect replaces the stored key with a different one. */
     readonly subscribeKeyChanges: Effect.Effect<PubSub.Subscription<void>, never, Scope.Scope>;
+    /**
+     * A key a connecting computer handed this workspace's server goes, with its agents, once the
+     * workspace's own gateway gives its models (core#2138); true when one went. The person's stays.
+     */
+    readonly dropHandedKey: Effect.Effect<boolean, LibraosGatewayError>;
   }
 >()("t3/gateway/LibraosGateway") {}
 
@@ -930,9 +935,10 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       }),
     );
 
-  // Everything connect wrote: the Gateway agents, agentd's key file, the key and its account.
-  const removeLocal = Effect.fn("LibraosGateway.removeLocal")(function* (
-    lastNotice: string | null,
+  // The key and what it added: the Gateway agents, agentd's key file, the markers, and, with
+  // `piDirectory` `remove`, Pi's directory, which holds the sessions its conversations resume from.
+  const removeKey = Effect.fn("LibraosGateway.removeKey")(function* (
+    piDirectory: "remove" | "keep",
   ) {
     yield* FiberHandle.clear(modelRetry);
     yield* FiberHandle.clear(mcpProbe);
@@ -948,9 +954,11 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .pipe(Effect.catch(storageFailure("remove LibraOS Engine's key file")));
     yield* fs.remove(agentsPendingFile, { force: true }).pipe(Effect.ignore);
     yield* fs.remove(handedFile, { force: true }).pipe(Effect.ignore);
-    yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
-      Effect.catch(storageFailure("remove the Pi agent's directory")),
-    );
+    if (piDirectory === "remove") {
+      yield* withFiles(removePiGatewayAgentDir(piDir)).pipe(
+        Effect.catch(storageFailure("remove the Pi agent's directory")),
+      );
+    }
     yield* withFiles(clearFirstRunDefault(settings, GATEWAY_INSTANCE_IDS, stateDir)).pipe(
       Effect.catch(storageFailure("clear the default agent")),
     );
@@ -958,6 +966,19 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       .remove(GATEWAY_KEY_SECRET)
       .pipe(Effect.catch(storageFailure("remove the LibraOS Gateway key")));
     yield* Ref.update(keyRevision, (n) => n + 1);
+    yield* Ref.set(models, null);
+    yield* Ref.set(modelsUnavailable, null);
+    yield* Ref.set(refusal, null);
+    yield* Ref.set(agentdSetup, null);
+    yield* keepEnterprise(false);
+    if (Option.isSome(gatewayMcp)) yield* gatewayMcp.value.forget(LIBRAOS_GATEWAY_MCP_ID);
+  });
+
+  // Everything connect wrote: the key and what it added, and the account it is of.
+  const removeLocal = Effect.fn("LibraosGateway.removeLocal")(function* (
+    lastNotice: string | null,
+  ) {
+    yield* removeKey("remove");
     yield* secrets
       .remove(ACCOUNT_SECRET_NAME)
       .pipe(Effect.catch(storageFailure("remove the LibraOS account")));
@@ -967,15 +988,20 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     yield* withSecrets(forgetProofKey()).pipe(
       Effect.catch(storageFailure("remove the LibraOS device proof key")),
     );
-    yield* Ref.set(models, null);
-    yield* Ref.set(modelsUnavailable, null);
-    yield* Ref.set(refusal, null);
-    yield* Ref.set(agentdSetup, null);
-    yield* keepEnterprise(false);
     yield* Ref.set(notice, lastNotice);
-    if (Option.isSome(gatewayMcp)) yield* gatewayMcp.value.forget(LIBRAOS_GATEWAY_MCP_ID);
     return yield* status;
   });
+
+  const dropHandedKey: LibraosGateway["Service"]["dropHandedKey"] = lock
+    .withPermits(1)(
+      Effect.gen(function* () {
+        if (!(yield* fs.exists(handedFile).pipe(Effect.orElseSucceed(() => false)))) return false;
+        // No one asked for this, unlike a disconnect: Pi's saved sessions stay.
+        yield* removeKey("keep");
+        return true;
+      }),
+    )
+    .pipe(Effect.withSpan("LibraosGateway.dropHandedKey"));
 
   // Read before a sign-in replaces the connected key, so a failed one restores it; removing it
   // would sign the person out and delete Pi's directory, its sessions with it.
@@ -2024,6 +2050,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     switchTeam,
     newTeam,
     subscribeKeyChanges: PubSub.subscribe(keyChanges),
+    dropHandedKey,
   });
 });
 

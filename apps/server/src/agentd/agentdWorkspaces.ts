@@ -104,7 +104,19 @@ function workspaceOf(value: unknown): AgentdWorkspace | null {
     ...(typeof raw.console_id === "string" && CONSOLE_ID.test(raw.console_id)
       ? { consoleId: raw.console_id }
       : {}),
+    ...ownGatewayOf(raw),
   };
+}
+
+/**
+ * The person's own gateway a workspace was opened on: a newer Engine's `model_gateway`, else
+ * `provider` `gateway` (Engine keeps the provider it opened with). Nothing for LibraOS Cloud.
+ */
+function ownGatewayOf(raw: Record<string, unknown>): Pick<AgentdWorkspace, "ownGateway"> {
+  const given = record(raw.model_gateway)?.url ?? raw.model_gateway;
+  const named = typeof given === "string" ? gatewayOriginOf(given) : null;
+  if (named !== null) return { ownGateway: { origin: named } };
+  return raw.provider === "gateway" ? { ownGateway: { origin: null } } : {};
 }
 
 export function workspaceErrorOf(value: unknown, fallback: string): AgentdWorkspaceError | null {

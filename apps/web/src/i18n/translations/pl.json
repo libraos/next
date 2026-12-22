@@ -10710,6 +10710,14 @@
     ["machine"],
     " ma zbyt starą wersję LibraOS Next, by przyjąć klucz LibraOS. Połącz go ponownie w Maszynach, aby go zaktualizować."
   ],
+  "d9f190c60cfcb460": [
+    ["machine"],
+    " korzysta z Twojej własnej bramy, więc modele LibraOS tam nie działają. Wybierz jeden z modeli tej bramy."
+  ],
+  "4d626934e82fdf24": [
+    ["machine"],
+    " korzysta z Twojej własnej bramy, której modele jeszcze się tam nie pojawiły. Pojawią się, gdy obszar roboczy dostanie klucz do tej bramy, a dostaje go przy wybudzeniu. LibraOS Next sprawdza dalej; spróbuj ponownie za chwilę."
+  ],
   "a1fb2382a20d36cd": [
     ["machine"],
     " ma swój klucz LibraOS, ale jego modele LibraOS jeszcze się nie pojawiły. Ponów za chwilę."
@@ -16747,6 +16755,7 @@
     ["machine"],
     " nie odpowiada. Obudź go ponownie lub połącz go ponownie w sekcji Maszyny."
   ],
+  "34fd6b7d2b19931c": "Workery Twojego obszaru roboczego w chmurze dostają klucz do Twojej własnej bramy, gdy obszar roboczy się wybudzi. Wybudź go w Maszynach, a potem spróbuj ponownie.",
   "3fd866cfc5bf5e05": "W Twoim obszarze roboczym w chmurze działa LibraOS Next zbyt stary, by przyjąć klucz LibraOS. Połącz go ponownie w Maszynach, aby go zaktualizować.",
   "9f3003b6e419db64": "Workers w Twoim obszarze roboczym w chmurze nie dostali klucza LibraOS. Spróbuj ponownie za minutę.",
   "14a4081f7a59632d": "LibraOS Engine nie ustalił, czy workers w Twoim obszarze roboczym w chmurze mają model. Spróbuj ponownie za minutę.",

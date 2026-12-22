@@ -38,6 +38,7 @@ import {
   newCustomGatewayId,
   trimGatewayUrl,
   withCustomGateway,
+  withCustomGatewayKey,
 } from "./gatewaySetup.ts";
 import {
   backfillPiOnce,
@@ -78,8 +79,24 @@ export class CustomGateway extends Context.Service<
     readonly connection: (id: string) => Effect.Effect<CustomGatewayConnection, CustomGatewayError>;
     /** Gives OpenAI-format gateways added before they had a Pi agent that agent, once; runs at start. */
     readonly backfillPi: Effect.Effect<void>;
+    /**
+     * A cloud workspace's own gateway (core#2138), kept under `WORKSPACE_GATEWAY_ID` so it is
+     * updated in place: added at `url` with `key`, or its agents given `key` when the key or the
+     * address changed. An unreadable model list adds nothing, or leaves the agents' last list.
+     */
+    readonly syncWorkspace: (input: {
+      readonly url: string;
+      readonly key: string;
+    }) => Effect.Effect<CustomGatewaySync, CustomGatewayError>;
   }
 >()("t3/gateway/CustomGateway") {}
+
+/** The id of a cloud workspace's own gateway: 9 characters, so never one `newCustomGatewayId` makes. */
+export const WORKSPACE_GATEWAY_ID = "workspace";
+
+export type CustomGatewaySync =
+  | { readonly kind: "added" | "updated" | "unchanged" }
+  | { readonly kind: "modelsProblem"; readonly message: string };
 
 export interface CustomGatewayConnection {
   readonly id: string;
@@ -347,127 +364,187 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
     } satisfies CustomGatewayAddResult;
   });
 
+  /** A new gateway under `id`; `piDefault`: its Pi may become the first-run default. */
+  const addNew = Effect.fn("CustomGateway.addNew")(function* (
+    input: Exclude<CustomGatewaySaveInput, { extendId: string }>,
+    id: string,
+    piDefault: boolean,
+  ) {
+    const url = readGatewayUrl(input.url);
+    if (url === null) return yield* fail("Enter the gateway's http:// or https:// URL.");
+    const key = input.key?.trim() || null;
+    // Without one, Claude Code would send the person's own Claude login to this gateway.
+    if (input.format !== "openai" && key === null) {
+      return yield* fail("An Anthropic-format gateway needs a key.");
+    }
+    const agents = customGatewayAgentsOf(input.format).filter(
+      (agent) => input.agents === undefined || input.agents.includes(agent),
+    );
+    if (agents.length === 0) {
+      return yield* fail("Pick at least one agent that works with this format.");
+    }
+    const existing = (yield* readSettings).customGateways;
+    const base: CustomGatewaySetting = {
+      id,
+      name: input.name?.trim() || defaultGatewayName(url),
+      url,
+      format: input.format,
+    };
+    let models: ReadonlyArray<LibraosGatewayModel>;
+    let gateway: CustomGatewaySetting = { ...base, modelAgents: {} };
+    if (input.models !== undefined) {
+      models = typedModels(input.models);
+      if (models.length === 0) return yield* fail("Enter at least one model id.");
+    } else {
+      const answer = yield* ask(base, key);
+      if (answer.kind !== "models") {
+        return {
+          kind: "modelsProblem",
+          message: answer.message,
+        } satisfies CustomGatewayAddResult;
+      }
+      if (answer.models.length === 0) {
+        return {
+          kind: "modelsProblem",
+          message: `${base.name} lists no models.`,
+        } satisfies CustomGatewayAddResult;
+      }
+      const read = yield* readAgents(base, key, answer.models, answer.gemini);
+      models = read.models;
+      if (answer.media.length > 0) gateway = { ...gateway, mediaModels: answer.media };
+      gateway = { ...gateway, modelAgents: read.modelAgents };
+    }
+    const ids = customGatewayInstanceIds(id);
+    const withPi = agents.includes("pi");
+    const instances = customGatewayInstances({
+      ...gateway,
+      key,
+      models,
+      piAgentDir: piDirOf(id),
+    }).filter(({ instanceId }) => agents.some((agent) => ids[agent] === instanceId));
+    yield* Effect.gen(function* () {
+      if (key !== null) {
+        yield* secrets
+          .set(customGatewayKeySecret(id), textEncoder.encode(key))
+          .pipe(Effect.catch(storageFailure("store the gateway's key")));
+      }
+      if (withPi) yield* writePi(gateway, key !== null, models);
+      yield* settings
+        .updateProviderInstances(
+          (current) => {
+            const accentColor = nextGatewayAccentColor(current);
+            return {
+              ...current,
+              ...Object.fromEntries(
+                instances.map(({ instanceId, instance }) => [
+                  instanceId,
+                  { ...instance, accentColor },
+                ]),
+              ),
+            };
+          },
+          { customGateways: [...existing, gateway] },
+        )
+        .pipe(Effect.catch(storageFailure("save the gateway and its agents")));
+    }).pipe(
+      Effect.onError(() =>
+        Effect.gen(function* () {
+          if (withPi) {
+            yield* withFiles(removePiGatewayAgentDir(piDirOf(id))).pipe(
+              Effect.ignore({ log: true }),
+            );
+          }
+          if (key !== null) {
+            yield* secrets.remove(customGatewayKeySecret(id)).pipe(Effect.ignore({ log: true }));
+          }
+        }),
+      ),
+      Effect.uninterruptible,
+    );
+    if (withPi && piDefault) {
+      yield* withFiles(choosePiFirstRunDefault(settings, ids.pi, stateDir)).pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Custom gateway: could not make Pi the default agent", { cause }),
+        ),
+      );
+    }
+    yield* probeMcp(gateway, key);
+    return {
+      kind: "added",
+      gateway: {
+        ...summarize({}, gateway, key !== null),
+        modelCount: models.length,
+        models: models.map((model) => model.id),
+        agents,
+      },
+    } satisfies CustomGatewayAddResult;
+  });
+
   const add: CustomGateway["Service"]["add"] = (input) => {
     if ("extendId" in input) return lock.withPermits(1)(extend(input));
     return lock
       .withPermits(1)(
         Effect.gen(function* () {
-          const url = readGatewayUrl(input.url);
-          if (url === null) return yield* fail("Enter the gateway's http:// or https:// URL.");
-          const key = input.key?.trim() || null;
-          // Without one, Claude Code would send the person's own Claude login to this gateway.
-          if (input.format !== "openai" && key === null) {
-            return yield* fail("An Anthropic-format gateway needs a key.");
-          }
-          const agents = customGatewayAgentsOf(input.format).filter(
-            (agent) => input.agents === undefined || input.agents.includes(agent),
-          );
-          if (agents.length === 0) {
-            return yield* fail("Pick at least one agent that works with this format.");
-          }
           const existing = (yield* readSettings).customGateways;
           let id = newCustomGatewayId();
           while (existing.some((entry) => entry.id === id)) id = newCustomGatewayId();
-          const base: CustomGatewaySetting = {
-            id,
-            name: input.name?.trim() || defaultGatewayName(url),
-            url,
-            format: input.format,
-          };
-          let models: ReadonlyArray<LibraosGatewayModel>;
-          let gateway: CustomGatewaySetting = { ...base, modelAgents: {} };
-          if (input.models !== undefined) {
-            models = typedModels(input.models);
-            if (models.length === 0) return yield* fail("Enter at least one model id.");
-          } else {
-            const answer = yield* ask(base, key);
-            if (answer.kind !== "models") {
-              return {
-                kind: "modelsProblem",
-                message: answer.message,
-              } satisfies CustomGatewayAddResult;
-            }
-            if (answer.models.length === 0) {
-              return {
-                kind: "modelsProblem",
-                message: `${base.name} lists no models.`,
-              } satisfies CustomGatewayAddResult;
-            }
-            const read = yield* readAgents(base, key, answer.models, answer.gemini);
-            models = read.models;
-            if (answer.media.length > 0) gateway = { ...gateway, mediaModels: answer.media };
-            gateway = { ...gateway, modelAgents: read.modelAgents };
-          }
-          const ids = customGatewayInstanceIds(id);
-          const withPi = agents.includes("pi");
-          const instances = customGatewayInstances({
-            ...gateway,
-            key,
-            models,
-            piAgentDir: piDirOf(id),
-          }).filter(({ instanceId }) => agents.some((agent) => ids[agent] === instanceId));
-          yield* Effect.gen(function* () {
-            if (key !== null) {
-              yield* secrets
-                .set(customGatewayKeySecret(id), textEncoder.encode(key))
-                .pipe(Effect.catch(storageFailure("store the gateway's key")));
-            }
-            if (withPi) yield* writePi(gateway, key !== null, models);
-            yield* settings
-              .updateProviderInstances(
-                (current) => {
-                  const accentColor = nextGatewayAccentColor(current);
-                  return {
-                    ...current,
-                    ...Object.fromEntries(
-                      instances.map(({ instanceId, instance }) => [
-                        instanceId,
-                        { ...instance, accentColor },
-                      ]),
-                    ),
-                  };
-                },
-                { customGateways: [...existing, gateway] },
-              )
-              .pipe(Effect.catch(storageFailure("save the gateway and its agents")));
-          }).pipe(
-            Effect.onError(() =>
-              Effect.gen(function* () {
-                if (withPi) {
-                  yield* withFiles(removePiGatewayAgentDir(piDirOf(id))).pipe(
-                    Effect.ignore({ log: true }),
-                  );
-                }
-                if (key !== null) {
-                  yield* secrets
-                    .remove(customGatewayKeySecret(id))
-                    .pipe(Effect.ignore({ log: true }));
-                }
-              }),
-            ),
-            Effect.uninterruptible,
-          );
-          if (withPi) {
-            yield* withFiles(choosePiFirstRunDefault(settings, ids.pi, stateDir)).pipe(
-              Effect.catch((cause) =>
-                Effect.logWarning("Custom gateway: could not make Pi the default agent", { cause }),
-              ),
-            );
-          }
-          yield* probeMcp(gateway, key);
-          return {
-            kind: "added",
-            gateway: {
-              ...summarize({}, gateway, key !== null),
-              modelCount: models.length,
-              models: models.map((model) => model.id),
-              agents,
-            },
-          } satisfies CustomGatewayAddResult;
+          return yield* addNew(input, id, true);
         }),
       )
       .pipe(Effect.withSpan("CustomGateway.add"));
   };
+
+  const syncWorkspace: CustomGateway["Service"]["syncWorkspace"] = (input) =>
+    lock
+      .withPermits(1)(
+        Effect.gen(function* () {
+          const id = WORKSPACE_GATEWAY_ID;
+          const current = yield* readSettings;
+          const gateway = current.customGateways.find((entry) => entry.id === id);
+          if (gateway === undefined) {
+            const added = yield* addNew(
+              { url: input.url, key: input.key, format: "both" },
+              id,
+              false,
+            );
+            return added.kind === "added"
+              ? ({ kind: "added" } as const)
+              : ({ kind: "modelsProblem", message: added.message } as const);
+          }
+          const url = readGatewayUrl(input.url);
+          if (url === null) return yield* fail("Enter the gateway's http:// or https:// URL.");
+          if (url === gateway.url && (yield* readKey(id)) === input.key)
+            return { kind: "unchanged" } as const;
+          const updated = { ...gateway, url };
+          const models = customGatewayModels(current.providerInstances, id) ?? [];
+          yield* Effect.gen(function* () {
+            yield* secrets
+              .set(customGatewayKeySecret(id), textEncoder.encode(input.key))
+              .pipe(Effect.catch(storageFailure("store the gateway's key")));
+            if (current.providerInstances[customGatewayInstanceIds(id).pi] !== undefined)
+              yield* writePi(updated, true, models);
+            yield* settings
+              .updateProviderInstances(
+                (instances) =>
+                  withCustomGatewayKey(instances, {
+                    ...updated,
+                    key: input.key,
+                    models,
+                    piAgentDir: piDirOf(id),
+                  }),
+                {
+                  customGateways: current.customGateways.map((entry) =>
+                    entry.id === id ? updated : entry,
+                  ),
+                },
+              )
+              .pipe(Effect.catch(storageFailure("save the gateway and its agents")));
+          }).pipe(Effect.uninterruptible);
+          yield* probeMcp(updated, input.key);
+          return { kind: "updated" } as const;
+        }),
+      )
+      .pipe(Effect.withSpan("CustomGateway.syncWorkspace"));
 
   const rename: CustomGateway["Service"]["rename"] = (id, name) =>
     lock
@@ -688,6 +765,7 @@ export const make = Effect.fn("CustomGateway.make")(function* () {
     remove,
     refreshModels,
     connection,
+    syncWorkspace,
   });
 });
 

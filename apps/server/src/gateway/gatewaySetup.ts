@@ -591,7 +591,7 @@ const splitFor = (enterprise: boolean): AgentSplit =>
  * A custom gateway's models for each agent, by the agents the gateway holds them to. A gateway
  * that said nothing gives Antigravity none, so it keeps agy's own list.
  */
-export const customGatewaySplit =
+const customGatewaySplit =
   (modelAgents: CustomGatewaySetting["modelAgents"]): AgentSplit =>
   (models, agent) =>
     modelAgents === undefined
@@ -1145,6 +1145,36 @@ export function customGatewayModels(
   if (lists.length === 0) return null;
   const seen = new Set<string>();
   return lists.flat().filter((model) => !seen.has(model.id) && seen.add(model.id));
+}
+
+/**
+ * A custom gateway's agents sending `key` to its current address: each one there gets the variables
+ * and Antigravity key a new one would; the rest of what the person set (on or off, name) stays.
+ */
+export function withCustomGatewayKey(
+  current: ProviderInstanceConfigMap,
+  gateway: CustomGatewayInput & {
+    readonly models: ReadonlyArray<LibraosGatewayModel>;
+    readonly piAgentDir: string;
+  },
+): ProviderInstanceConfigMap {
+  const next: Record<string, ProviderInstanceConfig> = { ...current };
+  for (const { instanceId, instance } of customGatewayInstances(gateway)) {
+    const existing = current[instanceId];
+    if (existing === undefined) continue;
+    const config = isRecord(existing.config) ? existing.config : {};
+    const fresh = isRecord(instance.config) ? instance.config : {};
+    next[instanceId] = {
+      ...existing,
+      environment: instance.environment ?? [],
+      config: {
+        ...config,
+        ...(fresh.apiKey === undefined ? {} : { apiKey: fresh.apiKey }),
+        ...(fresh.launchArgs === undefined ? {} : { launchArgs: fresh.launchArgs }),
+      },
+    };
+  }
+  return next;
 }
 
 /** A custom gateway's agents given its current name and model list, `current` when unchanged. */

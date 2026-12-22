@@ -849,3 +849,74 @@ it.effect(
     }).pipe(Effect.provide(layer));
   },
 );
+
+it.effect(
+  "a cloud workspace's own gateway is kept under one id, its agents given each new key in place (core#2138)",
+  () => {
+    let up = false;
+    const { layer, secrets, asked } = setup((url) =>
+      !up
+        ? new Response("busy", { status: 503 })
+        : url.endsWith("/v1/models")
+          ? Response.json({ data: [{ id: "claude-haiku-5-5" }, { id: "gpt-9.2-sol" }] })
+          : new Response("{}", { status: 404 }),
+    );
+    return Effect.gen(function* () {
+      const gateways = yield* CustomGateway.CustomGateway;
+      const settings = yield* ServerSettingsService;
+      // The person's own gateway, added by hand, which the workspace's never replaces.
+      up = true;
+      const mine = yield* gateways.add({ url: URL, format: "openai", key: "mine", name: "Mine" });
+      if (mine.kind !== "added") return assert.fail(mine.message);
+      up = false;
+      // An unreadable model list adds nothing; the next try does.
+      const first = yield* gateways.syncWorkspace({ url: URL, key: "cgwk-one" });
+      assert.strictEqual(first.kind, "modelsProblem");
+      assert.deepStrictEqual(
+        (yield* gateways.list).gateways.map((gateway) => gateway.id),
+        [mine.gateway.id],
+      );
+      up = true;
+      assert.deepStrictEqual(yield* gateways.syncWorkspace({ url: URL, key: "cgwk-one" }), {
+        kind: "added",
+      });
+      assert.deepStrictEqual(yield* gateways.syncWorkspace({ url: URL, key: "cgwk-one" }), {
+        kind: "unchanged",
+      });
+      const keyOf = (instanceId: string, name: string) =>
+        Effect.map(
+          settings.getSettings,
+          (current) =>
+            instance(current, instanceId)?.environment?.find((variable) => variable.name === name)
+              ?.value,
+        );
+      assert.strictEqual(yield* keyOf("gw-workspace-claude", "ANTHROPIC_API_KEY"), "cgwk-one");
+      // Engine replaced the key: the same agents send the new one, the old one nowhere.
+      assert.deepStrictEqual(yield* gateways.syncWorkspace({ url: URL, key: "cgwk-two" }), {
+        kind: "updated",
+      });
+      assert.strictEqual(yield* keyOf("gw-workspace-claude", "ANTHROPIC_API_KEY"), "cgwk-two");
+      assert.strictEqual(yield* keyOf("gw-workspace-codex", "CUSTOM_GATEWAY_API_KEY"), "cgwk-two");
+      const antigravity = instance(yield* settings.getSettings, "gw-workspace-antigravity");
+      assert.strictEqual(
+        (antigravity?.config as { apiKey?: string } | undefined)?.apiKey,
+        "cgwk-two",
+      );
+      assert.strictEqual(
+        new TextDecoder().decode(secrets.get("custom-gateway-key-workspace")),
+        "cgwk-two",
+      );
+      const listed = (yield* gateways.list).gateways;
+      assert.deepStrictEqual(
+        listed.map((gateway) => gateway.id),
+        [mine.gateway.id, CustomGateway.WORKSPACE_GATEWAY_ID],
+      );
+      assert.strictEqual(
+        yield* keyOf(`gw-${mine.gateway.id}-codex`, "CUSTOM_GATEWAY_API_KEY"),
+        "mine",
+      );
+      // Its models were read with the workspace's key, at its own gateway only.
+      assert.isTrue(asked.every(({ url }) => url.startsWith(URL)));
+    }).pipe(Effect.provide(layer));
+  },
+);
