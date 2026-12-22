@@ -1,7 +1,12 @@
 import type { ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { enterpriseRefusesDraftModel, runsAThread, withCloudGateway } from "./cloudGateway.logic";
+import {
+  enterpriseRefusesDraftModel,
+  ownGatewayLacks,
+  runsAThread,
+  withCloudGateway,
+} from "./cloudGateway.logic";
 
 const provider = (instanceId: string, enabled = true) =>
   ({ instanceId, driver: "claudeAgent", enabled, models: [] }) as unknown as ServerProvider;
@@ -33,6 +38,14 @@ describe("the LibraOS models a Cloud workspace offers (core#2078)", () => {
       expect(offered.providers).toBe(machine);
       expect(offered.borrowed.size).toBe(0);
     }
+  });
+
+  it("names what a workspace on its own gateway will never have, and nothing on any other machine", () => {
+    const ownGateway = [OPENCODE, provider("gw-workspace-claude")];
+    expect(ownGatewayLacks(ownGateway, ["opencode", "gw-workspace-claude"])).toBeNull();
+    expect(ownGatewayLacks(ownGateway, ["codex", "libraosClaude"])).toBe("libraos");
+    expect(ownGatewayLacks(ownGateway, ["codex"])).toBe("other");
+    expect(ownGatewayLacks([OPENCODE], ["libraosClaude"])).toBeNull();
   });
 
   it("restarts no server that runs a thread", () => {

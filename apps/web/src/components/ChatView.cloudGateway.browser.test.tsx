@@ -13,6 +13,7 @@ import {
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   EnvironmentId,
+  type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2ShellStreamItem,
   ORCHESTRATION_V2_WS_METHODS,
@@ -37,6 +38,7 @@ import "~/components/ChatView";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { environmentCatalog } from "~/connection/catalog";
+import { agentdEnvironment } from "~/lib/agentdState";
 import { getRouter } from "~/router";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
 import { readProject } from "~/state/entities";
@@ -54,7 +56,7 @@ import { act, render } from "../../test/render";
 import { chooseCloud, confirmCloud, useRunOnStore } from "./agentd/cloudRun";
 import { CloudGatewayKeeper, useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
-import { reconnect } from "./agentd/cloudWake";
+import { reconnect, useCloudWakeStore } from "./agentd/cloudWake";
 
 // Machines a test took offline, as a saved workspace's is: its session ends and connecting fails.
 const machines = vi.hoisted(() => ({
@@ -70,6 +72,11 @@ const machines = vi.hoisted(() => ({
 const hiddenProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
 // Provider instances a machine has but isn't signed in to, by environment id.
 const signedOutProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
+
+// Provider instances a machine lists as unavailable, as while it loads them on startup.
+const loadingProviders = vi.hoisted(() => new Map<string, ReadonlyArray<string>>());
+// The model a machine's new threads start with, by environment id; else the fake server's own.
+const defaultModels = vi.hoisted(() => new Map<string, ModelSelection | null>());
 
 // The socket is the only fake layer. Each connection is the machine it was added as, all served
 // by the same fake socket.
@@ -97,6 +104,9 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
                 environment: { ...config.environment, environmentId, label },
                 settings: {
                   ...config.settings,
+                  defaultModelSelection: defaultModels.has(environmentId)
+                    ? (defaultModels.get(environmentId) ?? null)
+                    : config.settings.defaultModelSelection,
                   providerInstances: Object.fromEntries(
                     Object.entries(config.settings.providerInstances).filter(
                       ([id]) => !hidden.includes(id),
@@ -107,6 +117,11 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
                   .filter(
                     (provider) =>
                       !hiddenProviders.get(environmentId)?.includes(provider.instanceId),
+                  )
+                  .map((provider) =>
+                    loadingProviders.get(environmentId)?.includes(provider.instanceId)
+                      ? { ...provider, availability: "unavailable" as const }
+                      : provider,
                   )
                   .map((provider) =>
                     signedOutProviders.get(environmentId)?.includes(provider.instanceId)
@@ -172,9 +187,9 @@ const ACCOUNT = "me@example.com";
  * machine). `connected` holds Engine's answer about that connection, so the Send waits on it.
  */
 function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIRONMENT_ID) {
-  const workspace: AgentdWorkspace = {
+  const workspace = (): AgentdWorkspace => ({
     name: "cloud",
-    state: "running",
+    state: control.state,
     localKey: true,
     pricePerHour: 0.15,
     limitPerDay: 2,
@@ -185,10 +200,17 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     limitReached: null,
     spentToday: 0,
     spentMonth: 0,
-  };
+    ...(control.ownGateway ? { ownGateway: { origin: null } } : {}),
+    ...(control.state === "saved" ? { environmentId: machine } : {}),
+  });
   const launches: unknown[] = [];
   const control = {
     listFails: false,
+    state: "running" as AgentdWorkspace["state"],
+    /** Engine's list says the workspace was opened on the person's own gateway (core#2138). */
+    ownGateway: false,
+    /** What the app's ask for the workspace's LibraOS key answers: `workspace` on its own gateway. */
+    gateway: "given" as "given" | "workspace",
     /** Engine's answer to the app's ask for the workspace's LibraOS key waits for this. */
     keyAsked: Promise.resolve(),
     /** What giving the key does to the machine, as its server starting again with the agents. */
@@ -212,11 +234,12 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
       Effect.sync(() =>
         control.listFails
           ? { state: "failed", error: { code: "failed", message: "Temporary outage" } }
-          : { state: "listed", workspaces: [workspace] },
+          : { state: "listed", workspaces: [workspace()] },
       ),
     ),
   );
   const machineActions: string[] = [];
+  const actions: string[] = [];
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) => {
       machineActions.push(input.action);
@@ -224,21 +247,26 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
         return Effect.promise(() => control.keyAsked).pipe(
           Effect.map(() => {
             control.giveKey();
-            return { kind: "gateway", name: workspace.name, gateway: "given" };
+            return { kind: "gateway", name: "cloud", gateway: control.gateway, restarted: true };
           }),
         );
       return Effect.promise(() => connected).pipe(
-        Effect.as({ kind: "status", name: workspace.name, environmentId: machine }),
+        Effect.as({ kind: "status", name: "cloud", environmentId: machine }),
       );
     }),
   );
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
-      Effect.succeed(
-        input.action === "checkout"
+      Effect.sync(() => {
+        actions.push(input.action);
+        if (input.action === "wake") {
+          control.state = "running";
+          machines.offline.delete(machine);
+        }
+        return input.action === "checkout"
           ? { kind: "checked_out", name: input.name, repo: input.repo }
-          : { kind: "workspace", workspace },
-      ),
+          : { kind: "workspace", workspace: workspace() };
+      }),
     ),
   );
   stack.use(
@@ -254,12 +282,13 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
   );
   stack.defer(() => {
     useRunOnStore.setState({ targets: {}, progress: {}, resend: null, confirming: null });
-    useCloudGatewayStore.setState({ provisions: {}, queued: {} });
+    useCloudGatewayStore.setState({ provisions: {}, queued: {}, returned: {} });
+    useCloudWakeStore.setState({ wakes: {}, queued: {} });
     localStorage.removeItem("libraos:run-on-cloud:v1");
     // A later test's machine at the same id is no Cloud workspace unless it says so.
-    forgetCloudMachine(workspace.name);
+    forgetCloudMachine("cloud");
   });
-  return { control, launches, machineActions, [Symbol.dispose]: () => stack.dispose() };
+  return { control, launches, machineActions, actions, [Symbol.dispose]: () => stack.dispose() };
 }
 
 function newDraft(name: string, projectId = PROJECT_ID, branch: string | null = null) {
@@ -555,4 +584,270 @@ it("a Cloud workspace reached without the LibraOS Gateway gets its key once, and
   hiddenProviders.set(CLOUD, ["libraosClaude"]);
   await reachAgain();
   await vi.waitFor(() => expect(cloud.machineActions).toEqual(["gateway", "gateway"]));
+});
+
+const FABLE = {
+  instanceId: ProviderInstanceId.make("libraosClaude"),
+  model: "claude-fable-5-2",
+};
+const OWN_DEFAULT = {
+  instanceId: ProviderInstanceId.make("gw-workspace-claude"),
+  model: "claude-haiku-5-5",
+};
+const WORKSPACE_CLAUDE = {
+  ...CLAUDE_PROVIDER,
+  instanceId: OWN_DEFAULT.instanceId,
+  displayName: "Claude Code · Workspace",
+  models: [{ slug: OWN_DEFAULT.model, name: "Haiku 5.5", isCustom: true, capabilities: null }],
+};
+
+/**
+ * This computer's new threads start with a LibraOS model; the workspace takes its models from the
+ * person's own gateway (core#2138), whose agent it lists at once or only with `arrive`.
+ */
+function workspaceOnOwnGateway({ listed }: { readonly listed: boolean }) {
+  const environment = installFakeEnvironment([], {
+    extraProjects: [{ id: HOME, title: "home" }],
+    providers: [CODEX_PROVIDER, LIBRAOS_CLAUDE, WORKSPACE_CLAUDE],
+    settings: {
+      defaultModelSelection: FABLE,
+      providerInstances: {
+        libraosClaude: { driver: "claudeAgent", enabled: true },
+        "gw-workspace-claude": { driver: "claudeAgent", enabled: true },
+      },
+    },
+  });
+  hiddenProviders.set(ENVIRONMENT_ID, ["gw-workspace-claude"]);
+  const arrive = () => {
+    hiddenProviders.set(CLOUD, ["libraosClaude"]);
+    defaultModels.set(CLOUD, OWN_DEFAULT);
+    machines.drop.get(CLOUD)?.();
+  };
+  if (listed) arrive();
+  else {
+    hiddenProviders.set(CLOUD, ["libraosClaude", "gw-workspace-claude"]);
+    defaultModels.set(CLOUD, null);
+  }
+  return {
+    arrive,
+    [Symbol.dispose]: () => {
+      hiddenProviders.delete(ENVIRONMENT_ID);
+      hiddenProviders.delete(CLOUD);
+      defaultModels.delete(CLOUD);
+      loadingProviders.delete(CLOUD);
+      environment[Symbol.dispose]();
+    },
+  };
+}
+
+const pick = (draftId: DraftId, model: ModelSelection) =>
+  act(() => useComposerDraftStore.getState().setModelSelection(draftId, model, { explicit: true }));
+
+/** A new thread's draft already on the connected workspace, showing its LibraOS default. */
+async function draftOnWorkspace(name: string) {
+  await using stack = new AsyncDisposableStack();
+  const draftId = newDraft(name);
+  stack.use(await mount(draftId));
+  markCloudMachine(CLOUD, "cloud");
+  stack.use(await addMachine(CLOUD, "Cloud"));
+  await vi.waitFor(() => expect(readProject(scopeProjectRef(CLOUD, HOME))).toBeTruthy());
+  await act(() =>
+    useComposerDraftStore.getState().setDraftThreadContext(draftId, {
+      projectRef: scopeProjectRef(CLOUD, HOME),
+      environmentSelection: "manual",
+      loadBalancedEnvironmentId: null,
+    }),
+  );
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Fable 5.2"));
+  return stack.move();
+}
+
+const NOT_SENT =
+  "Cloud uses your own gateway, so your message wasn’t sent. Choose one of that gateway’s models, then send again.";
+const sending = () =>
+  [
+    "Sending…",
+    "Getting LibraOS models ready on Cloud…",
+    "LibraOS models aren’t on Cloud yet",
+  ].filter((text) => document.body.innerText.includes(text));
+
+it.for(["listed", "late", "saved"] as const)(
+  "with no model picked, Run on Cloud sends once to the default of a workspace on its own gateway (%s)",
+  async (when) => {
+    using environment = workspaceOnOwnGateway({ listed: when !== "late" });
+    using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+    cloud.control.ownGateway = true;
+    if (when === "saved") cloud.control.state = "saved";
+    const draftId = newDraft(`own-gateway-default-${when}`);
+    await using _app = await mount(draftId);
+    await vi.waitFor(() => expect(pickerLabel()).toContain("Fable 5.2"));
+    await using machine = await freshCloudMachine(true);
+
+    await pickCloud(draftId);
+    await type("First message");
+    await userEvent.keyboard("{Enter}");
+    await machine.created;
+    if (when === "late") {
+      await expect.element(page.getByText("Waiting for your own gateway’s models…")).toBeVisible();
+      expect(cloud.launches).toHaveLength(0);
+      environment.arrive();
+      await act(() => reconnect(CLOUD));
+    }
+    await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+    expect(cloud.launches[0]).toMatchObject({
+      initialMessage: { text: "First message" },
+      modelSelection: OWN_DEFAULT,
+    });
+    expect(cloud.actions.includes("wake")).toBe(when === "saved");
+    // Its LibraOS models are never asked for.
+    expect(cloud.machineActions).not.toContain("gateway");
+  },
+);
+
+it.for(["listed", "late", "saved"] as const)(
+  "a picked LibraOS model goes back to the box on a workspace on its own gateway; one of its models then sends once (%s)",
+  async (when) => {
+    using environment = workspaceOnOwnGateway({ listed: when !== "late" });
+    using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+    cloud.control.ownGateway = true;
+    if (when === "saved") cloud.control.state = "saved";
+    const draftId = newDraft(`own-gateway-picked-${when}`);
+    await using _app = await mount(draftId);
+    await using machine = await freshCloudMachine(true);
+    await pick(draftId, FABLE);
+
+    await pickCloud(draftId);
+    await type("First message");
+    await userEvent.keyboard("{Enter}");
+    await machine.created;
+    if (when === "late") {
+      await expect.element(page.getByText("Waiting for your own gateway’s models…")).toBeVisible();
+      environment.arrive();
+      await act(() => reconnect(CLOUD));
+    }
+    await expect.element(page.getByText(NOT_SENT)).toBeVisible();
+    expect(sending()).toEqual([]);
+    expect(composerText()).toContain("First message");
+    expect(pickerLabel()).toContain("claude-fable-5-2");
+    expect(cloud.launches).toHaveLength(0);
+
+    // Choosing a model there ends the reason and sends nothing on its own; Send then goes out once.
+    await pick(draftId, OWN_DEFAULT);
+    await vi.waitFor(() => expect(page.getByText(NOT_SENT).elements()).toHaveLength(0));
+    expect(cloud.launches).toHaveLength(0);
+    await page.getByRole("button", { name: "Submit message", exact: true }).click();
+    await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+    expect(cloud.launches[0]).toMatchObject({
+      initialMessage: { text: "First message" },
+      modelSelection: OWN_DEFAULT,
+    });
+  },
+);
+
+it("a queued Send its workspace's own gateway can't take keeps its reason once that gateway's models arrive", async () => {
+  using environment = workspaceOnOwnGateway({ listed: false });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  const keyAsked = Promise.withResolvers<void>();
+  using _answered = { [Symbol.dispose]: () => keyAsked.resolve() };
+  Object.assign(cloud.control, {
+    gateway: "workspace",
+    keyAsked: keyAsked.promise,
+    giveKey: environment.arrive,
+  });
+  const draftId = newDraft("own-gateway-queued");
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+  await pick(draftId, FABLE);
+
+  await pickCloud(draftId);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+  await expect.element(page.getByText("Getting LibraOS models ready on Cloud…")).toBeVisible();
+  keyAsked.resolve();
+  await expect.element(page.getByText(NOT_SENT)).toBeVisible();
+  expect(readEnvironmentProviders(CLOUD)?.map((each) => each.instanceId)).toContain(
+    OWN_DEFAULT.instanceId,
+  );
+  expect(sending()).toEqual([]);
+  expect(composerText()).toContain("First message");
+  expect(cloud.launches).toHaveLength(0);
+
+  // It stays until dismissed, and nothing takes its place.
+  await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(page.getByText("LibraOS models don’t run on Cloud").elements()).toHaveLength(0),
+  );
+  expect(cloud.launches).toHaveLength(0);
+});
+
+it("with no model picked, a Send queued for LibraOS models goes once to the default of the workspace's own gateway", async () => {
+  using environment = workspaceOnOwnGateway({ listed: false });
+  defaultModels.set(CLOUD, FABLE);
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  Object.assign(cloud.control, { gateway: "workspace", giveKey: environment.arrive });
+  await using _app = await draftOnWorkspace("own-gateway-queued-default");
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({
+    initialMessage: { text: "First message" },
+    modelSelection: OWN_DEFAULT,
+  });
+  expect(cloud.machineActions).toContain("gateway");
+});
+
+it("with no model picked, a Send that wakes a workspace now on its own gateway goes once to that gateway's default", async () => {
+  using environment = workspaceOnOwnGateway({ listed: false });
+  // Saved while it still had LibraOS models; it comes back on the person's own gateway, whose
+  // agent its server first has to load.
+  hiddenProviders.set(CLOUD, ["gw-workspace-claude"]);
+  defaultModels.set(CLOUD, FABLE);
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  await using _app = await draftOnWorkspace("own-gateway-woken");
+  cloud.control.state = "saved";
+  machines.offline.add(CLOUD);
+  loadingProviders.set(CLOUD, [OWN_DEFAULT.instanceId]);
+  environment.arrive();
+  await vi.waitFor(() => expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected"));
+  await act(() =>
+    appAtomRegistry.refresh(
+      agentdEnvironment.workspaces({ environmentId: ENVIRONMENT_ID, input: {} }),
+    ),
+  );
+  await expect.element(page.getByText("Saved while idle")).toBeVisible();
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => {
+    expect(cloud.actions).toEqual(["wake"]);
+    expect(useCloudWakeStore.getState().wakes).toEqual({});
+    expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+  });
+  expect(cloud.launches).toHaveLength(0);
+  loadingProviders.delete(CLOUD);
+  machines.drop.get(CLOUD)?.();
+  await act(() => reconnect(CLOUD));
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({
+    initialMessage: { text: "First message" },
+    modelSelection: OWN_DEFAULT,
+  });
+});
+
+it("with no model picked, a LibraOS default still goes along to a LibraOS Cloud workspace", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: false });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  cloud.control.giveKey = () => {
+    hiddenProviders.set(CLOUD, ["gw-workspace-claude"]);
+    machines.drop.get(CLOUD)?.();
+  };
+  const draftId = newDraft("libraos-default");
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+  await pickCloud(draftId);
+  await type("First message");
+  await userEvent.keyboard("{Enter}");
+  await machine.created;
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(cloud.launches[0]).toMatchObject({ modelSelection: FABLE });
 });

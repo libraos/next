@@ -15,6 +15,21 @@ export const hasWorkspaceGateway = (providers: ReadonlyArray<ServerProvider>) =>
   providers.some((provider) => customGatewayIdOfInstance(provider.instanceId) === "workspace");
 
 /**
+ * Which of a draft's chosen providers a workspace on its own gateway will never have: `libraos` for
+ * a LibraOS agent, `other` for any other; null when it has them all, and on any other machine, which
+ * may still get the provider (core#2069).
+ */
+export function ownGatewayLacks(
+  providers: ReadonlyArray<ServerProvider>,
+  chosen: ReadonlyArray<string>,
+): "libraos" | "other" | null {
+  if (!hasWorkspaceGateway(providers)) return null;
+  const lacking = chosen.filter((id) => !providers.some((provider) => provider.instanceId === id));
+  if (lacking.length === 0) return null;
+  return lacking.some(isLibraosGatewayInstanceId) ? "libraos" : "other";
+}
+
+/**
  * What a Cloud workspace's composer offers (core#2078): its own providers, and while it lacks the
  * LibraOS Gateway, this computer's Gateway agents with the models this computer's Gateway has.
  * `borrowed` names those: a Send with one gets the workspace its key first. Unchanged, the same

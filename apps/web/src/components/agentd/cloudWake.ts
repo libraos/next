@@ -1,5 +1,11 @@
 import { executeAtomQuery, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { AgentdWorkspaceState, EnvironmentId, ModelSelection } from "@t3tools/contracts";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type {
+  AgentdWorkspaceState,
+  EnvironmentId,
+  ModelSelection,
+  ScopedProjectRef,
+} from "@t3tools/contracts";
 import * as Equal from "effect/Equal";
 import type { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
@@ -25,6 +31,13 @@ import {
   waitForEnvironment,
   wakeCloudWorkspace,
 } from "./cloudRun";
+import {
+  listsOwnGateway,
+  ownDefaultLoads,
+  ownGatewayDefault,
+  pickedModel,
+  waitForOwnGateway,
+} from "./ownGatewayDefault";
 
 /** A thread's machine that is one of this computer's Cloud workspaces, as the gateway last said. */
 export interface CloudMachine {
@@ -197,10 +210,25 @@ export type ModelSelections = Atom.Atom<ReadonlyArray<ModelSelection> | null>;
 export type SendsTo = () => ReadonlyArray<ModelSelection>;
 
 /**
- * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; or its machine
- * came back without one of its models ready, and the composer now resolves another one.
+ * How a queued Send ends: it goes out; it was edited, rechosen or moved meanwhile; its machine came
+ * back without one of its models ready, and the composer now resolves another one; or its machine is
+ * a workspace on its own gateway, which has none to send it to (core#2138).
  */
-export type QueuedSendEnd = "ready" | "edited" | "unavailable";
+export type QueuedSendEnd = "ready" | "edited" | "unavailable" | "own-gateway";
+
+/**
+ * The project of a new thread's draft with no model picked: on a workspace on its own gateway its
+ * Send goes to that gateway's default (core#2138). Null for a picked model or a started thread.
+ */
+export function unpickedDraftProject(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+): ScopedProjectRef | null {
+  if (typeof target !== "string" || pickedModel(target, appAtomRegistry.get(selections)))
+    return null;
+  const draft = useComposerDraftStore.getState().getDraftSession(target);
+  return draft === null ? null : scopeProjectRef(draft.environmentId, draft.projectId);
+}
 
 /**
  * Watches a Send queued while its machine gets ready (a wake, its LibraOS models): ready only when
@@ -216,6 +244,7 @@ export function watchQueuedSend(
 ): () => QueuedSendEnd {
   const place = placeOf(target);
   const models = modelsKey(sendsTo());
+  const unpicked = unpickedDraftProject(target, selections);
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
   let rechosen = false;
@@ -238,7 +267,11 @@ export function watchQueuedSend(
     stopWatchingPlace();
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";
-    return modelsKey(sendsTo()) === models ? "ready" : "unavailable";
+    const now = modelsKey(sendsTo());
+    if (now === models) return "ready";
+    if (unpicked === null || !listsOwnGateway(unpicked.environmentId)) return "unavailable";
+    const own = ownGatewayDefault(unpicked);
+    return own !== null && now === modelsKey([own]) ? "ready" : "own-gateway";
   };
 }
 
@@ -263,7 +296,11 @@ export function queueSendOnWake(
   const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
   setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
-  void wakeCloudMachine(machine).then((error) => {
+  const unpicked = unpickedDraftProject(target, selections);
+  void wakeCloudMachine(machine).then(async (error) => {
+    // Its server lists the default's agent as unavailable while it loads it on startup.
+    if (error === null && unpicked !== null && ownDefaultLoads(unpicked))
+      await waitForOwnGateway(unpicked);
     if (watching.get(key) !== finishWatching) return;
     if (error === null)
       setKeyed("queued", key, { environmentId: machine.environmentId, back: true });

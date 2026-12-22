@@ -6779,6 +6779,7 @@
   "5fe8a6634a3529f6": "Skickar feedback",
   "67a503b54c93e830": "Meddelanden läses in",
   "1d71de619ed453a1": "Förbereder worktree",
+  "9c56cbf99bb32118": "LibraOS-modeller körs inte i den här arbetsytan. Välj en annan modell.",
   "14e47f82040ceff1": "Urklipps-API:t är inte tillgängligt vid kopiering av kommandot.",
   "fe23c9028563a843": "Kunde inte kopiera kommandot till urklipp.",
   "53aa3165c34a2082": "Kopiera kommando",
@@ -9652,6 +9653,8 @@
     " har sin LibraOS-nyckel, men LibraOS-modellerna har inte dykt upp än. Försök igen om en stund."
   ],
   "c9ba260cee73a6f8": ["Gör LibraOS-modellerna redo på ", ["machine"], "…"],
+  "6cce804840b3c272": "Väntar på din egen gateways modeller…",
+  "d0f400f4d167ad0c": "Ditt meddelande är i kö och skickas med din gateways standardmodell så snart den finns där.",
   "3504d060eb23356d": "Ditt meddelande står i kö och skickas med modellen du valde när de är på plats.",
   "157366c2383f6609": "Din molnarbetsyta får en egen LibraOS-nyckel som återkallas när du kopplar från den.",
   "f0d735689baa980b": ["Det gick inte att göra LibraOS-modellerna redo på ", ["machine"]],
@@ -25045,6 +25048,11 @@
   "a945a6b908426a80": "Gränsen nådd",
   "e1bcdbdf8a2b48ae": "Överförbrukning på",
   "a2ba193e74ee5e1b": "den här datorn",
+  "b10f221842c07d3e": ["LibraOS-modeller körs inte på ", ["machine"]],
+  "bc8113185141f629": [
+    ["machine"],
+    " använder din egen gateway, så ditt meddelande skickades inte. Välj en av den gatewayens modeller och skicka sedan igen."
+  ],
   "c879ae46294a7c76": "den valda modellen",
   "26957a438aefdd24": ["LibraOS-modellerna finns inte på ", ["machine"], " än"],
   "b7c7a16518210dbc": [["provider"], " finns inte på ", ["machine"]],

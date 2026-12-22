@@ -7609,6 +7609,7 @@
   "5fe8a6634a3529f6": "Wysyłanie opinii",
   "67a503b54c93e830": "Wczytywanie wiadomości",
   "1d71de619ed453a1": "Przygotowywanie worktree",
+  "9c56cbf99bb32118": "Modele LibraOS nie działają w tym obszarze roboczym. Wybierz inny model.",
   "14e47f82040ceff1": "Clipboard API jest niedostępne podczas kopiowania polecenia.",
   "fe23c9028563a843": "Nie udało się skopiować polecenia do schowka.",
   "53aa3165c34a2082": "Skopiuj polecenie",
@@ -10723,6 +10724,8 @@
     " ma swój klucz LibraOS, ale jego modele LibraOS jeszcze się nie pojawiły. Ponów za chwilę."
   ],
   "c9ba260cee73a6f8": ["Przygotowywanie modeli LibraOS na ", ["machine"], "…"],
+  "6cce804840b3c272": "Oczekiwanie na modele Twojej własnej bramy…",
+  "d0f400f4d167ad0c": "Wiadomość czeka w kolejce i zostanie wysłana z domyślnym modelem Twojej bramy, gdy tylko się pojawi.",
   "3504d060eb23356d": "Twoja wiadomość czeka w kolejce i zostanie wysłana z wybranym modelem, gdy będą gotowe.",
   "157366c2383f6609": "Twój obszar roboczy w chmurze dostaje własny klucz LibraOS, unieważniany po rozłączeniu.",
   "f0d735689baa980b": ["Nie udało się przygotować modeli LibraOS na ", ["machine"]],
@@ -26821,6 +26824,11 @@
   "a945a6b908426a80": "Osiągnięto limit",
   "e1bcdbdf8a2b48ae": "Nadwyżka włączona",
   "a2ba193e74ee5e1b": "tej maszynie",
+  "b10f221842c07d3e": ["Modele LibraOS nie działają na ", ["machine"]],
+  "bc8113185141f629": [
+    ["machine"],
+    " korzysta z Twojej własnej bramy, więc wiadomość nie została wysłana. Wybierz jeden z modeli tej bramy, a potem wyślij ponownie."
+  ],
   "c879ae46294a7c76": "wybrany model",
   "26957a438aefdd24": ["Modeli LibraOS nie ma jeszcze na ", ["machine"]],
   "b7c7a16518210dbc": [["provider"], " nie ma na ", ["machine"]],

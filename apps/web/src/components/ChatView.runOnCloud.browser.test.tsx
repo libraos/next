@@ -292,7 +292,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
   );
   stack.defer(() => {
     useRunOnStore.setState({ targets: {}, progress: {}, resend: null, confirming: null });
-    useCloudGatewayStore.setState({ provisions: {}, queued: {} });
+    useCloudGatewayStore.setState({ provisions: {}, queued: {}, returned: {} });
     localStorage.removeItem("libraos:run-on-cloud:v1");
     // A later test's machine at the same id is no Cloud workspace unless it says so.
     forgetCloudMachine(workspace.name);
@@ -1139,7 +1139,7 @@ async function newThreadOnSavedWorkspace({
     hiddenProviders.delete(saved);
     unavailableProviders.delete(saved);
     forgetCloudMachine("cloud");
-    useCloudGatewayStore.setState({ provisions: {}, queued: {} });
+    useCloudGatewayStore.setState({ provisions: {}, queued: {}, returned: {} });
     useRunOnStore.setState({ targets: {}, progress: {}, resend: null, confirming: null });
     localStorage.removeItem("libraos:run-on-cloud:v1");
   });

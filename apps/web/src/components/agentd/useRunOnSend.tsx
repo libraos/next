@@ -155,6 +155,8 @@ function stepTitle(
       return gt`Waiting for you to approve the workspace’s sign-in…`;
     case "project":
       return gt`Getting the project ready there…`;
+    case "models":
+      return gt`Waiting for your own gateway’s models…`;
     case "send":
       return gt`Sending…`;
   }
