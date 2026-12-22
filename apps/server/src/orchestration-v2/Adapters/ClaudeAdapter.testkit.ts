@@ -1091,7 +1091,7 @@ function layerClaudeProviderAdapterRegistryReplay(
               enabled: true,
               config: DEFAULT_CLAUDE_SETTINGS,
             },
-            {},
+            { connectedGatewayKey: null },
           ).pipe(Effect.map((adapter) => [adapter])),
         ),
       ),

@@ -15781,7 +15781,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             turnInput.runtimePolicy.cwd,
             launchArgSettings,
             claudeQueryEnvironment(
-              adapterOptions.environment,
+              {
+                ...adapterOptions.environment,
+                ...ProviderAdapter.runtimePolicyEnvironment(turnInput.runtimePolicy),
+              },
               turnInput.appThread,
               turnInput.appThread.lineage.relationshipToParent === "subagent"
                 ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
@@ -15807,17 +15810,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             promptSuggestions:
               !isDelegatedAppThread(turnInput.appThread) && (yield* promptSuggestionsEnabled),
             ...(sdkSettings === undefined ? {} : { sdkSettings }),
-            environment: claudeQueryEnvironment(
-              {
-                ...adapterOptions.environment,
-                ...ProviderAdapter.runtimePolicyEnvironment(turnInput.runtimePolicy),
-              },
-              turnInput.appThread,
-              turnInput.appThread.lineage.relationshipToParent === "subagent"
-                ? yield* resolveSubagentPromptCacheTtl(turnInput.runtimePolicy.cwd)
-                : undefined,
-              shouldResume,
-            ),
+            // The connected key at the Gateway (libraos/core#2142).
+            environment: gatewayKey.environment,
             tools: queryPolicy.tools ?? CLAUDE_CODE_PRESET_TOOLS,
             ...(mcpOverrides.allowedTools === undefined
               ? {}
@@ -18397,10 +18391,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
 export const createClaudeAdapter = Effect.fn("ClaudeAdapterDriver.create")(
   function* (
     input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
-    hooks: Pick<
+    {
+      connectedGatewayKey,
+      ...hooks
+    }: Pick<
       ClaudeAdapterOptions,
       "scopedLimitNames" | "onUsageLimits" | "onSessionInit" | "modelCatalog" | "routeModelCatalog"
-    > = {},
+    > & {
+      // Required, so a driver that drops it fails to compile (libraos/core#2142); null for none.
+      readonly connectedGatewayKey: NonNullable<ClaudeAdapterOptions["connectedGatewayKey"]> | null;
+    },
   ) {
     const { instanceId, environment, enabled, config } = input;
     const fileSystem = yield* FileSystem.FileSystem;
@@ -18435,6 +18435,7 @@ export const createClaudeAdapter = Effect.fn("ClaudeAdapterDriver.create")(
       continuationRequests,
       installationGate,
       ...hooks,
+      ...(connectedGatewayKey === null ? {} : { connectedGatewayKey }),
     });
   },
   (effect, input, _hooks) =>
