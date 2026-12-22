@@ -267,6 +267,7 @@ import * as LibraosModelRelay from "./gateway/libraosModelRelay.ts";
 import { applyDevLibraosOrigins } from "./gateway/consoleOrigin.ts";
 import * as GatewayKeyRestart from "./gateway/gatewayKeyRestart.ts";
 import * as GatewayCodexDefault from "./gateway/gatewayCodexDefault.ts";
+import * as AgentdWorkspaceModelGateway from "./agentd/WorkspaceModelGateway.ts";
 import * as CustomGateway from "./gateway/CustomGateway.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as HistoryReads from "./diagnostics/HistoryReads.ts";
@@ -943,6 +944,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   GatewayKeyRestart.layer,
+  // agentd: inside a cloud workspace on its own gateway, the models come from that gateway.
+  AgentdWorkspaceModelGateway.layer.pipe(Layer.provide(ProcessRunner.layer)),
   GatewayCodexDefault.layer,
   ProviderInstallation.layer,
   ReplayMarkers.layer,

@@ -119,6 +119,21 @@ export function gatewayKeyCommand(name: string, handed: { key: string }) {
 }
 
 /**
+ * Tells the inside server its models come from the workspace's own gateway (core#2138), by the
+ * key LibraOS Engine inside names for its workers there: no key goes in. `origin`: the gateway
+ * Engine says the workspace was opened on, when it says. Its last line is `{"modelGateway":"on"}`.
+ */
+export function modelGatewayCommand(name: string, origin: string | null) {
+  return {
+    args: exec(name, ["sh", "-s"]),
+    stdin: `set -eu\n${insideCli(name, "model-gateway")} <<'LIBRAOS_MODEL_GATEWAY'\n${JSON.stringify({ origin })}\nLIBRAOS_MODEL_GATEWAY\n`,
+  };
+}
+
+export const modelGatewayOnOf = (output: Output) =>
+  output.code === 0 && lastJson(output.stdout)?.modelGateway === "on";
+
+/**
  * One step of binding the inside server's device proof key (cloud#917), on stdin as the key is:
  * `{consoleUrl}` asks for a proof, `{binding}` hands in Console's answer. Its last line is
  * `{binding, proof?}`.

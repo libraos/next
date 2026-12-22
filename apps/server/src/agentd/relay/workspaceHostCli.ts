@@ -26,6 +26,7 @@ import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { bindingProof, recordBinding } from "../../gateway/deviceProofKey.ts";
 import { insideGateway, keepHandedGatewayKey } from "../../gateway/handedGatewayKey.ts";
+import { keepWorkspaceModelGateway } from "../WorkspaceModelGateway.ts";
 import { forgetLibraosRelay } from "./libraosRelay.ts";
 import {
   adoptWorkspaceHost,
@@ -146,6 +147,23 @@ const gatewayCommand = Command.make("gateway", authLocationFlags).pipe(
   ),
 );
 
+const modelGatewayCommand = Command.make("model-gateway", authLocationFlags).pipe(
+  Command.withDescription(
+    "Take the models from the workspace's own gateway, by the key LibraOS Engine here names for its workers; stdin {origin}.",
+  ),
+  Command.withHandler((flags) =>
+    run(flags, (stateDir) =>
+      Effect.gen(function* () {
+        const raw = yield* Stdio.Stdio.pipe(
+          Effect.flatMap((stdio) => stdio.stdin.pipe(Stream.decodeText(), Stream.mkString)),
+        );
+        yield* keepWorkspaceModelGateway({ stateDir, raw }).pipe(Effect.mapError(userError));
+        yield* printJson({ modelGateway: "on" });
+      }),
+    ),
+  ),
+);
+
 const ProofKeyStep = Schema.Union([
   Schema.Struct({ consoleUrl: Schema.String }),
   Schema.Struct({ binding: Schema.Literals(["bound", "taken"]) }),
@@ -230,6 +248,7 @@ export const workspaceHostCommand = Command.make("workspace").pipe(
     renewCommand,
     adoptCommand,
     gatewayCommand,
+    modelGatewayCommand,
     proofKeyCommand,
     pairCommand,
     forgetCommand,

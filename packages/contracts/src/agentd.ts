@@ -1105,6 +1105,11 @@ export const AgentdWorkspace = Schema.Struct({
   environmentId: Schema.optionalKey(Schema.String),
   /** A LibraOS Cloud workspace's Console id (`cws_…`), which Console names it by. */
   consoleId: Schema.optionalKey(Schema.String),
+  /**
+   * Opened on the person's own computing gateway, as Engine recorded it at the open; its origin
+   * when Engine names it. Absent for a LibraOS Cloud workspace, or when Engine can't say.
+   */
+  ownGateway: Schema.optionalKey(Schema.Struct({ origin: Schema.NullOr(Schema.String) })),
 });
 export type AgentdWorkspace = typeof AgentdWorkspace.Type;
 
@@ -1536,16 +1541,17 @@ export const AgentdWorkspaceMachine = Schema.Union([
     gatewayKeyLeft: Schema.optionalKey(Schema.String),
   }),
   /**
-   * What `gateway` found: the server has a key (`present`), got one and started again with the
-   * agents (`given`), LibraOS made none (`refused`), or its server is too old to take one.
-   * `workers`: LibraOS Engine inside had a model key or sign-in for its workers (`ready`), now runs
-   * them on the workspace's LibraOS key (`set`), couldn't take it (`failed`), or couldn't say.
+   * `gateway`: the server has a key (`present`), got one and restarted (`given`), LibraOS made none
+   * (`refused`), its server is too old, or it is on its own gateway (`workspace`, no LibraOS key).
+   * `workers`: Engine inside had a model for its workers (`ready`), runs them on the workspace's
+   * LibraOS key (`set`), couldn't take it (`failed`), or couldn't say.
    */
   Schema.Struct({
     kind: Schema.Literal("gateway"),
     name: AgentdWorkspaceName,
-    gateway: Schema.Literals(["present", "given", "refused", "old_server"]),
+    gateway: Schema.Literals(["present", "given", "refused", "old_server", "workspace"]),
     workers: Schema.optionalKey(Schema.Literals(["ready", "set", "failed", "unknown"])),
+    restarted: Schema.optionalKey(Schema.Boolean),
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({

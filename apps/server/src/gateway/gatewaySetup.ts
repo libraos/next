@@ -1147,6 +1147,36 @@ export function customGatewayModels(
   return lists.flat().filter((model) => !seen.has(model.id) && seen.add(model.id));
 }
 
+/**
+ * A custom gateway's agents sending `key` to its current address: each one there gets the variables
+ * and Antigravity key a new one would; the rest of what the person set (on or off, name) stays.
+ */
+export function withCustomGatewayKey(
+  current: ProviderInstanceConfigMap,
+  gateway: CustomGatewayInput & {
+    readonly models: ReadonlyArray<LibraosGatewayModel>;
+    readonly piAgentDir: string;
+  },
+): ProviderInstanceConfigMap {
+  const next: Record<string, ProviderInstanceConfig> = { ...current };
+  for (const { instanceId, instance } of customGatewayInstances(gateway)) {
+    const existing = current[instanceId];
+    if (existing === undefined) continue;
+    const config = isRecord(existing.config) ? existing.config : {};
+    const fresh = isRecord(instance.config) ? instance.config : {};
+    next[instanceId] = {
+      ...existing,
+      environment: instance.environment ?? [],
+      config: {
+        ...config,
+        ...(fresh.apiKey === undefined ? {} : { apiKey: fresh.apiKey }),
+        ...(fresh.launchArgs === undefined ? {} : { launchArgs: fresh.launchArgs }),
+      },
+    };
+  }
+  return next;
+}
+
 /** A custom gateway's agents given its current name and model list, `current` when unchanged. */
 export function withCustomGateway(
   current: ProviderInstanceConfigMap,

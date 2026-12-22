@@ -1433,6 +1433,47 @@ it("offers a company gateway's Claude model only with Claude Code, from its Code
   }
 });
 
+it("runs a company gateway's bare Claude, GPT and Gemini ids on their maker's agent (core#2138)", async () => {
+  // A gateway that holds no model to an agent: every agent lists every model by its bare id.
+  const ids = ["claude-haiku-5-5", "gpt-9.2-sol", "gemini-3.8-flash"];
+  const names = ["Claude Haiku 5.5", "GPT-9.2 Sol", "Gemini 3.8 Flash"];
+  const listed = (prefix = "", subProvider?: string) =>
+    ids.map((id, i) => gatewayModel(`${prefix}${id}`, names[i]!, subProvider));
+  const agents = [
+    provider("gw-co-claude", "claudeAgent", {
+      displayName: "Claude Code · Company gateway",
+      models: listed(),
+    }),
+    provider("gw-co-codex", "codex", { displayName: "Codex · Company gateway", models: listed() }),
+    provider("gw-co-opencode", "opencode", {
+      displayName: "opencode · Company gateway",
+      models: listed("gw_co/", "Company gateway"),
+    }),
+    provider("gw-co-antigravity", "antigravity", {
+      displayName: "Antigravity · Company gateway",
+      models: listed(),
+    }),
+  ];
+  for (const ticked of [agents, agents.slice(0, 2)]) {
+    const onChange = vi.fn();
+    await using _screen = await render(
+      gatewayPicker(deriveProviderInstanceEntries(ticked), {
+        activeInstanceId: ProviderInstanceId.make("gw-co-codex"),
+        model: "gpt-9.2-sol",
+        onInstanceModelChange: onChange,
+      }),
+    );
+    const trigger = page.getByRole("button", { name: "Choose model" });
+    await trigger.click();
+    await page.getByRole("option", { name: /^Claude Haiku 5\.5/ }).click();
+    expect(onChange).toHaveBeenLastCalledWith("gw-co-claude", "claude-haiku-5-5");
+    if (ticked.length < agents.length) continue;
+    await trigger.click();
+    await page.getByRole("option", { name: /^Gemini 3\.8 Flash/ }).click();
+    expect(onChange).toHaveBeenLastCalledWith("gw-co-antigravity", "gemini-3.8-flash");
+  }
+});
+
 it("keeps a custom gateway's bare and maker-qualified ids apart, each sending its own", async () => {
   const entries = deriveProviderInstanceEntries([
     provider("gw-acme-codex", "codex", {

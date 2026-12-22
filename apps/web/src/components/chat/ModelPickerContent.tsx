@@ -883,7 +883,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }
     const byKey = new Map<
       string,
-      { variants: ModelPickerItem[]; listed: ModelPickerItem[]; maker: string | null }
+      {
+        variants: ModelPickerItem[];
+        listed: ModelPickerItem[];
+        maker: string | null;
+        id: string;
+      }
     >();
     for (const model of flatModels) {
       if (!matchesLockedProvider(model)) continue;
@@ -914,17 +919,19 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       if (group && sameAgent !== undefined && sameAgent >= 0) {
         if (isActive(model) || isChosen(model)) group.variants[sameAgent] = model;
       } else if (group) group.variants.push(model);
-      else byKey.set(key, { variants: [model], listed: [model], maker });
+      else
+        byKey.set(key, { variants: [model], listed: [model], maker, id: gatewayModel?.id ?? "" });
     }
     // A source that cannot run joins a model's other sources, never a row of its own.
-    return [...byKey].flatMap(([variantsKey, { variants, listed, maker }]) => {
+    return [...byKey].flatMap(([variantsKey, { variants, listed, maker, id }]) => {
       const runnable = variants.filter((variant) => variant.needsAgent === undefined);
       if (runnable.length === 0) return [];
       const inGateway = isGatewayAgentKey(agentKeyOf(variants[0]!.instanceId));
       // Whichever agent the thread is on, a gateway's model runs on its maker's agent.
       const preferred = inGateway
         ? runnable.toSorted(
-            (a, b) => gatewayAgentRank(maker, a.driverKind) - gatewayAgentRank(maker, b.driverKind),
+            (a, b) =>
+              gatewayAgentRank(maker, a.driverKind, id) - gatewayAgentRank(maker, b.driverKind, id),
           )
         : runnable.toSorted(
             (a, b) =>
