@@ -1112,3 +1112,117 @@ it("switching from an own account to a team as its member hides the amounts with
   await expect.poll(() => usagePage().query()?.textContent ?? "$1").not.toMatch(AMOUNT);
   expect(usageMetric("Cost").query()).toBeNull();
 });
+
+const own = account("acc_own", "Lab", "owner", "own");
+const memberSeat = account("acc_seat", "Seat team", "member", "member");
+const OWN = "inv@example.com\nLab";
+const SEAT = "inv@example.com\nSeat team";
+
+/** What this browser keeps between starts: who was signed in, and which accounts were a member's. */
+const KEPT = "libraos:team-member:v1";
+const keep = (last: string, member: Readonly<Record<string, boolean>>) =>
+  localStorage.setItem(KEPT, JSON.stringify({ last, member }));
+const kept = (): { last?: string | null; member?: Record<string, boolean> } =>
+  JSON.parse(localStorage.getItem(KEPT) ?? "{}");
+
+const unanswered = () => Effect.never;
+const refused = () => Effect.fail(new LibraosGatewayError({ message: "Try again later." }));
+
+it.each([
+  ["a team member", memberSeat, false],
+  ["the owner", own, true],
+])(
+  "an account never seen here shows no amount until LibraOS says its role: %s",
+  async (_who, account, amounts) => {
+    localStorage.clear();
+    using _environment = installFakeEnvironment([]);
+    using _console = fakeConsole([account], account.accountId);
+    using _task = taskAnswers();
+    const said = Promise.withResolvers<void>();
+    using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+      Effect.promise(() => said.promise).pipe(Effect.as(amounts ? owner : seat)),
+    );
+    using _accounts = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, unanswered);
+    await using _card = await taskCard();
+    await vi.waitFor(() => expect(kept().last).toBe(amounts ? OWN : SEAT));
+    await expectText(card(), "cap 60mResult");
+    expect(card().element().textContent).not.toMatch(AMOUNT);
+    said.resolve();
+    if (amounts) await expectText(card(), "US$0.04");
+    else expect(card().element().textContent).not.toMatch(AMOUNT);
+  },
+);
+
+it("a member whose role can't be read is still who is signed in at the next start", async () => {
+  localStorage.clear();
+  keep(OWN, { [OWN]: false, [SEAT]: true });
+  using _environment = installFakeEnvironment([]);
+  using _task = taskAnswers();
+  {
+    using _console = fakeConsole([memberSeat], memberSeat.accountId);
+    using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, refused);
+    using _accounts = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, refused);
+    await using _card = await taskCard();
+    await vi.waitFor(() => expect(kept()).toEqual({ last: SEAT, member: kept().member }));
+  }
+  using _silent = answerRpc(WS_METHODS.libraosGatewayStatus, unanswered);
+  await using _card = await taskCard();
+  await expectText(card(), "cap 60mResult");
+  expect(card().element().textContent).not.toMatch(AMOUNT);
+});
+
+it("a switch to a team as its member hides the amounts before the computer says who is signed in", async () => {
+  localStorage.clear();
+  using _environment = installFakeEnvironment([]);
+  using _console = fakeConsole([own, memberSeat], own.accountId);
+  using _usage = usageAnswer();
+  costChosenBefore();
+  await using app = await openApp("/usage");
+  await expectText(usagePage(), "$16.90");
+  await app.router.navigate({ to: "/" });
+  await button().click();
+  using _slow = answerRpc(WS_METHODS.libraosGatewayStatus, unanswered);
+  await menuItem("Seat team Member").click();
+  await expect.element(page.getByText("Now using Seat team")).toBeVisible();
+  await app.router.navigate({ to: "/usage" });
+  await expect.element(usagePage().getByText(/6 sessions/)).toBeVisible();
+  expect(usagePage().element().textContent).not.toMatch(AMOUNT);
+});
+
+it.each([
+  ["a team they view", account("acc_view", "Viewed 1", "viewer", "viewer")],
+  ["their own account", own],
+])(
+  "another client's switch from %s to a team as its member reads the role again",
+  async (_from, from) => {
+    localStorage.clear();
+    using _environment = installFakeEnvironment([]);
+    using console = fakeConsole([from, memberSeat], from.accountId);
+    using _usage = usageAnswer();
+    costChosenBefore();
+    await using _app = await openApp("/usage");
+    await expectText(usagePage(), "$16.90");
+    const switchElsewhere = (accountId: string) => {
+      console.accounts = console.accounts.map((each) => ({
+        ...each,
+        current: each.accountId === accountId,
+      }));
+      // As when the server's agents have the other key: only the status is read again for it.
+      appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
+    };
+    switchElsewhere(memberSeat.accountId);
+    await vi.waitFor(() => expect(kept().member?.[SEAT]).toBe(true));
+    await expect.element(usageMetric("Tokens")).toHaveAttribute("aria-pressed", "true");
+    expect(usagePage().element().textContent).not.toMatch(AMOUNT);
+
+    switchElsewhere(from.accountId);
+    await expectText(usagePage(), "$16.90");
+    // Back as a member while LibraOS doesn't answer: the answers for the other account don't count.
+    using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, unanswered);
+    using _accounts = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, unanswered);
+    switchElsewhere(memberSeat.accountId);
+    await vi.waitFor(() => expect(kept().last).toBe(SEAT));
+    expect(kept().member?.[SEAT]).toBe(true);
+    expect(usagePage().element().textContent).not.toMatch(AMOUNT);
+  },
+);
