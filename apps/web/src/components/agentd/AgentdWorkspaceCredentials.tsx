@@ -2,7 +2,6 @@ import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type {
   AgentdWorkspaceCredential,
   AgentdWorkspaceCredentialHere,
-  AgentdWorkspaceCredentialInput,
   AgentdWorkspaceCredentialItem,
   EnvironmentId,
 } from "@t3tools/contracts";
@@ -15,6 +14,8 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { WorkspaceError } from "./AgentdWorkspaceAccess";
+import { onGitHubSignIn, setGitHubSignIn } from "./workspaceGitHub";
+import { WorkspaceGitHubSignIn } from "./WorkspaceGitHubSignIn";
 
 type Item = AgentdWorkspaceCredentialItem;
 type Answer = AgentdWorkspaceCredential;
@@ -27,15 +28,18 @@ function answerOf(result: AtomCommandResult<Answer, unknown>, failed: string): A
 }
 
 /** What's set inside a running workspace, and setting it: git identity, GitHub, a model key. */
-export type CredentialChange = Exclude<AgentdWorkspaceCredentialInput["action"], "check">;
+export type CredentialChange = "set" | "clear" | "copy" | "signIn";
 
 export function AgentdWorkspaceCredentials({
   environmentId,
   name,
   onUpdated,
+  atGitHub = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly name: string;
+  /** Brought here for the GitHub sign-in: it is scrolled to. */
+  readonly atGitHub?: boolean;
   /** An item was set, copied or cleared inside, as its check afterwards confirms. */
   readonly onUpdated?: ((item: Item, action: CredentialChange) => void) | undefined;
 }) {
@@ -53,11 +57,7 @@ export function AgentdWorkspaceCredentials({
 
   const failed = gt`LibraOS Engine didn’t finish the command.`;
 
-  async function call(
-    item: Item,
-    action: AgentdWorkspaceCredentialInput["action"],
-    value?: string,
-  ) {
+  async function call(item: Item, action: "check" | "set" | "clear" | "copy", value?: string) {
     setBusy((now) => ({ ...now, [item]: true }));
     let answer = answerOf(
       await run({
@@ -74,7 +74,17 @@ export function AgentdWorkspaceCredentials({
       );
     show(item, answer);
     setBusy((now) => ({ ...now, [item]: false }));
-    if (action !== "check" && answer.kind === "state") onUpdated?.(item, action);
+    if (action === "check" || answer.kind !== "state") return;
+    // What waits for a sign-in in the workspace goes on with this computer's too.
+    if (item === "github-token")
+      setGitHubSignIn(
+        environmentId,
+        name,
+        action === "copy" && githubAccount !== null
+          ? { kind: "signedIn", login: githubAccount, copied: true }
+          : null,
+      );
+    onUpdated?.(item, action);
   }
 
   function show(item: Item, answer: Answer) {
@@ -85,24 +95,35 @@ export function AgentdWorkspaceCredentials({
     setAnswers((now) => ({ ...now, [item]: answer }));
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening the panel asks the workspace, over SSH, what is set inside it.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opening the panel asks the workspace, over SSH, what is set inside it; so does a GitHub sign-in, which can finish from the chat too.
   useEffect(() => {
     let open = true;
-    for (const item of ITEMS)
-      void run({ environmentId, input: { name, item, action: "check" } }).then((result) => {
-        if (!open) return;
-        const answer = answerOf(result, failed);
-        if (answer.kind === "state" && answer.here !== null) {
-          if (item === "git-identity") setHere(answer.here);
-          if (item === "github-token") setGithubAccount(answer.here.githubAccount);
-        }
-        setAnswers((now) => ({ ...now, [item]: answer }));
-      });
+    const check = () => {
+      for (const item of ITEMS)
+        void run({ environmentId, input: { name, item, action: "check" } }).then((result) => {
+          if (!open) return;
+          const answer = answerOf(result, failed);
+          if (answer.kind === "state" && answer.here !== null) {
+            if (item === "git-identity") setHere(answer.here);
+            if (item === "github-token") setGithubAccount(answer.here.githubAccount);
+          }
+          setAnswers((now) => ({ ...now, [item]: answer }));
+        });
+    };
+    check();
+    // A copied one is checked by its own click.
+    const stop = onGitHubSignIn(environmentId, name, (signIn) => {
+      if (signIn.copied !== true) check();
+    });
     return () => {
       open = false;
+      stop();
     };
   }, [run, environmentId, name, failed]);
 
+  const github = answers["github-token"];
+  // Access LibraOS gives through the account stays as it is.
+  const fromConsole = github?.kind === "state" && github.source === "console";
   const name_ = gitName ?? here?.gitName ?? "";
   const email = gitEmail ?? here?.gitEmail ?? "";
   const folded = (item: Item) => {
@@ -206,13 +227,23 @@ export function AgentdWorkspaceCredentials({
         item="github-token"
         title={<T>GitHub</T>}
         optional
-        answer={answers["github-token"]}
+        answer={github}
+        shown={atGitHub}
       >
+        {fromConsole ? null : (
+          <WorkspaceGitHubSignIn
+            engine={environmentId}
+            name={name}
+            another={github?.kind === "state" && github.state === "ready"}
+            onSignedIn={() => onUpdated?.("github-token", "signIn")}
+          />
+        )}
         <div className="flex flex-wrap gap-2">
           {githubAccount === null ? null : (
             <Button
               type="button"
               size="xs"
+              variant="outline"
               disabled={busy["github-token"] === true}
               onClick={() => void call("github-token", "copy")}
             >
@@ -226,12 +257,10 @@ export function AgentdWorkspaceCredentials({
         </div>
         <p className="text-muted-foreground">
           <T>Needed for private repositories, pushes and pull requests.</T>{" "}
-          {githubAccount === null ? (
-            <T>Sign in inside: open Terminal and run gh auth login.</T>
-          ) : (
+          {githubAccount === null ? null : (
             <T>
-              This copies the GitHub token this computer uses for <Var>{githubAccount}</Var> into
-              the workspace. Or sign in inside instead: open Terminal and run gh auth login.
+              Or use this computer’s GitHub sign-in: that copies the GitHub token it uses for{" "}
+              <Var>{githubAccount}</Var> into the workspace.
             </T>
           )}
         </p>
@@ -293,21 +322,26 @@ export function AgentdWorkspaceCredentials({
   );
 }
 
+const scrollTo = (row: HTMLElement | null) => row?.scrollIntoView({ block: "center" });
+
 function CredentialRow({
   item,
   title,
   optional = false,
+  shown = false,
   answer,
   children,
 }: {
   readonly item: Item;
   readonly title: ReactNode;
   readonly optional?: boolean;
+  /** Scrolled to as it opens. */
+  readonly shown?: boolean;
   readonly answer: Answer | undefined;
   readonly children: ReactNode;
 }) {
   return (
-    <section className="space-y-2">
+    <section className="space-y-2" ref={shown ? scrollTo : undefined}>
       <div className="flex flex-wrap items-baseline gap-2">
         <h4 className="font-medium">{title}</h4>
         {optional ? (

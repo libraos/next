@@ -66,6 +66,7 @@ export function AgentdWorkspaceAccess({
   onCredentialUpdated,
   children,
   open = false,
+  atGitHub = false,
   details,
   removing,
 }: {
@@ -79,6 +80,8 @@ export function AgentdWorkspaceAccess({
   readonly children?: ReactNode;
   /** The workspace's name was pressed: show what is set up once, then `details`. */
   readonly open?: boolean;
+  /** Brought here for its GitHub sign-in: Credentials show at it. */
+  readonly atGitHub?: boolean;
   /** The card's own detail rows, after this component's. */
   readonly details?: ReactNode;
   readonly removing?: boolean;
@@ -89,7 +92,8 @@ export function AgentdWorkspaceAccess({
   const credentialsAllowed = useAtomValue(
     agentdEnvironment.workspaceCredential.permissionAtom(environmentId),
   );
-  const [credentials, setCredentials] = useState(false);
+  const [credentialsShown, setCredentials] = useState<boolean | null>(null);
+  const credentials = credentialsShown ?? atGitHub;
   const [ports, setPorts] = useState(false);
   const primary = usePrimaryEnvironmentId();
   const [terminal, setTerminal] = useState<Terminal | null>(null);
@@ -302,17 +306,18 @@ export function AgentdWorkspaceAccess({
                 size="xs"
                 variant="outline"
                 aria-expanded={credentials}
-                onClick={() => setCredentials((shown) => !shown)}
+                onClick={() => setCredentials(!credentials)}
               >
                 {credentials ? <T>Hide</T> : <T>Show</T>}
               </Button>
             </DetailRow>
           ) : null}
-          {credentials ? (
+          {credentials && credentialsAllowed ? (
             <AgentdWorkspaceCredentials
               environmentId={environmentId}
               name={name}
               onUpdated={onCredentialUpdated}
+              atGitHub={atGitHub}
             />
           ) : null}
           {details}

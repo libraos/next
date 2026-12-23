@@ -11249,8 +11249,20 @@
   ],
   "db046871e24073f1": "Idag",
   "9f47b4e24a3e8dd0": "Den här månaden",
-  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " av dygnsgränsen använt"],
-  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " av månadsgränsen använt"],
+  "4a268d9f3276f701": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " av dygnsgränsen använt"
+  ],
+  "b366be5cb7d01587": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " av månadsgränsen använt"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -11401,7 +11413,7 @@
     },
     "."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     {
       "i": 1,
       "v": "v"
@@ -11411,7 +11423,7 @@
       "i": 2,
       "v": "v"
     },
-    " än: GitHub är inte inloggat där inne. Ställ in GitHub under Inloggningsuppgifter så checkas det ut direkt efteråt. Om du loggar in med gh auth login i Terminal väljer du Checka ut."
+    " än: GitHub är inte inloggat där inne. Logga in på GitHub under Inloggningsuppgifter så checkas det ut direkt efteråt. Om du loggade in på ett annat sätt väljer du Checka ut."
   ],
   "221f3e47244b9200": "Checka ut",
   "d949ed6cb56b5a0f": [
@@ -12858,6 +12870,24 @@
   "b848773fd942cc02": "Installera",
   "275a97b4af3c6482": "Kopiera kommando, för en terminal",
   "e7588632064e0364": "Kopierat",
+  "be77eeb30301c795": "Kopiera kod",
+  "9f5e0ad2d121bf3b": "Öppna GitHub",
+  "ba58f96850068f18": "Avbryt inloggningen",
+  "d3da9fa09dc0adbc": "Hämtar en kod…",
+  "4bdf6711a823d57f": "Logga in med ett annat konto",
+  "8ad4873cc6f8c1bd": "Logga in på GitHub",
+  "c0bfbe52931806cf": [
+    "Ange den här engångskoden på GitHub: ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Inloggningen stannar i din arbetsyta."
+  ],
   "b5d49146d29126c6": [
     "eller kör",
     {
@@ -12885,7 +12915,6 @@
   "ed41217140d59b44": "Snooza till återställning",
   "114274f13a0c0d40": "Kontexten är inte längre tillgänglig.",
   "d709f5b9ca38b7d9": "Skickar…",
-  "5ee0617eb18809e6": "Öppna Arbetsytor",
   "0a839ec20c1432b9": "Väcker…",
   "99f5ea777019f38e": "Ditt meddelande står i kö och skickas när din arbetsyta är tillbaka.",
   "cfe2de7c7895b250": "Dina filer finns kvar.",
@@ -14846,14 +14875,13 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Behövs för privata repon, pushar och pull requests.",
-  "fd347d76d87b2be3": "Logga in där inne: öppna terminalen och kör gh auth login.",
-  "6bae8175c978fdc4": [
-    "Det här kopierar GitHub-token som datorn använder för ",
+  "8ce9bbc2cd4a2c08": [
+    "Eller använd datorns GitHub-inloggning: då kopieras den GitHub-token som den använder för ",
     {
       "i": 1,
       "v": "v"
     },
-    " till arbetsytan. Eller logga in där inne i stället: öppna terminalen och kör gh auth login."
+    " till arbetsytan."
   ],
   "82b53d699f86a160": "Vilken app?",
   "9df5ffc1581d2291": "Något annat…",
@@ -15568,7 +15596,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "LibraOS Engines avtal måste fortfarande godkännas på den här datorn.",
-  "8547e2a7d175c957": "Din molnarbetsyta är inte inloggad på GitHub, så den kan inte hämta projektets kod. Ge den en GitHub-inloggning i Inställningar → Arbetsytor, under arbetsytans Inloggningsuppgifter.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine på den här datorn kunde inte säga var nya molnarbetsytor öppnas, så ingen öppnades eller väcktes. Kontrollera Inställningar → Arbetsytor.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -22669,6 +22696,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Ange den här engångskoden på GitHub: ", ["code"]],
+  "44e557786802d12d": ["Inloggad på GitHub som ", ["account"]],
+  "4cad23c716443776": "Engångskoden gick ut innan den användes. Logga in igen för att få en ny.",
+  "ccc451580b94e7c5": "Inloggningen nekades på GitHub. Du kan försöka igen.",
+  "ea2529a68932922c": "GitHub-inloggningen avbröts. Du kan försöka igen.",
+  "f502527e40e42fdf": [
+    "Arbetsytan ",
+    ["name"],
+    " finns inte längre. Kontrollera den under Datorer och försök sedan igen."
+  ],
+  "bbee601a84ec6e92": [
+    "Arbetsytan ",
+    ["name"],
+    " körs inte. Väck den under Datorer och försök sedan igen."
+  ],
+  "b3bc3559525c2600": [
+    "Anslutningen till arbetsytan ",
+    ["name"],
+    " bröts innan inloggningen var klar. Försök igen om en stund."
+  ],
+  "8481b1508b8076f6": [
+    "GitHub-kontot som din molnarbetsyta är inloggad på kan inte öppna ",
+    ["repo"],
+    ". Logga in med ett annat konto, eller skaffa åtkomst på GitHub och välj Försök igen."
+  ],
+  "f8fc93c78337699f": [
+    "Din molnarbetsyta är inte inloggad på GitHub, så den kan inte hämta ",
+    ["repo"],
+    ". Du kan också logga in den under Datorer → ",
+    ["workspace"],
+    " → Inloggningsuppgifter."
+  ],
+  "3f141a6545f2f8e5": "Det fortsätter av sig självt så snart arbetsytan är inloggad.",
+  "3646f5426099c08d": ["Inte skickat än: Cloud kan inte öppna ", ["repo"]],
+  "9d4433da0b85dcd4": "Inte skickat än: Cloud behöver en GitHub-inloggning",
   "c4ed0a68ee621b46": ["cirka ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "I arbetsytan ",
@@ -26429,7 +26491,10 @@
   "065606ccfdfe779a": "Din egen gateway, debiteras av den som driver den.",
   "4f38fad06fd5a28e": [
     "Ditt företags gateway på ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", inställd av ditt LibraOS-konto."
   ],
   "ea0e30feac12517d": [

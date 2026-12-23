@@ -48,7 +48,7 @@ import {
 import {
   type CloudWorkspaces,
   ensureRunOnTarget,
-  isGitHubSignInNeeded,
+  type GitHubSignInNeededError,
   type UsedWorkspace,
 } from "./cloudRun.logic";
 import {
@@ -69,6 +69,7 @@ import {
   useCompanyCloud,
 } from "./companyCloud";
 import { listsOwnGateway, ownGatewayModelsLate } from "./ownGatewayDefault";
+import { cancelGitHubSignIn, nextGitHubSignIn } from "./workspaceGitHub";
 
 // Continue in Cloud (core#2172): a chat of this computer goes on in the person's cloud workspace.
 // The steps are Run on → Cloud's, then a link between the two machines and the thread's own move.
@@ -79,7 +80,7 @@ export type CloudSwitchPhase =
       readonly kind: "running";
       /** `confirm`: the move's answer was lost, and the server finds out whether the chat arrived. */
       readonly step:
-        | Exclude<CloudRunProgress["step"], "agreement" | "send">
+        | Exclude<CloudRunProgress["step"], "agreement" | "github" | "send">
         | "ownModels"
         | "link"
         | "move"
@@ -88,6 +89,8 @@ export type CloudSwitchPhase =
     }
   /** Waits for the person to accept LibraOS Engine's agreement. */
   | { readonly kind: "agreement" }
+  /** Waits for the workspace's sign-in to GitHub, which the project's code needs. */
+  | { readonly kind: "github"; readonly needed: GitHubSignInNeededError }
   /** Another agent or model than the confirmation showed: the person decides. */
   | { readonly kind: "model"; readonly plan: CloudModelPlan }
   /**
@@ -100,7 +103,7 @@ export type CloudSwitchPhase =
       readonly instanceId: ProviderInstanceId;
       readonly account: "Claude" | "ChatGPT";
     }
-  | { readonly kind: "failed"; readonly error: string; readonly github?: true };
+  | { readonly kind: "failed"; readonly error: string };
 
 /** What the person chose in the confirmation. */
 export interface CloudSwitchChoice {
@@ -153,6 +156,9 @@ const isMoving = () => {
 /** Cancels the steps and leaves the chat as it was; false once the move itself has started. */
 export function cancelCloudSwitch(): boolean {
   if (isMoving()) return false;
+  const open = useCloudSwitchStore.getState().open;
+  if (open?.phase.kind === "github")
+    void cancelGitHubSignIn(open.threadRef.environmentId, open.phase.needed.workspace);
   running = null;
   useCloudSwitchStore.setState({ open: null });
   return true;
@@ -403,6 +409,13 @@ export async function continueInCloud(
         connectMachine: guarded(deps.connectMachine),
         ensureProject: guarded(deps.ensureProject),
         askAgreement: () => ask({ kind: "agreement" }).then(() => {}),
+        askGitHub: async (needed) => {
+          await Promise.race([
+            ask({ kind: "github", needed }),
+            nextGitHubSignIn(engine, needed.workspace),
+          ]);
+          if (!wanted()) throw new Cancelled();
+        },
         checkTerms: async (place) => {
           if (!(await termsStand({ account, limits, place }, readWorkspaces, true)))
             throw new Error(
@@ -575,13 +588,15 @@ export async function continueInCloud(
     setPhase({
       kind: "failed",
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
-      ...(isGitHubSignInNeeded(cause) ? { github: true } : {}),
     });
   }
 }
 
 /** The person's answer to another agent or model than the confirmation showed. */
 export const chooseCloudModel = (selection: ModelSelection) => running?.answer?.(selection);
+
+/** Tries the workspace's GitHub access again, as after a sign-in made some other way. */
+export const retryCloudGitHub = () => running?.answer?.(null);
 
 /** The person's click on the agreement they were shown; false when it wasn't recorded. */
 export async function acceptSwitchAgreement(engine: EnvironmentId, sha256: string) {

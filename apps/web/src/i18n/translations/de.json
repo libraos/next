@@ -11397,8 +11397,20 @@
   ],
   "db046871e24073f1": "Heute",
   "9f47b4e24a3e8dd0": "Diesen Monat",
-  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " des Tageslimits genutzt"],
-  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " des Monatslimits genutzt"],
+  "4a268d9f3276f701": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " des Tageslimits genutzt"
+  ],
+  "b366be5cb7d01587": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " des Monatslimits genutzt"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -11547,7 +11559,7 @@
     },
     " ausgecheckt."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     {
       "i": 1,
       "v": "v"
@@ -11557,7 +11569,7 @@
       "i": 2,
       "v": "v"
     },
-    " noch nicht ausgecheckt: GitHub ist darin nicht angemeldet. Richte GitHub unter „Zugangsdaten“ ein, dann wird es direkt danach ausgecheckt. Wenn du dich im Terminal mit gh auth login anmeldest, wähle „Auschecken“."
+    " noch nicht ausgecheckt: GitHub ist darin nicht angemeldet. Melde dich unter „Zugangsdaten“ bei GitHub an, dann wird es direkt danach ausgecheckt. Wenn du dich auf anderem Weg angemeldet hast, wähle „Auschecken“."
   ],
   "221f3e47244b9200": "Auschecken",
   "d949ed6cb56b5a0f": [
@@ -13029,6 +13041,24 @@
   "b848773fd942cc02": "Installieren",
   "275a97b4af3c6482": "Befehl für ein Terminal kopieren",
   "e7588632064e0364": "Kopiert",
+  "be77eeb30301c795": "Code kopieren",
+  "9f5e0ad2d121bf3b": "GitHub öffnen",
+  "ba58f96850068f18": "Anmeldung abbrechen",
+  "d3da9fa09dc0adbc": "Code wird geholt…",
+  "4bdf6711a823d57f": "Mit anderem Konto anmelden",
+  "8ad4873cc6f8c1bd": "Bei GitHub anmelden",
+  "c0bfbe52931806cf": [
+    "Gib diesen Einmalcode auf GitHub ein: ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Die Anmeldung bleibt in deinem Workspace."
+  ],
   "b5d49146d29126c6": [
     "oder führe aus:",
     {
@@ -13056,7 +13086,6 @@
   "ed41217140d59b44": "Bis zur Zurücksetzung zurückstellen",
   "114274f13a0c0d40": "Dieser Kontext ist nicht mehr verfügbar.",
   "d709f5b9ca38b7d9": "Wird gesendet…",
-  "5ee0617eb18809e6": "Workspaces öffnen",
   "0a839ec20c1432b9": "Wird aufgeweckt…",
   "99f5ea777019f38e": "Deine Nachricht ist in der Warteschlange und wird gesendet, sobald dein Workspace wieder da ist.",
   "cfe2de7c7895b250": "Deine Dateien bleiben erhalten.",
@@ -15037,14 +15066,13 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Nötig für private Repositories, Pushes und Pull Requests.",
-  "fd347d76d87b2be3": "Melde dich drinnen an: Öffne das Terminal und führe gh auth login aus.",
-  "6bae8175c978fdc4": [
-    "Damit wird das GitHub-Token, das dieser Computer für ",
+  "8ce9bbc2cd4a2c08": [
+    "Oder verwende die GitHub-Anmeldung dieses Computers: Damit wird das GitHub-Token, das er für ",
     {
       "i": 1,
       "v": "v"
     },
-    " verwendet, in den Workspace kopiert. Oder melde dich stattdessen drinnen an: Öffne das Terminal und führe gh auth login aus."
+    " verwendet, in den Workspace kopiert."
   ],
   "82b53d699f86a160": "Welche App?",
   "9df5ffc1581d2291": "Etwas anderes…",
@@ -15765,7 +15793,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Die Vereinbarung von LibraOS Engine muss auf diesem Computer noch akzeptiert werden.",
-  "8547e2a7d175c957": "Dein Cloud-Workspace ist nicht bei GitHub angemeldet und kann den Code dieses Projekts deshalb nicht holen. Gib ihm unter Einstellungen → Workspaces eine GitHub-Anmeldung, bei den Zugangsdaten des Workspace.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine auf diesem Computer konnte nicht mitteilen, wo neue Cloud-Workspaces geöffnet werden, daher wurde keiner geöffnet oder aufgeweckt. Prüfe Einstellungen → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -22837,6 +22864,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Gib diesen Einmalcode auf GitHub ein: ", ["code"]],
+  "44e557786802d12d": ["Bei GitHub angemeldet als ", ["account"]],
+  "4cad23c716443776": "Der Einmalcode ist abgelaufen, bevor er verwendet wurde. Melde dich erneut an, um einen neuen zu erhalten.",
+  "ccc451580b94e7c5": "Die Anmeldung wurde auf GitHub abgelehnt. Du kannst es erneut versuchen.",
+  "ea2529a68932922c": "Die GitHub-Anmeldung wurde abgebrochen. Du kannst es erneut versuchen.",
+  "f502527e40e42fdf": [
+    "Den Workspace ",
+    ["name"],
+    " gibt es nicht mehr. Sieh unter „Rechner“ nach und versuche es dann erneut."
+  ],
+  "bbee601a84ec6e92": [
+    "Der Workspace ",
+    ["name"],
+    " läuft nicht. Wecke ihn unter „Rechner“ und versuche es dann erneut."
+  ],
+  "b3bc3559525c2600": [
+    "Die Verbindung zum Workspace ",
+    ["name"],
+    " endete, bevor die Anmeldung fertig war. Versuche es gleich noch einmal."
+  ],
+  "8481b1508b8076f6": [
+    "Das GitHub-Konto, bei dem dein Cloud-Workspace angemeldet ist, kann ",
+    ["repo"],
+    " nicht öffnen. Melde dich mit einem anderen Konto an oder lass dir auf GitHub Zugriff geben und wähle „Wiederholen“."
+  ],
+  "f8fc93c78337699f": [
+    "Dein Cloud-Workspace ist nicht bei GitHub angemeldet und kann ",
+    ["repo"],
+    " deshalb nicht holen. Du kannst ihn auch unter Rechner → ",
+    ["workspace"],
+    " → Zugangsdaten anmelden."
+  ],
+  "3f141a6545f2f8e5": "Es geht von selbst weiter, sobald dein Workspace angemeldet ist.",
+  "3646f5426099c08d": ["Noch nicht gesendet: Cloud kann ", ["repo"], " nicht öffnen"],
+  "9d4433da0b85dcd4": "Noch nicht gesendet: Cloud braucht eine GitHub-Anmeldung",
   "c4ed0a68ee621b46": ["etwa ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "Im Workspace ",
@@ -26674,7 +26736,10 @@
   "065606ccfdfe779a": "Dein eigenes Gateway, abgerechnet von dessen Betreiber.",
   "4f38fad06fd5a28e": [
     "Dein Firmen-Gateway unter ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", von deinem LibraOS-Konto eingerichtet."
   ],
   "ea0e30feac12517d": [

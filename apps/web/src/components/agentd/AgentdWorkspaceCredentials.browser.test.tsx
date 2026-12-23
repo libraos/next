@@ -7,7 +7,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { render } from "../../../test/render";
+import { act, render } from "../../../test/render";
 
 const fake = vi.hoisted(() => ({
   answer: (_input: AgentdWorkspaceCredentialInput): AgentdWorkspaceCredential => ({
@@ -19,10 +19,15 @@ const fake = vi.hoisted(() => ({
   run: vi.fn(),
 }));
 
-vi.mock("~/lib/agentdState", () => ({ agentdEnvironment: { workspaceCredential: {} } }));
+vi.mock("~/lib/agentdState", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const allowed = Atom.make(true);
+  return { agentdEnvironment: { workspaceCredential: { permissionAtom: () => allowed } } };
+});
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
 
 import { AgentdWorkspaceCredentials } from "./AgentdWorkspaceCredentials";
+import { setGitHubSignIn } from "./workspaceGitHub";
 
 const here = EnvironmentId.make("env-here");
 const HERE = { gitName: "Ana Example", gitEmail: "ana@example.com", githubAccount: "ana-example" };
@@ -101,21 +106,48 @@ it("offers to copy this computer's GitHub sign-in only when it has one, naming t
   expect(inputs()).toContainEqual({ name: "dev", item: "github-token", action: "copy" });
 });
 
-it("says to sign in inside when this computer has no GitHub sign-in", async () => {
+it("offers GitHub's own sign-in, except beside the access LibraOS Console gives (core#2180)", async () => {
+  let source: "console" | "person" = "person";
   setup(({ item }) =>
     item === "github-token"
-      ? state("not_signed_in", { ...HERE, githubAccount: null } as never)
+      ? { kind: "state", state: "ready", reason: null, source, here: null }
       : state("ready"),
   );
+  const signIn = page.getByRole("button", { name: /^Sign in/ });
+  {
+    await using _screen = await render(
+      <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
+    );
+    await expect.element(page.getByText("Set by you")).toBeVisible();
+    await expect.element(signIn).toHaveTextContent("Sign in as another account");
+    await expect.element(page.getByText(/gh auth login/)).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: /Use this computer’s GitHub sign-in/ }))
+      .not.toBeInTheDocument();
+  }
+  source = "console";
   await using _screen = await render(
     <AgentdWorkspaceCredentials environmentId={here} name="dev" />,
   );
-  await expect
-    .element(page.getByText(/Sign in inside: open Terminal and run gh auth login\./))
-    .toBeVisible();
-  await expect
-    .element(page.getByRole("button", { name: /Use this computer’s GitHub sign-in/ }))
-    .not.toBeInTheDocument();
+  await expect.element(page.getByText("From LibraOS Console")).toBeVisible();
+  await expect.element(signIn).not.toBeInTheDocument();
+});
+
+it("asks what is set inside again once a GitHub sign-in is done, and says whose it is (core#2180)", async () => {
+  let signedIn = false;
+  setup(({ item }) => state(item === "github-token" && !signedIn ? "not_signed_in" : "ready"));
+  await using _screen = await render(
+    <AgentdWorkspaceCredentials environmentId={here} name="signed" />,
+  );
+  await expect.element(page.getByText("Not signed in")).toBeVisible();
+  signedIn = true;
+  await act(() => setGitHubSignIn(here, "signed", { kind: "signedIn", login: "ana-example" }));
+  await expect.element(page.getByText("Signed in to GitHub as ana-example")).toBeVisible();
+  await expect.element(page.getByText("Not signed in")).not.toBeInTheDocument();
+  // Cleared, it no longer says so.
+  signedIn = false;
+  await page.getByRole("button", { name: "Clear" }).last().click();
+  await expect.element(page.getByText(/Signed in to GitHub as/)).not.toBeInTheDocument();
 });
 
 it("reports an item copied in once its check answers, and not after a check alone", async () => {

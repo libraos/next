@@ -1144,6 +1144,12 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "not_ready",
   /** The workspace has no GitHub sign-in, and the repository can't be had without one. */
   "github_sign_in_needed",
+  /** It is signed in to GitHub, on an account that can't read the repository. */
+  "github_no_access",
+  /** How a GitHub sign-in inside ended without one. */
+  "github_code_expired",
+  "github_declined",
+  "github_cancelled",
   /** The LibraOS plan has no remote access, which a chat needs to move to a workspace. */
   "remote_not_in_plan",
   "no_credential",
@@ -1635,14 +1641,24 @@ export type AgentdWorkspaceCredentialItem = typeof AgentdWorkspaceCredentialItem
 
 /**
  * `workspace check`, `set` or `set --clear` for one item. `value` is set's stdin (git identity:
- * name, a line break, then email); `copy` sets GitHub from this computer's `gh` sign-in, read on
- * the server so the token never reaches a client.
+ * name, a line break, then email). GitHub also takes `copy`, this computer's `gh` sign-in read on
+ * the server, and `signIn`, its device sign-in run inside: a one-time code, then `signInWait` says
+ * how that `attempt` ended and `signInCancel` ends it. No token reaches a client.
  */
 export const AgentdWorkspaceCredentialInput = Schema.Struct({
   name: AgentdWorkspaceName,
   item: AgentdWorkspaceCredentialItem,
-  action: Schema.Literals(["check", "set", "clear", "copy"]),
+  action: Schema.Literals([
+    "check",
+    "set",
+    "clear",
+    "copy",
+    "signIn",
+    "signInWait",
+    "signInCancel",
+  ]),
   value: Schema.optional(Schema.String.check(Schema.isMaxLength(4096))),
+  attempt: Schema.optionalKey(Schema.String.check(Schema.isUUID())),
 });
 export type AgentdWorkspaceCredentialInput = typeof AgentdWorkspaceCredentialInput.Type;
 
@@ -1660,6 +1676,13 @@ export const AgentdWorkspaceCredential = Schema.Union([
     /** Only on a check of the git identity or GitHub. */
     here: Schema.NullOr(AgentdWorkspaceCredentialHere),
   }),
+  /** GitHub's one-time code, which the person enters at github.com/login/device. */
+  Schema.Struct({
+    kind: Schema.Literal("gitHubCode"),
+    attempt: Schema.String,
+    userCode: Schema.String.check(Schema.isPattern(/^[A-Z\d]{4}-[A-Z\d]{4}$/)),
+  }),
+  Schema.Struct({ kind: Schema.Literal("gitHubSignedIn"), login: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("error"), error: AgentdWorkspaceError }),
 ]);
 export type AgentdWorkspaceCredential = typeof AgentdWorkspaceCredential.Type;

@@ -22,6 +22,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   type AgentdWorkspaceActionInput,
+  type AgentdWorkspaceError,
   EnvironmentId,
   isLibraosGatewayInstanceId,
   type ModelSelection,
@@ -77,7 +78,6 @@ import {
   ensureRunOnTarget,
   GitHubSignInNeededError,
   githubRepositoryOf,
-  isGitHubSignInNeeded,
   isCompanyPlace,
   lastUsedThere,
   placeProject,
@@ -112,6 +112,7 @@ import {
   workspaceConnectCommands,
   workspaceRoute,
 } from "./workspaceConnect";
+import { nextGitHubSignIn } from "./workspaceGitHub";
 
 /** The workspace whose machine reads Cloud here, if one does. */
 function cloudWorkspace(): string | null {
@@ -153,15 +154,15 @@ export function writeCloudAccount(
 }
 
 export interface CloudRunProgress {
-  readonly step: CloudRunStep | "account" | "company" | "models" | "send";
+  readonly step: CloudRunStep | "account" | "company" | "models" | "github" | "send";
   readonly userCode?: string;
   /** At `agreement`: the person chose Not now, and one line says what is missing. */
   readonly declined?: true;
   /** With `error`: it was for Cloud, whatever the draft runs on now. */
   readonly cloud?: boolean;
   readonly error?: string;
-  /** With `error`: a GitHub sign-in inside the workspace is what is missing. */
-  readonly github?: true;
+  /** At `github`: what the steps wait for the person to sign the workspace in for. */
+  readonly needed?: GitHubSignInNeededError;
 }
 
 const RUN_ON_CHOICES_KEY = "libraos:run-on-choices:v1";
@@ -306,7 +307,7 @@ interface PendingSend {
   } | null;
   projectRef: ScopedProjectRef | null;
   readonly cloud: boolean;
-  /** The steps wait for the person to accept the agreement; this lets them go on. */
+  /** The steps wait for the person: the agreement, or a GitHub sign-in. This lets them go on. */
   agreed: (() => void) | null;
   /** Ends the watch, during that wait, for the draft being discarded. */
   unwatchDraft: (() => void) | null;
@@ -618,6 +619,9 @@ async function ensureProjectOn(
 
 const unfinished = () => new Error(m(msg("LibraOS Engine didn’t finish the command.")));
 
+const isGitHubProblem = (code: AgentdWorkspaceError["code"] | undefined) =>
+  code === "github_sign_in_needed" || code === "github_no_access";
+
 async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActionInput) {
   const result = await runAtomCommand(
     appAtomRegistry,
@@ -633,13 +637,12 @@ async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActi
       throw new AgreementNeededError({
         message: m(msg("LibraOS Engine still needs its agreement accepted on this computer.")),
       });
-    if (code === "github_sign_in_needed")
+    if (isGitHubProblem(code))
       throw new GitHubSignInNeededError({
-        message: m(
-          msg(
-            "Your cloud workspace isn’t signed in to GitHub, so it can’t get this project’s code. Give it a GitHub sign-in in Settings → Workspaces, under the workspace’s Credentials.",
-          ),
-        ),
+        message,
+        workspace: input.name,
+        repo: input.repo ?? "",
+        noAccess: code === "github_no_access",
       });
     throw new Error(message);
   }
@@ -663,7 +666,7 @@ export function cloudRunDeps(
   source: EnvironmentProject,
   limits: CloudLimits,
   branch: string | null,
-): Omit<CloudRunDeps, "askAgreement" | "checkTerms" | "start"> {
+): Omit<CloudRunDeps, "askAgreement" | "askGitHub" | "checkTerms" | "start"> {
   const repo = githubRepositoryOf(remoteUrlOf(source));
   return {
     readWorkspaces: async () => {
@@ -718,7 +721,7 @@ export function cloudRunDeps(
         workspace: answer.workspace,
         // Without a GitHub sign-in the project's own step tries again, and says what is missing.
         checkout:
-          answer.checkout === undefined || answer.checkout.error?.code === "github_sign_in_needed"
+          answer.checkout === undefined || isGitHubProblem(answer.checkout.error?.code)
             ? null
             : { error: answer.checkout.error?.message ?? null },
       };
@@ -875,6 +878,20 @@ export async function startRunOn(input: {
   const progress = (next: CloudRunProgress) => {
     if (current()) setKeyed("progress", draftId, next);
   };
+  /** Until the person did what the steps wait for (`goOn`), or `done` says so. */
+  const person = (done?: Promise<void>) =>
+    new Promise<void>((resolve) => {
+      if (!current()) return;
+      pending.agreed = resolve;
+      pending.unwatchDraft = useComposerDraftStore.subscribe((drafts) => {
+        if (drafts.getDraftSession(draftId) !== null) return;
+        dropPendingSend(draftId);
+        setKeyed("progress", draftId, null);
+      });
+      void done?.then(() => {
+        if (current() && pending.agreed === resolve) goOn(draftId);
+      });
+    });
   /** The company gateway it is for, whose limits a workspace gets. */
   let gateway: { readonly origin: string | null } | null = null;
   try {
@@ -921,15 +938,11 @@ export async function startRunOn(input: {
       {
         ...deps,
         ...(gateway === null ? {} : { readWorkspaces: companyWorkspaces(deps, gateway) }),
-        askAgreement: () =>
-          new Promise((resolve) => {
-            pending.agreed = resolve;
-            pending.unwatchDraft = useComposerDraftStore.subscribe((drafts) => {
-              if (drafts.getDraftSession(draftId) !== null) return;
-              dropPendingSend(draftId);
-              setKeyed("progress", draftId, null);
-            });
-          }),
+        askAgreement: () => person(),
+        askGitHub: (needed) => {
+          progress({ step: "github", needed });
+          return person(nextGitHubSignIn(engine ?? source.environmentId, needed.workspace));
+        },
         checkTerms: async (place) => {
           const stands =
             sent !== null &&
@@ -1060,7 +1073,6 @@ export async function startRunOn(input: {
       step,
       cloud,
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
-      ...(isGitHubSignInNeeded(cause) ? { github: true } : {}),
     });
   }
 }
@@ -1097,9 +1109,15 @@ export async function acceptAgreement(
   sha256: string,
 ): Promise<boolean> {
   if (!(await recordAgreement(engine, sha256))) return false;
+  goOn(draftId);
+  return true;
+}
+
+/** The person did what the steps wait for, or wants them to look again: they go on, once. */
+export function goOn(draftId: DraftId) {
   const pending = pendingSends.get(draftId);
   const agreed = pending?.agreed;
-  if (!pending || !agreed) return true;
+  if (!pending || !agreed) return;
   pending.agreed = null;
   pending.unwatchDraft?.();
   if (draftPlace(draftId) === pending.place) agreed();
@@ -1108,7 +1126,6 @@ export async function acceptAgreement(
     dropPendingSend(draftId);
     setKeyed("progress", draftId, null);
   }
-  return true;
 }
 
 /** A Send while Retry's steps run: it goes out once they are done, as the first Send does. */

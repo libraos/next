@@ -11138,8 +11138,20 @@
   ],
   "db046871e24073f1": "Today",
   "9f47b4e24a3e8dd0": "This month",
-  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " of the daily limit used"],
-  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " of the monthly limit used"],
+  "4a268d9f3276f701": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the daily limit used"
+  ],
+  "b366be5cb7d01587": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " of the monthly limit used"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -11295,7 +11307,7 @@
     },
     "."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     {
       "i": 1,
       "v": "v"
@@ -11305,7 +11317,7 @@
       "i": 2,
       "v": "v"
     },
-    " yet: GitHub isn’t signed in inside it. Set GitHub under Credentials and it’s checked out right after. If you sign in with gh auth login in Terminal, choose Check out."
+    " yet: GitHub isn’t signed in inside it. Sign in to GitHub under Credentials and it’s checked out right after. If you signed in another way, choose Check out."
   ],
   "221f3e47244b9200": "Check out",
   "d949ed6cb56b5a0f": [
@@ -12750,6 +12762,25 @@
   "b848773fd942cc02": "Install",
   "275a97b4af3c6482": "Copy command, for a terminal",
   "e7588632064e0364": "Copied",
+  "be77eeb30301c795": "Copy code",
+  "9f5e0ad2d121bf3b": "Open GitHub",
+  "ba58f96850068f18": "Cancel sign-in",
+  "d3da9fa09dc0adbc": "Getting a code…",
+  "4bdf6711a823d57f": "Sign in as another account",
+  "8ad4873cc6f8c1bd": "Sign in to GitHub",
+  "c0bfbe52931806cf": [
+    "Enter this one-time code on GitHub:",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". The sign-in stays in your workspace."
+  ],
   "b5d49146d29126c6": [
     "or run",
     {
@@ -12777,7 +12808,6 @@
   "ed41217140d59b44": "Snooze until reset",
   "114274f13a0c0d40": "This context is no longer available.",
   "d709f5b9ca38b7d9": "Sending…",
-  "5ee0617eb18809e6": "Open Workspaces",
   "0a839ec20c1432b9": "Waking…",
   "99f5ea777019f38e": "Your message is queued and sends once your workspace is back.",
   "cfe2de7c7895b250": "Your files are kept.",
@@ -14713,14 +14743,14 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Needed for private repositories, pushes and pull requests.",
-  "fd347d76d87b2be3": "Sign in inside: open Terminal and run gh auth login.",
-  "6bae8175c978fdc4": [
-    "This copies the GitHub token this computer uses for ",
+  "8ce9bbc2cd4a2c08": [
+    "Or use this computer’s GitHub sign-in: that copies the GitHub token it uses for",
+    " ",
     {
       "i": 1,
       "v": "v"
     },
-    " into the workspace. Or sign in inside instead: open Terminal and run gh auth login."
+    " into the workspace."
   ],
   "82b53d699f86a160": "Which app?",
   "9df5ffc1581d2291": "Something else…",
@@ -15432,7 +15462,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "LibraOS Engine still needs its agreement accepted on this computer.",
-  "8547e2a7d175c957": "Your cloud workspace isn’t signed in to GitHub, so it can’t get this project’s code. Give it a GitHub sign-in in Settings → Workspaces, under the workspace’s Credentials.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine on this computer couldn’t say where new cloud workspaces open, so none was opened or woken. Check Settings → Workspaces.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -22558,6 +22587,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Enter this one-time code on GitHub: ", ["code"]],
+  "44e557786802d12d": ["Signed in to GitHub as ", ["account"]],
+  "4cad23c716443776": "The one-time code ran out before it was used. Sign in again for a new one.",
+  "ccc451580b94e7c5": "The sign-in was declined on GitHub. You can try again.",
+  "ea2529a68932922c": "The GitHub sign-in was cancelled. You can try again.",
+  "f502527e40e42fdf": [
+    "Workspace ",
+    ["name"],
+    " is no longer there. Check it under Machines, then try again."
+  ],
+  "bbee601a84ec6e92": [
+    "Workspace ",
+    ["name"],
+    " isn’t running. Wake it under Machines, then try again."
+  ],
+  "b3bc3559525c2600": [
+    "The connection to workspace ",
+    ["name"],
+    " ended before the sign-in was done. Try again in a moment."
+  ],
+  "8481b1508b8076f6": [
+    "The GitHub account your cloud workspace is signed in to can’t open ",
+    ["repo"],
+    ". Sign in as another account, or get access to it on GitHub and choose Retry."
+  ],
+  "f8fc93c78337699f": [
+    "Your cloud workspace isn’t signed in to GitHub, so it can’t get ",
+    ["repo"],
+    ". You can also sign it in under Machines → ",
+    ["workspace"],
+    " → Credentials."
+  ],
+  "3f141a6545f2f8e5": "This goes on by itself once your workspace is signed in.",
+  "3646f5426099c08d": ["Not sent yet: Cloud can’t open ", ["repo"]],
+  "9d4433da0b85dcd4": "Not sent yet: Cloud needs a GitHub sign-in",
   "c4ed0a68ee621b46": ["about ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "In workspace ",
