@@ -40,7 +40,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
-import * as FolderSync from "../../agentd/folderSync/FolderSync.ts";
+import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
@@ -291,8 +291,7 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const config = yield* ServerConfig.ServerConfig;
-  // Optional so a move runs in tests without it; the server always provides it.
-  const folderSync = Option.getOrNull(yield* Effect.serviceOption(FolderSync.FolderSync));
+  const isFolderCopy = yield* IsFolderCopy;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -822,10 +821,9 @@ const make = Effect.gen(function* () {
       );
       // The files of a folder without Git are there already, kept in step (core#2185).
       const copied =
-        folderSync !== null &&
         projectId !== undefined &&
         thread.worktreePath === null &&
-        (yield* folderSync.isCopy({
+        (yield* isFolderCopy({
           projectId: thread.projectId,
           environmentId: handoff.environmentId,
           copyProjectId: projectId,

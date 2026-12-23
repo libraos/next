@@ -425,21 +425,26 @@ const layerLibraosGateway = LibraosGateway.layer.pipe(
   Layer.provide(Layer.suspend(() => layerAuth)),
 );
 
+const layerWorkspaceLinks = layerPeerLinks.pipe(
+  Layer.provide(layerServerSettings),
+  Layer.provide(Layer.suspend(() => layerServerEnvironment)),
+);
+// The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
+const layerWorkspaceSessions = AgentdWorkspaceSessions.layer.pipe(
+  Layer.provide(WorkspacePeerLink.layer.pipe(Layer.provide(layerWorkspaceLinks))),
+  Layer.provide(ServerSecretStore.layer),
+  Layer.provide(layerLibraosGateway),
+);
+
 const layerAgentd = Layer.mergeAll(
   AgentdTeamNode.layer,
   AgentdSelfcheckReports.layer.pipe(Layer.provide(layerServerSettings)),
-  // The secret store keeps each workspace's own LibraOS sign-in, so Disconnect can revoke its host.
-  AgentdWorkspaceSessions.layer.pipe(
-    Layer.provide(
-      WorkspacePeerLink.layer.pipe(
-        Layer.provide(
-          layerPeerLinks.pipe(
-            Layer.provide(layerServerSettings),
-            Layer.provide(Layer.suspend(() => layerServerEnvironment)),
-          ),
-        ),
-      ),
-    ),
+  layerWorkspaceSessions,
+  // Folders of this computer and their copies in a workspace. A chat's move asks it too.
+  FolderSync.layer.pipe(
+    Layer.provide(FolderSyncAccess.layer.pipe(Layer.provide(layerWorkspaceSessions))),
+    Layer.provide(layerWorkspaceLinks),
+    Layer.provide(ProjectStore.layer),
     Layer.provide(ServerSecretStore.layer),
     Layer.provide(layerLibraosGateway),
   ),
@@ -1155,7 +1160,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
-    FolderCopyHttp.layer,
+    FolderCopyHttp.layer.pipe(Layer.provide(RuntimeLayer.layerEventSink)),
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
@@ -1223,13 +1228,9 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(PreviewBrowser.layer),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
-    Layer.mergeAll(
-      PeerForwarding.layer,
-      PeerThreadRelay.layer,
-      PeerClientPairing.layer,
-      // agentd: folders of this computer and their copies in a workspace; a move asks it too.
-      FolderSync.layer.pipe(Layer.provide(FolderSyncAccess.layer)),
-    ).pipe(Layer.provideMerge(layerPeerCalls)),
+    Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
+      Layer.provideMerge(layerPeerCalls),
+    ),
   ),
   // Grouped because `.pipe` is only typed up to 20 steps.
   Layer.provide(

@@ -33,6 +33,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { FetchHttpClient } from "effect/http";
 
+import { IsFolderCopy } from "../../agentd/folderSync/folderCopyLookup.ts";
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
 import { createAttachmentId } from "../../attachmentStore.ts";
@@ -309,6 +310,16 @@ const serveBox = (
     };
   });
 
+/** The laptop's folder has a copy on the box, which is kept in step without the move. */
+const layerFolderCopy = (copy: ProjectId) =>
+  Layer.succeed(IsFolderCopy, ({ projectId, environmentId, copyProjectId }) =>
+    Effect.succeed(
+      projectId === "project:laptop" &&
+        environmentId === box.environmentId &&
+        copyProjectId === copy,
+    ),
+  );
+
 /** The laptop: a real orchestrator with a thread mid-conversation, linked to the box. */
 const makeLaptop = (
   laptopRepo: string,
@@ -322,6 +333,8 @@ const makeLaptop = (
   afterSettleReadsTurns?: Effect.Effect<void>,
   // Runs before each call to a peer, which its failure answers instead.
   beforeCall?: (tool: string, input: object) => Effect.Effect<void, OrchestratorMcpFailure>,
+  // The project there that is the copy of the laptop's folder.
+  copyThere?: ProjectId,
 ) =>
   Effect.gen(function* () {
     const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
@@ -432,6 +445,7 @@ const makeLaptop = (
     const layerHere = ThreadHandoff.layer.pipe(
       Layer.provideMerge(forwarding),
       Layer.provide(handoffGit),
+      Layer.provide(copyThere === undefined ? Layer.empty : layerFolderCopy(copyThere)),
       Layer.provide(layerTaskFolders),
       Layer.provide(McpToolkitSupport.layerMcpToolkitSupport),
       Layer.provide(seedProjects(laptopProjects)),
@@ -467,7 +481,7 @@ const threadId = ThreadId.make("thread:laptop-login");
 /** The laptop's thread: one finished turn about the bug, on the laptop's checkout. */
 const createThread = (
   laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
-  laptopRepo: string,
+  laptopRepo: string | null,
   id = threadId,
 ) =>
   laptopEnv.orchestrator.dispatch({
@@ -485,9 +499,13 @@ const createThread = (
     worktreePath: laptopRepo,
   });
 
-const seedThread = (laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>, laptopRepo: string) =>
+const seedThread = (
+  laptopEnv: Effect.Success<ReturnType<typeof makeLaptop>>,
+  laptopRepo: string,
+  worktreePath: string | null = laptopRepo,
+) =>
   Effect.gen(function* () {
-    yield* createThread(laptopEnv, laptopRepo);
+    yield* createThread(laptopEnv, worktreePath);
     yield* laptopEnv.orchestrator.dispatch({
       type: "message.dispatch",
       createdBy: "user",
@@ -1248,6 +1266,61 @@ it.live("a thread outside git does not arrive without its files", () =>
       const there = yield* idle(b.orchestrator, moved.threadId);
       const cwd = there.thread.worktreePath ?? boxFolder;
       expect(yield* fileSystem.exists(path.join(cwd, "notes.md"))).toBe(true);
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a thread in a folder without Git moves to the folder's copy with its conversation", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-thread-handoff-" });
+      const laptopFolder = path.join(root, "laptop-docs");
+      const boxFolder = path.join(root, "box-docs");
+      const otherFolder = path.join(root, "box-other");
+      for (const folder of [laptopFolder, boxFolder, otherFolder])
+        yield* fileSystem.makeDirectory(folder);
+      yield* fileSystem.writeFileString(path.join(laptopFolder, "Plan.txt"), "plan\n");
+      const here = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const there = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const copy = ProjectId.make("project:box");
+      const b = yield* serveBox(boxFolder, path.join(root, "box-state"), there, [
+        projectAt("project:box", boxFolder),
+        projectAt("project:other", otherFolder),
+      ]);
+      const a = yield* makeLaptop(
+        laptopFolder,
+        here,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        copy,
+      );
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, laptopFolder, null);
+      const move = (projectId: ProjectId) =>
+        a.handoff.start({
+          threadId,
+          environmentId: box.environmentId,
+          projectId,
+          quiet: { modelSelection },
+        });
+
+      // Any other project there has none of the files.
+      yield* move(ProjectId.make("project:other")).pipe(Effect.flip);
+      yield* a.handoff.cancel({ threadId });
+      const moved = yield* move(copy);
+      if (moved.state !== "departed") return expect(moved.state).toBe("departed");
+      const { thread, messages } = yield* b.orchestrator.getThreadProjection(moved.threadId);
+      expect(thread).toMatchObject({ projectId: copy, worktreePath: null });
+      expect(messages.map(({ text }) => text).join()).toContain("LAPTOP_QUESTION");
+      // The copy has its own way to the files.
+      expect(yield* fileSystem.readDirectory(boxFolder)).toEqual([]);
     }),
   ).pipe(Effect.provide(layerTestHost)),
 );

@@ -40,6 +40,7 @@ import * as ServerConfig from "../../config.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { type FolderSyncStop, makeFolderCopyClient } from "./folderCopyClient.ts";
+import { IsFolderCopy } from "./folderCopyLookup.ts";
 import { makeFolderDisk } from "./folderDisk.ts";
 import { folderRefusal } from "./folderPlace.ts";
 import { makeFolderStore, type StoredFolder, type StoredSave } from "./folderStore.ts";
@@ -82,12 +83,6 @@ export class FolderSync extends Context.Service<
     readonly forget: (
       input: AgentdFolderSyncFolderInput,
     ) => Effect.Effect<void, AgentdFolderSyncError>;
-    /** Whether a project of a workspace is the copy of a project here, whole and in use. */
-    readonly isCopy: (input: {
-      readonly projectId: ProjectId;
-      readonly environmentId: EnvironmentId;
-      readonly copyProjectId: ProjectId;
-    }) => Effect.Effect<boolean>;
   }
 >()("t3/agentd/folderSync/FolderSync") {}
 
@@ -495,7 +490,21 @@ const make = Effect.gen(function* () {
     }
   });
 
-  return FolderSync.of({
+  const isFolderCopy: typeof IsFolderCopy.Service = Effect.fn("FolderSync.isFolderCopy")(
+    ({ projectId, environmentId, copyProjectId }) =>
+      Effect.sync(() =>
+        [...folders.values()].some(
+          (folder) =>
+            inUse(folder) &&
+            folder.record.whole &&
+            folder.record.projectId === projectId &&
+            folder.record.environmentId === environmentId &&
+            folder.record.copyProjectId === copyProjectId,
+        ),
+      ),
+  );
+
+  const service = FolderSync.of({
     check,
     start,
     bringUpToDate: Effect.fn("FolderSync.bringUpToDate")(function* ({ folderId }) {
@@ -540,19 +549,8 @@ const make = Effect.gen(function* () {
         ),
       );
     }),
-    isCopy: Effect.fn("FolderSync.isCopy")(({ projectId, environmentId, copyProjectId }) =>
-      Effect.sync(() =>
-        [...folders.values()].some(
-          (folder) =>
-            inUse(folder) &&
-            folder.record.whole &&
-            folder.record.projectId === projectId &&
-            folder.record.environmentId === environmentId &&
-            folder.record.copyProjectId === copyProjectId,
-        ),
-      ),
-    ),
   });
+  return Context.make(FolderSync, service).pipe(Context.add(IsFolderCopy, isFolderCopy));
 });
 
-export const layer = Layer.effect(FolderSync, make);
+export const layer = Layer.effectContext(make);
