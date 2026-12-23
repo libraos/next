@@ -39,15 +39,17 @@ const companyCloudAtom = Atom.make((get): CompanyCloud => {
   const account = companyAccount(status.account);
   const credits = get(libraosGatewayQueries.credits(engine));
   const previous = Option.getOrNull(get.self<CompanyCloud>());
-  // While read again after a sign-in or a switch, the last answer can be another account's.
-  const answered =
-    !AsyncResult.isInitial(credits) && (!credits.waiting || previous?.account === account);
+  // Read again after a sign-in or a switch, the last answer is still the account's before it. Nor
+  // does what is remembered of this one count then: Engine can still hold the other one's key.
+  const known = previous?.account === account && previous.state !== "unread";
+  const answered = !AsyncResult.isInitial(credits) && (!credits.waiting || known);
+  const switched = !AsyncResult.isInitial(credits) && previous !== null && !answered;
   const next = companyCloudOf({
     account,
     expected: status.enterprise === true || status.enterpriseUnread === true,
     credits: answered && AsyncResult.isSuccess(credits) ? credits.value : undefined,
     reading: !answered || (credits.waiting && AsyncResult.isSuccess(credits)),
-    remembered: accounts[account],
+    remembered: switched ? undefined : accounts[account],
   });
   return previous !== null && sameCompanyCloud(previous, next) ? previous : next;
 }).pipe(Atom.withLabel("agentd-company-cloud"));

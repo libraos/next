@@ -87,7 +87,7 @@ import {
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
-import { machinesInDoubtAtom, readSignedInKey } from "./cloudAccounts";
+import { machinesInDoubtAtom, maySendTo, readSignedInKey } from "./cloudAccounts";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import { updateCloudServer } from "./cloudServer";
@@ -326,6 +326,21 @@ interface PendingSend {
   unwatchDraft: (() => void) | null;
 }
 const pendingSends = new Map<DraftId, PendingSend>();
+
+const termsChanged = () =>
+  new Error(
+    m(msg("Where this chat would run, or what it may spend, changed while it waited for you.")),
+  );
+
+const signedInChanged = (since: string | null) => since !== null && since !== readSignedInKey();
+
+/**
+ * Steps toward Cloud end once another account than `since` is signed in (core#2181): they would
+ * open, update or fill the workspace of one of the two for the other.
+ */
+export function endIfSwitched(since: string | null) {
+  if (signedInChanged(since)) throw termsChanged();
+}
 
 function dropPendingSend(draftId: DraftId) {
   const pending = pendingSends.get(draftId);
@@ -853,13 +868,47 @@ const sentModels = (
   company: boolean,
 ) => ({ models: sentTo?.models ?? null, picked, from, company });
 
-/** The draft goes out from the machine it is on, as the Send left it; without a Send, it stays. */
-function sendWhereItIs(draftId: DraftId, pending: PendingSend) {
+/** The draft gets the models its Send goes out with on the machine it is on now. */
+function setSentModels(
+  draftId: DraftId,
+  send: NonNullable<PendingSend["send"]>,
+  models: ReadonlyArray<ModelSelection>,
+) {
+  const drafts = useComposerDraftStore.getState();
+  const session = drafts.getDraftSession(draftId);
+  const choice = send.sentTo?.choice == null ? null : models;
+  if (choice !== null && session !== null)
+    appAtomRegistry.set(
+      draftFanoutSelectionsAtom(
+        scopedThreadKey(scopeThreadRef(session.environmentId, session.threadId)),
+      ),
+      choice,
+    );
+  drafts.setModelSelection(draftId, models[0], { explicit: true, replaceOptions: true });
+  send.sentTo = { choice, models };
+}
+
+/**
+ * The draft goes out from the machine it is on, as the Send left it; without a Send, or on another
+ * account's workspace, it stays.
+ */
+async function sendWhereItIs(draftId: DraftId, pending: PendingSend, current: () => boolean) {
   const session = useComposerDraftStore.getState().getDraftSession(draftId);
-  if (pending.send === null || session === null || draftPlace(draftId) !== pending.place) {
+  const may = session !== null && (await maySendTo(session.environmentId));
+  if (!current()) return;
+  const { send } = pending;
+  if (!may || send === null || draftPlace(draftId) !== pending.place) {
     dropPendingSend(draftId);
     setKeyed("progress", draftId, null);
     return;
+  }
+  // Until it was known whose the workspace is, this computer's models were shown (core#2181).
+  const shown = { ...sentModels(send, false), picked: true };
+  const there = readModelsThere(session.environmentId, shown);
+  if (there !== null && "models" in there) {
+    const edited = send.finishWatching() !== "ready";
+    if (!edited) setSentModels(draftId, send, there.models);
+    send.finishWatching = edited ? () => "edited" : watchComposerSendEdits(draftId);
   }
   pending.projectRef = scopeProjectRef(session.environmentId, session.projectId);
   setKeyed("progress", draftId, { step: "send" });
@@ -911,7 +960,7 @@ export async function startRunOn(input: {
       if (unread && company.state === "none") {
         // Not on a company gateway after all: it goes where Run on shows it, Cloud if picked there.
         const picked = useRunOnStore.getState().targets[draftId];
-        if (picked === undefined) return sendWhereItIs(draftId, pending);
+        if (picked === undefined) return await sendWhereItIs(draftId, pending, current);
         target = picked;
       } else {
         if (company.state !== "here") throw new Error(companyCloudProblem(company));
@@ -959,13 +1008,7 @@ export async function startRunOn(input: {
             (await termsStand({ ...sent, place }, deps.readWorkspaces, gateway !== null));
           if (current() && stands) return;
           if (current() && readCompanyCloud().state === "none") askOwnTerms(draftId);
-          throw new Error(
-            m(
-              msg(
-                "Where this chat would run, or what it may spend, changed while it waited for you.",
-              ),
-            ),
-          );
+          throw termsChanged();
         },
         // A workspace on its own gateway can list that gateway's models after it answers, and a
         // Send with no model picked, or with one of LibraOS's, needs them (core#2138), as does
@@ -999,6 +1042,7 @@ export async function startRunOn(input: {
             setKeyed("progress", draftId, null);
             return;
           }
+          if (cloud) endIfSwitched(pending.signedIn);
           const { send } = pending;
           const edited = send !== null && send.finishWatching() !== "ready";
           const drafts = useComposerDraftStore.getState();
@@ -1024,21 +1068,9 @@ export async function startRunOn(input: {
             send === null || edited
               ? null
               : readModelsThere(projectRef.environmentId, sentModels(send, gateway !== null));
-          if (send !== null && there !== null && "models" in there) {
-            const choice = send.sentTo?.choice == null ? null : there.models;
-            if (choice !== null && before !== null)
-              appAtomRegistry.set(
-                draftFanoutSelectionsAtom(
-                  scopedThreadKey(scopeThreadRef(projectRef.environmentId, before.threadId)),
-                ),
-                choice,
-              );
-            drafts.setModelSelection(draftId, there.models[0], {
-              explicit: true,
-              replaceOptions: true,
-            });
-            send.sentTo = { choice, models: there.models };
-          } else if (send !== null && there !== null && "missing" in there) {
+          if (send !== null && there !== null && "models" in there)
+            setSentModels(draftId, send, there.models);
+          else if (send !== null && there !== null && "missing" in there) {
             send.missing = there.missing;
             // A picked one stays chosen, shown as missing; the default there replaces a shown one.
             if (!send.picked) seedDraftModelSelection(draftId, projectRef);
@@ -1072,7 +1104,10 @@ export async function startRunOn(input: {
           useRunOnStore.setState({ resend: draftId });
         },
       },
-      (step, userCode) => progress(userCode === undefined ? { step } : { step, userCode }),
+      (step, userCode) => {
+        if (cloud && step !== "approve") endIfSwitched(pending.signedIn);
+        progress(userCode === undefined ? { step } : { step, userCode });
+      },
     );
   } catch (cause) {
     if (!current()) return;
@@ -1158,7 +1193,7 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
     !unedited ||
     session?.environmentId !== pending.projectRef.environmentId ||
     session.projectId !== pending.projectRef.projectId ||
-    (pending.cloud && pending.signedIn !== null && pending.signedIn !== readSignedInKey())
+    (pending.cloud && signedInChanged(pending.signedIn))
   )
     return "edited";
   if (send.missing !== undefined) return { missing: send.missing };

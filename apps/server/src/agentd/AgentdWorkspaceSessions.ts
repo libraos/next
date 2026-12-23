@@ -2094,6 +2094,16 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     }),
     act: Effect.fn("AgentdWorkspaceSessions.act")(function* (input) {
       if (input.action === "rm") return yield* lockOf(input.name)(remove(input));
+      // Opened with that key, it would be the account's before this one, which would pay for it.
+      if (input.action === "open" && (yield* libraosGateway.companyKeyLeaving) !== null)
+        return {
+          kind: "error",
+          error: {
+            code: "failed",
+            message:
+              "LibraOS Engine still works for the account that was signed in before, so no workspace was opened. Try again in a moment, or set your own gateway in Settings → Workspaces.",
+          },
+        } satisfies AgentdWorkspaceActionResult;
       const result = yield* bridge.workspaceAction(input);
       // Nothing inside starts the server at boot: a woken workspace's relay host comes back here.
       if (input.action === "wake" && result.kind === "workspace")

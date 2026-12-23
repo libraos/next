@@ -37,6 +37,7 @@ import {
   withCloudGateway,
   withGatewayInstances,
 } from "./cloudGateway.logic";
+import { maySendTo } from "./cloudAccounts";
 import { cloudMachinesAtom } from "./cloudMachines";
 import { modelsKey } from "./cloudRun";
 import {
@@ -313,7 +314,14 @@ function queueSendForGateway(
   void provisionGateway(machine).then(async (refusal) => {
     const waits = () => watching.get(key) === finishWatching;
     if (!waits()) return;
-    if (refusal === null) return setKeyed("queued", key, { environmentId, ready: true });
+    const goOut = async () => {
+      // Another account can be signed in by now (core#2181).
+      const may = await maySendTo(environmentId);
+      if (!waits()) return;
+      if (may) setKeyed("queued", key, { environmentId, ready: true });
+      else dropQueuedSend(key);
+    };
+    if (refusal === null) return goOut();
     let missing: string | null = null;
     // The workspace's own gateway can have the same models (core#2179).
     if (sent !== null && listsOwnGateway(environmentId)) {
@@ -322,15 +330,14 @@ function queueSendForGateway(
       await waitForModelsThere(environmentId, sent);
       if (!waits()) return;
       const there = readModelsThere(environmentId, sent);
-      if (there !== null && "models" in there)
-        return setKeyed("queued", key, { environmentId, ready: true });
+      if (there !== null && "models" in there) return goOut();
       missing = there?.missing ?? null;
     }
     // With no model picked, the workspace's own gateway has its default for the Send (core#2138).
     if (unpicked !== null && missing === null && listsOwnGateway(environmentId)) {
       const ready = await waitForOwnGateway(unpicked);
       if (!waits()) return;
-      if (ready) return setKeyed("queued", key, { environmentId, ready: true });
+      if (ready) return goOut();
     }
     dropQueuedSend(key);
     if (refusal.ownGateway === true || listsOwnGateway(environmentId))

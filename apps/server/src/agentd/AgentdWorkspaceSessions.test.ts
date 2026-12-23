@@ -689,6 +689,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           service.machine({ name: "dev", action }, local === true ? "desktop" : local || null),
         remove: () => service.act({ name: "dev", action: "rm" }),
         wake: () => service.act({ name: "dev", action: "wake" }),
+        open: () => service.act({ name: "cloud-2", action: "open" }),
         list: () => service.list(),
         routes: (
           removed?: ReadonlyArray<{ environmentId: string; relayHostId: string }>,
@@ -1882,10 +1883,10 @@ describe("AgentdWorkspaceSessions machine", () => {
   );
 
   it.effect(
-    "a workspace Engine can still reach by a signed-out account's company key isn't listed as reachable (core#2181)",
+    "by a signed-out account's company key Engine still holds, no workspace is listed as reachable or opened (core#2181)",
     () =>
       Effect.gen(function* () {
-        const { list, onOwnGateway, companyKeyLeaves } = yield* machines({});
+        const { list, open, actions, onOwnGateway, companyKeyLeaves } = yield* machines({});
         const listed = Effect.map(list(), (read) =>
           read.state === "listed" ? read.workspaces[0]?.unmanaged : read.state,
         );
@@ -1896,8 +1897,12 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect(yield* listed).toBeUndefined();
         onOwnGateway(null);
         expect(yield* listed).toBe("no_key");
+        expect(yield* open()).toMatchObject({ kind: "error" });
+        expect(actions).toEqual([]);
         companyKeyLeaves(null);
         expect(yield* listed).toBeUndefined();
+        yield* open();
+        expect(actions).toMatchObject([{ action: "open" }]);
       }).pipe(Effect.scoped),
   );
 
@@ -2607,12 +2612,32 @@ describe("AgentdWorkspaceSessions machine", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("a workspace that isn't connected here isn't updated (core#2177)", () =>
-    Effect.gen(function* () {
-      const { run, calls } = yield* machines({});
-      expect(yield* run("update")).toMatchObject({ kind: "error", error: { code: "not_found" } });
-      expect(calls()).toEqual([]);
-    }).pipe(Effect.scoped),
+  it.effect(
+    "a workspace that isn't connected here, or that another account connected, isn't updated (core#2177, core#2181)",
+    () =>
+      Effect.gen(function* () {
+        const { run, calls, home, secrets } = yield* machines({});
+        const refused = { kind: "error", error: { code: "not_found" } };
+        expect(yield* run("update")).toMatchObject(refused);
+        expect(calls()).toEqual([]);
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        NodeFS.writeFileSync(NodePath.join(home, "inside"), JSON.stringify({ version: "0.7.1" }));
+        const before = calls().length;
+        const first = JSON.parse(new TextDecoder().decode(secrets.get(ACCOUNT_SECRET_NAME)));
+        // Another person of the same account, then the same person on another team.
+        for (const change of [
+          { email: "second@example.test" },
+          { tenantId: "tenant-other-team" },
+        ]) {
+          secrets.set(
+            ACCOUNT_SECRET_NAME,
+            new TextEncoder().encode(JSON.stringify({ ...first, ...change })),
+          );
+          expect(yield* run("update")).toMatchObject(refused);
+        }
+        expect(calls()).toHaveLength(before);
+        expect(inside(home).version).toBe("0.7.1");
+      }).pipe(Effect.scoped),
   );
 
   it.effect("a wake starts the registered server again, with its relay host, and no sign-in", () =>

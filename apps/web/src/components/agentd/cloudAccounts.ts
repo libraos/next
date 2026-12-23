@@ -119,6 +119,17 @@ export const machinesInDoubtAtom = Atom.make((get): ReadonlyMap<EnvironmentId, M
   return inDoubt;
 }).pipe(Atom.withLabel("agentd-cloud-machines-in-doubt"));
 
+/**
+ * The machine Cloud uses for the account signed in now. Null also between a switch and LibraOS
+ * Engine's next list, which until then calls the other account's workspace Cloud.
+ */
+export const cloudEnvironmentAtom = Atom.make((get): EnvironmentId | null => {
+  const inDoubt = get(machinesInDoubtAtom);
+  for (const [environmentId, { cloud }] of get(cloudMachinesAtom))
+    if (cloud && !inDoubt.has(environmentId)) return environmentId;
+  return null;
+}).pipe(Atom.withLabel("agentd-cloud-environment"));
+
 export const isInDoubt = (environmentId: EnvironmentId) =>
   appAtomRegistry.get(machinesInDoubtAtom).has(environmentId);
 

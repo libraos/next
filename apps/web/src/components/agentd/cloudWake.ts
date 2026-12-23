@@ -17,6 +17,7 @@ import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   type ComposerThreadTarget,
+  type DraftId,
   composerDraftHasUserContent,
   composerTargetKey,
   useComposerDraftStore,
@@ -256,6 +257,22 @@ export function queuedDraftSend(
       };
 }
 
+const useHeldModelStore = create<Readonly<Record<string, ModelSelection>>>(() => ({}));
+
+/**
+ * The model a queued Send of a new thread was shown with, when nobody picked it. It stays shown,
+ * and goes out, also when what its default goes by is only read meanwhile, as after a sign-in.
+ */
+export const useHeldModel = (draftId: DraftId | null) =>
+  useHeldModelStore((held) => (draftId === null ? undefined : held[composerTargetKey(draftId)]));
+
+function holdModel(target: ComposerThreadTarget, model: ModelSelection | undefined) {
+  const key = composerTargetKey(target);
+  const { [key]: before, ...rest } = useHeldModelStore.getState();
+  if (before !== model)
+    useHeldModelStore.setState(model === undefined ? rest : { ...rest, [key]: model }, true);
+}
+
 /**
  * Watches a Send queued while its machine gets ready (a wake, its LibraOS models): ready only when
  * the draft, its models (`sendsTo`, which falls back when a provider comes back unavailable) and a
@@ -272,6 +289,7 @@ export function watchQueuedSend(
   const models = modelsKey(sendsTo());
   const sent = queuedDraftSend(target, selections, sendsTo);
   const unpicked = unpickedDraftProject(target, selections);
+  holdModel(target, sent === null || sent.picked ? undefined : sent.models[0]);
   const finishEdits = watchComposerSendEdits(target);
   let chosen = appAtomRegistry.get(selections);
   let rechosen = false;
@@ -291,6 +309,7 @@ export function watchQueuedSend(
     stopWatchingRunOn();
   };
   return () => {
+    holdModel(target, undefined);
     stopWatchingPlace();
     stopWatchingChoice();
     if (finishEdits() !== "ready" || rechosen || placeOf(target) !== place) return "edited";

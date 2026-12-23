@@ -8,10 +8,13 @@ import {
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
 
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentConnection } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
-import { cloudAccountsAtom, cloudMachinesAtom } from "./cloudMachines";
+import { cloudEnvironmentAtom, machinesInDoubtAtom } from "./cloudAccounts";
+import { cloudAccountsAtom } from "./cloudMachines";
 import { useRunOnTarget, writeCloudAccount } from "./cloudRun";
+import { useHeldModel } from "./cloudWake";
 import { readCompanyCloud } from "./companyCloud";
 import { companyOriginOf, isCompanyWorkspace, lastUsedIn } from "./companyModel";
 import {
@@ -41,10 +44,9 @@ function followAll(
 }
 
 /**
- * The models a new chat's composer offers and shows (core#2179), so that what it shows is what
- * runs. A chat for the company gateway takes the workspace's list as soon as that is known, and
- * starts with that gateway's default. A model picked before that, or on the other side of a change
- * in Run on, becomes the same model where the chat runs now.
+ * The models a new chat's composer offers and shows (core#2179), so that what it shows is what runs:
+ * the company workspace's once known. A model picked on the other side of a change in Run on becomes
+ * the same model there. A chat that leaves another account's workspace shows none of it (core#2181).
  */
 export function useCompanyModels(input: {
   /** Null once the chat started: it keeps its model. */
@@ -60,7 +62,7 @@ export function useCompanyModels(input: {
   /** The model the person set for the draft's project. */
   readonly projectDefault: ModelSelection | null;
 }): {
-  /** The workspace whose models the composer lists in place of the draft's machine's. */
+  /** The machine whose models the composer lists in place of the draft's own. */
   readonly lists: EnvironmentId | null;
   /** Shown in place of the draft's own model; null leaves that. */
   readonly shown: ModelSelection | null;
@@ -70,17 +72,23 @@ export function useCompanyModels(input: {
 } {
   const { draftId, environmentId, providersByEnvironment, active, picked, choice } = input;
   const { sendsTo, company } = useRunOnTarget(draftId);
-  const machines = useAtomValue(cloudMachinesAtom);
+  const accountsCloud = useAtomValue(cloudEnvironmentAtom);
+  const inDoubt = useAtomValue(machinesInDoubtAtom);
+  const engine = usePrimaryEnvironmentId();
   const accounts = useAtomValue(cloudAccountsAtom);
   const toCompany = sendsTo?.kind === "cloud" && sendsTo.company === true;
-  const cloud = toCompany
-    ? ([...machines].find(([, machine]) => machine.cloud)?.[0] ?? null)
-    : environmentId;
+  const leavesFor = sendsTo !== undefined && inDoubt.has(environmentId) ? engine : null;
+  const held = useHeldModel(draftId);
+  const cloud = toCompany ? accountsCloud : leavesFor === null ? environmentId : null;
+  const defaultHere = useAtomValue(
+    serverEnvironment.settingsValueAtom(leavesFor ?? environmentId),
+    (read) => read?.defaultModelSelection ?? null,
+  );
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(cloud ?? environmentId));
   const { connection } = useEnvironmentConnection(cloud);
   if (draftId === null) return { lists: null, shown: null, choice, missing: null };
 
-  const here = providersByEnvironment.get(environmentId) ?? NO_PROVIDERS;
+  const here = providersByEnvironment.get(leavesFor ?? environmentId) ?? NO_PROVIDERS;
   const workspace =
     cloud === null
       ? null
@@ -104,21 +112,27 @@ export function useCompanyModels(input: {
   const lastUsed = lastUsedIn(accounts, company);
   const own = active === null ? null : follow(active);
   const followed = own !== null && "to" in own && own.to !== active ? own.to : null;
+  // What is set on another account's workspace, for a project or for it all, isn't this one's.
+  const project = leavesFor === null ? input.projectDefault : null;
+  const fallback = leavesFor === null ? followed : (defaultHere ?? followed);
+  const heldThere = held === undefined || there?.company !== true ? null : follow(held);
   const shown = picked
     ? followed
-    : there?.company === true
-      ? companyDefaultModel(there, { project: input.projectDefault, lastUsed }, from)
-      : toCompany && company.state !== "unread"
-        ? (input.projectDefault ?? companyDefaultHere(here, lastUsed, from) ?? followed)
-        : there === null
-          ? followed
-          : null;
+    : heldThere !== null && "to" in heldThere
+      ? heldThere.to
+      : there?.company === true
+        ? companyDefaultModel(there, { project, lastUsed }, from)
+        : toCompany && (company.state !== "unread" || leavesFor !== null)
+          ? (project ?? companyDefaultHere(here, lastUsed, from) ?? fallback)
+          : there === null
+            ? fallback
+            : null;
   const picks = choice ?? (picked && active !== null ? [active] : []);
   // A list read before the workspace went to sleep refuses nothing: the Send wakes it and asks.
   const refuses = there?.company === true && (!toCompany || connection?.phase === "connected");
   const picksThere = refuses ? modelsThere(picks, from, there) : null;
   return {
-    lists: toCompany && there !== null ? cloud : null,
+    lists: toCompany && there !== null ? cloud : leavesFor,
     shown,
     choice: choice && followAll(choice, follow),
     missing: picksThere !== null && "missing" in picksThere ? picksThere.missing : null,
