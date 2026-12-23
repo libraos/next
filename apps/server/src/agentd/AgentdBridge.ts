@@ -1,6 +1,9 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- A sync digest of the agreement's text.
+import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 
 import {
+  type AgentdAcceptEulaInput,
   AgentdApprovalListJson,
   AgentdCommandError,
   AgentdDoctorJson,
@@ -305,6 +308,8 @@ export class AgentdBridge extends Context.Service<
     readonly enrolWorker: (server: string, ticket: string) => Effect.Effect<void, AgentdError>;
     readonly foreground: (minutes: number) => Effect.Effect<void, AgentdError>;
     readonly eula: Effect.Effect<AgentdEula, AgentdError>;
+    /** Only on the person's own click on that text; it depends on nothing else `init` sets up. */
+    readonly acceptEula: (input: AgentdAcceptEulaInput) => Effect.Effect<void, AgentdError>;
     /** `doctor --json`, read now. */
     readonly doctor: Effect.Effect<AgentdDoctorJson, AgentdError>;
     /**
@@ -748,7 +753,12 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
   });
 
   const eula: AgentdBridge["Service"]["eula"] = run(agentdArgs.eula()).pipe(
-    Effect.map((text) => ({ version: AgentdJson.eulaVersion(text), text })),
+    // Engine takes the digest of the bytes it prints.
+    Effect.map((text) => ({
+      version: AgentdJson.eulaVersion(text),
+      text,
+      sha256: NodeCrypto.createHash("sha256").update(text).digest("hex"),
+    })),
     Effect.withSpan("AgentdBridge.eula"),
   );
 
@@ -1605,6 +1615,15 @@ export const make = Effect.fn("AgentdBridge.make")(function* () {
       yield* run(agentdArgs.foreground(minutes));
     }),
     eula,
+    acceptEula: Effect.fn("AgentdBridge.acceptEula")(function* ({ sha256 }) {
+      yield* run(agentdArgs.acceptEula(sha256)).pipe(
+        Effect.tapError(({ message }) =>
+          Effect.logWarning("LibraOS Engine did not record its agreement as accepted", message),
+        ),
+        // Engine's reason is for a terminal: it names its commands and digests.
+        Effect.mapError(() => commandError("LibraOS Engine didn’t record that you accept.")),
+      );
+    }),
     doctor: readDoctor.pipe(Effect.withSpan("AgentdBridge.doctor")),
     localSelfcheck: Effect.fn("AgentdBridge.localSelfcheck")(function* (logsDir, enabled) {
       if (!LocalSelfcheck.selfcheckAllowed(enabled, env)) return null;

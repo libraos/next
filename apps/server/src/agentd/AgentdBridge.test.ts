@@ -296,6 +296,32 @@ describe("AgentdBridge", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("accepts the agreement alone, by the digest of the text that was shown", () =>
+    Effect.gen(function* () {
+      const text = "# LibraOS Engine End User Agreement\n\nVersion 3.5 of November 13, 2026.\n";
+      const sha256 = "93bcec9456fe3612cc32cc4825d59e398924cbbf59c6947bc97137c83aaa12f2";
+      const calls: string[] = [];
+      const bridge = yield* makeBridge({ AGENTD_BIN: process.execPath }, ({ args }) => {
+        const command = args.join(" ");
+        calls.push(command);
+        if (command === "eula") return Effect.succeed(output(text));
+        return Effect.succeed(
+          command === `eula --accept ${sha256}`
+            ? output("eula        accepted")
+            : output(`eula  refused: run libraos-core eula --accept ${sha256}`, 1),
+        );
+      });
+      expect(yield* bridge.eula).toEqual({ version: "3.5", text, sha256 });
+      expect(calls).toEqual(["eula"]);
+      yield* bridge.acceptEula({ sha256 });
+      // Never init, which sets up services and agents too and can fail after the acceptance.
+      expect(calls).toEqual(["eula", `eula --accept ${sha256}`]);
+      // Another text's digest, as after an update: refused, in words for a person.
+      const refused = yield* Effect.flip(bridge.acceptEula({ sha256: "0".repeat(64) }));
+      expect(refused.message).toBe("LibraOS Engine didn’t record that you accept.");
+    }),
+  );
+
   it.effect("starts a task in a workspace with workspace new, never in this checkout", () =>
     Effect.gen(function* () {
       const calls: Array<ReadonlyArray<string>> = [];

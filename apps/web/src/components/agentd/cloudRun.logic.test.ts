@@ -8,6 +8,7 @@ import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  AgreementNeededError,
   type CloudAccount,
   CloudAccounts,
   type CloudRunDeps,
@@ -16,6 +17,7 @@ import {
   type OpenedWorkspace,
   type PlaceProjectDeps,
   type WorkspacePlace,
+  agreementNeeded,
   ensureRunOnTarget,
   githubRepositoryOf,
   lastUsedThere,
@@ -47,8 +49,13 @@ function setup(
   fail?: keyof CloudRunDeps,
   opened: OpenedWorkspace["checkout"] = null,
   place: WorkspacePlace = LIBRAOS,
+  /** When Engine says its agreement is missing; accepting it ends that. */
+  agreement: "accepted" | "asked-first" | "asked-at-open" = "accepted",
 ) {
   const calls: string[] = [];
+  const asked = Promise.withResolvers<void>();
+  const accepted = Promise.withResolvers<void>();
+  let missing = agreement !== "accepted";
   const steps: CloudRunStep[] = [];
   const draft = { prompt: "fix the login bug", projectRef: null as ScopedProjectRef | null };
   const run =
@@ -59,9 +66,25 @@ function setup(
       return value;
     };
   const deps: CloudRunDeps = {
-    readWorkspaces: () => run("readWorkspaces", { workspaces: listed, place })(),
-    openWorkspace: (name) =>
-      run("openWorkspace", { workspace: workspace(name), checkout: opened })(name),
+    readWorkspaces: () =>
+      run("readWorkspaces", {
+        workspaces: listed,
+        place,
+        agreementNeeded: agreement === "asked-first",
+      })(),
+    openWorkspace: async (name) => {
+      const answer = await run("openWorkspace", { workspace: workspace(name), checkout: opened })(
+        name,
+      );
+      if (missing) throw new AgreementNeededError({ message: "agreement" });
+      return answer;
+    },
+    askAgreement: async () => {
+      await run("askAgreement", null)();
+      asked.resolve();
+      await accepted.promise;
+      missing = false;
+    },
     wakeWorkspace: (name) => run("wakeWorkspace", workspace(name))(name),
     connectMachine: async (name, onApprove) => {
       onApprove("BCDF-GHJK");
@@ -86,6 +109,8 @@ function setup(
     calls,
     steps,
     draft,
+    asked: asked.promise,
+    accept: accepted.resolve,
     go: (target: Parameters<typeof ensureRunOnTarget>[0], lastUsed: string | null = null) =>
       ensureRunOnTarget(
         target,
@@ -132,6 +157,76 @@ describe("where new workspaces open", () => {
     const { provider: _absent, ...older } = read;
     expect(workspacePlace({ ...older, credential: "none" })).toBeNull();
     expect(workspacePlace(older)).toEqual(GATEWAY);
+  });
+});
+
+describe("LibraOS Engine's agreement", () => {
+  const defaults = (
+    agreementAccepted: boolean,
+    reason: Extract<AgentdWorkspaceDefaults, { state: "read" }>["reason"],
+  ): AgentdWorkspaceDefaults => ({
+    state: "read",
+    provider: "cloud",
+    credential: "account",
+    gateway: null,
+    agreementAccepted,
+    availableUsd: null,
+    pricePerHour: null,
+    limitPerDay: null,
+    limitPerMonth: null,
+    currency: "USD",
+    canOpen: reason === null,
+    reason,
+  });
+
+  it("is needed only when it is what stops an open: none accepted yet, or an older version", () => {
+    // Engine answers the same for both: the version it carries isn't accepted here.
+    expect(agreementNeeded(defaults(false, "eula_not_accepted"))).toBe(true);
+    expect(agreementNeeded(defaults(true, null))).toBe(false);
+    expect(agreementNeeded(defaults(true, "budget_exceeded"))).toBe(false);
+    // An Engine that opens without an acceptance still says none is recorded.
+    expect(agreementNeeded(defaults(false, null))).toBe(false);
+    expect(agreementNeeded({ state: "unsupported" })).toBe(false);
+  });
+
+  it("is asked for before anything is opened, and accepting goes on once", async () => {
+    const run = setup([], undefined, null, GATEWAY, "asked-first");
+    const going = run.go(CLOUD);
+    await run.asked;
+    expect(run.calls).toEqual(["readWorkspaces", "askAgreement"]);
+    expect(run.steps).toEqual(["workspace", "agreement"]);
+    expect(run.draft.projectRef).toBeNull();
+    run.accept();
+    run.accept();
+    await going;
+    expect(run.calls).toEqual([
+      "readWorkspaces",
+      "askAgreement",
+      "openWorkspace cloud",
+      "connectMachine cloud",
+      `ensureProject ${MACHINE} cloud`,
+      "start cloud",
+    ]);
+  });
+
+  it("is asked for too when Engine names it only as it opens, then the open is tried again", async () => {
+    const run = setup([], undefined, null, LIBRAOS, "asked-at-open");
+    const going = run.go(CLOUD);
+    await run.asked;
+    expect(run.calls).toEqual(["readWorkspaces", "openWorkspace cloud", "askAgreement"]);
+    run.accept();
+    await going;
+    expect(run.steps.slice(0, 5)).toEqual(["workspace", "open", "agreement", "open", "connect"]);
+    expect(run.calls.filter((call) => call === "start cloud")).toHaveLength(1);
+  });
+
+  it("isn't asked for by a workspace that is there already, nor by another machine", async () => {
+    const there = setup([workspace("dev", "saved")], undefined, null, LIBRAOS, "asked-first");
+    await there.go(CLOUD);
+    expect(there.calls).not.toContain("askAgreement");
+    const machine = setup([], undefined, null, LIBRAOS, "asked-first");
+    await machine.go({ kind: "machine", environmentId: MACHINE });
+    expect(machine.calls).not.toContain("askAgreement");
   });
 });
 

@@ -3580,6 +3580,7 @@ const layerForkWsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
         [WS_METHODS.agentdSetTeamNode]: (input) => teamNode.set(input),
         [WS_METHODS.agentdTeamNodeForeground]: (_input) => teamNode.foreground,
         [WS_METHODS.agentdEula]: (_input) => agentd.eula,
+        [WS_METHODS.agentdAcceptEula]: (input) => agentd.acceptEula(input),
         [WS_METHODS.agentdWorkerGateway]: (_input) => workerGateway,
         [WS_METHODS.agentdSetWorkerGateway]: Effect.fn("ws.agentd.setWorkerGateway")(
           function* (input) {

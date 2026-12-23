@@ -50,6 +50,7 @@ import { projectSubdirectory } from "@t3tools/client-runtime/operations/projects
 import { carryFanoutSelections } from "../chat/useDraftEnvironmentRouting";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
 import {
+  AgreementNeededError,
   CLOUD_ACCOUNTS_KEY,
   CloudAccounts,
   type CloudCheckout,
@@ -62,6 +63,7 @@ import {
   RunOnChoices,
   type RunOnTarget,
   type UsedWorkspace,
+  agreementNeeded,
   ensureRunOnTarget,
   githubRepositoryOf,
   lastUsedThere,
@@ -129,6 +131,8 @@ function writeCloudAccount(
 export interface CloudRunProgress {
   readonly step: CloudRunStep | "account" | "company" | "models" | "send";
   readonly userCode?: string;
+  /** At `agreement`: the person chose Not now, and one line says what is missing. */
+  readonly declined?: true;
   readonly error?: string;
 }
 
@@ -270,6 +274,8 @@ interface PendingSend {
   } | null;
   projectRef: ScopedProjectRef | null;
   readonly cloud: boolean;
+  /** The steps wait for the person to accept the agreement; this lets them go on. */
+  agreed: (() => void) | null;
 }
 const pendingSends = new Map<DraftId, PendingSend>();
 
@@ -538,7 +544,15 @@ async function workspaceAction(engine: EnvironmentId, input: AgentdWorkspaceActi
     { reportFailure: false },
   );
   if (result._tag === "Failure") throw failure(result);
-  if (result.value.kind === "error") throw new Error(result.value.error.message);
+  if (result.value.kind === "error") {
+    const { code, message } = result.value.error;
+    // Engine's words for it name commands to type in a terminal.
+    if (code === "eula_not_accepted")
+      throw new AgreementNeededError({
+        message: m(msg("LibraOS Engine still needs its agreement accepted on this computer.")),
+      });
+    throw new Error(message);
+  }
   return result.value;
 }
 
@@ -559,7 +573,7 @@ function cloudRunDeps(
   source: EnvironmentProject,
   limits: CloudLimits,
   branch: string | null,
-): Omit<CloudRunDeps, "start"> {
+): Omit<CloudRunDeps, "askAgreement" | "start"> {
   const repo = githubRepositoryOf(remoteUrlOf(source));
   return {
     readWorkspaces: async () => {
@@ -591,7 +605,11 @@ function cloudRunDeps(
             ),
           ),
         );
-      return { workspaces: result.value.workspaces, place };
+      return {
+        workspaces: result.value.workspaces,
+        place,
+        agreementNeeded: defaults._tag === "Success" && agreementNeeded(defaults.value),
+      };
     },
     openWorkspace: async (name) => {
       // With GitHub signed in inside, Engine's open checks the repository out too.
@@ -701,6 +719,7 @@ export async function startRunOn(input: {
     send: input.send === null ? null : watchSend(draftId, input.send),
     projectRef: null,
     cloud: target.kind === "cloud",
+    agreed: null,
   };
   pendingSends.set(draftId, pending);
   // The person chose another target meanwhile: this run's steps no longer touch the draft.
@@ -744,6 +763,10 @@ export async function startRunOn(input: {
             throw new Error(companyCloudProblem({ state: "none", account: target.account }));
           return there;
         },
+        askAgreement: () =>
+          new Promise((resolve) => {
+            pending.agreed = resolve;
+          }),
         // A workspace on its own gateway can list that gateway's models after it answers, and a
         // Send with no model picked, or with one of LibraOS's, needs them (core#2138).
         ensureProject: async (environmentId, cloud) => {
@@ -834,6 +857,45 @@ export async function startRunOn(input: {
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
     });
   }
+}
+
+/** Not now (false) leaves the steps waiting, with one line on what is missing; true opens it again. */
+export function showAgreement(draftId: DraftId, shown: boolean) {
+  if (pendingSends.get(draftId)?.agreed)
+    setKeyed("progress", draftId, { step: "agreement", ...(shown ? {} : { declined: true }) });
+}
+
+/**
+ * The person's click on the agreement they were shown: Engine records it, then the steps waiting
+ * for it go on, once. False when it wasn't recorded, and nothing goes on.
+ */
+export async function acceptAgreement(
+  draftId: DraftId,
+  engine: EnvironmentId,
+  sha256: string,
+): Promise<boolean> {
+  const accepted = await runAtomCommand(
+    appAtomRegistry,
+    agentdEnvironment.acceptEula,
+    { environmentId: engine, input: { sha256 } },
+    { reportFailure: false },
+  );
+  if (accepted._tag === "Failure") return false;
+  // Set up LibraOS Engine and Settings → Workspaces go by the same acceptance.
+  const read = { environmentId: engine, input: {} };
+  appAtomRegistry.refresh(agentdEnvironment.status(read));
+  appAtomRegistry.refresh(agentdEnvironment.workspaceDefaults(read));
+  const pending = pendingSends.get(draftId);
+  const agreed = pending?.agreed;
+  if (!pending || !agreed) return true;
+  pending.agreed = null;
+  if (draftPlace(draftId) === pending.place) agreed();
+  else {
+    // Moved to another project meanwhile: no workspace is opened for the one it was on.
+    dropPendingSend(draftId);
+    setKeyed("progress", draftId, null);
+  }
+  return true;
 }
 
 /** A Send while Retry's steps run: it goes out once they are done, as the first Send does. */
