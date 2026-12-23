@@ -69,6 +69,8 @@ export class MuxStream {
   readonly id: number;
   readonly kind: StreamKind;
   onEvent: (event: StreamEvent) => void = () => {};
+  /** The peer took some of the data sent and granted credit for more; see bufferedAmount. */
+  onWindow: () => void = () => {};
 
   readonly #mux: Multiplexer;
   #sendCredit = INITIAL_WINDOW;
@@ -237,6 +239,7 @@ export class MuxStream {
         }
         this.#sendCredit += grant;
         this.#flush();
+        this.onWindow();
         this.#maybeFinish();
         return;
       }

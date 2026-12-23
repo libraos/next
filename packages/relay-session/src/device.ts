@@ -110,6 +110,8 @@ export interface RelayRequestInit {
   readonly headers?: FetchInit["headers"];
   readonly body?: RelayRequestBody | FetchInit["body"];
   readonly signal?: AbortSignal | null;
+  /** Called each time the host takes more of the body, so a caller can tell slow from stalled. */
+  readonly onUploadProgress?: (sentBytes: number, totalBytes: number) => void;
 }
 
 export interface RelayTunnel {
@@ -211,6 +213,7 @@ export const openRelayTunnel = (options: RelayTunnelOptions): Promise<RelayTunne
     let heartbeat: ReturnType<typeof setInterval> | undefined;
     let idleSince: number | undefined;
     let pinging = false;
+    let heardFromHost = false;
 
     let socket: DeviceSocket;
     try {
@@ -253,7 +256,19 @@ export const openRelayTunnel = (options: RelayTunnelOptions): Promise<RelayTunne
         }
       }
       pinging = true;
-      const deadline = setTimeout(() => finish("closed"), Math.min(heartbeatMs, 10_000));
+      heardFromHost = false;
+      const answerWithinMs = Math.min(heartbeatMs, 10_000);
+      // On a slow link the ping waits behind the upload already in the socket, so anything the
+      // host sent meanwhile also shows that it is there.
+      const expire = () => {
+        if (!heardFromHost) {
+          finish("closed");
+          return;
+        }
+        heardFromHost = false;
+        deadline = setTimeout(expire, answerWithinMs);
+      };
+      let deadline = setTimeout(expire, answerWithinMs);
       void mux.ping().then(() => {
         pinging = false;
         clearTimeout(deadline);
@@ -307,6 +322,8 @@ export const openRelayTunnel = (options: RelayTunnelOptions): Promise<RelayTunne
               return;
             case "end":
               settle();
+              // Answered before it took the whole body, as for a refused upload: stop sending.
+              if (stream.bufferedAmount > 0) stream.reset();
               if (head === undefined) rejectResponse(networkError());
               else resolveResponse(toResponse(head, concatChunks(chunks)));
               return;
@@ -318,7 +335,11 @@ export const openRelayTunnel = (options: RelayTunnelOptions): Promise<RelayTunne
               return;
           }
         };
-        if (body !== undefined && body.length > 0) stream.write(body);
+        if (body !== undefined && body.length > 0) {
+          const total = body.length;
+          stream.onWindow = () => init.onUploadProgress?.(total - stream.bufferedAmount, total);
+          stream.write(body);
+        }
         stream.end();
       });
     };
@@ -361,7 +382,10 @@ export const openRelayTunnel = (options: RelayTunnelOptions): Promise<RelayTunne
             resolve(tunnel);
           });
         },
-        onMessage: (plaintext) => mux?.receive(plaintext),
+        onMessage: (plaintext) => {
+          heardFromHost = true;
+          mux?.receive(plaintext);
+        },
         onClose: (code) => finish(failureOfClose(code)),
       });
     };

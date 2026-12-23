@@ -33,6 +33,8 @@ import {
   type ComposerImageAttachment,
   type ComposerThreadTarget,
 } from "../composerDraftStore";
+import { isRelayResourceUrl } from "../components/agentd/relay/relayResources";
+import { uploadBytesThroughRelay } from "../components/agentd/relay/relayUpload";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentCatalog } from "../connection/catalog";
 import { assetEnvironment } from "../state/assets";
@@ -151,6 +153,9 @@ function uploadBytes(input: {
   readonly onProgress: (progress: number) => void;
   readonly onTransportFailure: () => void;
 }): Promise<void> {
+  if (isRelayResourceUrl(input.url)) {
+    return uploadBytesThroughRelay({ ...input, stallTimeoutMs: UPLOAD_STALL_TIMEOUT_MS });
+  }
   const xhr = new XMLHttpRequest();
   return new Promise<void>((resolve, reject) => {
     xhr.open("POST", input.url, true);
