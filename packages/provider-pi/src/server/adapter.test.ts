@@ -778,6 +778,17 @@ describe("PiAdapter", () => {
         T3_PI_RUNTIME_MODE: "full-access",
         T3CODE_THREAD_ID: THREAD_ID,
       });
+      assert.isUndefined(env.T3_PI_SCRATCH_FOLDER);
+    }),
+  );
+
+  piTest(
+    "tells the T3 extension that a chat has no project",
+    Effect.gen(function* () {
+      const { fake } = yield* openPiSession({ runtimePolicy: { scratchFolder: true } });
+      const { args, env } = fake.lastSpawn();
+      assert.equal(env.T3_PI_SCRATCH_FOLDER, "1");
+      assert.notInclude(args, "--approve");
     }),
   );
 
