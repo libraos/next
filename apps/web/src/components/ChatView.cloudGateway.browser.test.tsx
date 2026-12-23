@@ -46,7 +46,7 @@ import { agentdEnvironment } from "~/lib/agentdState";
 import { libraosGatewayQueries } from "~/lib/libraosGatewayState";
 import { getRouter } from "~/router";
 import { AppAtomRegistryProvider, appAtomRegistry } from "~/rpc/atomRegistry";
-import { readProject } from "~/state/entities";
+import { readProject, readThreadShell } from "~/state/entities";
 import { readEnvironment, readEnvironmentProviders } from "~/state/environments";
 import {
   CLAUDE_PROVIDER,
@@ -1688,6 +1688,15 @@ const HAIKU_HERE = {
 };
 const MOVED = ThreadId.make("thread:import:0123456789abcdef0123456789abcdef");
 
+/** Ends the machine's connection and makes it again, so everything of it is read anew. */
+async function readMachineAgain(environmentId: EnvironmentId) {
+  const phase = () => readEnvironment(environmentId)?.connection.phase;
+  machines.drop.get(environmentId)?.();
+  await vi.waitFor(() => expect(phase()).not.toBe("connected"));
+  await act(() => reconnect(environmentId));
+  await vi.waitFor(() => expect(phase()).toBe("connected"));
+}
+
 type Answer = () => Effect.Effect<unknown, ThreadHandoffError>;
 const inPi = (model: string) => ({ instanceId: ProviderInstanceId.make("libraosPi"), model });
 const OWN_CLAUDE = {
@@ -1798,6 +1807,13 @@ async function companyChats() {
   const { router } = stack.use(
     await enterpriseDraft("switch-draft", { setUp: "here", usageCounted: true }),
   );
+  // An earlier test can leave this computer's updates ended: read again, it lists these chats.
+  await readMachineAgain(ENVIRONMENT_ID);
+  await vi.waitFor(() =>
+    expect(
+      readThreadShell({ environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("plain") }),
+    ).toBeTruthy(),
+  );
   stack.use(await addMachine(CLOUD, "Cloud"));
   markCloudMachine(CLOUD, "cloud");
   const opened = stack.move();
@@ -1819,11 +1835,7 @@ async function companyChats() {
     /** The workspace's own sign-ins, as its server says them once it is read again. */
     signedOutThere: async (instances: ReadonlyArray<string>) => {
       signedOutProviders.set(CLOUD, instances);
-      machines.drop.get(CLOUD)?.();
-      await vi.waitFor(() =>
-        expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected"),
-      );
-      await reconnect(CLOUD);
+      await readMachineAgain(CLOUD);
       await vi.waitFor(() =>
         expect(
           (readEnvironmentProviders(CLOUD) ?? []).flatMap((provider) =>
