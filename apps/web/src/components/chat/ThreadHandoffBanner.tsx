@@ -30,7 +30,6 @@ import { linkedThreadRouteParams } from "../../linkedThreadSurface";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { cloudMachinesAtom } from "../agentd/cloudMachines";
 import { openCloudSwitch, readCanContinueInCloud } from "../agentd/cloudSwitch";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 
@@ -225,7 +224,9 @@ export function useThreadHandoffBannerItem(
         variant: "error",
         icon: <TriangleAlertIcon />,
         title: gt`Could not move to ${{ machine }}`,
-        description: handoff.lastError,
+        description: handoff.unanswered
+          ? gt`${{ machine }} didn’t answer. The chat is still here: go on with it, or try again in a moment.`
+          : handoff.lastError,
         ...(canMove
           ? {
               actions: (
@@ -234,10 +235,7 @@ export function useThreadHandoffBannerItem(
                   variant="ghost"
                   onClick={() => {
                     const threadRef = scopeThreadRef(shell.environmentId, shell.id);
-                    if (
-                      appAtomRegistry.get(cloudMachinesAtom).has(handoff.environmentId) &&
-                      readCanContinueInCloud(threadRef)
-                    )
+                    if (handoff.quiet && readCanContinueInCloud(threadRef))
                       openCloudSwitch(threadRef);
                     else openThreadHandoffDialog(threadRef);
                   }}

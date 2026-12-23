@@ -466,6 +466,28 @@ describe("checking the repository out", () => {
     }),
   );
 
+  it.effect("gets a public repository without a GitHub sign-in, and says when it needs one", () =>
+    Effect.gen(function* () {
+      const signedOut = out("", 4, "To get started with GitHub CLI, please run:  gh auth login");
+      const plain = (said: string, code: number) =>
+        fakeRunner({
+          "/opt/engine workspace exec dev -- sh -c test -d src/app || gh": signedOut,
+          "/opt/engine workspace exec dev -- sh -c test -d src/app || GIT_TERMINAL_PROMPT=0 git clone https://github.com/example/app.git":
+            out("", code, said),
+        }).credentials.checkout("dev", "example/app");
+      expect(yield* plain("Cloning into 'src/app'...", 0)).toMatchObject({ kind: "checked_out" });
+      const refusal = yield* plain(
+        "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+        128,
+      );
+      expect(refusal).toMatchObject({ kind: "error", error: { code: "github_sign_in_needed" } });
+      expect(JSON.stringify(refusal)).not.toContain("gh auth");
+      expect(yield* plain("fatal: Could not resolve host: github.com", 128)).toMatchObject({
+        error: { code: "failed", message: "fatal: Could not resolve host: github.com" },
+      });
+    }),
+  );
+
   it.effect("refuses anything but OWNER/REPO, which reaches a shell inside", () =>
     Effect.gen(function* () {
       const { calls, credentials } = fakeRunner({});

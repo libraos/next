@@ -95,6 +95,8 @@ import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useRemoteControlBanner } from "./agentd/remoteControl/useRemoteControlBanner";
 import { useMissingProviderBanner } from "./agentd/useMissingProviderBanner";
 import { type RunOnEnd, useRunOnTarget } from "./agentd/cloudRun";
+import { useCanContinueInCloud } from "./agentd/cloudSwitch";
+import { ContinueInCloudStrip } from "./agentd/ContinueInCloud";
 import { useRunOnSend } from "./agentd/useRunOnSend";
 import { useCloudMachine } from "./agentd/cloudWake";
 import {
@@ -2323,6 +2325,10 @@ export default function ChatView(props: ChatViewProps) {
       isGitRepo,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
+  // On such a chat the button shows whatever that setting says, on its own when the strip doesn't.
+  const offersContinueInCloud = useCanContinueInCloud(
+    isServerThread && !embedded && !showComposerContextStrip ? activeThreadRef : null,
+  );
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -4690,7 +4696,9 @@ export default function ChatView(props: ChatViewProps) {
                     />
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     <div className="relative">
-                      <ComposerSurface.Shell contextRow={showComposerContextStrip}>
+                      <ComposerSurface.Shell
+                        contextRow={showComposerContextStrip || offersContinueInCloud}
+                      >
                         <ComposerSurface.Host
                           inert={queuedRunEdit.isSaving}
                           aria-busy={queuedRunEdit.isSaving}
@@ -4906,6 +4914,11 @@ export default function ChatView(props: ChatViewProps) {
                             data-terminal-open={terminalUiState.terminalOpen ? "true" : undefined}
                             className="relative z-0"
                           >
+                            {offersContinueInCloud && activeThreadRef !== null ? (
+                              <div className="pointer-events-auto">
+                                <ContinueInCloudStrip threadRef={activeThreadRef} />
+                              </div>
+                            ) : null}
                             {showComposerContextStrip && (
                               <div className="pointer-events-auto">
                                 <BranchToolbar

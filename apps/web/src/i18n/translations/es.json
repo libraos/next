@@ -9712,11 +9712,14 @@
   "6cce804840b3c272": "Esperando los modelos de tu propio gateway…",
   "2250abf8dca0f55f": "Continuar en la nube",
   "d0df851a0176b5c7": "El chat no se ha movido. Puedes seguir con él aquí.",
+  "c57ffbf106351b9c": "Tu espacio de trabajo en la nube no respondió, así que puede que el chat ya esté allí. Puedes cerrar esta ventana: el chat se abrirá en la nube en cuanto se sepa.",
   "381179f058eee9df": "Este chat continúa en la nube con sus mensajes y archivos. Todavía no puede volver a este ordenador.",
   "049a205453b9f83e": "Usar los modelos de la empresa",
   "3e8a35abe92f5f6b": "La nube obtiene el código de un proyecto a través de Git, y este proyecto no tiene un remoto de Git. Publícalo, por ejemplo en GitHub, y vuelve a intentarlo.",
   "4552217de7cf1f5d": "Consume menos de tu plan que en este ordenador.",
   "34a8f3048017313c": "A partir de entonces usa los modelos de la empresa y el plan de tu equipo.",
+  "b184d18b761defda": "Este chat es largo, así que solo van sus mensajes más recientes. Los anteriores se quedan en este ordenador.",
+  "2f9ffd29d196dc28": "Algunas imágenes o archivos de este chat no pueden ir con él. Se quedan en este ordenador y el chat los nombra allí.",
   "a6d1477540368780": "Se moverá cuando termine la respuesta que está escribiendo.",
   "d0f400f4d167ad0c": "Tu mensaje está en cola y se enviará con el modelo predeterminado de tu gateway en cuanto esté allí.",
   "3504d060eb23356d": "Tu mensaje está en cola y se envía con el modelo que elegiste cuando estén listos.",
@@ -10932,13 +10935,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "327dc27909019e62": [
-    "Inicia sesión en tu cuenta de ",
+  "54dcb763f6f150f4": [
+    "El chat continúa allí con la cuenta de ",
     ["account"],
-    " en tu espacio de trabajo. El chat continuará allí con ella."
+    " con la que tu espacio de trabajo ha iniciado sesión."
   ],
   "2c35cd266e994eed": "Vinculando este ordenador con tu espacio de trabajo…",
   "9d5a9dd0e5689155": "Moviendo el chat…",
+  "335794c02277dbcb": "Comprobando si el chat ha llegado…",
+  "bec1a4d946d0909b": "Esperando los modelos de tu propia cuenta…",
   "a1c0b5a62064befc": "Modelos para continuar",
   "623035cc0a46458f": "Modelos de la empresa",
   "302e0f6b37a4aea4": "Sin iniciar sesión. A partir de entonces usa el plan de tu equipo.",
@@ -12207,6 +12212,10 @@
   "99203222db28dd1c": "Esta copia es de solo lectura.",
   "be370e07948a1bd6": ["Abrir en ", ["machine"]],
   "8b89c0dbe806dc05": ["No se pudo mover a ", ["machine"]],
+  "9bbd664625ea2556": [
+    ["machine"],
+    " no respondió. El chat sigue aquí: continúa con él o vuelve a intentarlo dentro de un momento."
+  ],
   "54aa046892677e0e": "Volver a intentar",
   "ee66305f952c8362": ["¿Quitar el catálogo ", ["repository"], "?"],
   "044f6e603a1076f3": "Catálogos",
@@ -12509,6 +12518,9 @@
   "6837963e9a802a65": "Carpeta actual",
   "cf13d3cec58613fb": "Sin proyecto",
   "7ac4455553fe632a": "Continuar",
+  "2be83c704095d235": "Este ordenador",
+  "7a25f9381f17a54a": "Tu espacio de trabajo",
+  "d375fb6e92fcef68": "Seguir con esta cuenta",
   "dbdefddd97dbdbac": "Mover hilo",
   "2eb5dc55455e0d27": "(respuesta vacía)",
   "afe99176d9110617": "Bifurcar desde esta respuesta",
@@ -12913,6 +12925,7 @@
   "ed41217140d59b44": "Posponer hasta que se restablezca",
   "114274f13a0c0d40": "Este contexto ya no está disponible.",
   "d709f5b9ca38b7d9": "Enviando…",
+  "5ee0617eb18809e6": "Abrir Espacios de trabajo",
   "0a839ec20c1432b9": "Reactivando…",
   "99f5ea777019f38e": "Tu mensaje está en cola y se envía cuando tu espacio de trabajo vuelva.",
   "cfe2de7c7895b250": "Tus archivos se conservan.",
@@ -13007,6 +13020,18 @@
   "b526890a6850ee95": "Actualizar micrófonos",
   "9ed5508f0bc1e2fa": "Otros modelos",
   "0bd010593ad7eac7": "Elige un modelo",
+  "98df28412485f1b6": ["Inicia sesión en tu cuenta de ", ["account"], " en tu espacio de trabajo."],
+  "bb3f47b064eee125": [
+    "Tu espacio de trabajo ha iniciado sesión en una cuenta de ",
+    ["account"],
+    " distinta de la de este ordenador. Sigue con ella o cambia de cuenta."
+  ],
+  "26223f4e14baaa2a": [
+    "Tu espacio de trabajo ha iniciado sesión en ",
+    ["account"],
+    ", pero no está claro que sea la cuenta que usa este ordenador. Sigue con ella o cambia de cuenta."
+  ],
+  "47ec6adb824e5a49": "No se sabe",
   "a749074814609067": "Descargar modelo",
   "49ded0dd78951482": "Necesita un administrador para descargarlo",
   "efd1be7cc04dd85d": [
@@ -15609,6 +15634,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Todavía hay que aceptar el acuerdo de LibraOS Engine en este ordenador.",
+  "8547e2a7d175c957": "Tu espacio de trabajo en la nube no ha iniciado sesión en GitHub, así que no puede obtener el código de este proyecto. Dale un inicio de sesión de GitHub en Ajustes → Espacios de trabajo, en las Credenciales del espacio.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine en este equipo no pudo indicar dónde se abren los nuevos espacios de trabajo en la nube, así que no se abrió ni se reactivó ninguno. Revisa Ajustes → Espacios de trabajo.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -15621,6 +15647,14 @@
   "55791161a3e1851f": "Tu espacio de trabajo no tiene este agente para tu propia cuenta. Elige los modelos de la empresa.",
   "2b1e24b7bb12bf7c": "Tu espacio de trabajo aún no ofrece modelos. Vuelve a intentarlo en un momento.",
   "65eb3749613f9666": "Tu espacio de trabajo en la nube ya tiene todos los dispositivos que permite tu plan, así que no se ha movido nada. Quita un dispositivo que ya no uses y vuelve a intentarlo.",
+  "c10776e702376723": "Tu plan de LibraOS no incluye el acceso remoto, así que este chat no puede moverse a un espacio de trabajo. Pide a tu administrador que lo active.",
+  "c18e1933c2c586b5": "Este ordenador ya no tiene la sesión iniciada en LibraOS. Inicia sesión de nuevo y vuelve a intentarlo.",
+  "81b6ef45fa4f1d11": "Tu espacio de trabajo en la nube no está conectado en este ordenador. Conéctalo en Máquinas y vuelve a intentarlo.",
+  "4e0691780685f4ad": "Tu espacio de trabajo en la nube no respondió. Vuelve a intentarlo dentro de un momento.",
+  "3eadfe8077beaa80": [
+    "No se pudo vincular este ordenador con tu espacio de trabajo en la nube: ",
+    ["reason"]
+  ],
   "3f7b6120d6dcbc76": [
     "Tu espacio de trabajo en la nube se reactivó, pero ",
     ["machine"],

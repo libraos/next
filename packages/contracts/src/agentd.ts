@@ -1142,6 +1142,10 @@ export const AgentdWorkspaceErrorCode = Schema.Literals([
   "connection_lost",
   "repo_not_in_workspace",
   "not_ready",
+  /** The workspace has no GitHub sign-in, and the repository can't be had without one. */
+  "github_sign_in_needed",
+  /** The LibraOS plan has no remote access, which a chat needs to move to a workspace. */
+  "remote_not_in_plan",
   "no_credential",
   "budget_exceeded",
   "folder_not_trusted",

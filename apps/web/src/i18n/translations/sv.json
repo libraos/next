@@ -9658,11 +9658,14 @@
   "6cce804840b3c272": "Väntar på din egen gateways modeller…",
   "2250abf8dca0f55f": "Fortsätt i molnet",
   "d0df851a0176b5c7": "Chatten flyttades inte. Du kan fortsätta med den här.",
+  "c57ffbf106351b9c": "Din molnarbetsyta svarade inte, så chatten kan redan vara där. Du kan stänga det här: chatten öppnas i molnet så snart det är känt.",
   "381179f058eee9df": "Den här chatten fortsätter i molnet med sina meddelanden och filer. Den kan inte flyttas tillbaka till den här datorn ännu.",
   "049a205453b9f83e": "Använd företagets modeller",
   "3e8a35abe92f5f6b": "Molnet hämtar ett projekts kod via Git, och det här projektet har ingen Git-fjärr. Publicera det, till exempel på GitHub, och försök igen.",
   "4552217de7cf1f5d": "Använder mindre av din plan än på den här datorn.",
   "34a8f3048017313c": "Därefter använder den företagets modeller och teamets plan.",
+  "b184d18b761defda": "Den här chatten är lång, så bara de nyaste meddelandena följer med. De äldre stannar på den här datorn.",
+  "2f9ffd29d196dc28": "Vissa bilder eller filer i den här chatten kan inte följa med. De stannar på den här datorn, och chatten nämner dem vid namn där.",
   "a6d1477540368780": "Den flyttas när svaret den skriver är klart.",
   "d0f400f4d167ad0c": "Ditt meddelande är i kö och skickas med din gateways standardmodell så snart den finns där.",
   "3504d060eb23356d": "Ditt meddelande står i kö och skickas med modellen du valde när de är på plats.",
@@ -10889,13 +10892,15 @@
   ],
   "204a8f2f6030de66": "Cloud Workers account key",
   "5d5e894500e502ae": "Keep the current key",
-  "327dc27909019e62": [
-    "Logga in på ditt ",
+  "54dcb763f6f150f4": [
+    "Chatten fortsätter där med det ",
     ["account"],
-    "-konto i din arbetsyta. Chatten fortsätter sedan där med det."
+    "-konto som din arbetsyta är inloggad på."
   ],
   "2c35cd266e994eed": "Länkar den här datorn till din arbetsyta…",
   "9d5a9dd0e5689155": "Flyttar chatten…",
+  "335794c02277dbcb": "Kontrollerar om chatten har kommit fram…",
+  "bec1a4d946d0909b": "Väntar på modellerna för ditt eget konto…",
   "a1c0b5a62064befc": "Modeller att fortsätta med",
   "623035cc0a46458f": "Företagets modeller",
   "302e0f6b37a4aea4": "Ingen inloggning. Därefter används teamets plan.",
@@ -12165,6 +12170,10 @@
   "99203222db28dd1c": "Den här kopian är skrivskyddad.",
   "be370e07948a1bd6": ["Öppna på ", ["machine"]],
   "8b89c0dbe806dc05": ["Det gick inte att flytta till ", ["machine"]],
+  "9bbd664625ea2556": [
+    ["machine"],
+    " svarade inte. Chatten är kvar här: fortsätt med den eller försök igen om en stund."
+  ],
   "54aa046892677e0e": "Försök igen",
   "ee66305f952c8362": ["Ta bort katalogen ", ["repository"], "?"],
   "044f6e603a1076f3": "Kataloger",
@@ -12471,6 +12480,9 @@
   "6837963e9a802a65": "Nuvarande mapp",
   "cf13d3cec58613fb": "Inget projekt",
   "7ac4455553fe632a": "Fortsätt",
+  "2be83c704095d235": "Den här datorn",
+  "7a25f9381f17a54a": "Din arbetsyta",
+  "d375fb6e92fcef68": "Fortsätt med det här kontot",
   "dbdefddd97dbdbac": "Flytta tråd",
   "2eb5dc55455e0d27": "(tomt svar)",
   "afe99176d9110617": "Forka från det här svaret",
@@ -12871,6 +12883,7 @@
   "ed41217140d59b44": "Snooza till återställning",
   "114274f13a0c0d40": "Kontexten är inte längre tillgänglig.",
   "d709f5b9ca38b7d9": "Skickar…",
+  "5ee0617eb18809e6": "Öppna Arbetsytor",
   "0a839ec20c1432b9": "Väcker…",
   "99f5ea777019f38e": "Ditt meddelande står i kö och skickas när din arbetsyta är tillbaka.",
   "cfe2de7c7895b250": "Dina filer finns kvar.",
@@ -12965,6 +12978,18 @@
   "b526890a6850ee95": "Uppdatera mikrofoner",
   "9ed5508f0bc1e2fa": "Andra modeller",
   "0bd010593ad7eac7": "Välj en modell",
+  "98df28412485f1b6": ["Logga in på ditt ", ["account"], "-konto i din arbetsyta."],
+  "bb3f47b064eee125": [
+    "Din arbetsyta är inloggad på ett annat ",
+    ["account"],
+    "-konto än den här datorn. Fortsätt med det eller byt konto."
+  ],
+  "26223f4e14baaa2a": [
+    "Din arbetsyta är inloggad på ",
+    ["account"],
+    ", men det är oklart om det är kontot som den här datorn använder. Fortsätt med det eller byt konto."
+  ],
+  "47ec6adb824e5a49": "Inte känt",
   "a749074814609067": "Ladda ned modell",
   "49ded0dd78951482": "Kräver en administratör för att laddas ned",
   "efd1be7cc04dd85d": [
@@ -15541,6 +15566,7 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "LibraOS Engines avtal måste fortfarande godkännas på den här datorn.",
+  "8547e2a7d175c957": "Din molnarbetsyta är inte inloggad på GitHub, så den kan inte hämta projektets kod. Ge den en GitHub-inloggning i Inställningar → Arbetsytor, under arbetsytans Inloggningsuppgifter.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine på den här datorn kunde inte säga var nya molnarbetsytor öppnas, så ingen öppnades eller väcktes. Kontrollera Inställningar → Arbetsytor.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
@@ -15553,6 +15579,14 @@
   "55791161a3e1851f": "Din arbetsyta har inte den här agenten för ditt eget konto. Välj företagets modeller i stället.",
   "2b1e24b7bb12bf7c": "Din arbetsyta erbjuder inga modeller ännu. Försök igen om en stund.",
   "65eb3749613f9666": "Din molnarbetsyta har redan så många enheter som din plan tillåter, så inget flyttades. Ta bort en enhet du inte längre använder och försök igen.",
+  "c10776e702376723": "Din LibraOS-plan omfattar inte fjärråtkomst, så den här chatten kan inte flyttas till en arbetsyta. Be din administratör att slå på det.",
+  "c18e1933c2c586b5": "Den här datorn är inte längre inloggad på LibraOS. Logga in igen och försök sedan på nytt.",
+  "81b6ef45fa4f1d11": "Din molnarbetsyta är inte ansluten på den här datorn. Anslut den under Maskiner och försök igen.",
+  "4e0691780685f4ad": "Din molnarbetsyta svarade inte. Försök igen om en stund.",
+  "3eadfe8077beaa80": [
+    "Det gick inte att länka den här datorn till din molnarbetsyta: ",
+    ["reason"]
+  ],
   "3f7b6120d6dcbc76": [
     "Din molnarbetsyta vaknade, men ",
     ["machine"],

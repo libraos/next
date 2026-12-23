@@ -1081,7 +1081,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
     if (failure._tag === "PeerLinkError")
       return machineError({
         code: "failed",
-        message: `This computer couldn’t be linked to workspace ${name}: ${failure.message}`,
+        message: failure.message,
       });
     switch (failure.reason) {
       case "device-limit":
@@ -1091,7 +1091,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         });
       case "not-allowed":
         return machineError({
-          code: "failed",
+          code: "remote_not_in_plan",
           message:
             "Remote access isn’t included in your LibraOS plan, so this chat can’t move to a workspace. Ask your admin to turn it on.",
         });

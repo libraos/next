@@ -1,5 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import { CircleAlertIcon, FileTextIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
@@ -147,19 +148,31 @@ export function useRunOnSend(input: {
       ...(failed
         ? {
             actions: (
-              <Button
-                size="xs"
-                variant="outline"
-                onPointerDown={(event) => event.preventDefault()}
-                onClick={() => start(null)}
-              >
-                <T>Retry</T>
-              </Button>
+              <>
+                {progress.github ? <OpenWorkspaceSettings size="xs" /> : null}
+                <Button
+                  size="xs"
+                  variant="outline"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={() => start(null)}
+                >
+                  <T>Retry</T>
+                </Button>
+              </>
             ),
           }
         : {}),
     },
   };
+}
+
+/** Where a workspace gets its GitHub sign-in. */
+export function OpenWorkspaceSettings({ size }: { readonly size: "xs" | "sm" }) {
+  return (
+    <Button size={size} variant="outline" render={<Link to="/settings/workspaces" />}>
+      <T>Open Workspaces</T>
+    </Button>
+  );
 }
 
 export function ApproveWorkspaceSignIn({ userCode }: { readonly userCode: string }) {
