@@ -292,6 +292,33 @@ type Prepared = InsideIdentity & {
   readonly ownGateway: NonNullable<AgentdWorkspace["ownGateway"]> | null;
 };
 
+/** Whose sign-in a connected workspace was made with; nothing from a build that kept no account. */
+function connectedWith(
+  { accountEmail, tenantId }: WorkspaceHostRecord,
+  account: { readonly email: string; readonly tenantId: string; readonly workspace: string } | null,
+): Pick<AgentdWorkspace, "connectedWith"> {
+  if (accountEmail === undefined || tenantId === undefined) return {};
+  const signedIn =
+    account !== null &&
+    account.tenantId === tenantId &&
+    account.email.toLowerCase() === accountEmail;
+  return {
+    connectedWith: {
+      email: accountEmail,
+      signedIn,
+      workspace: signedIn ? account.workspace : null,
+    },
+  };
+}
+
+/** Engine still answers with a company key that is `leaving`, as it was too busy to drop it. */
+const withoutLeavingKey = (workspace: AgentdWorkspace, leaving: string | null): AgentdWorkspace =>
+  leaving !== null &&
+  workspace.ownGateway !== undefined &&
+  (workspace.ownGateway.origin ?? leaving) === leaving
+    ? { ...workspace, unmanaged: "no_key" }
+    : workspace;
+
 const failed = (message: string): AgentdWorkspaceSession => ({
   kind: "error",
   error: { code: "failed", message } satisfies AgentdWorkspaceError,
@@ -639,7 +666,7 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         : parseStoredAccount(new TextDecoder().decode(raw.value));
       return !account?.tenantId || account.email === ""
         ? null
-        : { email: account.email, tenantId: account.tenantId };
+        : { email: account.email, tenantId: account.tenantId, workspace: account.workspace };
     }),
     Effect.orElseSucceed(() => null),
   );
@@ -1951,22 +1978,30 @@ const make = Effect.fn("AgentdWorkspaceSessions.make")(function* (given?: Remote
         ? { kind: "ports", ports: withForwards(input.name, listed.ports, forwards) }
         : listed;
     }),
-    // A client tells a saved workspace's machine from any other offline one by this.
+    // A client tells a saved workspace's machine from any other offline one by this, and one of
+    // another account from its own.
     list: Effect.fn("AgentdWorkspaceSessions.list")(function* () {
       const listed = yield* bridge.workspaces();
       if (listed.state !== "listed") return listed;
-      const workspaces = yield* Effect.forEach(listed.workspaces, (workspace) =>
-        workspace.localKey
+      const account = yield* signedInAccount;
+      const leaving = yield* libraosGateway.companyKeyLeaving;
+      const workspaces = yield* Effect.forEach(listed.workspaces, (entry) => {
+        const workspace = withoutLeavingKey(entry, leaving);
+        return workspace.localKey
           ? withRelay(readWorkspaceHost(workspace.name)).pipe(
               Effect.orElseSucceed(() => null),
               Effect.map((kept) =>
                 kept === null || kept.revoke !== "none" || kept.environmentId === ""
                   ? workspace
-                  : { ...workspace, environmentId: kept.environmentId },
+                  : {
+                      ...workspace,
+                      environmentId: kept.environmentId,
+                      ...connectedWith(kept, account),
+                    },
               ),
             )
-          : Effect.succeed(workspace),
-      );
+          : Effect.succeed(workspace);
+      });
       return { ...listed, workspaces };
     }),
     act: Effect.fn("AgentdWorkspaceSessions.act")(function* (input) {

@@ -1,4 +1,5 @@
 import { T, useGT } from "gt-react";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { CircleAlertIcon, CloudIcon } from "lucide-react";
 import { useEffect } from "react";
 
@@ -7,6 +8,8 @@ import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { useReasonText } from "./amounts";
+import { isInDoubt, type MachineInDoubt, useKeptApart } from "./cloudAccounts";
+import { useRunOnTarget } from "./cloudRun";
 import {
   type CloudMachine,
   clearWakeError,
@@ -15,19 +18,24 @@ import {
   isSavedMachine,
   type ModelSelections,
   type QueuedSendEnd,
+  queueSendOnCheck,
   queueSendOnWake,
   replacesUnavailableBanner,
   type SendsTo,
   useCloudWakeStore,
   wakeCloudMachine,
 } from "./cloudWake";
+import { libraosWorkspace } from "./libraosAccount.logic";
 
 /**
  * A thread whose machine is a saved Cloud workspace: its own banner, with Wake, in place of the
  * reconnecting one, and a Send that wakes the workspace and goes out once it is back. `ready`
- * says the composer can send now; `changed`, why a queued Send did not go out.
+ * says the composer can send now; `changed`, why a queued Send did not go out. On a machine of
+ * another account (core#2181) nothing is sent, and its banner says which one to sign in to.
  */
 export function useWakeOnSend(input: {
+  /** The thread's machine, offline or not. */
+  readonly environmentId: EnvironmentId | null;
   readonly machine: CloudMachine | null;
   readonly draftTarget: ComposerThreadTarget;
   readonly selections: ModelSelections;
@@ -41,7 +49,7 @@ export function useWakeOnSend(input: {
   readonly intercept: () => boolean;
   readonly bannerItem: ComposerBannerStackItem | null;
 } {
-  const { machine, draftTarget, selections, sendsTo, ready, send, changed } = input;
+  const { environmentId, machine, draftTarget, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
   const reasonText = useReasonText();
   const key = composerTargetKey(draftTarget);
@@ -50,6 +58,10 @@ export function useWakeOnSend(input: {
     machine === null ? undefined : state.wakes[machine.environmentId],
   );
   const back = queued?.back === true;
+  const keptApart = useKeptApart(environmentId);
+  // A new chat for Cloud, or another machine, only stands on that one until it is sent.
+  const goesElsewhere =
+    useRunOnTarget(typeof draftTarget === "string" ? draftTarget : null).sendsTo !== undefined;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sends the queued draft once its machine answers again and the composer can send
   useEffect(() => {
@@ -62,8 +74,25 @@ export function useWakeOnSend(input: {
   const saved = isSavedMachine(machine);
   const intercept = () => {
     if (queued !== undefined) return true;
+    if (environmentId !== null && isInDoubt(environmentId))
+      return queueSendOnCheck(draftTarget, selections, sendsTo, environmentId);
     return saved && queueSendOnWake(draftTarget, selections, sendsTo, machine);
   };
+  if (keptApart !== null)
+    return {
+      sendWakes: goesElsewhere,
+      intercept,
+      bannerItem: goesElsewhere
+        ? null
+        : {
+            id: `environment-other-account:${environmentId}`,
+            variant: "warning",
+            group: "environment",
+            icon: <CloudIcon className="size-4" aria-hidden="true" />,
+            title: <span aria-live="polite">{keptApartTitle(keptApart, gt)}</span>,
+            description: keptApartReason(keptApart, gt),
+          },
+    };
   if (!replacesUnavailableBanner(machine, wake))
     return { sendWakes: false, intercept, bannerItem: null };
   const id = `environment-saved:${machine.environmentId}`;
@@ -138,4 +167,21 @@ export function useWakeOnSend(input: {
       actions: wakeButton,
     },
   };
+}
+
+const keptApartTitle = ({ account }: MachineInDoubt, gt: ReturnType<typeof useGT>) =>
+  account === null
+    ? gt`This chat’s cloud workspace can’t be used from here now`
+    : gt`This chat is in another account’s cloud workspace`;
+
+// One line above the message box: whom to sign in as comes first, as the rest can be cut off.
+function keptApartReason({ account }: MachineInDoubt, gt: ReturnType<typeof useGT>): string {
+  if (account === null)
+    return gt`It was removed, or it belongs to someone else. Your cloud workspaces are in Settings → Workspaces.`;
+  const { email } = account;
+  const name = libraosWorkspace(account);
+  if (email === "") return gt`Sign in to LibraOS with that account to go on with it.`;
+  return name === null
+    ? gt`Sign in as ${{ email }} to go on.`
+    : gt`Sign in as ${{ email }} (${{ account: name }}) to go on.`;
 }

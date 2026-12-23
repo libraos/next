@@ -60,9 +60,14 @@ import {
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
-import { chooseCloud, confirmCloud, useRunOnStore } from "./agentd/cloudRun";
+import { chooseCloud, confirmCloud, setRunOnTarget, useRunOnStore } from "./agentd/cloudRun";
+import { CloudAccountKeeper } from "./agentd/cloudAccounts";
 import { CloudGatewayKeeper, useCloudGatewayStore } from "./agentd/cloudGateway";
-import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
+import {
+  forgetCloudMachine,
+  machineWorkspacesAtom,
+  markCloudMachine,
+} from "./agentd/cloudMachines";
 import { reconnect, useCloudWakeStore } from "./agentd/cloudWake";
 import { readCompanyCloud, settleCompanyCloud } from "./agentd/companyCloud";
 import { cancelCloudSwitch, openCloudSwitch, useCloudSwitchStore } from "./agentd/cloudSwitch";
@@ -1544,6 +1549,255 @@ it("opens, wakes and sends nothing on another gateway than the company's (core#2
   expect(cloud.launches).toHaveLength(0);
 });
 
+const FIRST = { email: "first@example.com", workspace: "Acme" };
+const SECOND = { email: "second@example.com", workspace: "Acme" };
+/** The machine of the workspace the second person gets. */
+const SECOND_CLOUD = EnvironmentId.make("environment-cloud-2");
+
+/**
+ * Two people of one account who sign in to this app in turn (core#2181), and what LibraOS Engine
+ * lists then: a workspace the key it holds now has no part in is unreachable, `missing`, and still
+ * the first one's. `signIn` is the account menu's; null signs out, which takes the key out too.
+ */
+async function twoPeople(
+  cloud: ReturnType<typeof cloudWorkspace>,
+  /** The gateway's key was set by hand, so LibraOS Engine holds it through any sign-in. */
+  keyByHand = false,
+) {
+  await using stack = new AsyncDisposableStack();
+  type Person = typeof FIRST;
+  let signedIn: Person | null = FIRST;
+  let outage = false;
+  const rows: Array<{
+    readonly name: string;
+    readonly of: Person;
+    readonly machine: EnvironmentId;
+  }> = [{ name: "cloud", of: FIRST, machine: CLOUD }];
+  const row = ({ name, of, machine }: (typeof rows)[number]): AgentdWorkspace => ({
+    name,
+    state: keyByHand || of === signedIn ? "running" : "unreachable",
+    localKey: true,
+    pricePerHour: null,
+    limitPerDay: 50,
+    limitPerMonth: 400,
+    currency: "USD",
+    repo: null,
+    problem: null,
+    limitReached: null,
+    spentToday: null,
+    spentMonth: null,
+    ownGateway: { origin: null },
+    environmentId: machine,
+    connectedWith: {
+      email: of.email,
+      signedIn: of === signedIn,
+      workspace: of === signedIn ? of.workspace : null,
+    },
+    ...(keyByHand || of === signedIn || outage
+      ? {}
+      : { unmanaged: signedIn === null ? "no_key" : "missing" }),
+  });
+  stack.use(
+    answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+      Effect.sync(() => ({
+        connected: signedIn !== null,
+        models: [],
+        agentd: null,
+        account: signedIn,
+        enterprise: signedIn !== null,
+        signIn: null,
+        notice: null,
+      })),
+    ),
+  );
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaces, () =>
+      Effect.sync(() => ({ state: "listed", workspaces: rows.map(row) })),
+    ),
+  );
+  const asked: string[] = [];
+  stack.use(
+    answerRpc(
+      WS_METHODS.agentdWorkspaceMachine,
+      ({ name, action }: { readonly name: string; readonly action: string }) =>
+        Effect.sync(() => {
+          asked.push(`${action} ${name}`);
+          const machine = rows.find((each) => each.name === name)?.machine ?? null;
+          if (action === "link") return { kind: "linked", name, environmentId: machine };
+          return { kind: "status", name, environmentId: machine };
+        }),
+    ),
+  );
+  stack.use(
+    answerRpc(WS_METHODS.agentdWorkspaceAction, (input: AgentdWorkspaceActionInput) =>
+      Effect.sync(() => {
+        asked.push(`${input.action} ${input.name}`);
+        if (input.action === "open")
+          rows.push({ name: input.name, of: signedIn!, machine: SECOND_CLOUD });
+        const workspace = rows.find((each) => each.name === input.name)!;
+        return { kind: "workspace", workspace: row(workspace) };
+      }),
+    ),
+  );
+  cloud.control.newOnes = "gateway";
+  hiddenProviders.set(SECOND_CLOUD, hiddenProviders.get(CLOUD) ?? []);
+  defaultModels.set(SECOND_CLOUD, OWN_DEFAULT);
+  const readAccount = () =>
+    act(() => {
+      appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
+      appAtomRegistry.refresh(libraosGatewayQueries.credits(ENVIRONMENT_ID));
+    });
+  stack.defer(() => {
+    hiddenProviders.delete(SECOND_CLOUD);
+    defaultModels.delete(SECOND_CLOUD);
+    forgetCloudMachine("cloud-2");
+    localStorage.removeItem("libraos:cloud-machine-accounts:v1");
+  });
+  await readAccount();
+  await readEngineAgain();
+  // The app was drawn before it was the desktop app, whose root has this one.
+  stack.use(
+    await render(
+      <AppAtomRegistryProvider>
+        <CloudAccountKeeper engine={ENVIRONMENT_ID} />
+      </AppAtomRegistryProvider>,
+      { router: false },
+    ),
+  );
+  const opened = stack.move();
+  return {
+    /** Every command LibraOS Engine got, but for its answers of what is connected. */
+    commands: () => asked.filter((each) => !each.startsWith("status ")),
+    /** The gateway doesn't answer, so LibraOS Engine can't say what it holds for the key. */
+    gatewayAnswers: async (answers: boolean) => {
+      outage = !answers;
+      await readEngineAgain();
+    },
+    signIn: async (person: Person | null) => {
+      signedIn = person;
+      await readAccount();
+    },
+    [Symbol.asyncDispose]: () => opened.disposeAsync(),
+  };
+}
+
+it("a new chat on the first person's Cloud goes to a workspace of the second one's own (core#2181)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  await using draft = await enterpriseDraft("company-second-person", { setUp: "here" });
+  await using people = await twoPeople(cloud);
+  await using _first = await addMachine(CLOUD, "Cloud");
+  markCloudMachine(CLOUD, "cloud");
+  await using _second = await addMachine(SECOND_CLOUD, "Cloud of the second");
+  await vi.waitFor(() => expect(readProject(scopeProjectRef(CLOUD, HOME))).toBeTruthy());
+  const place = () =>
+    useComposerDraftStore.getState().getDraftSession(draft.draftId)?.environmentId;
+  // As a new chat opened beside the first person's last one.
+  await act(() =>
+    useComposerDraftStore.getState().setDraftThreadContext(draft.draftId, {
+      projectRef: scopeProjectRef(CLOUD, HOME),
+      environmentSelection: "manual",
+      loadBalancedEnvironmentId: null,
+    }),
+  );
+  await people.signIn(SECOND);
+
+  await type("Hello from the second");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(people.commands()).toEqual(["open cloud-2"]);
+  expect(place()).toBe(SECOND_CLOUD);
+});
+
+it("after a sign-out or a switch the first person's Cloud is disconnected and says whose it is, and is back with them (core#2181)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  await using draft = await enterpriseDraft("company-switch-back", { setUp: "here" });
+  await using people = await twoPeople(cloud);
+  await using _first = await addMachine(CLOUD, "Cloud");
+  markCloudMachine(CLOUD, "cloud");
+  const phase = () => readEnvironment(CLOUD)?.connection.phase;
+  const unmanaged = () =>
+    appAtomRegistry.get(machineWorkspacesAtom).map((workspace) => workspace.unmanaged);
+  const home = scopeProjectRef(CLOUD, HOME);
+  await vi.waitFor(() => expect(readProject(home)).toBeTruthy());
+  await act(() => {
+    setRunOnTarget(draft.draftId, null);
+    useComposerDraftStore.getState().setDraftThreadContext(draft.draftId, {
+      projectRef: home,
+      environmentSelection: "manual",
+      loadBalancedEnvironmentId: null,
+    });
+  });
+  const whose = page.getByText("This chat is in another account’s cloud workspace");
+  const signInAs = page.getByText("Sign in as first@example.com (Acme) to go on.");
+  await vi.waitFor(() =>
+    expect(localStorage.getItem("libraos:cloud-machine-accounts:v1")).toContain(FIRST.email),
+  );
+  expect(whose.elements()).toHaveLength(0);
+
+  for (const next of [null, SECOND]) {
+    await people.signIn(next);
+    await vi.waitFor(() => expect(phase()).toBe("available"));
+    await expect.element(whose).toBeVisible();
+    await expect.element(signInAs).toBeVisible();
+    // Still switched on, so what it has stays listed.
+    expect(readEnvironment(CLOUD)?.entry.enabled).toBe(true);
+    expect(readProject(home)).toBeTruthy();
+  }
+  await type("Not for them");
+  await userEvent.keyboard("{Enter}");
+  expect(composerText()).toBe("Not for them");
+  expect(cloud.launches).toHaveLength(0);
+  // An outage doesn't make it theirs.
+  await people.gatewayAnswers(false);
+  await vi.waitFor(() => expect(unmanaged()).toEqual([undefined]));
+  expect(phase()).toBe("available");
+  await expect.element(signInAs).toBeVisible();
+  await people.gatewayAnswers(true);
+
+  await people.signIn(FIRST);
+  await vi.waitFor(() => expect(phase()).toBe("connected"));
+  await expect.element(whose).not.toBeInTheDocument();
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(people.commands()).toEqual([]);
+});
+
+it("a workspace on a gateway key set by hand stays in use through another sign-in (core#2181)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  await using draft = await enterpriseDraft("own-key-second-person", null);
+  await using people = await twoPeople(cloud, true);
+  await using _first = await addMachine(CLOUD, "Cloud");
+  markCloudMachine(CLOUD, "cloud");
+  const home = scopeProjectRef(CLOUD, HOME);
+  await vi.waitFor(() => expect(readProject(home)).toBeTruthy());
+  await vi.waitFor(() =>
+    expect(localStorage.getItem("libraos:cloud-machine-accounts:v1")).toContain(FIRST.email),
+  );
+  await act(() =>
+    useComposerDraftStore.getState().setDraftThreadContext(draft.draftId, {
+      projectRef: home,
+      environmentSelection: "manual",
+      loadBalancedEnvironmentId: null,
+    }),
+  );
+  await people.signIn(SECOND);
+  await vi.waitFor(() =>
+    expect(appAtomRegistry.get(machineWorkspacesAtom)[0]?.connectedWith?.signedIn).toBe(false),
+  );
+  await type("Still my gateway");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+  expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected");
+  expect(useComposerDraftStore.getState().getDraftSession(draft.draftId)?.environmentId).toBe(
+    CLOUD,
+  );
+  expect(people.commands()).toEqual([]);
+});
+
 it.for(["company gateway", "LibraOS Cloud"] as const)(
   "Cloud chosen before LibraOS answered waits for whose limits it gets: %s (core#2165)",
   async (on) => {
@@ -2371,6 +2625,23 @@ const FOLLOW_UPS: typeof FLOWS = {
       .element(dialog().getByText(/Some images or files of this chat can’t go along/))
       .toBeVisible();
   },
+
+  "moves a chat to a workspace of the person signed in now, not to the one before them (core#2181)":
+    async (chats) => {
+      await using people = await twoPeople(chats.cloud);
+      await using _second = await addMachine(SECOND_CLOUD, "Cloud of the second");
+      hiddenProviders.set(SECOND_CLOUD, ["libraosClaude", "libraosPi"]);
+      await readMachineAgain(SECOND_CLOUD);
+      await people.signIn(SECOND);
+      await vi.waitFor(() => expect(readCompanyCloud().state).toBe("here"));
+      await chats.open("plain");
+      await confirm();
+      await vi.waitFor(() => expect(chats.moves).toHaveLength(1));
+      expect(chats.moves[0]).toMatchObject({ environmentId: SECOND_CLOUD });
+      expect(people.commands()).toEqual(["open cloud-2", "link cloud-2"]);
+      await people.signIn(FIRST);
+      await vi.waitFor(() => expect(readEnvironment(CLOUD)?.connection.phase).toBe("connected"));
+    },
 
   "names no amount to a team member whose workspace may not wake": async (chats) => {
     using _teams = answerRpc(WS_METHODS.libraosGatewayTeamAccounts, () =>

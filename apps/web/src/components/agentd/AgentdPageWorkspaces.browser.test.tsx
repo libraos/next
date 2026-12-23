@@ -11,7 +11,7 @@ import { expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
-import { fakeTimers, render, stubGlobal } from "../../../test/render";
+import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
 
 type Leftovers = Extract<AgentdWorkspaceMachine, { kind: "cleanup" }>["workspaces"];
@@ -704,6 +704,26 @@ it("says once, in its own words, that a workspace was opened elsewhere", async (
   await expect.element(page.getByText(/its SSH key is not here/)).not.toBeInTheDocument();
   // A workspace of this computer still shows Engine's problem.
   await expect.element(page.getByText("Disk full.")).toBeVisible();
+});
+
+it("names the account of another one's workspace, and offers nothing that could end it (core#2181)", async () => {
+  const connected = (name: string, signedIn: boolean): AgentdWorkspace => ({
+    ...ELSEWHERE,
+    name,
+    problem: null,
+    localKey: true,
+    state: "unreachable",
+    unmanaged: "missing",
+    connectedWith: { email: "first@example.com", workspace: null, signedIn },
+  });
+  await using _screen = await setup(READ, [connected("cloud", false)]);
+  await expect
+    .element(page.getByText(/belongs to another LibraOS account, first@example.com/))
+    .toBeVisible();
+  expect(page.getByRole("button", { name: "Remove" }).elements()).toHaveLength(0);
+  // One of the account signed in now that its gateway lost can still be cleared away.
+  act(() => fake.list([connected("cloud", true)]));
+  await expect.element(page.getByRole("button", { name: "Remove" })).toBeVisible();
 });
 
 it("reads the list again on its own, so a change made elsewhere shows", async () => {

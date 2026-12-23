@@ -74,6 +74,7 @@ import {
   githubRepositoryOf,
   isGitHubSignInNeeded,
   isCompanyPlace,
+  isUnsaid,
   lastUsedThere,
   placeProject,
   runOnTargetOf,
@@ -81,6 +82,7 @@ import {
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
+import { machinesInDoubtAtom, readSignedInKey } from "./cloudAccounts";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import {
@@ -200,12 +202,17 @@ function keepChoice(draftId: DraftId, choice: RunOnChoice | null) {
 
 function isPlaced(
   machines: Atom.Type<typeof cloudMachinesAtom>,
+  inDoubt: Atom.Type<typeof machinesInDoubtAtom>,
   draft: DraftSessionState | null,
 ): boolean {
   if (draft === null) return false;
   const machine = machines.get(draft.environmentId);
-  // Until Engine says that new workspaces open there, Cloud's steps ask it (core#2145).
-  return draft.worktreePath !== null || (machine?.cloud === true && machine.guessed !== true);
+  // Until Engine says that new workspaces open there, Cloud's steps ask it (core#2145), as they do
+  // once another account than that machine's is signed in (core#2181).
+  return (
+    draft.worktreePath !== null ||
+    (machine?.cloud === true && machine.guessed !== true && !inDoubt.has(draft.environmentId))
+  );
 }
 
 function readRunOnTarget(draftId: DraftId): RunOnTarget | undefined {
@@ -216,6 +223,7 @@ function readRunOnTarget(draftId: DraftId): RunOnTarget | undefined {
     company: readCompanyCloud(),
     placed: isPlaced(
       appAtomRegistry.get(cloudMachinesAtom),
+      appAtomRegistry.get(machinesInDoubtAtom),
       useComposerDraftStore.getState().getDraftSession(draftId),
     ),
   });
@@ -236,7 +244,11 @@ export function useRunOnTarget(draftId: DraftId | null): {
   const draft = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
   );
-  const placed = isPlaced(useAtomValue(cloudMachinesAtom), draft);
+  const placed = isPlaced(
+    useAtomValue(cloudMachinesAtom),
+    useAtomValue(machinesInDoubtAtom),
+    draft,
+  );
   const sendsTo = draftId === null ? undefined : runOnTargetOf({ target, choice, company, placed });
   return { target: company.state === "unread" ? target : sendsTo, sendsTo, company };
 }
@@ -289,6 +301,8 @@ interface PendingSend {
   } | null;
   projectRef: ScopedProjectRef | null;
   readonly cloud: boolean;
+  /** Who was signed in as the steps started, null when not read yet: another's isn't sent. */
+  readonly signedIn: string | null;
   /** The steps wait for the person to accept the agreement; this lets them go on. */
   agreed: (() => void) | null;
   /** Ends the watch, during that wait, for the draft being discarded. */
@@ -673,6 +687,14 @@ export function cloudRunDeps(
             ),
           ),
         );
+      if (isUnsaid({ workspaces: result.value.workspaces, place }))
+        throw new Error(
+          m(
+            msg(
+              "LibraOS Engine couldn’t check which cloud workspaces are yours, so none was opened or used. Try again in a moment.",
+            ),
+          ),
+        );
       return {
         workspaces: result.value.workspaces,
         place,
@@ -832,6 +854,7 @@ export async function startRunOn(input: {
     send: input.send === null ? null : watchSend(draftId, input.send),
     projectRef: null,
     cloud,
+    signedIn: readSignedInKey(),
     agreed: null,
     unwatchDraft: null,
   };
@@ -1073,7 +1096,8 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
   if (
     !unedited ||
     session?.environmentId !== pending.projectRef.environmentId ||
-    session.projectId !== pending.projectRef.projectId
+    session.projectId !== pending.projectRef.projectId ||
+    (pending.cloud && pending.signedIn !== null && pending.signedIn !== readSignedInKey())
   )
     return "edited";
   const { sentTo } = send;

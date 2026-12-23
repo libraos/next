@@ -517,7 +517,9 @@ describe("AgentdWorkspaceSessions machine", () => {
       const actions: Array<AgentdWorkspaceActionInput> = [];
       let removes = true;
       let ownGateway = options.ownGateway;
+      let keyLeaving: string | null = null;
       const libraosGateway = {
+        companyKeyLeaving: Effect.sync(() => keyLeaving),
         credits:
           options.companyGateway === "unreadable"
             ? Effect.fail(new LibraosGatewayError({ message: "LibraOS could not read" }))
@@ -683,6 +685,8 @@ describe("AgentdWorkspaceSessions machine", () => {
         engineRefusesRemove: () => void (removes = false),
         /** Engine's list says the workspace is on the person's own gateway from now on. */
         onOwnGateway: (origin: string | null) => void (ownGateway = origin),
+        /** Engine still holds the company key of an account signed out here. */
+        companyKeyLeaves: (origin: string | null) => void (keyLeaving = origin),
         /** Ends the first service and its background retries, as the process ending does. */
         crash: () => Scope.close(firstScope, Exit.void),
         /** Records the store after each write until `stop` is called, which answers them. */
@@ -1586,7 +1590,17 @@ describe("AgentdWorkspaceSessions machine", () => {
         // The list names the machine it is connected as, so a thread there knows its workspace.
         expect(yield* list()).toEqual({
           state: "listed",
-          workspaces: [{ ...workspace("running"), environmentId: "env-ws" }],
+          workspaces: [
+            {
+              ...workspace("running"),
+              environmentId: "env-ws",
+              connectedWith: {
+                email: TEST_ACCOUNT_EMAIL.toLowerCase(),
+                signedIn: true,
+                workspace: "",
+              },
+            },
+          ],
         });
         if (state === "saved") NodeFS.writeFileSync(NodePath.join(home, "scenario"), "not_running");
         expect(yield* run("disconnect")).toEqual({
@@ -1801,6 +1815,62 @@ describe("AgentdWorkspaceSessions machine", () => {
       // The removed host's saved route goes, so pairing the new host isn't refused.
       expect(yield* routes()).toMatchObject({ routes: [ROUTE] });
     }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "lists a workspace with the account that connected it, and whether that one is signed in now (core#2181)",
+    () =>
+      Effect.gen(function* () {
+        const { run, list, secrets } = yield* machines({});
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        const listed = Effect.map(list(), (read) =>
+          read.state === "listed" ? read.workspaces[0]?.connectedWith : read.state,
+        );
+        const first = secrets.get(ACCOUNT_SECRET_NAME)!;
+        const signIn = (change: Record<string, unknown>) =>
+          secrets.set(
+            ACCOUNT_SECRET_NAME,
+            new TextEncoder().encode(
+              JSON.stringify({ ...JSON.parse(new TextDecoder().decode(first)), ...change }),
+            ),
+          );
+        const email = TEST_ACCOUNT_EMAIL.toLowerCase();
+        const theirs = { email, workspace: null };
+        // Its name goes along only while it is the one signed in: nothing else here keeps it.
+        signIn({ workspace: "Acme" });
+        expect(yield* listed).toEqual({ email, signedIn: true, workspace: "Acme" });
+        secrets.delete(ACCOUNT_SECRET_NAME);
+        expect(yield* listed).toEqual({ ...theirs, signedIn: false });
+        // Another person of the same account, then the same person on another team.
+        signIn({ email: "second@example.test" });
+        expect(yield* listed).toEqual({ ...theirs, signedIn: false });
+        signIn({ tenantId: "tenant-other-team" });
+        expect(yield* listed).toEqual({ ...theirs, signedIn: false });
+        secrets.set(ACCOUNT_SECRET_NAME, first);
+        expect(yield* listed).toEqual({ email, signedIn: true, workspace: "" });
+        // Nothing of the first one's connection was removed by any of that.
+        expect(record(secrets)).toMatchObject({ revoke: "none", environmentId: "env-ws" });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a workspace Engine can still reach by a signed-out account's company key isn't listed as reachable (core#2181)",
+    () =>
+      Effect.gen(function* () {
+        const { list, onOwnGateway, companyKeyLeaves } = yield* machines({});
+        const listed = Effect.map(list(), (read) =>
+          read.state === "listed" ? read.workspaces[0]?.unmanaged : read.state,
+        );
+        companyKeyLeaves("https://gateway.example.com");
+        // On LibraOS Cloud, or a gateway of the person's own: that key isn't theirs.
+        expect(yield* listed).toBeUndefined();
+        onOwnGateway("https://personal.example.com");
+        expect(yield* listed).toBeUndefined();
+        onOwnGateway(null);
+        expect(yield* listed).toBe("no_key");
+        companyKeyLeaves(null);
+        expect(yield* listed).toBeUndefined();
+      }).pipe(Effect.scoped),
   );
 
   // A record no sign-in of this account can settle mustn't refuse Connect forever.

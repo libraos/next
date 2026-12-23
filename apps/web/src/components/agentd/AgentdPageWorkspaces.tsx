@@ -59,7 +59,7 @@ import { WorkspaceAgentAccessRow } from "./AgentdWorkspaceAgentAccess";
 import { AgentdWorkspaceCleanupNotice, GatewayKeyLeftText } from "./AgentdWorkspaceCleanupNotice";
 import type { CredentialChange } from "./AgentdWorkspaceCredentials";
 import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
-import { workspacePlace } from "./cloudRun.logic";
+import { standingOf, workspacePlace } from "./cloudRun.logic";
 import { useModalReturnDirectory } from "./taskPlan";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -433,7 +433,9 @@ function WorkspaceCard({
     style: "percent",
     maximumFractionDigits: 0,
   }).format(spentPercent / 100);
-  const actions = workspaceActions(workspace);
+  // Engine can't remove it with this account's key, and trying ends the other account's connection.
+  const others = workspace.connectedWith !== undefined && standingOf(workspace) === "others";
+  const actions = others ? [] : workspaceActions(workspace);
   const [open, setOpen] = useState(false);
   const running = workspaceCanOpen(workspace);
   // The row carries Save, Wake and Remove; the name opens what is left: access and credentials.
@@ -565,7 +567,7 @@ function WorkspaceCard({
         </p>
       ) : null}
       {/* Engine's problem for one opened elsewhere says what the sentence below does. */}
-      {workspace.problem === null || !workspace.localKey ? null : (
+      {workspace.problem === null || !workspace.localKey || others ? null : (
         <p className="text-destructive">{reasonText(workspace.problem)}</p>
       )}
       {workspace.localKey ? null : (
@@ -573,6 +575,14 @@ function WorkspaceCard({
           <T>Opened from another computer or another LibraOS Engine. Manage it from there.</T>
         </p>
       )}
+      {others ? (
+        <p className="text-muted-foreground">
+          <T>
+            It belongs to another LibraOS account, <Var>{workspace.connectedWith?.email}</Var>. Sign
+            in to that account to use it.
+          </T>
+        </p>
+      ) : null}
       {workspace.openedBy === "agent" ? (
         <p className="text-muted-foreground">
           <T>Opened by an AI session.</T>
@@ -593,7 +603,7 @@ function WorkspaceCard({
         />
       ) : (
         <>
-          {workspace.localKey ? (
+          {workspace.localKey && !others ? (
             <AgentdSavedWorkspaceMachine
               environmentId={environmentId}
               name={workspace.name}

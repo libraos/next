@@ -173,6 +173,19 @@ gateway is ready, the line above the message box says it is being set up, and yo
 it is. If LibraOS Engine is set to another gateway, nothing is opened there and your message stays in
 the box.
 
+### When you switch accounts
+
+A cloud workspace belongs to the account that opened it. After you sign in as someone else, or switch
+to another team, **Cloud** uses a workspace of the account you are in now, and opens one when there is
+none. If the name `cloud` is taken on this computer, the new one is `cloud-2`. Nothing of the other
+account is woken, changed or removed.
+
+After you sign out or switch, Next disconnects from the other account's workspace. Its chats stay in
+the list as offline, and what was running there goes on. Open such a chat and Next says which account
+to sign in to. Once you do, the workspace is connected again and its chats go on. A workspace on a
+gateway whose key you entered yourself stays connected, because it goes by that key and not by your
+LibraOS account.
+
 If your workspaces aren't on a company gateway, you set the limits yourself: the first time you pick
 **Cloud**, Next shows what the workspace costs an hour while it runs, that models are billed
 separately, and the daily and monthly limits ($2 and $20 unless you change them). On a gateway of

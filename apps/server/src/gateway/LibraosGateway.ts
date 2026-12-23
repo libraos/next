@@ -197,6 +197,11 @@ export class LibraosGateway extends Context.Service<
      * closed because the key before it ended: they are to be opened again.
      */
     readonly closedWorkspaces: Effect.Effect<ReadonlyArray<string>>;
+    /**
+     * The company gateway whose key LibraOS Engine may still hold for an account that isn't signed
+     * in here any more; null when there is none.
+     */
+    readonly companyKeyLeaving: Effect.Effect<string | null>;
     /** Asks Console for a Stripe Checkout of `usd`; the person pays in their browser. */
     readonly checkout: (usd: number) => Effect.Effect<LibraosGatewayCheckout, LibraosGatewayError>;
     /** Console's plans for the connected key's account; null when none is connected or none sold. */
@@ -2213,6 +2218,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     credits,
     workspaceGatewayKey: company.byPerson,
     closedWorkspaces: Queue.take(closedWorkspaces),
+    companyKeyLeaving: company.leaving,
     checkout,
     plans,
     planCheckout,

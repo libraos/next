@@ -24,6 +24,7 @@ import {
 import { agentdEnvironment, useAgentdWorkspaces } from "../../lib/agentdState";
 import { readEnvironment, usePrimaryEnvironmentId } from "../../state/environments";
 import { watchComposerSendEdits } from "../chat/preparingComposerImages";
+import { maySendTo, useKeptApart } from "./cloudAccounts";
 import {
   draftPlace,
   modelsKey,
@@ -123,7 +124,8 @@ export function useReplacesUnavailableBanner(machine: CloudMachine | null): bool
   const wake = useCloudWakeStore((state) =>
     machine === null ? undefined : state.wakes[machine.environmentId],
   );
-  return replacesUnavailableBanner(machine, wake);
+  const keptApart = useKeptApart(machine?.environmentId ?? null) !== null;
+  return keptApart || replacesUnavailableBanner(machine, wake);
 }
 
 export const clearWakeError = (environmentId: EnvironmentId) =>
@@ -289,21 +291,44 @@ export function queueSendOnWake(
   sendsTo: SendsTo,
   machine: CloudMachine,
 ): boolean {
+  const unpicked = unpickedDraftProject(target, selections);
+  return queueSend(target, selections, sendsTo, machine.environmentId, async () => {
+    if ((await wakeCloudMachine(machine)) !== null) return false;
+    // Its server lists the default's agent as unavailable while it loads it on startup.
+    if (unpicked !== null && ownDefaultLoads(unpicked)) await waitForOwnGateway(unpicked);
+    return maySendTo(machine.environmentId);
+  });
+}
+
+/**
+ * Send in a chat of a machine that may be another account's: it waits in the composer while
+ * LibraOS Engine is asked, and stays there when it may not go out (core#2181).
+ */
+export const queueSendOnCheck = (
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  sendsTo: SendsTo,
+  environmentId: EnvironmentId,
+): boolean => queueSend(target, selections, sendsTo, environmentId, () => maySendTo(environmentId));
+
+/** `until` says whether the Send may go out. */
+function queueSend(
+  target: ComposerThreadTarget,
+  selections: ModelSelections,
+  sendsTo: SendsTo,
+  environmentId: EnvironmentId,
+  until: () => Promise<boolean>,
+): boolean {
   const draft = useComposerDraftStore.getState().getComposerDraft(target);
   if (!composerDraftHasUserContent(draft)) return false;
   const key = composerTargetKey(target);
   dropQueuedSend(key);
   const finishWatching = watchQueuedSend(target, selections, sendsTo, () => dropQueuedSend(key));
   watching.set(key, finishWatching);
-  setKeyed("queued", key, { environmentId: machine.environmentId, back: false });
-  const unpicked = unpickedDraftProject(target, selections);
-  void wakeCloudMachine(machine).then(async (error) => {
-    // Its server lists the default's agent as unavailable while it loads it on startup.
-    if (error === null && unpicked !== null && ownDefaultLoads(unpicked))
-      await waitForOwnGateway(unpicked);
+  setKeyed("queued", key, { environmentId, back: false });
+  void until().then((ready) => {
     if (watching.get(key) !== finishWatching) return;
-    if (error === null)
-      setKeyed("queued", key, { environmentId: machine.environmentId, back: true });
+    if (ready) setKeyed("queued", key, { environmentId, back: true });
     else dropQueuedSend(key);
   });
   return true;

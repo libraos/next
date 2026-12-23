@@ -3387,6 +3387,7 @@ export default function ChatView(props: ChatViewProps) {
     changed: draftChangedWhilePreparing,
   });
   const wakeOnSend = useWakeOnSend({
+    environmentId: activeEnvironment?.environmentId ?? null,
     machine: cloudMachine,
     draftTarget: composerDraftTarget,
     selections: fanoutSelectionsAtom,

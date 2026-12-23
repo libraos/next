@@ -4244,6 +4244,27 @@ it.effect("signing out keeps a personal key saved right after the company's was 
   }),
 );
 
+it.effect(
+  "a company key Engine is too busy to drop at sign-out is said to be leaving (core#2181)",
+  () => {
+    const { engine, layer } = companySetup();
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      assert.isNull(yield* gateway.companyKeyLeaving);
+      engine.refuses = "A workspace is being opened.";
+      yield* gateway.disconnect;
+      assert.isNotNull(engine.held);
+      assert.strictEqual(yield* gateway.companyKeyLeaving, COMPANY_GATEWAY);
+      // Their own again once they are back.
+      engine.refuses = null;
+      yield* signIn();
+      assert.isNull(yield* gateway.companyKeyLeaving);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
 it.effect("signing out removes the key set here also while Engine doesn't say whose it is", () =>
   Effect.gen(function* () {
     for (const cloudOnly of [true, false]) {

@@ -41,11 +41,15 @@ export function cloudMachinesOf(
   lastUsed: ReadonlySet<string>,
   saved: (environmentId: EnvironmentId) => boolean,
   there: CloudWorkspaces | null = null,
+  /** The workspaces of another account (core#2181): never Cloud, also while Engine hasn't said. */
+  others: ReadonlySet<string> = new Set(),
 ): ReadonlyMap<EnvironmentId, CloudMachine> {
   const here = Object.entries(marks)
     .map(([id, workspace]) => [EnvironmentId.make(id), workspace] as const)
     .filter(([id]) => saved(id));
-  const at = there === null ? here : here.filter(([, workspace]) => isThere(there, workspace));
+  const at = here.filter(
+    ([, workspace]) => !others.has(workspace) && (there === null || isThere(there, workspace)),
+  );
   const named = there === null ? CLOUD_WORKSPACE_NAME : cloudWorkspaceName(there);
   const cloud =
     at.find(([, workspace]) => lastUsed.has(workspace)) ??

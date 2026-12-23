@@ -36,6 +36,7 @@ vi.mock("./cloudMachines", async () => {
     cloudMachinesAtom: Atom.make<ReadonlyMap<string, { workspace: string; cloud: boolean }>>(
       new Map(),
     ),
+    machineWorkspacesAtom: Atom.make([]),
     labelledCatalogValueAtom: environmentCatalog.catalogValueAtom,
     markCloudMachine: () => {},
     forgetCloudMachine: () => {},
