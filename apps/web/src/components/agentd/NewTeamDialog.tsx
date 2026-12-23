@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { useAmountsHidden } from "./amounts";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 
 // While the checkout is open in the browser, the list is read again this often and on focus.
@@ -53,7 +54,10 @@ export function NewTeamDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<{ accountId: string; name: string } | null>(null);
-  const price = plans.data?.plans.find((plan) => plan.id === "team")?.priceUsd ?? null;
+  const amountsHidden = useAmountsHidden();
+  const price = amountsHidden
+    ? null
+    : (plans.data?.plans.find((plan) => plan.id === "team")?.priceUsd ?? null);
   const priceLine =
     price === null
       ? gt`Team plan, billed monthly; you don't use a seat.`

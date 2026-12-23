@@ -39,8 +39,9 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { vcsEnvironment } from "~/state/vcs";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { InstallGitHubAppButton, isLibraosJobApi } from "./GitHubAppInstall";
-import { CloudCostLines } from "./CloudTaskCost";
+import { CloudCostLines, TaskCapLine } from "./CloudTaskCost";
 import { BuyLibraosCreditsButton } from "./LibraosCredits";
 import { followCloudKeyFiles } from "./PendingCloudKeyFiles";
 import { CloudAllowancePrompt, TaskPlacement } from "./TaskRouting";
@@ -368,6 +369,7 @@ export function useTaskPlan({
       !(readiness.missing === "sign-in" && readiness.worker === null));
   const readinessProblem = readinessBlocks ? readinessText.reason : null;
 
+  const amountsHidden = useAmountsHidden();
   const money = (amount: number) =>
     new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(amount);
   const branchReason = (problem: ReturnType<typeof taskBranchProblem>) => {
@@ -528,7 +530,8 @@ export function useTaskPlan({
   const toCloud = autoCloud !== null || pushCost !== null;
   const sentBudget = toCloud ? autoSentBudget : validation.input.budget;
   const sentDollars = toCloud || validation.budget === null ? budgetDollarCap(sentBudget) : null;
-  const sentMinutes = budgetMinutes(sentBudget);
+  const sentMinutes =
+    cloud.enabled || cloud.waiting ? Number(cloud.minutes) || null : budgetMinutes(sentBudget);
   // Still asked for the cloud while its probe is unanswered: the cap is the cloud's, not the local one.
   const capText =
     cloud.enabled || cloud.waiting
@@ -537,7 +540,7 @@ export function useTaskPlan({
         ? null
         : money(sentDollars);
   const budgetPart =
-    capText !== null
+    capText !== null && !amountsHidden
       ? gt`budget up to ${{ cap: capText }}`
       : sentMinutes !== null
         ? gt`time limit ${{ minutes: sentMinutes }} min`
@@ -583,7 +586,7 @@ export function useTaskPlan({
   // Push and run in cloud's cost lines sit beside its button; the local estimate isn't theirs, nor
   // a workspace's, whose summary names its budget.
   const estimateLine =
-    cloudCost !== null || pushCost !== null || inWorkspace !== null
+    cloudCost !== null || pushCost !== null || inWorkspace !== null || amountsHidden
       ? null
       : capText === null
         ? dollarBudgets === false
@@ -803,6 +806,8 @@ export function useTaskPlan({
     checkingPlacement: cloud.checkingPlacement,
     summary,
     estimateLine,
+    /** A team member sees no amount, only that the dollars in the budget stop the task. */
+    capHidden: amountsHidden && pushCost === null && capText !== null,
     cloudCost,
     whereLine,
     autoBudget: autoTaskBudget("", defaultBudget),
@@ -888,6 +893,7 @@ export function TaskPlanSummary({
     ReturnType<typeof useTaskPlan>,
     | "summary"
     | "estimateLine"
+    | "capHidden"
     | "cloudCost"
     | "whereLine"
     | "problem"
@@ -945,6 +951,8 @@ export function TaskPlanSummary({
         <CloudCostLines cap={plan.cloudCost.cap} estimate={plan.cloudCost.estimate} />
       ) : plan.estimateLine !== null ? (
         <p className="text-muted-foreground text-xs">{plan.estimateLine}</p>
+      ) : plan.capHidden ? (
+        <TaskCapLine />
       ) : null}
       {plan.whereLine !== null ? (
         <p className="wrap-anywhere text-muted-foreground text-xs">{plan.whereLine}</p>

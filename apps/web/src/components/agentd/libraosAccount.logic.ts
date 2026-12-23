@@ -9,6 +9,7 @@ import {
   type LibraosGatewayPlans,
   type LibraosGatewayStatus,
   type LibraosTeamAccount,
+  type LibraosTeamRole,
   type ServerProvider,
 } from "@t3tools/contracts";
 
@@ -132,6 +133,22 @@ export function libraosSignedInAs(
   const member = libraosMemberCredits(credits);
   if (member !== null) return { kind: "member", email, owner: libraosTeamOwner(member.admin) };
   return { kind: "owner", email, workspace: libraosWorkspace(account) };
+}
+
+/**
+ * Whether the connected account is a team member's, who sees no money amount; undefined while
+ * LibraOS hasn't said. Undefined `credits` or `role`: not read, or the read failed; null: LibraOS
+ * gives none. A Viewer's key gets a member's balance answer, so only the role tells them apart.
+ */
+export function isLibraosTeamMember(
+  credits: LibraosGatewayCredits | null | undefined,
+  role: LibraosTeamRole | null | undefined,
+): boolean | undefined {
+  // A role read earlier can be behind the balance: by itself it only ever hides.
+  if (credits === undefined) return role === "member" ? true : undefined;
+  if (credits === null) return role == null ? undefined : role === "member";
+  if (libraosMemberCredits(credits) === null) return false;
+  return role === undefined ? undefined : role !== "viewer";
 }
 
 /** The sign-in's workspace name; null when there is none or it only repeats the email. */

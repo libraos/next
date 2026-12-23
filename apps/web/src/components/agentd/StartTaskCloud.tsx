@@ -43,6 +43,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { useAmountsHidden } from "./amounts";
 import { ClaudeTokenPaste, CodexSignInUse } from "./CloudPlanSetup";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudGitHubAccess, useCloudGitHubAccess } from "./CloudGitHubAccess";
@@ -168,6 +169,7 @@ export function useStartTaskCloud(
     true,
   );
   const setup = requested ? (billing.data ?? availability.data) : availability.data;
+  const amountsHidden = useAmountsHidden();
   const [chosenAccess, setModelAccess] = useState<CloudModelChoice | null>(null);
   const [enteredDollars, setDollars] = useState<string | null>(null);
   const [enteredMinutes, setMinutes] = useState<string | null>(null);
@@ -227,7 +229,8 @@ export function useStartTaskCloud(
   const filled = autoBudget({
     estimate,
     defaultMinutes: budgetMinutes(setup?.defaultBudget),
-    balanceUsd: setup?.balanceUsd ?? null,
+    // The balance would show as the cap it lowers.
+    balanceUsd: amountsHidden ? null : (setup?.balanceUsd ?? null),
     fallback: workerDefaults.budget,
   });
   const dollars = enteredDollars ?? budgetDollars(filled.dollars);
@@ -671,6 +674,7 @@ export function StartTaskCloud({
   const gt = useGT();
   const locale = useLocale();
   const id = useId();
+  const amountsHidden = useAmountsHidden();
   const { setup, modelAccess } = cloud;
   if (cloud.unreachable) {
     return (
@@ -763,7 +767,7 @@ export function StartTaskCloud({
       </div>
     );
   const balance =
-    setup.balanceUsd === null
+    setup.balanceUsd === null || amountsHidden
       ? null
       : new Intl.NumberFormat(locale, {
           style: "currency",
@@ -917,7 +921,7 @@ export function StartTaskCloud({
                 Available LibraOS credit: <Var>{balance}</Var>
               </T>
             </p>
-          ) : setup.balanceText ? (
+          ) : setup.balanceText && !amountsHidden ? (
             <p className="whitespace-pre-wrap break-words text-xs">{setup.balanceText}</p>
           ) : setup.problem === "setup" ? (
             <div className="space-y-2">
@@ -951,7 +955,7 @@ export function StartTaskCloud({
             <p role="alert" className="text-xs">
               <T>There is not enough LibraOS credit.</T>
             </p>
-          ) : (
+          ) : amountsHidden ? null : (
             <p className="text-xs text-muted-foreground">
               <T>LibraOS balance unavailable.</T>
             </p>

@@ -16,6 +16,7 @@ import { cn } from "../../lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { useAmountsHidden } from "./amounts";
 import { libraosPlansList } from "./libraosAccount.logic";
 import { ExternalLink } from "./LibraosCredits";
 import { libraosConsoleUrl } from "./libraosConsole";
@@ -44,8 +45,9 @@ export function LibraosPlansPanel({
   const subscribing = useSubscribeLibraosPlan(plans.environmentId);
   const list = libraosPlansList(plans);
   const missingScope = useMissingUsageScopeLine();
+  const amountsHidden = useAmountsHidden();
 
-  if (libraosMemberCredits(credits.data) !== null) return null;
+  if (amountsHidden || libraosMemberCredits(credits.data) !== null) return null;
   if (credits.missingScope) return null;
   if (plans.missingScope) {
     return (
@@ -242,7 +244,9 @@ export function LibraosPlansUsageSection() {
   const gt = useGT();
   const plans = useLibraosPlans();
   const credits = useLibraosCredits();
+  const amountsHidden = useAmountsHidden();
   if (
+    amountsHidden ||
     !plans.connected ||
     credits.missingScope ||
     libraosMemberCredits(credits.data) !== null ||

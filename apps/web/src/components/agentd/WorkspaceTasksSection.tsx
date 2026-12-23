@@ -11,6 +11,7 @@ import { useEffect, useId, useState } from "react";
 
 import { useAgentdWorkspaceTask, useAgentdWorkspaceTasks } from "../../lib/agentdState";
 import { Badge } from "../ui/badge";
+import { useAmountsHidden } from "./amounts";
 import { TaskBranch } from "./BackgroundTaskCard";
 import { WorkspaceError } from "./AgentdWorkspaceAccess";
 import {
@@ -206,8 +207,9 @@ function TaskFacts({ task, row }: { readonly task: AgentdTask; readonly row: Age
   const gt = useGT();
   const resolve = useMessages();
   const locale = useLocale();
+  const amountsHidden = useAmountsHidden();
   const cost =
-    task.costUsd === null
+    task.costUsd === null || amountsHidden
       ? null
       : new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(task.costUsd);
   const outcome = task.verdict === null ? null : checkOutcome(task.verdict);

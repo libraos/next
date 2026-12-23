@@ -29,6 +29,7 @@ import {
   useState,
 } from "react";
 
+import { useAmountsHidden } from "../agentd/amounts";
 import { ensureLocalApi } from "../../localApi";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
@@ -604,6 +605,7 @@ function PoolBar({
 }) {
   const restores = new Map(pool.resets.map((reset) => [reset.member.account.key, reset]));
   const gt = useGT();
+  const amountsHidden = useAmountsHidden();
   return (
     <div className="@container/pool min-w-0">
       <div
@@ -633,7 +635,7 @@ function PoolBar({
                 account={member.account}
                 className="hidden min-w-0 truncate @2xl/pool:inline-flex"
               />
-              {gt`$0 cap`}
+              {amountsHidden ? gt`No extra usage` : gt`$0 cap`}
             </div>
           ) : null,
         )}
@@ -764,8 +766,9 @@ function ExternalUsageInfo({ link }: { readonly link: ExternalUsageLink }) {
 function CreditLine({ accounts }: { readonly accounts: readonly LimitAccount[] }) {
   const locale = useLocale();
   const gt = useGT();
+  const amountsHidden = useAmountsHidden();
   const credit = accounts.find((account) => account.creditUsd != null)?.creditUsd;
-  if (credit == null) return null;
+  if (credit == null || amountsHidden) return null;
   return (
     <p className="text-sm text-muted-foreground tabular-nums">
       {gt`${{

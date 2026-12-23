@@ -8,6 +8,7 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { useAmountsHidden } from "./amounts";
 import { formatCreditsUsd } from "./libraosCredits.logic";
 import {
   showsTeamSpend,
@@ -38,6 +39,7 @@ export function TeamsAllTeams({
   const locale = useLocale();
   const words = useLibraosTeamWords();
   const summary = useLibraosTeamsSummary(environmentId);
+  const amountsHidden = useAmountsHidden();
   const { canSwitch, switching, switchTo } = useSwitchLibraosTeam(environmentId);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<TeamSort>("attention");
@@ -56,7 +58,7 @@ export function TeamsAllTeams({
   }
   const controls = data.rows.length >= TEAM_SEARCH_FROM;
   const rows = sortTeamRows(data.rows, controls ? sort : "attention", controls ? query : "");
-  const spend = data.rows.some(showsTeamSpend);
+  const spend = !amountsHidden && data.rows.some(showsTeamSpend);
   const teams = data.totals.teams;
   const sorts: ReadonlyArray<{ readonly value: TeamSort; readonly label: string }> = [
     { value: "attention", label: gt`Needs attention first` },

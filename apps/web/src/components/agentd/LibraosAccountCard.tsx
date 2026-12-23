@@ -23,6 +23,7 @@ import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
+import { useAmountsHidden } from "./amounts";
 import { LibraosCompanyGatewayLine } from "./LibraosCompanyGatewayLine";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { formatCreditsUsd } from "./libraosCredits.logic";
@@ -55,6 +56,7 @@ export function LibraosAccountCard({
   const searchableSetting = useSearchableSetting();
   const gateway = useLibraosGateway(environmentId);
   const credits = useLibraosCredits(environmentId);
+  const amountsHidden = useAmountsHidden();
   const plans = useLibraosPlans(environmentId);
   const signIn = useLibraosSignIn(environmentId);
   const member = useLibraosMemberLines(credits.data);
@@ -163,7 +165,7 @@ export function LibraosAccountCard({
       const parts = [
         balance.kind === "usedUp"
           ? gt`Credits used up. Buy credits to use LibraOS Gateway.`
-          : balance.kind === "low" || balance.kind === "ok"
+          : (balance.kind === "low" || balance.kind === "ok") && !amountsHidden
             ? gt`${{ available: formatCreditsUsd(balance.credits.availableUsd, locale) }} available`
             : balance.kind === "reading"
               ? gt`Reading balance…`

@@ -44,6 +44,7 @@ import {
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
 import { render } from "../../../test/render";
+import { AmountsKeeper } from "./amounts";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { ThreadTaskCard } from "./ThreadTaskCard";
 
@@ -1021,6 +1022,7 @@ const taskAnswers = () => {
 const taskCard = () =>
   render(
     <RegistryProvider>
+      <AmountsKeeper />
       <ThreadTaskCard
         threadRef={{ environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("task-card-thread") }}
         offer={{ id: TASK, placement: "local" }}
