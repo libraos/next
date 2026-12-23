@@ -131,13 +131,20 @@ export function companyKeyOf(status: number, body: unknown): CompanyKeySaid | nu
   return { workspaceLimits: { perDay, perMonth } };
 }
 
-/** The balance with where the person's key for its company gateway stands here. */
+/** Where the person's key for its company gateway stands here; `origin`, the gateway it is for. */
+export type CompanySetUp = Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits"> & {
+  readonly origin?: string;
+};
+
+/** The balance with that. It names the key's own gateway, which a chat is only sent to. */
 export function withCompanySetUp(
   credits: LibraosGatewayCredits | null,
-  added: Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits">,
+  { origin, ...added }: CompanySetUp,
 ): LibraosGatewayCredits | null {
   if (credits?.gateway === undefined) return credits;
-  const gateway = { ...credits.gateway, ...added };
+  const { url } = credits.gateway;
+  const named = origin === undefined || (url !== null && gatewayOriginOf(url) === origin);
+  const gateway = { ...credits.gateway, ...added, ...(named ? {} : { url: origin }) };
   return "member" in credits ? { ...credits, gateway } : { ...credits, gateway };
 }
 

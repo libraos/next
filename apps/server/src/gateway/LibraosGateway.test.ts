@@ -4588,3 +4588,201 @@ it.effect("a start sets the company gateway's key again when Engine no longer ho
     assert.strictEqual(engine.held?.["url"], COMPANY_GATEWAY);
   }).pipe(Effect.scoped, Effect.provide(layer));
 });
+
+const PERSONAL = { url: "https://personal.example.com", key: "personal" };
+
+it.effect(
+  "a gateway the person sets in Engine later is not called the company's (core#2165)",
+  () => {
+    const { engine, layer } = companySetup();
+    return Effect.gen(function* () {
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      yield* engine.bridge.workspaceGatewayKey({ action: "set", ...PERSONAL });
+      assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+      assert.deepStrictEqual(engine.held, PERSONAL);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a balance that names the company gateway says Enterprise when the plans can't be read (core#2165)",
+  () => {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const { layer } = setup({
+      engine,
+      company: console.gateway,
+      teams: (path, method, body) =>
+        path === "/v1/plans"
+          ? Response.json({ error: "unavailable" }, { status: 503 })
+          : console.answer(path, method, body),
+    });
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      console.creditsFail = true;
+      yield* signIn();
+      const unread = yield* gateway.status;
+      assert.deepInclude(unread, { enterprise: false, enterpriseUnread: true });
+      console.creditsFail = false;
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      const status = yield* gateway.status;
+      assert.isTrue(status.enterprise);
+      assert.isUndefined(status.enterpriseUnread);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a key that ended is replaced as soon as Engine answers again (core#2165)", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const company = yield* companyKey(console, engine);
+    yield* company.see;
+    yield* console.pass(25);
+    engine.installed = false;
+    yield* company.look;
+    engine.installed = true;
+    yield* company.look;
+    assert.strictEqual(yield* company.stands, "here");
+    assert.deepStrictEqual(company.asked, ["new", "101", "new"]);
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect(
+  "what Engine was too busy for is tried again in seconds, then once a minute (core#2165)",
+  () =>
+    Effect.gen(function* () {
+      const [console, engine] = [companyConsole(), engineGateway()];
+      const company = yield* companyKey(console, engine);
+      const dueAfter = Effect.fn(function* (seconds: number) {
+        const next = yield* Effect.forkChild(company.nextLook);
+        yield* TestClock.adjust((seconds - 1) * 1_000);
+        assert.isUndefined(next.pollUnsafe());
+        yield* TestClock.adjust("1 second");
+        yield* Fiber.join(next);
+      });
+      engine.refuses = "Busy.";
+      yield* company.see;
+      for (const seconds of [5, 10, 20, 40, 60, 60]) {
+        yield* dueAfter(seconds);
+        yield* company.look;
+      }
+      // The same key each time: asking for another would only end it.
+      assert.deepStrictEqual(company.asked, ["new"]);
+      engine.refuses = null;
+      yield* dueAfter(60);
+      yield* company.look;
+      assert.strictEqual(yield* company.stands, "here");
+      yield* dueAfter(60);
+    }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a key Console ended for good is removed though Engine was busy then (core#2165)", () =>
+  Effect.gen(function* () {
+    const [console, engine] = [companyConsole(), engineGateway()];
+    const company = yield* companyKey(console, engine);
+    yield* company.see;
+    yield* console.pass(13);
+    console.refuses = { status: 403, error: "gateway_account_disabled" };
+    engine.refuses = "Busy.";
+    yield* company.look;
+    assert.isNotNull(engine.held);
+    engine.refuses = null;
+    console.refuses = { status: 503, error: "gateway_unavailable" };
+    yield* company.look;
+    assert.isNull(engine.held);
+    assert.isUndefined(yield* company.stands);
+  }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect(
+  "an answer without a gateway, read while its key is being set, still counts (core#2165)",
+  () =>
+    Effect.gen(function* () {
+      const [console, engine] = [companyConsole(), engineGateway()];
+      const company = yield* companyKey(console, engine);
+      engine.beforeSet = company.hear({ said: "none", revision: 1 });
+      yield* company.see;
+      assert.deepStrictEqual(engine.told, [`set ${COMPANY_GATEWAY}`, "clear"]);
+      assert.isNull(engine.held);
+    }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect(
+  "a gateway removed in Settings stays removed when LibraOS couldn't be asked then (core#2165)",
+  () => {
+    const { console, engine, layer } = companySetup(engineGateway(PERSONAL));
+    console.creditsFail = true;
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      yield* Effect.exit(companyGateway);
+      yield* gateway.workspaceGatewayKey({ action: "clear" });
+      console.creditsFail = false;
+      assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+      assert.isNull(engine.held);
+      // Until they sign in again.
+      yield* gateway.disconnect;
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a gateway removed in Settings stays removed through a change made on another team (core#2165)",
+  () => {
+    const { engine, layer } = companySetup();
+    return Effect.gen(function* () {
+      const gateway = yield* LibraosGateway.LibraosGateway;
+      yield* signIn();
+      assert.deepStrictEqual(yield* companyGateway, HERE);
+      yield* gateway.workspaceGatewayKey({ action: "clear" });
+      yield* gateway.switchTeam("acc_other");
+      yield* companyGateway;
+      yield* gateway.workspaceGatewayKey({ action: "set", ...PERSONAL });
+      yield* gateway.workspaceGatewayKey({ action: "clear" });
+      yield* gateway.switchTeam("tenant-acme");
+      assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+      assert.isNull(engine.held);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect(
+  "a key Engine never took is not used once the person was off the gateway (core#2165)",
+  () =>
+    Effect.gen(function* () {
+      const [console, engine] = [companyConsole(), engineGateway()];
+      const company = yield* companyKey(console, engine);
+      engine.refuses = "Busy.";
+      yield* company.see;
+      engine.refuses = null;
+      yield* company.follow({ said: "none", revision: 1 });
+      yield* company.see;
+      assert.deepStrictEqual(company.asked, ["new", "new"]);
+      assert.strictEqual(engine.held?.key, `${COMPANY_KEY}_102`);
+    }).pipe(Effect.provide(companyKeyLayer)),
+);
+
+it.effect("a workspace the gateway closes just after the new key is named too (core#2165)", () => {
+  const { console, layer } = companySetup();
+  console.workspaces = [{ name: "early", state: "saved", saved_reason: "entitlement_closed" }];
+  return Effect.gen(function* () {
+    const gateway = yield* LibraosGateway.LibraosGateway;
+    yield* signIn();
+    assert.deepStrictEqual(yield* gateway.closedWorkspaces, ["early"]);
+    console.workspaces.push({ name: "late", state: "saved", saved_reason: "entitlement_closed" });
+    const more = yield* Effect.forkChild(
+      gateway.closedWorkspaces.pipe(Effect.timeoutOption("5 minutes")),
+    );
+    yield* TestClock.adjust("5 minutes");
+    assert.deepStrictEqual(Option.getOrNull(yield* Fiber.join(more)), ["late"]);
+    // Asked for a bounded time only.
+    console.workspaces.push({ name: "later", state: "saved", saved_reason: "entitlement_closed" });
+    const none = yield* Effect.forkChild(
+      gateway.closedWorkspaces.pipe(Effect.timeoutOption("5 minutes")),
+    );
+    yield* TestClock.adjust("6 minutes");
+    assert.isTrue(Option.isNone(yield* Fiber.join(none)));
+  }).pipe(Effect.provide(layer));
+});

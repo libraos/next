@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import type { AgentdWorkspace, AgentdWorkspaceActionResult } from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
@@ -56,5 +57,35 @@ it.effect("only the workspaces the gateway closed are opened again, and a busy o
     busy = false;
     yield* TestClock.adjust("5 minutes");
     assert.deepStrictEqual(woken, ["wake cloud", "wake cloud"]);
+  }).pipe(Effect.scoped),
+);
+
+it.effect("one Engine still lists as running is opened once it lists it as saved (core#2165)", () =>
+  Effect.gen(function* () {
+    const closed = yield* Queue.unbounded<ReadonlyArray<string>>();
+    const woken: Array<string> = [];
+    const next = yield* Deferred.make<void>();
+    let state: AgentdWorkspace["state"] = "running";
+    yield* keepOpen(Queue.take(closed), {
+      list: () =>
+        Effect.succeed({
+          state: "listed",
+          workspaces: [workspace("late", { state }), workspace("next")],
+        }),
+      act: ({ name }) =>
+        Effect.sync((): AgentdWorkspaceActionResult => {
+          woken.push(name);
+          if (name === "next") Deferred.doneUnsafe(next, Effect.void);
+          return { kind: "workspace", workspace: workspace(name, { state: "running" }) };
+        }),
+    }).pipe(Effect.forkScoped);
+    yield* Queue.offer(closed, ["late"]);
+    // Another one the gateway names meanwhile doesn't wait for it.
+    yield* Queue.offer(closed, ["next"]);
+    yield* Deferred.await(next);
+    assert.deepStrictEqual(woken, ["next"]);
+    state = "saved";
+    yield* TestClock.adjust("10 minutes");
+    assert.deepStrictEqual(woken, ["next", "late"]);
   }).pipe(Effect.scoped),
 );
