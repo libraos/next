@@ -7,6 +7,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
@@ -298,10 +299,16 @@ it.live("saves once the workspace answers again, and doesn't mind one that sleep
     const world = yield* makeWorld();
     const { here, there, workspace, online } = world;
     yield* here.put("a.txt", "1");
-    const { start, until, bring } = yield* world.boot;
-    const { folderId } = yield* start;
+    const first = yield* world.boot;
+    const { folderId } = yield* first.start;
+    yield* first.stop;
     online.now = false;
+    const tried = yield* Queue.unbounded<void>();
+    online.before = async () => void Queue.offerUnsafe(tried, undefined);
+    const { until, bring } = yield* world.boot;
     // Nothing is owed, so a sleeping workspace is no news until a message is sent to it.
+    yield* Queue.takeN(tried, 3);
+    expect((yield* until(() => true)).status).toEqual({ state: "in_step" });
     const asked = yield* bring(folderId);
     expect(asked).toMatchObject({
       ready: false,
