@@ -19,6 +19,7 @@ import {
   libraosReadyAgents,
   libraosSignedInAs,
   libraosTeamOwner,
+  withoutAmounts,
 } from "./libraosAccount.logic";
 
 const reading = { data: null, error: null, isSuccess: false } as const;
@@ -207,6 +208,28 @@ describe("libraosSignedInAs", () => {
     ["neither", undefined, undefined, undefined],
   ] as const)("tells a team member, who sees no amounts, by %s", (_what, balance, role, member) => {
     expect(isLibraosTeamMember(balance, role)).toBe(member);
+  });
+
+  // Engine's, the gateway's and LibraOS's own sentences.
+  it.each([
+    ["Today's spending limit of $2.00 is reached.", "Today's spending limit is reached."],
+    [
+      "this workspace reached its spending limit of $2.00 per day ($2.01 spent this day, as the gateway metered it); it was saved. Its owner or an admin can raise the limit",
+      "this workspace reached its spending limit per day; it was saved. Its owner or an admin can raise the limit",
+    ],
+    [
+      "budget: its 60m,$5 budget is spent: its workers spent $5.02 of it",
+      "budget: its 60m budget is spent: its workers spent … of it",
+    ],
+    ["spend $5.02 reached its cap $5; stopped", "spend … reached its cap; stopped"],
+    [
+      "Your available credit (US$1,234.50) cannot cover the next hour. Add credit.",
+      "Your available credit cannot cover the next hour. Add credit.",
+    ],
+    ["2,50 € and 3 USD are left", "… and … are left"],
+    ["check exited 1 after 60m (see log)", "check exited 1 after 60m (see log)"],
+  ])("a reason without its amounts: %s", (reason, shown) => {
+    expect(withoutAmounts(reason)).toBe(shown);
   });
 
   it("says nothing for a sign-in that named no email", () => {

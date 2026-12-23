@@ -15,10 +15,12 @@ import {
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
   type LibraosPlanResetRefusal,
+  type LibraosTeamRole,
   type RunId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
@@ -42,6 +44,7 @@ import { agentdEnvironment } from "./agentdState";
 import {
   gatewayUsageQuery,
   isLibraosGatewayUsable,
+  libraosAccountKey,
   libraosGatewayAgentsChecked,
   type LibraosSignInAttempt,
   libraosSignInView,
@@ -70,11 +73,41 @@ const status = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
 
 const liveStatus = (environmentId: EnvironmentId) => status({ environmentId, input: {} });
 
-const gatewayEnterprise = Atom.family((environmentId: EnvironmentId) =>
+// Whose key is connected and whether that is an Enterprise account. Another client's switch shows
+// here only as a change of it, and what was read for the account before says nothing of this one.
+const gatewayAccount = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
-    const result = get(liveStatus(environmentId));
-    return AsyncResult.isSuccess(result) && result.value.enterprise === true;
-  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:enterprise:${environmentId}`)),
+    const now = Option.getOrNull(AsyncResult.value(get(liveStatus(environmentId))));
+    return now?.connected === true
+      ? `${now.enterprise === true}\n${libraosAccountKey(now.account)}`
+      : null;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:account:${environmentId}`)),
+);
+
+/** When the status last answered; a read under way or failed since leaves it as it was. */
+const statusReadAt = (environmentId: EnvironmentId, get: <A>(atom: Atom.Atom<A>) => A) => {
+  const result = get(liveStatus(environmentId));
+  const last = AsyncResult.isFailure(result) ? Option.getOrNull(result.previousSuccess) : result;
+  return last !== null && AsyncResult.isSuccess(last) ? last.timestamp : null;
+};
+
+interface SwitchedAccount {
+  readonly account: string;
+  readonly role: LibraosTeamRole;
+  /** The status read before the switch, which still names the account before it. */
+  readonly statusReadAt: number | null;
+}
+const lastSwitch = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make<SwitchedAccount | null>(null).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`environment-data:libraos-gateway:last-switch:${environmentId}`),
+  ),
+);
+const switchedAccount = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const last = get(lastSwitch(environmentId));
+    return last?.statusReadAt === statusReadAt(environmentId, get) ? last : null;
+  }).pipe(Atom.withLabel(`environment-data:libraos-gateway:switched-account:${environmentId}`)),
 );
 
 // Console's balance for the connected key. No timer: it is read again when the window regains
@@ -84,7 +117,7 @@ const credits = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:libraos-gateway:credits",
   tag: WS_METHODS.libraosGatewayCredits,
   staleTimeMs: 60_000,
-  refreshTrigger: ({ environmentId }) => gatewayEnterprise(environmentId),
+  refreshTrigger: ({ environmentId }) => gatewayAccount(environmentId),
 });
 
 // Console's plans, read again on focus like the balance: someone may come back from subscribing.
@@ -114,6 +147,7 @@ const teamAccounts = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, 
   label: "environment-data:libraos-gateway:team-accounts",
   tag: WS_METHODS.libraosGatewayTeamAccounts,
   staleTimeMs: 60_000,
+  refreshTrigger: ({ environmentId }) => gatewayAccount(environmentId),
 });
 const teamsSummary = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
   label: "environment-data:libraos-gateway:teams-summary",
@@ -130,6 +164,8 @@ const team = createEnvironmentRpcQueryAtomFamily(connectionAtomRuntime, {
 export const libraosGatewayQueries = {
   status: liveStatus,
   credits: (environmentId: EnvironmentId) => credits({ environmentId, input: {} }),
+  /** The account a switch here connected, until the status is read after it; else null. */
+  switchedAccount,
 };
 
 /** @public for libraosTeamsState, which reads the team atoms. */
@@ -281,7 +317,19 @@ const libraosGatewayEnvironment = {
     label: "environment-data:libraos-gateway:switch-team",
     tag: WS_METHODS.libraosGatewaySwitchTeam,
     scheduler,
-    onSettled: refreshStatus,
+    onSettled: (target, registry, exit) =>
+      Effect.sync(() => {
+        if (!Exit.isSuccess(exit)) return;
+        const { environmentId } = target;
+        const before = Option.getOrNull(AsyncResult.value(registry.get(liveStatus(environmentId))));
+        const { name, role } = exit.value.account;
+        registry.set(lastSwitch(environmentId), {
+          // As the server keeps it: the same person, on the account Console answered with.
+          account: libraosAccountKey({ email: before?.account?.email ?? "", workspace: name }),
+          role,
+          statusReadAt: statusReadAt(environmentId, (atom) => registry.get(atom)),
+        });
+      }).pipe(Effect.andThen(refreshStatus(target, registry))),
   }),
   // A dry run only prices the invite; one sent moves the Team.
   teamInvite: createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -404,9 +452,11 @@ export function useLibraosCredits(target?: EnvironmentId | null, enabled = true)
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the balance again when the window regains focus, as when someone comes back from paying in the browser
   useEffect(() => {
     if (!connected || environmentId === null) return;
-    return watchFocus(`credits:${environmentId}`, () =>
-      registry.refresh(credits({ environmentId, input: {} })),
-    );
+    return watchFocus(`credits:${environmentId}`, () => {
+      // Another client can have switched meanwhile: the balance alone wouldn't say whose it is.
+      registry.refresh(liveStatus(environmentId));
+      registry.refresh(credits({ environmentId, input: {} }));
+    });
   }, [connected, environmentId, registry]);
   return {
     environmentId,

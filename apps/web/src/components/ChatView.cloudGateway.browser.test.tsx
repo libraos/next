@@ -1303,7 +1303,22 @@ async function sendNeedingAgreement(name: string, on: "company gateway" | "Libra
     cloud.control.newOnes = "gateway";
     stack.use(await enterpriseDraft(name, { setUp: "here" }));
   } else {
+    // The person's own account, which confirms the price: one whose role isn't known sees none.
+    stack.use(
+      answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+        Effect.succeed({
+          availableUsd: 10,
+          heldUsd: 0,
+          enforced: true,
+          amountsUsd: [],
+          creditsUrl: "https://console.libraos.com/credits",
+          plan: null,
+          route: null,
+        }),
+      ),
+    );
     const router = await openApp(newDraft(`${name}-before`, HOME), stack);
+    await act(() => appAtomRegistry.refresh(libraosGatewayQueries.credits(ENVIRONMENT_ID)));
     stack.use(desktopApp());
     const draftId = newDraft(name);
     await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));

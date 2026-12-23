@@ -151,6 +151,23 @@ export function isLibraosTeamMember(
   return role === undefined ? undefined : role !== "viewer";
 }
 
+const NUMBER = String.raw`\d+(?:[.,]\d+)*(?:e-?\d+)?`;
+const AMOUNT = String.raw`(?:(?:(?:US)?[$€£]|\bUSD)\s?${NUMBER}|${NUMBER}\s?(?:[€£]|\$(?!\w)|USD\b))`;
+const LIMIT = "limit|cap|budget";
+// "($1.90 spent this day)", "its $2 budget" and "a limit of $2": the sentence stands without them.
+const SPARE_AMOUNT = new RegExp(
+  String.raw`\s*\([^()]*${AMOUNT}[^()]*\)|[\s,]${AMOUNT}(?=\s+(?:${LIMIT})\b)|\b(${LIMIT})(?:\s+of)?\s+${AMOUNT}`,
+  "gi",
+);
+const ANY_AMOUNT = new RegExp(AMOUNT, "gi");
+
+/**
+ * A reason in LibraOS Engine's, a gateway's or LibraOS's own words without its amounts: "Today's
+ * spending limit of $2.00 is reached." still says that the limit is reached, and what to do next.
+ */
+export const withoutAmounts = (reason: string): string =>
+  reason.replace(SPARE_AMOUNT, "$1").replace(ANY_AMOUNT, "…");
+
 /** The sign-in's workspace name; null when there is none or it only repeats the email. */
 export function libraosWorkspace(account: LibraosGatewayAccount | null): string | null {
   const workspace = account?.workspace.trim() ?? "";

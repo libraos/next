@@ -25,6 +25,7 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { useReasonText } from "./amounts";
 import { BlockedTaskStart } from "./BlockedTaskStart";
 import { ProviderRefusedStart, providerRefusalOf } from "./ProviderRefusedStart";
 import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
@@ -50,6 +51,7 @@ export function StartQueuedTaskMenu({
   const canStart = useAtomValue(agentdEnvironment.retryStart.permissionAtom(environmentId));
   const { retryStart } = useAgentdCommands();
   const [pending, setPending] = useState(false);
+  const reasonText = useReasonText();
   const [error, setError] = useState<string | null>(null);
   const [conflict, setConflict] = useState<{
     worker: AgentdWorkerTool;
@@ -162,7 +164,9 @@ export function StartQueuedTaskMenu({
             <AlertDialogTitle>
               <T>Couldn&apos;t start task</T>
             </AlertDialogTitle>
-            {error === null ? null : <AlertDialogDescription>{error}</AlertDialogDescription>}
+            {error === null ? null : (
+              <AlertDialogDescription>{reasonText(error)}</AlertDialogDescription>
+            )}
             {providerRefused === null ? null : (
               <ProviderRefusedStart
                 environmentId={environmentId}

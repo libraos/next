@@ -1,5 +1,6 @@
 import {
   isLibraosGatewayInstanceId,
+  type LibraosGatewayAccount,
   type LibraosGatewaySignIn,
   type LibraosGatewayStatus,
   type ServerProvider,
@@ -17,6 +18,10 @@ export function gatewayUsageQuery<A, E>(query: EnvironmentQueryView<A, E>) {
   // A failed query can carry the last successful read, possibly from a different key.
   return { ...query, missingScope, data: missingScope ? null : query.data };
 }
+
+/** Whose key is connected, as one text to compare; null is a pasted key, whose account nobody told. */
+export const libraosAccountKey = (account: LibraosGatewayAccount | null): string =>
+  account === null ? "api-key" : `${account.email.toLowerCase()}\n${account.workspace}`;
 
 /** A key the Gateway refuses cannot pay for a worker, though it is still stored. */
 export function isLibraosGatewayUsable(

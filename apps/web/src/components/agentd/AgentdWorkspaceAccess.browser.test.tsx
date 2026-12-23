@@ -45,7 +45,11 @@ vi.mock(import("~/lib/libraosGatewayState"), async (original) => ({
 vi.mock("./cloudGateway", () => ({ CloudGatewayKeeper: () => null }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => fake.run }));
 vi.mock("~/connection/onboarding", () => ({ connectPairing: {} }));
-vi.mock("~/connection/catalog", () => ({ environmentCatalog: { removeRoute: {} } }));
+vi.mock("~/connection/catalog", async () => {
+  const { Atom } = await import("effect/reactivity");
+  const catalogValueAtom = Atom.make({ entries: new Map() });
+  return { environmentCatalog: { removeRoute: {}, catalogValueAtom } };
+});
 vi.mock("~/state/environments", () => ({
   usePrimaryEnvironmentId: () => fake.primary,
   useEnvironment: (id: string | null) => {

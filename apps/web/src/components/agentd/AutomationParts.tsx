@@ -22,6 +22,8 @@ import { useState } from "react";
 import { agentdEnvironment } from "~/lib/agentdState";
 import { observeResize } from "~/lib/observeResize";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { useAmountsHidden } from "./amounts";
+import { budgetWithoutDollars } from "./startTask.logic";
 
 /** When an automation runs: the cron in words at its own zone, and its next times here. */
 export function AutomationWhen({
@@ -72,16 +74,30 @@ export function AutomationWhere({
   );
 }
 
-/** The rest of what Enable approves, each under Engine's own name: a precheck is a shell command. */
+function withoutDollars(field: AgentdScheduleField): ReadonlyArray<AgentdScheduleField> {
+  if (field.key === "max_spend" || field.key === "spend_window") return [];
+  if (field.key !== "budget") return [field];
+  const value = budgetWithoutDollars(field.value);
+  return value === null ? [] : [{ key: field.key, value }];
+}
+
+/**
+ * The rest of what Enable approves, each under Engine's own name: a precheck is a shell command.
+ * `whole` beside Enable: only what a team member approves names its dollars to them.
+ */
 export function AutomationDefinition({
   fields,
+  whole,
 }: {
   readonly fields: ReadonlyArray<AgentdScheduleField> | null | undefined;
+  readonly whole: boolean;
 }) {
-  if (!fields || fields.length === 0) return null;
+  const amountsHidden = useAmountsHidden() && !whole;
+  const shown = amountsHidden ? fields?.flatMap(withoutDollars) : fields;
+  if (!shown || shown.length === 0) return null;
   return (
     <dl className="space-y-0.5" data-automation-definition="">
-      {fields.map((field) => (
+      {shown.map((field) => (
         <div key={field.key} className="flex min-w-0 gap-1.5">
           <dt className="shrink-0 font-mono text-muted-foreground">{field.key}:</dt>
           <dd className="min-w-0 wrap-anywhere whitespace-pre-wrap font-mono">{field.value}</dd>

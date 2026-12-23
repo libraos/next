@@ -10,6 +10,7 @@ import { usePrimaryEnvironmentId } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { useReasonText } from "./amounts";
 import { CloudAgreement } from "./CloudAgreement";
 import {
   acceptAgreement,
@@ -48,6 +49,7 @@ export function useRunOnSend(input: {
 } {
   const { draftId, project, selections, sendsTo, ready, send, changed } = input;
   const gt = useGT();
+  const reasonText = useReasonText();
   const engine = usePrimaryEnvironmentId();
   const pending = useRunOnTarget(draftId).sendsTo;
   const progress = useRunOnStore((state) => (draftId === null ? NONE : state.progress[draftId]));
@@ -131,7 +133,7 @@ export function useRunOnSend(input: {
       title: <span aria-live="polite">{stepTitle(progress, cloud, gt)}</span>,
       ...(failed
         ? {
-            description: `${failed} ${
+            description: `${reasonText(failed)} ${
               cloud
                 ? gt`Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.`
                 : gt`Your message wasn’t sent. Choose Retry, then press Send again once the project is there.`
