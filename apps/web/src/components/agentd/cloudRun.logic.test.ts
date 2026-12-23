@@ -21,6 +21,7 @@ import {
   ensureRunOnTarget,
   githubRepositoryOf,
   lastUsedThere,
+  offersCloud,
   pickCloudWorkspace,
   placeProject,
   withLastUsed,
@@ -161,10 +162,8 @@ describe("where new workspaces open", () => {
 });
 
 describe("LibraOS Engine's agreement", () => {
-  const defaults = (
-    agreementAccepted: boolean,
-    reason: Extract<AgentdWorkspaceDefaults, { state: "read" }>["reason"],
-  ): AgentdWorkspaceDefaults => ({
+  type ReadDefaults = Extract<AgentdWorkspaceDefaults, { state: "read" }>;
+  const defaults = (agreementAccepted: boolean, reason: ReadDefaults["reason"]): ReadDefaults => ({
     state: "read",
     provider: "cloud",
     credential: "account",
@@ -187,6 +186,18 @@ describe("LibraOS Engine's agreement", () => {
     // An Engine that opens without an acceptance still says none is recorded.
     expect(agreementNeeded(defaults(false, null))).toBe(false);
     expect(agreementNeeded({ state: "unsupported" })).toBe(false);
+  });
+
+  it("leaves Cloud on offer only when nothing else stops an open", () => {
+    const needed = defaults(false, "eula_not_accepted");
+    expect(offersCloud(needed)).toBe(true);
+    expect(offersCloud({ ...needed, availableUsd: 5 })).toBe(true);
+    // Engine gives the agreement as its one reason though these stop it too.
+    expect(offersCloud({ ...needed, credential: "none" })).toBe(false);
+    expect(offersCloud({ ...needed, availableUsd: 0 })).toBe(false);
+    expect(offersCloud(defaults(true, null))).toBe(true);
+    expect(offersCloud(defaults(true, "budget_exceeded"))).toBe(false);
+    expect(offersCloud({ state: "unsupported" })).toBe(false);
   });
 
   it("is asked for before anything is opened, and accepting goes on once", async () => {

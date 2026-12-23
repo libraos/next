@@ -102,6 +102,17 @@ export interface CloudWorkspaces {
 export const agreementNeeded = (defaults: AgentdWorkspaceDefaults): boolean =>
   defaults.state === "read" && defaults.reason === "eula_not_accepted";
 
+/**
+ * Whether Run on offers Cloud with no workspace yet: Engine can open one, or could once the Send
+ * had its agreement accepted. Engine names one reason only, so what else stops it is read apart.
+ */
+export const offersCloud = (defaults: AgentdWorkspaceDefaults): boolean =>
+  defaults.state === "read" &&
+  (defaults.canOpen ||
+    (agreementNeeded(defaults) &&
+      defaults.credential !== "none" &&
+      (defaults.availableUsd === null || defaults.availableUsd > 0)));
+
 /** Engine refused an open for its agreement, as when its defaults named another reason first. */
 export class AgreementNeededError extends Schema.TaggedError<AgreementNeededError>()(
   "AgreementNeededError",

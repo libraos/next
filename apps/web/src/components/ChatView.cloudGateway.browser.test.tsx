@@ -1210,6 +1210,20 @@ it("an Enterprise account on no company gateway sends from this computer, as bef
   expect(cloud.actions).toEqual([]);
 });
 
+/** As a person's first choice of Cloud: from the menu, then its price and limits. */
+async function chooseCloudInRunOn() {
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1400, 900);
+  await page.getByRole("button", { name: "Run on" }).click();
+  await page.getByRole("menuitemradio", { name: "Cloud", exact: true }).click();
+  await expect
+    .element(page.getByText("The workspace costs $0.15 an hour while it runs."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Use Cloud" }).click();
+  await expect.element(page.getByRole("button", { name: "Run on" })).toHaveTextContent("Cloud");
+  await page.viewport(innerWidth, innerHeight);
+}
+
 /** A new chat on Cloud with no workspace yet, whose Send waits for Engine's agreement. */
 async function sendNeedingAgreement(name: string, on: "company gateway" | "LibraOS Cloud") {
   await using stack = new AsyncDisposableStack();
@@ -1221,9 +1235,12 @@ async function sendNeedingAgreement(name: string, on: "company gateway" | "Libra
     cloud.control.newOnes = "gateway";
     stack.use(await enterpriseDraft(name, { setUp: "here" }));
   } else {
+    const router = await openApp(newDraft(`${name}-before`, HOME), stack);
+    stack.use(desktopApp());
     const draftId = newDraft(name);
-    stack.use(await mount(draftId));
-    await pickCloud(draftId);
+    await act(() => router.navigate({ to: "/draft/$draftId", params: { draftId } }));
+    await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    await chooseCloudInRunOn();
   }
   stack.use(await freshCloudMachine(true));
   const send = async (text: string) => {
