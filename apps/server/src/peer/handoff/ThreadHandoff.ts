@@ -1,11 +1,18 @@
 import {
+  AgentAttachmentCreateUploadUrlInput,
+  type ChatAttachment,
+  ChatAttachmentId,
+  type ChatFileAttachment,
+  type ChatImageAttachment,
   CommandId,
   type EnvironmentId,
   isMovedThreadId,
+  isProviderSendTurnSupportedImageMimeType,
   linkOriginIsFenced,
   MessageId,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type OrchestratorMcpFailure,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   ThreadHandoffError,
   type OrchestrationV2AppThread,
   type OrchestrationV2QuietMove,
@@ -28,12 +35,15 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import { resolveAttachmentPath } from "../../attachmentStore.ts";
+import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
@@ -49,6 +59,7 @@ import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { projectFolders } from "../../workspace/WorkspaceFolders.ts";
 import * as PeerForwarding from "../PeerForwarding.ts";
 import * as PeerLinks from "../PeerLinks.ts";
+import * as PeerMcpClient from "../PeerMcpClient.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffScratch from "./HandoffScratch.ts";
 
@@ -121,6 +132,13 @@ export class ThreadHandoff extends Context.Service<
     readonly adopt: (threadId: ThreadId) => Effect.Effect<void, ThreadHandoffError>;
     /** Runs moves whose turn ended, and settles any a restart cut short. */
     readonly start_: () => Effect.Effect<void, never, Scope.Scope>;
+    /** What a move of the thread now would leave here, for its user to know before it. */
+    readonly stays: (
+      threadId: ThreadId,
+    ) => Effect.Effect<
+      { readonly olderMessages: boolean; readonly attachments: boolean },
+      ThreadHandoffError
+    >;
     /** Settles one thread's move now: what the follower does when its turn ends. */
     readonly settle: (threadId: ThreadId) => Effect.Effect<void>;
   }
@@ -131,6 +149,54 @@ const STILL_FENCED =
 
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them and move it: it brings their reports and, where it can, the files they changed so far.";
+
+/** For a user to read: what the call itself says is advice for an agent. */
+const unanswered = (cause?: OrchestratorMcpFailure) =>
+  new ThreadHandoffError({
+    reason: "failed",
+    message: "The other machine didn’t answer. Try again in a moment.",
+    unanswered: true,
+    ...(cause === undefined ? {} : { cause }),
+  });
+
+const MAX_MESSAGES_CARRIED = 2_000;
+/** The messages' files go along up to this much, the newest first. */
+const MAX_FILES_CARRIED_BYTES = 200 * 1024 * 1024;
+
+const canTravel = (
+  attachment: ChatAttachment,
+): attachment is ChatImageAttachment | ChatFileAttachment =>
+  attachment.sizeBytes > 0 &&
+  (attachment.type === "image"
+    ? isProviderSendTurnSupportedImageMimeType(attachment.mimeType)
+    : attachment.type === "file" && attachment.sizeBytes <= PROVIDER_SEND_TURN_MAX_FILE_BYTES);
+
+/** Says in the conversation which files of the folder no move takes. */
+const leftOutNotice = (names: ReadonlyArray<string>) =>
+  names.length === 0
+    ? []
+    : [
+        `These files stayed on your computer, as they can hold secrets or are installed again: ${names
+          .slice(0, 20)
+          .join(", ")}${names.length > 20 ? ` and ${names.length - 20} more` : ""}.`,
+      ];
+
+/** The message with the files that don't go along named in it. */
+const withNames = (
+  message: OrchestratorMcpImportedMessage,
+  staying: ReadonlyArray<ChatAttachment>,
+): OrchestratorMcpImportedMessage => {
+  if (staying.length === 0) return message;
+  const names = staying
+    .map(({ type, name }) => `${type === "image" ? "Image" : "File"}: ${name}, on your computer`)
+    .join("\n");
+  const text = message.text.slice(0, 199_998 - names.length);
+  return { ...message, text: text === "" ? names : `${text}\n\n${names}` };
+};
+
+const jsonBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value)) + 1;
+
+const decodeUpload = Schema.decodeUnknownEffect(AgentAttachmentCreateUploadUrlInput);
 
 const MAX_SUBAGENTS_CARRIED = 500;
 const MAX_SUBAGENT_REPORT_CHARS = 8_000;
@@ -155,15 +221,30 @@ const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
     .includes(`"${name}"`) === true;
 
 const fromRemote = (cause: OrchestratorMcpFailure) =>
-  new ThreadHandoffError({
-    reason: "failed",
-    message: refusesArgument(cause, "scratch")
-      ? "Update LibraOS Next on the other machine before moving a No project thread."
-      : refusesArgument(cause, "subagentBranches")
-        ? "Update LibraOS Next on the other machine before moving a thread with subagent branches."
-        : cause.message,
-    cause,
-  });
+  PeerMcpClient.isTransportFailure(cause)
+    ? unanswered(cause)
+    : new ThreadHandoffError({
+        reason: "failed",
+        message: refusesArgument(cause, "scratch")
+          ? "Update LibraOS Next on the other machine before moving a No project thread."
+          : refusesArgument(cause, "subagentBranches")
+            ? "Update LibraOS Next on the other machine before moving a thread with subagent branches."
+            : cause.message,
+        cause,
+      });
+
+const failedMove = (
+  handoff: Extract<OrchestrationV2ThreadHandoff, { readonly state: "pending" | "departing" }>,
+  error: Pick<ThreadHandoffError, "message" | "unanswered">,
+): Extract<OrchestrationV2ThreadHandoff, { readonly state: "failed" }> => ({
+  state: "failed",
+  handoffId: handoff.handoffId,
+  environmentId: handoff.environmentId,
+  label: handoff.label,
+  lastError: error.message,
+  ...(handoff.quiet === undefined ? {} : { quiet: true }),
+  ...(error.unanswered === undefined ? {} : { unanswered: true }),
+});
 
 const checkoutReport = (moved: HandoffGit.HandoffExtra | undefined) => {
   if (moved === undefined) return undefined;
@@ -212,6 +293,7 @@ const make = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
+  const config = yield* ServerConfig.ServerConfig;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -495,54 +577,21 @@ const make = Effect.gen(function* () {
     return reportMessages(summary, [...sections, ...missing, ...inventory]);
   };
 
-  const conversation = (threadId: ThreadId, reports: ReadonlyArray<string>) =>
-    threads
+  /**
+   * What a move takes of the thread's history: its newest messages, and the files of theirs that
+   * can travel. A file that can't is named in its message instead.
+   */
+  const history = Effect.fn("ThreadHandoff.history")(function* (
+    threadId: ThreadId,
+    reports: ReadonlyArray<string>,
+  ) {
+    const records = yield* threads
       .getThreadRecords(threadId, ["messages"], {
         messageRoles: ["user", "assistant"],
-        recentMessageLimit: 2_000,
+        // One more than can go, to know whether any stays.
+        recentMessageLimit: MAX_MESSAGES_CARRIED + 1,
       })
       .pipe(
-        Effect.flatMap((records) =>
-          DateTime.now.pipe(
-            Effect.map((now) => {
-              const chunks: Array<OrchestratorMcpImportedMessage> = reports.map((text) => ({
-                role: "assistant",
-                text,
-                createdAt: DateTime.formatIso(now),
-              }));
-              const messages: Array<OrchestratorMcpImportedMessage> = [];
-              let bytes = chunks.reduce(
-                (sum, message) => sum + Buffer.byteLength(JSON.stringify(message)) + 1,
-                0,
-              );
-              for (const message of records.messages.toReversed()) {
-                if (messages.length + chunks.length === 2_000) break;
-                if (
-                  message.streaming ||
-                  message.notification !== undefined ||
-                  message.delegatedCompletion !== undefined ||
-                  message.text.trim() === ""
-                )
-                  continue;
-                const imported = {
-                  role: message.role === "user" ? ("user" as const) : ("assistant" as const),
-                  text: message.text.slice(0, 200_000),
-                  createdAt: DateTime.formatIso(message.createdAt),
-                };
-                bytes += Buffer.byteLength(JSON.stringify(imported)) + 1;
-                if (bytes > 4 * 1024 * 1024) break;
-                messages.push(imported);
-              }
-              if (chunks.length > 0) {
-                // Both import budgets favor recent messages. Keep the last exchange after the reports.
-                const user = messages.findIndex((message) => message.role === "user");
-                const assistant = messages.findIndex((message) => message.role === "assistant");
-                messages.splice(Math.max(user, assistant) + 1, 0, ...chunks);
-              }
-              return messages.reverse();
-            }),
-          ),
-        ),
         Effect.mapError(
           (cause) =>
             new ThreadHandoffError({
@@ -552,43 +601,105 @@ const make = Effect.gen(function* () {
             }),
         ),
       );
+    interface Carried {
+      readonly message: OrchestratorMcpImportedMessage;
+      readonly attachments: ReadonlyArray<ChatImageAttachment | ChatFileAttachment>;
+    }
+    const createdAt = DateTime.formatIso(yield* DateTime.now);
+    const chunks = reports.map((text): Carried => ({
+      message: { role: "assistant", text, createdAt },
+      attachments: [],
+    }));
+    const carried: Array<Carried> = [];
+    let bytes = chunks.reduce((sum, { message }) => sum + jsonBytes(message), 0);
+    let olderMessages = records.messages.length > MAX_MESSAGES_CARRIED;
+    let filesStay = false;
+    let fileBytes = 0;
+    for (const message of records.messages.toReversed()) {
+      if (carried.length + chunks.length === MAX_MESSAGES_CARRIED) break;
+      if (
+        message.streaming ||
+        message.notification !== undefined ||
+        message.delegatedCompletion !== undefined ||
+        (message.text.trim() === "" && message.attachments.length === 0)
+      )
+        continue;
+      const attachments: Array<ChatImageAttachment | ChatFileAttachment> = [];
+      const staying: Array<ChatAttachment> = [];
+      for (const attachment of message.attachments) {
+        const file = canTravel(attachment) ? fileOf(attachment) : null;
+        const size =
+          file === null
+            ? undefined
+            : yield* fileSystem.stat(file).pipe(
+                Effect.map((info) => Number(info.size)),
+                Effect.orElseSucceed(() => undefined),
+              );
+        if (
+          canTravel(attachment) &&
+          size === attachment.sizeBytes &&
+          fileBytes + size <= MAX_FILES_CARRIED_BYTES
+        ) {
+          fileBytes += size;
+          // A screenshot's own record of the app it shows can be larger than the picture.
+          attachments.push(
+            attachment.type === "image" ? { ...attachment, source: undefined } : attachment,
+          );
+        } else staying.push(attachment);
+      }
+      const imported = withNames(
+        {
+          role: message.role === "user" ? "user" : "assistant",
+          text: message.text.slice(0, 200_000),
+          createdAt: DateTime.formatIso(message.createdAt),
+        },
+        staying,
+      );
+      bytes += jsonBytes([imported, attachments]);
+      if (bytes > 4 * 1024 * 1024) {
+        olderMessages = true;
+        break;
+      }
+      filesStay ||= staying.length > 0;
+      carried.push({ message: imported, attachments });
+    }
+    if (chunks.length > 0) {
+      // Both import budgets favor recent messages. Keep the last exchange after the reports.
+      const user = carried.findIndex(({ message }) => message.role === "user");
+      const assistant = carried.findIndex(({ message }) => message.role === "assistant");
+      carried.splice(Math.max(user, assistant) + 1, 0, ...chunks);
+    }
+    return { carried: carried.reverse(), stays: { olderMessages, attachments: filesStay } };
+  });
 
-  /** Uploads the bundle there through its signed upload route. */
-  const upload = Effect.fn("ThreadHandoff.upload")(function* (
+  const fileOf = (attachment: ChatAttachment) =>
+    resolveAttachmentPath({ attachmentsDir: config.attachmentsDir, attachment });
+
+  /** Uploads a file there through its signed upload route. */
+  const uploadFile = Effect.fn("ThreadHandoff.upload")(function* (
     scope: McpInvocationContext.McpThreadInvocationScope,
     environmentId: EnvironmentId,
-    packed: Pick<HandoffGit.HandoffPackage, "bundlePath" | "bundleBytes"> & {
-      readonly snapshot?: string;
-    },
+    file: string,
+    upload: typeof AgentAttachmentCreateUploadUrlInput.Type,
   ) {
-    const mimeType =
-      packed.snapshot === undefined ? "application/x-tar" : "application/x-git-bundle";
     const prepared = yield* forwarding
-      .call(scope, AttachmentToolkit.tools.attachment_prepare_upload, environmentId, {
-        upload: {
-          type: "file",
-          name:
-            packed.snapshot === undefined
-              ? "scratch.tar"
-              : `${packed.snapshot.slice(0, 12)}.bundle`,
-          mimeType,
-          sizeBytes: packed.bundleBytes,
-        },
-      })
+      .call(scope, AttachmentToolkit.tools.attachment_prepare_upload, environmentId, { upload })
       .pipe(Effect.mapError(fromRemote));
     const resolved = yield* links
       .resolve(environmentId)
       .pipe(
-        Effect.mapError(
-          (error) => new ThreadHandoffError({ reason: "failed", message: error.message }),
+        Effect.mapError((error) =>
+          error.reason === "unreachable"
+            ? unanswered()
+            : new ThreadHandoffError({ reason: "failed", message: error.message }),
         ),
       );
-    const bytes = yield* fileSystem.readFile(packed.bundlePath).pipe(
+    const bytes = yield* fileSystem.readFile(file).pipe(
       Effect.mapError(
         (cause) =>
           new ThreadHandoffError({
             reason: "failed",
-            message: "The bundle could not be read.",
+            message: "A file of the move could not be read.",
             cause,
           }),
       ),
@@ -596,18 +707,12 @@ const make = Effect.gen(function* () {
     const response = yield* httpClient
       .execute(
         HttpClientRequest.post(`${resolved.url}${prepared.relativeUrl}`).pipe(
-          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, mimeType)),
+          HttpClientRequest.setBody(HttpBody.uint8Array(bytes, upload.mimeType)),
         ),
       )
       .pipe(
-        Effect.mapError(
-          () =>
-            // oxlint-disable-next-line t3code/require-error-cause -- the request error names the signed upload URL
-            new ThreadHandoffError({
-              reason: "failed",
-              message: "The linked environment stopped answering mid-upload.",
-            }),
-        ),
+        // Without its cause: the request error names the signed upload URL.
+        Effect.mapError(() => unanswered()),
       );
     if (response.status !== 204) {
       // The route answers a refusal with its reason as text.
@@ -622,6 +727,67 @@ const make = Effect.gen(function* () {
     return prepared.attachmentId;
   });
 
+  const upload = (
+    scope: McpInvocationContext.McpThreadInvocationScope,
+    environmentId: EnvironmentId,
+    packed: Pick<HandoffGit.HandoffPackage, "bundlePath" | "bundleBytes"> & {
+      readonly snapshot?: string;
+    },
+  ) =>
+    uploadFile(scope, environmentId, packed.bundlePath, {
+      type: "file",
+      ...(packed.snapshot === undefined
+        ? { name: "scratch.tar", mimeType: "application/x-tar" }
+        : {
+            name: `${packed.snapshot.slice(0, 12)}.bundle`,
+            mimeType: "application/x-git-bundle",
+          }),
+      sizeBytes: packed.bundleBytes,
+    });
+
+  /** What a move's files are called there: a retry that confirms it sends none of them again. */
+  const sentFiles = new Map<string, Map<string, ChatAttachmentId>>();
+  const uploadAttachments = (
+    scope: McpInvocationContext.McpThreadInvocationScope,
+    handoff: { readonly environmentId: EnvironmentId; readonly handoffId: string },
+    carried: Effect.Success<ReturnType<typeof history>>["carried"],
+  ) => {
+    const sent = sentFiles.get(handoff.handoffId) ?? new Map<string, ChatAttachmentId>();
+    sentFiles.set(handoff.handoffId, sent);
+    const send = Effect.fnUntraced(function* (
+      attachment: ChatImageAttachment | ChatFileAttachment,
+    ) {
+      const { id, name, mimeType, sizeBytes } = attachment;
+      const known = sent.get(id);
+      if (known !== undefined) return { ...attachment, id: known };
+      const upload = yield* decodeUpload({ type: attachment.type, name, mimeType, sizeBytes }).pipe(
+        Effect.orDie,
+      );
+      const there = ChatAttachmentId.make(
+        yield* uploadFile(scope, handoff.environmentId, fileOf(attachment) ?? "", upload),
+      );
+      sent.set(id, there);
+      return { ...attachment, id: there };
+    });
+    return Effect.forEach(
+      carried.flatMap(({ attachments }, message) =>
+        attachments.length === 0 ? [] : [{ message, attachments }],
+      ),
+      ({ message, attachments }) =>
+        Effect.forEach(attachments, send).pipe(
+          Effect.map((uploaded) => ({ message, attachments: uploaded })),
+        ),
+      { concurrency: 4 },
+    );
+  };
+
+  const stays: ThreadHandoff["Service"]["stays"] = Effect.fn("ThreadHandoff.stays")(
+    function* (threadId) {
+      const reports = subagentReports(yield* subagentsOf(threadId), []);
+      return (yield* history(threadId, reports)).stays;
+    },
+  );
+
   /** The move itself, from `departing`: package, send, import, then mark departed. */
   const recovering = new Map<ThreadId, string>();
   const departOnce = Effect.fn("ThreadHandoff.depart")(function* (
@@ -630,6 +796,7 @@ const make = Effect.gen(function* () {
   ) {
     const threadId = thread.id;
     const stopRecovering = () => {
+      sentFiles.delete(handoff.handoffId);
       if (recovering.get(threadId) === handoff.handoffId) recovering.delete(threadId);
     };
     let uncertain = handoff.confirmingImport === true;
@@ -708,6 +875,7 @@ const make = Effect.gen(function* () {
       const orSentBundle = <E>(error: E) =>
         handoff.sentBundle === undefined ? Effect.fail(error) : Effect.undefined;
       let scratch = handoff.sentScratch;
+      let leftOut: ReadonlyArray<string> = [];
       if (projectId === undefined && scratch === undefined) {
         if (!project) {
           return yield* new ThreadHandoffError({
@@ -724,6 +892,7 @@ const make = Effect.gen(function* () {
           Effect.provideService(Path.Path, path),
         );
         scratch = yield* upload(scope, handoff.environmentId, archive);
+        leftOut = archive.leftOut;
       }
       const packed =
         projectId === undefined || cwd === undefined
@@ -770,6 +939,12 @@ const make = Effect.gen(function* () {
         : extras.some((extra) => extra.commit !== null && extra.lfs)
           ? ` Some moved subagent branches contain Git LFS pointers. ${LFS_DOWNLOAD_GUIDANCE}`
           : "";
+      const { carried } = yield* history(threadId, [
+        ...subagentReports(subagents, extras),
+        ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
+        ...leftOutNotice(packed?.leftOut ?? leftOut),
+      ]);
+      const messageAttachments = yield* uploadAttachments(scope, handoff, carried);
       const importArgs = {
         source: {
           environmentId: hereId,
@@ -781,28 +956,42 @@ const make = Effect.gen(function* () {
         modelSelection: handoff.quiet?.modelSelection ?? thread.modelSelection,
         runtimeMode: yield* modeWithinLink(handoff.environmentId, thread.runtimeMode),
         interactionMode: thread.interactionMode,
-        messages: yield* conversation(threadId, [
-          ...subagentReports(subagents, extras),
-          ...(handoff.quiet !== undefined && lfsNotice !== "" ? [lfsNotice.trim()] : []),
-        ]),
+        messages: carried.map(({ message }) => message),
         ...(handoff.quiet === undefined
           ? { continuationPrompt: continuation.slice(0, 120_000 - lfsNotice.length) + lfsNotice }
           : {}),
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
-      const importWith = (args: typeof importArgs & { readonly group?: ThreadGroup }) =>
+      type ImportArgs = typeof importArgs & {
+        readonly group?: ThreadGroup;
+        readonly messageAttachments?: typeof messageAttachments;
+      };
+      const importWith = (args: ImportArgs) =>
         forwarding.call(scope, ProjectToolkit.tools.thread_import, handoff.environmentId, args);
-      const group = thread.group;
-      const importThere = group
-        ? importWith({ ...importArgs, group }).pipe(
-            Effect.catchIf(
-              (error) =>
-                refusesArgument(error, "group") && !refusesArgument(error, "subagentBranches"),
-              () => importWith(importArgs),
-            ),
-          )
-        : importWith(importArgs);
+      const files = messageAttachments.length === 0 ? {} : { messageAttachments };
+      const group = thread.group ? { group: thread.group } : {};
+      // An older peer doesn't know every argument: what it refuses to take is left out, and files
+      // are named in their messages instead.
+      const importThere = importWith({ ...importArgs, ...files, ...group }).pipe(
+        Effect.catchIf(
+          (error) =>
+            (refusesArgument(error, "group") || refusesArgument(error, "messageAttachments")) &&
+            !refusesArgument(error, "subagentBranches"),
+          (error) =>
+            importWith({
+              ...importArgs,
+              ...(refusesArgument(error, "group") ? {} : group),
+              ...(refusesArgument(error, "messageAttachments")
+                ? {
+                    messages: carried.map(({ message, attachments }) =>
+                      withNames(message, attachments),
+                    ),
+                  }
+                : files),
+            }),
+        ),
+      );
       // Persist the fence before sending an import whose reply may be lost.
       if (handoff.confirmingImport !== true) {
         yield* setHandoff(
@@ -831,14 +1020,18 @@ const make = Effect.gen(function* () {
       return yield* importThere.pipe(Effect.mapError(() => fromRemote(reply.failure)));
     }).pipe(Effect.scoped, Effect.result);
     if (result._tag === "Failure") {
-      if (uncertain) return yield* result.failure;
-      yield* failMove(threadId, "departing", {
-        state: "failed",
-        handoffId: handoff.handoffId,
-        environmentId: handoff.environmentId,
-        label: handoff.label,
-        lastError: result.failure.message,
-      });
+      if (uncertain) {
+        const { message, cause } = result.failure;
+        return yield* new ThreadHandoffError({
+          reason: "failed",
+          message: result.failure.unanswered
+            ? "The other machine didn’t answer, so it isn’t known yet whether the thread arrived there. This keeps being checked."
+            : message,
+          confirming: true,
+          ...(cause === undefined ? {} : { cause }),
+        });
+      }
+      yield* failMove(threadId, "departing", failedMove(handoff, result.failure));
       stopRecovering();
       return yield* result.failure;
     }
@@ -1311,18 +1504,11 @@ const make = Effect.gen(function* () {
           return;
         }
         if (yield* subagentsStillWork(threadId)) {
-          const {
-            acceptedAt: _a,
-            projectId: _p,
-            continuationPrompt: _c,
-            quiet: _q,
-            ...failed
-          } = handoff;
-          yield* failMove(threadId, "pending", {
-            ...failed,
-            state: "failed",
-            lastError: SUBAGENTS_STILL_WORK,
-          });
+          yield* failMove(
+            threadId,
+            "pending",
+            failedMove(handoff, { message: SUBAGENTS_STILL_WORK }),
+          );
           return;
         }
         const { acceptedAt: _accepted, ...moving } = handoff;
@@ -1373,7 +1559,7 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.ignoreCause({ log: true })),
     );
 
-  return ThreadHandoff.of({ options, propose, start, cancel, adopt, start_, settle });
+  return ThreadHandoff.of({ options, propose, start, cancel, adopt, start_, settle, stays });
 });
 
 export const layer = Layer.effect(ThreadHandoff, make);

@@ -873,6 +873,7 @@ export const WS_METHODS = {
   peerLinksList: "peerLinks.list",
   peerLinksNames: "peerLinks.names",
   threadHandoffOptions: "threadHandoff.options",
+  threadHandoffStays: "threadHandoff.stays",
   threadHandoffStart: "threadHandoff.start",
   threadHandoffCancel: "threadHandoff.cancel",
   threadHandoffAdopt: "threadHandoff.adopt",
@@ -1426,6 +1427,18 @@ const WsThreadHandoffOptionsRpc = Rpc.make(WS_METHODS.threadHandoffOptions, {
   success: Schema.Struct({
     options: Schema.Array(ThreadHandoffOption),
     scratch: Schema.optionalKey(Schema.Boolean),
+  }),
+  error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
+});
+
+/** What a move of the thread now would leave on this environment, for the user to know before it. */
+const WsThreadHandoffStaysRpc = Rpc.make(WS_METHODS.threadHandoffStays, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: Schema.Struct({
+    /** The thread is longer than a move takes: only its newest messages go along. */
+    olderMessages: Schema.Boolean,
+    /** Some files of its messages can't go along; the messages name them instead. */
+    attachments: Schema.Boolean,
   }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });
@@ -4091,6 +4104,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksListRpc,
   WsPeerLinksNamesRpc,
   WsThreadHandoffOptionsRpc,
+  WsThreadHandoffStaysRpc,
   WsThreadHandoffStartRpc,
   WsThreadHandoffCancelRpc,
   WsThreadHandoffAdoptRpc,

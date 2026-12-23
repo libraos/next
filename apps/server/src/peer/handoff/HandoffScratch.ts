@@ -6,7 +6,7 @@ import * as Path from "effect/Path";
 import * as PathFilter from "effect/PathFilter";
 import * as Tar from "tar";
 
-import { MAX_HANDOFF_BUNDLE_BYTES } from "./HandoffGit.ts";
+import { MAX_HANDOFF_BUNDLE_BYTES, staysHere } from "./HandoffGit.ts";
 
 const MAX_ENTRIES = 10_000;
 const tooLarge = new ThreadHandoffError({
@@ -45,6 +45,7 @@ export const pack = Effect.fn("HandoffScratch.pack")(
 
     // Include the root for an empty folder. Prefix each name so tar treats a leading @ literally.
     const paths = ["./"];
+    const leftOut: Array<string> = [];
     let bytes = 0;
     const pending = [{ dir: "", rules: PathFilter.empty }];
     while (pending.length) {
@@ -62,13 +63,11 @@ export const pack = Effect.fn("HandoffScratch.pack")(
       for (const { name, type } of entries) {
         const relative = dir ? `${dir}/${name}` : name;
         const directory = type === "Directory";
-        if (
-          PathFilter.excludes(ignored, relative, { directory }) ||
-          name === "node_modules" ||
-          name === ".env" ||
-          name.startsWith(".env.")
-        )
+        if (PathFilter.excludes(ignored, relative, { directory })) continue;
+        if (staysHere(name)) {
+          leftOut.push(relative);
           continue;
+        }
         if (invalidName(name)) {
           return yield* new ThreadHandoffError({
             reason: "refused",
@@ -114,7 +113,7 @@ export const pack = Effect.fn("HandoffScratch.pack")(
     if (refused) return yield* unsupported;
     const bundleBytes = Number((yield* fs.stat(bundlePath)).size);
     if (bundleBytes > MAX_HANDOFF_BUNDLE_BYTES) return yield* tooLarge;
-    return { bundlePath, bundleBytes };
+    return { bundlePath, bundleBytes, leftOut };
   },
   Effect.catchTags({
     PlatformError: (cause) =>

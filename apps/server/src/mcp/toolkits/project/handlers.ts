@@ -30,6 +30,7 @@ import * as HandoffImport from "../../../peer/handoff/HandoffImport.ts";
 import { resolveTarget } from "../../../pullRequest/pullRequestTarget.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as Claims from "../../../orchestration-v2/AttachmentClaims.ts";
+import * as DocumentText from "../../../provider/DocumentText.ts";
 import * as Project from "../../../project/ProjectService.ts";
 import * as ProjectCloneTracker from "../../../project/ProjectCloneTracker.ts";
 import { mutateProjectWithClone } from "../../../project/ProjectMutation.ts";
@@ -783,6 +784,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             message: "Every message needs a createdAt that is a date.",
           });
         const handoffs = yield* HandoffImport.HandoffImport;
+        const documents = yield* DocumentText.DocumentText;
         const uploadOwner = McpInvocationContext.pendingUploadOwner(scope);
         const { projectId, workspace: scratch } = yield* handoffs.destination(input, uploadOwner);
         const projects = yield* access;
@@ -849,7 +851,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                   uploadOwner,
                 });
         // A moved thread keeps its group only where Thread groups is on.
-        const { group, ...moved } = input;
+        const { group, messageAttachments, ...moved } = input;
         return yield* imports
           .importThread({
             ...moved,
@@ -860,6 +862,14 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             interactionMode,
             linkOrigin,
             ...(workspace === undefined ? {} : { workspace }),
+            ...(messageAttachments === undefined
+              ? {}
+              : {
+                  attachments: (threadId) =>
+                    handoffs
+                      .claimAttachments({ threadId, uploadOwner, messageAttachments })
+                      .pipe(Effect.provideService(DocumentText.DocumentText, documents)),
+                }),
           })
           .pipe(
             Effect.mapError((error) =>

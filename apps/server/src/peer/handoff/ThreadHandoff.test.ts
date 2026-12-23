@@ -2,12 +2,14 @@ import { NodeHttpServer } from "@effect/platform-node";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
+  ChatAttachmentId,
   CommandId,
   EnvironmentId,
   EventId,
   NodeId,
   linkOriginIsFenced,
   MessageId,
+  type ModelSelection,
   OrchestratorMcpFailure,
   OrchestrationV2TurnItem,
   type OrchestrationV2ThreadProjection,
@@ -33,6 +35,7 @@ import { FetchHttpClient } from "effect/http";
 
 import { ATTACHMENT_UPLOAD_ROUTE_PREFIX } from "../../assets/AttachmentUpload.ts";
 import * as AssetSigner from "../../assets/AssetSigner.ts";
+import { createAttachmentId } from "../../attachmentStore.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
@@ -41,6 +44,7 @@ import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
 import * as CommandReceiptStore from "../../orchestration-v2/CommandReceiptStore.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
+import * as ImportedHistory from "../../orchestration-v2/importedHistory.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
@@ -184,6 +188,7 @@ const layerOrchestration = (
   workspace: string,
   captured: Ref.Ref<ReadonlyArray<CapturedTurn>>,
   holdTurn?: Effect.Effect<void>,
+  agent: { readonly driver?: string; readonly modelSelection: ModelSelection } = { modelSelection },
 ) => {
   const layerDatabase = SqlitePersistence.layerMemory;
   const layerStores = Layer.mergeAll(
@@ -203,7 +208,7 @@ const layerOrchestration = (
     ProviderAdapterRegistry.layerSingle(
       makeCapturingCodexAdapter(captured, {
         response: `${name} replied.`,
-        modelSelection,
+        ...agent,
         ...(holdTurn === undefined ? {} : { holdTurn }),
       }),
     ),
@@ -224,11 +229,12 @@ const serveBox = (
   captured: Ref.Ref<ReadonlyArray<CapturedTurn>>,
   projects: ReadonlyArray<Project> = [projectAt("project:box", boxRepo)],
   descriptor = box,
+  agent?: Parameters<typeof layerOrchestration>[4],
 ) =>
   Effect.gen(function* () {
     const core = yield* Layer.mergeAll(
       ThreadImportService.layer.pipe(
-        Layer.provideMerge(layerOrchestration("box", boxRepo, captured)),
+        Layer.provideMerge(layerOrchestration("box", boxRepo, captured, undefined, agent)),
       ),
       VcsProcess.layer,
     ).pipe(
@@ -301,6 +307,8 @@ const makeLaptop = (
   taskFolder?: TaskFolder,
   // Runs after each settle reads a thread's turns, before it acts on them.
   afterSettleReadsTurns?: Effect.Effect<void>,
+  // Runs before each call to a peer, which its failure answers instead.
+  beforeCall?: (tool: string, input: object) => Effect.Effect<void, OrchestratorMcpFailure>,
 ) =>
   Effect.gen(function* () {
     const linking = yield* layerLinkingEnvironment(laptop).pipe(Layer.build);
@@ -320,7 +328,7 @@ const makeLaptop = (
       Layer.build,
     );
     const forwarding =
-      lostImportReplies === undefined
+      lostImportReplies === undefined && beforeCall === undefined
         ? PeerForwarding.layer
         : Layer.effect(
             PeerForwarding.PeerForwarding,
@@ -329,9 +337,10 @@ const makeLaptop = (
               return PeerForwarding.PeerForwarding.of({
                 ...peer,
                 call: (scope, tool, environmentId, input) =>
-                  peer.call(scope, tool, environmentId, input).pipe(
+                  (beforeCall?.(tool.name, input as object) ?? Effect.void).pipe(
+                    Effect.andThen(peer.call(scope, tool, environmentId, input)),
                     Effect.tap(() =>
-                      tool.name === "thread_import"
+                      tool.name === "thread_import" && lostImportReplies !== undefined
                         ? Ref.getAndUpdate(lostImportReplies, (count) =>
                             Math.max(0, count - 1),
                           ).pipe(
@@ -436,6 +445,7 @@ const makeLaptop = (
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       threads: Context.get(core, ThreadManagement.ThreadManagementService),
       handoff: Context.get(here, ThreadHandoff.ThreadHandoff),
+      attachmentsDir: Context.get(core, ServerConfig.ServerConfig).attachmentsDir,
     };
   });
 
@@ -853,7 +863,10 @@ it.live("moves only this No project folder and resumes once after a lost reply",
         "failed",
       );
       yield* fs.remove(link);
-      yield* Effect.flip(a.handoff.start({ threadId, environmentId: box.environmentId }));
+      const unconfirmed = yield* Effect.flip(
+        a.handoff.start({ threadId, environmentId: box.environmentId }),
+      );
+      expect(unconfirmed).toMatchObject({ reason: "failed", confirming: true });
       yield* fs.remove(folder, { recursive: true });
       yield* a.handoff.settle(threadId);
       const moved = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
@@ -942,6 +955,201 @@ it.live(
         );
       }),
     ).pipe(Effect.provide(layerTestHost)),
+);
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+const IN_PI = {
+  driver: "pi",
+  modelSelection: {
+    instanceId: ProviderInstanceId.make("gw-workspace-pi"),
+    model: "gw_workspace/qwen3-coder",
+  },
+};
+
+it.live.each(["the same version", "an older one"])(
+  "a chat goes on in another agent of %s with its messages' files, naming those that can't go",
+  (version) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-files-handoff-" });
+        const scratch = path.join(root, "laptop-state", "scratch");
+        const folder = path.join(scratch, "login");
+        yield* fs.makeDirectory(folder, { recursive: true });
+        yield* fs.writeFileString(path.join(folder, ".env"), "SECRET=1");
+        const here = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const there = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        yield* fs.makeDirectory(path.join(root, "laptop"));
+        const b = yield* serveBox(root, path.join(root, "box-state"), there, [], box, IN_PI);
+        const older = version === "an older one";
+        const a = yield* makeLaptop(
+          path.join(root, "laptop"),
+          here,
+          undefined,
+          undefined,
+          undefined,
+          [projectAt("project:laptop", scratch)],
+          undefined,
+          undefined,
+          (tool, input) =>
+            older && tool === "thread_import" && "messageAttachments" in input
+              ? Effect.fail(
+                  new OrchestratorMcpFailure({
+                    code: "invalid_request",
+                    message:
+                      "Invalid parameters for tool 'thread_import': Unknown argument \"messageAttachments\". Accepted arguments: source, messages.",
+                  }),
+                )
+              : Effect.void,
+        );
+        yield* linkTo(a.links, b, "full-access");
+        yield* createThread(a, folder);
+        const stored = (name: string) => ({
+          type: "image" as const,
+          id: ChatAttachmentId.make(createAttachmentId(threadId)!),
+          name,
+          mimeType: "image/png",
+          sizeBytes: PNG.length,
+        });
+        const [screen, only, gone] = [stored("screen.png"), stored("only.png"), stored("gone.png")];
+        yield* fs.makeDirectory(a.attachmentsDir, { recursive: true });
+        for (const { id } of [screen, only])
+          yield* fs.writeFile(path.join(a.attachmentsDir, `${id}.png`), PNG);
+        const send = (
+          environment: { readonly orchestrator: Orchestrator.OrchestratorV2["Service"] },
+          id: ThreadId,
+          text: string,
+          attachments: ReadonlyArray<ReturnType<typeof stored>> = [],
+        ) =>
+          environment.orchestrator
+            .dispatch({
+              type: "message.dispatch",
+              createdBy: "user",
+              creationSource: "web",
+              commandId: CommandId.make(`command:send:${text}:${attachments[0]?.id}`),
+              threadId: id,
+              messageId: MessageId.make(`message:${text}:${attachments[0]?.id}`),
+              text,
+              attachments,
+              dispatchMode: { type: "start_immediately" },
+            })
+            .pipe(Effect.andThen(idle(environment.orchestrator, id)));
+        yield* send(a, threadId, "LAPTOP_QUESTION: what is on it?", [screen, gone]);
+        yield* send(a, threadId, "", [only]);
+
+        expect(yield* a.handoff.stays(threadId)).toEqual({
+          olderMessages: false,
+          attachments: true,
+        });
+        const moved = yield* a.handoff.start({
+          threadId,
+          environmentId: box.environmentId,
+          quiet: { modelSelection: IN_PI.modelSelection },
+        });
+        expect(moved.state).toBe("departed");
+        if (moved.state !== "departed") return;
+        const arrived = yield* b.orchestrator.getThreadProjection(moved.threadId);
+        const asked = arrived.messages.filter((message) => message.role === "user");
+        const staysHere = (name: string) => `Image: ${name}, on your computer`;
+        expect(asked.map(({ text }) => text)).toEqual(
+          older
+            ? [
+                `LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}\n\n${staysHere("screen.png")}`,
+                staysHere("only.png"),
+              ]
+            : [`LAPTOP_QUESTION: what is on it?\n\n${staysHere("gone.png")}`, ""],
+        );
+        expect(yield* fs.exists(path.join(arrived.thread.worktreePath!, ".env"))).toBe(false);
+        expect(arrived.messages.map(({ text }) => text).join()).toMatch(
+          /These files stayed on your computer.*: \.env\./,
+        );
+        const taken = asked.flatMap(({ attachments }) => attachments);
+        expect(taken.map(({ name }) => name)).toEqual(older ? [] : ["screen.png", "only.png"]);
+        for (const { id } of taken)
+          expect(PNG.equals(yield* fs.readFile(path.join(b.attachmentsDir, `${id}.png`)))).toBe(
+            true,
+          );
+        // Its uploads are spent, or swept later by an older one, and this computer keeps its own.
+        expect(yield* fs.readDirectory(b.attachmentsDir)).toEqual(
+          expect.arrayContaining(taken.map(({ id }) => `${id}.png`)),
+        );
+        expect(yield* fs.readDirectory(b.attachmentsDir)).toHaveLength(older ? 2 : taken.length);
+        expect((yield* fs.readDirectory(a.attachmentsDir)).toSorted()).toEqual(
+          [`${screen.id}.png`, `${only.id}.png`].toSorted(),
+        );
+
+        expect(yield* Ref.get(there)).toEqual([]);
+        yield* send(b, moved.threadId, "BOX_FOLLOW_UP");
+        const turns = yield* Ref.get(there);
+        expect(turns).toHaveLength(1);
+        expect(turns[0]?.text).toContain("LAPTOP_QUESTION: what is on it?");
+        expect(turns[0]?.text).toContain("BOX_FOLLOW_UP");
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live("a failed move keeps which one it was, and says the other machine didn't answer", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-unanswered-handoff-" });
+      const scratch = path.join(root, "laptop-state", "scratch");
+      const folder = path.join(scratch, "login");
+      yield* fs.makeDirectory(folder, { recursive: true });
+      yield* fs.makeDirectory(path.join(root, "laptop"));
+      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+      const b = yield* serveBox(root, path.join(root, "box-state"), turns, []);
+      const a = yield* makeLaptop(
+        path.join(root, "laptop"),
+        turns,
+        undefined,
+        undefined,
+        undefined,
+        [projectAt("project:laptop", scratch)],
+        undefined,
+        undefined,
+        () => Effect.fail(PeerMcpClient.transportFailure.sessionNotStarted),
+      );
+      yield* linkTo(a.links, b, "full-access");
+      yield* seedThread(a, folder);
+      const failure = yield* Effect.flip(
+        a.handoff.start({ threadId, environmentId: box.environmentId, quiet: { modelSelection } }),
+      );
+      expect(failure).toMatchObject({ reason: "failed", unanswered: true });
+      expect(failure.confirming).toBeUndefined();
+      const { handoff } = (yield* a.orchestrator.getThreadProjection(threadId)).thread;
+      expect(handoff).toMatchObject({ state: "failed", quiet: true, unanswered: true });
+      if (handoff?.state !== "failed") return;
+      expect(handoff.lastError).toBe("The other machine didn’t answer. Try again in a moment.");
+      yield* Effect.flip(a.handoff.start({ threadId, environmentId: box.environmentId }));
+      const again = (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff;
+      expect(again).toMatchObject({ state: "failed" });
+      expect(again).not.toHaveProperty("quiet");
+
+      // More than a move takes: only the newest messages go.
+      expect((yield* a.handoff.stays(threadId)).olderMessages).toBe(false);
+      yield* a.sink.write({
+        events: Array.from({ length: 22 }, (_, index) =>
+          ImportedHistory.importedMessageEvents({
+            prefix: "test",
+            threadId,
+            index: index + 100,
+            message: {
+              role: "user",
+              text: "a".repeat(200_000),
+              createdAt: "2026-10-01T00:00:00.000Z",
+            },
+          }),
+        ).flat(),
+      });
+      expect((yield* a.handoff.stays(threadId)).olderMessages).toBe(true);
+    }),
+  ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live("a thread outside git does not arrive without its files", () =>
