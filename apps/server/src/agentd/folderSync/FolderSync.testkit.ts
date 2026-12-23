@@ -417,13 +417,19 @@ export const makeWorld = Effect.fn("makeWorld")(function* (options: WorldOptions
     /** The folder's state once `done` holds of it. */
     const until = (done: (folder: AgentdFolderSync) => boolean) =>
       sync.subscribe.pipe(
-        Stream.map((event) =>
-          event.kind === "folders"
-            ? event.folders.find(done)
-            : event.kind === "folder" && done(event.folder)
-              ? event.folder
-              : undefined,
+        Stream.scan(
+          (): ReadonlyMap<string, AgentdFolderSync> => new Map(),
+          (held, event) => {
+            if (event.kind === "folders")
+              return new Map(event.folders.map((folder) => [folder.folderId, folder]));
+            const next = new Map(held);
+            if (event.kind === "folder") next.set(event.folder.folderId, event.folder);
+            else if (event.kind === "forgotten") next.delete(event.folderId);
+            else next.set(event.folderId, { ...held.get(event.folderId)!, status: event.status });
+            return next;
+          },
         ),
+        Stream.map((folders) => [...folders.values()].find(done)),
         Stream.filter((folder) => folder !== undefined),
         Stream.runHead,
         Effect.map(Option.getOrThrow),

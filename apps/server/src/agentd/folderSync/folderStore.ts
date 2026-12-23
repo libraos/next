@@ -51,6 +51,9 @@ export const StoredSave = Schema.Struct({
 });
 export type StoredSave = typeof StoredSave.Type;
 
+/** The content a file has there, or had when it was deleted, and the turns that did it. */
+const StoredChange = Schema.Struct({ hash: Hash, turns: Schema.Array(AgentdFolderSyncTurn) });
+
 export const StoredFolder = Schema.Struct({
   version: Schema.Literal(1),
   folderId: AgentdFolderSyncId,
@@ -75,10 +78,10 @@ export const StoredFolder = Schema.Struct({
   ended: Schema.Array(AgentdFolderSyncTurn),
   /** Whether an agent worked there when it was last heard from. */
   running: Schema.Boolean,
-  /** Changed there and not yet saved here, with the turns that did it. */
-  owed: Schema.Record(Schema.String, Schema.Array(AgentdFolderSyncTurn)),
-  /** Deleted there, waiting for an answer, with the turns that did it. */
-  deletions: Schema.Record(Schema.String, Schema.Array(AgentdFolderSyncTurn)),
+  /** Changed there and not yet saved here. */
+  owed: Schema.Record(Schema.String, StoredChange),
+  /** Deleted there, waiting for an answer. */
+  deletions: Schema.Record(Schema.String, StoredChange),
   saves: Schema.Array(StoredSave),
   waiting: Schema.NullOr(
     Schema.Struct({

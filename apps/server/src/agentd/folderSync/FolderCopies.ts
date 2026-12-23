@@ -30,7 +30,7 @@ import * as ServerConfig from "../../config.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import { ACTIVE_RUN_STATUSES } from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
-import { makeFolderDisk } from "./folderDisk.ts";
+import { makeFolderDisk, MAX_COMPARED_FILES } from "./folderDisk.ts";
 import type { Frame } from "./folderFrames.ts";
 import { isPortableName, staysOfName } from "./folderNames.ts";
 
@@ -38,9 +38,6 @@ export class FolderCopyError extends Schema.TaggedError<FolderCopyError>()("Fold
   reason: Schema.Literals(["copy_missing", "disk_full", "too_many_files", "failed"]),
   cause: Schema.optionalKey(Schema.Defect()),
 }) {}
-
-/** The most entries one side may have to be compared; far more than a first copy may hold. */
-export const MAX_COMPARED_FILES = 50_000;
 
 /** How long a request for a change of activity is held. The relay's own check is no shorter. */
 const ACTIVITY_WAIT = Duration.seconds(45);

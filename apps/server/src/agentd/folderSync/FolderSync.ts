@@ -2,6 +2,7 @@ import {
   AGENTD_FOLDER_SYNC_MAX_BYTES,
   AGENTD_FOLDER_SYNC_MAX_FILES,
   AGENTD_FOLDER_SYNC_MAX_LISTED,
+  AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED,
   type AgentdFolderSync,
   type AgentdFolderSyncAnswerDeletionInput,
   type AgentdFolderSyncBroughtUpToDate,
@@ -143,11 +144,14 @@ const fromStop = (error: FolderSyncStop) =>
 
 const listed = <Item>(items: ReadonlyArray<Item>) => items.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED);
 
+const statusOf = ({ status }: Pick<OpenFolder, "status">) =>
+  status.state === "waiting" ? { ...status, files: listed(status.files) } : status;
+
 const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => ({
   saveId: save.saveId,
   savedAt: save.savedAt,
   turns: save.turns,
-  files: listed(save.files).map(({ path, change, of }) => ({
+  files: save.files.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED).map(({ path, change, of }) => ({
     path,
     change,
     ...(of === undefined ? {} : { of }),
@@ -178,12 +182,12 @@ const make = Effect.gen(function* () {
       record.whole && record.copyProjectId !== null
         ? { environmentId: record.environmentId, projectId: record.copyProjectId }
         : null,
-    status: status.state === "waiting" ? { ...status, files: listed(status.files) } : status,
+    status: statusOf({ status }),
     inStepAt: record.inStepAt,
     saves: record.saves
       .filter(({ undoes, state }) => undoes === undefined && state !== "writing")
       .map(viewOfSave),
-    deletions: Object.entries(record.deletions).map(([path, turns]) => ({ path, turns })),
+    deletions: Object.entries(record.deletions).map(([path, { turns }]) => ({ path, turns })),
     stays: listed(stays),
     staysTotal: stays.length,
     staysThere: listed(staysThere),
@@ -204,14 +208,23 @@ const make = Effect.gen(function* () {
     kind: "folders",
     folders: [...folders.values()].filter(inUse).map(viewOf),
   });
+  const tell = (folder: OpenFolder, eventOf: () => AgentdFolderSyncEvent) =>
+    Effect.suspend(() =>
+      inUse(folder) && folders.get(folder.record.folderId) === folder
+        ? PubSub.publish(events, eventOf())
+        : Effect.void,
+    ).pipe(Effect.asVoid);
   const run = yield* makeFolderSyncRun({
     disk,
     store,
     client,
-    changed: (folder) =>
-      inUse(folder) && folders.get(folder.record.folderId) === folder
-        ? PubSub.publish(events, { kind: "folder", folder: viewOf(folder) }).pipe(Effect.asVoid)
-        : Effect.void,
+    changed: (folder) => tell(folder, () => ({ kind: "folder", folder: viewOf(folder) })),
+    moving: (folder) =>
+      tell(folder, () => ({
+        kind: "status",
+        folderId: folder.record.folderId,
+        status: statusOf(folder),
+      })),
   });
   // By folder here, so two accounts' copies of one folder take turns too.
   const lock = yield* KeyedLock.make<string>();

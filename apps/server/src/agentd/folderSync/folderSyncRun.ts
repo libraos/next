@@ -15,9 +15,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 
-import { MAX_COMPARED_FILES } from "./FolderCopies.ts";
 import { type FolderCopyClient, FolderSyncStop } from "./folderCopyClient.ts";
-import type { FolderDisk, FolderDiskError, FolderScan } from "./folderDisk.ts";
+import {
+  type FolderDisk,
+  type FolderDiskError,
+  type FolderScan,
+  MAX_COMPARED_FILES,
+} from "./folderDisk.ts";
 import { batchesOf, type Frame } from "./folderFrames.ts";
 import { besidePath, foldCase, foldersAbove, isSyncedPath, staysOfName } from "./folderNames.ts";
 import { type Plan, type PlanFile, planFolderSync } from "./folderPlan.ts";
@@ -95,6 +99,7 @@ const WAITS_FIRST: ReadonlyArray<AgentdFolderSyncWaitReason> = [
   "workspace_disk_full",
   "file_open",
   "file_denied",
+  "too_large",
   "failed",
 ];
 
@@ -125,8 +130,10 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
   readonly client: FolderCopyClient;
   /** Tells whoever follows the folder. */
   readonly changed: (folder: OpenFolder) => Effect.Effect<void>;
+  /** Tells of the status alone, as often as it changes on the way. */
+  readonly moving: (folder: OpenFolder) => Effect.Effect<void>;
 }) {
-  const { disk, store, client, changed } = services;
+  const { disk, store, client, changed, moving } = services;
   const fs = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
 
@@ -142,7 +149,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
 
   const show = Effect.fnUntraced(function* (folder: OpenFolder, status: AgentdFolderSyncStatus) {
     folder.status = status;
-    yield* changed(folder);
+    yield* moving(folder);
   });
 
   /** The folder's own mark, or a stop when it isn't where it was. */
@@ -183,9 +190,15 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       if (save.state !== "writing") continue;
       const files: Array<StoredFile> = [];
       for (const file of save.files) {
-        const here = yield* disk.find(folder.record.root, file.path).pipe(Effect.result);
-        // Unreadable now: its old version is kept, so it stays in the list.
-        if (here._tag === "Failure" || (here.success?.hash ?? null) !== file.before)
+        const { path, before, after } = file;
+        const found = yield* disk.find(folder.record.root, path).pipe(Effect.result);
+        const here = found._tag === "Failure" ? undefined : (found.success?.hash ?? null);
+        if (here === before) continue;
+        // Changed again since, or unreadable: a kept old version tells that it was replaced.
+        if (
+          here === after ||
+          (before !== null && (yield* store.hasOld(folder.record.folderId, before)))
+        )
           files.push(file);
       }
       yield* finishSave(folder, { ...save, files });
@@ -350,6 +363,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
         waits,
         running: true,
         moved,
+        again: false,
         sent: unsent === 0 && allRead,
         through: false,
       };
@@ -357,12 +371,17 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
 
     const seenTurns = new Set(folder.record.ended.map(({ runId }) => runId));
     const newTurns = activity.ended.filter(({ runId }) => !seenTurns.has(runId));
-    const withTurns = (
+    /** Which turns made each change: a file that waits keeps its own while others end. */
+    const turnsFor = (
       before: StoredFolder["owed"],
-      paths: ReadonlyArray<string>,
+      changes: ReadonlyArray<{ readonly path: string; readonly hash: string }>,
     ): StoredFolder["owed"] =>
       Object.fromEntries(
-        paths.map((path) => [path, before[path] === undefined ? newTurns : before[path]]),
+        changes.map(({ path, hash }) => {
+          const known = before[path];
+          if (known?.hash === hash) return [path, known];
+          return [path, { hash, turns: mergeTurns(known?.turns ?? [], newTurns) }];
+        }),
       );
     for (const { path, hash } of plan.agree) base.set(path, hash);
     for (const path of plan.gone) base.delete(path);
@@ -379,16 +398,11 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       baseFolders: [...folders].sort(),
       ended: activity.ended,
       running: false,
-      // Changed again since: the later turns did that as well.
-      owed: Object.fromEntries(
-        Object.entries(
-          withTurns(folder.record.owed, [...incoming.map(({ path }) => path), ...plan.laterThere]),
-        ).map(([path, turns]) => [path, mergeTurns(turns, newTurns)]),
-      ),
-      deletions: withTurns(
-        folder.record.deletions,
-        plan.ask.map(({ path }) => path),
-      ),
+      owed: turnsFor(folder.record.owed, [
+        ...incoming,
+        ...plan.laterThere.map((path) => ({ path, hash: theirs.files.get(path)?.hash ?? "" })),
+      ]),
+      deletions: turnsFor(folder.record.deletions, plan.ask),
     });
 
     if (incoming.length > 0) {
@@ -430,7 +444,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
       }
       const turnsOf = (saved: ReadonlyArray<StoredFile>) => {
         const all = mergeTurns(
-          ...saved.map(({ path }) => folder.record.owed[from.get(path)!.path] ?? []),
+          ...saved.map(({ path }) => folder.record.owed[from.get(path)!.path]?.turns ?? []),
         );
         // In the order they ended.
         const order = new Map(activity.ended.map(({ runId }, index) => [runId, index]));
@@ -496,8 +510,15 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     }
     for (const path of plan.foldersHere) yield* disk.makeFolder(root, path).pipe(Effect.ignore);
 
-    let sent = allRead;
+    // What went beside, and the version here of that file, go with the next pass.
+    let sent = allRead && plan.beside.length === 0;
     let through = true;
+    // The copy has an older version of these; one that is new here is only named as staying.
+    for (const path of plan.laterHere)
+      if (theirs.files.has(path)) {
+        sent = false;
+        waits.set(path, "too_large");
+      }
     const total = plan.send.length + plan.remove.length;
     let filesDone = 0;
     const deliver = Effect.fnUntraced(function* (changes: ReadonlyArray<Frame<FolderCopyChange>>) {
@@ -569,7 +590,11 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     const pushed = yield* push.pipe(Effect.result);
     yield* commit(folder, known());
     yield* Effect.fromResult(pushed);
-    return { waits, running: false, moved, sent: sent && plan.laterHere.length === 0, through };
+    const again =
+      moved.size > 0 ||
+      plan.beside.length > 0 ||
+      (plan.laterHere.length > 0 && plan.send.length > 0);
+    return { waits, running: false, moved, again, sent, through };
   });
 
   const waitFor = Effect.fn("FolderSyncRun.waitFor")(function* (
@@ -606,8 +631,8 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     return yield* Effect.gen(function* () {
       for (let round = 1; ; round += 1) {
         const result = yield* pass(folder);
-        const { waits, moved, running, sent, through } = result;
-        if (moved.size > 0 && round < MAX_PASSES) continue;
+        const { waits, moved, again, running, sent, through } = result;
+        if (again && round < MAX_PASSES) continue;
         // Something keeps writing to them.
         for (const path of moved) waits.set(path, "file_open");
         const reason = running
@@ -765,7 +790,7 @@ export const makeFolderSyncRun = Effect.fn("FolderSyncRun.make")(function* (serv
     const applied = yield* applySave(
       folder,
       {
-        turns: mergeTurns(...asked.map((path) => deletions[path]!)),
+        turns: mergeTurns(...asked.map((path) => deletions[path]!.turns)),
         files: asked.map((path, index) => ({
           path,
           change: "deleted",

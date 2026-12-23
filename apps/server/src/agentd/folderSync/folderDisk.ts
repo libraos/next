@@ -69,6 +69,9 @@ export interface FolderScanLimits {
   readonly clearPartials?: boolean;
 }
 
+/** The most entries one side may have to be compared; far more than a first copy may hold. */
+export const MAX_COMPARED_FILES = 50_000;
+
 export type OverLimit = "too_many_files" | "too_large";
 
 /** A file's content as it was read, and what tells whether it changed since. */
@@ -471,28 +474,32 @@ export const makeFolderDisk = Effect.gen(function* () {
     }
     const files = new Map<string, FolderCopyFile>();
     const unread = new Map<string, FolderDiskError["reason"]>();
+    const readOne = Effect.fnUntraced(function* ({ path, info }: (typeof found)[number]) {
+      // Held by another program, or being written: left alone until a later scan.
+      const read = hashed
+        ? yield* look(root, path).pipe(Effect.catch(({ reason }) => Effect.succeed(reason)))
+        : { hash: "", bytes: { length: Number(info.size) } };
+      if (read === null || typeof read === "string") {
+        stays.push({ path, reason: "unreadable" });
+        unread.set(path, read ?? "changed");
+        return;
+      }
+      const executable = platform !== "win32" && (info.mode & 0o100) !== 0;
+      files.set(path, {
+        path,
+        hash: read.hash,
+        size: read.bytes.length,
+        ...(executable ? { executable } : {}),
+      });
+    });
+    // Each is held in memory while it is hashed, so the large ones go one at a time.
+    const isLarge = ({ info }: (typeof found)[number]) => Number(info.size) > 4 * 1024 * 1024;
     yield* Effect.forEach(
-      found,
-      Effect.fnUntraced(function* ({ path, info }) {
-        // Held by another program, or being written: left alone until a later scan.
-        const read = hashed
-          ? yield* look(root, path).pipe(Effect.catch(({ reason }) => Effect.succeed(reason)))
-          : { hash: "", bytes: { length: Number(info.size) } };
-        if (read === null || typeof read === "string") {
-          stays.push({ path, reason: "unreadable" });
-          unread.set(path, read ?? "changed");
-          return;
-        }
-        const executable = platform !== "win32" && (info.mode & 0o100) !== 0;
-        files.set(path, {
-          path,
-          hash: read.hash,
-          size: read.bytes.length,
-          ...(executable ? { executable } : {}),
-        });
-      }),
+      found.filter((each) => !isLarge(each)),
+      readOne,
       { concurrency: 8, discard: true },
     );
+    yield* Effect.forEach(found.filter(isLarge), readOne, { discard: true });
     return {
       files,
       emptyFolders,

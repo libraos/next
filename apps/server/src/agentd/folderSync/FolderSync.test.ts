@@ -100,6 +100,9 @@ it.live("lets neither side's version of a file go when both changed it", () =>
     const { start, until, bring } = yield* world.boot;
     const { folderId } = yield* start;
     const { turn, end } = yield* workspace.beginTurn("a");
+    yield* until(({ notBack }) => notBack.turnRunning);
+    // Nothing changed here, so the agent has the newest version of everything.
+    expect((yield* bring(folderId)).ready).toBe(true);
     yield* there.put("Plan.docx", "plan 2, cloud");
     yield* here.put("Plan.docx", "plan 2, here");
     // Nothing moves while the agent works.
@@ -197,8 +200,13 @@ it.live("saves what ended while this computer was off, for two threads on one co
     const saved = yield* after.until(hasSaves(1));
     expect(saved.saves[0]?.turns).toEqual([a.turn, b.turn]);
     expect(yield* here.tree).toEqual({ "One.txt": "2", "Two.txt": "2" });
-    // The other thread finds the same copy.
-    expect(yield* after.start).toMatchObject({ folderId, projectId });
+    // Two more threads find the same copy, also when they ask at the same time.
+    const asked = yield* Effect.all([after.start, after.start], { concurrency: "unbounded" });
+    expect(asked).toMatchObject([
+      { folderId, projectId },
+      { folderId, projectId },
+    ]);
+    expect(yield* workspace.copies).toHaveLength(1);
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
 
@@ -567,5 +575,79 @@ it.live("lets in only a link with full access, and no browser", () =>
     const { start } = yield* world.boot;
     expect((yield* Effect.flip(start)).reason).toBe("workspace_unreachable");
     expect(yield* world.workspace.copies).toEqual([]);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("sends both versions before the message that follows a conflict", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, online } = world;
+    yield* here.put("Plan.docx", "plan 1");
+    yield* here.put("Same.txt", "1");
+    const { start, stop } = yield* world.boot;
+    const { folderId } = yield* start;
+    yield* stop;
+    yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([there.put("Plan.docx", "cloud"), there.put("Same.txt", "2")]),
+    );
+    yield* here.put("Plan.docx", "here");
+    yield* here.put("Same.txt", "2");
+    // The first the computer hears of it is the message.
+    online.now = false;
+    const again = yield* world.boot;
+    online.now = true;
+    const { ready, folder } = yield* again.bring(folderId);
+    expect(ready).toBe(true);
+    expect(folder.status).toEqual({ state: "in_step" });
+    const both = {
+      "Plan.docx": "here",
+      "Plan (from Cloud).docx": "cloud",
+      "Same.txt": "2",
+    };
+    expect(yield* there.tree).toEqual(both);
+    expect(yield* here.tree).toEqual(both);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("keeps a waiting file with the turn that changed it, while other turns end", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there, workspace, faults, root } = world;
+    yield* here.put("Open.docx", "1");
+    const { start, until, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    faults.fail = (move, path) =>
+      move === "rename" && path === `${root}/Open.docx` ? "EBUSY" : null;
+    const first = yield* workspace.turn(
+      "a",
+      1,
+      Effect.all([there.put("Open.docx", "2"), there.put("New.txt", "1")]),
+    );
+    yield* until(({ saves }) => saves.length === 1);
+    yield* workspace.turn("a", 2, Effect.void);
+    yield* bring(folderId);
+    faults.fail = () => null;
+    const { folder } = yield* bring(folderId);
+    expect(folder.saves.map(({ turns }) => turns)).toEqual([[first]]);
+    expect(savedFiles(folder)).toEqual([["new New.txt", "changed Open.docx"]]);
+  }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
+);
+
+it.live("sends more than one sync's worth of changes, a part at a time", () =>
+  Effect.gen(function* () {
+    const world = yield* makeWorld();
+    const { here, there } = world;
+    yield* here.put("a.txt", "1");
+    const { start, bring } = yield* world.boot;
+    const { folderId } = yield* start;
+    const part = new Uint8Array(30 * 1024 * 1024);
+    for (const name of ["1.bin", "2.bin", "3.bin"]) yield* here.put(name, part);
+    yield* here.put("over.bin", new Uint8Array(AGENTD_FOLDER_SYNC_MAX_BYTES + 1));
+    const { ready, folder } = yield* bring(folderId);
+    expect(ready).toBe(true);
+    expect(folder.stays).toEqual([{ path: "over.bin", reason: "large" }]);
+    expect(Object.keys(yield* there.tree).sort()).toEqual(["1.bin", "2.bin", "3.bin", "a.txt"]);
   }).pipe(Effect.scoped, Effect.provide(layerTestHost)),
 );
