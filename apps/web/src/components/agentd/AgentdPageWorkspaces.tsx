@@ -17,6 +17,7 @@ import {
   workspaceCanOpen,
   workspacePollMs,
 } from "@t3tools/client-runtime/agentd/workspaces";
+import { useLocation } from "@tanstack/react-router";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { T, useGT, useLocale, Var } from "gt-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -61,6 +62,8 @@ import type { CredentialChange } from "./AgentdWorkspaceCredentials";
 import { useWorkspaceSource, WorkspaceSourceLine } from "./AgentdWorkspaceSource";
 import { standingOf, workspacePlace } from "./cloudRun.logic";
 import { useModalReturnDirectory } from "./taskPlan";
+import { setGitHubSignIn } from "./workspaceGitHub";
+import { workspaceGitHubHash } from "./WorkspaceGitHubSignIn";
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const isRepository = Schema.is(AgentdGitHubRepository);
@@ -124,6 +127,8 @@ export function AgentdPageWorkspaces({ environmentId }: { readonly environmentId
     setCheckout(null);
     const result = await run({ environmentId, input: { name, action, ...options } });
     setActing(null);
+    // Another one of this name has no sign-in yet.
+    if (action === "rm") setGitHubSignIn(environmentId, name, null);
     if (action === "open" && result._tag === "Success")
       setCheckout(checkoutAfterOpen(result.value));
     setOutcome({
@@ -436,7 +441,11 @@ function WorkspaceCard({
   // Engine can't remove it with this account's key, and trying ends the other account's connection.
   const others = workspace.connectedWith !== undefined && standingOf(workspace) === "others";
   const actions = others ? [] : workspaceActions(workspace);
-  const [open, setOpen] = useState(false);
+  const atGitHub = useLocation({
+    select: ({ hash }) => workspace.localKey && hash === workspaceGitHubHash(workspace.name),
+  });
+  const [openShown, setOpen] = useState<boolean | null>(null);
+  const open = openShown ?? atGitHub;
   const running = workspaceCanOpen(workspace);
   // The row carries Save, Wake and Remove; the name opens what is left: access and credentials.
   const expandable = running || (actions.length > 0 && workspace.agentAccess !== undefined);
@@ -478,7 +487,7 @@ function WorkspaceCard({
               type="button"
               aria-expanded={open}
               className="inline-flex items-center gap-1 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-              onClick={() => setOpen((shown) => !shown)}
+              onClick={() => setOpen(!open)}
             >
               {workspace.name}
               <ChevronDownIcon className={open ? "size-3.5 rotate-180" : "size-3.5"} />
@@ -598,6 +607,7 @@ function WorkspaceCard({
           name={workspace.name}
           onCredentialUpdated={onCredentialUpdated}
           open={open}
+          atGitHub={atGitHub}
           details={details}
           removing={acting === "rm"}
         />
@@ -1061,8 +1071,8 @@ function CheckoutNote({
         <p>
           <T>
             <Var>{repo}</Var> isn’t checked out in <Var>{name}</Var> yet: GitHub isn’t signed in
-            inside it. Set GitHub under Credentials and it’s checked out right after. If you sign in
-            with gh auth login in Terminal, choose Check out.
+            inside it. Sign in to GitHub under Credentials and it’s checked out right after. If you
+            signed in another way, choose Check out.
           </T>
         </p>
         {button(<T context="verb: clone the repository into a cloud workspace">Check out</T>)}

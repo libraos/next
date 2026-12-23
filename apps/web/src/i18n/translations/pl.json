@@ -12351,8 +12351,22 @@
   ],
   "db046871e24073f1": "Dzisiaj",
   "9f47b4e24a3e8dd0": "W tym miesiącu",
-  "4a268d9f3276f701": ["Wykorzystano ", { "i": 1, "v": "v" }, " dziennego limitu"],
-  "b366be5cb7d01587": ["Wykorzystano ", { "i": 1, "v": "v" }, " miesięcznego limitu"],
+  "4a268d9f3276f701": [
+    "Wykorzystano ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dziennego limitu"
+  ],
+  "b366be5cb7d01587": [
+    "Wykorzystano ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " miesięcznego limitu"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -12511,7 +12525,7 @@
     },
     "."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     {
       "i": 1,
       "v": "v"
@@ -12521,7 +12535,7 @@
       "i": 2,
       "v": "v"
     },
-    ": w środku nie zalogowano się do GitHuba. Ustaw GitHub w sekcji Dane logowania, a zostanie pobrane zaraz potem. Jeśli logujesz się w Terminalu przez gh auth login, wybierz Pobierz repozytorium."
+    ": w środku nie zalogowano się do GitHuba. Zaloguj się do GitHuba w sekcji Dane logowania, a zostanie pobrane zaraz potem. Jeśli zalogowano się inaczej, wybierz Pobierz repozytorium."
   ],
   "221f3e47244b9200": "Pobierz repozytorium",
   "d949ed6cb56b5a0f": [
@@ -13978,6 +13992,24 @@
   "b848773fd942cc02": "Zainstaluj",
   "275a97b4af3c6482": "Skopiuj polecenie, do terminala",
   "e7588632064e0364": "Skopiowano",
+  "be77eeb30301c795": "Kopiuj kod",
+  "9f5e0ad2d121bf3b": "Otwórz GitHub",
+  "ba58f96850068f18": "Anuluj logowanie",
+  "d3da9fa09dc0adbc": "Pobieranie kodu…",
+  "4bdf6711a823d57f": "Zaloguj się na inne konto",
+  "8ad4873cc6f8c1bd": "Zaloguj się do GitHuba",
+  "c0bfbe52931806cf": [
+    "Wpisz ten jednorazowy kod na GitHubie: ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". Logowanie pozostaje w Twoim obszarze roboczym."
+  ],
   "b5d49146d29126c6": [
     "albo uruchom",
     {
@@ -14005,7 +14037,6 @@
   "ed41217140d59b44": "Uśpij do resetu",
   "114274f13a0c0d40": "Ten kontekst nie jest już dostępny.",
   "d709f5b9ca38b7d9": "Wysyłanie…",
-  "5ee0617eb18809e6": "Otwórz Przestrzenie robocze",
   "0a839ec20c1432b9": "Budzenie…",
   "99f5ea777019f38e": "Twoja wiadomość czeka w kolejce i zostanie wysłana, gdy obszar roboczy wróci.",
   "cfe2de7c7895b250": "Twoje pliki są zachowane.",
@@ -16075,14 +16106,13 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Potrzebne do prywatnych repozytoriów, pushy i pull requestów.",
-  "fd347d76d87b2be3": "Zaloguj się w środku: otwórz terminal i uruchom gh auth login.",
-  "6bae8175c978fdc4": [
-    "To kopiuje do przestrzeni roboczej token GitHub, którego ten komputer używa dla ",
+  "8ce9bbc2cd4a2c08": [
+    "Albo użyj logowania GitHub z tego komputera: token GitHub, którego używa dla ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Albo zaloguj się w środku: otwórz terminal i uruchom gh auth login."
+    ", zostanie skopiowany do obszaru roboczego."
   ],
   "82b53d699f86a160": "Która aplikacja?",
   "9df5ffc1581d2291": "Coś innego…",
@@ -16834,7 +16864,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Umowa LibraOS Engine nadal wymaga akceptacji na tym komputerze.",
-  "8547e2a7d175c957": "Twój obszar roboczy w chmurze nie jest zalogowany do GitHuba, więc nie może pobrać kodu tego projektu. Dodaj logowanie GitHub w Ustawienia → Przestrzenie robocze, w sekcji Dane logowania.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine na tym komputerze nie mógł podać, gdzie otwierane są nowe przestrzenie robocze w chmurze, więc żadna nie została otwarta ani wybudzona. Sprawdź Ustawienia → Przestrzenie robocze.",
   "04121d3a55d8bbf5": "LibraOS Engine nie mógł sprawdzić, które obszary robocze w chmurze są Twoje, więc żaden nie został otwarty ani użyty. Spróbuj ponownie za chwilę.",
@@ -24322,6 +24351,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Wpisz ten jednorazowy kod na GitHubie: ", ["code"]],
+  "44e557786802d12d": ["Zalogowano do GitHuba jako ", ["account"]],
+  "4cad23c716443776": "Jednorazowy kod wygasł, zanim został użyty. Zaloguj się ponownie, aby otrzymać nowy.",
+  "ccc451580b94e7c5": "Logowanie zostało odrzucone na GitHubie. Możesz spróbować ponownie.",
+  "ea2529a68932922c": "Logowanie do GitHuba zostało anulowane. Możesz spróbować ponownie.",
+  "f502527e40e42fdf": [
+    "Obszaru roboczego ",
+    ["name"],
+    " już nie ma. Sprawdź go w sekcji Komputery i spróbuj ponownie."
+  ],
+  "bbee601a84ec6e92": [
+    "Obszar roboczy ",
+    ["name"],
+    " nie działa. Wybudź go w sekcji Komputery i spróbuj ponownie."
+  ],
+  "b3bc3559525c2600": [
+    "Połączenie z obszarem roboczym ",
+    ["name"],
+    " zakończyło się przed ukończeniem logowania. Spróbuj ponownie za chwilę."
+  ],
+  "8481b1508b8076f6": [
+    "Konto GitHub, na które zalogowany jest Twój obszar roboczy w chmurze, nie może otworzyć ",
+    ["repo"],
+    ". Zaloguj się na inne konto albo uzyskaj dostęp na GitHubie i wybierz Ponów."
+  ],
+  "f8fc93c78337699f": [
+    "Twój obszar roboczy w chmurze nie jest zalogowany do GitHuba, więc nie może pobrać ",
+    ["repo"],
+    ". Możesz go też zalogować w Komputery → ",
+    ["workspace"],
+    " → Dane logowania."
+  ],
+  "3f141a6545f2f8e5": "Reszta wykona się sama, gdy obszar roboczy będzie zalogowany.",
+  "3646f5426099c08d": ["Jeszcze nie wysłano: Cloud nie może otworzyć ", ["repo"]],
+  "9d4433da0b85dcd4": "Jeszcze nie wysłano: Cloud wymaga logowania do GitHuba",
   "c4ed0a68ee621b46": ["około ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "W przestrzeni roboczej ",
@@ -28335,7 +28399,10 @@
   "065606ccfdfe779a": "Twoja własna brama, rozliczana przez jej operatora.",
   "4f38fad06fd5a28e": [
     "Brama Twojej firmy pod adresem ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", ustawiona przez Twoje konto LibraOS."
   ],
   "ea0e30feac12517d": [

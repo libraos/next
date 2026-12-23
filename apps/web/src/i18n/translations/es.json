@@ -11288,8 +11288,20 @@
   ],
   "db046871e24073f1": "Hoy",
   "9f47b4e24a3e8dd0": "Este mes",
-  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " del límite diario usado"],
-  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " del límite mensual usado"],
+  "4a268d9f3276f701": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " del límite diario usado"
+  ],
+  "b366be5cb7d01587": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " del límite mensual usado"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -11445,7 +11457,7 @@
     },
     "."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     {
       "i": 1,
       "v": "v"
@@ -11455,7 +11467,7 @@
       "i": 2,
       "v": "v"
     },
-    ": no hay sesión de GitHub iniciada dentro. Configura GitHub en Credenciales y se extraerá justo después. Si inicias sesión con gh auth login en la Terminal, elige Extraer."
+    ": no hay sesión de GitHub iniciada dentro. Inicia sesión en GitHub en Credenciales y se extraerá justo después. Si iniciaste sesión de otra forma, elige Extraer."
   ],
   "221f3e47244b9200": "Extraer",
   "d949ed6cb56b5a0f": [
@@ -12905,6 +12917,24 @@
   "b848773fd942cc02": "Instalar",
   "275a97b4af3c6482": "Copiar comando, para una terminal",
   "e7588632064e0364": "Copiado",
+  "be77eeb30301c795": "Copiar código",
+  "9f5e0ad2d121bf3b": "Abrir GitHub",
+  "ba58f96850068f18": "Cancelar inicio de sesión",
+  "d3da9fa09dc0adbc": "Obteniendo un código…",
+  "4bdf6711a823d57f": "Iniciar sesión con otra cuenta",
+  "8ad4873cc6f8c1bd": "Iniciar sesión en GitHub",
+  "c0bfbe52931806cf": [
+    "Introduce este código de un solo uso en GitHub: ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". El inicio de sesión se queda en tu espacio de trabajo."
+  ],
   "b5d49146d29126c6": [
     "o ejecuta",
     {
@@ -12932,7 +12962,6 @@
   "ed41217140d59b44": "Posponer hasta que se restablezca",
   "114274f13a0c0d40": "Este contexto ya no está disponible.",
   "d709f5b9ca38b7d9": "Enviando…",
-  "5ee0617eb18809e6": "Abrir Espacios de trabajo",
   "0a839ec20c1432b9": "Reactivando…",
   "99f5ea777019f38e": "Tu mensaje está en cola y se envía cuando tu espacio de trabajo vuelva.",
   "cfe2de7c7895b250": "Tus archivos se conservan.",
@@ -14917,14 +14946,13 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Necesario para repositorios privados, pushes y pull requests.",
-  "fd347d76d87b2be3": "Inicia sesión dentro: abre la terminal y ejecuta gh auth login.",
-  "6bae8175c978fdc4": [
-    "Esto copia en el espacio de trabajo el token de GitHub que este equipo usa para ",
+  "8ce9bbc2cd4a2c08": [
+    "O usa el inicio de sesión de GitHub de este equipo: copia en el espacio de trabajo el token de GitHub que usa para ",
     {
       "i": 1,
       "v": "v"
     },
-    ". O inicia sesión dentro: abre la terminal y ejecuta gh auth login."
+    "."
   ],
   "82b53d699f86a160": "¿Qué app?",
   "9df5ffc1581d2291": "Otra…",
@@ -15647,7 +15675,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "Todavía hay que aceptar el acuerdo de LibraOS Engine en este ordenador.",
-  "8547e2a7d175c957": "Tu espacio de trabajo en la nube no ha iniciado sesión en GitHub, así que no puede obtener el código de este proyecto. Dale un inicio de sesión de GitHub en Ajustes → Espacios de trabajo, en las Credenciales del espacio.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine en este equipo no pudo indicar dónde se abren los nuevos espacios de trabajo en la nube, así que no se abrió ni se reactivó ninguno. Revisa Ajustes → Espacios de trabajo.",
   "04121d3a55d8bbf5": "LibraOS Engine no pudo comprobar qué espacios de trabajo en la nube son tuyos, así que no se abrió ni se usó ninguno. Vuelve a intentarlo dentro de un momento.",
@@ -22796,6 +22823,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Introduce este código de un solo uso en GitHub: ", ["code"]],
+  "44e557786802d12d": ["Sesión iniciada en GitHub como ", ["account"]],
+  "4cad23c716443776": "El código de un solo uso caducó antes de usarse. Vuelve a iniciar sesión para obtener otro.",
+  "ccc451580b94e7c5": "El inicio de sesión se rechazó en GitHub. Puedes volver a intentarlo.",
+  "ea2529a68932922c": "Se canceló el inicio de sesión en GitHub. Puedes volver a intentarlo.",
+  "f502527e40e42fdf": [
+    "El espacio de trabajo ",
+    ["name"],
+    " ya no existe. Compruébalo en Máquinas y vuelve a intentarlo."
+  ],
+  "bbee601a84ec6e92": [
+    "El espacio de trabajo ",
+    ["name"],
+    " no está en marcha. Actívalo en Máquinas y vuelve a intentarlo."
+  ],
+  "b3bc3559525c2600": [
+    "La conexión con el espacio de trabajo ",
+    ["name"],
+    " terminó antes de completar el inicio de sesión. Vuelve a intentarlo en un momento."
+  ],
+  "8481b1508b8076f6": [
+    "La cuenta de GitHub con la que tu espacio de trabajo en la nube ha iniciado sesión no puede abrir ",
+    ["repo"],
+    ". Inicia sesión con otra cuenta, o consigue acceso en GitHub y elige Reintentar."
+  ],
+  "f8fc93c78337699f": [
+    "Tu espacio de trabajo en la nube no ha iniciado sesión en GitHub, así que no puede obtener ",
+    ["repo"],
+    ". También puedes iniciar su sesión en Máquinas → ",
+    ["workspace"],
+    " → Credenciales."
+  ],
+  "3f141a6545f2f8e5": "Continuará por sí solo cuando tu espacio de trabajo haya iniciado sesión.",
+  "3646f5426099c08d": ["Aún sin enviar: Cloud no puede abrir ", ["repo"]],
+  "9d4433da0b85dcd4": "Aún sin enviar: Cloud necesita iniciar sesión en GitHub",
   "c4ed0a68ee621b46": ["unos ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "En el espacio de trabajo ",
@@ -26605,7 +26667,10 @@
   "065606ccfdfe779a": "Tu propio gateway, facturado por quien lo gestiona.",
   "4f38fad06fd5a28e": [
     "El gateway de tu empresa en ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", configurado por tu cuenta de LibraOS."
   ],
   "ea0e30feac12517d": [

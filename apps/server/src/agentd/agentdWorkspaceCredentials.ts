@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import type { ProcessRunner } from "../processRunner.ts";
 import {
@@ -30,12 +31,18 @@ const CHECKOUT_FAILED = "The workspace didn’t finish checking the repository o
 const GH_SIGNED_OUT = /\bgh auth login\b/;
 const GIT_REFUSED =
   /could not read Username|terminal prompts disabled|Authentication failed|Repository not found/i;
+// A signed-in account that can't read the repository: gh's words, then git's, then an organization
+// that hasn't let this sign-in through its single sign-on.
+const NO_ACCESS =
+  /Could not resolve to a Repository|Repository not found|requested URL returned error: 403|organization SAML enforcement/i;
 const isRepository = Schema.is(AgentdGitHubRepository);
 const CHECKED = ["ready", "not_set", "not_signed_in", "unknown"] as const;
 const SOURCES = ["workspace_key", "person", "sign_in", "console"] as const;
 
-const refused = (code: "failed" | "invalid_value" | "github_sign_in_needed", message: string) =>
-  ({ kind: "error", error: { code, message } }) satisfies AgentdWorkspaceCredential;
+const refused = (
+  code: "failed" | "invalid_value" | "github_sign_in_needed" | "github_no_access",
+  message: string,
+) => ({ kind: "error", error: { code, message } }) satisfies AgentdWorkspaceCredential;
 
 /** `workspace check` or `set`'s one line; the item is the one asked for, so it isn't read. */
 export function credentialAnswerOf(output: Output): AgentdWorkspaceCredential {
@@ -81,6 +88,11 @@ function withoutSecret(answer: AgentdWorkspaceCredential, secret: string) {
     error: { ...answer.error, message: answer.error.message.split(secret).join("[redacted]") },
   };
 }
+
+/** What `workspace check` and `set` do; signing in to GitHub is `agentdWorkspaceGitHub.ts`'s. */
+export type WorkspaceCredentialInput = AgentdWorkspaceCredentialInput & {
+  readonly action: "check" | "set" | "clear" | "copy";
+};
 
 export const makeWorkspaceCredentials = ({
   binary,
@@ -157,7 +169,7 @@ export const makeWorkspaceCredentials = ({
     item,
     action,
     value,
-  }: AgentdWorkspaceCredentialInput) {
+  }: WorkspaceCredentialInput) {
     const set = ["workspace", "set", name, item] as const;
     switch (action) {
       case "check": {
@@ -179,6 +191,10 @@ export const makeWorkspaceCredentials = ({
     }
   });
 
+  // One at a time in each workspace: a sign-in lets the Machines page and a held chat both ask, and
+  // the second would take the first's unfinished folder for the checkout.
+  const checkouts = new Map<string, Semaphore.Semaphore>();
+
   /**
    * What Engine's open does with `--repo` once GitHub is signed in inside. Engine doesn't go back to
    * it on a later open or wake (core#1832), so it runs here. Safe to run again.
@@ -188,6 +204,12 @@ export const makeWorkspaceCredentials = ({
     repo: string,
   ) {
     if (!isRepository(repo)) return refused("invalid_value", "Name the repository as OWNER/REPO.");
+    let lock = checkouts.get(name);
+    if (lock === undefined) checkouts.set(name, (lock = Semaphore.makeUnsafe(1)));
+    return yield* lock.withPermit(checkOutNow(name, repo));
+  });
+
+  const checkOutNow = Effect.fnUntraced(function* (name: string, repo: string) {
     const dir = `src/${repo.slice(repo.indexOf("/") + 1)}`;
     const command = yield* binary;
     const cloneWith = (clone: string) =>
@@ -212,7 +234,15 @@ export const makeWorkspaceCredentials = ({
       if (output.code !== 0 && GIT_REFUSED.test(output.stderr + output.stdout))
         return refused(
           "github_sign_in_needed",
-          `Workspace ${name} isn’t signed in to GitHub, so it can’t get ${repo}. Give it a GitHub sign-in in Settings → Workspaces, then try again.`,
+          `Workspace ${name} isn’t signed in to GitHub, so it can’t get ${repo}. Sign it in under Machines → ${name} → Credentials, then try again.`,
+        );
+    } else if (output.code !== 0 && NO_ACCESS.test(output.stderr + output.stdout)) {
+      const signIn = yield* engine(["workspace", "check", name, "github-token", "--json"]);
+      // The access LibraOS Console gave is widened there, not by another sign-in.
+      if (signIn.kind !== "state" || signIn.source !== "console")
+        return refused(
+          "github_no_access",
+          `The GitHub account workspace ${name} is signed in to can’t open ${repo}. Sign in with an account that can under Machines → ${name} → Credentials, then try again.`,
         );
     }
     if (output.code === 0)

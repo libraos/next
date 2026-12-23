@@ -14,6 +14,7 @@ import {
   type CloudRunDeps,
   type CloudRunStep,
   type CloudWorkspace,
+  GitHubSignInNeededError,
   type OpenedWorkspace,
   type PlaceProjectDeps,
   type WorkspacePlace,
@@ -60,6 +61,8 @@ function setup(
   const calls: string[] = [];
   const asked = Promise.withResolvers<void>();
   const accepted = Promise.withResolvers<void>();
+  /** What GitHub refuses the project's step, one for each try. */
+  const refusals: GitHubSignInNeededError[] = [];
   let missing = agreement !== "accepted";
   const steps: CloudRunStep[] = [];
   const draft = { prompt: "fix the login bug", projectRef: null as ScopedProjectRef | null };
@@ -90,21 +93,26 @@ function setup(
       await accepted.promise;
       missing = false;
     },
+    askGitHub: (needed) => run("askGitHub", undefined)(needed.noAccess ? "again" : needed.repo),
     checkTerms: () => run("checkTerms", undefined)(),
     wakeWorkspace: (name) => run("wakeWorkspace", workspace(name))(name),
     connectMachine: async (name, onApprove) => {
       onApprove("BCDF-GHJK");
       return run("connectMachine", MACHINE)(name);
     },
-    ensureProject: (environmentId, cloud) =>
-      run(
+    ensureProject: async (environmentId, cloud) => {
+      const placed = await run(
         "ensureProject",
         THERE,
       )(
         cloud === null
           ? environmentId
           : `${environmentId} ${cloud.workspace}${cloud.checkedOut ? " checked-out" : ""}`,
-      ),
+      );
+      const refused = refusals.shift();
+      if (refused !== undefined) throw refused;
+      return placed;
+    },
     start: (projectRef, used) => {
       calls.push(`start ${used?.name ?? "-"}`);
       if (fail === "start") throw new Error("start failed");
@@ -115,6 +123,7 @@ function setup(
     calls,
     steps,
     draft,
+    refusals,
     asked: asked.promise,
     accept: accepted.resolve,
     go: (target: Parameters<typeof ensureRunOnTarget>[0], lastUsed: string | null = null) =>
@@ -281,6 +290,36 @@ describe("LibraOS Engine's agreement", () => {
     const machine = setup([], undefined, null, LIBRAOS, "asked-first");
     await machine.go({ kind: "machine", environmentId: MACHINE });
     expect(machine.calls).not.toContain("askAgreement");
+  });
+});
+
+describe("a repository the workspace can't read yet", () => {
+  const needed = (noAccess: boolean) =>
+    new GitHubSignInNeededError({
+      message: "Engine's words",
+      workspace: "dev",
+      repo: "alice/widget",
+      noAccess,
+    });
+
+  it("waits for GitHub sign-ins until one can read it, then starts once", async () => {
+    const run = setup([workspace("dev")]);
+    run.refusals.push(needed(false), needed(true));
+    await run.go(CLOUD);
+    expect(run.calls.filter((call) => /askGitHub|checkTerms|start/.test(call))).toEqual([
+      "askGitHub alice/widget",
+      "checkTerms",
+      "askGitHub again",
+      "checkTerms",
+      "start dev",
+    ]);
+  });
+
+  it("goes nowhere when the Send's terms changed during the wait", async () => {
+    const run = setup([workspace("dev")], "checkTerms");
+    run.refusals.push(needed(false));
+    await expect(run.go(CLOUD)).rejects.toThrow("checkTerms failed");
+    expect(run.draft.projectRef).toBeNull();
   });
 });
 

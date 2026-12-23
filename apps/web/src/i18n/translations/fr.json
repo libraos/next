@@ -11389,8 +11389,20 @@
   ],
   "db046871e24073f1": "Aujourd’hui",
   "9f47b4e24a3e8dd0": "Ce mois-ci",
-  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " de la limite quotidienne utilisés"],
-  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " de la limite mensuelle utilisés"],
+  "4a268d9f3276f701": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de la limite quotidienne utilisés"
+  ],
+  "b366be5cb7d01587": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " de la limite mensuelle utilisés"
+  ],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -11546,7 +11558,7 @@
     },
     "."
   ],
-  "985b6148683a2e32": [
+  "2c767b7d6497232d": [
     {
       "i": 1,
       "v": "v"
@@ -11556,7 +11568,7 @@
       "i": 2,
       "v": "v"
     },
-    " : GitHub n’y est pas connecté. Configurez GitHub dans Identifiants et il sera extrait juste après. Si vous vous connectez avec gh auth login dans le Terminal, choisissez Extraire."
+    " : GitHub n’y est pas connecté. Connectez-vous à GitHub dans Identifiants et il sera extrait juste après. Si vous vous êtes connecté autrement, choisissez Extraire."
   ],
   "221f3e47244b9200": "Extraire",
   "d949ed6cb56b5a0f": [
@@ -13013,6 +13025,24 @@
   "b848773fd942cc02": "Installer",
   "275a97b4af3c6482": "Copier la commande, pour un terminal",
   "e7588632064e0364": "Copié",
+  "be77eeb30301c795": "Copier le code",
+  "9f5e0ad2d121bf3b": "Ouvrir GitHub",
+  "ba58f96850068f18": "Annuler la connexion",
+  "d3da9fa09dc0adbc": "Obtention d’un code…",
+  "4bdf6711a823d57f": "Se connecter avec un autre compte",
+  "8ad4873cc6f8c1bd": "Se connecter à GitHub",
+  "c0bfbe52931806cf": [
+    "Saisissez ce code à usage unique sur GitHub : ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". La connexion reste dans votre espace de travail."
+  ],
   "b5d49146d29126c6": [
     "ou exécutez",
     {
@@ -13040,7 +13070,6 @@
   "ed41217140d59b44": "Reporter jusqu’à la réinitialisation",
   "114274f13a0c0d40": "Ce contexte n’est plus disponible.",
   "d709f5b9ca38b7d9": "Envoi…",
-  "5ee0617eb18809e6": "Ouvrir Espaces de travail",
   "0a839ec20c1432b9": "Réveil en cours…",
   "99f5ea777019f38e": "Votre message est en file d’attente et sera envoyé dès que votre espace de travail sera de retour.",
   "cfe2de7c7895b250": "Vos fichiers sont conservés.",
@@ -15038,14 +15067,13 @@
     ")"
   ],
   "1d0265141e7d0c7c": "Nécessaire pour les dépôts privés, les pushs et les pull requests.",
-  "fd347d76d87b2be3": "Connectez-vous à l’intérieur : ouvrez le terminal et lancez gh auth login.",
-  "6bae8175c978fdc4": [
-    "Cela copie dans l’espace de travail le jeton GitHub que cet ordinateur utilise pour ",
+  "8ce9bbc2cd4a2c08": [
+    "Ou utilisez la connexion GitHub de cet ordinateur : elle copie dans l’espace de travail le jeton GitHub qu’il utilise pour ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Ou connectez-vous plutôt à l’intérieur : ouvrez le terminal et lancez gh auth login."
+    "."
   ],
   "82b53d699f86a160": "Quelle app ?",
   "9df5ffc1581d2291": "Autre chose…",
@@ -15760,7 +15788,6 @@
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
   "d2a57104a43a4430": "L’accord de LibraOS Engine doit encore être accepté sur cet ordinateur.",
-  "8547e2a7d175c957": "Votre espace de travail cloud n’est pas connecté à GitHub et ne peut donc pas récupérer le code de ce projet. Donnez-lui une connexion GitHub dans Paramètres → Espaces de travail, sous Identifiants.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine sur cet ordinateur n’a pas pu indiquer où s’ouvrent les nouveaux espaces de travail cloud ; aucun n’a donc été ouvert ni réactivé. Vérifiez Paramètres → Espaces de travail.",
   "04121d3a55d8bbf5": "LibraOS Engine n’a pas pu vérifier quels espaces de travail cloud sont les vôtres ; aucun n’a donc été ouvert ni utilisé. Réessayez dans un instant.",
@@ -22940,6 +22967,41 @@
   "5c5ca496f3dc7701": "Used when LibraOS Engine has no estimate for the task. LibraOS Engine on this machine has no model prices, so tasks here get only the minutes; the dollar amount applies to Cloud Workers.",
   "dc1a56ecbf21637a": "Used when LibraOS Engine has no estimate for the task.",
   "45364730b756553d": "min",
+  "17ec333ff038ec95": ["Saisissez ce code à usage unique sur GitHub : ", ["code"]],
+  "44e557786802d12d": ["Connecté à GitHub en tant que ", ["account"]],
+  "4cad23c716443776": "Le code à usage unique a expiré avant d’être utilisé. Reconnectez-vous pour en obtenir un nouveau.",
+  "ccc451580b94e7c5": "La connexion a été refusée sur GitHub. Vous pouvez réessayer.",
+  "ea2529a68932922c": "La connexion à GitHub a été annulée. Vous pouvez réessayer.",
+  "f502527e40e42fdf": [
+    "L’espace de travail ",
+    ["name"],
+    " n’existe plus. Vérifiez-le sous Machines, puis réessayez."
+  ],
+  "bbee601a84ec6e92": [
+    "L’espace de travail ",
+    ["name"],
+    " n’est pas en cours d’exécution. Réveillez-le sous Machines, puis réessayez."
+  ],
+  "b3bc3559525c2600": [
+    "La connexion à l’espace de travail ",
+    ["name"],
+    " s’est interrompue avant la fin de l’authentification. Réessayez dans un instant."
+  ],
+  "8481b1508b8076f6": [
+    "Le compte GitHub auquel votre espace de travail cloud est connecté ne peut pas ouvrir ",
+    ["repo"],
+    ". Connectez-vous avec un autre compte, ou obtenez l’accès sur GitHub puis choisissez Réessayer."
+  ],
+  "f8fc93c78337699f": [
+    "Votre espace de travail cloud n’est pas connecté à GitHub et ne peut donc pas récupérer ",
+    ["repo"],
+    ". Vous pouvez aussi le connecter sous Machines → ",
+    ["workspace"],
+    " → Identifiants."
+  ],
+  "3f141a6545f2f8e5": "La suite se fait toute seule dès que votre espace de travail est connecté.",
+  "3646f5426099c08d": ["Pas encore envoyé : Cloud ne peut pas ouvrir ", ["repo"]],
+  "9d4433da0b85dcd4": "Pas encore envoyé : Cloud a besoin d’une connexion GitHub",
   "c4ed0a68ee621b46": ["environ ", ["cost"]],
   "8a976f9bb1dd49f0": [
     "Dans l’espace de travail ",
@@ -26768,7 +26830,10 @@
   "065606ccfdfe779a": "Votre propre passerelle, facturée par son exploitant.",
   "4f38fad06fd5a28e": [
     "La passerelle de votre entreprise à l’adresse ",
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     ", configurée par votre compte LibraOS."
   ],
   "ea0e30feac12517d": [

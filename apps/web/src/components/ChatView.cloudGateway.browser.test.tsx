@@ -245,6 +245,19 @@ const WIDGET = {
     },
   },
 } as const;
+/** One the workspace has no copy of yet; its checkout there is the folder the title names. */
+const PRIVATE = {
+  id: ProjectId.make("project-private"),
+  title: "home/src/private",
+  repositoryIdentity: {
+    canonicalKey: "",
+    locator: {
+      source: "git-remote",
+      remoteName: "origin",
+      remoteUrl: "https://github.com/alice/private.git",
+    },
+  },
+} as const;
 const ACCOUNT = "me@example.com";
 const AGREEMENT = {
   version: "3.5",
@@ -299,6 +312,8 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     acceptFails: false,
     /** Why the gateway doesn't let the workspace wake, in its own words. */
     wakeRefused: null as string | null,
+    /** What GitHub refuses the workspace. */
+    github: null as "github_sign_in_needed" | "github_no_access" | null,
     /** Engine's list says the workspace was opened on the person's own gateway (core#2138). */
     ownGateway: false,
     /** What the app's ask for the workspace's LibraOS key answers: `workspace` on its own gateway. */
@@ -405,6 +420,8 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
           control.state = "running";
           machines.offline.delete(machine);
         }
+        if (input.action === "checkout" && control.github !== null)
+          return { kind: "error", error: { code: control.github, message: "Engine's words" } };
         return input.action === "checkout"
           ? { kind: "checked_out", name: input.name, repo: input.repo }
           : { kind: "workspace", workspace: workspace() };
@@ -2575,6 +2592,7 @@ const CHATS: Readonly<Record<string, readonly [ModelSelection, ProjectId?]>> = {
   "own-chatgpt": [OWN_CHATGPT],
   "no-project": [HAIKU_HERE],
   "no-remote": [HAIKU_HERE, HOME],
+  private: [HAIKU_HERE, PRIVATE.id],
 };
 
 /**
@@ -2589,7 +2607,7 @@ async function companyChats() {
       ...(projectId === undefined ? {} : { projectId }),
     })),
     {
-      extraProjects: [{ id: HOME, title: "home" }, WIDGET],
+      extraProjects: [{ id: HOME, title: "home" }, WIDGET, PRIVATE],
       scratchWorkspaceRoot: "/workspace/render",
       providers: [
         CODEX_PROVIDER,
@@ -2737,6 +2755,7 @@ async function companyChats() {
         others: [],
         state: "running",
         wakeRefused: null,
+        github: null,
       });
       for (const list of [steps, moves, cloud.opens, cloud.launches]) list.length = 0;
     },
@@ -3178,6 +3197,63 @@ const FOLLOW_UPS: typeof FLOWS = {
     await userEvent.click(dialog().getByRole("button", { name: "Retry" }));
     await moved(chats, HAIKU_THERE, 2);
     act(() => setThreadHandoff(chat, undefined));
+  },
+
+  "signs the workspace in to GitHub in place, then goes on by itself, once (core#2180)": async (
+    chats,
+  ) => {
+    const asked: string[] = [];
+    let ended = Promise.withResolvers<unknown>();
+    using _signIn = answerRpc(
+      WS_METHODS.agentdWorkspaceCredential,
+      ({ action }: { readonly action: string }) => {
+        asked.push(action);
+        if (action === "signIn") {
+          ended = Promise.withResolvers();
+          const attempt = "7b0f3f0e-5d4c-4a55-8f43-0d2f0c5a9b11";
+          return Effect.succeed({ kind: "gitHubCode", attempt, userCode: "ABCD-1234" });
+        }
+        if (action === "signInCancel")
+          ended.resolve({ kind: "error", error: { code: "github_cancelled", message: "Over" } });
+        return Effect.promise(() => ended.promise);
+      },
+    );
+    const { control } = chats.cloud;
+    const signIn = async (name: string) => {
+      await userEvent.click(dialog().getByRole("button", { name }));
+      await expect.element(dialog().getByText("ABCD-1234")).toBeVisible();
+    };
+    const signedIn = () =>
+      act(async () => {
+        ended.resolve({ kind: "gitHubSignedIn", login: "ana-example" });
+        await ended.promise;
+      });
+    control.github = "github_sign_in_needed";
+    await chats.open("private");
+    await confirm();
+    await expect.element(dialog().getByText(/it can’t get alice\/private/)).toBeVisible();
+    await expect
+      .element(dialog().getByRole("link", { name: "Open Machines" }))
+      .toHaveAttribute("href", "/machines#github-cloud");
+
+    // Cancel ends the sign-in inside too, and the chat stays.
+    await signIn("Sign in to GitHub");
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel", exact: true }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(asked).toEqual(["signIn", "signInWait", "signInCancel"]));
+
+    await chats.open("private");
+    await confirm();
+    await signIn("Sign in to GitHub");
+    control.github = "github_no_access";
+    await signedIn();
+    await expect.element(dialog().getByText(/can’t open alice\/private/)).toBeVisible();
+    expect(chats.moves).toEqual([]);
+    await signIn("Sign in as another account");
+    control.github = null;
+    await signedIn();
+    await moved(chats, HAIKU_THERE);
+    expect(chats.moves).toMatchObject([{ projectId: PRIVATE.id }]);
   },
 
   "says before the move what a long chat, or one with large files, leaves here": async (chats) => {

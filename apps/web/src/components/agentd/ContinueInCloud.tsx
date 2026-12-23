@@ -49,6 +49,7 @@ import { CloudAgreement } from "./CloudAgreement";
 import { cloudEnvironmentAtom } from "./cloudAccounts";
 import { cloudMachinesAtom } from "./cloudMachines";
 import { remoteUrlOf } from "./cloudRun";
+import type { GitHubSignInNeededError } from "./cloudRun.logic";
 import { chatRuns } from "./cloudServer";
 import {
   acceptSwitchAgreement,
@@ -60,6 +61,7 @@ import {
   continueInCloud,
   goOnWithAccount,
   openCloudSwitch,
+  retryCloudGitHub,
   useCanContinueInCloud,
   useCloudSwitchStore,
   workspaceModelAgents,
@@ -76,7 +78,12 @@ import {
   ownAccountThere,
   usesOwnAccount,
 } from "./cloudSwitch.logic";
-import { ApproveWorkspaceSignIn, cloudStepTitle, OpenWorkspaceSettings } from "./useRunOnSend";
+import { ApproveWorkspaceSignIn, cloudStepTitle } from "./useRunOnSend";
+import {
+  GitHubSignInOtherWays,
+  useGitHubNeededText,
+  WorkspaceGitHubSignIn,
+} from "./WorkspaceGitHubSignIn";
 
 /** On a chat of this computer, for an account on its company gateway; nothing for any other. */
 export function ContinueInCloudButton({
@@ -247,6 +254,8 @@ function ContinueInCloudDialog({
           <ModelQuestion shell={shell} plan={phase.plan} />
         ) : phase.kind === "signIn" ? (
           <OwnAccount shell={shell} phase={phase} onCompany={company} />
+        ) : phase.kind === "github" ? (
+          <GitHubNeeded engine={shell.environmentId} needed={phase.needed} />
         ) : phase.kind === "failed" ? (
           <>
             <DialogPanel>
@@ -263,7 +272,6 @@ function ContinueInCloudDialog({
                   <T>Use company models</T>
                 </Button>
               ) : null}
-              {phase.github ? <OpenWorkspaceSettings size="sm" /> : null}
               <Button size="sm" onClick={() => start(choice)}>
                 <T>Retry</T>
               </Button>
@@ -559,6 +567,40 @@ function ModelQuestion({
         >
           <T>Continue</T>
         </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/** The workspace can't get the project's code yet: signing it in goes on with the move. */
+function GitHubNeeded({
+  engine,
+  needed,
+}: {
+  readonly engine: EnvironmentId;
+  readonly needed: GitHubSignInNeededError;
+}) {
+  const why = useGitHubNeededText(needed);
+  return (
+    <>
+      <DialogPanel>
+        <div className="space-y-3 text-sm">
+          <p>{why}</p>
+          <WorkspaceGitHubSignIn
+            engine={engine}
+            name={needed.workspace}
+            another={needed.noAccess}
+          />
+        </div>
+      </DialogPanel>
+      <DialogFooter>
+        <Cancel />
+        <GitHubSignInOtherWays
+          engine={engine}
+          name={needed.workspace}
+          size="sm"
+          onRetry={retryCloudGitHub}
+        />
       </DialogFooter>
     </>
   );
