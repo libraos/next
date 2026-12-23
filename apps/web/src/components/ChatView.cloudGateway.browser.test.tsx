@@ -2296,13 +2296,14 @@ it("Run on this computer in that question sends from the folder, and its next ch
   await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
   await chat.send("Change the price in quote.txt");
   await copyDialog().getByRole("button", { name: "Run on this computer" }).click();
-  // With no model picked, this computer's own default.
-  await chat.sent(FABLE);
+  // The model it showed as they chose, not this computer's own default (core#2187).
+  await chat.sent(OPUS);
   expect(JSON.stringify(chat.cloud.launches[0])).toContain(PROJECT_ID);
   expect(server.calls).not.toContain("start");
   const next = newDraft("folder-here-next");
   await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: next } }));
   await vi.waitFor(() => expect(pickerLabel()).toContain("Fable 5.2"));
+  expect(page.getByText(FILES_STAY).elements()).toHaveLength(0);
   await chat.send("And the date");
   await chat.sent(FABLE, 2);
   expect(server.calls).not.toContain("start");

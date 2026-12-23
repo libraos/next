@@ -8,7 +8,7 @@ import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import type { DraftId } from "../../composerDraftStore";
+import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentLabel, usePrimaryEnvironmentId } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { GitHubIcon } from "../Icons";
@@ -34,6 +34,7 @@ import {
   useRunOnTarget,
 } from "./cloudRun";
 import type { ModelSelections, SendsTo } from "./cloudWake";
+import { pickedModel } from "./ownGatewayDefault";
 import { FolderCopyCount, FolderCopyQuestion } from "./FolderCopyDialog";
 import { folderPlanAtom, folderStaysLine, keepFolderAnswer } from "./folderSync";
 import type { FolderPlan } from "./folderSync.logic";
@@ -129,6 +130,13 @@ export function useRunOnSend(input: {
   };
   const runHere = () => {
     if (draftId === null) return;
+    // A default that Cloud only showed is what the person saw as they chose: it goes back to this
+    // computer as a picked model does, never as this computer's own default.
+    const [shown] = sendsTo();
+    if (shown?.model && !pickedModel(draftId, appAtomRegistry.get(selections)))
+      useComposerDraftStore
+        .getState()
+        .setModelSelection(draftId, shown, { explicit: true, replaceOptions: true });
     setRunOnTarget(draftId, null);
     start(AS_SHOWN);
   };
