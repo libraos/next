@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  ChatAttachmentId,
   ComposerContextId,
   ContextTransferId,
   EnvironmentId,
@@ -102,6 +103,34 @@ it.layer(layerTest)("ContextHandoffService legacy import", (it) => {
       assert.deepStrictEqual(handoff.fromProviderThreadIds, []);
       assert.include(handoff.summaryText, "What did we decide?");
       assert.include(handoff.summaryText, "keep the migration lightweight");
+    }),
+  );
+
+  it.effect("keeps a moved chat's files on a later provider switch or restart (core#2177)", () =>
+    Effect.gen(function* () {
+      const service = yield* ContextHandoffService.ContextHandoffServiceV2;
+      const asked = importedItem({ role: "user", id: "one", text: "See this.", ordinal: 1 });
+      const attachment = {
+        type: "file" as const,
+        id: ChatAttachmentId.make("thread-import-00000000-0000-4000-8000-000000000000-txt"),
+        name: "notes.txt",
+        mimeType: "text/plain",
+        sizeBytes: 5,
+      };
+      const handoff = yield* service.prepareProviderHandoff({
+        threadId: asked.threadId,
+        targetRunId: RunId.make("run:later"),
+        transferId: null,
+        fromProviderThreadIds: [],
+        toProviderThreadId: ProviderThreadId.make("provider-thread:later"),
+        fromProviderInstanceId: ProviderInstanceId.make("pi"),
+        toProviderInstanceId: ProviderInstanceId.make("codex"),
+        coveredRunOrdinals: { from: 1, to: 1 },
+        strategy: "full_thread_summary",
+        items: [{ ...asked, attachments: [attachment] } as OrchestrationV2TurnItem],
+        createdAt: DateTime.makeUnsafe("2026-01-02T00:00:00.000Z"),
+      });
+      assert.deepEqual(handoff.history?.files, [{ itemId: asked.id, attachment }]);
     }),
   );
 

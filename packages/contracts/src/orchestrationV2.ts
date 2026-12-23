@@ -1514,6 +1514,10 @@ export const OrchestrationV2ContextHandoff = Schema.Struct({
       coverage: Schema.String,
       omittedItems: NonNegativeInt,
       omittedItemIds: Schema.optional(Schema.Array(TurnItemId)),
+      /** What was attached to the covered messages, selected or omitted: their text names no files. */
+      files: Schema.optional(
+        Schema.Array(Schema.Struct({ itemId: TurnItemId, attachment: ChatAttachment })),
+      ),
     }),
   ),
   delivery: Schema.optional(

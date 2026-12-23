@@ -122,6 +122,12 @@ function asyncEventStream() {
 
 type Policy = ProviderAdapter.ProviderAdapterRuntimePolicy;
 type Rules = ReturnType<typeof openCodePermissionRules>;
+const ATTACHMENTS = "/state/attachments";
+/** The rules a session of the harness gets. */
+const rulesOf = (
+  policy: Parameters<typeof openCodePermissionRules>[0],
+  disabledSkills: ReadonlyArray<string> = [],
+) => openCodePermissionRules(policy, disabledSkills, ATTACHMENTS);
 const policyOf = (runtimeMode: Policy["runtimeMode"], ov: Partial<Policy> = {}) =>
   ProviderAdapter.ProviderAdapterRuntimePolicy.make({
     runtimeMode,
@@ -420,7 +426,7 @@ const openHarness = Effect.fn("openHarness")(function* (
     } as unknown as OpenCodeRuntime.OpenCodeRuntime["Service"]),
     Effect.provideService(ProviderHost.ProviderHost, {
       ...baseHost,
-      paths: { ...baseHost.paths, cwd: cwd ?? "/workspace" },
+      paths: { ...baseHost.paths, cwd: cwd ?? "/workspace", attachmentsDir: ATTACHMENTS },
       ...opts.host,
     }),
     Effect.provideService(ProviderContinuationRequests.ProviderContinuationRequests, {
@@ -868,7 +874,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
               ok(
                 sess("root", {
                   directory: "/workspace",
-                  permission: openCodePermissionRules(full),
+                  permission: rulesOf(full),
                 }),
               ),
             update: async (i: { sessionID: string; permission: unknown }) => (
@@ -880,12 +886,10 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
         yield* b.thread.resume({ runtimePolicy: full });
         assert.deepStrictEqual(updates, []);
         yield* b.thread.resume({ runtimePolicy: sup });
-        assert.deepStrictEqual(updates, [
-          { sessionID: "root", permission: openCodePermissionRules(sup) },
-        ]);
+        assert.deepStrictEqual(updates, [{ sessionID: "root", permission: rulesOf(sup) }]);
         yield* b.thread.startTurn("hello", { runtimePolicy: full });
         assert.deepStrictEqual(updates.slice(1), [
-          { sessionID: "root", permission: openCodePermissionRules(full) },
+          { sessionID: "root", permission: rulesOf(full) },
         ]);
 
         const dirs = new Map<string, string>();
@@ -944,9 +948,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       const taskDeny = { permission: "task", pattern: "*", action: "deny" as const };
       const skillDeny = { permission: "skill", pattern: "grill-me", action: "deny" as const };
 
-      const legacyPerms = new Map<string, Rules>([
-        [child, [...openCodePermissionRules(sup), taskDeny]],
-      ]);
+      const legacyPerms = new Map<string, Rules>([[child, [...rulesOf(sup), taskDeny]]]);
       const legacy = yield* openHarness({
         suffix: "legacy-child",
         sid: root,
@@ -977,7 +979,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
 
       const updates: Array<{ sessionID: string; permission: Rules }> = [];
       const perms = new Map<string, Rules>([
-        [root, openCodePermissionRules(full)],
+        [root, rulesOf(full)],
         [child, [skillDeny, taskDeny]],
       ]);
       let failNext = false;
@@ -1012,7 +1014,7 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
       yield* thread.resume({ runtimePolicy: sup });
       assert.deepStrictEqual(
         childUpdates().at(-1)!.permission,
-        openCodeChildPermissionRules(openCodePermissionRules(sup, ["grill-me"]), [taskDeny]),
+        openCodeChildPermissionRules(rulesOf(sup, ["grill-me"]), [taskDeny]),
       );
       yield* thread.resume({ runtimePolicy: full });
       assert.equal(permAction(perms.get(child)!, "bash"), "allow");
@@ -2929,6 +2931,14 @@ it.layer(testLayer)("OpenCodeAdapter", (it) => {
     const multi = rOf("approval-required", {
       workspace: { folders: [], extraRoots: ["/repos/api/", "/repos/api?", "/repos/a*"] },
     });
+    // The files sent to a thread are readable in every mode; edits there still ask.
+    for (const mode of ["approval-required", "auto-accept-edits", "auto", "full-access"] as const) {
+      const rules = rulesOf(policyOf(mode, {}));
+      const external = rules.filter((r) => r.permission === "external_directory").at(-1);
+      assert.equal(external?.action, "allow");
+      assert.include(["*", `${ATTACHMENTS}/*`], external?.pattern);
+      checkPerms(rules, { read: "allow" });
+    }
     checkPerms(approval, {
       read: "allow",
       edit: "ask",

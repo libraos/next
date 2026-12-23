@@ -233,6 +233,7 @@ function run(
 }
 
 export interface FakeThread {
+  readonly busy?: boolean;
   /** Defaults to `PROJECT_ID`. */
   readonly projectId?: ProjectId;
   /** Makes this a side chat of that thread. */
@@ -311,6 +312,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     ...(thread.linkOrigin === undefined ? {} : { linkOrigin: thread.linkOrigin }),
     ...(thread.delegatedFrom === undefined ? {} : { delegatedFrom: thread.delegatedFrom }),
     ...(thread.handoff === undefined ? {} : { handoff: thread.handoff }),
+    ...(thread.busy ? { pendingBackgroundTasks: [{ taskId: "task-1", kind: "command" }] } : {}),
     lineage: {
       rootThreadId: parentOf(thread) ?? thread.id,
       parentThreadId: parentOf(thread) ?? null,
@@ -443,10 +445,17 @@ const publishSnapshots = () => {
 };
 /** The server's news of a thread's move, which every client gets with the thread. */
 export function setThreadHandoff(id: ThreadId, handoff: FakeThread["handoff"]) {
-  threads = threads.map((thread) => {
+  changeThread(id, (thread) => {
     const { handoff: _before, ...rest } = thread;
-    return thread.id !== id ? thread : handoff === undefined ? rest : { ...rest, handoff };
+    return handoff === undefined ? rest : { ...rest, handoff };
   });
+}
+/** A command the thread's last turn left running. */
+export const setThreadBusy = (id: ThreadId, busy: boolean) =>
+  changeThread(id, (thread) => ({ ...thread, busy }));
+
+function changeThread(id: ThreadId, change: (thread: FakeThread) => FakeThread) {
+  threads = threads.map((thread) => (thread.id === id ? change(thread) : thread));
   const moved = threads.find((thread) => thread.id === id);
   if (moved === undefined) throw new Error(`No thread ${id}`);
   sequence += 1;

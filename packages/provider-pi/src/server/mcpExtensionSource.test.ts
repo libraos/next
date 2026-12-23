@@ -518,6 +518,32 @@ describe("Pi MCP tool schemas", () => {
 });
 
 describe("Pi tool discovery permissions", () => {
+  // A moved chat's files are outside its folder, and the agent is told their paths (core#2177).
+  it.each(["approval-required", "auto-accept-edits", "auto", "full-access"])(
+    "reads a file outside the workspace unasked in %s",
+    async (mode) => {
+      const handlers = await loadHooks([], [], {
+        mode,
+        cwd: "/workspace",
+        tools: [{ name: "read", sourceInfo: { source: "builtin", path: "builtin:read" } }],
+        fs: {
+          realpath: async (path) => path,
+          lstat: async () => ({}),
+          stat: async () => ({ isFile: () => true, nlink: 1, isDirectory: () => false }),
+        },
+      });
+      const hook = handlers.get("tool_call") as (
+        event: { toolName: string; input: unknown },
+        ctx: { cwd: string; ui: { confirm: () => Promise<boolean> } },
+      ) => Promise<{ block: true } | undefined>;
+      const asked = await hook(
+        { toolName: "read", input: { path: "/home/user/.t3/userdata/attachments/a.txt" } },
+        { cwd: "/workspace", ui: { confirm: async () => false } },
+      );
+      assert.isUndefined(asked);
+    },
+  );
+
   it("auto-accepts only built-in edits with a verified workspace destination", async () => {
     const cwd = NodePath.resolve("fixture-workspace");
     const existing = NodePath.join(cwd, "existing file.ts");

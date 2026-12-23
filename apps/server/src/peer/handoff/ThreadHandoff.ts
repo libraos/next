@@ -134,7 +134,7 @@ export class ThreadHandoff extends Context.Service<
     readonly stays: (
       threadId: ThreadId,
     ) => Effect.Effect<
-      { readonly olderMessages: boolean; readonly attachments: boolean },
+      { readonly olderMessages: boolean; readonly attachments: boolean; readonly files: boolean },
       ThreadHandoffError
     >;
     /** Settles one thread's move now: what the follower does when its turn ends. */
@@ -668,7 +668,14 @@ const make = Effect.gen(function* () {
       const assistant = carried.findIndex(({ message }) => message.role === "assistant");
       carried.splice(Math.max(user, assistant) + 1, 0, ...chunks);
     }
-    return { carried: carried.reverse(), stays: { olderMessages, attachments: filesStay } };
+    return {
+      carried: carried.reverse(),
+      stays: {
+        olderMessages,
+        attachments: filesStay,
+        files: carried.some(({ attachments }) => attachments.length > 0),
+      },
+    };
   });
 
   const fileOf = (attachment: ChatAttachment) =>

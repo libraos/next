@@ -349,7 +349,11 @@ process.stdin.on("end", () => {
     console.log(JSON.stringify({ set: { name, item: rest[0], state: rest.includes("--clear") ? "cleared" : "set" } }));
     process.exit(0);
   }
-  if (scenario === "mismatch" && stdin.includes("T3_ARCHIVE_VERSION=")) {
+  if (stdin.includes('"installed"')) {
+    if (fs.existsSync("installed")) console.log(JSON.stringify({ installed: fs.readFileSync("installed", "utf8") }));
+    process.exit(0);
+  }
+  if (scenario === "mismatch" && /T3_ARCHIVE_VERSION='(?!0\\.7\\.1')/.test(stdin)) {
     process.stderr.write("Checksum mismatch for libraos-next-0.7.2-linux-x64.tar.gz: it is not the archive this app was built with, so it was not unpacked.\\n");
     process.exit(1);
   }
@@ -357,7 +361,23 @@ process.stdin.on("end", () => {
   const identity = fs.existsSync("identity")
     ? JSON.parse(fs.readFileSync("identity", "utf8"))
     : { environmentId: "env-ws", hostKey: "HOSTKEY" };
-  if (launch) console.log(JSON.stringify({ remotePort: 3773, serverKind: "managed" }));
+  const version = /^T3_ARCHIVE_VERSION='(.+)'$/m.exec(stdin)?.[1];
+  const inside = () => (fs.existsSync("inside") ? JSON.parse(fs.readFileSync("inside", "utf8")) : {});
+  if (stdin.includes("relay workspace update-state")) {
+    // As the CLI inside answers, and the stop script after it: "inside" is the server running there.
+    const { version: from, busy } = inside();
+    const update = !from ? { update: "unknown" } : from >= version ? { update: "current" } : busy ? { update: "busy" } : { update: "ready", from };
+    console.log(JSON.stringify(update));
+    if (update.update === "ready") { fs.writeFileSync("inside", JSON.stringify({ version: null })); console.log('{"stopped":true}'); }
+  } else if (launch && /^new_version/.test(scenario) && version === "0.7.2") {
+    process.stderr.write(scenario === "new_version_upgrades"
+      ? "The remote LibraOS Next server is still upgrading its database. It was left running.\\n"
+      : "Remote LibraOS Next server did not become ready on 127.0.0.1:3773.\\n");
+    process.exit(1);
+  } else if (launch) {
+    fs.writeFileSync("inside", JSON.stringify({ version }));
+    console.log(JSON.stringify({ remotePort: 3773, serverKind: "managed" }));
+  }
   else if (stdin.includes("relay workspace identity")) {
     // A server of this build says whose Gateway key it has; an older one says nothing.
     const gateway = fs.existsSync("own-gateway") ? "own" : gatewayKey !== null ? "handed" : "none";
@@ -1120,6 +1140,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         expect((yield* run("connect")).kind).toBe("connected");
         // The server restarts to drop the handed key; Engine's workers drop the one set here.
         expect(calls().slice(before).map(step)).toEqual([
+          "update",
           "identity",
           "model",
           "workers clear",
@@ -1262,6 +1283,7 @@ describe("AgentdWorkspaceSessions machine", () => {
         ]);
         const after = calls().slice(before);
         expect(after.map(step)).toEqual([
+          "update",
           "identity",
           "workers?",
           "gateway",
@@ -1271,7 +1293,7 @@ describe("AgentdWorkspaceSessions machine", () => {
           "launch",
           "pair",
         ]);
-        expect(after[6]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
+        expect(after[7]?.launchedGatewayKey).toBe(`${TEST_WORKSPACE_GATEWAY_KEY}-2`);
         expect(record(secrets)).toMatchObject({ gatewayKeyId: "gk2" });
       }).pipe(Effect.scoped),
   );
@@ -1416,7 +1438,13 @@ describe("AgentdWorkspaceSessions machine", () => {
         // Connecting again leaves both as they are.
         const again = calls().length;
         expect(yield* run("connect")).toMatchObject({ kind: "connected" });
-        expect(calls().slice(again).map(step)).toEqual(["identity", "workers?", "launch", "pair"]);
+        expect(calls().slice(again).map(step)).toEqual([
+          "update",
+          "identity",
+          "workers?",
+          "launch",
+          "pair",
+        ]);
         // Disconnect revokes the key and has Engine take out what it set for the workers.
         const before = calls().length;
         expect((yield* run("disconnect")).kind).toBe("disconnected");
@@ -2433,6 +2461,87 @@ describe("AgentdWorkspaceSessions machine", () => {
       yield* connectApproved(m.run);
       yield* how === "remove" ? m.remove() : m.run("disconnect");
       expect(m.dropped).toEqual(["env-ws"]);
+    }).pipe(Effect.scoped),
+  );
+
+  const inside = (home: string) =>
+    JSON.parse(NodeFS.readFileSync(NodePath.join(home, "inside"), "utf8")) as { version: string };
+
+  it.effect.each([
+    { there: { version: "0.7.1" }, server: "updated", runs: "0.7.2" },
+    { there: { version: "0.7.1", busy: true }, server: "busy", runs: "0.7.1" },
+    { there: { version: "0.7.2" }, server: "current", runs: "0.7.2" },
+    { there: { version: "0.7.3" }, server: "current", runs: "0.7.3" },
+  ])(
+    "two updates at once of a workspace on $there: $server once, its registration kept (core#2177)",
+    ({ there, server, runs }) =>
+      Effect.gen(function* () {
+        const { run, calls, home, consoleRelay } = yield* machines({});
+        expect((yield* connectApproved(run)).kind).toBe("connected");
+        NodeFS.writeFileSync(NodePath.join(home, "inside"), JSON.stringify(there));
+        const before = calls().length;
+        const answers = yield* Effect.all([run("update"), run("update")], {
+          concurrency: "unbounded",
+        });
+        expect(
+          answers.map((answer) => (answer.kind === "update" ? answer.server : answer)),
+        ).toEqual([server, server === "updated" ? "current" : server]);
+        expect(inside(home).version).toBe(runs);
+        // Nothing starts beside a server that stays, and no sign-in, host or pairing is made.
+        expect(launches(() => calls().slice(before))).toEqual(
+          server === "updated" ? [TEST_HOST_ID] : [],
+        );
+        expect(consoleRelay.registrations).toHaveLength(1);
+        expect(consoleRelay.hostRevoked()).toBe(false);
+        expect(yield* run("status", false)).toMatchObject({ environmentId: "env-ws" });
+        expect(yield* run("update", false)).toMatchObject({ kind: "error" });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect.each([
+    // The version can't be installed: the server inside was never touched.
+    { scenario: "mismatch", launched: [], runs: "0.7.1" },
+    { scenario: "new_version_fails", launched: ["0.7.2", "0.7.1"], runs: "0.7.1" },
+    // Its database may be half upgraded: nothing else is started, which would end it.
+    { scenario: "new_version_upgrades", launched: ["0.7.2"], runs: null },
+  ])("a failed update ($scenario) goes on with the server that is there (core#2177)", (failure) =>
+    Effect.gen(function* () {
+      const { run, calls, home } = yield* machines({});
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      NodeFS.writeFileSync(NodePath.join(home, "inside"), JSON.stringify({ version: "0.7.1" }));
+      NodeFS.writeFileSync(NodePath.join(home, "scenario"), failure.scenario);
+      const before = calls().length;
+      expect(yield* run("update")).toMatchObject({ kind: "error" });
+      expect(inside(home).version).toBe(failure.runs);
+      const versions = calls()
+        .slice(before)
+        .filter((call) => "launchedHostId" in call)
+        .map((call) => /^T3_ARCHIVE_VERSION='(.+)'$/m.exec(String(call.stdin))?.[1]);
+      expect(versions).toEqual(failure.launched);
+      // The next Send doesn't wait for the same failure again.
+      const tried = calls().length;
+      expect(yield* run("update")).toMatchObject({ kind: "update", server: "kept" });
+      expect(calls()).toHaveLength(tried);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a wake that can't install this version starts the one there before (core#2177)", () =>
+    Effect.gen(function* () {
+      const { run, wake, home } = yield* machines({});
+      expect((yield* connectApproved(run)).kind).toBe("connected");
+      NodeFS.rmSync(NodePath.join(home, "inside"));
+      NodeFS.writeFileSync(NodePath.join(home, "installed"), "0.7.1");
+      NodeFS.writeFileSync(NodePath.join(home, "scenario"), "mismatch");
+      expect(yield* wake()).toMatchObject({ kind: "workspace" });
+      expect(inside(home).version).toBe("0.7.1");
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("a workspace that isn't connected here isn't updated (core#2177)", () =>
+    Effect.gen(function* () {
+      const { run, calls } = yield* machines({});
+      expect(yield* run("update")).toMatchObject({ kind: "error", error: { code: "not_found" } });
+      expect(calls()).toEqual([]);
     }).pipe(Effect.scoped),
   );
 

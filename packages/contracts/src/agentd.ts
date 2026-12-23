@@ -1477,13 +1477,19 @@ export type AgentdWorkspaceRelayRoute = typeof AgentdWorkspaceRelayRoute.Type;
 export const AgentdWorkspaceMachineInput = Schema.Union([
   Schema.Struct({
     name: AgentdWorkspaceName,
-    /**
-     * `await` finishes a connect that answered `signIn`, once the code is approved. `gateway` gives
-     * a connected workspace's server its LibraOS Gateway key when it has none (core#2078). `link`
-     * links this computer's server to a connected workspace, for a chat that moves there
-     * (core#2172); no answer names what it links with.
-     */
-    action: Schema.Literals(["connect", "await", "disconnect", "status", "gateway", "link"]),
+    // `await` finishes a connect that answered `signIn`, once the code is approved. `gateway` gives
+    // the server there its LibraOS Gateway key when it has none (core#2078). `link` links this
+    // computer's server to it, for a chat that moves there; no answer names what with (core#2172).
+    // `update` starts this app's version there, unless its server is newer or runs a chat (core#2177).
+    action: Schema.Literals([
+      "connect",
+      "await",
+      "disconnect",
+      "status",
+      "gateway",
+      "link",
+      "update",
+    ]),
   }),
   /**
    * The relay routes of removed or disconnected workspaces whose removal LibraOS confirmed, kept
@@ -1571,6 +1577,15 @@ export const AgentdWorkspaceMachine = Schema.Union([
     kind: Schema.Literal("linked"),
     name: AgentdWorkspaceName,
     environmentId: Schema.String,
+  }),
+  /**
+   * The server there runs this app's version now (`updated`), or did already, or a newer one
+   * (`current`). An older one stays while a chat runs there (`busy`), or when its update failed.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("update"),
+    name: AgentdWorkspaceName,
+    server: Schema.Literals(["updated", "current", "busy", "kept"]),
   }),
   /** `pending`: a revocation is still waiting for LibraOS, so more routes may follow. */
   Schema.Struct({

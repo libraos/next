@@ -1142,6 +1142,39 @@ describe("AntigravityAdapter session open", () => {
 });
 
 describe("AntigravityAdapter client file system", () => {
+  it.effect.each(["approval-required", "auto-accept-edits", "auto", "full-access"] as const)(
+    "reads the files sent to it unasked in %s (core#2177)",
+    (runtimeMode) =>
+      Effect.gen(function* () {
+        const host = yield* ProviderHost.ProviderHost;
+        const flavor = makeAntigravityAcpAdapterFlavor({
+          instanceId: ProviderInstanceId.make("antigravity-reads-test"),
+          random: yield* SecureRandom.SecureRandom,
+          fileSystem: yield* FileSystem.FileSystem,
+          path: yield* Path.Path,
+          host,
+          selfInvocation: undefined as never,
+          makeRuntime: undefined as never,
+          withProcess: (_stop, task) => task,
+          defaultModel: Effect.undefined,
+        });
+        const answerTo = (kind: "read" | "edit", path: string) =>
+          flavor.permissionDisposition!(
+            { runtimeMode, interactionMode: "default", cwd: "/workspace" },
+            {
+              sessionId: "session-1",
+              toolCall: { toolCallId: "call-1", title: kind, kind, locations: [{ path }] },
+              options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
+            },
+          );
+        const sent = `${host.paths.attachmentsDir}/thread-import-a.png`;
+        assert.equal(answerTo("read", sent), "allow");
+        if (runtimeMode !== "full-access") assert.equal(answerTo("edit", sent), "ask");
+        // agy's own review sent it, so any other file is still the person's to allow.
+        if (runtimeMode === "auto") assert.equal(answerTo("read", "/etc/passwd"), "ask");
+      }).pipe(Effect.provide(layerSession)),
+  );
+
   it.effect("serves confined reads and leaves edits to the agent's diff tools", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

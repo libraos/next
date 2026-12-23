@@ -21,6 +21,7 @@ import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { threadHandoffEnvironment } from "../../state/threadHandoff";
+import { environmentThreadShells } from "../../state/threads";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ComposerControl } from "../chat/ComposerControl";
 import { ComposerSurface } from "../chat/ComposerSurface";
@@ -47,6 +48,7 @@ import { useReasonText } from "./amounts";
 import { CloudAgreement } from "./CloudAgreement";
 import { cloudMachinesAtom } from "./cloudMachines";
 import { remoteUrlOf } from "./cloudRun";
+import { chatRuns } from "./cloudServer";
 import {
   acceptSwitchAgreement,
   cancelCloudSwitch,
@@ -124,12 +126,37 @@ export function ContinueInCloudHost() {
   );
 }
 
+/** The workspace the chat goes to, as far as it is known before the steps. */
+function useCloudEnvironment() {
+  const machines = useAtomValue(cloudMachinesAtom);
+  return [...machines].find(([, machine]) => machine.cloud && machine.guessed !== true)?.[0];
+}
+
+/**
+ * Whether the workspace's server is from before a chat's files went along, and stays as it is
+ * because a chat runs there: with none running it is updated before the move (core#2177).
+ */
+function useFilesStay() {
+  const cloud = useCloudEnvironment();
+  const older = useAtomValue(environmentPresentations.presentationsAtom, (presentations) => {
+    const there = cloud === undefined ? undefined : presentations.get(cloud);
+    return (
+      there?.connection.phase === "connected" &&
+      there.serverConfig !== null &&
+      there.serverConfig.environment.capabilities.threadImportFiles !== true
+    );
+  });
+  const busy = useAtomValue(environmentThreadShells.threadShellsAtom, (shells) =>
+    shells.some((shell) => shell.environmentId === cloud && chatRuns(shell)),
+  );
+  return older && busy;
+}
+
 /** Keeps the providers, so the models a connected workspace offers are known before the steps. */
 function useCloudModelPlan(shell: EnvironmentThreadShell, models: CloudModels) {
   const providers = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
-  const machines = useAtomValue(cloudMachinesAtom);
+  const cloud = useCloudEnvironment();
   const here = providers.get(shell.environmentId) ?? [];
-  const cloud = [...machines].find(([, machine]) => machine.cloud && machine.guessed !== true)?.[0];
   const there =
     cloud !== undefined && readEnvironment(cloud)?.connection.phase === "connected"
       ? providers.get(cloud)
@@ -315,6 +342,7 @@ function Confirmation({
       readEnvironment(shell.environmentId)?.serverConfig?.scratchWorkspaceRoot,
     );
   const running = shell.runtime?.activeRunId != null;
+  const filesStay = useFilesStay();
   const stays = useEnvironmentQuery(
     threadHandoffEnvironment.stays({
       environmentId: shell.environmentId,
@@ -378,7 +406,15 @@ function Confirmation({
               </T>
             </p>
           ) : null}
-          {stays?.attachments ? (
+          {filesStay && (stays?.files || stays?.attachments) ? (
+            <p>
+              <T>
+                The images and files of this chat stay on this computer, because your cloud
+                workspace still runs an older LibraOS Next. It’s updated once no chat is running
+                there. To take them along, wait for that, then continue.
+              </T>
+            </p>
+          ) : stays?.attachments ? (
             <p>
               <T>
                 Some images or files of this chat can’t go along. They stay on this computer, and

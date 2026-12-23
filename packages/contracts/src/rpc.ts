@@ -1439,6 +1439,8 @@ const WsThreadHandoffStaysRpc = Rpc.make(WS_METHODS.threadHandoffStays, {
     olderMessages: Schema.Boolean,
     /** Some files of its messages can't go along; the messages name them instead. */
     attachments: Schema.Boolean,
+    /** Its messages have files that go along, to a machine with `threadImportFiles`. */
+    files: Schema.optionalKey(Schema.Boolean),
   }),
   error: Schema.Union([ThreadHandoffError, EnvironmentAuthorizationError]),
 });

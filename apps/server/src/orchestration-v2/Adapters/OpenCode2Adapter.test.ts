@@ -54,7 +54,7 @@ import * as Queue from "effect/Queue";
 import * as TestClock from "effect/testing/TestClock";
 
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
-import { openCode2ReplayAdapter } from "./OpenCode2Adapter.testkit.ts";
+import { openCode2ReplayAdapter, REPLAY_ATTACHMENTS } from "./OpenCode2Adapter.testkit.ts";
 
 const SESSION = "ses_f148ca2deffeJcwCnRQtb0YFNX";
 const CHILD = "ses_f1485c529ffea4URrYruwEg0Ja";
@@ -129,6 +129,8 @@ const supervisedRules = [
   rule("shell", "*", "ask"),
   rule("edit", "*", "ask"),
   rule("external_directory", "*", "ask"),
+  // The files sent to a thread (core#2177).
+  rule("external_directory", `${REPLAY_ATTACHMENTS}/*`, "allow"),
   ...buildPaths,
   ...mcpRules,
 ];
@@ -1484,7 +1486,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
         ...req("session.update", { sessionID: SESSION, permissions: supervisedRules }),
         ...req("session.update", {
           sessionID: CHILD,
-          permissions: [...supervisedRules.slice(0, 3), ...mcpRules],
+          permissions: [...supervisedRules.slice(0, 4), ...mcpRules],
         }),
         ...promptSeq(),
         execOk(),
@@ -1810,9 +1812,9 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
             ...req("session.update", {
               sessionID: SESSION,
               permissions: [
-                ...supervisedRules.slice(0, 3),
+                ...supervisedRules.slice(0, 4),
                 rule("shell", "echo *", "allow"),
-                ...supervisedRules.slice(3),
+                ...supervisedRules.slice(4),
               ],
             }),
             ...permReply(shellAsk.id),
