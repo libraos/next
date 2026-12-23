@@ -58,6 +58,7 @@ import {
   ENVIRONMENT_ID,
   PROJECT_ID,
   answerRpc,
+  findRemote,
   installFakeEnvironment,
   setThreadBusy,
   setThreadHandoff,
@@ -66,7 +67,13 @@ import {
 } from "../../test/fakeEnvironment";
 import { act, render, stubGlobal } from "../../test/render";
 import { draftFanoutSelectionsAtom } from "./chat/chatViewSend";
-import { chooseCloud, confirmCloud, setRunOnTarget, useRunOnStore } from "./agentd/cloudRun";
+import {
+  chooseCloud,
+  confirmCloud,
+  leaveFilesHere,
+  setRunOnTarget,
+  useRunOnStore,
+} from "./agentd/cloudRun";
 import { CloudGatewayKeeper, useCloudGatewayStore } from "./agentd/cloudGateway";
 import { forgetCloudMachine, markCloudMachine } from "./agentd/cloudMachines";
 import { reconnect, useCloudWakeStore } from "./agentd/cloudWake";
@@ -239,6 +246,20 @@ const WIDGET = {
       remoteUrl: "https://github.com/alice/widget.git",
     },
   },
+} as const;
+/** The remote of `PROJECT_ID` where a new chat is for the company's Cloud, its default there. */
+const RENDER_REMOTE = {
+  canonicalKey: "github.com/alice/render",
+  locator: {
+    source: "git-remote",
+    remoteName: "origin",
+    remoteUrl: "https://github.com/alice/render.git",
+  },
+} as const;
+/** Folders whose server hasn't looked for a Git remote yet, until `findRemote`. */
+const DOCUMENTS = {
+  "a remote": { id: ProjectId.make("project-documents"), title: "documents" },
+  none: { id: ProjectId.make("project-letters"), title: "letters" },
 } as const;
 /** One the workspace has no copy of yet; its checkout there is the folder the title names. */
 const PRIVATE = {
@@ -492,6 +513,8 @@ const pickCloud = (draftId: DraftId) =>
   act(() => {
     chooseCloud(draftId, ACCOUNT);
     confirmCloud({ perDay: 2, perMonth: 20 });
+    // The folder has no Git remote, which a Send would ask about first (core#2183).
+    leaveFilesHere(draftId);
   });
 
 async function type(text: string) {
@@ -870,7 +893,9 @@ function workspaceOnOwnGateway({
   listed,
   scratch = false,
   here = [CODEX_PROVIDER, LIBRAOS_CLAUDE],
-  there = [WORKSPACE_CLAUDE],
+  there,
+  remote = there !== undefined && !scratch,
+  unread,
   several = false,
 }: {
   readonly listed: boolean;
@@ -879,16 +904,23 @@ function workspaceOnOwnGateway({
   /** This computer's agents, and those of the workspace's gateway. */
   readonly here?: ReadonlyArray<Agent>;
   readonly there?: ReadonlyArray<Agent>;
+  /** The draft's project has a Git remote, as Cloud needs to get its files (core#2183). */
+  readonly remote?: boolean;
+  /** One more project, whose server hasn't looked yet whether it has one. */
+  readonly unread?: Pick<OrchestrationProjectShell, "id" | "title"> | undefined;
   /** Machines prepare worktrees, so a new chat can go to several models at once. */
   readonly several?: boolean;
 }) {
   const libraos = here.map((each) => each.instanceId).filter((id) => id.startsWith("libraos"));
-  const gateway = there.map((each) => each.instanceId);
+  const agentsThere = there ?? [WORKSPACE_CLAUDE];
+  const gateway = agentsThere.map((each) => each.instanceId);
   const environment = installFakeEnvironment([], {
-    extraProjects: [{ id: HOME, title: "home" }, WIDGET],
+    extraProjects: [{ id: HOME, title: "home" }, WIDGET, ...(unread ? [unread] : [])],
+    ...(remote ? { repositoryIdentity: RENDER_REMOTE } : {}),
+    ...(unread ? { unreadFolder: unread.id } : {}),
     ...(scratch ? { scratchWorkspaceRoot: "/workspace/render" } : {}),
     capabilities: { requiredWorktreeBootstrap: several },
-    providers: [...here, ...there],
+    providers: [...here, ...agentsThere],
     settings: {
       defaultModelSelection: FABLE,
       // The address of the company gateway in `enterpriseDraft`: without such an account, it is one
@@ -899,7 +931,7 @@ function workspaceOnOwnGateway({
       providerInstances: Object.fromEntries([
         ...here.map(({ instanceId, driver }) => [instanceId, { driver, enabled: true }]),
         // As its server keeps a gateway's models.
-        ...there.map(({ instanceId, driver, models }) => [
+        ...agentsThere.map(({ instanceId, driver, models }) => [
           instanceId,
           { driver, enabled: true, config: { customModels: models } },
         ]),
@@ -1174,7 +1206,7 @@ it("with an own gateway set, Run on Cloud opens a workspace there and leaves the
   // It was Cloud before the gateway was set; Cloud is no machine here until one opens there.
   await vi.waitFor(() => expect(labels()[0]).toBe("cloud"));
 
-  await act(() => chooseCloud(draftId, ACCOUNT));
+  await pickCloud(draftId);
   await type("First message");
   await userEvent.keyboard("{Enter}");
   await machine.created;
@@ -1576,7 +1608,7 @@ it("a chat moved to another project while the agreement waits opens nothing unti
   await page.getByRole("button", { name: "Not now" }).click();
   await act(() =>
     useComposerDraftStore.getState().setDraftThreadContext(DraftId.make("agreement-moved"), {
-      projectRef: scopeProjectRef(ENVIRONMENT_ID, HOME),
+      projectRef: scopeProjectRef(ENVIRONMENT_ID, WIDGET.id),
     }),
   );
   await page.getByRole("button", { name: "Read the agreement" }).click();
@@ -1886,6 +1918,8 @@ async function companyDraft(
   more: {
     readonly there?: ReadonlyArray<Agent>;
     readonly projectId?: ProjectId;
+    readonly remote?: boolean;
+    readonly unread?: Pick<OrchestrationProjectShell, "id" | "title">;
     readonly several?: boolean;
   } = {},
 ) {
@@ -1895,6 +1929,8 @@ async function companyDraft(
       listed: true,
       here: ENTERPRISE_HERE,
       there: more.there ?? ENTERPRISE_THERE,
+      remote: more.remote ?? true,
+      unread: more.unread,
       several: more.several ?? false,
     }),
   );
@@ -1964,7 +2000,7 @@ it("with the workspace connected, a new chat lists the company gateway's models 
   await chat.send("First message");
   await chat.sent(OWN_DEFAULT);
 
-  const next = newDraft("company-models-next", HOME);
+  const next = newDraft("company-models-next", WIDGET.id);
   await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: next } }));
   await vi.waitFor(() => expect(pickerLabel()).toContain("Haiku 5.5"));
 });
@@ -2118,6 +2154,132 @@ it("a LibraOS model picked for a workspace on the person's own gateway goes out 
 });
 
 // Continue in Cloud (core#2172): an existing chat of this computer moves to the workspace.
+
+// A folder of documents, which Cloud can't open: it gets a project's files through Git (core#2183).
+
+const FILES_STAY = "Runs on this computer, because Cloud can’t open the files in this folder.";
+const ASKS = "Not sent yet: this folder’s files stay on this computer";
+const button = (name: string) => page.getByRole("button", { name, exact: true });
+
+it("a chat in a folder with no Git remote runs where its files are, though Cloud is the company's default, and says so (core#2183)", async () => {
+  await using chat = await companyDraft("company-folder", "connected", { remote: false });
+  await expect.element(page.getByText(FILES_STAY)).toBeVisible();
+  // This computer's own default, not the company gateway's.
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Fable 5.2"));
+  const { innerWidth, innerHeight } = window;
+  await page.viewport(1400, 900);
+  await button("Run on").click();
+  await expect
+    .element(page.getByRole("menuitemradio", { name: /^Local/ }))
+    .toHaveAttribute("aria-checked", "true");
+  await userEvent.keyboard("{Escape}");
+  await page.viewport(innerWidth, innerHeight);
+  await chat.send("Change the price in quote.txt");
+  await chat.sent(FABLE);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(PROJECT_ID);
+  expect(chat.cloud.actions).toEqual([]);
+});
+
+it("Cloud picked for such a folder asks before it sends, and Run on this computer sends what the box shows then with the same model (core#2183)", async () => {
+  await using chat = await companyDraft("company-folder-here", "connected", { remote: false });
+  await act(() => chooseCloud(chat.draftId, ACCOUNT));
+  await expect.element(page.getByText(FILES_STAY)).not.toBeInTheDocument();
+  await pick(chat.draftId, { ...ASTRA_THERE, options: LOW });
+  await chat.send("Change the price");
+  await expect.element(page.getByText(ASKS)).toBeVisible();
+  await type(" in quote.txt");
+  expect(chat.cloud.launches).toHaveLength(0);
+  await button("Run on this computer").click();
+  await chat.sent({ ...ASTRA, options: LOW });
+  expect(chat.cloud.launches[0]).toMatchObject({
+    initialMessage: { text: "Change the price in quote.txt" },
+  });
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(PROJECT_ID);
+  expect(chat.cloud.actions).toEqual([]);
+  expect(useRunOnStore.getState().choices[chat.draftId]).toEqual({ kind: "here" });
+});
+
+it("a model only the company gateway has isn't replaced once such a chat runs on this computer: the message stays in the box (core#2183)", async () => {
+  await using chat = await companyDraft("company-folder-model", "connected", { remote: false });
+  await act(() => chooseCloud(chat.draftId, ACCOUNT));
+  await pick(chat.draftId, OWN_DEFAULT);
+  await chat.send("Change the price");
+  await button("Run on this computer").click();
+  await expect
+    .element(page.getByText(/^The model you chose isn’t available on that machine right now/))
+    .toBeVisible();
+  expect(composerText()).toBe("Change the price");
+  expect(useRunOnStore.getState().progress).toEqual({});
+  expect(chat.cloud.launches).toHaveLength(0);
+});
+
+it("Send without the files goes to Cloud, and isn't asked again when a step fails first (core#2183)", async () => {
+  await using chat = await companyDraft("company-folder-cloud", "none", { remote: false });
+  await act(() => chooseCloud(chat.draftId, ACCOUNT));
+  await chat.send("Write a poem");
+  await expect.element(page.getByText(ASKS)).toBeVisible();
+  expect(chat.cloud.actions).toEqual([]);
+  chat.cloud.control.listFails = true;
+  await button("Send without the files").click();
+  await expect.element(page.getByText(/^Temporary outage/)).toBeVisible();
+  chat.cloud.control.listFails = false;
+  await button("Retry").click();
+  await vi.waitFor(() => expect(chat.cloud.opens).toHaveLength(1));
+  await vi.waitFor(() => expect(useRunOnStore.getState().progress).toEqual({}));
+  expect(chat.cloud.launches).toHaveLength(0);
+  await button("Submit message").click();
+  await chat.sent(OPUS_THERE);
+  expect(page.getByText(ASKS).elements()).toHaveLength(0);
+});
+
+it("asks the same of an account without a company gateway (core#2183)", async () => {
+  using _environment = workspaceOnOwnGateway({ listed: true });
+  using cloud = cloudWorkspace(Promise.resolve(), CLOUD);
+  const draftId = newDraft("own-folder");
+  await using _app = await mount(draftId);
+  await using machine = await freshCloudMachine(true);
+  expect(page.getByText(FILES_STAY).elements()).toHaveLength(0);
+  await act(() => {
+    chooseCloud(draftId, ACCOUNT);
+    confirmCloud({ perDay: 2, perMonth: 20 });
+  });
+  await type("Write a poem");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByText(ASKS)).toBeVisible();
+  expect(cloud.machineActions).toEqual([]);
+  await button("Send without the files").click();
+  const home = await machine.created;
+  expect(home.workspaceRoot).toBe("/workspace/home");
+  await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
+});
+
+it.for(["a remote", "none"] as const)(
+  "a Send waits until this computer has looked for the folder's Git remote, and finds %s (core#2183)",
+  async (found) => {
+    await using chat = await companyDraft(`company-folder-unread-${found === "none"}`, "none", {
+      unread: DOCUMENTS[found],
+      projectId: DOCUMENTS[found].id,
+    });
+    await chat.send("First message");
+    await expect
+      .element(page.getByText("Checking whether Cloud can open the files in this folder…"))
+      .toBeVisible();
+    expect(page.getByText(FILES_STAY).elements()).toHaveLength(0);
+    expect(chat.cloud.actions).toEqual([]);
+    expect(chat.cloud.launches).toHaveLength(0);
+    await act(() => findRemote(found === "none" ? null : PRIVATE.repositoryIdentity));
+    if (found === "none") {
+      await chat.sent(FABLE);
+      expect(JSON.stringify(chat.cloud.launches[0])).toContain(DOCUMENTS.none.id);
+      expect(chat.cloud.actions).toEqual([]);
+      return;
+    }
+    // The model it showed as it was sent.
+    await chat.sent(FABLE_THERE);
+    expect(chat.cloud.opens).toMatchObject([{ repo: "alice/private" }]);
+    expect(chat.cloud.actions).toEqual(["open", "checkout"]);
+  },
+);
 
 const PI_HERE = {
   ...CODEX_PROVIDER,
@@ -2554,10 +2716,10 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
 
   "refuses a project Cloud can't get, before anything is opened": async (chats) => {
     await chats.open("no-remote");
-    await expect.element(dialog().getByText(/this project has no Git remote/)).toBeVisible();
     await expect
-      .element(dialog().getByRole("button", { name: "Continue in Cloud" }))
-      .toBeDisabled();
+      .element(dialog().getByText(/^This chat works on the files in this folder/))
+      .toBeVisible();
+    expect(dialog().getByRole("button", { name: "Continue in Cloud" }).elements()).toHaveLength(0);
     expect(chats.steps).toEqual([]);
   },
 
