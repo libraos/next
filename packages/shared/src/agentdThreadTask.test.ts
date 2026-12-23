@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { threadTaskEnded, threadTaskEndPrompt } from "./agentdThreadTask.ts";
+import { threadTaskEnded, threadTaskEndPrompt, withoutThreadTaskCost } from "./agentdThreadTask.ts";
 
 const local = { workerState: null, workerRunning: true, runsOn: "local", cloudState: null };
 
@@ -56,6 +56,7 @@ describe("threadTaskEndPrompt", () => {
     expect(text).toContain("check passed");
     expect(text).toContain("branch agentd/hof-c357b80b83");
     expect(text).toContain("US$0.11");
+    expect(withoutThreadTaskCost(text)).toContain("branch agentd/hof-c357b80b83). Read it");
     expect(text).toContain("handoff_show");
   });
 
