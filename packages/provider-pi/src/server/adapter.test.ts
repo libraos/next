@@ -165,6 +165,7 @@ const afterEvents = (harness: AdapterHarness.AdapterHarness): EventPred => {
 interface OpenPiOptions {
   readonly fake?: FakePi;
   readonly forkFake?: FakePi;
+  readonly binaryPath?: string;
   readonly spawner?: ChildProcessSpawner.ChildProcessSpawner["Service"];
   readonly model?: string;
   readonly modelSelection?: ModelSelection;
@@ -194,6 +195,7 @@ const openPiSession = Effect.fn("PiTest.openSession")(function* (options: OpenPi
     : undefined;
   const adapter = yield* makeFakePiAdapter(fake, {
     ...(options.forkFake === undefined ? {} : { forkFake: options.forkFake }),
+    ...(options.binaryPath === undefined ? {} : { binaryPath: options.binaryPath }),
     ...(options.spawner === undefined ? {} : { spawner: options.spawner }),
     ...(offers === undefined
       ? {}
@@ -3268,6 +3270,7 @@ describe("PiAdapter", () => {
       const { harness, thread } = yield* openPi({
         fake,
         forkFake,
+        binaryPath: "/app/cli.js",
         model: "openai/model-a",
         promptSuggestions: Effect.succeed(true),
       });
@@ -3283,6 +3286,8 @@ describe("PiAdapter", () => {
         text: "add tests for subtract",
       });
       const copyArgs = forkFake.lastSpawn().args;
+      // The shipped Pi is a script, so the copy runs it on this runtime too (libraos/core#2168).
+      assert.equal(copyArgs[0], "/app/cli.js");
       // Launched like the live Pi so the request can hit its cache; the guard blocks every tool.
       assert.isFalse(copyArgs.includes("--no-tools") || copyArgs.includes("--no-extensions"));
       const extensions = copyArgs.flatMap((arg, i) =>

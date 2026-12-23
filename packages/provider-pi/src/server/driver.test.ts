@@ -1,7 +1,12 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { DEFAULT_SERVER_SETTINGS, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  ProviderInstanceId,
+  ProviderSessionId,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -19,8 +24,10 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
+import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import type { PiSettings } from "../settings.ts";
+import { BundledPiCli } from "./binary.ts";
 import { PiDriver } from "./driver.ts";
 
 const layerTest = Layer.mergeAll(
@@ -120,12 +127,17 @@ const makePiSpawner = Effect.fnUntraced(function* (
   return { spawner, launches, pendingCommand };
 });
 
-const create = (config: Partial<PiSettings> = {}, enabled = true) =>
+const INSTANCE_ID = ProviderInstanceId.make("pi-workspace-test");
+
+const create = (config: Partial<PiSettings> = {}, enabled = true, path?: string) =>
   PiDriver.create({
-    instanceId: ProviderInstanceId.make("pi-workspace-test"),
+    instanceId: INSTANCE_ID,
     displayName: "My Pi",
     accentColor: "#abcdef",
-    environment: [{ name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false }],
+    environment: [
+      { name: "PI_CODING_AGENT_DIR", value: "/isolated-pi", sensitive: false },
+      ...(path === undefined ? [] : [{ name: "PATH", value: path, sensitive: false }]),
+    ],
     enabled,
     config: { ...PiDriver.defaultConfig(), binaryPath: "custom-pi", ...config },
   });
@@ -231,6 +243,51 @@ it.layer(layerTest)("PiDriver workspace discovery", (it) => {
           ],
         );
       }),
+  );
+});
+
+it.layer(layerTest)("PiDriver sessions", (it) => {
+  const SHIPPED = "/app/cli.js";
+  it.effect.each([
+    { name: "the shipped Pi", binaryPath: "pi", onPath: false, runs: ["/runtime/node", SHIPPED] },
+    { name: "the person's path", binaryPath: "/opt/pi", onPath: true, runs: ["/opt/pi", "--mode"] },
+    { name: "the pi on PATH", binaryPath: "pi", onPath: true, runs: ["pi", "--mode"] },
+  ])("a session runs the Pi the status check found: $name", ({ binaryPath, onPath, runs }) =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const bin = yield* fileSystem.makeTempDirectoryScoped();
+      if (onPath) {
+        yield* fileSystem.writeFileString(path.join(bin, "pi"), "#!/bin/sh\n");
+        yield* fileSystem.chmod(path.join(bin, "pi"), 0o755);
+      }
+      const { spawner, launches } = yield* makePiSpawner();
+      const instance = yield* create({ binaryPath }, true, bin).pipe(
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+      );
+      yield* AdapterHarness.open(instance.orchestrationAdapter, {
+        threadId: ThreadId.make("thread-pi-driver"),
+        providerSessionId: ProviderSessionId.make("session-pi-driver"),
+        modelSelection: { instanceId: INSTANCE_ID, model: "default" },
+        runtimePolicy: { cwd: bin },
+      });
+      yield* instance.snapshot.refresh;
+      const commandOf = (launch: ChildProcess.StandardCommand | undefined) =>
+        launch && [launch.command, launch.args[0]];
+      const session = launches.find((launch) => launch.options.cwd === bin);
+      const status = launches.find(
+        (launch) =>
+          launch.options.cwd?.endsWith("/pi-status-probe") === true &&
+          launch.args.includes("--mode"),
+      );
+      assert.deepEqual(commandOf(session), runs);
+      assert.deepEqual(commandOf(status), runs);
+    }).pipe(
+      Effect.scoped,
+      Effect.provideService(BundledPiCli, Effect.succeed(SHIPPED)),
+      Effect.provideService(HostProcess.ExecutablePath, "/runtime/node"),
+      Effect.provideService(HostProcess.Platform, "linux"),
+    ),
   );
 });
 
