@@ -15,6 +15,9 @@ import { page } from "vite-plus/test/browser";
 
 import "../../index.css";
 import { AppRoot } from "~/AppRoot";
+// The _chat layout loads ChatView lazily; importing it here keeps its first transform out of the
+// test's timeout.
+import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { getRouter } from "~/router";
 import { answerRpc, installFakeEnvironment, type FakeDriver } from "../../../test/fakeEnvironment";

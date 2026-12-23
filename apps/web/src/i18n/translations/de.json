@@ -10582,6 +10582,7 @@
     " US$"
   ],
   "bc2618a1721db675": "Kosten ansehen",
+  "8159a84fc1bdee42": "Die Aufgabe stoppt, wenn sie ihr Budget erreicht.",
   "6273cd9a3253a096": [
     "Die eigenen Änderungen der Aufgabe auf ihrem Branch ",
     ["branch"],
@@ -11352,6 +11353,8 @@
   ],
   "db046871e24073f1": "Heute",
   "9f47b4e24a3e8dd0": "Diesen Monat",
+  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " des Tageslimits genutzt"],
+  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " des Monatslimits genutzt"],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -26027,6 +26030,7 @@
   "1d276746d73a51bd": "Reset-Guthaben wird verwendet…",
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], " % übrig"],
   "a8a79aa2f38c0d46": "Segment",
+  "c79960efe177c500": "Keine Zusatznutzung",
   "6bbf019322d4310a": "0-$-Limit",
   "809a44f7d19a7a67": "Nutzung verwalten",
   "9206df3f24ab9d56": [["credit"], " Guthaben"],
@@ -26123,6 +26127,7 @@
       }
     ]
   ],
+  "c7450e8d6a3fcc4a": [["share"], " der Tokens"],
   "537e46319d96bb6d": [["share"], " der Tokens · ", ["cost"]],
   "68fe54fc4a6d82fb": "Verarbeitete Tokens pro Stunde",
   "f1c45cccbcfd7a51": "Kosten pro Stunde",

@@ -15,6 +15,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { useAmountsHidden } from "./amounts";
 import { DEFAULT_CLOUD_LIMITS, workspacePlace } from "./cloudRun.logic";
 import { confirmCloud, useRunOnStore } from "./cloudRun";
 
@@ -35,6 +36,7 @@ export function CloudRunConfirmHost() {
 function CloudRunConfirm() {
   const locale = useLocale();
   const id = useId();
+  const amountsHidden = useAmountsHidden();
   const read = useAgentdWorkspaceDefaults(usePrimaryEnvironmentId()).data;
   const defaults = read?.state === "read" ? read : null;
   const currency = defaults?.currency ?? "USD";
@@ -69,15 +71,17 @@ function CloudRunConfirm() {
         <DialogPanel>
           <div className="space-y-4 text-sm">
             <ul className="list-disc space-y-1 ps-5">
-              <li>
-                {price === null ? (
-                  <T>LibraOS hasn’t said what the workspace costs while it runs yet.</T>
-                ) : (
-                  <T>
-                    The workspace costs <Var>{money(price)}</Var> an hour while it runs.
-                  </T>
-                )}
-              </li>
+              {amountsHidden ? null : (
+                <li>
+                  {price === null ? (
+                    <T>LibraOS hasn’t said what the workspace costs while it runs yet.</T>
+                  ) : (
+                    <T>
+                      The workspace costs <Var>{money(price)}</Var> an hour while it runs.
+                    </T>
+                  )}
+                </li>
+              )}
               <li>
                 <T>Models are billed separately.</T>
               </li>

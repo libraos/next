@@ -10442,6 +10442,7 @@
     " US$"
   ],
   "bc2618a1721db675": "Visa kostnad",
+  "8159a84fc1bdee42": "Uppgiften stoppas när den når sin budget.",
   "6273cd9a3253a096": [
     "Uppgiftens egna ändringar på dess gren ",
     ["branch"],
@@ -11204,6 +11205,8 @@
   ],
   "db046871e24073f1": "Idag",
   "9f47b4e24a3e8dd0": "Den här månaden",
+  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " av dygnsgränsen använt"],
+  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " av månadsgränsen använt"],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -25806,6 +25809,7 @@
   "1d276746d73a51bd": "Använder återställningskredit…",
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], " % kvar"],
   "a8a79aa2f38c0d46": "Segment",
+  "c79960efe177c500": "Ingen extra användning",
   "6bbf019322d4310a": "Tak på 0 $",
   "809a44f7d19a7a67": "Hantera användning",
   "9206df3f24ab9d56": [["credit"], " i kredit"],
@@ -25880,6 +25884,7 @@
   "d818fe0e2e529c56": "API-uppskattning",
   "5966626a3cd05f14": "Detaljer om användning utan pris",
   "a9f93d88f46da966": [["share"], " av kostnaden · ", ["tokens"], " token"],
+  "c7450e8d6a3fcc4a": [["share"], " av token"],
   "537e46319d96bb6d": [["share"], " av token · ", ["cost"]],
   "68fe54fc4a6d82fb": "Bearbetade token per timme",
   "f1c45cccbcfd7a51": "Kostnad per timme",

@@ -21,6 +21,7 @@ import {
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { SeeLibraosPlansButton } from "./LibraosPlans";
@@ -53,7 +54,8 @@ export function LibraosCreditsThreadError({
   const locale = useLocale();
   const credits = useLibraosCredits(environmentId);
   const member = libraosMemberCredits(credits.data);
-  const owner = libraosOwnerCredits(credits.data);
+  const amountsHidden = useAmountsHidden();
+  const owner = amountsHidden ? null : libraosOwnerCredits(credits.data);
   const forMember = member !== null || refusal === "member-limit";
   const teamOwner = libraosTeamOwner(member?.admin);
   const retry =

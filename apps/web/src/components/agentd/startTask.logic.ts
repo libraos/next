@@ -351,6 +351,12 @@ export function budgetDollarLimit(budget: string | null | undefined): number | n
   return match ? Number(match[1]) : null;
 }
 
+/** An agentd budget such as `30m,$5` without its dollars; null when nothing else is in it. */
+export function budgetWithoutDollars(budget: string | null | undefined): string | null {
+  const rest = (budget ?? "").split(",").filter((limit) => limit !== "" && !limit.includes("$"));
+  return rest.length === 0 ? null : rest.join(",");
+}
+
 /** LibraOS when the person is signed in to it or the Gateway is connected; else their own key. */
 export function defaultModelAccess(signedIn: boolean, gatewayConnected: boolean) {
   return signedIn || gatewayConnected ? ("libraos" as const) : ("byok" as const);

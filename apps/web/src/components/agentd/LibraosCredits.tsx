@@ -7,6 +7,7 @@ import { useBuyLibraosCredits, useLibraosCredits } from "../../lib/libraosGatewa
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { useAmountsHidden } from "./amounts";
 import { libraosBalance } from "./libraosAccount.logic";
 import { LibraosCompanyGatewayLine } from "./LibraosCompanyGatewayLine";
 import { libraosConsoleUrl } from "./libraosConsole";
@@ -50,6 +51,7 @@ export function LibraosCreditsPanel({
   const buying = useBuyLibraosCredits(credits.environmentId);
   const member = useLibraosMemberLines(credits.data);
   const missingScope = useMissingUsageScopeLine();
+  const amountsHidden = useAmountsHidden();
   const money = (amount: number) => formatCreditsUsd(amount, locale);
   const gateway = libraosCompanyGateway(credits.data);
 
@@ -77,6 +79,7 @@ export function LibraosCreditsPanel({
       </div>
     );
   }
+  if (amountsHidden) return null;
   const data = libraosOwnerCredits(credits.data);
   if (data === null) {
     if (credits.isPending) return null;
@@ -175,7 +178,8 @@ export function BuyLibraosCreditsButton({
 }) {
   const gt = useGT();
   const credits = useLibraosCredits(environmentId);
-  if (credits.data !== null && "member" in credits.data) return null;
+  const amountsHidden = useAmountsHidden();
+  if (amountsHidden || (credits.data !== null && "member" in credits.data)) return null;
   // A team on its company gateway buys no LibraOS credits for its models.
   if (libraosCompanyGateway(credits.data) !== null) return null;
   const owner = libraosOwnerCredits(credits.data);
@@ -216,6 +220,7 @@ export function LibraosCreditsUsageRow() {
   const gt = useGT();
   const locale = useLocale();
   const credits = useLibraosCredits();
+  const amountsHidden = useAmountsHidden();
   const member = useLibraosMemberLines(credits.data);
   const missingScope = useMissingUsageScopeLine();
   if (!credits.connected) return null;
@@ -272,7 +277,7 @@ export function LibraosCreditsUsageRow() {
       </section>
     );
   }
-  const data = libraosOwnerCredits(credits.data);
+  const data = amountsHidden ? null : libraosOwnerCredits(credits.data);
   return (
     <section
       aria-label={gt`LibraOS Gateway balance`}

@@ -5,7 +5,7 @@ A LibraOS Team has its own seats, members, keys and bill. One email can own a Te
 ## Roles
 
 - **Owner**: manages the Team and pays for it. An owner can give their seat to the team (**Owner (billing only)**): they keep managing it but no longer use LibraOS models there.
-- **Member**: takes a seat and uses LibraOS models.
+- **Member**: takes a seat and uses LibraOS models. Sees no money amounts in LibraOS Next.
 - **Viewer**: sees use and billing, changes nothing, takes no seat and uses no LibraOS models. Settings → Account names the Team you view and shows no limit or usage resets of your own.
 
 Every role can sign in to LibraOS Next. Without a seat, LibraOS models show as unavailable in the model picker; your own Claude or ChatGPT subscription still works.

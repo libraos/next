@@ -36,6 +36,7 @@ import { DiffStatLabel } from "../chat/DiffStatLabel";
 import { TimelineRowCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { openBackgroundTasks } from "../chat/useRightPanelActions";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { RecheckTaskButton, StopTaskButton } from "./AgentdBackgroundTaskRow";
 import {
   agentdTaskLink,
@@ -47,6 +48,7 @@ import { ClaudeTrustDialog } from "./ClaudeTrustDialog";
 import { placementLine } from "./cloudRouting.logic";
 import { CloudTaskReviewDialog } from "./CloudTaskReview";
 import { ExternalLinkButton } from "./GitHubAppInstall";
+import { budgetWithoutDollars } from "./startTask.logic";
 import { useTaskDirectory } from "./taskPlan";
 import {
   adminLabel,
@@ -180,7 +182,11 @@ export function ThreadTaskCard({
   const stopped = phase === "stopped";
   // Engine may still hold an ended task open (a worker that exited): Stop closes it.
   const finished = status !== null && isFinishedAgentdTask(status.state);
-  const costUsd = task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null;
+  const amountsHidden = useAmountsHidden();
+  const costUsd = amountsHidden
+    ? null
+    : (task?.cloud?.totalUsd ?? task?.costUsd ?? status?.cloudUsd ?? null);
+  const cap = amountsHidden ? budgetWithoutDollars(task?.budget) : task?.budget;
   const startedAt = Date.parse(task?.started ?? status?.started ?? "");
   const title = task?.title || task?.goal || status?.title || gt`Task handed to a worker`;
   const pullRequest = task?.cloud?.pullRequest?.url ?? null;
@@ -224,11 +230,11 @@ export function ThreadTaskCard({
               ) : (
                 placementLine(placement, { github: threadTaskGitHubRefusal(offer) }, resolve)
               )}
-              {task?.budget ? (
+              {cap ? (
                 <>
                   {" · "}
                   <T>
-                    cap <Var>{task.budget}</Var>
+                    cap <Var>{cap}</Var>
                   </T>
                 </>
               ) : null}

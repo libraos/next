@@ -41,6 +41,7 @@ export function UsageModelDialog({
   model,
   environments,
   metric,
+  amountsHidden,
   chartWindow,
   onSetPrice,
   onClose,
@@ -48,6 +49,7 @@ export function UsageModelDialog({
   readonly model: ModelTotals;
   readonly environments: readonly EnvironmentUsageStatus[];
   readonly metric: UsageChartMetric;
+  readonly amountsHidden: boolean;
   readonly chartWindow: UsageChartWindow;
   readonly onSetPrice: () => void;
   readonly onClose: () => void;
@@ -64,9 +66,13 @@ export function UsageModelDialog({
   const hitRate = cacheHitRate(model);
   const perMillion = costPerMillionTokens(model);
   const stats = [
-    { label: gt`Cost`, value: costUnknown ? gt`Unpriced` : formatUsd(model.costUsd, locale) },
+    amountsHidden
+      ? null
+      : { label: gt`Cost`, value: costUnknown ? gt`Unpriced` : formatUsd(model.costUsd, locale) },
     { label: gt`Tokens`, value: formatTokens(model.totalTokens, locale) },
-    perMillion === null ? null : { label: gt`Per 1M tokens`, value: formatUsd(perMillion, locale) },
+    perMillion === null || amountsHidden
+      ? null
+      : { label: gt`Per 1M tokens`, value: formatUsd(perMillion, locale) },
     hitRate === null
       ? null
       : { label: gt`Cache hit`, value: formatPercent(hitRate, undefined, locale) },
@@ -91,7 +97,7 @@ export function UsageModelDialog({
           </div>
           <DialogDescription>
             {presentation.label}
-            {costUnknown
+            {costUnknown || amountsHidden
               ? ""
               : ` · ${gt`${{ share: formatPercent(model.costShare, undefined, locale) }} of cost`}`}
           </DialogDescription>
@@ -122,7 +128,7 @@ export function UsageModelDialog({
             />
 
             <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
-              {costUnknown ? null : (
+              {costUnknown || amountsHidden ? null : (
                 <UsageShareBar
                   label={gt`Cost by type`}
                   segments={costTypeSegments(usage.categoryCost)}
@@ -134,7 +140,7 @@ export function UsageModelDialog({
                 segments={tokenTypeSegments(model.tokens)}
                 format={(value) => formatTokens(value, locale)}
               />
-              {usage.speedCost.fast + usage.speedCost.ultrafast > 0 ? (
+              {!amountsHidden && usage.speedCost.fast + usage.speedCost.ultrafast > 0 ? (
                 <UsageShareBar
                   label={gt`Cost by speed`}
                   segments={speedCostSegments(usage.speedCost)}
@@ -145,7 +151,7 @@ export function UsageModelDialog({
             </div>
           </div>
         </DialogPanel>
-        {model.unpricedTokens > 0 ? (
+        {model.unpricedTokens > 0 && !amountsHidden ? (
           <DialogFooter variant="bare" className="items-center sm:justify-between">
             <span className="text-xs text-muted-foreground sm:flex-1">
               {gt`${plural(

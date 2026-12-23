@@ -43,6 +43,7 @@ import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { useAmountsHidden } from "./amounts";
 import { AgentdLoading, AgentdReadError, AgentdSection } from "./AgentdPageReads";
 import { libraosConsoleUrl } from "./libraosConsole";
 import { ExternalLink } from "./LibraosCredits";
@@ -418,8 +419,19 @@ function WorkspaceCard({
 }) {
   const locale = useLocale();
   const gt = useGT();
+  const amountsHidden = useAmountsHidden();
   const cost = (value: number) => money(locale, workspace.currency, value);
   const budget = workspaceBudget(workspace);
+  const spentPercent =
+    budget === null
+      ? 0
+      : budget.limit === 0
+        ? 100
+        : Math.min(100, (budget.spent / budget.limit) * 100);
+  const spentShare = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 0,
+  }).format(spentPercent / 100);
   const actions = workspaceActions(workspace);
   const [open, setOpen] = useState(false);
   const running = workspaceCanOpen(workspace);
@@ -482,42 +494,56 @@ function WorkspaceCard({
           {actions.includes("rm") ? button("rm") : null}
         </div>
       </div>
-      <dl className="flex flex-wrap gap-x-8 gap-y-2">
-        <Stat label={<T>While running</T>}>
-          {workspace.pricePerHour === null ? (
-            <T>The gateway hasn’t named a price.</T>
-          ) : (
-            <T>
-              <Var>{cost(workspace.pricePerHour)}</Var> an hour
-            </T>
+      {amountsHidden ? null : (
+        <dl className="flex flex-wrap gap-x-8 gap-y-2">
+          <Stat label={<T>While running</T>}>
+            {workspace.pricePerHour === null ? (
+              <T>The gateway hasn’t named a price.</T>
+            ) : (
+              <T>
+                <Var>{cost(workspace.pricePerHour)}</Var> an hour
+              </T>
+            )}
+          </Stat>
+          {workspace.spentToday === null ? null : (
+            <Stat label={<T>Today</T>}>{cost(workspace.spentToday)}</Stat>
           )}
-        </Stat>
-        {workspace.spentToday === null ? null : (
-          <Stat label={<T>Today</T>}>{cost(workspace.spentToday)}</Stat>
-        )}
-        {workspace.spentMonth === null ? null : (
-          <Stat label={<T>This month</T>}>{cost(workspace.spentMonth)}</Stat>
-        )}
-      </dl>
+          {workspace.spentMonth === null ? null : (
+            <Stat label={<T>This month</T>}>{cost(workspace.spentMonth)}</Stat>
+          )}
+        </dl>
+      )}
       {budget === null ? null : (
         <div className="space-y-1">
           <div
             role="meter"
             aria-valuemin={0}
-            aria-valuemax={budget.limit}
-            aria-valuenow={Math.min(budget.spent, budget.limit)}
+            aria-valuemax={amountsHidden ? 100 : budget.limit}
+            aria-valuenow={
+              amountsHidden ? Math.round(spentPercent) : Math.min(budget.spent, budget.limit)
+            }
             aria-label={gt`Spending against the limit`}
             className="h-1.5 overflow-hidden rounded-full bg-muted"
           >
             <div
               className={budget.warn ? "h-full bg-warning" : "h-full bg-primary"}
               style={{
-                width: `${budget.limit === 0 ? 100 : Math.min(100, (budget.spent / budget.limit) * 100)}%`,
+                width: `${spentPercent}%`,
               }}
             />
           </div>
           <p className={budget.warn ? "text-warning-foreground" : "text-muted-foreground"}>
-            {budget.period === "day" ? (
+            {amountsHidden ? (
+              budget.period === "day" ? (
+                <T>
+                  <Var>{spentShare}</Var> of the daily limit used
+                </T>
+              ) : (
+                <T>
+                  <Var>{spentShare}</Var> of the monthly limit used
+                </T>
+              )
+            ) : budget.period === "day" ? (
               <T>
                 <Var>{cost(budget.spent)}</Var> of the <Var>{cost(budget.limit)}</Var> daily limit
               </T>
@@ -625,6 +651,7 @@ function OpenWorkspace({
 }) {
   const gt = useGT();
   const locale = useLocale();
+  const amountsHidden = useAmountsHidden();
   const [name, setName] = useState(() => (taken.includes("dev") ? "" : "dev"));
   const [typedRepo, setTypedRepo] = useState<string | null>(null);
   const repo = (typedRepo ?? repository ?? "").trim();
@@ -644,6 +671,8 @@ function OpenWorkspace({
   const usd = /^\d+(\.\d{1,2})?$/.test(amount) ? Number(amount) : null;
   const limit = usd !== null && usd > 0 && usd <= 100_000 ? { per, usd } : null;
   const blocked = defaults !== null && !defaults.canOpen;
+  const price = amountsHidden ? null : (defaults?.pricePerHour ?? null);
+  const available = amountsHidden ? null : (defaults?.availableUsd ?? null);
   const valid =
     NAME.test(name) &&
     !taken.includes(name) &&
@@ -748,19 +777,18 @@ function OpenWorkspace({
       )}
       {defaults === null ? null : (
         <p className="basis-full text-muted-foreground">
-          {defaults.pricePerHour === null ? null : (
+          {price === null ? null : (
             <T>
-              <Var>{money(locale, defaults.currency, defaults.pricePerHour)}</Var> an hour while
-              running
+              <Var>{money(locale, defaults.currency, price)}</Var> an hour while running
             </T>
           )}
-          {defaults.pricePerHour === null || defaults.availableUsd === null ? null : " · "}
-          {defaults.availableUsd === null ? null : (
+          {price === null || available === null ? null : " · "}
+          {available === null ? null : (
             <T>
-              <Var>{money(locale, defaults.currency, defaults.availableUsd)}</Var> available
+              <Var>{money(locale, defaults.currency, available)}</Var> available
             </T>
           )}
-          {defaults.pricePerHour === null && defaults.availableUsd === null ? null : ". "}
+          {price === null && available === null ? null : ". "}
           {workspacePlace(defaults)?.kind === "gateway" ? (
             <>
               <T>

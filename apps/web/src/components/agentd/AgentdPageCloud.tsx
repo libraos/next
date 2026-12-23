@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { useAgentdCloudAccount } from "../../lib/agentdState";
 import { Button } from "../ui/button";
+import { useAmountsHidden } from "./amounts";
 import { AgentdLoading, AgentdReadError } from "./AgentdPageReads";
 import { CloudWorkersSetup } from "./CloudWorkersSetup";
 import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
@@ -12,6 +13,7 @@ import { CloudWorkersGitHubSetup } from "./CloudWorkersGitHubSetup";
 /** Settings → Workers' Cloud Workers account: its credit, and setting up or replacing its key. */
 export function AgentdPageCloud({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const locale = useLocale();
+  const amountsHidden = useAmountsHidden();
   const account = useAgentdCloudAccount(environmentId);
   const [replacing, setReplacing] = useState(false);
   if (account.error !== null) return <AgentdReadError error={account.error} />;
@@ -63,7 +65,11 @@ export function AgentdPageCloud({ environmentId }: { readonly environmentId: Env
     );
   return (
     <div className="space-y-2 text-sm">
-      {balance !== null ? (
+      {amountsHidden ? (
+        <p>
+          <T>Cloud Workers are set up.</T>
+        </p>
+      ) : balance !== null ? (
         <p>
           <T>
             Available LibraOS credit: <Var>{balance}</Var>
@@ -98,7 +104,8 @@ function formatBalance(balanceUsd: number | null, locale: string): string | null
 export function AgentdCloudSummary({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const locale = useLocale();
   const setup = useAgentdCloudAccount(environmentId).data;
-  const balance = setup ? formatBalance(setup.balanceUsd, locale) : null;
+  const amountsHidden = useAmountsHidden();
+  const balance = setup && !amountsHidden ? formatBalance(setup.balanceUsd, locale) : null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
       <p className="text-muted-foreground">
