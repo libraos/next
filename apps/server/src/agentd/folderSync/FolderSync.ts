@@ -1,4 +1,8 @@
 import {
+  AGENTD_FOLDER_SYNC_MAX_BYTES,
+  AGENTD_FOLDER_SYNC_MAX_FILES,
+  AGENTD_FOLDER_SYNC_MAX_LISTED,
+  type AgentdFolderSync,
   type AgentdFolderSyncAnswerDeletionInput,
   type AgentdFolderSyncBroughtUpToDate,
   type AgentdFolderSyncCheck,
@@ -7,15 +11,40 @@ import {
   AgentdFolderSyncError,
   type AgentdFolderSyncEvent,
   type AgentdFolderSyncFolderInput,
+  AgentdFolderSyncId,
+  type AgentdFolderSyncRefusal,
+  type AgentdFolderSyncSave,
   type AgentdFolderSyncStarted,
   type AgentdFolderSyncStartInput,
   type AgentdFolderSyncUndoInput,
   type AgentdFolderSyncUndone,
+  type AgentdFolderSyncWaitReason,
+  EnvironmentId,
+  type ProjectId,
 } from "@t3tools/contracts";
+import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
+
+import * as ServerConfig from "../../config.ts";
+import * as ProjectService from "../../project/ProjectService.ts";
+import { forkParked } from "../../serverActivation.ts";
+import { type FolderSyncStop, makeFolderCopyClient } from "./folderCopyClient.ts";
+import { makeFolderDisk } from "./folderDisk.ts";
+import { folderRefusal } from "./folderPlace.ts";
+import { makeFolderStore, type StoredFolder, type StoredSave } from "./folderStore.ts";
+import * as FolderSyncAccess from "./FolderSyncAccess.ts";
+import { makeFolderSyncRun, type OpenFolder } from "./folderSyncRun.ts";
 
 /**
  * Keeps folders of this computer that aren't in Git in step with their copies in the person's
@@ -53,25 +82,459 @@ export class FolderSync extends Context.Service<
     readonly forget: (
       input: AgentdFolderSyncFolderInput,
     ) => Effect.Effect<void, AgentdFolderSyncError>;
+    /** Whether a project of a workspace is the copy of a project here, whole and in use. */
+    readonly isCopy: (input: {
+      readonly projectId: ProjectId;
+      readonly environmentId: EnvironmentId;
+      readonly copyProjectId: ProjectId;
+    }) => Effect.Effect<boolean>;
   }
 >()("t3/agentd/folderSync/FolderSync") {}
 
-const notYet = Effect.fn("FolderSync.notYet")(function* () {
-  return yield* new AgentdFolderSyncError({
-    reason: "failed",
-    message: "This isn’t available yet.",
+/** A file that is open is looked at again after a while, and less often the longer it stays so. */
+const RETRY_FIRST = Duration.seconds(10);
+const RETRY_LAST = Duration.minutes(2);
+/** Nothing here can change these: signing in, a new start or a message looks again at once. */
+const RETRY_RARELY = Duration.minutes(10);
+const RARELY: ReadonlySet<AgentdFolderSyncWaitReason> = new Set([
+  "workspace_gone",
+  "workspace_older",
+  "copy_missing",
+  "signed_out",
+  "too_many_files",
+]);
+
+const MESSAGES: Record<AgentdFolderSyncError["reason"], string> = {
+  not_found: "This folder is no longer copied to a workspace. Reload the app and try again.",
+  folder_refused: "This folder can’t be copied to a workspace.",
+  signed_out: "Sign in to LibraOS on this computer to use a folder’s copy in a workspace.",
+  not_this_computer: "Copy a folder to a workspace from the LibraOS Next app on this computer.",
+  not_linked: "This computer isn’t connected to the workspace any more. Connect it again.",
+  workspace_unreachable: "The workspace didn’t answer. Try again in a moment.",
+  workspace_older: "The workspace runs an older LibraOS Next. Update it, then try again.",
+  workspace_disk_full: "The workspace’s disk is full. Free some space there, then try again.",
+  undo_expired: "The old versions of these files are no longer kept.",
+  disk_full: "This computer’s disk is full. Free some space, then try again.",
+  failed: "The folder couldn’t be brought in step with its copy. Try again.",
+};
+
+const fault = (reason: AgentdFolderSyncError["reason"], message = MESSAGES[reason]) =>
+  new AgentdFolderSyncError({ reason, message });
+
+const reasonOf = (reason: AgentdFolderSyncWaitReason): AgentdFolderSyncError["reason"] => {
+  switch (reason) {
+    case "workspace_unreachable":
+    case "workspace_older":
+    case "workspace_disk_full":
+    case "disk_full":
+    case "signed_out":
+      return reason;
+    case "workspace_gone":
+      return "not_linked";
+    default:
+      return "failed";
+  }
+};
+const fromStop = (error: FolderSyncStop) =>
+  fault(reasonOf(error.reason), error.message || undefined);
+
+const listed = <Item>(items: ReadonlyArray<Item>) => items.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED);
+
+const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => ({
+  saveId: save.saveId,
+  savedAt: save.savedAt,
+  turns: save.turns,
+  files: listed(save.files).map(({ path, change, of }) => ({
+    path,
+    change,
+    ...(of === undefined ? {} : { of }),
+  })),
+  filesTotal: save.files.length,
+  undo: save.state === "saved" || save.state === "writing" ? "available" : save.state,
+});
+
+const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const random = yield* SecureRandom.SecureRandom;
+  const config = yield* ServerConfig.ServerConfig;
+  const projects = yield* ProjectService.ProjectService;
+  const access = yield* FolderSyncAccess.FolderSyncAccess;
+  const disk = yield* makeFolderDisk;
+  const store = yield* makeFolderStore;
+  const client = yield* makeFolderCopyClient;
+
+  const viewOf = ({ record, status, stays, staysThere }: OpenFolder): AgentdFolderSync => ({
+    folderId: record.folderId,
+    projectId: record.projectId,
+    name: paths.basename(record.root),
+    folder: record.root,
+    workspace: record.workspace,
+    copy:
+      record.whole && record.copyProjectId !== null
+        ? { environmentId: record.environmentId, projectId: record.copyProjectId }
+        : null,
+    status: status.state === "waiting" ? { ...status, files: listed(status.files) } : status,
+    inStepAt: record.inStepAt,
+    saves: record.saves
+      .filter(({ undoes, state }) => undoes === undefined && state !== "writing")
+      .map(viewOfSave),
+    deletions: Object.entries(record.deletions).map(([path, turns]) => ({ path, turns })),
+    stays: listed(stays),
+    staysTotal: stays.length,
+    staysThere: listed(staysThere),
+    staysThereTotal: staysThere.length,
+    notBack: { files: listed(Object.keys(record.owed)), turnRunning: record.running },
+  });
+
+  // Every folder ever copied here, also of accounts signed out. `signedIn` says whose are used.
+  const folders = new Map<string, OpenFolder>();
+  let signedIn: string | null = null;
+  const inUse = (folder: OpenFolder | undefined): folder is OpenFolder =>
+    folder !== undefined && folder.record.account === signedIn;
+  const events = yield* Effect.acquireRelease(
+    PubSub.unbounded<AgentdFolderSyncEvent>(),
+    PubSub.shutdown,
+  );
+  const allFolders = (): AgentdFolderSyncEvent => ({
+    kind: "folders",
+    folders: [...folders.values()].filter(inUse).map(viewOf),
+  });
+  const run = yield* makeFolderSyncRun({
+    disk,
+    store,
+    client,
+    changed: (folder) =>
+      inUse(folder) && folders.get(folder.record.folderId) === folder
+        ? PubSub.publish(events, { kind: "folder", folder: viewOf(folder) }).pipe(Effect.asVoid)
+        : Effect.void,
+  });
+  // By folder here, so two accounts' copies of one folder take turns too.
+  const lock = yield* KeyedLock.make<string>();
+  const alone = <A, E, R>(folder: OpenFolder, effect: Effect.Effect<A, E, R>) =>
+    lock.withLock(folder.record.root, effect);
+
+  const watchers = yield* FiberMap.make<string>();
+  /** Has a folder's watcher look now. */
+  const wakes = new Map<string, Queue.Queue<void>>();
+  const wake = (folder: OpenFolder) =>
+    Effect.suspend(() => {
+      const queue = wakes.get(folder.record.folderId);
+      return queue === undefined ? Effect.void : Queue.offer(queue, undefined);
+    }).pipe(Effect.asVoid);
+
+  /** Waits until an agent there ended a turn, telling of one that began. */
+  const turnEnded = Effect.fn("FolderSync.turnEnded")(function* (folder: OpenFolder) {
+    let { seen } = folder;
+    while (true) {
+      const activity = yield* client.activity(folder.record, seen);
+      if (activity.version === seen) continue;
+      seen = activity.version;
+      if (!activity.running) return;
+      yield* alone(folder, run.noteRunning(folder));
+    }
+  });
+
+  /** Keeps a folder in step for as long as it is one of the account's: also after a restart. */
+  const watch = Effect.fn("FolderSync.watch")(function* (
+    folder: OpenFolder,
+    woken: Queue.Dequeue<void>,
+  ) {
+    let retry = RETRY_FIRST;
+    while (true) {
+      yield* alone(folder, run.sync(folder, { quiet: true }));
+      const reason = folder.record.waiting?.reason;
+      const reached = folder.reached;
+      const looksAgain =
+        reached && (reason === undefined || reason === "turn_running")
+          ? // A turn may end at any time, also one another device started.
+            turnEnded(folder).pipe(Effect.ignore)
+          : reached
+            ? Effect.race(Effect.sleep(retry), turnEnded(folder).pipe(Effect.ignore))
+            : Effect.sleep(reason !== undefined && RARELY.has(reason) ? RETRY_RARELY : retry);
+      retry =
+        reached && reason === undefined
+          ? RETRY_FIRST
+          : Duration.min(Duration.times(retry, 2), RETRY_LAST);
+      const asked = yield* Effect.race(
+        looksAgain.pipe(Effect.as(false)),
+        Queue.take(woken).pipe(Effect.as(true)),
+      );
+      if (asked) retry = RETRY_FIRST;
+    }
+  });
+  const startWatching = Effect.fn("FolderSync.startWatching")(function* (folder: OpenFolder) {
+    const { folderId, whole } = folder.record;
+    if (!whole || !inUse(folder) || (yield* FiberMap.has(watchers, folderId))) return;
+    const queue = yield* Queue.sliding<void>(1);
+    wakes.set(folderId, queue);
+    yield* FiberMap.run(watchers, folderId, watch(folder, queue));
+  });
+
+  /** Goes on with the folders of whoever is signed in now, and leaves every other one alone. */
+  const followAccount = Effect.gen(function* () {
+    const account = yield* access.account;
+    if (account !== signedIn) yield* FiberMap.clear(watchers);
+    signedIn = account;
+    yield* PubSub.publish(events, allFolders());
+    yield* Effect.forEach([...folders.values()].filter(inUse), startWatching, { discard: true });
+  });
+
+  for (const record of yield* store.load)
+    folders.set(record.folderId, {
+      record,
+      status:
+        record.waiting === null ? { state: "in_step" } : { state: "waiting", ...record.waiting },
+      stays: [],
+      staysThere: [],
+      seen: null,
+      reached: false,
+    });
+  signedIn = yield* access.account;
+  const accountChanged = yield* access.accountChanges;
+  yield* forkParked(
+    followAccount.pipe(
+      Effect.andThen(Effect.forever(accountChanged.pipe(Effect.andThen(followAccount)))),
+    ),
+  );
+
+  const folderOf = Effect.fn("FolderSync.folderOf")(function* (folderId: string) {
+    const folder = folders.get(folderId);
+    if (!inUse(folder)) return yield* fault("not_found");
+    return folder;
+  });
+
+  const rootOfProject = Effect.fn("FolderSync.rootOfProject")(function* (projectId: ProjectId) {
+    const project = yield* projects.getById(projectId).pipe(
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (project === undefined)
+      return yield* fault("not_found", "This project is no longer on this computer.");
+    const name = paths.basename(project.workspaceRoot);
+    const root = yield* fs.realPath(project.workspaceRoot).pipe(Effect.orElseSucceed(() => null));
+    return { name, root };
+  });
+
+  /** Looks at a folder's size and place, and stops at the limits: it can be a whole disk. */
+  const inspect = Effect.fn("FolderSync.inspect")(function* (root: string | null) {
+    const refused = (refusal: AgentdFolderSyncRefusal) => ({ refusal }) as const;
+    if (root === null) return refused("missing");
+    const info = yield* fs.stat(root).pipe(Effect.option);
+    if (Option.isNone(info) || info.value.type !== "Directory") return refused("missing");
+    const place = yield* folderRefusal(root).pipe(
+      Effect.provideService(FileSystem.FileSystem, fs),
+      Effect.provideService(Path.Path, paths),
+      Effect.provideService(ServerConfig.ServerConfig, config),
+    );
+    if (place !== null) return refused(place);
+    const scan = yield* disk
+      .scan(
+        root,
+        { maxFiles: AGENTD_FOLDER_SYNC_MAX_FILES, maxBytes: AGENTD_FOLDER_SYNC_MAX_BYTES },
+        false,
+      )
+      .pipe(Effect.orElseSucceed(() => "unreadable" as const));
+    return typeof scan === "string" ? refused(scan) : { refusal: null, scan };
+  });
+
+  const check: FolderSync["Service"]["check"] = Effect.fn("FolderSync.check")(function* ({
+    projectId,
+  }) {
+    const { name, root } = yield* rootOfProject(projectId);
+    const looked = yield* inspect(root);
+    if (looked.refusal !== null) return { allowed: false, name, refusal: looked.refusal };
+    const { files, bytes, stays } = looked.scan;
+    return {
+      allowed: true,
+      name,
+      files: files.size,
+      bytes,
+      stays: listed(stays),
+      staysTotal: stays.length,
+    };
+  });
+
+  const newFolder = Effect.fn("FolderSync.newFolder")(function* (
+    given: Pick<StoredFolder, "account" | "projectId" | "root" | "workspace" | "environmentId">,
+  ) {
+    return {
+      record: {
+        ...given,
+        version: 1,
+        folderId: AgentdFolderSyncId.make(yield* random.uuidV4()),
+        rootId: yield* run.rootIdOf(given.root).pipe(Effect.mapError(fromStop)),
+        copy: yield* random.uuidV4(),
+        copyProjectId: null,
+        whole: false,
+        base: {},
+        baseFolders: [],
+        ended: [],
+        running: false,
+        owed: {},
+        deletions: {},
+        saves: [],
+        waiting: null,
+        inStepAt: null,
+      },
+      status: { state: "syncing", step: "checking", files: 0, filesDone: 0 },
+      stays: [],
+      staysThere: [],
+      seen: null,
+      reached: false,
+    } satisfies OpenFolder;
+  });
+
+  const start: FolderSync["Service"]["start"] = Effect.fn("FolderSync.start")(function* (
+    { projectId, workspace },
+    localSessionId,
+  ) {
+    if (localSessionId === null) return yield* fault("not_this_computer");
+    const account = yield* access.account;
+    if (account === null) return yield* fault("signed_out");
+    const { root } = yield* rootOfProject(projectId);
+    const looked = yield* inspect(root);
+    const environmentId = EnvironmentId.make(
+      yield* access
+        .link(workspace)
+        .pipe(
+          Effect.mapError(({ reason, message }) =>
+            fault(reason === "unreachable" ? "workspace_unreachable" : "not_linked", message),
+          ),
+        ),
+    );
+    if (account !== signedIn) yield* followAccount;
+    const refused = (refusal: AgentdFolderSyncRefusal) =>
+      new AgentdFolderSyncError({
+        reason: "folder_refused",
+        message: MESSAGES.folder_refused,
+        refusal,
+      });
+    if (root === null) return yield* refused("missing");
+    return yield* lock.withLock(
+      root,
+      Effect.gen(function* () {
+        const known = [...folders.values()].find(
+          ({ record }) =>
+            record.account === account &&
+            record.root === root &&
+            record.environmentId === environmentId,
+        );
+        // A copy grows as people work in it; only the first one has the limits.
+        if (looked.refusal !== null && known?.record.whole !== true)
+          return yield* refused(looked.refusal);
+        const folder =
+          known ?? (yield* newFolder({ account, projectId, root, workspace, environmentId }));
+        const storing = <A, R>(effect: Effect.Effect<A, { readonly reason: string }, R>) =>
+          effect.pipe(
+            Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
+          );
+        folders.set(folder.record.folderId, folder);
+        // The copy's id is stored before it is asked for, so a lost answer finds the same one.
+        yield* storing(run.commit(folder, { projectId, workspace }));
+        const opened = yield* client
+          .open(folder.record, paths.basename(root))
+          .pipe(Effect.mapError(fromStop));
+        // What was last in step is gone with the copy before it.
+        const anew = opened.created
+          ? { base: {}, baseFolders: [], ended: [], deletions: {}, owed: {}, whole: false }
+          : {};
+        yield* storing(
+          run.commit(folder, { ...anew, copyProjectId: opened.projectId, waiting: null }),
+        );
+        if (!folder.record.whole) {
+          const { through } = yield* run.sync(folder, { quiet: false });
+          if (!through) return yield* fault(reasonOf(folder.record.waiting?.reason ?? "failed"));
+          yield* storing(run.commit(folder, { whole: true }));
+        }
+        yield* startWatching(folder);
+        return { folderId: folder.record.folderId, environmentId, projectId: opened.projectId };
+      }),
+    );
+  });
+
+  const undo: FolderSync["Service"]["undo"] = Effect.fn("FolderSync.undo")(function* ({
+    folderId,
+    saveId,
+    edited,
+  }) {
+    const folder = yield* folderOf(folderId);
+    const result = yield* alone(folder, run.undo(folder, { saveId, edited })).pipe(
+      Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
+    );
+    switch (result.kind) {
+      case "not_found":
+        return yield* fault("not_found");
+      case "expired":
+        return yield* fault("undo_expired");
+      case "asks":
+        return result;
+      case "undone": {
+        // The copy gets the old versions too.
+        yield* wake(folder);
+        if (result.full) return yield* fault("disk_full");
+        const { kind, files, left, waiting } = result;
+        return { kind, files, left, waiting };
+      }
+    }
+  });
+
+  return FolderSync.of({
+    check,
+    start,
+    bringUpToDate: Effect.fn("FolderSync.bringUpToDate")(function* ({ folderId }) {
+      const folder = yield* folderOf(folderId);
+      const { sent } = yield* alone(folder, run.sync(folder, { quiet: false }));
+      return { ready: sent, folder: viewOf(folder) };
+    }),
+    subscribe: Stream.unwrap(
+      PubSub.subscribe(events).pipe(
+        Effect.map((subscription) =>
+          Stream.concat(Stream.sync(allFolders), Stream.fromSubscription(subscription)),
+        ),
+      ),
+    ),
+    undo,
+    answerDeletion: Effect.fn("FolderSync.answerDeletion")(function* ({ folderId, paths, answer }) {
+      const folder = yield* folderOf(folderId);
+      const answered = yield* alone(folder, run.answerDeletion(folder, paths, answer)).pipe(
+        Effect.mapError(({ reason }) => fault(reason === "disk_full" ? "disk_full" : "failed")),
+      );
+      yield* wake(folder);
+      return answered;
+    }),
+    forget: Effect.fn("FolderSync.forget")(function* ({ folderId }) {
+      const folder = yield* folderOf(folderId);
+      // Its watcher may hold the lock for as long as a sync takes.
+      yield* FiberMap.remove(watchers, folderId);
+      yield* alone(
+        folder,
+        store.forget(folderId).pipe(
+          Effect.mapError(() => fault("failed")),
+          Effect.andThen(
+            Effect.sync(() => {
+              folders.delete(folderId);
+              wakes.delete(folderId);
+            }),
+          ),
+          Effect.andThen(PubSub.publish(events, { kind: "forgotten", folderId })),
+          Effect.uninterruptible,
+        ),
+      );
+    }),
+    isCopy: Effect.fn("FolderSync.isCopy")(({ projectId, environmentId, copyProjectId }) =>
+      Effect.sync(() =>
+        [...folders.values()].some(
+          (folder) =>
+            inUse(folder) &&
+            folder.record.whole &&
+            folder.record.projectId === projectId &&
+            folder.record.environmentId === environmentId &&
+            folder.record.copyProjectId === copyProjectId,
+        ),
+      ),
+    ),
   });
 });
 
-export const layer = Layer.succeed(
-  FolderSync,
-  FolderSync.of({
-    check: notYet,
-    start: notYet,
-    bringUpToDate: notYet,
-    subscribe: Stream.make({ kind: "folders", folders: [] } as const),
-    undo: notYet,
-    answerDeletion: notYet,
-    forget: notYet,
-  }),
-);
+export const layer = Layer.effect(FolderSync, make);

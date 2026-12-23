@@ -261,7 +261,9 @@ import * as AgentdConnectors from "./agentd/AgentdConnectors.ts";
 import * as HostedKnowledge from "./agentd/HostedKnowledge.ts";
 import * as GatewayMcp from "./agentd/GatewayMcp.ts";
 import * as AgentdCustomizeSkills from "./agentd/AgentdCustomizeSkills.ts";
+import * as FolderCopyHttp from "./agentd/folderSync/folderCopyHttp.ts";
 import * as FolderSync from "./agentd/folderSync/FolderSync.ts";
+import * as FolderSyncAccess from "./agentd/folderSync/FolderSyncAccess.ts";
 import * as PlaceholderCleanup from "./agentd/placeholderCleanup.ts";
 import * as LibraosGateway from "./gateway/LibraosGateway.ts";
 import * as LibraosModelRelay from "./gateway/libraosModelRelay.ts";
@@ -450,7 +452,6 @@ const layerAgentd = Layer.mergeAll(
     Layer.provide(Layer.mergeAll(AgentdPlugins.layerLive, ProjectStore.layer, layerGatewayMcp)),
   ),
   HostedKnowledge.layer,
-  FolderSync.layer,
   layerLibraosGateway,
   CustomGateway.layer.pipe(
     Layer.provide(layerServerSettings),
@@ -1154,6 +1155,7 @@ const layerMakeRoutes = Layer.mergeAll(
     ServerHttp.layerAttachmentUploadRoute,
     GuestHttp.layer,
     LinkThreadHttp.layer,
+    FolderCopyHttp.layer,
     DeviceHubProxy.layer,
     ServerBrowserStream.routeLayer,
     PreviewTunnel.routeLayer,
@@ -1221,9 +1223,13 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(PreviewBrowser.layer),
   // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
   Layer.provide(
-    Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
-      Layer.provideMerge(layerPeerCalls),
-    ),
+    Layer.mergeAll(
+      PeerForwarding.layer,
+      PeerThreadRelay.layer,
+      PeerClientPairing.layer,
+      // agentd: folders of this computer and their copies in a workspace; a move asks it too.
+      FolderSync.layer.pipe(Layer.provide(FolderSyncAccess.layer)),
+    ).pipe(Layer.provideMerge(layerPeerCalls)),
   ),
   // Grouped because `.pipe` is only typed up to 20 steps.
   Layer.provide(

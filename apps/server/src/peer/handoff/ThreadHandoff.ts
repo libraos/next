@@ -40,6 +40,7 @@ import * as HttpBody from "effect/http/HttpBody";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
+import * as FolderSync from "../../agentd/folderSync/FolderSync.ts";
 import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import * as ServerConfig from "../../config.ts";
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
@@ -290,6 +291,8 @@ const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const config = yield* ServerConfig.ServerConfig;
+  // Optional so a move runs in tests without it; the server always provides it.
+  const folderSync = Option.getOrNull(yield* Effect.serviceOption(FolderSync.FolderSync));
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
@@ -817,7 +820,17 @@ const make = Effect.gen(function* () {
         Effect.map(Option.getOrUndefined),
         Effect.orElseSucceed(() => undefined),
       );
-      const cwd = thread.worktreePath ?? project?.workspaceRoot;
+      // The files of a folder without Git are there already, kept in step (core#2185).
+      const copied =
+        folderSync !== null &&
+        projectId !== undefined &&
+        thread.worktreePath === null &&
+        (yield* folderSync.isCopy({
+          projectId: thread.projectId,
+          environmentId: handoff.environmentId,
+          copyProjectId: projectId,
+        }));
+      const cwd = copied ? undefined : (thread.worktreePath ?? project?.workspaceRoot);
       // The other repositories the thread works in: its task folder's worktrees, or the
       // project's folders when it runs in the project folder itself. A retry confirming an
       // import skips them: the attempt that sent it already found them clean.

@@ -123,6 +123,8 @@ export const AgentdFolderSyncWaitReason = Schema.Literals([
   "disk_full",
   /** The folder isn't where it was, as when its drive isn't connected. */
   "folder_missing",
+  /** One of the sides has more files than can be compared. */
+  "too_many_files",
   "signed_out",
   "failed",
 ]);
@@ -351,6 +353,8 @@ export const FolderCopyFile = Schema.Struct({
   path: Schema.String,
   hash: FolderCopyHash,
   size: NonNegativeInt,
+  /** Its owner may run it, which a new file on the other side takes over. */
+  executable: Schema.optionalKey(Schema.Boolean),
 });
 export type FolderCopyFile = typeof FolderCopyFile.Type;
 
@@ -379,6 +383,7 @@ export const FolderCopyChange = Schema.Union([
     hash: FolderCopyHash,
     size: NonNegativeInt,
     expected: Schema.NullOr(FolderCopyHash),
+    executable: Schema.optionalKey(Schema.Boolean),
   }),
   Schema.Struct({
     kind: Schema.Literal("delete"),
