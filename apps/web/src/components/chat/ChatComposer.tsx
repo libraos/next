@@ -553,6 +553,10 @@ export interface ChatComposerProps {
   sendWakesEnvironment?: boolean;
   /** Send takes the draft to a machine with models of its own: none of these here stops it. */
   runsElsewhere?: boolean;
+  /** The machine whose models are listed, when that isn't `environmentId`. */
+  modelsEnvironmentId?: EnvironmentId;
+  /** Shown in place of the draft's own model. */
+  shownModelSelection?: ModelSelection | null;
 
   activePendingApproval: PendingApproval | null;
   pendingApprovals: PendingApproval[];
@@ -769,6 +773,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     environmentUnavailable,
     sendWakesEnvironment = false,
     runsElsewhere = false,
+    modelsEnvironmentId = environmentId,
+    shownModelSelection = null,
     activePendingApproval: incomingPendingApproval,
     pendingApprovals,
     onHeldRequestIdsChange,
@@ -1255,6 +1261,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     settings,
     activeProjectId,
     threadRef: composerDraftTarget,
+    shownModelSelection,
     threadModelSelection: activeThreadModelSelection,
     projectModelSelection: activeProjectDefaultModelSelection,
     promptInjectionState: getComposerPromptInjectionState(prompt),
@@ -1292,10 +1299,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Same gate as Settings: a policy that allows no provider leaves nothing to add.
   const canAddProvider =
     canManageProviders && managedPolicy?.limits?.providers?.allowedDrivers?.length !== 0;
+  // Another machine's agents know nothing of this folder.
+  const modelsCwd = modelsEnvironmentId === environmentId ? gitCwd : null;
   const runtimeModeLimitsFor = runtimeModeLimitsTarget(
-    environmentId,
+    modelsEnvironmentId,
     draftRuntimeModeLimitsInstance(selectedProviderEntry?.instanceId, multipleModelSelections),
-    gitCwd,
+    modelsCwd,
   );
   const runtimeModeLimits = useProviderRuntimeModeLimits(runtimeModeLimitsFor);
   const { modes: compatibleRuntimeModes, mode: compatibleRuntimeMode } =
@@ -1354,8 +1363,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : NO_PROVIDER_SLASH_COMMANDS;
   const { refresh: refreshWorkspaceSnapshotOnTyping, scanning: workspaceSkillsScanning } =
     useProviderWorkspaceSnapshotRefresh({
-      environmentId,
-      gitCwd,
+      environmentId: modelsEnvironmentId,
+      gitCwd: modelsCwd,
       instanceId: selectedProviderEntry?.instanceId,
     });
 
@@ -3396,8 +3405,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerControls = (
     <RuntimeModeLimitsTargetContext value={runtimeModeLimitsFor}>
       <ComposerControlsBar
-        environmentId={environmentId}
-        workspaceCwd={gitCwd}
+        environmentId={modelsEnvironmentId}
+        workspaceCwd={modelsCwd}
         routeKind={typeof composerDraftTarget === "string" ? "draft" : routeKind}
         routeThreadRef={routeThreadRef}
         draftId={typeof composerDraftTarget === "string" ? composerDraftTarget : draftId}

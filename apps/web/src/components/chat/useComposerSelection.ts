@@ -39,6 +39,8 @@ import {
 interface ComposerSelectionInput {
   readonly environmentId: EnvironmentId;
   readonly composerDraftTarget: ComposerThreadTarget;
+  /** Shown in place of the draft's own model. */
+  readonly shownModelSelection?: ModelSelection | null;
   readonly draftThread: DraftSessionState | null;
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly activeRuntime: ReturnType<typeof deriveThreadStructureRuntime>;
@@ -70,6 +72,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
   const {
     environmentId,
     composerDraftTarget,
+    shownModelSelection,
     draftThread,
     activeThread,
     activeRuntime,
@@ -186,11 +189,14 @@ export function useComposerSelection(input: ComposerSelectionInput) {
       ? storedDraft
       : null;
     const shownInstanceId =
+      shownModelSelection?.instanceId ??
       draft?.activeProvider ??
       activeRuntime?.providerInstanceId ??
       activeThread.modelSelection.instanceId;
     const shownSelection =
-      draft?.modelSelectionByProvider[shownInstanceId] ?? activeThread.modelSelection;
+      shownModelSelection ??
+      draft?.modelSelectionByProvider[shownInstanceId] ??
+      activeThread.modelSelection;
     if (
       !resolvedModel ||
       (instanceId === shownInstanceId &&

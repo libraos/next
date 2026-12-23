@@ -1,10 +1,12 @@
 // A cloud workspace on the person's own gateway (core#2138) takes its models from it by the key
 // LibraOS Engine inside names for its workers (`~/.config/libraos/workspace-model-key`), which
 // Engine replaces at a later open, wake or new: the server follows the file. It never leaves here.
-import type {
-  ModelSelection,
-  ProviderInstanceConfigMap,
-  ProviderInstanceId,
+import {
+  DEFAULT_MODEL_BY_PROVIDER,
+  type ModelSelection,
+  ProviderDriverKind,
+  type ProviderInstanceConfigMap,
+  type ProviderInstanceId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
@@ -147,6 +149,7 @@ export type WorkspaceModelGatewayState =
   | "unknown";
 
 const CLAUDE_MODEL = /claude/i;
+const LIBRAOS_DEFAULT_MODEL = DEFAULT_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")];
 const OPENAI_MODEL = /^(?:openai\/)?(?:gpt-|o\d|codex)/i;
 
 const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderInstanceId) => {
@@ -162,8 +165,9 @@ const listedSlugs = (current: ProviderInstanceConfigMap, instanceId: ProviderIns
 };
 
 /**
- * New threads' default on the workspace's gateway: a Claude model on its Claude Code, else a GPT
- * model on its Codex. Null when the default chosen is still there, or the gateway offers neither.
+ * New threads' default on the workspace's gateway: LibraOS's own default model, else the first Claude
+ * model, on its Claude Code, else a GPT model on its Codex. A gateway can list its dearest model
+ * first (core#2179). Null when the default chosen is still there, or the gateway offers neither.
  */
 export function workspaceDefaultModel(
   current: ProviderInstanceConfigMap,
@@ -171,7 +175,10 @@ export function workspaceDefaultModel(
 ): ModelSelection | null {
   if (chosen !== null && Object.hasOwn(current, chosen.instanceId)) return null;
   const ids = customGatewayInstanceIds(WORKSPACE_GATEWAY_ID);
-  const claude = listedSlugs(current, ids.claude).find((slug) => CLAUDE_MODEL.test(slug));
+  const claudes = listedSlugs(current, ids.claude).filter((slug) => CLAUDE_MODEL.test(slug));
+  const claude =
+    claudes.find((slug) => slug.slice(slug.lastIndexOf("/") + 1) === LIBRAOS_DEFAULT_MODEL) ??
+    claudes[0];
   if (claude !== undefined) return { instanceId: ids.claude, model: claude };
   const codex = listedSlugs(current, ids.codex).find((slug) => OPENAI_MODEL.test(slug));
   return codex === undefined ? null : { instanceId: ids.codex, model: codex };

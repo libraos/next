@@ -6712,6 +6712,7 @@
   "5fe8a6634a3529f6": "Sending feedback",
   "67a503b54c93e830": "Messages loading",
   "1d71de619ed453a1": "Preparing worktree",
+  "52f5ed5ec694cc56": ["Your company gateway doesn’t have ", ["models"], ". Choose another model."],
   "9c56cbf99bb32118": "LibraOS models don’t run on this workspace. Choose another model.",
   "14e47f82040ceff1": "Clipboard API is unavailable while copying command.",
   "fe23c9028563a843": "Failed to copy command to the clipboard.",
@@ -24986,12 +24987,15 @@
   "94c83d48eec2526e": "Payment failed",
   "a945a6b908426a80": "Limit reached",
   "e1bcdbdf8a2b48ae": "Overage on",
+  "9ac2e6108b1e077c": "Choose another model.",
   "a2ba193e74ee5e1b": "this machine",
   "b10f221842c07d3e": ["LibraOS models don’t run on ", ["machine"]],
   "bc8113185141f629": [
     ["machine"],
     " uses your own gateway, so your message wasn’t sent. Choose one of that gateway’s models, then send again."
   ],
+  "bff35081c32cf0c8": ["Your company gateway doesn’t have ", ["models"]],
+  "2339b3e7deca3f3d": "Your message wasn’t sent. Choose another model, then send again.",
   "c879ae46294a7c76": "the chosen model",
   "26957a438aefdd24": ["LibraOS models aren’t on ", ["machine"], " yet"],
   "b7c7a16518210dbc": [["provider"], " isn’t on ", ["machine"]],

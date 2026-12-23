@@ -43,6 +43,8 @@ export function useMissingProviderBanner(input: {
   readonly model: string | null;
   /** The machine is a workspace on the person's own gateway, and the instance a LibraOS one. */
   readonly ownGateway: boolean;
+  /** Names the chosen models that the company gateway doesn't have (core#2179). */
+  readonly missing: string | null;
   readonly providersByEnvironment: ReadonlyMap<string, ReadonlyArray<ServerProvider>>;
 }): ComposerBannerStackItem | null {
   const gt = useGT();
@@ -51,6 +53,14 @@ export function useMissingProviderBanner(input: {
   });
   const [retrying, setRetrying] = useState(false);
   const { environmentId, instanceId } = input;
+  if (input.missing !== null)
+    return {
+      id: "missing-provider",
+      variant: "warning",
+      icon: <CircleAlertIcon className="size-4" aria-hidden="true" />,
+      title: gt`Your company gateway doesn’t have ${{ models: input.missing }}`,
+      description: gt`Choose another model.`,
+    };
   if (environmentId === null || instanceId === undefined) return null;
   const names = chosenProviderNames(instanceId, input.model, input.providersByEnvironment.values());
   const machine = input.machine ?? gt`this machine`;
