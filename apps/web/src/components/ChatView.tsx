@@ -104,6 +104,7 @@ import {
   useGatewayOnSend,
 } from "./agentd/cloudGateway";
 import { ownGatewayLacks } from "./agentd/cloudGateway.logic";
+import { useRefreshLibraosPlan } from "../lib/libraosGatewayState";
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
@@ -134,6 +135,7 @@ import {
   type ScopedThreadRef,
   type ThreadContextRecord,
   type ThreadId,
+  isWorkspaceGatewayInstanceId,
   libraosCreditsRefusal,
   ProviderInteractionMode,
   resolveIdleCompaction,
@@ -1378,6 +1380,12 @@ export default function ChatView(props: ChatViewProps) {
   const snoozedUntilMs = activeThreadShell?.snoozedUntil
     ? Date.parse(activeThreadShell.snoozedUntil)
     : null;
+  // agentd: a workspace's gateway stops at the LibraOS plan's limit too (core#2159).
+  useRefreshLibraosPlan(
+    errorInstanceId !== undefined && isWorkspaceGatewayInstanceId(errorInstanceId)
+      ? (limitRecoveryRun?.runId ?? null)
+      : null,
+  );
   const limitRecoveryNowMs = useNowAfter(snoozedUntilMs);
   const limitRecoveryResetAt =
     limitRecoveryRun === null || activeThreadShell === null
@@ -3249,6 +3257,7 @@ export default function ChatView(props: ChatViewProps) {
       ? {
           runId: limitRecoveryRun.runId,
           errorCode: serverRuntime?.lastErrorCode ?? null,
+          errorMessage: serverRuntime?.lastError ?? null,
           resetAt: limitRecoveryResetAt,
           isRetry: limitRecoveryResetAt !== (activeThreadShell.runtime?.usageLimitResetAt ?? null),
           stoppedAt:

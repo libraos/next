@@ -5,9 +5,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { runOnTargetOf } from "./cloudRun.logic";
 import {
   type CompanyCloud,
+  companyAccount,
   companyCloudOf,
-  enterpriseAccount,
   rememberedCompany,
+  withoutNoCompany,
 } from "./companyCloud.logic";
 
 const LIMITS = { perDay: 50, perMonth: 400 };
@@ -23,25 +24,30 @@ const credits = (gateway?: Partial<LibraosCompanyGateway>): LibraosGatewayCredit
 });
 
 describe("where the company gateway stands", () => {
-  const stateOf = (...args: Parameters<typeof companyCloudOf>) => companyCloudOf(...args).state;
+  const REMEMBERED = { ...LIMITS, origin: "https://gateway.example.com" };
+  const cloudOf = (input: Partial<Parameters<typeof companyCloudOf>[0]>) =>
+    companyCloudOf({
+      account: ACCOUNT,
+      expected: true,
+      credits: undefined,
+      reading: false,
+      remembered: undefined,
+      ...input,
+    });
+  const stateOf = (input: Parameters<typeof cloudOf>[0]) => cloudOf(input).state;
 
-  it("concerns only an Enterprise account", () => {
-    const account = { email: "Jo@example.com", workspace: "Acme" };
-    expect(enterpriseAccount({ account, enterprise: true })).toBe(ACCOUNT);
-    expect(enterpriseAccount({ account, enterprise: false })).toBeNull();
-    expect(enterpriseAccount({ account: null, enterprise: true })).toBeNull();
-    expect(stateOf(null, credits({ setUp: "here", workspaceLimits: LIMITS }), undefined)).toBe(
-      "none",
-    );
+  it("keeps an account apart by its email and team", () => {
+    expect(companyAccount({ email: "Jo@example.com", workspace: "Acme" })).toBe(ACCOUNT);
   });
 
-  it("follows LibraOS's answer, with its limits", () => {
+  it("follows LibraOS's answer, with its limits and gateway", () => {
     const read = (gateway?: Partial<LibraosCompanyGateway>) =>
-      companyCloudOf(ACCOUNT, credits(gateway), undefined);
+      cloudOf({ credits: credits(gateway) });
     expect(read({ setUp: "here", workspaceLimits: LIMITS })).toEqual({
       state: "here",
       account: ACCOUNT,
       limits: LIMITS,
+      origin: "https://gateway.example.com",
       problem: null,
     });
     expect(read({ setUp: "pending", workspaceLimits: LIMITS }).state).toBe("pending");
@@ -54,17 +60,50 @@ describe("where the company gateway stands", () => {
     expect(read().state).toBe("none");
   });
 
+  it("goes by the balance alone when the plans didn't say Enterprise (core#2165)", () => {
+    const here = credits({ setUp: "here", workspaceLimits: LIMITS });
+    expect(stateOf({ expected: false, credits: here })).toBe("here");
+    // Everyone else waits for nothing, and is remembered as on none only once LibraOS said so.
+    expect(cloudOf({ expected: false, reading: true })).toEqual({ state: "none", account: null });
+    expect(cloudOf({ expected: false, credits: credits() })).toEqual({
+      state: "none",
+      account: ACCOUNT,
+    });
+  });
+
   it("stays as it last was while LibraOS doesn't answer, and isn't guessed the first time", () => {
-    expect(stateOf(ACCOUNT, undefined, undefined)).toBe("unread");
-    expect(stateOf(ACCOUNT, undefined, LIMITS)).toBe("here");
-    expect(stateOf(ACCOUNT, undefined, null)).toBe("none");
-    expect(rememberedCompany({ other: null, [ACCOUNT]: LIMITS })).toBe(ACCOUNT);
+    expect(stateOf({})).toBe("unread");
+    expect(cloudOf({ remembered: REMEMBERED })).toMatchObject({
+      state: "here",
+      limits: LIMITS,
+      origin: REMEMBERED.origin,
+    });
+    expect(stateOf({ remembered: null })).toBe("none");
+    expect(rememberedCompany({ other: null, [ACCOUNT]: REMEMBERED })).toBe(ACCOUNT);
     expect(rememberedCompany({ other: null })).toBeNull();
+  });
+
+  it("waits for a first answer under way, whatever was said before it (core#2165)", () => {
+    expect(stateOf({ reading: true, remembered: null })).toBe("unread");
+    // Asked again later, the last answer stands meanwhile.
+    expect(stateOf({ credits: credits(), reading: true, remembered: null })).toBe("none");
+    // A sign-in forgets it, also where that answer is still at hand.
+    const signedIn = withoutNoCompany({ [ACCOUNT]: null, other: REMEMBERED });
+    expect(signedIn).toEqual({ other: REMEMBERED });
+    const remembered = signedIn[ACCOUNT];
+    expect(stateOf({ credits: credits(), reading: true, remembered })).toBe("unread");
+    expect(stateOf({ remembered })).toBe("unread");
   });
 });
 
 describe("what a new chat runs on", () => {
-  const HERE: CompanyCloud = { state: "here", account: ACCOUNT, limits: LIMITS, problem: null };
+  const HERE: CompanyCloud = {
+    state: "here",
+    account: ACCOUNT,
+    limits: LIMITS,
+    origin: "https://gateway.example.com",
+    problem: null,
+  };
   const PENDING: CompanyCloud = { ...HERE, state: "pending" };
   const UNREAD: CompanyCloud = { state: "unread", account: ACCOUNT };
   const NONE: CompanyCloud = { state: "none", account: null };
@@ -93,10 +132,11 @@ describe("what a new chat runs on", () => {
     expect(target({ placed: true })).toBeUndefined();
   });
 
-  it("keeps Cloud chosen before the gateway was known, on the company's once it is", () => {
+  it("waits, for Cloud chosen before the gateway was known, to hear whose limits it gets (core#2165)", () => {
     const chosen = { kind: "cloud", account: "jo@example.com" } as const;
-    expect(target({ target: chosen, company: UNREAD })).toEqual(chosen);
-    expect(target({ target: chosen, company: PENDING })).toEqual(COMPANY);
+    for (const company of [UNREAD, PENDING])
+      expect(target({ target: chosen, company })).toEqual(COMPANY);
+    expect(target({ target: chosen, company: NONE })).toEqual(chosen);
   });
 
   it("is as before for everyone not on a company gateway", () => {

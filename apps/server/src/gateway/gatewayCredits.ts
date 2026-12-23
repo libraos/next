@@ -103,7 +103,8 @@ function parseCompanyGateway(value: unknown): { gateway?: LibraosCompanyGateway 
     (url === null
       ? "Model use for your team is on your company gateway."
       : `Model use for your team is on your company gateway: ${url}`);
-  return { gateway: { url, message } };
+  const counted = value.usage_counted === true ? { usageCounted: true as const } : {};
+  return { gateway: { url, message, ...counted } };
 }
 
 export type CompanyWorkspaceLimits = NonNullable<LibraosCompanyGateway["workspaceLimits"]>;
@@ -130,13 +131,20 @@ export function companyKeyOf(status: number, body: unknown): CompanyKeySaid | nu
   return { workspaceLimits: { perDay, perMonth } };
 }
 
-/** The balance with where the person's key for its company gateway stands here. */
+/** Where the person's key for its company gateway stands here; `origin`, the gateway it is for. */
+export type CompanySetUp = Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits"> & {
+  readonly origin?: string;
+};
+
+/** The balance with that. It names the key's own gateway, which a chat is only sent to. */
 export function withCompanySetUp(
   credits: LibraosGatewayCredits | null,
-  added: Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits">,
+  { origin, ...added }: CompanySetUp,
 ): LibraosGatewayCredits | null {
   if (credits?.gateway === undefined) return credits;
-  const gateway = { ...credits.gateway, ...added };
+  const { url } = credits.gateway;
+  const named = origin === undefined || (url !== null && gatewayOriginOf(url) === origin);
+  const gateway = { ...credits.gateway, ...added, ...(named ? {} : { url: origin }) };
   return "member" in credits ? { ...credits, gateway } : { ...credits, gateway };
 }
 
@@ -511,12 +519,16 @@ export function withEnterprisePlans(
   };
 }
 
-/** The balance with its plan named Enterprise, the owner's or a member's, when it is on it. */
+/**
+ * The balance with its plan named Enterprise, the owner's or a member's, when it is on it: the
+ * plans said so, or this answer does, as only Enterprise counts a company gateway's use.
+ */
 export function withEnterpriseCredits(
   credits: LibraosGatewayCredits | null,
   enterprise: boolean,
 ): LibraosGatewayCredits | null {
-  if (credits === null || credits.plan === null || !enterprise) return credits;
+  if (credits === null || credits.plan === null) return credits;
+  if (!enterprise && credits.gateway?.usageCounted !== true) return credits;
   return "member" in credits
     ? { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } }
     : { ...credits, plan: { ...credits.plan, name: ENTERPRISE_PLAN_NAME } };

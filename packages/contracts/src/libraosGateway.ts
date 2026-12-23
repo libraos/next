@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
@@ -171,6 +172,24 @@ const PLAN_LIMIT =
 const MODEL_USE_ON_GATEWAY = /\bmodel_use_on_gateway\b|\bmodel use is on your company gateway\b/i;
 const CLOUD_GATEWAY_WORDS = /\bYour (?:team's )?Enterprise plan's model use is on [^"\n;]*/;
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * When a plan-limit refusal's window ends (RFC 3339), from the Gateway's "until 9 Dec 2026 08:05
+ * UTC" in the refused turn's text; null when it names no time.
+ */
+export function libraosPlanLimitUntil(message: string | null | undefined): string | null {
+  const match = /\buntil (\d{1,2}) ([A-Za-z]{3})[A-Za-z]* (\d{4}),? (\d{1,2}):(\d{2}) UTC\b/.exec(
+    message ?? "",
+  );
+  if (match === null) return null;
+  const [day, year, hour, minute] = [match[1], match[3], match[4], match[5]].map(Number);
+  const month = MONTHS.indexOf(match[2]!.toLowerCase());
+  if (month < 0 || hour! > 23 || minute! > 59) return null;
+  const until = DateTime.formatIso(DateTime.makeUnsafe(Date.UTC(year!, month, day, hour, minute)));
+  return Number(until.slice(8, 10)) === day ? until : null;
+}
+
 export type LibraosCreditsRefusal = "out-of-credits" | "plan-limit" | "member-limit";
 
 /** The Gateway refused a team member at their own limit, whatever agent words the refusal. */
@@ -212,18 +231,20 @@ export function libraosAgentNotAllowedMessage(
   if (!AGENT_NOT_ALLOWED.test(error)) return null;
   const text = error.trim();
   if (text.endsWith(LIBRAOS_MATCHING_AGENT_HINT)) return text;
-  const quoted = QUOTED_MESSAGE.exec(text)?.[1];
-  let said: unknown;
-  try {
-    said = quoted === undefined ? undefined : JSON.parse(quoted);
-  } catch {
-    said = undefined;
-  }
-  const message =
-    typeof said === "string" && said.trim() !== ""
-      ? said.trim()
-      : (CONSOLE_WORDS.exec(text)?.[0].trim() ?? text);
+  const message = gatewayErrorMessage(text) ?? CONSOLE_WORDS.exec(text)?.[0].trim() ?? text;
   return `${message} ${LIBRAOS_MATCHING_AGENT_HINT}`;
+}
+
+/** The `message` of a gateway's error body, which some agents keep in a failed turn's text. */
+export function gatewayErrorMessage(text: string): string | null {
+  const quoted = QUOTED_MESSAGE.exec(text)?.[1];
+  if (quoted === undefined) return null;
+  try {
+    const said: unknown = JSON.parse(quoted);
+    return typeof said === "string" && said.trim() !== "" ? said.trim() : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -242,13 +263,19 @@ export function libraosModelUseOnGatewayMessage(error: string | null | undefined
 /**
  * Cloud's `gateway` field in its plans and credits answers: the account, or a member's team, is
  * on Enterprise with no LibraOS model use, so its models run on its company gateway. Clients show
- * the message instead of the plan's use, limits and resets, and offer no credits or upgrade.
+ * the message instead of the plan's use, limits and resets, and offer no credits or upgrade,
+ * unless `usageCounted`.
  */
 export const LibraosCompanyGateway = Schema.Struct({
-  /** The company gateway's https address, when Cloud names one. */
+  /**
+   * The company gateway's https address, when Cloud names one; with `setUp: "here"`, that of the
+   * gateway LibraOS Engine here was given the key of.
+   */
   url: Schema.NullOr(Schema.String),
   /** Cloud's one line, shown as it is. */
   message: Schema.String,
+  /** Console counts the gateway's use against the plan (core#2159), which shows as a Team's. */
+  usageCounted: Schema.optionalKey(Schema.Literal(true)),
   /**
    * The person's key for the gateway in LibraOS Engine here, which this server sets from their
    * sign-in and renews (core#2155): there, on its way, or refused by Engine, which is asked again.
@@ -308,6 +335,8 @@ export const LibraosGatewayStatus = Schema.Struct({
    * agent lists only its own family's models, and the plan is named Enterprise.
    */
   enterprise: Schema.optional(Schema.Boolean),
+  /** Console hasn't said it for this key yet, so `enterprise` is false for want of an answer. */
+  enterpriseUnread: Schema.optional(Schema.Boolean),
   /**
    * An Enterprise sign-in's key carries no device proof (libraos/cloud#917), and only a new
    * sign-in gives it one: an older build's sign-in kept nothing to bind a proof key with, or
@@ -512,11 +541,17 @@ export const libraosOwnerCredits = (
   credits: LibraosGatewayCredits | null | undefined,
 ): LibraosGatewayOwnerCredits | null => (credits == null || "member" in credits ? null : credits);
 
-/** Where the account's, or a member's team's, models run instead of LibraOS; null when on LibraOS. */
+/**
+ * The company gateway whose message stands in for the account's, or a member's team's, plan; null
+ * when its models run on LibraOS, or the gateway's use counts on the plan, which then shows.
+ */
 export const libraosCompanyGateway = (
   credits: LibraosGatewayCredits | null | undefined,
   plans?: LibraosGatewayPlans | null | undefined,
-): LibraosCompanyGateway | null => credits?.gateway ?? plans?.gateway ?? null;
+): LibraosCompanyGateway | null => {
+  const gateway = credits?.gateway ?? plans?.gateway ?? null;
+  return gateway?.usageCounted === true ? null : gateway;
+};
 
 /** A team member's answer, or null for the owner's. */
 export const libraosMemberCredits = (

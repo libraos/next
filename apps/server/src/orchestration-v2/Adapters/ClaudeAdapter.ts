@@ -134,6 +134,7 @@ import {
   isLibraosMemberLimitError,
   isLibraosPlanLimitError,
   parseGoalCommand,
+  usageHeldMessage,
   type MessageId,
   mcpServerVariableRecord,
   type ModelSelection,
@@ -5636,8 +5637,9 @@ function claudeRewrittenVersion(
 function providerFailureFromResult(
   message: SDKResultMessage,
   receivedAt: DateTime.Utc,
-  failureHint?: string,
-  usageLimited = false,
+  failureHint: string | undefined,
+  usageLimited: boolean,
+  instanceId: ProviderInstanceId,
 ): OrchestrationV2ProviderFailure | null {
   const gatewayResetAt =
     failureHint === undefined &&
@@ -5677,9 +5679,12 @@ function providerFailureFromResult(
   const structuredError = isOverloadedResult(message)
     ? "Claude API is overloaded (529). Try again shortly."
     : message.subtype === "success" && message.api_error_status === 429
-      ? // agentd: the LibraOS Gateway's limits say until when and what lifts them; keep its words.
+      ? // agentd: the LibraOS Gateway's limits, and a company gateway's hold, say until when and
+        // what lifts them; keep their words.
         apiErrorMessage !== undefined &&
-        (isLibraosMemberLimitError(apiErrorMessage) || isLibraosPlanLimitError(apiErrorMessage))
+        (isLibraosMemberLimitError(apiErrorMessage) ||
+          isLibraosPlanLimitError(apiErrorMessage) ||
+          usageHeldMessage(instanceId, apiErrorMessage) !== null)
         ? apiErrorMessage
         : "Claude API rate limit reached. Try again later."
       : terminalResultError(message.terminal_reason, failureHint ?? apiErrorMessage);
@@ -14164,7 +14169,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             });
             return;
           }
-          if (isClaudeGoalAcknowledgement(message)) {
+          if (
+            isClaudeGoalAcknowledgement(message) ||
+            // agentd: the failed turn says a company gateway's hold; it is no reply as well.
+            (message.type === "assistant" &&
+              message.error === "rate_limit" &&
+              usageHeldMessage(adapterOptions.instanceId, assistantText?.text ?? null) !== null)
+          ) {
             // The CLI repeats a local command's output as the turn's result text.
             if (assistantText !== null) {
               context.assistant.noticeTexts.add(normalizeClaudeResultText(assistantText.text));
@@ -14387,6 +14398,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                     bufferedResultArrivals.get(message) ?? completedAt,
                     failureHint,
                     usageLimited,
+                    adapterOptions.instanceId,
                   );
             const resultResetAt =
               resultFailure?.class === "usage_limit" ? resultFailure.resetAt : null;

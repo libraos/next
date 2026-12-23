@@ -1,6 +1,7 @@
 import {
   libraosMemberCredits,
   libraosOwnerCredits,
+  libraosPlanLimitUntil,
   type EnvironmentId,
   type LibraosCreditsRefusal,
   type LibraosGatewayOwnerCredits,
@@ -23,7 +24,7 @@ import { Button } from "../ui/button";
 import { libraosTeamOwner } from "./libraosAccount.logic";
 import { BuyLibraosCreditsButton, ExternalLink } from "./LibraosCredits";
 import { SeeLibraosPlansButton } from "./LibraosPlans";
-import { formatCreditsUsd, libraosPlanLimitUntil } from "./libraosCredits.logic";
+import { formatCreditsUsd } from "./libraosCredits.logic";
 
 /**
  * Replaces the generic error banner for a Gateway credit refusal: Buy credits, See plans, Retry when

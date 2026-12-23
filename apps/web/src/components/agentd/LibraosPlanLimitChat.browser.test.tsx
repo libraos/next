@@ -3,7 +3,7 @@ import {
   ProviderInstanceId,
   TurnItemId,
   WS_METHODS,
-  type LibraosGatewayCredits,
+  type LibraosGatewayOwnerCredits,
   type LibraosPlanOverageInput,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
@@ -12,13 +12,15 @@ import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily; importing it here keeps its first transform out of the timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { libraosGatewayQueries } from "~/lib/libraosGatewayState";
 import { getRouter } from "~/router";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
 import {
   CLAUDE_PROVIDER,
   CODEX_PROVIDER,
@@ -52,7 +54,7 @@ const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
 const REFUSAL =
   'API Error: 429 Your plan\'s usage limit is reached until 9 Dec 2099 08:05 UTC. To keep going on your credits after a plan limit, turn on "Use credits after the plan limit" on the Plans page of the Console.';
 
-const credits = (overage: boolean): LibraosGatewayCredits => ({
+const credits = (overage: boolean): LibraosGatewayOwnerCredits => ({
   availableUsd: 44.48,
   heldUsd: 0,
   enforced: true,
@@ -62,14 +64,16 @@ const credits = (overage: boolean): LibraosGatewayCredits => ({
   route: null,
 });
 
-it("an owner whose Claude Code turn stopped at the plan's limit turns on credits from the chat and the run resumes", async () => {
-  const history = threadWithHistory("gateway-plan-limit", 1, {
-    instanceId: LIBRAOS_CLAUDE,
-    model: MODEL,
-  });
+/** A thread whose only turn failed at a limit. */
+function stoppedThread(
+  name: string,
+  instanceId: ProviderInstanceId,
+  failure: { readonly message: string; readonly code: string; readonly resetAt: string | null },
+) {
+  const history = threadWithHistory(name, 1, { instanceId, model: MODEL });
   const run = { ...history.runs[0]!, status: "failed" as const };
   const refused: OrchestrationV2TurnItem = {
-    id: TurnItemId.make("gateway-plan-limit-error"),
+    id: TurnItemId.make(`${name}-error`),
     threadId: history.id,
     runId: run.id,
     nodeId: null,
@@ -84,19 +88,43 @@ it("an owner whose Claude Code turn stopped at the plan's limit turns on credits
     completedAt: AT,
     updatedAt: AT,
     type: "error",
-    failure: {
-      class: "usage_limit",
-      message: REFUSAL,
-      code: "api_error_429",
-      retryable: true,
-      resetAt: null,
-    },
+    failure: { class: "usage_limit", retryable: true, ...failure },
   };
-  const thread = {
-    ...history,
-    runs: [run],
-    items: [...history.items.filter((item) => item.type !== "assistant_message"), refused],
-  };
+  const items = [...history.items.filter((item) => item.type !== "assistant_message"), refused];
+  return { thread: { ...history, runs: [run], items }, run };
+}
+
+const connected = () =>
+  answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+    Effect.succeed({
+      connected: true,
+      models: [{ id: MODEL }],
+      agentd: null,
+      account: null,
+      signIn: null,
+      notice: null,
+    }),
+  );
+
+const threadRouter = (threadId: string) =>
+  getRouter(createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${threadId}`] }));
+
+async function openApp(router: ReturnType<typeof getRouter>) {
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await router.load();
+  // AppRoot brings its own router.
+  return render(<AppRoot router={router} />, { router: false });
+}
+
+it("an owner whose Claude Code turn stopped at the plan's limit turns on credits from the chat and the run resumes", async () => {
+  const { thread, run } = stoppedThread("gateway-plan-limit", LIBRAOS_CLAUDE, {
+    message: REFUSAL,
+    code: "api_error_429",
+    resetAt: null,
+  });
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
     providers: [
@@ -110,16 +138,7 @@ it("an owner whose Claude Code turn stopped at the plan's limit turns on credits
   });
   let overage = false;
   const overageCalls: LibraosPlanOverageInput[] = [];
-  using _status = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
-    Effect.succeed({
-      connected: true,
-      models: [{ id: MODEL }],
-      agentd: null,
-      account: null,
-      signIn: null,
-      notice: null,
-    }),
-  );
+  using _status = connected();
   using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
     Effect.sync(() => credits(overage)),
   );
@@ -132,18 +151,7 @@ it("an owner whose Claude Code turn stopped at the plan's limit turns on credits
         return { planOverage: input.on };
       }),
   );
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
+  await using _app = await openApp(threadRouter(thread.id));
 
   await expect.element(page.getByText(/^Your Plus limit is reached until /)).toBeVisible();
   // The Gateway's own banner, not the generic usage-limit notice in its place.
@@ -162,4 +170,83 @@ it("an owner whose Claude Code turn stopped at the plan's limit turns on credits
       expect.objectContaining({ manualContinuationOfRunId: run.id }),
     ),
   );
+});
+
+it("in a workspace on the company gateway, says the gateway's hold once, reads the plan again, and names the plan as what pays", async () => {
+  const held =
+    "Your team's plan's usage limit is reached until 9 Dec 2099 08:05 UTC. Ask the team's owner if you need to keep going sooner.";
+  const instanceId = ProviderInstanceId.make("gw-workspace-claude");
+  const { thread } = stoppedThread("company-gateway-held", instanceId, {
+    message: held,
+    code: "usage_held",
+    resetAt: "2099-12-09T08:05:00.000Z",
+  });
+  const url = "https://gateway.example.com";
+  const other = threadWithHistory("company-gateway-other", 1, { instanceId, model: MODEL });
+  using _environment = installFakeEnvironment([thread, other], {
+    providers: [
+      CODEX_PROVIDER,
+      {
+        ...CLAUDE_PROVIDER,
+        instanceId,
+        displayName: "Claude Code · Workspace",
+        models: [{ slug: MODEL, name: "Claude Sonnet 5.5", isCustom: true, capabilities: null }],
+      },
+    ],
+    settings: {
+      customGateways: [{ id: "workspace", name: "Workspace", url, format: "both" }],
+      providerInstances: {
+        [instanceId]: {
+          driver: "claudeAgent",
+          enabled: true,
+          displayName: "Claude Code · Workspace",
+          config: { customModels: [{ slug: MODEL, name: "Claude Sonnet 5.5" }] },
+        },
+      },
+    },
+  });
+  let reads = 0;
+  using _status = connected();
+  using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+    Effect.sync((): LibraosGatewayOwnerCredits => {
+      reads += 1;
+      const gateway = {
+        url,
+        message: "On your company gateway.",
+        usageCounted: true,
+        setUp: "here",
+      } as const;
+      return { ...credits(false), plan: { name: "Enterprise", overage: false }, gateway };
+    }),
+  );
+  const router = threadRouter(other.id);
+  await using _app = await openApp(router);
+  // An earlier case's balance can still be fresh here.
+  const balance = libraosGatewayQueries.credits(ENVIRONMENT_ID);
+  appAtomRegistry.refresh(balance);
+  await vi.waitFor(() =>
+    expect(appAtomRegistry.get(balance)).toMatchObject({
+      waiting: false,
+      value: { plan: { name: "Enterprise" } },
+    }),
+  );
+  const before = reads;
+
+  await router.navigate({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: ENVIRONMENT_ID, threadId: thread.id },
+  });
+  await expect.element(page.getByText("Usage limit reached")).toBeVisible();
+  await expect.element(page.getByText(held)).toBeVisible();
+  expect(page.getByText(held).all()).toHaveLength(1);
+  expect(page.getByText(/Reset time unavailable/).query()).toBeNull();
+  await vi.waitFor(() => expect(reads).toBe(before + 1));
+
+  await userEvent.click(
+    document.querySelector<HTMLElement>('[data-chat-provider-model-picker="true"]')!,
+  );
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-model-billing="plan"]')).not.toBeNull(),
+  );
+  expect(reads).toBe(before + 1);
 });

@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { ModelSelection } from "@t3tools/contracts";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, FileTextIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";
 import { useEffect } from "react";
 
@@ -10,12 +10,14 @@ import { usePrimaryEnvironmentId } from "../../state/environments";
 import type { ComposerBannerStackItem } from "../chat/ComposerBannerStack";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
+import { CloudAgreement } from "./CloudAgreement";
 import {
   type CloudRunProgress,
   finishRunOn,
   holdRunOnSend,
   type RunOnEnd,
   type RunOnSent,
+  showAgreement,
   startRunOn,
   useRunOnStore,
   useRunOnTarget,
@@ -73,7 +75,8 @@ export function useRunOnSend(input: {
       selection,
       sentTo: { choice: appAtomRegistry.get(selections), models: sendsTo() },
     };
-    if (progress !== undefined && progress.error === undefined) {
+    // A new Send replaces the one that waits for the agreement, which may be accepted by now.
+    if (progress !== undefined && progress.error === undefined && progress.step !== "agreement") {
       holdRunOnSend(draftId, send);
       return true;
     }
@@ -83,7 +86,31 @@ export function useRunOnSend(input: {
   };
 
   if (draftId === null || progress === undefined) return { intercept, bannerItem: null };
+  if (progress.step === "agreement" && engine !== null)
+    return {
+      intercept,
+      bannerItem: {
+        id: "run-on-agreement",
+        variant: "info",
+        icon: <FileTextIcon className="size-4" aria-hidden="true" />,
+        title: <span aria-live="polite">{stepTitle(progress, true, gt)}</span>,
+        actions: (
+          <>
+            <Button
+              size="xs"
+              variant="outline"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => showAgreement(draftId, true)}
+            >
+              <T>Read the agreement</T>
+            </Button>
+            {progress.declined ? null : <CloudAgreement draftId={draftId} engine={engine} />}
+          </>
+        ),
+      },
+    };
   const failed = progress.error;
+  const cloud = progress.cloud ?? pending?.kind === "cloud";
   return {
     intercept,
     bannerItem: {
@@ -94,11 +121,11 @@ export function useRunOnSend(input: {
       ) : (
         <Spinner size="xs" aria-hidden="true" />
       ),
-      title: <span aria-live="polite">{stepTitle(progress, pending?.kind === "cloud", gt)}</span>,
+      title: <span aria-live="polite">{stepTitle(progress, cloud, gt)}</span>,
       ...(failed
         ? {
             description: `${failed} ${
-              pending?.kind === "cloud"
+              cloud
                 ? gt`Your message wasn’t sent. Choose Retry, then press Send again once your workspace is ready.`
                 : gt`Your message wasn’t sent. Choose Retry, then press Send again once the project is there.`
             }`,
@@ -150,6 +177,8 @@ function stepTitle(
       return gt`Setting up your company gateway on this computer…`;
     case "workspace":
       return gt`Starting your cloud workspace…`;
+    case "agreement":
+      return gt`Not sent: Cloud needs you to accept the LibraOS Engine agreement`;
     case "open":
       return gt`Opening a cloud workspace for you…`;
     case "wake":

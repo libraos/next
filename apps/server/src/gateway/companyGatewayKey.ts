@@ -1,7 +1,6 @@
 import {
   type AgentdError,
   type AgentdWorkspaceGatewayKeyInput,
-  type LibraosCompanyGateway,
   libraosGatewayOrigin,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -10,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
@@ -19,7 +19,12 @@ import type {
   HeldGatewayKey,
 } from "../agentd/agentdWorkspaces.ts";
 import type { DeviceAccount } from "./deviceSignIn.ts";
-import type { CompanyKeyAnswer, CompanyKeySaid, CompanyWorkspaceLimits } from "./gatewayCredits.ts";
+import type {
+  CompanyKeyAnswer,
+  CompanyKeySaid,
+  CompanySetUp,
+  CompanyWorkspaceLimits,
+} from "./gatewayCredits.ts";
 
 // The company gateway's key for the signed-in person (core#2155), set in LibraOS Engine so their
 // workspaces open on that gateway with nothing to paste. It lives 24 hours and is renewed here.
@@ -80,7 +85,8 @@ const RENEW_BEFORE = Duration.toMillis("12 hours");
 const ASK_AGAIN = Duration.toMillis("1 hour");
 const REFUSED_AGAIN = Duration.toMillis("10 minutes");
 const RETRY_FIRST = Duration.toMillis("5 seconds");
-// Looks are a minute apart, unless the computer slept.
+// Looks are a minute apart at most, unless the computer slept.
+const LOOK_EVERY = Duration.toMillis("1 minute");
 const SLEPT = Duration.toMillis("5 minutes");
 
 // Follows "LibraOS Engine couldn’t take your company gateway:".
@@ -99,8 +105,10 @@ const nothingKnown = (revision: number) => ({
   checked: false,
   /** Engine holds a key of the person's. */
   personal: false,
-  /** Console has no key for the person now. */
+  /** Console has no key for the person now, by the last answer that said. */
   refused: false,
+  /** How many times in a row Engine couldn't be asked or told something. */
+  undone: 0,
   problem: null as string | null,
   /** Console's newest key until Engine takes it: asking again would only end it. */
   issued: null as Extract<CompanyKeyAnswer, { readonly kind: "issued" }> | null,
@@ -146,6 +154,12 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   const lock = yield* Semaphore.make(1);
   let known = nothingKnown(-1);
   let lastLook = yield* Clock.currentTimeMillis;
+  /** The latest credits answer, until it is followed: one can come while another still is. */
+  let heard: CompanyKeySeen | null = null;
+  /** Engine couldn't be asked or told something this time. */
+  let busy = false;
+  /** How long to wait before that is tried again. */
+  const retries = yield* Queue.sliding<number>(1);
 
   const read = fs.readFileString(deps.file).pipe(
     Effect.map((text) => Option.getOrNull(decodeRecord(text))),
@@ -199,7 +213,10 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
    */
   const holder = Effect.fn("CompanyGatewayKey.holder")(function* (record: OurKey | null) {
     const now = yield* heldNow();
-    if (now === null) return null;
+    if (now === null) {
+      busy = true;
+      return null;
+    }
     const { key, last } = now;
     if (key.origin === null) return "nobody";
     if (key.origin === libraosGatewayOrigin()) {
@@ -227,14 +244,14 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
           : { reason: result.error.message, id: null },
       ),
       Effect.orElseSucceed(() => ({ reason: "LibraOS Engine didn’t answer.", id: null })),
-      Effect.tap(({ reason }) =>
-        reason === null
-          ? Effect.void
-          : Effect.logInfo("LibraOS Gateway: LibraOS Engine didn't take the company gateway", {
-              action: input.action,
-              reason,
-            }),
-      ),
+      Effect.tap(({ reason }) => {
+        if (reason === null) return Effect.void;
+        busy = true;
+        return Effect.logInfo("LibraOS Gateway: LibraOS Engine didn't take the company gateway", {
+          action: input.action,
+          reason,
+        });
+      }),
     );
 
   /** Takes the recorded key out of Engine, if it is still there; false when that has to wait. */
@@ -270,14 +287,16 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
   const ask = Effect.fn("CompanyGatewayKey.ask")(function* (renew: string | null) {
     const answer = yield* deps.ask(renew);
     const now = yield* Clock.currentTimeMillis;
-    known.refused = answer.kind === "none";
+    if (answer.kind !== "failed") known.refused = answer.kind === "none";
     if (answer.kind === "failed") {
       const wait = Math.min(RETRY_FIRST * 2 ** known.failures, REFUSED_AGAIN);
       known.failures += 1;
       known.askAt = now + Math.max(wait, answer.retryAfter);
     } else {
       known.failures = 0;
-      known.askAt = now + (answer.kind === "none" ? REFUSED_AGAIN : ASK_AGAIN);
+      // An ended key is half an answer: the new one is asked for as soon as Engine is ready for it.
+      if (answer.kind !== "ended")
+        known.askAt = now + (answer.kind === "none" ? REFUSED_AGAIN : ASK_AGAIN);
     }
     return answer;
   });
@@ -294,6 +313,12 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     }
     if (account === null) return;
     if (seen?.revision === revision) known.said = seen.said;
+    if (typeof known.said === "string" && known.issued !== null) {
+      // Never installed, and not theirs to use any more.
+      known.issued = null;
+      // Its hour doesn't hold up a new one, should they get back.
+      if (known.said === "none") known.askAt = 0;
+    }
     if (known.said === "none") {
       if (ours !== null) yield* remove(ours);
       return;
@@ -303,6 +328,16 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     if (known.personal) return;
 
     const now = yield* Clock.currentTimeMillis;
+    // Console's word that there is no key stands, also when Engine was too busy to let ours go.
+    if (known.refused && ours !== null) {
+      if (yield* remove(ours)) ours = null;
+      else if (now < known.askAt) return;
+    }
+    if (seen !== null && known.confirmed) {
+      // The person can have set another in Engine since. Its history says so in one short read.
+      const last = yield* changed;
+      if (last === null || last !== ours?.change) known.confirmed = false;
+    }
     const due = ours?.state === "set" && (!known.checked || now >= ours.endsAt - RENEW_BEFORE);
     if (ours?.state === "set" && !due && known.confirmed) return;
     if ((yield* deps.signIn) !== "ready") return;
@@ -367,24 +402,44 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     yield* deps.given(origin, key);
   });
 
-  const followed = (seen: CompanyKeySeen | null) =>
-    follow(seen).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("LibraOS Gateway: could not follow the company gateway's key", {
-          cause,
-        }),
-      ),
-    );
+  const followed = Effect.suspend(() => {
+    const seen = heard;
+    heard = null;
+    busy = false;
+    return follow(seen);
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("LibraOS Gateway: could not follow the company gateway's key", { cause }),
+    ),
+    Effect.tap(() => {
+      const wait = Math.min(RETRY_FIRST * 2 ** known.undone, LOOK_EVERY);
+      known.undone = busy ? known.undone + 1 : 0;
+      return busy ? Queue.offer(retries, wait) : Effect.void;
+    }),
+    Effect.repeat({ while: () => heard !== null }),
+  );
+  const hear = (seen: CompanyKeySeen | null) =>
+    Effect.sync(() => {
+      if (seen !== null) heard = seen;
+    });
 
   return {
     /** True while a key set here is recorded, so a start knows to look after it. */
     recorded: read.pipe(Effect.map((record) => record !== null && record.state !== "left")),
+    /** Takes a credits read's word, which a `follow` under way then goes by before it ends. */
+    hear,
     /**
      * Brings Engine's key in line with the account, and with `seen` when a credits read gave one:
      * set, renewed or removed. What Engine or Console can't be asked now waits for the next call.
      */
-    follow: (seen: CompanyKeySeen | null) => followed(seen).pipe(lock.withPermits(1)),
-    /** Called once a minute: the first one after a sleep renews the key whatever time it has. */
+    follow: (seen: CompanyKeySeen | null) =>
+      hear(seen).pipe(Effect.andThen(followed.pipe(lock.withPermits(1)))),
+    /** Done when the next look is due: in a minute, or sooner after Engine was too busy. */
+    nextLook: Queue.take(retries).pipe(
+      Effect.flatMap((wait) => Effect.sleep(wait)),
+      Effect.timeoutOption(LOOK_EVERY),
+    ),
+    /** Called at least once a minute: the first one after a sleep renews the key in any case. */
     look: Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
       if (now - lastLook > SLEPT) {
@@ -392,7 +447,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
         known.askAt = 0;
       }
       lastLook = now;
-      yield* followed(null);
+      yield* followed;
     }).pipe(lock.withPermits(1)),
     /** A new sign-in: a gateway the person had set aside is set again. */
     signedIn: read.pipe(
@@ -407,10 +462,15 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     ) {
       const before = yield* read;
       const current = known.revision === (yield* deps.revision);
-      const issues = current && known.said !== null && typeof known.said !== "string";
+      // Also while LibraOS hasn't said: it can still name a gateway the person just set aside.
+      const issues = !current || known.said === null || typeof known.said !== "string";
       const account =
         (yield* deps.account.pipe(Effect.orElseSucceed(() => null))) ?? before?.account;
       if (account === undefined || (before === null && !issues)) return yield* deps.change(input);
+      // Another team gets no key here, so a choice made on it needs no record, and leaves the one
+      // made for the account that signed in.
+      if ((before === null || before.state === "left") && (yield* deps.signIn) === "other")
+        return yield* deps.change(input);
       // First, so a stop in between can never have their key taken for ours.
       const saved = yield* write({ state: "left", account: accountOf(account) }).pipe(
         Effect.as(true),
@@ -433,7 +493,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
     /** Where the key stands here, for the credits answer; nothing when none is to be set. */
     setUp: Effect.fn("CompanyGatewayKey.setUp")(function* (
       workspaceLimits: CompanyWorkspaceLimits,
-    ): Effect.fn.Return<Pick<LibraosCompanyGateway, "setUp" | "workspaceLimits">> {
+    ): Effect.fn.Return<CompanySetUp> {
       const { personal, refused, problem } =
         known.revision === (yield* deps.revision) ? known : nothingKnown(-1);
       if (refused) return {};
@@ -442,7 +502,7 @@ export const makeCompanyGatewayKey = Effect.fn("CompanyGatewayKey.make")(functio
       const mine =
         record !== null && account !== null && sameAccount(record.account, account) ? record : null;
       if (mine?.state === "set" && (yield* Clock.currentTimeMillis) < mine.endsAt)
-        return { setUp: "here", workspaceLimits };
+        return { setUp: "here", workspaceLimits, origin: mine.origin };
       const signIn = yield* deps.signIn;
       if (signIn === "wait") return { setUp: "pending", workspaceLimits };
       if (signIn === "other" || mine?.state === "left" || personal) return {};

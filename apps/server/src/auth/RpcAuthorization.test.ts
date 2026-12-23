@@ -102,6 +102,10 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdCloudPlanSetup)).toBe(
       AuthEnvironmentMaintainScope,
     );
+    // Accepting agentd's agreement speaks for the person on this host, as setting it up does.
+    expect(requiredScopeForRpcMethod(WS_METHODS.agentdAcceptEula)).toBe(
+      AuthEnvironmentMaintainScope,
+    );
     // The local worker limit is agentd's config on the host.
     expect(requiredScopeForRpcMethod(WS_METHODS.agentdSetMaxWorkers)).toBe(
       AuthEnvironmentMaintainScope,

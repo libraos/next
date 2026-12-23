@@ -10313,6 +10313,10 @@
   "023436cd36325d3f": ["Låta Claude Code arbeta i ", ["folder"], "?"],
   "6c62d552e545baa3": "Claude Code har inte arbetat i den här mappen tidigare. En worker kan läsa, ändra och köra filer i den. Lita bara på den om du litar på innehållet. Det sparas i Claude Codes inställningar för just den här mappen.",
   "6bf889f29dcdea14": "Lita på mappen",
+  "480883911d8d62d8": "Godkänn LibraOS Engines avtal för att använda Cloud",
+  "65aab85f969457fd": "Kunde inte läsa avtalet från LibraOS Engine.",
+  "e8c6135c2ed1c78a": "Ditt godkännande kunde inte sparas på den här datorn. Kontrollera avtalet ovan och försök igen.",
+  "f7b6ddf5aed9f129": "Godkänn och fortsätt",
   "74cc4cc1b3b20bb1": "Kontrollerar åtkomst till GitHub…",
   "3d21b541a544f8cb": "Det gick inte att kontrollera åtkomsten till GitHub för Cloud Workers.",
   "dc1e75d70a14cb52": "Anslut GitHub för att köra uppgifter på Cloud Workers.",
@@ -13589,7 +13593,7 @@
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
   "e44f7e4ee60c25a9": "Run it on this machine, a team machine or in the cloud.",
   "73216c88ed2576c1": "See results, approvals and cost in one place.",
-  "a11086f3cd7e6d0e": "Chat and Code work without it.",
+  "6b2d13d60f27d2c6": "Chat och Code fungerar utan det på den här datorn.",
   "ebb83ded9b6211e0": [
     "Read the agreement (version ",
     {
@@ -13598,7 +13602,7 @@
     },
     ")"
   ],
-  "dbea145f2ae126eb": "Read the agreement",
+  "dbea145f2ae126eb": "Läs avtalet",
   "e250c927ebe75adc": [
     "Couldn't read the agreement from LibraOS Engine:",
     " ",
@@ -13608,7 +13612,7 @@
     }
   ],
   "7eaaca79eda9bac7": [
-    "Also at",
+    "Finns även på",
     " ",
     {
       "t": "a",
@@ -15496,11 +15500,14 @@
   "d15324f768b3e25e": "Kloningen startade, men projektet dök inte upp.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "d2a57104a43a4430": "LibraOS Engines avtal måste fortfarande godkännas på den här datorn.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine på den här datorn kunde inte säga var nya molnarbetsytor öppnas, så ingen öppnades eller väcktes. Kontrollera Inställningar → Arbetsytor.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "LibraOS Engine på den här datorn är inställd på en annan gateway än ditt företags. Kontrollera Inställningar → Arbetsytor eller välj en annan plats under ”Kör på”.",
+  "f1cf3ca1f0da655c": "Var den här chatten skulle köras, eller vad den får kosta, ändrades medan den väntade på dig.",
   "3f7b6120d6dcbc76": [
     "Din molnarbetsyta vaknade, men ",
     ["machine"],
@@ -21026,7 +21033,7 @@
     ["code"],
     "). What it said is above."
   ],
-  "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
+  "d69f55f53b811fd0": "Slutanvändaravtal för LibraOS Engine",
   "b7820a37d8ff1918": "Repon i den här mappen ingår i projektet så snart de finns där. Lägg till en mapp för att ta med ett från en annan plats.",
   "111a44209dc6e701": "Ta bort",
   "75fb7466423c4cf2": "Dess manifest nekas, så det körs inte förrän det läses igen:",
@@ -25082,6 +25089,7 @@
   "6a805b23ce4dbf06": "Frågar LibraOS var dina chattar körs…",
   "6ae49431e6bfea96": "Konfigurerar ditt företags gateway på den här datorn…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
+  "f6818c9f2e44cf0d": "Inte skickat: för Cloud måste du godkänna LibraOS Engines avtal",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
   "001d7b345dcb71fb": "Connecting your cloud workspace…",

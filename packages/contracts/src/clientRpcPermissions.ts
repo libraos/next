@@ -147,6 +147,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentdSetTeamNode]: AuthEnvironmentMaintainScope,
   // Setting agentd up accepts its EULA and writes its services on this host.
   [WS_METHODS.agentdSetupStart]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.agentdAcceptEula]: AuthEnvironmentMaintainScope,
   // Lowering the worker permission mode writes agentd's config on this host.
   [WS_METHODS.agentdLowerPermissionMode]: AuthEnvironmentMaintainScope,
   // The local worker limit is agentd's config on this host.

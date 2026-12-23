@@ -52,7 +52,6 @@ import * as PubSub from "effect/PubSub";
 import * as Ref from "effect/Ref";
 import * as Signature from "effect/crypto/Signature";
 import * as Queue from "effect/Queue";
-import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -462,6 +461,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const enterprise = yield* Ref.make(
     yield* fs.exists(enterpriseFile).pipe(Effect.orElseSucceed(() => false)),
   );
+  // Console hasn't said it for the connected key: `enterprise` is false for want of an answer.
+  const enterpriseUnread = yield* Ref.make(false);
   // False after the file failed to follow `enterprise`, so the next answer writes it again.
   const enterpriseKept = yield* Ref.make(true);
   const withFiles = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
@@ -534,6 +535,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     next: boolean | null,
   ) {
     if (next === null) return false;
+    yield* Ref.set(enterpriseUnread, false);
     const changed = next !== (yield* Ref.get(enterprise));
     if (!changed && (yield* Ref.get(enterpriseKept))) return false;
     yield* Ref.set(enterprise, next);
@@ -599,21 +601,28 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   const closedWorkspaces = yield* Queue.unbounded<ReadonlyArray<string>>();
   // LibraOS Engine doesn't say why a workspace was saved, so its gateway is asked, while the key is
   // at hand.
-  const findClosed = (origin: string, key: string) =>
-    cloudCall(
-      HttpClientRequest.get(`${origin}/workspaces/v1/workspaces`).pipe(
-        HttpClientRequest.acceptJson,
-      ),
-      key,
-    ).pipe(
-      Effect.map((answer) => closedWithKey(answer.status, answer.body)),
-      Effect.filterOrFail((names) => names !== null),
-      Effect.retry({ times: 5, schedule: Schedule.spaced("30 seconds") }),
-      Effect.flatMap((names) =>
-        names.length === 0 ? Effect.void : Queue.offer(closedWorkspaces, names),
-      ),
-      Effect.ignore,
+  const findClosed = Effect.fn("LibraosGateway.findClosed")(function* (
+    origin: string,
+    key: string,
+  ) {
+    const revision = yield* Ref.get(keyRevision);
+    const request = HttpClientRequest.get(`${origin}/workspaces/v1/workspaces`).pipe(
+      HttpClientRequest.acceptJson,
     );
+    const found = new Set<string>();
+    // For five minutes: the gateway can still be closing some as the new key comes.
+    for (let asked = 0; asked <= 10; asked += 1) {
+      if (asked > 0) yield* Effect.sleep("30 seconds");
+      if ((yield* Ref.get(keyRevision)) !== revision) return;
+      const names = yield* cloudCall(request, key).pipe(
+        Effect.map((answer) => closedWithKey(answer.status, answer.body) ?? []),
+        Effect.orElseSucceed((): ReadonlyArray<string> => []),
+      );
+      const more = names.filter((name) => !found.has(name));
+      for (const name of more) found.add(name);
+      if (more.length > 0) yield* Queue.offer(closedWorkspaces, more);
+    }
+  });
   const company = yield* makeCompanyGatewayKey({
     file: companyKeyFile(path, stateDir),
     account: readAccount,
@@ -629,10 +638,13 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
   // One at a time, so reads while Engine is slow don't queue up; a later read asks again.
   const companyRead = yield* FiberHandle.make<void, never>();
   const followCompany = (seen: CompanyKeySeen) =>
-    FiberHandle.run(companyRead, company.follow(seen), { onlyIfMissing: true }).pipe(
-      Effect.andThen(FiberHandle.awaitEmpty(companyRead)),
-      Effect.timeoutOption(COMPANY_KEY_WAIT),
-    );
+    company
+      .hear(seen)
+      .pipe(
+        Effect.andThen(FiberHandle.run(companyRead, company.follow(null), { onlyIfMissing: true })),
+        Effect.andThen(FiberHandle.awaitEmpty(companyRead)),
+        Effect.timeoutOption(COMPANY_KEY_WAIT),
+      );
 
   const cloudForm = (route: string, params: Record<string, string>) =>
     HttpClientRequest.post(`${consoleOrigin}${route}`).pipe(
@@ -911,6 +923,7 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
       refusal: yield* Ref.get(refusal),
       account: account === null ? null : { email: account.email, workspace: account.workspace },
       enterprise: yield* Ref.get(enterprise),
+      ...((yield* Ref.get(enterpriseUnread)) ? { enterpriseUnread: true } : {}),
       ...((yield* needsSignInAgain(account)) ? { signInAgain: true } : {}),
       signIn,
       notice: lastNotice,
@@ -1276,6 +1289,8 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
           yield* FiberHandle.clear(mcpProbe);
           // Another key can be another account's: one Console did not answer for starts unsplit.
           yield* keepEnterprise(plan ?? (replaced ? false : null));
+          if (plan === null && (replaced || Option.isNone(previous)))
+            yield* Ref.set(enterpriseUnread, true);
           yield* writeKeyFile(key);
           yield* syncAntigravityKey(key).pipe(
             Effect.catch(storageFailure("give Antigravity · LibraOS the new key")),
@@ -1611,8 +1626,18 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     const read = readCreditsAnswer(answer.status, answer.body, consoleOrigin);
     yield* recheckRefusedKey(answer.status, read);
     if ("refusal" in read) return yield* usageFailure(read);
-    const balance = withEnterpriseCredits(read.credits, yield* Ref.get(enterprise));
     const said = companyKeyOf(answer.status, answer.body);
+    // Only an Enterprise account is on a company gateway, so this says it when the plans didn't.
+    if (said !== null && said !== "none" && (yield* Ref.get(enterpriseUnread))) {
+      const changed = yield* lock.withPermits(1)(
+        Effect.gen(function* () {
+          return (yield* Ref.get(keyRevision)) === revision && (yield* keepEnterprise(true));
+        }),
+      );
+      // Not waited for: a chat's Send can be waiting for this answer.
+      if (changed) yield* FiberSet.run(companySettling, refreshWith(revision));
+    }
+    const balance = withEnterpriseCredits(read.credits, yield* Ref.get(enterprise));
     // A pasted key has no sign-in to get the company gateway's with.
     const signedIn = (yield* Ref.get(signingIn)) || (yield* readAccount) !== null;
     if (said === null || !signedIn) return balance;
@@ -1628,13 +1653,19 @@ export const make = Effect.fn("LibraosGateway.make")(function* () {
     companySettling,
     Effect.gen(function* () {
       yield* company.follow(null);
-      if ((yield* Ref.get(enterprise)) || (yield* company.recorded)) yield* credits;
+      const asks = [Ref.get(enterprise), Ref.get(enterpriseUnread), company.recorded];
+      if ((yield* Effect.all(asks)).includes(true)) yield* credits;
     }).pipe(Effect.ignore),
   );
   // The look also tries again what Engine or Console couldn't do before.
   yield* settings.ready.pipe(
     Effect.andThen(settleCompany),
-    Effect.andThen(company.look.pipe(Effect.delay("1 minute"), Effect.forever)),
+    Effect.andThen(
+      Effect.gen(function* () {
+        yield* company.nextLook;
+        yield* company.look;
+      }).pipe(Effect.forever),
+    ),
     Effect.ignore,
     Effect.forkScoped,
   );

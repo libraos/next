@@ -3,6 +3,7 @@ import {
   defaultInstanceIdForDriver,
   isGatewayInstanceId,
   isLibraosGatewayInstanceId,
+  isWorkspaceGatewayInstanceId,
   libraosGatewayOrigin,
   type ServerProvider,
   type ServerProviderSubProvider,
@@ -132,8 +133,9 @@ export function isLibraosGatewaySource(provider: Pick<ServerProvider, "instanceI
 
 /**
  * Who pays for a turn: the user's own plan ("subscription"), the LibraOS plan's allowance ("plan",
- * the Gateway's agents on a key the sign-in made), per token ("metered"), or whichever LibraOS
- * account owns a key the sign-in did not make ("gatewayKey"). Null when nobody can tell.
+ * the Gateway's agents on a key the sign-in made, or a company gateway Console counts), per token
+ * ("metered"), or whichever LibraOS account owns a key the sign-in did not make ("gatewayKey").
+ * Null when nobody can tell.
  */
 export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewayKey";
 
@@ -144,6 +146,11 @@ export type ProviderBillingRoute = "subscription" | "plan" | "metered" | "gatewa
 export interface LibraosSignInFacts {
   readonly plan: boolean | null;
   readonly keyFromSignIn: boolean | null;
+  /**
+   * The environment is a workspace on the account's company gateway, and Console counts that
+   * gateway's use on the plan (core#2159).
+   */
+  readonly companyPlan?: boolean;
 }
 
 export function providerBillingRoute(
@@ -156,6 +163,7 @@ export function providerBillingRoute(
     if (libraos.keyFromSignIn === null || libraos.plan === null) return null;
     return libraos.plan ? "plan" : "metered";
   }
+  if (libraos.companyPlan && isWorkspaceGatewayInstanceId(provider.instanceId)) return "plan";
   // A key typed into an agent or a custom gateway may be another LibraOS account's.
   if (isLibraosGatewaySource(provider)) return "gatewayKey";
   if (auth.endpoint !== undefined) return null;

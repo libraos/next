@@ -9750,6 +9750,10 @@
   "023436cd36325d3f": ["Claude Code가 ", ["folder"], "에서 작업하도록 허용할까요?"],
   "6c62d552e545baa3": "Claude Code는 이 폴더에서 작업한 적이 없습니다. 워커는 이 폴더의 파일을 읽고, 변경하고, 실행할 수 있습니다. 내용을 신뢰하는 경우에만 신뢰하세요. 이 설정은 이 폴더에 대해서만 Claude Code 설정에 저장됩니다.",
   "6bf889f29dcdea14": "폴더 신뢰",
+  "480883911d8d62d8": "Cloud를 사용하려면 LibraOS Engine의 약관에 동의하세요",
+  "65aab85f969457fd": "LibraOS Engine의 약관을 읽을 수 없습니다.",
+  "e8c6135c2ed1c78a": "이 컴퓨터에 동의를 저장할 수 없습니다. 위의 약관을 확인한 후 다시 시도하세요.",
+  "f7b6ddf5aed9f129": "동의하고 계속",
   "74cc4cc1b3b20bb1": "GitHub 액세스를 확인하는 중…",
   "3d21b541a544f8cb": "Cloud Workers의 GitHub 액세스를 확인할 수 없습니다.",
   "dc1e75d70a14cb52": "Cloud Workers에서 작업을 실행하려면 GitHub를 연결하세요.",
@@ -12913,7 +12917,7 @@
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
   "e44f7e4ee60c25a9": "Run it on this machine, a team machine or in the cloud.",
   "73216c88ed2576c1": "See results, approvals and cost in one place.",
-  "a11086f3cd7e6d0e": "Chat and Code work without it.",
+  "6b2d13d60f27d2c6": "이 컴퓨터에서 Chat과 Code는 설정하지 않아도 작동합니다.",
   "ebb83ded9b6211e0": [
     "Read the agreement (version ",
     {
@@ -12922,7 +12926,7 @@
     },
     ")"
   ],
-  "dbea145f2ae126eb": "Read the agreement",
+  "dbea145f2ae126eb": "약관 읽기",
   "e250c927ebe75adc": [
     "Couldn't read the agreement from LibraOS Engine:",
     " ",
@@ -12932,14 +12936,12 @@
     }
   ],
   "7eaaca79eda9bac7": [
-    "Also at",
-    " ",
     {
       "t": "a",
       "i": 1,
       "c": "libraos.com/eula"
     },
-    "."
+    "에서도 볼 수 있습니다."
   ],
   "a8d72835d7b80ce1": [
     "Accept records that you accept the LibraOS Engine End User Agreement and runs",
@@ -14777,11 +14779,14 @@
   "d15324f768b3e25e": "복제가 시작되었지만 프로젝트가 나타나지 않았습니다.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "d2a57104a43a4430": "이 컴퓨터에서 아직 LibraOS Engine의 약관에 동의해야 합니다.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "이 컴퓨터의 LibraOS Engine이 새 클라우드 워크스페이스가 열리는 위치를 알려주지 못해 워크스페이스를 열거나 깨우지 않았습니다. 설정 → 워크스페이스를 확인하세요.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "이 컴퓨터의 LibraOS Engine에 회사 게이트웨이가 아닌 다른 게이트웨이가 설정되어 있습니다. 설정 → 워크스페이스를 확인하거나 ‘실행 위치’에서 다른 위치를 선택하세요.",
+  "f1cf3ca1f0da655c": "이 채팅이 확인을 기다리는 동안 실행 위치나 사용할 수 있는 금액이 바뀌었습니다.",
   "3f7b6120d6dcbc76": [
     "클라우드 워크스페이스는 깨어났지만 ",
     ["machine"],
@@ -20084,7 +20089,7 @@
     ["code"],
     "). What it said is above."
   ],
-  "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
+  "d69f55f53b811fd0": "LibraOS Engine 최종 사용자 약관",
   "b7820a37d8ff1918": "이 폴더 안의 저장소는 그곳에 생기는 즉시 프로젝트에 포함됩니다. 다른 위치의 저장소를 가져오려면 폴더를 추가하세요.",
   "111a44209dc6e701": "제거",
   "75fb7466423c4cf2": "매니페스트가 거부되어 다시 읽을 때까지 실행되지 않습니다:",
@@ -24010,6 +24015,7 @@
   "6a805b23ce4dbf06": "채팅을 어디에서 실행할지 LibraOS에 확인하는 중…",
   "6ae49431e6bfea96": "이 컴퓨터에 회사 게이트웨이를 설정하는 중…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
+  "f6818c9f2e44cf0d": "전송되지 않음: Cloud를 사용하려면 LibraOS Engine의 약관에 동의해야 합니다",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
   "001d7b345dcb71fb": "Connecting your cloud workspace…",

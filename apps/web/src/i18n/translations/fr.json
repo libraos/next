@@ -10451,6 +10451,10 @@
   "023436cd36325d3f": ["Autoriser Claude Code à travailler dans ", ["folder"], " ?"],
   "6c62d552e545baa3": "Claude Code n’a jamais travaillé dans ce dossier. Un worker peut y lire, modifier et exécuter des fichiers. Ne lui faites confiance que si vous faites confiance à son contenu. Ce choix est enregistré dans les réglages de Claude Code pour ce dossier uniquement.",
   "6bf889f29dcdea14": "Faire confiance au dossier",
+  "480883911d8d62d8": "Acceptez l’accord de LibraOS Engine pour utiliser Cloud",
+  "65aab85f969457fd": "Impossible de lire l’accord de LibraOS Engine.",
+  "e8c6135c2ed1c78a": "Votre acceptation n’a pas pu être enregistrée sur cet ordinateur. Vérifiez l’accord ci-dessus, puis réessayez.",
+  "f7b6ddf5aed9f129": "Accepter et continuer",
   "74cc4cc1b3b20bb1": "Vérification de l’accès à GitHub…",
   "3d21b541a544f8cb": "Impossible de vérifier l’accès à GitHub pour Cloud Workers.",
   "dc1e75d70a14cb52": "Connectez GitHub pour exécuter des tâches sur Cloud Workers.",
@@ -13751,7 +13755,7 @@
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
   "e44f7e4ee60c25a9": "Run it on this machine, a team machine or in the cloud.",
   "73216c88ed2576c1": "See results, approvals and cost in one place.",
-  "a11086f3cd7e6d0e": "Chat and Code work without it.",
+  "6b2d13d60f27d2c6": "Chat et Code fonctionnent sans lui sur cet ordinateur.",
   "ebb83ded9b6211e0": [
     "Read the agreement (version ",
     {
@@ -13760,7 +13764,7 @@
     },
     ")"
   ],
-  "dbea145f2ae126eb": "Read the agreement",
+  "dbea145f2ae126eb": "Lire l’accord",
   "e250c927ebe75adc": [
     "Couldn't read the agreement from LibraOS Engine:",
     " ",
@@ -13770,7 +13774,7 @@
     }
   ],
   "7eaaca79eda9bac7": [
-    "Also at",
+    "Aussi sur",
     " ",
     {
       "t": "a",
@@ -15663,11 +15667,14 @@
   "d15324f768b3e25e": "Le clonage a démarré, mais son projet n’est pas apparu.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "d2a57104a43a4430": "L’accord de LibraOS Engine doit encore être accepté sur cet ordinateur.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine sur cet ordinateur n’a pas pu indiquer où s’ouvrent les nouveaux espaces de travail cloud ; aucun n’a donc été ouvert ni réactivé. Vérifiez Paramètres → Espaces de travail.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "LibraOS Engine sur cet ordinateur est réglé sur une autre passerelle que celle de votre entreprise. Vérifiez Paramètres → Espaces de travail, ou choisissez un autre emplacement dans « Exécuter sur ».",
+  "f1cf3ca1f0da655c": "L’endroit où ce chat s’exécuterait, ou ce qu’il peut dépenser, a changé pendant qu’il vous attendait.",
   "3f7b6120d6dcbc76": [
     "Votre espace de travail cloud s’est réveillé, mais ",
     ["machine"],
@@ -21248,7 +21255,7 @@
     ["code"],
     "). What it said is above."
   ],
-  "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
+  "d69f55f53b811fd0": "Accord d’utilisateur final de LibraOS Engine",
   "b7820a37d8ff1918": "Les dépôts situés dans ce dossier font partie du projet dès qu’ils s’y trouvent. Ajoutez un dossier pour en intégrer un situé ailleurs.",
   "111a44209dc6e701": "Supprimer",
   "75fb7466423c4cf2": "Son manifeste est refusé, il ne s'exécute donc pas tant qu'il n'a pas été relu :",
@@ -25348,6 +25355,7 @@
   "6a805b23ce4dbf06": "Demande à LibraOS où s’exécutent vos discussions…",
   "6ae49431e6bfea96": "Configuration de la passerelle de votre entreprise sur cet ordinateur…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
+  "f6818c9f2e44cf0d": "Non envoyé : pour utiliser Cloud, vous devez accepter l’accord de LibraOS Engine",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
   "001d7b345dcb71fb": "Connecting your cloud workspace…",

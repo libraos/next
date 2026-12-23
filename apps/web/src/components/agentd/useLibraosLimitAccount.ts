@@ -1,5 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
 import type { LibraosSignInFacts } from "@t3tools/client-runtime/providerSubProviders";
-import { type EnvironmentId, libraosCompanyGateway } from "@t3tools/contracts";
+import { type EnvironmentId, libraosCompanyGateway, type ServerSettings } from "@t3tools/contracts";
 import {
   type LibraosReading,
   type LimitAccount,
@@ -8,12 +9,18 @@ import {
   nextLibraosReading,
 } from "@t3tools/shared/usageLimits";
 import { libraosCopy } from "@t3tools/shared/usageLimitsCopy";
+import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useAgentdCloudBalance } from "../../lib/agentdState";
-import { useLibraosCredits, useLibraosGateway } from "../../lib/libraosGatewayState";
-import { consoleLibraosReading } from "./libraosConsoleReading.logic";
+import {
+  useGatewayEnvironment,
+  useLibraosCredits,
+  useLibraosGateway,
+} from "../../lib/libraosGatewayState";
+import { serverEnvironment } from "../../state/server";
+import { consoleLibraosReading, isCompanyPlan } from "./libraosConsoleReading.logic";
 
 /** The last good LibraOS reading; `settled` is false while the first read is still out. */
 function useLibraosReading(target?: EnvironmentId | null, enabled = true) {
@@ -48,11 +55,26 @@ export function useLibraosLimitAccount(
   return libraosLimitAccount(reading, { environmentId, label }, libraosCopy(messages));
 }
 
+const noSettingsAtom = Atom.make<ServerSettings | null>(null);
+const workspaceGatewayUrl = (settings: ServerSettings | null) =>
+  settings?.customGateways?.find((gateway) => gateway.id === "workspace")?.url ?? null;
+
+/** This computer's account pays for the environment's own gateway with its plan. */
+function useCompanyPlan(target: EnvironmentId | null | undefined): boolean {
+  const environmentId = useGatewayEnvironment(target);
+  const url = useAtomValue(
+    environmentId === null ? noSettingsAtom : serverEnvironment.settingsValueAtom(environmentId),
+    workspaceGatewayUrl,
+  );
+  const credits = useLibraosCredits(undefined, url !== null);
+  return url !== null && isCompanyPlan(credits.data, url);
+}
+
 /**
  * What ties the LibraOS Gateway's own agents to the sign-in on an environment's agentd: whether its
  * account has a plan allowance, which Gateway use draws on before credits, and whether the Gateway
  * key was made by that sign-in rather than pasted, so the account is the key's. Each is null until
- * read; read only while `enabled`.
+ * read; read only while `enabled`. And whether the environment's own gateway is paid by the plan.
  */
 export function useLibraosSignInFacts(
   target: EnvironmentId | null | undefined,
@@ -60,8 +82,10 @@ export function useLibraosSignInFacts(
 ): LibraosSignInFacts {
   const { reading, settled } = useLibraosReading(target, enabled);
   const gateway = useLibraosGateway(target, enabled).data;
-  // Neither plan nor credits pay a team on its company gateway: no route to name.
-  const onCompanyGateway = libraosCompanyGateway(useLibraosCredits(target, enabled).data) !== null;
+  // LibraOS refuses its own agents to a team on its company gateway, also where that gateway's use
+  // counts on the plan: no route to name.
+  const onCompanyGateway = useLibraosCredits(target, enabled).data?.gateway !== undefined;
+  const companyPlan = useCompanyPlan(target);
   return {
     plan:
       settled && !onCompanyGateway
@@ -70,5 +94,6 @@ export function useLibraosSignInFacts(
           : false
         : null,
     keyFromSignIn: gateway?.connected ? gateway.account !== null : null,
+    companyPlan,
   };
 }

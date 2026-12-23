@@ -5,7 +5,7 @@ import {
   limitRecoveryOwnsSnooze,
   threadLimitNoticeResetAt,
 } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId, USAGE_HELD_CODE } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_USAGE_URL,
@@ -212,6 +212,12 @@ function UsageLimitRecoveryCardContent(props: {
         {workspaceLimit && isRetry && resumes && resetText !== null ? (
           <Text fontSize={14} color={theme.muted}>
             {resetText}
+          </Text>
+        ) : null}
+        {code === USAGE_HELD_CODE && thread.runtime.lastError ? (
+          // agentd: a company gateway's hold says which limit is reached and who can lift it.
+          <Text fontSize={14} color={theme.muted}>
+            {thread.runtime.lastError}
           </Text>
         ) : null}
         {chatGptLimit || canSchedule ? (

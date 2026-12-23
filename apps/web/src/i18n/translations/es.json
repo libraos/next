@@ -10361,6 +10361,10 @@
   "023436cd36325d3f": ["¿Permitir que Claude Code trabaje en ", ["folder"], "?"],
   "6c62d552e545baa3": "Claude Code no ha trabajado antes en esta carpeta. Un worker puede leer, cambiar y ejecutar archivos en ella. Confía en ella solo si confías en su contenido. Esto se guarda en la configuración de Claude Code solo para esta carpeta.",
   "6bf889f29dcdea14": "Confiar en la carpeta",
+  "480883911d8d62d8": "Acepta el acuerdo de LibraOS Engine para usar Cloud",
+  "65aab85f969457fd": "No se pudo leer el acuerdo de LibraOS Engine.",
+  "e8c6135c2ed1c78a": "No se pudo guardar tu aceptación en este ordenador. Revisa el acuerdo de arriba e inténtalo de nuevo.",
+  "f7b6ddf5aed9f129": "Aceptar y continuar",
   "74cc4cc1b3b20bb1": "Comprobando el acceso a GitHub…",
   "3d21b541a544f8cb": "No se pudo comprobar el acceso a GitHub para Cloud Workers.",
   "dc1e75d70a14cb52": "Conecta GitHub para ejecutar tareas en Cloud Workers.",
@@ -13640,7 +13644,7 @@
   "9722370bdfc4896c": "Hand a task to a worker with a goal, a check and a budget, and keep working while it runs.",
   "e44f7e4ee60c25a9": "Run it on this machine, a team machine or in the cloud.",
   "73216c88ed2576c1": "See results, approvals and cost in one place.",
-  "a11086f3cd7e6d0e": "Chat and Code work without it.",
+  "6b2d13d60f27d2c6": "Chat y Code funcionan sin él en este ordenador.",
   "ebb83ded9b6211e0": [
     "Read the agreement (version ",
     {
@@ -13649,7 +13653,7 @@
     },
     ")"
   ],
-  "dbea145f2ae126eb": "Read the agreement",
+  "dbea145f2ae126eb": "Leer el acuerdo",
   "e250c927ebe75adc": [
     "Couldn't read the agreement from LibraOS Engine:",
     " ",
@@ -13659,7 +13663,7 @@
     }
   ],
   "7eaaca79eda9bac7": [
-    "Also at",
+    "También en",
     " ",
     {
       "t": "a",
@@ -15564,11 +15568,14 @@
   "d15324f768b3e25e": "La clonación empezó, pero su proyecto no apareció.",
   "19f3237163c7a9a8": [["machine"], " didn’t answer. Check that it is on, then retry."],
   "404258751e82a623": "This project has no Git remote to clone on another machine.",
+  "d2a57104a43a4430": "Todavía hay que aceptar el acuerdo de LibraOS Engine en este ordenador.",
   "fb531fce30b1f8ad": "LibraOS Engine on this computer can’t open cloud workspaces.",
   "f4391f9b7b6b1c14": "LibraOS Engine en este equipo no pudo indicar dónde se abren los nuevos espacios de trabajo en la nube, así que no se abrió ni se reactivó ninguno. Revisa Ajustes → Espacios de trabajo.",
   "e3cba7d8e559796d": ["Your workspace started, but this app couldn’t add it (", ["reason"], ")."],
   "3654deb98c8922f1": "Connecting was interrupted.",
   "cdd44f5c335a4d86": "Sign in to LibraOS on this computer to run threads in the cloud.",
+  "0ac4e99aee334960": "LibraOS Engine en este equipo está configurado con un gateway distinto del de tu empresa. Revisa Ajustes → Espacios de trabajo o elige otro lugar en «Ejecutar en».",
+  "f1cf3ca1f0da655c": "Mientras este chat te esperaba, cambió el lugar donde se ejecutaría o lo que puede gastar.",
   "3f7b6120d6dcbc76": [
     "Tu espacio de trabajo en la nube se reactivó, pero ",
     ["machine"],
@@ -21132,7 +21139,7 @@
     ["code"],
     "). What it said is above."
   ],
-  "d69f55f53b811fd0": "LibraOS Engine End User Agreement",
+  "d69f55f53b811fd0": "Acuerdo de usuario final de LibraOS Engine",
   "b7820a37d8ff1918": "Los repositorios dentro de esta carpeta forman parte del proyecto en cuanto están ahí. Añade una carpeta para incorporar uno de otro lugar.",
   "111a44209dc6e701": "Quitar",
   "75fb7466423c4cf2": "Su manifiesto se rechaza, así que no se ejecuta hasta que se lea de nuevo:",
@@ -25196,6 +25203,7 @@
   "6a805b23ce4dbf06": "Preguntando a LibraOS dónde se ejecutan tus chats…",
   "6ae49431e6bfea96": "Configurando el gateway de tu empresa en este ordenador…",
   "fbe485d1377b7658": "Starting your cloud workspace…",
+  "f6818c9f2e44cf0d": "No enviado: para usar Cloud tienes que aceptar el acuerdo de LibraOS Engine",
   "3af34625500d885e": "Opening a cloud workspace for you…",
   "c22a47a304e78099": "Waking your cloud workspace…",
   "001d7b345dcb71fb": "Connecting your cloud workspace…",

@@ -61,17 +61,22 @@ export function runOnTargetOf(input: {
 }): RunOnTarget | undefined {
   const { target, choice, company, placed } = input;
   if (company.state === "none" || target?.kind === "machine") return target;
-  if (target !== undefined) {
-    // Cloud, picked before LibraOS named a company gateway: it stays Cloud either way.
-    if (company.state === "unread") return target;
-  } else {
+  // Cloud, picked before LibraOS named a company gateway, waits for the same answer: whose limits.
+  if (target === undefined) {
     if (choice !== undefined) return choice.kind === "machine" ? choice : undefined;
     if (placed) return undefined;
   }
   return { kind: "cloud", account: company.account, company: true };
 }
 
-export type CloudRunStep = "workspace" | "open" | "wake" | "connect" | "approve" | "project";
+export type CloudRunStep =
+  | "workspace"
+  | "agreement"
+  | "open"
+  | "wake"
+  | "connect"
+  | "approve"
+  | "project";
 
 export type CloudWorkspace = Pick<AgentdWorkspace, "name" | "state" | "localKey" | "ownGateway">;
 
@@ -84,9 +89,36 @@ export type WorkspacePlace =
 export interface CloudWorkspaces {
   readonly workspaces: readonly CloudWorkspace[];
   readonly place: WorkspacePlace;
+  /** Engine opens none before the person accepts its agreement on this computer. */
+  readonly agreementNeeded?: boolean;
 }
 
-const originOf = (address: string) => {
+/**
+ * Engine's agreement stands in the way of an open: none accepted here, or an older version. An
+ * Engine that asks for no acceptance can still say that none is recorded, which stops nothing.
+ */
+export const agreementNeeded = (defaults: AgentdWorkspaceDefaults): boolean =>
+  defaults.state === "read" && defaults.reason === "eula_not_accepted";
+
+/**
+ * Whether Run on offers Cloud with no workspace yet: Engine can open one, or could once the Send
+ * had its agreement accepted. Engine names one reason only, so what else stops it is read apart.
+ */
+export const offersCloud = (defaults: AgentdWorkspaceDefaults): boolean =>
+  defaults.state === "read" &&
+  (defaults.canOpen ||
+    (agreementNeeded(defaults) &&
+      defaults.credential !== "none" &&
+      (defaults.availableUsd === null || defaults.availableUsd > 0)));
+
+/** Engine refused an open for its agreement, as when its defaults named another reason first. */
+export class AgreementNeededError extends Schema.TaggedError<AgreementNeededError>()(
+  "AgreementNeededError",
+  { message: Schema.String },
+) {}
+const isAgreementNeeded = Schema.is(AgreementNeededError);
+
+export const originOf = (address: string) => {
   try {
     return new URL(address).origin;
   } catch {
@@ -127,6 +159,26 @@ function isAt(place: WorkspacePlace, { ownGateway }: Pick<CloudWorkspace, "ownGa
  */
 export const isThere = ({ workspaces, place }: CloudWorkspaces, name: string) =>
   isAt(place, workspaces.find((each) => each.localKey && each.name === name) ?? {});
+
+/** What the person saw as they sent a chat to Cloud: whose it is, where, and what it may spend. */
+export interface CloudTerms {
+  readonly account: string;
+  readonly place: WorkspacePlace;
+  readonly limits: CloudLimits;
+}
+
+const originAt = (place: WorkspacePlace) => (place.kind === "cloud" ? null : place.origin);
+
+export const sameTerms = (a: CloudTerms, b: CloudTerms) =>
+  a.account === b.account &&
+  a.place.kind === b.place.kind &&
+  originAt(a.place) === originAt(b.place) &&
+  a.limits.perDay === b.limits.perDay &&
+  a.limits.perMonth === b.limits.perMonth;
+
+/** Whether new workspaces open on that company gateway. One nobody names may be any other. */
+export const isCompanyPlace = (place: WorkspacePlace, origin: string | null) =>
+  origin !== null && originAt(place) === origin;
 
 /** The workspace the account last used where new ones open now. */
 export function lastUsedThere(account: CloudAccount, there: CloudWorkspaces): string | null {
@@ -212,7 +264,12 @@ export interface UsedWorkspace {
 export interface CloudRunDeps {
   /** Throws, with the reason, when either can't be read. */
   readonly readWorkspaces: () => Promise<CloudWorkspaces>;
+  /** Throws `AgreementNeededError` when Engine wants its agreement accepted first. */
   readonly openWorkspace: (name: string) => Promise<OpenedWorkspace>;
+  /** Done once the person accepted the agreement, and never while they don't. */
+  readonly askAgreement: () => Promise<void>;
+  /** After that wait: throws when the terms are no longer those of the Send, at `place`. */
+  readonly checkTerms: (place: WorkspacePlace) => Promise<void>;
   readonly wakeWorkspace: (name: string) => Promise<CloudWorkspace>;
   /** Connects it as a machine; `onApprove` names the code a browser approval shows. */
   readonly connectMachine: (
@@ -249,8 +306,23 @@ export async function ensureRunOnTarget(
     const there = await deps.readWorkspaces();
     let picked = pickCloudWorkspace(there, lastUsed(there));
     if (picked === null) {
-      onStep("open");
-      ({ workspace: picked, checkout } = await deps.openWorkspace(cloudWorkspaceName(there)));
+      const open = () => {
+        onStep("open");
+        return deps.openWorkspace(cloudWorkspaceName(there));
+      };
+      const askThenOpen = async () => {
+        onStep("agreement");
+        await deps.askAgreement();
+        onStep("workspace");
+        await deps.checkTerms(there.place);
+        return open();
+      };
+      ({ workspace: picked, checkout } = there.agreementNeeded
+        ? await askThenOpen()
+        : await open().catch((cause) => {
+            if (isAgreementNeeded(cause)) return askThenOpen();
+            throw cause;
+          }));
     }
     const name = picked.name;
     used = { name, place: there.place };

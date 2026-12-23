@@ -117,6 +117,11 @@ the message goes as the box shows it then, with the model chosen then. If you ed
 change its models or pick something else in **Run on** while it gets ready, nothing goes to the
 cloud until you send again. The same holds if the model you chose isn't ready on the workspace once
 it is up: your message never goes to another model instead.
+If LibraOS Engine needs its agreement accepted on this computer before it opens a workspace, Next
+shows you the agreement when you send, also when a newer version replaced the one you accepted.
+Choose **Accept and continue** and your message goes on by itself; nothing else has to be set up.
+With **Not now** nothing is opened and your message stays in the box, with **Read the agreement**
+beside it.
 The first connection signs the workspace in to your LibraOS account with no step of yours, on
 LibraOS Cloud and on the company gateway your LibraOS account names. When LibraOS can't do that (for
 example, the workspace is on another gateway, or this app's sign-in is from an older version), it
@@ -163,11 +168,18 @@ With your company gateway set up by your LibraOS account, new threads in the Lib
 **Cloud** unless you choose another place in **Run on**, which Next then keeps for that thread. Your
 company sets the spending limits, so there is no price or limit to confirm. If you send before the
 gateway is ready, the line above the message box says it is being set up, and your message goes once
-it is.
+it is. If LibraOS Engine is set to another gateway, nothing is opened there and your message stays in
+the box.
 
-The first time you pick **Cloud**, Next shows what the workspace costs an hour while it runs, that
-models are billed separately, and the daily and monthly limits ($2 and $20 unless you change
-them). On a gateway of your own, it adds that model use counts towards those limits. A thread with no repository starts in the workspace's home folder.
+If your workspaces aren't on a company gateway, you set the limits yourself: the first time you pick
+**Cloud**, Next shows what the workspace costs an hour while it runs, that models are billed
+separately, and the daily and monthly limits ($2 and $20 unless you change them). On a gateway of
+your own, it adds that model use counts towards those limits. If you send on **Cloud** before LibraOS
+has said whether you are on a company gateway, Next waits for that, and shows you the price and
+limits then if they are yours.
+
+A thread with no repository starts in the workspace's home folder. A **No project** chat stays one
+there.
 
 A GitHub repository is checked out in the workspace as [above](#open-a-workspace), so it needs a
 GitHub sign-in there; if the checkout fails, the line says why and **Retry** tries again. A

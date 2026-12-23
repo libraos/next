@@ -592,6 +592,11 @@ export function createAgentdEnvironmentAtoms<R, E>(
       tag: WS_METHODS.agentdEula,
       staleTimeMs: 300_000,
     }),
+    acceptEula: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agentd:accept-eula",
+      tag: WS_METHODS.agentdAcceptEula,
+      scheduler,
+    }),
     setup: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:agentd:setup",
       tag: WS_METHODS.agentdSubscribeSetup,

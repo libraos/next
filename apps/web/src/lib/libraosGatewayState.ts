@@ -15,14 +15,23 @@ import {
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
   type LibraosPlanResetRefusal,
+  type RunId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
 import { useContext, useEffect, useState } from "react";
 
+import {
+  COMPANY_ACCOUNTS_KEY,
+  CompanyAccounts,
+  NO_ACCOUNTS,
+  withoutNoCompany,
+} from "../components/agentd/companyCloud.logic";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { writeLocalStorageValue } from "../hooks/useLocalStorage";
 import { readLocalApi } from "../localApi";
 import { usePrimaryEnvironment } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
@@ -170,6 +179,10 @@ const refreshStatus = (
     registry.refresh(team({ environmentId: target.environmentId, input: {} }));
   });
 
+// A sign-in sets a gateway the person had removed again, so that there was none says nothing now.
+const forgetNoCompany = () =>
+  writeLocalStorageValue(COMPANY_ACCOUNTS_KEY, withoutNoCompany, NO_ACCOUNTS, CompanyAccounts);
+
 // A change to the Team's people, invites or seats moves its view, All teams and the balance.
 const refreshTeam = (
   target: { readonly environmentId: EnvironmentId },
@@ -224,7 +237,10 @@ const libraosGatewayEnvironment = {
   signInWait: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-wait",
     tag: WS_METHODS.libraosGatewaySignInWait,
-    onSettled: refreshStatus,
+    onSettled: (target, registry, exit) =>
+      Effect.sync(() => {
+        if (Exit.isSuccess(exit)) forgetNoCompany();
+      }).pipe(Effect.andThen(refreshStatus(target, registry))),
   }),
   signInCancel: createEnvironmentRpcCommand(connectionAtomRuntime, {
     label: "environment-data:libraos-gateway:sign-in-cancel",
@@ -398,6 +414,17 @@ export function useLibraosCredits(target?: EnvironmentId | null, enabled = true)
     isConnectionPending: gateway.isPending,
     ...gatewayUsageQuery(query),
   };
+}
+
+/** Reads this computer's plan use again once for each run (`stopped`) a plan's limit stopped. */
+export function useRefreshLibraosPlan(stopped: RunId | null) {
+  const environmentId = usePrimaryEnvironment()?.environmentId ?? null;
+  const registry = useContext(RegistryContext);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the refusal arrives from the server, and says the use read before is behind
+  useEffect(() => {
+    if (stopped === null || environmentId === null) return;
+    registry.refresh(credits({ environmentId, input: {} }));
+  }, [stopped, environmentId, registry]);
 }
 
 /**

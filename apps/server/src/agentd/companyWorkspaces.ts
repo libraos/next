@@ -7,22 +7,30 @@ import { AgentdWorkspaceSessions } from "./AgentdWorkspaceSessions.ts";
 
 type Sessions = Pick<AgentdWorkspaceSessions["Service"], "list" | "act">;
 
+const NOT_SAVED = "LibraOS Engine doesn't list it as saved";
+
+/** One look at Engine's list; fails while one of `closed` isn't open again. */
 const openAgain = Effect.fn("CompanyWorkspaces.openAgain")(function* (
   sessions: Sessions,
-  closed: ReadonlyArray<string>,
+  closed: Set<string>,
 ) {
   const listed = yield* sessions.list();
   if (listed.state !== "listed") return yield* Effect.fail("LibraOS Engine didn't list them");
+  const reachable = listed.workspaces.filter(
+    ({ name, localKey, ownGateway }) => localKey && ownGateway !== undefined && closed.has(name),
+  );
   const answers = yield* Effect.forEach(
-    listed.workspaces.filter(
-      ({ name, state, localKey, ownGateway }) =>
-        localKey && ownGateway !== undefined && state === "saved" && closed.includes(name),
-    ),
-    ({ name }) => sessions.act({ name, action: "wake" }),
+    reachable.filter(({ state }) => state === "saved"),
+    ({ name }) =>
+      sessions
+        .act({ name, action: "wake" })
+        .pipe(Effect.tap(({ kind }) => Effect.sync(() => kind !== "error" && closed.delete(name)))),
     { concurrency: "unbounded" },
   );
   const refused = answers.find((answer) => answer.kind === "error");
   if (refused?.kind === "error") return yield* Effect.fail(refused.error.message);
+  // Engine can list one as running for a while after its gateway saved it.
+  if (reachable.some(({ name }) => closed.has(name))) return yield* Effect.fail(NOT_SAVED);
 });
 
 /**
@@ -36,13 +44,20 @@ export const keepOpen = (
 ) =>
   closedWorkspaces.pipe(
     Effect.flatMap((closed) =>
-      openAgain(sessions, closed).pipe(
-        Effect.retry({ times: 3, schedule: Schedule.spaced("1 minute") }),
+      openAgain(sessions, new Set(closed)).pipe(
+        Effect.retry({ times: 5, schedule: Schedule.spaced("1 minute") }),
+        // Or the person woke it themselves.
+        Effect.catchIf(
+          (error) => error === NOT_SAVED,
+          () => Effect.void,
+        ),
         Effect.catchCause((cause) =>
           Effect.logWarning("LibraOS Next: a workspace its gateway closed didn't open again", {
             cause,
           }),
         ),
+        // The gateway can name more meanwhile.
+        Effect.forkChild,
       ),
     ),
     Effect.forever,

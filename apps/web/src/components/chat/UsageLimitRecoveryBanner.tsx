@@ -5,6 +5,7 @@ import {
   type OrchestrationV2LimitRecovery,
   type OrchestrationV2LimitRecoveryUpdate,
   type RunId,
+  USAGE_HELD_CODE,
 } from "@t3tools/contracts";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { deadlineStore } from "@t3tools/client-runtime/clock";
@@ -21,12 +22,14 @@ import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { Button, InlineButton } from "../ui/button";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { toastManager } from "../ui/toast";
+import { ComposerBanner } from "./ComposerBanner";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { copyAdminRequest } from "./ThreadErrorBanner";
 
 type RecoveryProps = {
   runId: RunId;
   errorCode: string | null;
+  errorMessage: string | null;
   resetAt: string | null;
   isRetry: boolean;
   stoppedAt: string;
@@ -90,7 +93,7 @@ function usageLimitRecoveryBannerItem(
   props: RecoveryProps,
   resolve: MessageResolver = mSource,
 ): ComposerBannerStackItem {
-  const { runId, errorCode, resetAt, timestampFormat } = props;
+  const { runId, errorCode, errorMessage, resetAt, timestampFormat } = props;
   const { canSchedule, resumes, displayAt } = limitRecoveryScheduleState(props);
   const resetAtMs = parseEpochMs(resetAt);
   const displayAtMs = parseEpochMs(displayAt);
@@ -116,6 +119,8 @@ function usageLimitRecoveryBannerItem(
             ? resolve(msg`Reset ${{ time: formattedTime }}`)
             : resolve(msg`Resets ${{ time: formattedTime }}`)
         : resolve(msg("Reset time unavailable; retry manually"));
+  // agentd: a company gateway's hold says which limit is reached and who can lift it.
+  const held = errorCode === USAGE_HELD_CODE ? errorMessage : null;
   if (!chatGptLimit) {
     return {
       id: `usage-limit-recovery:${runId}`,
@@ -123,8 +128,14 @@ function usageLimitRecoveryBannerItem(
       group: "environment",
       icon: <GaugeIcon />,
       title: resolve(msg("Usage limit reached")),
-      description: resetDescription,
+      description: held !== null && shownAt === null ? undefined : resetDescription,
       actions: recoveryActions,
+      children:
+        held === null ? undefined : (
+          <ComposerBanner.Body className="pe-2 pb-1 text-muted-foreground">
+            {held}
+          </ComposerBanner.Body>
+        ),
     };
   }
   // OpenAI's partner guidelines specify this ChatGPT notice and its actions.

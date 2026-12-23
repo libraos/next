@@ -2039,8 +2039,14 @@ export const AgentdEula = Schema.Struct({
   /** As the text names it ("3.5"); null when it names none. */
   version: Schema.NullOr(Schema.String),
   text: Schema.String,
+  /** Of `text`: accepting names it, so only the text shown is accepted. Absent from an older server. */
+  sha256: Schema.optionalKey(AgentdSha256),
 });
 export type AgentdEula = typeof AgentdEula.Type;
+
+/** The person's click on the agreement shown to them; nothing else is set up with it. */
+export const AgentdAcceptEulaInput = Schema.Struct({ sha256: AgentdSha256 });
+export type AgentdAcceptEulaInput = typeof AgentdAcceptEulaInput.Type;
 
 /** The environment's `agentd init` run, started by the person's Accept. */
 export const AgentdSetupState = Schema.Struct({
