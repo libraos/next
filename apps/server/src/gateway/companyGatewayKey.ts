@@ -92,11 +92,12 @@ const nothingKnown = (revision: number) => ({
   failures: 0,
 });
 
-// A switched account has no tenant here, so it never passes for the one that was signed in to.
+// By Console's id when it is known, as it words an account's name in more than one way. An account
+// switched to has none here, so it never passes for the one that was signed in to.
 const sameAccount = (a: DeviceAccount, b: DeviceAccount) =>
   a.email.toLowerCase() === b.email.toLowerCase() &&
-  a.workspace === b.workspace &&
-  a.tenantId === b.tenantId;
+  a.tenantId === b.tenantId &&
+  (a.tenantId !== undefined || a.workspace === b.workspace);
 
 const accountOf = ({ email, workspace, tenantId }: DeviceAccount): DeviceAccount => ({
   email,

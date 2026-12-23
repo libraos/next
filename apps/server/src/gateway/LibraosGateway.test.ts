@@ -3673,7 +3673,8 @@ function companyConsole() {
         name: "LibraOS Next on testhost",
         account: {
           account_id: own ? "tenant-acme" : "acc_other",
-          name: own ? "Acme" : "Other team",
+          // As its accounts page words it, which needn't be how the sign-in did.
+          name: own ? "Acme Inc" : "Other team",
           role: "member",
           kind: "member",
           billing_only: false,
@@ -4035,6 +4036,11 @@ it.effect(
       yield* signIn();
       assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
       yield* gateway.workspaceGatewayKey({ action: "clear" });
+      assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
+      assert.isNull(engine.held);
+      // Nor does another team and back again count as a sign-in.
+      yield* gateway.switchTeam("acc_other");
+      yield* gateway.switchTeam("tenant-acme");
       assert.deepStrictEqual(yield* companyGateway, NOT_HERE);
       assert.isNull(engine.held);
       yield* gateway.disconnect;
