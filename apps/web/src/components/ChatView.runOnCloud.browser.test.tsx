@@ -225,6 +225,19 @@ const opensOnLibraosCloud = () =>
     }),
   );
 
+/** This computer signed in to LibraOS on the account named `workspace`. */
+const signedIn = (email: string, workspace: string) =>
+  answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+    Effect.succeed({
+      connected: true,
+      models: [],
+      agentd: null,
+      account: { email, workspace },
+      signIn: null,
+      notice: null,
+    }),
+  );
+
 /**
  * LibraOS Engine with one running workspace, held here as `machine` (by default this same
  * machine). `connected` holds Engine's answer about that connection, so the Send waits on it.
@@ -253,18 +266,7 @@ function cloudWorkspace(connected: Promise<void>, machine: EnvironmentId = ENVIR
     giveKey: () => {},
   };
   const stack = new DisposableStack();
-  stack.use(
-    answerRpc(WS_METHODS.libraosGatewayStatus, () =>
-      Effect.succeed({
-        connected: true,
-        models: [],
-        agentd: null,
-        account: { email: ACCOUNT, workspace: "Me" },
-        signIn: null,
-        notice: null,
-      }),
-    ),
-  );
+  stack.use(signedIn(ACCOUNT, "Me"));
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaces, () =>
       Effect.sync(() =>
@@ -1818,9 +1820,26 @@ it.each([
 );
 
 it("a refused wake shows the gateway's reason and keeps the message in the composer; Wake then only wakes, and a new Send sends it", async () => {
+  // Their own account. An earlier test's sign-in outlives it, and with no role known sees no amount.
+  using _status = signedIn(ACCOUNT, "Me");
+  using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
+    Effect.succeed({
+      availableUsd: 10,
+      heldUsd: 0,
+      enforced: true,
+      amountsUsd: [],
+      creditsUrl: "https://console.libraos.com/credits",
+      plan: null,
+      route: null,
+    }),
+  );
   using _environment = installFakeEnvironment([SAVED_THREAD], { acceptCommands: true });
   using cloud = savedCloudWorkspace(CLOUD);
   await using _app = await mountSavedThread();
+  await act(() => {
+    appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID));
+    appAtomRegistry.refresh(libraosGatewayQueries.credits(ENVIRONMENT_ID));
+  });
   await expect.element(page.getByText("Saved while idle")).toBeVisible();
 
   await type("Run the tests");
@@ -1877,16 +1896,7 @@ it("another offline machine, such as an SSH host, keeps the reconnecting banner 
 
 // Last in the file: who is signed in outlives the test.
 it("a team member reads a refused wake without the limit's amount", async () => {
-  using _status = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
-    Effect.succeed({
-      connected: true,
-      models: [],
-      agentd: null,
-      account: { email: "inv@example.com", workspace: "Seat team" },
-      signIn: null,
-      notice: null,
-    }),
-  );
+  using _status = signedIn("inv@example.com", "Seat team");
   using _credits = answerRpc(WS_METHODS.libraosGatewayCredits, () =>
     Effect.succeed({
       member: true,
