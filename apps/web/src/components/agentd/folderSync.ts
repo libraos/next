@@ -27,14 +27,16 @@ import { msg } from "gt-react";
 
 import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
-import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
 import { libraosGatewayQueries } from "../../lib/libraosGatewayState";
 import { libraosAccountKey } from "../../lib/libraosGatewayState.logic";
+import { waitForProject } from "../../state/entities";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
+import { storedAtom } from "./cloudMachines";
 import {
   copyKey,
   type FolderAnswer,
@@ -139,9 +141,7 @@ export const foldersKnown = () => appAtomRegistry.get(foldersAtom) !== null;
 
 const NO_ANSWERS: FolderAnswers = {};
 
-const answersAtom = Atom.make(
-  readLocalStorageValue(FOLDER_ANSWERS_KEY, NO_ANSWERS, FolderAnswers),
-).pipe(Atom.keepAlive, Atom.withLabel("agentd-folder-answers"));
+const answersAtom = storedAtom(FOLDER_ANSWERS_KEY, NO_ANSWERS, FolderAnswers);
 
 /** Whose answers count: the account signed in on this computer. */
 const answersOfAtom = Atom.make((get) => {
@@ -165,12 +165,13 @@ export function useFolderAnswer(folder: AnsweredFolder | null) {
 export function keepFolderAnswer(folder: AnsweredFolder, answer: FolderAnswer | null) {
   const account = appAtomRegistry.get(answersOfAtom);
   if (account === null) return;
-  const { [folderAnswerKey(account, folder)]: _previous, ...others } =
-    appAtomRegistry.get(answersAtom);
-  const answers =
-    answer === null ? others : { ...others, [folderAnswerKey(account, folder)]: answer };
-  appAtomRegistry.set(answersAtom, answers);
-  writeLocalStorageValue(FOLDER_ANSWERS_KEY, answers, NO_ANSWERS, FolderAnswers);
+  const key = folderAnswerKey(account, folder);
+  writeLocalStorageValue(
+    FOLDER_ANSWERS_KEY,
+    ({ [key]: _previous, ...others }) => (answer === null ? others : { ...others, [key]: answer }),
+    NO_ANSWERS,
+    FolderAnswers,
+  );
 }
 
 const isFolderError = Schema.is(AgentdFolderSyncError);
@@ -195,6 +196,11 @@ export function folderProblem(cause: unknown): string {
       return m(msg("This computer’s disk is full."));
     case "undo_expired":
       return m(msg("The earlier versions of these files are no longer kept."));
+    case "folder_refused":
+      return (
+        folderStaysReason((isFolderError(cause) && cause.refusal) || "unknown") ??
+        m(msg("Cloud can’t open the files in this folder."))
+      );
     default:
       return thrownErrorMessage(cause, m) ?? m(msg("An error occurred."));
   }
@@ -216,7 +222,7 @@ const checkAtom = Atom.family((key: string) =>
         input: { projectId: projectId as ScopedProjectRef["projectId"] },
       }).catch(() => "failed" as const);
     }),
-  ).pipe(Atom.setIdleTTL(30_000), Atom.withLabel(`agentd-folder-check:${key}`)),
+  ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`agentd-folder-check:${key}`)),
 );
 
 const PICKED = "\u0000picked";
@@ -239,10 +245,10 @@ const planAtom = Atom.family((planKey: string) => {
     const plan = (check: FolderCheck | null) =>
       folderPlan({ folder, answer: picked && answer === "here" ? undefined : answer, check });
     const without = plan(null);
-    // The disk is read only where the check decides.
-    return without.kind === "unread"
-      ? plan(AsyncResult.getOrElse(get(checkAtom(key)), () => null))
-      : without;
+    // The disk is read only where the check decides, and what it said before a new look is old.
+    if (without.kind !== "unread") return without;
+    const check = get(checkAtom(key));
+    return plan(check.waiting ? null : AsyncResult.getOrElse(check, () => null));
   }).pipe(Atom.withLabel(`agentd-folder-plan:${planKey}`));
 });
 
@@ -304,9 +310,22 @@ export function folderStaysReason(
   }
 }
 
-/** Asks the server again, as what a dialog says would go has to be what goes. */
+/** Has the server look at the folder again; the plan is unread until it has. */
 export const checkFolderAgain = (project: ScopedProjectRef) =>
   appAtomRegistry.refresh(checkAtom(copyKey(project)));
+
+const COPY_SHOWN_MS = 30_000;
+
+/** Copies the folder to the workspace, or finds the copy there, and waits until the app has it. */
+export async function copyFolderTo(
+  folder: ScopedProjectRef,
+  workspace: string,
+): Promise<ScopedProjectRef> {
+  const { environmentId, projectId } = await startFolder(folder, workspace);
+  const copy = { environmentId, projectId };
+  await waitForProject(copy, COPY_SHOWN_MS);
+  return copy;
+}
 
 /** Copies the folder to the workspace, or finds the copy it has there. */
 export const startFolder = (

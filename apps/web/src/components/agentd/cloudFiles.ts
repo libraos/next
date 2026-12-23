@@ -11,6 +11,8 @@ import { serverEnvironment } from "../../state/server";
 import { environmentShell } from "../../state/shell";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
 import { cloudMachinesAtom } from "./cloudMachines";
+import { companyCloudHere } from "./companyCloud";
+import { folderPlanAtom } from "./folderSync";
 import type { CloudFiles } from "./cloudRun.logic";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -31,9 +33,13 @@ const cloudFilesAtom = Atom.family((key: string) => {
     if (get(cloudMachinesAtom).has(project.environmentId)) return "go";
     // Which project is No project is in its server's settings.
     if (get(serverEnvironment.configValueAtom(project.environmentId)) === null) return "unread";
-    return get(withoutRemoteAtom(project.environmentId)).has(project.workspaceRoot)
-      ? "stay"
-      : "unread";
+    if (!get(withoutRemoteAtom(project.environmentId)).has(project.workspaceRoot)) return "unread";
+    // Only a company's default reads this for a new chat; a picked Cloud asks as it is sent.
+    if (get(companyCloudHere()).state === "none") return "stay";
+    const plan = get(
+      folderPlanAtom({ environmentId: project.environmentId, projectId: project.id }, false),
+    );
+    return plan.kind === "copy" ? "copy" : plan.kind === "here" ? "stay" : "unread";
   }).pipe(Atom.withLabel(`agentd-cloud-files:${key}`));
 });
 const noFolderAtom = Atom.make<CloudFiles>("unread").pipe(Atom.withLabel("agentd-cloud-files:off"));

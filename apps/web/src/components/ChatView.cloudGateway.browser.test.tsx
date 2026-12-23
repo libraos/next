@@ -15,6 +15,7 @@ import {
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AgentdCommandError,
+  AgentdFolderSyncError,
   type AgentdWorkspace,
   type AgentdWorkspaceActionInput,
   EnvironmentId,
@@ -65,6 +66,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { fakeFolderSync, folderState } from "../../test/fakeFolderSync";
 import { act, render, stubGlobal } from "../../test/render";
 import { draftFanoutSelectionsAtom } from "./chat/chatViewSend";
 import {
@@ -2253,6 +2255,97 @@ it("asks the same of an account without a company gateway (core#2183)", async ()
   await vi.waitFor(() => expect(cloud.launches).toHaveLength(1));
 });
 
+// The same folder where this computer's server can copy it to the workspace (core#2185).
+
+const DOCS_COPY = scopeProjectRef(CLOUD, HOME);
+/** The server copies the draft's folder to the workspace's `home` project, unless it says why not. */
+function copyingServer(refuse?: () => AgentdFolderSyncError | null) {
+  const server = fakeFolderSync();
+  server.control.start = ({ projectId }) => {
+    const refused = refuse?.() ?? null;
+    if (refused !== null) return refused;
+    const folder = folderState(projectId, DOCS_COPY);
+    server.set(folder);
+    return { folderId: folder.folderId, ...DOCS_COPY };
+  };
+  return server;
+}
+const copyDialog = () => page.getByRole("dialog", { name: "Copy client-docs to Cloud?" });
+
+it("a folder outside Git goes to Cloud as a copy: it asks once and says what stays, then sends there with the folder up to date (core#2185)", async () => {
+  using server = copyingServer();
+  await using chat = await companyDraft("folder-copy", "connected", { remote: false });
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
+  expect(page.getByText(FILES_STAY).elements()).toHaveLength(0);
+  await chat.send("Change the price in quote.txt");
+  await expect.element(copyDialog().getByText("12 files, 3.24 MB")).toBeVisible();
+  await expect
+    .element(copyDialog().getByText("Files that can hold passwords or keys: .env"))
+    .toBeVisible();
+  expect(server.calls).not.toContain("start");
+  expect(chat.cloud.launches).toHaveLength(0);
+  await button("Copy to Cloud").click();
+  await chat.sent(OPUS_THERE);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(HOME);
+  expect(server.calls.filter((call) => call !== "check")).toEqual(["start", "up to date"]);
+});
+
+it("Run on this computer in that question sends from the folder, and its next chats stay there without a word (core#2185)", async () => {
+  using server = copyingServer();
+  await using chat = await companyDraft("folder-here", "connected", { remote: false });
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
+  await chat.send("Change the price in quote.txt");
+  await copyDialog().getByRole("button", { name: "Run on this computer" }).click();
+  // With no model picked, this computer's own default.
+  await chat.sent(FABLE);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(PROJECT_ID);
+  expect(server.calls).not.toContain("start");
+  const next = newDraft("folder-here-next");
+  await act(() => chat.router.navigate({ to: "/draft/$draftId", params: { draftId: next } }));
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Fable 5.2"));
+  await chat.send("And the date");
+  await chat.sent(FABLE, 2);
+  expect(server.calls).not.toContain("start");
+});
+
+it("a folder too large to copy runs on this computer and says why (core#2185)", async () => {
+  using server = copyingServer();
+  server.control.check = { allowed: false, name: "client-docs", refusal: "too_large" };
+  await using chat = await companyDraft("folder-too-large", "connected", { remote: false });
+  await expect
+    .element(page.getByText("This folder is larger than the 50 MB that Cloud can take."))
+    .toBeVisible();
+  await chat.send("Change the price in quote.txt");
+  await chat.sent(FABLE);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(PROJECT_ID);
+  expect(chat.cloud.actions).toEqual([]);
+});
+
+it("a copy that can't be made keeps the message and says why, and Try again sends it once it can (core#2185)", async () => {
+  let refused: AgentdFolderSyncError | null = new AgentdFolderSyncError({
+    reason: "workspace_older",
+    message: "The server's words.",
+  });
+  using server = copyingServer(() => refused);
+  await using chat = await companyDraft("folder-not-copied", "connected", { remote: false });
+  await vi.waitFor(() => expect(pickerLabel()).toContain("Opus 5.6"));
+  await chat.send("Change the price in quote.txt");
+  await button("Copy to Cloud").click();
+  await expect
+    .element(page.getByText("Not sent yet: this folder couldn’t be copied to Cloud"))
+    .toBeVisible();
+  await expect
+    .element(page.getByText(/^Your cloud workspace runs an older LibraOS Next/))
+    .toBeVisible();
+  expect(composerText()).toBe("Change the price in quote.txt");
+  expect(chat.cloud.launches).toHaveLength(0);
+  refused = null;
+  await button("Try again").click();
+  await chat.sent(OPUS_THERE);
+  expect(server.calls.filter((call) => call === "start")).toHaveLength(2);
+  expect(JSON.stringify(chat.cloud.launches[0])).toContain(HOME);
+});
+
 it.for(["a remote", "none"] as const)(
   "a Send waits until this computer has looked for the folder's Git remote, and finds %s (core#2183)",
   async (found) => {
@@ -2722,6 +2815,17 @@ const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = 
     expect(dialog().getByRole("button", { name: "Continue in Cloud" }).elements()).toHaveLength(0);
     expect(chats.steps).toEqual([]);
   },
+
+  "takes a folder outside Git along as a copy, and moves the chat into the copy's project (core#2185)":
+    async (chats) => {
+      using server = copyingServer();
+      await chats.open("no-remote");
+      await expect.element(dialog().getByText("12 files, 3.24 MB")).toBeVisible();
+      await confirm();
+      await moved(chats, HAIKU_THERE);
+      expect(chats.moves.at(-1)).toMatchObject({ projectId: DOCS_COPY.projectId });
+      expect(server.calls.filter((call) => call !== "check")).toEqual(["start", "up to date"]);
+    },
 
   "asks for the agreement before it opens a workspace, and leaves a waiting move to the chat's notice":
     async (chats) => {

@@ -8,6 +8,7 @@ import {
   AgentdFolderSyncId,
   type AgentdFolderSyncSave,
   type AgentdFolderSyncStarted,
+  type AgentdFolderSyncStartInput,
   type AgentdFolderSyncUndoInput,
   type AgentdFolderSyncUndone,
   type ProjectId,
@@ -17,6 +18,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import { FOLDER_ANSWERS_KEY } from "../src/components/agentd/folderSync.logic";
 import { answerRpc, publishFolderSyncs } from "./fakeEnvironment";
 
 const AT = DateTime.makeUnsafe("2026-12-23T10:00:00.000Z");
@@ -81,7 +83,7 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
   const undos: AgentdFolderSyncUndoInput[] = [];
   const deletions: AgentdFolderSyncAnswerDeletionInput[] = [];
   const control = {
-    check: FOLDER_CHECK,
+    check: FOLDER_CHECK as AgentdFolderSyncCheck,
     /** Holds the answer to the step before a message. */
     upToDate: Promise.resolve(),
     ready: true,
@@ -91,7 +93,7 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
       left: [],
       waiting: [],
     }),
-    start: (): AgentdFolderSyncStarted | AgentdFolderSyncError =>
+    start: (_input: AgentdFolderSyncStartInput): AgentdFolderSyncStarted | AgentdFolderSyncError =>
       new AgentdFolderSyncError({ reason: "failed", message: "No copy in this test." }),
   };
   const publish = (next: AgentdFolderSync[]) => {
@@ -116,8 +118,8 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
       ),
     );
   answer(WS_METHODS.agentdFolderSyncCheck, "check", () => Effect.succeed(control.check));
-  answer(WS_METHODS.agentdFolderSyncStart, "start", () => {
-    const started = control.start();
+  answer(WS_METHODS.agentdFolderSyncStart, "start", (input: AgentdFolderSyncStartInput) => {
+    const started = control.start(input);
     return "folderId" in started ? Effect.succeed(started) : Effect.fail(started);
   });
   answer(
@@ -149,7 +151,12 @@ export function fakeFolderSync(first: ReadonlyArray<AgentdFolderSync> = []) {
         return {};
       }),
   );
-  stack.defer(() => publishFolderSyncs([]));
+  stack.defer(() => {
+    publishFolderSyncs([]);
+    localStorage.removeItem(FOLDER_ANSWERS_KEY);
+    // As another window's change: an answer isn't the next test's.
+    window.dispatchEvent(new StorageEvent("storage", { key: FOLDER_ANSWERS_KEY }));
+  });
   publishFolderSyncs(folders);
   return {
     control,

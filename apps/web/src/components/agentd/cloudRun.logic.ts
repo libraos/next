@@ -42,10 +42,11 @@ export const CLOUD_ACCOUNTS_KEY = "libraos:run-on-cloud:v1";
 export const CLOUD_WORKSPACE_NAME = "cloud";
 
 /**
- * Whether a project's files get to Cloud, which takes them through Git (core#2183). `stay`: the
- * folder has no Git remote. `unread`: its server hasn't looked yet.
+ * Whether a project's files get to Cloud: through Git (`go`), or as a copy of a folder without a
+ * Git remote (`copy`, core#2185). `stay`: neither, so the chat runs where they are (core#2183).
+ * `unread`: its server hasn't said yet.
  */
-export type CloudFiles = "go" | "stay" | "unread";
+export type CloudFiles = "go" | "copy" | "stay" | "unread";
 
 /** Where the person put one new chat in Run on, kept with its draft: a company's default yields. */
 const RunOnChoice = Schema.Union([

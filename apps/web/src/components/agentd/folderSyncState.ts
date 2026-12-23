@@ -11,12 +11,13 @@ import { foldersByCopy, folderOfProject } from "./folderSync.logic";
 
 const NONE: ReadonlyArray<AgentdFolderSync> = [];
 
-/** Null until this computer's server has said, or while it can't. */
+/** Null until this computer's server has said. */
 export const foldersAtom = Atom.make((get): ReadonlyArray<AgentdFolderSync> | null => {
   const engine = get(primaryEnvironmentIdAtom);
   if (engine === null) return NONE;
   const folders = get(agentdEnvironment.folderSync({ environmentId: engine, input: {} }));
-  return AsyncResult.getOrElse(folders, () => null);
+  // A server from before folder copies has none.
+  return AsyncResult.isInitial(folders) ? null : AsyncResult.getOrElse(folders, () => NONE);
 }).pipe(Atom.withLabel("agentd-folder-sync"));
 
 const byCopyAtom = Atom.make((get) => foldersByCopy(get(foldersAtom) ?? NONE)).pipe(

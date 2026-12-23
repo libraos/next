@@ -31,6 +31,7 @@ import {
 import { withoutRemoteUrlCredentials } from "@t3tools/shared/cloneUrl";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type { Atom } from "effect/reactivity";
 import { msg } from "gt-react";
 import { create } from "zustand";
@@ -88,6 +89,14 @@ import {
   withLastUsed,
   workspacePlace,
 } from "./cloudRun.logic";
+import {
+  checkFolderAgain,
+  copyFolderTo,
+  folderPlanAtom,
+  folderProblem,
+  folderStaysReason,
+  settleFolderPlan,
+} from "./folderSync";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
 import { updateCloudServer } from "./cloudServer";
@@ -162,6 +171,8 @@ export interface CloudRunProgress {
     | CloudRunStep
     | "folder"
     | "files"
+    | "copyAsk"
+    | "copy"
     | "account"
     | "company"
     | "models"
@@ -173,6 +184,8 @@ export interface CloudRunProgress {
   /** With `error`: it was for Cloud, whatever the draft runs on now. */
   readonly cloud?: boolean;
   readonly error?: string;
+  /** At `files`: why, when it is known. `failed`: the copy couldn't be made, which can be tried again. */
+  readonly why?: { readonly text: string; readonly failed: boolean };
   /** At `github`: what the steps wait for the person to sign the workspace in for. */
   readonly needed?: GitHubSignInNeededError;
 }
@@ -712,6 +725,12 @@ export async function wakeCloudWorkspace(engine: EnvironmentId, name: string) {
   return (await workspaceOf(engine, { name, action: "wake" })).workspace;
 }
 
+/** The folder's copy couldn't be made: the person decides where the chat runs. */
+class FolderNotCopied extends Schema.TaggedError<FolderNotCopied>()("FolderNotCopied", {
+  message: Schema.String,
+}) {}
+const isFolderNotCopied = Schema.is(FolderNotCopied);
+
 /** The steps, through LibraOS Engine on `engine` (the primary environment) and this app. */
 export function cloudRunDeps(
   engine: EnvironmentId,
@@ -956,9 +975,16 @@ export async function startRunOn(input: {
     });
   /** The company gateway it is for, whose limits a workspace gets. */
   let gateway: { readonly origin: string | null } | null = null;
+  const folder = scopeProjectRef(source.environmentId, source.id);
+  /** A folder without a Git remote goes to Cloud as a copy, kept in step with it (core#2185). */
+  let copies = false;
+  /** Their answer sends the message, as the box shows it then. */
+  const askAboutFiles = (why: CloudRunProgress["why"] | null) => {
+    dropPendingSend(draftId);
+    setKeyed("progress", draftId, { step: "files", ...(why == null ? {} : { why }) });
+  };
   try {
     if (cloud) {
-      const folder = scopeProjectRef(source.environmentId, source.id);
       let files = readCloudFiles(folder);
       if (files === "unread") {
         progress({ step: "folder" });
@@ -968,14 +994,31 @@ export async function startRunOn(input: {
         // With the repository found for it.
         source = readProject(folder) ?? source;
       }
-      if (files === "stay") {
-        if (!readRunOnTarget(draftId)) return sendWhereItIs(draftId, pending);
-        const choice = useRunOnStore.getState().choices[draftId];
-        if (choice?.kind !== "cloud" || choice.withoutFiles !== pending.place) {
-          // Their answer sends the message, as the box shows it then.
-          dropPendingSend(draftId);
-          return setKeyed("progress", draftId, { step: "files" });
+      if (files !== "go" && !readRunOnTarget(draftId)) return sendWhereItIs(draftId, pending);
+      const choice = useRunOnStore.getState().choices[draftId];
+      const picked = choice?.kind === "cloud";
+      if (files !== "go" && !(picked && choice.withoutFiles === pending.place)) {
+        let plan = appAtomRegistry.get(folderPlanAtom(folder, picked));
+        // Where the folder itself decides, it is looked at again: what the question says would go
+        // has to be what goes, and what stood in the way can be gone.
+        if (plan.kind === "here" || (plan.kind === "copy" && plan.ask !== null))
+          checkFolderAgain(folder);
+        if (appAtomRegistry.get(folderPlanAtom(folder, picked)).kind === "unread") {
+          progress({ step: "folder" });
+          plan = await settleFolderPlan(folder, picked);
+          if (!current()) return;
         }
+        if (plan.kind === "unread") throw new Error(cloudFilesUnread());
+        if (plan.kind === "here") {
+          const text = folderStaysReason(plan.why);
+          return askAboutFiles(text === null ? null : { text, failed: false });
+        }
+        if (plan.ask !== null) {
+          progress({ step: "copyAsk" });
+          await person();
+          if (!current()) return;
+        }
+        copies = true;
       }
     }
     if (target.kind === "cloud" && target.company) {
@@ -1044,7 +1087,13 @@ export async function startRunOn(input: {
         // Send with no model picked, or with one of LibraOS's, needs them (core#2138), as does
         // every Send to the company gateway (core#2179).
         ensureProject: async (environmentId, cloud) => {
-          const projectRef = await deps.ensureProject(environmentId, cloud);
+          if (copies && cloud !== null) progress({ step: "copy" });
+          const projectRef =
+            copies && cloud !== null
+              ? await copyFolderTo(folder, cloud.workspace).catch((cause: unknown) => {
+                  throw new FolderNotCopied({ message: folderProblem(cause) });
+                })
+              : await deps.ensureProject(environmentId, cloud);
           const listed = listsOwnGateway(environmentId);
           if (cloud?.ownGateway !== true && !listed) return projectRef;
           const { send } = pending;
@@ -1149,6 +1198,7 @@ export async function startRunOn(input: {
     );
   } catch (cause) {
     if (!current()) return;
+    if (isFolderNotCopied(cause)) return askAboutFiles({ text: cause.message, failed: true });
     // The Send goes: Retry only gets the target ready, and a new Send goes out (core#2082).
     dropPendingSend(draftId);
     const step = useRunOnStore.getState().progress[draftId]?.step ?? "workspace";
@@ -1158,6 +1208,12 @@ export async function startRunOn(input: {
       error: cause instanceof Error ? cause.message : m(msg("An error occurred.")),
     });
   }
+}
+
+/** The person closed the question the steps waited for: the message stays in the box, unsent. */
+export function stopRunOn(draftId: DraftId) {
+  dropPendingSend(draftId);
+  setKeyed("progress", draftId, null);
 }
 
 /** Not now (false) leaves the steps waiting, with one line on what is missing; true opens it again. */

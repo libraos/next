@@ -2,6 +2,7 @@
 // session that answers the shell, thread and config subscriptions from fixtures. Other RPCs
 // stay pending so nothing retries on timers. Everything above the wire is the app's own.
 import {
+  AgentdFolderSyncError,
   AuthStandardClientScopes,
   EnvironmentId,
   ExecutionEnvironmentDescriptor,
@@ -528,6 +529,9 @@ export function publishFolderSyncs(next: ReadonlyArray<AgentdFolderSync>) {
 }
 
 const handlers: Record<string, (input: never) => unknown> = {
+  // As a server that can't say; `fakeFolderSync.ts` answers for one that copies folders.
+  [WS_METHODS.agentdFolderSyncCheck]: () =>
+    Effect.fail(new AgentdFolderSyncError({ reason: "failed", message: "No answer." })),
   [WS_METHODS.agentdSubscribeFolderSync]: () =>
     subscribe<AgentdFolderSyncEvent>([{ kind: "folders", folders: folderSyncs }], (queue) => {
       folderSyncSubscribers.add(queue);

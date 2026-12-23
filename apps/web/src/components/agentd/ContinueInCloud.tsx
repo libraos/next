@@ -48,6 +48,8 @@ import { CloudAgreement } from "./CloudAgreement";
 import { cloudMachinesAtom } from "./cloudMachines";
 import type { GitHubSignInNeededError } from "./cloudRun.logic";
 import { CHAT_STAYS, useCloudFiles } from "./cloudFiles";
+import { FolderSize, FolderStays } from "./FolderCopyDialog";
+import { folderPlanAtom, folderStaysReason } from "./folderSync";
 import { chatRuns } from "./cloudServer";
 import {
   acceptSwitchAgreement,
@@ -195,7 +197,9 @@ function ContinueInCloudDialog({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const files = useCloudFiles(scopeProjectRef(shell.environmentId, shell.projectId));
+  const folder = scopeProjectRef(shell.environmentId, shell.projectId);
+  const files = useCloudFiles(folder);
+  const plan = useAtomValue(folderPlanAtom(folder, true));
   const reasonText = useReasonText();
   const navigate = useNavigate();
   const start = (next: CloudSwitchChoice) =>
@@ -216,7 +220,9 @@ function ContinueInCloudDialog({
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
   const company = () => start(COMPANY_MODELS);
-  const refused = phase.kind === "confirm" && files === "stay";
+  // Asked for now, whatever was said about the folder's new chats before (core#2185).
+  const stays = (files === "stay" || files === "copy") && plan.kind === "here" ? plan.why : null;
+  const refused = phase.kind === "confirm" && stays !== null;
 
   return (
     <Dialog
@@ -232,7 +238,8 @@ function ContinueInCloudDialog({
           </DialogTitle>
           <DialogDescription>
             {refused ? (
-              messages(CHAT_STAYS)
+              ((stays === null || stays === "unknown" ? null : folderStaysReason(stays)) ??
+              messages(CHAT_STAYS))
             ) : phase.kind === "signIn" ? (
               gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (
@@ -330,6 +337,37 @@ const Cancel = () => (
   </Button>
 );
 
+/** A folder without a Git remote: what is copied, and that changes come back to it (core#2185). */
+function FolderGoesAlong({ shell }: { readonly shell: EnvironmentThreadShell }) {
+  const folder = scopeProjectRef(shell.environmentId, shell.projectId);
+  const files = useCloudFiles(folder);
+  const plan = useAtomValue(folderPlanAtom(folder, true));
+  if (files === "go" || files === "unread" || plan.kind !== "copy") return null;
+  return (
+    <div className="space-y-2">
+      <p>
+        {plan.ask === null ? (
+          <T>
+            The chat goes on in this folder’s copy in Cloud. What the agent changes there is saved
+            back to the folder on this computer.
+          </T>
+        ) : (
+          <T>
+            This folder is copied to your cloud workspace, where the agent works on it. What it
+            changes is saved back to the folder on this computer by itself.
+          </T>
+        )}
+      </p>
+      {plan.ask === null ? null : (
+        <>
+          <FolderSize check={plan.ask} />
+          <FolderStays stays={plan.ask.stays} total={plan.ask.staysTotal} />
+        </>
+      )}
+    </div>
+  );
+}
+
 function Confirmation({
   shell,
   choice,
@@ -364,6 +402,7 @@ function Confirmation({
     <>
       <DialogPanel>
         <div className="space-y-3 text-sm">
+          <FolderGoesAlong shell={shell} />
           {own ? (
             <RadioGroup
               aria-label={gt`Models to go on with`}

@@ -1,5 +1,7 @@
-import type { AgentdFolderSyncStays } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import type { AgentdFolderSyncStays, ScopedProjectRef } from "@t3tools/contracts";
 import { part, plural, T, useGT } from "gt-react";
+import type { ComponentProps } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
 import { Button } from "../ui/button";
@@ -12,6 +14,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { folderPlanAtom, useFolderHere } from "./folderSync";
 import { type AllowedCheck, staysByReason } from "./folderSync.logic";
 import { useFileNames } from "./FolderSyncLines";
 
@@ -80,8 +83,31 @@ export function FolderSize({ check }: { readonly check: AllowedCheck }) {
   );
 }
 
+/** How far the first copy is, once there is something to count. */
+export function FolderCopyCount({ folder }: { readonly folder: ScopedProjectRef }) {
+  const gt = useGT();
+  const status = useFolderHere(folder)?.status;
+  return status?.state === "syncing" && status.step === "to_cloud" && status.files > 0
+    ? gt`${{ done: status.filesDone }} of ${{ files: status.files }} files`
+    : null;
+}
+
+/** The question for the folder of a chat that is about to go, with what would go now. */
+export function FolderCopyQuestion({
+  folder,
+  ...answers
+}: { readonly folder: ScopedProjectRef } & Pick<
+  ComponentProps<typeof FolderCopyDialog>,
+  "onCopy" | "onHere" | "onClose"
+>) {
+  const plan = useAtomValue(folderPlanAtom(folder, true));
+  return plan.kind === "copy" && plan.ask !== null ? (
+    <FolderCopyDialog check={plan.ask} {...answers} />
+  ) : null;
+}
+
 /** Asked once for a folder: whether its chats run in Cloud, on a copy. */
-export function FolderCopyDialog({
+function FolderCopyDialog({
   check,
   onCopy,
   onHere,

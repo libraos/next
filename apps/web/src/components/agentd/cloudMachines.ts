@@ -68,7 +68,8 @@ export function noteCloudMachine(status: {
   else if (status.environmentId === null) forgetCloudMachine(status.name);
 }
 
-function storedAtom<T, E>(key: string, initial: T, schema: Schema.Codec<T, E>) {
+/** What this app keeps under `key`, as every window of it last wrote it. */
+export function storedAtom<T, E>(key: string, initial: T, schema: Schema.Codec<T, E>) {
   return Atom.make((get) => {
     if (typeof window !== "undefined")
       get.addFinalizer(subscribeLocalStorageKey(key, () => get.refreshSelf()));
