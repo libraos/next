@@ -26789,6 +26789,7 @@
     ["name"],
     " finns inte på sin plats. Anslut enheten eller flytta tillbaka mappen, så fortsätter det att sparas."
   ],
+  "b9bbb58da9923982": ["För stort för Cloud, som har äldre versioner av det här: ", ["files"], "."],
   "39df74d0ae6e8f57": [
     ["name"],
     " eller dess kopia har fler filer än Cloud kan ta emot, så ändringar sparas inte. Flytta några filer någon annanstans."

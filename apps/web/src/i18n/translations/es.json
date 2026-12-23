@@ -26969,6 +26969,11 @@
     ["name"],
     " ya no está en su lugar. Conecta su unidad o vuelve a poner la carpeta donde estaba, y se seguirá guardando."
   ],
+  "b9bbb58da9923982": [
+    "Demasiado grande para ir a Cloud, que tiene versiones más antiguas de esto: ",
+    ["files"],
+    "."
+  ],
   "39df74d0ae6e8f57": [
     ["name"],
     " o su copia tiene más archivos de los que admite Cloud, así que los cambios no se guardan. Mueve algunos archivos a otro lugar."

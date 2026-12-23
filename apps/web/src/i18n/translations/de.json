@@ -27036,6 +27036,11 @@
     ["name"],
     " ist nicht mehr an seinem Platz. Schließe das Laufwerk an oder verschiebe den Ordner zurück, dann wird weiter gespeichert."
   ],
+  "b9bbb58da9923982": [
+    "Zu groß für die Cloud, die von diesen ältere Versionen hat: ",
+    ["files"],
+    "."
+  ],
   "39df74d0ae6e8f57": [
     ["name"],
     " oder die Kopie hat mehr Dateien, als die Cloud aufnehmen kann, daher werden Änderungen nicht zurückgespeichert. Verschiebe einige Dateien an einen anderen Ort."

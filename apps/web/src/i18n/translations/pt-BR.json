@@ -26977,6 +26977,11 @@
     ["name"],
     " não está mais no lugar. Conecte a unidade ou mova a pasta de volta, e o salvamento continua."
   ],
+  "b9bbb58da9923982": [
+    "Grande demais para ir para o Cloud, que tem versões mais antigas disto: ",
+    ["files"],
+    "."
+  ],
   "39df74d0ae6e8f57": [
     ["name"],
     " ou sua cópia tem mais arquivos do que o Cloud aceita, então as alterações não são salvas. Mova alguns arquivos para outro lugar."

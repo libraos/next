@@ -27126,6 +27126,11 @@
     ["name"],
     " n’est plus à sa place. Branchez son disque ou remettez le dossier où il était, et l’enregistrement reprend."
   ],
+  "b9bbb58da9923982": [
+    "Trop volumineux pour aller vers Cloud, qui a des versions plus anciennes de ceci : ",
+    ["files"],
+    "."
+  ],
   "39df74d0ae6e8f57": [
     ["name"],
     " ou sa copie contient plus de fichiers que Cloud ne peut en prendre, les modifications ne sont donc pas enregistrées. Déplacez-en certains ailleurs."

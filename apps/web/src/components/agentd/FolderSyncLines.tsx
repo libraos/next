@@ -93,6 +93,8 @@ export function useFolderNoticeText() {
         return gt`This computer’s disk is full. Changes from Cloud are saved to ${{ name }} once there’s space.`;
       case "folder_missing":
         return gt`${{ name }} isn’t where it was. Connect its drive or move the folder back, and saving goes on.`;
+      case "too_large":
+        return gt`Too large to go to Cloud, which has older versions of these: ${{ files }}.`;
       case "too_many_files":
         return gt`${{ name }} or its copy has more files than Cloud can take, so changes aren’t saved back. Move some files out of it.`;
       case "signed_out":

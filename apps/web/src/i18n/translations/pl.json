@@ -28721,6 +28721,7 @@
     ["name"],
     " nie ma na swoim miejscu. Podłącz jego dysk lub przenieś folder z powrotem, a zapisywanie ruszy dalej."
   ],
+  "b9bbb58da9923982": ["Za duże, by trafić do Cloud, gdzie są starsze wersje: ", ["files"], "."],
   "39df74d0ae6e8f57": [
     ["name"],
     " lub jego kopia ma więcej plików, niż Cloud może przyjąć, więc zmiany nie są zapisywane. Przenieś część plików w inne miejsce."

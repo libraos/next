@@ -26651,6 +26651,11 @@
     ["name"],
     " isn’t where it was. Connect its drive or move the folder back, and saving goes on."
   ],
+  "b9bbb58da9923982": [
+    "Too large to go to Cloud, which has older versions of these: ",
+    ["files"],
+    "."
+  ],
   "39df74d0ae6e8f57": [
     ["name"],
     " or its copy has more files than Cloud can take, so changes aren’t saved back. Move some files out of it."

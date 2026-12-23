@@ -217,20 +217,51 @@ limits then if they are yours.
 
 ### A folder without Git
 
-**Cloud** gets the files of a project through Git. It can't open the files of a folder that isn't in
-Git, such as a folder of documents, or of a Git folder that was never published, for example to
-GitHub (one without a Git remote).
+**Cloud** gets the files of a project through Git. A folder that isn't in Git, such as a folder of
+documents, or a Git folder that was never published (one without a Git remote), goes there as a copy
+instead. The copy is in your cloud workspace, and Next keeps it and the folder on this computer the
+same.
 
-- A new thread in such a folder runs on the computer its files are on, also when your company's new
-  threads run on **Cloud**. A line by the message box says so, and the message box shows the model
-  the thread runs on there.
-- If you pick **Cloud** for it yourself, your message isn't sent right away. Next says that the files
-  stay on this computer and lets you choose. **Run on this computer** sends your message from here.
-  **Send without the files** sends it to **Cloud**, where the thread starts in the workspace's home
-  folder: it can't read or change the files in your folder, and what it makes stays in the workspace.
-  Next keeps your choice for that thread.
-- If you send before Next knows whether the folder has a Git remote, your message waits until it
-  does.
+The first time you send a message to **Cloud** in such a folder, Next asks **Copy to Cloud** or **Run
+on this computer**. It shows how many files would go, their size, and what stays. Your message goes
+once you answer. Next remembers the answer for the folder.
+
+- **What the agent changes comes back by itself.** After each reply that changed files, a line in the
+  chat says what was saved, such as "Saved 2 files to client-docs". Choose a file's name to open it
+  on this computer.
+- **What you change goes there first.** Before each message, your latest files go to the copy. If they
+  can't, your message isn't sent yet: Next says why, and you can **Send anyway** or **Try again**.
+- **Undo** on that line puts back the files as they were before that reply. If you have edited one
+  since, Next asks first. Earlier versions are kept for up to 30 days, fewer for very large changes.
+- **If you and the agent both changed a file, both versions are kept.** Yours stays as it is, and the
+  one from Cloud is saved beside it, such as `quote (from Cloud).txt`.
+- **A file the agent deletes stays in your folder** until you choose **Delete here too**. **Keep** puts
+  it back in the copy.
+- **A file that is open in another program**, such as Word, is saved once you close it there. The chat
+  names it until then.
+
+Some files never leave this computer: `.env` and other files that can hold passwords or keys, what a
+`.gitignore` file leaves out, `node_modules`, and files that programs make for themselves. A result
+too large to come back (over 50 MB) stays in the workspace, and the chat says so.
+
+If this computer or the workspace is asleep when a reply ends, the changes are saved once both are
+there again. A sleeping workspace isn't woken for it. If a workspace is removed, your folder is whole,
+and Next names what may not have come back.
+
+The folder and its copy are one project in the sidebar. To change where its new chats run, or to stop
+saving changes back, open the project's settings and look under **Cloud**. When you stop, the folder
+and the copy both keep their files. If you open the workspace from another computer, you see the
+same chats there, without these lines: the files are saved only to the computer that has the folder.
+
+A thread runs on this computer, with a line that says why, when its folder can't be copied: it is over
+50 MB or 10,000 files, or it is your whole home folder, a whole drive, or all of a folder such as
+Documents. Add only the folder you work in. If you pick **Cloud** for such a folder yourself, your
+message isn't sent right away: **Run on this computer** sends it from here, and **Send without the
+files** starts the thread in the workspace's home folder, where it can't read or change your files.
+
+If the copy can't be made, for example because the workspace runs an older Next that can't be updated
+while a chat runs there, your message stays in the box with the reason, **Try again** and **Run on
+this computer**.
 
 A **No project** chat has no folder of yours, so it runs on **Cloud** as any other thread and stays a
 **No project** chat there.
