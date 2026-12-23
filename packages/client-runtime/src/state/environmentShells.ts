@@ -52,6 +52,7 @@ import {
   reuseUnchangedThreadShells,
   sameThreadPullRequests,
 } from "./shellReducer.ts";
+import { foldersWithoutRemote } from "../agentd/folderRemotes.ts";
 import { followStreamInEnvironment } from "./runtime.ts";
 
 export type EnvironmentShellStatus = "empty" | "cached" | "synchronizing" | "live";
@@ -76,6 +77,8 @@ export interface EnvironmentShellState {
   };
   /** Sequences of the thread removals applied since the latest authoritative snapshot. */
   readonly removedAt: ReadonlyMap<ThreadId, number>;
+  /** agentd: the folders the server found no Git remote for (core#2183). */
+  readonly withoutRemote?: ReadonlySet<string>;
 }
 
 /** The event sequence an environment's shell has applied through; undefined before its snapshot. */
@@ -707,6 +710,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         error: Option.none(),
         generation,
         removedAt: authoritative ? EMPTY_REMOVALS : next.removedAt,
+        withoutRemote: foldersWithoutRemote(next.withoutRemote, item),
       };
     }
     flushDeltas();

@@ -47,7 +47,7 @@ import { addProjectToMachine } from "../../lib/addProjectToMachine";
 import { agentdEnvironment } from "../../lib/agentdState";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { newProjectId } from "../../lib/utils";
-import { readProjects, waitForProject } from "../../state/entities";
+import { readProject, readProjects, waitForProject } from "../../state/entities";
 import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { environmentPresentations } from "../../state/presentation";
@@ -63,6 +63,7 @@ import {
   CLOUD_ACCOUNTS_KEY,
   CloudAccounts,
   type CloudCheckout,
+  type CloudFiles,
   type CloudLimits,
   type CloudRunDeps,
   type CloudRunStep,
@@ -75,6 +76,7 @@ import {
   type RunOnTarget,
   type UsedWorkspace,
   agreementNeeded,
+  choiceFor,
   ensureRunOnTarget,
   GitHubSignInNeededError,
   githubRepositoryOf,
@@ -99,6 +101,7 @@ import {
 } from "./companyCloud";
 import type { CompanyCloud } from "./companyCloud.logic";
 import { readModelsThere, waitForModelsThere } from "./companyModel";
+import { cloudFilesUnread, readCloudFiles, settleCloudFiles, useCloudFiles } from "./cloudFiles";
 import type { QueuedSendEnd } from "./cloudWake";
 import {
   listsOwnGateway,
@@ -154,7 +157,16 @@ export function writeCloudAccount(
 }
 
 export interface CloudRunProgress {
-  readonly step: CloudRunStep | "account" | "company" | "models" | "github" | "send";
+  /** `files`: asks the person what to do about files that Cloud can't open. */
+  readonly step:
+    | CloudRunStep
+    | "folder"
+    | "files"
+    | "account"
+    | "company"
+    | "models"
+    | "github"
+    | "send";
   readonly userCode?: string;
   /** At `agreement`: the person chose Not now, and one line says what is missing. */
   readonly declined?: true;
@@ -199,15 +211,14 @@ function setKeyed<K extends "targets" | "progress">(
   });
 }
 
-/** Null drops it, and a draft that is gone goes with it. */
-function keepChoice(draftId: DraftId, choice: RunOnChoice | null) {
+/** Those of drafts that are gone go with it. */
+function keepChoice(draftId: DraftId, choice: RunOnChoice) {
   const { choices } = useRunOnStore.getState();
-  if (choice === null && choices[draftId] === undefined) return;
   const drafts = useComposerDraftStore.getState();
   const others = Object.entries(choices).filter(
     ([id]) => id !== draftId && drafts.getDraftSession(DraftId.make(id)) !== null,
   );
-  const next = Object.fromEntries(choice === null ? others : [...others, [draftId, choice]]);
+  const next = Object.fromEntries([...others, [draftId, choice]]);
   useRunOnStore.setState({ choices: next });
   writeLocalStorageValue(RUN_ON_CHOICES_KEY, next, NO_CHOICES, RunOnChoices);
 }
@@ -222,11 +233,25 @@ function isPlaced(
   return draft.worktreePath !== null || (machine?.cloud === true && machine.guessed !== true);
 }
 
+const folderOf = (draft: DraftSessionState | null) =>
+  draft === null ? null : scopeProjectRef(draft.environmentId, draft.projectId);
+
+/** Whether Cloud can open the files of the folder the draft is in. */
+const readDraftFiles = (draftId: DraftId) =>
+  readCloudFiles(folderOf(useComposerDraftStore.getState().getDraftSession(draftId)));
+
+function useDraftFiles(draftId: DraftId | null) {
+  const draft = useComposerDraftStore((store) =>
+    draftId === null ? null : store.getDraftSession(draftId),
+  );
+  return useCloudFiles(folderOf(draft));
+}
+
 function readRunOnTarget(draftId: DraftId): RunOnTarget | undefined {
   const { targets, choices } = useRunOnStore.getState();
   return runOnTargetOf({
     target: targets[draftId],
-    choice: choices[draftId],
+    choice: choiceFor(choices[draftId], readDraftFiles(draftId)),
     company: readCompanyCloud(),
     placed: isPlaced(
       appAtomRegistry.get(cloudMachinesAtom),
@@ -237,22 +262,40 @@ function readRunOnTarget(draftId: DraftId): RunOnTarget | undefined {
 
 /**
  * What the draft runs on. `sendsTo` is what a Send goes to: also Cloud while LibraOS hasn't said
- * whether the account is on its company gateway, which the Send waits for and Run on doesn't show.
+ * whether the account is on its company gateway, or nobody whether Cloud can open the folder's files,
+ * which the Send waits for and Run on doesn't show.
  */
 export function useRunOnTarget(draftId: DraftId | null): {
   readonly target: RunOnTarget | undefined;
   readonly sendsTo: RunOnTarget | undefined;
   readonly company: CompanyCloud;
+  readonly files: CloudFiles;
+  /** The company's default would be Cloud, which can't open the files of the draft's folder. */
+  readonly filesStay: boolean;
 } {
   const company = useCompanyCloud(draftId !== null);
   const target = useRunOnStore((state) => (draftId === null ? undefined : state.targets[draftId]));
-  const choice = useRunOnStore((state) => (draftId === null ? undefined : state.choices[draftId]));
+  const chosen = useRunOnStore((state) => (draftId === null ? undefined : state.choices[draftId]));
+  const files = useDraftFiles(draftId);
+  const choice = choiceFor(chosen, files);
   const draft = useComposerDraftStore((store) =>
     draftId === null ? null : store.getDraftSession(draftId),
   );
   const placed = isPlaced(useAtomValue(cloudMachinesAtom), draft);
   const sendsTo = draftId === null ? undefined : runOnTargetOf({ target, choice, company, placed });
-  return { target: company.state === "unread" ? target : sendsTo, sendsTo, company };
+  const asks = company.state === "unread" || (files === "unread" && choice === undefined);
+  return {
+    target: asks ? target : sendsTo,
+    sendsTo,
+    company,
+    files,
+    filesStay:
+      (company.state === "here" || company.state === "pending") &&
+      target === undefined &&
+      chosen === undefined &&
+      choice !== undefined &&
+      !placed,
+  };
 }
 
 /** The provider and model of each, which a Send's models must keep to go out. */
@@ -311,6 +354,8 @@ interface PendingSend {
   agreed: (() => void) | null;
   /** Ends the watch, during that wait, for the draft being discarded. */
   unwatchDraft: (() => void) | null;
+  /** It goes out from the machine the draft was on. */
+  here?: true;
 }
 const pendingSends = new Map<DraftId, PendingSend>();
 
@@ -326,9 +371,16 @@ export function setRunOnTarget(draftId: DraftId, target: RunOnTarget | null) {
   dropPendingSend(draftId);
   setKeyed("targets", draftId, target);
   setKeyed("progress", draftId, null);
+  const chosen = useRunOnStore.getState().choices[draftId];
   if (target === null) keepChoice(draftId, { kind: "here" });
-  else keepChoice(draftId, target.kind === "machine" ? target : null);
+  else if (target.kind === "machine") keepChoice(draftId, target);
+  // Cloud again, as once its price is confirmed: what they said about the files stands.
+  else keepChoice(draftId, chosen?.kind === "cloud" ? chosen : { kind: "cloud" });
 }
+
+/** The person sends the chat to Cloud, which can't open the files of the folder it is in. */
+export const leaveFilesHere = (draftId: DraftId) =>
+  keepChoice(draftId, { kind: "cloud", withoutFiles: draftPlace(draftId) });
 
 /** Choosing Cloud: the first time for an account, the price and limits are confirmed first. */
 export function chooseCloud(draftId: DraftId, account: string) {
@@ -415,7 +467,7 @@ export function waitForEnvironment(
   });
 }
 
-export function remoteUrlOf(project: EnvironmentProject) {
+function remoteUrlOf(project: EnvironmentProject) {
   return withoutRemoteUrlCredentials(
     project.repositoryIdentity?.origin?.remoteUrl ??
       project.repositoryIdentity?.locator.remoteUrl ??
@@ -843,8 +895,17 @@ function sendWhereItIs(draftId: DraftId, pending: PendingSend) {
     return;
   }
   pending.projectRef = scopeProjectRef(session.environmentId, session.projectId);
+  pending.here = true;
   setKeyed("progress", draftId, { step: "send" });
   useRunOnStore.setState({ resend: draftId });
+}
+
+/** The Send goes out from the draft's own machine, which has no agent for one of these models. */
+export function lacksAgentHere(draftId: DraftId, models: ReadonlyArray<ModelSelection>): boolean {
+  const { here, projectRef } = pendingSends.get(draftId) ?? {};
+  if (!here || !projectRef) return false;
+  const agents = readEnvironmentProviders(projectRef.environmentId) ?? [];
+  return !models.every(({ instanceId }) => agents.some((agent) => agent.instanceId === instanceId));
 }
 
 /**
@@ -858,11 +919,10 @@ export async function startRunOn(input: {
   readonly source: EnvironmentProject;
   readonly send: RunOnSent | null;
 }) {
-  const { draftId, engine, source } = input;
+  const { draftId, engine } = input;
+  let { source } = input;
   const chosen = readRunOnTarget(draftId);
-  if (!chosen) return setKeyed("progress", draftId, null);
-  let target: RunOnTarget = chosen;
-  const cloud = chosen.kind === "cloud";
+  const cloud = chosen?.kind === "cloud";
   dropPendingSend(draftId);
   const pending: PendingSend = {
     place: draftPlace(draftId),
@@ -873,6 +933,8 @@ export async function startRunOn(input: {
     unwatchDraft: null,
   };
   pendingSends.set(draftId, pending);
+  if (!chosen) return sendWhereItIs(draftId, pending);
+  let target: RunOnTarget = chosen;
   // The person chose another target meanwhile: this run's steps no longer touch the draft.
   const current = () => pendingSends.get(draftId) === pending;
   const progress = (next: CloudRunProgress) => {
@@ -895,6 +957,27 @@ export async function startRunOn(input: {
   /** The company gateway it is for, whose limits a workspace gets. */
   let gateway: { readonly origin: string | null } | null = null;
   try {
+    if (cloud) {
+      const folder = scopeProjectRef(source.environmentId, source.id);
+      let files = readCloudFiles(folder);
+      if (files === "unread") {
+        progress({ step: "folder" });
+        files = await settleCloudFiles(folder);
+        if (!current()) return;
+        if (files === "unread") throw new Error(cloudFilesUnread());
+        // With the repository found for it.
+        source = readProject(folder) ?? source;
+      }
+      if (files === "stay") {
+        if (!readRunOnTarget(draftId)) return sendWhereItIs(draftId, pending);
+        const choice = useRunOnStore.getState().choices[draftId];
+        if (choice?.kind !== "cloud" || choice.withoutFiles !== pending.place) {
+          // Their answer sends the message, as the box shows it then.
+          dropPendingSend(draftId);
+          return setKeyed("progress", draftId, { step: "files" });
+        }
+      }
+    }
     if (target.kind === "cloud" && target.company) {
       const unread = readCompanyCloud().state === "unread";
       const company = await settleCompanyCloud(
@@ -1141,6 +1224,7 @@ export function holdRunOnSend(draftId: DraftId, send: RunOnSent) {
  */
 export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
   const pending = pendingSends.get(draftId);
+  const lacksAgent = lacksAgentHere(draftId, now.models);
   pendingSends.delete(draftId);
   useRunOnStore.setState({ resend: null });
   setKeyed("progress", draftId, null);
@@ -1155,10 +1239,11 @@ export function finishRunOn(draftId: DraftId, now: SentTo): RunOnEnd {
   )
     return "edited";
   if (send.missing !== undefined) return { missing: send.missing };
+  if (lacksAgent) return "unavailable-there";
   const { sentTo } = send;
   if (sentTo === null) return "ready";
   if (!Equal.equals(sentTo.choice, now.choice)) return "edited";
   if (modelsKey(sentTo.models) === modelsKey(now.models)) return "ready";
   if (!send.picked && listsOwnGateway(pending.projectRef.environmentId)) return "own-gateway";
-  return pending.cloud ? "unavailable" : "unavailable-there";
+  return pending.cloud && !pending.here ? "unavailable" : "unavailable-there";
 }

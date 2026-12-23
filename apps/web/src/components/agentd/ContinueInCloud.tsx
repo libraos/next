@@ -1,6 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   type EnvironmentId,
@@ -10,12 +9,12 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { CloudIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useLibraosCredits } from "../../lib/libraosGatewayState";
-import { useProject, useThreadShell } from "../../state/entities";
+import { useThreadShell } from "../../state/entities";
 import { readEnvironment, readEnvironmentProviders } from "../../state/environments";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
@@ -47,8 +46,8 @@ import { Spinner } from "../ui/spinner";
 import { useReasonText } from "./amounts";
 import { CloudAgreement } from "./CloudAgreement";
 import { cloudMachinesAtom } from "./cloudMachines";
-import { remoteUrlOf } from "./cloudRun";
 import type { GitHubSignInNeededError } from "./cloudRun.logic";
+import { CHAT_STAYS, useCloudFiles } from "./cloudFiles";
 import { chatRuns } from "./cloudServer";
 import {
   acceptSwitchAgreement,
@@ -195,6 +194,8 @@ function ContinueInCloudDialog({
   readonly choice: CloudSwitchChoice;
 }) {
   const gt = useGT();
+  const messages = useMessages();
+  const files = useCloudFiles(scopeProjectRef(shell.environmentId, shell.projectId));
   const reasonText = useReasonText();
   const navigate = useNavigate();
   const start = (next: CloudSwitchChoice) =>
@@ -215,6 +216,7 @@ function ContinueInCloudDialog({
   const moving = phase.kind === "running" && phase.step === "move";
   const confirming = phase.kind === "running" && phase.step === "confirm";
   const company = () => start(COMPANY_MODELS);
+  const refused = phase.kind === "confirm" && files === "stay";
 
   return (
     <Dialog
@@ -229,7 +231,9 @@ function ContinueInCloudDialog({
             <T>Continue in Cloud</T>
           </DialogTitle>
           <DialogDescription>
-            {phase.kind === "signIn" ? (
+            {refused ? (
+              messages(CHAT_STAYS)
+            ) : phase.kind === "signIn" ? (
               gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (
               <T>The chat didn’t move. You can go on with it here.</T>
@@ -246,7 +250,13 @@ function ContinueInCloudDialog({
             )}
           </DialogDescription>
         </DialogHeader>
-        {phase.kind === "confirm" ? (
+        {refused ? (
+          <DialogFooter>
+            <Button size="sm" variant="outline" onClick={cancelCloudSwitch}>
+              <T>Close</T>
+            </Button>
+          </DialogFooter>
+        ) : phase.kind === "confirm" ? (
           <Confirmation shell={shell} choice={choice} onStart={start} />
         ) : phase.kind === "model" ? (
           <ModelQuestion shell={shell} plan={phase.plan} />
@@ -333,7 +343,6 @@ function Confirmation({
   const [models, setModels] = useState<CloudModels>(choice.models);
   const [picked, setPicked] = useState<ModelSelection | null>(null);
   const { here, plan } = useCloudModelPlan(shell, models);
-  const project = useProject(scopeProjectRef(shell.environmentId, shell.projectId));
   const gateway = useLibraosCredits(shell.environmentId).data?.gateway;
   const own = usesOwnAccount(shell.modelSelection, here);
   const account = ownAccountName(
@@ -342,13 +351,6 @@ function Confirmation({
   const libraos = isLibraosGatewayInstanceId(shell.modelSelection.instanceId);
   // A model still to choose may be one that draws the same in both places.
   const goesOnWith = plan?.kind === "missing" ? picked : shell.modelSelection;
-  const noRemote =
-    project !== null &&
-    remoteUrlOf(project) === "" &&
-    !isScratchProject(
-      project,
-      readEnvironment(shell.environmentId)?.serverConfig?.scratchWorkspaceRoot,
-    );
   const running = shell.runtime?.activeRunId != null;
   const filesStay = useFilesStay();
   const stays = useEnvironmentQuery(
@@ -362,14 +364,6 @@ function Confirmation({
     <>
       <DialogPanel>
         <div className="space-y-3 text-sm">
-          {noRemote ? (
-            <p role="alert">
-              <T>
-                Cloud gets a project’s code through Git, and this project has no Git remote. Publish
-                it, for example to GitHub, then try again.
-              </T>
-            </p>
-          ) : null}
           {own ? (
             <RadioGroup
               aria-label={gt`Models to go on with`}
@@ -441,7 +435,7 @@ function Confirmation({
         <Cancel />
         <Button
           size="sm"
-          disabled={noRemote || (plan?.kind === "missing" && picked === null)}
+          disabled={plan?.kind === "missing" && picked === null}
           onClick={() =>
             onStart({
               models,
