@@ -237,9 +237,12 @@ function ContinueInCloudDialog({
             <T>Continue in Cloud</T>
           </DialogTitle>
           <DialogDescription>
-            {refused ? (
-              ((stays === null || stays === "unknown" ? null : folderStaysReason(stays)) ??
-              messages(CHAT_STAYS))
+            {refused && stays !== null ? (
+              stays === "unknown" ? (
+                messages(CHAT_STAYS)
+              ) : (
+                folderStaysReason(stays)
+              )
             ) : phase.kind === "signIn" ? (
               gt`The chat goes on there with the ${{ account: phase.account }} account your workspace is signed in to.`
             ) : phase.kind === "failed" ? (

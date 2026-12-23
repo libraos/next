@@ -9798,6 +9798,8 @@
   "c57ffbf106351b9c": "Votre espace de travail cloud n’a pas répondu : la discussion y est peut-être déjà. Vous pouvez fermer cette fenêtre ; la discussion s’ouvrira dans le cloud dès que ce sera confirmé.",
   "381179f058eee9df": "Cette discussion continue dans le cloud avec ses messages et ses fichiers. Elle ne peut pas encore revenir sur cet ordinateur.",
   "049a205453b9f83e": "Utiliser les modèles de l’entreprise",
+  "dee39d3ee306dc9d": "Le chat continue dans la copie de ce dossier dans Cloud. Ce que l’agent y modifie est enregistré dans le dossier de cet ordinateur.",
+  "cfe9158e013cf832": "Ce dossier est copié dans votre espace de travail cloud, où l’agent travaille dessus. Ce qu’il modifie est enregistré tout seul dans le dossier de cet ordinateur.",
   "4552217de7cf1f5d": "Consomme moins de votre forfait que sur cet ordinateur.",
   "34a8f3048017313c": "Ensuite, elle utilise les modèles de l’entreprise et le forfait de votre équipe.",
   "b184d18b761defda": "Cette discussion est longue : seuls ses messages les plus récents suivent. Les plus anciens restent sur cet ordinateur.",
@@ -9817,6 +9819,7 @@
   "d8e90bdc36644028": ["Se connecter sur ", ["machine"]],
   "cf90ee426e291357": "Ouvrir Machines",
   "dc2a6d999d0f1c18": "Cloud",
+  "5ac2f8e151ea8c4d": "Copie du dossier vers Cloud…",
   "c7e2e7428595c86a": "Vérification que Cloud peut ouvrir les fichiers de ce dossier…",
   "d6fdebed98611422": "les Cloud Workers ne sont pas configurés",
   "965b03380415b554": "impossible de vérifier votre compte LibraOS",
@@ -11362,6 +11365,59 @@
   "d636ea8968d17cf4": "Modifier le message en file d’attente",
   "2dc9aa6d357cd5bd": "Retirer le message de la file d’attente",
   "c40dd083ef2241c1": "Afficher moins",
+  "8eded60ca3b5f435": [
+    "Non supprimé : ",
+    ["files"],
+    ". Fermez-le dans les autres programmes, puis réessayez."
+  ],
+  "3c9055e3be0e9366": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          ["files"],
+          " ont été supprimés dans Cloud et se trouvent encore dans ",
+          ["name"],
+          ". Les supprimer ici aussi ?"
+        ],
+        "one": [
+          ["files"],
+          " a été supprimé dans Cloud et se trouve encore dans ",
+          ["name"],
+          ". Le supprimer ici aussi ?"
+        ],
+        "other": [
+          ["files"],
+          " ont été supprimés dans Cloud et se trouvent encore dans ",
+          ["name"],
+          ". Les supprimer ici aussi ?"
+        ]
+      }
+    ]
+  ],
+  "9429e24f395ac41d": "Copier à nouveau",
+  "d0b8119c4d8e5215": "Mettre à jour l’espace de travail",
+  "22c0e712ce7bfd0e": "Certaines modifications de Cloud peuvent manquer",
+  "326fdcfd4da1562d": [
+    "Trop volumineux pour être enregistré dans ",
+    ["name"],
+    ", donc conservé dans votre espace de travail cloud : ",
+    ["files"],
+    "."
+  ],
+  "5f0313b0d75e3867": [
+    "Ne peut pas être enregistré dans ",
+    ["name"],
+    ", donc conservé dans votre espace de travail cloud : ",
+    ["files"],
+    "."
+  ],
+  "8f2b3152cd1a0a98": "Remettre",
+  "32e721215ccd7bba": "Annuler seulement les autres",
+  "f510356291976f4f": "Annuler",
+  "2a7d9f35050591fd": "Supprimer ici aussi",
+  "f81370897dcc6703": "Garder",
   "a65ef296dab81f1b": [
     [
       "count",
@@ -15162,6 +15218,21 @@
   "b1a79c34c506e6e7": "Ollama dans cet environnement ou sur un autre hôte.",
   "06cb9f4ddcd11373": ["Pour ", ["agents"]],
   "9bfb06fb47f757bb": ["et ", ["count"], " de plus"],
+  "d3e96d5011c63305": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " fichiers, ", ["size"]],
+        "one": [["count"], " fichier, ", ["size"]],
+        "other": [["count"], " fichiers, ", ["size"]]
+      }
+    ]
+  ],
+  "2a990bc1ecf0b959": [["done"], " fichiers sur ", ["files"]],
+  "c7363e531c8cf145": ["Copier ", ["name"], " vers Cloud ?"],
+  "938e614110f230ea": "Ceci reste sur cet ordinateur :",
+  "a555d5c9d4489310": "LibraOS Next s’en souvient pour ce dossier. Vous pouvez le changer dans les réglages du projet.",
   "9daf0145b7cd1da9": "Use an API key or gateway",
   "f1a5c27467f9bc88": "LibraOS Gateway selected.",
   "a0477f9b76b7c129": "Requires a LibraOS account.",
@@ -15682,6 +15753,29 @@
   "44a1fc45caa3f78e": "Ouvrir dans le navigateur de l’environnement",
   "22c2d1815cdc19fc": ["Ouvrir dans le navigateur de ", ["environment"]],
   "c0c5d11e62f78c5a": "Ouvrir sur cet ordinateur",
+  "19bbc841079a6024": "Connectez-vous d’abord à LibraOS sur cet ordinateur.",
+  "c963b20cf05d4b80": "Seule l’application de l’ordinateur qui a le dossier peut le copier vers Cloud.",
+  "fdf497a9e62f8945": "Votre espace de travail utilise encore un LibraOS Next plus ancien.",
+  "7fcc258e3ae27d5a": "Il n’y a plus de place dans votre espace de travail cloud.",
+  "ff5cb9c81c92c931": "Le disque de cet ordinateur est plein.",
+  "a3e3634b8a99dd83": "Les versions précédentes de ces fichiers ne sont plus conservées.",
+  "53628c333b4f29a8": "Ce dossier dépasse les 50 Mo que Cloud peut prendre.",
+  "f10afd0eb6d24687": "Ce dossier contient plus que les 10 000 fichiers que Cloud peut prendre.",
+  "2ab48fae86a14035": "C’est tout votre dossier personnel. Ajoutez seulement le dossier dans lequel vous travaillez.",
+  "5dcdb0c970289488": "C’est un disque entier. Ajoutez seulement le dossier dans lequel vous travaillez.",
+  "831bc6eef4ab5b4d": "C’est l’ensemble d’un dossier comme Documents. Ajoutez seulement le dossier dans lequel vous travaillez.",
+  "5afcdf5a7c25d044": "Ce dossier appartient au système ou à LibraOS Next.",
+  "c5e35b53241670a3": "Ce dossier n’est plus à sa place sur cet ordinateur.",
+  "a1cfc941c157dd2d": "LibraOS Next n’est pas autorisé à lire ce dossier.",
+  "0d09fce4d4075fa9": "Cloud ne peut pas ouvrir les fichiers de ce dossier.",
+  "78711ec1e4e8d035": "S’exécute sur cet ordinateur, car ce dossier dépasse les 50 Mo que Cloud peut prendre.",
+  "9701d0c2f6455b65": "S’exécute sur cet ordinateur, car ce dossier contient plus de 10 000 fichiers.",
+  "b559b30555a9ef39": "S’exécute sur cet ordinateur, car c’est tout votre dossier personnel.",
+  "9f267efd80ea0615": "S’exécute sur cet ordinateur, car c’est un disque entier.",
+  "4493faec378093d4": "S’exécute sur cet ordinateur, car c’est l’ensemble d’un dossier comme Documents.",
+  "4cc9b21a24e1567d": "S’exécute sur cet ordinateur, car ce dossier appartient au système.",
+  "1c78e8221adf512d": "S’exécute sur cet ordinateur, car ce dossier n’est plus à sa place.",
+  "c3b4071ab8aaafcd": "S’exécute sur cet ordinateur, car LibraOS Next ne peut pas lire ce dossier.",
   "210dff9981bcb3dc": "Impossible de déplacer l’onglet du navigateur",
   "bf90eca789f2918e": "Impossible de mettre à jour l’aperçu détaché",
   "6cd4cbdabd812ae0": "Ouvrez le chat d’où provient cette capture, puis réessayez.",
@@ -15789,6 +15883,47 @@
   "c18e1933c2c586b5": "Cet ordinateur n’est plus connecté à LibraOS. Reconnectez-vous, puis réessayez.",
   "81b6ef45fa4f1d11": "Votre espace de travail cloud n’est pas connecté sur cet ordinateur. Connectez-le dans Machines, puis réessayez.",
   "4e0691780685f4ad": "Votre espace de travail cloud n’a pas répondu. Réessayez dans un instant.",
+  "f75a53aa669f4646": "Certaines de vos dernières modifications n’ont pas encore pu aller vers Cloud.",
+  "4bb9fe1c6610e918": ["Ouvrir ", ["file"], " sur cet ordinateur"],
+  "1cc4138bf9ab1c55": [
+    "Non annulé : ",
+    ["files"],
+    ". Fermez-le dans les autres programmes, puis choisissez à nouveau Annuler."
+  ],
+  "095560e2513e9645": ["Laissé tel que vous l’avez modifié : ", ["files"], "."],
+  "aa5264cccb52e82a": ["Annulé : ", ["name"], " a retrouvé ses fichiers précédents."],
+  "f72af31724ec04fd": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " fichiers enregistrés dans ", ["name"]],
+        "one": [["count"], " fichier enregistré dans ", ["name"]],
+        "other": [["count"], " fichiers enregistrés dans ", ["name"]]
+      }
+    ]
+  ],
+  "9165e430ce363e88": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [["count"], " fichiers supprimés de ", ["name"]],
+        "one": [["count"], " fichier supprimé de ", ["name"]],
+        "other": [["count"], " fichiers supprimés de ", ["name"]]
+      }
+    ]
+  ],
+  "b6ace076b35d60fd": ["Les deux versions sont conservées dans ", ["name"]],
+  "2be171f1c26812c2": [
+    ["file"],
+    " a été modifié ici et dans Cloud, le vôtre reste donc intact. La version de Cloud est à côté :"
+  ],
+  "52822419f6b13ce9": [
+    "Vous avez modifié ",
+    ["files"],
+    " depuis. Remettre quand même la version précédente ?"
+  ],
   "3eadfe8077beaa80": [
     "Impossible d’associer cet ordinateur à votre espace de travail cloud : ",
     ["reason"]
@@ -15808,6 +15943,7 @@
     ["reason"]
   ],
   "7877cccef034ca1e": "La passerelle de votre entreprise n’est pas encore configurée sur cet ordinateur. Vous pouvez aussi choisir un autre emplacement dans « Exécuter sur ».",
+  "16ade089dd931f53": "Ce fichier n’est pas dans le dossier de cet ordinateur.",
   "cbec718baa50ee24": [
     [
       "count",
@@ -20647,6 +20783,7 @@
   ],
   "84e6b0dc280d7798": "Cet objectif demande une issue, une pull request ou un commentaire. Une tâche cloud ne peut pas le faire et échouerait après avoir consommé son budget.",
   "94e2336d0fb6d452": "Exécuter sur cet ordinateur",
+  "4e14c16f3ccf7c12": "Copier vers Cloud",
   "8b21ccdccad92c0a": "Checking LibraOS credit…",
   "eb6e2b6aae32f93b": "Cloud Workers aren’t set up. Check the cloud configuration and account key file.",
   "d016144cc5a6dbad": "The repository owner must install the Cloud Workers GitHub App on this repository.",
@@ -21417,6 +21554,25 @@
   "9b79c2501002ccd0": "La lecture et le changement des skills nécessitent un accès de maintenance à cet environnement.",
   "960309000b481419": "Choisissez un projet pour changer ce skill ; cet agent change de skills par projet.",
   "dd3b73fd8f895c78": "Le fichier est plus long ; seul son début est affiché.",
+  "5f1f61e11bd5bd1e": "Démarrer les nouveaux chats dans Cloud",
+  "70fef055ab48e462": "Ils travaillent sur une copie de ce dossier dans votre espace de travail cloud. Ce que l’agent modifie est enregistré ici.",
+  "c60df320e2711d84": [
+    "Ne plus enregistrer les modifications dans ",
+    ["name"],
+    " ?\nLe dossier d’ici et sa copie dans Cloud gardent tous deux leurs fichiers. Les chats continuent là-bas, mais ce qu’ils modifient ne revient plus."
+  ],
+  "745a9d098b461880": "Copie dans votre espace de travail cloud",
+  "c2cc05454f20f4e0": "Les modifications sont en route.",
+  "115e1828d6c4293e": "Les modifications sont enregistrées dans ce dossier après chaque réponse.",
+  "f7fab25f97b1d7e0": "Ne plus enregistrer",
+  "75d7c6734f3e6565": ["Fichiers pouvant contenir des mots de passe ou des clés : ", ["files"]],
+  "b27259a7d5205ccc": ["Trop volumineux : ", ["files"]],
+  "0dd1b3f2111fb5ae": ["Impossible à ouvrir : ", ["files"]],
+  "cd875c8dac3b167b": ["Noms que certains ordinateurs ne peuvent pas utiliser : ", ["files"]],
+  "42c8546d5c4f8e1d": ["Liens vers un autre emplacement : ", ["files"]],
+  "4370b02c4101ba32": ["Exclus par un fichier .gitignore : ", ["files"]],
+  "b2c09286aa4f44cc": ["Paquets téléchargés : ", ["files"]],
+  "3b7c5378f8415ac1": ["Historique propre à Git : ", ["files"]],
   "7ea256b85f52c1a7": "Installer la GitHub App",
   "fac11c10590e901e": "Les tâches cloud ont besoin de la GitHub App LibraOS sur ce dépôt.",
   "1a6caa8b4207bbc9": [
@@ -25454,6 +25610,12 @@
   "12c4d12bbe17daba": "Envoi en cours",
   "dc75e09d4c1baa84": "Finalisation",
   "ec6399b7a884696a": "Avec l’offre Enterprise, ce modèle ne fonctionne que dans l’agent correspondant. Choisissez-le là-bas, ou choisissez un autre modèle.",
+  "53416bbaa6c9f74d": "Envoi de vos derniers fichiers vers Cloud…",
+  "0a92ca16524dea64": [
+    "Pas encore envoyé : Cloud a peut-être des fichiers plus anciens que ",
+    ["name"]
+  ],
+  "99fca2f6bb7cd240": "Envoyer quand même",
   "c4ff9f68eb2cf5e7": [
     "Votre limite : ",
     ["limit"],
@@ -25511,6 +25673,8 @@
     ["machine"],
     ", car Cloud ne peut pas ouvrir les fichiers de ce dossier."
   ],
+  "b170ca7da0f29e7d": "Pas encore envoyé : en attente de votre réponse",
+  "54909aa9263be4be": "Pas encore envoyé : impossible de copier ce dossier vers Cloud",
   "153d095c815071fd": "Pas encore envoyé : les fichiers de ce dossier restent sur cet ordinateur",
   "deb4bcd2b60c8060": ["Pas encore envoyé : les fichiers de ce dossier restent sur ", ["machine"]],
   "af0855abf3d7f306": "Cloud ne peut pas les ouvrir.",
@@ -26884,6 +27048,104 @@
   "21e5f768537773a1": "Ce que l’exécution a touché",
   "16001dc86b606203": "Ce qui s’est passé",
   "7ac83c5d3de4625e": [["names"], " et ", ["count"], " de plus"],
+  "ac2baad0d3a0b74f": [
+    "Votre espace de travail cloud est en veille ou hors ligne. Ce qui y a changé est enregistré dans ",
+    ["name"],
+    " dès son retour."
+  ],
+  "6f9c8ffa6bdd3686": [
+    "Votre espace de travail cloud est en veille ou hors ligne. Ceci est enregistré dans ",
+    ["name"],
+    " dès son retour : ",
+    ["files"],
+    "."
+  ],
+  "d43fae916936953a": [
+    "Votre espace de travail cloud a été supprimé ou déconnecté. ",
+    ["name"],
+    " est complet sur cet ordinateur, mais les modifications de ces fichiers ne sont peut-être pas revenues : ",
+    ["files"],
+    "."
+  ],
+  "c7c2ee1d5abe2088": [
+    "Votre espace de travail cloud a été supprimé ou déconnecté pendant qu’un chat y travaillait. ",
+    ["name"],
+    " est complet sur cet ordinateur, mais ses dernières modifications ne sont peut-être pas revenues."
+  ],
+  "a1cc08dfcc7c85c0": [
+    "Votre espace de travail cloud a été supprimé ou déconnecté. ",
+    ["name"],
+    " est complet sur cet ordinateur."
+  ],
+  "a6bb3541707965b5": [
+    "Votre espace de travail cloud utilise un LibraOS Next plus ancien, les modifications ne sont donc pas enregistrées dans ",
+    ["name"],
+    "."
+  ],
+  "2d2f20301d0f8f88": [
+    "La copie de ",
+    ["name"],
+    " n’est plus dans votre espace de travail cloud. Le dossier de cet ordinateur est complet."
+  ],
+  "b0ec3b2717557270": [
+    "Il n’y a plus de place dans votre espace de travail cloud, les fichiers de ",
+    ["name"],
+    " ne peuvent donc pas y aller."
+  ],
+  "f349236d7d0720e4": [
+    [
+      "count",
+      "plural",
+      {
+        "many": [
+          ["files"],
+          " sont ouverts dans un autre programme. Fermez-les et ils seront enregistrés tout seuls."
+        ],
+        "one": [
+          ["files"],
+          " est ouvert dans un autre programme. Fermez-le et il sera enregistré tout seul."
+        ],
+        "other": [
+          ["files"],
+          " sont ouverts dans un autre programme. Fermez-les et ils seront enregistrés tout seuls."
+        ]
+      }
+    ]
+  ],
+  "46009ffd97dee435": [
+    "LibraOS Next n’est pas autorisé à lire ou modifier ",
+    ["files"],
+    ". Vérifiez qui peut l’ouvrir sur cet ordinateur."
+  ],
+  "2b2f8cd3f3ee8563": [
+    "Le disque de cet ordinateur est plein. Les modifications de Cloud sont enregistrées dans ",
+    ["name"],
+    " dès qu’il y a de la place."
+  ],
+  "58a4c52ac47b73e9": [
+    ["name"],
+    " n’est plus à sa place. Branchez son disque ou remettez le dossier où il était, et l’enregistrement reprend."
+  ],
+  "39df74d0ae6e8f57": [
+    ["name"],
+    " ou sa copie contient plus de fichiers que Cloud ne peut en prendre, les modifications ne sont donc pas enregistrées. Déplacez-en certains ailleurs."
+  ],
+  "f1524083580a77f3": [
+    "Connectez-vous à LibraOS sur cet ordinateur, et les modifications de Cloud seront à nouveau enregistrées dans ",
+    ["name"],
+    "."
+  ],
+  "7257e63ec8b4cd41": [
+    "Les modifications de Cloud ne peuvent pas être enregistrées dans ",
+    ["name"],
+    " pour le moment. LibraOS Next réessaie tout seul."
+  ],
+  "871fd66ccd7c9a77": [
+    "Un autre chat travaille sur ces fichiers dans Cloud. Les vôtres y vont dès qu’il a terminé : ",
+    ["files"],
+    "."
+  ],
+  "27c9d1387ae0c0da": "Un autre chat travaille sur ces fichiers dans Cloud. Ce que vous avez modifié y va dès qu’il a terminé.",
   "2b2b26d531b9208f": [["count"], " en parallèle"],
   "fcec2af28d2309e2": [["count"], " en cours"],
   "d705a8ecb8581a52": "Vous pose une question",

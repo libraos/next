@@ -96,6 +96,7 @@ import {
   folderProblem,
   folderStaysReason,
   settleFolderPlan,
+  workspaceOfCopy,
 } from "./folderSync";
 import { hasLibraosGateway } from "./cloudGateway.logic";
 import { cloudMachinesAtom, markCloudMachine } from "./cloudMachines";
@@ -1010,8 +1011,8 @@ export async function startRunOn(input: {
         }
         if (plan.kind === "unread") throw new Error(cloudFilesUnread());
         if (plan.kind === "here") {
-          const text = folderStaysReason(plan.why);
-          return askAboutFiles(text === null ? null : { text, failed: false });
+          const known = plan.why !== "unknown" && plan.why !== "chosen";
+          return askAboutFiles(known ? { text: folderStaysReason(plan.why), failed: false } : null);
         }
         if (plan.ask !== null) {
           progress({ step: "copyAsk" });
@@ -1060,7 +1061,11 @@ export async function startRunOn(input: {
     );
     await ensureRunOnTarget(
       target,
-      (there) => (target.kind === "cloud" ? workspaceLastUsed(target.account, there) : null),
+      (there) =>
+        target.kind === "cloud"
+          ? ((copies ? workspaceOfCopy(folder, there) : null) ??
+            workspaceLastUsed(target.account, there))
+          : null,
       {
         ...deps,
         ...(gateway === null ? {} : { readWorkspaces: companyWorkspaces(deps, gateway) }),

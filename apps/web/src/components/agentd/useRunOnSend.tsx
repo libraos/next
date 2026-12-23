@@ -35,7 +35,7 @@ import {
 } from "./cloudRun";
 import type { ModelSelections, SendsTo } from "./cloudWake";
 import { FolderCopyCount, FolderCopyQuestion } from "./FolderCopyDialog";
-import { folderPlanAtom, folderStaysReason, keepFolderAnswer } from "./folderSync";
+import { folderPlanAtom, folderStaysLine, keepFolderAnswer } from "./folderSync";
 import type { FolderPlan } from "./folderSync.logic";
 import {
   GitHubNeededNotice,
@@ -135,24 +135,20 @@ export function useRunOnSend(input: {
 
   if (draftId === null) return { intercept, bannerItem: null };
   if (progress === undefined) {
-    const why = plan.kind === "here" ? plan.why : "unknown";
-    const reason = why === "unknown" ? null : folderStaysReason(why);
+    // The person's own choice for the folder needs no reason.
+    const line =
+      otherMachine === null
+        ? folderStaysLine(plan.kind === "here" ? plan.why : "unknown")
+        : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`;
     return {
       intercept,
-      // The person's own choice for the folder needs no reason.
       bannerItem:
-        filesStay && why !== "chosen"
+        filesStay && line !== null
           ? {
               id: "run-on-files-stay",
               variant: "info",
               icon: <FolderIcon className="size-4" aria-hidden="true" />,
-              ...(reason === null ? {} : { description: reason }),
-              title:
-                reason !== null
-                  ? gt`Runs on this computer`
-                  : otherMachine === null
-                    ? gt`Runs on this computer, because Cloud can’t open the files in this folder.`
-                    : gt`Runs on ${{ machine: otherMachine }}, because Cloud can’t open the files in this folder.`,
+              title: line,
             }
           : null,
     };
@@ -195,7 +191,7 @@ export function useRunOnSend(input: {
         title: (
           <span aria-live="polite">
             {why?.failed
-              ? gt`Not sent yet: this folder couldn’t be copied to Cloud`
+              ? gt`Not sent yet: couldn’t copy this folder to Cloud`
               : otherMachine === null
                 ? gt`Not sent yet: this folder’s files stay on this computer`
                 : gt`Not sent yet: this folder’s files stay on ${{ machine: otherMachine }}`}
@@ -224,17 +220,19 @@ export function useRunOnSend(input: {
                 ? gt`Run on this computer`
                 : gt`Run on ${{ machine: otherMachine }}`}
             </Button>
-            <Button
-              size="xs"
-              variant="outline"
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => {
-                leaveFilesHere(draftId);
-                sendShown();
-              }}
-            >
-              <T>Send without the files</T>
-            </Button>
+            {why?.failed ? null : (
+              <Button
+                size="xs"
+                variant="outline"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  leaveFilesHere(draftId);
+                  sendShown();
+                }}
+              >
+                <T>Send without the files</T>
+              </Button>
+            )}
           </>
         ),
       },

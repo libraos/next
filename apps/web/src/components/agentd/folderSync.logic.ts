@@ -77,10 +77,16 @@ export function foldersByCopy(
   );
 }
 
-export const folderOfProject = (
+/** A folder has a copy in each workspace it was started in: the one in use, else the last. */
+export function folderOfProject(
   folders: ReadonlyArray<AgentdFolderSync>,
   projectId: ProjectId,
-): AgentdFolderSync | null => folders.find((folder) => folder.projectId === projectId) ?? null;
+): AgentdFolderSync | null {
+  const copies = folders.filter((folder) => folder.projectId === projectId);
+  const inUse = ({ status }: AgentdFolderSync) =>
+    status.state !== "waiting" || status.reason !== "workspace_gone";
+  return copies.findLast(inUse) ?? copies.at(-1) ?? null;
+}
 
 /** The turn of a thread that a save or a deletion belongs to: its last one named. */
 const lastTurnOf = (

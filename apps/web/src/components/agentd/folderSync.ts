@@ -37,6 +37,7 @@ import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
 import { storedAtom } from "./cloudMachines";
+import type { CloudWorkspaces } from "./cloudRun.logic";
 import {
   copyKey,
   type FolderAnswer,
@@ -189,7 +190,7 @@ export function folderProblem(cause: unknown): string {
     case "workspace_unreachable":
       return m(msg("Your cloud workspace didn’t answer. Try again in a moment."));
     case "workspace_older":
-      return m(msg("Your cloud workspace runs an older LibraOS Next, which can’t take folders."));
+      return m(msg("Your workspace still runs an older LibraOS Next."));
     case "workspace_disk_full":
       return m(msg("Your cloud workspace has no space left."));
     case "disk_full":
@@ -197,10 +198,7 @@ export function folderProblem(cause: unknown): string {
     case "undo_expired":
       return m(msg("The earlier versions of these files are no longer kept."));
     case "folder_refused":
-      return (
-        folderStaysReason((isFolderError(cause) && cause.refusal) || "unknown") ??
-        m(msg("Cloud can’t open the files in this folder."))
-      );
+      return folderStaysReason((isFolderError(cause) && cause.refusal) || "unknown");
     default:
       return thrownErrorMessage(cause, m) ?? m(msg("An error occurred."));
   }
@@ -276,43 +274,70 @@ export async function settleFolderPlan(
   return appAtomRegistry.get(atom);
 }
 
-/** Why a folder's chat runs on this computer; null when the person chose that. */
-export function folderStaysReason(
-  why: Extract<FolderPlan, { kind: "here" }>["why"],
-): string | null {
+type StaysWhy = Extract<FolderPlan, { kind: "here" }>["why"];
+
+/** Why a folder can't be copied, in one short sentence. */
+export function folderStaysReason(why: StaysWhy): string {
   switch (why) {
-    case "chosen":
-      return null;
     case "too_large":
-      return m(msg("This folder is larger than the 50 MB that Cloud can take."));
+      return m(msg("This folder is over the 50 MB that Cloud can take."));
     case "too_many_files":
       return m(msg("This folder has more than the 10,000 files that Cloud can take."));
     case "home_folder":
-      return m(
-        msg("This is your whole home folder. Add only the folder you work in to use Cloud."),
-      );
+      return m(msg("This is your whole home folder. Add only the folder you work in."));
     case "drive_root":
-      return m(msg("This is a whole drive. Add only the folder you work in to use Cloud."));
+      return m(msg("This is a whole drive. Add only the folder you work in."));
     case "personal_folder":
-      return m(
-        msg(
-          "This is a whole Desktop, Documents, Downloads or cloud drive folder. Add only the folder you work in to use Cloud.",
-        ),
-      );
+      return m(msg("This is all of a folder like Documents. Add only the folder you work in."));
     case "system_folder":
-      return m(msg("This folder belongs to the system or to LibraOS Next, so it isn’t copied."));
+      return m(msg("This folder belongs to the system or to LibraOS Next."));
     case "missing":
       return m(msg("This folder isn’t where it was on this computer."));
     case "unreadable":
       return m(msg("LibraOS Next isn’t allowed to read this folder."));
+    case "chosen":
     case "unknown":
       return m(msg("Cloud can’t open the files in this folder."));
+  }
+}
+
+/** The line of a new chat that runs on this computer; null when the person chose that. */
+export function folderStaysLine(why: StaysWhy): string | null {
+  switch (why) {
+    case "chosen":
+      return null;
+    case "too_large":
+      return m(msg("Runs on this computer, because this folder is over the 50 MB Cloud can take."));
+    case "too_many_files":
+      return m(msg("Runs on this computer, because this folder has more than 10,000 files."));
+    case "home_folder":
+      return m(msg("Runs on this computer, because this is your whole home folder."));
+    case "drive_root":
+      return m(msg("Runs on this computer, because this is a whole drive."));
+    case "personal_folder":
+      return m(msg("Runs on this computer, because this is all of a folder like Documents."));
+    case "system_folder":
+      return m(msg("Runs on this computer, because this folder belongs to the system."));
+    case "missing":
+      return m(msg("Runs on this computer, because this folder isn’t where it was."));
+    case "unreadable":
+      return m(msg("Runs on this computer, because LibraOS Next can’t read this folder."));
+    case "unknown":
+      return m(msg("Runs on this computer, because Cloud can’t open the files in this folder."));
   }
 }
 
 /** Has the server look at the folder again; the plan is unread until it has. */
 export const checkFolderAgain = (project: ScopedProjectRef) =>
   appAtomRegistry.refresh(checkAtom(copyKey(project)));
+
+/** The workspace that has the folder's copy, while it is among `there`: a second one isn't made. */
+export function workspaceOfCopy(folder: ScopedProjectRef, there: CloudWorkspaces): string | null {
+  const copied = appAtomRegistry.get(folderHereAtom(copyKey(folder)));
+  return copied !== null && there.workspaces.some((each) => each.name === copied.workspace)
+    ? copied.workspace
+    : null;
+}
 
 const COPY_SHOWN_MS = 30_000;
 

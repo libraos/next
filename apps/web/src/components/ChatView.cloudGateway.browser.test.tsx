@@ -2313,7 +2313,11 @@ it("a folder too large to copy runs on this computer and says why (core#2185)", 
   server.control.check = { allowed: false, name: "client-docs", refusal: "too_large" };
   await using chat = await companyDraft("folder-too-large", "connected", { remote: false });
   await expect
-    .element(page.getByText("This folder is larger than the 50 MB that Cloud can take."))
+    .element(
+      page.getByText(
+        "Runs on this computer, because this folder is over the 50 MB Cloud can take.",
+      ),
+    )
     .toBeVisible();
   await chat.send("Change the price in quote.txt");
   await chat.sent(FABLE);
@@ -2332,12 +2336,13 @@ it("a copy that can't be made keeps the message and says why, and Try again send
   await chat.send("Change the price in quote.txt");
   await button("Copy to Cloud").click();
   await expect
-    .element(page.getByText("Not sent yet: this folder couldn’t be copied to Cloud"))
+    .element(page.getByText("Not sent yet: couldn’t copy this folder to Cloud"))
     .toBeVisible();
   await expect
-    .element(page.getByText(/^Your cloud workspace runs an older LibraOS Next/))
+    .element(page.getByText(/^Your workspace still runs an older LibraOS Next/))
     .toBeVisible();
   expect(composerText()).toBe("Change the price in quote.txt");
+  expect(button("Send without the files").elements()).toHaveLength(0);
   expect(chat.cloud.launches).toHaveLength(0);
   refused = null;
   await button("Try again").click();

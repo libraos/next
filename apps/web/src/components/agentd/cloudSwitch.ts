@@ -41,8 +41,9 @@ import {
   folderStaysReason,
   readFolderOfCopy,
   settleFolderPlan,
+  workspaceOfCopy,
 } from "./folderSync";
-import { CHAT_STAYS, cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
+import { cloudFilesUnread, readCloudFiles, settleCloudFiles } from "./cloudFiles";
 import {
   type CloudRunProgress,
   cloudRunDeps,
@@ -382,7 +383,7 @@ export async function continueInCloud(
     if (copies) {
       const plan = await settleFolderPlan(folder, true);
       if (!wanted()) return;
-      if (plan.kind === "here") throw new Error(folderStaysReason(plan.why) ?? m(CHAT_STAYS));
+      if (plan.kind === "here") throw new Error(folderStaysReason(plan.why));
       if (plan.kind === "unread") throw new Error(cloudFilesUnread());
     } else if (files === "unread") throw new Error(cloudFilesUnread());
     const company = await settleCompanyCloud(
@@ -408,7 +409,8 @@ export async function continueInCloud(
     } = { current: null, used: null };
     await ensureRunOnTarget(
       { kind: "cloud", account, company: true },
-      (there: CloudWorkspaces) => workspaceLastUsed(account, there),
+      (there: CloudWorkspaces) =>
+        (copies ? workspaceOfCopy(folder, there) : null) ?? workspaceLastUsed(account, there),
       {
         readWorkspaces,
         openWorkspace: guarded(deps.openWorkspace),
