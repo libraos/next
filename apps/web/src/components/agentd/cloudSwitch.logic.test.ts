@@ -1,12 +1,15 @@
 import {
+  EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
   type ServerProviderModel,
+  ThreadId,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  canContinueInCloud,
   cloudModelPlan,
   companyModelsRead,
   drawsLessInCloud,
@@ -160,4 +163,73 @@ it("waits for every agent of the gateway before a model counts as missing", () =
   expect(companyModelsRead([...THERE, provider("gw-workspace-x", "pi", [])])).toBe(true);
   expect(companyModelsRead([provider("gw-workspace-pi", "pi", []), ...THERE])).toBe(false);
   expect(companyModelsRead([])).toBe(false);
+});
+
+describe("canContinueInCloud", () => {
+  const HERE_ID = EnvironmentId.make("here");
+  const id = ThreadId.make("chat");
+  const company = {
+    state: "here",
+    account: "a",
+    limits: { perDay: 1, perMonth: 1 },
+    origin: null,
+    problem: null,
+  } as const;
+  const shell = {
+    id,
+    archivedAt: null,
+    lineage: { rootThreadId: id, parentThreadId: null, relationshipToParent: null },
+    handoff: null,
+    linkOrigin: null,
+  };
+  const chat = {
+    engine: HERE_ID,
+    threadRef: { environmentId: HERE_ID, threadId: id },
+    company,
+    canMove: true,
+    shell,
+  };
+  const departed = {
+    state: "departed",
+    handoffId: "h",
+    environmentId: EnvironmentId.make("cloud"),
+    label: "Cloud",
+    threadId: id,
+  } as const;
+
+  it.each([
+    ["a chat here of a company account", {}],
+    [
+      "one whose company gateway is still being set up",
+      { company: { ...company, state: "pending" } },
+    ],
+    [
+      "one whose account LibraOS hasn't told of yet",
+      { company: { state: "unread", account: "a" } },
+    ],
+    [
+      "one whose last move failed",
+      { shell: { ...shell, handoff: { ...departed, state: "failed", lastError: "e" } } },
+    ],
+  ] as const)("offers it on %s", (_what, change) => {
+    expect(canContinueInCloud({ ...chat, ...change })).toBe(true);
+  });
+
+  it.each([
+    ["another account", { company: { state: "none", account: "b" } }],
+    ["nobody signed in", { company: { state: "none", account: null } }],
+    [
+      "a chat on Cloud or another machine",
+      { threadRef: { environmentId: EnvironmentId.make("cloud"), threadId: id } },
+    ],
+    ["a chat that has moved", { shell: { ...shell, handoff: departed } }],
+    ["an archived chat", { shell: { ...shell, archivedAt: "2026-01-01T00:00:00.000Z" } }],
+    [
+      "a subagent's thread",
+      { shell: { ...shell, lineage: { ...shell.lineage, relationshipToParent: "subagent" } } },
+    ],
+    ["a computer whose policy has no links", { canMove: false }],
+  ] as const)("doesn't offer it for %s", (_what, change) => {
+    expect(canContinueInCloud({ ...chat, ...change })).toBe(false);
+  });
 });

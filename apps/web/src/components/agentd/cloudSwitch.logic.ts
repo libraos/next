@@ -1,16 +1,50 @@
 import {
+  threadAwaitsAdoption,
+  threadCanStartHandoff,
+} from "@t3tools/client-runtime/state/peerLinks";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import {
   type CustomGatewaySetting,
   customGatewayOffers,
   type CustomGatewayAgent,
+  type EnvironmentId,
   isGatewayInstanceId,
   isWorkspaceGatewayInstanceId,
   LIBRAOS_GATEWAY_DRIVERS,
   type ModelSelection,
+  type ScopedThreadRef,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { normalizeSelectionOptions } from "@t3tools/shared/model";
 
+import type { CompanyCloud } from "./companyCloud.logic";
 import { gatewayAgentRank, gatewayModelName } from "./modelPickerGateway";
+
+/** The thread can go on in Cloud: one of this computer's, for an account on its company gateway. */
+export function canContinueInCloud(input: {
+  readonly engine: EnvironmentId | null;
+  readonly threadRef: ScopedThreadRef | null;
+  readonly company: CompanyCloud;
+  readonly canMove: boolean;
+  readonly shell: Pick<
+    EnvironmentThreadShell,
+    "id" | "archivedAt" | "lineage" | "handoff" | "linkOrigin"
+  > | null;
+}): boolean {
+  const { engine, threadRef, company, canMove, shell } = input;
+  return (
+    engine !== null &&
+    threadRef?.environmentId === engine &&
+    company.state !== "none" &&
+    canMove &&
+    shell !== null &&
+    shell.archivedAt === null &&
+    shell.lineage.sideChat !== true &&
+    shell.lineage.relationshipToParent !== "subagent" &&
+    threadCanStartHandoff(shell.handoff) &&
+    !threadAwaitsAdoption(shell)
+  );
+}
 
 /** Whose models a chat goes on with in Cloud: the company gateway's, or the person's own account. */
 export type CloudModels = "company" | "own";

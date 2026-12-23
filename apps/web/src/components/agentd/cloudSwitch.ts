@@ -6,12 +6,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import {
-  threadAwaitsAdoption,
-  threadCanStartHandoff,
-} from "@t3tools/client-runtime/state/peerLinks";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type {
   EnvironmentId,
   ModelSelection,
@@ -48,6 +43,7 @@ import {
 } from "./cloudRun";
 import { type CloudWorkspaces, ensureRunOnTarget, type UsedWorkspace } from "./cloudRun.logic";
 import {
+  canContinueInCloud,
   type CloudModelPlan,
   cloudModelPlan,
   type CloudModels,
@@ -61,7 +57,6 @@ import {
   settleCompanyCloud,
   useCompanyCloud,
 } from "./companyCloud";
-import type { CompanyCloud } from "./companyCloud.logic";
 import { listsOwnGateway, ownGatewayModelsLate } from "./ownGatewayDefault";
 
 // Continue in Cloud (core#2172): a chat of this computer goes on in the person's cloud workspace.
@@ -145,29 +140,6 @@ function setPhase(phase: CloudSwitchPhase) {
   useCloudSwitchStore.setState(({ open }) => ({ open: open && { ...open, phase } }));
 }
 
-/** The thread can go on in Cloud: one of this computer's, for an account on its company gateway. */
-function canSwitch(input: {
-  readonly engine: EnvironmentId | null;
-  readonly threadRef: ScopedThreadRef | null;
-  readonly company: CompanyCloud;
-  readonly canMove: boolean;
-  readonly shell: EnvironmentThreadShell | null;
-}): boolean {
-  const { engine, threadRef, company, canMove, shell } = input;
-  return (
-    engine !== null &&
-    threadRef?.environmentId === engine &&
-    company.state !== "none" &&
-    canMove &&
-    shell !== null &&
-    shell.archivedAt === null &&
-    shell.lineage.sideChat !== true &&
-    shell.lineage.relationshipToParent !== "subagent" &&
-    threadCanStartHandoff(shell.handoff) &&
-    !threadAwaitsAdoption(shell)
-  );
-}
-
 const canMoveAtom = (engine: EnvironmentId | null) =>
   canMoveThreadsAtom(engine ?? ("" as EnvironmentId));
 
@@ -177,13 +149,13 @@ export function useCanContinueInCloud(threadRef: ScopedThreadRef | null): boolea
   const company = useCompanyCloud(here);
   const shell = useThreadShell(here ? threadRef : null);
   const canMove = useAtomValue(canMoveAtom(engine));
-  return canSwitch({ engine, threadRef, company, canMove, shell });
+  return canContinueInCloud({ engine, threadRef, company, canMove, shell });
 }
 
 /** For a menu, which reads it once as it opens. */
 export function readCanContinueInCloud(threadRef: ScopedThreadRef): boolean {
   const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
-  return canSwitch({
+  return canContinueInCloud({
     engine,
     threadRef,
     company: readCompanyCloud(),

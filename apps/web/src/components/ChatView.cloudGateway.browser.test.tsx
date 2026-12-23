@@ -1688,62 +1688,69 @@ const HAIKU_HERE = {
 };
 const MOVED = ThreadId.make("thread:import:0123456789abcdef0123456789abcdef");
 
+type Answer = () => Effect.Effect<unknown, ThreadHandoffError>;
+const inPi = (model: string) => ({ instanceId: ProviderInstanceId.make("libraosPi"), model });
+const OWN_CLAUDE = {
+  instanceId: ProviderInstanceId.make("claudeAgent"),
+  model: "claude-haiku-5-5",
+};
+/** Each test's own chat: its model, and its project when it isn't a No project chat. */
+const CHATS: Readonly<Record<string, readonly [ModelSelection, ProjectId?]>> = {
+  plain: [HAIKU_HERE, WIDGET.id],
+  qwen: [inPi("libraos/qwen/qwen3-coder")],
+  "claude-in-pi": [inPi("libraos/anthropic/claude-haiku-5-5")],
+  missing: [FABLE],
+  own: [OWN_CLAUDE],
+  "no-project": [HAIKU_HERE],
+  "no-remote": [HAIKU_HERE, HOME],
+};
+
 /**
- * A chat of this computer on `model`, for an account on its company gateway, with the workspace
- * connected. `machine` and `start` answer the link and the move; every step taken is in `steps`.
+ * Chats of this computer, for an account on its company gateway, with the workspace connected.
+ * `answers` are the link's and the move's; every step taken is in `steps`.
  */
-async function chatHere(
-  name: string,
-  model: ModelSelection,
-  more: {
-    readonly setUp?: Pick<LibraosCompanyGateway, "setUp" | "usageCounted"> | null;
-    readonly scratch?: boolean;
-    readonly repository?: boolean;
-    readonly signedOutThere?: ReadonlyArray<string>;
-    readonly link?: () => unknown;
-    readonly start?: () => unknown;
-  } = {},
-) {
+async function companyChats() {
   await using stack = new AsyncDisposableStack();
-  const thread = {
-    ...threadWithHistory(name, 1, model),
-    ...(more.repository === true ? { projectId: WIDGET.id } : {}),
-  };
-  const environment = installFakeEnvironment([thread], {
-    extraProjects: [{ id: HOME, title: "home" }, WIDGET],
-    ...(more.scratch === false ? {} : { scratchWorkspaceRoot: "/workspace/render" }),
-    providers: [
-      CODEX_PROVIDER,
-      { ...CLAUDE_PROVIDER, models: LIBRAOS_CLAUDE.models.concat(WORKSPACE_CLAUDE.models) },
-      { ...LIBRAOS_CLAUDE, models: LIBRAOS_CLAUDE.models.concat(WORKSPACE_CLAUDE.models) },
-      PI_HERE,
-      WORKSPACE_CLAUDE,
-      PI_THERE,
-    ],
-    settings: {
-      customGateways: [
-        {
-          id: "workspace",
-          name: "Workspace",
-          url: "https://gateway.example.com",
-          format: "both",
-          modelAgents: { "claude-haiku-5-5": ["claude"], "qwen3-coder": ["codex", "pi"] },
-        },
+  const environment = installFakeEnvironment(
+    Object.entries(CHATS).map(([name, [model, projectId]]) => ({
+      ...threadWithHistory(name, 1, model),
+      ...(projectId === undefined ? {} : { projectId }),
+    })),
+    {
+      extraProjects: [{ id: HOME, title: "home" }, WIDGET],
+      scratchWorkspaceRoot: "/workspace/render",
+      providers: [
+        CODEX_PROVIDER,
+        { ...CLAUDE_PROVIDER, models: LIBRAOS_CLAUDE.models.concat(WORKSPACE_CLAUDE.models) },
+        { ...LIBRAOS_CLAUDE, models: LIBRAOS_CLAUDE.models.concat(WORKSPACE_CLAUDE.models) },
+        PI_HERE,
+        WORKSPACE_CLAUDE,
+        PI_THERE,
       ],
-      providerInstances: Object.fromEntries(
-        [
-          ["libraosClaude", "claudeAgent"],
-          ["libraosPi", "pi"],
-          ["gw-workspace-claude", "claudeAgent"],
-          ["gw-workspace-pi", "pi"],
-        ].map(([id, driver]) => [id, { driver, enabled: true }]),
-      ),
+      settings: {
+        customGateways: [
+          {
+            id: "workspace",
+            name: "Workspace",
+            url: "https://gateway.example.com",
+            format: "both",
+            modelAgents: { "claude-haiku-5-5": ["claude"], "qwen3-coder": ["codex", "pi"] },
+          },
+        ],
+        providerInstances: Object.fromEntries(
+          [
+            ["libraosClaude", "claudeAgent"],
+            ["libraosPi", "pi"],
+            ["gw-workspace-claude", "claudeAgent"],
+            ["gw-workspace-pi", "pi"],
+          ].map(([id, driver]) => [id, { driver, enabled: true }]),
+        ),
+      },
+      capabilities: { peerLinks: true, threadHandoffBlocked: true },
     },
-    capabilities: { peerLinks: true, threadHandoffBlocked: true },
-  });
+  );
   hiddenProviders.set(ENVIRONMENT_ID, ["gw-workspace-claude", "gw-workspace-pi"]);
   hiddenProviders.set(CLOUD, ["libraosClaude", "libraosPi"]);
-  signedOutProviders.set(CLOUD, more.signedOutThere ?? []);
   stack.defer(() => {
     hiddenProviders.clear();
     signedOutProviders.clear();
@@ -1752,19 +1759,26 @@ async function chatHere(
   const cloud = stack.use(cloudWorkspace(Promise.resolve(), CLOUD));
   cloud.control.newOnes = "gateway";
   cloud.control.ownGateway = true;
+  const linked: Answer = () =>
+    Effect.succeed({ kind: "linked", name: "cloud", environmentId: CLOUD });
+  // As while the chat's turn runs: it moves later, and the app stays where it is.
+  const waits: Answer = () =>
+    Effect.succeed({
+      state: "pending",
+      handoffId: "handoff-1",
+      environmentId: CLOUD,
+      label: "Cloud",
+    });
+  const answers = { link: linked, start: waits };
   const steps: string[] = [];
   const moves: unknown[] = [];
   stack.use(
     answerRpc(WS_METHODS.agentdWorkspaceMachine, (input: { readonly action: string }) =>
       Effect.suspend(() => {
         steps.push(input.action);
-        const answer = input.action === "link" ? more.link?.() : undefined;
-        return Effect.succeed(
-          answer ??
-            (input.action === "link"
-              ? { kind: "linked", name: "cloud", environmentId: CLOUD }
-              : { kind: "status", name: "cloud", environmentId: CLOUD }),
-        );
+        return input.action === "link"
+          ? answers.link()
+          : Effect.succeed({ kind: "status", name: "cloud", environmentId: CLOUD });
       }),
     ),
   );
@@ -1773,14 +1787,7 @@ async function chatHere(
       Effect.suspend(() => {
         steps.push("move");
         moves.push(input);
-        return (more.start?.() ??
-          Effect.succeed({
-            state: "departed",
-            handoffId: "handoff-1",
-            environmentId: CLOUD,
-            label: "Cloud",
-            threadId: MOVED,
-          })) as Effect.Effect<unknown>;
+        return answers.start();
       }),
     ),
   );
@@ -1789,35 +1796,47 @@ async function chatHere(
     answerRpc(WS_METHODS.projectsEnsureScratch, () => Effect.succeed({ projectId: PROJECT_ID })),
   );
   const { router } = stack.use(
-    await enterpriseDraft(
-      `${name}-draft`,
-      more.setUp === undefined ? { setUp: "here" } : more.setUp,
-    ),
+    await enterpriseDraft("switch-draft", { setUp: "here", usageCounted: true }),
   );
-  const goTo = (environmentId: EnvironmentId) =>
-    act(() =>
-      router.navigate({
-        to: "/$environmentId/$threadId",
-        params: { environmentId, threadId: thread.id },
-      }),
-    );
   stack.use(await addMachine(CLOUD, "Cloud"));
   markCloudMachine(CLOUD, "cloud");
-  stack.defer(() => void cancelCloudSwitch());
-  await goTo(ENVIRONMENT_ID);
-  await expect.element(page.getByText(`${name}: question 0`).first()).toBeVisible();
-  const threadRef = { environmentId: ENVIRONMENT_ID, threadId: thread.id };
   const opened = stack.move();
   return {
     cloud,
+    answers,
     steps,
     moves,
-    goTo,
     path: () => router.state.location.pathname,
-    open: () => act(() => openCloudSwitch(threadRef)),
-    stillHere: async () => {
-      expect(moves).toEqual([]);
-      await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+    goTo: (environmentId: EnvironmentId, chat: string) =>
+      act(() =>
+        router.navigate({
+          to: "/$environmentId/$threadId",
+          params: { environmentId, threadId: chat },
+        }),
+      ),
+    open: (chat: string) =>
+      act(() => openCloudSwitch({ environmentId: ENVIRONMENT_ID, threadId: ThreadId.make(chat) })),
+    /** The workspace's own sign-ins, as its server says them once it is read again. */
+    signedOutThere: async (instances: ReadonlyArray<string>) => {
+      signedOutProviders.set(CLOUD, instances);
+      machines.drop.get(CLOUD)?.();
+      await vi.waitFor(() =>
+        expect(readEnvironment(CLOUD)?.connection.phase).not.toBe("connected"),
+      );
+      await reconnect(CLOUD);
+      await vi.waitFor(() =>
+        expect(
+          (readEnvironmentProviders(CLOUD) ?? []).flatMap((provider) =>
+            provider.auth.status === "unauthenticated" ? [provider.instanceId] : [],
+          ),
+        ).toEqual(instances),
+      );
+    },
+    reset: async () => {
+      await act(() => cancelCloudSwitch());
+      Object.assign(answers, { link: linked, start: waits });
+      Object.assign(cloud.control, { listFails: false, none: false, agreement: "3.5", others: [] });
+      for (const list of [steps, moves, cloud.opens, cloud.launches]) list.length = 0;
     },
     [Symbol.asyncDispose]: () => opened.disposeAsync(),
   };
@@ -1827,287 +1846,270 @@ const HAIKU_THERE = OWN_DEFAULT;
 const continueButton = () => page.getByRole("button", { name: "Continue in Cloud" });
 const dialog = () => page.getByRole("dialog", { name: "Continue in Cloud" });
 const confirm = () => userEvent.click(dialog().getByRole("button", { name: "Continue in Cloud" }));
-
-it("continues a chat in Cloud with its model and files, starting no turn there (core#2172)", async () => {
-  await using chat = await chatHere("switch-plain", HAIKU_HERE, {
-    setUp: { setUp: "here", usageCounted: true },
-  });
-  await userEvent.click(continueButton().first());
-  await expect
-    .element(
-      dialog().getByText(
-        "This chat continues in Cloud with its messages and files. It can’t move back to this computer yet.",
-      ),
-    )
-    .toBeVisible();
-  await expect
-    .element(dialog().getByText("Uses less of your plan than on this computer."))
-    .toBeVisible();
-  await confirm();
-  await vi.waitFor(() => expect(chat.path()).toBe(`/${CLOUD}/${encodeURIComponent(MOVED)}`));
-  expect(chat.moves).toEqual([
-    {
-      threadId: "switch-plain",
-      environmentId: CLOUD,
-      quiet: { modelSelection: HAIKU_THERE },
-    },
-  ]);
-  expect(chat.steps.at(-1)).toBe("move");
-  expect(chat.steps.filter((step) => step === "link")).toHaveLength(1);
-  expect(chat.cloud.launches).toEqual([]);
-  expect(chat.cloud.opens).toEqual([]);
-  expect(useCloudSwitchStore.getState().open).toBeNull();
-});
-
-it.for(["another account", "signed out", "on Cloud already"] as const)(
-  "offers no Continue in Cloud on a chat: %s (core#2172)",
-  async (why) => {
-    await using chat = await chatHere(`switch-hidden-${why.replaceAll(" ", "-")}`, HAIKU_HERE, {
-      setUp: why === "another account" ? null : { setUp: "here" },
-    });
-    using _signedOut =
-      why === "signed out"
-        ? answerRpc(WS_METHODS.libraosGatewayStatus, () =>
-            Effect.succeed({
-              connected: false,
-              models: [],
-              agentd: null,
-              account: null,
-              signIn: null,
-              notice: null,
-            }),
-          )
-        : new DisposableStack();
-    if (why === "signed out") {
-      await expect.element(continueButton().first()).toBeVisible();
-      await act(() => appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID)));
-    }
-    if (why === "on Cloud already") {
-      await expect.element(continueButton().first()).toBeVisible();
-      await chat.goTo(CLOUD);
-    }
-    await expect.element(continueButton()).not.toBeInTheDocument();
-  },
-);
-
-it("a chat in Pi stays there on an open model, and goes on in Claude Code on a Claude one (core#2172)", async () => {
-  {
-    await using qwen = await chatHere(
-      "switch-pi-qwen",
-      { instanceId: ProviderInstanceId.make("libraosPi"), model: "libraos/qwen/qwen3-coder" },
-      { setUp: { setUp: "here", usageCounted: true } },
-    );
-    await qwen.open();
-    await expect.element(dialog()).toBeVisible();
-    expect(document.body.textContent).not.toContain("Uses less of your plan");
-    await confirm();
-    await vi.waitFor(() => expect(qwen.moves).toHaveLength(1));
-    expect(qwen.moves[0]).toMatchObject({
-      quiet: {
-        modelSelection: { instanceId: "gw-workspace-pi", model: "gw_workspace/qwen3-coder" },
-      },
-    });
-  }
-  await using claude = await chatHere("switch-pi-claude", {
-    instanceId: ProviderInstanceId.make("libraosPi"),
-    model: "libraos/anthropic/claude-haiku-5-5",
-  });
-  await claude.open();
-  await expect
-    .element(dialog().getByText(/Your company runs Haiku 5\.5 in Claude Code/))
-    .toBeVisible();
-  await confirm();
-  await vi.waitFor(() => expect(claude.moves).toHaveLength(1));
-  expect(claude.moves[0]).toMatchObject({ quiet: { modelSelection: HAIKU_THERE } });
-});
-
-it("asks for one of the gateway's models when it lacks the chat's (core#2172)", async () => {
-  await using chat = await chatHere("switch-missing", FABLE);
-  await chat.open();
-  await expect
-    .element(dialog().getByText(/claude-fable-5-2 isn’t available in Cloud/))
-    .toBeVisible();
-  await expect.element(dialog().getByRole("button", { name: "Continue in Cloud" })).toBeDisabled();
-  await userEvent.click(dialog().getByRole("combobox", { name: "Model to go on with" }));
-  await userEvent.click(page.getByRole("option", { name: /Haiku 5\.5/ }));
-  await confirm();
-  await vi.waitFor(() => expect(chat.moves).toHaveLength(1));
-  expect(chat.moves[0]).toMatchObject({ quiet: { modelSelection: HAIKU_THERE } });
-});
-
-const OWN_CLAUDE = {
-  instanceId: ProviderInstanceId.make("claudeAgent"),
-  model: "claude-haiku-5-5",
-};
-
-it("a chat on the person's own account goes on with company models unless they choose their own (core#2172)", async () => {
-  {
-    await using chat = await chatHere("switch-own-company", OWN_CLAUDE);
-    await chat.open();
-    await expect.element(dialog().getByRole("radio", { name: /Company models/ })).toBeChecked();
-    await confirm();
-    await vi.waitFor(() => expect(chat.moves).toHaveLength(1));
-    expect(chat.moves[0]).toMatchObject({ quiet: { modelSelection: HAIKU_THERE } });
-  }
-  await using chat = await chatHere("switch-own-own", OWN_CLAUDE);
-  await chat.open();
-  await userEvent.click(dialog().getByRole("radio", { name: /My own account/ }));
-  await confirm();
-  await vi.waitFor(() => expect(chat.moves).toHaveLength(1));
-  expect(chat.moves[0]).toMatchObject({ quiet: { modelSelection: OWN_CLAUDE } });
-});
-
-it("signs the workspace in to the person's account in place, and moves nothing until then (core#2172)", async () => {
-  await using chat = await chatHere("switch-own-sign-in", OWN_CLAUDE, {
-    signedOutThere: ["claudeAgent"],
-  });
-  const started: unknown[] = [];
-  using _state = answerRpc(WS_METHODS.providerAuthSubscribe, () =>
-    Stream.concat(
-      Stream.succeed({
-        instanceId: "claudeAgent",
-        phase: "idle",
-        flowId: null,
-        authorizationUrl: null,
-        expiresAt: null,
-        message: null,
-      }),
-      Stream.never,
-    ),
-  );
-  using _start = answerRpc(WS_METHODS.providerAuthStart, (input: unknown) => {
-    started.push(input);
-    return Effect.never;
-  });
-  const chooseOwn = async () => {
-    await chat.open();
-    await userEvent.click(dialog().getByRole("radio", { name: /My own account/ }));
-    await confirm();
-    await expect.element(dialog().getByRole("button", { name: "Sign in" })).toBeVisible();
-  };
-  await chooseOwn();
-  await userEvent.click(dialog().getByRole("button", { name: "Cancel", exact: true }));
-  await expect.element(dialog()).not.toBeInTheDocument();
-  await chat.stillHere();
-
-  await chooseOwn();
-  await userEvent.click(dialog().getByRole("button", { name: "Sign in" }));
-  await vi.waitFor(() =>
-    expect(started).toEqual([{ instanceId: "claudeAgent", callbackMode: expect.any(String) }]),
-  );
-  await chat.stillHere();
-  // The vendor's page signed the workspace in.
-  signedOutProviders.delete(CLOUD);
-  await act(() => machines.drop.get(CLOUD)?.());
-  await vi.waitFor(() => expect(chat.moves).toHaveLength(1), { timeout: 10_000 });
-  expect(chat.moves[0]).toMatchObject({ quiet: { modelSelection: OWN_CLAUDE } });
-});
-
-it("offers company models beside a sign-in the person doesn't finish (core#2172)", async () => {
-  await using chat = await chatHere("switch-own-instead", OWN_CLAUDE, {
-    signedOutThere: ["claudeAgent"],
-  });
-  await chat.open();
-  await userEvent.click(dialog().getByRole("radio", { name: /My own account/ }));
-  await confirm();
-  await userEvent.click(dialog().getByRole("button", { name: "Use company models" }));
-  await vi.waitFor(() => expect(chat.moves).toHaveLength(1));
-  expect(chat.moves[0]).toMatchObject({ quiet: { modelSelection: HAIKU_THERE } });
-});
-
 const LIMIT = "Workspace cloud already has as many devices as your LibraOS plan allows";
 
-it.for(["workspace", "link", "move"] as const)(
-  "after a failure at the %s step the chat stays usable here, and Retry goes on (core#2172)",
-  async (at) => {
-    let fails = true;
-    await using chat = await chatHere(`switch-fails-${at}`, HAIKU_HERE, {
-      link: () =>
-        at === "link" && fails
-          ? { kind: "error", error: { code: "too_many_devices", message: LIMIT } }
-          : undefined,
-      start: () =>
-        at === "move" && fails
-          ? Effect.fail(new ThreadHandoffError({ reason: "failed", message: "It stopped." }))
-          : undefined,
-    });
-    chat.cloud.control.listFails = at === "workspace";
-    await chat.open();
-    await confirm();
-    await expect
-      .element(dialog().getByText("The chat didn’t move. You can go on with it here."))
-      .toBeVisible();
-    await expect
-      .element(dialog().getByRole("alert"))
-      .toHaveTextContent({ workspace: "Temporary outage", link: LIMIT, move: "It stopped." }[at]);
-    await expect.element(page.getByTestId("composer-editor")).toBeInTheDocument();
-    const before = chat.moves.length;
-    fails = false;
-    chat.cloud.control.listFails = false;
-    await userEvent.click(dialog().getByRole("button", { name: "Retry" }));
-    await vi.waitFor(() => expect(chat.moves).toHaveLength(before + 1));
-    expect(chat.cloud.opens).toEqual([]);
-  },
-);
+type CompanyChats = Awaited<ReturnType<typeof companyChats>>;
+const moved = async (chats: CompanyChats, modelSelection: ModelSelection, count = 1) => {
+  await vi.waitFor(() => expect(chats.moves).toHaveLength(count));
+  // The person writes the next message: a quiet move starts nothing there.
+  expect(chats.moves.at(-1)).toMatchObject({ environmentId: CLOUD, quiet: { modelSelection } });
+  expect(chats.cloud.launches).toEqual([]);
+};
 
-it("Cancel before the move leaves the chat as it was, also when the step under way ends later (core#2172)", async () => {
-  const linking = Promise.withResolvers<void>();
-  await using chat = await chatHere("switch-cancelled", HAIKU_HERE);
-  using _link = answerRpc(WS_METHODS.agentdWorkspaceMachine, ({ action }: { action: string }) =>
-    action === "link"
-      ? Effect.promise(() => linking.promise).pipe(
-          Effect.as({ kind: "linked", name: "cloud", environmentId: CLOUD }),
-        )
-      : Effect.succeed({ kind: "status", name: "cloud", environmentId: CLOUD }),
-  );
-  await chat.open();
+/** Says why, keeps the chat here, and a next try goes on without a second workspace. */
+const afterFailure = async (chats: CompanyChats, at: "workspace" | "link" | "move") => {
+  const works = { ...chats.answers };
+  if (at === "link")
+    chats.answers.link = () =>
+      Effect.succeed({ kind: "error", error: { code: "too_many_devices", message: LIMIT } });
+  if (at === "move")
+    chats.answers.start = () =>
+      Effect.fail(new ThreadHandoffError({ reason: "failed", message: "It stopped." }));
+  chats.cloud.control.listFails = at === "workspace";
+  await chats.open("no-project");
   await confirm();
   await expect
-    .element(dialog().getByText("Linking this computer to your workspace…"))
+    .element(dialog().getByText("The chat didn’t move. You can go on with it here."))
     .toBeVisible();
-  await userEvent.click(dialog().getByRole("button", { name: "Cancel", exact: true }));
-  await act(async () => {
-    linking.resolve();
-    await linking.promise;
-  });
-  await expect.element(dialog()).not.toBeInTheDocument();
-  await chat.stillHere();
-});
+  await expect
+    .element(dialog().getByRole("alert"))
+    .toHaveTextContent({ workspace: "Temporary outage", link: LIMIT, move: "It stopped." }[at]);
+  expect(chats.moves).toHaveLength(at === "move" ? 1 : 0);
 
-it("moves a project's chat to the same repository there, and refuses one Cloud can't get (core#2172)", async () => {
-  {
-    await using chat = await chatHere("switch-project", HAIKU_HERE, { repository: true });
-    await chat.open();
+  const before = chats.moves.length;
+  Object.assign(chats.answers, works);
+  chats.cloud.control.listFails = false;
+  await userEvent.click(dialog().getByRole("button", { name: "Retry" }));
+  await moved(chats, HAIKU_THERE, before + 1);
+  expect(chats.cloud.opens).toEqual([]);
+};
+
+const FLOWS: Readonly<Record<string, (chats: CompanyChats) => Promise<void>>> = {
+  "keeps a chat in Pi there on an open model, and says nothing of the plan": async (chats) => {
+    await chats.open("qwen");
+    await expect.element(dialog()).toBeVisible();
+    await expect.element(dialog().getByText(/of your plan/)).not.toBeInTheDocument();
     await confirm();
-    await vi.waitFor(() => expect(chat.moves).toHaveLength(1));
-    expect(chat.moves[0]).toMatchObject({ projectId: WIDGET.id });
-  }
-  await using chat = await chatHere("switch-no-remote", HAIKU_HERE, { scratch: false });
-  await chat.open();
-  await expect.element(dialog().getByText(/this project has no Git remote/)).toBeVisible();
-  await expect.element(dialog().getByRole("button", { name: "Continue in Cloud" })).toBeDisabled();
-  expect(chat.steps).toEqual([]);
-});
+    await moved(chats, {
+      instanceId: ProviderInstanceId.make("gw-workspace-pi"),
+      model: "gw_workspace/qwen3-coder",
+    });
+  },
 
-it("asks for the agreement first, and leaves a chat whose turn still runs to its notice (core#2172)", async () => {
-  await using chat = await chatHere("switch-agreement", HAIKU_HERE, {
-    start: () =>
-      Effect.succeed({
-        state: "pending",
-        handoffId: "handoff-1",
-        environmentId: CLOUD,
-        label: "Cloud",
-      }),
-  });
-  chat.cloud.control.none = true;
-  chat.cloud.control.agreement = null;
-  await chat.open();
-  await confirm();
-  await expect.element(agreementText()).toBeVisible();
-  expect(chat.cloud.opens).toEqual([]);
-  await userEvent.click(acceptButton());
-  await vi.waitFor(() => expect(chat.moves).toHaveLength(1));
-  expect(chat.cloud.opens).toMatchObject([{ action: "open", limits: COMPANY_LIMITS }]);
-  await expect.element(dialog()).not.toBeInTheDocument();
-  expect(chat.path()).toBe(`/${ENVIRONMENT_ID}/switch-agreement`);
+  "goes on in Claude Code with a chat in Pi on a Claude model, and says so first": async (
+    chats,
+  ) => {
+    await chats.open("claude-in-pi");
+    await expect
+      .element(dialog().getByText(/Your company runs Haiku 5\.5 in Claude Code/))
+      .toBeVisible();
+    await confirm();
+    await moved(chats, HAIKU_THERE);
+  },
+
+  "asks for one of the gateway's models when it lacks the chat's": async (chats) => {
+    await chats.open("missing");
+    await expect
+      .element(dialog().getByText(/claude-fable-5-2 isn’t available in Cloud/))
+      .toBeVisible();
+    await expect
+      .element(dialog().getByRole("button", { name: "Continue in Cloud" }))
+      .toBeDisabled();
+    await userEvent.click(dialog().getByRole("combobox", { name: "Model to go on with" }));
+    await userEvent.click(page.getByRole("option", { name: /Haiku 5\.5/ }));
+    await confirm();
+    await moved(chats, HAIKU_THERE);
+  },
+
+  "goes on with company models from the person's own account unless they choose it": async (
+    chats,
+  ) => {
+    await chats.open("own");
+    await expect.element(dialog().getByRole("radio", { name: /Company models/ })).toBeChecked();
+    await confirm();
+    await moved(chats, HAIKU_THERE);
+    await expect.element(dialog()).not.toBeInTheDocument();
+
+    await chats.open("own");
+    await userEvent.click(dialog().getByRole("radio", { name: /My own account/ }));
+    await confirm();
+    await moved(chats, OWN_CLAUDE, 2);
+  },
+
+  "signs the workspace in to the person's account in place, and moves nothing until then": async (
+    chats,
+  ) => {
+    await chats.signedOutThere(["claudeAgent"]);
+    using _state = answerRpc(WS_METHODS.providerAuthSubscribe, () =>
+      Stream.concat(
+        Stream.succeed({
+          instanceId: "claudeAgent",
+          phase: "idle",
+          flowId: null,
+          authorizationUrl: null,
+          expiresAt: null,
+          message: null,
+        }),
+        Stream.never,
+      ),
+    );
+    const started: unknown[] = [];
+    using _start = answerRpc(WS_METHODS.providerAuthStart, (input: unknown) => {
+      started.push(input);
+      return Effect.never;
+    });
+    const chooseOwn = async () => {
+      await chats.open("own");
+      await userEvent.click(dialog().getByRole("radio", { name: /My own account/ }));
+      await confirm();
+      await expect.element(dialog().getByRole("button", { name: "Sign in" })).toBeVisible();
+    };
+    // Closed: nothing moves.
+    await chooseOwn();
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel", exact: true }));
+    await expect.element(dialog()).not.toBeInTheDocument();
+    expect(chats.moves).toEqual([]);
+
+    // Not finished: company models are beside it.
+    await chooseOwn();
+    await userEvent.click(dialog().getByRole("button", { name: "Use company models" }));
+    await moved(chats, HAIKU_THERE);
+
+    await chooseOwn();
+    await userEvent.click(dialog().getByRole("button", { name: "Sign in" }));
+    // The vendor's own flow, in the workspace; nothing of this computer's sign-in goes along.
+    await vi.waitFor(() =>
+      expect(started).toEqual([{ instanceId: "claudeAgent", callbackMode: expect.any(String) }]),
+    );
+    expect(chats.moves).toHaveLength(1);
+    await chats.signedOutThere([]);
+    await moved(chats, OWN_CLAUDE, 2);
+  },
+
+  "after a failure to read the workspaces": (chats) => afterFailure(chats, "workspace"),
+  "after a failure to link": (chats) => afterFailure(chats, "link"),
+  "after a failure to move": (chats) => afterFailure(chats, "move"),
+
+  "Cancel before the move leaves the chat as it was, also when the step under way ends later":
+    async (chats) => {
+      const linking = Promise.withResolvers<void>();
+      const answer = chats.answers.link;
+      chats.answers.link = () => Effect.promise(() => linking.promise).pipe(Effect.flatMap(answer));
+      await chats.open("no-project");
+      await confirm();
+      await expect
+        .element(dialog().getByText("Linking this computer to your workspace…"))
+        .toBeVisible();
+      await userEvent.click(dialog().getByRole("button", { name: "Cancel", exact: true }));
+      await act(async () => {
+        linking.resolve();
+        await linking.promise;
+      });
+      await expect.element(dialog()).not.toBeInTheDocument();
+      expect(chats.moves).toEqual([]);
+    },
+
+  "refuses a project Cloud can't get, before anything is opened": async (chats) => {
+    await chats.open("no-remote");
+    await expect.element(dialog().getByText(/this project has no Git remote/)).toBeVisible();
+    await expect
+      .element(dialog().getByRole("button", { name: "Continue in Cloud" }))
+      .toBeDisabled();
+    expect(chats.steps).toEqual([]);
+  },
+
+  "asks for the agreement before it opens a workspace, and leaves a waiting move to the chat's notice":
+    async (chats) => {
+      chats.cloud.control.none = true;
+      chats.cloud.control.agreement = null;
+      const before = chats.path();
+      await chats.open("no-project");
+      await confirm();
+      await expect.element(agreementText()).toBeVisible();
+      expect(chats.cloud.opens).toEqual([]);
+      await userEvent.click(acceptButton());
+      await moved(chats, HAIKU_THERE);
+      expect(chats.cloud.opens).toMatchObject([{ action: "open", limits: COMPANY_LIMITS }]);
+      await expect.element(dialog()).not.toBeInTheDocument();
+      expect(chats.path()).toBe(before);
+    },
+
+  "shows the button only on this computer's chats of a company account, and opens the moved chat":
+    async (chats) => {
+      // Keeps the strip with Run on under a started chat, as the setting does.
+      act(() =>
+        __setClientSettingsForTests({
+          ...DEFAULT_CLIENT_SETTINGS,
+          persistComposerContextStrip: true,
+          onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+        }),
+      );
+      await chats.goTo(ENVIRONMENT_ID, "plain");
+      await expect.element(continueButton()).toBeVisible();
+      {
+        using _signedOut = answerRpc(WS_METHODS.libraosGatewayStatus, () =>
+          Effect.succeed({
+            connected: false,
+            models: [],
+            agentd: null,
+            account: null,
+            signIn: null,
+            notice: null,
+          }),
+        );
+        await act(() => appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID)));
+        await expect.element(continueButton()).not.toBeInTheDocument();
+      }
+      await act(() => appAtomRegistry.refresh(libraosGatewayQueries.status(ENVIRONMENT_ID)));
+      await expect.element(continueButton()).toBeVisible();
+      await chats.goTo(CLOUD, "plain");
+      await vi.waitFor(() => expect(chats.path()).toBe(`/${CLOUD}/plain`));
+      await expect.element(continueButton()).not.toBeInTheDocument();
+      await chats.goTo(ENVIRONMENT_ID, "plain");
+
+      chats.answers.start = () =>
+        Effect.succeed({
+          state: "departed",
+          handoffId: "handoff-1",
+          environmentId: CLOUD,
+          label: "Cloud",
+          threadId: MOVED,
+        });
+      await userEvent.click(continueButton());
+      await expect
+        .element(
+          dialog().getByText(
+            "This chat continues in Cloud with its messages and files. It can’t move back to this computer yet.",
+          ),
+        )
+        .toBeVisible();
+      await expect
+        .element(dialog().getByText("Uses less of your plan than on this computer."))
+        .toBeVisible();
+      await confirm();
+      await vi.waitFor(() => expect(chats.path()).toBe(`/${CLOUD}/${encodeURIComponent(MOVED)}`));
+      expect(chats.moves).toEqual([
+        {
+          threadId: "plain",
+          environmentId: CLOUD,
+          projectId: WIDGET.id,
+          quiet: { modelSelection: HAIKU_THERE },
+        },
+      ]);
+      expect(chats.steps.filter((step) => step === "link")).toHaveLength(1);
+      expect(useCloudSwitchStore.getState().open).toBeNull();
+    },
+};
+
+// One mounted app for them all: this page doesn't draw it again after one with a started chat.
+it("Continue in Cloud moves a chat of this computer to the workspace (core#2172)", async () => {
+  await using chats = await companyChats();
+  for (const [flow, run] of Object.entries(FLOWS)) {
+    await chats.reset();
+    await run(chats).catch((cause: unknown) => {
+      throw new Error(`${flow}: ${cause instanceof Error ? cause.message : String(cause)}`, {
+        cause,
+      });
+    });
+  }
 });
