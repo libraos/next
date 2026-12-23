@@ -10519,6 +10519,7 @@
     }
   ],
   "bc2618a1721db675": "Ver custo",
+  "8159a84fc1bdee42": "A tarefa para quando atinge o orçamento.",
   "6273cd9a3253a096": [
     "As alterações da própria tarefa na branch ",
     ["branch"],
@@ -11274,6 +11275,8 @@
   ],
   "db046871e24073f1": "Hoje",
   "9f47b4e24a3e8dd0": "Este mês",
+  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " do limite diário usado"],
+  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " do limite mensal usado"],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -25961,6 +25964,7 @@
   "1d276746d73a51bd": "Usando crédito de redefinição…",
   "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% restante"],
   "a8a79aa2f38c0d46": "Segmento",
+  "c79960efe177c500": "Sem uso adicional",
   "6bbf019322d4310a": "Limite de $0",
   "809a44f7d19a7a67": "Gerenciar uso",
   "9206df3f24ab9d56": [["credit"], " de crédito"],
@@ -26057,6 +26061,7 @@
       }
     ]
   ],
+  "c7450e8d6a3fcc4a": [["share"], " dos tokens"],
   "537e46319d96bb6d": [["share"], " dos tokens · ", ["cost"]],
   "68fe54fc4a6d82fb": "Tokens processados por hora",
   "f1c45cccbcfd7a51": "Custo por hora",

@@ -10490,6 +10490,7 @@
     " US$"
   ],
   "bc2618a1721db675": "Ver coste",
+  "8159a84fc1bdee42": "La tarea se detiene cuando alcanza su presupuesto.",
   "6273cd9a3253a096": [
     "Los cambios propios de la tarea en su rama ",
     ["branch"],
@@ -11243,6 +11244,8 @@
   ],
   "db046871e24073f1": "Hoy",
   "9f47b4e24a3e8dd0": "Este mes",
+  "4a268d9f3276f701": [{ "i": 1, "v": "v" }, " del límite diario usado"],
+  "b366be5cb7d01587": [{ "i": 1, "v": "v" }, " del límite mensual usado"],
   "2752e4a0331934d1": [
     {
       "i": 1,
@@ -25941,6 +25944,7 @@
   "1d276746d73a51bd": "Usando el crédito de restablecimiento…",
   "06ec0d8964fa64d8": [["name"], ": queda un ", ["remaining"], "%"],
   "a8a79aa2f38c0d46": "Segmento",
+  "c79960efe177c500": "Sin uso adicional",
   "6bbf019322d4310a": "Límite de 0 $",
   "809a44f7d19a7a67": "Gestionar uso",
   "9206df3f24ab9d56": [["credit"], " de crédito"],
@@ -26037,6 +26041,7 @@
       }
     ]
   ],
+  "c7450e8d6a3fcc4a": [["share"], " de los tokens"],
   "537e46319d96bb6d": [["share"], " de los tokens · ", ["cost"]],
   "68fe54fc4a6d82fb": "Tokens procesados por hora",
   "f1c45cccbcfd7a51": "Coste por hora",
