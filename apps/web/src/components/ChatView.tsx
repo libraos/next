@@ -115,6 +115,7 @@ import {
 import { useWakeOnSend } from "./agentd/useWakeOnSend";
 import { useFolderOnSend } from "./agentd/useFolderOnSend";
 import { useFolderChatEnd } from "./agentd/FolderSyncLines";
+import { useFolderOfCopy } from "./agentd/folderSync";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
 import { type ChatShortcutCommands, useChatShortcuts } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -2230,7 +2231,15 @@ export default function ChatView(props: ChatViewProps) {
   const ownerDocument = view.document;
   const scriptKeybindings =
     environmentById.get(environmentId)?.serverConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
-  const openInEnvironmentId = activeThread?.environmentId ?? environmentId;
+  // agentd: a folder's copy is opened as the folder on this computer (core#2185).
+  const folderHere = useFolderOfCopy(
+    activeProject ? scopeProjectRef(activeProject.environmentId, activeProject.id) : null,
+  );
+  const openInEnvironmentId =
+    (folderHere === null ? null : primaryEnvironment?.environmentId) ??
+    activeThread?.environmentId ??
+    environmentId;
+  const openInCwd = folderHere?.folder ?? gitCwd;
   const availableEditors =
     environmentById.get(openInEnvironmentId)?.serverConfig?.availableEditors ?? [];
   const hostEnvironmentId = useAtomValue(hostEnvironmentIdAtom);
@@ -2247,7 +2256,7 @@ export default function ChatView(props: ChatViewProps) {
     environmentId: openInEnvironmentId,
     keybindings,
     availableEditors,
-    openInCwd: gitCwd,
+    openInCwd,
   });
   const manualCompactionProviderAvailable = hasAvailableCompactionProvider({
     providers: providerInstanceEntries,
@@ -5122,6 +5131,7 @@ export default function ChatView(props: ChatViewProps) {
                     keybindings={keybindings}
                     availableEditors={availableEditors}
                     showOpenInPicker={showOpenInPicker}
+                    openIn={{ environmentId: openInEnvironmentId, cwd: openInCwd }}
                     openInShortcutEnabled={
                       !(
                         rightPanelOpen &&

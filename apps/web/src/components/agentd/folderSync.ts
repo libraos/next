@@ -29,8 +29,8 @@ import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readLocalStorageValue, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import { agentdEnvironment } from "../../lib/agentdEnvironment";
-import { readProject } from "../../state/entities";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
+import { environmentProjects } from "../../state/projects";
 import { environmentThreadShells } from "../../state/threads";
 import { waitForAtomValue } from "../../state/waitForAtomValue";
 import {
@@ -88,15 +88,38 @@ export const useFolderOfChat = (thread: ScopedThreadRef | null) =>
 export const useTurnsWithSaves = (thread: ScopedThreadRef | null) =>
   useAtomValue(thread === null ? noTurnsAtom : turnsWithSavesAtom(scopedThreadKey(thread)));
 
-/** Where the files of the copy a chat works in are on this computer; null for any other chat. */
-export function readFolderOfChat(thread: ScopedThreadRef) {
-  const engine = appAtomRegistry.get(primaryEnvironmentIdAtom);
-  const folder = appAtomRegistry.get(folderOfChatAtom(scopedThreadKey(thread)));
-  const copyRoot = folder?.copy ? readProject(folder.copy)?.workspaceRoot : undefined;
-  return engine === null || folder === null || copyRoot === undefined
-    ? null
-    : { environmentId: engine, folder: folder.folder, copyRoot };
+interface FolderPlace {
+  readonly environmentId: EnvironmentId;
+  readonly folder: string;
+  readonly copyRoot: string;
 }
+const samePlace = (a: FolderPlace | null, b: FolderPlace | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.environmentId === b.environmentId &&
+    a.folder === b.folder &&
+    a.copyRoot === b.copyRoot);
+const placeOfChatAtom = Atom.family((key: string) =>
+  Atom.make((get): FolderPlace | null => {
+    const environmentId = get(primaryEnvironmentIdAtom);
+    const folder = get(folderOfChatAtom(key));
+    if (environmentId === null || !folder?.copy) return null;
+    const copyRoot = get(environmentProjects.projectAtom(folder.copy))?.workspaceRoot;
+    return copyRoot === undefined ? null : { environmentId, folder: folder.folder, copyRoot };
+  }).pipe(
+    // Every reply reads it for its file links, and the folder's state changes with each file moved.
+    Atom.withEquality(samePlace),
+    Atom.withLabel(`agentd-folder-place-of-chat:${key}`),
+  ),
+);
+const noPlaceAtom = Atom.make<FolderPlace | null>(null).pipe(
+  Atom.withLabel("agentd-folder-place-of-chat:none"),
+);
+
+/** Where the files of the copy a chat works in are, here and there; null for any other chat. */
+export const useFolderPlaceOfChat = (thread: ScopedThreadRef | null) =>
+  useAtomValue(thread === null ? noPlaceAtom : placeOfChatAtom(scopedThreadKey(thread)));
 
 const FIRST_ANSWER_MS = 5_000;
 
@@ -116,28 +139,24 @@ export const useFolderStore = create<{
   readonly answers: FolderAnswers;
   /** By project: whether its folder can be copied, as its server last said. */
   readonly checks: Readonly<Record<string, FolderCheck>>;
-  /** The folder whose details are open. */
-  readonly details: AgentdFolderSyncId | null;
 }>(() => ({
   answers: readLocalStorageValue(FOLDER_ANSWERS_KEY, NO_ANSWERS, FolderAnswers),
   checks: {},
-  details: null,
 }));
 
-/** Kept for the folder; choosing Cloud in Run on asks again after a no. */
+/** Kept for the folder; null has the next message ask again. */
 export function keepFolderAnswer(
   account: string,
   folder: Parameters<typeof folderAnswerKey>[1],
-  answer: FolderAnswer,
+  answer: FolderAnswer | null,
 ) {
-  const key = folderAnswerKey(account, folder);
-  const answers = { ...useFolderStore.getState().answers, [key]: answer };
+  const { [folderAnswerKey(account, folder)]: _previous, ...others } =
+    useFolderStore.getState().answers;
+  const answers =
+    answer === null ? others : { ...others, [folderAnswerKey(account, folder)]: answer };
   useFolderStore.setState({ answers });
   writeLocalStorageValue(FOLDER_ANSWERS_KEY, answers, NO_ANSWERS, FolderAnswers);
 }
-
-export const showFolderDetails = (details: AgentdFolderSyncId | null) =>
-  useFolderStore.setState({ details });
 
 const isFolderError = Schema.is(AgentdFolderSyncError);
 

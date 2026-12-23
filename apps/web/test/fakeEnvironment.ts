@@ -679,6 +679,8 @@ export function installFakeEnvironment(
     readonly providers?: ReadonlyArray<unknown>;
     readonly settings?: Record<string, unknown>;
     readonly scratchWorkspaceRoot?: string;
+    /** What the server can open files with; `file-manager` for the system's own way. */
+    readonly availableEditors?: ServerConfig["availableEditors"];
     /** More of what the server says it can do. */
     readonly capabilities?: Partial<ServerConfig["environment"]["capabilities"]>;
   },
@@ -692,6 +694,7 @@ export function installFakeEnvironment(
       options?.scratchWorkspaceRoot,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
+    availableEditors: options?.availableEditors ?? [],
     environment: {
       ...baseServerConfig.environment,
       capabilities: {

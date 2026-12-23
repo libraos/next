@@ -1,9 +1,10 @@
 import "~/index.css";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { ProjectId, RunId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, RunId, ThreadId, WS_METHODS } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent, type Locator } from "vite-plus/test/browser";
 
@@ -18,6 +19,7 @@ import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
+  answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
   threadWithHistory,
@@ -120,14 +122,24 @@ const DOCS_COPY = { environmentId: ENVIRONMENT_ID, projectId: ProjectId.make("pr
 /** A chat of two turns in the copy of a folder outside Git, on this computer's own fake server. */
 async function folderChat(name: string, folder: Parameters<typeof folderState>[2] = {}) {
   await page.viewport(1280, 900);
-  const chat = { ...threadWithHistory(name, 2), projectId: DOCS_COPY.projectId };
+  const history = threadWithHistory(name, 2);
+  const chat = {
+    ...history,
+    projectId: DOCS_COPY.projectId,
+    items: history.items.map((item) =>
+      item.type === "assistant_message"
+        ? { ...item, text: "Done, see [the offer](/workspace/copies/client-docs/offer/new.docx)." }
+        : item,
+    ),
+  };
   await using stack = new AsyncDisposableStack();
   stack.use(
     installFakeEnvironment([chat], {
       acceptCommands: true,
+      availableEditors: ["file-manager"],
       extraProjects: [
         { id: CLIENT_DOCS, title: "client-docs" },
-        { id: DOCS_COPY.projectId, title: "client-docs" },
+        { id: DOCS_COPY.projectId, title: "copies/client-docs" },
       ],
     }),
   );
@@ -194,6 +206,21 @@ it("says under a reply what it saved into the folder, and Undo asks before it ta
   await expect
     .element(page.getByText(/stock\.csv was changed here and in Cloud, so yours is untouched/))
     .toBeVisible();
+  // A file opens from the folder here, and a file link in the reply does too.
+  const opened: unknown[] = [];
+  using _open = answerRpc(WS_METHODS.shellOpenInEditor, ({ cwd }: { readonly cwd: string }) =>
+    Effect.sync(() => {
+      opened.push(cwd);
+    }),
+  );
+  await page.getByRole("button", { name: "Open offer/new.docx on this computer" }).click();
+  await vi.waitFor(() => expect(opened).toEqual(["/home/me/client-docs/offer/new.docx"]));
+  await page
+    .getByText("the offer")
+    .first()
+    .click({ modifiers: ["ControlOrMeta"] });
+  await vi.waitFor(() => expect(opened).toHaveLength(2));
+  expect(opened[1]).toBe("/home/me/client-docs/offer/new.docx");
 
   chat.server.control.undone = (input) =>
     input.edited === "ask"
