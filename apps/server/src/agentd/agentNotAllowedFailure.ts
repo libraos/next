@@ -1,8 +1,11 @@
 import {
   libraosAgentNotAllowedMessage,
   libraosModelUseOnGatewayMessage,
+  libraosPlanLimitUntil,
   type OrchestrationV2ProviderFailure,
   type OrchestrationV2ProviderSession,
+  USAGE_HELD_CODE,
+  usageHeldMessage,
 } from "@t3tools/contracts";
 
 /**
@@ -22,13 +25,23 @@ function finalRefusal(
 
 /**
  * A turn LibraOS refused for good: Console's message (and, for `agent_not_allowed`, what to do),
- * as a refusal no retry or reset lifts (never a usage limit, credits or a key problem). Any other
- * failure comes back as it is.
+ * as a refusal no retry or reset lifts (never a usage limit, credits or a key problem). A company
+ * gateway's hold at the plan's limit is a usage limit, with the gateway's message and the reset it
+ * names. Any other failure comes back as it is.
  */
 export function withAgentNotAllowedFailure(
   instanceId: string,
   failure: OrchestrationV2ProviderFailure,
 ): OrchestrationV2ProviderFailure {
+  const held = usageHeldMessage(instanceId, failure.message);
+  if (held !== null)
+    return {
+      ...failure,
+      class: "usage_limit",
+      message: held,
+      code: USAGE_HELD_CODE,
+      resetAt: libraosPlanLimitUntil(held) ?? failure.resetAt ?? null,
+    };
   const refusal = finalRefusal(instanceId, failure.message);
   if (refusal === null) return failure;
   return {
@@ -49,7 +62,11 @@ export function withAgentNotAllowedFailure(
 export function withAgentNotAllowedSession<
   Session extends Pick<OrchestrationV2ProviderSession, "providerInstanceId" | "lastError">,
 >(session: Session): Session {
-  const lastError = finalRefusal(session.providerInstanceId, session.lastError)?.message ?? null;
+  const { providerInstanceId } = session;
+  const lastError =
+    usageHeldMessage(providerInstanceId, session.lastError) ??
+    finalRefusal(providerInstanceId, session.lastError)?.message ??
+    null;
   return lastError === null || lastError === session.lastError
     ? session
     : { ...session, lastError };

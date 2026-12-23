@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId, USAGE_HELD_CODE } from "@t3tools/contracts";
 import {
   CHATGPT_USAGE_LIMIT_CODE,
   CHATGPT_WORKSPACE_USAGE_LIMIT_CODE,
@@ -84,5 +84,25 @@ describe("UsageLimitRecoveryCard", () => {
     expect([...container.querySelectorAll("button")].map((button) => button.textContent)).toEqual(
       actions,
     );
+  });
+
+  it("shows a company gateway's message once, with the reset", () => {
+    const message = "Your team's plan's usage limit is reached. Ask the team's owner.";
+    const thread = failedThread(new Date(DAY_MS).toISOString(), USAGE_HELD_CODE);
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    vi.useFakeTimers({ now: 0 });
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+    act(() =>
+      root.render(
+        <UsageLimitRecoveryCard
+          thread={{ ...thread, runtime: { ...thread.runtime!, lastError: message } }}
+          environmentId={"env-1" as EnvironmentId}
+        />,
+      ),
+    );
+    expect(container.textContent?.split(message)).toHaveLength(2);
+    expect(container.textContent).toContain("Usage limit reached. Resets ");
   });
 });

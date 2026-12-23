@@ -4015,6 +4015,13 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
       status: 401,
       details: "unexpected status 401 Unauthorized: invalid key",
     },
+    {
+      name: "company-gateway-usage-held",
+      instanceId: "gw-workspace-codex",
+      status: 429,
+      details:
+        "stream disconnected before completion: Your team's plan's usage limit is reached until 9 Dec 2026 08:05 UTC.",
+    },
   ])("fails a gateway's refusal on the first try, not after Codex's retries ($name)", (testCase) =>
     Effect.gen(function* () {
       const { harness, thread } = yield* openCodexHarness({

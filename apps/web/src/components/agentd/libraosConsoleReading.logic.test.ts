@@ -2,7 +2,7 @@ import type { LibraosGatewayCredits } from "@t3tools/contracts";
 import { libraosPlanAllowance, type LibraosReading } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
-import { consoleLibraosReading } from "./libraosConsoleReading.logic";
+import { consoleLibraosReading, isCompanyPlan } from "./libraosConsoleReading.logic";
 
 const owner: LibraosGatewayCredits = {
   availableUsd: 12.5,
@@ -78,5 +78,36 @@ describe("consoleLibraosReading", () => {
     ]);
     const unlimited = { ...member, plan: { name: "Team", memberLimit: null } };
     expect(consoleLibraosReading(unlimited, 99, engine)).toBeNull();
+  });
+});
+
+it("leaves Engine's Cloud Workers out of a plan used on the company gateway", () => {
+  const gateway = { url: null, message: "On your gateway.", usageCounted: true as const };
+  const reading = consoleLibraosReading({ ...owner, gateway }, 99, engine);
+  expect(reading).toMatchObject({ workerTimeUnknown: true, plan: { includedMinutes: null } });
+  expect(libraosPlanAllowance(reading!.plan!)?.windows).toHaveLength(3);
+  const unread = { ...owner, plan: null, gateway };
+  expect(consoleLibraosReading(unread, 99, engine)).toBeNull();
+});
+
+describe("isCompanyPlan", () => {
+  const url = "https://gateway.example.com";
+  const on = (gateway: LibraosGatewayCredits["gateway"]) => ({ ...owner, gateway: gateway! });
+  const counted = {
+    url,
+    message: "On your gateway.",
+    usageCounted: true,
+    setUp: "here",
+  } as const;
+
+  it("is the company's own gateway, and only where Console counts its use", () => {
+    expect(isCompanyPlan(on(counted), `${url}/v1`)).toBe(true);
+    expect(isCompanyPlan(on(counted), "https://mine.example.com")).toBe(false);
+    const { setUp: _setUp, ...ownKey } = counted;
+    expect(isCompanyPlan(on(ownKey), url)).toBe(false);
+    expect(isCompanyPlan(on({ url, message: "On your gateway.", setUp: "here" }), url)).toBe(false);
+    expect(isCompanyPlan(on({ ...counted, url: null }), "not a url")).toBe(false);
+    expect(isCompanyPlan(owner, url)).toBe(false);
+    expect(isCompanyPlan(null, url)).toBe(false);
   });
 });

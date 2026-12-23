@@ -15,6 +15,7 @@ import {
   type LibraosCloudRouteSetting,
   type LibraosGatewaySignIn,
   type LibraosPlanResetRefusal,
+  type RunId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -398,6 +399,17 @@ export function useLibraosCredits(target?: EnvironmentId | null, enabled = true)
     isConnectionPending: gateway.isPending,
     ...gatewayUsageQuery(query),
   };
+}
+
+/** Reads this computer's plan use again once for each run (`stopped`) a plan's limit stopped. */
+export function useRefreshLibraosPlan(stopped: RunId | null) {
+  const environmentId = usePrimaryEnvironment()?.environmentId ?? null;
+  const registry = useContext(RegistryContext);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the refusal arrives from the server, and says the use read before is behind
+  useEffect(() => {
+    if (stopped === null || environmentId === null) return;
+    registry.refresh(credits({ environmentId, input: {} }));
+  }, [stopped, environmentId, registry]);
 }
 
 /**

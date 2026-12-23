@@ -2,6 +2,7 @@ import type {
   EnvironmentId,
   LibraosGatewayAccount,
   LibraosGatewayCredits,
+  LibraosGatewayMemberCredits,
   LibraosGatewayOwnerCredits,
   LibraosGatewayPlans,
   LibraosPlanResets,
@@ -227,7 +228,7 @@ it("names the account's plan", async () => {
   await expect.element(screen.getByText("$12.34 available · Plan: Pro")).toBeVisible();
 });
 
-const member = (usedPercent: number): LibraosGatewayCredits => ({
+const member = (usedPercent: number): LibraosGatewayMemberCredits => ({
   member: true,
   admin: { name: null, email: "owner@example.com" },
   plan: {
@@ -583,6 +584,35 @@ it.each([
     expect(screen.getByText(/available|Usage limit resets|used up/).all()).toHaveLength(0);
   },
 );
+
+it("shows the plan as a Team's where Console counts the company gateway's use", async () => {
+  const gateway = {
+    url: "https://gateway.example.com",
+    message: "Model use for your team is on your company gateway: https://gateway.example.com",
+    usageCounted: true as const,
+  };
+  const enterprise = { name: "Enterprise", overage: false };
+  setup(true, { ...balance({ plan: enterprise }), gateway });
+  state.resets = { ...state.resets, data: { canUse: true, available: grants, history: [] } };
+  {
+    await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+    await expect.element(screen.getByText("$12.34 available · Plan: Enterprise")).toBeVisible();
+    await expect.element(screen.getByText("Usage limit resets")).toBeVisible();
+    await expect.element(screen.getByRole("switch")).toBeVisible();
+    expect(screen.getByText(/company gateway/).all()).toHaveLength(0);
+  }
+  const limited = member(100);
+  setup(true, { ...limited, plan: { ...limited.plan!, name: "Enterprise" }, gateway });
+  await using screen = await render(<LibraosAccountCard environmentId={environmentId} />);
+  await expect
+    .element(
+      screen.getByText(
+        "Plan: Enterprise · Your limit: 25% of the monthly allowance, 100% used, resets Jan 1, 2027 · Your team’s owner can raise your limit.",
+      ),
+    )
+    .toBeVisible();
+  expect(screen.getByText(/company gateway/).all()).toHaveLength(0);
+});
 
 it("for a Viewer says whose team they view and that it uses no models: no limit, no resets", async () => {
   setup(true, member(40), null, null, { email: "vi@example.com", workspace: "Viewed team" });

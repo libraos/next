@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
     error: null as string | null,
     isPending: false,
     missingScope: false,
+    dataUpdatedAt: 0,
     refresh: () => {},
   },
   buying: {
@@ -31,9 +32,13 @@ const state = vi.hoisted(() => ({
 vi.mock("../../lib/libraosGatewayState", () => ({
   useLibraosCredits: () => state.credits,
   useBuyLibraosCredits: () => state.buying,
+  useGatewayEnvironment: () => null,
+  useLibraosGateway: () => ({ environmentId: null, data: null }),
 }));
 
 import { LibraosCreditsPanel, LibraosCreditsUsageRow } from "./LibraosCredits";
+import { LibraosPlanAllowance } from "./LibraosPlanAllowance";
+import { useLibraosLimitAccount } from "./useLibraosLimitAccount";
 
 const environmentId = "env-1" as EnvironmentId;
 const balance = (
@@ -185,6 +190,74 @@ it.each([
     expect(screen.getByText(/available/).all()).toHaveLength(0);
   },
 );
+
+function PlanBars() {
+  const account = useLibraosLimitAccount(() => "This computer");
+  if (account?.libraosAllowance === undefined) return <p>No bars</p>;
+  return (
+    <>
+      <p>{account.plan}</p>
+      <LibraosPlanAllowance allowance={account.libraosAllowance} now={0} />
+    </>
+  );
+}
+
+it("on Usage, a company gateway's use shows as a Team's bars and resets once Console counts it", async () => {
+  const resetsAt = "2027-01-01T00:00:00Z";
+  const usage = {
+    usedPercent: 10,
+    resetsAt,
+    windows: [
+      { name: "5h" as const, usedPercent: 40, reservedPercent: null, resetsAt },
+      { name: "7d" as const, usedPercent: 25, reservedPercent: null, resetsAt },
+      { name: "month" as const, usedPercent: 10, reservedPercent: null, resetsAt },
+    ],
+  };
+  const plan = { name: "Enterprise", overage: false, usage };
+  const gateway = { url: null, message: "On your company gateway." };
+  const counted = { ...gateway, usageCounted: true as const };
+  setup({ data: { ...balance({ plan }), gateway: counted } });
+  {
+    await using screen = await render(<PlanBars />);
+    await expect.element(screen.getByText("Enterprise")).toBeVisible();
+    for (const text of ["5-hour", "40% used", "Weekly", "25% used", "Monthly", "10% used"])
+      await expect.element(screen.getByText(text, { exact: true })).toBeVisible();
+    expect(screen.getByText(/^Resets /).all()).toHaveLength(3);
+  }
+  const memberLimit = { limitPercent: 30, usedPercent: 50, resetsAt };
+  const member = {
+    member: true as const,
+    admin: { name: null, email: null },
+    plan: { name: "Enterprise", memberLimit, usage },
+  };
+  setup({ data: { ...member, gateway: counted } });
+  {
+    await using screen = await render(<PlanBars />);
+    await expect.element(screen.getByText("Your limit")).toBeVisible();
+    await expect.element(screen.getByText("50% used")).toBeVisible();
+    expect(screen.getByText(/^Resets /).all()).toHaveLength(1);
+  }
+  setup({ data: { ...member, gateway } });
+  await using screen = await render(<PlanBars />);
+  await expect.element(screen.getByText("No bars")).toBeVisible();
+});
+
+it("on Usage, a company gateway whose use counts on the plan leaves the row as a Team's", async () => {
+  const gateway = { url: null, message: "On your company gateway.", usageCounted: true as const };
+  const memberLimit = { limitPercent: 25, usedPercent: 40, resetsAt: null };
+  const plan = { name: "Enterprise", memberLimit };
+  setup({ data: { member: true, admin: { name: null, email: null }, plan, gateway } });
+  {
+    await using screen = await render(<LibraosCreditsUsageRow />);
+    await expect
+      .element(screen.getByText("Your limit: 25% of the monthly allowance, 40% used"))
+      .toBeVisible();
+  }
+  setup({ data: { ...balance({ plan: { name: "Enterprise", overage: false } }), gateway } });
+  await using screen = await render(<LibraosCreditsUsageRow />);
+  await expect.element(screen.getByText("$12.34 available")).toBeVisible();
+  expect(screen.getByText(/company gateway/).all()).toHaveLength(0);
+});
 
 it("in the credits panel, a team on its company gateway is offered no amounts", async () => {
   setup({
