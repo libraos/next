@@ -6,10 +6,11 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 
 import { makeFolderDisk } from "./folderDisk.ts";
 import { PARTIAL_PREFIX } from "./folderNames.ts";
-import { layerFaultyDisk, layerIgnoringCase, noFaults } from "./folderSync.testkit.ts";
+import { layerFaultyDisk, layerIgnoringCase, noFaults } from "./folderDiskFaults.testkit.ts";
 
 const layerNode = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const text = (content: string) => new TextEncoder().encode(content);
@@ -56,11 +57,22 @@ const setup = Effect.gen(function* () {
         Effect.as("done"),
         Effect.catch(({ reason }) => Effect.succeed(reason)),
       ),
-    replace: (path: string, content: string, expected: string | null, kept: Array<string>) =>
+    /** `meanwhile`: what another program does once the old version was looked at. */
+    replace: (
+      path: string,
+      content: string,
+      expected: string | null,
+      kept: Array<string>,
+      meanwhile: Effect.Effect<void, PlatformError.PlatformError> = Effect.void,
+    ) =>
       change(path, content, expected).pipe(
         Effect.flatMap((file) =>
           disk.write(root, file, {
-            keep: ({ bytes }) => Effect.sync(() => void kept.push(new TextDecoder().decode(bytes))),
+            keep: ({ bytes }) =>
+              Effect.sync(() => void kept.push(new TextDecoder().decode(bytes))).pipe(
+                Effect.andThen(meanwhile),
+                Effect.orDie,
+              ),
           }),
         ),
         Effect.as("done"),
@@ -162,6 +174,17 @@ it.layer(layerNode)("folderDisk", (it) => {
           : Effect.void;
       expect(yield* replace("plan.txt", "new version", "old", kept)).toBe("changed");
       expect(yield* contentOf("plan.txt")).toBe("edited here");
+      faults.before = () => Effect.void;
+      const edit = fs.writeFileString(at("plan.txt"), "edited again");
+      expect(yield* replace("plan.txt", "new version", "edited here", kept, edit)).toBe("changed");
+      expect(yield* contentOf("plan.txt")).toBe("edited again");
+      const swap = fs
+        .rename(at("plan.txt"), at("was.txt"))
+        .pipe(Effect.andThen(fs.symlink(at("was.txt"), at("plan.txt"))));
+      expect(yield* replace("plan.txt", "new version", "edited again", kept, swap)).toBe("refused");
+      expect(yield* contentOf("was.txt")).toBe("edited again");
+      yield* fs.remove(at("plan.txt"));
+      yield* fs.rename(at("was.txt"), at("plan.txt"));
       // A new file appears in its place at the last moment.
       faults.before = (move) =>
         move === "link"

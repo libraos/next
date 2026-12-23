@@ -130,73 +130,73 @@ const served = Effect.fn("folderCopy.http")(
   }),
 );
 
-export const layerRoutes = Layer.mergeAll(
-  HttpRouter.add(
-    "POST",
-    FOLDER_COPY_OPEN_ROUTE,
-    served(
-      Effect.fnUntraced(function* (request) {
-        const copies = yield* FolderCopies.FolderCopies;
-        const input = yield* jsonOf(request, decodeOpen);
-        return yield* copies.open(input).pipe(Effect.flatMap(answer(FolderCopyOpened)));
-      }),
-    ),
-  ),
-  HttpRouter.add(
-    "GET",
-    FOLDER_COPY_ACTIVITY_ROUTE,
-    served(
-      Effect.fnUntraced(function* (request) {
-        const copies = yield* FolderCopies.FolderCopies;
-        const { copy, params } = yield* copyOf(request);
-        return yield* copies
-          .activity(copy, params.get("seen"))
-          .pipe(Effect.flatMap(answer(FolderCopyActivity)));
-      }),
-    ),
-  ),
-  HttpRouter.add(
-    "GET",
-    FOLDER_COPY_MANIFEST_ROUTE,
-    served(
-      Effect.fnUntraced(function* (request) {
-        const copies = yield* FolderCopies.FolderCopies;
-        const { copy } = yield* copyOf(request);
-        return yield* copies.manifest(copy).pipe(Effect.flatMap(answer(FolderCopyManifest)));
-      }),
-    ),
-  ),
-  HttpRouter.add(
-    "POST",
-    FOLDER_COPY_READ_ROUTE,
-    served(
-      Effect.fnUntraced(function* (request) {
-        const copies = yield* FolderCopies.FolderCopies;
-        const { copy } = yield* copyOf(request);
-        const { files } = yield* jsonOf(request, decodeRead);
-        const frames = yield* copies.read(copy, files);
-        return HttpServerResponse.uint8Array(encodeFrames(frames), {
-          contentType: "application/octet-stream",
-          headers: NO_STORE,
-        });
-      }),
-    ),
-  ),
-  HttpRouter.add(
-    "POST",
-    FOLDER_COPY_RECEIVE_ROUTE,
-    served(
-      Effect.fnUntraced(function* (request) {
-        const copies = yield* FolderCopies.FolderCopies;
-        const { copy } = yield* copyOf(request);
-        const changes = decodeFrames(yield* bodyOf(request), FolderCopyChange);
-        if (changes === null || changes.length > MAX_FRAMES) return yield* badRequest;
-        return yield* copies
-          .receive(copy, changes)
-          .pipe(Effect.flatMap(answer(FolderCopyReceived)));
-      }),
-    ),
-  ),
+export const layerRoutes = Layer.unwrap(
+  Effect.gen(function* () {
+    const copies = yield* FolderCopies.FolderCopies;
+    return Layer.mergeAll(
+      HttpRouter.add(
+        "POST",
+        FOLDER_COPY_OPEN_ROUTE,
+        served(
+          Effect.fnUntraced(function* (request) {
+            const input = yield* jsonOf(request, decodeOpen);
+            return yield* copies.open(input).pipe(Effect.flatMap(answer(FolderCopyOpened)));
+          }),
+        ),
+      ),
+      HttpRouter.add(
+        "GET",
+        FOLDER_COPY_ACTIVITY_ROUTE,
+        served(
+          Effect.fnUntraced(function* (request) {
+            const { copy, params } = yield* copyOf(request);
+            return yield* copies
+              .activity(copy, params.get("seen"))
+              .pipe(Effect.flatMap(answer(FolderCopyActivity)));
+          }),
+        ),
+      ),
+      HttpRouter.add(
+        "GET",
+        FOLDER_COPY_MANIFEST_ROUTE,
+        served(
+          Effect.fnUntraced(function* (request) {
+            const { copy } = yield* copyOf(request);
+            return yield* copies.manifest(copy).pipe(Effect.flatMap(answer(FolderCopyManifest)));
+          }),
+        ),
+      ),
+      HttpRouter.add(
+        "POST",
+        FOLDER_COPY_READ_ROUTE,
+        served(
+          Effect.fnUntraced(function* (request) {
+            const { copy } = yield* copyOf(request);
+            const { files } = yield* jsonOf(request, decodeRead);
+            const frames = yield* copies.read(copy, files);
+            return HttpServerResponse.uint8Array(encodeFrames(frames), {
+              contentType: "application/octet-stream",
+              headers: NO_STORE,
+            });
+          }),
+        ),
+      ),
+      HttpRouter.add(
+        "POST",
+        FOLDER_COPY_RECEIVE_ROUTE,
+        served(
+          Effect.fnUntraced(function* (request) {
+            const { copy } = yield* copyOf(request);
+            const changes = decodeFrames(yield* bodyOf(request), FolderCopyChange);
+            if (changes === null || changes.length > MAX_FRAMES) return yield* badRequest;
+            return yield* copies
+              .receive(copy, changes)
+              .pipe(Effect.flatMap(answer(FolderCopyReceived)));
+          }),
+        ),
+      ),
+    );
+  }),
 );
 
 /** What this server does for the folders a computer linked to it copied here. */

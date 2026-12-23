@@ -60,6 +60,10 @@ export function applyFolderSyncEvent(
   if (event.kind === "folders") return event.folders;
   if (event.kind === "forgotten")
     return held.filter((folder) => folder.folderId !== event.folderId);
+  if (event.kind === "status")
+    return held.map((folder) =>
+      folder.folderId === event.folderId ? { ...folder, status: event.status } : folder,
+    );
   const { folder } = event;
   return held.some((each) => each.folderId === folder.folderId)
     ? held.map((each) => (each.folderId === folder.folderId ? folder : each))

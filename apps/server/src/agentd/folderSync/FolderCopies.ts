@@ -13,6 +13,7 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
+import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -22,25 +23,24 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ServerConfig from "../../config.ts";
-import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import { ACTIVE_RUN_STATUSES } from "../../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../../project/ProjectService.ts";
-import { makeFolderDisk } from "./folderDisk.ts";
+import { makeFolderDisk, MAX_COMPARED_FILES } from "./folderDisk.ts";
 import type { Frame } from "./folderFrames.ts";
 import { isPortableName, staysOfName } from "./folderNames.ts";
+import { isDiskFull } from "./folderStore.ts";
 
 export class FolderCopyError extends Schema.TaggedError<FolderCopyError>()("FolderCopyError", {
   reason: Schema.Literals(["copy_missing", "disk_full", "too_many_files", "failed"]),
   cause: Schema.optionalKey(Schema.Defect()),
 }) {}
-
-/** The most entries one side may have to be compared; far more than a first copy may hold. */
-export const MAX_COMPARED_FILES = 50_000;
 
 /** How long a request for a change of activity is held. The relay's own check is no shorter. */
 const ACTIVITY_WAIT = Duration.seconds(45);
@@ -79,6 +79,8 @@ export class FolderCopies extends Context.Service<
 >()("t3/agentd/folderSync/FolderCopies") {}
 
 const failed = (cause: unknown) => new FolderCopyError({ reason: "failed", cause });
+const notMade = (cause: PlatformError.PlatformError) =>
+  new FolderCopyError({ reason: isDiskFull(cause) ? "disk_full" : "failed", cause });
 
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -87,29 +89,31 @@ const make = Effect.gen(function* () {
   const random = yield* SecureRandom.SecureRandom;
   const config = yield* ServerConfig.ServerConfig;
   const projects = yield* ProjectService.ProjectService;
-  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const sink = yield* EventSink.EventSinkV2;
   const disk = yield* makeFolderDisk;
   // A request whose connection was lost can still be at work when the next one comes.
   const lock = yield* KeyedLock.make<string>();
 
-  /** Each copy is the one folder inside a folder of its id. */
   const holderOf = (copy: string) => paths.join(config.baseDir, "folders", copy);
+  /** Names a copy's folder: what else an agent puts beside it is none of the copy. */
+  const nameFile = (copy: string) => paths.join(config.stateDir, "folder-copies", copy);
 
-  const findRoot = Effect.fn("FolderCopies.findRoot")(function* (copy: string) {
-    const holder = holderOf(copy);
-    const entries = yield* fs
-      .readDirectoryEntries(holder)
-      .pipe(Effect.orElseSucceed((): ReadonlyArray<FileSystem.DirectoryEntry> => []));
-    const folder = entries.find(({ type }) => type === "Directory");
-    return folder === undefined ? null : paths.join(holder, folder.name);
-  });
-  const rootOf = (copy: string) =>
-    findRoot(copy).pipe(
-      Effect.filterOrFail(
-        (root) => root !== null,
-        () => new FolderCopyError({ reason: "copy_missing" }),
-      ),
+  const rootNamed = (copy: string) =>
+    fs.readFileString(nameFile(copy)).pipe(
+      Effect.map((name) => paths.join(holderOf(copy), name)),
+      Effect.orElseSucceed(() => null),
     );
+  const isThere = (root: string) =>
+    fs.lstat(root).pipe(
+      Effect.map(({ type }) => type === "Directory"),
+      Effect.orElseSucceed(() => false),
+    );
+  const rootOf = Effect.fn("FolderCopies.rootOf")(function* (copy: string) {
+    const root = yield* rootNamed(copy);
+    if (root === null || !(yield* isThere(root)))
+      return yield* new FolderCopyError({ reason: "copy_missing" });
+    return root;
+  });
 
   const projectAt = (root: string) =>
     projects.getByWorkspaceRoot(root).pipe(Effect.mapError(failed));
@@ -118,17 +122,19 @@ const make = Effect.gen(function* () {
     copy,
     name,
   }) {
-    const known = yield* findRoot(copy);
-    const root =
-      known ??
-      paths.join(
-        holderOf(copy),
-        isPortableName(name) && staysOfName(name) === undefined ? name : "Folder",
+    const named = yield* rootNamed(copy);
+    const folder = isPortableName(name) && staysOfName(name) === undefined ? name : "Folder";
+    const root = named ?? paths.join(holderOf(copy), folder);
+    if (named === null)
+      yield* writeFileStringAtomically({ filePath: nameFile(copy), contents: folder }).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, paths),
+        Effect.mapError(notMade),
       );
-    if (known === null)
-      yield* fs.makeDirectory(root, { recursive: true }).pipe(Effect.mapError(failed));
+    const created = !(yield* isThere(root));
+    if (created) yield* fs.makeDirectory(root, { recursive: true }).pipe(Effect.mapError(notMade));
     const project = yield* projectAt(root);
-    if (Option.isSome(project)) return { projectId: project.value.id, created: known === null };
+    if (Option.isSome(project)) return { projectId: project.value.id, created };
     const id = yield* random.uuidV4();
     const made = yield* projects
       .create({
@@ -138,7 +144,7 @@ const make = Effect.gen(function* () {
         workspaceRoot: root,
       })
       .pipe(Effect.mapError(failed));
-    return { projectId: made.id, created: known === null };
+    return { projectId: made.id, created };
   });
 
   const activityOf = Effect.fn("FolderCopies.activityOf")(function* (projectId: ProjectId | null) {
@@ -190,9 +196,12 @@ const make = Effect.gen(function* () {
     function* (copy, seen) {
       const root = yield* rootOf(copy);
       const now = projectIdAt(root).pipe(Effect.flatMap(activityOf));
+      // Before the look, so nothing that happens meanwhile is missed.
+      const afterSequence = yield* sink.latestSequence().pipe(Effect.mapError(failed));
       const first = yield* now;
       if (first.version !== seen) return first;
-      const events = orchestrator.streamDomainEvents.pipe(
+      const events = sink.stream({ afterSequence }).pipe(
+        Stream.map(({ event }) => event),
         Stream.filter(
           ({ type }) =>
             type === "run.created" ||
@@ -225,8 +234,10 @@ const make = Effect.gen(function* () {
       if (typeof scan === "string") return yield* new FolderCopyError({ reason: "too_many_files" });
       const after = yield* activityOf(projectId);
       return {
-        // A turn that came and went while the files were read could have changed any of them.
-        activity: { ...after, running: after.running || after.version !== before.version },
+        // A turn that came and went while the files were read could have changed any of them. No
+        // version is like this one, so the next question for a change is answered at once.
+        activity:
+          after.version === before.version ? after : { ...after, version: "", running: true },
         files: [...scan.files.values()],
         emptyFolders: scan.emptyFolders,
         stays: scan.stays,

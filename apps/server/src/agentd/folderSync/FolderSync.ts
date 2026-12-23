@@ -2,6 +2,7 @@ import {
   AGENTD_FOLDER_SYNC_MAX_BYTES,
   AGENTD_FOLDER_SYNC_MAX_FILES,
   AGENTD_FOLDER_SYNC_MAX_LISTED,
+  AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED,
   type AgentdFolderSync,
   type AgentdFolderSyncAnswerDeletionInput,
   type AgentdFolderSyncBroughtUpToDate,
@@ -25,6 +26,7 @@ import {
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
@@ -37,9 +39,10 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../../config.ts";
-import * as ProjectService from "../../project/ProjectService.ts";
+import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { type FolderSyncStop, makeFolderCopyClient } from "./folderCopyClient.ts";
+import { IsFolderCopy } from "./folderCopyLookup.ts";
 import { makeFolderDisk } from "./folderDisk.ts";
 import { folderRefusal } from "./folderPlace.ts";
 import { makeFolderStore, type StoredFolder, type StoredSave } from "./folderStore.ts";
@@ -82,20 +85,22 @@ export class FolderSync extends Context.Service<
     readonly forget: (
       input: AgentdFolderSyncFolderInput,
     ) => Effect.Effect<void, AgentdFolderSyncError>;
-    /** Whether a project of a workspace is the copy of a project here, whole and in use. */
-    readonly isCopy: (input: {
-      readonly projectId: ProjectId;
-      readonly environmentId: EnvironmentId;
-      readonly copyProjectId: ProjectId;
-    }) => Effect.Effect<boolean>;
   }
 >()("t3/agentd/folderSync/FolderSync") {}
 
-/** A file that is open is looked at again after a while, and less often the longer it stays so. */
-const RETRY_FIRST = Duration.seconds(10);
-const RETRY_LAST = Duration.minutes(2);
-/** Nothing here can change these: signing in, a new start or a message looks again at once. */
-const RETRY_RARELY = Duration.minutes(10);
+/** How soon a folder that isn't in step is looked at again: less often the longer it stays so. */
+export const FolderSyncPace = Context.Reference<{
+  readonly first: Duration.Duration;
+  readonly last: Duration.Duration;
+  /** For what only the person can change, after which the folder is looked at anyway. */
+  readonly rarely: Duration.Duration;
+}>("t3/agentd/folderSync/FolderSyncPace", {
+  defaultValue: () => ({
+    first: Duration.seconds(10),
+    last: Duration.minutes(2),
+    rarely: Duration.minutes(10),
+  }),
+});
 const RARELY: ReadonlySet<AgentdFolderSyncWaitReason> = new Set([
   "workspace_gone",
   "workspace_older",
@@ -140,11 +145,14 @@ const fromStop = (error: FolderSyncStop) =>
 
 const listed = <Item>(items: ReadonlyArray<Item>) => items.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED);
 
+const statusOf = ({ status }: Pick<OpenFolder, "status">) =>
+  status.state === "waiting" ? { ...status, files: listed(status.files) } : status;
+
 const viewOfSave = (save: StoredSave): AgentdFolderSyncSave => ({
   saveId: save.saveId,
   savedAt: save.savedAt,
   turns: save.turns,
-  files: listed(save.files).map(({ path, change, of }) => ({
+  files: save.files.slice(0, AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED).map(({ path, change, of }) => ({
     path,
     change,
     ...(of === undefined ? {} : { of }),
@@ -158,11 +166,12 @@ const make = Effect.gen(function* () {
   const paths = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
   const config = yield* ServerConfig.ServerConfig;
-  const projects = yield* ProjectService.ProjectService;
+  const projects = yield* ProjectStore.ProjectStoreV2;
   const access = yield* FolderSyncAccess.FolderSyncAccess;
   const disk = yield* makeFolderDisk;
   const store = yield* makeFolderStore;
   const client = yield* makeFolderCopyClient;
+  const pace = yield* FolderSyncPace;
 
   const viewOf = ({ record, status, stays, staysThere }: OpenFolder): AgentdFolderSync => ({
     folderId: record.folderId,
@@ -174,12 +183,12 @@ const make = Effect.gen(function* () {
       record.whole && record.copyProjectId !== null
         ? { environmentId: record.environmentId, projectId: record.copyProjectId }
         : null,
-    status: status.state === "waiting" ? { ...status, files: listed(status.files) } : status,
+    status: statusOf({ status }),
     inStepAt: record.inStepAt,
     saves: record.saves
       .filter(({ undoes, state }) => undoes === undefined && state !== "writing")
       .map(viewOfSave),
-    deletions: Object.entries(record.deletions).map(([path, turns]) => ({ path, turns })),
+    deletions: Object.entries(record.deletions).map(([path, { turns }]) => ({ path, turns })),
     stays: listed(stays),
     staysTotal: stays.length,
     staysThere: listed(staysThere),
@@ -200,14 +209,23 @@ const make = Effect.gen(function* () {
     kind: "folders",
     folders: [...folders.values()].filter(inUse).map(viewOf),
   });
+  const tell = (folder: OpenFolder, eventOf: () => AgentdFolderSyncEvent) =>
+    Effect.suspend(() =>
+      inUse(folder) && folders.get(folder.record.folderId) === folder
+        ? PubSub.publish(events, eventOf())
+        : Effect.void,
+    ).pipe(Effect.asVoid);
   const run = yield* makeFolderSyncRun({
     disk,
     store,
     client,
-    changed: (folder) =>
-      inUse(folder) && folders.get(folder.record.folderId) === folder
-        ? PubSub.publish(events, { kind: "folder", folder: viewOf(folder) }).pipe(Effect.asVoid)
-        : Effect.void,
+    changed: (folder) => tell(folder, () => ({ kind: "folder", folder: viewOf(folder) })),
+    moving: (folder) =>
+      tell(folder, () => ({
+        kind: "status",
+        folderId: folder.record.folderId,
+        status: statusOf(folder),
+      })),
   });
   // By folder here, so two accounts' copies of one folder take turns too.
   const lock = yield* KeyedLock.make<string>();
@@ -224,43 +242,48 @@ const make = Effect.gen(function* () {
     }).pipe(Effect.asVoid);
 
   /** Waits until an agent there ended a turn, telling of one that began. */
-  const turnEnded = Effect.fn("FolderSync.turnEnded")(function* (folder: OpenFolder) {
-    let { seen } = folder;
-    while (true) {
-      const activity = yield* client.activity(folder.record, seen);
-      if (activity.version === seen) continue;
-      seen = activity.version;
-      if (!activity.running) return;
-      yield* alone(folder, run.noteRunning(folder));
-    }
-  });
+  const turnEnded = Effect.fn("FolderSync.turnEnded")(
+    function* (folder: OpenFolder) {
+      let { seen } = folder;
+      while (true) {
+        const activity = yield* client.activity(folder.record, seen);
+        if (activity.version === seen) continue;
+        seen = activity.version;
+        if (!activity.running) return;
+        yield* alone(folder, run.noteRunning(folder));
+      }
+    },
+    (effect, folder) =>
+      Effect.sync(() => void (folder.following = true)).pipe(
+        Effect.andThen(effect),
+        Effect.ignore,
+        Effect.ensuring(Effect.sync(() => void (folder.following = false))),
+      ),
+  );
 
   /** Keeps a folder in step for as long as it is one of the account's: also after a restart. */
   const watch = Effect.fn("FolderSync.watch")(function* (
     folder: OpenFolder,
     woken: Queue.Dequeue<void>,
   ) {
-    let retry = RETRY_FIRST;
+    let retry = pace.first;
     while (true) {
       yield* alone(folder, run.sync(folder, { quiet: true }));
+      const { reached } = folder;
       const reason = folder.record.waiting?.reason;
-      const reached = folder.reached;
-      const looksAgain =
-        reached && (reason === undefined || reason === "turn_running")
-          ? // A turn may end at any time, also one another device started.
-            turnEnded(folder).pipe(Effect.ignore)
-          : reached
-            ? Effect.race(Effect.sleep(retry), turnEnded(folder).pipe(Effect.ignore))
-            : Effect.sleep(reason !== undefined && RARELY.has(reason) ? RETRY_RARELY : retry);
-      retry =
-        reached && reason === undefined
-          ? RETRY_FIRST
-          : Duration.min(Duration.times(retry, 2), RETRY_LAST);
+      const settled = reached && (reason === undefined || reason === "turn_running");
+      // A turn may end at any time, also one another device started.
+      const looksAgain = settled
+        ? turnEnded(folder)
+        : reached
+          ? Effect.race(Effect.sleep(retry), turnEnded(folder))
+          : Effect.sleep(reason !== undefined && RARELY.has(reason) ? pace.rarely : retry);
+      retry = settled ? pace.first : Duration.min(Duration.times(retry, 2), pace.last);
       const asked = yield* Effect.race(
         looksAgain.pipe(Effect.as(false)),
         Queue.take(woken).pipe(Effect.as(true)),
       );
-      if (asked) retry = RETRY_FIRST;
+      if (asked) retry = pace.first;
     }
   });
   const startWatching = Effect.fn("FolderSync.startWatching")(function* (folder: OpenFolder) {
@@ -289,6 +312,7 @@ const make = Effect.gen(function* () {
       staysThere: [],
       seen: null,
       reached: false,
+      following: false,
     });
   signedIn = yield* access.account;
   const accountChanged = yield* access.accountChanges;
@@ -305,7 +329,7 @@ const make = Effect.gen(function* () {
   });
 
   const rootOfProject = Effect.fn("FolderSync.rootOfProject")(function* (projectId: ProjectId) {
-    const project = yield* projects.getById(projectId).pipe(
+    const project = yield* projects.get(projectId).pipe(
       Effect.map(Option.getOrUndefined),
       Effect.orElseSucceed(() => undefined),
     );
@@ -374,7 +398,8 @@ const make = Effect.gen(function* () {
         owed: {},
         deletions: {},
         saves: [],
-        waiting: null,
+        // Until the first copy is through: a start that was cut short is tried again by hand.
+        waiting: { reason: "failed", files: [], since: yield* DateTime.now },
         inStepAt: null,
       },
       status: { state: "syncing", step: "checking", files: 0, filesDone: 0 },
@@ -382,6 +407,7 @@ const make = Effect.gen(function* () {
       staysThere: [],
       seen: null,
       reached: false,
+      following: false,
     } satisfies OpenFolder;
   });
 
@@ -392,8 +418,22 @@ const make = Effect.gen(function* () {
     if (localSessionId === null) return yield* fault("not_this_computer");
     const account = yield* access.account;
     if (account === null) return yield* fault("signed_out");
+    const refused = (refusal: AgentdFolderSyncRefusal) =>
+      new AgentdFolderSyncError({
+        reason: "folder_refused",
+        message: MESSAGES.folder_refused,
+        refusal,
+      });
     const { root } = yield* rootOfProject(projectId);
+    if (root === null) return yield* refused("missing");
+    const copiesOf = () =>
+      [...folders.values()].filter(
+        ({ record }) => record.account === account && record.root === root,
+      );
     const looked = yield* inspect(root);
+    // A copy grows as people work in it; only the first one has the limits.
+    if (looked.refusal !== null && !copiesOf().some(({ record }) => record.whole))
+      return yield* refused(looked.refusal);
     const environmentId = EnvironmentId.make(
       yield* access
         .link(workspace)
@@ -404,23 +444,10 @@ const make = Effect.gen(function* () {
         ),
     );
     if (account !== signedIn) yield* followAccount;
-    const refused = (refusal: AgentdFolderSyncRefusal) =>
-      new AgentdFolderSyncError({
-        reason: "folder_refused",
-        message: MESSAGES.folder_refused,
-        refusal,
-      });
-    if (root === null) return yield* refused("missing");
     return yield* lock.withLock(
       root,
       Effect.gen(function* () {
-        const known = [...folders.values()].find(
-          ({ record }) =>
-            record.account === account &&
-            record.root === root &&
-            record.environmentId === environmentId,
-        );
-        // A copy grows as people work in it; only the first one has the limits.
+        const known = copiesOf().find(({ record }) => record.environmentId === environmentId);
         if (looked.refusal !== null && known?.record.whole !== true)
           return yield* refused(looked.refusal);
         const folder =
@@ -432,22 +459,22 @@ const make = Effect.gen(function* () {
         folders.set(folder.record.folderId, folder);
         // The copy's id is stored before it is asked for, so a lost answer finds the same one.
         yield* storing(run.commit(folder, { projectId, workspace }));
-        const opened = yield* client
-          .open(folder.record, paths.basename(root))
-          .pipe(Effect.mapError(fromStop));
+        const opened = yield* client.open(folder.record, paths.basename(root)).pipe(
+          Effect.tapError(({ reason }) => run.waitFor(folder, reason, [])),
+          Effect.mapError(fromStop),
+        );
         // What was last in step is gone with the copy before it.
         const anew = opened.created
           ? { base: {}, baseFolders: [], ended: [], deletions: {}, owed: {}, whole: false }
           : {};
-        yield* storing(
-          run.commit(folder, { ...anew, copyProjectId: opened.projectId, waiting: null }),
-        );
+        yield* storing(run.commit(folder, { ...anew, copyProjectId: opened.projectId }));
         if (!folder.record.whole) {
           const { through } = yield* run.sync(folder, { quiet: false });
           if (!through) return yield* fault(reasonOf(folder.record.waiting?.reason ?? "failed"));
           yield* storing(run.commit(folder, { whole: true }));
         }
         yield* startWatching(folder);
+        yield* wake(folder);
         return { folderId: folder.record.folderId, environmentId, projectId: opened.projectId };
       }),
     );
@@ -479,12 +506,28 @@ const make = Effect.gen(function* () {
     }
   });
 
-  return FolderSync.of({
+  const isFolderCopy: typeof IsFolderCopy.Service = Effect.fn("FolderSync.isFolderCopy")(
+    ({ projectId, environmentId, copyProjectId }) =>
+      Effect.sync(() =>
+        [...folders.values()].some(
+          (folder) =>
+            inUse(folder) &&
+            folder.record.whole &&
+            folder.record.projectId === projectId &&
+            folder.record.environmentId === environmentId &&
+            folder.record.copyProjectId === copyProjectId,
+        ),
+      ),
+  );
+
+  const service = FolderSync.of({
     check,
     start,
     bringUpToDate: Effect.fn("FolderSync.bringUpToDate")(function* ({ folderId }) {
       const folder = yield* folderOf(folderId);
       const { sent } = yield* alone(folder, run.sync(folder, { quiet: false }));
+      // The workspace may just have woken: the end of the turn this message starts is heard then.
+      if (!folder.following) yield* wake(folder);
       return { ready: sent, folder: viewOf(folder) };
     }),
     subscribe: Stream.unwrap(
@@ -522,19 +565,8 @@ const make = Effect.gen(function* () {
         ),
       );
     }),
-    isCopy: Effect.fn("FolderSync.isCopy")(({ projectId, environmentId, copyProjectId }) =>
-      Effect.sync(() =>
-        [...folders.values()].some(
-          (folder) =>
-            inUse(folder) &&
-            folder.record.whole &&
-            folder.record.projectId === projectId &&
-            folder.record.environmentId === environmentId &&
-            folder.record.copyProjectId === copyProjectId,
-        ),
-      ),
-    ),
   });
+  return Context.make(FolderSync, service).pipe(Context.add(IsFolderCopy, isFolderCopy));
 });
 
-export const layer = Layer.effect(FolderSync, make);
+export const layer = Layer.effectContext(make);

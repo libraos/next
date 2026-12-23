@@ -13,7 +13,7 @@ const TAGS: Readonly<Record<string, PlatformError.SystemErrorTag>> = {
 };
 
 /** The error a disk gives, with the code Node puts in it. */
-export const diskError = (code: string, method: string, path: string) =>
+const diskError = (code: string, method: string, path: string) =>
   PlatformError.systemError({
     _tag: TAGS[code] ?? "Unknown",
     module: "FileSystem",

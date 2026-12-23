@@ -61,6 +61,8 @@ export type AgentdFolderSyncStays = typeof AgentdFolderSyncStays.Type;
 
 /** The first of them; `staysTotal` beside it counts all. */
 export const AGENTD_FOLDER_SYNC_MAX_LISTED = 100;
+/** The first files of one save; `filesTotal` counts all. */
+export const AGENTD_FOLDER_SYNC_MAX_LISTED_SAVED = 20;
 
 /** The project here whose folder it is. */
 export const AgentdFolderSyncCheckInput = Schema.Struct({ projectId: ProjectId });
@@ -125,6 +127,8 @@ export const AgentdFolderSyncWaitReason = Schema.Literals([
   "folder_missing",
   /** One of the sides has more files than can be compared. */
   "too_many_files",
+  /** `files` changed here and are too much for one sync: the copy has older versions of them. */
+  "too_large",
   "signed_out",
   "failed",
 ]);
@@ -215,10 +219,15 @@ export const AgentdFolderSync = Schema.Struct({
 });
 export type AgentdFolderSync = typeof AgentdFolderSync.Type;
 
-/** `folders` once at the start, then each one that changed or was forgotten. */
+/** `folders` once at the start and with each sign-in, then each change; `status` on the way. */
 export const AgentdFolderSyncEvent = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("folders"), folders: Schema.Array(AgentdFolderSync) }),
   Schema.Struct({ kind: Schema.Literal("folder"), folder: AgentdFolderSync }),
+  Schema.Struct({
+    kind: Schema.Literal("status"),
+    folderId: AgentdFolderSyncId,
+    status: AgentdFolderSyncStatus,
+  }),
   Schema.Struct({ kind: Schema.Literal("forgotten"), folderId: AgentdFolderSyncId }),
 ]);
 export type AgentdFolderSyncEvent = typeof AgentdFolderSyncEvent.Type;
@@ -227,9 +236,10 @@ export const AgentdFolderSyncFolderInput = Schema.Struct({ folderId: AgentdFolde
 export type AgentdFolderSyncFolderInput = typeof AgentdFolderSyncFolderInput.Type;
 
 /**
- * Before a message: sends what changed here, and saves what is waiting there. Not `ready` leaves
- * the reason in `folder.status`; the message can go all the same, to an agent that may see an
- * older version of the files named there.
+ * Before a message: sends what changed here, and saves what is waiting there. `ready` when the
+ * copy has the newest version of every file that can go; while an agent works there, when nothing
+ * changed here. Otherwise `folder.status` has the reason, and the message can go all the same, to
+ * an agent that may see an older version of the files named there.
  */
 export const AgentdFolderSyncBroughtUpToDate = Schema.Struct({
   ready: Schema.Boolean,
